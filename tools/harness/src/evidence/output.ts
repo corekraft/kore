@@ -62,10 +62,29 @@ const withoutEscapeColors = (output: string): string => {
   return [first, ...rest.map(withoutColorCode)].join("");
 };
 
-export function renderOutput(output: string): string {
+function cutLine(line: string, width: number): string {
+  const chars = Array.from(line);
+  if (chars.length <= width) {
+    return line;
+  }
+  const kept = chars.slice(0, width).join("");
+  return `${kept} [cut ${chars.length - width} characters]`;
+}
+
+function plainText(output: string, lineWidth: number | undefined): string {
   const text = withoutEscapeColors(output)
     .replaceAll(CARET_COLOR_CODE, "")
     .replace(/\n$/, "");
+  if (lineWidth === undefined) {
+    return text;
+  }
+  return text
+    .split("\n")
+    .map((line) => cutLine(line, lineWidth))
+    .join("\n");
+}
+
+function renderText(text: string): string {
   if (text === "") {
     return "(no output)";
   }
@@ -79,4 +98,8 @@ export function renderOutput(output: string): string {
     return `Showing the last ${RUN_LINES} of ${count} lines. The full output is over ${FULL_OUTPUT_LIMIT} characters, so only these lines are shown.\n\n${shown}`;
   }
   return `Showing the last ${RUN_LINES} of ${count} lines.\n\n${shown}\n\n<details>\n<summary>Full output, ${count} lines</summary>\n\n${fenced(text)}\n\n</details>`;
+}
+
+export function renderOutput(output: string, lineWidth?: number): string {
+  return renderText(plainText(output, lineWidth));
 }

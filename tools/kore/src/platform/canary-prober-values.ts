@@ -3,6 +3,7 @@ import {
   localCaConfigMap,
   platformDnsOn,
   platformPlan,
+  recordOrganizationHostFlag,
   type Component,
   type Repository,
 } from "../config/index.js";
@@ -10,10 +11,26 @@ import {
 const proberComponent = "kore-canary-prober";
 const proberFlag = "canary-prober";
 const proberImageName = "canary-prober";
+const proberService = "undercurrent";
 
 function approvedProberImage(repository: Repository): string | undefined {
   return repository.approved.images.find(({ name }) => name === proberImageName)
     ?.image;
+}
+
+function pageOrganization(repository: Repository): string {
+  if (!featureEnabled(repository.environment, recordOrganizationHostFlag)) {
+    return platformPlan(repository.environment).organizationId;
+  }
+  const record = repository.serviceRecords?.find(
+    ({ name }) => name === proberService,
+  );
+  if (record === undefined) {
+    throw new Error(
+      `record-organization-host is on, so the canary prober's page address takes its organization from the ${proberService} registration, and no ${proberService} registration is in this environment: add infra/services/${proberService}.yaml with spec.organization, or turn record-organization-host off`,
+    );
+  }
+  return record.organization;
 }
 
 interface ProberValues {
@@ -39,9 +56,10 @@ function proberValues(
     );
   }
   const { domain } = platformPlan(repository.environment);
+  const organization = pageOrganization(repository);
   return {
     image,
-    baseURL: `https://undercurrent.canary.${domain}/`,
+    baseURL: `https://${proberService}.${organization}.${domain}/`,
     ...(platformDnsOn(repository.environment)
       ? { localCa: { configMap: localCaConfigMap } }
       : {}),

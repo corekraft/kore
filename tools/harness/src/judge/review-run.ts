@@ -12,6 +12,7 @@ export const MAX_REVIEW_RUNS = 3;
 export interface ReviewPorts {
   view(pr: number): Promise<PrView>;
   deltaOn(): Promise<boolean>;
+  reviewers(): Promise<readonly string[] | undefined>;
   comment(pr: number, body: string): Promise<string>;
   spawn(name: string, brief: string): Promise<void>;
   wait(name: string): Promise<{ outcome: "done" | "blocked" }>;
@@ -97,6 +98,7 @@ export class ReviewRun {
 
   async run(pr: number, sender: Sender): Promise<ReviewRunResult> {
     const delta = await this.ports.deltaOn();
+    const reviewers = await this.ports.reviewers();
     for (let runs = 1; runs <= this.maxRuns; runs++) {
       const seen = await this.ports.view(pr);
       const reviewed = seen.headSha;
@@ -111,7 +113,7 @@ export class ReviewRun {
         continue;
       }
       const done = await postReview(
-        { pr, findings, dryRun: false, sender },
+        { pr, findings, dryRun: false, sender, reviewers },
         now,
         (body) => this.ports.comment(pr, body),
       );

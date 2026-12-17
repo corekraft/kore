@@ -17,13 +17,19 @@ Each call needs the header `Authorization: Bearer <key>`. Each call that changes
 | Call                                           | Role                                       |
 | ---------------------------------------------- | ------------------------------------------ |
 | `PUT /api/v1/apps/{app}/flags/{flag}`          | `platform-agent`                           |
+| `GET /api/v1/apps/{app}/flags`                 | `platform-agent`, `lane-agent`, `operator` |
 | `GET /api/v1/apps/{app}/flags/{flag}`          | `platform-agent`, `lane-agent`, `operator` |
+| `GET /api/v1/apps/{app}/flags/{flag}/history`  | `platform-agent`, `lane-agent`, `operator` |
 | `PUT /api/v1/apps/{app}/flags/{flag}/audience` | `platform-agent`                           |
 | `POST /api/v1/apps/{app}/flags/{flag}/advance` | `platform-agent`                           |
 | `POST /api/v1/apps/{app}/flags/{flag}/return`  | `platform-agent`, `lane-agent`, `operator` |
 | `POST /ofrep/v1/evaluate/flags/{key}`          | `app`, for its own flags                   |
 
 The role table in the ADR is the only role list. The audience call is the sixth call.
+
+The list call answers `{app, flags}`. Each flag has the fields of the read call, sorted by flag name.
+The history call answers each change of one flag in order, with `kind`, `at`, `actor`, `role`,
+`reason`, `proof` (an object, or `null`), `from_stage` and `to_stage`. It holds no subject.
 The ADR makes `advance` refuse a flag with no audience, and the audience has its own path.
 
 Every refusal has the shape `{code, message, retry, detail}`.
@@ -78,10 +84,10 @@ Each limit has a ticket.
 - The key of a caller comes from `roles.yaml`, as the SHA-256 of the key. The Keycloak
   grant is [#5991](https://github.com/corekraft/kore/issues/5991). A bad or duplicate key
   digest stops the start, as the Roles file section says.
-- The `history` call and the list read are [#5993](https://github.com/corekraft/kore/issues/5993).
-  Until then, read the rows of `changes` with SQL.
 - The service record, the chart, the image and the platform flag are
   [#5995](https://github.com/corekraft/kore/issues/5995).
+- The `history` call and the list read are built. Their tests are in
+  `HistoryTest.kt` and `ListTest.kt`.
 - The setting `FLAG_SERVICE_SUBJECT_KEY` holds the key of the subject hash and must have
   32 characters at least. The request hash of an audience call holds the keyed reference
   of the user and never the raw user.

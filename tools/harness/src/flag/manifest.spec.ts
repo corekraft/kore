@@ -8,6 +8,8 @@ const MANIFEST = `${ROOT}/infra/catalog/flags.yaml`;
 
 const manifestText = (flags: unknown) => JSON.stringify({ flags }, null, 2);
 
+const FOUR_STAGES = ["named-user", "named-group", "percentage", "all-users"];
+
 describe("parseManifest reads each entry", () => {
   it("reads kind, applies and requires, with empty defaults for the marks an entry does not set", () => {
     const text = manifestText([
@@ -106,6 +108,8 @@ describe("parseManifest reads the staged kind and the source field", () => {
         kind: "staged",
         applies: ["local"],
         source: "service",
+        stages: FOUR_STAGES,
+        maximumPercentage: 10,
       },
     ]);
     expect(parseManifest(text)).toEqual([
@@ -117,6 +121,8 @@ describe("parseManifest reads the staged kind and the source field", () => {
         pending: false,
         notApplicable: [],
         source: "service",
+        stages: FOUR_STAGES,
+        maximumPercentage: 10,
       },
     ]);
   });
@@ -135,6 +141,8 @@ describe("parseManifest reads the staged kind and the source field", () => {
         kind: "staged",
         applies: ["local"],
         source: "database",
+        stages: FOUR_STAGES,
+        maximumPercentage: 10,
       },
     ]);
     expect(() => parseManifest(text)).toThrow(
