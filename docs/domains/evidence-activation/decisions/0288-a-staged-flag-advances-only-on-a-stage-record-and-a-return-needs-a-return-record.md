@@ -35,7 +35,7 @@ The comparison uses rules by size. The hard rules apply at any size. There are t
 
 - An evaluation error of the kind `provider_fatal`, `parse_error` or `flag_not_found` on a treated user fails the stage. A failed first or third hard rule gives the stage the verdict refuted. The second hard rule never gives refuted.
 - No data for a stage waits. A stage with no treated user has no data. At 7 days with no data the stage does not advance.
-- A sample ratio mismatch fails the stage from the percentage stage on. The check is an exact binomial test at alpha 0.001 on the share of treated users against the named percentage. It needs at least 8 expected users in each group. With fewer users the check does not apply. The stage record names the check as "not testable", and the other rules decide the verdict.
+- A sample ratio mismatch fails the stage from the percentage stage on. The check is an exact binomial test at alpha 0.001 on the share of treated users against the named percentage. The test is two-sided, and a p value at or below alpha gives refuted. It needs at least 8 expected users in each group. With fewer users the check does not apply. The stage record names the check as "not testable", and the other rules decide the verdict.
 
 The hard rules and a manual check of "0 bad of n" on platform traces decide stages 1 and 2. The statistical test decides only at the percentage stage, and only after a per-user platform source exists. The build writes its code after that source exists. Until that source exists, no flag advances from stage 3 to stage 4.
 
