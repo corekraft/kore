@@ -12,6 +12,7 @@ type Scenario = {
   fetchFails?: boolean;
   known?: string[];
   ancestor?: boolean | "error";
+  catFile?: "error";
 };
 
 const nonprod = fakeRepository({
@@ -38,6 +39,9 @@ function gitRunner(scenario: Scenario) {
       case "rev-parse":
         return ok(`${HEAD}\n`);
       case "cat-file": {
+        if (scenario.catFile === "error") {
+          throw failure(args, "fatal: unable to read object database", 128);
+        }
         const commit = (args[2] ?? "").replace(/\^\{commit\}$/, "");
         if (!(scenario.known ?? [RECORDED, HEAD]).includes(commit)) {
           throw failure(args, "fatal: Not a valid object name", 128);
@@ -111,5 +115,14 @@ test("names both commits and the fix when git fails to compare them", async () =
   );
   expect(error.message).toContain(RECORDED);
   expect(error.message).toContain(HEAD);
+  expect(error.message).toContain("git fetch origin main");
+});
+
+test("names git's own message and the fix when the commit check fails for another reason", async () => {
+  const { runner } = gitRunner({ catFile: "error" });
+  const error = await requireRecordedAncestor(nonprod, runner, RECORDED).catch(
+    (e) => e,
+  );
+  expect(error.message).toContain("unable to read object database");
   expect(error.message).toContain("git fetch origin main");
 });

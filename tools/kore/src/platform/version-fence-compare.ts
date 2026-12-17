@@ -35,11 +35,24 @@ async function requireKnownCommit(
 ): Promise<void> {
   try {
     await git(repository, runner, ["cat-file", "-e", `${recorded}^{commit}`]);
-  } catch {
+  } catch (error) {
+    if (isUnknownObject(error)) {
+      throw new Error(
+        `the recorded commit ${recorded} of ${repository.environment.kubeContext} is not in the history after git fetch origin main. Fetch main again, or rerun from a checkout at or after ${recorded}, then rerun platform up.`,
+      );
+    }
     throw new Error(
-      `the recorded commit ${recorded} of ${repository.environment.kubeContext} is not in the history after git fetch origin main. Fetch main again, or rerun from a checkout at or after ${recorded}, then rerun platform up.`,
+      `git could not check the recorded commit ${recorded}: ${errorMessage(error)}. Fetch main with git fetch origin main, then rerun platform up.`,
     );
   }
+}
+
+function isUnknownObject(error: unknown): boolean {
+  return (
+    error instanceof CommandError &&
+    error.result.code === 128 &&
+    /Not a valid object name|bad object/.test(error.result.stderr)
+  );
 }
 
 async function requireAncestor(
