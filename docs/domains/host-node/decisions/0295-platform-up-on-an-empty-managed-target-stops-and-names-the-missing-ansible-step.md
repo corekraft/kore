@@ -5,7 +5,7 @@ date: 2026-12-17
 last-verified: 2026-12-17
 ---
 
-# ADR 0292: Platform up on an empty managed target stops and names the missing Ansible step
+# ADR 0295: Platform up on an empty managed target stops and names the missing Ansible step
 
 Refines [The vps environment targets the persistent k3s node as a managed cluster](0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md), which keeps Ansible as the owner of the k3s node, and builds on [The VPS host is converged by an Ansible playbook in the repository](0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md) and [kore-epyc runs prod k3s, non-prod k3s and the agents as Incus VMs on one host](0257-kore-epyc-runs-prod-k3s-non-prod-k3s-and-the-agents-as-incus-vms-on-one-host.md).
 
