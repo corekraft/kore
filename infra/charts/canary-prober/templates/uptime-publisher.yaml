@@ -7,6 +7,11 @@
 {{- if not (regexMatch "^https?://" $ingestUrl) }}
 {{- fail (printf "uptimePublisher.ingestUrl %q must start with http:// or https://" $ingestUrl) }}
 {{- end }}
+{{- $environment := required "uptimePublisher.environment must be handed in: the environment the logs belong to, such as nonprod" .Values.uptimePublisher.environment }}
+{{- if not (regexMatch "^[a-z][a-z0-9-]{0,39}$" $environment) }}
+{{- fail (printf "uptimePublisher.environment %q must be lowercase letters, digits and hyphens, starting with a letter, such as nonprod" $environment) }}
+{{- end }}
+{{- $logDir := printf "/var/lib/canary/%s" $environment }}
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -44,12 +49,12 @@ spec:
               imagePullPolicy: IfNotPresent
               command: ["harness", "cockpit", "uptime"]
               env:
-                - {name: COCKPIT_LOG_DIR, value: {{ .Values.logDirectory | quote }}}
+                - {name: COCKPIT_LOG_DIR, value: {{ $logDir | quote }}}
                 - {name: COCKPIT_INGEST_URL, value: {{ $ingestUrl | quote }}}
                 - {name: COCKPIT_PUBLISH, value: "1"}
                 - {name: COCKPIT_INGEST_TOKEN, valueFrom: {secretKeyRef: {name: cockpit-ingest, key: token, optional: false}}}
               volumeMounts:
-                - {name: canary-prober-logs, mountPath: {{ .Values.logDirectory | quote }}, readOnly: true}
+                - {name: canary-prober-logs, mountPath: {{ $logDir | quote }}, readOnly: true}
               resources:
                 requests: {cpu: 10m, memory: {{ .Values.resources.memory | quote }}}
                 limits: {memory: {{ .Values.resources.memory | quote }}}

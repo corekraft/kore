@@ -20,6 +20,8 @@ const publisherOn = [
   `uptimePublisher.image=${publisherImage}`,
   "--set",
   `uptimePublisher.ingestUrl=${ingestUrl}`,
+  "--set",
+  "uptimePublisher.environment=nonprod",
 ];
 
 function uptimeJob(rendered: string): string {
@@ -115,19 +117,25 @@ test("with the publisher on, an ingest URL without an http or https scheme is re
   );
 });
 
-test("the publisher mounts the log claim read-only at the log directory, the same path the prober writes", async () => {
+test("the publisher mounts the log claim read-only at a folder named for its environment, so the claim's logs are read but never written", async () => {
   const job = uptimeJob(await render(...valid, ...publisherOn));
   expect(job).toContain(
-    '{name: canary-prober-logs, mountPath: "/var/lib/canary/logs", readOnly: true}',
+    '{name: canary-prober-logs, mountPath: "/var/lib/canary/nonprod", readOnly: true}',
   );
   expect(job).toContain(
     "{name: canary-prober-logs, persistentVolumeClaim: {claimName: canary-prober-logs}}",
   );
 });
 
-test("the publisher's log folder and ingest URL reach the container as COCKPIT_LOG_DIR and COCKPIT_INGEST_URL, and COCKPIT_PUBLISH is 1", async () => {
+test("the publisher's log folder is named for its environment: the last segment of COCKPIT_LOG_DIR is the environment name", async () => {
   const job = uptimeJob(await render(...valid, ...publisherOn));
-  expect(envValue(job, "COCKPIT_LOG_DIR")).toBe("/var/lib/canary/logs");
+  const logDir = envValue(job, "COCKPIT_LOG_DIR") ?? "";
+  expect(logDir.split("/").at(-1)).toBe("nonprod");
+});
+
+test("the publisher's ingest URL reaches the container as COCKPIT_INGEST_URL, and COCKPIT_PUBLISH is 1", async () => {
+  const job = uptimeJob(await render(...valid, ...publisherOn));
+  expect(envValue(job, "COCKPIT_LOG_DIR")).toBe("/var/lib/canary/nonprod");
   expect(envValue(job, "COCKPIT_INGEST_URL")).toBe(ingestUrl);
   expect(envValue(job, "COCKPIT_PUBLISH")).toBe("1");
 });
@@ -218,6 +226,35 @@ test("the base URL is still required and checked with the publisher on", async (
       `uptimePublisher.image=${publisherImage}`,
       "--set",
       `uptimePublisher.ingestUrl=${ingestUrl}`,
+      "--set",
+      "uptimePublisher.environment=nonprod",
     ),
   ).rejects.toThrow(/baseURL must be handed in/);
+});
+
+test("with the publisher on and no environment, the chart is refused, naming uptimePublisher.environment", async () => {
+  await expect(
+    render(
+      ...valid,
+      "--set",
+      "uptimePublisher.enabled=true",
+      "--set",
+      `uptimePublisher.image=${publisherImage}`,
+      "--set",
+      `uptimePublisher.ingestUrl=${ingestUrl}`,
+    ),
+  ).rejects.toThrow(/uptimePublisher\.environment must be handed in/);
+});
+
+test("an environment name the uptime subcommand would refuse, such as one with a capital letter, is refused by the chart", async () => {
+  await expect(
+    render(
+      ...valid,
+      ...publisherOn.filter((_, i) => i < publisherOn.length - 2),
+      "--set",
+      "uptimePublisher.environment=Nonprod",
+    ),
+  ).rejects.toThrow(
+    /uptimePublisher\.environment "Nonprod" must be lowercase letters, digits and hyphens/,
+  );
 });

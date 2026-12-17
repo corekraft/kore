@@ -9,3 +9,4 @@ uptimePublisher:
   enabled: false
   image: ""
   ingestUrl: ""
+  environment: ""

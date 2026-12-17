@@ -65,6 +65,10 @@
         "ingestUrl": {
           "type": "string",
           "description": "The ingest route that the publisher posts the uptime field to, for example https://undercurrent.canary.nonprod.corekraft.ca/api/cockpit/snapshots."
+        },
+        "environment": {
+          "type": "string",
+          "description": "The environment the logs belong to, such as nonprod. The publisher mounts the logs at a folder with this name, because the uptime subcommand takes the environment from the last segment of its log folder."
         }
       }
     },
