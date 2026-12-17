@@ -110,6 +110,7 @@ abstract class ApiTest {
         const val OPERATOR = "operator-key"
         const val APP_KEY = "app-key"
         const val STRANGER_KEY = "stranger-key"
+        const val READER_KEY = "reader-key"
         const val EVALUATED_APP = "evaluated-app"
         const val LIVE_RUN = """{"source":"live-run","reference":"run-0001","digest":"sha256:aaa"}"""
         const val USER_KEY = "test-subject-key-0123456789abcdef0123456789abcdef"
@@ -127,6 +128,7 @@ abstract class ApiTest {
                   - {actor: operator-test, role: operator, key_sha256: ${sha(OPERATOR)}}
                   - {actor: app-key-test, role: app, app: $EVALUATED_APP, key_sha256: ${sha(APP_KEY)}}
                   - {actor: stranger-key-test, role: app, app: stranger-app, key_sha256: ${sha(STRANGER_KEY)}}
+                  - {actor: reader-test, role: reader, key_sha256: ${sha(READER_KEY)}}
                 """.trimIndent(),
             )
         }

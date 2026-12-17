@@ -99,7 +99,11 @@ overlay, so nothing here runs until a live proof turns a flag on.
   prints the box's write-only policy: `s3:PutObject` alone, with an explicit deny
   on every delete and retention right. The R2 target expires every object at
   14 days by itself, so it needs no prune credential, and R2 cannot apply that
-  S3 policy.
+  S3 policy. On an R2 target, `kore backup policy --environment vps` prints the
+  bucket lock instead: the Object Read & Write key limited to the one bucket, the
+  13-day lock, the 14-day expiry, and the stack that makes them,
+  `infra/tofu/stacks/backup-bucket`. Its `--json` output names the type of the
+  record, `s3` for an S3 policy or `r2-lock` for the R2 lock.
 - **Stage ledger copy.** `kore backup ledger-copy --environment vps` reads the
   stage ledger from stdin, encrypts it to the environment's recipients and stores
   it with the write-only credential. It takes the environment lock, and it refuses

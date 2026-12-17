@@ -42,15 +42,17 @@ test("a vps overlay declaring an off-host backup target on s3.example.com valida
   });
 });
 
-test("the nonprod and prod overlays declare the vps off-host backup target, with its retention and schedule, and nothing else", async () => {
+test("the nonprod and prod overlays keep the off-host backup target, with the retention and schedule of vps and nothing else, since only vps is interim", async () => {
   const vps = await loadRepository("vps");
+  const vpsBackup = vps.environment.backup;
+  assert.ok(vpsBackup);
+  const expected: Backup = {
+    ...vpsBackup,
+    target: { ...vpsBackup.target, kind: "off-host" },
+  };
   for (const name of ["nonprod", "prod"]) {
     const repository = await loadRepository(name);
-    assert.deepEqual(
-      repository.environment.backup,
-      vps.environment.backup,
-      name,
-    );
+    assert.deepEqual(repository.environment.backup, expected, name);
   }
 });
 
@@ -146,10 +148,16 @@ test("database-backups is off in the nonprod and prod overlays, the two overlays
 
 test("a vps overlay with the backup flags on and no run-time endpoint is refused, naming each flag, the variable and its prerequisite", async () => {
   const base = await loadRepository("vps");
+  const vpsBackup = base.environment.backup;
+  assert.ok(vpsBackup);
   const message = await rejectionOf({
     ...base,
     environment: {
       ...base.environment,
+      backup: {
+        ...vpsBackup,
+        target: { ...vpsBackup.target, kind: "off-host" },
+      },
       features: {
         ...base.environment.features,
         "database-backups": true,
