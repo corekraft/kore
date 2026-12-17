@@ -83,7 +83,7 @@ to use another file.
 
 ## Tables
 
-Flyway makes six tables: `flags`, `audiences`, `changes`, `stage_records`, `holds` and `hold_ceilings`.
+Flyway makes seven tables: `flags`, `audiences`, `changes`, `stage_records`, `holds`, `hold_ceilings` and `hold_all_periods`.
 Run `gradle migrate` with the `PG*` variables set. `changes` and `stage_records` only accept inserts.
 
 A flag hold or an app hold is a row of kind `hold` in `changes`, with the flag `*` for a whole app.
@@ -174,9 +174,10 @@ Each limit has a ticket.
 
 ## Codes
 
-The refusal codes of ADR 0291 keep their names: `ROLE_REFUSED`, `REVISION_MISMATCH`,
-`FLAG_EXPIRED`, `STAGE_NOT_NEXT`, `HOLD_FLAG`, `HOLD_APP`, `HOLD_UNKNOWN`, `NO_CONFIRMED_RECORD`,
-`SOURCE_REFUSED`, `AUDIENCE_INCOMPLETE` and `RETURN_NOT_BACK`.
+The refusal codes of [Feature flagging is a service with an API and database tables](../../docs/domains/app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md)
+keep their names: `ROLE_REFUSED`, `REVISION_MISMATCH`, `FLAG_EXPIRED`, `STAGE_NOT_NEXT`,
+`HOLD_FLAG`, `HOLD_APP`, `HOLD_UNKNOWN`, `NO_CONFIRMED_RECORD`, `SOURCE_REFUSED`,
+`STAGE_TOO_SHORT`, `AUDIENCE_INCOMPLETE` and `RETURN_NOT_BACK`.
 
 The skeleton adds these codes. The ADR has no name for them:
 

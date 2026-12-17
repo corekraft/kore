@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test
 class ReturnTest : ApiTest() {
     private fun atStage1(flag: String = "screen") {
         declareFlag(flag)
+        passTheStageMinimum()
         check(nameUser(flag, "user-a", 1).status() == 200)
         check(advance(flag, 2).status() == 200)
     }

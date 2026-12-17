@@ -1,6 +1,7 @@
 package dev.kore.flags
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Test
 
 class ReadFlagTest : ApiTest() {
@@ -9,10 +10,12 @@ class ReadFlagTest : ApiTest() {
         declareFlag("screen")
 
         val result = read("screen")
+        val clockStarts = result.json().path("clock_starts_at").stringValue()
 
         assertEquals(200, result.status())
+        assertNotNull(clockStarts)
         assertEquals(
-            """{"app":"$app","flag":"screen","kind":"staged","source":"service","stage":0,"revision":1,"digest":"sha256:aaa","owner":"undercurrent-lead","safety_pattern":"dark-launch","expires_on":"2099-01-01","clock_starts_at":null,"read_lag_seconds":30}""",
+            """{"app":"$app","flag":"screen","kind":"staged","source":"service","stage":0,"revision":1,"digest":"sha256:aaa","owner":"undercurrent-lead","safety_pattern":"dark-launch","expires_on":"2099-01-01","clock_starts_at":"$clockStarts","read_lag_seconds":30}""",
             result.text(),
         )
     }

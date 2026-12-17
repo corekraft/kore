@@ -13,6 +13,8 @@ Source: [`infra/plans/19-capability-tiers.md` § Tier 2 queue](../../../../infra
 
 Refines: [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)
 
+Related: [The drill S3 read identity is a recorded exception to secrets living only in the store](0302-the-drill-s3-read-identity-is-a-recorded-exception-to-secrets-living-only-in-the-store.md)
+
 ## Context
 
 The weekly restore drill of [Verify a restore every week without a person, with a canary database and a drill-only identity](https://github.com/corekraft/kore/issues/1663) restores the newest canary backup and checks its rows. The drill needs a private key to read that backup. [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md) says the box holds only public recipients. So no identity sits on it. That same record names the drill as a second age identity on the box, and it says the drill has its own recorded exception.
@@ -41,5 +43,5 @@ The exposure is small. A canary database holds fixed, synthetic rows, so its bac
 
 - The rule that only public recipients sit on the box has one more exception. Any other identity on the box is a violation.
 - The principle [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md) names this exception class and lists this record.
-- [AGENTS.md](../../../../AGENTS.md) names this record among its four recorded exceptions in its secrets note.
+- [AGENTS.md](../../../../AGENTS.md) names this record among its five recorded exceptions in its secrets note.
 - This record generates nothing, and it turns on no flag. Its only effect is that the step that generates the key may run.
