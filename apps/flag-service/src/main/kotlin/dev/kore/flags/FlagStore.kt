@@ -95,4 +95,12 @@ class FlagStore(private val jdbc: JdbcClient) {
         jdbc.sql("SELECT count(*) FROM audiences WHERE app = :app AND flag = :flag AND kind = 'user' AND ends_at > :now")
             .param("app", app).param("flag", flag).param("now", now)
             .query(Int::class.java).single()
+
+    fun holdPeriods(clockStart: OffsetDateTime, now: OffsetDateTime): List<Pair<OffsetDateTime, OffsetDateTime?>> =
+        jdbc.sql("SELECT since, ended_at FROM hold_all_periods WHERE since < :now AND (ended_at IS NULL OR ended_at > :clockStart)")
+            .param("now", now).param("clockStart", clockStart)
+            .query { rs, _ ->
+                rs.getObject("since", OffsetDateTime::class.java) to rs.getObject("ended_at", OffsetDateTime::class.java)
+            }
+            .list()
 }
