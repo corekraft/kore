@@ -106,6 +106,17 @@ test("without envSecrets, the workload renders no ExternalSecret and no secretKe
   expect(docs.join("\n---\n")).not.toContain("auth-env-");
 });
 
+test("an envSecrets key under another service's path fails the render and names the service", async () => {
+  await expect(
+    workloadDocs(
+      "--set-json",
+      `envSecrets=${JSON.stringify([
+        { env: "LEADS_API_KEY", key: "acme/billing/leads-api-key" },
+      ])}`,
+    ),
+  ).rejects.toThrow(/acme\/billing\/leads-api-key.*auth/);
+});
+
 test("two envSecrets entries whose names differ only in case fail the render and name the environment variable", async () => {
   await expect(
     workloadDocs(
