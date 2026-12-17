@@ -9,6 +9,8 @@ const flag = "argocd-core-sync-waves";
 
 const syncWave = /^\s+argocd\.argoproj\.io\/sync-wave:/m;
 
+const syncWaveOne = /^\s+argocd\.argoproj\.io\/sync-wave: "?1"?$/m;
+
 function withFlag(
   repository: Repository,
   value: boolean | undefined,
@@ -38,14 +40,15 @@ function renderPlatformConfig(repository: Repository): string {
   );
 }
 
+function isWildcardCertificate(document: string): boolean {
+  return (
+    /^kind: Certificate$/m.test(document) &&
+    /^\s+name: kore-platform-wildcard$/m.test(document)
+  );
+}
+
 function wildcardCertificate(output: string): string {
-  const certificate = output
-    .split(/^---$/m)
-    .find(
-      (document) =>
-        /^kind: Certificate$/m.test(document) &&
-        /^\s+name: kore-platform-wildcard$/m.test(document),
-    );
+  const certificate = output.split(/^---$/m).find(isWildcardCertificate);
   assert.ok(
     certificate,
     "the platform-config render carries the platform wildcard Certificate",
@@ -53,11 +56,26 @@ function wildcardCertificate(output: string): string {
   return certificate;
 }
 
-test.skip("Capability request: platform-config orders the wildcard Certificate after the restored Secret, behind argocd-core-sync-waves (https://github.com/corekraft/kore/issues/6381): with argocd-core-sync-waves on in nonprod, the platform wildcard Certificate carries the Argo CD sync wave annotation", async () => {
+test.skip("Capability request: platform-config orders the wildcard Certificate after its other resources, see https://github.com/corekraft/kore/issues/6381. With argocd-core-sync-waves on in nonprod, the platform wildcard Certificate carries sync wave 1. Every other resource of platform-config stays at wave 0.", async () => {
   const output = renderPlatformConfig(
     withFlag(await loadRepository("nonprod"), true),
   );
-  assert.match(wildcardCertificate(output), syncWave);
+  assert.match(
+    wildcardCertificate(output),
+    syncWaveOne,
+    "the platform wildcard Certificate carries the Argo CD sync wave annotation with the value 1",
+  );
+  const others = output
+    .split(/^---$/m)
+    .filter(
+      (document) =>
+        /^kind: /m.test(document) && !isWildcardCertificate(document),
+    );
+  assert.deepEqual(
+    others.filter((document) => syncWave.test(document)),
+    [],
+    "no other resource of platform-config carries an Argo CD sync wave annotation",
+  );
 });
 
 test.each(["nonprod", "prod"])(
@@ -71,7 +89,7 @@ test.each(["nonprod", "prod"])(
   },
 );
 
-test.skip("Add the controller key export and restore commands behind a flag that is off (https://github.com/corekraft/kore/issues/6306): a restored wildcard Secret whose names and issuer annotations match the Certificate makes cert-manager order nothing, and a different issuer annotation makes it order", async () => {
+test.skip("Add the certificate restore step from the off-box backup behind a flag that is off, see https://github.com/corekraft/kore/issues/6306. The restore step puts the Secret kore-platform-wildcard-tls into kore-system before Argo CD first syncs kore-platform-config. A restored wildcard Secret whose names and issuer annotations match the Certificate makes cert-manager order nothing, and a different issuer annotation makes it order.", async () => {
   const certificate = wildcardCertificate(
     renderPlatformConfig(withFlag(await loadRepository("nonprod"), true)),
   );
