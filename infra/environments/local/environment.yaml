@@ -38,6 +38,7 @@
   "features":
     {
       "keychain-secret-read": false,
+      "mirror-legacy-signature": false,
       "judge-queue": false,
       "loop-scorecard": true,
       "lane-factory-budget": true,

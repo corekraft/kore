@@ -1,5 +1,9 @@
 import { inClusterFreshnessStore } from "./backup-freshness-api.js";
-import { freshnessRecordOf } from "./backup-freshness.js";
+import {
+  drillEvidenceOf,
+  freshnessRecordOf,
+  type DrillStatusSource,
+} from "./backup-freshness.js";
 import { backupObject, backupStamp } from "./backup-layout.js";
 import {
   buildBackupManifest,
@@ -202,10 +206,12 @@ export async function runBackup(
 
 export function freshnessRecorder(
   env: NodeJS.ProcessEnv,
+  drills?: DrillStatusSource,
 ): NonNullable<BackupDeps["record"]> {
   const store = inClusterFreshnessStore(env);
   return async (manifest, body) => {
-    const record = freshnessRecordOf(manifest, body);
+    const evidence = await drillEvidenceOf(drills);
+    const record = freshnessRecordOf(manifest, body, evidence);
     await store.put(record.database, JSON.stringify(record));
   };
 }
