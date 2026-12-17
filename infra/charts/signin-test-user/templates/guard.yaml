@@ -15,10 +15,10 @@ spec:
           properties:
             realm:
               type: string
-            deniedGroups:
-              type: array
-              items:
-                type: string
+            providerConfig:
+              type: string
+            usernamePrefix:
+              type: string
   targets:
     - target: admission.k8s.gatekeeper.sh
       rego: |
@@ -40,4 +40,6 @@ spec:
       - {{ .Values.namespace }}
   parameters:
     realm: {{ .Values.realm }}
+    providerConfig: {{ .Values.providerConfig }}
+    usernamePrefix: kore-signin-test-
 {{- end }}

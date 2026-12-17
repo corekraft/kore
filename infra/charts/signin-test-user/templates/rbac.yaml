@@ -16,16 +16,13 @@ rules:
   - apiGroups: ["user.keycloak.m.crossplane.io"]
     resources: ["users"]
     verbs: ["get", "list", "watch", "create", "delete"]
-  - apiGroups: ["external-secrets.io"]
-    resources: ["externalsecrets"]
-    verbs: ["get", "list", "watch", "create", "delete"]
-  - apiGroups: ["generators.external-secrets.io"]
-    resources: ["passwords"]
-    verbs: ["get", "list", "watch", "create", "delete"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
   - apiGroups: [""]
     resources: ["secrets"]
     resourceNames: ["signin-test-password"]
-    verbs: ["get"]
+    verbs: ["get", "delete"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -40,5 +37,42 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: signin-test-job
+    namespace: {{ .Values.namespace }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: signin-test-sweeper
+  namespace: {{ .Values.namespace }}
+  annotations: {"argocd.argoproj.io/sync-wave": "1"}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: signin-test-sweeper
+  namespace: {{ .Values.namespace }}
+  annotations: {"argocd.argoproj.io/sync-wave": "1"}
+rules:
+  - apiGroups: ["user.keycloak.m.crossplane.io"]
+    resources: ["users"]
+    verbs: ["list", "watch", "delete"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["signin-test-password"]
+    verbs: ["delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: signin-test-sweeper
+  namespace: {{ .Values.namespace }}
+  annotations: {"argocd.argoproj.io/sync-wave": "1"}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: signin-test-sweeper
+subjects:
+  - kind: ServiceAccount
+    name: signin-test-sweeper
     namespace: {{ .Values.namespace }}
 {{- end }}

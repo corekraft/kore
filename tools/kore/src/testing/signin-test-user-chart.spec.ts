@@ -74,13 +74,26 @@ describe("the signin-test-user chart", () => {
     );
   });
 
-  it("lets the Job watch each object it deletes with --wait, so the deletion finishes without a forbidden watch", () => {
+  it("gives the Job no right on External Secrets: the Job makes its own password", () => {
+    expect(read("templates/rbac.yaml")).not.toMatch(/external-secrets\.io/);
+  });
+
+  it("lets the Job create its one password Secret, and get and delete it only by its name", () => {
     const rbac = read("templates/rbac.yaml");
+    expect(rbac).toMatch(/resources: \["secrets"\]\n\s+verbs: \["create"\]/);
     expect(rbac).toMatch(
-      /resources: \["externalsecrets"\]\n\s+verbs: \["get", "list", "watch", "create", "delete"\]/,
+      /resourceNames: \["signin-test-password"\]\n\s+verbs: \["get", "delete"\]/,
+    );
+  });
+
+  it("gives the sweeper its own service account, which can list and delete Users and delete the password Secret, but not read it", () => {
+    const rbac = read("templates/rbac.yaml");
+    expect(rbac).toMatch(/name: signin-test-sweeper\n/);
+    expect(rbac).toMatch(
+      /resources: \["users"\]\n\s+verbs: \["list", "watch", "delete"\]/,
     );
     expect(rbac).toMatch(
-      /resources: \["passwords"\]\n\s+verbs: \["get", "list", "watch", "create", "delete"\]/,
+      /resourceNames: \["signin-test-password"\]\n\s+verbs: \["delete"\]/,
     );
   });
 
