@@ -60,3 +60,11 @@ test("refuses a line that is not a drill record, naming the file and the line", 
     `${PATH} line 1 is not a drill record`,
   );
 });
+
+test("refuses a line that is valid JSON but names no drill source, time, database or result", async () => {
+  vi.mocked(readFile).mockResolvedValue(`${JSON.stringify(PASSED)}\n{}\n`);
+
+  await expect(drillEvidenceStore(PATH).read()).rejects.toThrow(
+    `${PATH} line 2 is not a drill record`,
+  );
+});

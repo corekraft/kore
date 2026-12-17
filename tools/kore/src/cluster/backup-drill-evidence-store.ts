@@ -10,19 +10,40 @@ function isMissing(error: unknown): boolean {
   );
 }
 
+function isRecord(value: unknown): value is DrillEvidenceRecord {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const record = value as Record<string, unknown>;
+  return (
+    (record["source"] === "controller" ||
+      record["source"] === "weekly-canary") &&
+    typeof record["time"] === "string" &&
+    typeof record["database"] === "string" &&
+    (record["result"] === "passed" || record["result"] === "failed")
+  );
+}
+
 function recordOf(
   line: string,
   path: string,
   number: number,
 ): DrillEvidenceRecord {
+  let value: unknown;
   try {
-    return JSON.parse(line) as DrillEvidenceRecord;
+    value = JSON.parse(line);
   } catch (error) {
     throw new Error(
       `${path} line ${number} is not a drill record: ${error instanceof Error ? error.message : String(error)}; the file is append-only, so fix that line by hand and nothing was read`,
       { cause: error },
     );
   }
+  if (!isRecord(value)) {
+    throw new Error(
+      `${path} line ${number} is not a drill record: it must name a source (controller or weekly-canary), a time, a database and a result (passed or failed); the file is append-only, so fix that line by hand and nothing was read`,
+    );
+  }
+  return value;
 }
 
 export function drillEvidenceStore(path: string): DrillEvidence {
