@@ -85,6 +85,15 @@ describe("namesSecretPath", () => {
     );
   });
 
+  it("is true when a reader takes the path after a message-style flag", () => {
+    expect(
+      namesSecretPath(["sort", "-m", ".kore/keys/writer.pem", "other"]),
+    ).toBe(true);
+    expect(namesSecretPath(["cat", "--title", ".kore/keys/writer.pem"])).toBe(
+      true,
+    );
+  });
+
   it("is false when a command names the path only in its message", () => {
     expect(
       namesSecretPath(["git", "commit", "-m", "rotate .kore/keys/writer.pem"]),

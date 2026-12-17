@@ -38,9 +38,24 @@ const isRedirect = (token: string): boolean => /^\d*(>>?|<)/.test(token);
 const isTextFlag = (token: string, previous: string): boolean =>
   TEXT_FLAGS.some((flag) => previous === flag || token.startsWith(`${flag}=`));
 
+const MESSAGE_ACTIONS = new Set(["create", "comment", "edit"]);
+
+const isMessageCommand = (name: string, args: readonly string[]): boolean => {
+  const subcommand = args.find((arg) => !arg.startsWith("-"));
+  if (name === "git") {
+    return subcommand === "commit" || subcommand === "tag";
+  }
+  return (
+    name === "gh" &&
+    (args[0] === "pr" || args[0] === "issue") &&
+    MESSAGE_ACTIONS.has(args[1] ?? "")
+  );
+};
+
 export function namesSecretPath(segment: readonly string[]): boolean {
-  const { name } = commandOf(segment);
+  const { name, args } = commandOf(segment);
   const interpreted = INTERPRETERS.has(name);
+  const message = isMessageCommand(name, args);
   return segment.some((token, index) => {
     if (!SECRET_PATH.test(token)) {
       return false;
@@ -54,7 +69,7 @@ export function namesSecretPath(segment: readonly string[]): boolean {
     ) {
       return true;
     }
-    if (isTextFlag(token, previous)) {
+    if (message && isTextFlag(token, previous)) {
       return false;
     }
     return !TEXT_COMMANDS.has(name);

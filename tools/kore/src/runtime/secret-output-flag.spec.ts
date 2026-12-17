@@ -26,6 +26,16 @@ test("the secret-output-check flag is off when the local overlay leaves it out",
   expect(await secretOutputOn("/repo")).toBe(false);
 });
 
-test("the secret-output-check flag is off when the local overlay cannot be read", async () => {
+test("the secret-output-check flag is off when the local overlay is missing", async () => {
   expect(await secretOutputOn("/repo")).toBe(false);
+});
+
+test("reading the secret-output-check flag throws, naming the overlay, when the overlay cannot be read for another reason", async () => {
+  vi.mocked(readFile).mockRejectedValue(errno("EACCES"));
+  await expect(secretOutputOn("/repo")).rejects.toThrow(OVERLAY);
+});
+
+test("reading the secret-output-check flag throws, naming the overlay, when the overlay is not valid JSON", async () => {
+  vi.mocked(readFile).mockResolvedValue("{ not json");
+  await expect(secretOutputOn("/repo")).rejects.toThrow(OVERLAY);
 });
