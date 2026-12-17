@@ -20,7 +20,6 @@ const FAKE_RUNNER_CALLS: Readonly<Record<string, number>> = {
   'tools/harness/src/runtime/git-location-cache.spec.ts toHaveBeenCalledWith("git"': 1,
   'tools/kore/integration/delivery/app-images-proof.spec.ts stub("git"': 1,
   'tools/kore/integration/delivery/app-images-seed.spec.ts stub("git"': 1,
-  'tools/kore/src/platform/config-delivery-composer.spec.ts toHaveBeenCalledWith("git"': 1,
   'tools/kore/src/platform/preflight-host-applied.spec.ts toHaveBeenCalledWith("git"': 1,
 };
 
