@@ -102,6 +102,7 @@
       "platform-shared-gateway": true,
       "service-listener-sets": false,
       "external-gateway-static-listener": false,
+      "acme-one-certificate": false,
       "external-gateway": false,
       "external-gateway-limits": false,
       "external-gateway-suborg-routes": false,

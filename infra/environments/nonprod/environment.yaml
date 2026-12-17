@@ -112,6 +112,7 @@
       "keycloak-public-route": true,
       "external-gateway": true,
       "external-gateway-static-listener": true,
+      "acme-one-certificate": false,
       "postgresql-image-mirror": true,
       "overlay-mirror-values": true,
       "overlay-real-domain": true
