@@ -5,6 +5,7 @@ import {
   absolute,
   featureEnabled,
   orderedComponents,
+  renderSkipsFlagOffFlag,
 } from "../config/index.js";
 import {
   envOption,
@@ -14,7 +15,7 @@ import {
   withAbsoluteChart,
 } from "./helm.js";
 import { redactManifest } from "./render-redaction.js";
-import { platformRender } from "./render.js";
+import { platformRender, withRenderSkipsFlagOff } from "./render.js";
 import { composeSuborgDelivery } from "./suborg-delivery.js";
 import {
   fakeComponent,
@@ -27,6 +28,7 @@ vi.mock("../config/index.js", () => ({
   absolute: vi.fn(),
   featureEnabled: vi.fn(() => true),
   orderedComponents: vi.fn(),
+  renderSkipsFlagOffFlag: "render-skips-flag-off",
 }));
 vi.mock("./helm.js", () => ({
   envOption: vi.fn(),
@@ -213,26 +215,28 @@ test("an offline render skips a manifest component, which only a kubectl dry-run
   expect(run).not.toHaveBeenCalled();
 });
 
-test("a component whose feature flag is off is neither templated, validated nor written", async () => {
+function featureOn(...on: string[]) {
+  return (_environment: unknown, flag: string) => on.includes(flag);
+}
+
+test("with render-skips-flag-off on, a component whose feature flag is off is neither templated, validated nor written", async () => {
   const gated = fakeComponent({ name: "openbao", featureFlag: "openbao" });
   vi.mocked(orderedComponents).mockReturnValue([gated]);
-  vi.mocked(featureEnabled).mockReturnValue(false);
+  vi.mocked(featureEnabled).mockImplementation(
+    featureOn(renderSkipsFlagOffFlag),
+  );
   const { runner, run } = fakeRunner();
 
   await platformRender(repository, runner, "rendered");
 
-  expect(featureEnabled).toHaveBeenCalledWith(
-    repository.environment,
-    "openbao",
-  );
   expect(run).not.toHaveBeenCalled();
   expect(writeFile).not.toHaveBeenCalled();
 });
 
-test("a component whose feature flag is on is rendered as before", async () => {
-  const flagged = fakeComponent({ name: "openbao", featureFlag: "openbao" });
-  vi.mocked(orderedComponents).mockReturnValue([flagged]);
-  vi.mocked(featureEnabled).mockReturnValue(true);
+test("with render-skips-flag-off off, a component whose feature flag is off is still rendered, as on main", async () => {
+  const gated = fakeComponent({ name: "openbao", featureFlag: "openbao" });
+  vi.mocked(orderedComponents).mockReturnValue([gated]);
+  vi.mocked(featureEnabled).mockImplementation(featureOn());
   const { runner, run } = fakeRunner();
 
   await platformRender(repository, runner);
@@ -241,6 +245,32 @@ test("a component whose feature flag is on is rendered as before", async () => {
     "helm",
     "kubectl",
   ]);
+});
+
+test("with render-skips-flag-off on, a component whose feature flag is on is still rendered", async () => {
+  const flagged = fakeComponent({ name: "openbao", featureFlag: "openbao" });
+  vi.mocked(orderedComponents).mockReturnValue([flagged]);
+  vi.mocked(featureEnabled).mockImplementation(
+    featureOn(renderSkipsFlagOffFlag, "openbao"),
+  );
+  const { runner, run } = fakeRunner();
+
+  await platformRender(repository, runner);
+
+  expect(run.mock.calls.map(([command]) => command)).toEqual([
+    "helm",
+    "kubectl",
+  ]);
+});
+
+test("withRenderSkipsFlagOff returns a copy with render-skips-flag-off on and leaves the repository unchanged", () => {
+  const copy = withRenderSkipsFlagOff(repository);
+
+  expect(copy).not.toBe(repository);
+  expect(copy.environment.features?.[renderSkipsFlagOffFlag]).toBe(true);
+  expect(repository.environment.features?.[renderSkipsFlagOffFlag]).toBe(
+    undefined,
+  );
 });
 
 test("an offline render still composes the Kore URL before it renders", async () => {

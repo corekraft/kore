@@ -6,6 +6,7 @@ import { test } from "vitest";
 import {
   loadRepository,
   orderedComponents,
+  renderSkipsFlagOffFlag,
   type Component,
   type Repository,
 } from "../../src/config/index.js";
@@ -18,21 +19,23 @@ const runner: Runner = {
   },
 };
 
-async function renderWithEveryFlagOff(environment: string) {
+async function renderOffline(
+  environment: string,
+  features: (overlay: Record<string, boolean>) => Record<string, boolean>,
+) {
   const base = await loadRepository(environment);
-  const features = Object.fromEntries(
-    Object.keys(base.environment.features ?? {}).map((flag) => [flag, false]),
-  );
   const repository: Repository = {
     ...base,
-    environment: { ...base.environment, features },
+    environment: {
+      ...base.environment,
+      features: features({ ...base.environment.features }),
+    },
   };
   const output = await mkdtemp(join(tmpdir(), "kore-render-flag-off-"));
   try {
     await platformRender(repository, runner, output, { offline: true });
     const files = (await readdir(output)).sort();
-    const components = orderedComponents(base.catalog);
-    return { components, files };
+    return { components: orderedComponents(base.catalog), files };
   } finally {
     await rm(output, { recursive: true, force: true });
   }
@@ -45,37 +48,54 @@ function fileNames(components: readonly Component[]): string[] {
     .sort();
 }
 
-function assertOnlyUnflaggedFiles(
-  components: readonly Component[],
-  files: readonly string[],
-): void {
-  const flagged = components.filter(
-    (component) => component.featureFlag !== undefined,
+function everyFlagOffWithSkipOn(): Record<string, boolean> {
+  return { [renderSkipsFlagOffFlag]: true };
+}
+
+test("the nonprod render with render-skips-flag-off on and every feature off writes no file for a component of a flag-off feature", async () => {
+  const { components, files } = await renderOffline("nonprod", () =>
+    everyFlagOffWithSkipOn(),
   );
-  assert.ok(
-    flagged.length > 0,
-    "the catalog names flagged components, so the check is not vacuous",
-  );
-  const flaggedFiles = fileNames(flagged);
+  const flagged = components.filter((c) => c.featureFlag !== undefined);
+  assert.ok(flagged.length > 0, "the catalog names flagged components");
   assert.deepEqual(
-    files.filter((file) => flaggedFiles.includes(file)),
+    files.filter((file) => fileNames(flagged).includes(file)),
     [],
-    "no component of a flag-off feature is written",
   );
   assert.deepEqual(
     files,
-    fileNames(
-      components.filter((component) => component.featureFlag === undefined),
-    ),
+    fileNames(components.filter((c) => c.featureFlag === undefined)),
   );
-}
-
-test("the nonprod render with every flag off writes no file for a component of a flag-off feature", async () => {
-  const { components, files } = await renderWithEveryFlagOff("nonprod");
-  assertOnlyUnflaggedFiles(components, files);
 });
 
-test("the prod render with every flag off writes no file for a component of a flag-off feature", async () => {
-  const { components, files } = await renderWithEveryFlagOff("prod");
-  assertOnlyUnflaggedFiles(components, files);
+test("the prod render with render-skips-flag-off on and every feature off writes no file for a component of a flag-off feature", async () => {
+  const { components, files } = await renderOffline("prod", () =>
+    everyFlagOffWithSkipOn(),
+  );
+  const flagged = components.filter((c) => c.featureFlag !== undefined);
+  assert.ok(flagged.length > 0, "the catalog names flagged components");
+  assert.deepEqual(
+    files.filter((file) => fileNames(flagged).includes(file)),
+    [],
+  );
+  assert.deepEqual(
+    files,
+    fileNames(components.filter((c) => c.featureFlag === undefined)),
+  );
+});
+
+test("the nonprod render with render-skips-flag-off off, as the overlay declares it, writes every component as main does", async () => {
+  const { components, files } = await renderOffline("nonprod", (overlay) => ({
+    ...overlay,
+    [renderSkipsFlagOffFlag]: false,
+  }));
+  assert.deepEqual(files, fileNames(components));
+});
+
+test("the prod render with render-skips-flag-off off, as the overlay declares it, writes every component as main does", async () => {
+  const { components, files } = await renderOffline("prod", (overlay) => ({
+    ...overlay,
+    [renderSkipsFlagOffFlag]: false,
+  }));
+  assert.deepEqual(files, fileNames(components));
 });

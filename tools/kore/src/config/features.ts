@@ -16,6 +16,8 @@ export function featureHelmArgs(
     .flatMap(([flag, on]) => ["--set", `features.${flag}=${on}`]);
 }
 
+export const renderSkipsFlagOffFlag = "render-skips-flag-off";
+
 export const ingressFlag = "ingress-agentgateway";
 
 export const recordOrganizationHostFlag = "record-organization-host";

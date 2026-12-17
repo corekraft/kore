@@ -10,6 +10,7 @@ export const vpsAppliedFlags = [
   "app-eval-published-range",
   "gateway-rollback-order",
   "ingress-agentgateway",
+  "render-skips-flag-off",
   "agentgateway-data-plane-metrics",
   "agentgateway-data-plane-scrape-bypass",
   "agentgateway-pod-scrape-rules",

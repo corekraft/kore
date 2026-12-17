@@ -54,6 +54,7 @@
     },
   "features":
     {
+      "render-skips-flag-off": false,
       "keychain-secret-read": false,
       "platform-up-version-fence": false,
       "mirror-legacy-signature": false,

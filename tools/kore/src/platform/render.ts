@@ -4,6 +4,7 @@ import {
   absolute,
   featureEnabled,
   orderedComponents,
+  renderSkipsFlagOffFlag,
   type Component,
   type Repository,
 } from "../config/index.js";
@@ -115,6 +116,30 @@ async function validateRendered(
   );
 }
 
+function skippedByRender(
+  environment: Repository["environment"],
+  component: Component,
+): boolean {
+  return (
+    featureEnabled(environment, renderSkipsFlagOffFlag) &&
+    component.featureFlag !== undefined &&
+    !featureEnabled(environment, component.featureFlag)
+  );
+}
+
+export function withRenderSkipsFlagOff(repository: Repository): Repository {
+  return {
+    ...repository,
+    environment: {
+      ...repository.environment,
+      features: {
+        ...repository.environment.features,
+        [renderSkipsFlagOffFlag]: true,
+      },
+    },
+  };
+}
+
 export async function platformRender(
   repository: Repository,
   runner: Runner,
@@ -130,10 +155,7 @@ export async function platformRender(
   }
   const composed = await composeSuborgDelivery(repository, runner);
   for (const component of orderedComponents(composed.catalog)) {
-    if (
-      component.featureFlag !== undefined &&
-      !featureEnabled(composed.environment, component.featureFlag)
-    ) {
+    if (skippedByRender(composed.environment, component)) {
       continue;
     }
     if (component.kind === "manifest") {
