@@ -1,6 +1,8 @@
 import {
   backupJobPolicy,
+  isR2Endpoint,
   pruneBackups,
+  r2BackupLock,
   s3ObjectAdmin,
 } from "../cluster/index.js";
 import { terminalConfirm } from "../resolver/index.js";
@@ -20,10 +22,14 @@ export async function backupCommand(context: CommandContext): Promise<number> {
     );
   }
   if (context.action === "policy") {
-    print(
-      backupJobPolicy(declared.target.bucket, repository.environment.name),
-      json,
-    );
+    const { bucket } = declared.target;
+    const policy = isR2Endpoint(declared.target.endpoint)
+      ? { type: "r2-lock", ...r2BackupLock(bucket) }
+      : {
+          type: "s3",
+          ...backupJobPolicy(bucket, repository.environment.name),
+        };
+    print(policy, json);
     return 0;
   }
   return await mutateAction(context, {
