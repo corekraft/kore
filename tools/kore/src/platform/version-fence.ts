@@ -60,7 +60,10 @@ async function readRecordedCommit(
   try {
     ({ stdout } = await runner.run("kubectl", args, { capture: true }));
   } catch (error) {
-    if (isNotFound(error)) {
+    if (
+      error instanceof CommandError &&
+      /NotFound|not found/i.test(error.result.stderr)
+    ) {
       return undefined;
     }
     throw new Error(
@@ -68,13 +71,6 @@ async function readRecordedCommit(
     );
   }
   return recordCommit(repository, stdout);
-}
-
-function isNotFound(error: unknown): boolean {
-  return (
-    error instanceof CommandError &&
-    /NotFound|not found/i.test(error.result.stderr)
-  );
 }
 
 function recordCommit(repository: Repository, stdout: string): string {

@@ -22,18 +22,11 @@ function recordJSON(commit: string): string {
   });
 }
 
-function failure(
-  command: string,
-  args: readonly string[],
-  stderr: string,
-  code = 1,
-) {
-  return new CommandError(command, args, { stdout: "", stderr, code });
+function failure(cmd: string, args: readonly string[], stderr: string) {
+  return new CommandError(cmd, args, { stdout: "", stderr, code: 1 });
 }
 
-function ok(stdout = ""): RunResult {
-  return { stdout, stderr: "", code: 0 };
-}
+const ok = (stdout = ""): RunResult => ({ stdout, stderr: "", code: 0 });
 
 function readRecord(scenario: Scenario, args: readonly string[]): RunResult {
   if (scenario.record === "silent") {
@@ -63,7 +56,7 @@ function listReleases(scenario: Scenario, args: readonly string[]): RunResult {
 function gitCommand(scenario: Scenario, args: readonly string[]): RunResult {
   if (args[0] === "fetch") {
     if (scenario.fetch === "fail") {
-      throw failure("git", args, "fatal: unable to access origin", 128);
+      throw failure("git", args, "fatal: unable to access origin");
     }
     return ok();
   }
@@ -73,12 +66,12 @@ function gitCommand(scenario: Scenario, args: readonly string[]): RunResult {
   if (args[0] === "cat-file") {
     const commit = (args[2] ?? "").replace(/\^\{commit\}$/, "");
     if (!(scenario.known ?? [RECORDED, HEAD]).includes(commit)) {
-      throw failure("git", args, "fatal: Not a valid object name", 128);
+      throw failure("git", args, "fatal: Not a valid object name");
     }
     return ok();
   }
   if (scenario.ancestor === false) {
-    throw failure("git", args, "", 1);
+    throw failure("git", args, "");
   }
   return ok();
 }
