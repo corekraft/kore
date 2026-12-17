@@ -36,7 +36,7 @@ test("with applied-revision-header off, the offline render of nonprod holds no a
   assert.doesNotMatch(rendered, new RegExp(headerName));
 });
 
-test.skip("Capability request: the external gateway serves the applied revision as one response header, behind applied-revision-header (https://github.com/corekraft/kore/issues/6249): with applied-revision-header on and appliedRevision set, the external gateway answers a GET on /kore-applied-revision with one x-kore-applied-revision header", async () => {
+test("Capability request: the external gateway serves the applied revision as one response header, behind applied-revision-header (https://github.com/corekraft/kore/issues/6249): with applied-revision-header on and appliedRevision set, the external gateway answers a GET on /kore-applied-revision with one x-kore-applied-revision header", async () => {
   const base = await loadRepository("nonprod");
   const repository: Repository = {
     ...base,
