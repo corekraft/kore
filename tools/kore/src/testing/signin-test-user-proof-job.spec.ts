@@ -177,3 +177,9 @@ describe("the sign-in test user proof Job: what it prints and runs with", () => 
     expect(script).not.toMatch(/realmIdRef/);
   });
 });
+
+describe("the proof Job writes no end-time annotation", () => {
+  it("makes the User without the kore-test-ends-at annotation, since the API server sets creationTimestamp", () => {
+    expect(read("templates/user-config.yaml")).not.toMatch(/kore-test-ends-at/);
+  });
+});
