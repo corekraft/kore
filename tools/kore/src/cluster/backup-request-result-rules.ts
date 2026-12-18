@@ -41,6 +41,13 @@ function parseOrUndefined<T>(text: string): T | undefined {
   }
 }
 
+function timeOf(value: object): string | undefined {
+  if ("time" in value && typeof value.time === "string") {
+    return value.time;
+  }
+  return undefined;
+}
+
 function failed(message: string): Verdict {
   return { phase: "Failed", message };
 }
@@ -57,16 +64,15 @@ function claimedCluster(
       problem: `the backup job ${name} names no --databases argument, so the result is unknown: re-apply the platform config that ships it`,
     };
   }
-  const entries = parseOrUndefined<{ namespace?: string; cluster?: string }[]>(
-    args[index + 1] ?? "[]",
-  );
-  if (entries === undefined) {
+  const parsed = parseOrUndefined<unknown>(args[index + 1] ?? "[]");
+  if (!Array.isArray(parsed)) {
     return {
-      problem: `the --databases argument of backup job ${name} is not JSON, so the result is unknown: re-apply the platform config that ships it`,
+      problem: `the --databases argument of backup job ${name} is not a JSON list, so the result is unknown: re-apply the platform config that ships it`,
     };
   }
+  const entries: { namespace?: string; cluster?: string }[] = parsed;
   const cluster = entries.find(
-    (entry) => entry.namespace === namespace,
+    (entry) => entry?.namespace === namespace,
   )?.cluster;
   if (cluster === undefined) {
     return {
@@ -90,26 +96,32 @@ async function completedVerdict(
       `the backup job ${name} is complete but has no completion time, so the result is unknown: start the request again`,
     );
   }
-  const text = (await freshness())?.[cluster];
-  const record =
-    text === undefined ? {} : parseOrUndefined<{ time?: string }>(text);
-  if (record === undefined) {
+  const completedAt = Date.parse(completion);
+  if (Number.isNaN(completedAt)) {
     return failed(
-      `the freshness record for ${cluster} is not JSON, so the result is unknown: delete that record so the next backup writes it again`,
+      `the backup job ${name} has a completion time that is not a date, so the result is unknown: read the Job's status, then start the request again`,
     );
   }
+  const text = (await freshness())?.[cluster];
+  const parsed: unknown = text === undefined ? {} : parseOrUndefined(text);
+  if (typeof parsed !== "object" || parsed === null) {
+    return failed(
+      `the freshness record for ${cluster} is not a JSON object, so the result is unknown: delete that record so the next backup writes it again`,
+    );
+  }
+  const time = timeOf(parsed);
   if (
-    record.time !== undefined &&
-    Date.parse(record.time) > Date.parse(job.metadata.creationTimestamp ?? "")
+    time !== undefined &&
+    Date.parse(time) > Date.parse(job.metadata.creationTimestamp ?? "")
   ) {
     return {
       phase: "Succeeded",
       message: `the backup job ${name} completed and wrote a new freshness record for ${cluster}`,
     };
   }
-  if (now.getTime() - Date.parse(completion) >= manifestWaitMilliseconds) {
+  if (now.getTime() - completedAt >= manifestWaitMilliseconds) {
     return failed(
-      `the backup job ${name} completed, but no manifest was recorded for ${cluster} within 1800 seconds`,
+      `the backup job ${name} completed, but no manifest was recorded for ${cluster} within 1800 seconds: read the backup job's logs, then start the request again`,
     );
   }
   return undefined;
@@ -136,7 +148,7 @@ export async function verdictOf(
   const broken = conditionTrue(job, "Failed");
   if (broken !== undefined) {
     return failed(
-      `the backup job ${name} failed with the reason ${broken.reason ?? "no reason given"}`,
+      `the backup job ${name} failed with the reason ${broken.reason ?? "no reason given"}: read the Job's logs, then start the request again`,
     );
   }
   if (conditionTrue(job, "Complete") === undefined) {
