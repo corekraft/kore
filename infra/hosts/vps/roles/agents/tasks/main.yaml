@@ -471,6 +471,28 @@
     append: false
     password: "!"
 
+- name: Keep the PostgreSQL package from creating a default cluster
+  tags: [kore-drill-identity]
+  when: agents_weekly_drill_enabled
+  block:
+    - name: Make the directory for the PostgreSQL cluster settings
+      ansible.builtin.file:
+        path: /etc/postgresql-common
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Turn off the default cluster in the PostgreSQL cluster settings
+      ansible.builtin.lineinfile:
+        path: /etc/postgresql-common/createcluster.conf
+        regexp: "^create_main_cluster"
+        line: create_main_cluster = false
+        owner: root
+        group: root
+        mode: "0644"
+        create: true
+
 - name: Install the PostgreSQL server for the weekly drill's throwaway database
   tags: [kore-drill-identity]
   when: agents_weekly_drill_enabled
@@ -479,16 +501,25 @@
     state: present
     update_cache: true
 
-- name: Drop the default PostgreSQL cluster the package starts, so no server runs without an owner
+- name: Copy the pinned node install into a root-owned directory the drill account runs
   tags: [kore-drill-identity]
   ansible.builtin.command:
     argv:
-      - pg_dropcluster
-      - --stop
-      - "{{ agents_postgres_version }}"
-      - main
+      - cp
+      - -R
+      - --preserve=mode
+      - "/home/{{ agents_user }}/.local/share/mise/installs/node/{{ agents_tools.node }}"
+      - /usr/local/libexec/kore-drill/node
   args:
-    removes: "/etc/postgresql/{{ agents_postgres_version }}/main"
+    creates: /usr/local/libexec/kore-drill/node/bin/node
+  when: agents_weekly_drill_enabled
+
+- name: Refuse to continue without node in the root-owned directory
+  tags: [kore-drill-identity]
+  ansible.builtin.stat:
+    path: /usr/local/libexec/kore-drill/node/bin/node
+  register: agents_drill_node
+  failed_when: not agents_drill_node.stat.exists
   when: agents_weekly_drill_enabled
 
 - name: Look up the pinned age install

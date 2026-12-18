@@ -11,7 +11,7 @@ WorkingDirectory=/home/{{ agents_user }}/development/corekraft/kore
 RuntimeDirectory=kore-weekly-drill
 LoadCredential=kore-drill-s3-env:{{ agents_drill_s3_read_file }}
 Environment=HOME={{ agents_drill_home }}
-Environment=PATH=/usr/local/libexec/kore-drill/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PATH=/usr/local/libexec/kore-drill/node/bin:/usr/local/libexec/kore-drill/bin:/usr/local/bin:/usr/bin:/bin
 Environment=KORE_DRILL_IDENTITY_PATH={{ agents_drill_identity_path }}
 Environment=KORE_DRILL_S3_ENV_PATH=%d/kore-drill-s3-env
 Environment=KORE_DRILL_PG_BIN=/usr/lib/postgresql/{{ agents_postgres_version }}/bin

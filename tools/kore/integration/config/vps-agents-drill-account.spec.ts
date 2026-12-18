@@ -97,8 +97,13 @@ test("the unit's PATH puts the root-owned age tools first and does not start und
   const path = unit.match(/^Environment=PATH=(.*)$/m)?.[1] ?? "";
 
   assert.ok(
-    path.startsWith("/usr/local/libexec/kore-drill/bin:"),
-    "the drill account finds age-keygen before anything else",
+    path.startsWith("/usr/local/libexec/kore-drill/node/bin:"),
+    "the drill account finds node and npm before anything else",
+  );
+  assert.match(
+    path,
+    /:\/usr\/local\/libexec\/kore-drill\/bin:/,
+    "the drill account finds age-keygen among its root-owned tools",
   );
   assert.doesNotMatch(
     path,
@@ -166,14 +171,46 @@ test("every drill account task and the postgres install are gated on the flag", 
   }
 });
 
-test("the default PostgreSQL cluster the package starts is dropped, and the age copy runs under the identity tag", async () => {
+test("the package never creates a default cluster, so the role drops no cluster that holds data", async () => {
   const tasks = await readRoot(`${role}/tasks/main.yaml`);
-  const drop = taskBlocks(tasks, /default PostgreSQL cluster/i)[0];
+  const settings = taskBlocks(tasks, /default cluster/i)[0];
+  const install = tasks.indexOf("- name: Install the PostgreSQL server");
+
+  assert.ok(settings, "the role turns off the default cluster");
+  assert.match(settings, /path: \/etc\/postgresql-common\/createcluster\.conf/);
+  assert.match(settings, /line: create_main_cluster = false/);
+  assert.match(settings, /^ {2}when: agents_weekly_drill_enabled$/m);
+  const settingsAt = tasks.indexOf(
+    "- name: Keep the PostgreSQL package from creating a default cluster",
+  );
+  assert.ok(
+    settingsAt >= 0 && settingsAt < install,
+    "the setting is written before the package installs",
+  );
+  assert.doesNotMatch(tasks, /pg_dropcluster/);
+});
+
+test("the node install is copied root-owned into the drill directory and checked to exist", async () => {
+  const tasks = await readRoot(`${role}/tasks/main.yaml`);
+  const copy = taskBlocks(tasks, /pinned node install/i)[0];
+  const check = taskBlocks(tasks, /without node/i)[0];
+
+  assert.ok(copy, "the role copies the pinned node install");
+  assert.match(copy, /--preserve=mode/);
+  assert.match(copy, /\/usr\/local\/libexec\/kore-drill\/node/);
+  assert.match(
+    copy,
+    /creates: \/usr\/local\/libexec\/kore-drill\/node\/bin\/node/,
+  );
+  assert.match(copy, /^ {2}when: agents_weekly_drill_enabled$/m);
+  assert.ok(check, "the role refuses to continue without node");
+  assert.match(check, /failed_when: not agents_drill_node\.stat\.exists/);
+});
+
+test("the age copy runs under the identity tag", async () => {
+  const tasks = await readRoot(`${role}/tasks/main.yaml`);
   const copy = taskBlocks(tasks, /Copy the age tools/i)[0];
 
-  assert.ok(drop, "the role drops the default cluster");
-  assert.match(drop, /pg_dropcluster/);
-  assert.match(drop, /^ {2}when: agents_weekly_drill_enabled$/m);
   assert.ok(copy, "the role copies the age tools");
   assert.match(copy, /^ {2}tags: \[kore-drill-identity\]$/m);
 });
