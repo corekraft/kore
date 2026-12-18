@@ -11,6 +11,7 @@ import dev.kore.flagger.support.TestClock
 import dev.kore.flagger.support.TestDatabase
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -136,6 +137,23 @@ class HoldAllTest {
 
         assertEquals(200, result.status)
         assertEquals(0, ceilingOf("screen"))
+    }
+
+    @Test
+    fun `a negative stage ceiling refuses the call and leaves the hold and its ceilings as they were`() {
+        val change = "2100-01-01T00:00:00Z"
+        val since = "2100-01-02T00:00:00Z"
+        declareFlag("screen")
+        recordAdvance("screen", toStage = -1, at = change)
+
+        val refusal = assertThrows(IllegalStateException::class.java) {
+            holdAll.accept(HoldAllCall(standing = true, since = OffsetDateTime.parse(since), reason = URL))
+        }
+
+        assertTrue(refusal.message!!.contains("-1"), refusal.message)
+        assertEquals(0, ceilingsAt(since))
+        assertEquals(false, holdStanding())
+        assertEquals(Instant.parse(SINCE), holdSince().toInstant())
     }
 
     @Test
