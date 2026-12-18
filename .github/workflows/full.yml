@@ -198,6 +198,15 @@ jobs:
           install: true
           install_args: gradle java@temurin-25.0.2+10.0.LTS
           cache: true
+      - name: Cache the Gradle dependencies of the flag service
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/jars-*
+          key: ${{ runner.os }}-gradle-${{ hashFiles('apps/flagger/build.gradle.kts', 'apps/flagger/settings.gradle.kts', '.mise.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
       - name: Flag service tests (Testcontainers starts PostgreSQL on this runner's Docker)
         run: mise run test-flagger
       - name: Count the flag service tests from the Gradle results
