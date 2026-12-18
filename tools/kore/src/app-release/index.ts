@@ -6,6 +6,7 @@ export { checkFlagStateChange } from "./flag-state-change.js";
 export type {
   FlagStateChange,
   FlagStateDecision,
+  FlagStatePorts,
 } from "./flag-state-change.js";
 export { checkFlagsDefaultOff } from "./bump-checklist-flags-default-off.js";
 export { checkRegistryHoldsDigest } from "./bump-checklist-registry-holds-digest.js";

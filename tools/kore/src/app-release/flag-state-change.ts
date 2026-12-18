@@ -1,6 +1,5 @@
 import { featureEnabled, type Environment } from "../config/index.js";
 
-const stateChangeQueueFlag = "app-delivery-queue";
 const topKey = "flags";
 
 export interface FlagStateChange {
@@ -12,6 +11,32 @@ export interface FlagStateChange {
 export type FlagStateDecision =
   { action: "allowed"; reason: string } | { action: "refused"; reason: string };
 
+export interface ReleaseFile {
+  spec: { components: Record<string, { digest: string }> };
+}
+
+export interface VerifiedFlagsManifest {
+  service: string;
+  flags: { name: string }[];
+}
+
+export interface ReleaseFilePort {
+  read: (service: string) => Promise<ReleaseFile | undefined>;
+}
+
+export interface VerifiedManifestPort {
+  read: (digest: string) => Promise<VerifiedFlagsManifest>;
+}
+
+type Parsed = { state?: object; failures: string[] };
+
+export interface FlagStatePorts {
+  releaseFile: ReleaseFilePort;
+  verifiedManifest: VerifiedManifestPort;
+  parseFlagState: (text: string, manifest: VerifiedFlagsManifest) => Parsed;
+}
+
+type Verified = { component: string; manifest: VerifiedFlagsManifest };
 type Flags = Record<string, boolean>;
 type StateReading = { flags: Flags } | { failures: string[] };
 
@@ -23,10 +48,13 @@ function refuse(reason: string): FlagStateDecision {
   return { action: "refused", reason };
 }
 
-export function checkFlagStateChange(
+const stateChangeQueueFlag = "app-delivery-queue";
+
+export async function checkFlagStateChange(
   environment: Pick<Environment, "features">,
   change: FlagStateChange,
-): FlagStateDecision {
+  ports: FlagStatePorts,
+): Promise<FlagStateDecision> {
   if (!featureEnabled(environment, stateChangeQueueFlag)) {
     return refuse(
       `the flag state change of ${change.service} was refused, because the flag ${stateChangeQueueFlag} is off. To fix: ${stateChangeQueueFlag} must be on in this environment, which only harness flag activate sets after a recorded live-run outcome.`,
@@ -50,9 +78,89 @@ export function checkFlagStateChange(
       reason: `no flag of ${change.service} turns on, so no flags manifest is read.`,
     };
   }
-  return refuse(
-    `${turnedOn.join(", ")} would turn on for ${change.service}, and the manifest check that admits a turn-on comes in the next change, so every turn-on is refused until it lands. To fix: wait for that change to merge, then change the flag state again. Turn-offs and removals pass now.`,
-  );
+  return admitTurnOn(change, turnedOn, ports);
+}
+
+async function admitTurnOn(
+  change: FlagStateChange,
+  turnedOn: string[],
+  ports: FlagStatePorts,
+): Promise<FlagStateDecision> {
+  const { service } = change;
+  const names = turnedOn.join(", ");
+
+  let release: ReleaseFile | undefined;
+  try {
+    release = await ports.releaseFile.read(service);
+  } catch (error) {
+    return refuse(
+      `the release file of ${service} could not be read (${describe(error)}), so ${names} cannot be checked against its manifest. To fix: make the release file of ${service} readable, then change the flag state again.`,
+    );
+  }
+  const verified: Verified[] = [];
+  for (const [component, { digest }] of Object.entries(
+    release?.spec.components ?? {},
+  )) {
+    try {
+      verified.push({
+        component,
+        manifest: await ports.verifiedManifest.read(digest),
+      });
+    } catch (error) {
+      return refuse(
+        `the flags manifest attestation of component ${component} (digest ${digest}) does not verify or cannot be read (${describe(error)}), so ${names} cannot be checked. To fix: attest the ${component} digest with its flags manifest through the platform's app images workflow, then change the flag state again.`,
+      );
+    }
+  }
+
+  const [reference] = verified;
+  if (reference === undefined) {
+    return refuse(
+      `the release file of ${service} is absent or names no component, so ${names} cannot be checked against its manifest. To fix: publish ${service} through the app release pipeline with its components, then change the flag state again.`,
+    );
+  }
+  const mismatch = manifestMismatch(verified, reference, service, names);
+  if (mismatch !== undefined) {
+    return mismatch;
+  }
+
+  const parsed = ports.parseFlagState(change.newState, reference.manifest);
+  if (parsed.failures.length > 0 || parsed.state === undefined) {
+    return refuse(
+      `the flag state of ${service} does not parse against its verified manifest: ${parsed.failures.join("; ") || "the parser returned no state"}. To fix: correct each failure named above, such as by declaring the flag in the ${service} manifest, then change the flag state again.`,
+    );
+  }
+  return {
+    action: "allowed",
+    reason: `${names} turns on for ${service}: every component's verified flags manifest names ${service} and declares the same flags, and the state parses against it.`,
+  };
+}
+
+function manifestMismatch(
+  verified: Verified[],
+  reference: Verified,
+  service: string,
+  names: string,
+): FlagStateDecision | undefined {
+  const expected = flagNames(reference.manifest);
+  for (const entry of verified) {
+    const declared = flagNames(entry.manifest);
+    if (entry.manifest.service !== service) {
+      return refuse(
+        `the flags manifest of component ${entry.component} names the service ${entry.manifest.service}, not ${service}, so ${names} cannot be checked. To fix: attest a flags manifest of ${service} for the ${entry.component} digest, then change the flag state again.`,
+      );
+    }
+    if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+      return refuse(
+        `component ${entry.component} declares ${declared.join(", ") || "no flag"}, but component ${reference.component} declares ${expected.join(", ") || "no flag"}, so ${names} cannot be checked against one list. To fix: make the flags manifest of every component of ${service} declare the same flags, then change the flag state again.`,
+      );
+    }
+  }
+  return undefined;
+}
+
+function flagNames(manifest: VerifiedFlagsManifest): string[] {
+  return manifest.flags.map((flag) => flag.name).sort();
 }
 
 function readState(text: string, service: string): StateReading {
