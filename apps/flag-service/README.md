@@ -151,8 +151,12 @@ Each limit has a ticket.
 - A flag has stages 0 to 3. `advance` moves a flag one stage up and refuses a skipped stage
   with `STAGE_NOT_NEXT`. Stage 4 is not built, so `advance` from stage 3 gives `AUDIENCE_INCOMPLETE`.
   [#5994](https://github.com/corekraft/kore/issues/5994) tracks the other calls.
-- Only the kind `staged` exists. `KIND_NOT_BUILT` refuses `boolean`.
-  [#5994](https://github.com/corekraft/kore/issues/5994) tracks it.
+- A boolean flag has stages 0 and 1 only. Stage 0 is off, and stage 1 is on for all users.
+  `advance` moves it from stage 0 to stage 1, and a `return` with `to_stage` 0 turns it off.
+  A boolean flag takes no audience, so `KIND_NOT_BUILT` refuses a user, a group or a percentage on it.
+  `declare` still refuses `boolean`. A later slice of
+  [Let the flag service read on for all users at stage 4 of a staged flag](https://github.com/corekraft/kore/issues/6101)
+  opens it.
 - The call `PUT /api/v1/hold-all` stores the hold row and writes the ceilings. The loop
   `flag app hold-sync` that sends it is not built, so no row exists until a test or a
   local machine writes one. `advance`, a new audience member and `declare` refuse with
@@ -187,7 +191,8 @@ The skeleton adds these codes. The ADR has no name for them:
 - `FLAG_NOT_FOUND` and `FLAG_EXISTS` describe the flag.
 - `SOURCE_IS_FILE` refuses a change to a copy that does not serve.
 - `AUDIENCE_END_INVALID` refuses an end time that is past or more than 30 days away.
-- `KIND_NOT_BUILT` refuses `boolean`.
+- `KIND_NOT_BUILT` refuses `boolean` at `declare`, and refuses a user, a group or a percentage
+  audience on a boolean flag.
 - `HOLD_NOT_FOUND` refuses an unknown or released hold id. The ADR has no name for it.
 
 `NO_CONFIRMED_RECORD` means that no confirmed stage record exists for the current stage and
