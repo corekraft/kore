@@ -21,6 +21,14 @@ Refined 2026-12-18 ([Add the import call for a flag at stage 1 or below to the f
 
 Refined 2026-12-18 ([Refuse import under a hold in the flag service](https://github.com/corekraft/kore/issues/6138), [decision](https://github.com/corekraft/kore/issues/6138#issuecomment-7830885660)): `import` takes a `stage` of 0 or 1 only and refuses any other `stage` with `FIELD_INVALID`. The refusal `NO_CONFIRMED_RECORD` does not apply to `import`. This replaces the sentence in the section Migration: "It refuses an imported stage above 1 without a confirmed stage record, with `NO_CONFIRMED_RECORD`."
 
+Refined 2026-12-18 ([Add the retry call to the flag service](https://github.com/corekraft/kore/issues/6089#issuecomment-7833349789)): the refusal codes gain `RETRY_NOT_REFUTED`, which the service answers with status 422 for a retry whose stage has no refuted stage record. `detail.problem` is `no_record`, `verdict_not_refuted` or `already_retried`.
+
+Refined 2026-12-18 ([Store the `digest` and the `percentage` in `hold_ceilings`](https://github.com/corekraft/kore/issues/6572)): The table `hold_ceilings` also holds the fields `digest` and `percentage`. The service reads the stage from `changes` and the `digest` and the `percentage` from `flags` when it accepts the standing row, up to 5 minutes after the start time, as the stage has the same window. A flag with a change in `changes` newer than the start time gets no `digest` and no `percentage`, so restore counts it as no ceiling. The decision is [Add the restore call to the flag service](https://github.com/corekraft/kore/issues/6090#issuecomment-7834047640).
+
+Refined 2026-12-18 ([Add the restore call to the flag service](https://github.com/corekraft/kore/issues/6090)): The restore call takes the field `to_stage`. A `to_stage` that is not above the current stage gives `FIELD_INVALID`. Until [Restore refusals under hold, with a missing or refuted stage record](https://github.com/corekraft/kore/issues/6197) merges, a stale hold mirror row gives `RESTORE_NO_HOLD` with `problem` `mirror_silent`.
+
+Refined 2026-12-18 ([The flag service is named flagger, and its rules live in Kotlin](0304-the-flag-service-is-named-flagger-and-its-rules-live-in-kotlin.md)): the name of the product is now flagger.
+
 ## Context
 
 Owner-main read the owner's words as a rejection of the first design of this pull request. That design kept flag state in a file in git and mounted it into the pod. The owner's words are the source of this ADR:
