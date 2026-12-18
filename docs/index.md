@@ -723,6 +723,8 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0342-prove-app-delivery-revert-on-kore-nonprod.md`](ideas/0342-prove-app-delivery-revert-on-kore-nonprod.md) — The nonprod step of app-delivery-revert: with the flag on in nonprod, the revertWatch part of kore delivery-pass gives a decision for an unhealthy bump; with the flag off it says skipped
 - [`docs/ideas/0343-prove-app-delivery-bump-checklist-on-kore-nonprod.md`](ideas/0343-prove-app-delivery-bump-checklist-on-kore-nonprod.md) — The nonprod step of app-delivery-bump-checklist: with the flag on in nonprod, the bumpChecklist part of kore delivery-pass runs the nine checklist items from the input facts; with the flag off it says skipped with the reason flag off
 - [`docs/ideas/0344-set-up-the-drill-account-on-kore-agents-behind-drill-setup.md`](ideas/0344-set-up-the-drill-account-on-kore-agents-behind-drill-setup.md) — With drill-setup on in the local overlay, the vps agents role creates the account kore-drill, its root-owned tools, the PostgreSQL 17 packages with no cluster and the identity helper on kore-agents, and nothing else
+- [`docs/ideas/0345-the-platform-hostname-ownership-constraint-flags-a-reserved.md`](ideas/0345-the-platform-hostname-ownership-constraint-flags-a-reserved.md) — The platform hostname ownership constraint audits a reserved label in local
+- [`docs/ideas/0346-a-platform-app-answers-through-the-https-platform-listener-i.md`](ideas/0346-a-platform-app-answers-through-the-https-platform-listener-i.md) — A platform app with equal domains answers through the https-platform listener in local
 
 ## Operations and Guides
 

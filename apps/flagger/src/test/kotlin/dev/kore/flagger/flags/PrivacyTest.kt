@@ -10,6 +10,7 @@ import java.util.UUID
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
+@org.springframework.test.context.TestPropertySource(properties = ["flag-service.environment=local"])
 class PrivacyTest : ApiTest() {
     private val scannedTables = listOf("flags", "audiences", "changes")
     private val flag = "privacy-" + UUID.randomUUID().toString().take(8)
