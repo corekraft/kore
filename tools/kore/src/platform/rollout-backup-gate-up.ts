@@ -1,5 +1,6 @@
 import { backedUpDatabases, restorable } from "../cluster/index.js";
 import {
+  databaseBackupsFlag,
   featureEnabled,
   platformRecoveryHoldFlag,
   type Repository,
@@ -51,7 +52,7 @@ export async function platformUpGated(
   await platformPreflight(repository, runner, locks, {
     onHost: onHost === true,
   });
-  if (!featureEnabled(repository.environment, "database-backups")) {
+  if (!featureEnabled(repository.environment, databaseBackupsFlag)) {
     await run();
     return;
   }

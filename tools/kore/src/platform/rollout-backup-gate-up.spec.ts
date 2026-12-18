@@ -16,6 +16,7 @@ vi.mock("../cluster/index.js", () => ({
   restorable: vi.fn(),
 }));
 vi.mock("../config/index.js", () => ({
+  databaseBackupsFlag: "database-backups",
   featureEnabled: vi.fn(),
   platformRecoveryHoldFlag: "platform-recovery-hold",
 }));
