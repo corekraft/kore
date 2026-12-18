@@ -91,6 +91,11 @@ function messagesOf(
       problem: `test-budget: ${file} > ${test.name} took ${over}, and its rerun took ${Math.round(rerun.ms)} ms; ${ADVICE}`,
     };
   }
+  if (rerun === undefined) {
+    return {
+      problem: `test-budget: ${file} > ${test.name} took ${over}; not rerun, because only the five slowest slow tests are rerun; ${ADVICE} (ADR 0098)`,
+    };
+  }
   return {
     problem: `test-budget: ${file} > ${test.name} took ${over}; ${ADVICE} (ADR 0098)`,
   };

@@ -158,7 +158,7 @@ describe("harness hook test-budget: rerun limits", () => {
     expect(calls.filter(([command]) => command === "npx")).toHaveLength(5);
     expect(code).toBe(1);
     expect(err).toBe(
-      `test-budget: ${SPEC} > t1 took 101 ms, 1 ms over the 100 ms test budget; mock what it imports and drop real timers and processes, so it tests one unit alone (ADR 0098)\n`,
+      `test-budget: ${SPEC} > t1 took 101 ms, 1 ms over the 100 ms test budget; not rerun, because only the five slowest slow tests are rerun; mock what it imports and drop real timers and processes, so it tests one unit alone (ADR 0098)\n`,
     );
   });
 });
