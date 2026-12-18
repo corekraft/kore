@@ -1,4 +1,3 @@
-import { join } from "node:path";
 import { backedUpDatabases, restorable } from "../cluster/index.js";
 import {
   featureEnabled,
@@ -6,6 +5,7 @@ import {
   type Repository,
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
+import { tagGit, type TagGit } from "./git-tags.js";
 import { platformPreflight, type PreflightLocks } from "./preflight.js";
 import { refuseRecover } from "./recovery-hold-refusal.js";
 import {
@@ -13,6 +13,11 @@ import {
   readReleaseFiles,
   type OnDemandBackup,
 } from "./rollout-backup-gate.js";
+import {
+  previousReleaseFiles,
+  recordRolledOutHead,
+  releasePaths,
+} from "./rollout-release-tag.js";
 
 export interface PlatformUpGatedInput {
   repository: Repository;
@@ -20,26 +25,8 @@ export interface PlatformUpGatedInput {
   locks: PreflightLocks;
   onHost?: boolean;
   recover?: boolean;
+  tags?: TagGit;
   up: (options?: { onHost: boolean }) => Promise<void>;
-}
-
-function releasePaths(repository: Repository, chartLock: string | undefined) {
-  return {
-    platformChartsLock: chartLock,
-    catalogVersions: join(repository.root, "infra/catalog/versions.yaml"),
-    openbaoValues: join(
-      repository.root,
-      "infra/environments/common/values/openbao.yaml",
-    ),
-    openbaoMirrorValues: join(
-      repository.root,
-      "infra/environments/vps/values/mirror/openbao.yaml",
-    ),
-    k3sDefaults: join(
-      repository.root,
-      "infra/hosts/vps/roles/k3s/defaults/main.yaml",
-    ),
-  };
 }
 
 async function takeOnDemandBackup(subject: string): Promise<OnDemandBackup> {
@@ -53,6 +40,7 @@ export async function platformUpGated(
   input: PlatformUpGatedInput,
 ): Promise<void> {
   const { repository, runner, locks, onHost, recover, up } = input;
+  const tags = input.tags ?? tagGit(repository, runner);
   const run = () => up({ onHost: onHost === true });
   if (
     recover === true &&
@@ -63,19 +51,22 @@ export async function platformUpGated(
   await platformPreflight(repository, runner, locks, {
     onHost: onHost === true,
   });
-  if (!featureEnabled(repository.environment, "database-backups")) {
+  if (featureEnabled(repository.environment, "database-backups")) {
+    await guardRollout(
+      {
+        environment: repository.environment,
+        before: await previousReleaseFiles(repository, tags),
+        after: await readReleaseFiles(
+          releasePaths(repository, locks.chartLock),
+        ),
+        databases: await backedUpDatabases(repository, runner),
+        restorable,
+        takeOnDemandBackup,
+      },
+      run,
+    );
+  } else {
     await run();
-    return;
   }
-  await guardRollout(
-    {
-      environment: repository.environment,
-      before: undefined,
-      after: await readReleaseFiles(releasePaths(repository, locks.chartLock)),
-      databases: await backedUpDatabases(repository, runner),
-      restorable,
-      takeOnDemandBackup,
-    },
-    run,
-  );
+  await recordRolledOutHead(repository, tags);
 }
