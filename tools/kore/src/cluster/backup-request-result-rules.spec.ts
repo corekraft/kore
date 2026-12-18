@@ -19,7 +19,7 @@ const now = new Date("2026-12-18T10:20:00Z");
 const noRecord = async () => undefined;
 
 function jobWith(
-  status: ResultJob["status"],
+  status: NonNullable<ResultJob["status"]>,
   holder = name,
   args = ["kore-backup", "--databases", databases],
 ): ResultJob {
