@@ -90,7 +90,11 @@ export async function createRequest(options: ClientOptions): Promise<void> {
   try {
     expectOk(response, `creating the request ${options.name}`);
   } catch (error) {
-    throw new Error(createFailed(options, errorText(error)));
+    throw new Error(
+      response.status >= 500
+        ? createFailed(options, errorText(error))
+        : errorText(error),
+    );
   }
 }
 
@@ -123,8 +127,10 @@ export async function readRequest(options: ClientOptions): Promise<Read> {
   } catch (error) {
     return { failure: errorText(error) };
   }
-  if (response.status >= 500) {
-    return { failure: `the API answered ${response.status}` };
+  if (retryableStatus(response.status)) {
+    return {
+      failure: `the API answered ${response.status}: ${response.body.trim()}`,
+    };
   }
   return {
     answer: expectOk(response, `reading the request ${options.name}`),
@@ -181,4 +187,8 @@ export async function requestBackupAndWait(
   } finally {
     await deleteRequest(options);
   }
+}
+
+function retryableStatus(status: number): boolean {
+  return status === 404 || status === 408 || status === 429 || status >= 500;
 }

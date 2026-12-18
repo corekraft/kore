@@ -238,13 +238,15 @@ describe("requestBackupAndWait reads", () => {
     expect(calls.at(-1)?.method).toBe("DELETE");
   });
 
-  test("fails at once on a 404 read, without pausing, and names the HTTP status", async () => {
+  test("keeps reading through a 404 just after the create, because the request may not be visible yet", async () => {
     const time = fakeClock();
-    const { request } = scripted([json(404, { message: "gone" })]);
+    const { request } = scripted([
+      json(404, { message: "gone" }),
+      requestWithPhase("Succeeded"),
+    ]);
 
-    expect(await requestBackupAndWait(optionsWith(request, time))).toBe(1);
-    expect(time.pause).not.toHaveBeenCalled();
-    expect(time.text()).toContain("HTTP 404");
+    expect(await requestBackupAndWait(optionsWith(request, time))).toBe(0);
+    expect(time.pause).toHaveBeenCalledWith(pauseMilliseconds);
   });
 });
 
@@ -282,17 +284,17 @@ describe("requestBackupAndWait delete failures", () => {
     },
   );
 
-  test("names the request when the API answers with text that is not JSON, and exits 1", async () => {
+  test("keeps waiting on a 200 answer that is not JSON, and deletes only after the limit", async () => {
     const time = fakeClock();
-    const { request } = scripted([
+    const { request, calls } = scripted([
       { status: 200, body: "<html>proxy error</html>" },
     ]);
 
-    const exitCode = await requestBackupAndWait(optionsWith(request, time));
-
-    expect(exitCode).toBe(1);
-    expect(time.text()).toContain(
-      "the request release-backup answered with text that is not JSON",
-    );
+    expect(await requestBackupAndWait(optionsWith(request, time))).toBe(1);
+    expect(
+      time.pause.mock.calls.length * pauseMilliseconds,
+    ).toBeGreaterThanOrEqual(waitLimitMilliseconds);
+    expect(time.text()).toContain("answered with text that is not JSON");
+    expect(calls.at(-1)?.method).toBe("DELETE");
   });
 });
