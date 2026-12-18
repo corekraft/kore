@@ -86,6 +86,17 @@ spec:
           reserved_names[label]
           msg := sprintf("hostname %s is a reserved name: %s cannot be claimed; the reserved names are in infra/catalog/reserved-hostnames.json; choose another name, for example %s-app.%s", [host, label, label, platform_domain])
         }
+        reserved_list_present {
+          cm := data.inventory.namespace["kore-system"]["v1"]["ConfigMap"]["kore-reserved-hostnames"]
+          cm.data["reserved-hostnames.json"]
+        }
+        violation[{"msg": msg}] {
+          host := hosts[_]
+          owner
+          admitted_by_claim(host)
+          not reserved_list_present
+          msg := sprintf("hostname %s is claimed by a Service, but its reserved names cannot be checked: ConfigMap kore-reserved-hostnames in kore-system is missing; restore it, rendered from infra/catalog/reserved-hostnames.json", [host])
+        }
         violation[{"msg": msg}] {
           host := hosts[_]
           other := data.inventory.namespace[ns][_][_][_]

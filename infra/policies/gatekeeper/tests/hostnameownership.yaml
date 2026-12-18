@@ -127,6 +127,7 @@ tests:
             objects/host-suborg-ns.yaml,
             objects/host-suborg-org.yaml,
             objects/host-service-own.yaml,
+            objects/host-reserved-names.yaml,
           ]
         assertions: [{ violations: 0 }]
       - name: admits-grpcroute-host-claimed-by-sibling-service
@@ -136,6 +137,7 @@ tests:
             objects/host-suborg-ns.yaml,
             objects/host-suborg-org.yaml,
             objects/host-service-own.yaml,
+            objects/host-reserved-names.yaml,
           ]
         assertions: [{ violations: 0 }]
       - name: admits-listenerset-host-claimed-by-sibling-service
@@ -145,6 +147,7 @@ tests:
             objects/host-suborg-ns.yaml,
             objects/host-suborg-org.yaml,
             objects/host-service-own.yaml,
+            objects/host-reserved-names.yaml,
           ]
         assertions: [{ violations: 0 }]
       - name: admits-certificate-name-claimed-by-sibling-service
@@ -154,6 +157,7 @@ tests:
             objects/host-suborg-ns.yaml,
             objects/host-suborg-org.yaml,
             objects/host-service-own.yaml,
+            objects/host-reserved-names.yaml,
           ]
         assertions: [{ violations: 0 }]
       - name: rejects-host-in-own-zone-claimed-by-service-of-another-suborg
@@ -187,6 +191,15 @@ tests:
             objects/host-reserved-names.yaml,
           ]
         assertions: [{ violations: 0 }]
+      - name: rejects-claimed-host-when-the-reserved-names-are-missing
+        object: objects/host-tlsroute-claimed.yaml
+        inventory:
+          [
+            objects/host-suborg-ns.yaml,
+            objects/host-suborg-org.yaml,
+            objects/host-service-own.yaml,
+          ]
+        assertions: [{ violations: 1, message: cannot be checked }]
       - name: rejects-reserved-label-claimed-by-sibling-service
         object: objects/host-tlsroute-reserved-claimed.yaml
         inventory:
