@@ -247,7 +247,12 @@ export function helmTemplateArgs(
   return [
     "template",
     component.name,
-    chartTarget(repository, component, options),
+    chartTarget(
+      repository,
+      component,
+      options,
+      componentVersion(repository, component),
+    ),
     "--namespace",
     component.namespace,
     "--include-crds",
