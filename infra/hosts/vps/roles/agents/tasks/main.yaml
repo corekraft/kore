@@ -458,35 +458,67 @@
   loop_control:
     label: "{{ item.item.key }}"
 
+- name: Create the drill account on kore-agents
+  tags: [kore-drill-identity]
+  when: agents_weekly_drill_enabled
+  ansible.builtin.user:
+    name: "{{ agents_drill_user }}"
+    system: true
+    home: "{{ agents_drill_home }}"
+    create_home: true
+    shell: /usr/sbin/nologin
+    groups: []
+    append: false
+    password: "!"
+
+- name: Install the PostgreSQL server for the weekly drill's throwaway database
+  tags: [kore-drill-identity]
+  when: agents_weekly_drill_enabled
+  ansible.builtin.apt:
+    name: "postgresql-{{ agents_postgres_version }}"
+    state: present
+    update_cache: true
+
+- name: Look up the pinned age install
+  ansible.builtin.find:
+    paths: "/home/{{ agents_user }}/.local/share/mise/installs/age/{{ agents_tools.age }}"
+    patterns:
+      - "age*"
+    file_type: file
+    recurse: true
+  register: agents_drill_age_files
+  when: agents_weekly_drill_enabled
+
+- name: Make the root-owned directory the drill account runs its tools from
+  ansible.builtin.file:
+    path: /usr/local/libexec/kore-drill/bin
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: agents_weekly_drill_enabled
+
+- name: Copy the age tools into the root-owned directory
+  ansible.builtin.copy:
+    src: "{{ item.path }}"
+    remote_src: true
+    dest: "/usr/local/libexec/kore-drill/bin/{{ item.path | basename }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ agents_drill_age_files.files }}"
+  when: agents_weekly_drill_enabled
+
 - name: Make the drill identity on kore-agents and show its public recipient
   tags: [kore-drill-identity]
   when: agents_weekly_drill_enabled
   block:
-    - name: Read the drill account on the agent's host
-      ansible.builtin.command: getent passwd {{ agents_drill_user }}
-      register: agents_drill_account
-      changed_when: false
-      failed_when: false
-      check_mode: false
-
-    - name: Refuse to make the identity without the drill account
-      ansible.builtin.assert:
-        that:
-          - agents_drill_account.rc == 0
-        fail_msg: No account named {{ agents_drill_user }} on kore-agents. Create it, then run this role again. This step makes no account.
-
     - name: Create the drill identity's directory for the drill account
       ansible.builtin.file:
         path: "{{ agents_drill_identity_path | dirname }}"
         state: directory
         owner: "{{ agents_drill_user }}"
         mode: "0700"
-
-    - name: Find the age tools the agent account installs
-      ansible.builtin.command: runuser -l {{ agents_user }} -c 'mise where age'
-      register: agents_drill_age
-      changed_when: false
-      check_mode: false
 
     - name: Look for the drill identity on kore-agents
       ansible.builtin.stat:
@@ -507,7 +539,7 @@
           - /usr/local/libexec/kore-drill-identity
           - "{{ agents_drill_identity_path }}"
       environment:
-        AGE_DIR: "{{ agents_drill_age.stdout }}"
+        AGE_DIR: /usr/local/libexec/kore-drill/bin
       register: agents_drill_recipient
       changed_when: not agents_drill_identity.stat.exists
       when: not ansible_check_mode

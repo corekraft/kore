@@ -100,7 +100,7 @@ test("the service runs the whole drill step as the drill account from the agent'
   );
   assert.match(
     unit,
-    /^ExecStartPre=\/usr\/bin\/env npm --prefix tools\/kore run build$/m,
+    /^ExecStartPre=\/usr\/bin\/env npm --prefix tools\/kore run build -- --outDir %t\/kore-weekly-drill\/dist$/m,
   );
   assert.match(
     unit,
@@ -165,7 +165,7 @@ test("the wrapper runs the built backup entry for the canary, derives the recipi
   );
   assert.match(
     wrapper,
-    /node tools\/kore\/dist\/src\/cluster\/backup-main\.js/,
+    /node "\$RUNTIME_DIRECTORY\/dist\/src\/cluster\/backup-main\.js"/,
   );
   assert.match(wrapper, /--mode weekly-restore-drill/);
   assert.match(wrapper, /--namespace backup-canary/);
