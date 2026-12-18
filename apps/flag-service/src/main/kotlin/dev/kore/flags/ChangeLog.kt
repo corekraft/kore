@@ -115,6 +115,13 @@ class ChangeLog(private val jdbc: JdbcClient) {
             .single()
     }
 
+    fun hasHistoryOf(app: String, flag: String): Boolean =
+        jdbc.sql("SELECT EXISTS (SELECT 1 FROM changes WHERE app = :app AND flag = :flag AND kind <> 'declare')")
+            .param("app", app)
+            .param("flag", flag)
+            .query(Boolean::class.java)
+            .single()
+
     fun historyOf(app: String, flag: String): List<HistoryRow> =
         jdbc.sql("SELECT kind, at, actor, role, reason, proof, from_stage, to_stage FROM changes WHERE app = :app AND flag = :flag ORDER BY id")
             .param("app", app)

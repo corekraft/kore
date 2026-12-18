@@ -401,6 +401,61 @@ class FlagService(
         }
     }
 
+    fun import(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
+        caller.require(Role.PLATFORM_AGENT)
+        val key = requireKey(idempotencyKey)
+        val body = parse(rawBody)
+        val reason = reason(body)
+        val baseRevision = revision(body)
+        val stage = importedStage(body)
+        return write(app, key, requestHash, changeIdInAnswer = true) { now ->
+            val state = existing(app, flag, forUpdate = true)
+            requireFileSource(state)
+            requireRevision(state, baseRevision)
+            if (log.hasHistoryOf(app, flag)) {
+                throw ApiException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "IMPORT_HAS_HISTORY",
+                    "The flag $app/$flag has history, so import refuses it. Import copies the present file value into a flag with no history. Read the history with GET /api/v1/apps/$app/flags/$flag/history.",
+                    detail = mapOf("app" to app, "flag" to flag),
+                )
+            }
+            store.setStage(app, flag, stage, now.plusSeconds(READ_LAG_SECONDS))
+            val response = json.writeValueAsString(readView(existing(app, flag)))
+            Written(
+                Outcome(HttpStatus.OK, response),
+                ChangeRow(
+                    app, flag, "import", now, caller, reason, null, null, state.stage, stage,
+                    state.revision + 1, key, requestHash, 200, response,
+                ),
+            )
+        }
+    }
+
+    private fun importedStage(body: JsonNode): Int {
+        val node = body.path("stage")
+        if (node.isMissingNode) {
+            throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the whole number \"stage\". Send 0 for a flag that is off, or 1 for a flag that is on for all users.")
+        }
+        if (!node.isIntegralNumber || node.asInt() !in 0..1) {
+            throw ApiException(
+                HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                "The field \"stage\" must be 0 or 1. Send 0 for a flag that is off, or 1 for a flag that is on for all users.",
+                detail = mapOf("stage" to node.toString()),
+            )
+        }
+        return node.asInt()
+    }
+
+    private fun requireFileSource(state: FlagState) {
+        if (state.source != "file") {
+            throw ApiException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "SOURCE_IS_SERVICE",
+                "The flag ${state.app}/${state.flag} says source: service, so the service serves it and import refuses it. Import copies the present file value into a flag declared with source: file.",
+                detail = mapOf("source" to state.source),
+            )
+        }
+    }
+
     fun postStageRecord(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
         caller.require(Role.PLATFORM_AGENT)
         val key = requireKey(idempotencyKey)
