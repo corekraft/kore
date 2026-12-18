@@ -75,7 +75,7 @@ test("full.yml runs every full-suite check the commit and stop hooks run, in ord
     "mise run validate",
     "mise run validate-tofu",
     "mise run kb-check -- --strict",
-    "mise run test-flag-service",
+    "mise run test-flagger",
   ]);
 });
 
@@ -142,7 +142,7 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run lint:comments",
     "mise run lint:yaml-flow",
     "mise run scan",
-    "mise run test-flag-service",
+    "mise run test-flagger",
     ...installSteps,
     "mise run kb-check -- --strict",
   ]);

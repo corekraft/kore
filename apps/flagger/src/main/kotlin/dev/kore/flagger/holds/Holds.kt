@@ -1,0 +1,257 @@
+package dev.kore.flagger.holds
+
+import dev.kore.flagger.api.ApiException
+import dev.kore.flagger.api.Role
+import org.springframework.http.HttpStatus
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.stereotype.Component
+import org.springframework.transaction.support.TransactionTemplate
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
+import java.time.Clock
+import java.time.Duration
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeParseException
+
+const val APP_HOLD_FLAG = "*"
+
+object HoldRule {
+    fun mayRelease(releaser: Role, placedBy: Role): Boolean =
+        when (releaser) {
+            Role.PLATFORM_AGENT -> placedBy == Role.PLATFORM_AGENT || placedBy == Role.LANE_AGENT
+            Role.LANE_AGENT -> placedBy == Role.LANE_AGENT
+            Role.OPERATOR -> true
+            Role.APP, Role.HOLD_MIRROR, Role.READER -> false
+        }
+}
+
+data class HoldAllCall(val standing: Boolean, val since: OffsetDateTime, val reason: String)
+
+data class HoldAllRow(val standing: Boolean, val since: OffsetDateTime, val reason: String, val checkedAt: OffsetDateTime)
+
+fun parseHoldAll(body: String?, json: JsonMapper): HoldAllCall {
+    val node = try {
+        json.readTree(body ?: "")
+    } catch (error: Exception) {
+        throw ApiException(HttpStatus.BAD_REQUEST, "BODY_INVALID", "The body must be a JSON object with the fields standing, since and reason.")
+    }
+    if (!node.path("standing").isBoolean) {
+        throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the true or false field \"standing\".")
+    }
+    return HoldAllCall(
+        standing = node.path("standing").booleanValue(),
+        since = startOfComment(node),
+        reason = reasonOf(node),
+    )
+}
+
+private fun startOfComment(node: JsonNode): OffsetDateTime {
+    val text = node.path("since").takeIf { it.isString }?.stringValue()
+        ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the time field \"since\", the start time of the hold comment, such as 2026-12-17T10:00:00Z.")
+    return try {
+        OffsetDateTime.parse(text)
+    } catch (error: DateTimeParseException) {
+        throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_INVALID", "The field \"since\" must be an ISO 8601 time with an offset, such as 2026-12-17T10:00:00Z.")
+    }
+}
+
+private fun reasonOf(node: JsonNode): String =
+    node.path("reason").takeIf { it.isString }?.stringValue()?.trim()?.takeIf { it.isNotEmpty() }
+        ?: throw ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "REASON_REQUIRED", "Every write needs a reason. Send the text field \"reason\" with the link of the hold comment.")
+
+@Component
+class HoldAll(
+    private val jdbc: JdbcClient,
+    private val clock: Clock,
+    private val transactions: TransactionTemplate,
+) {
+    fun accept(call: HoldAllCall): HoldAllRow {
+        val checkedAt = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC)
+        return transactions.execute {
+            val stored = jdbc.sql("SELECT standing, since, source_url FROM holds WHERE scope = 'all' FOR UPDATE")
+                .query { rs, _ ->
+                    HoldAllRow(
+                        rs.getBoolean("standing"),
+                        rs.getObject("since", OffsetDateTime::class.java),
+                        rs.getString("source_url"),
+                        checkedAt,
+                    )
+                }
+                .optional().orElse(null)
+            if (stored != null && stored.standing && call.standing) {
+                jdbc.sql("UPDATE holds SET checked_at = :checkedAt WHERE scope = 'all'").param("checkedAt", checkedAt).update()
+                return@execute stored
+            }
+            jdbc.sql(
+                """
+                INSERT INTO holds (scope, standing, since, source_url, checked_at)
+                VALUES ('all', :standing, :since, :reason, :checkedAt)
+                ON CONFLICT (scope) DO UPDATE SET
+                    standing = EXCLUDED.standing,
+                    since = EXCLUDED.since,
+                    source_url = EXCLUDED.source_url,
+                    checked_at = EXCLUDED.checked_at
+                """.trimIndent(),
+            ).param("standing", call.standing)
+                .param("since", call.since)
+                .param("reason", call.reason)
+                .param("checkedAt", checkedAt)
+                .update()
+            if (call.standing) {
+                writeCeilings(call.since)
+                openPeriod(call)
+            } else if (stored?.standing == true) {
+                endOpenPeriod(checkedAt)
+            }
+            HoldAllRow(call.standing, call.since, call.reason, checkedAt)
+        }
+    }
+
+    private fun openPeriod(call: HoldAllCall) {
+        jdbc.sql(
+            """
+            INSERT INTO hold_all_periods (since, ended_at, source_url)
+            VALUES (:since, NULL, :reason)
+            ON CONFLICT (since) DO NOTHING
+            """.trimIndent(),
+        ).param("since", call.since)
+            .param("reason", call.reason)
+            .update()
+    }
+
+    private fun endOpenPeriod(checkedAt: OffsetDateTime) {
+        jdbc.sql(
+            """
+            UPDATE hold_all_periods SET ended_at = GREATEST(CAST(:checkedAt AS timestamptz), since)
+            WHERE ended_at IS NULL
+            """.trimIndent(),
+        ).param("checkedAt", checkedAt).update()
+    }
+
+    private fun writeCeilings(since: OffsetDateTime) {
+        jdbc.sql(
+            """
+            WITH newer AS (
+                SELECT DISTINCT c.app, c.flag FROM changes c
+                WHERE c.at > CAST(:since AS timestamptz)
+            )
+            INSERT INTO hold_ceilings (since, app, flag, ceiling, digest, percentage)
+            SELECT CAST(:since AS timestamptz), f.app, f.flag, COALESCE(
+                (SELECT c.to_stage FROM changes c
+                 WHERE c.app = f.app AND c.flag = f.flag
+                   AND c.at <= CAST(:since AS timestamptz) AND c.to_stage IS NOT NULL
+                 ORDER BY c.at DESC, c.id DESC LIMIT 1),
+                0),
+                CASE WHEN n.app IS NULL THEN f.digest END,
+                CASE WHEN n.app IS NULL THEN f.percentage END
+            FROM flags f
+            LEFT JOIN newer n ON n.app = f.app AND n.flag = f.flag
+            ON CONFLICT (since, app, flag) DO NOTHING
+            """.trimIndent(),
+        ).param("since", since).update()
+    }
+}
+
+fun pausedSeconds(rows: List<Pair<OffsetDateTime, OffsetDateTime?>>, clockStart: OffsetDateTime, now: OffsetDateTime): Long {
+    val intervals = rows
+        .map { (since, endedAt) -> maxOf(since, clockStart) to minOf(now, endedAt ?: now) }
+        .filter { (start, end) -> end.isAfter(start) }
+        .sortedBy { it.first }
+    val merged = mutableListOf<Pair<OffsetDateTime, OffsetDateTime>>()
+    for ((start, end) in intervals) {
+        val last = merged.lastOrNull()
+        if (last != null && !start.isAfter(last.second)) {
+            merged[merged.lastIndex] = last.first to maxOf(last.second, end)
+        } else {
+            merged.add(start to end)
+        }
+    }
+    return merged.sumOf { Duration.between(it.first, it.second).seconds }
+}
+
+val HOLD_ALL_MAX_AGE: Duration = Duration.ofMinutes(5)
+
+fun judgeHoldAll(row: HoldAllRow?, now: OffsetDateTime) {
+    if (row != null && row.standing) {
+        throw ApiException(
+            HttpStatus.CONFLICT, "HOLD_ALL",
+            "Hold all stands, from ${row.reason}, since ${row.since}. Only the owner ends hold all, with a comment on the owner-items issue. A return still works.",
+            detail = mapOf("source_url" to row.reason, "since" to "${row.since}"),
+        )
+    }
+    if (row == null || row.checkedAt.isBefore(now.minus(HOLD_ALL_MAX_AGE))) {
+        throw ApiException(
+            HttpStatus.SERVICE_UNAVAILABLE, "HOLD_UNKNOWN",
+            "The service cannot tell whether hold all stands, because the hold mirror has not checked in within the last 5 minutes, or has never checked in. The mirror checks in at most once each minute. A return still works.",
+            retry = true,
+        )
+    }
+}
+
+data class HoldCeiling(val stage: Int, val digest: String?, val percentage: Int?)
+
+fun judgeRestoreHold(row: HoldAllRow?, now: OffsetDateTime): HoldAllRow {
+    if (row == null || !row.standing) {
+        throw ApiException(
+            HttpStatus.CONFLICT, "RESTORE_NO_HOLD",
+            "Restore works only while hold all stands. No hold all stands now. To move the flag up, post a confirmed stage record and send the advance call.",
+            detail = mapOf("problem" to "no_hold_all"),
+        )
+    }
+    if (row.checkedAt.isBefore(now.minus(HOLD_ALL_MAX_AGE))) {
+        throw ApiException(
+            HttpStatus.CONFLICT, "RESTORE_NO_HOLD",
+            "Restore works only while the hold mirror has checked in within the last 5 minutes. The mirror last checked in at ${row.checkedAt}. Send the call again after the mirror checks in.",
+            detail = mapOf("problem" to "mirror_silent", "checked_at" to "${row.checkedAt}"),
+        )
+    }
+    return row
+}
+
+fun judgeCeiling(ceiling: HoldCeiling?, since: OffsetDateTime): HoldCeiling {
+    if (ceiling == null) {
+        throw ApiException(
+            HttpStatus.CONFLICT, "HOLD_ALL_NO_CEILING",
+            "The service has no stage ceiling for this flag from hold all that began at $since. Restore refuses the call. Tell the platform owner that the ceiling is missing.",
+            detail = mapOf("since" to "$since", "problem" to "no_row"),
+        )
+    }
+    if (ceiling.digest == null) {
+        throw ApiException(
+            HttpStatus.CONFLICT, "HOLD_ALL_NO_CEILING",
+            "The flag changed after hold all began at $since, so its stage ceiling holds no digest. Restore refuses the call. Tell the platform owner that the flag changed under hold all.",
+            detail = mapOf("since" to "$since", "problem" to "no_digest"),
+        )
+    }
+    return ceiling
+}
+
+@Component
+class HoldGate(private val jdbc: JdbcClient, private val clock: Clock) {
+    fun requireHoldAllClear() {
+        judgeHoldAll(holdAllRow(), OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))
+    }
+
+    fun holdAllForRestore(): HoldAllRow? = holdAllRow(lock = " FOR SHARE")
+
+    fun ceilingOf(since: OffsetDateTime, app: String, flag: String): HoldCeiling? =
+        jdbc.sql("SELECT ceiling, digest, percentage FROM hold_ceilings WHERE since = :since AND app = :app AND flag = :flag")
+            .param("since", since)
+            .param("app", app)
+            .param("flag", flag)
+            .query { rs, _ -> HoldCeiling(rs.getInt("ceiling"), rs.getString("digest"), rs.getObject("percentage") as Int?) }
+            .optional().orElse(null)
+
+    private fun holdAllRow(lock: String = ""): HoldAllRow? =
+        jdbc.sql("SELECT standing, since, source_url, checked_at FROM holds WHERE scope = 'all'$lock")
+            .query { rs, _ ->
+                HoldAllRow(
+                    rs.getBoolean("standing"),
+                    rs.getObject("since", OffsetDateTime::class.java),
+                    rs.getString("source_url"),
+                    rs.getObject("checked_at", OffsetDateTime::class.java),
+                )
+            }
+            .optional().orElse(null)
+}

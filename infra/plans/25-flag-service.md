@@ -183,7 +183,7 @@ Done when:
 
 After this step the service declares, reads, changes and refuses, and it writes who, when, why and the proof.
 
-- [ ] Build the service as one Kotlin BFF at `apps/flag-service`. The routes are under `/api/v1`.
+- [ ] Build the service as one Kotlin BFF at `apps/flagger`. The routes are under `/api/v1`.
 - [ ] Add the calls `PUT /apps/{app}/flags/{flag}`, the two reads, `POST .../stage-records`, `PUT .../audience`, `POST .../advance`, `POST .../return` and `GET .../history`.
 - [ ] Add `roles.yaml` and the role check. The service refuses a call with no row. A header never grants a role.
 - [ ] Add the idempotency key with the stored `request_hash`, the `Idempotent-Replayed` header and `IDEMPOTENCY_CONFLICT`.
