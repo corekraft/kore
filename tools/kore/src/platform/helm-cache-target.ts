@@ -5,6 +5,7 @@ import { chartArchiveTarget } from "./chart-archive.js";
 import {
   chartCacheEntry,
   chartCacheLockFile,
+  type ChartCacheLock,
   verifiedCachedChart,
 } from "./chart-cache.js";
 
@@ -30,9 +31,9 @@ export function chartTarget(
   }
   if (options?.chartCache && component.kind === "helm" && !component.archive) {
     const lockPath = join(repository.root, chartCacheLockFile);
-    let lock: unknown;
+    let lock: ChartCacheLock;
     try {
-      lock = JSON.parse(readFileSync(lockPath, "utf8"));
+      lock = JSON.parse(readFileSync(lockPath, "utf8")) as ChartCacheLock;
     } catch (error) {
       if ((error as NodeJS.ErrnoException)?.code === "ENOENT") {
         throw new Error(
@@ -43,7 +44,7 @@ export function chartTarget(
         `${chartCacheLockFile} is not valid JSON. Run \`git checkout -- ${chartCacheLockFile}\` to restore it.`,
       );
     }
-    const entry = chartCacheEntry(lock as unknown, component.name);
+    const entry = chartCacheEntry(lock, component.name);
     return verifiedCachedChart(options.chartCache, entry, readFileSync);
   }
   return helmTarget(component);
