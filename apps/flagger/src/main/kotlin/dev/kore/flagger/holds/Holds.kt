@@ -181,29 +181,28 @@ fun judgeHoldAll(row: HoldAllRow?, now: OffsetDateTime) {
         )
     }
     if (row == null || row.checkedAt.isBefore(now.minus(HOLD_ALL_MAX_AGE))) {
-        throw ApiException(
-            HttpStatus.SERVICE_UNAVAILABLE, "HOLD_UNKNOWN",
-            "The service cannot tell whether hold all stands, because the hold mirror has not checked in within the last 5 minutes, or has never checked in. The mirror checks in at most once each minute. A return still works.",
-            retry = true,
-        )
+        holdUnknown()
     }
 }
+
+fun holdUnknown(): Nothing =
+    throw ApiException(
+        HttpStatus.SERVICE_UNAVAILABLE, "HOLD_UNKNOWN",
+        "The service cannot tell whether hold all stands, because the hold mirror has not checked in within the last 5 minutes, or has never checked in. The mirror checks in at most once each minute. A return still works.",
+        retry = true,
+    )
 
 data class HoldCeiling(val stage: Int, val digest: String?, val percentage: Int?)
 
 fun judgeRestoreHold(row: HoldAllRow?, now: OffsetDateTime): HoldAllRow {
-    if (row == null || !row.standing) {
+    if (row == null || row.checkedAt.isBefore(now.minus(HOLD_ALL_MAX_AGE))) {
+        holdUnknown()
+    }
+    if (!row.standing) {
         throw ApiException(
             HttpStatus.CONFLICT, "RESTORE_NO_HOLD",
             "Restore works only while hold all stands. No hold all stands now. To move the flag up, post a confirmed stage record and send the advance call.",
             detail = mapOf("problem" to "no_hold_all"),
-        )
-    }
-    if (row.checkedAt.isBefore(now.minus(HOLD_ALL_MAX_AGE))) {
-        throw ApiException(
-            HttpStatus.CONFLICT, "RESTORE_NO_HOLD",
-            "Restore works only while the hold mirror has checked in within the last 5 minutes. The mirror last checked in at ${row.checkedAt}. Send the call again after the mirror checks in.",
-            detail = mapOf("problem" to "mirror_silent", "checked_at" to "${row.checkedAt}"),
         )
     }
     return row

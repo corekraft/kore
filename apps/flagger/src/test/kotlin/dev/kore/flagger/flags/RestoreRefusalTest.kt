@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.web.servlet.MvcResult
 import java.time.Duration
 import java.time.OffsetDateTime
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 class RestoreRefusalTest : ApiTest() {
@@ -21,6 +22,7 @@ class RestoreRefusalTest : ApiTest() {
     fun `refuses a restore when the hold mirror has never checked in, with HOLD_UNKNOWN and retry true`() {
         atStageTwo()
         check(returnFlag("screen", revisionOf("screen"), 0).status() == 200)
+        jdbc.sql("DELETE FROM holds").update()
         val rows = changeRows()
         val result = restore("screen", revisionOf("screen"), 2)
         assertRefused(result, 503, "HOLD_UNKNOWN", rows)
@@ -68,7 +70,7 @@ class RestoreRefusalTest : ApiTest() {
     fun `refuses a restore to a stage when no confirmed record stands for the stage below it, with NO_CONFIRMED_RECORD`() {
         declareFlag("screen")
         clock.advance(Duration.ofSeconds(1))
-        recordAdvance("screen", toStage = 2, at = clock.instant().toString())
+        recordAdvance("screen", toStage = 2, at = clock.instant().truncatedTo(ChronoUnit.MILLIS).toString())
         clock.advance(Duration.ofSeconds(1))
         mirrorChecksIn(standing = true)
         val rows = changeRows()
