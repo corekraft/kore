@@ -22,3 +22,5 @@ outcome: confirmed
 - Recorded: 2026-12-18
 
 owner-main waived the live run before the nonprod step of app-delivery-bump-checklist (delegated by the owner 2026-12-17); proof plan and way back are in the comment. The outputs of kore delivery-pass with the flag on and off follow on the ticket.
+
+The outputs of kore delivery-pass on one fixture of one bump, built from head (flag on) and from main (flag off), are in https://github.com/corekraft/kore/issues/1576#issuecomment-7848816898. Exactly bumpChecklist differs: with the flag off it says skipped with the reason flag off, with the flag on it decides with a pass verdict and nine item results. app, queueOrder, changeScope, flagState and revertWatch are the same. The waiver comment stays the basis for activating before a live run.
