@@ -4,7 +4,7 @@ kind: CustomResourceDefinition
 metadata:
   name: backuprequests.backup.kore.dev
   annotations:
-    argocd.argoproj.io/sync-option: PruneLast=true
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   group: backup.kore.dev
   names:
