@@ -13,7 +13,8 @@ const LEDGER = { name: "stage ledger" };
 const WRITTEN = { ok: true, event: { id: "flag.stage-changed:12" } };
 const REFUSED = { ok: false, field: "label", message: "The ledger is full." };
 const NO_ROOT = "Cannot find the main checkout root for the shared ledger.";
-const SYNC = "`harness flag app sync-events` writes the event later.";
+const SAVED = "The flag service saved the change with change_id 12.";
+const NOT_WRITTEN = "The flag.stage-changed event is not written.";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -65,22 +66,24 @@ describe("recordStageEvent refuses an answer without a positive whole change_id"
 });
 
 describe("recordStageEvent prints the cause and returns 1 when the event is not written", () => {
-  it("names the change_id and says the sync command writes the event later when the ledger refuses it", async () => {
+  it("says the service saved the change and the event is not written when the ledger refuses it", async () => {
     vi.mocked(recordStageChanged).mockResolvedValue(REFUSED as never);
     const found = fakeContext();
     expect(await recordStageEvent(found.context, { change_id: 12 })).toBe(1);
-    expect(found.err()).toContain("change_id 12");
+    expect(found.err()).toContain(SAVED);
+    expect(found.err()).toContain(NOT_WRITTEN);
     expect(found.err()).toContain("The ledger is full.");
-    expect(found.err()).toContain(SYNC);
+    expect(found.err()).not.toContain("harness flag");
   });
 
-  it("names the change_id and says the sync command writes the event later when no ledger opens", async () => {
+  it("says the service saved the change and the event is not written when no ledger opens", async () => {
     vi.mocked(openLedger).mockResolvedValue({ error: NO_ROOT } as never);
     const found = fakeContext();
     expect(await recordStageEvent(found.context, { change_id: 12 })).toBe(1);
     expect(recordStageChanged).not.toHaveBeenCalled();
-    expect(found.err()).toContain("change_id 12");
+    expect(found.err()).toContain(SAVED);
+    expect(found.err()).toContain(NOT_WRITTEN);
     expect(found.err()).toContain(NO_ROOT);
-    expect(found.err()).toContain(SYNC);
+    expect(found.err()).not.toContain("harness flag");
   });
 });
