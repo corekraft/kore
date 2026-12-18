@@ -36,6 +36,30 @@ data class StageRecord(
 
     private fun sampleRatio(percentage: Int?): SampleRatio = sampleRatioOf(stage, percentage, treatedUsers, controlUsers)
 
+    fun refuseMalformed() {
+        require(stage >= 0) {
+            "The field \"stage\" must be 0 or more, not $stage. Send the stage number the flag is on."
+        }
+        require(verdict in VERDICTS) {
+            "The field \"verdict\" must be confirmed, refuted or inconclusive, not \"$verdict\". Send one of these three verdicts."
+        }
+        require(source in SOURCES) {
+            "The field \"source\" must be live-run, owner-waiver or platform-window, not \"$source\". Send one of these three sources."
+        }
+        require(treatedUsers >= 0) {
+            "The field \"treated_users\" must be 0 or more, not $treatedUsers. Send the count of users, not a negative number."
+        }
+        require(treatedBadUsers in 0..treatedUsers) {
+            "The field \"treated_bad_users\" must be from 0 to \"treated_users\" at $treatedUsers, not $treatedBadUsers. Send a bad count no larger than its user count."
+        }
+        require(controlUsers >= 0) {
+            "The field \"control_users\" must be 0 or more, not $controlUsers. Send the count of users, not a negative number."
+        }
+        require(controlBadUsers in 0..controlUsers) {
+            "The field \"control_bad_users\" must be from 0 to \"control_users\" at $controlUsers, not $controlBadUsers. Send a bad count no larger than its user count."
+        }
+    }
+
     fun refuseAgainst(flag: FlagState) {
         if (stage > FlagService.MAX_STAGE) {
             refuse(
@@ -254,6 +278,7 @@ class StageRecordStore(private val jdbi: Jdbi, private val flags: FlagStore) {
         }
 
     fun insert(record: StageRecord, recordedAt: OffsetDateTime): Long {
+        record.refuseMalformed()
         val flag =
             flags.find(record.app, record.flag)
                 ?: throw ApiException(
