@@ -105,6 +105,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ag
 description = "Run the config spec of the drill-setup flag on kore-agents: the setup gate reads drill-setup on the loop host, the run gate reads database-backups, the three on and off rows hold, and the flag is off in local and vps. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-drill-setup-flag.spec.ts"
 
+[tasks.test-integration-vps-agents-drill-check-mode]
+description = "Run the config spec of the kore-drill-identity tag in check mode on kore-agents: the copy of the age tools and every other copy into the drill directory skip in check mode and keep the drill-setup gate on a real run, and \"drill-setup\" stays off in nonprod and prod. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-drill-check-mode.spec.ts"
+
 [tasks.test-integration-overlay-feature-keys]
 description = "Run the config spec that keeps each overlay's features map free of a flag name that appears twice: both readers keep the last value, so the earlier entry has no effect. Reads the overlay files, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/overlay-feature-keys.spec.ts"
