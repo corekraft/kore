@@ -90,7 +90,7 @@ describe("requestBackupAndWait", () => {
       "the request waits behind an earlier request: request again once it finishes",
     ],
   ])(
-    "exits 1 on Failed and on Refused, and prints the reason",
+    "exits 1 after the phase %s, and prints the reason",
     async (phase, message) => {
       const time = fakeClock();
       const { request, calls } = scripted([requestWithPhase(phase, message)]);
