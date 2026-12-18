@@ -12,6 +12,7 @@ import dev.kore.flagger.evaluation.MAX_PERCENTAGE
 import dev.kore.flagger.evaluation.Subjects
 import dev.kore.flagger.evaluation.percentageOf
 import dev.kore.flagger.holds.APP_HOLD_FLAG
+import dev.kore.flagger.holds.HoldAllRow
 import dev.kore.flagger.holds.HoldGate
 import dev.kore.flagger.holds.HoldCeiling
 import dev.kore.flagger.holds.HoldRule
@@ -36,6 +37,8 @@ import java.time.format.DateTimeParseException
 import java.util.HexFormat
 
 data class Outcome(val status: HttpStatus, val body: String, val replayed: Boolean = false)
+
+private data class RestoreAllowance(val hold: HoldAllRow, val ceiling: HoldCeiling)
 
 @Service
 class FlagService(
@@ -501,43 +504,10 @@ class FlagService(
             val state = existing(app, flag, forUpdate = true)
             requireServing(state)
             requireRevision(state, baseRevision)
-            val hold = judgeRestoreHold(holds.holdAllForRestore(), now)
-            requireNoStandingFlagOrAppHold(app, flag)
-            val ceiling = judgeCeiling(holds.ceilingOf(hold.since, app, flag), hold.since)
-            if (state.digest != ceiling.digest) {
-                throw ApiException(
-                    HttpStatus.CONFLICT, "HOLD_ALL_DIGEST",
-                    "The flag $app/$flag has the digest ${state.digest}, but its stage ceiling from hold all that began at ${hold.since} has the digest ${ceiling.digest}. Restore refuses the call, because the flag changed under hold all. Tell the platform owner that the flag changed under hold all.",
-                    detail = mapOf("since" to "${hold.since}", "digest" to state.digest, "ceiling_digest" to ceiling.digest),
-                )
-            }
-            if (toStage <= state.stage) {
-                throw ApiException(
-                    HttpStatus.BAD_REQUEST, "FIELD_INVALID",
-                    "A restore goes to a stage above the current stage ${state.stage}. The call asked for stage $toStage. Send a to_stage above ${state.stage}.",
-                    detail = mapOf("stage" to state.stage, "to_stage" to toStage),
-                )
-            }
-            if (toStage > ceiling.stage) {
-                throw ApiException(
-                    HttpStatus.UNPROCESSABLE_ENTITY, "HOLD_ALL_ABOVE_CEILING",
-                    "Hold all allows a restore up to stage ${ceiling.stage}, the stage the flag had when hold all began at ${hold.since}. The call asked for stage $toStage. Send a to_stage of ${ceiling.stage} or lower.",
-                    detail = mapOf(
-                        "since" to "${hold.since}", "stage" to state.stage, "to_stage" to toStage,
-                        "ceiling" to ceiling.stage, "problem" to "stage",
-                    ),
-                )
-            }
-            requirePercentageWithinCeiling(app, flag, state, toStage, ceiling, hold.since)
-            if (stageRecords.hasRecord(app, flag, toStage, state.digest, "refuted")) {
-                refuseRestoreRefuted(app, flag, state, toStage)
-            }
-            if (!stageRecords.hasRecord(app, flag, toStage - 1, state.digest, "confirmed")) {
-                refuseRestoreNoRecord(app, flag, state, toStage)
-            }
+            val allowed = requireRestoreAllowed(app, flag, state, toStage, now, undo = false)
             store.setStage(app, flag, toStage, now.plusSeconds(READ_LAG_SECONDS), state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)))
-            val proof = linkedMapOf("hold_since" to "${hold.since}", "ceiling" to ceiling.stage, "digest" to ceiling.digest)
+            val proof = linkedMapOf("hold_since" to "${allowed.hold.since}", "ceiling" to allowed.ceiling.stage, "digest" to allowed.ceiling.digest)
             Written(
                 Outcome(HttpStatus.OK, response),
                 ChangeRow(
@@ -546,6 +516,49 @@ class FlagService(
                 ),
             )
         }
+    }
+
+    private fun requireRestoreAllowed(app: String, flag: String, state: FlagState, toStage: Int, now: OffsetDateTime, undo: Boolean): RestoreAllowance {
+        val hold = judgeRestoreHold(holds.holdAllForRestore(), now)
+        requireNoStandingFlagOrAppHold(app, flag)
+        val ceiling = judgeCeiling(holds.ceilingOf(hold.since, app, flag), hold.since)
+        val call = if (undo) "An undo of a return" else "Restore"
+        if (state.digest != ceiling.digest) {
+            throw ApiException(
+                HttpStatus.CONFLICT, "HOLD_ALL_DIGEST",
+                "The flag $app/$flag has the digest ${state.digest}, but its stage ceiling from hold all that began at ${hold.since} has the digest ${ceiling.digest}. $call refuses the call, because the flag changed under hold all. Tell the platform owner that the flag changed under hold all.",
+                detail = mapOf("since" to "${hold.since}", "digest" to state.digest, "ceiling_digest" to ceiling.digest),
+            )
+        }
+        if (toStage <= state.stage) {
+            throw ApiException(
+                HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                "A restore goes to a stage above the current stage ${state.stage}. The call asked for stage $toStage. Send a to_stage above ${state.stage}.",
+                detail = mapOf("stage" to state.stage, "to_stage" to toStage),
+            )
+        }
+        if (toStage > ceiling.stage) {
+            throw ApiException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "HOLD_ALL_ABOVE_CEILING",
+                if (undo) {
+                    "Hold all allows an undo of a return up to stage ${ceiling.stage}, the stage the flag had when hold all began at ${hold.since}. The undo would go to stage $toStage, which is above it. Hold all refuses the undo. Send an advance with POST /api/v1/apps/$app/flags/$flag/advance after hold all ends, because the advance carries the proof."
+                } else {
+                    "Hold all allows a restore up to stage ${ceiling.stage}, the stage the flag had when hold all began at ${hold.since}. The call asked for stage $toStage. Send a to_stage of ${ceiling.stage} or lower."
+                },
+                detail = mapOf(
+                    "since" to "${hold.since}", "stage" to state.stage, "to_stage" to toStage,
+                    "ceiling" to ceiling.stage, "problem" to "stage",
+                ),
+            )
+        }
+        requirePercentageWithinCeiling(app, flag, state, toStage, ceiling, hold.since, undo)
+        if (stageRecords.hasRecord(app, flag, toStage, state.digest, "refuted")) {
+            refuseRestoreRefuted(app, flag, state, toStage, undo)
+        }
+        if (!stageRecords.hasRecord(app, flag, toStage - 1, state.digest, "confirmed")) {
+            refuseRestoreNoRecord(app, flag, state, toStage, undo)
+        }
+        return RestoreAllowance(hold, ceiling)
     }
 
     fun undo(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
@@ -575,13 +588,7 @@ class FlagService(
                     detail = mapOf("change_id" to changeId, "kind" to latest.kind),
                 )
             }
-            if (latest.kind == "return") {
-                throw ApiException(
-                    HttpStatus.UNPROCESSABLE_ENTITY, "UNDO_RAISES_EXPOSURE",
-                    "The latest change of the flag $app/$flag is a return. An undo of a return raises exposure, and the service refuses it. Send an advance with POST /api/v1/apps/$app/flags/$flag/advance, or a retry with POST /api/v1/apps/$app/flags/$flag/retry, which carry the proof.",
-                    detail = mapOf("change_id" to changeId, "kind" to latest.kind),
-                )
-            }
+            if (latest.kind == "return") return@write undoReturn(app, flag, state, changeId, caller, reason, key, requestHash, now)
             if (latest.kind == "audience") return@write undoAudience(app, flag, state, changeId, caller, reason, key, requestHash, now)
             if (latest.kind == "retry") return@write undoRetry(app, flag, state, changeId, caller, reason, key, requestHash, now)
             if (latest.kind != "advance") {
@@ -664,14 +671,56 @@ class FlagService(
         )
     }
 
-    private fun requirePercentageWithinCeiling(app: String, flag: String, state: FlagState, toStage: Int, ceiling: HoldCeiling, since: OffsetDateTime) {
+    private fun undoReturn(
+        app: String,
+        flag: String,
+        state: FlagState,
+        changeId: Long,
+        caller: Caller,
+        reason: String,
+        key: String,
+        requestHash: String,
+        now: OffsetDateTime,
+    ): Written {
+        caller.require(Role.LANE_AGENT, Role.OPERATOR)
+        if (holds.holdAllForRestore()?.standing != true) {
+            throw ApiException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "UNDO_RAISES_EXPOSURE",
+                "The latest change of the flag $app/$flag is a return. An undo of a return raises exposure, so it works only while hold all stands. Outside hold all, send an advance with POST /api/v1/apps/$app/flags/$flag/advance, or a retry with POST /api/v1/apps/$app/flags/$flag/retry, which carry the proof.",
+                detail = mapOf("change_id" to changeId, "kind" to "return"),
+            )
+        }
+        val latest = checkNotNull(log.latestChange(app, flag)) { "The flag $app/$flag has no latest change, but the undo of the return $changeId needs it. Check the changes table." }
+        val toStage = checkNotNull(latest.fromStage) { "The return row $changeId holds no from_stage. Check the changes table." }
+        val allowed = requireRestoreAllowed(app, flag, state, toStage, now, undo = true)
+        store.setStage(app, flag, toStage, now.plusSeconds(READ_LAG_SECONDS), state.revision + 1)
+        val response = json.writeValueAsString(readView(existing(app, flag)))
+        val proof =
+            json.writeValueAsString(
+                linkedMapOf(
+                    "undone_change_id" to changeId, "hold_since" to "${allowed.hold.since}",
+                    "ceiling" to allowed.ceiling.stage, "digest" to allowed.ceiling.digest,
+                ),
+            )
+        return Written(
+            Outcome(HttpStatus.OK, response),
+            ChangeRow(
+                app, flag, "undo", now, caller, reason, proof, null,
+                state.stage, toStage, state.revision + 1, key, requestHash, 200, response,
+            ),
+        )
+    }
+
+    private fun requirePercentageWithinCeiling(app: String, flag: String, state: FlagState, toStage: Int, ceiling: HoldCeiling, since: OffsetDateTime, undo: Boolean) {
         val percentage = state.percentage
         if (toStage < Evaluator.PERCENTAGE_STAGE || percentage == null) return
         if (ceiling.percentage != null && percentage <= ceiling.percentage) return
         val ceilingText = ceiling.percentage?.let { "the percentage $it" } ?: "no percentage"
+        val subject = if (undo) "An undo of a return does not raise" else "Restore does not raise"
+        val target = if (undo) "an undo to stage $toStage" else "a restore to stage $toStage"
         throw ApiException(
             HttpStatus.UNPROCESSABLE_ENTITY, "HOLD_ALL_ABOVE_CEILING",
-            "The flag $app/$flag has the percentage $percentage. Its stage ceiling from hold all that began at $since holds $ceilingText. Restore does not raise the share of users above that ceiling, so a restore to stage $toStage is refused. Tell the platform owner that the percentage of the flag is above its ceiling under hold all.",
+            "The flag $app/$flag has the percentage $percentage. Its stage ceiling from hold all that began at $since holds $ceilingText. $subject the share of users above that ceiling, so $target is refused. Tell the platform owner that the percentage of the flag is above its ceiling under hold all.",
             detail = mapOf(
                 "since" to "$since", "stage" to state.stage, "to_stage" to toStage, "ceiling" to ceiling.stage,
                 "problem" to "percentage", "percentage" to percentage, "ceiling_percentage" to ceiling.percentage,
@@ -679,19 +728,25 @@ class FlagService(
         )
     }
 
-    private fun refuseRestoreRefuted(app: String, flag: String, state: FlagState, toStage: Int): Nothing =
+    private fun refuseRestoreRefuted(app: String, flag: String, state: FlagState, toStage: Int, undo: Boolean): Nothing =
         throw ApiException(
             HttpStatus.UNPROCESSABLE_ENTITY, "RESTORE_REFUTED",
-            "The flag $app/$flag has a refuted stage record for stage $toStage and the digest ${state.digest}. A restore does not go to a stage that a run refuted, even when a confirmed record also stands. Send a to_stage that no refuted stage record names.",
+            if (undo) {
+                "The flag $app/$flag has a refuted stage record for stage $toStage and the digest ${state.digest}. An undo of a return does not go to a stage that a run refuted, even when a confirmed record also stands. Send an advance with POST /api/v1/apps/$app/flags/$flag/advance after hold all ends, because the advance carries the proof."
+            } else {
+                "The flag $app/$flag has a refuted stage record for stage $toStage and the digest ${state.digest}. A restore does not go to a stage that a run refuted, even when a confirmed record also stands. Send a to_stage that no refuted stage record names."
+            },
             detail = mapOf("stage" to toStage, "to_stage" to toStage, "problem" to "refuted_record"),
         )
 
-    private fun refuseRestoreNoRecord(app: String, flag: String, state: FlagState, toStage: Int): Nothing =
+    private fun refuseRestoreNoRecord(app: String, flag: String, state: FlagState, toStage: Int, undo: Boolean): Nothing {
+        val call = if (undo) "An undo of a return to stage $toStage" else "A restore to stage $toStage"
         throw ApiException(
             HttpStatus.UNPROCESSABLE_ENTITY, "NO_CONFIRMED_RECORD",
-            "The flag $app/$flag has no confirmed stage record for stage ${toStage - 1} and the digest ${state.digest}. A restore to stage $toStage needs the record that let the flag reach stage $toStage. Post a confirmed stage record for stage ${toStage - 1} with POST /api/v1/apps/$app/flags/$flag/stage-records, then send the call again.",
+            "The flag $app/$flag has no confirmed stage record for stage ${toStage - 1} and the digest ${state.digest}. $call needs the record that let the flag reach stage $toStage. Post a confirmed stage record for stage ${toStage - 1} with POST /api/v1/apps/$app/flags/$flag/stage-records, then send the call again.",
             detail = mapOf("stage" to toStage - 1, "to_stage" to toStage, "problem" to "no_confirmed_record"),
         )
+    }
 
     private fun refutedRecordOf(app: String, flag: String, state: FlagState): StoredStageRecord {
         val record =
