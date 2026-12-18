@@ -138,7 +138,7 @@ test("no foreign name sits inside a DNS-01 zone the cluster issuers select, so e
   expect(inside).toEqual([]);
 });
 
-test.skip("acme-one-certificate is declared in the flag manifest and off in every overlay, once [Capability request: declare the flag acme-one-certificate, off in every overlay](https://github.com/corekraft/kore/issues/6434) is merged", async () => {
+test("acme-one-certificate is declared in the flag manifest and off in every overlay", async () => {
   for (const name of ["local", "vps", "nonprod", "prod"]) {
     const repository = await loadRepository(name);
     expect(repository.flags.flags.map((entry) => entry.name)).toContain(flag);
