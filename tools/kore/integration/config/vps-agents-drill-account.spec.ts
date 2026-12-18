@@ -97,7 +97,7 @@ test("the unit's PATH puts the root-owned age tools first and does not start und
   const path = unit.match(/^Environment=PATH=(.*)$/m)?.[1] ?? "";
 
   assert.ok(
-    path.startsWith("/usr/local/libexec/kore-drill/node/bin:"),
+    path.startsWith("/usr/local/libexec/kore-drill/node-"),
     "the drill account finds node and npm before anything else",
   );
   assert.match(
@@ -200,7 +200,7 @@ test("the node install is copied root-owned into the drill directory and checked
   assert.match(copy, /\/usr\/local\/libexec\/kore-drill\/node/);
   assert.match(
     copy,
-    /creates: \/usr\/local\/libexec\/kore-drill\/node\/bin\/node/,
+    /creates: "\/usr\/local\/libexec\/kore-drill\/node-\{\{ agents_tools\.node \}\}\/bin\/node"/,
   );
   assert.match(copy, /^ {2}when: agents_weekly_drill_enabled$/m);
   assert.ok(check, "the role refuses to continue without node");
