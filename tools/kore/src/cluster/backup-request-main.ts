@@ -137,18 +137,33 @@ export async function readRequest(options: ClientOptions): Promise<Read> {
   };
 }
 
-function lastReadText(read: Read): string {
-  return "failure" in read
-    ? `the last read failed: ${read.failure}`
+type Observed =
+  | { phase: string | undefined; message: string | undefined }
+  | { failure: string };
+
+function observe(read: Read, name: string): Observed {
+  if ("failure" in read) {
+    return read;
+  }
+  try {
+    return statusOf(read.answer.body, name);
+  } catch (error) {
+    return { failure: errorText(error) };
+  }
+}
+
+function lastReadText(observed: Observed): string {
+  return "failure" in observed
+    ? `the last read failed: ${observed.failure}`
     : "the last read showed no result";
 }
 
 async function waitForResult(options: ClientOptions): Promise<number> {
   const started = options.now();
   for (;;) {
-    const read = await readRequest(options);
-    if ("answer" in read) {
-      const { phase, message } = statusOf(read.answer.body, options.name);
+    const observed = observe(await readRequest(options), options.name);
+    if ("phase" in observed) {
+      const { phase, message } = observed;
       if (phase === "Succeeded") {
         options.print(`the backup of request ${options.name} succeeded`);
         return 0;
@@ -162,7 +177,7 @@ async function waitForResult(options: ClientOptions): Promise<number> {
     }
     if (options.now() - started >= waitLimitMilliseconds) {
       options.print(
-        `no result after 90 minutes for request ${options.name}; ${lastReadText(read)}. Read the backup job's logs, then run the release again`,
+        `no result after 90 minutes for request ${options.name}; ${lastReadText(observed)}. Read the backup job's logs, then run the release again`,
       );
       return 1;
     }
