@@ -27,6 +27,8 @@ Refined 2026-12-18 ([Store the `digest` and the `percentage` in `hold_ceilings`]
 
 Refined 2026-12-18 ([Add the restore call to the flag service](https://github.com/corekraft/kore/issues/6090)): The restore call takes the field `to_stage`. A `to_stage` that is not above the current stage gives `FIELD_INVALID`. Until [Restore refusals under hold, with a missing or refuted stage record](https://github.com/corekraft/kore/issues/6197) merges, a stale hold mirror row gives `RESTORE_NO_HOLD` with `problem` `mirror_silent`.
 
+Refined 2026-12-18 ([The flag service is named flagger, and its rules live in Kotlin](0304-the-flag-service-is-named-flagger-and-its-rules-live-in-kotlin.md)): the name of the product is now flagger.
+
 ## Context
 
 Owner-main read the owner's words as a rejection of the first design of this pull request. That design kept flag state in a file in git and mounted it into the pod. The owner's words are the source of this ADR:
