@@ -717,6 +717,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0338-flag-activation-warning-on-proof-backed-prs.md`](ideas/0338-flag-activation-warning-on-proof-backed-prs.md) — Quiet the flag-activation warning on proof-backed activation pull requests
 - [`docs/ideas/0339-prove-observability-record-filter-on-kore-nonprod.md`](ideas/0339-prove-observability-record-filter-on-kore-nonprod.md) — The nonprod step of observability-record-filter, merged as 6234, drops the delivery-probe and golden-path-example observability and keeps the undercurrent observability
 - [`docs/ideas/0340-follow-up-0339-prove-observability-record-filter-on-kore-non.md`](ideas/0340-follow-up-0339-prove-observability-record-filter-on-kore-non.md) — Follow up on idea 0339 after a inconclusive outcome
+- [`docs/ideas/0341-prove-app-delivery-queue-on-kore-nonprod.md`](ideas/0341-prove-app-delivery-queue-on-kore-nonprod.md) — The nonprod step of app-delivery-queue: with the flag on in nonprod, kore delivery-pass orders a mixed arrival (revert, flag-off, bump, flag-on); with the flag off the queue part says skipped
 
 ## Operations and Guides
 

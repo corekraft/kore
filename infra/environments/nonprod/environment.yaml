@@ -92,7 +92,7 @@
       "observability-record-filter": true,
       "app-delivery-bump-checklist": false,
       "app-delivery-revert": false,
-      "app-delivery-queue": false,
+      "app-delivery-queue": true,
       "applied-revision-header": false,
       "migration-waits-for-release": false,
       "app-host-platform-organization": true,
