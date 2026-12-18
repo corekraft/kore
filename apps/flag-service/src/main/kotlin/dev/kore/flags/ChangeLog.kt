@@ -22,6 +22,7 @@ data class ChangeRow(
     val requestHash: String,
     val responseStatus: Int,
     val responseJson: String,
+    val lane: String? = null,
 )
 
 data class StoredResult(val id: Long, val requestHash: String, val status: Int, val body: String)
@@ -85,9 +86,9 @@ class ChangeLog(private val jdbc: JdbcClient) {
         return jdbc.sql(
             """
             INSERT INTO changes (app, flag, kind, at, actor, role, reason, proof, audience_count, from_stage, to_stage,
-                revision_after, idempotency_key, request_hash, response_status, response, prev_hash, row_hash)
+                revision_after, idempotency_key, request_hash, response_status, response, prev_hash, row_hash, lane)
             VALUES (:app, :flag, :kind, :at, :actor, :role, :reason, :proof, :audienceCount, :fromStage, :toStage,
-                :revisionAfter, :idempotencyKey, :requestHash, :responseStatus, :response, :prev, :hash)
+                :revisionAfter, :idempotencyKey, :requestHash, :responseStatus, :response, :prev, :hash, :lane)
             RETURNING id
             """.trimIndent(),
         )
@@ -109,6 +110,7 @@ class ChangeLog(private val jdbc: JdbcClient) {
             .param("response", row.responseJson)
             .param("prev", previous)
             .param("hash", rowHash(previous, row))
+            .param("lane", row.lane)
             .query(Long::class.java)
             .single()
     }
@@ -132,7 +134,7 @@ class ChangeLog(private val jdbc: JdbcClient) {
         var broken: Long? = null
         jdbc.sql(
             "SELECT id, app, flag, kind, at, actor, role, reason, proof, audience_count, from_stage, to_stage, revision_after, " +
-                "idempotency_key, request_hash, response_status, response, prev_hash, row_hash FROM changes ORDER BY id",
+                "idempotency_key, request_hash, response_status, response, prev_hash, row_hash, lane FROM changes ORDER BY id",
         ).query { rs, _ ->
             if (broken == null) {
                 val row =
@@ -145,7 +147,7 @@ class ChangeLog(private val jdbc: JdbcClient) {
                         rs.getInt("from_stage").takeUnless { rs.wasNull() },
                         rs.getInt("to_stage").takeUnless { rs.wasNull() },
                         rs.getLong("revision_after"), rs.getString("idempotency_key"), rs.getString("request_hash"),
-                        rs.getInt("response_status"), rs.getString("response"),
+                        rs.getInt("response_status"), rs.getString("response"), lane = rs.getString("lane"),
                     )
                 val linked = rs.getBytes("prev_hash").let { it?.contentEquals(previous ?: ByteArray(0)) ?: (previous == null) }
                 val stored = rs.getBytes("row_hash")
@@ -179,7 +181,7 @@ class ChangeLog(private val jdbc: JdbcClient) {
                     row.app, row.flag, row.kind, row.at.toInstant().toEpochMilli().toString(), row.caller.actor,
                     row.caller.role.label, row.reason, row.proofJson, row.audienceCount, row.fromStage, row.toStage,
                     row.revisionAfter, row.idempotencyKey, row.requestHash, row.responseStatus, row.responseJson,
-                )
+                ) + listOfNotNull(row.lane)
             fields.forEach {
                 digest.update((it?.toString() ?: "\u0000null").toByteArray())
                 digest.update(0x1f)
