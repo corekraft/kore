@@ -47,8 +47,6 @@ async function renderOffline(
   }
 }
 
-// main leaves out kore-platform-canary while its own flag is off, so the
-// expected files are every component except that one in that state.
 function renderedByMain(
   environment: Repository["environment"],
   components: readonly Component[],
