@@ -152,9 +152,6 @@ Each limit has a ticket.
   [#5994](https://github.com/corekraft/kore/issues/5994) tracks the other stages and calls.
 - Only the kind `staged` exists. `KIND_NOT_BUILT` refuses `boolean`.
   [#5994](https://github.com/corekraft/kore/issues/5994) tracks it.
-- A proof sits inside the `advance` call. The `stage-records` call stores a stage record
-  in `stage_records`, but `advance` does not read it yet. The next change makes `advance`
-  read the stored record.
 - The call `PUT /api/v1/hold-all` stores the hold row and writes the ceilings. The loop
   `flag app hold-sync` that sends it is not built, and the service does not read the row yet.
   The setting `flag-service.hold-gate` defaults to `closed`. Then `advance` and
@@ -192,6 +189,7 @@ The skeleton adds these codes. The ADR has no name for them:
 - `KIND_NOT_BUILT` refuses `boolean`.
 - `HOLD_NOT_FOUND` refuses an unknown or released hold id. The ADR has no name for it.
 
-`NO_CONFIRMED_RECORD` covers an incomplete proof and a proof of another digest. The
-field `detail.problem` tells them apart. The inline proof stays until `advance` reads
-the stored stage record.
+`NO_CONFIRMED_RECORD` means that no confirmed stage record exists for the current stage and
+the digest. The field `detail.problem` tells `no_record` from `verdict_not_confirmed`. A
+record counts only when the service stored it after the last change of the stage, so post
+a new record after a return.
