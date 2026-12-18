@@ -30,6 +30,7 @@ export type {
   DeployedRecord,
   DeployedVersionPort,
 } from "./bump-checklist-version-greater.js";
+export { queueFlag, queueOn } from "./queue-flag.js";
 export { revertWatchFlag, revertWatchOn } from "./revert-watch-flag.js";
 export { checkRevertTarget } from "./revert-target.js";
 export { decideRevertWatch } from "./revert-watch-decision.js";

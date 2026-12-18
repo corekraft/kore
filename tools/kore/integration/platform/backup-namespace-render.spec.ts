@@ -20,9 +20,9 @@ const mainRenders: Record<string, string> = {
   "platform-config vps":
     "d646555938e8105ff5e115df2fe78499d0a2feb9f752ad8f83a9f62b038729cb",
   "platform-config-delivery nonprod":
-    "810ac38ccb578d421ad4c20db22ede37fa8325e943962cb60440e5c83987f170",
+    "608f93746508fff08dba8db2e453aaef58a5e78622f5f906a156c08744b3593e",
   "platform-config-delivery prod":
-    "4303d46fcde4ef236f4685e103917fe198b6756379920fe8aceba6d1cb764053",
+    "24b137504c8385cde85645039c9a59fd57a3212ef7bb6d2375be40ab2dc530cd",
   "platform-config-delivery vps":
     "4ecc7e8980d8af34000029243263b3b929b742bd171b139285ae77693e17c59d",
 };
