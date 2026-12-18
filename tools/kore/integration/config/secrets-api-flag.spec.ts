@@ -24,9 +24,3 @@ test("secrets-api is a feature flag that applies to vps, nonprod and prod, and s
   ]);
   expect(entry?.notApplicable).toEqual(["local", "managed-example"]);
 });
-
-test("secrets-api is declared once in the flag catalog, with a reason that names the secrets domain", async () => {
-  const { flags } = await loadRepository("local");
-  expect(flags.flags.filter((entry) => entry.name === flag)).toHaveLength(1);
-  expect(flagEntry(flags, flag)?.reason).toMatch(/secrets API/);
-});

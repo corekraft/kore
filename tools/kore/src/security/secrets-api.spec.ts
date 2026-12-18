@@ -46,11 +46,13 @@ function dependencies() {
   };
 }
 
-test("refuses a request with no token, and the store is never written", async () => {
+test("refuses a request with no token or an unknown token, and the store is never written", async () => {
   const { deps, write } = dependencies();
   const response = await handleSecretsRequest(put(), deps);
   expect(response.status).toBe(401);
   expect(JSON.stringify(response.body)).toContain("Authorization");
+  const unknown = await handleSecretsRequest(put("token-nobody"), deps);
+  expect(unknown.status).toBe(401);
   expect(write).not.toHaveBeenCalled();
 });
 
@@ -59,13 +61,6 @@ test("refuses a token of another suborg, and the store is never written", async 
   const response = await handleSecretsRequest(put("token-globex-writer"), deps);
   expect(response.status).toBe(403);
   expect(JSON.stringify(response.body)).toContain("suborg `globex`");
-  expect(write).not.toHaveBeenCalled();
-});
-
-test("refuses an unknown token, and the store is never written", async () => {
-  const { deps, write } = dependencies();
-  const response = await handleSecretsRequest(put("token-nobody"), deps);
-  expect(response.status).toBe(401);
   expect(write).not.toHaveBeenCalled();
 });
 
@@ -126,13 +121,11 @@ test("refuses a body with no value, and the error names the field", async () => 
 
 test("refuses a service or name that is not lower-case letters, digits and hyphens", async () => {
   const { deps, write } = dependencies();
-  const request: SecretsRequest = {
-    method: "PUT",
-    path: "/v1/suborgs/acme/secrets/billing/API_KEY",
-    authorization: "Bearer token-acme-writer",
-    body: JSON.stringify({ value }),
-  };
-  const response = await handleSecretsRequest(request, deps);
+  const path = "/v1/suborgs/acme/secrets/billing/API_KEY";
+  const response = await handleSecretsRequest(
+    { ...put("token-acme-writer"), path },
+    deps,
+  );
   expect(response.status).toBe(400);
   expect(write).not.toHaveBeenCalled();
 });
