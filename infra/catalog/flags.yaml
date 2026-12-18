@@ -485,6 +485,11 @@
         "applies": ["nonprod", "prod"]
       },
       {
+        "name": "app-delivery-revert",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
         "name": "app-sizing",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
