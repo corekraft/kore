@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanGitEnv } from "../../src/testing/index.js";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
-const SCRIPT = join(repo, ".github/scripts/two-source-probe.sh");
+const SCRIPT = join(repo, "tools/kore/scripts/two-source-probe.sh");
 const PUBLIC_NAME = "undercurrent.platform.nonprod.corekraft.ca";
 const ADDRESS = "203.0.113.7";
 const START = 1_800_000_000;
