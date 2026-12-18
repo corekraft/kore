@@ -21,6 +21,7 @@ import dev.kore.flagger.holds.pausedSeconds
 import dev.kore.flagger.rollout.StageRecord
 import dev.kore.flagger.rollout.StageRecordStore
 import dev.kore.flagger.rollout.StoredStageRecord
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
@@ -46,6 +47,7 @@ class FlagService(
     private val subjects: Subjects,
     private val holds: HoldGate,
     private val stageRecords: StageRecordStore,
+    @Value("\${flag-service.environment}") private val environment: String,
 ) {
     fun declare(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
         caller.require(Role.PLATFORM_AGENT)
@@ -223,6 +225,13 @@ class FlagService(
                 requireNoBooleanAudience(state, "user")
                 requireRevision(state, baseRevision)
                 holds.requireHoldAllClear()
+                if (testUser && environment !in TEST_USER_ENVIRONMENTS) {
+                    throw ApiException(
+                        HttpStatus.UNPROCESSABLE_ENTITY, "TEST_USER_IN_PROD",
+                        "Production takes no test user, and the environment \"$environment\" is not local or kore-nonprod. Send the entry without the field \"is_test_user\".",
+                        detail = mapOf("environment" to environment),
+                    )
+                }
                 val limit = now.plusDays(MAX_AUDIENCE_DAYS)
                 if (!endsAt.isAfter(now) || endsAt.isAfter(limit)) {
                     throw ApiException(
@@ -973,6 +982,7 @@ class FlagService(
         const val READ_LAG_SECONDS = 30L
         const val MAX_AUDIENCE_DAYS = 30L
         const val MAX_TEST_USER_MINUTES = 60L
+        val TEST_USER_ENVIRONMENTS = setOf("local", "kore-nonprod")
         const val MIN_STAGE_HOURS = 24L
         const val MAX_STAGE_SECONDS = 604800L
         const val MAX_STAGE = 3
