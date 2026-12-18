@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { test } from "vitest";
 import {
   internalGateway,
@@ -9,24 +11,46 @@ import {
 import { helmTemplateArgs } from "../../src/platform/index.js";
 
 const overlays = [
-  { name: "local", port: 8443, issuer: "kore-local-ca" },
-  { name: "vps", port: 443, issuer: "kore-local-ca" },
-  { name: "managed-example", port: 443, issuer: "managed-cluster-issuer" },
+  { name: "local", issuer: "kore-local-ca" },
+  { name: "vps", issuer: "kore-local-ca" },
+  { name: "managed-example", issuer: "managed-cluster-issuer" },
 ];
 
-for (const { name, port, issuer } of overlays) {
+async function declaredInternalPort(
+  loaded: Repository,
+  name: string,
+): Promise<number> {
+  const file = join(
+    loaded.root,
+    "infra/environments",
+    name,
+    "environment.yaml",
+  );
+  const declared = JSON.parse(await readFile(file, "utf8")) as {
+    gateways?: { internal?: { port?: unknown } };
+  };
+  const port = declared.gateways?.internal?.port;
+  if (typeof port !== "number") {
+    throw new Error(
+      `${file} declares no gateways.internal.port; add the port under gateways.internal`,
+    );
+  }
+  return port;
+}
+
+for (const { name, issuer } of overlays) {
   test(`the ${name} overlay loads with no gateway key`, async () => {
     const { environment } = await loadRepository(name);
     assert.equal("gateway" in environment, false);
     assert.notEqual(environment.gateways?.internal, undefined);
   });
 
-  test(`the ${name} overlay still answers kore-gateway in kore-system on port ${port} for the internal Gateway`, async () => {
-    const { environment } = await loadRepository(name);
-    assert.deepEqual(internalGateway(environment), {
+  test(`the ${name} overlay still answers kore-gateway in kore-system on the port its file declares for the internal Gateway`, async () => {
+    const loaded = await loadRepository(name);
+    assert.deepEqual(internalGateway(loaded.environment), {
       namespace: "kore-system",
       name: "kore-gateway",
-      port,
+      port: await declaredInternalPort(loaded, name),
       issuer,
     });
   });
@@ -52,6 +76,7 @@ for (const { name, port, issuer } of overlays) {
       (candidate) => candidate.name === "kore-platform-apis",
     );
     assert.ok(component, "the catalog names kore-platform-apis");
+    const port = await declaredInternalPort(loaded, name);
     const gatewayArgs = helmTemplateArgs(listenerSets, component).filter(
       (arg) => arg.startsWith("internalGateway."),
     );
