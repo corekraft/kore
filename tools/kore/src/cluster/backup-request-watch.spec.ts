@@ -172,3 +172,40 @@ test("lists the requests again after each pause, until the signal fires", async 
   expect(lists).toHaveLength(2);
   expect(pause).toHaveBeenCalledWith(expect.any(Number), controller.signal);
 });
+
+test("runs the result pass before the serve pass, so a finished run is recorded before a new one starts", async () => {
+  const { controller, pause } = stopAfterPass();
+  const finished = {
+    ...pending(requestName, namespace, "2026-12-18T10:00:00Z"),
+    status: { phase: "Started" },
+  };
+  const { request, calls } = fakeApi({
+    [`GET ${jobsPath}`]: json(200, { items: [] }),
+    [`GET ${listPath}`]: listing(
+      finished,
+      pending("auth-next", namespace, "2026-12-18T10:05:00Z"),
+    ),
+    [`GET ${cronJobPath}`]: cronJob(),
+    [`GET ${jobsPath}/${jobName}`]: json(404, {}),
+    [`POST ${jobsPath}`]: json(201, {}),
+    [`PUT ${statusPath(namespace, requestName)}`]: json(200, {}),
+    [`PUT ${statusPath(namespace, "auth-next")}`]: json(200, {}),
+  });
+
+  await watchBackupRequests({
+    request,
+    start: startBackupRun,
+    signal: controller.signal,
+    pause,
+  });
+
+  const resultWrite = calls.findIndex(
+    (call) =>
+      call.method === "PUT" && call.path === statusPath(namespace, requestName),
+  );
+  const newRun = calls.findIndex(
+    (call) => call.method === "POST" && call.path === jobsPath,
+  );
+  expect(resultWrite).toBeGreaterThan(-1);
+  expect(resultWrite).toBeLessThan(newRun);
+});
