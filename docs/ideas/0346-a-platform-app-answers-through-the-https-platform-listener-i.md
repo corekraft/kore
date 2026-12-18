@@ -5,7 +5,7 @@ expected-outcome: The route has the parent https-platform with status Accepted, 
 measurement: Live check in local: deploy an app in the namespace platform while the internal and platform domains are equal, then read the parent and status of its route, and request the app over HTTPS by name, verified against the local CA.
 safety-pattern: dark-launched
 date: 2026-12-18
-issue: 4459
+issue: https://github.com/corekraft/kore/issues/6754
 ---
 
 # Idea 0346: A platform app answers through the https-platform listener in local
