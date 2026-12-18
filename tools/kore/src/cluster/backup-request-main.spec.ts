@@ -85,15 +85,29 @@ describe("createRequest", () => {
     },
   );
 
-  test.each([400, 403, 422])(
-    "prints the status, the body and the fix, with no delete line, when the server refuses the create with %i",
-    async (status) => {
+  test.each([
+    {
+      status: 400,
+      fix: "The API server did not answer as expected: retry the pass; the request stays unserved until it answers.",
+    },
+    {
+      status: 403,
+      fix: "The watcher's service account lacks this right: add it to the ClusterRole or Role that the platform config renders for the backup watcher, then apply that config.",
+    },
+    {
+      status: 422,
+      fix: "The API server did not answer as expected: retry the pass; the request stays unserved until it answers.",
+    },
+  ])(
+    "prints the status, the body and the fix for a create refused with $status, and no delete line",
+    async ({ status, fix }) => {
       const message = await createRequest(
         optionsWith(answering(json(status, { message: "bad spec" }))),
       ).catch((error: Error) => error.message);
 
       expect(message).toContain(`HTTP ${status}`);
       expect(message).toContain("bad spec");
+      expect(message).toContain(fix);
       expect(message).not.toContain("may exist");
     },
   );
@@ -158,7 +172,7 @@ describe("readRequest", () => {
     ).toEqual({ failure: "socket reset" });
   });
 
-  test("retries a 404 read as a failure, because a request may not be visible just after its create", async () => {
+  test("returns a 404 read as a failure that the caller can retry, because a request may not be visible just after its create", async () => {
     expect(
       await readRequest(optionsWith(answering(json(404, { message: "gone" })))),
     ).toEqual({ failure: `the API answered 404: {"message":"gone"}` });
@@ -196,6 +210,15 @@ describe("statusOf", () => {
       "the request release-backup answered with text that is not JSON",
     );
   });
+
+  test.each(["null", "5", "[]"])(
+    "names the request when the body is %s, which is JSON but not an object",
+    (body) => {
+      expect(() => statusOf(body, name)).toThrow(
+        "the request release-backup answered with a body that is not a JSON object: check that the API server serves the BackupRequest path as a JSON object, then run the release again",
+      );
+    },
+  );
 
   test("names the request when the status is not an object", () => {
     expect(() => statusOf(JSON.stringify({ status: 5 }), name)).toThrow(
