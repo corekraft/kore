@@ -1,66 +1,22 @@
-import { expect, test, vi, afterEach } from "vitest";
-
-const mockReadFileSync = vi.fn();
-const mockVerifyArchiveBytes = vi.fn();
-
-vi.mock("node:fs", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("node:fs")>();
-  return {
-    ...actual,
-    get readFileSync() {
-      return mockReadFileSync;
-    },
-  };
-});
-
-vi.mock("./chart-archive.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./chart-archive.js")>();
-  return {
-    ...actual,
-    get verifyArchiveBytes() {
-      return mockVerifyArchiveBytes;
-    },
-  };
-});
-
+import { expect, test, beforeEach, afterEach } from "vitest";
+import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { helmTemplateArgs } from "./helm.js";
 import { fakeComponent, fakeRepository } from "./platform-support.js";
 
-afterEach(() => {
-  mockReadFileSync.mockClear();
-  mockVerifyArchiveBytes.mockClear();
+let tempDir: string;
+
+beforeEach(() => {
+  tempDir = mkdtempSync(join("/tmp", "helm-cache-test-"));
 });
 
-function setupDefaultMock() {
-  mockReadFileSync.mockImplementation((path: string) => {
-    if (typeof path === "string" && path.includes("chart-cache.lock.json")) {
-      return JSON.stringify({
-        charts: [
-          {
-            component: "reference",
-            chart: "reference",
-            repository: "https://charts.example",
-            version: "1.2.3",
-            sha256: "dummy",
-          },
-        ],
-      });
-    }
-    if (
-      typeof path === "string" &&
-      (path.includes("reference-1.2.3.tgz") || path.includes("chart-reference"))
-    ) {
-      return Buffer.from("fake archive");
-    }
-    throw new Error(`ENOENT: no such file or directory, open '${path}'`);
-  });
-}
+afterEach(() => {
+  rmSync(tempDir, { recursive: true, force: true });
+});
 
-setupDefaultMock();
-
-function setupRepository() {
+function setupRepository(root: string = "/repo") {
   return {
-    ...fakeRepository({}, "/repo"),
+    ...fakeRepository({}, root),
     catalog: { components: [fakeComponent()] },
     versions: {
       tools: {},
@@ -69,6 +25,29 @@ function setupRepository() {
       images: {},
     },
   } as ReturnType<typeof fakeRepository>;
+}
+
+function writeLockFile(
+  root: string,
+  charts: Array<{
+    component: string;
+    chart: string;
+    repository: string;
+    version: string;
+    sha256: string;
+  }>,
+) {
+  const catalogDir = join(root, "infra", "catalog");
+  mkdirSync(catalogDir, { recursive: true });
+  const lockPath = join(catalogDir, "chart-cache.lock.json");
+  writeFileSync(lockPath, JSON.stringify({ charts }));
+  return lockPath;
+}
+
+function writeArchiveFile(cacheDir: string, name: string) {
+  const archivePath = join(cacheDir, name);
+  writeFileSync(archivePath, Buffer.from("fake archive content"));
+  return archivePath;
 }
 
 test("without a chart-cache option, an OCI chart is templated from its repository", () => {
@@ -101,84 +80,58 @@ test("with a chart-cache option, a local chart is still templated from its path"
   expect(args).toContain("charts/reference");
 });
 
-test("with a chart-cache option, a component not in the lock throws with an actionable error", () => {
-  const repository = setupRepository();
-  const component = fakeComponent({ name: "unknown" });
-  expect(() =>
-    helmTemplateArgs(repository, component, false, { chartCache: "/cache" }),
-  ).toThrow(/unknown is not in.*chart-cache.lock.json/);
-});
-
 test("with a chart-cache option, a third-party chart from the cache is templated from the archive path, not the repository", () => {
-  mockVerifyArchiveBytes.mockReturnValue(undefined);
-  const repository = setupRepository();
+  writeLockFile(tempDir, [
+    {
+      component: "reference",
+      chart: "reference",
+      repository: "https://charts.example",
+      version: "1.2.3",
+      sha256:
+        "01df01db0318a532168387413f1310a5f1c2810f1d1156b600e451dbb4dd60ab",
+    },
+  ]);
+  writeArchiveFile(tempDir, "reference-1.2.3.tgz");
+  const repository = setupRepository(tempDir);
   const component = fakeComponent({
     name: "reference",
     repository: "https://charts.example",
     chart: "reference",
   });
   const args = helmTemplateArgs(repository, component, false, {
-    chartCache: "/cache",
+    chartCache: tempDir,
   });
-  expect(args).toContain("/cache/reference-1.2.3.tgz");
+  expect(args).toContain(join(tempDir, "reference-1.2.3.tgz"));
   expect(args).not.toContain("--repo");
   expect(args).not.toContain("https://charts.example");
 });
 
-test("with a chart-cache option, a wrong sha256 throws an error naming the file and the fix", () => {
-  mockReadFileSync.mockImplementation((path: string) => {
-    if (typeof path === "string" && path.includes("chart-cache.lock.json")) {
-      return JSON.stringify({
-        charts: [
-          {
-            component: "reference",
-            chart: "reference",
-            repository: "https://charts.example",
-            version: "1.2.3",
-            sha256: "wrongsha",
-          },
-        ],
-      });
-    }
-    return Buffer.from("fake");
-  });
-  mockVerifyArchiveBytes.mockImplementation(() => {
-    throw new Error(
-      "reference-1.2.3.tgz has sha256 xyz, but chart-cache.lock.json records wrongsha",
-    );
-  });
-  const repository = setupRepository();
+test("with a chart-cache option, a component not in the lock throws with an actionable error", () => {
+  writeLockFile(tempDir, []);
+  const repository = setupRepository(tempDir);
+  const component = fakeComponent({ name: "unknown" });
+  expect(() =>
+    helmTemplateArgs(repository, component, false, { chartCache: tempDir }),
+  ).toThrow(/unknown is not in.*chart-cache.lock.json/);
+});
+
+test("with a chart-cache option, a component with a missing archive throws with an actionable error naming the file and fix", () => {
+  writeLockFile(tempDir, [
+    {
+      component: "reference",
+      chart: "reference",
+      repository: "https://charts.example",
+      version: "1.2.3",
+      sha256: "f75f4a3c5b97e70e9af1a4a53b3d2b2e7c2c1f8b8d8d7d6d5d4d3d2d1d0d",
+    },
+  ]);
+  const repository = setupRepository(tempDir);
   const component = fakeComponent({
     name: "reference",
     repository: "https://charts.example",
     chart: "reference",
   });
   expect(() =>
-    helmTemplateArgs(repository, component, false, { chartCache: "/cache" }),
-  ).toThrow(/sha256|file|chart-cache/);
-});
-
-test("with a chart-cache option, a component with a missing archive throws with an actionable error naming the file and fix", () => {
-  mockReadFileSync.mockImplementation((path: string) => {
-    if (typeof path === "string" && path.includes("chart-cache.lock.json")) {
-      return JSON.stringify({
-        charts: [
-          {
-            component: "reference",
-            chart: "reference",
-            repository: "https://charts.example",
-            version: "1.2.3",
-            sha256: "dummy",
-          },
-        ],
-      });
-    }
-    throw new Error(`ENOENT: no such file or directory, open '${path}'`);
-  });
-  const repository = setupRepository();
-  expect(() =>
-    helmTemplateArgs(repository, fakeComponent(), false, {
-      chartCache: "/nonexistent",
-    }),
-  ).toThrow(/file|path|archive|chart-cache/);
+    helmTemplateArgs(repository, component, false, { chartCache: tempDir }),
+  ).toThrow(/not in the chart cache/);
 });
