@@ -95,6 +95,12 @@
       "environment": "nonprod",
       "activatedAt": "2026-12-18T17:51:27.474Z",
       "proof": "0343"
+    },
+    {
+      "flag": "drill-setup",
+      "environment": "local",
+      "activatedAt": "2026-12-18T19:53:37.201Z",
+      "proof": "0344"
     }
   ]
 }
