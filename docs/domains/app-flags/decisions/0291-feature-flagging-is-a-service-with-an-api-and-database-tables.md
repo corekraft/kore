@@ -17,7 +17,9 @@ Refined 2026-12-17 ([Check Keycloak tokens in the flag service and map each clie
 
 Refined 2026-12-18 ([Make advance read the confirmed stage record and remove the inline proof](https://github.com/corekraft/kore/issues/6134)): The table stage_records also holds the fields source and reference. The source is live-run, owner-waiver or platform-window. advance reads the newest record of the stage before for the digest of the flag. The service stored that record after the last change of the stage of the flag. advance checks no run. The service compares the order of the rows in changes, not the time. It ignores a proof field in its body. The proof of an advance row in changes holds source, reference, digest and record_id of that record.
 
-Refined 2026-12-18 ([Add the import call for a flag at stage 1 or below to the flag service](https://github.com/corekraft/kore/issues/6102)): the refusal codes gain SOURCE_IS_SERVICE, which import answers with status 422 for a flag with source: service.
+Refined 2026-12-18 ([Add the import call for a flag at stage 1 or below to the flag service](https://github.com/corekraft/kore/issues/6102)): the refusal codes gain `SOURCE_IS_SERVICE`, which import answers with status 422 for a flag with `source: service`.
+
+Refined 2026-12-18 ([Refuse import under a hold in the flag service](https://github.com/corekraft/kore/issues/6138), [decision](https://github.com/corekraft/kore/issues/6138#issuecomment-7830885660)): `import` takes a `stage` of 0 or 1 only and refuses any other `stage` with `FIELD_INVALID`. The refusal `NO_CONFIRMED_RECORD` does not apply to `import`. This replaces the sentence in the section Migration: "It refuses an imported stage above 1 without a confirmed stage record, with `NO_CONFIRMED_RECORD`."
 
 ## Context
 
@@ -213,7 +215,7 @@ This list is complete for version 1. Every other file links to it.
 - A test user: `TEST_USER_IN_PROD` for an entry in production, and `TEST_USER_END_TOO_LONG` for an end time over one hour. The field `is_test_user` of the table `audiences` marks a test user.
 - During `hold all`: `HOLD_ALL` for `declare`, `retry`, `import` and an audience change that raises exposure.
 - `retry` and `import`: `HOLD_FLAG` and `HOLD_APP` when a flag hold or an app hold stands.
-- import: IMPORT_HAS_HISTORY when the flag already has history. SOURCE_IS_SERVICE when the flag has source: service, which serves and so takes no import.
+- import: IMPORT_HAS_HISTORY when the flag already has history. `SOURCE_IS_SERVICE` when the flag has `source: service`, which serves and so takes no import.
 
 ### Undo
 
@@ -306,7 +308,7 @@ The move is expand, then contract. The present flag files and the overlay `featu
   3. In one release, change the declaration to `source: service` and remove the key from the state file. The service serves from this release on.
   4. A revert of that release restores the key, and the file answers again. The copy stays unchanged.
 - At the end remove the mount and the file reader.
-- `import` is a call of the `platform-agent` only. The service accepts it only for a flag with no history and with a copy that does not serve. It refuses it under any hold with `HOLD_FLAG`, `HOLD_APP` or `HOLD_ALL`. It refuses an imported stage above 1 without a confirmed stage record, with `NO_CONFIRMED_RECORD`.
+- `import` is a call of the `platform-agent` only. The service accepts it only for a flag with no history and with a copy that does not serve. It refuses it under any hold with `HOLD_FLAG`, `HOLD_APP` or `HOLD_ALL`. It takes a stage of 0 or 1 only, because a file holds an on or off value, and it refuses any other stage with `FIELD_INVALID`.
 - Contract needs a restorable backup of the flag database.
 
 A flag that gates the service is a platform flag in an overlay. It never moves into the service. The service evaluates no flag for itself.
