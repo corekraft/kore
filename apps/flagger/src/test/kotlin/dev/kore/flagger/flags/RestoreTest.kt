@@ -66,6 +66,7 @@ class RestoreTest : ApiTest() {
     fun `refuses a restore when no hold all stands, with problem no_hold_all`() {
         atStageTwo()
         check(returnFlag("screen", revisionOf("screen"), 0).status() == 200)
+        mirrorChecksIn(standing = false)
         val result = restore("screen", revisionOf("screen"), 2)
         assertEquals(409, result.status(), result.text())
         assertEquals("RESTORE_NO_HOLD", result.code())
@@ -86,15 +87,15 @@ class RestoreTest : ApiTest() {
     }
 
     @Test
-    fun `refuses a restore when the hold mirror has not checked in for 5 minutes, with problem mirror_silent`() {
+    fun `refuses a restore when the hold mirror has not checked in for 5 minutes, with HOLD_UNKNOWN`() {
         atStageTwo()
         check(returnFlag("screen", revisionOf("screen"), 0).status() == 200)
         mirrorChecksIn(standing = true)
         clock.advance(Duration.ofMinutes(6))
         val result = restore("screen", revisionOf("screen"), 2)
-        assertEquals(409, result.status(), result.text())
-        assertEquals("RESTORE_NO_HOLD", result.code())
-        assertEquals("mirror_silent", result.json().path("detail").path("problem").stringValue())
+        assertEquals(503, result.status(), result.text())
+        assertEquals("HOLD_UNKNOWN", result.code())
+        assertEquals(0, stageOf("screen"))
     }
 
     @Test
