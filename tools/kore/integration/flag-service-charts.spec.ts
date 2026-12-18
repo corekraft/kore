@@ -97,3 +97,173 @@ test("the flag-service workload chart passes the portability check with real hel
 
   assert.ok(report.applications.includes("flag-service"));
 });
+
+async function renderedWorkload(...extraArgs: string[]): Promise<string> {
+  const repository = await loadRepository("local");
+  const { stdout } = await new ProcessRunner().run(
+    "helm",
+    [
+      "template",
+      "flag-service",
+      join(repository.root, "apps/flag-service/charts/workload"),
+      "--set",
+      "platform.gateway.hostname=x",
+      ...extraArgs,
+    ],
+    { capture: true },
+  );
+  return stdout;
+}
+
+function singleDocument(rendered: string, kind: string): string {
+  const [document] = documents(rendered, kind);
+  assert.ok(document, `the chart renders one ${kind}`);
+  return document;
+}
+
+function secretEnvVariable(variable: string, secret: string, key: string): RegExp {
+  return new RegExp(
+    `- name: ${variable}\\n\\s+valueFrom:\\n\\s+secretKeyRef:\\n\\s+name: ${secret}\\n\\s+key: ${key}\\n`,
+  );
+}
+
+function imageLine(template: string): string | undefined {
+  return template
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line.startsWith("image:"));
+}
+
+test("the migrate job and its service account are named flag-service-migrate", async () => {
+  const template = await workloadFile("templates/migrate.yaml");
+
+  for (const kind of ["ServiceAccount", "Job"]) {
+    assert.match(singleDocument(template, kind), /^ {2}name: flag-service-migrate$/m);
+  }
+  assert.match(
+    singleDocument(template, "Job"),
+    /labels:\n {4}app\.kubernetes\.io\/name: flag-service-migrate\n {4}app\.kubernetes\.io\/part-of: flag-service$/m,
+  );
+});
+
+test("the migrate job and its service account run as pre-install and pre-upgrade hooks", async () => {
+  const template = await workloadFile("templates/migrate.yaml");
+
+  for (const kind of ["ServiceAccount", "Job"]) {
+    assert.match(
+      singleDocument(template, kind),
+      /"helm\.sh\/hook": pre-install,pre-upgrade$/m,
+    );
+  }
+  assert.match(
+    singleDocument(template, "ServiceAccount"),
+    /"helm\.sh\/hook-weight": "-5"$/m,
+  );
+  assert.match(
+    singleDocument(template, "Job"),
+    /"helm\.sh\/hook-weight": "0"$/m,
+  );
+});
+
+test("the migrate job is deleted once it succeeds", async () => {
+  const template = await workloadFile("templates/migrate.yaml");
+
+  for (const kind of ["ServiceAccount", "Job"]) {
+    assert.match(
+      singleDocument(template, kind),
+      /"helm\.sh\/hook-delete-policy": before-hook-creation,hook-succeeded$/m,
+    );
+  }
+});
+
+test("the migrate job runs the same image expression as the app deployment", async () => {
+  const deployment = await workloadFile("templates/workloads.yaml");
+  const migrate = await workloadFile("templates/migrate.yaml");
+
+  assert.ok(imageLine(deployment), "the deployment declares an image");
+  assert.equal(imageLine(migrate), imageLine(deployment));
+});
+
+test("the migrate job runs the flyway main class from the default Jib layout", async () => {
+  const migrate = await workloadFile("templates/migrate.yaml");
+
+  assert.match(
+    migrate,
+    /command:\n {12}- "java"\n {12}- "-cp"\n {12}- "\/app\/resources:\/app\/classes:\/app\/libs\/\*"\n {12}- "dev\.kore\.flags\.migration\.MigrateKt"$/m,
+  );
+});
+
+test("the migrate job reads the database password only through a secret reference", async () => {
+  const job = singleDocument(await renderedWorkload(), "Job");
+
+  assert.match(job, secretEnvVariable("PGPASSWORD", "flag-service-db-app", "password"));
+  assert.doesNotMatch(job, /- name: PGPASSWORD\n\s+value:/);
+});
+
+test("the migrate job reads the connection fields only through the connection secret", async () => {
+  const job = singleDocument(await renderedWorkload(), "Job");
+
+  for (const [variable, key] of [
+    ["PGHOST", "host"],
+    ["PGPORT", "port"],
+    ["PGDATABASE", "database"],
+    ["PGUSER", "username"],
+    ["PGSSLMODE", "sslmode"],
+  ] as const) {
+    assert.match(job, secretEnvVariable(variable, "flag-service-db-connection", key));
+  }
+  assert.doesNotMatch(job, /- name: PG\w+\n\s+value:/);
+});
+
+test("the migrate job adds no gateway route and no OFREP path to the chart", async () => {
+  const migrate = await workloadFile("templates/migrate.yaml");
+  const rendered = await renderedWorkload();
+
+  assert.doesNotMatch(migrate, /HTTPRoute/);
+  assert.equal(documents(rendered, "HTTPRoute").length, 1);
+  assert.doesNotMatch(migrate, /ofrep/i);
+  assert.doesNotMatch(rendered, /ofrep/i);
+});
+
+test("the workload values name the database secrets and the deadline the migrate job reads", async () => {
+  const values = await workloadFile("values.yaml");
+
+  assert.match(values, /connectionSecretName: flag-service-db-connection$/m);
+  assert.match(values, /passwordSecret: \{ name: flag-service-db-app, key: password \}/);
+  assert.match(values, /activeDeadlineSeconds: 600$/m);
+});
+
+test("the flag-service README names the database Secrets that the chart does not create", async () => {
+  const repository = await loadRepository("local");
+  const readme = await readFile(
+    join(repository.root, "apps/flag-service/README.md"),
+    "utf8",
+  );
+  const section =
+    readme.split(/^## /m).find((part) => part.startsWith("Database Secrets")) ??
+    "";
+
+  assert.match(section, /flag-service-db-connection/);
+  assert.match(section, /flag-service-db-app/);
+});
+
+test("helm refuses a workload whose database connection secret name is empty", async () => {
+  const repository = await loadRepository("local");
+
+  await assert.rejects(
+    new ProcessRunner().run(
+      "helm",
+      [
+        "template",
+        "flag-service",
+        join(repository.root, "apps/flag-service/charts/workload"),
+        "--set",
+        "platform.gateway.hostname=x",
+        "--set",
+        "database.connectionSecretName=",
+      ],
+      { capture: true },
+    ),
+    /connectionSecretName/,
+  );
+});
