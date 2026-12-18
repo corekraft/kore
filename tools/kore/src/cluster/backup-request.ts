@@ -1,29 +1,40 @@
 import type { ApiRequest, ApiResponse } from "./backup-freshness-store.js";
 import { backupJobNamespace, dailyBackupCronJob } from "./backup-records.js";
 
-export const backupRequestLabel = "kore.dev/backup-request";
+export const backupRequestGroup = "backup.kore.dev";
 
-const requestsPath = `/api/v1/configmaps?labelSelector=${encodeURIComponent(`${backupRequestLabel}=true`)}`;
+const requestsPath = `/apis/${backupRequestGroup}/v1alpha1/backuprequests`;
 const cronJobPath = `/apis/batch/v1/namespaces/${backupJobNamespace}/cronjobs/${dailyBackupCronJob}`;
 const jobsPath = `/apis/batch/v1/namespaces/${backupJobNamespace}/jobs`;
+const runLabel = "kore.dev/backup-namespace";
 
-export interface ServeOptions {
-  request: ApiRequest;
-  now: () => Date;
-}
+export type RequestPhase = "Started" | "Failed" | "Refused";
 
 export interface ServedRequest {
   request: string;
-  status: "started" | "failed";
+  phase: RequestPhase | "Unrecorded";
+  message: string;
 }
 
-export interface ServeOutcome {
-  served: ServedRequest[];
+export interface ServeOptions {
+  request: ApiRequest;
 }
 
-interface RequestObject {
+interface BackupRequestObject {
   metadata: { name: string; namespace: string; resourceVersion?: string };
-  data?: Record<string, string>;
+  spec?: Record<string, unknown>;
+  status?: { phase?: string };
+}
+
+interface JobSummary {
+  metadata: { name: string; labels?: Record<string, string> };
+  status?: { active?: number };
+}
+
+class Refusal extends Error {}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 function expectOk(response: ApiResponse, action: string): ApiResponse {
@@ -35,119 +46,155 @@ function expectOk(response: ApiResponse, action: string): ApiResponse {
   return response;
 }
 
-function parseBody(response: ApiResponse): Record<string, unknown> {
-  return JSON.parse(response.body || "{}") as Record<string, unknown>;
+function listItems<T>(response: ApiResponse): T[] {
+  const body = JSON.parse(response.body || "{}") as { items?: T[] };
+  return body.items ?? [];
 }
 
-async function refuseActiveDaily(request: ApiRequest): Promise<void> {
-  const list = parseBody(
-    expectOk(await request("GET", jobsPath), "listing the backup jobs"),
-  );
-  const items =
-    (list.items as {
-      metadata: { name: string };
-      status?: { active?: number };
-    }[]) ?? [];
-  const active = items.find(
-    (item) =>
-      item.metadata.name.startsWith(`${dailyBackupCronJob}-`) &&
-      (item.status?.active ?? 0) > 0,
-  );
-  if (active !== undefined) {
-    throw new Error(
-      `the backup job ${active.metadata.name} is active in ${backupJobNamespace}, so a second dump would run beside it: wait for it to finish, then request again`,
-    );
-  }
-}
-
-async function readJobSpec(request: ApiRequest): Promise<unknown> {
+async function readJobTemplate(
+  request: ApiRequest,
+): Promise<Record<string, unknown>> {
   const response = await request("GET", cronJobPath);
   if (response.status === 404) {
     throw new Error(
       `the CronJob ${dailyBackupCronJob} is missing in ${backupJobNamespace}, so there is no job template to run: apply the platform config that ships it`,
     );
   }
-  const cron = parseBody(expectOk(response, "reading the CronJob"));
-  return (cron.spec as { jobTemplate: { spec: unknown } }).jobTemplate.spec;
+  const cron = JSON.parse(expectOk(response, "reading the CronJob").body) as {
+    spec: { jobTemplate: { spec: Record<string, unknown> } };
+  };
+  return cron.spec.jobTemplate.spec;
+}
+
+function claimedTemplate(
+  template: Record<string, unknown>,
+  namespace: string,
+): Record<string, unknown> {
+  const spec = structuredClone(template) as {
+    template: { spec: { containers: { args: string[] }[] } };
+  };
+  const args = spec.template.spec.containers[0]!.args;
+  const index = args.indexOf("--databases");
+  const entries = JSON.parse(args[index + 1] ?? "[]") as {
+    namespace: string;
+  }[];
+  const claimed = entries.filter((entry) => entry.namespace === namespace);
+  if (claimed.length === 0) {
+    throw new Refusal(
+      `the namespace ${namespace} claims no database in the CronJob ${dailyBackupCronJob}, so there is nothing to back up for it: add its database to the platform config`,
+    );
+  }
+  args[index + 1] = JSON.stringify(claimed);
+  return spec as unknown as Record<string, unknown>;
 }
 
 async function startJob(
-  options: ServeOptions,
-  item: RequestObject,
+  request: ApiRequest,
+  item: BackupRequestObject,
 ): Promise<string> {
-  await refuseActiveDaily(options.request);
-  const spec = await readJobSpec(options.request);
-  const stamp = options.now().toISOString().replace(/\D/g, "").slice(0, 14);
-  const job = `${dailyBackupCronJob}-request-${item.metadata.name}-${stamp}`;
-  expectOk(
-    await options.request("POST", jobsPath, {
-      apiVersion: "batch/v1",
-      kind: "Job",
-      metadata: {
-        name: job,
-        namespace: backupJobNamespace,
-        labels: { [backupRequestLabel]: item.metadata.name },
-      },
-      spec,
-    }),
-    `starting the backup job ${job}`,
+  const { namespace, name, resourceVersion } = item.metadata;
+  const named = Object.keys(item.spec ?? {});
+  if (named.length > 0) {
+    throw new Refusal(
+      `the request ${namespace}/${name} sets ${named.join(", ")}, but a request names no database or namespace: remove those fields, and the watcher backs up the database that its namespace claims`,
+    );
+  }
+  const active = listItems<JobSummary>(
+    expectOk(await request("GET", jobsPath), "listing the backup jobs"),
+  ).filter((job) => (job.status?.active ?? 0) > 0);
+  const own = active.find(
+    (job) => job.metadata.labels?.[runLabel] === namespace,
   );
+  if (own !== undefined) {
+    throw new Refusal(
+      `a backup for namespace ${namespace} is running as the job ${own.metadata.name}; its result is recorded in that job's request, so request again once it finishes`,
+    );
+  }
+  if (active[0] !== undefined) {
+    throw new Refusal(
+      `the backup job ${active[0].metadata.name} is active in ${backupJobNamespace}, so a second dump would run beside it: wait for it to finish, then request again`,
+    );
+  }
+  const spec = claimedTemplate(await readJobTemplate(request), namespace);
+  const job = `${dailyBackupCronJob}-request-${namespace}-${resourceVersion ?? "0"}`;
+  const response = await request("POST", jobsPath, {
+    apiVersion: "batch/v1",
+    kind: "Job",
+    metadata: {
+      name: job,
+      namespace: backupJobNamespace,
+      labels: { [runLabel]: namespace },
+    },
+    spec,
+  });
+  if (response.status !== 409) {
+    expectOk(response, `starting the backup job ${job}`);
+  }
   return job;
 }
 
-async function writeStatus(
+async function recordStatus(
   request: ApiRequest,
-  item: RequestObject,
-  status: ServedRequest["status"],
+  item: BackupRequestObject,
+  phase: RequestPhase,
   message: string,
-): Promise<void> {
-  const path = `/api/v1/namespaces/${item.metadata.namespace}/configmaps/${item.metadata.name}`;
-  expectOk(
-    await request("PUT", path, {
-      apiVersion: "v1",
-      kind: "ConfigMap",
-      metadata: {
-        name: item.metadata.name,
-        namespace: item.metadata.namespace,
-        resourceVersion: item.metadata.resourceVersion,
-        labels: { [backupRequestLabel]: "true" },
-      },
-      data: { ...item.data, status, message },
-    }),
-    `recording the result in ${item.metadata.namespace}/${item.metadata.name}`,
-  );
+): Promise<string | undefined> {
+  const { namespace, name, resourceVersion } = item.metadata;
+  try {
+    expectOk(
+      await request(
+        "PUT",
+        `/apis/${backupRequestGroup}/v1alpha1/namespaces/${namespace}/backuprequests/${name}/status`,
+        {
+          apiVersion: `${backupRequestGroup}/v1alpha1`,
+          kind: "BackupRequest",
+          metadata: { name, namespace, resourceVersion },
+          status: { phase, message },
+        },
+      ),
+      "recording the result on the request status",
+    );
+    return undefined;
+  } catch (error) {
+    return errorText(error);
+  }
 }
 
 export async function serveBackupRequests(
   options: ServeOptions,
-): Promise<ServeOutcome> {
-  const list = parseBody(
+): Promise<{ served: ServedRequest[] }> {
+  const items = listItems<BackupRequestObject>(
     expectOk(
       await options.request("GET", requestsPath),
       "listing the backup requests",
     ),
   );
-  const items = (list.items as RequestObject[] | undefined) ?? [];
   const served: ServedRequest[] = [];
   for (const item of items) {
-    if (item.data?.status !== undefined) {
+    if (item.status?.phase !== undefined) {
       continue;
     }
     const name = `${item.metadata.namespace}/${item.metadata.name}`;
+    let phase: RequestPhase;
+    let message: string;
     try {
-      const job = await startJob(options, item);
-      await writeStatus(
-        options.request,
-        item,
-        "started",
-        `started the backup job ${job}`,
-      );
-      served.push({ request: name, status: "started" });
+      message = `started the backup job ${await startJob(options.request, item)}`;
+      phase = "Started";
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      await writeStatus(options.request, item, "failed", message);
-      served.push({ request: name, status: "failed" });
+      phase = error instanceof Refusal ? "Refused" : "Failed";
+      message = errorText(error);
     }
+    const unrecorded = await recordStatus(
+      options.request,
+      item,
+      phase,
+      message,
+    );
+    served.push(
+      unrecorded === undefined
+        ? { request: name, phase, message }
+        : { request: name, phase: "Unrecorded", message: unrecorded },
+    );
   }
   return { served };
 }
