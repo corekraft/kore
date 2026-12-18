@@ -148,7 +148,7 @@ test("does not count a manifest in the catalog as a kore-owned release", async (
   );
 });
 
-test("prints one line and goes on for a new empty cluster with no record", async () => {
+test("returns a one-line note for a new empty cluster with no record", async () => {
   const { runner } = clusterRunner({ recordError: "notFound", releases: "[]" });
   const note = await noRecordNote(nonprod, runner);
   expect(note).toContain("no record kore-platform-version in kore-system");
@@ -213,7 +213,7 @@ test("reads nothing from the cluster while the flag is off", async () => {
   expect(run).not.toHaveBeenCalled();
 });
 
-test("reads the record while the flag is on", async () => {
+test("runs kubectl while the flag is on", async () => {
   const { runner, run } = clusterRunner({ record: recordWith(COMMIT) });
   await readRecordedCommit(nonprod, runner);
   expect(run).toHaveBeenCalledWith(

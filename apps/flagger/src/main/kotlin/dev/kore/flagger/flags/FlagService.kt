@@ -239,7 +239,7 @@ class FlagService(
                     )
                 }
                 store.replaceAudience(app, flag, subjectRef, endsAt, testUser, caller.actor, now)
-                store.bumpRevision(app, flag)
+                store.setRevision(app, flag, state.revision + 1)
                 val response = json.writeValueAsString(readView(existing(app, flag)) + ("audience_count" to 1))
                 Written(
                     Outcome(HttpStatus.OK, response),
@@ -271,7 +271,7 @@ class FlagService(
             val refs = members.map { GroupMember(subjects.ref(it.user), it.endsAt) }
             refuseRepeatedMember(refs)
             store.replaceGroup(app, flag, group, refs, caller.actor, now)
-            store.bumpRevision(app, flag)
+            store.setRevision(app, flag, state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)) + ("audience_count" to members.size))
             Written(
                 Outcome(HttpStatus.OK, response),
@@ -297,7 +297,7 @@ class FlagService(
             holds.requireHoldAllClear()
             val percentage = percentageOf(body, "percentage", state.maxPercentage)
             store.setPercentage(app, flag, percentage)
-            store.bumpRevision(app, flag)
+            store.setRevision(app, flag, state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)) + ("percentage" to percentage))
             Written(
                 Outcome(HttpStatus.OK, response),
@@ -400,7 +400,7 @@ class FlagService(
             requireStageNotTooLong(state, now)
             val audience = if (state.kind == Evaluator.BOOLEAN_KIND) null else requireAudienceFor(state, now)
             val clockStart = now.plusSeconds(READ_LAG_SECONDS)
-            store.setStage(app, flag, state.stage + 1, clockStart)
+            store.setStage(app, flag, state.stage + 1, clockStart, state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)))
             Written(
                 Outcome(HttpStatus.OK, response),
@@ -442,7 +442,7 @@ class FlagService(
                     detail = mapOf("stage" to state.stage, "to_stage" to toStage),
                 )
             }
-            store.setStage(app, flag, toStage, null)
+            store.setStage(app, flag, toStage, null, state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)))
             Written(
                 Outcome(HttpStatus.OK, response),
@@ -463,7 +463,7 @@ class FlagService(
             requireRevision(state, baseRevision)
             requireNoStandingHold(app, flag)
             val record = refutedRecordOf(app, flag, state)
-            store.setStage(app, flag, state.stage, now.plusSeconds(READ_LAG_SECONDS))
+            store.setStage(app, flag, state.stage, now.plusSeconds(READ_LAG_SECONDS), state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)))
             val proof =
                 linkedMapOf(
@@ -526,7 +526,7 @@ class FlagService(
             if (!stageRecords.hasRecord(app, flag, toStage - 1, state.digest, "confirmed")) {
                 refuseRestoreNoRecord(app, flag, state, toStage)
             }
-            store.setStage(app, flag, toStage, now.plusSeconds(READ_LAG_SECONDS))
+            store.setStage(app, flag, toStage, now.plusSeconds(READ_LAG_SECONDS), state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)))
             val proof = linkedMapOf("hold_since" to "${hold.since}", "ceiling" to ceiling.stage, "digest" to ceiling.digest)
             Written(
@@ -566,10 +566,19 @@ class FlagService(
                     detail = mapOf("change_id" to changeId, "kind" to latest.kind),
                 )
             }
+            if (latest.kind == "return") {
+                throw ApiException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "UNDO_RAISES_EXPOSURE",
+                    "The latest change of the flag $app/$flag is a return. An undo of a return raises exposure, and the service refuses it. Send an advance with POST /api/v1/apps/$app/flags/$flag/advance, or a retry with POST /api/v1/apps/$app/flags/$flag/retry, which carry the proof.",
+                    detail = mapOf("change_id" to changeId, "kind" to latest.kind),
+                )
+            }
+            if (latest.kind == "audience") return@write undoAudience(app, flag, state, changeId, caller, reason, key, requestHash, now)
+            if (latest.kind == "retry") return@write undoRetry(app, flag, state, changeId, caller, reason, key, requestHash, now)
             if (latest.kind != "advance") {
                 throw ApiException(
                     HttpStatus.UNPROCESSABLE_ENTITY, "UNDO_KIND_REFUSED",
-                    "The latest change of the flag $app/$flag has the kind ${latest.kind}. Undo reverts only an advance. Read the history with GET /api/v1/apps/$app/flags/$flag/history to see the change.",
+                    "The latest change of the flag $app/$flag has the kind ${latest.kind}. Undo reverts only an advance, an audience change or a retry. Read the history with GET /api/v1/apps/$app/flags/$flag/history to see the change.",
                     detail = mapOf("change_id" to changeId, "kind" to latest.kind),
                 )
             }
@@ -581,7 +590,7 @@ class FlagService(
                     detail = mapOf("stage" to fromStage, "problem" to "refuted_record"),
                 )
             }
-            store.setStage(app, flag, fromStage, null)
+            store.setStage(app, flag, fromStage, null, state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)))
             val proof = json.writeValueAsString(linkedMapOf("undone_change_id" to changeId))
             Written(
@@ -592,6 +601,58 @@ class FlagService(
                 ),
             )
         }
+    }
+
+    private fun undoAudience(
+        app: String,
+        flag: String,
+        state: FlagState,
+        changeId: Long,
+        caller: Caller,
+        reason: String,
+        key: String,
+        requestHash: String,
+        now: OffsetDateTime,
+    ): Written {
+        if (store.endAudienceRows(app, flag, changeId, now) == 0) {
+            throw ApiException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "UNDO_KIND_REFUSED",
+                "The latest change of the flag $app/$flag is a percentage. A percentage adds no audience row, and the service does not store the old percentage, so it cannot undo it. To lower the share, send the old share with PUT /api/v1/apps/$app/flags/$flag/audience and the field \"percentage\".",
+                detail = mapOf("change_id" to changeId, "kind" to "audience"),
+            )
+        }
+        store.setRevision(app, flag, state.revision + 1)
+        val response = json.writeValueAsString(readView(existing(app, flag)))
+        return Written(
+            Outcome(HttpStatus.OK, response),
+            ChangeRow(
+                app, flag, "undo", now, caller, reason, null, null,
+                state.stage, state.stage, state.revision + 1, key, requestHash, 200, response,
+            ),
+        )
+    }
+
+    private fun undoRetry(
+        app: String,
+        flag: String,
+        state: FlagState,
+        changeId: Long,
+        caller: Caller,
+        reason: String,
+        key: String,
+        requestHash: String,
+        now: OffsetDateTime,
+    ): Written {
+        store.setStage(app, flag, state.stage, null, state.revision + 1)
+        val response = json.writeValueAsString(readView(existing(app, flag)))
+        val proof = json.writeValueAsString(linkedMapOf("undone_change_id" to changeId))
+        return Written(
+            Outcome(HttpStatus.OK, response),
+            ChangeRow(
+                app, flag, "undo", now, caller, reason, proof, null,
+                state.stage, state.stage, state.revision + 1, key, requestHash, 200, response,
+            ),
+        )
     }
 
     private fun requirePercentageWithinCeiling(app: String, flag: String, state: FlagState, toStage: Int, ceiling: HoldCeiling, since: OffsetDateTime) {
@@ -678,7 +739,7 @@ class FlagService(
                     detail = mapOf("app" to app, "flag" to flag),
                 )
             }
-            store.setStage(app, flag, stage, now.plusSeconds(READ_LAG_SECONDS))
+            store.setStage(app, flag, stage, now.plusSeconds(READ_LAG_SECONDS), state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)))
             Written(
                 Outcome(HttpStatus.OK, response),

@@ -93,6 +93,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ag
 description = "Run the config spec of the drill's staged build on kore-agents: the agent account builds the kore tools in its own checkout with install scripts off, the production dependencies install root-owned from the pinned node with dev packages left out, and the built dist and package files are copied root-owned. No host and no build run here"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-drill-staged-build.spec.ts"
 
+[tasks.test-integration-vps-agents-drill-node-mode]
+description = "Run the config spec of the drill's node directory on kore-agents: after the copy of the pinned node install, the task that sets the node directory to mode 0755 and removes group and world write from every file under it, under the drill setup gate and the kore-drill-identity tag. No host and no copy run here"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-drill-node-mode.spec.ts"
+
 [tasks.test-integration-vps-agents-weekly-drill]
 description = "Run the config spec of the weekly restore drill timer on kore-agents: its flag is database-backups and defaults off, the timer fires Sunday at 05:00 UTC, the service runs the drill mode as the drill account, the root step derives only the public recipient from the drill identity path, and the units carry no key or secret. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-weekly-drill.spec.ts"
@@ -104,6 +108,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/platfo
 [tasks.test-integration-vps-agents-drill-setup-flag]
 description = "Run the config spec of the drill-setup flag on kore-agents: the setup gate reads drill-setup on the loop host, the run gate reads database-backups, the three on and off rows hold, and the flag is off in local and vps. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-drill-setup-flag.spec.ts"
+
+[tasks.test-integration-vps-agents-drill-check-mode]
+description = "Run the config spec of the kore-drill-identity tag in check mode on kore-agents: the copy of the age tools and every other copy into the drill directory skip in check mode and keep the drill-setup gate on a real run, and \"drill-setup\" stays off in nonprod and prod. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-drill-check-mode.spec.ts"
+
+[tasks.test-integration-overlay-feature-keys]
+description = "Run the config spec that keeps each overlay's features map free of a flag name that appears twice: both readers keep the last value, so the earlier entry has no effect. Reads the overlay files, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/overlay-feature-keys.spec.ts"
 
 [tasks.test-kotlin-bff-app-flags]
 description = "Run the app flag specs of the kotlin-bff template: the memory-only request path, the cold start that reads off, the missing entry and the stub OFREP server, under pinned Gradle and Java. No Docker and no network to a real service"
@@ -172,6 +184,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/contracts/kor
 [tasks.test-integration-platform-up-version-fence]
 description = "Run the integration spec of the platform-up-version-fence flag alone: its catalog entry for every overlay and its off value in each overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/platform-up-version-fence-flag.spec.ts"
+
+[tasks.test-integration-backup-request-hook-flag]
+description = "Run the integration spec of the backup-request-hook feature flag alone: its catalog entry, which requires database-backups, and its off value in each overlay. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/backup-request-hook-flag.spec.ts"
 
 [tasks.test-integration-flag-service]
 description = "Run the integration spec of the flag-service platform flag alone: its manifest entry, its app-delivery prerequisite, and its off value in each overlay. No cluster and no Docker"

@@ -1,7 +1,10 @@
 package dev.kore.flagger.changes
 
 import dev.kore.flagger.api.ApiTest
+import dev.kore.flagger.api.Caller
+import dev.kore.flagger.api.Role
 import dev.kore.flagger.support.TestDatabase
+import dev.kore.flagger.support.withTriggersOff
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -10,6 +13,8 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import java.sql.Connection
 import java.sql.SQLException
+import java.time.OffsetDateTime
+import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
@@ -64,9 +69,9 @@ class ChangesTableTest : ApiTest() {
 
         val id = jdbc.sql("SELECT id FROM changes WHERE app = :app AND kind = 'audience'").param("app", app).query(Long::class.java).single()
         val tamper = { reason: String ->
-            jdbc.sql("ALTER TABLE changes DISABLE TRIGGER USER").update()
-            jdbc.sql("UPDATE changes SET reason = :reason WHERE id = :id").param("reason", reason).param("id", id).update()
-            jdbc.sql("ALTER TABLE changes ENABLE TRIGGER USER").update()
+            jdbc.withTriggersOff("changes") {
+                jdbc.sql("UPDATE changes SET reason = :reason WHERE id = :id").param("reason", reason).param("id", id).update()
+            }
         }
         val original = jdbc.sql("SELECT reason FROM changes WHERE id = :id").param("id", id).query(String::class.java).single()
         tamper("rewritten later")
@@ -84,9 +89,9 @@ class ChangesTableTest : ApiTest() {
         val id = jdbc.sql("SELECT id FROM changes WHERE app = :app").param("app", app).query(Long::class.java).single()
         val original = jdbc.sql("SELECT response, response_status FROM changes WHERE id = :id").param("id", id).query { rs, _ -> rs.getString(1) to rs.getInt(2) }.single()
         fun tamper(response: String, status: Int) {
-            jdbc.sql("ALTER TABLE changes DISABLE TRIGGER USER").update()
-            jdbc.sql("UPDATE changes SET response = :r, response_status = :s WHERE id = :id").param("r", response).param("s", status).param("id", id).update()
-            jdbc.sql("ALTER TABLE changes ENABLE TRIGGER USER").update()
+            jdbc.withTriggersOff("changes") {
+                jdbc.sql("UPDATE changes SET response = :r, response_status = :s WHERE id = :id").param("r", response).param("s", status).param("id", id).update()
+            }
         }
         try {
             tamper("{}", original.second)
@@ -97,6 +102,19 @@ class ChangesTableTest : ApiTest() {
             tamper(original.first, original.second)
         }
         assertNull(log.firstBrokenRow())
+    }
+
+    @Test
+    fun `the triggers on changes stay on when the action throws`() {
+        assertThrows(IllegalStateException::class.java) {
+            jdbc.withTriggersOff("changes") { throw IllegalStateException("boom") }
+        }
+
+        val states =
+            jdbc.sql(
+                "SELECT tgenabled FROM pg_trigger WHERE tgrelid = 'changes'::regclass AND tgname IN ('changes_refuse_row_edit', 'changes_refuse_truncate') ORDER BY tgname",
+            ).query { rs, _ -> rs.getString("tgenabled") }.list()
+        assertEquals(listOf("O", "O"), states)
     }
 
     @Test
@@ -133,6 +151,31 @@ class ChangesTableTest : ApiTest() {
             val text = jdbc.sql("SELECT coalesce(string_agg(row_to_json(t)::text, ''), '') FROM $table t").query(String::class.java).single()
             assertEquals(false, text.contains("user-needle-91"), table)
         }
+    }
+
+    @Test
+    fun `a row whose time has sub-millisecond digits keeps the chain clean`() {
+        log.append(
+            ChangeRow(
+                app = app,
+                flag = "screen",
+                kind = "declare",
+                at = OffsetDateTime.parse("2027-01-31T10:00:00.123999600Z"),
+                caller = Caller("chain-test-agent", Role.PLATFORM_AGENT, null),
+                reason = "record a time that rounds across a millisecond",
+                proofJson = null,
+                audienceCount = null,
+                fromStage = null,
+                toStage = null,
+                revisionAfter = 1,
+                idempotencyKey = "sub-millisecond-${UUID.randomUUID()}",
+                requestHash = "sub-millisecond",
+                responseStatus = 201,
+                responseJson = "{}",
+            ),
+        )
+
+        assertNull(log.firstBrokenRow())
     }
 
     private val appendOnlyRole = "append_only_probe"
