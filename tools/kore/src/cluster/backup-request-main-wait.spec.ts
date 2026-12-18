@@ -130,3 +130,25 @@ describe("requestBackupAndWait delete failures", () => {
     expect(deletesAfterLastGet(calls)).toBe(true);
   });
 });
+
+describe("requestBackupAndWait create failures", () => {
+  test.each([
+    { label: "rejects", post: new Error("reset"), cause: "reset" },
+    { label: "answers 500", post: json(500, {}), cause: "HTTP 500" },
+    { label: "answers 409", post: json(409, {}), cause: "holds the name" },
+  ])(
+    "exits 1 when the create $label, prints the cause, and sends only the POST",
+    async ({ post, cause }) => {
+      const time = fakeClock();
+      const { request, calls } = scripted(
+        [requestWithPhase("Succeeded")],
+        json(200, {}),
+        post,
+      );
+
+      expect(await requestBackupAndWait(optionsWith(request, time))).toBe(1);
+      expect(time.text()).toContain(cause);
+      expect(calls.map((call) => call.method)).toEqual(["POST"]);
+    },
+  );
+});

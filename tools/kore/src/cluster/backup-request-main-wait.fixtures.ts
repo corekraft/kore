@@ -84,10 +84,6 @@ export function optionsWith(
 
 export function deletesAfterLastGet(calls: { method: string }[]): boolean {
   const methods = calls.map((call) => call.method);
-  const deleteCount = methods.filter((method) => method === "DELETE").length;
-  return (
-    deleteCount === 1 &&
-    methods.at(-1) === "DELETE" &&
-    methods.lastIndexOf("GET") < methods.length - 1
-  );
+  const deletes = methods.filter((method) => method === "DELETE");
+  return deletes.length === 1 && methods.at(-1) === "DELETE";
 }

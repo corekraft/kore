@@ -61,6 +61,7 @@ describe("createRequest", () => {
         spec: { clusters: ["auth-cluster"] },
       }),
     );
+    expect(methodsOf(request)).toEqual(["POST"]);
   });
 
   test("refuses a name another request holds, sends only the POST, and says it touches nothing", async () => {
@@ -75,6 +76,7 @@ describe("createRequest", () => {
   test.each([
     { label: "answers 500", request: answering(json(500, {})) },
     { label: "rejects", request: rejecting(new Error("socket reset")) },
+    { label: "answers 408", request: answering(json(408, {})) },
   ])(
     "names the request may exist and the kubectl delete line when the create $label, and sends only the POST",
     async ({ request }) => {
@@ -85,19 +87,15 @@ describe("createRequest", () => {
     },
   );
 
+  const bodyFix =
+    "The create body is wrong: check the request name and the clusters the release passes, then run the release again.";
   test.each([
-    {
-      status: 400,
-      fix: "The API server did not answer as expected: retry the pass; the request stays unserved until it answers.",
-    },
+    { status: 400, fix: bodyFix },
     {
       status: 403,
-      fix: "The watcher's service account lacks this right: add it to the ClusterRole or Role that the platform config renders for the backup watcher, then apply that config.",
+      fix: "The release hook's service account was not accepted, or lacks this right: grant it create, get and delete on backuprequests in this namespace through the Role that the release hook uses, then run the release again.",
     },
-    {
-      status: 422,
-      fix: "The API server did not answer as expected: retry the pass; the request stays unserved until it answers.",
-    },
+    { status: 422, fix: bodyFix },
   ])(
     "prints the status, the body and the fix for a create refused with $status, and no delete line",
     async ({ status, fix }) => {
@@ -179,11 +177,15 @@ describe("readRequest", () => {
   });
 
   test.each([400, 401, 403])(
-    "throws on a %i read, so the wait ends at once",
+    "throws on a %i read and returns no retryable failure",
     async (status) => {
-      await expect(
-        readRequest(optionsWith(answering(json(status, { message: "no" })))),
-      ).rejects.toThrow(`HTTP ${status}`);
+      const result = await readRequest(
+        optionsWith(answering(json(status, { message: "no" }))),
+      ).catch((error: unknown) => error);
+
+      expect(result).toBeInstanceOf(Error);
+      expect(String(result)).toContain(`HTTP ${status}`);
+      expect(result).not.toHaveProperty("failure");
     },
   );
 });
