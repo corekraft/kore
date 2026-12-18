@@ -46,6 +46,14 @@ export const platformStatusCases: [
     0,
   ],
   [
+    "platform status exits 0 when the backup freshness and unprotected rows are degraded",
+    [
+      { name: "backup-freshness", status: "degraded" },
+      { name: "backup-unprotected", status: "degraded" },
+    ],
+    0,
+  ],
+  [
     "platform status counts a gated-off component as not blocking the gate",
     [
       { name: "gateway", status: "gated-off" },
