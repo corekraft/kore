@@ -38,7 +38,7 @@ export interface ServeOptions {
 }
 
 export interface JobSummary {
-  metadata: { name: string; labels?: Record<string, string> };
+  metadata: { name: string; uid?: string; labels?: Record<string, string> };
   status?: {
     active?: number;
     conditions?: { type: string; status: string }[];

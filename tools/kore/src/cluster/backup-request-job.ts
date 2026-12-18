@@ -105,7 +105,24 @@ async function clearFinishedJob(
       `the backup job ${existing.metadata.name} is still running for the request ${holder}, so this request waits: request again once it finishes`,
     );
   }
-  expectOk(await request("DELETE", path), "deleting the finished backup job");
+  const uid = existing.metadata.uid;
+  if (uid === undefined) {
+    throw new Error(
+      `the backup job ${existing.metadata.name} has no uid, so it cannot be deleted only if it is still the one that was read: check that the Jobs API returns metadata.uid, then the next pass retries the request`,
+    );
+  }
+  const deleted = await request("DELETE", path, {
+    apiVersion: "v1",
+    kind: "DeleteOptions",
+    propagationPolicy: "Background",
+    preconditions: { uid },
+  });
+  if (deleted.status === 404 || deleted.status === 409) {
+    throw new Refusal(
+      `the backup job ${existing.metadata.name} changed while this pass read it, so this request waits: request again once the pass reads it again`,
+    );
+  }
+  expectOk(deleted, "deleting the finished backup job");
   return undefined;
 }
 
