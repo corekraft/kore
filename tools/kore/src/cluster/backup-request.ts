@@ -35,6 +35,7 @@ export type StartRun = (
 export interface ServeOptions {
   request: ApiRequest;
   start: StartRun;
+  signal?: AbortSignal;
 }
 
 export interface JobSummary {
@@ -267,6 +268,9 @@ export async function serveBackupRequests(
     .filter((item) => item.status?.phase === undefined)
     .sort(oldestFirst);
   for (const item of pending) {
+    if (options.signal?.aborted) {
+      break;
+    }
     const name = `${item.metadata.namespace}/${item.metadata.name}`;
     const active = await activeRuns(options.request);
     const fixed = await readFixedJob(options.request, item);
