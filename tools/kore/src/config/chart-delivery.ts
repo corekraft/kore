@@ -2,6 +2,7 @@ import { platformOwnedClaims } from "./backup-claims.js";
 import { externalGateway, internalGateway } from "./gateways.js";
 import {
   argocdCoreSyncWavesFlag,
+  backupRequestHookFlag,
   databaseBackupsFlag,
   databaseRoleSplitFlag,
   databaseRoutesFlag,
@@ -227,6 +228,10 @@ export function chartDeliveryValues(
       : {}),
     ...(featureEnabled(repository.environment, databaseBackupsFlag)
       ? { backupRequests: true as const }
+      : {}),
+    ...(featureEnabled(repository.environment, databaseBackupsFlag) &&
+    featureEnabled(repository.environment, backupRequestHookFlag)
+      ? { backupWatcher: true as const }
       : {}),
     ...(featureEnabled(repository.environment, dynamicDdlCredentialFlag)
       ? { dynamicDdlCredential: true as const }

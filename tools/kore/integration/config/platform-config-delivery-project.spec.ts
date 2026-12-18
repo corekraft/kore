@@ -8,6 +8,7 @@ import {
   composed,
   renderDelivery,
   withBackedUpDatabase,
+  watcherKinds,
   withFlags,
 } from "../platform-config-delivery-project-support.js";
 import {
@@ -114,7 +115,7 @@ test("with every flag on, the listener-set hostname constraint kind is an argocd
 test("the AppProject whitelists exactly the cluster-scoped kinds the argocd-owned components render with every flag on, with no wildcard", async () => {
   const repository = await composed(await withFlags(true));
   const { docs } = await renderDelivery(await withFlags(true));
-  const rendered = new Set<string>();
+  const rendered = new Set<string>(watcherKinds);
   for (const name of argocdOwned(repository)) {
     for (const resource of await renderedResources(repository, name)) {
       if (!namespacedKinds.has(group(resource))) {

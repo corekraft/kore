@@ -189,6 +189,7 @@ export async function renderDelivery(
     ...databaseRoutesDeliveryArgs(chartDelivery),
     ...syncWaveAndCaArgs(chartDelivery),
     ...(chartDelivery.backupRequests ? ["--set", "backupRequests=true"] : []),
+    ...(chartDelivery.backupWatcher ? ["--set", "backupWatcher=true"] : []),
     ...(chartDelivery.workloadDefaults === true
       ? ["--set", "workloadDefaults=true"]
       : []),
@@ -256,3 +257,8 @@ export function admitted(project: string) {
 
 export const appProject = (docs: string[]) =>
   docs.find((d) => /^kind: AppProject$/m.test(d))!;
+
+export const watcherKinds = [
+  "rbac.authorization.k8s.io/ClusterRole",
+  "rbac.authorization.k8s.io/ClusterRoleBinding",
+];

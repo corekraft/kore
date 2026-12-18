@@ -157,6 +157,24 @@ test("with database-backups on the values carry backupRequests, so the AppProjec
   );
 });
 
+test("the values carry backupWatcher only while database-backups and backup-request-hook are both on", () => {
+  const values = (flags: string[]) => {
+    vi.mocked(featureEnabled).mockImplementation((_environment, flag) =>
+      flags.includes(flag),
+    );
+    return chartDeliveryValues(repository, lock());
+  };
+  try {
+    expect(values(["database-backups", "backup-request-hook"])).toMatchObject({
+      backupWatcher: true,
+    });
+    expect(values(["database-backups"])).not.toHaveProperty("backupWatcher");
+    expect(values(["backup-request-hook"])).not.toHaveProperty("backupWatcher");
+  } finally {
+    vi.mocked(featureEnabled).mockReset();
+  }
+});
+
 test("the delivery arguments hand the chart the database-backups flag and its namespaces only while it is on", () => {
   const base: ChartDeliveryValues = {
     charts: {},
