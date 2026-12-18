@@ -133,6 +133,16 @@ class FlagStore(private val jdbi: Jdbi) {
         }
     }
 
+    fun endAudienceRows(app: String, flag: String, changeId: Long, endsAt: OffsetDateTime): Int =
+        jdbi.withHandle<Int, Exception> { handle ->
+            handle.createUpdate(
+                "UPDATE audiences SET ends_at = LEAST(ends_at, :endsAt) " +
+                    "WHERE app = :app AND flag = :flag AND added_at = (SELECT at FROM changes WHERE id = :changeId)",
+            )
+                .bind("app", app).bind("flag", flag).bind("changeId", changeId).bind("endsAt", endsAt)
+                .execute()
+        }
+
     fun liveAudienceCount(app: String, flag: String, now: OffsetDateTime): Int =
         jdbi.withHandle<Int, Exception> { handle ->
             handle.createQuery("SELECT count(*) FROM audiences WHERE app = :app AND flag = :flag AND kind = 'user' AND ends_at > :now")
