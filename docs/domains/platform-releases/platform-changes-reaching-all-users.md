@@ -14,6 +14,8 @@ The draft comes from the decision
 [Decision: Part 1: Should the owner approve the list of platform changes that reach all users at once? Part 2: Should the owner file gap requests, and in which backlog?](https://github.com/corekraft/kore/issues/6633).
 Owner-main accepted this draft on 2026-12-17, under the owner's delegation.
 
+This page is a draft list, and it decides nothing. Each row that later picks between designs becomes its own decision record when the owner makes that choice.
+
 The principle behind the list is
 [A change activates in stages, each on proof](../../principles/platform/change-activates-in-stages.md).
 A change that reaches all users at once has no stage that holds back a few users. Each gap row says why its change has no staged path yet.
