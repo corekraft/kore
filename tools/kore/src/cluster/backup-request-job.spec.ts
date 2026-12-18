@@ -9,6 +9,7 @@ const jobsPath = "/apis/batch/v1/namespaces/kore-backup/jobs";
 const jobName = "kore-backup-daily-request-auth--nonprod";
 const requestName = "auth-backup";
 const namespace = "auth--nonprod";
+const requestLabel = "kore.dev/backup-request";
 
 const databases = JSON.stringify([
   { namespace: "auth--nonprod", database: "auth-db" },
@@ -68,6 +69,19 @@ function cronJob(): ApiResponse {
   return json(200, { spec: { jobTemplate: { spec: template() } } });
 }
 
+function jobFor(
+  holder: string,
+  status: Record<string, unknown>,
+  labels: Record<string, string> = {
+    [runLabel]: namespace,
+    [requestLabel]: holder,
+  },
+): ApiResponse {
+  return json(200, { metadata: { name: jobName, labels }, status });
+}
+
+const finished = { conditions: [{ type: "Complete", status: "True" }] };
+
 function claimedJob(calls: { method: string; path: string; body?: unknown }[]) {
   const post = calls.find((call) => call.method === "POST");
   return post?.body as { metadata: unknown; spec: Record<string, unknown> };
@@ -104,11 +118,11 @@ test("names the Job once per namespace and labels it with the request, so a seco
   expect(claimedJob(calls).metadata).toEqual({
     name: jobName,
     namespace: "kore-backup",
-    labels: { [runLabel]: namespace, "kore.dev/backup-request": requestName },
+    labels: { [runLabel]: namespace, [requestLabel]: requestName },
   });
 });
 
-test("refuses a request whose namespace claims no database in the CronJob, naming the namespace", async () => {
+test("refuses a request whose namespace claims no database in the CronJob, and names the fix", async () => {
   const claimless = template();
   (
     claimless.template as { spec: { containers: { args: string[] }[] } }
@@ -122,9 +136,14 @@ test("refuses a request whose namespace claims no database in the CronJob, namin
     [`GET ${jobsPath}/${jobName}`]: json(404, {}),
   });
 
-  await expect(startBackupRun(api, requestObject())).rejects.toThrow(Refusal);
-  await expect(startBackupRun(api, requestObject())).rejects.toThrow(
+  const outcome = startBackupRun(api, requestObject());
+
+  await expect(outcome).rejects.toThrow(Refusal);
+  await expect(outcome).rejects.toThrow(
     `the namespace ${namespace} claims no database`,
+  );
+  await expect(outcome).rejects.toThrow(
+    "add its database to the platform config",
   );
 });
 
@@ -138,16 +157,47 @@ test("fails with the platform config named when the CronJob is missing", async (
   );
 });
 
-test("returns the existing Job when its request label names this request, so a retry starts no second dump", async () => {
-  const own = json(200, {
-    metadata: {
-      name: jobName,
-      labels: { [runLabel]: namespace, "kore.dev/backup-request": requestName },
-    },
-    status: { succeeded: 1 },
+test("names the call and the fix when the CronJob body is not JSON", async () => {
+  const { request: api } = fakeApi({
+    [`GET ${cronJobPath}`]: { status: 200, body: "<html>proxy</html>" },
+    [`GET ${jobsPath}/${jobName}`]: json(404, {}),
   });
+
+  await expect(startBackupRun(api, requestObject())).rejects.toThrow(
+    "reading the CronJob kore-backup-daily did not return JSON",
+  );
+});
+
+test("names the fix when the --databases argument is not JSON", async () => {
+  const broken = template();
+  (
+    broken.template as { spec: { containers: { args: string[] }[] } }
+  ).spec.containers[0]!.args[2] = "not-json";
+  const { request: api } = fakeApi({
+    [`GET ${cronJobPath}`]: json(200, {
+      spec: { jobTemplate: { spec: broken } },
+    }),
+    [`GET ${jobsPath}/${jobName}`]: json(404, {}),
+  });
+
+  await expect(startBackupRun(api, requestObject())).rejects.toThrow(
+    "--databases argument that is not JSON",
+  );
+});
+
+test("names the call and the fix when the fixed Job body is not JSON", async () => {
+  const { request: api } = fakeApi({
+    [`GET ${jobsPath}/${jobName}`]: { status: 200, body: "<html>proxy</html>" },
+  });
+
+  await expect(startBackupRun(api, requestObject())).rejects.toThrow(
+    `reading the backup job ${jobsPath}/${jobName} did not return JSON`,
+  );
+});
+
+test("returns the existing Job when both its labels name this request, so a retry starts no second dump", async () => {
   const { request: api, calls } = fakeApi({
-    [`GET ${jobsPath}/${jobName}`]: own,
+    [`GET ${jobsPath}/${jobName}`]: jobFor(requestName, { succeeded: 1 }),
   });
 
   await expect(startBackupRun(api, requestObject())).resolves.toBe(jobName);
@@ -155,17 +205,29 @@ test("returns the existing Job when its request label names this request, so a r
   expect(calls.some((call) => call.method === "DELETE")).toBe(false);
 });
 
-test("deletes a finished Job of another request before it creates this run", async () => {
-  const other = json(200, {
-    metadata: {
-      name: jobName,
-      labels: { [runLabel]: namespace, "kore.dev/backup-request": "auth-old" },
+test("does not treat a Job that carries only the request label as this request's run", async () => {
+  const labelled = jobFor(
+    requestName,
+    { active: 1 },
+    {
+      [requestLabel]: requestName,
     },
-    status: { succeeded: 1 },
+  );
+  const { request: api, calls } = fakeApi({
+    [`GET ${jobsPath}/${jobName}`]: labelled,
   });
+
+  const outcome = startBackupRun(api, requestObject());
+
+  await expect(outcome).rejects.toThrow(Refusal);
+  await expect(outcome).rejects.toThrow("request again once it finishes");
+  expect(calls.some((call) => call.method === "POST")).toBe(false);
+});
+
+test("deletes a Job of another request whose conditions say Complete, before it creates this run", async () => {
   const { request: api, calls } = fakeApi({
     [`GET ${cronJobPath}`]: cronJob(),
-    [`GET ${jobsPath}/${jobName}`]: other,
+    [`GET ${jobsPath}/${jobName}`]: jobFor("auth-old", finished),
     [`DELETE ${jobsPath}/${jobName}`]: json(200, {}),
     [`POST ${jobsPath}`]: json(201, {}),
   });
@@ -177,16 +239,21 @@ test("deletes a finished Job of another request before it creates this run", asy
   expect(order.indexOf("DELETE")).toBeLessThan(order.indexOf("POST"));
 });
 
-test("refuses while another request's Job of the same name is active", async () => {
-  const active = json(200, {
-    metadata: {
-      name: jobName,
-      labels: { [runLabel]: namespace, "kore.dev/backup-request": "auth-old" },
-    },
-    status: { active: 1 },
-  });
+test("refuses a Job of another request that has no conditions yet, because it is still active", async () => {
   const { request: api, calls } = fakeApi({
-    [`GET ${jobsPath}/${jobName}`]: active,
+    [`GET ${jobsPath}/${jobName}`]: jobFor("auth-old", {}),
+  });
+
+  const outcome = startBackupRun(api, requestObject());
+
+  await expect(outcome).rejects.toThrow(Refusal);
+  await expect(outcome).rejects.toThrow("request again once it finishes");
+  expect(calls.some((call) => call.method === "DELETE")).toBe(false);
+});
+
+test("refuses while another request's Job of the same name is active", async () => {
+  const { request: api, calls } = fakeApi({
+    [`GET ${jobsPath}/${jobName}`]: jobFor("auth-old", { active: 1 }),
   });
 
   await expect(startBackupRun(api, requestObject())).rejects.toThrow(Refusal);
@@ -207,29 +274,22 @@ function lostRace(winner: ApiResponse): ApiRequest {
 }
 
 test("returns the name when the create loses to this request's own Job", async () => {
-  const own = json(200, {
-    metadata: {
-      name: jobName,
-      labels: { [runLabel]: namespace, "kore.dev/backup-request": requestName },
-    },
-    status: { active: 1 },
-  });
-  await expect(startBackupRun(lostRace(own), requestObject())).resolves.toBe(
-    jobName,
-  );
+  await expect(
+    startBackupRun(
+      lostRace(jobFor(requestName, { active: 1 })),
+      requestObject(),
+    ),
+  ).resolves.toBe(jobName);
 });
 
-test("refuses, naming the holder, when the create loses to another request's Job", async () => {
-  const holder = json(200, {
-    metadata: {
-      name: jobName,
-      labels: { [runLabel]: namespace, "kore.dev/backup-request": "auth-old" },
-    },
-    status: { active: 1 },
-  });
-  await expect(
-    startBackupRun(lostRace(holder), requestObject()),
-  ).rejects.toThrow(
+test("refuses, naming the holder and the fix, when the create loses to another request's Job", async () => {
+  const outcome = startBackupRun(
+    lostRace(jobFor("auth-old", { active: 1 })),
+    requestObject(),
+  );
+
+  await expect(outcome).rejects.toThrow(
     "the backup job kore-backup-daily-request-auth--nonprod is held by the request auth-old",
   );
+  await expect(outcome).rejects.toThrow("request again once it finishes");
 });
