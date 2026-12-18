@@ -93,6 +93,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ag
 description = "Run the config spec of the drill's staged build on kore-agents: the agent account builds the kore tools in its own checkout with install scripts off, the production dependencies install root-owned from the pinned node with dev packages left out, and the built dist and package files are copied root-owned. No host and no build run here"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-drill-staged-build.spec.ts"
 
+[tasks.test-integration-vps-agents-drill-node-mode]
+description = "Run the config spec of the drill's node directory on kore-agents: after the copy of the pinned node install, the task that sets the node directory to mode 0755 and removes group and world write from every file under it, under the drill setup gate and the kore-drill-identity tag. No host and no copy run here"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-drill-node-mode.spec.ts"
+
 [tasks.test-integration-vps-agents-weekly-drill]
 description = "Run the config spec of the weekly restore drill timer on kore-agents: its flag is database-backups and defaults off, the timer fires Sunday at 05:00 UTC, the service runs the drill mode as the drill account, the root step derives only the public recipient from the drill identity path, and the units carry no key or secret. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-weekly-drill.spec.ts"
