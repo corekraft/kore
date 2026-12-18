@@ -1,10 +1,11 @@
 import {
   assertCertificateCaptureEnabled,
   captureCertificateSecret,
+  certificateCaptureFlag,
   certificateSecrets,
   type CertificateSecretList,
 } from "../cluster/index.js";
-import type { Repository } from "../config/index.js";
+import { featureEnabled, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import type { CommandContext } from "./context.js";
 import { boolFlag } from "./flags.js";
@@ -75,25 +76,26 @@ export async function certificateCommand(
     );
   }
   if (!boolFlag(context.parsed, "write")) {
-    const { captured, skipped } = certificateSecrets(
+    const { captured } = certificateSecrets(
       await listTlsSecrets(context.runner, repository),
     );
     print(
       {
         status: captured.length === 0 ? "nothing-to-capture" : "dry-run",
         secrets: captured,
-        skipped,
         next: `run kore secrets certificate capture --environment ${environment} --write to encrypt each Secret to the owner recovery recipient and store it in the backup target`,
       },
       json,
     );
     return 0;
   }
-  assertCertificateCaptureEnabled(repository.environment);
+  if (!featureEnabled(repository.environment, certificateCaptureFlag)) {
+    assertCertificateCaptureEnabled(repository.environment);
+  }
   return await context.mutate("secrets certificate capture", async (runner) => {
     const sources = await readSources(repository, runner);
     const list = await listTlsSecrets(runner, repository);
-    const { captured, skipped } = certificateSecrets(list);
+    const { captured } = certificateSecrets(list);
     refuseSharedNames(captured);
     const objects: string[] = [];
     for (const row of captured) {
@@ -115,7 +117,6 @@ export async function certificateCommand(
       {
         status: objects.length === 0 ? "nothing-to-capture" : "captured",
         objects,
-        skipped,
       },
       json,
     );
