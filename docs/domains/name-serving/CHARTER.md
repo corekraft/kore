@@ -14,6 +14,8 @@ owns:
     "infra/charts/platform-certificate/Chart.yaml",
     "infra/charts/platform-certificate/templates/certificate.yaml",
     "infra/charts/platform-certificate/templates/suborg-listeners.yaml",
+    "infra/charts/platform-public-certificate/**",
+    "tools/kore/integration/platform/acme-one-certificate-render.spec.ts",
     "infra/charts/golden-path-workload/templates/ingress.yaml",
     "infra/charts/platform-apis/templates/suborg-listener-set-rbac.yaml",
     "infra/charts/kore-hostname-ownership/**",
