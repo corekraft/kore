@@ -8,9 +8,13 @@ import {
   restoreStates,
   tenantSync,
   type RestoreState,
+  type SyncGate,
 } from "./kore-api-database-backup-support.js";
 
 const restoresNotEnded = restoreStates.filter((restore) => restore !== "ended");
+
+const realGateModule =
+  "../../../src/cluster/kore-api-database-restore-gate.js";
 
 test("the rule model fails against a gate that starts a tenant sync while the Kore API database restore runs", () => {
   assert.throws(
@@ -29,6 +33,15 @@ test.each(restoresNotEnded)(
 test("the rule model starts a tenant sync once the Kore API database restore ended", () => {
   const decision = keepsRuleGate("ended", tenantSync);
   assert.equal(decision.started, true);
+});
+
+test.skip("Back up the Kore API database off host and test its restore before a tenant syncs (https://github.com/corekraft/kore/issues/5235). The real gate in tools/kore/src/cluster/kore-api-database-restore-gate.ts refuses a tenant sync while the Kore API database restore is not started, running or failed. This test runs only in the data-protection build of that ticket, behind its own flag, which is not yet named.", async () => {
+  const { tenantSyncGate } = (await import(realGateModule)) as {
+    tenantSyncGate: SyncGate;
+  };
+  for (const restore of restoresNotEnded) {
+    assertRefusedBeforeEnd(tenantSyncGate, restore);
+  }
 });
 
 test("reads database-backups as false in every overlay", async () => {
