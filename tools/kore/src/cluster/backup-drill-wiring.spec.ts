@@ -26,6 +26,7 @@ const KEY_ID = "AKIDVALUEDONOTPRINT";
 const CREDENTIALS_FILE = `AWS_ACCESS_KEY_ID=${KEY_ID}\nAWS_SECRET_ACCESS_KEY=${SECRET}\n`;
 const DEFAULT_CREDENTIAL_PATH = "/var/lib/kore-drill/s3-read.env";
 const ENV = {
+  PGHOST: "/run/kore-weekly-drill",
   KORE_DRILL_IDENTITY_PATH: "/var/lib/kore-drill/identity.txt",
   KORE_BACKUP_ENDPOINT: "https://s3.example.test",
   KORE_BACKUP_REGION: "eu-west-1",
@@ -97,7 +98,7 @@ test.each([
   ["is not set", undefined],
   ["is empty", ""],
 ])(
-  "uses the cluster target and never the local one when PGHOST %s",
+  "refuses to start when PGHOST %s, naming the variable, reading no credential and calling no cluster",
   async (_, pghost) => {
     const {
       run,
@@ -107,17 +108,16 @@ test.each([
       env: { ...ENV, PGHOST: pghost },
     });
 
-    await weeklyDrillDepsOf({ ...base, readFile });
+    const error = await weeklyDrillDepsOf({ ...base, readFile }).catch(
+      (caught: Error) => caught,
+    );
 
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toContain("PGHOST");
+    expect(readFile).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+    expect(clusterDrillTarget).not.toHaveBeenCalled();
     expect(localDrillTarget).not.toHaveBeenCalled();
-    expect(run).toHaveBeenCalledWith(
-      "kubectl",
-      expect.arrayContaining(["get", "cluster.postgresql.cnpg.io"]),
-      { capture: true },
-    );
-    expect(canaryDrillDeps).toHaveBeenCalledWith(
-      expect.objectContaining({ server: { target: { kind: "cluster" } } }),
-    );
   },
 );
 
@@ -223,26 +223,19 @@ test("refuses when KORE_DRILL_IDENTITY_PATH is not set, naming the variable", as
   );
 });
 
-test("builds the canary deps on the current primary of the backup-canary database", async () => {
-  const { readFile, options: base } = options();
+test("builds the canary deps on the local server, with the scratch database and table, and no cluster lookup", async () => {
+  const { run, readFile, options: base } = options();
 
   await weeklyDrillDepsOf({ ...base, readFile });
 
-  expect(clusterDrillTarget).toHaveBeenCalledWith(
-    expect.anything(),
-    expect.anything(),
-    {
-      namespace: "backup-canary",
-      cluster: "canary-db",
-      primary: "canary-db-1",
-    },
-  );
+  expect(run).not.toHaveBeenCalled();
+  expect(clusterDrillTarget).not.toHaveBeenCalled();
   expect(canaryDrillDeps).toHaveBeenCalledWith(
     expect.objectContaining({
       identity: ENV.KORE_DRILL_IDENTITY_PATH,
       scratch: "canary_drill",
       table: "canary_rows",
-      server: { target: { kind: "cluster" } },
+      server: { target: { kind: "local" } },
     }),
   );
   expect(drillEvidenceStore).toHaveBeenCalledWith(
