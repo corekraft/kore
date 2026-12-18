@@ -116,7 +116,7 @@ class ChangeLog(private val jdbc: JdbcClient) {
     }
 
     fun hasHistoryOf(app: String, flag: String): Boolean =
-        jdbc.sql("SELECT EXISTS (SELECT 1 FROM changes WHERE app = :app AND flag = :flag AND kind <> 'declare')")
+        jdbc.sql("SELECT EXISTS (SELECT 1 FROM changes WHERE app = :app AND flag = :flag AND kind NOT IN ('declare', 'hold', 'release'))")
             .param("app", app)
             .param("flag", flag)
             .query(Boolean::class.java)

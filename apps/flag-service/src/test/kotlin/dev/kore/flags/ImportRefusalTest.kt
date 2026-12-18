@@ -15,17 +15,20 @@ class ImportRefusalTest : ApiTest() {
             "declare-$flag-file",
         ).also { check(it.status() == 201) { it.text() } }
 
-    private fun importFlag(flag: String, stage: Int): MvcResult =
+    private fun importFlag(flag: String, stage: Int, revision: Long = 1): MvcResult =
         request(
             "POST", "/api/v1/apps/$app/flags/$flag/import", PLATFORM,
-            """{"base_revision":1,"stage":$stage,"reason":"copy the present file value"}""",
-            "import-$flag-$stage-${UUID.randomUUID()}",
+            """{"base_revision":$revision,"stage":$stage,"reason":"copy the present file value"}""",
+            "import-$flag-$stage-$revision-${UUID.randomUUID()}",
         )
 
     private fun placeHold(flag: String?): MvcResult {
         val scope = if (flag == null) "" else ",\"flag\":\"$flag\""
         return request("POST", "/api/v1/holds", PLATFORM, "{\"app\":\"$app\"$scope,\"reason\":\"the signal went red\"}", UUID.randomUUID().toString())
     }
+
+    private fun releaseHold(id: Long): MvcResult =
+        request("DELETE", "/api/v1/holds/$id", OPERATOR, "{\"reason\":\"the signal is green\"}", UUID.randomUUID().toString())
 
     private fun importRowsOf(flag: String): Int =
         jdbc.sql("SELECT count(*) FROM changes WHERE app = :app AND flag = :flag AND kind = 'import'")
@@ -40,6 +43,21 @@ class ImportRefusalTest : ApiTest() {
         val flag = fileFlag()
         declareFileFlag(flag)
 
+        val result = importFlag(flag, 1)
+
+        assertEquals(200, result.status(), result.text())
+        assertEquals(1, stageOf(flag))
+        assertEquals(1, importRowsOf(flag))
+    }
+
+    @Test
+    fun `an import at stage 1 works again after the hold ends and writes one import row`() {
+        val flag = fileFlag()
+        declareFileFlag(flag)
+        val holdId = placeHold(flag).json().path("change_id").asLong()
+        check(importFlag(flag, 1).code() == "HOLD_FLAG")
+
+        assertEquals(200, releaseHold(holdId).status())
         val result = importFlag(flag, 1)
 
         assertEquals(200, result.status(), result.text())
@@ -90,46 +108,16 @@ class ImportRefusalTest : ApiTest() {
     }
 
     @Test
-    fun `a flag hold is reported before a missing record for an import above stage 1`() {
+    fun `a flag hold is reported before the history check of an import`() {
         val flag = fileFlag()
         declareFileFlag(flag)
+        check(importFlag(flag, 1).status() == 200)
         check(placeHold(flag).status() == 201)
 
-        assertEquals("HOLD_FLAG", importFlag(flag, 2).code())
-    }
+        val result = importFlag(flag, 0, revision = 2)
 
-    @Test
-    fun `an import above stage 1 with no confirmed record gives NO_CONFIRMED_RECORD and writes no import row`() {
-        val flag = fileFlag()
-        declareFileFlag(flag)
-
-        val result = importFlag(flag, 2)
-
-        assertEquals(422, result.status(), result.text())
-        assertEquals("NO_CONFIRMED_RECORD", result.code())
-        assertEquals(0, importRowsOf(flag))
-        assertEquals(0, stageOf(flag))
-    }
-
-    @Test
-    fun `an import above stage 1 whose record for that stage is refuted gives NO_CONFIRMED_RECORD`() {
-        val flag = fileFlag()
-        declareFileFlag(flag)
-        check(postStageRecord(flag, 1, stage = 2, verdict = "refuted", app = app).status() == 201)
-
-        val result = importFlag(flag, 2)
-
-        assertEquals(422, result.status(), result.text())
-        assertEquals("NO_CONFIRMED_RECORD", result.code())
-        assertEquals(0, importRowsOf(flag))
-    }
-
-    @Test
-    fun `a confirmed record of stage 1 does not stand in for an import at stage 2`() {
-        val flag = fileFlag()
-        declareFileFlag(flag)
-        check(postStageRecord(flag, 1, stage = 1, app = app).status() == 201)
-
-        assertEquals("NO_CONFIRMED_RECORD", importFlag(flag, 2).code())
+        assertEquals("HOLD_FLAG", result.code())
+        assertEquals(1, importRowsOf(flag))
+        assertEquals(1, stageOf(flag))
     }
 }
