@@ -14,7 +14,7 @@ type Scenario = {
   fetchFails?: boolean;
   known?: string[];
   ancestor?: boolean | "error";
-  catFile?: "error";
+  catFile?: "error" | "bad object";
   revParseFails?: boolean;
 };
 
@@ -55,6 +55,9 @@ function gitRunner(scenario: Scenario) {
         if (scenario.catFile === "error") {
           throw failure(args, "fatal: unable to read object database", 128);
         }
+        if (scenario.catFile === "bad object") {
+          throw failure(args, `error: bad object ${RECORDED}`, 128);
+        }
         const commit = (args[2] ?? "").replace(/\^\{commit\}$/, "");
         if (!(scenario.known ?? [RECORDED, HEAD]).includes(commit)) {
           throw failure(args, "fatal: Not a valid object name", 128);
@@ -88,13 +91,14 @@ test("passes when the recorded commit is an ancestor of the head", async () => {
   ).resolves.toBeUndefined();
 });
 
-test("refuses an older checkout, and names both commits and the fix", async () => {
+test("refuses a checkout that does not contain the recorded commit, and names both commits and the fix", async () => {
   const { runner } = gitRunner({ ancestor: false });
   const error = await requireRecordedAncestor(nonprod, runner, RECORDED).catch(
     (e) => e,
   );
   expect(error.message).toContain(HEAD);
   expect(error.message).toContain(RECORDED);
+  expect(error.message).toContain("does not contain");
   expect(error.message).toContain("git fetch origin main");
 });
 
@@ -118,7 +122,18 @@ test("refuses a recorded commit that is unknown after the fetch, and names the f
     (e) => e,
   );
   expect(error.message).toContain(UNKNOWN);
+  expect(error.message).toContain("of nonprod is not in the history");
   expect(error.message).toContain("rerun from a checkout at or after");
+});
+
+test("names git's own message, not an unknown commit, when the recorded commit is a bad object", async () => {
+  const { runner } = gitRunner({ catFile: "bad object" });
+  const error = await requireRecordedAncestor(nonprod, runner, RECORDED).catch(
+    (e) => e,
+  );
+  expect(error.message).toContain("bad object");
+  expect(error.message).not.toContain("is not in the history");
+  expect(error.message).toContain("git fetch origin main");
 });
 
 test("names both commits and the fix when git fails to compare them", async () => {
@@ -151,7 +166,12 @@ test("does nothing and runs no git command while the flag is off", async () => {
 test("compares the checkout with the recorded commit while the flag is on", async () => {
   const { runner, run } = gitRunner({});
   await requireRecordedAncestor(nonprod, runner, RECORDED);
-  expect(run.mock.calls.map(([, args]) => args[0])).toContain("merge-base");
+  expect(run.mock.calls.map(([, args]) => args)).toContainEqual([
+    "merge-base",
+    "--is-ancestor",
+    RECORDED,
+    HEAD,
+  ]);
 });
 
 test("names the recorded commit and the fetch fix when the head cannot be read", async () => {

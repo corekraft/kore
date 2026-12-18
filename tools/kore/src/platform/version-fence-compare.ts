@@ -57,7 +57,7 @@ async function requireKnownCommit(
   } catch (error) {
     if (isUnknownObject(error)) {
       throw new Error(
-        `the recorded commit ${recorded} of ${repository.environment.kubeContext} is not in the history after git fetch origin main. Fetch main again, or rerun from a checkout at or after ${recorded}, then rerun platform up.`,
+        `the recorded commit ${recorded} of ${repository.environment.name} is not in the history after git fetch origin main. Fetch main again, or rerun from a checkout at or after ${recorded}, then rerun platform up.`,
       );
     }
     throw new Error(
@@ -70,7 +70,7 @@ function isUnknownObject(error: unknown): boolean {
   return (
     error instanceof CommandError &&
     error.result.code === 128 &&
-    /Not a valid object name|bad object/.test(error.result.stderr)
+    /Not a valid object name/.test(error.result.stderr)
   );
 }
 
@@ -90,7 +90,7 @@ async function requireAncestor(
   } catch (error) {
     if (error instanceof CommandError && error.result.code === 1) {
       throw new Error(
-        `this checkout is at ${head}, which is older than ${recorded}, the commit that ${repository.environment.name} records as applied. platform up refuses it, so it does not roll ${repository.environment.name} back. Fetch main with git fetch origin main, then rerun platform up from a checkout at or after ${recorded}.`,
+        `this checkout is at ${head}, which does not contain ${recorded}, the commit that ${repository.environment.name} records as applied. platform up refuses it, so it does not roll ${repository.environment.name} back. Fetch main with git fetch origin main, then rerun platform up from a checkout at or after ${recorded}.`,
       );
     }
     throw new Error(
