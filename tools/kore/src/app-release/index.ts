@@ -69,6 +69,15 @@ export { planRevert, withRejectedDigest } from "./revert-record.js";
 export type { RevertInput, RevertPlan, RevertResult } from "./revert-record.js";
 export { runRevertPass } from "./revert-pass.js";
 export type { RevertPassPorts, RevertPassResult } from "./revert-pass.js";
+export { decideDeliveryPass } from "./delivery-pass-decision.js";
+export type {
+  DeliveryPassDecision,
+  DeliveryPassInput,
+  DeliveryPassPorts,
+  JsonQueueItem,
+  JsonQueueOrder,
+} from "./delivery-pass-decision.js";
+export type { PartOutcome } from "./delivery-pass-outcome.js";
 export { orderQueue } from "./delivery-queue.js";
 export type {
   AppQueueState,
