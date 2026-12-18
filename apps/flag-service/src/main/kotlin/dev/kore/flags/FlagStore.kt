@@ -77,12 +77,14 @@ class FlagStore(private val jdbc: JdbcClient) {
         jdbc.sql("UPDATE flags SET revision = revision + 1 WHERE app = :app AND flag = :flag").param("app", app).param("flag", flag).update()
     }
 
-    fun replaceAudience(app: String, flag: String, subjectRef: ByteArray, endsAt: OffsetDateTime, addedBy: String, at: OffsetDateTime) {
+    fun replaceAudience(app: String, flag: String, subjectRef: ByteArray, endsAt: OffsetDateTime, testUser: Boolean, addedBy: String, at: OffsetDateTime) {
         jdbc.sql("DELETE FROM audiences WHERE app = :app AND flag = :flag AND kind = 'user'").param("app", app).param("flag", flag).update()
         jdbc.sql(
-            "INSERT INTO audiences (app, flag, kind, subject_ref, ends_at, added_by, added_at) VALUES (:app, :flag, 'user', :ref, :ends, :by, :at)",
+            "INSERT INTO audiences (app, flag, kind, subject_ref, ends_at, is_test_user, added_by, added_at) " +
+                "VALUES (:app, :flag, 'user', :ref, :ends, :testUser, :by, :at)",
         )
-            .param("app", app).param("flag", flag).param("ref", subjectRef).param("ends", endsAt).param("by", addedBy).param("at", at)
+            .param("app", app).param("flag", flag).param("ref", subjectRef).param("ends", endsAt).param("testUser", testUser)
+            .param("by", addedBy).param("at", at)
             .update()
     }
 
