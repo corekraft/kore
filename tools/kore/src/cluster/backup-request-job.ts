@@ -15,8 +15,35 @@ import {
 const jobsPath = `/apis/batch/v1/namespaces/${backupJobNamespace}/jobs`;
 const cronJobPath = `/apis/batch/v1/namespaces/${backupJobNamespace}/cronjobs/${dailyBackupCronJob}`;
 
-interface PodTemplateSpec {
-  template: { spec: { containers: { args: string[] }[] } };
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function cronShapeError(detail: string): Error {
+  return new Error(
+    `the CronJob ${dailyBackupCronJob} ${detail}: apply the platform config that ships it`,
+  );
+}
+
+function jobTemplateOf(cron: unknown): Record<string, unknown> {
+  const spec = isRecord(cron) && isRecord(cron.spec) ? cron.spec : {};
+  const jobTemplate = isRecord(spec.jobTemplate) ? spec.jobTemplate : {};
+  if (!isRecord(jobTemplate.spec)) {
+    throw cronShapeError("has no spec.jobTemplate.spec in its body");
+  }
+  return jobTemplate.spec;
+}
+
+function containerArgs(template: Record<string, unknown>): string[] {
+  const pod = isRecord(template.template) ? template.template : {};
+  const podSpec = isRecord(pod.spec) ? pod.spec : {};
+  const container = Array.isArray(podSpec.containers)
+    ? podSpec.containers[0]
+    : undefined;
+  if (!isRecord(container)) {
+    throw cronShapeError("has no container in its pod template");
+  }
+  return Array.isArray(container.args) ? (container.args as string[]) : [];
 }
 
 function parseOrExplain(text: string, call: string, fix: string): unknown {
@@ -40,16 +67,16 @@ async function readJobTemplate(
     expectOk(response, "reading the CronJob").body,
     `reading the CronJob ${dailyBackupCronJob}`,
     "so there is no job template to read: check that the API server answers the CronJob path with JSON, then the next pass retries the request",
-  ) as { spec: { jobTemplate: { spec: Record<string, unknown> } } };
-  return cron.spec.jobTemplate.spec;
+  );
+  return jobTemplateOf(cron);
 }
 
 function claimedTemplate(
   template: Record<string, unknown>,
   namespace: string,
 ): Record<string, unknown> {
-  const spec = structuredClone(template) as unknown as PodTemplateSpec;
-  const args = spec.template.spec.containers[0]?.args ?? [];
+  const spec = structuredClone(template);
+  const args = containerArgs(spec);
   const index = args.indexOf("--databases");
   if (index === -1) {
     throw new Error(
@@ -60,8 +87,13 @@ function claimedTemplate(
     args[index + 1] ?? "[]",
     `the CronJob ${dailyBackupCronJob} has a --databases argument that is not JSON`,
     "so the watcher cannot limit a run to one database: apply the platform config that ships it",
-  ) as { namespace: string }[];
-  const claimed = entries.filter((entry) => entry.namespace === namespace);
+  );
+  if (!Array.isArray(entries)) {
+    throw cronShapeError("has a --databases value that is not a JSON array");
+  }
+  const claimed = entries.filter(
+    (entry) => isRecord(entry) && entry.namespace === namespace,
+  );
   if (claimed.length === 0) {
     throw new Refusal(
       `the namespace ${namespace} claims no database in the CronJob ${dailyBackupCronJob}, so there is nothing to back up for it: add its database to the platform config`,
