@@ -494,7 +494,7 @@ class FlagService(
         if (state.stage >= MAX_STAGE) {
             throw ApiException(
                 HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_INCOMPLETE",
-                "The flag is at stage ${state.stage}, the last stage of this service version. Stage ${state.stage + 1} needs a statistical comparison with the control group, which this service does not run yet.",
+                "The flag is at stage ${state.stage}, the last stage of this service version. Stage ${state.stage + 1} needs a statistical comparison with the control group, which this service does not run yet. Keep the flag at stage ${state.stage}. Read the flag with GET /api/v1/apps/${state.app}/flags/${state.flag} to see its stage.",
                 detail = mapOf("stage" to state.stage, "problem" to "needs_statistical_check"),
             )
         }

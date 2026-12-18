@@ -1,6 +1,7 @@
 package dev.kore.flags
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.test.web.servlet.MvcResult
 import java.util.UUID
@@ -8,6 +9,11 @@ import java.util.UUID
 class StageThreeTest : ApiTest() {
     private fun stage(flag: String = "screen") =
         jdbc.sql("SELECT stage FROM flags WHERE app = :app AND flag = :flag").param("app", app).param("flag", flag).query(Int::class.java).single()
+
+    private fun MvcResult.message(): String = json().path("message").stringValue("")
+
+    private fun stageThreeNextStep() =
+        "Keep the flag at stage 3. Read the flag with GET /api/v1/apps/$app/flags/screen to see its stage."
 
     private fun later() = clock.instant().plusSeconds(3600).toString()
 
@@ -109,6 +115,7 @@ class StageThreeTest : ApiTest() {
         assertEquals(422, result.status(), result.text())
         assertEquals("AUDIENCE_INCOMPLETE", result.code())
         assertEquals("needs_statistical_check", result.json().path("detail").path("problem").stringValue())
+        assertTrue(result.message().endsWith(stageThreeNextStep()), result.message())
         assertEquals(3, stage())
     }
 
@@ -122,6 +129,7 @@ class StageThreeTest : ApiTest() {
         assertEquals(422, result.status(), result.text())
         assertEquals("AUDIENCE_INCOMPLETE", result.code())
         assertEquals("needs_statistical_check", result.json().path("detail").path("problem").stringValue())
+        assertTrue(result.message().endsWith(stageThreeNextStep()), result.message())
         assertEquals(3, stage())
     }
 
