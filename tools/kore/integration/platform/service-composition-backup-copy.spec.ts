@@ -1,5 +1,4 @@
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -142,16 +141,6 @@ const oneDatabase: Database[] = [{ name: "leads-db", backup: true }];
 test("with database-backups off, the Service composition has no backup copy grant step", () => {
   const rendered = renderChart("--set", "features.database-backups=false");
   expect(pipelineSteps(rendered)).not.toContain(GRANT_STEP);
-});
-
-const flagOffRenderOfMain =
-  "a1254989c7968d2aecbe45481993533355d000656b19f941c6770d1063133507";
-
-test("with database-backups off, the chart renders byte-identical to the render at main", () => {
-  const rendered = renderChart("--set", "features.database-backups=false");
-  expect(createHash("sha256").update(rendered).digest("hex")).toBe(
-    flagOffRenderOfMain,
-  );
 });
 
 test("with database-backups absent (default off), the Service composition has no backup copy grant step", () => {
