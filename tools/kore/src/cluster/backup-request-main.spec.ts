@@ -146,7 +146,9 @@ describe("deleteRequest", () => {
       optionsWith(rejecting(new Error("socket hang up")), printed),
     );
     expect(printed.join("\n")).toContain("socket hang up");
-    expect(printed.join("\n")).toContain(deleteLine);
+    expect(printed.join("\n")).toContain(
+      `Run this command against the cluster where the hook ran. ${deleteLine}`,
+    );
   });
 });
 
