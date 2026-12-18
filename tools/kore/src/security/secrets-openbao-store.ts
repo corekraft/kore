@@ -126,10 +126,12 @@ async function versionsOf(
     .sort((a, b) => a - b);
 }
 
+export const SECRETS_API_FLAG = "secrets-api";
+
 function checkFlag(flagOn: () => boolean): void {
   if (!flagOn()) {
     throw new Error(
-      "The secrets-api flag is off, so the OpenBao store refuses every call. Ask the owner to activate secrets-api after its live proof is recorded, then retry.",
+      `The ${SECRETS_API_FLAG} flag is off, so the OpenBao store refuses every call. Ask the owner to activate ${SECRETS_API_FLAG} after its live proof is recorded, then retry.`,
     );
   }
 }
