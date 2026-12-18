@@ -17,6 +17,15 @@
   "from_stage" : 0,
   "to_stage" : 0
 }, {
+  "kind" : "stage-record",
+  "at" : "2027-01-01T00:00:00Z",
+  "actor" : "platform-agent-test",
+  "role" : "platform-agent",
+  "reason" : "stage 0 record for the advance",
+  "proof" : null,
+  "from_stage" : null,
+  "to_stage" : null
+}, {
   "kind" : "advance",
   "at" : "2027-01-01T00:00:00Z",
   "actor" : "platform-agent-test",
@@ -25,7 +34,8 @@
   "proof" : {
     "source" : "live-run",
     "reference" : "run-0001",
-    "digest" : "sha256:aaa"
+    "digest" : "sha256:aaa",
+    "record_id" : 1
   },
   "from_stage" : 0,
   "to_stage" : 1

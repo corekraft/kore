@@ -31,3 +31,16 @@ export type {
   DeployedVersionPort,
 } from "./bump-checklist-version-greater.js";
 export { revertWatchFlag, revertWatchOn } from "./revert-watch-flag.js";
+export { checkRevertTarget } from "./revert-target.js";
+export type {
+  RanOnVpsPort,
+  RevertCandidate,
+  RevertTargetPorts,
+  RevertTargetResult,
+  VerifiedDigestPort,
+} from "./revert-target.js";
+export {
+  effectiveWindowMinutes,
+  revertWindowOn,
+} from "./revert-watch-window.js";
+export type { WindowedRelease } from "./revert-watch-window.js";
