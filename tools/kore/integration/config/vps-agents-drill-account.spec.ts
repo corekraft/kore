@@ -139,7 +139,7 @@ test("the node install is copied root-owned into the drill directory and checked
   );
   assert.match(
     copy,
-    /&& mv "\/usr\/local\/libexec\/kore-drill\/node-\{\{ agents_tools\.node \}\}\.partial" "\/usr\/local\/libexec\/kore-drill\/node-\{\{ agents_tools\.node \}\}"/,
+    /&& mv\s+"\/usr\/local\/libexec\/kore-drill\/node-\{\{ agents_tools\.node \}\}\.partial"\s+"\/usr\/local\/libexec\/kore-drill\/node-\{\{ agents_tools\.node \}\}"/,
     "the partial directory is renamed into place only after the copy completes",
   );
   assert.match(

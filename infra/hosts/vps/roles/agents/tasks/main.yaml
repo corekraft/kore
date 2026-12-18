@@ -516,8 +516,12 @@
   ansible.builtin.shell:
     cmd: >-
       rm -rf "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}.partial"
-      && cp -R --preserve=mode "/home/{{ agents_user }}/.local/share/mise/installs/node/{{ agents_tools.node }}" "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}.partial"
-      && mv "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}.partial" "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}"
+      && cp -R --preserve=mode
+      "/home/{{ agents_user }}/.local/share/mise/installs/node/{{ agents_tools.node }}"
+      "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}.partial"
+      && mv
+      "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}.partial"
+      "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}"
     executable: /bin/bash
   args:
     creates: "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}/bin/node"
