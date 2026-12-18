@@ -27,7 +27,7 @@ case "${1:-}" in
     ;;
   drill)
     recipient=$(cat "$RUNTIME_DIRECTORY/recipient")
-    exec /usr/bin/env node "$RUNTIME_DIRECTORY/dist/src/cluster/backup-main.js" \
+    exec /usr/bin/env node tools/kore/dist/src/cluster/backup-main.js \
       --environment "${KORE_DRILL_ENVIRONMENT:-vps}" \
       --namespace backup-canary \
       --cluster canary-db \

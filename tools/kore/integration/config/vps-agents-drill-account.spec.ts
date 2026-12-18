@@ -118,14 +118,29 @@ test("the unit's PATH puts the root-owned age tools first and does not start und
   );
 });
 
-test("the build step writes its output only into the drill account's runtime directory", async () => {
-  const unit = await readRoot(SERVICE);
+test("the agent account builds the kore tools, and the role stages the built tools and production dependencies root-owned for the drill account", async () => {
+  const tasks = await readRoot(`${role}/tasks/main.yaml`);
+  const build = taskBlocks(tasks, /Build the kore tools/i)[0];
+  const stage = taskBlocks(tasks, /Install the production dependencies/i)[0];
+  const copy = taskBlocks(tasks, /Copy the built kore tools/i)[0];
 
+  assert.ok(build, "the agent account builds the kore tools");
+  assert.match(build, /runuser/);
+  assert.match(build, /npm --prefix tools\/kore ci --ignore-scripts/);
+  assert.match(build, /npm --prefix tools\/kore run build/);
+  assert.ok(stage, "the role installs the production dependencies root-owned");
+  assert.match(stage, /--omit=dev/);
+  assert.match(stage, /--ignore-scripts/);
+  assert.match(stage, /--prefix/);
+  assert.match(stage, /\/usr\/local\/libexec\/kore-drill\/tools\/kore/);
+  assert.ok(copy, "the role copies the built tools root-owned");
+  assert.match(copy, /remote_src: true/);
   assert.match(
-    unit,
-    /^ExecStartPre=\/usr\/bin\/env npm --prefix tools\/kore run build -- --outDir %t\/kore-weekly-drill\/dist$/m,
+    copy,
+    /dest: \/usr\/local\/libexec\/kore-drill\/tools\/kore\/dist\//,
   );
-  assert.doesNotMatch(unit, /--outDir tools\/kore\/dist/);
+  assert.match(copy, /owner: root/);
+  assert.match(copy, /^ {2}when: agents_weekly_drill_enabled$/m);
 });
 
 test("the unit starts a throwaway PostgreSQL server before the drill and stops it after, under the drill's runtime directory", async () => {

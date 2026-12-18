@@ -7,7 +7,7 @@ After=network-online.target
 Type=oneshot
 TimeoutStartSec=30min
 User={{ agents_drill_user }}
-WorkingDirectory=/home/{{ agents_user }}/development/corekraft/kore
+WorkingDirectory=/usr/local/libexec/kore-drill
 RuntimeDirectory=kore-weekly-drill
 LoadCredential=kore-drill-s3-env:{{ agents_drill_s3_read_file }}
 Environment=HOME={{ agents_drill_home }}
@@ -19,7 +19,6 @@ Environment=PGHOST=%t/kore-weekly-drill
 Environment=PGUSER={{ agents_drill_user }}
 Environment=PGDATABASE=canary
 ExecStartPre=/usr/local/libexec/kore-weekly-drill recipient {{ agents_drill_identity_path }}
-ExecStartPre=/usr/bin/env npm --prefix tools/kore run build -- --outDir %t/kore-weekly-drill/dist
 ExecStartPre=/usr/local/libexec/kore-weekly-drill database-start
 ExecStart=/usr/local/libexec/kore-weekly-drill drill
 ExecStopPost=/usr/local/libexec/kore-weekly-drill database-stop

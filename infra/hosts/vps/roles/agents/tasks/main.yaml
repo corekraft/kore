@@ -532,6 +532,69 @@
   failed_when: not agents_drill_node.stat.exists
   when: agents_weekly_drill_enabled
 
+- name: Make the directory that holds the drill's staged kore tools
+  tags: [kore-drill-identity]
+  ansible.builtin.file:
+    path: /usr/local/libexec/kore-drill/tools/kore
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: agents_weekly_drill_enabled
+
+- name: Build the kore tools in the agent's checkout as the agent account
+  tags: [kore-drill-identity]
+  ansible.builtin.command:
+    argv:
+      - runuser
+      - -l
+      - "{{ agents_user }}"
+      - -c
+      - "cd /home/{{ agents_user }}/development/corekraft/kore && npm --prefix tools/kore ci --ignore-scripts && npm --prefix tools/kore run build"
+  changed_when: true
+  when: agents_weekly_drill_enabled
+
+- name: Stage the kore tools' package files root-owned for the drill account
+  tags: [kore-drill-identity]
+  ansible.builtin.copy:
+    src: "/home/{{ agents_user }}/development/corekraft/kore/tools/kore/{{ item }}"
+    dest: "/usr/local/libexec/kore-drill/tools/kore/{{ item }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - package.json
+    - package-lock.json
+  when: agents_weekly_drill_enabled
+
+- name: Install the production dependencies root-owned for the drill account
+  tags: [kore-drill-identity]
+  ansible.builtin.command:
+    argv:
+      - "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}/bin/npm"
+      - ci
+      - --omit=dev
+      - --ignore-scripts
+      - --prefix
+      - /usr/local/libexec/kore-drill/tools/kore
+  environment:
+    PATH: "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}/bin:/usr/bin:/bin"
+  changed_when: true
+  when: agents_weekly_drill_enabled
+
+- name: Copy the built kore tools into the root-owned directory
+  tags: [kore-drill-identity]
+  ansible.builtin.copy:
+    src: "/home/{{ agents_user }}/development/corekraft/kore/tools/kore/dist/"
+    dest: /usr/local/libexec/kore-drill/tools/kore/dist/
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0644"
+    directory_mode: "0755"
+  when: agents_weekly_drill_enabled
+
 - name: Look up the pinned age install
   tags: [kore-drill-identity]
   ansible.builtin.find:
