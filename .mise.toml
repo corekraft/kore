@@ -129,6 +129,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/golden
 description = "Run the integration spec of the sealed-secrets component alone: its flag, its chart and image pins, and its readiness. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/sealed-secrets-flag.spec.ts"
 
+[tasks.test-integration-reserved-hostnames-chart]
+description = "Run the contract spec of the reserved-name copy: the templates chart's copy is byte-identical to infra/catalog/reserved-hostnames.json, and its ConfigMap renders kore-reserved-hostnames in kore-system. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/contracts/name-serving/reserved-hostnames-chart.spec.ts"
+
+[tasks.test-integration-hostname-service-sync]
+description = "Run the contract spec of the Service sync behind the hostname constraint. It is skipped until the policy sync replicates the Service, and the skip names that request. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/contracts/name-serving/hostname-service-sync.spec.ts"
+
 [tasks.test-integration-openbao-memory-seal]
 description = "Run the integration spec of the OpenBao component on kore-nonprod and kore-prod alone: the openbao flag is off in every overlay, with the flag off the OpenBao render has no memory-only seal path, the memory-only seal file names its path and no key file under /etc, and the readiness is its StatefulSet. The overlay wiring and the flag-on render tests come in a later pull request. Renders the OpenBao chart with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/openbao-memory-seal.spec.ts"
@@ -136,6 +144,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/openba
 [tasks.test-integration-backstage-after-config]
 description = "Run the integration spec of the backstage-after-config flag alone: the nonprod catalog loaded with the flag off and on, and the install order. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/backstage-after-config.spec.ts"
+
+[tasks.test-integration-platform-config-delivery-project]
+description = "Run the integration spec of the platform-config-delivery AppProject: every argocd-owned render with every flag on, with and without a backed-up database, is admitted by the AppProject whitelist, and the CustomResourceDefinition kind is admitted only while database-backups is on, so the BackupRequest CRD syncs only behind that flag. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/platform-config-delivery-project.spec.ts"
+
+[tasks.test-integration-backup-request-crd-render]
+description = "Run the integration spec of the BackupRequest CustomResourceDefinition: with database-backups on it renders group backup.kore.dev, version v1alpha1, namespaced scope, a status subresource, a schema that requires spec and spec.clusters with at least one cluster, and the exact status phase enum; with database-backups off it does not render. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-request-crd-render.spec.ts"
 
 [tasks.test-integration-platform-backup-namespace]
 description = "Render platform-config and platform-config-delivery with real helm and check that database-backups on renders the Namespace kore-backup at sync wave -1 before the other resources, and that with database-backups off the platform-config render stays byte-identical to main in nonprod, prod and vps, while the platform-config-delivery render equals the render with database-backups absent and holds no Namespace kore-backup, so a new flag that is false in every overlay does not turn it red. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
@@ -152,6 +168,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/platfo
 [tasks.test-integration-flag-service]
 description = "Run the integration spec of the flag-service platform flag alone: its manifest entry, its app-delivery prerequisite, and its off value in each overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-flag.spec.ts"
+
+[tasks.test-integration-config-delivery-composer-flag]
+description = "Run the integration spec of the config-delivery-composer platform flag alone: its manifest entry, its render-skips-flag-off prerequisite, and the flag schema that accepts it. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/config-delivery-composer-flag.spec.ts"
 
 [tasks.test-integration-secrets-api-flag]
 description = "Run the integration spec of the secrets-api flag alone: its catalog entry, and its off value in each overlay it applies to. No cluster and no Docker"

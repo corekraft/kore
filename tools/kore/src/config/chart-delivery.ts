@@ -217,6 +217,9 @@ export function chartDeliveryValues(
           backupNamespaces: copyNamespaces(repository),
         }
       : {}),
+    ...(featureEnabled(repository.environment, databaseBackupsFlag)
+      ? { backupRequests: true as const }
+      : {}),
     ...(featureEnabled(repository.environment, dynamicDdlCredentialFlag)
       ? { dynamicDdlCredential: true as const }
       : {}),

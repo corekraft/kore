@@ -101,7 +101,7 @@ A change to the layout is a change to this contract and to both scripts at once.
 | kore-api            | domain       | Kore API: tenant state as data   | none                                                                                                                  |
 | telemetry           | dormant      | Telemetry                        | #1134, #1135, #1136, #1137, #1179, #1180, #1181, #1182                                                                |
 | identity            | dormant      | Identity and access              | #1138, #1139, #1140, #1141, #1142, #1143                                                                              |
-| policy              | dormant      | Admission policy                 | #2004                                                                                                                 |
+| policy              | dormant      | Admission policy                 | none                                                                                                                  |
 | portal              | dormant      | Operator portal and GitOps       | #2037, #1358                                                                                                          |
 | data-services       | dormant      | Data services                    | none                                                                                                                  |
 | local-environment   | dormant      | Local environment                | #2052                                                                                                                 |
@@ -142,7 +142,7 @@ A change to the layout is a change to this contract and to both scripts at once.
   #2305: the original stays as the integration ticket, and each domain's part
   becomes a capability request that blocks it.
 - Dormant rows list the open issues outside the map that are plainly their
-  own (#2037, paused OBI, Weaver and OpenFGA items, and untriaged #2004 and
+  own (#2037, paused OBI, Weaver and OpenFGA items, and untriaged
   #2052), so the script labels them; see Dormant domains.
 - Other open issues the map does not name are placed by the labelling pass (#2285),
   script first and then by each domain researcher. Specs and plan rollups get

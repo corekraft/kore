@@ -41,6 +41,7 @@ const settings: Record<
     appliedCommit: "0123456789abcdef0123456789abcdef01234567",
   },
   inClusterCa: { inClusterCa: true },
+  backupRequests: { backupRequests: true },
   workloadDefaults: { workloadDefaults: true },
   pvcOwnership: { pvcOwnership: true },
   listenerSetHostnameOwnership: { listenerSetHostnameOwnership: true },
@@ -104,6 +105,14 @@ test.each(keys.filter((key) => !knownMisses.has(key)))(
     expect(argsFor(settings[key])).not.toEqual(argsFor({}));
   },
 );
+
+test("kore-config-delivery is handed backupRequests only while the delivery values carry it, so the AppProject admits the BackupRequest CRD kind only behind database-backups", () => {
+  const args = argsFor(settings.backupRequests!);
+  const at = args.indexOf("backupRequests=true");
+  expect(at).toBeGreaterThan(0);
+  expect(args[at - 1]).toBe("--set");
+  expect(argsFor({}).join(" ")).not.toContain("backupRequests");
+});
 
 test("kore-config-delivery is handed the applied commit as appliedCommit only while the delivery values carry one, so the Application's revision parameter is set only behind the flag", () => {
   const args = argsFor(settings.appliedCommit!);

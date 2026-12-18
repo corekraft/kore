@@ -229,6 +229,7 @@ const entryPoints = [
   "platformDomainOrigin",
   "platformDomainVariable",
   "platformHelmArgs",
+  "platformHostnameOwnershipFlag",
   "platformOwnedClaims",
   "platformOwnedDatabases",
   "platformPlan",
