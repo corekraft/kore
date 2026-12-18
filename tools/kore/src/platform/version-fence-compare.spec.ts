@@ -13,6 +13,7 @@ const UNKNOWN = "3333333333333333333333333333333333333333";
 type Scenario = {
   fetchFails?: boolean;
   known?: string[];
+  recorded?: string;
   ancestor?: boolean | "error";
   catFile?: "error" | "bad object";
   revParseFails?: boolean;
@@ -35,60 +36,88 @@ const ok = (stdout = ""): RunResult => ({ stdout, stderr: "", code: 0 });
 const failure = (args: readonly string[], stderr: string, code = 1) =>
   new CommandError(commandName, args, { stdout: "", stderr, code });
 
+function catFile(scenario: Scenario, args: readonly string[]): RunResult {
+  if (scenario.catFile === "error") {
+    throw failure(args, "fatal: unable to read object database", 128);
+  }
+  if (scenario.catFile === "bad object") {
+    throw failure(args, `error: bad object ${RECORDED}`, 128);
+  }
+  const commit = (args[2] ?? "").replace(/\^\{commit\}$/, "");
+  if (!(scenario.known ?? [RECORDED, HEAD]).includes(commit)) {
+    throw failure(args, "fatal: Not a valid object name", 128);
+  }
+  return ok();
+}
+
+function mergeBase(scenario: Scenario, args: readonly string[]): RunResult {
+  if (scenario.ancestor === "error") {
+    throw failure(args, "fatal: bad object", 128);
+  }
+  const [, , older, newer] = args;
+  const isRecordedAndHead =
+    older === (scenario.recorded ?? RECORDED) && newer === HEAD;
+  if (scenario.ancestor === false || !isRecordedAndHead) {
+    throw failure(args, "", 1);
+  }
+  return ok();
+}
+
+function answerGit(scenario: Scenario, args: readonly string[]): RunResult {
+  switch (args[0]) {
+    case "fetch":
+      if (scenario.fetchFails) {
+        throw failure(args, "fatal: unable to access origin", 128);
+      }
+      return ok();
+    case "rev-parse":
+      if (scenario.revParseFails) {
+        throw failure(args, "fatal: not a git repository", 128);
+      }
+      return ok(`${HEAD}\n`);
+    case "cat-file":
+      return catFile(scenario, args);
+    case "merge-base":
+      return mergeBase(scenario, args);
+    default:
+      throw new Error(`unexpected git call: git ${args.join(" ")}`);
+  }
+}
+
 function gitRunner(scenario: Scenario) {
   const run = vi.fn(async (command: string, args: readonly string[]) => {
     if (command !== "git") {
       throw new Error(`unexpected call: ${command} ${args.join(" ")}`);
     }
-    switch (args[0]) {
-      case "fetch":
-        if (scenario.fetchFails) {
-          throw failure(args, "fatal: unable to access origin", 128);
-        }
-        return ok();
-      case "rev-parse":
-        if (scenario.revParseFails) {
-          throw failure(args, "fatal: not a git repository", 128);
-        }
-        return ok(`${HEAD}\n`);
-      case "cat-file": {
-        if (scenario.catFile === "error") {
-          throw failure(args, "fatal: unable to read object database", 128);
-        }
-        if (scenario.catFile === "bad object") {
-          throw failure(args, `error: bad object ${RECORDED}`, 128);
-        }
-        const commit = (args[2] ?? "").replace(/\^\{commit\}$/, "");
-        if (!(scenario.known ?? [RECORDED, HEAD]).includes(commit)) {
-          throw failure(args, "fatal: Not a valid object name", 128);
-        }
-        return ok();
-      }
-      default:
-        if (scenario.ancestor === "error") {
-          throw failure(args, "fatal: bad object", 128);
-        }
-        if (scenario.ancestor === false) {
-          throw failure(args, "", 1);
-        }
-        return ok();
-    }
+    return answerGit(scenario, args);
   });
   return { runner: { run } as unknown as Runner, run };
 }
 
 test("passes when the recorded commit is the head", async () => {
-  const { runner } = gitRunner({ known: [HEAD] });
+  const { runner, run } = gitRunner({ known: [HEAD], recorded: HEAD });
   await expect(
     requireRecordedAncestor(nonprod, runner, HEAD),
   ).resolves.toBeUndefined();
+  expect(run.mock.calls.map(([, args]) => args)).toContainEqual([
+    "merge-base",
+    "--is-ancestor",
+    HEAD,
+    HEAD,
+  ]);
 });
 
 test("passes when the recorded commit is an ancestor of the head", async () => {
-  const { runner } = gitRunner({});
+  const { runner, run } = gitRunner({});
   await expect(
     requireRecordedAncestor(nonprod, runner, RECORDED),
   ).resolves.toBeUndefined();
+  expect(run.mock.calls.map(([, args]) => args)).toContainEqual([
+    "merge-base",
+    "--is-ancestor",
+    RECORDED,
+    HEAD,
+  ]);
 });
 
 test("refuses a checkout that does not contain the recorded commit, and names both commits and the fix", async () => {
@@ -102,7 +131,7 @@ test("refuses a checkout that does not contain the recorded commit, and names bo
   expect(error.message).toContain("git fetch origin main");
 });
 
-test("fetches origin main before it compares", async () => {
+test("fetches origin main before any other git command", async () => {
   const { runner, run } = gitRunner({});
   await requireRecordedAncestor(nonprod, runner, RECORDED);
   expect(run.mock.calls[0]?.[1]).toEqual(["fetch", "origin", "main"]);
