@@ -16,6 +16,7 @@ owns:
     "infra/policies/gatekeeper/tests/apprule*.yaml",
     "infra/policies/gatekeeper/tests/constraints/apprule-*.yaml",
     "infra/policies/gatekeeper/tests/objects/ar-*.yaml",
+    "tools/kore/integration/contracts/policy/**",
     "infra/charts/admission-gate/**",
     "infra/charts/kore-policy-sync/**",
     "infra/charts/kore-workload-defaults/**",
