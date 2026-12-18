@@ -30,7 +30,10 @@ export async function headOf(tags: TagGit): Promise<RolloutHead> {
       tag: await tags.currentTag(),
       treeClean: await tags.treeClean(),
     };
-  } catch {
+  } catch (error) {
+    console.warn(
+      `The rolled-out head could not be read, so no tag is recorded and the next rollout runs the full backup gate: ${errorText(error)}`,
+    );
     return { tag: undefined, treeClean: false };
   }
 }
@@ -82,7 +85,14 @@ export async function previousReleaseFiles(
       releaseFilesAtTagPaths,
       tags.readAtTag,
     );
-  } catch {
+  } catch (error) {
+    console.warn(
+      `The BEFORE release files at ${tag} could not be read, so the backup gate runs with no BEFORE files: ${errorText(error)}`,
+    );
     return undefined;
   }
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }

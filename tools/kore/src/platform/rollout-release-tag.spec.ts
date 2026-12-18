@@ -72,7 +72,12 @@ test("a git failure while reading the head reads as no tag and a dirty tree, so 
     treeClean: async () => true,
     readAtTag: async () => undefined,
   };
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   expect(await headOf(failing)).toEqual({ tag: undefined, treeClean: false });
+  expect(warn).toHaveBeenCalledWith(
+    expect.stringContaining("git could not read /repo"),
+  );
+  warn.mockRestore();
 });
 
 test("the release paths are read from the repository root, and the chart lock is passed through as given", () => {
@@ -116,8 +121,13 @@ test("a git read of the BEFORE files that fails gives no BEFORE files, so the ga
   vi.mocked(readReleaseFilesAtTag).mockRejectedValue(
     new Error("git could not read /repo"),
   );
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
   expect(
     await previousReleaseFiles(repository, tagsReturning()),
   ).toBeUndefined();
+  expect(warn).toHaveBeenCalledWith(
+    expect.stringContaining("git could not read /repo"),
+  );
+  warn.mockRestore();
 });
