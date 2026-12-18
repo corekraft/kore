@@ -674,7 +674,7 @@
     group: root
     mode: "0755"
   loop: "{{ agents_drill_age_files.files }}"
-  when: agents_drill_setup_enabled
+  when: agents_drill_setup_enabled and not ansible_check_mode
 
 - name: Make the drill identity on kore-agents and show its public recipient
   tags: [kore-drill-identity]
