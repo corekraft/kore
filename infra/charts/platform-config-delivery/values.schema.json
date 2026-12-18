@@ -54,6 +54,11 @@
         "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
       }
     },
+    "backupRequests": {
+      "description": "Only while database-backups is on, kore passes true, and the AppProject admits the CustomResourceDefinition kind, so Argo CD syncs the BackupRequest CRD that the backup hook requests through. Absent or false, the project is unchanged.",
+      "type": "boolean",
+      "default": false
+    },
     "dynamicDdlCredential": {
       "description": "Only while dynamic-ddl-credential is on, kore passes true, and the PostgreSQL API's Application takes it as a Helm parameter, so the composition issues the migration DDL credential on demand from OpenBao (ADR 0218). Absent, the Application carries none.",
       "type": "boolean"
