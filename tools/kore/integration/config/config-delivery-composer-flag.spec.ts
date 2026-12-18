@@ -11,7 +11,7 @@ import { rejectionOf, withFeatures } from "./flag-manifest-support.js";
 const flag = "config-delivery-composer";
 const gate = "render-skips-flag-off";
 
-test("config-delivery-composer requires render-skips-flag-off in the catalog, so activation refuses until that flag is on", async () => {
+test("config-delivery-composer is a feature flag that requires render-skips-flag-off in the catalog", async () => {
   const { flags } = await loadRepository("local");
   assert.equal(flagEntry(flags, flag)?.kind, "feature");
   assert.deepEqual(requiredFlags(flags, flag), [gate]);
