@@ -21,11 +21,11 @@ export interface VerifiedFlagsManifest {
 }
 
 export interface ReleaseFilePort {
-  read(service: string): Promise<ReleaseFile | undefined>;
+  read: (service: string) => Promise<ReleaseFile | undefined>;
 }
 
 export interface VerifiedManifestPort {
-  read(digest: string): Promise<VerifiedFlagsManifest>;
+  read: (digest: string) => Promise<VerifiedFlagsManifest>;
 }
 
 type Parsed = { state?: object; failures: string[] };
@@ -33,7 +33,7 @@ type Parsed = { state?: object; failures: string[] };
 export interface FlagStatePorts {
   releaseFile: ReleaseFilePort;
   verifiedManifest: VerifiedManifestPort;
-  parseFlagState(text: string, manifest: VerifiedFlagsManifest): Parsed;
+  parseFlagState: (text: string, manifest: VerifiedFlagsManifest) => Parsed;
 }
 
 type Verified = { component: string; manifest: VerifiedFlagsManifest };
