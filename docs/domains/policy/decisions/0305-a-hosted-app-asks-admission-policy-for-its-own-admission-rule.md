@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: A hosted app asks Admission policy, by a recorded capability request, for its own admission rule, and Admission policy observes it first and moves it to enforce one environment at a time.
 date: 2026-12-18
 last-verified: 2026-12-18
@@ -15,7 +15,7 @@ Decided by owner-main on issue [Decision: Should a hosted app add its own admiss
 
 ## Context
 
-A hosted app can need its own admission rule. The decision issue named three routes that could write that rule: the Kore API, the Kore repository, and a recorded capability request to Admission policy. Its brief compared them. The owner chose the third route, with the observe check of the Kore repository route as the first step.
+A hosted app can need its own admission rule. The decision issue named three routes that could write that rule: the Kore API, the Kore repository, and a recorded capability request to Admission policy. Its brief compared them. owner-main chose the third route, under the owner's delegation of 2026-12-17. The observe check of the Kore repository route is the first step.
 
 Admission policy owns every constraint, and its charter says developers cannot change the admission policy ([Admission policy charter](../CHARTER.md)). A hosted app therefore cannot write its own rule.
 
@@ -45,7 +45,7 @@ This decision compares the three routes as follows.
 ## Consequences
 
 - Admission policy becomes the writer of hosted app rules. Its charter does not yet say so. The charter amendment is a separate change that owner-main makes. This decision changes no charter.
-- Admission policy has no lane yet. The owner gives Admission policy a lane before anyone writes an app rule.
+- Admission policy has no lane yet. owner-main starts a lane for Admission policy before anyone writes an app rule.
 - The request kind and its intake are not named here. A later decision names them.
 - A cluster write of a rule is one-way, as the undo above states.
 - The context map still lists [Gatekeeper: the workload-defaults constraint audits the PodDisruptionBudget and the autoscaled replica count](https://github.com/corekraft/kore/issues/2004) as open. That issue closed on 2026-12-13. A separate docs change removes the line.
