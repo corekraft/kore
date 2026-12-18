@@ -30,7 +30,9 @@ test("refuses render-skips-flag-off off with actionable error naming flag and en
       runner,
     ),
   ).rejects.toThrow(
-    "render-skips-flag-off is off in nonprod; turn it on before running this composer",
+    new Error(
+      'render-skips-flag-off is off in nonprod; turn it on by running "harness flag activate render-skips-flag-off --environment nonprod" after a live-run or owner-waiver outcome is recorded for it (see "harness outcome record --help"). Activate sets features."render-skips-flag-off" in infra/environments/nonprod/environment.yaml. Then rerun.',
+    ),
   );
   expect(runMock).not.toHaveBeenCalled();
 });

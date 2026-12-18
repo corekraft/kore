@@ -65,7 +65,7 @@ export async function composeConfigDeliveryFeatures(
   }
   if (!featureEnabled(input.environment, renderSkipsFlagOffFlag)) {
     throw new Error(
-      `${renderSkipsFlagOffFlag} is off in ${input.environment.name}; turn it on before running this composer`,
+      `${renderSkipsFlagOffFlag} is off in ${input.environment.name}; turn it on by running "harness flag activate ${renderSkipsFlagOffFlag} --environment ${input.environment.name}" after a live-run or owner-waiver outcome is recorded for it (see "harness outcome record --help"). Activate sets features."${renderSkipsFlagOffFlag}" in infra/environments/${input.environment.name}/environment.yaml. Then rerun.`,
     );
   }
   if (!hexObjectName.test(input.commit)) {
