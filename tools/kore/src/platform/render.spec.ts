@@ -275,7 +275,5 @@ test("an offline render still composes the Kore URL before it renders", async ()
   await platformRender(repository, runner, undefined, { offline: true });
 
   expect(composeSuborgDelivery).toHaveBeenCalledWith(repository, runner);
-  expect(helmTemplateArgs).toHaveBeenCalledWith(composed, chart, false, {
-    offline: true,
-  });
+  expect(helmTemplateArgs).toHaveBeenCalledWith(composed, chart, false, {});
 });

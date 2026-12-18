@@ -14,9 +14,8 @@ import {
   type Component,
   type Repository,
 } from "../config/index.js";
-import { chartCacheEnv } from "./chart-cache.js";
-import { chartTarget } from "./helm-cache-target.js";
-import { helmTarget } from "./helm-target.js";
+import { chartArchiveTarget } from "./chart-archive.js";
+import { cachedChartTarget, usesChartCache } from "./helm-cache-target.js";
 import { featureFreeCharts } from "./feature-free-charts.js";
 import { trailingArgs } from "./helm-trailing-args.js";
 import { externalGatewayIssuerDeliveryArgs } from "./external-gateway-issuer-args.js";
@@ -27,29 +26,37 @@ export { applyGoldenPathAppImages } from "./golden-path-delivery-app-images-appl
 export { refuseRemovedPrimaryDatabase } from "./golden-path-delivery-database-claims.js";
 export { goldenPathDeliveryRelease } from "./golden-path-delivery.js";
 export { refuseMovedServiceNamespace } from "./golden-path-delivery-namespace-move.js";
-export { helmTarget } from "./helm-target.js";
+
 const PATCH_PLUGIN = "kore-patch";
 
 export function helmEnv(
   repository: Repository,
   component: Component,
-  options?: { chartCache?: string },
 ): NodeJS.ProcessEnv | undefined {
-  const base = component.patches?.length
+  return component.patches?.length
     ? {
         ...process.env,
         HELM_PLUGINS: absolute(repository, "infra/helm-plugins"),
       }
     : undefined;
-  return !options?.chartCache
-    ? base
-    : { ...(base || process.env), ...chartCacheEnv(options.chartCache) };
 }
+
 export function envOption(env: NodeJS.ProcessEnv | undefined): {
   env?: NodeJS.ProcessEnv;
 } {
   return env ? { env } : {};
 }
+
+function helmTarget(component: Component): string {
+  if (component.kind === "local-chart") {
+    return component.chart!;
+  }
+  if (component.repository?.startsWith("oci://")) {
+    return component.repository;
+  }
+  return component.chart!;
+}
+
 const gatewayClassKeys: Record<string, string | undefined> = {
   "kore-platform-config": "gateway.className",
   "kore-platform-backstage": "gatewayClassName",
@@ -123,19 +130,14 @@ function chartDeliveryArgs(
 function chartSelectionArgs(
   repository: Repository,
   component: Component,
-  options?: { chartCache?: string },
+  options?: { chartCache?: string | undefined },
 ): string[] {
   const args: string[] = [];
-  const isCachedThirdParty =
-    options?.chartCache &&
-    component.kind === "helm" &&
-    !component.archive &&
-    component.repository;
   if (
     component.kind === "helm" &&
     component.repository &&
     !component.repository.startsWith("oci://") &&
-    !isCachedThirdParty
+    !usesChartCache(component, options?.chartCache)
   ) {
     args.push("--repo", component.repository);
   }
@@ -234,17 +236,18 @@ export function helmTemplateArgs(
   repository: Repository,
   component: Component,
   stdinValues = false,
-  options?: { chartCache?: string },
+  options?: { chartCache?: string | undefined },
 ): string[] {
   return [
     "template",
     component.name,
-    chartTarget(
+    chartArchiveTarget(
       repository,
       component,
-      options,
       componentVersion(repository, component),
-    ),
+    ) ??
+      cachedChartTarget(repository, component, options?.chartCache) ??
+      helmTarget(component),
     "--namespace",
     component.namespace,
     "--include-crds",

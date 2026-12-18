@@ -64,6 +64,7 @@ async function platformRenderCommand(context: CommandContext): Promise<number> {
   const output = stringFlag(context.parsed, "output");
   await platformRender(context.repository, context.runner, output, {
     offline: boolFlag(context.parsed, "offline"),
+    chartCache: stringFlag(context.parsed, "chart-cache"),
     ...(await throwawayAdminPasswordOption(context.parsed)),
   });
   print(

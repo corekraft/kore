@@ -41,7 +41,7 @@ async function validateManifest(
 
 export interface RenderOptions {
   offline?: boolean;
-  chartCache?: string;
+  chartCache?: string | undefined;
   throwawayAdminPassword?: string;
 }
 
@@ -86,12 +86,14 @@ async function renderChart(
     withAbsoluteChart(
       repository,
       component,
-      helmTemplateArgs(repository, component, values !== undefined, options),
+      helmTemplateArgs(repository, component, values !== undefined, {
+        chartCache: options.chartCache,
+      }),
     ),
     {
       capture: true,
       cwd: repository.root,
-      ...envOption(helmEnv(repository, component, options)),
+      ...envOption(helmEnv(repository, component)),
       ...(values === undefined ? {} : { input: values }),
     },
   );
