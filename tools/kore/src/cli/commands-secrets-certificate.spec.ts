@@ -186,6 +186,19 @@ test("a real run refuses two certificate Secrets with one name before it encrypt
   expect(put).not.toHaveBeenCalled();
 });
 
+test("refuses a certificate command with no capture action, and names the action to run", async () => {
+  const context = fakeContext({
+    command: "secrets",
+    action: "certificate",
+    parsed: parsedArgs({ write: true }, ["capture-all"]),
+    repository: repositoryWith({ "certificate-capture": true }),
+  });
+
+  await expect(certificateCommand(context)).rejects.toThrow(
+    "run kore secrets certificate capture --environment nonprod",
+  );
+});
+
 test("takes the real-data creation rules of the other environments from .sops.yaml, and skips the one it captures for", () => {
   expect(otherRealDataRulesOf(SOPS_TEXT, "nonprod")).toEqual([
     [PROD, RECOVERY],

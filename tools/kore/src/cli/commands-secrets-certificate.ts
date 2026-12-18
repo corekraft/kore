@@ -6,19 +6,13 @@ import {
 } from "../cluster/index.js";
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
-import type { CommandContext, CommandSpec } from "./context.js";
+import type { CommandContext } from "./context.js";
 import { boolFlag } from "./flags.js";
 import {
   productionSources,
   type CaptureSourcesReader,
 } from "./commands-secrets-certificate-sources.js";
 import { print } from "./output.js";
-
-export const secretsCertificateSpec: CommandSpec = {
-  mutations: ["certificate"],
-  alwaysMutates: true,
-  run: async (context) => await certificateCommand(context),
-};
 
 async function listTlsSecrets(
   runner: Runner,
@@ -75,6 +69,11 @@ export async function certificateCommand(
 ): Promise<number> {
   const { repository, json } = context;
   const environment = repository.environment.name;
+  if (context.parsed.positional[0] !== "capture") {
+    throw new Error(
+      `kore secrets certificate needs the capture action: run kore secrets certificate capture --environment ${environment}`,
+    );
+  }
   if (!boolFlag(context.parsed, "write")) {
     const { captured, skipped } = certificateSecrets(
       await listTlsSecrets(context.runner, repository),

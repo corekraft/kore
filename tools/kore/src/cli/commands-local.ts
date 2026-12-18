@@ -52,6 +52,11 @@ export async function localCommand(context: CommandContext): Promise<number> {
 }
 
 export async function secretsCommand(context: CommandContext): Promise<number> {
+  if (context.action === "certificate") {
+    const { certificateCommand } =
+      await import("./commands-secrets-certificate.js");
+    return await certificateCommand(context);
+  }
   return await context.mutate(
     `secrets ${context.action ?? ""}`,
     async (runner) => {

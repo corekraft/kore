@@ -7,7 +7,6 @@ import {
   withTransientRetry,
 } from "../runtime/index.js";
 import { COMMANDS, isMutating, usage } from "./commands.js";
-import { secretsCertificateSpec } from "./commands-secrets-certificate.js";
 import type { CommandContext } from "./context.js";
 import {
   boolFlag,
@@ -27,10 +26,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     console.log(usage);
     return 0;
   }
-  const spec =
-    command === "secrets" && action === "certificate"
-      ? secretsCertificateSpec
-      : COMMANDS.get(command);
+  const spec = COMMANDS.get(command);
   if (spec === undefined) {
     await loadRepository(
       stringFlag(parseArgs(argv.slice(2)), "environment") ?? "local",
