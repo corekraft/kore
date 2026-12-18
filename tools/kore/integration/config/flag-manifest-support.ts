@@ -84,6 +84,7 @@ export const vpsAppliedFlags = [
   "gateway-namespace-marks",
   "openbao",
   "database-backups",
+  "ledger-offsite-copy",
   "openbao-snapshots",
   "dynamic-ddl-credential",
   "postgresql-image-mirror",
