@@ -1,7 +1,6 @@
 package dev.kore.flags
 
 import org.slf4j.LoggerFactory
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
 import java.time.Clock
 import java.time.Duration
@@ -21,7 +20,6 @@ class Evaluator(
     private val reader: FlagReader,
     private val subjects: Subjects,
     private val clock: Clock,
-    @Value("\${flag-service.group-audience-enabled:false}") private val groupAudienceEnabled: Boolean,
 ) {
     private data class Good(val snapshot: Snapshot, val at: Instant)
 
@@ -70,7 +68,7 @@ class Evaluator(
 
     private fun audienceEnds(snapshot: Snapshot, targetingKey: String): List<Instant> {
         val ref = subjects.ref(targetingKey).joinToString("") { "%02x".format(it) }
-        return listOfNotNull(snapshot.audience[ref], if (groupAudienceEnabled) snapshot.groupAudience[ref] else null)
+        return listOfNotNull(snapshot.audience[ref], snapshot.groupAudience[ref])
     }
 
     companion object {

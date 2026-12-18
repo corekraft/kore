@@ -168,7 +168,7 @@ class GroupAudienceTest : ApiTest() {
     }
 
     @Test
-    fun `the named user reads on at stage 1 and a group member does not`() {
+    fun `the named user and a group member both read on at stage 1`() {
         val flag = "f-" + UUID.randomUUID().toString().take(8)
         declareFlag(flag, app = EVALUATED_APP)
         passTheStageMinimum()
@@ -177,20 +177,6 @@ class GroupAudienceTest : ApiTest() {
         check(advance(flag, 3, app = EVALUATED_APP).status() == 200)
 
         assertTrue(evaluate(flag, "user-a").json().path("value").asBoolean())
-        assertFalse(evaluate(flag, "member-b").json().path("value").asBoolean())
-    }
-
-    @Test
-    fun `with the group switch off, a stored group member reads off with reason DEFAULT`() {
-        val flag = "f-" + UUID.randomUUID().toString().take(8)
-        declareFlag(flag, app = EVALUATED_APP)
-        passTheStageMinimum()
-        check(nameUser(flag, "user-a", 1, app = EVALUATED_APP).status() == 200)
-        check(advance(flag, 2, app = EVALUATED_APP).status() == 200)
-        check(nameGroup(flag, 3, member("member-b", later()), app = EVALUATED_APP).status() == 200)
-
-        val result = evaluate(flag, "member-b")
-
-        assertEquals("""{"key":"$flag","value":false,"reason":"DEFAULT","variant":"off"}""", result.text())
+        assertTrue(evaluate(flag, "member-b").json().path("value").asBoolean())
     }
 }
