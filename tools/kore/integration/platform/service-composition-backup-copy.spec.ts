@@ -309,7 +309,7 @@ test("a backed-up database with an empty name is refused, and the message names 
   );
 });
 
-test("with suborg-tenancy on, the grant step is skipped with the Namespace step it depends on", () => {
+test("with suborg-tenancy on, the grant step is skipped", () => {
   expect(
     pipelineSteps(composition("--set", "features.suborg-tenancy=true")),
   ).not.toContain(GRANT_STEP);
