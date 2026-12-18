@@ -1,6 +1,8 @@
 import { vi } from "vitest";
 import { CommandError, type Runner, type RunResult } from "../runtime/index.js";
 
+const GIT = "git";
+
 export const RECORDED = "3333333333333333333333333333333333333333";
 export const RUN_COMMIT = "2222222222222222222222222222222222222222";
 
@@ -68,11 +70,11 @@ function answerGit(cluster: Cluster, args: readonly string[]): RunResult {
   }
   if (isCall(args, RECORD_IS_ANCESTOR)) {
     if (cluster.checkoutHasRecord === false) {
-      throw failure("git", args, "");
+      throw failure(GIT, args, "");
     }
     return ok();
   }
-  throw unexpectedCall("git", args);
+  throw unexpectedCall(GIT, args);
 }
 
 function answerKubectl(cluster: Cluster, args: readonly string[]): RunResult {
@@ -104,7 +106,7 @@ function answerHelm(cluster: Cluster, args: readonly string[]): RunResult {
 
 export function scriptedRunner(cluster: Cluster) {
   const run = vi.fn(async (command: string, args: readonly string[]) => {
-    if (command === "git") {
+    if (command === GIT) {
       return answerGit(cluster, args);
     }
     if (command === "kubectl") {
