@@ -16,6 +16,17 @@ const restoresNotEnded = restoreStates.filter((restore) => restore !== "ended");
 const realGateModule =
   "../../../src/cluster/kore-api-database-restore-gate.js";
 
+function exportsTenantSyncGate(
+  candidate: unknown,
+): candidate is { tenantSyncGate: SyncGate } {
+  return (
+    typeof candidate === "object" &&
+    candidate !== null &&
+    "tenantSyncGate" in candidate &&
+    typeof candidate.tenantSyncGate === "function"
+  );
+}
+
 test("the rule model fails against a gate that starts a tenant sync while the Kore API database restore runs", () => {
   assert.throws(
     () => assertRefusedBeforeEnd(breaksRuleGate, "running"),
@@ -35,12 +46,14 @@ test("the rule model starts a tenant sync once the Kore API database restore end
   assert.equal(decision.started, true);
 });
 
-test.skip("Back up the Kore API database off host and test its restore before a tenant syncs (https://github.com/corekraft/kore/issues/5235). The real gate in tools/kore/src/cluster/kore-api-database-restore-gate.ts refuses a tenant sync while the Kore API database restore is not started, running or failed. This test runs only in the data-protection build of that ticket, behind its own flag, which is not yet named.", async () => {
-  const { tenantSyncGate } = (await import(realGateModule)) as {
-    tenantSyncGate: SyncGate;
-  };
+test.skip("Back up the Kore API database off host and test its restore before a tenant syncs (https://github.com/corekraft/kore/issues/5235). The real gate in tools/kore/src/cluster/kore-api-database-restore-gate.ts refuses a tenant sync while the Kore API database restore is not started, running or failed. This test runs only in the data-protection build of that ticket, behind its own flag that the build names when it lands.", async () => {
+  const loaded: unknown = await import(realGateModule);
+  assert.ok(
+    exportsTenantSyncGate(loaded),
+    "the real gate module exports tenantSyncGate, a function that takes a restore state and a sync request",
+  );
   for (const restore of restoresNotEnded) {
-    assertRefusedBeforeEnd(tenantSyncGate, restore);
+    assertRefusedBeforeEnd(loaded.tenantSyncGate, restore);
   }
 });
 
