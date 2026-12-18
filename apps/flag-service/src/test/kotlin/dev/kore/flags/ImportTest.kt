@@ -130,11 +130,11 @@ class ImportTest : ApiTest() {
     }
 
     @Test
-    fun `import with a stage above 1 gives FIELD_INVALID and writes nothing`() {
+    fun `import with a stage above the last stage gives FIELD_INVALID and writes nothing`() {
         val flag = fileFlag()
         declareFileFlag(flag)
 
-        val result = importFlag(flag, 1, stage = 2)
+        val result = importFlag(flag, 1, stage = 4)
 
         assertEquals(400, result.status(), result.text())
         assertEquals("FIELD_INVALID", result.code())
