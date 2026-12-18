@@ -170,12 +170,6 @@ function observe(read: Read, name: string): Observed {
   }
 }
 
-function lastReadText(observed: Observed): string {
-  return "failure" in observed
-    ? `the last read failed: ${observed.failure}`
-    : "the last read showed no result";
-}
-
 async function waitForResult(options: ClientOptions): Promise<number> {
   const started = options.now();
   for (;;) {
@@ -195,7 +189,7 @@ async function waitForResult(options: ClientOptions): Promise<number> {
     }
     if (options.now() - started >= waitLimitMilliseconds) {
       options.print(
-        `no result after 90 minutes for request ${options.name}; ${lastReadText(observed)}. Read the backup job's logs, then run the release again`,
+        `no result after 90 minutes for request ${options.name}; ${"failure" in observed ? `the last read failed: ${observed.failure}` : "the last read showed no result"}. Read the backup job's logs, then run the release again`,
       );
       return 1;
     }

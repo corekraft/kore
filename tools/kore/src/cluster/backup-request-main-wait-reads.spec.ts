@@ -21,6 +21,9 @@ describe("requestBackupAndWait keeps reading after a failed read", () => {
       label: "answers a status that is not an object",
       read: json(200, { status: 5 }),
     },
+    { label: "answers a 200 body of null", read: json(200, null) },
+    { label: "answers a 200 body that is an array", read: json(200, []) },
+    { label: "answers a 200 body that is a number", read: json(200, 5) },
   ])(
     "keeps reading after a read that $label, then exits 0 on Succeeded",
     async ({ read }) => {
@@ -31,7 +34,7 @@ describe("requestBackupAndWait keeps reading after a failed read", () => {
       ]);
 
       expect(await requestBackupAndWait(optionsWith(request, time))).toBe(0);
-      expect(time.pause).toHaveBeenCalledWith(pauseMilliseconds);
+      expect(time.pause.mock.calls).toEqual([[pauseMilliseconds]]);
       expect(deletesAfterLastGet(calls)).toBe(true);
     },
   );
