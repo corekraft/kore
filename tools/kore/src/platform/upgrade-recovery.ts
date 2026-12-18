@@ -1,6 +1,6 @@
 import type { Component, Repository } from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
-import { patchFailure } from "./helm.js";
+import { patchFailure } from "./helm-patch.js";
 import { recoverRelease } from "./release-recovery.js";
 
 export async function recoverUndeployedRelease(
