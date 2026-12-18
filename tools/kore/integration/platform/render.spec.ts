@@ -90,7 +90,14 @@ test("an offline render with a throwaway admin password writes neither its raw v
       offline: true,
       throwawayAdminPassword: password,
     });
-    assert.deepEqual(helmInputs, [`adminPassword: "${password}"\n`]);
+    assert.deepEqual(
+      helmInputs[0],
+      "admin:\n  existingSecret: grafana\n  userKey: admin-user\n  passwordKey: admin-password\n",
+    );
+    const allHelmInputs = helmInputs.join("");
+    assert.ok(!allHelmInputs.includes(password));
+    assert.ok(!allHelmInputs.includes(encoded));
+    assert.ok(!allHelmInputs.includes("adminPassword"));
     const written = await readFile(
       join(root, "rendered", `${grafana.name}.yaml`),
       "utf8",
