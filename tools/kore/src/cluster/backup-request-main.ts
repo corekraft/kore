@@ -170,60 +170,113 @@ export async function runClientCommand(
   }
 }
 
+type ClientDependencies = Omit<
+  ClientOptions,
+  "namespace" | "name" | "clusters"
+>;
+
+const dnsLabel = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/;
+
+function parseFlags(argv: readonly string[]) {
+  try {
+    return parseArgs({
+      args: [...argv],
+      options: {
+        namespace: { type: "string" },
+        request: { type: "string" },
+        clusters: { type: "string" },
+      },
+      strict: true,
+    }).values;
+  } catch {
+    throw new Error(
+      "The client takes --namespace, --request and --clusters: pass only those flags, or set KORE_BACKUP_NAMESPACE, KORE_BACKUP_REQUEST and KORE_BACKUP_CLUSTERS instead.",
+    );
+  }
+}
+
+function checkDnsLabel(value: string, flag: string, variable: string): string {
+  if (!dnsLabel.test(value)) {
+    throw new Error(
+      `the ${flag} value "${value}" is not a DNS-1123 label, so it cannot name a path in the API: pass ${flag} or set ${variable} to lowercase letters, digits and hyphens, at most 63 characters, starting and ending with a letter or digit`,
+    );
+  }
+  return value;
+}
+
 export function clientInputs(
   argv: readonly string[],
   env: NodeJS.ProcessEnv,
 ): ClientInputs {
-  const { values } = parseArgs({
-    args: [...argv],
-    options: {
-      namespace: { type: "string" },
-      request: { type: "string" },
-      clusters: { type: "string" },
-    },
-    strict: true,
-  });
-  const namespace = values.namespace ?? env["KORE_BACKUP_NAMESPACE"];
-  if (namespace === undefined || namespace === "") {
-    throw new Error(
-      "No namespace given. Pass --namespace or set KORE_BACKUP_NAMESPACE to the namespace of the release.",
-    );
-  }
-  const name = values.request ?? env["KORE_BACKUP_REQUEST"];
-  if (name === undefined || name === "") {
-    throw new Error(
-      "No request name given. Pass --request or set KORE_BACKUP_REQUEST to the name of this run's request.",
-    );
-  }
-  const list = values.clusters ?? env["KORE_BACKUP_CLUSTERS"];
-  if (list === undefined || list === "") {
-    throw new Error(
-      "No clusters given. Pass --clusters or set KORE_BACKUP_CLUSTERS to a comma-separated list of cluster names.",
-    );
-  }
+  const values = parseFlags(argv);
+  const namespace = checkDnsLabel(
+    values.namespace ?? env["KORE_BACKUP_NAMESPACE"] ?? missingNamespace(),
+    "--namespace",
+    "KORE_BACKUP_NAMESPACE",
+  );
+  const name = checkDnsLabel(
+    values.request ?? env["KORE_BACKUP_REQUEST"] ?? missingRequest(),
+    "--request",
+    "KORE_BACKUP_REQUEST",
+  );
+  const list =
+    values.clusters ?? env["KORE_BACKUP_CLUSTERS"] ?? missingClusters();
   const clusters = list
     .split(",")
     .map((cluster) => cluster.trim())
     .filter((cluster) => cluster !== "");
+  if (clusters.length === 0) {
+    missingClusters();
+  }
   return { namespace, name, clusters };
 }
 
+function missingNamespace(): never {
+  throw new Error(
+    "No namespace given. Pass --namespace or set KORE_BACKUP_NAMESPACE to the namespace of the release.",
+  );
+}
+
+function missingRequest(): never {
+  throw new Error(
+    "No request name given. Pass --request or set KORE_BACKUP_REQUEST to the name of this run's request.",
+  );
+}
+
+function missingClusters(): never {
+  throw new Error(
+    "No clusters given. Pass --clusters or set KORE_BACKUP_CLUSTERS to a comma-separated list of cluster names.",
+  );
+}
+
+function liveDependencies(env: NodeJS.ProcessEnv): ClientDependencies {
+  return {
+    request: inClusterApiRequest(env),
+    now: () => Date.now(),
+    pause: (milliseconds) =>
+      new Promise((resolve) => setTimeout(resolve, milliseconds)),
+    print: (line) => console.log(line),
+  };
+}
+
+export async function runEntryPoint(
+  argv: readonly string[],
+  env: NodeJS.ProcessEnv,
+  setExitCode: (code: number) => void,
+  dependenciesOf: (
+    env: NodeJS.ProcessEnv,
+  ) => ClientDependencies = liveDependencies,
+): Promise<void> {
+  try {
+    setExitCode(await runClientCommand(argv, env, dependenciesOf(env)));
+  } catch (error) {
+    console.error(`error: ${errorText(error)}`);
+    setExitCode(1);
+  }
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  Promise.resolve()
-    .then(() =>
-      runClientCommand(process.argv.slice(2), process.env, {
-        request: inClusterApiRequest(process.env),
-        now: () => Date.now(),
-        pause: (milliseconds) =>
-          new Promise((resolve) => setTimeout(resolve, milliseconds)),
-        print: (line) => console.log(line),
-      }),
-    )
-    .then((exitCode) => {
-      process.exitCode = exitCode;
-    })
-    .catch((error: unknown) => {
-      console.error(`error: ${errorText(error)}`);
-      process.exitCode = 1;
-    });
+  void runEntryPoint(process.argv.slice(2), process.env, (code) => {
+    process.exitCode = code;
+  });
 }
