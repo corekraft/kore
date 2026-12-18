@@ -121,6 +121,12 @@ function singleDocument(rendered: string, kind: string): string {
   return document;
 }
 
+function secretEnvVariable(variable: string, secret: string, key: string): RegExp {
+  return new RegExp(
+    `- name: ${variable}\\n\\s+valueFrom:\\n\\s+secretKeyRef:\\n\\s+name: ${secret}\\n\\s+key: ${key}\\n`,
+  );
+}
+
 function imageLine(template: string): string | undefined {
   return template
     .split("\n")
@@ -136,7 +142,7 @@ test("the migrate job and its service account are named flag-service-migrate", a
   }
   assert.match(
     singleDocument(template, "Job"),
-    /labels: \{app\.kubernetes\.io\/name: flag-service-migrate, app\.kubernetes\.io\/part-of: flag-service\}/,
+    /labels:\n {4}app\.kubernetes\.io\/name: flag-service-migrate\n {4}app\.kubernetes\.io\/part-of: flag-service$/m,
   );
 });
 
@@ -181,22 +187,17 @@ test("the migrate job runs the same image expression as the app deployment", asy
 test("the migrate job runs the flyway main class from the default Jib layout", async () => {
   const migrate = await workloadFile("templates/migrate.yaml");
 
-  assert.ok(
-    migrate.includes(
-      'command: ["java", "-cp", "/app/resources:/app/classes:/app/libs/*", "dev.kore.flags.migration.MigrateKt"]',
-    ),
+  assert.match(
+    migrate,
+    /command:\n {12}- "java"\n {12}- "-cp"\n {12}- "\/app\/resources:\/app\/classes:\/app\/libs\/\*"\n {12}- "dev\.kore\.flags\.migration\.MigrateKt"$/m,
   );
 });
 
 test("the migrate job reads the database password only through a secret reference", async () => {
   const job = singleDocument(await renderedWorkload(), "Job");
 
-  assert.ok(
-    job.includes(
-      "{name: PGPASSWORD, valueFrom: {secretKeyRef: {name: flag-service-db-app, key: password}}}",
-    ),
-  );
-  assert.doesNotMatch(job, /name: PGPASSWORD, value:/);
+  assert.match(job, secretEnvVariable("PGPASSWORD", "flag-service-db-app", "password"));
+  assert.doesNotMatch(job, /- name: PGPASSWORD\n\s+value:/);
 });
 
 test("the migrate job reads the connection fields only through the connection secret", async () => {
@@ -208,15 +209,10 @@ test("the migrate job reads the connection fields only through the connection se
     ["PGDATABASE", "database"],
     ["PGUSER", "username"],
     ["PGSSLMODE", "sslmode"],
-  ]) {
-    assert.ok(
-      job.includes(
-        `{name: ${variable}, valueFrom: {secretKeyRef: {name: flag-service-db-connection, key: ${key}}}}`,
-      ),
-      `${variable} reads the ${key} key of flag-service-db-connection`,
-    );
+  ] as const) {
+    assert.match(job, secretEnvVariable(variable, "flag-service-db-connection", key));
   }
-  assert.doesNotMatch(job, /name: PG\w+, value:/);
+  assert.doesNotMatch(job, /- name: PG\w+\n\s+value:/);
 });
 
 test("the migrate job adds no gateway route and no OFREP path to the chart", async () => {
