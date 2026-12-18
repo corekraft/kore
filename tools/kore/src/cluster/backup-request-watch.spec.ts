@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect, test, vi } from "vitest";
 import { startBackupRun } from "./backup-request-job.js";
 import {
@@ -171,4 +174,28 @@ test("lists the requests again after each pause, until the signal fires", async 
   const lists = calls.filter((call) => call.path === listPath);
   expect(lists).toHaveLength(2);
   expect(pause).toHaveBeenCalledWith(expect.any(Number), controller.signal);
+});
+
+const clusterDirectory = fileURLToPath(new URL(".", import.meta.url));
+
+function sourcesContaining(text: string): string[] {
+  return readdirSync(clusterDirectory)
+    .filter((file) => file.endsWith(".ts") && !file.endsWith(".spec.ts"))
+    .filter((file) =>
+      readFileSync(join(clusterDirectory, file), "utf8").includes(text),
+    )
+    .sort();
+}
+
+test("only the request watcher passes a stop signal to the serve pass, so no other caller can stop it midway", () => {
+  expect(sourcesContaining("serveBackupRequests({")).toEqual([
+    "backup-request-watch.ts",
+  ]);
+});
+
+test("only the request watcher and its command start the watcher loop", () => {
+  expect(sourcesContaining("watchRequestsWithin(")).toEqual([
+    "backup-request-watch-main.ts",
+    "backup-request-watch.ts",
+  ]);
 });
