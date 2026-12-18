@@ -20,12 +20,17 @@ spec:
     schema:
       openAPIV3Schema:
         type: object
+        required:
+          - spec
         properties:
           spec:
             type: object
+            required:
+              - clusters
             properties:
               clusters:
                 type: array
+                minItems: 1
                 items:
                   type: string
           status:

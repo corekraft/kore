@@ -9,6 +9,15 @@ import {
   vpsRepository,
 } from "../contracts/secrets/backup-copy-support.js";
 
+interface JsonSchema {
+  type?: string;
+  required?: string[];
+  minItems?: number;
+  enum?: string[];
+  items?: JsonSchema;
+  properties?: Record<string, JsonSchema>;
+}
+
 interface Document {
   apiVersion: string;
   kind: string;
@@ -17,13 +26,21 @@ interface Document {
     namespace?: string;
     annotations?: Record<string, string>;
   };
-  spec?: {
-    group?: string;
-    names?: { kind?: string; plural?: string };
-    scope?: string;
-    subresources?: Record<string, Record<string, unknown>>;
+}
+
+interface CustomResourceDefinition extends Document {
+  spec: {
+    group: string;
+    names: { kind: string; plural: string };
+    scope: string;
+    versions: Array<{
+      name: string;
+      served: boolean;
+      storage: boolean;
+      subresources?: Record<string, unknown>;
+      schema: { openAPIV3Schema: JsonSchema };
+    }>;
   };
-  status?: unknown;
 }
 
 function renderChart(
@@ -57,40 +74,84 @@ function documentsOf(text: string): Document[] {
     .map((line): Document => JSON.parse(line));
 }
 
-function extractCRD(text: string): Document | undefined {
-  const documents = documentsOf(text);
-  return documents.find((document) => document.kind === "CustomResourceDefinition");
+function extractCRD(text: string): CustomResourceDefinition | undefined {
+  const document = documentsOf(text).find(
+    (doc) => doc.kind === "CustomResourceDefinition",
+  );
+  return document as CustomResourceDefinition | undefined;
 }
 
-test("with database-backups on, the BackupRequest CustomResourceDefinition renders with group backup.kore.dev, version v1alpha1, namespaced scope, and a status subresource", async () => {
-  const output = renderChart(await vpsRepository(true, copyFacts));
-  const crd = extractCRD(output);
+async function renderedCrd(): Promise<CustomResourceDefinition> {
+  const crd = extractCRD(renderChart(await vpsRepository(true, copyFacts)));
   assert.ok(crd, "the render includes a CustomResourceDefinition");
+  return crd;
+}
+
+function schemaOf(crd: CustomResourceDefinition): JsonSchema {
+  const version = crd.spec.versions[0];
+  assert.ok(version, "the CRD declares a version");
+  return version.schema.openAPIV3Schema;
+}
+
+test("with database-backups on, the BackupRequest CustomResourceDefinition renders with name backuprequests.backup.kore.dev, group backup.kore.dev, kind BackupRequest and namespaced scope", async () => {
+  const crd = await renderedCrd();
   expect(crd.metadata.name).toBe("backuprequests.backup.kore.dev");
-  expect(crd.spec?.group).toBe("backup.kore.dev");
-  expect(crd.spec?.names?.kind).toBe("BackupRequest");
-  expect(crd.spec?.scope).toBe("Namespaced");
-  expect(output).toContain("subresources:");
-  expect(output).toContain("status: {}");
+  expect(crd.spec.group).toBe("backup.kore.dev");
+  expect(crd.spec.names.kind).toBe("BackupRequest");
+  expect(crd.spec.scope).toBe("Namespaced");
 });
 
-test("the BackupRequest CRD schema defines spec.clusters, status.phase with enum values, and status.message", async () => {
-  const output = renderChart(await vpsRepository(true, copyFacts));
-  const crd = extractCRD(output);
-  assert.ok(crd, "the render includes a CustomResourceDefinition");
-  expect(output).toContain("clusters:");
-  expect(output).toContain("phase:");
-  expect(output).toContain("enum:");
-  expect(output).toContain("- Started");
-  expect(output).toContain("- Succeeded");
-  expect(output).toContain("- Failed");
-  expect(output).toContain("- Refused");
-  expect(output).toContain("message:");
+test("the BackupRequest CustomResourceDefinition serves version v1alpha1 and stores it", async () => {
+  const crd = await renderedCrd();
+  expect(crd.spec.versions).toHaveLength(1);
+  expect(crd.spec.versions[0]?.name).toBe("v1alpha1");
+  expect(crd.spec.versions[0]?.served).toBe(true);
+  expect(crd.spec.versions[0]?.storage).toBe(true);
+});
+
+test("the BackupRequest CustomResourceDefinition enables the status subresource on v1alpha1", async () => {
+  const crd = await renderedCrd();
+  expect(crd.spec.versions[0]?.subresources).toEqual({ status: {} });
+});
+
+test("the BackupRequest schema requires a spec on each object", async () => {
+  const schema = schemaOf(await renderedCrd());
+  expect(schema.required).toContain("spec");
+});
+
+test("the BackupRequest spec requires clusters", async () => {
+  const spec = schemaOf(await renderedCrd()).properties?.spec;
+  expect(spec?.required).toContain("clusters");
+});
+
+test("the BackupRequest schema refuses an empty clusters list", async () => {
+  const clusters = schemaOf(await renderedCrd()).properties?.spec?.properties
+    ?.clusters;
+  expect(clusters?.minItems).toBe(1);
+});
+
+test("the BackupRequest schema types spec.clusters as an array of strings", async () => {
+  const clusters = schemaOf(await renderedCrd()).properties?.spec?.properties
+    ?.clusters;
+  expect(clusters?.type).toBe("array");
+  expect(clusters?.items?.type).toBe("string");
+});
+
+test("the BackupRequest schema limits status.phase to Started, Succeeded, Failed and Refused", async () => {
+  const phase = schemaOf(await renderedCrd()).properties?.status?.properties
+    ?.phase;
+  expect(phase?.type).toBe("string");
+  expect(phase?.enum).toEqual(["Started", "Succeeded", "Failed", "Refused"]);
+});
+
+test("the BackupRequest schema defines status.message as a string", async () => {
+  const message = schemaOf(await renderedCrd()).properties?.status?.properties
+    ?.message;
+  expect(message?.type).toBe("string");
 });
 
 test("the BackupRequest CustomResourceDefinition carries the PruneLast annotation for Argo CD", async () => {
-  const crd = extractCRD(renderChart(await vpsRepository(true, copyFacts)));
-  assert.ok(crd, "the render includes a CustomResourceDefinition");
+  const crd = await renderedCrd();
   expect(crd.metadata.annotations).toMatchObject({
     "argocd.argoproj.io/sync-option": "PruneLast=true",
   });
@@ -103,8 +164,9 @@ test("with database-backups off, the BackupRequest CustomResourceDefinition does
 
 test("the platform-config chart renders exactly one CustomResourceDefinition when database-backups is on", async () => {
   const output = renderChart(await vpsRepository(true, copyFacts));
-  const documents = documentsOf(output);
-  const crds = documents.filter((doc) => doc.kind === "CustomResourceDefinition");
+  const crds = documentsOf(output).filter(
+    (doc) => doc.kind === "CustomResourceDefinition",
+  );
   expect(crds).toHaveLength(1);
   const firstCrd = crds[0];
   assert.ok(firstCrd, "first CRD exists");
