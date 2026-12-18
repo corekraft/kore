@@ -35,6 +35,22 @@ spec:
           zone := organization.spec.internalZone
           endswith(host, concat("", [".", zone]))
         }
+        is_apex(host) {
+          host == organization.spec.zone
+        }
+        is_apex(host) {
+          host == organization.spec.internalZone
+        }
+        claimed_by_own(host) {
+          svc := data.inventory.cluster["platform.kore.dev/v1alpha1"]["Service"][_]
+          svc.spec.organization == owner
+          host in object.get(svc.spec, "hostnames", [])
+        }
+        admitted_by_claim(host) {
+          organization
+          claimed_by_own(host)
+          not is_apex(host)
+        }
         violation[{"msg": msg}] {
           host := hosts[_]
           not owner
@@ -44,7 +60,31 @@ spec:
           host := hosts[_]
           owner
           not inside_zone(host)
+          not admitted_by_claim(host)
           msg := sprintf("hostname %s is outside the zones of organization %s: %s %s/%s", [host, owner, claim.kind, claim_ns, claim.metadata.name])
+        }
+        violation[{"msg": msg}] {
+          host := hosts[_]
+          owner
+          svc := data.inventory.cluster["platform.kore.dev/v1alpha1"]["Service"][_]
+          svc.spec.organization != owner
+          host in object.get(svc.spec, "hostnames", [])
+          msg := sprintf("hostname %s is already claimed by Service %s of organization %s, not organization %s: %s %s/%s", [host, svc.metadata.name, svc.spec.organization, owner, claim.kind, claim_ns, claim.metadata.name])
+        }
+        platform_domain := substring(organization.spec.zone, indexof(organization.spec.zone, ".") + 1, -1)
+        reserved_names[name] {
+          cm := data.inventory.namespace["kore-system"]["v1"]["ConfigMap"]["kore-reserved-hostnames"]
+          name := json.unmarshal(cm.data["reserved-hostnames.json"]).names[_]
+        }
+        violation[{"msg": msg}] {
+          host := hosts[_]
+          owner
+          suffix := concat("", [".", platform_domain])
+          endswith(host, suffix)
+          label := trim_suffix(host, suffix)
+          not contains(label, ".")
+          reserved_names[label]
+          msg := sprintf("hostname %s is a reserved name: %s cannot be claimed; the reserved names are in infra/catalog/reserved-hostnames.json; choose another name, for example %s-app.%s", [host, label, label, platform_domain])
         }
         violation[{"msg": msg}] {
           host := hosts[_]
