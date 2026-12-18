@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="body-edited" content="2026-12-18T23:26:20Z"><title>Name a daily agent spend line that turns the Undercurrent verdict to Needs you?</title><style>:root{--bg:#fff;--fg:#1b1f24;--mute:#59636e;--card:#f6f8fa;--line:#d0d7de;--link:#0969da;--ok:#1a7f37;--warn:#915800;--bad:#b3262e}@media (prefers-color-scheme: dark){:root{--bg:#0f1115;--fg:#e8eaf0;--mute:#9aa3b2;--card:#171a21;--line:#2b3140;--link:#6ea8fe;--ok:#3fb950;--warn:#f5b04a;--bad:#ff7b80}}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;overflow-wrap:anywhere}main{max-width:900px;margin:0 auto;padding:24px 16px}a{color:var(--link)}h1{font-size:1.6rem;line-height:1.25}h2{margin-top:2rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}.summary,.option,.finding{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 16px;margin:12px 0}.option.recommended{border-color:var(--ok)}.tag,.badge{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:0 .6em;font-size:.8rem}.tag,.badge.pass{border-color:var(--ok);color:var(--ok)}.badge.work-needed{border-color:var(--warn);color:var(--warn)}.badge.fail{border-color:var(--bad);color:var(--bad)}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid var(--line);padding:8px 10px 8px 0;text-align:left;vertical-align:top}th{color:var(--mute)}.mute{color:var(--mute)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin:12px 0}.grid .card{padding:12px 16px}.grid h3{margin:4px 0}svg{max-width:100%;height:auto;display:block}pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}.panel text{fill:var(--fg);font:14px sans-serif}.panel .title,.panel .group{font-weight:600}.panel .detail,.panel .group,.panel .link{fill:var(--mute)}.panel .box{fill:var(--bg);stroke:var(--line);stroke-width:1.5}.panel .frame{fill:none;stroke:var(--mute);stroke-width:1.5;stroke-dasharray:6 5}.panel .arrow{stroke:var(--mute);stroke-width:2}.panel marker path{fill:var(--mute)}</style></head>
+<body><main>
+<h1>Name a daily agent spend line that turns the Undercurrent verdict to Needs you?</h1>
+<div class="summary">
+<p><strong>In one line:</strong> Do you name a daily agent spend line in dollars now, or keep it unset until Undercurrent has measured real agent spend?</p>
+<p><strong>Recommendation:</strong> Keep the line unset until Undercurrent has measured some days of real agent spend.</p>
+<p><strong>What it costs you:</strong> $0. The line is an alert, not a stop: setting it or leaving it unset spends nothing and limits nothing. No agent spend is measured yet, so no dollar figure has data behind it.</p>
+<p class="mute"><a href="https://github.com/corekraft/kore/issues/6766" rel="noopener noreferrer">Issue #6766</a></p>
+</div>
+<section>
+<h2>Intent</h2>
+<p>Undercurrent is the screen where the owner sees the factory: its services, its agents and what they cost. The decision that makes Undercurrent a platform service says agent spend shows after the fact, as the spend so far today and a projection to midnight at the current rate, with detail by service, capability and agent.</p>
+<p>The verdict is the one word at the top of that screen. When the projection crosses a daily line that you name, the verdict turns to Needs you. Naming a line is a money decision, and money is the one thing the owner keeps. Until you name it, the projection still shows and never raises Needs you.</p>
+<p>Spend is telemetry, so it is already spent when it shows. The line warns; it does not stop any agent. No agent spend reaches Undercurrent today: the step that makes agents report their spend has not been built, so any dollar figure now would be a guess.</p>
+</section>
+<section>
+<h2>Diagrams</h2>
+<div class="grid">
+<div class="card">
+<h3>Today</h3>
+<p class="mute">Today</p>
+<svg class="panel" role="img" aria-labelledby="d1-today-title" viewBox="0 0 400 234" width="400">
+<title id="d1-today-title">Today</title>
+<defs><marker id="d1-today-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="frame" x="10" y="10" width="380" height="100" rx="10"/>
+<text class="group" x="26" y="30"><tspan x="26" dy="0">The factory</tspan></text>
+<rect class="frame" x="10" y="124" width="380" height="100" rx="10"/>
+<text class="group" x="26" y="144"><tspan x="26" dy="0">Undercurrent</tspan></text>
+<rect class="box" x="34" y="42" width="300" height="52" rx="6"/>
+<text class="title" x="44" y="62"><tspan x="44" dy="0">Agents do the work</tspan></text>
+<text class="detail" x="44" y="78"><tspan x="44" dy="0">Their spend is not measured yet</tspan></text>
+<rect class="box" x="34" y="156" width="300" height="52" rx="6"/>
+<text class="title" x="44" y="176"><tspan x="44" dy="0">Screen with the verdict</tspan></text>
+<text class="detail" x="44" y="192"><tspan x="44" dy="0">No spend figure and no spend line</tspan></text>
+<line class="arrow" x1="184" y1="94" x2="184" y2="156" marker-end="url(#d1-today-arrow)"/>
+<text class="link" x="196" y="144"><tspan x="196" dy="0">no spend reaches it</tspan></text>
+</svg>
+<p class="mute">Nothing about agent spend reaches the screen yet.</p>
+</div>
+<div class="card">
+<h3>After the decision</h3>
+<p class="mute">After the spend step</p>
+<svg class="panel" role="img" aria-labelledby="d1-after-title" viewBox="0 0 400 458" width="400">
+<title id="d1-after-title">After the spend step</title>
+<defs><marker id="d1-after-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="frame" x="10" y="10" width="380" height="132" rx="10"/>
+<text class="group" x="26" y="30"><tspan x="26" dy="0">The factory</tspan></text>
+<rect class="frame" x="10" y="156" width="380" height="292" rx="10"/>
+<text class="group" x="26" y="176"><tspan x="26" dy="0">Undercurrent</tspan></text>
+<rect class="box" x="34" y="42" width="300" height="84" rx="6"/>
+<text class="title" x="44" y="62"><tspan x="44" dy="0">Agents do the work</tspan></text>
+<text class="detail" x="44" y="78"><tspan x="44" dy="0">Each reports its spend through</tspan><tspan x="44" dy="16">OpenTelemetry, a standard way to</tspan><tspan x="44" dy="16">send measurements</tspan></text>
+<rect class="box" x="34" y="204" width="300" height="84" rx="6"/>
+<text class="title" x="44" y="224"><tspan x="44" dy="0">Spend so far today, and projection</tspan><tspan x="44" dy="16">to midnight</tspan></text>
+<text class="detail" x="44" y="256"><tspan x="44" dy="0">With detail by service, capability</tspan><tspan x="44" dy="16">and agent</tspan></text>
+<rect class="box" x="34" y="332" width="300" height="100" rx="6"/>
+<text class="title" x="44" y="352"><tspan x="44" dy="0">Verdict</tspan></text>
+<text class="detail" x="44" y="368"><tspan x="44" dy="0">Line unset: shows the projection,</tspan><tspan x="44" dy="16">never Needs you. Line named by you:</tspan><tspan x="44" dy="16">Needs you when the projection</tspan><tspan x="44" dy="16">crosses it</tspan></text>
+<line class="arrow" x1="184" y1="126" x2="184" y2="204" marker-end="url(#d1-after-arrow)"/>
+<text class="link" x="196" y="176"><tspan x="196" dy="0">reported after the</tspan><tspan x="196" dy="16">fact</tspan></text>
+<line class="arrow" x1="184" y1="288" x2="184" y2="332" marker-end="url(#d1-after-arrow)"/>
+<text class="link" x="196" y="306"><tspan x="196" dy="0">checked against the</tspan><tspan x="196" dy="16">line</tspan></text>
+</svg>
+<p class="mute">The line warns the owner. It never stops an agent.</p>
+</div>
+</div>
+</section>
+<section>
+<h2>Research results</h2>
+<article class="finding">
+<h3>The spend line is an alert, not a stop</h3>
+<p><span class="badge pass">pass</span> The issue records that spend is telemetry, already consumed when it shows, and that the line is an alert, not a stop. The decision on the platform service says the line that raises Needs you is the owner&#39;s money decision, and a spend line stays unset until the owner names it.</p>
+<p class="mute">Source: <a href="https://github.com/corekraft/kore/issues/6766" rel="noopener noreferrer">Issue: set the daily agent spend line that turns the Undercurrent verdict to Needs you</a> · 2026-12-18</p>
+</article>
+<article class="finding">
+<h3>No agent spend is measured today</h3>
+<p><span class="badge pass">pass</span> Agent spend reaches Undercurrent only after the step where agents report through OpenTelemetry and the Spend step. Neither is built. A search of the code on main found no agent spend reporting, so no dollar figure is backed by measured data.</p>
+<p class="mute">Source: <a href="https://github.com/corekraft/kore/pull/6765" rel="noopener noreferrer">Undercurrent Cockpit Plan, Steps 15 and 17, on the open pull request that adds them</a> · 2026-12-18</p>
+</article>
+<article class="finding">
+<h3>The decision and its Spend step are on main</h3>
+<p><span class="badge work-needed">work needed</span> Not yet. The decision that makes Undercurrent a platform service and the Spend step are in an open pull request, not on main. The links to main in the issue do not resolve until that pull request merges, so this page cites the pull request.</p>
+<p class="mute">Source: <a href="https://github.com/corekraft/kore/pull/6765" rel="noopener noreferrer">Pull request: make Undercurrent a platform service that keeps the records of every subject Kore runs</a> · 2026-12-18</p>
+</article>
+<article class="finding">
+<h3>Naming a money line is the owner&#39;s call</h3>
+<p><span class="badge pass">pass</span> The owner keeps only money. A dollar line is a money decision, so it is the owner&#39;s, and every other call is the factory&#39;s to decide.</p>
+<p class="mute">Source: <a href="https://github.com/corekraft/kore/blob/main/docs/decisions/0222-the-owner-keeps-only-money.md" rel="noopener noreferrer">The owner keeps only money</a> · 2026-12-18</p>
+</article>
+<article class="finding">
+<h3>Only a money ask raises Needs you</h3>
+<p><span class="badge pass">pass</span> The Cockpit terms say the verdict Needs you shows only for a money ask. A spend line crossed is a money ask, so the verdict turns to Needs you only through a line the owner names.</p>
+<p class="mute">Source: <a href="https://github.com/corekraft/kore/blob/main/docs/domains/cockpit.md" rel="noopener noreferrer">Cockpit</a> · 2026-12-18</p>
+</article>
+</section>
+<section>
+<h2>Your options</h2>
+<article class="option recommended">
+<h3>Keep the line unset <span class="tag">recommended</span></h3>
+<p>Leave the line unset until Undercurrent has measured some days of real agent spend. The projection shows, and the verdict never turns to Needs you on spend.</p>
+<p><strong>Gains</strong></p>
+<ul><li>No dollar figure is set before any spend is measured.</li><li>It costs nothing and needs nothing from you now.</li></ul>
+<p><strong>Costs</strong></p>
+<ul><li>A day with a high projection shows on the screen but does not raise Needs you, until you name a line.</li></ul>
+<p><strong>Undo:</strong> Name a line in dollars at any time.</p>
+</article>
+<article class="option">
+<h3>Name a line now</h3>
+<p>Name the daily line in dollars now. The verdict turns to Needs you when the projection crosses it.</p>
+<p><strong>Gains</strong></p>
+<ul><li>The screen can warn you from the first day agent spend is reported.</li></ul>
+<p><strong>Costs</strong></p>
+<ul><li>No measured spend backs the figure yet, so it is a guess. Set low, Needs you fires on normal days. Set high, a bad day passes without a warning.</li></ul>
+<p><strong>Undo:</strong> Change the figure in dollars at any time.</p>
+</article>
+</section>
+<section>
+<h2>Why this recommendation</h2>
+<ul><li>No agent spend is measured yet, so a dollar line set now would be a guess, and the decision has no data behind it.</li><li>Keeping the line unset costs nothing and loses no spend control, because the line only warns and never stops an agent.</li><li>Once some days of real spend are measured, the owner can name a line from actual use and not from a guess.</li></ul>
+<p><strong>Why the others lose</strong></p>
+<ul><li><strong>Name a line now</strong>: It is the only option that asks for a dollar figure before any spend is measured. A figure set now cannot be checked against real use, so it either warns on normal days or misses a bad one.</li></ul>
+</section>
+<section>
+<h2>How to answer</h2>
+<p>Reply on the issue with exactly this line for the option you choose.</p>
+<h3>Keep the line unset</h3>
+<pre><code>option 1</code></pre>
+<h3>Name a line now</h3>
+<pre><code>option 2</code></pre>
+</section>
+<section>
+<h2>What you do after a yes</h2>
+<ol><li>Option 1: nothing to do. The line stays unset.</li><li>Option 2: in the same reply, name the daily line in dollars, with two decimals.</li></ol>
+</section>
+<section>
+<h2>What you are not asked</h2>
+<ul><li>Whether the line stops any agent: it does not. The line is an alert, not a stop.</li><li>How agent spend is reported and shown: the platform service decision and its Spend step set this, and the factory builds it.</li><li>Which services and agents appear on the screen: each owner of a subject sends its own record to Undercurrent.</li></ul>
+</section>
+<section>
+<h2>Evidence</h2>
+<ul><li><a href="https://github.com/corekraft/kore/issues/6766" rel="noopener noreferrer">Issue #6766</a></li><li><a href="https://github.com/corekraft/kore/issues/6766" rel="noopener noreferrer">Issue: set the daily agent spend line that turns the Undercurrent verdict to Needs you</a></li><li><a href="https://github.com/corekraft/kore/pull/6765" rel="noopener noreferrer">Pull request: make Undercurrent a platform service that keeps the records of every subject Kore runs</a></li><li><a href="https://github.com/corekraft/kore/blob/main/infra/plans/24-undercurrent-cockpit.md" rel="noopener noreferrer">Undercurrent Cockpit Plan</a></li><li><a href="https://github.com/corekraft/kore/blob/main/docs/decisions/0222-the-owner-keeps-only-money.md" rel="noopener noreferrer">The owner keeps only money</a></li></ul>
+</section>
+</main></body></html>
