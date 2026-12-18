@@ -513,13 +513,12 @@
 
 - name: Copy the pinned node install into a root-owned directory the drill account runs
   tags: [kore-drill-identity]
-  ansible.builtin.command:
-    argv:
-      - cp
-      - -R
-      - --preserve=mode
-      - "/home/{{ agents_user }}/.local/share/mise/installs/node/{{ agents_tools.node }}"
-      - "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}"
+  ansible.builtin.shell:
+    cmd: >-
+      rm -rf "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}.partial"
+      && cp -R --preserve=mode "/home/{{ agents_user }}/.local/share/mise/installs/node/{{ agents_tools.node }}" "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}.partial"
+      && mv "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}.partial" "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}"
+    executable: /bin/bash
   args:
     creates: "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}/bin/node"
   when: agents_weekly_drill_enabled

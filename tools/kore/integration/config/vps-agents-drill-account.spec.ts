@@ -131,8 +131,17 @@ test("the node install is copied root-owned into the drill directory and checked
   const check = taskBlocks(tasks, /without node/i)[0];
 
   assert.ok(copy, "the role copies the pinned node install");
-  assert.match(copy, /--preserve=mode/);
-  assert.match(copy, /\/usr\/local\/libexec\/kore-drill\/node/);
+  assert.match(copy, /cp -R --preserve=mode/);
+  assert.match(
+    copy,
+    /kore-drill\/node-\{\{ agents_tools\.node \}\}\.partial"\s*\n?\s*&& mv/,
+    "the copy lands in a partial directory",
+  );
+  assert.match(
+    copy,
+    /&& mv "\/usr\/local\/libexec\/kore-drill\/node-\{\{ agents_tools\.node \}\}\.partial" "\/usr\/local\/libexec\/kore-drill\/node-\{\{ agents_tools\.node \}\}"/,
+    "the partial directory is renamed into place only after the copy completes",
+  );
   assert.match(
     copy,
     /creates: "\/usr\/local\/libexec\/kore-drill\/node-\{\{ agents_tools\.node \}\}\/bin\/node"/,
