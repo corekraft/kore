@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import * as appRelease from "./index.js";
 
-test("the app-release barrel exposes exactly the bump checklist gate, its flag name, the checklist item checks, the merge through the judge, the checklist tool and registry adapter, the revert watch flag and its reader, the revert target check, the revert window and its reader, the revert watch decision, and the revert plan and the rejected list writer", () => {
+test("the app-release barrel exposes exactly the bump checklist gate, its flag name, the checklist item checks, the merge through the judge, the checklist tool and registry adapter, the revert watch flag and its reader, the revert target check, the revert window and its reader, the revert watch decision, the revert plan and the rejected list writer, and the revert pass", () => {
   expect(Object.keys(appRelease).sort()).toEqual([
     "askChecklistTool",
     "bumpChecklistFlag",
@@ -27,6 +27,7 @@ test("the app-release barrel exposes exactly the bump checklist gate, its flag n
     "revertWatchOn",
     "revertWindowOn",
     "runChecklistItem",
+    "runRevertPass",
     "signatureChecksOn",
     "withRejectedDigest",
   ]);

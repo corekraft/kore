@@ -11,6 +11,11 @@ export async function watchRequestsUntilStopped(
   const stop = new AbortController();
   source.once("SIGTERM", () => stop.abort());
   source.once("SIGINT", () => stop.abort());
+  if (env["KUBERNETES_SERVICE_HOST"] === undefined) {
+    throw new Error(
+      "KUBERNETES_SERVICE_HOST is not set, so the request watcher cannot reach the API server: run the request watcher in a pod of the cluster, because Kubernetes sets that variable in every pod",
+    );
+  }
   await watchRequestsWithin(env, stop.signal);
 }
 

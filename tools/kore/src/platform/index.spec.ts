@@ -44,6 +44,7 @@ test("the platform barrel exposes exactly the runtime names its callers use", ()
       "composeSuborgDelivery",
       "ensureClosedAdmissionGate",
       "envOption",
+      "fetchCharts",
       "fetchMainChartLock",
       "goldenPathArgs",
       "helmEnv",
