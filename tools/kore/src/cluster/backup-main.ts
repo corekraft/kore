@@ -1,10 +1,9 @@
 import { parseArgs } from "node:util";
 import { ProcessRunner, type Runner } from "../runtime/index.js";
 import { backupConfigFromEnv } from "./backup-config.js";
-import {
-  runWeeklyRestoreDrill,
-  type WeeklyRestoreDrillInputs,
-  type WeeklyRestoreDrillVerdict,
+import type {
+  WeeklyRestoreDrillInputs,
+  WeeklyRestoreDrillVerdict,
 } from "./backup-drill.js";
 import {
   NotBuiltError,
@@ -33,7 +32,7 @@ export interface BackupProgramInput {
   runner: Runner;
   now: Date;
   clock?: () => Date;
-  weeklyDrill?: WeeklyDrillDeps;
+  weeklyDrill?: WeeklyDrillDeps | undefined;
 }
 
 const passwordDirWithoutDatabases =
@@ -157,6 +156,7 @@ async function weeklyRestoreDrill(
     throw new Error(passwordDirWithoutDatabases);
   }
   const environment = requiredFlag(values.environment, "environment");
+  const { runWeeklyRestoreDrill } = await import("./backup-drill.js");
   return await runWeeklyRestoreDrill({
     job: {
       environment,
@@ -222,6 +222,31 @@ export async function backupProgram(
   );
 }
 
+export type BackupMainInput = Omit<BackupProgramInput, "weeklyDrill">;
+
+async function loadWeeklyDrill(
+  input: BackupMainInput,
+  values: BackupArgs,
+): Promise<WeeklyDrillDeps | undefined> {
+  const { weeklyDrillDepsOf } = await import("./backup-drill-wiring.js");
+  return await weeklyDrillDepsOf({
+    environment: requiredFlag(values.environment, "environment"),
+    env: input.env,
+    runner: input.runner,
+  });
+}
+
+export async function backupMain(
+  input: BackupMainInput,
+): Promise<BackupOutcome | BackupBatch | WeeklyRestoreDrillVerdict> {
+  const values = parseBackupArgs(input.argv);
+  const weeklyDrill =
+    values.mode === "weekly-restore-drill"
+      ? await loadWeeklyDrill(input, values)
+      : undefined;
+  return await backupProgram({ ...input, weeklyDrill });
+}
+
 export function reportBackup(
   outcome: BackupOutcome | BackupBatch | WeeklyRestoreDrillVerdict,
   output: Pick<Console, "log" | "error">,
@@ -246,7 +271,7 @@ export function reportBackup(
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  backupProgram({
+  backupMain({
     argv: process.argv.slice(2),
     env: process.env,
     runner: new ProcessRunner(),
