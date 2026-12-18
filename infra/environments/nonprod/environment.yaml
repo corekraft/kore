@@ -91,7 +91,7 @@
       "app-env-record-filter": true,
       "observability-record-filter": true,
       "app-delivery-bump-checklist": false,
-      "app-delivery-revert": false,
+      "app-delivery-revert": true,
       "app-delivery-queue": true,
       "applied-revision-header": false,
       "migration-waits-for-release": false,
