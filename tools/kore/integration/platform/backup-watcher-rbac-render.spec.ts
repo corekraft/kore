@@ -24,12 +24,6 @@ interface Document {
   subjects?: Array<{ kind: string; name: string; namespace?: string }>;
 }
 
-const watcher = "kore-backup-watcher";
-const backupNamespace = "kore-backup";
-const freshnessNamespace = "kore-backup-freshness";
-const freshnessConfigMap = "kore-backup-freshness";
-const dailyCronJob = "kore-backup-daily";
-
 function renderChart(repository: Repository, extra: string[] = []): string {
   const component = repository.catalog.components.find(
     (c) => c.name === "kore-platform-config",
@@ -60,19 +54,18 @@ function documentsOf(text: string): Document[] {
 
 async function withWatcherFlags(
   database: boolean,
-  hook: boolean,
+  hook: boolean | undefined,
 ): Promise<Repository> {
   const base = await vpsRepository(database, copyFacts);
-  return {
-    ...base,
-    environment: {
-      ...base.environment,
-      features: {
-        ...base.environment.features,
-        "backup-request-hook": hook,
-      },
-    },
+  const features: Record<string, boolean> = {
+    ...base.environment.features,
   };
+  if (hook === undefined) {
+    delete features["backup-request-hook"];
+  } else {
+    features["backup-request-hook"] = hook;
+  }
+  return { ...base, environment: { ...base.environment, features } };
 }
 
 function named(docs: Document[], kind: string, name: string): Document {
@@ -83,8 +76,23 @@ function named(docs: Document[], kind: string, name: string): Document {
   return found!;
 }
 
-function watcherObjects(docs: Document[]): Document[] {
-  return docs.filter((doc) => doc.metadata.name.startsWith(watcher));
+const watcher = "kore-backup-watcher";
+const backupNamespace = "kore-backup";
+const freshnessNamespace = "kore-backup-freshness";
+const freshnessConfigMap = "kore-backup-freshness";
+const dailyCronJob = "kore-backup-daily";
+
+function grantedToWatcher(docs: Document[]): Document[] {
+  const bindings = docs.filter((doc) =>
+    doc.subjects?.some(
+      (subject) =>
+        subject.kind === "ServiceAccount" && subject.name === watcher,
+    ),
+  );
+  const roles = bindings.map((binding) =>
+    named(docs, binding.roleRef!.kind, binding.roleRef!.name),
+  );
+  return [...bindings, ...roles];
 }
 
 async function renderedWatcher(): Promise<Document[]> {
@@ -140,8 +148,8 @@ test("with both flags on, the watcher Role in kore-backup-freshness grants get o
   ]);
 });
 
-test("with both flags on, no rule of a watcher object uses a wildcard", async () => {
-  const rules = watcherObjects(await renderedWatcher()).flatMap(
+test("with both flags on, no Role or ClusterRole bound to the watcher ServiceAccount grants secrets or a wildcard", async () => {
+  const rules = grantedToWatcher(await renderedWatcher()).flatMap(
     (doc) => doc.rules ?? [],
   );
   expect(rules.length).toBeGreaterThan(0);
@@ -154,15 +162,8 @@ test("with both flags on, no rule of a watcher object uses a wildcard", async ()
     ]) {
       expect(field ?? []).not.toContain("*");
     }
+    expect(rule.resources ?? []).not.toContain("secrets");
   }
-});
-
-test("with both flags on, no rule of a watcher object names secrets", async () => {
-  const resources = watcherObjects(await renderedWatcher())
-    .flatMap((doc) => doc.rules ?? [])
-    .flatMap((rule) => rule.resources ?? []);
-  expect(resources.length).toBeGreaterThan(0);
-  expect(resources).not.toContain("secrets");
 });
 
 test("with both flags on, no Role in the kore-backup namespace grants a right on configmaps", async () => {
@@ -175,12 +176,6 @@ test("with both flags on, no Role in the kore-backup namespace grants a right on
       expect(rule.resources ?? []).not.toContain("configmaps");
     }
   }
-});
-
-test("with both flags on, the watcher ServiceAccount renders in the kore-backup namespace", async () => {
-  const docs = await renderedWatcher();
-  const account = named(docs, "ServiceAccount", watcher);
-  expect(account.metadata.namespace).toBe(backupNamespace);
 });
 
 test("with both flags on, the ClusterRoleBinding binds the watcher ClusterRole to the watcher ServiceAccount in kore-backup", async () => {
@@ -218,8 +213,10 @@ test("with both flags on, the two RoleBindings bind their Roles to the watcher S
   expect(freshness.subjects).toEqual(subject);
 });
 
-test("with both flags on, the chart renders exactly seven objects named for the watcher", async () => {
-  const objects = watcherObjects(await renderedWatcher()).map(
+test("with both flags on, the watcher ServiceAccount, its three bindings and the three roles they reference are exactly seven objects", async () => {
+  const docs = await renderedWatcher();
+  const account = named(docs, "ServiceAccount", watcher);
+  const objects = [account, ...grantedToWatcher(docs)].map(
     (doc) =>
       `${doc.kind} ${doc.metadata.namespace ?? "-"}/${doc.metadata.name}`,
   );
@@ -236,7 +233,7 @@ test("with both flags on, the chart renders exactly seven objects named for the 
   );
 });
 
-test("the ServiceAccount and the ClusterRoleBinding take their name from backupJobs.watcherServiceAccount", async () => {
+test("the ServiceAccount and the ClusterRoleBinding take their name from backupJobs.watcherServiceAccount, and no object keeps the default name", async () => {
   const renamed = "kore-backup-watcher-test";
   const docs = documentsOf(
     renderChart(await withWatcherFlags(true, true), [
@@ -253,12 +250,49 @@ test("the ServiceAccount and the ClusterRoleBinding take their name from backupJ
   expect(docs.filter((doc) => doc.metadata.name === watcher)).toEqual([]);
 });
 
-test("with backup-request-hook off and database-backups on, the chart renders no watcher object", async () => {
-  const docs = documentsOf(renderChart(await withWatcherFlags(true, false)));
-  expect(watcherObjects(docs)).toEqual([]);
+test("with both flags off, the render equals the render with backup-request-hook absent, and renders no ClusterRole or ClusterRoleBinding of the watcher", async () => {
+  const off = renderChart(await withWatcherFlags(false, false));
+  expect(off).toEqual(renderChart(await withWatcherFlags(false, undefined)));
+  const cluster = documentsOf(off).filter(
+    (doc) =>
+      doc.kind.startsWith("ClusterRole") && doc.metadata.name === watcher,
+  );
+  expect(cluster).toEqual([]);
 });
 
-test("with database-backups off and backup-request-hook on, the chart renders no watcher object", async () => {
-  const docs = documentsOf(renderChart(await withWatcherFlags(false, true)));
-  expect(watcherObjects(docs)).toEqual([]);
-});
+test.each([
+  [true, false],
+  [false, true],
+])(
+  "with database-backups %s and backup-request-hook %s, the render holds no object named kore-backup-watcher",
+  async (database, hook) => {
+    const docs = documentsOf(
+      renderChart(await withWatcherFlags(database, hook)),
+    );
+    expect(docs.filter((doc) => doc.metadata.name === watcher)).toEqual([]);
+  },
+);
+
+test.each([
+  ["namespace", "kore-backup"],
+  ["freshnessNamespace", "kore-backup-freshness"],
+  ["dailyCronJob", "kore-backup-daily"],
+  ["freshnessConfigMap", "kore-backup-freshness"],
+])(
+  "with both flags on and a blank backupJobs.%s, the render refuses, naming the value and its example %s",
+  async (value, example) => {
+    const repository = await withWatcherFlags(true, true);
+    expect(() =>
+      renderChart(repository, [
+        "--show-only",
+        "templates/backup-watcher-rbac.yaml",
+        "--set-string",
+        `backupJobs.${value}=`,
+      ]),
+    ).toThrow(
+      new RegExp(
+        `backupJobs\\.${value} must be set in the platform-config values while database-backups.*for example ${example},`,
+      ),
+    );
+  },
+);

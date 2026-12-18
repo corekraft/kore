@@ -1,7 +1,9 @@
 {{- if and (index (.Values.features | default dict) "database-backups") (index (.Values.features | default dict) "backup-request-hook") }}
 {{- $name := required "backupJobs.watcherServiceAccount must be set in the platform-config values while database-backups and backup-request-hook are on, for example kore-backup-watcher, or turn them off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.watcherServiceAccount }}
-{{- $namespace := .Values.backupJobs.namespace }}
-{{- $freshnessNamespace := .Values.backupJobs.freshnessNamespace }}
+{{- $namespace := required "backupJobs.namespace must be set in the platform-config values while database-backups and backup-request-hook are on, for example kore-backup, or turn them off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.namespace }}
+{{- $freshnessNamespace := required "backupJobs.freshnessNamespace must be set in the platform-config values while database-backups and backup-request-hook are on, for example kore-backup-freshness, or turn them off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.freshnessNamespace }}
+{{- $dailyCronJob := required "backupJobs.dailyCronJob must be set in the platform-config values while database-backups and backup-request-hook are on, for example kore-backup-daily, or turn them off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.dailyCronJob }}
+{{- $freshnessConfigMap := required "backupJobs.freshnessConfigMap must be set in the platform-config values while database-backups and backup-request-hook are on, for example kore-backup-freshness, or turn them off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.freshnessConfigMap }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -48,7 +50,7 @@ rules:
     verbs: [create, get, list, delete]
   - apiGroups: ["batch"]
     resources: ["cronjobs"]
-    resourceNames: [{{ .Values.backupJobs.dailyCronJob | quote }}]
+    resourceNames: [{{ $dailyCronJob | quote }}]
     verbs: [get]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -75,7 +77,7 @@ metadata:
 rules:
   - apiGroups: [""]
     resources: ["configmaps"]
-    resourceNames: [{{ .Values.backupJobs.freshnessConfigMap | quote }}]
+    resourceNames: [{{ $freshnessConfigMap | quote }}]
     verbs: [get]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
