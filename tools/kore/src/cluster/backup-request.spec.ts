@@ -178,6 +178,28 @@ test.each([
   });
 });
 
+test("records a failure that says to apply the platform config when the CronJob has no --databases argument", async () => {
+  const { outcome, calls } = serve({
+    [`GET ${requests}`]: () => queue(request()),
+    [`GET ${cronJob}`]: () =>
+      json(200, {
+        spec: {
+          jobTemplate: {
+            spec: { template: { spec: { containers: [{ args: [] }] } } },
+          },
+        },
+      }),
+  });
+
+  await outcome;
+
+  expect(calls.some((call) => call.method === "POST")).toBe(false);
+  expect(written(calls)).toMatchObject({
+    phase: "Failed",
+    message: expect.stringContaining("apply the platform config"),
+  });
+});
+
 test("treats a Job that already exists under the same name as started, so a retried request is not run twice", async () => {
   const { outcome, calls } = serve({
     [`GET ${requests}`]: () => queue(request()),

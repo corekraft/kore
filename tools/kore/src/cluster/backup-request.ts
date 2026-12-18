@@ -73,8 +73,13 @@ function claimedTemplate(
   const spec = structuredClone(template) as {
     template: { spec: { containers: { args: string[] }[] } };
   };
-  const args = spec.template.spec.containers[0]!.args;
+  const args = spec.template.spec.containers[0]?.args ?? [];
   const index = args.indexOf("--databases");
+  if (index === -1) {
+    throw new Error(
+      `the CronJob ${dailyBackupCronJob} has no --databases argument in its container, so the watcher cannot limit a run to one database: apply the platform config that ships it`,
+    );
+  }
   const entries = JSON.parse(args[index + 1] ?? "[]") as {
     namespace: string;
   }[];
