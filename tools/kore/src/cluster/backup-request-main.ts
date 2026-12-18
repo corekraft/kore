@@ -1,4 +1,6 @@
+import { parseArgs } from "node:util";
 import type { ApiRequest } from "./backup-freshness-store.js";
+import { inClusterApiRequest } from "./backup-freshness-api.js";
 import { backupRequestGroup, expectOk } from "./backup-request.js";
 
 export interface ClientOptions {
@@ -9,6 +11,12 @@ export interface ClientOptions {
   now: () => number;
   pause: (milliseconds: number) => Promise<void>;
   print: (line: string) => void;
+}
+
+export interface ClientInputs {
+  namespace: string;
+  name: string;
+  clusters: string[];
 }
 
 const pauseMilliseconds = 30 * 1000;
@@ -133,4 +141,76 @@ export async function requestBackupAndWait(
   } finally {
     await deleteRequest(options);
   }
+}
+
+export async function runClientCommand(
+  argv: readonly string[],
+  env: NodeJS.ProcessEnv,
+  dependencies: Omit<ClientOptions, "namespace" | "name" | "clusters">,
+): Promise<number> {
+  try {
+    const inputs = clientInputs(argv, env);
+    return await requestBackupAndWait({ ...inputs, ...dependencies });
+  } catch (error) {
+    dependencies.print(`error: ${errorText(error)}`);
+    return 1;
+  }
+}
+
+export function clientInputs(
+  argv: readonly string[],
+  env: NodeJS.ProcessEnv,
+): ClientInputs {
+  const { values } = parseArgs({
+    args: [...argv],
+    options: {
+      namespace: { type: "string" },
+      request: { type: "string" },
+      clusters: { type: "string" },
+    },
+    strict: true,
+  });
+  const namespace = values.namespace ?? env["KORE_BACKUP_NAMESPACE"];
+  if (namespace === undefined || namespace === "") {
+    throw new Error(
+      "No namespace given. Pass --namespace or set KORE_BACKUP_NAMESPACE to the namespace of the release.",
+    );
+  }
+  const name = values.request ?? env["KORE_BACKUP_REQUEST"];
+  if (name === undefined || name === "") {
+    throw new Error(
+      "No request name given. Pass --request or set KORE_BACKUP_REQUEST to the name of this run's request.",
+    );
+  }
+  const list = values.clusters ?? env["KORE_BACKUP_CLUSTERS"];
+  if (list === undefined || list === "") {
+    throw new Error(
+      "No clusters given. Pass --clusters or set KORE_BACKUP_CLUSTERS to a comma-separated list of cluster names.",
+    );
+  }
+  const clusters = list
+    .split(",")
+    .map((cluster) => cluster.trim())
+    .filter((cluster) => cluster !== "");
+  return { namespace, name, clusters };
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  Promise.resolve()
+    .then(() =>
+      runClientCommand(process.argv.slice(2), process.env, {
+        request: inClusterApiRequest(process.env),
+        now: () => Date.now(),
+        pause: (milliseconds) =>
+          new Promise((resolve) => setTimeout(resolve, milliseconds)),
+        print: (line) => console.log(line),
+      }),
+    )
+    .then((exitCode) => {
+      process.exitCode = exitCode;
+    })
+    .catch((error: unknown) => {
+      console.error(`error: ${errorText(error)}`);
+      process.exitCode = 1;
+    });
 }
