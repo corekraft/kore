@@ -97,7 +97,7 @@ function messagesOf(
     };
   }
   return {
-    problem: `test-budget: ${file} > ${test.name} took ${over}; ${ADVICE} (ADR 0098)`,
+    problem: `test-budget: ${file} > ${test.name} took ${over}; its rerun left no readable time; check npx vitest runs in the package`,
   };
 }
 

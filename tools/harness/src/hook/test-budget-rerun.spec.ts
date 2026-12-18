@@ -119,6 +119,20 @@ describe("harness hook test-budget: rerun", () => {
   });
 });
 
+describe("harness hook test-budget: rerun messages", () => {
+  it("says the rerun left no readable time and what to check, and still fails the slow test", async () => {
+    const { code, err } = await runHook(
+      handler,
+      rerunWith({ code: 0 }),
+      slow104(),
+    );
+    expect(code).toBe(1);
+    expect(err).toBe(
+      `test-budget: ${SPEC} > scans took 104 ms, 4 ms over the 100 ms test budget; its rerun left no readable time; check npx vitest runs in the package\n`,
+    );
+  });
+});
+
 describe("harness hook test-budget: rerun limits", () => {
   it("fails a slow test whose rerun writes no output, even when an earlier run left a passing file", async () => {
     const { code, err } = await runHook(
