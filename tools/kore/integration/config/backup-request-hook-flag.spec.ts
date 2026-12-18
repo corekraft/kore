@@ -16,7 +16,7 @@ test("the catalog declares backup-request-hook as a feature flag that requires d
   assert.deepEqual(entry?.requires, ["database-backups"]);
 });
 
-test("each overlay sets backup-request-hook to false, so the backup hook stays a Job", async () => {
+test("each overlay sets backup-request-hook to false", async () => {
   for (const name of overlays) {
     const { environment } = await loadRepository(name);
     assert.equal(environment.features?.[flag], false, name);
