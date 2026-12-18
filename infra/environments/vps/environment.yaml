@@ -159,6 +159,7 @@
       "openbao": false,
       "secrets-api": false,
       "database-backups": false,
+      "backup-request-hook": false,
       "ledger-offsite-copy": false,
       "drill-setup": false,
       "openbao-snapshots": false,

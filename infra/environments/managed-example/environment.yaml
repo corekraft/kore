@@ -91,6 +91,7 @@
       "external-dns": false,
       "openbao": false,
       "database-backups": false,
+      "backup-request-hook": false,
       "ledger-offsite-copy": false,
       "certificate-capture": false,
       "openbao-snapshots": false,

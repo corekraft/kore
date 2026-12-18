@@ -86,6 +86,7 @@ export const vpsAppliedFlags = [
   "secrets-api",
   "database-backups",
   "drill-setup",
+  "backup-request-hook",
   "ledger-offsite-copy",
   "openbao-snapshots",
   "dynamic-ddl-credential",

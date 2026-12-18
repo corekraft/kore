@@ -114,6 +114,7 @@
       "external-dns": false,
       "openbao": false,
       "database-backups": false,
+      "backup-request-hook": false,
       "ledger-offsite-copy": false,
       "drill-setup": true,
       "certificate-capture": false,
