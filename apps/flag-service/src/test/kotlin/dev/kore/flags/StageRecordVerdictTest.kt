@@ -57,7 +57,10 @@ class StageRecordVerdictTest {
 
         assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, error.status)
         assertEquals("STAGE_RECORD_REFUSED", error.code)
-        assertEquals(mapOf("reason" to "VERDICT_DIFFERS", "verdict" to "confirmed", "ceiling" to "refuted"), error.detail)
+        assertEquals(
+            mapOf("reason" to "VERDICT_DIFFERS", "verdict" to "confirmed", "ceiling" to "refuted", "sample_ratio" to "not applicable"),
+            error.detail,
+        )
     }
 
     @Test
