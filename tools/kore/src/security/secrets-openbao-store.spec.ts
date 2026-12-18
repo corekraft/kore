@@ -167,6 +167,27 @@ test("refuses a path that leaves the suborg, and OpenBao is never called", async
   expect(fake.transport).not.toHaveBeenCalled();
 });
 
+test("refuses a write path that is not three segments, and OpenBao is never called", async () => {
+  const fake = fakeOpenBao();
+  const store = storeWith(fake.transport);
+  const twoSegments = await failureOf(store.write("acme/api-key", value));
+  expect(twoSegments).toContain("must be <suborg>/<service>/<name>");
+  const fourSegments = await failureOf(
+    store.write("acme/billing/api-key/extra", value),
+  );
+  expect(fourSegments).toContain("must be <suborg>/<service>/<name>");
+  expect(fake.transport).not.toHaveBeenCalled();
+});
+
+test("refuses a list of a suborg path that is more than one segment, and OpenBao is never called", async () => {
+  const fake = fakeOpenBao();
+  const message = await failureOf(
+    storeWith(fake.transport).list("acme/billing"),
+  );
+  expect(message).toContain("must be one name");
+  expect(fake.transport).not.toHaveBeenCalled();
+});
+
 test("takes the token from the injected function and sends it only in the header", async () => {
   const fake = fakeOpenBao();
   const token = vi.fn(() => acmeToken);

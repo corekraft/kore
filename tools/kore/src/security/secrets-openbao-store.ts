@@ -57,7 +57,7 @@ export function openBaoSecretStore(options: OpenBaoStoreOptions): SecretStore {
       return { version: data.version };
     },
     async list(suborg) {
-      checkPath(suborg);
+      checkSuborg(suborg);
       return walk(send, mount, suborg, "");
     },
   };
@@ -123,11 +123,23 @@ async function versionsOf(
     .sort((a, b) => a - b);
 }
 
+function isSegment(part: string): boolean {
+  return part !== "" && part !== "." && part !== "..";
+}
+
 function checkPath(path: string): void {
   const parts = path.split("/");
-  if (parts.some((part) => part === "" || part === "." || part === "..")) {
+  if (parts.length !== 3 || !parts.every(isSegment)) {
     throw new Error(
       `The secret path must be <suborg>/<service>/<name>, such as acme/billing/api-key. Rename "${path}".`,
+    );
+  }
+}
+
+function checkSuborg(suborg: string): void {
+  if (!isSegment(suborg) || suborg.includes("/")) {
+    throw new Error(
+      `The suborg must be one name, such as acme. Rename "${suborg}".`,
     );
   }
 }
