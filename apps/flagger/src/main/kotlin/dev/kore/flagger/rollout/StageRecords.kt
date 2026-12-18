@@ -8,6 +8,7 @@ import org.jdbi.v3.core.Jdbi
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
 import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
 import java.time.OffsetDateTime
 
 data class StageRecord(
@@ -233,34 +234,70 @@ data class StoredStageRecord(
     val verdict: String,
 )
 
+data class StageChange(val id: Long, val fromStage: Int?, val toStage: Int?)
+
+data class StageRecordChange(val id: Long, val response: JsonNode)
+
 @Component
-class StageRecordStore(private val jdbi: Jdbi, private val flags: FlagStore) {
+class StageRecordStore(private val jdbi: Jdbi, private val flags: FlagStore, private val json: JsonMapper) {
     fun latest(app: String, flag: String, stage: Int, digest: String): StoredStageRecord? =
         jdbi.withHandle<StoredStageRecord?, Exception> { handle ->
-            handle.createQuery(
-                """
-                SELECT r.id, r.verdict, r.source, r.reference, r.digest
-                FROM stage_records r
-                JOIN changes c ON c.app = r.app AND c.flag = r.flag AND c.kind = 'stage-record'
-                    AND CAST(c.response AS jsonb) ->> 'id' = CAST(r.id AS text)
-                WHERE r.app = :app AND r.flag = :flag AND r.stage = :stage AND r.digest = :digest
-                    AND c.id > COALESCE((SELECT max(s.id) FROM changes s
-                        WHERE s.app = r.app AND s.flag = r.flag AND s.to_stage IS NOT NULL
-                            AND (s.from_stage IS NULL OR s.from_stage <> s.to_stage)), 0)
-                ORDER BY r.id DESC
-                LIMIT 1
-                """.trimIndent(),
-            )
-                .bind("app", app)
-                .bind("flag", flag)
-                .bind("stage", stage)
-                .bind("digest", digest)
-                .map { rs, _ ->
-                    StoredStageRecord(rs.getLong("id"), rs.getString("source"), rs.getString("reference"), rs.getString("digest"), rs.getString("verdict"))
-                }
-                .list()
-                .firstOrNull()
+            val stageChanges =
+                handle.createQuery("SELECT id, from_stage, to_stage FROM changes WHERE app = :app AND flag = :flag")
+                    .bind("app", app)
+                    .bind("flag", flag)
+                    .map { rs, _ ->
+                        StageChange(
+                            rs.getLong("id"),
+                            rs.getObject("from_stage", Int::class.javaObjectType),
+                            rs.getObject("to_stage", Int::class.javaObjectType),
+                        )
+                    }
+                    .list()
+            val stageRecordChanges =
+                handle.createQuery("SELECT id, response FROM changes WHERE app = :app AND flag = :flag AND kind = 'stage-record'")
+                    .bind("app", app)
+                    .bind("flag", flag)
+                    .map { rs, _ -> StageRecordChange(rs.getLong("id"), json.readTree(rs.getString("response"))) }
+                    .list()
+            val records =
+                handle.createQuery(
+                    """
+                    SELECT id, verdict, source, reference, digest
+                    FROM stage_records
+                    WHERE app = :app AND flag = :flag AND stage = :stage AND digest = :digest
+                    ORDER BY id DESC
+                    """.trimIndent(),
+                )
+                    .bind("app", app)
+                    .bind("flag", flag)
+                    .bind("stage", stage)
+                    .bind("digest", digest)
+                    .map { rs, _ ->
+                        StoredStageRecord(rs.getLong("id"), rs.getString("source"), rs.getString("reference"), rs.getString("digest"), rs.getString("verdict"))
+                    }
+                    .list()
+            val lastMove = lastStageMove(stageChanges)
+            val changeIds = changeIdOf(stageRecordChanges)
+            records.firstOrNull { record -> changeIds[record.id.toString()]?.let { it > lastMove } == true }
         }
+
+    companion object {
+        fun lastStageMove(changes: List<StageChange>): Long =
+            changes
+                .filter { it.toStage != null && (it.fromStage == null || it.fromStage != it.toStage) }
+                .maxOfOrNull { it.id } ?: 0L
+
+        fun changeIdOf(changes: List<StageRecordChange>): Map<String, Long> {
+            val ids = mutableMapOf<String, Long>()
+            changes.forEach { change ->
+                val recordId =
+                    change.response.path("id").takeUnless { it.isNull || it.isMissingNode }?.asText() ?: return@forEach
+                ids[recordId] = maxOf(change.id, ids[recordId] ?: 0L)
+            }
+            return ids
+        }
+    }
 
     fun hasRecord(app: String, flag: String, stage: Int, digest: String, verdict: String): Boolean =
         jdbi.withHandle<Boolean, Exception> { handle ->
