@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import {
   absolute,
   componentValues,
@@ -16,13 +14,8 @@ import {
   type Component,
   type Repository,
 } from "../config/index.js";
-import { chartArchiveTarget } from "./chart-archive.js";
-import {
-  chartCacheEnv,
-  chartCacheEntry,
-  chartCacheLockFile,
-  verifiedCachedChart,
-} from "./chart-cache.js";
+import { chartCacheEnv } from "./chart-cache.js";
+import { chartTarget } from "./helm-cache-target.js";
 import { featureFreeCharts } from "./feature-free-charts.js";
 import { trailingArgs } from "./helm-trailing-args.js";
 import { externalGatewayIssuerDeliveryArgs } from "./external-gateway-issuer-args.js";
@@ -243,28 +236,6 @@ export function helmUpgradeArgs(
     ...(component.helm?.takeOwnership ? ["--take-ownership"] : []),
     ...chartSelectionArgs(repository, component),
   ];
-}
-
-function chartTarget(
-  repository: Repository,
-  component: Component,
-  options?: { chartCache?: string },
-): string {
-  const committed = chartArchiveTarget(
-    repository,
-    component,
-    componentVersion(repository, component),
-  );
-  if (committed) {
-    return committed;
-  }
-  if (options?.chartCache && component.kind === "helm" && !component.archive) {
-    const lockPath = join(repository.root, chartCacheLockFile);
-    const lock = JSON.parse(readFileSync(lockPath, "utf8"));
-    const entry = chartCacheEntry(lock, component.name);
-    return verifiedCachedChart(options.chartCache, entry, readFileSync);
-  }
-  return helmTarget(component);
 }
 
 export function helmTemplateArgs(
