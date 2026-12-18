@@ -1,6 +1,5 @@
 import { featureEnabled, type Environment } from "../config/index.js";
 
-const stateChangeQueueFlag = "app-delivery-queue";
 const topKey = "flags";
 
 export interface FlagStateChange {
@@ -48,6 +47,8 @@ function describe(error: unknown): string {
 function refuse(reason: string): FlagStateDecision {
   return { action: "refused", reason };
 }
+
+const stateChangeQueueFlag = "app-delivery-queue";
 
 export async function checkFlagStateChange(
   environment: Pick<Environment, "features">,
