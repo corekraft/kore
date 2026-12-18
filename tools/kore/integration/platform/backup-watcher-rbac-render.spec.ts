@@ -16,7 +16,6 @@ interface Rule {
 }
 
 interface Document {
-  apiVersion: string;
   kind: string;
   metadata: { name: string; namespace?: string };
   rules?: Rule[];
@@ -39,9 +38,6 @@ function renderChart(repository: Repository, extra: string[] = []): string {
 }
 
 function documentsOf(text: string): Document[] {
-  if (text.trim() === "") {
-    return [];
-  }
   const json = execFileSync("yq", ["-o=json", "-I=0", "."], {
     input: text,
     encoding: "utf8",
