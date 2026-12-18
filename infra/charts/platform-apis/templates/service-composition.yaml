@@ -39,7 +39,7 @@ spec:
                 platform.kore.dev/shared-gateway: "true"{{ end }}{{- if and .Values.features (index .Values.features "golden-path-template-admission") }}
                 policy.sigstore.dev/include: "true"{{ end }}{{`
             {{- end }}`}}{{- end }}
-{{- if and .Values.features (index .Values.features "database-backups") }}
+{{- if and .Values.features (index .Values.features "database-backups") (not (and .Values.features (index .Values.features "suborg-tenancy"))) }}
     - step: compose-backup-copy-grants
       functionRef: { name: function-go-templating }
       input:
@@ -49,10 +49,14 @@ spec:
         inline:
           template: |
             {{`{{- $service := .observed.composite.resource.metadata.name }}
+            {{- $databases := .observed.composite.resource.spec.databases | default (list) }}
             {{- range $env := .observed.composite.resource.spec.environments }}
             {{- $namespace := printf "%s--%s" $service $env }}
-            {{- range $db := (.observed.composite.resource.spec.databases | default (list)) }}
+            {{- range $db := $databases }}
             {{- if $db.backup }}
+            {{- if not $db.name }}
+            {{- fail "a database with backup set to true has an empty name. Give every backed-up database in spec.databases a name" }}
+            {{- end }}
             ---
             apiVersion: rbac.authorization.k8s.io/v1
             kind: Role
