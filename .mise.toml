@@ -134,7 +134,7 @@ description = "Run the integration spec of the backstage-after-config flag alone
 run = "npm --prefix tools/kore run test:integration -- integration/config/backstage-after-config.spec.ts"
 
 [tasks.test-integration-platform-backup-namespace]
-description = "Render platform-config and platform-config-delivery with real helm and check that database-backups on renders the Namespace kore-backup at sync wave -1 before the other resources, and that with database-backups off both renders stay byte-identical to main in nonprod, prod and vps. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+description = "Render platform-config and platform-config-delivery with real helm and check that database-backups on renders the Namespace kore-backup at sync wave -1 before the other resources, and that with database-backups off the platform-config render stays byte-identical to main in nonprod, prod and vps, while the platform-config-delivery render equals the render with database-backups absent and holds no Namespace kore-backup, so a new flag that is false in every overlay does not turn it red. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-namespace-render.spec.ts"
 
 [tasks.test-integration-platform-up-version-fence]
