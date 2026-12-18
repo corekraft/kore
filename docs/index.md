@@ -721,6 +721,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0340-follow-up-0339-prove-observability-record-filter-on-kore-non.md`](ideas/0340-follow-up-0339-prove-observability-record-filter-on-kore-non.md) — Follow up on idea 0339 after a inconclusive outcome
 - [`docs/ideas/0341-prove-app-delivery-queue-on-kore-nonprod.md`](ideas/0341-prove-app-delivery-queue-on-kore-nonprod.md) — The nonprod step of app-delivery-queue: with the flag on in nonprod, kore delivery-pass orders a mixed arrival (revert, flag-off, bump, flag-on); with the flag off the queue part says skipped
 - [`docs/ideas/0342-prove-app-delivery-revert-on-kore-nonprod.md`](ideas/0342-prove-app-delivery-revert-on-kore-nonprod.md) — The nonprod step of app-delivery-revert: with the flag on in nonprod, the revertWatch part of kore delivery-pass gives a decision for an unhealthy bump; with the flag off it says skipped
+- [`docs/ideas/0343-prove-app-delivery-bump-checklist-on-kore-nonprod.md`](ideas/0343-prove-app-delivery-bump-checklist-on-kore-nonprod.md) — The nonprod step of app-delivery-bump-checklist: with the flag on in nonprod, the bumpChecklist part of kore delivery-pass runs the nine checklist items from the input facts; with the flag off it says skipped with the reason flag off
 
 ## Operations and Guides
 
