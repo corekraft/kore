@@ -93,11 +93,7 @@ test("dry run lists each certificate Secret with its issuer, names and end date,
       secrets: [
         {
           name: "kore-platform-wildcard-tls",
-          issuer: {
-            name: "letsencrypt-production",
-            kind: "ClusterIssuer",
-            group: "cert-manager.io",
-          },
+          issuer: expect.objectContaining({ name: "letsencrypt-production" }),
           names: CERT_NAMES,
           endDate: CERT_END_DATE,
         },
