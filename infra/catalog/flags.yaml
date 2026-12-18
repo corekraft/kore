@@ -562,6 +562,11 @@
         "reason": "The scheduled backup job is a vps job; local backs up with kore data export (ADR 0155)."
       },
       {
+        "name": "ledger-offsite-copy",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "certificate-capture",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],

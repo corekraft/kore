@@ -160,6 +160,7 @@
       "pvc-ownership-admission": false,
       "openbao": false,
       "database-backups": false,
+      "ledger-offsite-copy": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,
       "postgresql-image-mirror": true,
