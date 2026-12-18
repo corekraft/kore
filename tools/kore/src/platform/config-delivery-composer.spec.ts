@@ -55,7 +55,6 @@ test("composes nothing and runs no git while config-delivery-composer is off in 
   expect(composed).toBeUndefined();
   expect(runner.run).not.toHaveBeenCalled();
 });
-
 test("composes nothing when the environment does not list config-delivery-composer at all", async () => {
   const runner = runnerShowing(overlayWith({}));
   const composed = await composeConfigDeliveryFeatures(
@@ -65,7 +64,6 @@ test("composes nothing when the environment does not list config-delivery-compos
   expect(composed).toBeUndefined();
   expect(runner.run).not.toHaveBeenCalled();
 });
-
 test("reads the overlay at the named commit through git, not from the working tree", async () => {
   const runner = runnerShowing(overlayWith({}));
   await composeConfigDeliveryFeatures(
@@ -77,7 +75,6 @@ test("reads the overlay at the named commit through git, not from the working tr
     ["-C", root, "show", `${commit}:${overlay}`],
   ]);
 });
-
 test("composes the overlay features into kore-config-delivery/features.json, sorted by name", async () => {
   const runner = runnerShowing(
     overlayWith({ "external-dns": false, "config-delivery-composer": true }),
