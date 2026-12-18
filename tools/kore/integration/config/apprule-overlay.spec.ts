@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { findRoot, loadRepository } from "./index.js";
+import { findRoot, loadRepository } from "../../src/config/index.js";
 
 const appRuleFile = /apprule/i;
 
