@@ -124,8 +124,8 @@ for (const seal of seals) {
         `current_key_id = "${seal.keyId}"\\n\\s*current_key = "file:\\/\\/\\/openbao\\/seal\\/static-seal\\.key"`,
       ),
     );
-    assert.match(statefulSet, /^ {10}path: \/run\/kore\/openbao$/m);
-    assert.match(statefulSet, /^ {14}type: Directory$/m);
+    assert.match(statefulSet, /^\s+path: \/run\/kore\/openbao$/m);
+    assert.match(statefulSet, /^\s+type: Directory$/m);
     assert.match(statefulSet, /mountPath: \/openbao\/seal/);
     assert.doesNotMatch(statefulSet, /initContainers:/);
   });

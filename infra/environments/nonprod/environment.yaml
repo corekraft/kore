@@ -225,7 +225,11 @@
         ["infra/environments/nonprod/values/mirror/metrics-server.yaml"],
       "external-dns":
         ["infra/environments/nonprod/values/mirror/external-dns.yaml"],
-      "openbao": ["infra/environments/nonprod/values/mirror/openbao.yaml"],
+      "openbao":
+        [
+          "infra/environments/nonprod/values/mirror/openbao.yaml",
+          "infra/environments/nonprod/values/openbao.yaml"
+        ],
       "sealed-secrets":
         ["infra/environments/nonprod/values/mirror/sealed-secrets.yaml"]
     }

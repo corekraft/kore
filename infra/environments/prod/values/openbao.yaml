@@ -1,0 +1,27 @@
+{
+  "server":
+    {
+      "ha":
+        {
+          "raft":
+            {
+              "config": "ui = false\ndisable_mlock = true\n\nlistener \"tcp\" {\n  tls_disable = 1\n  address = \"[::]:8200\"\n  cluster_address = \"[::]:8201\"\n}\n\nstorage \"raft\" {\n  path = \"/openbao/data\"\n}\n\nservice_registration \"kubernetes\" {}\n\nseal \"static\" {\n  current_key_id = \"kore-prod-static-seal-1\"\n  current_key = \"file:///openbao/seal/static-seal.key\"\n}\n\ninitialize \"audit\" {\n  request \"enable-audit\" {\n    operation = \"update\"\n    path = \"sys/audit/file\"\n    data = {\n      type = \"file\"\n      options = {\n        file_path = \"/openbao/audit/audit.log\"\n      }\n    }\n  }\n}\n"
+            }
+        },
+      "volumes":
+        [
+          {
+            "name": "seal-memory",
+            "hostPath": { "path": "/run/kore/openbao", "type": "Directory" }
+          }
+        ],
+      "volumeMounts":
+        [
+          {
+            "name": "seal-memory",
+            "mountPath": "/openbao/seal",
+            "readOnly": true
+          }
+        ]
+    }
+}
