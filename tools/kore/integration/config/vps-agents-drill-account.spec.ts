@@ -28,7 +28,10 @@ test("the role creates the drill account as a system account with its own home, 
   const block = taskBlocks(tasks, /create the drill account/i)[0];
 
   assert.ok(block, "the role has the task that creates the drill account");
-  assert.match(block, /^ {2}when: agents_weekly_drill_enabled$/m);
+  assert.match(
+    block,
+    /^ {2}when: agents_weekly_drill_enabled and agents_local_environment\.features\['database-backups'\] \| default\(false\)$/m,
+  );
   assert.match(block, /^ {4}name: "\{\{ agents_drill_user \}\}"$/m);
   assert.match(block, /^ {4}system: true$/m);
   assert.match(block, /^ {4}home: "\{\{ agents_drill_home \}\}"$/m);
@@ -51,7 +54,10 @@ test("the role installs the PostgreSQL server package the throwaway drill server
   const block = taskBlocks(tasks, /PostgreSQL server/i)[0];
 
   assert.ok(block, "the role has the task that installs PostgreSQL");
-  assert.match(block, /^ {2}when: agents_weekly_drill_enabled$/m);
+  assert.match(
+    block,
+    /^ {2}when: agents_weekly_drill_enabled and agents_local_environment\.features\['database-backups'\] \| default\(false\)$/m,
+  );
   assert.match(block, /ansible\.builtin\.apt:/);
   assert.match(block, /name: "postgresql-\{\{ agents_postgres_version \}\}"/);
 });
@@ -167,7 +173,10 @@ test("every drill account task and the postgres install are gated on the flag", 
 
   assert.ok(blocks.length >= 3, "the new tasks exist");
   for (const block of blocks) {
-    assert.match(block, /^ {2}when: agents_weekly_drill_enabled$/m);
+    assert.match(
+      block,
+      /^ {2}when: agents_weekly_drill_enabled( and agents_local_environment\.features\['database-backups'\] \| default\(false\))?$/m,
+    );
   }
 });
 
@@ -179,7 +188,10 @@ test("the package never creates a default cluster, so the role drops no cluster 
   assert.ok(settings, "the role turns off the default cluster");
   assert.match(settings, /path: \/etc\/postgresql-common\/createcluster\.conf/);
   assert.match(settings, /line: create_main_cluster = false/);
-  assert.match(settings, /^ {2}when: agents_weekly_drill_enabled$/m);
+  assert.match(
+    settings,
+    /^ {2}when: agents_weekly_drill_enabled and agents_local_environment\.features\['database-backups'\] \| default\(false\)$/m,
+  );
   const settingsAt = tasks.indexOf(
     "- name: Keep the PostgreSQL package from creating a default cluster",
   );

@@ -460,7 +460,7 @@
 
 - name: Create the drill account on kore-agents
   tags: [kore-drill-identity]
-  when: agents_weekly_drill_enabled
+  when: agents_weekly_drill_enabled and agents_local_environment.features['database-backups'] | default(false)
   ansible.builtin.user:
     name: "{{ agents_drill_user }}"
     system: true
@@ -473,7 +473,7 @@
 
 - name: Keep the PostgreSQL package from creating a default cluster
   tags: [kore-drill-identity]
-  when: agents_weekly_drill_enabled
+  when: agents_weekly_drill_enabled and agents_local_environment.features['database-backups'] | default(false)
   block:
     - name: Make the directory for the PostgreSQL cluster settings
       ansible.builtin.file:
@@ -495,7 +495,7 @@
 
 - name: Install the PostgreSQL server for the weekly drill's throwaway database
   tags: [kore-drill-identity]
-  when: agents_weekly_drill_enabled
+  when: agents_weekly_drill_enabled and agents_local_environment.features['database-backups'] | default(false)
   ansible.builtin.apt:
     name: "postgresql-{{ agents_postgres_version }}"
     state: present
