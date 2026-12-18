@@ -29,15 +29,15 @@ export interface VerifiedManifestPort {
   read(digest: string): Promise<VerifiedFlagsManifest>;
 }
 
+type Parsed = { state?: object; failures: string[] };
+
 export interface FlagStatePorts {
   releaseFile: ReleaseFilePort;
   verifiedManifest: VerifiedManifestPort;
-  parseFlagState(
-    text: string,
-    manifest: VerifiedFlagsManifest,
-  ): { state?: object; failures: string[] };
+  parseFlagState(text: string, manifest: VerifiedFlagsManifest): Parsed;
 }
 
+type Verified = { component: string; manifest: VerifiedFlagsManifest };
 type Flags = Record<string, boolean>;
 type StateReading = { flags: Flags } | { failures: string[] };
 
@@ -96,7 +96,7 @@ async function admitTurnOn(
       `the release file of ${service} could not be read (${describe(error)}), so ${names} cannot be checked against its manifest. To fix: make the release file of ${service} readable, then change the flag state again.`,
     );
   }
-  const verified: { component: string; manifest: VerifiedFlagsManifest }[] = [];
+  const verified: Verified[] = [];
   for (const [component, { digest }] of Object.entries(
     release?.spec.components ?? {},
   )) {
@@ -136,24 +136,22 @@ async function admitTurnOn(
 }
 
 function manifestMismatch(
-  verified: { component: string; manifest: VerifiedFlagsManifest }[],
-  reference: { component: string; manifest: VerifiedFlagsManifest },
+  verified: Verified[],
+  reference: Verified,
   service: string,
   names: string,
 ): FlagStateDecision | undefined {
+  const expected = flagNames(reference.manifest);
   for (const entry of verified) {
+    const declared = flagNames(entry.manifest);
     if (entry.manifest.service !== service) {
       return refuse(
         `the flags manifest of component ${entry.component} names the service ${entry.manifest.service}, not ${service}, so ${names} cannot be checked. To fix: attest a flags manifest of ${service} for the ${entry.component} digest, then change the flag state again.`,
       );
     }
-  }
-  const expected = flagNames(reference.manifest);
-  for (const entry of verified) {
-    const declared = flagNames(entry.manifest);
     if (JSON.stringify(declared) !== JSON.stringify(expected)) {
       return refuse(
-        `component ${entry.component} declares ${listOf(declared)}, but component ${reference.component} declares ${listOf(expected)}, so ${names} cannot be checked against one list. To fix: make the flags manifest of every component of ${service} declare the same flags, then change the flag state again.`,
+        `component ${entry.component} declares ${declared.join(", ") || "no flag"}, but component ${reference.component} declares ${expected.join(", ") || "no flag"}, so ${names} cannot be checked against one list. To fix: make the flags manifest of every component of ${service} declare the same flags, then change the flag state again.`,
       );
     }
   }
@@ -162,10 +160,6 @@ function manifestMismatch(
 
 function flagNames(manifest: VerifiedFlagsManifest): string[] {
   return manifest.flags.map((flag) => flag.name).sort();
-}
-
-function listOf(names: string[]): string {
-  return names.length > 0 ? names.join(", ") : "no flag";
 }
 
 function readState(text: string, service: string): StateReading {

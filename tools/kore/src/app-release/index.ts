@@ -7,10 +7,6 @@ export type {
   FlagStateChange,
   FlagStateDecision,
   FlagStatePorts,
-  ReleaseFile,
-  ReleaseFilePort,
-  VerifiedFlagsManifest,
-  VerifiedManifestPort,
 } from "./flag-state-change.js";
 export { checkFlagsDefaultOff } from "./bump-checklist-flags-default-off.js";
 export { checkRegistryHoldsDigest } from "./bump-checklist-registry-holds-digest.js";

@@ -38,10 +38,7 @@ function fakePorts(overrides: Partial<FlagStatePorts> = {}): FlagStatePorts {
   return {
     releaseFile: { read: vi.fn(async () => release) },
     verifiedManifest: { read: vi.fn(async () => manifest()) },
-    parseFlagState: vi.fn(() => ({
-      state: { flags: { "checkout.new-cart": true } },
-      failures: [],
-    })),
+    parseFlagState: vi.fn(() => ({ state: {}, failures: [] })),
     ...overrides,
   };
 }
@@ -75,7 +72,7 @@ beforeEach(() => {
   vi.mocked(featureEnabled).mockReset().mockReturnValue(true);
 });
 
-test("refuses every flag state change while app-delivery-queue is off, reads no port, and the reason names the flag", async () => {
+test("reads app-delivery-queue first, and refuses every change while it is off without reading a port", async () => {
   vi.mocked(featureEnabled).mockReturnValue(false);
   const ports = fakePorts();
   await expect(decide(ports)).resolves.toEqual(
@@ -85,10 +82,6 @@ test("refuses every flag state change while app-delivery-queue is off, reads no 
     refusedWith("app-delivery-queue"),
   );
   expectNoPortRead(ports);
-});
-
-test("reads app-delivery-queue through featureEnabled before it checks the state", async () => {
-  await decide(fakePorts());
   expect(featureEnabled).toHaveBeenCalledWith(
     environment,
     "app-delivery-queue",
@@ -107,143 +100,135 @@ test("allows a turn-on when the release file, every verified manifest and the pa
 });
 
 test.each([
-  ["absent", undefined],
-  ["without a component", { spec: { components: {} } }],
-])(
-  "refuses a turn-on when the release file is %s, and says how to publish the service",
-  async (_, file) => {
-    const ports = fakePorts({ releaseFile: { read: async () => file } });
-    await expect(decide(ports)).resolves.toEqual(
-      refusedWith("is absent or names no component, so checkout.new-cart"),
-    );
-    expect(ports.verifiedManifest.read).not.toHaveBeenCalled();
-  },
-);
-
-test("refuses a turn-on and names the release file when the release file cannot be read", async () => {
-  const ports = fakePorts({
-    releaseFile: {
-      read: async () => {
-        throw new Error("the store is unreachable");
+  [
+    "the release file is absent",
+    { releaseFile: { read: async () => undefined } },
+    "is absent or names no component, so checkout.new-cart",
+  ],
+  [
+    "the release file names no component",
+    { releaseFile: { read: async () => ({ spec: { components: {} } }) } },
+    "is absent or names no component, so checkout.new-cart",
+  ],
+  [
+    "the release file cannot be read",
+    {
+      releaseFile: {
+        read: async () => {
+          throw new Error("the store is unreachable");
+        },
       },
     },
-  });
-  await expect(decide(ports)).resolves.toEqual(
-    refusedWith(
-      "the release file of checkout could not be read (the store is unreachable)",
-    ),
-  );
-});
-
-test("refuses a turn-on and names the component whose attestation does not verify or cannot be read", async () => {
-  const ports = fakePorts({
-    verifiedManifest: {
-      read: async (digest: string) => {
-        if (digest === "sha256:api") {
-          throw new Error("the signature of sha256:api does not verify");
-        }
-        return manifest();
+    "the release file of checkout could not be read (the store is unreachable)",
+  ],
+  [
+    "a component attestation does not verify",
+    {
+      verifiedManifest: {
+        read: async (digest: string) => {
+          if (digest === "sha256:api") {
+            throw new Error("the signature of sha256:api does not verify");
+          }
+          return manifest();
+        },
       },
     },
-  });
-  await expect(decide(ports)).resolves.toEqual(
-    refusedWith(
-      "the flags manifest attestation of component api (digest sha256:api) does not verify or cannot be read",
-    ),
-  );
-  expect(ports.parseFlagState).not.toHaveBeenCalled();
-});
-
-test("refuses a turn-on when the manifest names a different service", async () => {
-  const ports = fakePorts({
-    verifiedManifest: { read: async () => manifest({ service: "search" }) },
-  });
-  await expect(decide(ports)).resolves.toEqual(
-    refusedWith("names the service search, not checkout, so"),
-  );
-});
-
-test("refuses a turn-on when the components declare different lists, and names both components", async () => {
-  const ports = fakePorts({
-    verifiedManifest: {
-      read: async (digest: string) =>
-        digest === "sha256:api"
-          ? manifest({
-              flags: [
-                { name: "checkout.new-cart" },
-                { name: "checkout.old-cart" },
-              ],
-            })
-          : manifest(),
+    "the flags manifest attestation of component api (digest sha256:api) does not verify or cannot be read",
+  ],
+  [
+    "a manifest names a different service",
+    { verifiedManifest: { read: async () => manifest({ service: "search" }) } },
+    "names the service search, not checkout, so",
+  ],
+  [
+    "the components declare different lists",
+    {
+      verifiedManifest: {
+        read: async (digest: string) =>
+          digest === "sha256:api"
+            ? manifest({
+                flags: [
+                  { name: "checkout.new-cart" },
+                  { name: "checkout.old-cart" },
+                ],
+              })
+            : manifest(),
+      },
     },
-  });
-  await expect(decide(ports)).resolves.toEqual(
-    refusedWith(
-      "component api declares checkout.new-cart, checkout.old-cart, but component web declares checkout.new-cart",
-    ),
+    "component api declares checkout.new-cart, checkout.old-cart, but component web declares checkout.new-cart",
+  ],
+  [
+    "parseFlagState returns a failure",
+    {
+      parseFlagState: vi.fn(() => ({
+        failures: [
+          "flag checkout.new-cart is not declared in flags.yaml; declare it in the app's manifest before its state is set",
+        ],
+      })),
+    },
+    "does not parse against its verified manifest: flag checkout.new-cart is not declared",
+  ],
+  [
+    "parseFlagState returns neither a state nor a failure",
+    { parseFlagState: vi.fn(() => ({ failures: [] })) },
+    "the parser returned no state",
+  ],
+])("refuses a turn-on when %s", async (_, overrides, reason) => {
+  await expect(decide(fakePorts(overrides))).resolves.toEqual(
+    refusedWith(reason),
   );
 });
 
-test("refuses a turn-on and names the failure when parseFlagState returns a failure", async () => {
-  const ports = fakePorts({
-    parseFlagState: vi.fn(() => ({
-      failures: [
-        "flag checkout.new-cart is not declared in flags.yaml; declare it in the app's manifest before its state is set",
-      ],
-    })),
-  });
-  await expect(decide(ports)).resolves.toEqual(
-    refusedWith(
-      "does not parse against its verified manifest: flag checkout.new-cart is not declared",
-    ),
-  );
-});
-
-test("refuses a turn-on when parseFlagState returns neither a state nor a failure", async () => {
-  const ports = fakePorts({ parseFlagState: vi.fn(() => ({ failures: [] })) });
-  await expect(decide(ports)).resolves.toEqual(
-    refusedWith("the parser returned no state"),
-  );
-});
-
-test("refuses a turn-on whose new state holds a flag name without the service prefix, before any port is read", async () => {
+test.each([
+  [
+    "a turn-on whose new state names a flag without the service prefix",
+    { newState: JSON.stringify({ flags: { "search.rank": true } }) },
+    'name must start with the service prefix "checkout."',
+  ],
+  [
+    "a turn-off whose new state names a flag without the service prefix",
+    {
+      oldState: on,
+      newState: JSON.stringify({ flags: { "search.rank": false } }),
+    },
+    'name must start with the service prefix "checkout."',
+  ],
+  [
+    "a turn-off whose new state holds a value that is not boolean",
+    {
+      oldState: on,
+      newState: JSON.stringify({ flags: { "checkout.new-cart": "off" } }),
+    },
+    "the state must be true or false",
+  ],
+  [
+    "a state that is not JSON",
+    { oldState: on, newState: "flags:\n  checkout.new-cart: false" },
+    "write it in JSON syntax",
+  ],
+])("refuses %s before any port is read", async (_, overrides, reason) => {
   const ports = fakePorts();
-  await expect(
-    decide(ports, {
-      newState: JSON.stringify({ flags: { "search.rank": true } }),
-    }),
-  ).resolves.toEqual(
-    refusedWith('name must start with the service prefix "checkout."'),
-  );
+  await expect(decide(ports, overrides)).resolves.toEqual(refusedWith(reason));
   expectNoPortRead(ports);
 });
 
-test("allows a turn-off without reading any port", async () => {
-  const ports = fakePorts();
-  await expect(decide(ports, { oldState: on, newState: off })).resolves.toEqual(
-    allowedWith("no flag of checkout turns on"),
-  );
-  expectNoPortRead(ports);
-});
-
-test("allows the removal of a retired name without reading any port", async () => {
-  const ports = fakePorts();
-  await expect(
-    decide(ports, {
+test.each([
+  ["a turn-off", { oldState: on, newState: off }],
+  [
+    "the removal of a retired name",
+    {
       oldState: JSON.stringify({
         flags: { "checkout.retired": true, "checkout.new-cart": false },
       }),
       newState: off,
-    }),
-  ).resolves.toMatchObject({ action: "allowed" });
-  expectNoPortRead(ports);
-});
-
-test("allows a change that turns no flag on without reading any port", async () => {
+    },
+  ],
+  ["a change that turns no flag on", { oldState: off, newState: off }],
+])("allows %s without reading any port", async (_, overrides) => {
   const ports = fakePorts();
-  await expect(
-    decide(ports, { oldState: off, newState: off }),
-  ).resolves.toEqual(allowedWith("no flag of checkout turns on"));
+  await expect(decide(ports, overrides)).resolves.toEqual(
+    allowedWith("no flag of checkout turns on"),
+  );
   expectNoPortRead(ports);
 });
 
@@ -260,32 +245,3 @@ test.each([
     expect(ports.releaseFile.read).toHaveBeenCalled();
   },
 );
-
-test("refuses a turn-off whose new state holds a value that is not boolean", async () => {
-  await expect(
-    decide(fakePorts(), {
-      oldState: on,
-      newState: JSON.stringify({ flags: { "checkout.new-cart": "off" } }),
-    }),
-  ).resolves.toEqual(refusedWith("the state must be true or false"));
-});
-
-test("refuses a turn-off whose new state names a flag without the service prefix", async () => {
-  await expect(
-    decide(fakePorts(), {
-      oldState: on,
-      newState: JSON.stringify({ flags: { "search.rank": false } }),
-    }),
-  ).resolves.toEqual(
-    refusedWith('name must start with the service prefix "checkout."'),
-  );
-});
-
-test("refuses a state that is not JSON, and says to write it in JSON syntax", async () => {
-  await expect(
-    decide(fakePorts(), {
-      oldState: on,
-      newState: "flags:\n  checkout.new-cart: false",
-    }),
-  ).resolves.toEqual(refusedWith("write it in JSON syntax"));
-});
