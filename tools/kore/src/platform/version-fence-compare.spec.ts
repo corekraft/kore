@@ -108,12 +108,17 @@ test("fetches origin main before it compares", async () => {
   expect(run.mock.calls[0]?.[1]).toEqual(["fetch", "origin", "main"]);
 });
 
-test("refuses when the fetch of origin main fails, and names the fetch fix", async () => {
-  const { runner } = gitRunner({ fetchFails: true });
+test("refuses when the fetch of origin main fails, names the fetch fix, and runs no later git command", async () => {
+  const { runner, run } = gitRunner({ fetchFails: true });
   const error = await requireRecordedAncestor(nonprod, runner, RECORDED).catch(
     (e) => e,
   );
-  expect(error.message).toContain("git fetch origin main failed");
+  expect(error.message).toBe(
+    `git fetch origin main failed: git fetch origin main failed (128): fatal: unable to access origin. The version fence cannot compare this checkout with the recorded commit ${RECORDED}. Fetch main with git fetch origin main, then rerun platform up.`,
+  );
+  expect(run.mock.calls.map(([, args]) => args)).toEqual([
+    ["fetch", "origin", "main"],
+  ]);
 });
 
 test("refuses a recorded commit that is unknown after the fetch, and names the fix", async () => {
