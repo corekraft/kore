@@ -569,6 +569,7 @@
         "notApplicable": ["local", "managed-example"],
         "reason": "The scheduled backup job is a vps job; local backs up with kore data export (ADR 0155)."
       },
+      { "name": "drill-setup", "kind": "feature", "applies": ["local", "vps"] },
       {
         "name": "backup-request-hook",
         "kind": "feature",

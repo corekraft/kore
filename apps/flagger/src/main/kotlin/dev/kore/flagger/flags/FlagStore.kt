@@ -102,6 +102,7 @@ class FlagStore(private val jdbi: Jdbi) {
     }
 
     fun replaceAudience(app: String, flag: String, subjectRef: ByteArray, endsAt: OffsetDateTime, testUser: Boolean, addedBy: String, at: OffsetDateTime) {
+        AudienceRules.requireRow("user", null, subjectRef)
         jdbi.withHandle<Unit, Exception> { handle ->
             handle.createUpdate("DELETE FROM audiences WHERE app = :app AND flag = :flag AND kind = 'user'")
                 .bind("app", app).bind("flag", flag).execute()
@@ -116,6 +117,7 @@ class FlagStore(private val jdbi: Jdbi) {
     }
 
     fun replaceGroup(app: String, flag: String, group: String, members: List<GroupMember>, addedBy: String, at: OffsetDateTime) {
+        members.forEach { AudienceRules.requireRow("group", group, it.subjectRef) }
         jdbi.withHandle<Unit, Exception> { handle ->
             handle.createUpdate("DELETE FROM audiences WHERE app = :app AND flag = :flag AND kind = 'group'")
                 .bind("app", app).bind("flag", flag).execute()
@@ -130,6 +132,16 @@ class FlagStore(private val jdbi: Jdbi) {
             }
         }
     }
+
+    fun endAudienceRows(app: String, flag: String, changeId: Long, endsAt: OffsetDateTime): Int =
+        jdbi.withHandle<Int, Exception> { handle ->
+            handle.createUpdate(
+                "UPDATE audiences SET ends_at = LEAST(ends_at, :endsAt) " +
+                    "WHERE app = :app AND flag = :flag AND added_at = (SELECT at FROM changes WHERE id = :changeId)",
+            )
+                .bind("app", app).bind("flag", flag).bind("changeId", changeId).bind("endsAt", endsAt)
+                .execute()
+        }
 
     fun liveAudienceCount(app: String, flag: String, now: OffsetDateTime): Int =
         jdbi.withHandle<Int, Exception> { handle ->

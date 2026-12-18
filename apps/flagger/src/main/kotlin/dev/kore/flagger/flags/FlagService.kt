@@ -566,6 +566,14 @@ class FlagService(
                     detail = mapOf("change_id" to changeId, "kind" to latest.kind),
                 )
             }
+            if (latest.kind == "return") {
+                throw ApiException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "UNDO_RAISES_EXPOSURE",
+                    "The latest change of the flag $app/$flag is a return. An undo of a return raises exposure, and the service refuses it. Send an advance with POST /api/v1/apps/$app/flags/$flag/advance, or a retry with POST /api/v1/apps/$app/flags/$flag/retry, which carry the proof.",
+                    detail = mapOf("change_id" to changeId, "kind" to latest.kind),
+                )
+            }
+            if (latest.kind == "audience") return@write undoAudience(app, flag, state, changeId, caller, reason, key, requestHash, now)
             if (latest.kind != "advance") {
                 throw ApiException(
                     HttpStatus.UNPROCESSABLE_ENTITY, "UNDO_KIND_REFUSED",
@@ -592,6 +600,35 @@ class FlagService(
                 ),
             )
         }
+    }
+
+    private fun undoAudience(
+        app: String,
+        flag: String,
+        state: FlagState,
+        changeId: Long,
+        caller: Caller,
+        reason: String,
+        key: String,
+        requestHash: String,
+        now: OffsetDateTime,
+    ): Written {
+        if (store.endAudienceRows(app, flag, changeId, now) == 0) {
+            throw ApiException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "UNDO_KIND_REFUSED",
+                "The latest change of the flag $app/$flag is a percentage. A percentage adds no audience row, and the service does not store the old percentage, so it cannot undo it. To lower the share, send the old share with PUT /api/v1/apps/$app/flags/$flag/audience and the field \"percentage\".",
+                detail = mapOf("change_id" to changeId, "kind" to "audience"),
+            )
+        }
+        store.bumpRevision(app, flag)
+        val response = json.writeValueAsString(readView(existing(app, flag)))
+        return Written(
+            Outcome(HttpStatus.OK, response),
+            ChangeRow(
+                app, flag, "undo", now, caller, reason, null, null,
+                state.stage, state.stage, state.revision + 1, key, requestHash, 200, response,
+            ),
+        )
     }
 
     private fun requirePercentageWithinCeiling(app: String, flag: String, state: FlagState, toStage: Int, ceiling: HoldCeiling, since: OffsetDateTime) {

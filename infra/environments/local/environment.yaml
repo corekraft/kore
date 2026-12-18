@@ -115,6 +115,7 @@
       "openbao": false,
       "database-backups": false,
       "backup-request-hook": false,
+      "drill-setup": false,
       "certificate-capture": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,
