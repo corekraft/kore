@@ -1,16 +1,17 @@
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
-import {
-  flagAppClient,
-  type FlagAppConnection,
-  type FlagAppOutcome,
-  type Refusal,
-} from "./flag-app-client.js";
+import { flagAppClient } from "./flag-app-client.js";
 import { audienceCallOf, subjectRefOf } from "./flag-app-audience.js";
 import { declareCallOf } from "./flag-app-declare.js";
+import {
+  connectionOf,
+  FAILED,
+  optionOf,
+  printOutcome,
+  printRefusal,
+  sendCall,
+  settingProblem,
+} from "./flag-app-support.js";
 
-const FAILED = 1;
-const URL_VARIABLE = "KORE_FLAG_SERVICE_URL";
-const TOKEN_VARIABLE = "KORE_FLAG_SERVICE_TOKEN";
 const STATUS_USAGE = "Run `harness flag app status --app <app> --flag <flag>`.";
 
 const flagAppHelp: CommandHelp = {
@@ -95,6 +96,15 @@ export const flagApp: Command = {
   run: (context) => runFlagApp(context),
 };
 
+const SUBCOMMANDS: Record<
+  string,
+  (context: CommandContext) => Promise<number>
+> = {
+  status: runStatus,
+  declare: runDeclare,
+  audience: runAudience,
+};
+
 async function runFlagApp(context: CommandContext): Promise<number> {
   const { deps, operand } = context;
   if (operand === undefined) {
@@ -103,18 +113,20 @@ async function runFlagApp(context: CommandContext): Promise<number> {
     );
     return FAILED;
   }
-  if (operand === "declare") {
-    return runDeclare(context);
-  }
-  if (operand === "audience") {
-    return runAudience(context);
-  }
-  if (operand !== "status") {
+  const run = Object.hasOwn(SUBCOMMANDS, operand)
+    ? SUBCOMMANDS[operand]
+    : undefined;
+  if (run === undefined) {
     deps.stderr(
       `No flag app command named "${operand}". Run \`harness flag app --help\` to see the commands.\n`,
     );
     return FAILED;
   }
+  return run(context);
+}
+
+async function runStatus(context: CommandContext): Promise<number> {
+  const { deps } = context;
   const app = optionOf(context, "app");
   if (app === undefined) {
     deps.stderr(`Missing --app. ${STATUS_USAGE}\n`);
@@ -143,15 +155,7 @@ async function runDeclare(context: CommandContext): Promise<number> {
     deps.stderr(`${call.problem}\n`);
     return FAILED;
   }
-  const problem = settingProblem(deps.env);
-  if (problem !== undefined) {
-    deps.stderr(`${problem}\n`);
-    return FAILED;
-  }
-  return printOutcome(
-    context,
-    await flagAppClient(connectionOf(deps.env)).write(call.route, call.body),
-  );
+  return sendCall(context, call);
 }
 
 async function runAudience(context: CommandContext): Promise<number> {
@@ -183,74 +187,4 @@ async function runAudience(context: CommandContext): Promise<number> {
   }
   deps.stdout(`${JSON.stringify({ subject_ref: ref })}\n`);
   return 0;
-}
-
-function connectionOf(env: Readonly<Record<string, string | undefined>>) {
-  const connection: FlagAppConnection = {
-    baseUrl: trimmed(env[URL_VARIABLE] ?? ""),
-    token: trimmed(env[TOKEN_VARIABLE] ?? ""),
-    fetch: globalThis.fetch,
-    newKey: () => crypto.randomUUID(),
-  };
-  return connection;
-}
-
-function printOutcome(
-  context: CommandContext,
-  outcome: FlagAppOutcome,
-): number {
-  if (outcome.ok) {
-    context.deps.stdout(`${JSON.stringify(outcome.body)}\n`);
-    return 0;
-  }
-  return printRefusal(context, outcome.refusal);
-}
-
-function printRefusal(context: CommandContext, refusal: Refusal): number {
-  const { deps, json } = context;
-  const next = nextStepOf(refusal);
-  if (json) {
-    deps.stderr(
-      `${JSON.stringify({ code: refusal.code, message: refusal.message, next })}\n`,
-    );
-  } else {
-    deps.stderr(`${refusal.code}: ${refusal.message}\n${next}\n`);
-  }
-  return FAILED;
-}
-
-function nextStepOf(refusal: Refusal): string {
-  if (refusal.status === 401 || refusal.status === 403) {
-    return `Next: set ${TOKEN_VARIABLE} to a token that the flag service accepts, then run the command again.`;
-  }
-  if (refusal.code === "UNREACHABLE") {
-    return `Next: check ${URL_VARIABLE} and the network, then run the command again.`;
-  }
-  if (refusal.retry) {
-    return "Next: wait, then run the same command again.";
-  }
-  return "Next: change the call to match the message, then run the command again.";
-}
-
-function settingProblem(
-  env: Readonly<Record<string, string | undefined>>,
-): string | undefined {
-  if (trimmed(env[URL_VARIABLE] ?? "") === "") {
-    return `${URL_VARIABLE} is not set. Set it to the flag service's address, such as https://flags.example.test, then run the command again.`;
-  }
-  if (trimmed(env[TOKEN_VARIABLE] ?? "") === "") {
-    return `${TOKEN_VARIABLE} is not set. Set it to a bearer token that the flag service accepts, then run the command again.`;
-  }
-  return undefined;
-}
-
-function optionOf(context: CommandContext, key: string): string | undefined {
-  const value = context.options[key];
-  return typeof value === "string" && value.trim() !== ""
-    ? value.trim()
-    : undefined;
-}
-
-function trimmed(value: string): string {
-  return value.trim().replace(/\/+$/, "");
 }

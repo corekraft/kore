@@ -58,6 +58,20 @@ describe("flag app client sends each write with an Idempotency-Key and its body 
     expect(sentHeader(init, "authorization")).toBe(`Bearer ${TOKEN}`);
     expect(init?.body).toBe('{"reason":"declare the cart flag"}');
   });
+
+  it("sends a DELETE write with the method DELETE, the key and the body", async () => {
+    const fetch = vi.fn<Fetch>(async () => answer(200, "{}"));
+    await flagAppClient(connectionWith(fetch)).write(
+      { method: "DELETE", path: "/apps/checkout/flags/new-cart" },
+      { reason: "withdraw the cart flag" },
+    );
+    const [url, init] = fetch.mock.calls[0] ?? [];
+    expect(url).toBe(`${BASE}/api/v1/apps/checkout/flags/new-cart`);
+    expect(init?.method).toBe("DELETE");
+    expect(sentHeader(init, "idempotency-key")).toBe(KEY);
+    expect(sentHeader(init, "authorization")).toBe(`Bearer ${TOKEN}`);
+    expect(init?.body).toBe('{"reason":"withdraw the cart flag"}');
+  });
 });
 
 describe("flag app client turns a refusal into its code, message, retry and detail", () => {
