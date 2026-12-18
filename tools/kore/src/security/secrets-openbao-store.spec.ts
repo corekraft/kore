@@ -96,8 +96,12 @@ function fakeOpenBao(failWith?: { status: number; body: string }) {
   return { transport, requests };
 }
 
-function storeWith(transport: Transport, token = () => acmeToken) {
-  return openBaoSecretStore({ address, token, transport });
+function storeWith(
+  transport: Transport,
+  token = () => acmeToken,
+  flagOn = () => true,
+) {
+  return openBaoSecretStore({ address, token, transport, flagOn });
 }
 
 async function failureOf(promise: Promise<unknown>): Promise<string> {
@@ -185,6 +189,18 @@ test("refuses a list of a suborg path that is more than one segment, and OpenBao
     storeWith(fake.transport).list("acme/billing"),
   );
   expect(message).toContain("must be one name");
+  expect(fake.transport).not.toHaveBeenCalled();
+});
+
+test("refuses a write and a list while the secrets-api flag is off, before the token or OpenBao is used", async () => {
+  const fake = fakeOpenBao();
+  const token = vi.fn(() => acmeToken);
+  const store = storeWith(fake.transport, token, () => false);
+  const written = await failureOf(store.write("acme/billing/api-key", value));
+  expect(written).toContain("secrets-api");
+  const listed = await failureOf(store.list("acme"));
+  expect(listed).toContain("secrets-api");
+  expect(token).not.toHaveBeenCalled();
   expect(fake.transport).not.toHaveBeenCalled();
 });
 

@@ -5,6 +5,7 @@ export type Transport = (input: string, init: RequestInit) => Promise<Response>;
 export interface OpenBaoStoreOptions {
   address: string;
   token: () => string | Promise<string>;
+  flagOn: () => boolean;
   transport?: Transport;
   mount?: string;
 }
@@ -48,6 +49,7 @@ export function openBaoSecretStore(options: OpenBaoStoreOptions): SecretStore {
 
   return {
     async write(path, value) {
+      checkFlag(options.flagOn);
       checkPath(path);
       const response = await send("POST", "data", path, { data: { value } });
       if (!response.ok) {
@@ -57,6 +59,7 @@ export function openBaoSecretStore(options: OpenBaoStoreOptions): SecretStore {
       return { version: data.version };
     },
     async list(suborg) {
+      checkFlag(options.flagOn);
       checkSuborg(suborg);
       return walk(send, mount, suborg, "");
     },
@@ -121,6 +124,14 @@ async function versionsOf(
   return Object.keys(data.versions)
     .map(Number)
     .sort((a, b) => a - b);
+}
+
+function checkFlag(flagOn: () => boolean): void {
+  if (!flagOn()) {
+    throw new Error(
+      "The secrets-api flag is off, so the OpenBao store refuses every call. Ask the owner to activate secrets-api after its live proof is recorded, then retry.",
+    );
+  }
 }
 
 function isSegment(part: string): boolean {
