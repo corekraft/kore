@@ -70,6 +70,8 @@ export type { RevertInput, RevertPlan, RevertResult } from "./revert-record.js";
 export { runRevertPass } from "./revert-pass.js";
 export type { RevertPassPorts, RevertPassResult } from "./revert-pass.js";
 export { decideDeliveryPass } from "./delivery-pass-decision.js";
+export { readDeliveryPassFacts } from "./delivery-pass-facts.js";
+export type { DeliveryPassFacts } from "./delivery-pass-facts.js";
 export type {
   DeliveryPassDecision,
   DeliveryPassInput,
