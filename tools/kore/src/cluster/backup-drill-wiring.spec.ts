@@ -108,12 +108,17 @@ test.each([
       env: { ...ENV, PGHOST: pghost },
     });
 
-    const error = await weeklyDrillDepsOf({ ...base, readFile }).catch(
-      (caught: Error) => caught,
+    const error = await weeklyDrillDepsOf({ ...base, readFile }).then(
+      () => undefined,
+      (caught: unknown) => caught,
     );
 
     expect(error).toBeInstanceOf(Error);
-    expect((error as Error).message).toContain("PGHOST");
+    expect(error).toEqual(
+      expect.objectContaining({
+        message: expect.stringContaining("PGHOST"),
+      }),
+    );
     expect(readFile).not.toHaveBeenCalled();
     expect(run).not.toHaveBeenCalled();
     expect(clusterDrillTarget).not.toHaveBeenCalled();
