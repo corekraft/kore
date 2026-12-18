@@ -1,0 +1,28 @@
+{{- if index (.Values.features | default dict) "database-backups" }}
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: backuprequests.backup.kore.dev
+  annotations:
+    argocd.argoproj.io/sync-option: PruneLast=true
+spec:
+  group: backup.kore.dev
+  names:
+    kind: BackupRequest
+    plural: backuprequests
+  scope: Namespaced
+  versions:
+  - name: v1alpha1
+    served: true
+    storage: true
+    subresources:
+      status: {}
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          spec:
+            type: object
+          status:
+            type: object
+{{- end }}

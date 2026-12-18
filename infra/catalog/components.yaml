@@ -1338,7 +1338,7 @@
         "kind": "local-chart",
         "chart": "infra/charts/platform-config",
         "version": "local",
-        "ownsCRDs": [],
+        "ownsCRDs": ["backuprequests.backup.kore.dev"],
         "dependencies":
           [
             "kore-postgresql-api",
