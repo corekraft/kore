@@ -1,10 +1,5 @@
-import { beforeEach, expect, test, vi } from "vitest";
-import { featureEnabled } from "../config/index.js";
-import { checkRevertTarget, revertTargetOn } from "./revert-target.js";
-
-vi.mock("../config/index.js", () => ({
-  featureEnabled: vi.fn(),
-}));
+import { expect, test, vi } from "vitest";
+import { checkRevertTarget } from "./revert-target.js";
 
 const service = "leads";
 const digest = `sha256:${"a".repeat(64)}`;
@@ -21,10 +16,6 @@ function portsOf(lists: {
     rejected: { rejectedDigests: vi.fn(async () => lists.rejected) },
   };
 }
-
-beforeEach(() => {
-  vi.mocked(featureEnabled).mockReset();
-});
 
 test("a revert target that ran on vps, is verified and is not rejected passes", async () => {
   const ports = portsOf({
@@ -106,19 +97,4 @@ test("a revert target is refused, and the item named, when a port fails to answe
       `could not read the digests verified for ${service} to check ${digest}: verification store unreachable`,
     ),
   });
-});
-
-test("revertTargetOn asks the environment about app-delivery-revert and nothing else", () => {
-  const flags = { features: { "app-delivery-revert": true } };
-  vi.mocked(featureEnabled).mockReturnValue(true);
-  revertTargetOn(flags);
-  expect(featureEnabled).toHaveBeenCalledOnce();
-  expect(featureEnabled).toHaveBeenCalledWith(flags, "app-delivery-revert");
-});
-
-test("revertTargetOn is false while the environment reports app-delivery-revert off", () => {
-  vi.mocked(featureEnabled).mockReturnValue(false);
-  expect(revertTargetOn({ features: { "app-delivery-revert": false } })).toBe(
-    false,
-  );
 });

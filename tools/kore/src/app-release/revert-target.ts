@@ -1,11 +1,4 @@
-import { featureEnabled, type Environment } from "../config/index.js";
 import type { RejectedListPort } from "./bump-checklist-digest-not-rejected.js";
-
-export const revertTargetFlag = "app-delivery-revert";
-
-export function revertTargetOn(flags: Pick<Environment, "features">): boolean {
-  return featureEnabled(flags, revertTargetFlag);
-}
 
 export interface RevertCandidate {
   service: string;
