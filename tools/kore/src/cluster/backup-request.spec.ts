@@ -7,36 +7,25 @@ const requestsPath =
 const cronJobPath =
   "/apis/batch/v1/namespaces/kore-backup/cronjobs/kore-backup-daily";
 const jobsPath = "/apis/batch/v1/namespaces/kore-backup/jobs";
-const freshnessPath =
-  "/api/v1/namespaces/kore-backup-freshness/configmaps/kore-backup-freshness";
 const requestPath = "/api/v1/namespaces/auth--nonprod/configmaps/auth-backup";
+const jobName = "kore-backup-daily-request-auth-backup-20261218100000";
 
-const jobTemplateSpec = {
+const jobSpec = {
   backoffLimit: 0,
   template: {
     spec: {
       containers: [
         {
           name: "backup",
-          args: [
-            "--environment",
-            "nonprod",
-            "--databases",
-            JSON.stringify([
-              {
-                namespace: "auth--nonprod",
-                cluster: "auth-db",
-                postgresDatabase: "auth",
-                host: "auth-db-rw",
-                user: "backup",
-              },
-            ]),
-          ],
+          args: ["--environment", "nonprod", "--databases", "[]"],
         },
       ],
     },
   },
 };
+
+type Route = (method: string, path: string, body?: unknown) => ApiResponse;
+type Call = { method: string; path: string; body?: unknown };
 
 function json(status: number, body: unknown): ApiResponse {
   return { status, body: JSON.stringify(body) };
@@ -54,37 +43,8 @@ function request(status?: string) {
   };
 }
 
-function record(time: string) {
-  return JSON.stringify({
-    database: "auth-db",
-    manifestDigest: "sha256:1",
-    sizeBytes: 10,
-    time,
-  });
-}
-
-interface Clock {
-  now: () => Date;
-  sleep: (ms: number) => Promise<void>;
-}
-
-function clockAt(start: string): Clock & { advance: (ms: number) => void } {
-  let current = new Date(start).getTime();
-  return {
-    now: () => new Date(current),
-    sleep: async (ms) => {
-      current += ms;
-    },
-    advance: (ms) => {
-      current += ms;
-    },
-  };
-}
-
-type Route = (method: string, path: string, body?: unknown) => ApiResponse;
-
 function fakeApi(routes: Record<string, Route>) {
-  const calls: { method: string; path: string; body?: unknown }[] = [];
+  const calls: Call[] = [];
   const api: ApiRequest = async (method, path, body) => {
     calls.push({ method, path, body });
     const route = routes[`${method} ${path}`];
@@ -96,55 +56,33 @@ function fakeApi(routes: Record<string, Route>) {
   return { api, calls };
 }
 
-function sequence(...responses: ApiResponse[]): Route {
-  let index = 0;
-  return () => responses[Math.min(index++, responses.length - 1)]!;
-}
-
-function statusWritten(
-  calls: { method: string; path: string; body?: unknown }[],
-) {
+function recordedStatus(calls: Call[]): { status: string; message: string } {
   const put = calls.find(
     (call) => call.method === "PUT" && call.path === requestPath,
   );
   if (put === undefined) {
-    return undefined;
+    throw new Error("no status was written to the request");
   }
-  return (put.body as { data: { status: string; message?: string } }).data;
+  return (put.body as { data: { status: string; message: string } }).data;
 }
 
-const emptyJobs = json(200, { items: [] });
-const noRequests = json(200, { items: [] });
+const now = () => new Date("2026-12-18T10:00:00Z");
+const noActiveJobs = () => json(200, { items: [] });
+const cronJob = () => json(200, { spec: { jobTemplate: { spec: jobSpec } } });
 
-test("runs the daily job from its CronJob template and records success once each backed-up cluster has a new manifest", async () => {
-  const clock = clockAt("2026-12-18T10:00:00Z");
+test("starts the daily job from the CronJob's own template and records it as started", async () => {
   const { api, calls } = fakeApi({
     [`GET ${requestsPath}`]: () => json(200, { items: [request()] }),
-    [`GET ${cronJobPath}`]: () =>
-      json(200, { spec: { jobTemplate: { spec: jobTemplateSpec } } }),
-    [`GET ${jobsPath}`]: () => emptyJobs,
+    [`GET ${jobsPath}`]: noActiveJobs,
+    [`GET ${cronJobPath}`]: cronJob,
     [`POST ${jobsPath}`]: () => json(201, {}),
-    [`GET ${jobsPath}/kore-backup-daily-request-auth-backup-20261218100000`]:
-      sequence(
-        json(200, { status: { active: 1 } }),
-        json(200, { status: { succeeded: 1 } }),
-      ),
-    [`GET ${freshnessPath}`]: sequence(
-      json(200, { data: { "auth-db": record("2026-12-18T09:00:00Z") } }),
-      json(200, { data: { "auth-db": record("2026-12-18T10:00:30Z") } }),
-    ),
     [`PUT ${requestPath}`]: () => json(200, {}),
   });
 
-  const outcome = await serveBackupRequests({
-    request: api,
-    ...clock,
-    waitMs: 60_000,
-    pollMs: 1_000,
-  });
+  const outcome = await serveBackupRequests({ request: api, now });
 
   expect(outcome.served).toEqual([
-    { request: "auth--nonprod/auth-backup", status: "succeeded" },
+    { request: "auth--nonprod/auth-backup", status: "started" },
   ]);
   const started = calls.find(
     (call) => call.method === "POST" && call.path === jobsPath,
@@ -152,19 +90,14 @@ test("runs the daily job from its CronJob template and records success once each
   expect(started?.body).toMatchObject({
     apiVersion: "batch/v1",
     kind: "Job",
-    metadata: { namespace: "kore-backup" },
-    spec: jobTemplateSpec,
+    metadata: { name: jobName, namespace: "kore-backup" },
+    spec: jobSpec,
   });
-  const startedBody = started?.body as { metadata: { name: string } };
-  expect(startedBody.metadata.name).toMatch(/^kore-backup-daily-request-/);
-  expect(statusWritten(calls)).toEqual({
-    status: "succeeded",
-    message: expect.any(String),
-  });
+  expect(recordedStatus(calls).status).toBe("started");
+  expect(recordedStatus(calls).message).toContain(jobName);
 });
 
-test("refuses to start while a daily dump is active, and records the refusal in the request", async () => {
-  const clock = clockAt("2026-12-18T10:00:00Z");
+test("refuses to start while a daily dump is active, starts nothing, and records the refusal", async () => {
   const { api, calls } = fakeApi({
     [`GET ${requestsPath}`]: () => json(200, { items: [request()] }),
     [`GET ${jobsPath}`]: () =>
@@ -179,132 +112,66 @@ test("refuses to start while a daily dump is active, and records the refusal in 
     [`PUT ${requestPath}`]: () => json(200, {}),
   });
 
-  await serveBackupRequests({ request: api, ...clock, waitMs: 1, pollMs: 1 });
+  await serveBackupRequests({ request: api, now });
 
   expect(calls.some((call) => call.method === "POST")).toBe(false);
-  expect(statusWritten(calls)).toMatchObject({
+  expect(recordedStatus(calls)).toMatchObject({
     status: "failed",
     message: expect.stringContaining("is active"),
   });
 });
 
-test("records a failure when the started Job fails", async () => {
-  const clock = clockAt("2026-12-18T10:00:00Z");
+test("records a failure that names the CronJob when it is missing", async () => {
   const { api, calls } = fakeApi({
     [`GET ${requestsPath}`]: () => json(200, { items: [request()] }),
-    [`GET ${cronJobPath}`]: () =>
-      json(200, { spec: { jobTemplate: { spec: jobTemplateSpec } } }),
-    [`GET ${jobsPath}`]: () => emptyJobs,
-    [`POST ${jobsPath}`]: () => json(201, {}),
-    [`GET ${jobsPath}/kore-backup-daily-request-auth-backup-20261218100000`]:
-      () =>
-        json(200, {
-          status: {
-            failed: 1,
-            conditions: [{ type: "Failed", reason: "BackoffLimitExceeded" }],
-          },
-        }),
-    [`GET ${freshnessPath}`]: () => json(200, { data: {} }),
+    [`GET ${jobsPath}`]: noActiveJobs,
+    [`GET ${cronJobPath}`]: () => json(404, { message: "not found" }),
     [`PUT ${requestPath}`]: () => json(200, {}),
   });
 
-  await serveBackupRequests({
-    request: api,
-    ...clock,
-    waitMs: 60_000,
-    pollMs: 1_000,
-  });
+  await serveBackupRequests({ request: api, now });
 
-  expect(statusWritten(calls)).toMatchObject({
+  expect(calls.some((call) => call.method === "POST")).toBe(false);
+  expect(recordedStatus(calls)).toMatchObject({
     status: "failed",
-    message: expect.stringContaining("BackoffLimitExceeded"),
+    message: expect.stringContaining("kore-backup-daily"),
   });
 });
 
-test("records a failure when the Job completes without a new manifest for a backed-up cluster", async () => {
-  const clock = clockAt("2026-12-18T10:00:00Z");
+test("records a failure when the Job cannot be created", async () => {
   const { api, calls } = fakeApi({
     [`GET ${requestsPath}`]: () => json(200, { items: [request()] }),
-    [`GET ${cronJobPath}`]: () =>
-      json(200, { spec: { jobTemplate: { spec: jobTemplateSpec } } }),
-    [`GET ${jobsPath}`]: () => emptyJobs,
-    [`POST ${jobsPath}`]: () => json(201, {}),
-    [`GET ${jobsPath}/kore-backup-daily-request-auth-backup-20261218100000`]:
-      () => json(200, { status: { succeeded: 1 } }),
-    [`GET ${freshnessPath}`]: () =>
-      json(200, { data: { "auth-db": record("2026-12-18T09:00:00Z") } }),
+    [`GET ${jobsPath}`]: noActiveJobs,
+    [`GET ${cronJobPath}`]: cronJob,
+    [`POST ${jobsPath}`]: () => json(403, { message: "forbidden" }),
     [`PUT ${requestPath}`]: () => json(200, {}),
   });
 
-  await serveBackupRequests({
-    request: api,
-    ...clock,
-    waitMs: 60_000,
-    pollMs: 1_000,
-  });
+  await serveBackupRequests({ request: api, now });
 
-  expect(statusWritten(calls)).toMatchObject({
+  expect(recordedStatus(calls)).toMatchObject({
     status: "failed",
-    message: expect.stringContaining("auth-db"),
+    message: expect.stringContaining("HTTP 403"),
   });
 });
 
-test("records a failure at the wait deadline when no new manifest arrives", async () => {
-  const clock = clockAt("2026-12-18T10:00:00Z");
+test("leaves a request that already has a status alone, so it is never started twice", async () => {
   const { api, calls } = fakeApi({
-    [`GET ${requestsPath}`]: () => json(200, { items: [request()] }),
-    [`GET ${cronJobPath}`]: () =>
-      json(200, { spec: { jobTemplate: { spec: jobTemplateSpec } } }),
-    [`GET ${jobsPath}`]: () => emptyJobs,
-    [`POST ${jobsPath}`]: () => json(201, {}),
-    [`GET ${jobsPath}/kore-backup-daily-request-auth-backup-20261218100000`]:
-      () => json(200, { status: { active: 1 } }),
-    [`GET ${freshnessPath}`]: () => json(200, { data: {} }),
-    [`PUT ${requestPath}`]: () => json(200, {}),
+    [`GET ${requestsPath}`]: () => json(200, { items: [request("started")] }),
   });
 
-  await serveBackupRequests({
-    request: api,
-    ...clock,
-    waitMs: 5_000,
-    pollMs: 1_000,
-  });
-
-  expect(statusWritten(calls)).toMatchObject({
-    status: "failed",
-    message: expect.stringContaining("within the 5-second wait"),
-  });
-});
-
-test("leaves a request that already has a status alone, so a served request is never run twice", async () => {
-  const clock = clockAt("2026-12-18T10:00:00Z");
-  const { api, calls } = fakeApi({
-    [`GET ${requestsPath}`]: () => json(200, { items: [request("succeeded")] }),
-  });
-
-  const outcome = await serveBackupRequests({
-    request: api,
-    ...clock,
-    waitMs: 1,
-    pollMs: 1,
-  });
+  const outcome = await serveBackupRequests({ request: api, now });
 
   expect(outcome.served).toEqual([]);
   expect(calls.map((call) => call.method)).toEqual(["GET"]);
 });
 
 test("serves nothing and writes nothing when no request is pending", async () => {
-  const clock = clockAt("2026-12-18T10:00:00Z");
   const { api, calls } = fakeApi({
-    [`GET ${requestsPath}`]: () => noRequests,
+    [`GET ${requestsPath}`]: () => json(200, { items: [] }),
   });
 
-  const outcome = await serveBackupRequests({
-    request: api,
-    ...clock,
-    waitMs: 1,
-    pollMs: 1,
-  });
+  const outcome = await serveBackupRequests({ request: api, now });
 
   expect(outcome.served).toEqual([]);
   expect(calls).toHaveLength(1);
