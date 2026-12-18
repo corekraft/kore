@@ -236,6 +236,19 @@ class StageRecordStore(private val jdbc: JdbcClient, private val flags: FlagStor
             .list()
             .firstOrNull()
 
+    fun hasRecord(app: String, flag: String, stage: Int, digest: String, verdict: String): Boolean =
+        jdbc.sql(
+            "SELECT EXISTS (SELECT 1 FROM stage_records WHERE app = :app AND flag = :flag " +
+                "AND stage = :stage AND digest = :digest AND verdict = :verdict)",
+        )
+            .param("app", app)
+            .param("flag", flag)
+            .param("stage", stage)
+            .param("digest", digest)
+            .param("verdict", verdict)
+            .query(Boolean::class.java)
+            .single()
+
     fun insert(record: StageRecord, recordedAt: OffsetDateTime): Long {
         val flag =
             flags.find(record.app, record.flag)
