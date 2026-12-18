@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import tools.jackson.databind.json.JsonMapper
 import java.time.OffsetDateTime
 import java.util.UUID
 
@@ -157,5 +158,62 @@ class StageRecordLatestTest : ApiTest() {
         recordChange(id)
 
         assertEquals(id, latest()?.id)
+    }
+}
+
+class StageRecordLatestRulesTest {
+    private val mapper = JsonMapper.builder().build()
+
+    @Test
+    fun `the last stage move is the largest id of a change that moves the stage`() {
+        val changes =
+            listOf(
+                StageChange(id = 1, fromStage = null, toStage = 0),
+                StageChange(id = 2, fromStage = 0, toStage = 1),
+                StageChange(id = 3, fromStage = 1, toStage = 1),
+            )
+
+        assertEquals(2L, StageRecordStore.lastStageMove(changes))
+    }
+
+    @Test
+    fun `a change whose from and to stages are equal is not a stage move`() {
+        assertEquals(0L, StageRecordStore.lastStageMove(listOf(StageChange(id = 5, fromStage = 1, toStage = 1))))
+    }
+
+    @Test
+    fun `a change with a from stage and no to stage is not a stage move`() {
+        assertEquals(0L, StageRecordStore.lastStageMove(listOf(StageChange(id = 5, fromStage = 0, toStage = null))))
+    }
+
+    @Test
+    fun `a change with no from stage and a to stage is a stage move`() {
+        assertEquals(5L, StageRecordStore.lastStageMove(listOf(StageChange(id = 5, fromStage = null, toStage = 0))))
+    }
+
+    @Test
+    fun `the change id of a record is the largest id of a change that names the record`() {
+        val changes =
+            listOf(
+                StageRecordChange(id = 4, response = mapper.readTree("""{"id":7}""")),
+                StageRecordChange(id = 9, response = mapper.readTree("""{"id":7}""")),
+                StageRecordChange(id = 6, response = mapper.readTree("""{"id":8}""")),
+            )
+
+        assertEquals(mapOf("7" to 9L, "8" to 6L), StageRecordStore.changeIdOf(changes))
+    }
+
+    @Test
+    fun `a record id matches a change whose id is a string of the same digits`() {
+        val changes = listOf(StageRecordChange(id = 4, response = mapper.readTree("""{"id":"7"}""")))
+
+        assertEquals(mapOf("7" to 4L), StageRecordStore.changeIdOf(changes))
+    }
+
+    @Test
+    fun `a change with no id field names no record`() {
+        val changes = listOf(StageRecordChange(id = 4, response = mapper.readTree("""{"other":7}""")))
+
+        assertEquals(emptyMap<String, Long>(), StageRecordStore.changeIdOf(changes))
     }
 }
