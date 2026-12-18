@@ -194,7 +194,8 @@
             "properties": {
               "source": {"type": "string"},
               "reference": {"type": "string"},
-              "digest": {"type": "string"}
+              "digest": {"type": "string"},
+              "record_id": {"type": "integer"}
             }
           },
           "from_stage": {"type": ["integer", "null"]},
