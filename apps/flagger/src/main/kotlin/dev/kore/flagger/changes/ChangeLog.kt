@@ -9,6 +9,7 @@ import tools.jackson.databind.json.JsonMapper
 import java.security.MessageDigest
 import java.sql.ResultSet
 import java.time.OffsetDateTime
+import java.time.temporal.ChronoUnit
 
 data class ChangeRow(
     val app: String,
@@ -122,6 +123,8 @@ class ChangeLog(private val jdbi: Jdbi, private val json: JsonMapper) {
                 handle.createQuery("SELECT row_hash FROM changes ORDER BY id DESC LIMIT 1")
                     .map { rs, _ -> rs.getBytes(1) }
                     .findOne().orElse(null)
+            val at = row.at.truncatedTo(ChronoUnit.MILLIS)
+            val hashed = row.copy(at = at)
             handle.createQuery(
                 """
                 INSERT INTO changes (app, flag, kind, at, actor, role, reason, proof, audience_count, from_stage, to_stage,
@@ -134,7 +137,7 @@ class ChangeLog(private val jdbi: Jdbi, private val json: JsonMapper) {
                 .bind("app", row.app)
                 .bind("flag", row.flag)
                 .bind("kind", row.kind)
-                .bind("at", row.at)
+                .bind("at", at)
                 .bind("actor", row.caller.actor)
                 .bind("role", row.caller.role.label)
                 .bind("reason", row.reason)
@@ -148,7 +151,7 @@ class ChangeLog(private val jdbi: Jdbi, private val json: JsonMapper) {
                 .bind("responseStatus", row.responseStatus)
                 .bind("response", row.responseJson)
                 .bindByType("prev", previous, ByteArray::class.java)
-                .bind("hash", rowHash(previous, row))
+                .bind("hash", rowHash(previous, hashed))
                 .bindByType("lane", row.lane, String::class.java)
                 .mapTo(Long::class.javaObjectType)
                 .one()
