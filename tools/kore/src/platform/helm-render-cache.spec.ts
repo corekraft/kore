@@ -1,13 +1,15 @@
 import { expect, test, vi, afterEach } from "vitest";
 
-let mockReadFileSync: ReturnType<typeof vi.fn>;
-let mockVerifyArchiveBytes: ReturnType<typeof vi.fn>;
+const mockReadFileSync = vi.fn();
+const mockVerifyArchiveBytes = vi.fn();
 
 vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs")>();
   return {
     ...actual,
-    readFileSync: (path: string) => mockReadFileSync(path),
+    get readFileSync() {
+      return mockReadFileSync;
+    },
   };
 });
 
@@ -15,21 +17,14 @@ vi.mock("./chart-archive.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./chart-archive.js")>();
   return {
     ...actual,
-    verifyArchiveBytes: (
-      described: string,
-      bytes: Buffer,
-      recorded: string,
-      recordedIn: string,
-      fix: string,
-    ) => mockVerifyArchiveBytes(described, bytes, recorded, recordedIn, fix),
+    get verifyArchiveBytes() {
+      return mockVerifyArchiveBytes;
+    },
   };
 });
 
 import { helmTemplateArgs } from "./helm.js";
 import { fakeComponent, fakeRepository } from "./platform-support.js";
-
-mockReadFileSync = vi.fn();
-mockVerifyArchiveBytes = vi.fn();
 
 afterEach(() => {
   mockReadFileSync.mockClear();
