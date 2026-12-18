@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { featureEnabled } from "../config/index.js";
 import { planRevert, type RevertPlan } from "./revert-record.js";
-import { runRevertPass } from "./revert-pass.js";
+import { runRevertPass, type RevertState } from "./revert-pass.js";
 import { decideRevertWatch } from "./revert-watch-decision.js";
 
 vi.mock("../config/index.js", () => ({ featureEnabled: vi.fn() }));
@@ -60,9 +60,9 @@ function portsOf() {
     verified: { verifiedDigests: vi.fn() },
     rejected: { rejectedDigests: vi.fn() },
     reverted: {
-      revertedPullRequest: vi.fn(
-        async (): Promise<string | undefined> => undefined,
-      ),
+      revertState: vi.fn(async (): Promise<RevertState> => ({
+        reverted: false,
+      })),
     },
     runner: { run: vi.fn(async () => ({ code: 0, stderr: "" })) },
     pullRequest: { open: vi.fn(async () => pullRequestLink) },
@@ -118,7 +118,7 @@ test("returns the answer of the watch as it is and runs nothing after it for wai
       answer,
     );
     expect(planRevert).not.toHaveBeenCalled();
-    expect(ports.reverted.revertedPullRequest).not.toHaveBeenCalled();
+    expect(ports.reverted.revertState).not.toHaveBeenCalled();
     expect(ports.runner.run).not.toHaveBeenCalled();
     expect(ports.pullRequest.open).not.toHaveBeenCalled();
   }
@@ -137,26 +137,54 @@ test("refuses with the reason of the plan and reads no revert state when the pla
     action: "refused",
     reason,
   });
-  expect(ports.reverted.revertedPullRequest).not.toHaveBeenCalled();
+  expect(ports.reverted.revertState).not.toHaveBeenCalled();
   expect(ports.runner.run).not.toHaveBeenCalled();
   expect(ports.pullRequest.open).not.toHaveBeenCalled();
 });
 
 test("returns the revert pull request already open for the bump commit and runs no command again", async () => {
   const ports = portsOf();
-  ports.reverted.revertedPullRequest.mockResolvedValue(pullRequestLink);
+  ports.reverted.revertState.mockResolvedValue({
+    reverted: true,
+    pullRequest: pullRequestLink,
+  });
 
   expect(await runRevertPass(environment, observation, input, ports)).toEqual({
     action: "reverted",
     pullRequest: pullRequestLink,
     rejectedDigest: badDigest,
   });
-  expect(ports.reverted.revertedPullRequest).toHaveBeenCalledWith(
+  expect(ports.reverted.revertState).toHaveBeenCalledWith(
     repository,
     bumpCommit,
   );
   expect(ports.runner.run).not.toHaveBeenCalled();
   expect(ports.pullRequest.open).not.toHaveBeenCalled();
+});
+
+test("opens the pull request without running the revert again when the revert is committed but has no pull request", async () => {
+  const ports = portsOf();
+  ports.reverted.revertState.mockResolvedValue({ reverted: true });
+
+  expect(await runRevertPass(environment, observation, input, ports)).toEqual({
+    action: "reverted",
+    pullRequest: pullRequestLink,
+    rejectedDigest: badDigest,
+  });
+  expect(ports.runner.run).not.toHaveBeenCalled();
+  expect(ports.pullRequest.open).toHaveBeenCalledWith(plan);
+});
+
+test("returns a failed result that names the revert, and keeps the revert commit, when opening the pull request throws", async () => {
+  const ports = portsOf();
+  ports.pullRequest.open.mockRejectedValue(new Error("gh: HTTP 502"));
+
+  expect(await runRevertPass(environment, observation, input, ports)).toEqual({
+    action: "failed",
+    item: "revert",
+    reason: `the revert of leads is committed in ${repository}, but its pull request did not open: gh: HTTP 502. The revert commit of ${bumpCommit} stays in place. To fix: run the revert pass again, which opens the pull request without running the revert again.`,
+  });
+  expect(ports.runner.run).toHaveBeenCalledTimes(1);
 });
 
 test("runs the plan command in the plan repository, then opens the revert pull request with the plan", async () => {
