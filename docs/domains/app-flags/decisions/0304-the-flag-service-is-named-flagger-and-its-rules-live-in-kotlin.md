@@ -33,7 +33,11 @@ Owner-relay relayed the reason for the last point:
 
 A feature flag can hot swap an app to a correct version. The flag picks which version of a rule runs. A trigger, a function or a CHECK runs in the database for every writer and has no flag. So a flag can stage a rule in Kotlin. You can observe it and roll it back like any other change. A rule in SQL gives you none of this.
 
-> Platform authorisation (waypoint JWT check plus OPA) is opt-in per app and comes later under [issue 6579](https://github.com/corekraft/kore/issues/6579). Until flagger opts in and that is proven in nonprod, flagger keeps its own role checks and fails closed.
+```
+Platform authorisation (waypoint JWT check plus OPA) is opt-in per app and comes later under https://github.com/corekraft/kore/issues/6579. Until flagger opts in and that is proven in nonprod, flagger keeps its own role checks and fails closed.
+```
+
+- [Authorise end users at the mesh waypoint with a JWT check and OPA](https://github.com/corekraft/kore/issues/6579)
 
 ### How
 
