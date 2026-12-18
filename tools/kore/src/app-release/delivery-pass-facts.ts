@@ -94,6 +94,20 @@ function parseDocument(text: string): Document {
     );
   }
   requireKeys(top, documentKeys, "");
+  if (!Array.isArray(top.queueItems)) {
+    throw new Error(
+      'the facts file key "queueItems" is not a list. To fix: give "queueItems" a JSON list of queue items, or an empty list when the queue is empty',
+    );
+  }
+  if (top.revert !== undefined) {
+    const revert = objectOf(top.revert);
+    if (revert === undefined) {
+      throw new Error(
+        'the facts file key "revert" is not an object. To fix: give "revert" the keys app, bumpedAt and now, or leave "revert" out',
+      );
+    }
+    requireKeys(revert, ["app", "bumpedAt", "now"], ' under "revert"');
+  }
   const facts = objectOf(top.facts);
   if (facts === undefined) {
     throw new Error(
@@ -104,9 +118,9 @@ function parseDocument(text: string): Document {
   return top as unknown as Document;
 }
 
-function dateOf(value: string, field: string): Date {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
+function dateOf(value: unknown, field: string): Date {
+  const date = typeof value === "string" ? new Date(value) : undefined;
+  if (date === undefined || Number.isNaN(date.getTime())) {
     throw new Error(
       `"${field}" is not a date: ${JSON.stringify(value)}. To fix: write "${field}" as an ISO 8601 time such as "2026-12-18T10:00:00.000Z"`,
     );

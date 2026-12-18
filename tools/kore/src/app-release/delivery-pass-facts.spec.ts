@@ -91,6 +91,24 @@ describe("the facts file refuses a document it cannot decide from", () => {
       '"revert.bumpedAt" is not a date',
     );
   });
+
+  test("refuses a queue that is not a list, and names the key", () => {
+    expect(() =>
+      readDeliveryPassFacts(textOf(factsFile({ queueItems: "none" }))),
+    ).toThrow('the facts file key "queueItems" is not a list');
+  });
+
+  test("refuses a revert that leaves out its bump time, and names the key", () => {
+    const document = factsFile({
+      revert: {
+        app: { metadata: { name: "reference" }, spec: {} },
+        now: "2026-12-18T10:00:00.000Z",
+      },
+    });
+    expect(() => readDeliveryPassFacts(textOf(document))).toThrow(
+      'the facts file is missing "bumpedAt" under "revert"',
+    );
+  });
 });
 
 describe("the facts file feeds each port", () => {

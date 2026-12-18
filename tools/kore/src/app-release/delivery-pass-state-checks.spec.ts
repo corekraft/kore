@@ -27,6 +27,13 @@ describe("the flag state parser refuses text it cannot read, and says how to fix
       ports.parseFlagState("{", { service: "reference", flags: [] }),
     ).toThrow("the flag state is not JSON");
   });
+
+  test("refuses flag state with no flags object, and says how to write it", () => {
+    const ports = stateFlagPorts(facts);
+    expect(() =>
+      ports.parseFlagState("{}", { service: "reference", flags: [] }),
+    ).toThrow('the flag state has no "flags" object');
+  });
 });
 
 describe("the state checks read the rejected list and the registry", () => {

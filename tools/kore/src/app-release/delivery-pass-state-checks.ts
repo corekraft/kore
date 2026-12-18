@@ -49,6 +49,27 @@ export function stateChecks(facts: StateFacts) {
   };
 }
 
+function flagsOf(text: string): Record<string, boolean> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch (error) {
+    throw new Error(
+      `the flag state is not JSON (${error instanceof Error ? error.message : String(error)}). To fix: write the flag state as one JSON object with a "flags" key that maps each flag name to a boolean`,
+    );
+  }
+  const flags =
+    typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+      ? (parsed as { flags?: unknown }).flags
+      : undefined;
+  if (typeof flags !== "object" || flags === null || Array.isArray(flags)) {
+    throw new Error(
+      'the flag state has no "flags" object. To fix: write the flag state as {"flags": {"<name>": true|false}}',
+    );
+  }
+  return flags as Record<string, boolean>;
+}
+
 export function stateFlagPorts(facts: StateFacts): FlagStatePorts {
   return {
     releaseFile: { read: async () => facts.releaseFile ?? undefined },
@@ -64,14 +85,7 @@ export function stateFlagPorts(facts: StateFacts): FlagStatePorts {
       },
     },
     parseFlagState: (text, manifest) => {
-      let state: { flags: Record<string, boolean> };
-      try {
-        state = JSON.parse(text) as { flags: Record<string, boolean> };
-      } catch (error) {
-        throw new Error(
-          `the flag state is not JSON (${error instanceof Error ? error.message : String(error)}). To fix: write the flag state as one JSON object with a "flags" key that maps each flag name to a boolean`,
-        );
-      }
+      const state = { flags: flagsOf(text) };
       const declared = new Set(manifest.flags.map((flag) => flag.name));
       const failures = Object.keys(state.flags)
         .filter((name) => !declared.has(name))
