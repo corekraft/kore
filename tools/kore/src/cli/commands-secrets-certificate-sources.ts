@@ -9,11 +9,7 @@ import { environmentRecipients, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { backupWriteCredentials } from "../security/index.js";
 
-export const REAL_DATA_ENVIRONMENTS: readonly string[] = [
-  "nonprod",
-  "prod",
-  "vps",
-];
+export const REAL_DATA_ENVIRONMENTS = ["nonprod", "prod", "vps"];
 
 export interface CaptureSources {
   recipients: readonly string[];
