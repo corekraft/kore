@@ -22,15 +22,6 @@ class UndoAudienceAndReturnTest : ApiTest() {
     }
 
     @Test
-    fun `refuses an undo of a return with UNDO_RAISES_EXPOSURE while hold all stands`() {
-        val revision = returnedToStageZero()
-        mirrorChecksIn(standing = true)
-        val result = undo(revision, changeIdOf("return"))
-        assertEquals(422, result.status(), result.text())
-        assertEquals("UNDO_RAISES_EXPOSURE", result.code())
-    }
-
-    @Test
     fun `writes no change row and keeps the revision for an undo of a return`() {
         val revision = returnedToStageZero()
         val rowsBefore = changeRows()

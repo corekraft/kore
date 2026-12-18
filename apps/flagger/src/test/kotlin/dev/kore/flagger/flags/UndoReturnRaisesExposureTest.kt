@@ -169,8 +169,8 @@ class UndoReturnRaisesExposureTest : ApiTest() {
     fun `refuses an undo of a return under a standing flag hold, with HOLD_FLAG`() {
         atStageTwo()
         mirrorChecksIn(standing = true)
-        check(returnFlag(flag, revisionOf(), 0).status() == 200)
         check(placeHold(flag).status() == 201)
+        check(returnFlag(flag, revisionOf(), 0).status() == 200)
         val rowsBefore = changeRows()
         val result = undo(revisionOf(), changeIdOf("return"))
         assertEquals(409, result.status(), result.text())
