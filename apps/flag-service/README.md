@@ -121,7 +121,7 @@ A release that breaks the rule gives `ROLE_REFUSED`. An unknown or released hold
 `holds` has one row, scope `all`: the start time of the comment (`since`), its link (`source_url`),
 the check time and whether the hold stands. `hold_ceilings` has one row per flag and start time: the
 stage that the flag had then, read from `changes` (0 when it was off). A standing call that arrives
-while a hold already stands writes no ceiling row.
+while a hold already stands writes no ceiling row. Each row also holds the digest and the percentage of its flag, both null when the flag has a change newer than the start time.
 
 ## Image
 
