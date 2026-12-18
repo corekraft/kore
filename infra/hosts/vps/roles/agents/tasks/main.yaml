@@ -545,7 +545,7 @@
     creates: "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}/bin/node"
   when: agents_drill_setup_enabled
 
-- name: Set the root-owned node directory to mode 0755 on each run, not the copied mode
+- name: Set the root-owned node directory to mode 0755 on each run while "drill-setup" is on
   tags: [kore-drill-identity]
   ansible.builtin.file:
     path: "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}"

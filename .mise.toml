@@ -102,7 +102,7 @@ description = "Run the config spec of the drill-setup flag on kore-agents: the s
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-drill-setup-flag.spec.ts"
 
 [tasks.test-integration-vps-agents-drill-check-mode]
-description = "Run the config spec of the kore-drill-identity tag in check mode on kore-agents: the copy of the age tools and every other copy into the drill directory skip in check mode and keep the drill-setup gate on a real run, and drill-setup stays off in nonprod and prod. No cluster and no host"
+description = "Run the config spec of the kore-drill-identity tag in check mode on kore-agents: the copy of the age tools and every other copy into the drill directory skip in check mode and keep the drill-setup gate on a real run, and \"drill-setup\" stays off in nonprod and prod. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-drill-check-mode.spec.ts"
 
 [tasks.test-kotlin-bff-app-flags]
