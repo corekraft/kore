@@ -18,7 +18,11 @@ test("the flag is declared as database-backups and is off by default", async () 
 
   assert.match(
     defaults,
-    /^agents_weekly_drill_enabled: "\{\{ agents_loop_host and agents_local_environment\.features\['database-backups'\] \| default\(false\) \}\}"$/m,
+    /^agents_database_backups_enabled: "\{\{ agents_local_environment\.features\['database-backups'\] \| default\(false\) \}\}"$/m,
+  );
+  assert.match(
+    defaults,
+    /^agents_weekly_drill_enabled: "\{\{ agents_loop_host and agents_database_backups_enabled \}\}"$/m,
   );
   assert.match(overlay, /"database-backups": false,/);
 });
@@ -72,12 +76,84 @@ test("with the flag off, the role stops, disables and removes the weekly drill u
     off.some(
       (block) =>
         /state: absent/.test(block) &&
-        /kore-weekly-drill\.timer/.test(block) &&
-        /kore-weekly-drill\.service/.test(block) &&
-        /kore-weekly-drill\.sh|kore-weekly-drill"/.test(block),
+        /^ {4}- \/etc\/systemd\/system\/kore-weekly-drill\.timer$/m.test(
+          block,
+        ) &&
+        /^ {4}- \/etc\/systemd\/system\/kore-weekly-drill\.service$/m.test(
+          block,
+        ),
     ),
-    "the off branch removes the units and the wrapper",
+    "the off branch removes the timer and the service",
   );
+});
+
+test("the off-state cleanup removes the timer, the service and the wrapper, never the drill account, its identity or its tools", async () => {
+  const tasks = await readRoot(`${role}/tasks/main.yaml`);
+  const cleanup = tasks
+    .split(/^- name: /m)
+    .find((block) =>
+      block.startsWith(
+        "Remove the weekly drill timer, service and wrapper once their flag is off",
+      ),
+    );
+
+  assert.ok(cleanup, "the role has the off-state cleanup");
+  assert.deepEqual(
+    [...cleanup.matchAll(/^ {4}- (\S+)$/gm)].map((match) => match[1]),
+    [
+      "/etc/systemd/system/kore-weekly-drill.timer",
+      "/etc/systemd/system/kore-weekly-drill.service",
+      "/usr/local/libexec/kore-weekly-drill",
+    ],
+  );
+  assert.doesNotMatch(
+    cleanup,
+    /agents_drill_user|identity|kore-drill"|libexec\/kore-drill/,
+  );
+});
+
+test("the timer, the service and the wrapper stay behind the weekly flag, and the setup tasks stay behind the setup gate", async () => {
+  const defaults = await readRoot(`${role}/defaults/main.yaml`);
+  const tasks = await readRoot(`${role}/tasks/main.yaml`);
+  const setup = tasks
+    .split(/^- name: /m)
+    .filter((block) => /^ {2}tags: \[kore-drill-identity\]$/m.test(block));
+
+  assert.match(
+    defaults,
+    /^agents_drill_setup_enabled: "\{\{ agents_loop_host and agents_local_environment\.features\['drill-setup'\] \| default\(false\) \}\}"$/m,
+    "the setup gate reads the drill-setup flag on the loop host",
+  );
+  assert.ok(setup.length > 0, "the setup tasks exist");
+  for (const block of setup) {
+    assert.doesNotMatch(block, /agents_weekly_drill_enabled/);
+  }
+  for (const name of [
+    "Install the weekly drill wrapper",
+    "Install the weekly drill service unit",
+    "Install the weekly drill timer unit",
+    "Run the weekly drill timer on Sundays at 05:00 UTC",
+  ]) {
+    const block = tasks
+      .split(/^- name: /m)
+      .find((candidate) => candidate.startsWith(name));
+    assert.ok(block, `the role has the task "${name}"`);
+    assert.match(block, /^ {2}when: agents_weekly_drill_enabled\b/m);
+  }
+});
+
+test("no run part reads the setup gate, so the setup stays on while the timer, the service and the wrapper stay off", async () => {
+  const tasks = await readRoot(`${role}/tasks/main.yaml`);
+  const runParts = weeklyDrillBlocks(tasks);
+
+  assert.ok(runParts.length >= 6, "the role has the weekly drill run parts");
+  for (const block of runParts) {
+    assert.doesNotMatch(
+      block,
+      /agents_drill_setup_enabled/,
+      `the run part "${block.split("\n")[0]}" waits on the weekly flag alone`,
+    );
+  }
 });
 
 test("the timer fires on Sundays at 05:00 UTC, catches up after downtime, and starts the service", async () => {
