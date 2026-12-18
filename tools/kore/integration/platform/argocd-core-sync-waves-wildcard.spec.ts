@@ -61,7 +61,7 @@ test("with the argocdCoreSyncWaves parameter on, the platform wildcard Certifica
 });
 
 test("with argocd-core-sync-waves off, the platform wildcard Certificate carries no sync wave", async () => {
-  const repository = await loadRepository("nonprod");
+  const repository = withSyncWaves(await loadRepository("nonprod"), false);
   assert.doesNotMatch(
     platformWildcardCertificate(render(repository)),
     /sync-wave/,
