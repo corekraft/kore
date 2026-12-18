@@ -137,11 +137,12 @@ export async function serveBackupRequests(
       continue;
     }
     const name = `${item.metadata.namespace}/${item.metadata.name}`;
+    const active = await activeRuns(options.request);
     let phase: RequestPhase;
     let message: string;
     try {
       refuseNamedFields(item);
-      refuseRunning(item, await activeRuns(options.request));
+      refuseRunning(item, active);
       const job = await options.start(options.request, item);
       phase = "Started";
       message = `started the backup job ${job}`;

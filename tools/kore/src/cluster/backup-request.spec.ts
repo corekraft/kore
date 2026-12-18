@@ -146,6 +146,22 @@ test("reports a request whose result could not be recorded, so the operator sees
   ]);
 });
 
+test("lets a failed listing of the Jobs propagate with no status written, so the next pass retries the request", async () => {
+  const calls: Call[] = [];
+  const api: ApiRequest = async (method, path) => {
+    calls.push({ method, path });
+    if (path === requests) {
+      return json(200, { items: [request()] });
+    }
+    return json(503, { message: "unavailable" });
+  };
+
+  await expect(
+    serveBackupRequests({ request: api, start: vi.fn(async () => jobName) }),
+  ).rejects.toThrow("HTTP 503");
+  expect(calls.some((call) => call.method === "PUT")).toBe(false);
+});
+
 test("leaves a request that already has a status alone, so it is never served twice", async () => {
   const { outcome, calls, start } = serve([
     request({ status: { phase: "Started" } }),
