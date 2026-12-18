@@ -14,10 +14,9 @@ import {
   type Component,
   type Repository,
 } from "../config/index.js";
-import type { Runner } from "../runtime/index.js";
 import { chartArchiveTarget } from "./chart-archive.js";
+import { cachedChartTarget, usesChartCache } from "./helm-cache-target.js";
 import { featureFreeCharts } from "./feature-free-charts.js";
-import { applyProbePatches } from "./patches.js";
 import { trailingArgs } from "./helm-trailing-args.js";
 import { externalGatewayIssuerDeliveryArgs } from "./external-gateway-issuer-args.js";
 
@@ -131,12 +130,14 @@ function chartDeliveryArgs(
 function chartSelectionArgs(
   repository: Repository,
   component: Component,
+  options?: { chartCache?: string | undefined },
 ): string[] {
   const args: string[] = [];
   if (
     component.kind === "helm" &&
     component.repository &&
-    !component.repository.startsWith("oci://")
+    !component.repository.startsWith("oci://") &&
+    !usesChartCache(component, options?.chartCache)
   ) {
     args.push("--repo", component.repository);
   }
@@ -235,6 +236,7 @@ export function helmTemplateArgs(
   repository: Repository,
   component: Component,
   stdinValues = false,
+  options?: { chartCache?: string | undefined },
 ): string[] {
   return [
     "template",
@@ -243,12 +245,14 @@ export function helmTemplateArgs(
       repository,
       component,
       componentVersion(repository, component),
-    ) ?? helmTarget(component),
+    ) ??
+      cachedChartTarget(repository, component, options?.chartCache) ??
+      helmTarget(component),
     "--namespace",
     component.namespace,
     "--include-crds",
     ...(stdinValues ? ["--values", "-"] : []),
-    ...chartSelectionArgs(repository, component),
+    ...chartSelectionArgs(repository, component, options),
   ];
 }
 
@@ -276,39 +280,4 @@ export function manifestSource(
   return /^https?:\/\//.test(expanded)
     ? expanded
     : absolute(repository, expanded);
-}
-
-function withoutPostRenderer(args: string[]): string[] {
-  const at = args.indexOf("--post-renderer");
-  return at < 0 ? args : [...args.slice(0, at), ...args.slice(at + 4)];
-}
-
-export async function patchFailure(
-  repository: Repository,
-  runner: Runner,
-  component: Component,
-): Promise<string | undefined> {
-  if (!component.patches?.length) {
-    return undefined;
-  }
-  try {
-    const { stdout } = await runner.run(
-      "helm",
-      withAbsoluteChart(
-        repository,
-        component,
-        withoutPostRenderer(helmTemplateArgs(repository, component)),
-      ),
-      { capture: true, cwd: repository.root },
-    );
-    if (stdout.trim() === "") {
-      return undefined;
-    }
-    applyProbePatches(stdout, component.patches);
-    return undefined;
-  } catch (error) {
-    return error instanceof Error && error.message.startsWith("patch target ")
-      ? error.message
-      : undefined;
-  }
 }
