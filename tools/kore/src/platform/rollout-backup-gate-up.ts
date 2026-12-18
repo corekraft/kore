@@ -51,22 +51,20 @@ export async function platformUpGated(
   await platformPreflight(repository, runner, locks, {
     onHost: onHost === true,
   });
-  if (featureEnabled(repository.environment, "database-backups")) {
-    await guardRollout(
-      {
-        environment: repository.environment,
-        before: await previousReleaseFiles(repository, tags),
-        after: await readReleaseFiles(
-          releasePaths(repository, locks.chartLock),
-        ),
-        databases: await backedUpDatabases(repository, runner),
-        restorable,
-        takeOnDemandBackup,
-      },
-      run,
-    );
-  } else {
+  if (!featureEnabled(repository.environment, "database-backups")) {
     await run();
+    return;
   }
+  await guardRollout(
+    {
+      environment: repository.environment,
+      before: await previousReleaseFiles(repository, tags),
+      after: await readReleaseFiles(releasePaths(repository, locks.chartLock)),
+      databases: await backedUpDatabases(repository, runner),
+      restorable,
+      takeOnDemandBackup,
+    },
+    run,
+  );
   await recordRolledOutHead(repository, tags);
 }

@@ -65,7 +65,10 @@ beforeEach(() => {
   vi.mocked(featureEnabled).mockReturnValue(false);
   vi.mocked(backedUpDatabases).mockResolvedValue([]);
   vi.mocked(readReleaseFiles).mockResolvedValue(afterFiles);
-  vi.mocked(guardRollout).mockResolvedValue({ outcome: "unchanged" });
+  vi.mocked(guardRollout).mockImplementation(async (_input, run) => {
+    await run();
+    return { outcome: "unchanged" };
+  });
   vi.mocked(lastRolledOutTag).mockResolvedValue(undefined);
 });
 
@@ -100,9 +103,11 @@ test("with database-backups off, the rollout reads no tag and no file at a tag, 
   expect(tags.readAtTag).not.toHaveBeenCalled();
   expect(guardRollout).not.toHaveBeenCalled();
   expect(up).toHaveBeenCalledOnce();
+  expect(writePlatformState).not.toHaveBeenCalled();
 });
 
 test("a successful rollout records the tag its head is on after the rollout applied", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
   const tags = scriptedTags({ currentTag: async () => "v2.0.0" });
   const up = vi.fn(async () => {});
 
@@ -119,6 +124,7 @@ test("a successful rollout records the tag its head is on after the rollout appl
 });
 
 test("a failed rollout records no tag", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
   const tags = scriptedTags({ currentTag: async () => "v2.0.0" });
 
   await expect(
