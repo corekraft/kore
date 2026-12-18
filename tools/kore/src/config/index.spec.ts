@@ -138,6 +138,8 @@ const entryPoints = [
   "backedUpDatabases",
   "backstageHostname",
   "backupCopyNamespace",
+  "canaryClaim",
+  "canaryDrillRecipient",
   "chartDeliveryValues",
   "chartRepositoryUrls",
   "checkAppRecords",

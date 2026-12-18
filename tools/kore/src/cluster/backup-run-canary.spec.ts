@@ -1,6 +1,12 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { canaryClaim, canaryDrillRecipient } from "../config/index.js";
 import { parseBatchDatabases } from "./backup-run.js";
+
+vi.mock("./backup-freshness-api.js");
+vi.mock("./backup-freshness.js");
+vi.mock("./backup-layout.js");
+vi.mock("./backup-manifest.js");
+vi.mock("./backup-recipients.js");
 
 const listed = (entries: readonly unknown[]) => JSON.stringify(entries);
 
