@@ -101,9 +101,13 @@ async function startJob(
   }
   const active = listItems<JobSummary>(
     expectOk(await request("GET", jobsPath), "listing the backup jobs"),
-  ).filter((job) => (job.status?.active ?? 0) > 0);
+  ).filter((run) => (run.status?.active ?? 0) > 0);
+  const job = `${dailyBackupCronJob}-request-${namespace}-${resourceVersion ?? "0"}`;
+  if (active.some((run) => run.metadata.name === job)) {
+    return job;
+  }
   const own = active.find(
-    (job) => job.metadata.labels?.[runLabel] === namespace,
+    (run) => run.metadata.labels?.[runLabel] === namespace,
   );
   if (own !== undefined) {
     throw new Refusal(
@@ -116,7 +120,6 @@ async function startJob(
     );
   }
   const spec = claimedTemplate(await readJobTemplate(request), namespace);
-  const job = `${dailyBackupCronJob}-request-${namespace}-${resourceVersion ?? "0"}`;
   const response = await request("POST", jobsPath, {
     apiVersion: "batch/v1",
     kind: "Job",

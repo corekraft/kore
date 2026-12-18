@@ -189,6 +189,26 @@ test("treats a Job that already exists under the same name as started, so a retr
   expect(written(calls).phase).toBe("Started");
 });
 
+test("reports a retried request whose Job is already running as started, and starts nothing", async () => {
+  const { outcome, calls } = serve({
+    [`GET ${requests}`]: () => queue(request()),
+    [`GET ${jobs}`]: () =>
+      json(200, {
+        items: [
+          {
+            metadata: { name: "kore-backup-daily-request-auth--nonprod-7" },
+            status: { active: 1 },
+          },
+        ],
+      }),
+  });
+
+  await outcome;
+
+  expect(calls.some((call) => call.method === "POST")).toBe(false);
+  expect(written(calls).phase).toBe("Started");
+});
+
 test("reports a request whose result could not be recorded, so the operator sees it", async () => {
   const { outcome } = serve({
     [`GET ${requests}`]: () => queue(request()),
