@@ -1,16 +1,28 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { Runner } from "../runtime/index.js";
-
-export const configDeliveryComposerFlag = "config-delivery-composer";
+import { featureEnabled, type Environment } from "../config/index.js";
+import { CommandError, type Runner } from "../runtime/index.js";
 
 const chartDirectory = "kore-config-delivery";
 
+const environmentCatalog = [
+  "local",
+  "managed-example",
+  "nonprod",
+  "prod",
+  "vps",
+];
+
+const hexObjectName = /^[0-9a-f]{7,40}$/;
+
+const gitFatalExitCode = 128;
+
+const unknownCommitOrPath = /invalid object name|does not exist in/;
+
 export interface ComposeInput {
   root: string;
-  environment: string;
+  environment: Pick<Environment, "name" | "features">;
   commit: string;
-  featureOn: boolean;
 }
 
 export interface ComposedFile {
@@ -30,13 +42,9 @@ function sortedFeatures(
   );
 }
 
-function parseOverlay(
-  text: string,
-  file: string,
-  commit: string,
-): Record<string, unknown> {
+function parseOverlay(text: string, file: string, commit: string): unknown {
   try {
-    return JSON.parse(text) as Record<string, unknown>;
+    return JSON.parse(text);
   } catch {
     throw new Error(
       `${file} at ${commit} is not JSON-compatible; write it in JSON syntax and commit it, then rerun`,
@@ -48,10 +56,21 @@ export async function composeConfigDeliveryFeatures(
   input: ComposeInput,
   runner: Runner,
 ): Promise<ComposedFile | undefined> {
-  if (!input.featureOn) {
+  if (!featureEnabled(input.environment, "config-delivery-composer")) {
     return undefined;
   }
-  const file = overlayPath(input.environment);
+  if (!hexObjectName.test(input.commit)) {
+    throw new Error(
+      `commit "${input.commit}" is not a hex object name; pass 7 to 40 lowercase hex digits, the name of a commit, then rerun`,
+    );
+  }
+  const environment = input.environment.name;
+  if (!environmentCatalog.includes(environment)) {
+    throw new Error(
+      `environment "${environment}" is not in the catalog; use one of ${environmentCatalog.join(", ")}`,
+    );
+  }
+  const file = overlayPath(environment);
   let shown: string;
   try {
     const result = await runner.run("git", [
@@ -61,17 +80,51 @@ export async function composeConfigDeliveryFeatures(
       `${input.commit}:${file}`,
     ]);
     shown = result.stdout;
-  } catch {
-    throw new Error(
-      `cannot read ${file} at commit ${input.commit}; fetch the commit into this checkout, then rerun`,
-    );
+  } catch (error) {
+    if (isUnknownCommitOrPath(error)) {
+      throw new Error(
+        `cannot read ${file} at commit ${input.commit} (git: ${error.result.stderr.trim()}); fetch the commit into this checkout, then rerun`,
+      );
+    }
+    throw error;
   }
   const overlay = parseOverlay(shown, file, input.commit);
-  const features = (overlay.features ?? {}) as Record<string, unknown>;
   return {
     relativePath: join(chartDirectory, "features.json"),
-    text: `${JSON.stringify({ features: sortedFeatures(features) }, null, 2)}\n`,
+    text: `${JSON.stringify({ features: sortedFeatures(featuresOf(overlay, file, input.commit)) }, null, 2)}\n`,
   };
+}
+
+function isUnknownCommitOrPath(
+  error: unknown,
+): error is CommandError & { result: { stderr: string } } {
+  return (
+    error instanceof CommandError &&
+    error.result.code === gitFatalExitCode &&
+    unknownCommitOrPath.test(error.result.stderr)
+  );
+}
+
+function featuresOf(
+  overlay: unknown,
+  file: string,
+  commit: string,
+): Record<string, boolean> {
+  const features =
+    typeof overlay === "object" && overlay !== null && !Array.isArray(overlay)
+      ? (overlay as Record<string, unknown>).features
+      : undefined;
+  const isFeatureMap =
+    typeof features === "object" &&
+    features !== null &&
+    !Array.isArray(features) &&
+    Object.values(features).every((value) => typeof value === "boolean");
+  if (!isFeatureMap) {
+    throw new Error(
+      `${file} at ${commit} must be a JSON object whose "features" is an object of boolean values; fix it, commit it, then rerun`,
+    );
+  }
+  return features as Record<string, boolean>;
 }
 
 export async function writeComposedFile(
