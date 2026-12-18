@@ -23,7 +23,7 @@ class TestUserTest : ApiTest() {
     }
 
     @RepeatedTest(50)
-    fun `accepts a test user whose end time is 60 minutes away and stores it as a test user`(info: RepetitionInfo) {
+    fun `accepts a test user whose end time is just under 60 minutes away and stores it as a test user`(info: RepetitionInfo) {
         declareFlag("screen")
         clock.advance(Duration.ofNanos(info.currentRepetition * 19_999L))
 
