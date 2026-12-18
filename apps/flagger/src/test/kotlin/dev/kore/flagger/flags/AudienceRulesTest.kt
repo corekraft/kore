@@ -103,4 +103,21 @@ class AudienceRulesStoreTest : ApiTest() {
         assertEquals(1, rowsWithRef(reference))
         assertEquals(0, rowsWithRef(fresh))
     }
+
+    @Test
+    fun `the migration drops the three audience CHECKs and keeps the group index and the foreign key`() {
+        val checks =
+            jdbc.sql(
+                "SELECT count(*) FROM pg_constraint WHERE conname IN ('audiences_kind_known', 'audiences_group_name_for_group', 'audiences_subject_ref_size')",
+            ).query(Int::class.java).single()
+        val index =
+            jdbc.sql("SELECT count(*) FROM pg_indexes WHERE tablename = 'audiences' AND indexname = 'audiences_one_row_per_group_member'")
+                .query(Int::class.java).single()
+        val foreignKeys =
+            jdbc.sql("SELECT count(*) FROM pg_constraint WHERE conrelid = 'audiences'::regclass AND contype = 'f'").query(Int::class.java).single()
+
+        assertEquals(0, checks)
+        assertEquals(1, index)
+        assertEquals(1, foreignKeys)
+    }
 }
