@@ -5,10 +5,10 @@ export const backupRequestGroup = "backup.kore.dev";
 export const runLabel = "kore.dev/backup-namespace";
 export const requestLabel = "kore.dev/backup-request";
 
-const requestsPath = `/apis/${backupRequestGroup}/v1alpha1/backuprequests`;
+export const requestsPath = `/apis/${backupRequestGroup}/v1alpha1/backuprequests`;
 const jobsPath = `/apis/batch/v1/namespaces/${backupJobNamespace}/jobs`;
 
-export type RequestPhase = "Started" | "Failed" | "Refused";
+export type RequestPhase = "Started" | "Succeeded" | "Failed" | "Refused";
 
 export interface ServedRequest {
   request: string;
@@ -103,7 +103,10 @@ function versionText(item: BackupRequestObject): string {
   return `the request ${namespace}/${name} has no resourceVersion, so its status write cannot be checked against the object it read: read the request again, then the next pass serves it`;
 }
 
-function oldestFirst(a: BackupRequestObject, b: BackupRequestObject): number {
+export function oldestFirst(
+  a: BackupRequestObject,
+  b: BackupRequestObject,
+): number {
   const byTime = (a.metadata.creationTimestamp ?? "").localeCompare(
     b.metadata.creationTimestamp ?? "",
   );
