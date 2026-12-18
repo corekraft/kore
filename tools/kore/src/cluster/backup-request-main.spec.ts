@@ -194,43 +194,31 @@ describe("requestBackupAndWait refusals", () => {
 });
 
 describe("requestBackupAndWait delete failures", () => {
+  const deadline = "the backup job failed with the reason DeadlineExceeded";
   test.each([
-    ["Succeeded", undefined, 0],
-    ["Failed", "the backup job failed with the reason DeadlineExceeded", 1],
+    ["Succeeded", undefined, "answers 500", 0],
+    ["Failed", deadline, "answers 500", 1],
+    ["Succeeded", undefined, "rejects", 0],
+    ["Failed", deadline, "rejects", 1],
   ])(
-    "prints the kubectl command to delete the request by hand when the delete fails, and exits 0 after Succeeded and 1 after Failed",
-    async (phase, message, exitCode) => {
+    "prints the kubectl command when the delete fails, and exits 0 after Succeeded and 1 after Failed, whether the delete answers or rejects",
+    async (phase, message, how, exitCode) => {
       const time = fakeClock();
       const { request } = scripted(
         [requestWithPhase(phase, message)],
         json(500, { message: "internal" }),
       );
+      const failing =
+        how === "rejects"
+          ? vi.fn<ApiRequest>(async (method, path, body) => {
+              if (method === "DELETE") {
+                throw new Error("socket hang up");
+              }
+              return request(method, path, body);
+            })
+          : request;
 
-      expect(await requestBackupAndWait(optionsWith(request, time))).toBe(
-        exitCode,
-      );
-      expect(time.printed.join("\n")).toContain(
-        `kubectl delete backuprequest ${name} -n ${namespace}`,
-      );
-    },
-  );
-
-  test.each([
-    ["Succeeded", undefined, 0],
-    ["Failed", "the backup job failed with the reason DeadlineExceeded", 1],
-  ])(
-    "keeps the wait's exit code when the delete rejects, and prints the kubectl command, after %s",
-    async (phase, message, exitCode) => {
-      const time = fakeClock();
-      const { request } = scripted([requestWithPhase(phase, message)]);
-      const rejecting = vi.fn<ApiRequest>(async (method, path, body) => {
-        if (method === "DELETE") {
-          throw new Error("socket hang up");
-        }
-        return request(method, path, body);
-      });
-
-      expect(await requestBackupAndWait(optionsWith(rejecting, time))).toBe(
+      expect(await requestBackupAndWait(optionsWith(failing, time))).toBe(
         exitCode,
       );
       expect(time.printed.join("\n")).toContain(
