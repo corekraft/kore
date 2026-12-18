@@ -20,14 +20,17 @@ data class StageRecord(
     val controlBadUsers: Int,
     val evaluationErrors: List<EvaluationError> = emptyList(),
 ) {
-    fun ceiling(): String {
+    fun ceiling(percentage: Int? = null): String {
         val recomputed = recomputeHardRuleVerdict(HardRuleInput(treatedUsers, evaluationErrors))
         return when {
             recomputed == HardRuleVerdict.REFUTED -> "refuted"
             treatedUsers == 0 -> "inconclusive"
+            sampleRatio(percentage) == SampleRatio.FAILED -> "refuted"
             else -> "confirmed"
         }
     }
+
+    private fun sampleRatio(percentage: Int?): SampleRatio = sampleRatioOf(stage, percentage, treatedUsers, controlUsers)
 
     fun refuseAgainst(flag: FlagState) {
         if (stage > FlagService.MAX_STAGE) {
@@ -44,12 +47,19 @@ data class StageRecord(
                 mapOf("digest" to digest, "flag_digest" to flag.digest),
             )
         }
-        val ceiling = ceiling()
+        val ceiling = ceiling(flag.percentage)
         if (VERDICT_ORDER.indexOf(verdict) > VERDICT_ORDER.indexOf(ceiling)) {
+            val sampleRatio = sampleRatio(flag.percentage)
+            val ratioNote =
+                if (sampleRatio == SampleRatio.FAILED) {
+                    " The sample ratio failed: $treatedUsers of ${treatedUsers + controlUsers} users are treated, which does not match the percentage ${flag.percentage}."
+                } else {
+                    ""
+                }
             refuse(
                 "VERDICT_DIFFERS",
-                "The verdict $verdict is more favourable than the hard rules allow. The hard rules allow $ceiling at most. Post the verdict $ceiling or a stricter one, with the evaluation_errors and treated_users of the record.",
-                mapOf("verdict" to verdict, "ceiling" to ceiling),
+                "The verdict $verdict is more favourable than the hard rules allow. The hard rules allow $ceiling at most.$ratioNote Post the verdict $ceiling or a stricter one, with the evaluation_errors and treated_users of the record.",
+                mapOf("verdict" to verdict, "ceiling" to ceiling, "sample_ratio" to sampleRatio.wire),
             )
         }
     }
