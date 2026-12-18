@@ -16,9 +16,11 @@ import org.springframework.web.context.WebApplicationContext
 import java.nio.file.Files
 import java.security.MessageDigest
 import java.time.Duration
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import java.util.UUID
 
-@SpringBootTest(properties = ["flag-service.hold-gate=none-built"])
+@SpringBootTest
 @org.springframework.context.annotation.Import(TestClock::class)
 abstract class ApiTest {
     @Autowired
@@ -40,6 +42,9 @@ abstract class ApiTest {
     @BeforeEach
     fun freshApp() {
         app = "app-" + UUID.randomUUID().toString().take(8)
+        jdbc.sql("DELETE FROM hold_all_periods").update()
+        jdbc.sql("DELETE FROM holds").update()
+        mirrorChecksIn(standing = false)
     }
 
     protected fun request(
@@ -56,7 +61,21 @@ abstract class ApiTest {
         return mockMvc.perform(builder).andReturn()
     }
 
-    protected fun passTheStageMinimum() = clock.advance(Duration.ofHours(24).plusSeconds(FlagService.READ_LAG_SECONDS))
+    protected fun mirrorChecksIn(standing: Boolean): MvcResult =
+        request(
+            "PUT", "/api/v1/hold-all", HOLD_MIRROR,
+            """{"standing":$standing,"since":"${clock.instant()}","reason":"$HOLD_SOURCE"}""",
+            "mirror-$standing-${UUID.randomUUID()}",
+        ).also { check(it.status() == 200) { it.text() } }
+
+    protected fun moveClock(by: Duration) {
+        clock.advance(by)
+        jdbc.sql("UPDATE holds SET checked_at = :now WHERE scope = 'all'")
+            .param("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))
+            .update()
+    }
+
+    protected fun passTheStageMinimum() = moveClock(Duration.ofHours(24).plusSeconds(FlagService.READ_LAG_SECONDS))
 
     @AfterEach
     fun resetClock() {
@@ -67,12 +86,15 @@ abstract class ApiTest {
 
     protected fun MvcResult.code(): String = json().path("code").stringValue("")
 
-    protected fun declareFlag(flag: String, source: String = "service", app: String = this.app, digest: String = "sha256:aaa") =
+    protected fun declareRequest(flag: String, source: String = "service", app: String = this.app, digest: String = "sha256:aaa") =
         request(
             "PUT", "/api/v1/apps/$app/flags/$flag", PLATFORM,
             """{"kind":"staged","source":"$source","reason":"declare the flag from the release manifest","owner":"undercurrent-lead","safety_pattern":"dark-launch","expires_on":"2099-01-01","digest":"$digest"}""",
             "declare-$app-$flag",
-        ).also { check(it.status() == 201) { it.text() } }
+        )
+
+    protected fun declareFlag(flag: String, source: String = "service", app: String = this.app, digest: String = "sha256:aaa") =
+        declareRequest(flag, source, app, digest).also { check(it.status() == 201) { it.text() } }
 
     protected fun nameUser(flag: String, user: String, revision: Long, app: String = this.app, endsAt: String = clock.instant().plusSeconds(3600).toString()) =
         request(
@@ -132,6 +154,7 @@ abstract class ApiTest {
         const val HOLD_MIRROR = "hold-mirror-key"
         const val EVALUATED_APP = "evaluated-app"
         const val USER_KEY = "test-subject-key-0123456789abcdef0123456789abcdef"
+        const val HOLD_SOURCE = "https://github.com/corekraft/kore/issues/1923#issuecomment-1"
 
         private fun sha(key: String) =
             MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
