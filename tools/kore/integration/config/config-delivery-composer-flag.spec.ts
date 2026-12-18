@@ -5,6 +5,8 @@ import {
   flagEntry,
   loadRepository,
   requiredFlags,
+  schemaErrors,
+  type SchemaNode,
 } from "../../src/config/index.js";
 import { rejectionOf, withFeatures } from "./flag-manifest-support.js";
 
@@ -30,19 +32,11 @@ test("the manifest refuses config-delivery-composer on in the local overlay whil
   );
 });
 
-test("the flags schema accepts a requires list of flag names, so the catalog entry for config-delivery-composer validates", async () => {
-  const schema: {
-    properties: {
-      flags: {
-        items: {
-          properties: {
-            requires: { type: string; items: { pattern: string } };
-            name: { pattern: string };
-          };
-        };
-      };
-    };
-  } = JSON.parse(
+test("the real flags schema validates the real catalog entry for config-delivery-composer, and rejects a requires name that is not a flag name", async () => {
+  const { flags } = await loadRepository("local");
+  const entry = flagEntry(flags, flag);
+  assert.ok(entry, `the catalog declares no flag named ${flag}`);
+  const schema: SchemaNode = JSON.parse(
     await readFile(
       new URL(
         "../../../../infra/catalog/schemas/flags.schema.json",
@@ -51,9 +45,9 @@ test("the flags schema accepts a requires list of flag names, so the catalog ent
       "utf8",
     ),
   );
-  const { properties } = schema.properties.flags.items;
-  assert.equal(properties.requires.type, "array");
-  const pattern = new RegExp(properties.requires.items.pattern);
-  assert.equal(pattern.test(gate), true);
-  assert.equal(new RegExp(properties.name.pattern).test(flag), true);
+  const itemSchema = schema.properties?.flags?.items;
+  assert.ok(itemSchema, "the flags schema has no items schema for flags[]");
+  assert.deepEqual(schemaErrors(itemSchema, entry, "flags[]"), []);
+  const badName = { ...entry, requires: ["Not A Flag"] };
+  assert.notEqual(schemaErrors(itemSchema, badName, "flags[]").length, 0);
 });

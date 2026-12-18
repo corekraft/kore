@@ -269,3 +269,4 @@ export {
 } from "./organization-records.js";
 
 export { sessionCookieViolations } from "./template-cookie.js";
+export { schemaErrors, type SchemaNode } from "./schema-subset.js";
