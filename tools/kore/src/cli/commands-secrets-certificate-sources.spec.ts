@@ -34,10 +34,9 @@ test("skips a real-data environment that has no creation rule in .sops.yaml", ()
 
 test("refuses an environment with no backup target before it reads a credential", async () => {
   const run = vi.fn();
+  const runner = { run } as unknown as Runner;
   await expect(
-    productionSources(fakeRepository({ name: "nonprod" }), {
-      run,
-    } as unknown as Runner),
+    productionSources(fakeRepository({ name: "nonprod" }), runner),
   ).rejects.toThrow("no backup.target is declared for nonprod");
   expect(run).not.toHaveBeenCalled();
 });
