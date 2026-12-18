@@ -7,6 +7,7 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.node.ObjectNode
 import java.time.Clock
+import java.time.Duration
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.format.DateTimeParseException
@@ -34,10 +35,11 @@ class FlagService(
         if (source != "file" && source != "service") {
             throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_INVALID", "The field \"source\" must be \"file\" or \"service\".", detail = mapOf("source" to source))
         }
+        val maximum = if (body.has("max_percentage")) percentageOf(body, "max_percentage", MAX_PERCENTAGE) else MAX_PERCENTAGE
         val state =
             FlagState(
                 app, flag, text(body, "kind"), source, text(body, "owner"), text(body, "safety_pattern"),
-                date(body, "expires_on"), text(body, "digest"), 0, 1, null,
+                date(body, "expires_on"), text(body, "digest"), 0, 1, null, maximum,
             )
         if (state.kind == "boolean") {
             throw ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "KIND_NOT_BUILT", "The skeleton of the flag service holds staged flags only. Declare the flag with kind staged.", detail = mapOf("kind" to state.kind))
@@ -170,10 +172,20 @@ class FlagService(
             detail = mapOf("hold_id" to holdId),
         )
 
-    fun nameUser(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
+    fun nameAudience(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
         caller.require(Role.PLATFORM_AGENT)
         val key = requireKey(idempotencyKey)
         val body = parse(rawBody)
+        if (body.has("percentage")) return namePercentage(caller, app, flag, body, key, requestHash)
+        if (body.has("group")) {
+            if (body.has("user")) {
+                throw ApiException(
+                    HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                    "Send either the field \"user\" or the field \"group\", not both. A group takes the field \"members\".",
+                )
+            }
+            return nameGroup(caller, app, flag, body, key, requestHash)
+        }
         val user = text(body, "user").takeIf { it.isNotBlank() } ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the text field \"user\".")
         val endsAt = instant(body, "ends_at")
         val reason = reason(body)
@@ -202,6 +214,104 @@ class FlagService(
                 )
             }
         return outcome.copy(body = withSubjectRef(outcome.body, subjectRef))
+    }
+
+    private fun nameGroup(caller: Caller, app: String, flag: String, body: JsonNode, key: String, requestHash: String): Outcome {
+        val group = text(body, "group").takeIf { it.isNotBlank() }
+            ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the text field \"group\".")
+        val members = groupMembers(body)
+        val reason = reason(body)
+        val baseRevision = revision(body)
+        return write(app, key, requestHash, changeIdInAnswer = true) { now ->
+            val state = existing(app, flag, forUpdate = true)
+            requireServing(state)
+            requireRevision(state, baseRevision)
+            holds.requireKnown()
+            if (members.isEmpty()) {
+                throw ApiException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_INCOMPLETE",
+                    "A group needs at least one member. Send the field \"members\" with one object holding \"user\" and \"ends_at\", then send the call again.",
+                )
+            }
+            members.forEach { requireEndWithin(it.endsAt, now) }
+            val refs = members.map { GroupMember(subjects.ref(it.user), it.endsAt) }
+            refuseRepeatedMember(refs)
+            store.replaceGroup(app, flag, group, refs, caller.actor, now)
+            store.bumpRevision(app, flag)
+            val response = json.writeValueAsString(readView(existing(app, flag)) + ("audience_count" to members.size))
+            Written(
+                Outcome(HttpStatus.OK, response),
+                ChangeRow(app, flag, "audience", now, caller, reason, null, members.size, state.stage, state.stage, state.revision + 1, key, requestHash, 200, response),
+            )
+        }
+    }
+
+    private fun namePercentage(caller: Caller, app: String, flag: String, body: JsonNode, key: String, requestHash: String): Outcome {
+        if (body.has("user") || body.has("group")) {
+            throw ApiException(
+                HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                "Send either the field \"percentage\", or the field \"user\" or \"group\", not both. A percentage takes no user.",
+            )
+        }
+        val reason = reason(body)
+        val baseRevision = revision(body)
+        return write(app, key, requestHash, changeIdInAnswer = true) { now ->
+            val state = existing(app, flag, forUpdate = true)
+            requireServing(state)
+            requireRevision(state, baseRevision)
+            holds.requireKnown()
+            val percentage = percentageOf(body, "percentage", state.maxPercentage)
+            store.setPercentage(app, flag, percentage)
+            store.bumpRevision(app, flag)
+            val response = json.writeValueAsString(readView(existing(app, flag)) + ("percentage" to percentage))
+            Written(
+                Outcome(HttpStatus.OK, response),
+                ChangeRow(app, flag, "audience", now, caller, reason, null, null, state.stage, state.stage, state.revision + 1, key, requestHash, 200, response),
+            )
+        }
+    }
+
+    private class GroupMemberInput(val user: String, val endsAt: OffsetDateTime)
+
+    private fun groupMembers(body: JsonNode): List<GroupMemberInput> {
+        val members = body.path("members")
+        if (members.isMissingNode || members.isNull) return emptyList()
+        if (!members.isArray) {
+            throw ApiException(
+                HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                "The field \"members\" must be a list of objects, each with the text field \"user\" and the time field \"ends_at\".",
+            )
+        }
+        val parsed = mutableListOf<GroupMemberInput>()
+        for (member in members) {
+            val user = text(member, "user").takeIf { it.isNotBlank() }
+                ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "Each member needs the text field \"user\".")
+            parsed.add(GroupMemberInput(user, instant(member, "ends_at")))
+        }
+        return parsed
+    }
+
+    private fun refuseRepeatedMember(members: List<GroupMember>) {
+        val seen = HashSet<String>()
+        for (member in members) {
+            val ref = HexFormat.of().formatHex(member.subjectRef)
+            if (!seen.add(ref)) {
+                throw ApiException(
+                    HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                    "The member with subject_ref starting \"${ref.take(12)}\" is named twice. A group takes each user once. Send each user once in the field \"members\", then send the call again.",
+                )
+            }
+        }
+    }
+
+    private fun requireEndWithin(endsAt: OffsetDateTime, now: OffsetDateTime) {
+        if (!endsAt.isAfter(now) || endsAt.isAfter(now.plusDays(MAX_AUDIENCE_DAYS))) {
+            throw ApiException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_END_INVALID",
+                "The end time of an audience must lie after now and at most $MAX_AUDIENCE_DAYS days away.",
+                detail = mapOf("ends_at" to endsAt.toString()),
+            )
+        }
     }
 
     private fun withSubjectRef(body: String, subjectRef: ByteArray): String =
@@ -247,6 +357,7 @@ class FlagService(
                 )
             }
             requireStageRun(state, now)
+            requireStageNotTooLong(state, now)
             val audience = store.liveAudienceCount(app, flag, now)
             if (audience == 0) {
                 throw ApiException(
@@ -374,6 +485,25 @@ class FlagService(
         }
     }
 
+    private fun requireStageNotTooLong(state: FlagState, now: OffsetDateTime) {
+        val clockStart = state.stageClockStartsAt ?: return
+        val paused = pausedSeconds(store.holdPeriods(clockStart, now), clockStart, now)
+        val counted = Duration.between(clockStart, now).seconds - paused
+        if (counted >= MAX_STAGE_SECONDS) {
+            throw ApiException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "STAGE_TOO_LONG",
+                "Stage ${state.stage} of the flag ${state.app}/${state.flag} counted $counted seconds, which is 7 days or more. The flag owner role decides whether to return the flag: send POST /api/v1/apps/${state.app}/flags/${state.flag}/return with a reason.",
+                detail = mapOf(
+                    "stage" to state.stage,
+                    "clock_starts_at" to clockStart.toInstant().toString(),
+                    "counted_seconds" to counted,
+                    "paused_seconds" to paused,
+                    "limit_seconds" to MAX_STAGE_SECONDS,
+                ),
+            )
+        }
+    }
+
     private fun requireRevision(state: FlagState, base: Long) {
         if (state.revision != base) {
             throw ApiException(
@@ -407,6 +537,7 @@ class FlagService(
         const val READ_LAG_SECONDS = 30L
         const val MAX_AUDIENCE_DAYS = 30L
         const val MIN_STAGE_HOURS = 24L
+        const val MAX_STAGE_SECONDS = 604800L
         const val MAX_STAGE = 1
     }
 

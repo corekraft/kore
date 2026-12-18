@@ -1,8 +1,4 @@
-export {
-  bumpChecklistFlag,
-  checklistItemsOn,
-  gateBumpChecklist,
-} from "./bump-checklist-gate.js";
+export { bumpChecklistFlag, checklistItemsOn } from "./bump-checklist-gate.js";
 export { checkAttestedRepository } from "./bump-checklist-attested-repository.js";
 export { checkDiffScope } from "./bump-checklist-diff-scope.js";
 export { checkDigestNotRejected } from "./bump-checklist-digest-not-rejected.js";
@@ -10,6 +6,7 @@ export { checkFlagsDefaultOff } from "./bump-checklist-flags-default-off.js";
 export { checkRegistryHoldsDigest } from "./bump-checklist-registry-holds-digest.js";
 export { craneRegistryPort } from "./bump-checklist-registry-crane.js";
 export { checkSafetyPattern } from "./bump-checklist-safety-pattern.js";
+export { cosignSignaturePort } from "./bump-checklist-signature-cosign.js";
 export {
   checkSignatureAndAttestations,
   signatureChecksOn,

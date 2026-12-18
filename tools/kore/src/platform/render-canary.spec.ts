@@ -34,10 +34,13 @@ async function renderOffline(environment: string, databaseBackups: boolean) {
   try {
     await platformRender(repository, runner, output, { offline: true });
     const files = await readdir(output);
+    const texts = await Promise.all(
+      files.map((file) => readFile(join(output, file), "utf8")),
+    );
     const canary = files.includes(canaryFile)
       ? await readFile(join(output, canaryFile), "utf8")
       : undefined;
-    return { files, canary };
+    return { files, texts, canary };
   } finally {
     await rm(output, { recursive: true, force: true });
   }
@@ -51,6 +54,11 @@ test("the nonprod render writes no kore-platform-canary file while database-back
 test("the prod render writes no kore-platform-canary file while database-backups is off", async () => {
   const { files } = await renderOffline("prod", false);
   assert.ok(!files.includes(canaryFile), `${canaryFile} is absent`);
+});
+
+test("the nonprod render writes no Job object while database-backups is off, so the canary seed stays dark", async () => {
+  const { texts } = await renderOffline("nonprod", false);
+  assert.ok(!texts.some((text) => /^kind: Job$/m.test(text)));
 });
 
 test("with database-backups on the render writes kore-platform-canary holding the canary-db PostgreSQLInstance", async () => {

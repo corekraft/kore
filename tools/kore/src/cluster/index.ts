@@ -77,6 +77,14 @@ export type { S3Credentials, S3Target } from "./backup-s3.js";
 export { ObjectExistsError, s3ObjectStore } from "./backup-s3.js";
 export { encryptDump } from "./backup-tools.js";
 export { exportRecipients } from "./export-recipient.js";
+export {
+  ACME_ACCOUNT_KEY_SECRETS,
+  assertCertificateCaptureEnabled,
+  captureCertificateSecret,
+  certificateCaptureFlag,
+  certificateSecrets,
+} from "./certificate-capture.js";
+export type { CertificateSecretList } from "./certificate-capture.js";
 export { stageLedgerCopy } from "./backup-ledger.js";
 export type {
   StageLedgerCopyOptions,
