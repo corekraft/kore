@@ -133,6 +133,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/sealed
 description = "Run the integration spec of the backstage-after-config flag alone: the nonprod catalog loaded with the flag off and on, and the install order. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/backstage-after-config.spec.ts"
 
+[tasks.test-integration-platform-backup-namespace]
+description = "Render platform-config and platform-config-delivery with real helm and check that database-backups on renders the Namespace kore-backup at sync wave -1 before the other resources, and that with database-backups off both renders stay byte-identical to main in nonprod, prod and vps. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-namespace-render.spec.ts"
+
 [tasks.test-integration-platform-up-version-fence]
 description = "Run the integration spec of the platform-up-version-fence flag alone: its catalog entry for every overlay and its off value in each overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/platform-up-version-fence-flag.spec.ts"

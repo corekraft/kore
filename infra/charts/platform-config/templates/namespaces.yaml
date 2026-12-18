@@ -1,3 +1,14 @@
+{{- if index (.Values.features | default dict) "database-backups" }}
+{{- $namespace := required "backupJobs.namespace must be set in the platform-config values while database-backups is on, for example kore-backup, or turn database-backups off" .Values.backupJobs.namespace }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $namespace }}
+  labels: {app.kubernetes.io/managed-by: Helm}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+---
+{{ end -}}
 apiVersion: v1
 kind: Namespace
 metadata:
