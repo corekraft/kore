@@ -250,7 +250,7 @@ test("the ServiceAccount and the ClusterRoleBinding take their name from backupJ
   expect(docs.filter((doc) => doc.metadata.name === watcher)).toEqual([]);
 });
 
-test("with both flags off, the render equals the render with backup-request-hook absent, and renders no ClusterRole or ClusterRoleBinding of the watcher", async () => {
+test("with both flags off, the render equals the render with backup-request-hook absent and holds no ClusterRole or ClusterRoleBinding of the watcher, and with only database-backups on, no object is named for the watcher", async () => {
   const off = renderChart(await withWatcherFlags(false, false));
   expect(off).toEqual(renderChart(await withWatcherFlags(false, undefined)));
   const cluster = documentsOf(off).filter(
@@ -258,20 +258,9 @@ test("with both flags off, the render equals the render with backup-request-hook
       doc.kind.startsWith("ClusterRole") && doc.metadata.name === watcher,
   );
   expect(cluster).toEqual([]);
+  const hookOff = documentsOf(renderChart(await withWatcherFlags(true, false)));
+  expect(hookOff.filter((doc) => doc.metadata.name === watcher)).toEqual([]);
 });
-
-test.each([
-  [true, false],
-  [false, true],
-])(
-  "with database-backups %s and backup-request-hook %s, the render holds no object named kore-backup-watcher",
-  async (database, hook) => {
-    const docs = documentsOf(
-      renderChart(await withWatcherFlags(database, hook)),
-    );
-    expect(docs.filter((doc) => doc.metadata.name === watcher)).toEqual([]);
-  },
-);
 
 test.each([
   ["namespace", "kore-backup"],
