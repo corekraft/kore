@@ -50,7 +50,7 @@ No git path removes one constraint object on kore-nonprod or kore-prod, because 
 
 ## Reconciling the refined decision
 
-[A hosted app asks Admission policy for its own admission rule](0305-a-hosted-app-asks-admission-policy-for-its-own-admission-rule.md) says a rule moves stage by a git change, and that Argo CD syncs it. It no longer says that no agent writes to a cluster, or that it adds no new cluster call. This section replaces both sentences. The first cluster write of a rule happens only after the approvals above, and Argo CD does that write, not an agent. The removal step of the local round trip is the one hand cluster call this decision adds.
+[A hosted app asks Admission policy for its own admission rule](0305-a-hosted-app-asks-admission-policy-for-its-own-admission-rule.md) says a rule moves stage by a git change. Admission policy renders the change, `kore platform up` writes the digest pin into the Argo CD Application, and Argo CD syncs it. The first cluster write of a rule happens only after the approvals above. Argo CD makes that write from the pin that `kore platform up` sets, not an agent. The removal step of the local round trip is the one hand cluster call this decision adds.
 
 ## Consequences
 
