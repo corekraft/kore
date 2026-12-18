@@ -6,9 +6,12 @@ import {
   clusterUp,
 } from "../cluster/index.js";
 import {
+  backupFreshnessStatusName,
+  backupUnprotectedRowName,
   bootstrapControllers,
   chartVersionRowPrefix,
   closeGateIfDegraded,
+  fetchCharts,
   platformClaimsStatus,
   platformDestroy,
   platformRender,
@@ -107,6 +110,22 @@ async function platformRenderWithLocks(
   return 0;
 }
 
+async function fetchChartsCommand(context: CommandContext): Promise<number> {
+  const cacheDirectory = stringFlag(context.parsed, "chart-cache");
+  if (cacheDirectory === undefined) {
+    throw new Error(
+      "platform fetch-charts needs --chart-cache <directory>: the directory the charts are written to, which kore platform render --offline --chart-cache reads. To fix: rerun with --chart-cache /path/to/cache",
+    );
+  }
+  const fetched = await fetchCharts(
+    context.repository,
+    context.runner,
+    cacheDirectory,
+  );
+  print({ fetched }, context.json);
+  return 0;
+}
+
 async function digestPrCommand(context: CommandContext): Promise<number> {
   const tag = stringFlag(context.parsed, "tag");
   if (tag === undefined) {
@@ -141,6 +160,8 @@ export async function platformCommand(
       ({ name, status }) =>
         name !== "crd-ownership" &&
         name !== "backups" &&
+        name !== backupFreshnessStatusName &&
+        name !== backupUnprotectedRowName &&
         !name.startsWith(chartVersionRowPrefix) &&
         status !== "ready" &&
         status !== "gated-off",
@@ -150,6 +171,9 @@ export async function platformCommand(
   }
   if (context.action === "digest-pr") {
     return await digestPrCommand(context);
+  }
+  if (context.action === "fetch-charts") {
+    return await fetchChartsCommand(context);
   }
   if (context.action === "render" && renderLocksGiven(context)) {
     return await platformRenderWithLocks(context);

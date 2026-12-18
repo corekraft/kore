@@ -147,12 +147,49 @@ class DeclareFlagTest : ApiTest() {
     }
 
     @Test
-    fun `a boolean flag is refused until the skeleton builds it`() {
+    fun `declare of a boolean flag creates stage 0 at revision 1 and writes a declare change to stage 0`() {
         val result = request("PUT", "/api/v1/apps/$app/flags/a", PLATFORM, declaration.replace("\"staged\"", "\"boolean\""), "k1")
 
-        assertEquals(422, result.status())
-        assertEquals("KIND_NOT_BUILT", Regex("\"code\":\"([A-Z_]+)\"").find(result.text())!!.groupValues[1])
+        assertEquals(201, result.status(), result.text())
+        assertEquals(
+            """{"app":"$app","flag":"a","kind":"boolean","source":"service","stage":0,"revision":1,"digest":"sha256:aaa","owner":"undercurrent-lead","safety_pattern":"dark-launch","expires_on":"2099-01-01"}""",
+            result.text(),
+        )
+        val change =
+            jdbc.sql("SELECT kind, to_stage FROM changes WHERE app = :app")
+                .param("app", app)
+                .query { rs, _ -> listOf(rs.getString("kind"), rs.getInt("to_stage")) }
+                .single()
+        assertEquals(listOf("declare", 0), change)
+    }
+
+    @Test
+    fun `a kind other than staged or boolean is refused with FIELD_INVALID and stores nothing`() {
+        listOf("canary", "other").forEach { kind ->
+            val result = request("PUT", "/api/v1/apps/$app/flags/$kind", PLATFORM, declaration.replace("\"staged\"", "\"$kind\""), "k-$kind")
+
+            assertEquals(400, result.status(), result.text())
+            assertEquals("FIELD_INVALID", result.code())
+            assertEquals(
+                "The field \"kind\" must be \"staged\" or \"boolean\". Send staged for a flag with an audience and stages 1 to 4, or boolean for a flag that is on or off for all users.",
+                result.json().path("message").stringValue(),
+            )
+        }
         assertEquals(0, flagCount())
+        assertEquals(0, changeCount())
+    }
+
+    @Test
+    fun `the same key and body replay the stored result of a boolean declare`() {
+        val boolean = declaration.replace("\"staged\"", "\"boolean\"")
+        val first = request("PUT", "/api/v1/apps/$app/flags/a", PLATFORM, boolean, "k1")
+        val second = request("PUT", "/api/v1/apps/$app/flags/a", PLATFORM, boolean, "k1")
+
+        assertEquals(201, first.status(), first.text())
+        assertEquals(201, second.status())
+        assertEquals(first.text(), second.text())
+        assertEquals("true", second.response.getHeader("Idempotent-Replayed"))
+        assertEquals(1, changeCount())
     }
 
     @Test

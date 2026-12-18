@@ -41,11 +41,12 @@ class FlagService(
                 app, flag, text(body, "kind"), source, text(body, "owner"), text(body, "safety_pattern"),
                 date(body, "expires_on"), text(body, "digest"), 0, 1, null, maximum,
             )
-        if (state.kind == "boolean") {
-            throw ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "KIND_NOT_BUILT", "The skeleton of the flag service holds staged flags only. Declare the flag with kind staged.", detail = mapOf("kind" to state.kind))
-        }
-        if (state.kind != "staged") {
-            throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_INVALID", "The field \"kind\" must be \"staged\".", detail = mapOf("kind" to state.kind))
+        if (state.kind != "staged" && state.kind != Evaluator.BOOLEAN_KIND) {
+            throw ApiException(
+                HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                "The field \"kind\" must be \"staged\" or \"boolean\". Send staged for a flag with an audience and stages 1 to 4, or boolean for a flag that is on or off for all users.",
+                detail = mapOf("kind" to state.kind),
+            )
         }
         return write(app, key, requestHash) { now ->
             holds.requireHoldAllClear()
@@ -103,6 +104,7 @@ class FlagService(
         val key = requireKey(idempotencyKey)
         val body = parse(rawBody)
         val reason = reason(body)
+        val lane = laneOf(body)
         val app = text(body, "app")
         val flag = if (body.path("flag").isMissingNode) null else text(body, "flag")
         if (flag == APP_HOLD_FLAG) {
@@ -119,11 +121,11 @@ class FlagService(
                 linkedMapOf(
                     "app" to app, "flag" to scope, "placed_by" to caller.actor, "role" to caller.role.label,
                     "reason" to reason, "placed_at" to now.toInstant().toString(),
-                ),
+                ).apply { if (lane != null) put("lane", lane) },
             )
             Written(
                 Outcome(HttpStatus.CREATED, response),
-                ChangeRow(app, scope, "hold", now, caller, reason, null, null, null, null, revision, key, requestHash, 201, response),
+                ChangeRow(app, scope, "hold", now, caller, reason, null, null, null, null, revision, key, requestHash, 201, response, lane),
             )
         }
     }
@@ -196,6 +198,7 @@ class FlagService(
             write(app, key, requestHash, changeIdInAnswer = true) { now ->
                 val state = existing(app, flag, forUpdate = true)
                 requireServing(state)
+                requireNoBooleanAudience(state, "user")
                 requireRevision(state, baseRevision)
                 holds.requireHoldAllClear()
                 val limit = now.plusDays(MAX_AUDIENCE_DAYS)
@@ -226,6 +229,7 @@ class FlagService(
         return write(app, key, requestHash, changeIdInAnswer = true) { now ->
             val state = existing(app, flag, forUpdate = true)
             requireServing(state)
+            requireNoBooleanAudience(state, "group")
             requireRevision(state, baseRevision)
             holds.requireHoldAllClear()
             if (members.isEmpty()) {
@@ -259,6 +263,7 @@ class FlagService(
         return write(app, key, requestHash, changeIdInAnswer = true) { now ->
             val state = existing(app, flag, forUpdate = true)
             requireServing(state)
+            requireNoBooleanAudience(state, "percentage")
             requireRevision(state, baseRevision)
             holds.requireHoldAllClear()
             val percentage = percentageOf(body, "percentage", state.maxPercentage)
@@ -332,12 +337,9 @@ class FlagService(
             if (!state.expiresOn.isAfter(now.toLocalDate())) {
                 throw ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "FLAG_EXPIRED", "The flag expired on ${state.expiresOn}. Declare a new expiry before the next stage.", detail = mapOf("expires_on" to state.expiresOn.toString()))
             }
-            if (toStage != null && toStage != state.stage + 1) {
-                throw ApiException(
-                    HttpStatus.UNPROCESSABLE_ENTITY, "STAGE_NOT_NEXT",
-                    "The flag is at stage ${state.stage}. A call moves it to stage ${state.stage + 1} only. Send to_stage ${state.stage + 1}, or send no to_stage, then send the call again.",
-                    detail = mapOf("stage" to state.stage, "to_stage" to toStage),
-                )
+            val booleanDone = state.kind == Evaluator.BOOLEAN_KIND && state.stage >= Evaluator.BOOLEAN_ON_STAGE
+            if (booleanDone || (toStage != null && toStage != state.stage + 1)) {
+                refuseNotNext(state, toStage)
             }
             log.standingHoldOn(app, flag)?.let { refuseHeld("HOLD_FLAG", "flag $app/$flag", it) }
             log.standingHoldOn(app, APP_HOLD_FLAG)?.let { refuseHeld("HOLD_APP", "app $app", it) }
@@ -356,7 +358,7 @@ class FlagService(
             }
             requireStageRun(state, now)
             requireStageNotTooLong(state, now)
-            val audience = requireAudienceFor(state, now)
+            val audience = if (state.kind == Evaluator.BOOLEAN_KIND) null else requireAudienceFor(state, now)
             val clockStart = now.plusSeconds(READ_LAG_SECONDS)
             store.setStage(app, flag, state.stage + 1, clockStart)
             val response = json.writeValueAsString(readView(existing(app, flag)))
@@ -442,6 +444,31 @@ class FlagService(
                 HttpStatus.UNPROCESSABLE_ENTITY, "SOURCE_IS_FILE",
                 "The flag ${state.app}/${state.flag} says source: file, so the service holds a copy that does not serve. Change the declaration to source: service in its release first.",
                 detail = mapOf("source" to state.source),
+            )
+        }
+    }
+
+    private fun refuseNotNext(state: FlagState, toStage: Int?): Nothing {
+        if (state.kind == Evaluator.BOOLEAN_KIND) {
+            throw ApiException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "STAGE_NOT_NEXT",
+                "The flag ${state.app}/${state.flag} is boolean and has one stage above off. Stage 1 is on for all users, and advance moves it from stage 0 to stage 1 only. Send POST /api/v1/apps/${state.app}/flags/${state.flag}/return with to_stage 0 to turn it off.",
+                detail = mapOf("stage" to state.stage, "to_stage" to toStage),
+            )
+        }
+        throw ApiException(
+            HttpStatus.UNPROCESSABLE_ENTITY, "STAGE_NOT_NEXT",
+            "The flag is at stage ${state.stage}. A call moves it to stage ${state.stage + 1} only. Send to_stage ${state.stage + 1}, or send no to_stage, then send the call again.",
+            detail = mapOf("stage" to state.stage, "to_stage" to toStage),
+        )
+    }
+
+    private fun requireNoBooleanAudience(state: FlagState, audience: String) {
+        if (state.kind == Evaluator.BOOLEAN_KIND) {
+            throw ApiException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "KIND_NOT_BUILT",
+                "The flag ${state.app}/${state.flag} is boolean, which has no $audience audience. A boolean flag has stage 0 (off) and stage 1 (on for all users). Turn it on with POST /api/v1/apps/${state.app}/flags/${state.flag}/advance, or turn it off with POST .../return and to_stage 0.",
+                detail = mapOf("kind" to state.kind, "audience" to audience),
             )
         }
     }
@@ -545,6 +572,16 @@ class FlagService(
     private fun reason(body: JsonNode): String =
         body.path("reason").takeIf { it.isString }?.stringValue()?.takeIf { it.isNotBlank() }
             ?: throw ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "REASON_REQUIRED", "Every change needs a reason. Send the text field \"reason\".")
+
+    private fun laneOf(body: JsonNode): String? {
+        if (!body.has("lane")) return null
+        val lane = body.path("lane").takeIf { it.isString }?.stringValue()
+            ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_INVALID", "The field \"lane\" must be text. Send the lane name as a string, or leave the field out.")
+        if (lane.isBlank()) {
+            throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_INVALID", "The field \"lane\" is empty. Send the lane name, or leave the field out.")
+        }
+        return lane
+    }
 
     private fun revision(body: JsonNode): Long =
         body.path("base_revision").takeIf { it.isIntegralNumber }?.asLong()

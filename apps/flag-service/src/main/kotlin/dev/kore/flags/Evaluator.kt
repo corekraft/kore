@@ -58,13 +58,17 @@ class Evaluator(
 
     private fun answer(snapshot: Snapshot, targetingKey: String?, now: Instant, onReason: String): Evaluation {
         val stale = onReason == "STALE"
-        val on = snapshot.stage >= 1 && targetingKey != null && audienceEnds(snapshot, targetingKey).any { it.isAfter(now) }
+        val on = if (snapshot.kind == BOOLEAN_KIND) snapshot.stage == BOOLEAN_ON_STAGE else stagedOn(snapshot, targetingKey, now)
         return when {
             on -> Evaluation.Answer(true, if (stale) "STALE" else "TARGETING_MATCH")
             stale -> Evaluation.Answer(false, "STALE")
             else -> Evaluation.Answer(false, "DEFAULT")
         }
     }
+
+    private fun stagedOn(snapshot: Snapshot, targetingKey: String?, now: Instant): Boolean =
+        snapshot.stage >= ALL_USERS_STAGE ||
+            (snapshot.stage >= 1 && targetingKey != null && audienceEnds(snapshot, targetingKey).any { it.isAfter(now) })
 
     private fun audienceEnds(snapshot: Snapshot, targetingKey: String): List<Instant> {
         val ref = subjects.ref(targetingKey).joinToString("") { "%02x".format(it) }
@@ -73,5 +77,8 @@ class Evaluator(
 
     companion object {
         val KEEP: Duration = Duration.ofMinutes(15)
+        const val ALL_USERS_STAGE = 4
+        const val BOOLEAN_KIND = "boolean"
+        const val BOOLEAN_ON_STAGE = 1
     }
 }
