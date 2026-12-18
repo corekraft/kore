@@ -482,7 +482,8 @@
         "name": "flag-service",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
-        "requires": ["app-delivery"]
+        "requires": ["app-delivery"],
+        "gates": ["apps/flagger/**"]
       },
       {
         "name": "app-delivery-bump-checklist",
