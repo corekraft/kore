@@ -1,12 +1,15 @@
 package dev.kore.flagger.changes
 
 import dev.kore.flagger.api.ApiTest
+import dev.kore.flagger.support.TestDatabase
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import java.sql.Connection
+import java.sql.SQLException
 import java.util.concurrent.Callable
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
@@ -26,6 +29,29 @@ class ChangesTableTest : ApiTest() {
         ).forEach { sql ->
             val error = assertThrows(Exception::class.java) { jdbc.sql(sql).update() }
             assertEquals(true, generateSequence<Throwable>(error) { it.cause }.any { it.message.orEmpty().contains("changes only accepts inserts") }, sql)
+        }
+        assertEquals(1, jdbc.sql("SELECT count(*) FROM changes WHERE app = :app").param("app", app).query(Int::class.java).single())
+    }
+
+    @Test
+    fun `a role with INSERT and SELECT only is refused UPDATE, DELETE and TRUNCATE on changes with SQLSTATE 42501`() {
+        declareFlag("screen")
+        val password = TestDatabase.createRole(appendOnlyRole, "GRANT SELECT, INSERT ON changes, stage_records TO $appendOnlyRole")
+
+        TestDatabase.connectionAs(appendOnlyRole, password).use { conn ->
+            assertEquals(1, countChangesAs(conn))
+            insertProbeRowAndRollBack(conn)
+
+            listOf(
+                "UPDATE changes SET reason = 'edited' WHERE app = '$app'",
+                "DELETE FROM changes WHERE app = '$app'",
+                "TRUNCATE changes",
+            ).forEach { sql ->
+                val error = assertThrows(SQLException::class.java) { conn.createStatement().use { it.executeUpdate(sql) } }
+                assertEquals("42501", error.sqlState, sql)
+                assertEquals(true, error.message.orEmpty().contains("permission denied for table changes"), sql)
+                assertEquals(false, error.message.orEmpty().contains("only accepts inserts"), sql)
+            }
         }
         assertEquals(1, jdbc.sql("SELECT count(*) FROM changes WHERE app = :app").param("app", app).query(Int::class.java).single())
     }
@@ -107,5 +133,32 @@ class ChangesTableTest : ApiTest() {
             val text = jdbc.sql("SELECT coalesce(string_agg(row_to_json(t)::text, ''), '') FROM $table t").query(String::class.java).single()
             assertEquals(false, text.contains("user-needle-91"), table)
         }
+    }
+
+    private val appendOnlyRole = "append_only_probe"
+
+    private fun countChangesAs(conn: Connection): Int =
+        conn.prepareStatement("SELECT count(*) FROM changes WHERE app = ?").use { select ->
+            select.setString(1, app)
+            select.executeQuery().use { rs ->
+                rs.next()
+                rs.getInt(1)
+            }
+        }
+
+    private fun insertProbeRowAndRollBack(conn: Connection) {
+        conn.autoCommit = false
+        conn.prepareStatement(
+            """
+            INSERT INTO changes (app, flag, kind, at, actor, role, reason, revision_after, idempotency_key, request_hash, response_status, response, row_hash)
+            VALUES (?, 'screen', 'declare', now(), 'probe', 'app', 'control row', 1, 'probe-key', 'probe', 201, '{}', ?)
+            """.trimIndent(),
+        ).use { insert ->
+            insert.setString(1, app)
+            insert.setBytes(2, ByteArray(32))
+            assertEquals(1, insert.executeUpdate())
+        }
+        conn.rollback()
+        conn.autoCommit = true
     }
 }
