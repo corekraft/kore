@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import type { ApiRequest, ApiResponse } from "./backup-freshness-store.js";
 import { runClientCommand, runEntryPoint } from "./backup-request-main.js";
 
@@ -6,6 +6,14 @@ const namespace = "auth--nonprod";
 const name = "release-backup";
 const requestPath = `/apis/backup.kore.dev/v1alpha1/namespaces/${namespace}/backuprequests/${name}`;
 const listPath = `/apis/backup.kore.dev/v1alpha1/namespaces/${namespace}/backuprequests`;
+const flags = [
+  "--request",
+  name,
+  "--namespace",
+  namespace,
+  "--clusters",
+  "auth-cluster",
+];
 
 function json(status: number, body: unknown): ApiResponse {
   return { status, body: JSON.stringify(body) };
@@ -51,6 +59,10 @@ function fakeClock() {
   };
 }
 
+function depsFor(request: ApiRequest, time: ReturnType<typeof fakeClock>) {
+  return { request, now: time.clock, pause: time.pause, print: time.print };
+}
+
 describe("runClientCommand", () => {
   test("prints the fix and exits 1 when an input is missing, and sends no request", async () => {
     const time = fakeClock();
@@ -80,12 +92,7 @@ describe("runEntryPoint", () => {
       ["--request", name],
       {},
       (code) => codes.push(code),
-      () => ({
-        request,
-        now: time.clock,
-        pause: time.pause,
-        print: time.print,
-      }),
+      () => depsFor(request, time),
     );
 
     expect(codes).toEqual([1]);
@@ -93,5 +100,48 @@ describe("runEntryPoint", () => {
       "No namespace given. Pass --namespace or set KORE_BACKUP_NAMESPACE",
     );
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("runEntryPoint's exit code", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test("sets the exit code to 1 once and prints the error when the live dependencies cannot be built, and sends no request", async () => {
+    const { request } = scripted([requestWithPhase("Succeeded")]);
+    const codes: number[] = [];
+    const printed = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await runEntryPoint(
+      flags,
+      {},
+      (code) => codes.push(code),
+      () => {
+        throw new Error("no service account token at /var/run/secrets");
+      },
+    );
+
+    expect(codes).toEqual([1]);
+    expect(printed).toHaveBeenCalledWith(
+      expect.stringContaining("no service account token at /var/run/secrets"),
+    );
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  test("sets the exit code to the result of a run that ends Succeeded, which is 0", async () => {
+    const time = fakeClock();
+    const { request, calls } = scripted([requestWithPhase("Succeeded")]);
+    const codes: number[] = [];
+
+    await runEntryPoint(
+      flags,
+      {},
+      (code) => codes.push(code),
+      () => depsFor(request, time),
+    );
+
+    expect(codes).toEqual([0]);
+    expect(calls.map((call) => call.method)).toEqual(["POST", "GET", "DELETE"]);
   });
 });
