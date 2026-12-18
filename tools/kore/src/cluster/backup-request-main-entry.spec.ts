@@ -1,10 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import type { ApiRequest, ApiResponse } from "./backup-freshness-store.js";
-import {
-  clientInputs,
-  runClientCommand,
-  runEntryPoint,
-} from "./backup-request-main.js";
+import { clientInputs } from "./backup-request-inputs.js";
+import { runClientCommand, runEntryPoint } from "./backup-request-main.js";
 
 const namespace = "auth--nonprod";
 const name = "release-backup";

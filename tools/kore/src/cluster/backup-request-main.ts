@@ -1,4 +1,4 @@
-import { parseArgs } from "node:util";
+import { clientInputs } from "./backup-request-inputs.js";
 import type { ApiRequest, ApiResponse } from "./backup-freshness-store.js";
 import { inClusterApiRequest } from "./backup-freshness-api.js";
 import { backupRequestGroup, expectOk } from "./backup-request.js";
@@ -11,12 +11,6 @@ export interface ClientOptions {
   now: () => number;
   pause: (milliseconds: number) => Promise<void>;
   print: (line: string) => void;
-}
-
-export interface ClientInputs {
-  namespace: string;
-  name: string;
-  clusters: string[];
 }
 
 const pauseMilliseconds = 30 * 1000;
@@ -98,7 +92,11 @@ export async function createRequest(options: ClientOptions): Promise<void> {
   try {
     expectOk(response, `creating the request ${options.name}`);
   } catch (error) {
-    throw new Error(createFailed(options, errorText(error)));
+    throw new Error(
+      response.status >= 500
+        ? createFailed(options, errorText(error))
+        : errorText(error),
+    );
   }
 }
 
@@ -131,26 +129,43 @@ export async function readRequest(options: ClientOptions): Promise<Read> {
   } catch (error) {
     return { failure: errorText(error) };
   }
-  if (response.status >= 500) {
-    return { failure: `the API answered ${response.status}` };
+  if (retryableStatus(response.status)) {
+    return {
+      failure: `the API answered ${response.status}: ${response.body.trim()}`,
+    };
   }
   return {
     answer: expectOk(response, `reading the request ${options.name}`),
   };
 }
 
-function lastReadText(read: Read): string {
-  return "failure" in read
-    ? `the last read failed: ${read.failure}`
+type Observed =
+  | { phase: string | undefined; message: string | undefined }
+  | { failure: string };
+
+function observe(read: Read, name: string): Observed {
+  if ("failure" in read) {
+    return read;
+  }
+  try {
+    return statusOf(read.answer.body, name);
+  } catch (error) {
+    return { failure: errorText(error) };
+  }
+}
+
+function lastReadText(observed: Observed): string {
+  return "failure" in observed
+    ? `the last read failed: ${observed.failure}`
     : "the last read showed no result";
 }
 
 async function waitForResult(options: ClientOptions): Promise<number> {
   const started = options.now();
   for (;;) {
-    const read = await readRequest(options);
-    if ("answer" in read) {
-      const { phase, message } = statusOf(read.answer.body, options.name);
+    const observed = observe(await readRequest(options), options.name);
+    if ("phase" in observed) {
+      const { phase, message } = observed;
       if (phase === "Succeeded") {
         options.print(`the backup of request ${options.name} succeeded`);
         return 0;
@@ -164,7 +179,7 @@ async function waitForResult(options: ClientOptions): Promise<number> {
     }
     if (options.now() - started >= waitLimitMilliseconds) {
       options.print(
-        `no result after 90 minutes for request ${options.name}; ${lastReadText(read)}. Read the backup job's logs, then run the release again`,
+        `no result after 90 minutes for request ${options.name}; ${lastReadText(observed)}. Read the backup job's logs, then run the release again`,
       );
       return 1;
     }
@@ -210,80 +225,6 @@ type ClientDependencies = Omit<
   "namespace" | "name" | "clusters"
 >;
 
-const dnsLabel = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/;
-
-function parseFlags(argv: readonly string[]) {
-  try {
-    return parseArgs({
-      args: [...argv],
-      options: {
-        namespace: { type: "string" },
-        request: { type: "string" },
-        clusters: { type: "string" },
-      },
-      strict: true,
-    }).values;
-  } catch (error) {
-    throw new Error(
-      `${errorText(error)}. The client takes --namespace, --request and --clusters: pass only those flags, or set KORE_BACKUP_NAMESPACE, KORE_BACKUP_REQUEST and KORE_BACKUP_CLUSTERS instead.`,
-    );
-  }
-}
-
-function checkDnsLabel(value: string, flag: string, variable: string): string {
-  if (!dnsLabel.test(value)) {
-    throw new Error(
-      `the ${flag} value "${value}" is not a DNS-1123 label, so it cannot name a path in the API: pass ${flag} or set ${variable} to lowercase letters, digits and hyphens, at most 63 characters, starting and ending with a letter or digit`,
-    );
-  }
-  return value;
-}
-
-export function clientInputs(
-  argv: readonly string[],
-  env: NodeJS.ProcessEnv,
-): ClientInputs {
-  const values = parseFlags(argv);
-  const namespace = checkDnsLabel(
-    values.namespace ?? env["KORE_BACKUP_NAMESPACE"] ?? missingNamespace(),
-    "--namespace",
-    "KORE_BACKUP_NAMESPACE",
-  );
-  const name = checkDnsLabel(
-    values.request ?? env["KORE_BACKUP_REQUEST"] ?? missingRequest(),
-    "--request",
-    "KORE_BACKUP_REQUEST",
-  );
-  const list =
-    values.clusters ?? env["KORE_BACKUP_CLUSTERS"] ?? missingClusters();
-  const clusters = list
-    .split(",")
-    .map((cluster) => cluster.trim())
-    .filter((cluster) => cluster !== "");
-  if (clusters.length === 0) {
-    missingClusters();
-  }
-  return { namespace, name, clusters };
-}
-
-function missingNamespace(): never {
-  throw new Error(
-    "No namespace given. Pass --namespace or set KORE_BACKUP_NAMESPACE to the namespace of the release.",
-  );
-}
-
-function missingRequest(): never {
-  throw new Error(
-    "No request name given. Pass --request or set KORE_BACKUP_REQUEST to the name of this run's request.",
-  );
-}
-
-function missingClusters(): never {
-  throw new Error(
-    "No clusters given. Pass --clusters or set KORE_BACKUP_CLUSTERS to a comma-separated list of cluster names.",
-  );
-}
-
 function liveDependencies(env: NodeJS.ProcessEnv): ClientDependencies {
   return {
     request: inClusterApiRequest(env),
@@ -314,4 +255,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   void runEntryPoint(process.argv.slice(2), process.env, (code) => {
     process.exitCode = code;
   });
+}
+
+function retryableStatus(status: number): boolean {
+  return status === 404 || status === 408 || status === 429 || status >= 500;
 }
