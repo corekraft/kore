@@ -53,4 +53,6 @@ export {
 } from "./revert-watch-window.js";
 export type { WindowedRelease } from "./revert-watch-window.js";
 export { planRevert, withRejectedDigest } from "./revert-record.js";
-export type { RevertInput, RevertResult } from "./revert-record.js";
+export type { RevertInput, RevertPlan, RevertResult } from "./revert-record.js";
+export { runRevertPass } from "./revert-pass.js";
+export type { RevertPassPorts, RevertPassResult } from "./revert-pass.js";
