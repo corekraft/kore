@@ -1337,4 +1337,9 @@
       "home": "policy",
       "why": "A hosted app's admission rule is written, observed and moved to enforce by Admission policy, which owns every constraint.",
     },
+  "0306":
+    {
+      "home": "policy",
+      "why": "Admission policy writes an app's admission rule to a cluster only after owner-main's approval, a live revert round trip and three checks.",
+    },
 }
