@@ -12,7 +12,7 @@ owns:
     "infra/policies/gatekeeper/tests/objects/gate-*.yaml",
     "infra/policies/gatekeeper/tests/workloaddefaults.yaml",
     "infra/policies/gatekeeper/tests/objects/wd-*.yaml",
-    "infra/policies/gatekeeper/templates/koreapprule*.yaml",
+    "infra/policies/gatekeeper/tests/templates/koreapprule*.yaml",
     "infra/policies/gatekeeper/tests/apprule*.yaml",
     "infra/policies/gatekeeper/tests/constraints/apprule-*.yaml",
     "infra/policies/gatekeeper/tests/objects/ar-*.yaml",
