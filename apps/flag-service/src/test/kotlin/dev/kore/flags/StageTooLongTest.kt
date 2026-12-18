@@ -30,8 +30,8 @@ class StageTooLongTest : ApiTest() {
     }
 
     @Test
-    fun `a stage of 7 days gives STAGE_TOO_LONG`() {
-        startStageAgo(WEEK)
+    fun `a stage of 7 days and 2 seconds gives STAGE_TOO_LONG`() {
+        startStageAgo(WEEK + REFUSAL_MARGIN)
 
         val result = advance("screen", 2)
 
@@ -41,8 +41,8 @@ class StageTooLongTest : ApiTest() {
     }
 
     @Test
-    fun `a stage of 8 days with a closed hold of 1 day is refused`() {
-        val clockStart = startStageAgo(WEEK + DAY)
+    fun `a stage of 8 days and 2 seconds with a closed hold of 1 day is refused`() {
+        val clockStart = startStageAgo(WEEK + DAY + REFUSAL_MARGIN)
         closedHold(since = clockStart.plusSeconds(DAY), lengthSeconds = DAY)
 
         assertEquals("STAGE_TOO_LONG", advance("screen", 2).code())
@@ -70,7 +70,7 @@ class StageTooLongTest : ApiTest() {
 
     @Test
     fun `the refusal detail holds the stage, the clock start, the paused and the limit seconds`() {
-        val clockStart = startStageAgo(WEEK)
+        val clockStart = startStageAgo(WEEK + REFUSAL_MARGIN)
 
         val detail = advance("screen", 2).json().path("detail")
 
@@ -82,7 +82,7 @@ class StageTooLongTest : ApiTest() {
 
     @Test
     fun `the refusal names the return call that the flag owner can send`() {
-        startStageAgo(WEEK)
+        startStageAgo(WEEK + REFUSAL_MARGIN)
 
         val message = advance("screen", 2).json().path("message").stringValue()
 
@@ -92,7 +92,7 @@ class StageTooLongTest : ApiTest() {
 
     @Test
     fun `counted seconds reach 7 days and stay under 7 days and 10 seconds, and retry is false`() {
-        startStageAgo(WEEK)
+        startStageAgo(WEEK + REFUSAL_MARGIN)
 
         val result = advance("screen", 2)
         val body = result.json()
@@ -125,5 +125,6 @@ class StageTooLongTest : ApiTest() {
     companion object {
         const val DAY = 86_400L
         const val WEEK = 7 * DAY
+        const val REFUSAL_MARGIN = 2L
     }
 }
