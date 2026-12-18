@@ -122,6 +122,12 @@ jobs:
             flag_service=true
           fi
           echo "flag_service=$flag_service" >> "$GITHUB_OUTPUT"
+          docs=false
+          added_renamed="$(git diff --diff-filter=AR --name-only "$BASE_SHA...$HEAD_SHA")"
+          if grep -qE '^docs/(.*/(decisions|ideas)/|decisions/|ideas/)' <<<"$added_renamed"; then
+            docs=true
+          fi
+          echo "docs=$docs" >> "$GITHUB_OUTPUT"
 
   flag-service:
     needs: changes
