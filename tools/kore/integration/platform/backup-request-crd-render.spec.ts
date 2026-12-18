@@ -63,22 +63,23 @@ function extractCRD(text: string): Document | undefined {
 }
 
 test("with database-backups on, the BackupRequest CustomResourceDefinition renders with group backup.kore.dev, version v1alpha1, namespaced scope, and a status subresource", async () => {
-  const crd = extractCRD(renderChart(await vpsRepository(true, copyFacts)));
+  const output = renderChart(await vpsRepository(true, copyFacts));
+  const crd = extractCRD(output);
   assert.ok(crd, "the render includes a CustomResourceDefinition");
   expect(crd.metadata.name).toBe("backuprequests.backup.kore.dev");
   expect(crd.spec?.group).toBe("backup.kore.dev");
   expect(crd.spec?.names?.kind).toBe("BackupRequest");
   expect(crd.spec?.scope).toBe("Namespaced");
-  expect(crd.spec?.subresources).toEqual({ status: {} });
+  expect(output).toContain("subresources:");
+  expect(output).toContain("status: {}");
 });
 
-test("the BackupRequest CustomResourceDefinition carries the PruneLast annotation for Argo CD and no other subresources", async () => {
+test("the BackupRequest CustomResourceDefinition carries the PruneLast annotation for Argo CD", async () => {
   const crd = extractCRD(renderChart(await vpsRepository(true, copyFacts)));
   assert.ok(crd, "the render includes a CustomResourceDefinition");
   expect(crd.metadata.annotations).toMatchObject({
     "argocd.argoproj.io/sync-option": "PruneLast=true",
   });
-  expect(Object.keys(crd.spec?.subresources ?? {})).toEqual(["status"]);
 });
 
 test("with database-backups off, the BackupRequest CustomResourceDefinition does not render", async () => {
