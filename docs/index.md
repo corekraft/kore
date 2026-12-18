@@ -719,6 +719,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0339-prove-observability-record-filter-on-kore-nonprod.md`](ideas/0339-prove-observability-record-filter-on-kore-nonprod.md) — The nonprod step of observability-record-filter, merged as 6234, drops the delivery-probe and golden-path-example observability and keeps the undercurrent observability
 - [`docs/ideas/0340-follow-up-0339-prove-observability-record-filter-on-kore-non.md`](ideas/0340-follow-up-0339-prove-observability-record-filter-on-kore-non.md) — Follow up on idea 0339 after a inconclusive outcome
 - [`docs/ideas/0341-prove-app-delivery-queue-on-kore-nonprod.md`](ideas/0341-prove-app-delivery-queue-on-kore-nonprod.md) — The nonprod step of app-delivery-queue: with the flag on in nonprod, kore delivery-pass orders a mixed arrival (revert, flag-off, bump, flag-on); with the flag off the queue part says skipped
+- [`docs/ideas/0342-prove-app-delivery-revert-on-kore-nonprod.md`](ideas/0342-prove-app-delivery-revert-on-kore-nonprod.md) — The nonprod step of app-delivery-revert: with the flag on in nonprod, the revertWatch part of kore delivery-pass gives a decision for an unhealthy bump; with the flag off it says skipped
 
 ## Operations and Guides
 

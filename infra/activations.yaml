@@ -83,6 +83,12 @@
       "environment": "nonprod",
       "activatedAt": "2026-12-18T09:01:59.004Z",
       "proof": "0341"
+    },
+    {
+      "flag": "app-delivery-revert",
+      "environment": "nonprod",
+      "activatedAt": "2026-12-18T15:38:30.770Z",
+      "proof": "0342"
     }
   ]
 }
