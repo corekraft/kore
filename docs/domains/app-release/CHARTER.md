@@ -67,7 +67,8 @@ accepted on #2498 (2026-12-02). Its capabilities are listed in
   `app-delivery-revert`, off in every overlay.
 - **One delivery queue per app** (#1578). A revert and a flag turned off go
   first, a bump next, and a flag turned on waits while a bump is in flight or
-  watched.
+  watched. Its queue code ships behind `app-delivery-queue`, off in every
+  overlay.
 
 ## What it does not offer
 
