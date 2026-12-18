@@ -511,6 +511,24 @@
     mode: "0755"
   when: agents_weekly_drill_enabled
 
+- name: Make sure the agent account has the pinned node to copy
+  tags: [kore-drill-identity]
+  ansible.builtin.stat:
+    path: "{{ agents_drill_agent_node_dir }}/bin/node"
+  register: agents_agent_node
+  check_mode: false
+  when: agents_weekly_drill_enabled
+
+- name: Refuse to copy node without the pinned install on the agent account
+  tags: [kore-drill-identity]
+  ansible.builtin.assert:
+    that:
+      - agents_agent_node.stat.exists
+    fail_msg: >-
+      No node {{ agents_tools.node }} under the agent account's mise installs.
+      Install node {{ agents_tools.node }} for the agent account with mise, then run this role again.
+  when: agents_weekly_drill_enabled
+
 - name: Copy the pinned node install into a root-owned directory the drill account runs
   tags: [kore-drill-identity]
   ansible.builtin.shell:
@@ -532,6 +550,7 @@
   ansible.builtin.stat:
     path: "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}/bin/node"
   register: agents_drill_node
+  check_mode: false
   failed_when: not agents_drill_node.stat.exists
   when: agents_weekly_drill_enabled
 

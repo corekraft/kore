@@ -158,3 +158,30 @@ test("the age copy runs under the identity tag", async () => {
   assert.ok(copy, "the role copies the age tools");
   assert.match(copy, /^ {2}tags: \[kore-drill-identity\]$/m);
 });
+
+test("the node copy checks the agent account's pinned install first and names the fix, and the refusal runs in check mode", async () => {
+  const tasks = await readRoot(`${role}/tasks/main.yaml`);
+  const source = taskBlocks(tasks, /pinned node to copy/i)[0];
+  const refuse = taskBlocks(tasks, /without the pinned install/i)[0];
+  const refusal = taskBlocks(tasks, /without node in the root-owned/i)[0];
+
+  assert.ok(
+    source,
+    "the role looks for the agent account's node before it copies",
+  );
+  assert.match(
+    source,
+    /path: "\{\{ agents_drill_agent_node_dir \}\}\/bin\/node"/,
+  );
+  assert.match(source, /check_mode: false/);
+  assert.ok(refuse, "the role refuses without the agent account's node");
+  assert.match(
+    refuse,
+    /Install node \{\{ agents_tools\.node \}\} for the agent account with mise, then run this role again\./,
+  );
+  assert.ok(
+    refusal,
+    "the role refuses without node in the root-owned directory",
+  );
+  assert.match(refusal, /check_mode: false/);
+});
