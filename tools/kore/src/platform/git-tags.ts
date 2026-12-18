@@ -9,6 +9,7 @@ export type TagFileReader = (
 export interface TagGit {
   currentTag: () => Promise<string | undefined>;
   readAtTag: TagFileReader;
+  treeClean: () => Promise<boolean>;
 }
 
 const absentObject =
@@ -52,5 +53,11 @@ export function tagGit(repository: Repository, runner: Runner): TagGit {
       outputOrAbsent(root, () =>
         runner.run("git", ["show", `${tag}:${path}`], options),
       ),
+    treeClean: async () => {
+      const stdout = await outputOrAbsent(root, () =>
+        runner.run("git", ["status", "--porcelain"], options),
+      );
+      return stdout === "";
+    },
   };
 }

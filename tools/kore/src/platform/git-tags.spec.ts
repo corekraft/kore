@@ -115,6 +115,37 @@ test("a git read that fails for another reason is rethrown, not read as no file"
   ).rejects.toThrow("permission denied");
 });
 
+test("a tree with no changes reads as clean", async () => {
+  const { run, runner } = runnerAnswering(() => ({
+    stdout: "",
+    stderr: "",
+    code: 0,
+  }));
+  expect(await tagGit(repository, runner).treeClean()).toBe(true);
+  expect(run).toHaveBeenCalledWith(GIT, ["status", "--porcelain"], {
+    cwd: "/repo",
+    capture: true,
+  });
+});
+
+test("a tree with uncommitted changes reads as dirty", async () => {
+  const { runner } = runnerAnswering(() => ({
+    stdout: " M infra/catalog/versions.yaml\n",
+    stderr: "",
+    code: 0,
+  }));
+  expect(await tagGit(repository, runner).treeClean()).toBe(false);
+});
+
+test("a tree git cannot read is rethrown with the cause and the fix, not read as clean", async () => {
+  const { runner } = runnerAnswering((args) =>
+    gitFailure(args, "fatal: not a git repository (or any parent)"),
+  );
+  await expect(tagGit(repository, runner).treeClean()).rejects.toThrow(
+    "not a git repository",
+  );
+});
+
 test("a failure that is not git's own exit is rethrown, not read as no file", async () => {
   const error = new Error("spawn git ENOENT");
   const { runner } = runnerAnswering(() => error);
