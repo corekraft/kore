@@ -26,7 +26,14 @@ function statusOf(
   body: string,
   name: string,
 ): { phase: string | undefined; message: string | undefined } {
-  const parsed: unknown = JSON.parse(body);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    throw new Error(
+      `the request ${name} answered with text that is not JSON: check that the API server serves the BackupRequest path as JSON, then run the release again`,
+    );
+  }
   if (typeof parsed !== "object" || parsed === null || !("status" in parsed)) {
     return { phase: undefined, message: undefined };
   }
@@ -70,18 +77,24 @@ async function createRequest(options: ClientOptions): Promise<void> {
   expectOk(response, `creating the request ${options.name}`);
 }
 
+function notDeleted(options: ClientOptions, reason: string): string {
+  return `the request ${options.name} was not deleted, because ${reason}: delete it by hand with kubectl delete backuprequest ${options.name} -n ${options.namespace}`;
+}
+
 async function deleteRequest(options: ClientOptions): Promise<void> {
-  const response = await options.request(
-    "DELETE",
-    requestPathOf(options.namespace, options.name),
-  );
-  if (
-    response.status !== 404 &&
-    (response.status < 200 || response.status >= 300)
-  ) {
-    options.print(
-      `the request ${options.name} was not deleted, because the API answered ${response.status}: delete it by hand with kubectl delete backuprequest ${options.name} -n ${options.namespace}`,
+  try {
+    const response = await options.request(
+      "DELETE",
+      requestPathOf(options.namespace, options.name),
     );
+    if (
+      response.status !== 404 &&
+      (response.status < 200 || response.status >= 300)
+    ) {
+      options.print(notDeleted(options, `the API answered ${response.status}`));
+    }
+  } catch (error) {
+    options.print(notDeleted(options, errorText(error)));
   }
 }
 
