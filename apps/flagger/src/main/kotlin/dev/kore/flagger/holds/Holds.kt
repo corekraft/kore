@@ -16,6 +16,24 @@ import java.time.format.DateTimeParseException
 
 const val APP_HOLD_FLAG = "*"
 
+const val HOLD_ALL_SCOPE = "all"
+
+object HoldInvariants {
+    fun requireScope(scope: String) {
+        check(scope == HOLD_ALL_SCOPE) {
+            "The hold scope is \"$scope\", but only \"$HOLD_ALL_SCOPE\" is known. Store the hold under the scope \"$HOLD_ALL_SCOPE\"."
+        }
+    }
+
+    fun requireCeiling(ceiling: Int) {
+        check(ceiling >= 0) {
+            "The stage ceiling is $ceiling, but it must be 0 or more. Check the stage of the last change before the hold began."
+        }
+    }
+
+    fun periodEnd(since: OffsetDateTime, checkedAt: OffsetDateTime): OffsetDateTime = maxOf(checkedAt, since)
+}
+
 object HoldRule {
     fun mayRelease(releaser: Role, placedBy: Role): Boolean =
         when (releaser) {
@@ -89,11 +107,12 @@ class HoldAll(
                 }
                 return@execute stored
             }
+            HoldInvariants.requireScope(HOLD_ALL_SCOPE)
             jdbi.withHandle<Unit, Exception> { handle ->
                 handle.createUpdate(
                     """
                     INSERT INTO holds (scope, standing, since, source_url, checked_at)
-                    VALUES ('all', :standing, :since, :reason, :checkedAt)
+                    VALUES (:scope, :standing, :since, :reason, :checkedAt)
                     ON CONFLICT (scope) DO UPDATE SET
                         standing = EXCLUDED.standing,
                         since = EXCLUDED.since,
@@ -101,6 +120,7 @@ class HoldAll(
                         checked_at = EXCLUDED.checked_at
                     """.trimIndent(),
                 )
+                    .bind("scope", HOLD_ALL_SCOPE)
                     .bind("standing", call.standing)
                     .bind("since", call.since)
                     .bind("reason", call.reason)
@@ -134,19 +154,33 @@ class HoldAll(
 
     private fun endOpenPeriod(checkedAt: OffsetDateTime) {
         jdbi.withHandle<Unit, Exception> { handle ->
-            handle.createUpdate(
-                """
-                UPDATE hold_all_periods SET ended_at = GREATEST(CAST(:checkedAt AS timestamptz), since)
-                WHERE ended_at IS NULL
-                """.trimIndent(),
-            )
-                .bind("checkedAt", checkedAt)
+            val since = handle.createQuery("SELECT since FROM hold_all_periods WHERE ended_at IS NULL")
+                .mapTo(OffsetDateTime::class.java)
+                .findOne().orElse(null) ?: return@withHandle
+            handle.createUpdate("UPDATE hold_all_periods SET ended_at = :endedAt WHERE since = :since AND ended_at IS NULL")
+                .bind("endedAt", HoldInvariants.periodEnd(since, checkedAt))
+                .bind("since", since)
                 .execute()
         }
     }
 
     private fun writeCeilings(since: OffsetDateTime) {
         jdbi.withHandle<Unit, Exception> { handle ->
+            handle.createQuery(
+                """
+                SELECT COALESCE(
+                    (SELECT c.to_stage FROM changes c
+                     WHERE c.app = f.app AND c.flag = f.flag
+                       AND c.at <= CAST(:since AS timestamptz) AND c.to_stage IS NOT NULL
+                     ORDER BY c.at DESC, c.id DESC LIMIT 1),
+                    0)
+                FROM flags f
+                """.trimIndent(),
+            )
+                .bind("since", since)
+                .mapTo(Int::class.javaObjectType)
+                .list()
+                .forEach(HoldInvariants::requireCeiling)
             handle.createUpdate(
                 """
                 WITH newer AS (
