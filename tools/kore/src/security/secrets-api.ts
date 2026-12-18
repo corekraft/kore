@@ -37,12 +37,16 @@ export interface SecretsResponse {
   body: Record<string, unknown>;
 }
 
-type Route =
-  | { kind: "write"; suborg: string; service: string; name: string }
-  | { kind: "list"; suborg: string };
+type WriteRoute = {
+  kind: "write";
+  suborg: string;
+  service: string;
+  name: string;
+};
+type Route = WriteRoute | { kind: "list"; suborg: string };
 
-const writeRoute = /^\/v1\/suborgs\/([^/]+)\/secrets\/([^/]+)\/([^/]+)$/;
-const listRoute = /^\/v1\/suborgs\/([^/]+)\/secrets$/;
+const writePath = /^\/v1\/suborgs\/([^/]+)\/secrets\/([^/]+)\/([^/]+)$/;
+const listPath = /^\/v1\/suborgs\/([^/]+)\/secrets$/;
 const nameSegment = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
 
 export function assertNoValueInLogLine(line: string, value: string): void {
@@ -54,19 +58,19 @@ export function assertNoValueInLogLine(line: string, value: string): void {
 }
 
 function matchRoute(request: SecretsRequest): Route | undefined {
-  if (request.method === "PUT") {
-    const match = writeRoute.exec(request.path);
-    return match
-      ? {
-          kind: "write",
-          suborg: match[1]!,
-          service: match[2]!,
-          name: match[3]!,
-        }
-      : undefined;
+  const write = writePath.exec(request.path);
+  if (request.method === "PUT" && write) {
+    return {
+      kind: "write",
+      suborg: write[1]!,
+      service: write[2]!,
+      name: write[3]!,
+    };
   }
-  const match = listRoute.exec(request.path);
-  return match ? { kind: "list", suborg: match[1]! } : undefined;
+  const list = listPath.exec(request.path);
+  return request.method === "GET" && list
+    ? { kind: "list", suborg: list[1]! }
+    : undefined;
 }
 
 function reply(
@@ -82,21 +86,10 @@ function reply(
   return { status, body };
 }
 
-function refusal(
-  deps: SecretsDependencies,
-  request: SecretsRequest,
-  status: number,
-  error: string,
-): SecretsResponse {
-  return reply(deps, request, status, { error });
-}
-
 function parseValue(body: string | undefined): string | undefined {
   try {
-    const parsed = JSON.parse(body ?? "") as { value?: unknown };
-    return typeof parsed.value === "string" && parsed.value !== ""
-      ? parsed.value
-      : undefined;
+    const { value } = JSON.parse(body ?? "") as { value?: unknown };
+    return typeof value === "string" && value !== "" ? value : undefined;
   } catch {
     return undefined;
   }
@@ -107,37 +100,31 @@ async function checkCaller(
   route: Route,
   deps: SecretsDependencies,
 ): Promise<SecretsResponse | undefined> {
+  const fail = (status: number, error: string) =>
+    reply(deps, request, status, { error });
   const token = /^Bearer (.+)$/.exec(request.authorization ?? "")?.[1];
   if (token === undefined) {
-    return refusal(
-      deps,
-      request,
+    return fail(
       401,
       `No bearer token. Send \`Authorization: Bearer <token>\` with a token issued for suborg \`${route.suborg}\`.`,
     );
   }
   const caller = await deps.verifier.verify(token);
   if (caller === undefined) {
-    return refusal(
-      deps,
-      request,
+    return fail(
       401,
       `The token is not known to the secrets API. Send a token issued for suborg \`${route.suborg}\`.`,
     );
   }
   if (caller.suborg !== route.suborg) {
-    return refusal(
-      deps,
-      request,
+    return fail(
       403,
       `The token belongs to suborg \`${caller.suborg}\`, not \`${route.suborg}\`. Send a token issued for suborg \`${route.suborg}\`.`,
     );
   }
   const need: SecretRole = route.kind === "write" ? "write" : "read";
   if (!caller.roles.includes(need)) {
-    return refusal(
-      deps,
-      request,
+    return fail(
       403,
       `The token lacks the ${need} role. Send a token that holds the ${need} role of suborg \`${route.suborg}\`.`,
     );
@@ -147,26 +134,21 @@ async function checkCaller(
 
 async function writeSecret(
   request: SecretsRequest,
-  route: Extract<Route, { kind: "write" }>,
+  route: WriteRoute,
   deps: SecretsDependencies,
 ): Promise<SecretsResponse> {
   const { suborg, service, name } = route;
   if (!nameSegment.test(service) || !nameSegment.test(name)) {
-    return refusal(
-      deps,
-      request,
-      400,
-      `The service and name must be lower-case letters, digits and hyphens, such as billing/api-key. Rename ${service}/${name}.`,
-    );
+    return reply(deps, request, 400, {
+      error: `The service and name must be lower-case letters, digits and hyphens, such as billing/api-key. Rename ${service}/${name}.`,
+    });
   }
   const value = parseValue(request.body);
   if (value === undefined) {
-    return refusal(
-      deps,
-      request,
-      400,
-      'The body must be JSON with a non-empty `value` string, such as {"value":"..."}. Send the value in the request body, never in the URL.',
-    );
+    return reply(deps, request, 400, {
+      error:
+        'The body must be JSON with a non-empty `value` string, such as {"value":"..."}. Send the value in the request body, never in the URL.',
+    });
   }
   try {
     const { version } = await deps.store.write(
@@ -194,20 +176,18 @@ export async function handleSecretsRequest(
 ): Promise<SecretsResponse> {
   const route = matchRoute(request);
   if (route === undefined) {
-    return refusal(
-      deps,
-      request,
-      404,
-      `No route for ${request.method} ${request.path}. Use PUT /v1/suborgs/<suborg>/secrets/<service>/<name> to write, or GET /v1/suborgs/<suborg>/secrets to list.`,
-    );
+    return reply(deps, request, 404, {
+      error: `No route for ${request.method} ${request.path}. Use PUT /v1/suborgs/<suborg>/secrets/<service>/<name> to write, or GET /v1/suborgs/<suborg>/secrets to list.`,
+    });
   }
   const refused = await checkCaller(request, route, deps);
   if (refused !== undefined) {
     return refused;
   }
   if (route.kind === "list") {
-    const secrets = await deps.store.list(route.suborg);
-    return reply(deps, request, 200, { secrets });
+    return reply(deps, request, 200, {
+      secrets: await deps.store.list(route.suborg),
+    });
   }
   return writeSecret(request, route, deps);
 }
