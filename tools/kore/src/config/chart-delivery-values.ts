@@ -11,6 +11,7 @@ export interface ChartDeliveryValues {
   databaseRoleSplit?: true;
   databaseBackups?: true;
   backupNamespaces?: string[];
+  backupRequests?: true;
   dynamicDdlCredential?: true;
   platformMirror?: string;
   appliedCommit?: string;

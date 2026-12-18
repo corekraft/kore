@@ -89,6 +89,7 @@ function chartDeliveryArgs(
       : ["--set-string", `appliedCommit=${delivery.appliedCommit}`]),
     ...databaseRoutesDeliveryArgs(delivery),
     ...(delivery.inClusterCa === true ? ["--set", "inClusterCa=true"] : []),
+    ...(delivery.backupRequests ? ["--set", "backupRequests=true"] : []),
     ...(delivery.workloadDefaults === true
       ? ["--set", "workloadDefaults=true"]
       : []),
