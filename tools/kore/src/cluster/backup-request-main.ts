@@ -1,5 +1,5 @@
 import type { ApiRequest, ApiResponse } from "./backup-freshness-store.js";
-import { backupRequestGroup, expectOk } from "./backup-request.js";
+import { backupRequestGroup } from "./backup-request.js";
 
 export interface ClientOptions {
   namespace: string;
@@ -75,6 +75,16 @@ function createFailed(options: ClientOptions, reason: string): string {
   return `the create of request ${options.name} failed (${reason}), so the request may exist: delete it with ${deleteCommand(options)}, then run the release again`;
 }
 
+function failureFix(status: number, step: "create" | "read"): string {
+  if (status === 401 || status === 403) {
+    return "The release hook's service account was not accepted, or lacks this right: grant it create, get and delete on backuprequests in this namespace through the Role that the release hook uses, then run the release again.";
+  }
+  if (step === "create" && (status === 400 || status === 422)) {
+    return "The create body is wrong: check the request name and the clusters the release passes, then run the release again.";
+  }
+  return "The API server refused the request: check the request name and the release hook's inputs, then run the release again.";
+}
+
 export async function createRequest(options: ClientOptions): Promise<void> {
   let response: ApiResponse;
   try {
@@ -87,20 +97,20 @@ export async function createRequest(options: ClientOptions): Promise<void> {
   } catch (error) {
     throw new Error(createFailed(options, errorText(error)));
   }
+  if (response.status >= 200 && response.status < 300) {
+    return;
+  }
   if (response.status === 409) {
     throw new Error(
       `the request ${options.name} already exists, so another request holds the name: this client touches nothing and exits 1; give this run a new request name and run again`,
     );
   }
-  try {
-    expectOk(response, `creating the request ${options.name}`);
-  } catch (error) {
-    throw new Error(
-      response.status >= 500
-        ? createFailed(options, errorText(error))
-        : errorText(error),
-    );
-  }
+  const reason = `creating the request ${options.name} failed with HTTP ${response.status}: ${response.body.trim()}. ${failureFix(response.status, "create")}`;
+  throw new Error(
+    response.status === 408 || response.status >= 500
+      ? createFailed(options, reason)
+      : reason,
+  );
 }
 
 export async function deleteRequest(options: ClientOptions): Promise<void> {
@@ -137,9 +147,12 @@ export async function readRequest(options: ClientOptions): Promise<Read> {
       failure: `the API answered ${response.status}: ${response.body.trim()}`,
     };
   }
-  return {
-    answer: expectOk(response, `reading the request ${options.name}`),
-  };
+  if (response.status < 200 || response.status >= 300) {
+    throw new Error(
+      `reading the request ${options.name} failed with HTTP ${response.status}: ${response.body.trim()}. ${failureFix(response.status, "read")}`,
+    );
+  }
+  return { answer: response };
 }
 
 type Observed =
