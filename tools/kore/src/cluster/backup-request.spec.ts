@@ -1,6 +1,6 @@
-import { expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type { ApiRequest, ApiResponse } from "./backup-freshness-store.js";
-import { serveBackupRequests } from "./backup-request.js";
+import { expectOk, serveBackupRequests } from "./backup-request.js";
 
 const requests = "/apis/backup.kore.dev/v1alpha1/backuprequests";
 const jobs = "/apis/batch/v1/namespaces/kore-backup/jobs";
@@ -23,7 +23,12 @@ const request = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-function serve(items: unknown[], active: unknown[] = [], put = json(200, {})) {
+function serve(
+  items: unknown[],
+  active: unknown[] = [],
+  put = json(200, {}),
+  fixed = json(404, { message: "not found" }),
+) {
   const calls: Call[] = [];
   const start = vi.fn(async () => jobName);
   const api: ApiRequest = async (method, path, body) => {
@@ -33,6 +38,9 @@ function serve(items: unknown[], active: unknown[] = [], put = json(200, {})) {
     }
     if (method === "GET" && path === jobs) {
       return json(200, { items: active });
+    }
+    if (method === "GET" && path === `${jobs}/${jobName}`) {
+      return fixed;
     }
     if (method === "PUT" && path === statusPath) {
       return put;
@@ -54,6 +62,17 @@ function written(calls: Call[]) {
   return (put.body as { status: { phase: string; message: string } }).status;
 }
 
+const ownRun = (requestName: string, namespace: string, active: number) => ({
+  metadata: {
+    name: jobName,
+    labels: {
+      "kore.dev/backup-request": requestName,
+      "kore.dev/backup-namespace": namespace,
+    },
+  },
+  status: { active },
+});
+
 test("starts a run for a request that passes the checks, and records it as started", async () => {
   const { outcome, calls, start } = serve([request()]);
 
@@ -74,6 +93,12 @@ test.each([
     request({ spec: { postgresDatabase: "billing" } }),
     [],
     "postgresDatabase",
+  ],
+  [
+    "a request names a namespace",
+    request({ spec: { namespace: "billing--nonprod" } }),
+    [],
+    "sets namespace",
   ],
   [
     "a dump is active",
@@ -110,41 +135,108 @@ test.each([
   },
 );
 
-test("lets a retried request reach the start when its own run is already active", async () => {
-  const own = [
-    {
-      metadata: {
-        name: jobName,
-        labels: {
-          "kore.dev/backup-request": "auth-backup",
-          "kore.dev/backup-namespace": "auth--nonprod",
-        },
-      },
-      status: { active: 1 },
-    },
-  ];
-  const { outcome, start } = serve([request()], own);
+test("records a retry as started and starts nothing when its own run is already active", async () => {
+  const { outcome, calls, start } = serve(
+    [request()],
+    [ownRun("auth-backup", "auth--nonprod", 1)],
+  );
 
   expect((await outcome).served[0]!.phase).toBe("Started");
-  expect(start).toHaveBeenCalledOnce();
+  expect(start).not.toHaveBeenCalled();
+  expect(written(calls).phase).toBe("Started");
 });
 
 test("refuses a second request of the same namespace while the first request's run holds the fixed Job name", async () => {
-  const first = [
-    {
-      metadata: {
-        name: jobName,
-        labels: {
-          "kore.dev/backup-request": "auth-backup-first",
-          "kore.dev/backup-namespace": "auth--nonprod",
-        },
-      },
-      status: { active: 1 },
-    },
-  ];
-  const { outcome, start } = serve([request()], first);
+  const { outcome, start } = serve(
+    [request()],
+    [ownRun("auth-backup-first", "auth--nonprod", 1)],
+  );
 
   expect((await outcome).served[0]!.phase).toBe("Refused");
+  expect(start).not.toHaveBeenCalled();
+});
+
+test("names the request that started the run when a second request of the same namespace is refused", async () => {
+  const { outcome, calls } = serve(
+    [request()],
+    [ownRun("auth-backup-first", "auth--nonprod", 1)],
+  );
+
+  await outcome;
+
+  expect(written(calls).message).toContain(
+    `started for the request auth-backup-first`,
+  );
+});
+
+test("does not treat a run of another namespace that has the same request name as its own", async () => {
+  const { outcome, calls, start } = serve(
+    [request()],
+    [ownRun("auth-backup", "billing--nonprod", 1)],
+  );
+
+  await outcome;
+
+  expect(start).not.toHaveBeenCalled();
+  expect(written(calls).phase).toBe("Refused");
+});
+
+test("records its own fixed Job as started when the Job already carries its request label", async () => {
+  const { outcome, start } = serve(
+    [request()],
+    [],
+    json(200, {}),
+    json(200, ownRun("auth-backup", "auth--nonprod", 0)),
+  );
+
+  expect((await outcome).served[0]!.phase).toBe("Started");
+  expect(start).not.toHaveBeenCalled();
+});
+
+test("refuses when the fixed Job is running for another request, without reading its request label as its own", async () => {
+  const { outcome, start } = serve(
+    [request()],
+    [],
+    json(200, {}),
+    json(200, ownRun("auth-backup-first", "auth--nonprod", 1)),
+  );
+
+  expect((await outcome).served[0]!.phase).toBe("Refused");
+  expect(start).not.toHaveBeenCalled();
+});
+
+test("serves the requests with no status oldest first, then by namespace and name, whatever order they are listed in", async () => {
+  const at = (name: string, namespace: string, creationTimestamp: string) => ({
+    metadata: {
+      name,
+      namespace,
+      creationTimestamp,
+      resourceVersion: "1",
+    },
+  });
+  const { outcome } = serve([
+    at("b-backup", "auth--nonprod", "2026-12-18T10:00:00Z"),
+    at("a-backup", "billing--nonprod", "2026-12-18T09:00:00Z"),
+    at("a-backup", "auth--nonprod", "2026-12-18T09:00:00Z"),
+  ]);
+
+  expect((await outcome).served.map((served) => served.request)).toEqual([
+    "auth--nonprod/a-backup",
+    "billing--nonprod/a-backup",
+    "auth--nonprod/b-backup",
+  ]);
+});
+
+test("refuses to write the status of a request with no resourceVersion, and names the fix", async () => {
+  const { outcome, calls, start } = serve([
+    { metadata: { name: "auth-backup", namespace: "auth--nonprod" } },
+  ]);
+
+  const served = (await outcome).served;
+
+  expect(calls.some((call) => call.method === "PUT")).toBe(false);
+  expect(served[0]!.phase).toBe("Unrecorded");
+  expect(served[0]!.message).toContain("resourceVersion");
   expect(start).not.toHaveBeenCalled();
 });
 
@@ -200,4 +292,17 @@ test("leaves a request that already has a status alone, so it is never served tw
   expect((await outcome).served).toEqual([]);
   expect(calls.map((call) => call.method)).toEqual(["GET"]);
   expect(start).not.toHaveBeenCalled();
+});
+
+describe("the message of a failed HTTP call names the fix", () => {
+  test.each([
+    [403, "ClusterRole"],
+    [404, "apply the platform config that ships it"],
+    [409, "read the object again"],
+    [500, "retry the pass"],
+  ])("for HTTP %i the message says %s", (status, fix) => {
+    expect(() =>
+      expectOk(json(status, { message: "x" }), "listing the backup jobs"),
+    ).toThrow(fix);
+  });
 });
