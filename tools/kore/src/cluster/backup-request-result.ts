@@ -25,6 +25,8 @@ export interface ResultOptions {
   now: () => Date;
 }
 
+type Freshness = () => Promise<Record<string, string> | undefined>;
+
 const jobsPath = `/apis/batch/v1/namespaces/${backupJobNamespace}/jobs`;
 const freshnessPath = `/api/v1/namespaces/${freshnessNamespace}/configmaps/${freshnessConfigMap}`;
 
@@ -52,9 +54,7 @@ async function readJob(
   );
 }
 
-function freshnessReader(
-  request: ApiRequest,
-): () => Promise<Record<string, string> | undefined> {
+function freshnessReader(request: ApiRequest): Freshness {
   let cached: Promise<Record<string, string> | undefined> | undefined;
   return () => {
     cached ??= request("GET", freshnessPath).then((response) => {
@@ -113,15 +113,43 @@ export async function recordRequestResults(
   const freshness = freshnessReader(options.request);
   const served: ServedRequest[] = [];
   for (const item of started) {
-    const job = await readJob(options.request, jobNameOf(item));
-    const verdict = await verdictOf(item, job, freshness, options.now());
-    if (verdict === undefined) {
-      continue;
-    }
-    const written = await writeResult(options.request, item, verdict);
-    if (written !== undefined) {
-      served.push(written);
+    const outcome = await recordOne(options, item, freshness).catch(
+      (error: unknown) =>
+        unrecorded(
+          item,
+          `the result was not recorded, because ${error instanceof Error ? error.message : String(error)}; the next pass reads it again`,
+        ),
+    );
+    if (outcome !== undefined) {
+      served.push(outcome);
     }
   }
   return served;
+}
+
+function unrecorded(item: BackupRequestObject, reason: string): ServedRequest {
+  return {
+    request: `${item.metadata.namespace}/${item.metadata.name}`,
+    phase: "Unrecorded",
+    message: `request ${item.metadata.namespace}/${item.metadata.name}: ${reason}`,
+  };
+}
+
+async function recordOne(
+  options: ResultOptions,
+  item: BackupRequestObject,
+  freshness: Freshness,
+): Promise<ServedRequest | undefined> {
+  if (item.metadata.resourceVersion === undefined) {
+    return unrecorded(
+      item,
+      "it has no resourceVersion, so a write could overwrite a newer status: read the request again, then the next pass records its result",
+    );
+  }
+  const job = await readJob(options.request, jobNameOf(item));
+  const verdict = await verdictOf(item, job, freshness, options.now());
+  if (verdict === undefined) {
+    return undefined;
+  }
+  return writeResult(options.request, item, verdict);
 }
