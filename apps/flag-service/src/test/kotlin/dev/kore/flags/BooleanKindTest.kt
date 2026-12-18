@@ -262,6 +262,26 @@ class BooleanKindTest : ApiTest() {
     }
 
     @Test
+    fun `a boolean flag declared through the API reads on after its one advance, and a second advance gives STAGE_NOT_NEXT`() {
+        val declaration =
+            """{"kind":"boolean","source":"service","reason":"declare the flag from the release manifest","owner":"undercurrent-lead","safety_pattern":"feature-flagged","expires_on":"2099-01-01","digest":"sha256:aaa"}"""
+        val declared = request("PUT", "/api/v1/apps/$EVALUATED_APP/flags/$flag", PLATFORM, declaration, "declare-$flag")
+        assertEquals(201, declared.status(), declared.text())
+        assertEquals(false, evaluate(flag, "user-1").json().path("value").asBoolean())
+        passTheStageMinimum()
+
+        val first = advance(flag, 1, app = EVALUATED_APP)
+        assertEquals(200, first.status(), first.text())
+        val on = evaluate(flag, "user-1").json()
+        assertEquals(true, on.path("value").asBoolean())
+        assertEquals("TARGETING_MATCH", on.path("reason").stringValue())
+
+        val second = advance(flag, 2, app = EVALUATED_APP)
+        assertEquals(422, second.status(), second.text())
+        assertEquals("STAGE_NOT_NEXT", second.code())
+    }
+
+    @Test
     fun `a PUT of a user on a boolean flag gives KIND_NOT_BUILT and stores nothing`() {
         declareBoolean()
 
