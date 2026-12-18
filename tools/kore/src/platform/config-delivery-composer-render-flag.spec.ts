@@ -11,7 +11,7 @@ test("refuses render-skips-flag-off off with actionable error naming flag and en
   const runMock = vi.fn(async () => ({
     stdout: JSON.stringify({ features: {} }),
     stderr: "",
-    exitCode: 0,
+    code: 0,
   }));
   const runner: Runner = { run: runMock };
   await expect(
@@ -39,7 +39,7 @@ test("composes when render-skips-flag-off is on", async () => {
   const runMock = vi.fn(async () => ({
     stdout: JSON.stringify({ features: { "config-delivery-composer": true } }),
     stderr: "",
-    exitCode: 0,
+    code: 0,
   }));
   const runner: Runner = { run: runMock };
   const composed = await composeConfigDeliveryFeatures(
