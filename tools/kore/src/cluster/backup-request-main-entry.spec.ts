@@ -161,13 +161,17 @@ describe("clientInputs refuses bad inputs", () => {
     );
   });
 
+  test("refuses a flag with no value, and names the parser's reason", () => {
+    expect(() => clientInputs(["--namespace"], {})).toThrow("argument missing");
+  });
+
   test.each([
-    ["--namespace", "KORE_BACKUP_NAMESPACE", "x/../y"],
-    ["--namespace", "KORE_BACKUP_NAMESPACE", "Upper"],
-    ["--request", "KORE_BACKUP_REQUEST", "name?x=1"],
+    { flag: "--namespace", variable: "KORE_BACKUP_NAMESPACE", value: "x/../y" },
+    { flag: "--namespace", variable: "KORE_BACKUP_NAMESPACE", value: "Upper" },
+    { flag: "--request", variable: "KORE_BACKUP_REQUEST", value: "name?x=1" },
   ])(
-    "refuses a %s value that is not a DNS-1123 label, and names the rule and its variable",
-    (flag, variable, value) => {
+    "refuses $flag with the value $value, which is not a DNS-1123 label",
+    ({ flag, variable, value }) => {
       const argv =
         flag === "--namespace"
           ? ["--namespace", value, "--request", name, "--clusters", "a"]
