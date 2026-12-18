@@ -5,6 +5,7 @@ import {
   outsidePrefixRefusal,
 } from "./backup-drill-adapters.js";
 import { drillEvidenceStore } from "./backup-drill-evidence-store.js";
+import { clusterDrillTarget, localDrillTarget } from "./backup-drill-target.js";
 import { weeklyDrillDepsOf } from "./backup-drill-wiring.js";
 import { fakeRepository, fakeRunner } from "./cluster-support.js";
 
@@ -14,6 +15,10 @@ vi.mock("./backup-drill-adapters.js", () => ({
 }));
 vi.mock("./backup-drill-evidence-store.js", () => ({
   drillEvidenceStore: vi.fn(() => ({ append: vi.fn(), read: vi.fn() })),
+}));
+vi.mock("./backup-drill-target.js", () => ({
+  clusterDrillTarget: vi.fn(() => ({ kind: "cluster" })),
+  localDrillTarget: vi.fn(() => ({ kind: "local" })),
 }));
 
 const SECRET = "SECRETVALUEDONOTPRINT";
@@ -58,6 +63,74 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(canaryDrillDeps).mockReturnValue({} as never);
   vi.mocked(outsidePrefixRefusal).mockReturnValue(async () => {});
+  vi.mocked(clusterDrillTarget).mockReturnValue({ kind: "cluster" } as never);
+  vi.mocked(localDrillTarget).mockReturnValue({ kind: "local" } as never);
+});
+
+test("uses the local target, with no kubectl call and no cluster lookup, when PGHOST is set", async () => {
+  const {
+    run,
+    readFile,
+    options: base,
+  } = options({
+    env: {
+      ...ENV,
+      PGHOST: "/run/kore-weekly-drill",
+      KORE_DRILL_PG_BIN: "/usr/lib/postgresql/17/bin",
+    },
+  });
+
+  await weeklyDrillDepsOf({ ...base, readFile });
+
+  expect(run).not.toHaveBeenCalled();
+  expect(clusterDrillTarget).not.toHaveBeenCalled();
+  expect(localDrillTarget).toHaveBeenCalledWith(
+    expect.anything(),
+    "/usr/lib/postgresql/17/bin",
+  );
+  expect(canaryDrillDeps).toHaveBeenCalledWith(
+    expect.objectContaining({ server: { target: { kind: "local" } } }),
+  );
+});
+
+test.each([
+  ["is not set", undefined],
+  ["is empty", ""],
+])(
+  "uses the cluster target and never the local one when PGHOST %s",
+  async (_, pghost) => {
+    const {
+      run,
+      readFile,
+      options: base,
+    } = options({
+      env: { ...ENV, PGHOST: pghost },
+    });
+
+    await weeklyDrillDepsOf({ ...base, readFile });
+
+    expect(localDrillTarget).not.toHaveBeenCalled();
+    expect(run).toHaveBeenCalledWith(
+      "kubectl",
+      expect.arrayContaining(["get", "cluster.postgresql.cnpg.io"]),
+      { capture: true },
+    );
+    expect(canaryDrillDeps).toHaveBeenCalledWith(
+      expect.objectContaining({ server: { target: { kind: "cluster" } } }),
+    );
+  },
+);
+
+test("builds no target while database-backups is off, even when PGHOST is set", async () => {
+  const { run, options: base } = options({
+    env: { ...ENV, PGHOST: "/run/kore-weekly-drill" },
+    load: async () =>
+      fakeRepository({ features: { "database-backups": false } }) as Repository,
+  });
+
+  await expect(weeklyDrillDepsOf(base)).resolves.toBeUndefined();
+  expect(localDrillTarget).not.toHaveBeenCalled();
+  expect(run).not.toHaveBeenCalled();
 });
 
 test("builds no drill dependency while database-backups is off, reading no credential and running no command", async () => {
@@ -155,18 +228,21 @@ test("builds the canary deps on the current primary of the backup-canary databas
 
   await weeklyDrillDepsOf({ ...base, readFile });
 
+  expect(clusterDrillTarget).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.anything(),
+    {
+      namespace: "backup-canary",
+      cluster: "canary-db",
+      primary: "canary-db-1",
+    },
+  );
   expect(canaryDrillDeps).toHaveBeenCalledWith(
     expect.objectContaining({
       identity: ENV.KORE_DRILL_IDENTITY_PATH,
       scratch: "canary_drill",
       table: "canary_rows",
-      server: expect.objectContaining({
-        cell: {
-          namespace: "backup-canary",
-          cluster: "canary-db",
-          primary: "canary-db-1",
-        },
-      }),
+      server: { target: { kind: "cluster" } },
     }),
   );
   expect(drillEvidenceStore).toHaveBeenCalledWith(

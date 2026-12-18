@@ -199,14 +199,14 @@ jobs:
           install_args: gradle java@temurin-25.0.2+10.0.LTS
           cache: true
       - name: Flag service tests (Testcontainers starts PostgreSQL on this runner's Docker)
-        run: mise run test-flag-service
+        run: mise run test-flagger
       - name: Count the flag service tests from the Gradle results
         if: always()
         run: |
           shopt -s nullglob
-          files=(apps/flag-service/build/test-results/test/*.xml)
+          files=(apps/flagger/build/test-results/test/*.xml)
           if [ "${#files[@]}" -eq 0 ]; then
-            echo "::error::No Gradle result file under apps/flag-service/build/test-results/test/, so no test is counted. The test step wrote no results: open it for its cause."
+            echo "::error::No Gradle result file under apps/flagger/build/test-results/test/, so no test is counted. The test step wrote no results: open it for its cause."
             exit 1
           fi
           read -r tests failures errors skipped < <(
@@ -218,7 +218,7 @@ jobs:
                   } }
               END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
           )
-          echo "Counted from apps/flag-service/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
+          echo "Counted from apps/flagger/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
 
   full:
     needs: [unit-kore, unit-harness, static-checks, flag-service]

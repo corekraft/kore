@@ -5,6 +5,7 @@ export const flagsOnByEnvironment: Readonly<
     "acme-dns01",
     "acme-issuers",
     "app-delivery",
+    "app-delivery-queue",
     "app-env-record-filter",
     "app-host-platform-organization",
     "app-image-ghcr-pull",

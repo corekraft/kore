@@ -37,9 +37,11 @@ export { backedUpDatabases } from "./backup-databases.js";
 export {
   backupJobNamespace,
   databaseBackupsFlag,
+  databaseRecoveryPointMinutes,
   freshnessNamespace,
   restorable,
 } from "./backup-records.js";
+export { readFreshness } from "./backup-on-demand-read.js";
 export { restorableBackup } from "./backup-restorable.js";
 export type { FreshnessRecord } from "./backup-records.js";
 export { runOnDemandBackup } from "./backup-on-demand.js";

@@ -77,6 +77,12 @@
       "environment": "vps",
       "activatedAt": "2026-12-11T18:45:58.620Z",
       "proof": "0217"
+    },
+    {
+      "flag": "app-delivery-queue",
+      "environment": "nonprod",
+      "activatedAt": "2026-12-18T09:01:59.004Z",
+      "proof": "0341"
     }
   ]
 }
