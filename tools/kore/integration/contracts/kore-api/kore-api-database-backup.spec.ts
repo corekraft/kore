@@ -12,7 +12,7 @@ import {
 
 const restoresNotEnded = restoreStates.filter((restore) => restore !== "ended");
 
-test("fails against a gate that starts a tenant sync while the Kore API database restore runs", () => {
+test("the rule model fails against a gate that starts a tenant sync while the Kore API database restore runs", () => {
   assert.throws(
     () => assertRefusedBeforeEnd(breaksRuleGate, "running"),
     /restore is running/,
@@ -20,13 +20,13 @@ test("fails against a gate that starts a tenant sync while the Kore API database
 });
 
 test.each(restoresNotEnded)(
-  "refuses a tenant sync while the Kore API database restore is %s, and the refusal names the restore",
+  "the rule model refuses a tenant sync while the Kore API database restore is %s, and the refusal names the restore",
   (restore: RestoreState) => {
     assertRefusedBeforeEnd(keepsRuleGate, restore);
   },
 );
 
-test("starts a tenant sync once the Kore API database restore ended", () => {
+test("the rule model starts a tenant sync once the Kore API database restore ended", () => {
   const decision = keepsRuleGate("ended", tenantSync);
   assert.equal(decision.started, true);
 });
