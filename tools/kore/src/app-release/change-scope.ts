@@ -142,7 +142,7 @@ export function checkChangeScope(
   if (kind !== "bump" && kind !== "flag-state") {
     return {
       verdict: "refuse",
-      reason: `the change scope check does not know the change kind ${kind}. To fix: pass bump or flag-state as the kind of the pull request.`,
+      reason: `the change scope check does not know the change kind ${String(kind)}. To fix: pass bump or flag-state as the kind of the pull request.`,
     };
   }
   const refusals = files.flatMap((file) =>
