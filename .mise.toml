@@ -129,6 +129,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/golden
 description = "Run the integration spec of the sealed-secrets component alone: its flag, its chart and image pins, and its readiness. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/sealed-secrets-flag.spec.ts"
 
+[tasks.test-integration-openbao-memory-seal]
+description = "Run the integration spec of the OpenBao component on kore-nonprod and kore-prod alone: the openbao flag is off in every overlay, with the flag off the OpenBao render has no memory-only seal path, the memory-only seal file names its path and no key file under /etc, and the readiness is its StatefulSet. The overlay wiring and the flag-on render tests come in a later pull request. Renders the OpenBao chart with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/openbao-memory-seal.spec.ts"
+
 [tasks.test-integration-backstage-after-config]
 description = "Run the integration spec of the backstage-after-config flag alone: the nonprod catalog loaded with the flag off and on, and the install order. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/backstage-after-config.spec.ts"
