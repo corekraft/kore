@@ -137,6 +137,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/contracts/nam
 description = "Run the contract spec of the Service sync behind the hostname constraint. It is skipped until the policy sync replicates the Service, and the skip names that request. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/contracts/name-serving/hostname-service-sync.spec.ts"
 
+[tasks.test-integration-openbao-memory-seal]
+description = "Run the integration spec of the OpenBao component on kore-nonprod and kore-prod alone: the openbao flag is off in every overlay, with the flag off the OpenBao render has no memory-only seal path, the memory-only seal file names its path and no key file under /etc, and the readiness is its StatefulSet. The overlay wiring and the flag-on render tests come in a later pull request. Renders the OpenBao chart with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/openbao-memory-seal.spec.ts"
+
 [tasks.test-integration-backstage-after-config]
 description = "Run the integration spec of the backstage-after-config flag alone: the nonprod catalog loaded with the flag off and on, and the install order. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/backstage-after-config.spec.ts"
@@ -172,6 +176,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/flag-service-
 [tasks.test-integration-environment-overlays]
 description = "Run the integration spec of the nonprod and prod overlays alone: the kore-local-tls values file of nonprod, and app-delivery off in both overlays. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/environment-overlays.spec.ts"
+
+[tasks.test-integration-gateway-overlays]
+description = "Run the integration spec of the local, vps and managed-example overlays alone: each loads with no gateway key, still answers kore-gateway as its internal Gateway with the same arguments, and passes the gateway checks. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/gateway-overlays.spec.ts"
 
 [tasks.test-integration-backup-job-secret-render]
 description = "Run the chart render spec of the daily backup job's write-only Secret alone: its secretKeyRef under the config domain's key names, and its refusal when no Secret name is handed in. Renders with helm, no cluster and no Docker"
