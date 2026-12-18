@@ -21,6 +21,25 @@ const fixture = async (name: string) =>
     "utf8",
   );
 
+const replicaGolden = `---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders-db-dump
+  namespace: orders
+  annotations:
+    gotemplating.fn.crossplane.io/composition-resource-name: dump-service
+    gotemplating.fn.crossplane.io/ready: "True"
+spec:
+  selector:
+    cnpg.io/cluster: orders-db
+    cnpg.io/instanceRole: replica
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+`;
+
 const services = (stdout: string): string[] =>
   documents(stdout).filter((doc) => /^kind: Service$/m.test(doc));
 
@@ -141,7 +160,7 @@ test("with database-backups on and two instances the dump service matches the go
     documents(dump)
       .map((doc) => `---\n${doc}`)
       .join(""),
-    await fixture("postgresql-dump-service-replica-flag-on.yaml"),
+    replicaGolden,
   );
 });
 
