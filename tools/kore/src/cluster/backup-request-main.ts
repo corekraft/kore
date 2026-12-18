@@ -11,6 +11,9 @@ export interface ClientOptions {
   print: (line: string) => void;
 }
 
+const pauseMilliseconds = 30 * 1000;
+const waitLimitMilliseconds = 90 * 60 * 1000;
+
 function listPathOf(namespace: string): string {
   return `/apis/${backupRequestGroup}/v1alpha1/namespaces/${namespace}/backuprequests`;
 }
@@ -126,4 +129,56 @@ export async function readRequest(options: ClientOptions): Promise<Read> {
   return {
     answer: expectOk(response, `reading the request ${options.name}`),
   };
+}
+
+function lastReadText(read: Read): string {
+  return "failure" in read
+    ? `the last read failed: ${read.failure}`
+    : "the last read showed no result";
+}
+
+async function waitForResult(options: ClientOptions): Promise<number> {
+  const started = options.now();
+  for (;;) {
+    const read = await readRequest(options);
+    if ("answer" in read) {
+      const { phase, message } = statusOf(read.answer.body, options.name);
+      if (phase === "Succeeded") {
+        options.print(`the backup of request ${options.name} succeeded`);
+        return 0;
+      }
+      if (phase === "Failed" || phase === "Refused") {
+        options.print(
+          `the backup of request ${options.name} is ${phase}: ${message ?? "no reason was recorded, so read the backup job's logs"}`,
+        );
+        return 1;
+      }
+    }
+    if (options.now() - started >= waitLimitMilliseconds) {
+      options.print(
+        `no result after 90 minutes for request ${options.name}; ${lastReadText(read)}. Read the backup job's logs, then run the release again`,
+      );
+      return 1;
+    }
+    await options.pause(pauseMilliseconds);
+  }
+}
+
+export async function requestBackupAndWait(
+  options: ClientOptions,
+): Promise<number> {
+  try {
+    await createRequest(options);
+  } catch (error) {
+    options.print(errorText(error));
+    return 1;
+  }
+  try {
+    return await waitForResult(options);
+  } catch (error) {
+    options.print(errorText(error));
+    return 1;
+  } finally {
+    await deleteRequest(options);
+  }
 }
