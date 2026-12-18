@@ -32,6 +32,14 @@ export type {
 } from "./bump-checklist-version-greater.js";
 export { revertWatchFlag, revertWatchOn } from "./revert-watch-flag.js";
 export { checkRevertTarget } from "./revert-target.js";
+export { decideRevertWatch } from "./revert-watch-decision.js";
+export type {
+  ApplicationStatus,
+  ApplicationStatusPort,
+  RevertWatchDecision,
+  RevertWatchObservation,
+  RevertWatchPorts,
+} from "./revert-watch-decision.js";
 export type {
   RanOnVpsPort,
   RevertCandidate,
