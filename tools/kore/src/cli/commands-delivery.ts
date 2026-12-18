@@ -1,6 +1,10 @@
 import { readFile, realpath, stat } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  decideDeliveryPass,
+  readDeliveryPassFacts,
+} from "../app-release/index.js";
+import {
   evaluateApp,
   gitAppSource,
   planAppImages,
@@ -70,6 +74,33 @@ function isMissing(error: unknown): boolean {
     "code" in error &&
     error.code === "ENOENT"
   );
+}
+
+export async function deliveryPassCommand(
+  context: CommandContext,
+): Promise<number> {
+  const path = stringFlag(context.parsed, "input");
+  if (path === undefined) {
+    throw new Error(
+      "delivery-pass needs the facts file: kore delivery-pass --input <file.json>",
+    );
+  }
+  let text: string;
+  try {
+    text = await readFile(path, "utf8");
+  } catch (error) {
+    throw new Error(
+      `delivery-pass cannot read the facts file ${path}: ${error instanceof Error ? error.message : String(error)}. To fix: pass --input with a readable JSON file`,
+    );
+  }
+  const { input, ports } = readDeliveryPassFacts(text);
+  const decision = await decideDeliveryPass(
+    context.repository.environment,
+    input,
+    ports,
+  );
+  print(decision, true);
+  return 0;
 }
 
 export async function evalCommand(context: CommandContext): Promise<number> {

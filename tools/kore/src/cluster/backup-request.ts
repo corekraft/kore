@@ -5,10 +5,10 @@ export const backupRequestGroup = "backup.kore.dev";
 export const runLabel = "kore.dev/backup-namespace";
 export const requestLabel = "kore.dev/backup-request";
 
-const requestsPath = `/apis/${backupRequestGroup}/v1alpha1/backuprequests`;
+export const requestsPath = `/apis/${backupRequestGroup}/v1alpha1/backuprequests`;
 const jobsPath = `/apis/batch/v1/namespaces/${backupJobNamespace}/jobs`;
 
-export type RequestPhase = "Started" | "Failed" | "Refused";
+export type RequestPhase = "Started" | "Succeeded" | "Failed" | "Refused";
 
 export interface ServedRequest {
   request: string;
@@ -35,10 +35,11 @@ export type StartRun = (
 export interface ServeOptions {
   request: ApiRequest;
   start: StartRun;
+  signal?: AbortSignal;
 }
 
-interface JobSummary {
-  metadata: { name: string; labels?: Record<string, string> };
+export interface JobSummary {
+  metadata: { name: string; uid?: string; labels?: Record<string, string> };
   status?: {
     active?: number;
     conditions?: { type: string; status: string }[];
@@ -47,7 +48,7 @@ interface JobSummary {
 
 export class Refusal extends Error {}
 
-function isActive(job: JobSummary): boolean {
+export function isActive(job: JobSummary): boolean {
   const finished = (job.status?.conditions ?? []).some(
     (condition) =>
       condition.status === "True" &&
@@ -102,7 +103,10 @@ function versionText(item: BackupRequestObject): string {
   return `the request ${namespace}/${name} has no resourceVersion, so its status write cannot be checked against the object it read: read the request again, then the next pass serves it`;
 }
 
-function oldestFirst(a: BackupRequestObject, b: BackupRequestObject): number {
+export function oldestFirst(
+  a: BackupRequestObject,
+  b: BackupRequestObject,
+): number {
   const byTime = (a.metadata.creationTimestamp ?? "").localeCompare(
     b.metadata.creationTimestamp ?? "",
   );
@@ -124,7 +128,7 @@ function refuseNamedFields(item: BackupRequestObject): void {
   }
 }
 
-function isOwnRun(item: BackupRequestObject, run: JobSummary): boolean {
+export function isOwnRun(item: BackupRequestObject, run: JobSummary): boolean {
   return (
     run.metadata.labels?.[requestLabel] === item.metadata.name &&
     run.metadata.labels?.[runLabel] === item.metadata.namespace
@@ -267,6 +271,9 @@ export async function serveBackupRequests(
     .filter((item) => item.status?.phase === undefined)
     .sort(oldestFirst);
   for (const item of pending) {
+    if (options.signal?.aborted) {
+      break;
+    }
     const name = `${item.metadata.namespace}/${item.metadata.name}`;
     const active = await activeRuns(options.request);
     const fixed = await readFixedJob(options.request, item);
