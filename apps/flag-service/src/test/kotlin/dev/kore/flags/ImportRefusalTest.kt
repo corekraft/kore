@@ -27,9 +27,6 @@ class ImportRefusalTest : ApiTest() {
         return request("POST", "/api/v1/holds", PLATFORM, "{\"app\":\"$app\"$scope,\"reason\":\"the signal went red\"}", UUID.randomUUID().toString())
     }
 
-    private fun releaseHold(id: Long): MvcResult =
-        request("DELETE", "/api/v1/holds/$id", OPERATOR, "{\"reason\":\"the signal is green\"}", UUID.randomUUID().toString())
-
     private fun importRowsOf(flag: String): Int =
         jdbc.sql("SELECT count(*) FROM changes WHERE app = :app AND flag = :flag AND kind = 'import'")
             .param("app", app).param("flag", flag).query(Int::class.java).single()
@@ -51,13 +48,13 @@ class ImportRefusalTest : ApiTest() {
     }
 
     @Test
-    fun `an import at stage 1 works again after the hold ends and writes one import row`() {
+    fun `an import at stage 1 works after the standing hold all mirror clears and writes one import row`() {
         val flag = fileFlag()
         declareFileFlag(flag)
-        val holdId = placeHold(flag).json().path("change_id").asLong()
-        check(importFlag(flag, 1).code() == "HOLD_FLAG")
+        mirrorChecksIn(standing = true)
+        check(importFlag(flag, 1).code() == "HOLD_ALL")
 
-        assertEquals(200, releaseHold(holdId).status())
+        assertEquals(200, mirrorChecksIn(standing = false).status())
         val result = importFlag(flag, 1)
 
         assertEquals(200, result.status(), result.text())
