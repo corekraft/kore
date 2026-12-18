@@ -2,7 +2,7 @@
 status: accepted
 summary: A flag service, its own app, holds each app flag's state, stages, holds and history in Postgres tables and answers through an API and OFREP. The state no longer lives in a git file.
 date: 2026-12-16
-last-verified: 2026-12-17
+last-verified: 2026-12-18
 ---
 
 # ADR 0291: Feature flagging is a service with an API and database tables
@@ -14,6 +14,8 @@ Refines: [Live proof gates activation, not merge](../../../decisions/0077-live-p
 Refined 2026-12-17 ([Count the 7 day limit of a stage in the flag service, without the time under hold all](https://github.com/corekraft/kore/issues/6378)): seven tables, thirteen codes.
 
 Refined 2026-12-17 ([Check Keycloak tokens in the flag service and map each client to a role](https://github.com/corekraft/kore/issues/5991)): the refusal codes gain `KEY_SET_UNREACHABLE`, which the service answers with status 503 and `retry` true when it cannot read the key set of the realm.
+
+Refined 2026-12-18 ([Make advance read the confirmed stage record and remove the inline proof](https://github.com/corekraft/kore/issues/6134)): The table stage_records also holds the fields source and reference. The source is live-run, owner-waiver or platform-window. advance reads the newest record of the stage before for the digest of the flag. The service stored that record after the last change of the stage of the flag. advance checks no run. The service compares the order of the rows in changes, not the time. It ignores a proof field in its body. The proof of an advance row in changes holds source, reference, digest and record_id of that record.
 
 ## Context
 
