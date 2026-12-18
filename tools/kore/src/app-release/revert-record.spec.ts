@@ -11,12 +11,12 @@ vi.mock("../config/index.js", () => ({ featureEnabled: vi.fn() }));
 vi.mock("./revert-target.js", () => ({ checkRevertTarget: vi.fn() }));
 
 const service = "leads";
+const repository = "corekraft/leads-app";
 const badDigest = `sha256:${"a".repeat(64)}`;
 const targetDigest = `sha256:${"b".repeat(64)}`;
 const oldDigest = `sha256:${"e".repeat(64)}`;
 const bumpCommit = "c".repeat(40);
 const environment = { features: { "app-delivery-revert": true } };
-const revertArgv = ["git", "revert", "--no-edit", bumpCommit];
 
 function component(digest: string, rejected: string[] = []) {
   return {
@@ -39,6 +39,7 @@ const record = recordWith({
 });
 const input: RevertInput = {
   service,
+  repository,
   badDigest,
   targetDigest,
   bumpCommit,
@@ -50,7 +51,6 @@ function portsOf() {
     ranOnVps: { ranOnVpsDigests: vi.fn() },
     verified: { verifiedDigests: vi.fn() },
     rejected: { rejectedDigests: vi.fn() },
-    runner: { run: vi.fn(async () => undefined) },
   };
 }
 
@@ -61,13 +61,14 @@ beforeEach(() => {
     .mockResolvedValue({ item: "revert-target", verdict: "pass" });
 });
 
-test("a revert to a target that passes runs git revert of the bump commit as an argument array, and the plan adds the bad digest to the rejected list", async () => {
+test("a revert to a target that passes returns the plan: git revert of the bump commit as an argument array, in the repository, with the bad digest on the rejected list", async () => {
   const ports = portsOf();
   expect(await planRevert(environment, input, ports)).toEqual({
     item: "revert",
     verdict: "pass",
     plan: {
-      command: revertArgv,
+      repository,
+      command: ["git", "revert", "--no-edit", bumpCommit],
       record: recordWith({
         frontend: component(badDigest, [badDigest]),
         bff: component(targetDigest, [oldDigest]),
@@ -79,10 +80,9 @@ test("a revert to a target that passes runs git revert of the bump commit as an 
     { service, digest: targetDigest },
     ports,
   );
-  expect(ports.runner.run).toHaveBeenCalledWith(revertArgv);
 });
 
-test("a revert is refused with the reason of the revert target check when the target fails, and git does not run", async () => {
+test("a revert is refused with the reason of the revert target check when the target fails, and no plan is built", async () => {
   const reason = `the digest ${targetDigest} of ${service} never deployed to vps. To fix: revert to a digest that already ran on vps.`;
   vi.mocked(checkRevertTarget).mockResolvedValue({
     item: "revert-target",
@@ -90,19 +90,16 @@ test("a revert is refused with the reason of the revert target check when the ta
     pullRequest: "open",
     reason,
   });
-  const ports = portsOf();
-  expect(await planRevert(environment, input, ports)).toEqual({
+  expect(await planRevert(environment, input, portsOf())).toEqual({
     item: "revert",
     verdict: "fail",
     reason,
   });
-  expect(ports.runner.run).not.toHaveBeenCalled();
 });
 
-test("a revert is refused while app-delivery-revert is off, the reason names the flag, and neither the target check nor git runs", async () => {
+test("a revert is refused while app-delivery-revert is off, the reason names the flag, and the target check does not run", async () => {
   vi.mocked(featureEnabled).mockReturnValue(false);
-  const ports = portsOf();
-  expect(await planRevert(environment, input, ports)).toMatchObject({
+  expect(await planRevert(environment, input, portsOf())).toMatchObject({
     item: "revert",
     verdict: "fail",
     reason: expect.stringMatching(
@@ -114,27 +111,23 @@ test("a revert is refused while app-delivery-revert is off, the reason names the
     "app-delivery-revert",
   );
   expect(checkRevertTarget).not.toHaveBeenCalled();
-  expect(ports.runner.run).not.toHaveBeenCalled();
 });
 
 test("a revert of a digest that no component holds is refused, and the reason names the digest", async () => {
-  const ports = portsOf();
   const unheld = {
     ...input,
     record: recordWith({ frontend: component(targetDigest) }),
   };
-  expect(await planRevert(environment, unheld, ports)).toMatchObject({
+  expect(await planRevert(environment, unheld, portsOf())).toMatchObject({
     item: "revert",
     verdict: "fail",
     reason: expect.stringMatching(
       new RegExp(`${badDigest} .*${service}.*To fix:`),
     ),
   });
-  expect(ports.runner.run).not.toHaveBeenCalled();
 });
 
 test("a revert of a digest that two components hold is refused, and the reason names both components", async () => {
-  const ports = portsOf();
   const shared = {
     ...input,
     record: recordWith({
@@ -142,39 +135,24 @@ test("a revert of a digest that two components hold is refused, and the reason n
       bff: component(badDigest),
     }),
   };
-  expect(await planRevert(environment, shared, ports)).toMatchObject({
+  expect(await planRevert(environment, shared, portsOf())).toMatchObject({
     item: "revert",
     verdict: "fail",
     reason: expect.stringMatching(/frontend.*bff/),
   });
-  expect(ports.runner.run).not.toHaveBeenCalled();
 });
 
-test("a bump commit that is not a full 40-character SHA is refused before git runs, so no option can reach git", async () => {
-  const ports = portsOf();
+test("a bump commit that is not a full 40-character SHA is refused, so no option can reach git", async () => {
   expect(
     await planRevert(
       environment,
       { ...input, bumpCommit: "--upload-pack=x" },
-      ports,
+      portsOf(),
     ),
   ).toMatchObject({
     item: "revert",
     verdict: "fail",
     reason: expect.stringMatching(/bump commit .*40-character.*To fix:/),
-  });
-  expect(ports.runner.run).not.toHaveBeenCalled();
-});
-
-test("a revert whose runner throws is refused, names the revert item and carries the message of the port", async () => {
-  const ports = portsOf();
-  ports.runner.run.mockRejectedValue(new Error("git: merge conflict"));
-  expect(await planRevert(environment, input, ports)).toEqual({
-    item: "revert",
-    verdict: "fail",
-    reason: expect.stringMatching(
-      /the revert of leads did not run.*git: merge conflict.*To fix:/,
-    ),
   });
 });
 

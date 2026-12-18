@@ -17,26 +17,21 @@ export interface ReleaseRecord {
 
 export interface RevertInput {
   service: string;
+  repository: string;
   badDigest: string;
   targetDigest: string;
   bumpCommit: string;
   record: ReleaseRecord;
 }
 
-export interface RevertRunnerPort {
-  run(argv: readonly string[]): Promise<void>;
+export interface RevertPlan {
+  repository: string;
+  command: string[];
+  record: ReleaseRecord;
 }
 
-export type RevertRecordPorts = RevertTargetPorts & {
-  runner: RevertRunnerPort;
-};
-
 export type RevertResult =
-  | {
-      item: "revert";
-      verdict: "pass";
-      plan: { command: string[]; record: ReleaseRecord };
-    }
+  | { item: "revert"; verdict: "pass"; plan: RevertPlan }
   | { item: "revert"; verdict: "fail"; reason: string };
 
 function refused(reason: string): RevertResult {
@@ -76,9 +71,10 @@ export function withRejectedDigest(
 export async function planRevert(
   environment: Pick<Environment, "features">,
   input: RevertInput,
-  ports: RevertRecordPorts,
+  ports: RevertTargetPorts,
 ): Promise<RevertResult> {
-  const { service, badDigest, targetDigest, bumpCommit, record } = input;
+  const { service, repository, badDigest, targetDigest, bumpCommit, record } =
+    input;
 
   if (!featureEnabled(environment, revertRecordFlag)) {
     return refused(
@@ -110,18 +106,13 @@ export async function planRevert(
     );
   }
 
-  const command = ["git", "revert", "--no-edit", bumpCommit];
-  try {
-    await ports.runner.run(command);
-  } catch (error) {
-    return refused(
-      `the revert of ${service} did not run: ${error instanceof Error ? error.message : String(error)}. To fix: make git revert ${bumpCommit} work where the revert runs, then run the revert of ${service} again.`,
-    );
-  }
-
   return {
     item: "revert",
     verdict: "pass",
-    plan: { command, record: withRejectedDigest(record, badDigest) },
+    plan: {
+      repository,
+      command: ["git", "revert", "--no-edit", bumpCommit],
+      record: withRejectedDigest(record, badDigest),
+    },
   };
 }
