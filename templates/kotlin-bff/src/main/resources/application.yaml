@@ -18,10 +18,6 @@ management:
     health:
       probes:
         enabled: true
-      group:
-        readiness:
-          include: readinessState,appFlags
-          show-details: always
 spring:
   autoconfigure:
     exclude:
@@ -31,3 +27,15 @@ spring:
     jdbc:
       initialize-schema: never
       cleanup-cron: "0 */5 * * * *"
+---
+spring:
+  config:
+    activate:
+      on-profile: health-view
+management:
+  endpoint:
+    health:
+      group:
+        readiness:
+          include: readinessState,appFlags
+          show-details: always

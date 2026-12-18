@@ -5,9 +5,11 @@ import io.micrometer.core.instrument.MeterRegistry
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.boot.health.contributor.Health
 import org.springframework.boot.health.contributor.HealthIndicator
+import org.springframework.context.annotation.Profile
 import org.springframework.stereotype.Component
 
 @Component("appFlags")
+@Profile(AppFlagsHealthIndicator.HEALTH_VIEW_PROFILE)
 class AppFlagsHealthIndicator(
     private val wrapper: ObjectProvider<AppFlags>,
     meters: MeterRegistry,
@@ -30,8 +32,9 @@ class AppFlagsHealthIndicator(
 
     private fun state(): AppFlagsHealth? = wrapper.getIfAvailable()?.health()
 
-    private companion object {
-        const val FAILURES_GAUGE = "app.flags.failures_in_a_row"
+    companion object {
+        const val HEALTH_VIEW_PROFILE = "health-view"
+        private const val FAILURES_GAUGE = "app.flags.failures_in_a_row"
         const val BREAKER_GAUGE = "app.flags.breaker_open"
         const val ENTRIES_GAUGE = "app.flags.entries"
         const val NEVER = "never"
