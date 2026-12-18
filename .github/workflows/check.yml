@@ -101,6 +101,7 @@ jobs:
       contents: read
     outputs:
       flag_service: ${{ steps.filter.outputs.flag_service }}
+      docs: ${{ steps.filter.outputs.docs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -114,6 +115,7 @@ jobs:
         run: |
           if [ "$EVENT_NAME" != pull_request ]; then
             echo "flag_service=true" >> "$GITHUB_OUTPUT"
+            echo "docs=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           changed="$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA")"
@@ -122,6 +124,12 @@ jobs:
             flag_service=true
           fi
           echo "flag_service=$flag_service" >> "$GITHUB_OUTPUT"
+          docs=false
+          added_renamed="$(git diff --diff-filter=AR --name-only "$BASE_SHA...$HEAD_SHA")"
+          if grep -qE '^docs/(.*/(decisions|ideas)/|decisions/|ideas/)' <<<"$added_renamed"; then
+            docs=true
+          fi
+          echo "docs=$docs" >> "$GITHUB_OUTPUT"
 
   flag-service:
     needs: changes
@@ -163,8 +171,36 @@ jobs:
           )
           echo "Counted from apps/flag-service/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
 
+  kb-check-docs:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: node npm
+          cache: true
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Install harness dependencies
+        run: npm ci --prefix tools/harness
+      - name: Build harness bundle
+        run: mise run harness-build
+      - name: Knowledge base with --strict on docs additions
+        run: mise run kb-check -- --strict
+
   check:
-    needs: [fast, scan, changes, flag-service]
+    needs: [fast, scan, changes, flag-service, kb-check-docs]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

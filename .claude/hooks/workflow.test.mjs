@@ -143,6 +143,8 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run lint:yaml-flow",
     "mise run scan",
     "mise run test-flag-service",
+    ...installSteps,
+    "mise run kb-check -- --strict",
   ]);
 });
 
@@ -204,7 +206,7 @@ test("full.yml is dispatch-only, so a pull request or a push never runs the full
 });
 
 test("check needs fast and scan, and check.yml has no dispatch trigger, so a dispatch never posts a check", () => {
-  assert.match(check(), /^ {4}needs: \[fast, scan, changes, flag-service\]$/m);
+  assert.match(check(), /^ {4}needs: \[fast, scan, changes, flag-service, kb-check-docs\]$/m);
   assert.doesNotMatch(check(), /workflow_dispatch/);
 });
 
@@ -228,7 +230,7 @@ test("the workflows never call a model", () => {
 
 test("mise tasks cannot install tools beyond the ones each job installed", () => {
   for (const [text, count] of [
-    [check(), 3],
+    [check(), 4],
     [full(), 4],
   ]) {
     const jobs = text
