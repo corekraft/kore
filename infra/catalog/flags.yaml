@@ -579,6 +579,11 @@
         "reason": "The backup hook asks the daily backup job for a backup on the vps; local and managed-example have no daily backup job ([Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md))."
       },
       {
+        "name": "ledger-offsite-copy",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "certificate-capture",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
