@@ -14,5 +14,17 @@ class SubjectLogGuard : TurboFilter() {
         format: String?,
         params: Array<out Any?>?,
         t: Throwable?,
-    ): FilterReply = FilterReply.NEUTRAL
+    ): FilterReply {
+        val name = logger?.name
+        val belowInfo = level != null && !level.isGreaterOrEqual(Level.INFO)
+        return if (belowInfo && name in GUARDED) FilterReply.DENY else FilterReply.NEUTRAL
+    }
+
+    private companion object {
+        val GUARDED =
+            setOf(
+                "org.springframework.web.method.HandlerMethod",
+                "org.springframework.web.servlet.mvc.method.annotation.RequestResponseBodyMethodProcessor",
+            )
+    }
 }
