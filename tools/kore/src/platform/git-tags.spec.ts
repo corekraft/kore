@@ -3,6 +3,7 @@ import type { Repository } from "../config/index.js";
 import { CommandError, type Runner, type RunResult } from "../runtime/index.js";
 import { tagGit } from "./git-tags.js";
 
+const GIT = "git";
 const repository = { root: "/repo" } as unknown as Repository;
 
 function runnerAnswering(
@@ -22,7 +23,7 @@ function gitFailure(
   args: readonly string[],
   stderr = "fatal: invalid object name 'v9.9.9'.",
 ): CommandError {
-  return new CommandError("git", args, { stdout: "", stderr, code: 128 });
+  return new CommandError(GIT, args, { stdout: "", stderr, code: 128 });
 }
 
 test("a head that sits exactly on a release tag reports that tag", async () => {
@@ -33,7 +34,7 @@ test("a head that sits exactly on a release tag reports that tag", async () => {
   }));
   expect(await tagGit(repository, runner).currentTag()).toBe("v1.4.0");
   expect(run).toHaveBeenCalledWith(
-    "git",
+    GIT,
     ["describe", "--tags", "--exact-match", "HEAD"],
     { cwd: "/repo", capture: true },
   );
@@ -68,7 +69,7 @@ test("a file read at a tag returns the file text exactly as git prints it", asyn
     ),
   ).toBe("k3s_version: v1.37.2+k3s1\n");
   expect(run).toHaveBeenCalledWith(
-    "git",
+    GIT,
     ["show", "v1.4.0:infra/hosts/vps/roles/k3s/defaults/main.yaml"],
     { cwd: "/repo", capture: true },
   );
