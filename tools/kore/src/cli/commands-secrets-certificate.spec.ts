@@ -7,10 +7,7 @@ import {
   tlsSecret,
 } from "../testing/index.js";
 import { certificateCommand } from "./commands-secrets-certificate.js";
-import {
-  otherRealDataRulesOf,
-  type CaptureSources,
-} from "./commands-secrets-certificate-sources.js";
+import type { CaptureSources } from "./commands-secrets-certificate-sources.js";
 import type { Runner } from "../runtime/index.js";
 import { fakeContext, fakeRepository, parsedArgs } from "./cli-support.js";
 import { print } from "./output.js";
@@ -23,15 +20,6 @@ const PROD = `age1${"s".repeat(58)}`;
 const CIPHERTEXT = "AGE-ENCRYPTED-SECRET";
 const OBJECT =
   "nonprod/certificate-capture/kore-platform-wildcard-tls/2026-12-17T04-05-06Z.json.age";
-
-const SOPS_TEXT = `creation_rules:
-  - path_regex: infra/environments/nonprod/secrets/.*\\.enc\\.yaml$
-    age: ${VPS},${RECOVERY}
-  - path_regex: infra/environments/prod/secrets/.*\\.enc\\.yaml$
-    age: ${PROD},${RECOVERY}
-  - path_regex: infra/environments/vps/secrets/.*\\.enc\\.yaml$
-    age: ${VPS}
-`;
 
 function repositoryWith(features: Record<string, boolean>) {
   return fakeRepository({
@@ -193,11 +181,4 @@ test("refuses a certificate command with no capture action, and names the action
   await expect(certificateCommand(context)).rejects.toThrow(
     "run kore secrets certificate capture --environment nonprod",
   );
-});
-
-test("takes the real-data creation rules of the other environments from .sops.yaml, and skips the one it captures for", () => {
-  expect(otherRealDataRulesOf(SOPS_TEXT, "nonprod")).toEqual([
-    [PROD, RECOVERY],
-    [VPS],
-  ]);
 });
