@@ -85,6 +85,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/flag-s
 description = "Run the config spec of the drill-only identity on kore-agents: its variables default to off, the identity path and the drill account, the one tagged task, the script that makes the identity once with mode 0600 and prints only the public recipient, and that no file in infra holds a private key. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-drill-identity.spec.ts"
 
+[tasks.test-integration-vps-agents-drill-account]
+description = "Run the config spec of the drill account on kore-agents: the system account kore-drill with its own home, no login shell and no docker group, the root-owned age tools it runs, HOME and PATH without the agent's home, the build output and the throwaway PostgreSQL server on a unix socket with peer authentication, and no cluster credential. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-drill-account.spec.ts"
+
+[tasks.test-integration-vps-agents-drill-staged-build]
+description = "Run the config spec of the drill's staged build on kore-agents: the agent account builds the kore tools in its own checkout with install scripts off, the production dependencies install root-owned from the pinned node with dev packages left out, and the built dist and package files are copied root-owned. No host and no build run here"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-drill-staged-build.spec.ts"
+
 [tasks.test-integration-vps-agents-weekly-drill]
 description = "Run the config spec of the weekly restore drill timer on kore-agents: its flag is database-backups and defaults off, the timer fires Sunday at 05:00 UTC, the service runs the drill mode as the drill account, the root step derives only the public recipient from the drill identity path, and the units carry no key or secret. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-weekly-drill.spec.ts"
@@ -148,6 +156,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/enviro
 [tasks.test-integration-backup-job-secret-render]
 description = "Run the chart render spec of the daily backup job's write-only Secret alone: its secretKeyRef under the config domain's key names, and its refusal when no Secret name is handed in. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-job-secret-render.spec.ts"
+
+[tasks.test-integration-canary-seed-render]
+description = "Run the chart render spec of the canary database's seed Job alone: its three rows, its retry-safe insert, its password read only through a secret name, and its approved PostgreSQL 17 image. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/canary-seed-render.spec.ts"
 
 [tasks.test-integration-argocd-core-sync-waves-nonprod]
 description = "Run the integration spec of the argocd-core-sync-waves flag alone: the six configuration releases in the platform-up order with the flag on in nonprod, and no release order with it off in nonprod and prod. No cluster and no Docker"

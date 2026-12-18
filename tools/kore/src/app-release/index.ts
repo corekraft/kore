@@ -1,8 +1,4 @@
-export {
-  bumpChecklistFlag,
-  checklistItemsOn,
-  gateBumpChecklist,
-} from "./bump-checklist-gate.js";
+export { bumpChecklistFlag, checklistItemsOn } from "./bump-checklist-gate.js";
 export { checkAttestedRepository } from "./bump-checklist-attested-repository.js";
 export { checkDiffScope } from "./bump-checklist-diff-scope.js";
 export { checkDigestNotRejected } from "./bump-checklist-digest-not-rejected.js";
@@ -34,3 +30,9 @@ export type {
   DeployedRecord,
   DeployedVersionPort,
 } from "./bump-checklist-version-greater.js";
+export { revertWatchFlag, revertWatchOn } from "./revert-watch-flag.js";
+export {
+  effectiveWindowMinutes,
+  revertWindowOn,
+} from "./revert-watch-window.js";
+export type { WindowedRelease } from "./revert-watch-window.js";
