@@ -172,7 +172,7 @@ test("lists the requests again after each pause, until the signal fires", async 
   });
 
   const lists = calls.filter((call) => call.path === listPath);
-  expect(lists).toHaveLength(2);
+  expect(lists).toHaveLength(4);
   expect(pause).toHaveBeenCalledWith(expect.any(Number), controller.signal);
 });
 

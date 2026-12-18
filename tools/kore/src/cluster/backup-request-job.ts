@@ -1,6 +1,7 @@
 import type { ApiRequest, ApiResponse } from "./backup-freshness-store.js";
 import { backupJobNamespace, dailyBackupCronJob } from "./backup-records.js";
 import {
+  backupRequestGroup,
   type BackupRequestObject,
   expectOk,
   isActive,
@@ -118,6 +119,32 @@ async function readJob(
   ) as JobSummary;
 }
 
+async function refuseWhileResultPending(
+  request: ApiRequest,
+  item: BackupRequestObject,
+  job: JobSummary,
+): Promise<void> {
+  const holder = job.metadata.labels?.[requestLabel];
+  if (holder === undefined) {
+    return;
+  }
+  const path = `/apis/${backupRequestGroup}/v1alpha1/namespaces/${item.metadata.namespace}/backuprequests/${holder}`;
+  const response = await request("GET", path);
+  if (response.status === 404) {
+    return;
+  }
+  const held = parseOrExplain(
+    expectOk(response, `reading the request ${holder}`).body,
+    `reading the request ${holder}`,
+    "so this pass cannot tell whether the run has a result: check that the API server answers the request path with JSON, then the next pass retries the request",
+  ) as BackupRequestObject;
+  if (held.status?.phase === "Started") {
+    throw new Refusal(
+      `the request ${holder} has no result yet, so this request waits: request again once it has a result`,
+    );
+  }
+}
+
 async function clearFinishedJob(
   request: ApiRequest,
   item: BackupRequestObject,
@@ -137,6 +164,7 @@ async function clearFinishedJob(
       `the backup job ${existing.metadata.name} is still running for the request ${holder}, so this request waits: request again once it finishes`,
     );
   }
+  await refuseWhileResultPending(request, item, existing);
   const uid = existing.metadata.uid;
   if (uid === undefined) {
     throw new Error(
