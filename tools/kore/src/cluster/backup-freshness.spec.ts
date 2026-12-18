@@ -75,11 +75,11 @@ test("a database whose latest weekly drill failed reads as failed, even after an
   expect(drillStatusOf(evidence, "pg-main", NOW)).toBe("failed");
 });
 
-test("a database with no weekly drill inside the window reads as missed", () => {
-  expect(drillStatusOf([], "pg-main", NOW)).toBe("missed");
+test("a database with no weekly drill line reads as none", () => {
+  expect(drillStatusOf([], "pg-main", NOW)).toBe("none");
 });
 
-test("a weekly drill older than the window reads as missed", () => {
+test("a latest weekly drill that passed longer ago than the window reads as missed", () => {
   const stale = drill({
     result: "passed",
     time: new Date(NOW.getTime() - 30 * DAY).toISOString(),
@@ -88,13 +88,22 @@ test("a weekly drill older than the window reads as missed", () => {
   expect(drillStatusOf([stale], "pg-main", NOW)).toBe("missed");
 });
 
+test("a latest weekly drill that failed reads as failed even when it is older than the window", () => {
+  const stale = drill({
+    result: "failed",
+    time: new Date(NOW.getTime() - 30 * DAY).toISOString(),
+  });
+
+  expect(drillStatusOf([stale], "pg-main", NOW)).toBe("failed");
+});
+
 test("controller drills and other databases' drills do not count toward a database's weekly status", () => {
   const evidence = [
     drill({ result: "passed", source: "controller" }),
     drill({ result: "passed", database: "keycloak-db" }),
   ];
 
-  expect(drillStatusOf(evidence, "pg-main", NOW)).toBe("missed");
+  expect(drillStatusOf(evidence, "pg-main", NOW)).toBe("none");
 });
 
 test("a freshness record given drill evidence carries the drill status at the backup's creation time", () => {
@@ -103,6 +112,13 @@ test("a freshness record given drill evidence carries the drill status at the ba
       drill({ result: "failed" }),
     ]),
   ).toMatchObject({ database: "pg-main", drillStatus: "failed" });
+});
+
+test("a freshness record given drill evidence with no weekly line carries the drill status none", () => {
+  expect(freshnessRecordOf(MANIFEST, Buffer.from("ABCDEF"), [])).toMatchObject({
+    database: "pg-main",
+    drillStatus: "none",
+  });
 });
 
 test("the upload pair describes the bytes the job sent, so a short upload shows its own size and digest", () => {
