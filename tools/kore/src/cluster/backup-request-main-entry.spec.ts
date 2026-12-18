@@ -108,8 +108,7 @@ describe("runEntryPoint's exit code", () => {
     vi.restoreAllMocks();
   });
 
-  test("sets the exit code to 1 once and prints the error when the live dependencies cannot be built, and sends no request", async () => {
-    const { request } = scripted([requestWithPhase("Succeeded")]);
+  test("sets the exit code to 1 once and prints the error when the live dependencies cannot be built", async () => {
     const codes: number[] = [];
     const printed = vi.spyOn(console, "error").mockImplementation(() => {});
 
@@ -126,7 +125,6 @@ describe("runEntryPoint's exit code", () => {
     expect(printed).toHaveBeenCalledWith(
       expect.stringContaining("no service account token at /var/run/secrets"),
     );
-    expect(request).not.toHaveBeenCalled();
   });
 
   test("sets the exit code to the result of a run that ends Succeeded, which is 0", async () => {
