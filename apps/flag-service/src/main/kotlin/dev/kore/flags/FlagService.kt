@@ -103,6 +103,7 @@ class FlagService(
         val key = requireKey(idempotencyKey)
         val body = parse(rawBody)
         val reason = reason(body)
+        val lane = laneOf(body)
         val app = text(body, "app")
         val flag = if (body.path("flag").isMissingNode) null else text(body, "flag")
         if (flag == APP_HOLD_FLAG) {
@@ -119,11 +120,11 @@ class FlagService(
                 linkedMapOf(
                     "app" to app, "flag" to scope, "placed_by" to caller.actor, "role" to caller.role.label,
                     "reason" to reason, "placed_at" to now.toInstant().toString(),
-                ),
+                ).apply { if (lane != null) put("lane", lane) },
             )
             Written(
                 Outcome(HttpStatus.CREATED, response),
-                ChangeRow(app, scope, "hold", now, caller, reason, null, null, null, null, revision, key, requestHash, 201, response),
+                ChangeRow(app, scope, "hold", now, caller, reason, null, null, null, null, revision, key, requestHash, 201, response, lane),
             )
         }
     }
@@ -545,6 +546,16 @@ class FlagService(
     private fun reason(body: JsonNode): String =
         body.path("reason").takeIf { it.isString }?.stringValue()?.takeIf { it.isNotBlank() }
             ?: throw ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "REASON_REQUIRED", "Every change needs a reason. Send the text field \"reason\".")
+
+    private fun laneOf(body: JsonNode): String? {
+        if (!body.has("lane")) return null
+        val lane = body.path("lane").takeIf { it.isString }?.stringValue()
+            ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_INVALID", "The field \"lane\" must be text. Send the lane name as a string, or leave the field out.")
+        if (lane.isBlank()) {
+            throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_INVALID", "The field \"lane\" is empty. Send the lane name, or leave the field out.")
+        }
+        return lane
+    }
 
     private fun revision(body: JsonNode): Long =
         body.path("base_revision").takeIf { it.isIntegralNumber }?.asLong()

@@ -22,8 +22,10 @@ test("listens for SIGTERM and SIGINT before it starts watching", async () => {
   expect(source.events).toEqual(["SIGTERM", "SIGINT"]);
 });
 
-test("refuses to watch outside the cluster, and names the host it needs", async () => {
+test("refuses to start outside the cluster, and names the watcher and the fix", async () => {
   await expect(
     watchRequestsUntilStopped({}, recordingSignals()),
-  ).rejects.toThrow("KUBERNETES_SERVICE_HOST is not set");
+  ).rejects.toThrow(
+    "KUBERNETES_SERVICE_HOST is not set, so the request watcher cannot reach the API server: run the request watcher in a pod of the cluster, because Kubernetes sets that variable in every pod",
+  );
 });
