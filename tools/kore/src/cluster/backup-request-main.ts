@@ -11,6 +11,9 @@ export interface ClientOptions {
   print: (line: string) => void;
 }
 
+const pauseMilliseconds = 30 * 1000;
+const waitLimitMilliseconds = 90 * 60 * 1000;
+
 function listPathOf(namespace: string): string {
   return `/apis/${backupRequestGroup}/v1alpha1/namespaces/${namespace}/backuprequests`;
 }
@@ -151,6 +154,67 @@ export async function readRequest(options: ClientOptions): Promise<Read> {
     );
   }
   return { answer: response };
+}
+
+type Observed =
+  | { phase: string | undefined; message: string | undefined }
+  | { failure: string };
+
+function observe(read: Read, name: string): Observed {
+  if ("failure" in read) {
+    return read;
+  }
+  try {
+    return statusOf(read.answer.body, name);
+  } catch (error) {
+    return { failure: errorText(error) };
+  }
+}
+
+async function waitForResult(options: ClientOptions): Promise<number> {
+  const started = options.now();
+  for (;;) {
+    const observed = observe(await readRequest(options), options.name);
+    if ("phase" in observed) {
+      const { phase, message } = observed;
+      if (phase === "Succeeded") {
+        options.print(`the backup of request ${options.name} succeeded`);
+        return 0;
+      }
+      if (phase === "Failed" || phase === "Refused") {
+        options.print(
+          `the backup of request ${options.name} is ${phase}: ${message ?? "no reason was recorded, so read the backup job's logs"}`,
+        );
+        return 1;
+      }
+    }
+    if (options.now() - started >= waitLimitMilliseconds) {
+      options.print(
+        `no result after 90 minutes for request ${options.name}; ${"failure" in observed ? `the last read failed: ${observed.failure}` : "the last read showed no result"}. Read the backup job's logs, then run the release again`,
+      );
+      return 1;
+    }
+    await options.pause(pauseMilliseconds);
+  }
+}
+
+export async function requestBackupAndWait(
+  options: ClientOptions,
+): Promise<number> {
+  try {
+    await createRequest(options);
+  } catch (error) {
+    options.print(errorText(error));
+    return 1;
+  }
+  try {
+    return await waitForResult(options);
+  } catch (error) {
+    options.print(errorText(error));
+    return 1;
+  } finally {
+    await deleteRequest(options);
+  }
 }
 
 function retryableStatus(status: number): boolean {
