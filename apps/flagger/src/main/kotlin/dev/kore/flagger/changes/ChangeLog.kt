@@ -40,6 +40,8 @@ data class HistoryRow(
     val toStage: Int?,
 )
 
+data class LatestChange(val id: Long, val kind: String, val fromStage: Int?, val toStage: Int?)
+
 data class PlacedHold(
     val id: Long,
     val app: String,
@@ -161,6 +163,21 @@ class ChangeLog(private val jdbi: Jdbi) {
                     )
                 }
                 .list()
+        }
+
+    fun latestChange(app: String, flag: String): LatestChange? =
+        jdbi.withHandle<LatestChange?, Exception> { handle ->
+            handle.createQuery("SELECT id, kind, from_stage, to_stage FROM changes WHERE app = :app AND flag = :flag AND kind <> 'stage-record' ORDER BY id DESC LIMIT 1")
+                .bind("app", app)
+                .bind("flag", flag)
+                .map { rs, _ ->
+                    LatestChange(
+                        rs.getLong("id"), rs.getString("kind"),
+                        rs.getInt("from_stage").takeUnless { rs.wasNull() },
+                        rs.getInt("to_stage").takeUnless { rs.wasNull() },
+                    )
+                }
+                .findOne().orElse(null)
         }
 
     fun firstBrokenRow(): Long? =
