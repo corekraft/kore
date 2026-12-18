@@ -1337,4 +1337,9 @@
       "home": "policy",
       "why": "A hosted app's admission rule is written, observed and moved to enforce by Admission policy, which owns every constraint.",
     },
+  "0306":
+    {
+      "home": "platform",
+      "why": "Undercurrent becomes a platform service that keeps the records of every subject Kore runs; it moves to the undercurrent domain once that charter is on main.",
+    },
 }
