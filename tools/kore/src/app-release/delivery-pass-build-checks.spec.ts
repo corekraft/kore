@@ -33,12 +33,12 @@ describe("the build checks refuse a build the platform did not sign", () => {
     expect(await checks["signature-and-attestations"]()).toMatchObject({
       verdict: "pass",
     });
-    expect(await checks["signer-trusted"]()).toMatchObject({ verdict: "pass" });
+    expect(checks["signer-trusted"]()).toMatchObject({ verdict: "pass" });
   });
 
   test("refuses a build whose signer is not on the trust list", async () => {
     const checks = buildChecks({ ...facts, trustList: [] });
-    expect(await checks["signer-trusted"]()).toMatchObject({
+    expect(checks["signer-trusted"]()).toMatchObject({
       item: "signer-trusted",
       verdict: "fail",
     });

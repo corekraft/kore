@@ -5,12 +5,7 @@ import {
   readDeliveryPassFacts,
 } from "../app-release/index.js";
 import { deliveryPassCommand } from "./commands-delivery.js";
-import {
-  fakeContext,
-  fakeRepository,
-  fakeRunner,
-  parsedArgs,
-} from "./cli-support.js";
+import { fakeContext, fakeRepository, parsedArgs } from "./cli-support.js";
 import { print } from "./output.js";
 
 vi.mock("node:fs/promises");
@@ -56,11 +51,14 @@ describe("delivery-pass decides one app from a facts file and prints the decisio
   });
 
   test("runs no command through the runner, whatever the flags say", async () => {
-    const runner = fakeRunner();
+    const run = vi.fn();
     await deliveryPassCommand(
-      fakeContext({ runner, parsed: parsedArgs({ input: "facts.json" }) }),
+      fakeContext({
+        runner: { run } as never,
+        parsed: parsedArgs({ input: "facts.json" }),
+      }),
     );
-    expect(runner.run).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
   });
 
   test("refuses a run with no --input, naming the whole command", async () => {
