@@ -1,0 +1,6 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: TLSRoute
+metadata: {name: login, namespace: suborg-app}
+spec:
+  parentRefs: [{name: kore-gateway}]
+  hostnames: [login.example.com]

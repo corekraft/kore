@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kore-reserved-hostnames
+  namespace: kore-system
+data:
+  reserved-hostnames.json: |
+{{ .Files.Get "files/reserved-hostnames.json" | indent 4 }}
