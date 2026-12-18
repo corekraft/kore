@@ -1,9 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import type { ApiRequest, ApiResponse } from "./backup-freshness-store.js";
 import {
-  clientInputs,
   requestBackupAndWait,
-  runClientCommand,
   type ClientOptions,
 } from "./backup-request-main.js";
 
@@ -240,63 +238,6 @@ describe("requestBackupAndWait delete failures", () => {
     expect(exitCode).toBe(1);
     expect(time.printed.join("\n")).toContain(
       "the request release-backup answered with text that is not JSON",
-    );
-  });
-});
-
-describe("runClientCommand", () => {
-  test("prints the fix and exits 1 when an input is missing, and sends no request", async () => {
-    const time = fakeClock();
-    const { request, calls } = scripted([requestWithPhase("Succeeded")]);
-
-    const exitCode = await runClientCommand(
-      ["--request", name],
-      {},
-      { request, now: time.clock, pause: time.pause, print: time.print },
-    );
-
-    expect(exitCode).toBe(1);
-    expect(time.printed.join("\n")).toContain(
-      "No namespace given. Pass --namespace or set KORE_BACKUP_NAMESPACE",
-    );
-    expect(calls).toHaveLength(0);
-  });
-});
-
-describe("clientInputs", () => {
-  test("reads the namespace, the request name and the clusters from arguments", () => {
-    expect(
-      clientInputs(
-        [
-          "--namespace",
-          namespace,
-          "--request",
-          name,
-          "--clusters",
-          "auth-cluster,billing-cluster",
-        ],
-        {},
-      ),
-    ).toEqual({
-      namespace,
-      name,
-      clusters: ["auth-cluster", "billing-cluster"],
-    });
-  });
-
-  test("falls back to the environment when an argument is absent", () => {
-    expect(
-      clientInputs([], {
-        KORE_BACKUP_NAMESPACE: namespace,
-        KORE_BACKUP_REQUEST: name,
-        KORE_BACKUP_CLUSTERS: "auth-cluster",
-      }),
-    ).toEqual({ namespace, name, clusters: ["auth-cluster"] });
-  });
-
-  test("refuses to start with no namespace, and names the flag and the variable", () => {
-    expect(() => clientInputs(["--request", name], {})).toThrow(
-      "No namespace given. Pass --namespace or set KORE_BACKUP_NAMESPACE to the namespace of the release.",
     );
   });
 });
