@@ -169,6 +169,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/contracts/kor
 description = "Run the integration spec of the platform-up-version-fence flag alone: its catalog entry for every overlay and its off value in each overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/platform-up-version-fence-flag.spec.ts"
 
+[tasks.test-integration-backup-request-hook-flag]
+description = "Run the integration spec of the backup-request-hook feature flag alone: its catalog entry, which requires database-backups, and its off value in each overlay. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/backup-request-hook-flag.spec.ts"
+
 [tasks.test-integration-flag-service]
 description = "Run the integration spec of the flag-service platform flag alone: its manifest entry, its app-delivery prerequisite, and its off value in each overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-flag.spec.ts"
