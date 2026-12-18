@@ -89,6 +89,12 @@
       "environment": "nonprod",
       "activatedAt": "2026-12-18T15:38:30.770Z",
       "proof": "0342"
+    },
+    {
+      "flag": "judge-overlay-layers",
+      "environment": "local",
+      "activatedAt": "2026-12-18T17:19:15.498Z",
+      "proof": "0209"
     }
   ]
 }

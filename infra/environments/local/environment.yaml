@@ -139,7 +139,7 @@
       "judge-pattern-none": true,
       "judge-activation": true,
       "judge-release-proof": true,
-      "judge-overlay-layers": false,
+      "judge-overlay-layers": true,
       "judge-integration-check": false,
       "main-red-gate": true,
       "judge-merged-result": true,
