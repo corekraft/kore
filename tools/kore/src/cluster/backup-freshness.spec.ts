@@ -1,7 +1,11 @@
 import { expect, test, vi } from "vitest";
 import type { DrillEvidenceRecord } from "./backup-evidence.js";
 import type { BackupManifest } from "./backup-manifest.js";
-import { drillStatusOf, freshnessRecordOf } from "./backup-freshness.js";
+import {
+  drillEvidenceOf,
+  drillStatusOf,
+  freshnessRecordOf,
+} from "./backup-freshness.js";
 
 vi.mock("./export-manifest.js", () => ({
   sha256: vi.fn((contents: string | Buffer) => `sha256:${String(contents)}`),
@@ -119,6 +123,26 @@ test("a freshness record given drill evidence with no weekly line carries the dr
     database: "pg-main",
     drillStatus: "none",
   });
+});
+
+test("the drill evidence is read only while the database-backups flag is on", async () => {
+  const read = vi.fn(async () => [drill({ result: "passed" })]);
+  const evidence = { read };
+
+  expect(
+    await drillEvidenceOf({
+      environment: { features: { "database-backups": false } },
+      evidence,
+    }),
+  ).toBeUndefined();
+  expect(read).not.toHaveBeenCalled();
+
+  expect(
+    await drillEvidenceOf({
+      environment: { features: { "database-backups": true } },
+      evidence,
+    }),
+  ).toEqual([drill({ result: "passed" })]);
 });
 
 test("the upload pair describes the bytes the job sent, so a short upload shows its own size and digest", () => {
