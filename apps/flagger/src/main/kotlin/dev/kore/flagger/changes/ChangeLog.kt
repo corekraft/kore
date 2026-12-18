@@ -2,7 +2,7 @@ package dev.kore.flagger.changes
 
 import dev.kore.flagger.api.Caller
 import dev.kore.flagger.api.Role
-import org.springframework.jdbc.core.simple.JdbcClient
+import org.jdbi.v3.core.Jdbi
 import org.springframework.stereotype.Component
 import java.security.MessageDigest
 import java.sql.ResultSet
@@ -51,132 +51,147 @@ data class PlacedHold(
 )
 
 @Component
-class ChangeLog(private val jdbc: JdbcClient) {
+class ChangeLog(private val jdbi: Jdbi) {
     fun holdById(id: Long): PlacedHold? =
-        jdbc.sql("$HOLD_ROWS AND h.id = :id")
-            .param("id", id)
-            .query { rs, _ -> placedHold(rs) }
-            .optional()
-            .orElse(null)
+        jdbi.withHandle<PlacedHold?, Exception> { handle ->
+            handle.createQuery("$HOLD_ROWS AND h.id = :id")
+                .bind("id", id)
+                .map { rs, _ -> placedHold(rs) }
+                .findOne().orElse(null)
+        }
 
     fun standingHoldOn(app: String, flag: String): PlacedHold? =
-        jdbc.sql("$HOLD_ROWS AND h.app = :app AND h.flag = :flag AND NOT $RELEASED ORDER BY h.id DESC LIMIT 1")
-            .param("app", app)
-            .param("flag", flag)
-            .query { rs, _ -> placedHold(rs) }
-            .optional()
-            .orElse(null)
+        jdbi.withHandle<PlacedHold?, Exception> { handle ->
+            handle.createQuery("$HOLD_ROWS AND h.app = :app AND h.flag = :flag AND NOT $RELEASED ORDER BY h.id DESC LIMIT 1")
+                .bind("app", app)
+                .bind("flag", flag)
+                .map { rs, _ -> placedHold(rs) }
+                .findOne().orElse(null)
+        }
 
     fun lock() {
-        jdbc.sql("SELECT pg_advisory_xact_lock(:lock)").param("lock", CHAIN_LOCK).query().singleRow()
+        jdbi.withHandle<Unit, Exception> { handle ->
+            handle.createQuery("SELECT pg_advisory_xact_lock(:lock)")
+                .bind("lock", CHAIN_LOCK)
+                .map { _, _ -> Unit }
+                .one()
+        }
     }
 
     fun replayOf(app: String, idempotencyKey: String): StoredResult? =
-        jdbc.sql("SELECT id, request_hash, response_status, response FROM changes WHERE app = :app AND idempotency_key = :key")
-            .param("app", app)
-            .param("key", idempotencyKey)
-            .query { rs, _ -> StoredResult(rs.getLong("id"), rs.getString("request_hash"), rs.getInt("response_status"), rs.getString("response")) }
-            .optional()
-            .orElse(null)
+        jdbi.withHandle<StoredResult?, Exception> { handle ->
+            handle.createQuery("SELECT id, request_hash, response_status, response FROM changes WHERE app = :app AND idempotency_key = :key")
+                .bind("app", app)
+                .bind("key", idempotencyKey)
+                .map { rs, _ -> StoredResult(rs.getLong("id"), rs.getString("request_hash"), rs.getInt("response_status"), rs.getString("response")) }
+                .findOne().orElse(null)
+        }
 
-    fun append(row: ChangeRow): Long {
-        val previous =
-            jdbc.sql("SELECT row_hash FROM changes ORDER BY id DESC LIMIT 1")
-                .query { rs, _ -> rs.getBytes(1) }
-                .optional()
-                .orElse(null)
-        return jdbc.sql(
-            """
-            INSERT INTO changes (app, flag, kind, at, actor, role, reason, proof, audience_count, from_stage, to_stage,
-                revision_after, idempotency_key, request_hash, response_status, response, prev_hash, row_hash, lane)
-            VALUES (:app, :flag, :kind, :at, :actor, :role, :reason, :proof, :audienceCount, :fromStage, :toStage,
-                :revisionAfter, :idempotencyKey, :requestHash, :responseStatus, :response, :prev, :hash, :lane)
-            RETURNING id
-            """.trimIndent(),
-        )
-            .param("app", row.app)
-            .param("flag", row.flag)
-            .param("kind", row.kind)
-            .param("at", row.at)
-            .param("actor", row.caller.actor)
-            .param("role", row.caller.role.label)
-            .param("reason", row.reason)
-            .param("proof", row.proofJson)
-            .param("audienceCount", row.audienceCount)
-            .param("fromStage", row.fromStage)
-            .param("toStage", row.toStage)
-            .param("revisionAfter", row.revisionAfter)
-            .param("idempotencyKey", row.idempotencyKey)
-            .param("requestHash", row.requestHash)
-            .param("responseStatus", row.responseStatus)
-            .param("response", row.responseJson)
-            .param("prev", previous)
-            .param("hash", rowHash(previous, row))
-            .param("lane", row.lane)
-            .query(Long::class.java)
-            .single()
-    }
+    fun append(row: ChangeRow): Long =
+        jdbi.withHandle<Long, Exception> { handle ->
+            val previous: ByteArray? =
+                handle.createQuery("SELECT row_hash FROM changes ORDER BY id DESC LIMIT 1")
+                    .map { rs, _ -> rs.getBytes(1) }
+                    .findOne().orElse(null)
+            handle.createQuery(
+                """
+                INSERT INTO changes (app, flag, kind, at, actor, role, reason, proof, audience_count, from_stage, to_stage,
+                    revision_after, idempotency_key, request_hash, response_status, response, prev_hash, row_hash, lane)
+                VALUES (:app, :flag, :kind, :at, :actor, :role, :reason, :proof, :audienceCount, :fromStage, :toStage,
+                    :revisionAfter, :idempotencyKey, :requestHash, :responseStatus, :response, :prev, :hash, :lane)
+                RETURNING id
+                """.trimIndent(),
+            )
+                .bind("app", row.app)
+                .bind("flag", row.flag)
+                .bind("kind", row.kind)
+                .bind("at", row.at)
+                .bind("actor", row.caller.actor)
+                .bind("role", row.caller.role.label)
+                .bind("reason", row.reason)
+                .bindByType("proof", row.proofJson, String::class.java)
+                .bindByType("audienceCount", row.audienceCount, Int::class.javaObjectType)
+                .bindByType("fromStage", row.fromStage, Int::class.javaObjectType)
+                .bindByType("toStage", row.toStage, Int::class.javaObjectType)
+                .bind("revisionAfter", row.revisionAfter)
+                .bind("idempotencyKey", row.idempotencyKey)
+                .bind("requestHash", row.requestHash)
+                .bind("responseStatus", row.responseStatus)
+                .bind("response", row.responseJson)
+                .bindByType("prev", previous, ByteArray::class.java)
+                .bind("hash", rowHash(previous, row))
+                .bindByType("lane", row.lane, String::class.java)
+                .mapTo(Long::class.javaObjectType)
+                .one()
+        }
 
     fun retryNaming(app: String, flag: String, recordId: Long): Boolean =
-        jdbc.sql(
-            "SELECT EXISTS (SELECT 1 FROM changes WHERE app = :app AND flag = :flag AND kind = 'retry' " +
-                "AND CAST(proof AS jsonb) ->> 'record_id' = CAST(:recordId AS text))",
-        )
-            .param("app", app)
-            .param("flag", flag)
-            .param("recordId", recordId)
-            .query(Boolean::class.java)
-            .single()
+        jdbi.withHandle<Boolean, Exception> { handle ->
+            handle.createQuery(
+                "SELECT EXISTS (SELECT 1 FROM changes WHERE app = :app AND flag = :flag AND kind = 'retry' " +
+                    "AND CAST(proof AS jsonb) ->> 'record_id' = CAST(:recordId AS text))",
+            )
+                .bind("app", app)
+                .bind("flag", flag)
+                .bind("recordId", recordId)
+                .map { rs, _ -> rs.getBoolean(1) }
+                .one()
+        }
 
     fun hasHistoryOf(app: String, flag: String): Boolean =
-        jdbc.sql("SELECT EXISTS (SELECT 1 FROM changes WHERE app = :app AND flag = :flag AND kind <> 'declare')")
-            .param("app", app)
-            .param("flag", flag)
-            .query(Boolean::class.java)
-            .single()
+        jdbi.withHandle<Boolean, Exception> { handle ->
+            handle.createQuery("SELECT EXISTS (SELECT 1 FROM changes WHERE app = :app AND flag = :flag AND kind <> 'declare')")
+                .bind("app", app)
+                .bind("flag", flag)
+                .map { rs, _ -> rs.getBoolean(1) }
+                .one()
+        }
 
     fun historyOf(app: String, flag: String): List<HistoryRow> =
-        jdbc.sql("SELECT kind, at, actor, role, reason, proof, from_stage, to_stage FROM changes WHERE app = :app AND flag = :flag ORDER BY id")
-            .param("app", app)
-            .param("flag", flag)
-            .query { rs, _ ->
-                HistoryRow(
-                    rs.getString("kind"), rs.getObject("at", OffsetDateTime::class.java), rs.getString("actor"), rs.getString("role"),
-                    rs.getString("reason"), rs.getString("proof"),
-                    rs.getInt("from_stage").takeUnless { rs.wasNull() },
-                    rs.getInt("to_stage").takeUnless { rs.wasNull() },
-                )
-            }
-            .list()
-
-    fun firstBrokenRow(): Long? {
-        var previous: ByteArray? = null
-        var broken: Long? = null
-        jdbc.sql(
-            "SELECT id, app, flag, kind, at, actor, role, reason, proof, audience_count, from_stage, to_stage, revision_after, " +
-                "idempotency_key, request_hash, response_status, response, prev_hash, row_hash, lane FROM changes ORDER BY id",
-        ).query { rs, _ ->
-            if (broken == null) {
-                val row =
-                    ChangeRow(
-                        rs.getString("app"), rs.getString("flag"), rs.getString("kind"),
-                        rs.getObject("at", OffsetDateTime::class.java),
-                        Caller(rs.getString("actor"), Role.entries.first { it.label == rs.getString("role") }, null),
+        jdbi.withHandle<List<HistoryRow>, Exception> { handle ->
+            handle.createQuery("SELECT kind, at, actor, role, reason, proof, from_stage, to_stage FROM changes WHERE app = :app AND flag = :flag ORDER BY id")
+                .bind("app", app)
+                .bind("flag", flag)
+                .map { rs, _ ->
+                    HistoryRow(
+                        rs.getString("kind"), rs.getObject("at", OffsetDateTime::class.java), rs.getString("actor"), rs.getString("role"),
                         rs.getString("reason"), rs.getString("proof"),
-                        rs.getInt("audience_count").takeUnless { rs.wasNull() },
                         rs.getInt("from_stage").takeUnless { rs.wasNull() },
                         rs.getInt("to_stage").takeUnless { rs.wasNull() },
-                        rs.getLong("revision_after"), rs.getString("idempotency_key"), rs.getString("request_hash"),
-                        rs.getInt("response_status"), rs.getString("response"), lane = rs.getString("lane"),
                     )
-                val linked = rs.getBytes("prev_hash").let { it?.contentEquals(previous ?: ByteArray(0)) ?: (previous == null) }
-                val stored = rs.getBytes("row_hash")
-                if (!linked || !stored.contentEquals(rowHash(previous, row))) broken = rs.getLong("id")
-                previous = stored
-            }
-        }.list()
-        return broken
-    }
+                }
+                .list()
+        }
+
+    fun firstBrokenRow(): Long? =
+        jdbi.withHandle<Long?, Exception> { handle ->
+            var previous: ByteArray? = null
+            var broken: Long? = null
+            handle.createQuery(
+                "SELECT id, app, flag, kind, at, actor, role, reason, proof, audience_count, from_stage, to_stage, revision_after, " +
+                    "idempotency_key, request_hash, response_status, response, prev_hash, row_hash, lane FROM changes ORDER BY id",
+            ).map { rs, _ ->
+                if (broken == null) {
+                    val row =
+                        ChangeRow(
+                            rs.getString("app"), rs.getString("flag"), rs.getString("kind"),
+                            rs.getObject("at", OffsetDateTime::class.java),
+                            Caller(rs.getString("actor"), Role.entries.first { it.label == rs.getString("role") }, null),
+                            rs.getString("reason"), rs.getString("proof"),
+                            rs.getInt("audience_count").takeUnless { rs.wasNull() },
+                            rs.getInt("from_stage").takeUnless { rs.wasNull() },
+                            rs.getInt("to_stage").takeUnless { rs.wasNull() },
+                            rs.getLong("revision_after"), rs.getString("idempotency_key"), rs.getString("request_hash"),
+                            rs.getInt("response_status"), rs.getString("response"), lane = rs.getString("lane"),
+                        )
+                    val linked = rs.getBytes("prev_hash").let { it?.contentEquals(previous ?: ByteArray(0)) ?: (previous == null) }
+                    val stored = rs.getBytes("row_hash")
+                    if (!linked || !stored.contentEquals(rowHash(previous, row))) broken = rs.getLong("id")
+                    previous = stored
+                }
+            }.list()
+            broken
+        }
 
     companion object {
         const val CHAIN_LOCK = 2_905_291L
