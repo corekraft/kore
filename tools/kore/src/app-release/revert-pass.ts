@@ -13,11 +13,11 @@ import type { RevertTargetPorts } from "./revert-target.js";
 
 const revertPassFlag = "app-delivery-revert";
 
+export type RevertState =
+  { reverted: false } | { reverted: true; pullRequest?: string };
+
 export interface RevertedPort {
-  revertedPullRequest(
-    repository: string,
-    bumpCommit: string,
-  ): Promise<string | undefined>;
+  revertState(repository: string, bumpCommit: string): Promise<RevertState>;
 }
 
 export interface RevertRunResult {
@@ -82,39 +82,50 @@ export async function runRevertPass(
   }
   const { plan } = planned;
 
-  const existing = await ports.reverted.revertedPullRequest(
+  const state = await ports.reverted.revertState(
     plan.repository,
     input.bumpCommit,
   );
-  if (existing !== undefined) {
+  if (state.reverted && state.pullRequest !== undefined) {
     return {
       action: "reverted",
-      pullRequest: existing,
+      pullRequest: state.pullRequest,
       rejectedDigest: input.badDigest,
     };
   }
 
-  const ran = await attempt(() =>
-    ports.runner.run(plan.repository, plan.command),
-  );
-  if (ran.code !== 0) {
-    const aborted = await attempt(() =>
-      ports.runner.run(plan.repository, ["git", "revert", "--abort"]),
+  if (!state.reverted) {
+    const ran = await attempt(() =>
+      ports.runner.run(plan.repository, plan.command),
     );
-    const abortNote =
-      aborted.code === 0
-        ? "git revert --abort ran"
-        : `git revert --abort failed too: ${aborted.stderr}`;
+    if (ran.code !== 0) {
+      const aborted = await attempt(() =>
+        ports.runner.run(plan.repository, ["git", "revert", "--abort"]),
+      );
+      const abortNote =
+        aborted.code === 0
+          ? "git revert --abort ran"
+          : `git revert --abort failed too: ${aborted.stderr}`;
+      return {
+        action: "failed",
+        item: "revert",
+        reason: `the revert of ${input.service} failed at ${plan.command.join(" ")} in ${plan.repository}: ${ran.stderr}. ${abortNote}. To fix: check ${plan.repository} for a half-done revert of ${input.bumpCommit}, resolve it by hand, then run the revert pass again.`,
+      };
+    }
+  }
+
+  try {
+    return {
+      action: "reverted",
+      pullRequest: await ports.pullRequest.open(plan),
+      rejectedDigest: input.badDigest,
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
     return {
       action: "failed",
       item: "revert",
-      reason: `the revert of ${input.service} failed at ${plan.command.join(" ")} in ${plan.repository}: ${ran.stderr}. ${abortNote}. To fix: check ${plan.repository} for a half-done revert of ${input.bumpCommit}, resolve it by hand, then run the revert pass again.`,
+      reason: `the revert of ${input.service} is committed in ${plan.repository}, but its pull request did not open: ${message}. The revert commit of ${input.bumpCommit} stays in place. To fix: run the revert pass again, which opens the pull request without running the revert again.`,
     };
   }
-
-  return {
-    action: "reverted",
-    pullRequest: await ports.pullRequest.open(plan),
-    rejectedDigest: input.badDigest,
-  };
 }

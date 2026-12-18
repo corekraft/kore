@@ -133,6 +133,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/sealed
 description = "Run the integration spec of the backstage-after-config flag alone: the nonprod catalog loaded with the flag off and on, and the install order. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/backstage-after-config.spec.ts"
 
+[tasks.test-integration-platform-backup-namespace]
+description = "Render platform-config and platform-config-delivery with real helm and check that database-backups on renders the Namespace kore-backup at sync wave -1 before the other resources, and that with database-backups off both renders stay byte-identical to main in nonprod, prod and vps. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-namespace-render.spec.ts"
+
 [tasks.test-integration-platform-up-version-fence]
 description = "Run the integration spec of the platform-up-version-fence flag alone: its catalog entry for every overlay and its off value in each overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/platform-up-version-fence-flag.spec.ts"
@@ -156,6 +160,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/enviro
 [tasks.test-integration-backup-job-secret-render]
 description = "Run the chart render spec of the daily backup job's write-only Secret alone: its secretKeyRef under the config domain's key names, and its refusal when no Secret name is handed in. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-job-secret-render.spec.ts"
+
+[tasks.test-integration-backup-pod-security-render]
+description = "Render platform-config with real helm and check that each Job and CronJob in kore-backup or the freshness namespace passes the pod security restricted rules: runAsNonRoot, allowPrivilegeEscalation false, capabilities drop ALL, seccompProfile RuntimeDefault, and no hostPath, hostNetwork or privileged container. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-pod-security-render.spec.ts"
 
 [tasks.test-integration-canary-seed-render]
 description = "Run the chart render spec of the canary database's seed Job alone: its three rows, its retry-safe insert, its password read only through a secret name, and its approved PostgreSQL 17 image. Renders with helm, no cluster and no Docker"

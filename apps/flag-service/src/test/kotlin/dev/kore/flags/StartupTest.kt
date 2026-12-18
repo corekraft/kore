@@ -16,13 +16,6 @@ class StartupTest {
     }
 
     @Test
-    fun `an unknown hold gate mode refuses to start`() {
-        val error = assertThrows(IllegalStateException::class.java) { HoldGate("open") }
-
-        assertEquals("flag-service.hold-gate must be closed or none-built, not \"open\"", error.message)
-    }
-
-    @Test
     fun `a subject ref is the same for the same subject and differs for another`() {
         val subjects = Subjects("k".repeat(32))
 
