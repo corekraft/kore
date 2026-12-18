@@ -90,7 +90,7 @@ Run `gradle migrate` with the `PG*` variables set. `changes` and `stage_records`
 
 A flag hold or an app hold is a row of kind `hold` in `changes`, with the flag `*` for a whole app.
 The answer of the hold call names the caller (`placed_by`) and its reason, and its `change_id` is the
-hold id. A release is a row of kind `release` whose `proof` names the hold id. A hold stands while no
+hold id. The call takes an optional text field `lane`, the lane name as stated: the service stores it on the hold row and answers it as `lane`. The name grants no right; the role stays the caller's. A release is a row of kind `release` whose `proof` names the hold id. A hold stands while no
 release row names it. `advance` refuses with `HOLD_FLAG` under a flag hold and with `HOLD_APP` under an app
 hold, and a `return` is never refused. The release rule: a `platform-agent` releases a hold that an agent placed,
 a `lane-agent` releases a hold that a `lane-agent` placed, and an `operator` releases any hold.
