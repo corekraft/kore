@@ -37,8 +37,8 @@ export interface ServeOptions {
   start: StartRun;
 }
 
-interface JobSummary {
-  metadata: { name: string; labels?: Record<string, string> };
+export interface JobSummary {
+  metadata: { name: string; uid?: string; labels?: Record<string, string> };
   status?: {
     active?: number;
     conditions?: { type: string; status: string }[];
@@ -47,7 +47,7 @@ interface JobSummary {
 
 export class Refusal extends Error {}
 
-function isActive(job: JobSummary): boolean {
+export function isActive(job: JobSummary): boolean {
   const finished = (job.status?.conditions ?? []).some(
     (condition) =>
       condition.status === "True" &&
@@ -124,7 +124,7 @@ function refuseNamedFields(item: BackupRequestObject): void {
   }
 }
 
-function isOwnRun(item: BackupRequestObject, run: JobSummary): boolean {
+export function isOwnRun(item: BackupRequestObject, run: JobSummary): boolean {
   return (
     run.metadata.labels?.[requestLabel] === item.metadata.name &&
     run.metadata.labels?.[runLabel] === item.metadata.namespace

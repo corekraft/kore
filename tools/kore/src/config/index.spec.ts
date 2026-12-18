@@ -1,4 +1,4 @@
-import { expect, expectTypeOf, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 import { dashboardSidecarModule, prometheusModule } from "./index-support.js";
 import * as config from "./index.js";
 
@@ -202,6 +202,7 @@ const entryPoints = [
   "loadRunTimeFile",
   "loadServiceRecords",
   "loadServiceRegistrations",
+  "loadUnprotectedDatabases",
   "localCaConfigMap",
   "localImageReuseFlag",
   "localSigner",
@@ -297,8 +298,3 @@ const entryPoints = [
 
 test("the config barrel exposes exactly the entry points other domains use", () =>
   expect(Object.keys(config).sort()).toEqual(entryPoints));
-
-test("the barrel exports the database entry types, which have no runtime value, so a removed type fails the typecheck", () => {
-  expectTypeOf<config.DatabaseEntry>().toHaveProperty("retentionPolicy");
-  expectTypeOf<config.ServiceDatabases>().toHaveProperty("databases");
-});

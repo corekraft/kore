@@ -70,7 +70,7 @@ class EvaluateTest : ApiTest() {
     @Test
     fun `the named user reads off after the end time of the audience`() {
         onForUser()
-        clock.advance(Duration.ofHours(2))
+        moveClock(Duration.ofHours(2))
 
         assertEquals(Triple(false, "DEFAULT", "off"), answer(evaluate(flag, "user-a")))
     }
@@ -123,12 +123,12 @@ class EvaluateTest : ApiTest() {
         assertEquals(true, answer(evaluate(flag, "user-a")).first)
         doThrow(IllegalStateException("database is gone")).`when`(reader).snapshot(EVALUATED_APP, flag)
 
-        clock.advance(Duration.ofMinutes(14))
+        moveClock(Duration.ofMinutes(14))
         val kept = evaluate(flag, "user-a")
         assertEquals(200, kept.status())
         assertEquals(Triple(true, "STALE", "on"), answer(kept))
 
-        clock.advance(Duration.ofMinutes(2))
+        moveClock(Duration.ofMinutes(2))
         val ended = evaluate(flag, "user-a")
         assertEquals(500, ended.status())
         assertEquals("GENERAL", ended.json().path("errorCode").stringValue())

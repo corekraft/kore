@@ -108,7 +108,7 @@ class ReturnTest : ApiTest() {
     @Test
     fun `a return needs no proof and works after the flag expired`() {
         atStage1()
-        clock.advance(java.time.Duration.ofDays(365 * 80L))
+        moveClock(java.time.Duration.ofDays(365 * 80L))
 
         assertEquals(200, returnFlag("screen", 3, 0).status())
     }

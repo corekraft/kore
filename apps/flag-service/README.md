@@ -154,10 +154,10 @@ Each limit has a ticket.
 - Only the kind `staged` exists. `KIND_NOT_BUILT` refuses `boolean`.
   [#5994](https://github.com/corekraft/kore/issues/5994) tracks it.
 - The call `PUT /api/v1/hold-all` stores the hold row and writes the ceilings. The loop
-  `flag app hold-sync` that sends it is not built, and the service does not read the row yet.
-  The setting `flag-service.hold-gate` defaults to `closed`. Then `advance` and
-  `audience` refuse with `HOLD_UNKNOWN`, because both raise exposure. A return still
-  works. Set `none-built` only in a test or on a local machine.
+  `flag app hold-sync` that sends it is not built, so no row exists until a test or a
+  local machine writes one. `advance`, a new audience member and `declare` refuse with
+  `HOLD_ALL` while a hold all stands, and with `HOLD_UNKNOWN` when the row is older than
+  5 minutes or missing. A return still works. No setting turns this check off.
 - A flag with `source: file` is a copy that does not serve. OFREP gives no answer for it.
 - The service keeps the last good answer of a flag for 15 minutes when the read fails.
   After that, OFREP answers `GENERAL` with status 500, and the app reads the flag off.
@@ -176,7 +176,7 @@ Each limit has a ticket.
 
 The refusal codes of [Feature flagging is a service with an API and database tables](../../docs/domains/app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md)
 keep their names: `ROLE_REFUSED`, `REVISION_MISMATCH`, `FLAG_EXPIRED`, `STAGE_NOT_NEXT`,
-`HOLD_FLAG`, `HOLD_APP`, `HOLD_UNKNOWN`, `NO_CONFIRMED_RECORD`, `SOURCE_REFUSED`,
+`HOLD_FLAG`, `HOLD_APP`, `HOLD_ALL`, `HOLD_UNKNOWN`, `NO_CONFIRMED_RECORD`, `SOURCE_REFUSED`,
 `STAGE_TOO_SHORT`, `STAGE_TOO_LONG`, `AUDIENCE_INCOMPLETE` and `RETURN_NOT_BACK`.
 
 The skeleton adds these codes. The ADR has no name for them:

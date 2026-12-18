@@ -24,7 +24,7 @@ class StageClockTest : ApiTest() {
     @Test
     fun `an advance 23 hours after the stage clock starts is refused with STAGE_TOO_SHORT`() {
         declareFlag("screen")
-        clock.advance(Duration.ofHours(23))
+        moveClock(Duration.ofHours(23))
         nameUser("screen", "user-a", 1)
 
         val result = advance("screen", 2)
@@ -37,7 +37,7 @@ class StageClockTest : ApiTest() {
     @Test
     fun `the refusal names the time the stage may advance`() {
         declareFlag("screen")
-        clock.advance(Duration.ofHours(23))
+        moveClock(Duration.ofHours(23))
         nameUser("screen", "user-a", 1)
 
         val result = advance("screen", 2)
@@ -58,7 +58,7 @@ class StageClockTest : ApiTest() {
     @Test
     fun `24 hours after declare is still refused, since the 24 hours count from the stage clock`() {
         declareFlag("screen")
-        clock.advance(Duration.ofHours(24))
+        moveClock(Duration.ofHours(24))
         nameUser("screen", "user-a", 1)
 
         assertEquals("STAGE_TOO_SHORT", advance("screen", 2).code())

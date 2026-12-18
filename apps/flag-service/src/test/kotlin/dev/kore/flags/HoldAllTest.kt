@@ -30,7 +30,7 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.UUID
 
-@SpringBootTest(properties = ["flag-service.hold-gate=none-built"])
+@SpringBootTest
 @Import(TestClock::class)
 class HoldAllTest {
     @Autowired private lateinit var context: WebApplicationContext
@@ -51,6 +51,7 @@ class HoldAllTest {
         jdbc.sql("DELETE FROM hold_ceilings").update()
         jdbc.sql("DELETE FROM hold_all_periods").update()
         jdbc.sql("DELETE FROM holds").update()
+        holdAll(standing = false, since = SINCE)
     }
 
     @Test
@@ -157,7 +158,7 @@ class HoldAllTest {
     }
 
     @Test
-    fun `refuses every role but hold-mirror and writes no row`() {
+    fun `refuses every role but hold-mirror and leaves the hold row as it was`() {
         listOf(PLATFORM_KEY, APP_KEY).forEach { key ->
             val result = holdAll(standing = true, since = SINCE, key = key)
 
@@ -168,7 +169,7 @@ class HoldAllTest {
 
         assertEquals(401, missingKey.status)
         assertEquals("KEY_MISSING", missingKey.code)
-        assertEquals(0, holdRowCount())
+        assertEquals(false, holdStands())
     }
 
     @Test
@@ -229,7 +230,7 @@ class HoldAllTest {
         jdbc.sql("SELECT count(*) FROM hold_ceilings WHERE since = :since")
             .param("since", OffsetDateTime.parse(since)).query(Int::class.java).single()
 
-    private fun holdRowCount(): Int = jdbc.sql("SELECT count(*) FROM holds").query(Int::class.java).single()
+    private fun holdStands(): Boolean = jdbc.sql("SELECT standing FROM holds WHERE scope = 'all'").query(Boolean::class.java).single()
 
     private fun periodCount(): Int = jdbc.sql("SELECT count(*) FROM hold_all_periods").query(Int::class.java).single()
 
