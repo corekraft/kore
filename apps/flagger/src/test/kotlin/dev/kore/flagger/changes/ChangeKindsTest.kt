@@ -85,6 +85,18 @@ class ChangeKindsTest : ApiTest() {
             .query(Int::class.java)
             .single()
 
+    private fun constraintNamed(name: String): Int =
+        jdbc.sql("SELECT count(*) FROM pg_constraint WHERE conrelid = 'changes'::regclass AND conname = :name")
+            .param("name", name)
+            .query(Int::class.java)
+            .single()
+
+    private fun triggerNamed(name: String): Int =
+        jdbc.sql("SELECT count(*) FROM pg_trigger WHERE tgrelid = 'changes'::regclass AND tgname = :name")
+            .param("name", name)
+            .query(Int::class.java)
+            .single()
+
     @Test
     fun `changes takes a row of each of the eleven kinds`() {
         appendEachKind()
@@ -124,5 +136,13 @@ class ChangeKindsTest : ApiTest() {
                 .query(Int::class.java)
                 .single(),
         )
+    }
+
+    @Test
+    fun `the migration drops the kind check and keeps the unique key and the refusal triggers`() {
+        assertEquals(0, constraintNamed("changes_kind_known"))
+        assertEquals(1, constraintNamed("changes_app_idempotency_key_key"))
+        assertEquals(1, triggerNamed("changes_refuse_row_edit"))
+        assertEquals(1, triggerNamed("changes_refuse_truncate"))
     }
 }
