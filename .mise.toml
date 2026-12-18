@@ -101,6 +101,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ag
 description = "Run the config spec of the weekly restore drill timer on kore-agents: its flag is database-backups and defaults off, the timer fires Sunday at 05:00 UTC, the service runs the drill mode as the drill account, the root step derives only the public recipient from the drill identity path, and the units carry no key or secret. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-weekly-drill.spec.ts"
 
+[tasks.test-integration-platform-changes-draft]
+description = "Run the config spec of the draft list of platform changes that reach all users: nine gap rows, each with its no-staged-path reason and its owner, the dormant and unclear owners named as such, no secret-shaped text, and records named by title. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/platform-changes-draft.spec.ts"
+
 [tasks.test-integration-vps-agents-drill-setup-flag]
 description = "Run the config spec of the drill-setup flag on kore-agents: the setup gate reads drill-setup on the loop host, the run gate reads database-backups, the three on and off rows hold, and the flag is off in local and vps. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-drill-setup-flag.spec.ts"
@@ -152,6 +156,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/contracts/nam
 [tasks.test-integration-hostname-service-sync]
 description = "Run the contract spec of the Service sync behind the hostname constraint. It is skipped until the policy sync replicates the Service, and the skip names that request. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/contracts/name-serving/hostname-service-sync.spec.ts"
+
+[tasks.test-integration-external-gateway-limits-applies]
+description = "Run the contract spec that the flag external-gateway-limits applies to nonprod and prod in the flag manifest. It is skipped until the manifest lists both, and the skip names that request. Reads the manifest, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/contracts/name-serving/external-gateway-limits-applies.spec.ts"
 
 [tasks.test-integration-openbao-memory-seal]
 description = "Run the integration spec of the OpenBao component on kore-nonprod and kore-prod alone: the openbao flag is off in every overlay, with the flag off the OpenBao render has no memory-only seal path, the memory-only seal file names its path and no key file under /etc, and the readiness is its StatefulSet. The overlay wiring and the flag-on render tests come in a later pull request. Renders the OpenBao chart with helm, no cluster and no Docker"

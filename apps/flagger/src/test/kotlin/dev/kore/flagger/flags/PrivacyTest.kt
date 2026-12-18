@@ -10,8 +10,10 @@ import java.util.UUID
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
+@org.springframework.test.context.TestPropertySource(properties = ["flag-service.environment=local"])
 class PrivacyTest : ApiTest() {
-    private val scannedTables = listOf("flags", "audiences", "changes")
+    private val rolloutTables = listOf("stage_records", "holds", "hold_ceilings", "hold_all_periods")
+    private val scannedTables = listOf("flags", "audiences", "changes") + rolloutTables
     private val flag = "privacy-" + UUID.randomUUID().toString().take(8)
 
     private class Sent(val call: PrivacyCall, val result: MvcResult)
@@ -28,7 +30,7 @@ class PrivacyTest : ApiTest() {
         val changeId =
             jdbc.sql("SELECT max(id) FROM changes WHERE app = :app AND flag = :flag AND kind = 'audience'")
                 .param("app", EVALUATED_APP).param("flag", flag).query(Long::class.java).single()
-        val rest = calls.afterFirstNaming(changeId).map { Sent(it, send(it)) }
+        val rest = (calls.afterFirstNaming(changeId) + calls.rolloutWrites()).map { Sent(it, send(it)) }
         return Run(subjects, listOf(Sent(first, firstResult)) + rest)
     }
 
@@ -62,6 +64,40 @@ class PrivacyTest : ApiTest() {
     }
 
     @Test
+    fun `the rollout tables hold text in exactly twelve columns and no column of another type`() {
+        val text =
+            jdbc.sql(
+                "SELECT table_name || '.' || column_name FROM information_schema.columns " +
+                    "WHERE table_schema = current_schema() AND table_name IN (:tables) AND data_type = 'text'",
+            ).param("tables", rolloutTables).query(String::class.java).list().filterNotNull()
+        val otherTypes =
+            jdbc.sql(
+                "SELECT table_name || '.' || column_name || ' ' || data_type FROM information_schema.columns " +
+                    "WHERE table_schema = current_schema() AND table_name IN (:tables) " +
+                    "AND data_type NOT IN ('text', 'integer', 'bigint', 'boolean', 'timestamp with time zone')",
+            ).param("tables", rolloutTables).query(String::class.java).list()
+
+        assertEquals(
+            listOf(
+                "hold_all_periods.source_url",
+                "hold_ceilings.app",
+                "hold_ceilings.digest",
+                "hold_ceilings.flag",
+                "holds.scope",
+                "holds.source_url",
+                "stage_records.app",
+                "stage_records.digest",
+                "stage_records.flag",
+                "stage_records.reference",
+                "stage_records.source",
+                "stage_records.verdict",
+            ),
+            text.sorted(),
+        )
+        assertEquals(emptyList<String>(), otherTypes, "A rollout table has a column of another type. Review the column, then add its type to this test.")
+    }
+
+    @Test
     fun `every stored subject reference is 32 bytes long`() {
         runEveryCall()
 
@@ -73,7 +109,7 @@ class PrivacyTest : ApiTest() {
     }
 
     @Test
-    fun `each refused call gets its refusal, and every other call gets 200`() {
+    fun `each refused call gets its refusal, and every other call gets its own status`() {
         val run = runEveryCall()
         val refusals =
             mapOf(
@@ -87,15 +123,25 @@ class PrivacyTest : ApiTest() {
             val result = answers.getValue(name).result
             assertEquals(expected, Pair(result.status(), result.code()), name)
         }
-        run.sent.filter { it.call.name !in refusals.keys }.forEach { assertEquals(200, it.result.status(), it.call.name) }
+        run.sent.filter { it.call.name !in refusals.keys }.forEach { assertEquals(it.call.status, it.result.status(), it.call.name) }
         assertEquals("true", answers.getValue("replay of the first naming").result.response.getHeader("Idempotent-Replayed"))
     }
 
     @Test
-    fun `no dump of flags, audiences or changes holds a raw subject as text or as lower-case hex`() {
+    fun `no dump of a flag service table holds a raw subject as text or as lower-case hex`() {
         val run = runEveryCall()
 
         scannedTables.forEach { table -> assertNoRawSubject("the dump of $table", dump(table), run.subjects) }
+    }
+
+    @Test
+    fun `each rollout dump holds the text that its calls wrote`() {
+        runEveryCall()
+
+        assertTrue(dump("stage_records").contains("run-$flag"), "The dump of stage_records lacks the reference of the stage record.")
+        assertTrue(dump("holds").contains(flag), "The dump of holds lacks the reason of the hold of every app.")
+        assertTrue(dump("hold_all_periods").contains(flag), "The dump of hold_all_periods lacks the reason of the hold period.")
+        assertTrue(dump("hold_ceilings").contains(flag), "The dump of hold_ceilings lacks the flag of the run.")
     }
 
     @Test
