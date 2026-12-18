@@ -50,11 +50,12 @@ class PurgeTest : ApiTest() {
     fun `purge removes one subject's rows from every app and answers 200 with the removed count`() {
         val user = subject("user")
         val other = subject("other")
+        val panel = "panel-" + UUID.randomUUID().toString().take(8)
         declareFlag("screen")
-        declareFlag("panel", app = EVALUATED_APP)
+        declareFlag(panel, app = EVALUATED_APP)
         declareFlag("second")
         check(nameUser("screen", user, 1).status() == 200)
-        check(nameUser("panel", user, 1, app = EVALUATED_APP).status() == 200)
+        check(nameUser(panel, user, 1, app = EVALUATED_APP).status() == 200)
         check(nameUser("second", other, 1).status() == 200)
         assertEquals(2, rowsOf(user))
 
@@ -136,15 +137,16 @@ class PurgeTest : ApiTest() {
     @Test
     fun `purge keeps the revision of each flag that named the subject`() {
         val user = subject("revision")
+        val panel = "panel-" + UUID.randomUUID().toString().take(8)
         declareFlag("screen")
-        declareFlag("panel", app = EVALUATED_APP)
+        declareFlag(panel, app = EVALUATED_APP)
         check(nameUser("screen", user, 1).status() == 200)
-        check(nameUser("panel", user, 1, app = EVALUATED_APP).status() == 200)
-        val before = listOf(revisionOf(app, "screen"), revisionOf(EVALUATED_APP, "panel"))
+        check(nameUser(panel, user, 1, app = EVALUATED_APP).status() == 200)
+        val before = listOf(revisionOf(app, "screen"), revisionOf(EVALUATED_APP, panel))
 
         assertEquals(200, purge(hexOf(user)).status())
 
-        assertEquals(before, listOf(revisionOf(app, "screen"), revisionOf(EVALUATED_APP, "panel")))
+        assertEquals(before, listOf(revisionOf(app, "screen"), revisionOf(EVALUATED_APP, panel)))
     }
 
     @Test

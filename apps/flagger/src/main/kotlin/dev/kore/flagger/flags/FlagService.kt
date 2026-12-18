@@ -1005,6 +1005,20 @@ class FlagService(
         }
     }
 
+    fun purgeSubject(caller: Caller, subjectRef: String, rawBody: String?, idempotencyKey: String?): String {
+        caller.require(Role.PLATFORM_AGENT)
+        requireKey(idempotencyKey)
+        reason(parse(rawBody))
+        if (!SUBJECT_REF.matches(subjectRef)) {
+            throw ApiException(
+                HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                "The subject_ref in the path must be 64 lower-case hexadecimal characters. Send the subject_ref that a naming answer returns, not the raw subject.",
+            )
+        }
+        val removed = store.deleteSubject(HexFormat.of().parseHex(subjectRef))
+        return json.writeValueAsString(linkedMapOf("subject_ref" to subjectRef.take(12), "removed" to removed))
+    }
+
     private fun readView(state: FlagState): Map<String, Any?> =
         state.view() + mapOf("clock_starts_at" to state.stageClockStartsAt?.toInstant()?.toString(), "read_lag_seconds" to READ_LAG_SECONDS)
 
@@ -1038,6 +1052,7 @@ class FlagService(
         const val MAX_AUDIENCE_DAYS = 30L
         const val MAX_TEST_USER_MINUTES = 60L
         val TEST_USER_ENVIRONMENTS = setOf("local", "kore-nonprod")
+        private val SUBJECT_REF = Regex("[0-9a-f]{64}")
         const val MIN_STAGE_HOURS = 24L
         const val MAX_STAGE_SECONDS = 604800L
         const val MAX_STAGE = 3
