@@ -1285,7 +1285,7 @@
   "0288":
     {
       "home": "evidence-activation",
-      "why": "A staged flag advances only on a stage record that compares treated users with a control group, and the flag service refuses an advance without it.",
+      "why": "A staged flag advances only on a stage record that compares treated users with a control group, and the flagger refuses an advance without it.",
     },
   "0289":
     {
@@ -1326,5 +1326,10 @@
     {
       "home": "policy",
       "why": "The application admission gate fails closed during a Gatekeeper outage and moves to deny one environment at a time, which Admission policy owns.",
+    },
+  "0304":
+    {
+      "home": "app-flags",
+      "why": "The flag service's name, pool, SQL library, packages by domain and Kotlin rules are decided by App flags, which runs the service.",
     },
 }
