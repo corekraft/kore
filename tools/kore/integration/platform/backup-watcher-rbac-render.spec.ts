@@ -81,12 +81,19 @@ const dailyCronJob = "kore-backup-daily";
 function grantedToWatcher(docs: Document[]): Document[] {
   const bindings = docs.filter((doc) =>
     doc.subjects?.some(
-      (subject) =>
-        subject.kind === "ServiceAccount" && subject.name === watcher,
+      (s) => s.kind === "ServiceAccount" && s.name === watcher,
     ),
   );
-  const roles = bindings.map((binding) =>
-    named(docs, binding.roleRef!.kind, binding.roleRef!.name),
+  const roles = bindings.map(({ metadata, roleRef }) =>
+    named(
+      docs.filter(
+        (doc) =>
+          roleRef!.kind === "ClusterRole" ||
+          doc.metadata.namespace === metadata.namespace,
+      ),
+      roleRef!.kind,
+      roleRef!.name,
+    ),
   );
   return [...bindings, ...roles];
 }
@@ -149,17 +156,10 @@ test("with both flags on, no Role or ClusterRole bound to the watcher ServiceAcc
     (doc) => doc.rules ?? [],
   );
   expect(rules.length).toBeGreaterThan(0);
-  for (const rule of rules) {
-    for (const field of [
-      rule.apiGroups,
-      rule.resources,
-      rule.resourceNames,
-      rule.verbs,
-    ]) {
-      expect(field ?? []).not.toContain("*");
-    }
-    expect(rule.resources ?? []).not.toContain("secrets");
-  }
+  expect(JSON.stringify(rules)).not.toContain('"*"');
+  expect(rules.flatMap((rule) => rule.resources ?? [])).not.toContain(
+    "secrets",
+  );
 });
 
 test("with both flags on, no Role in the kore-backup namespace grants a right on configmaps", async () => {
@@ -167,11 +167,10 @@ test("with both flags on, no Role in the kore-backup namespace grants a right on
     (doc) => doc.kind === "Role" && doc.metadata.namespace === backupNamespace,
   );
   expect(roles.length).toBeGreaterThan(0);
-  for (const role of roles) {
-    for (const rule of role.rules ?? []) {
-      expect(rule.resources ?? []).not.toContain("configmaps");
-    }
-  }
+  const resources = roles.flatMap((role) =>
+    (role.rules ?? []).flatMap((rule) => rule.resources ?? []),
+  );
+  expect(resources).not.toContain("configmaps");
 });
 
 test("with both flags on, the ClusterRoleBinding binds the watcher ClusterRole to the watcher ServiceAccount in kore-backup", async () => {
@@ -246,20 +245,35 @@ test("the ServiceAccount and the ClusterRoleBinding take their name from backupJ
   expect(docs.filter((doc) => doc.metadata.name === watcher)).toEqual([]);
 });
 
-test("with both flags off, the render equals the render with backup-request-hook absent and holds no ClusterRole or ClusterRoleBinding of the watcher, and with only database-backups on, no object is named for the watcher", async () => {
-  const off = renderChart(await withWatcherFlags(false, false));
-  expect(off).toEqual(renderChart(await withWatcherFlags(false, undefined)));
-  const cluster = documentsOf(off).filter(
-    (doc) =>
-      doc.kind.startsWith("ClusterRole") && doc.metadata.name === watcher,
-  );
-  expect(cluster).toEqual([]);
-  const hookOff = documentsOf(renderChart(await withWatcherFlags(true, false)));
-  expect(hookOff.filter((doc) => doc.metadata.name === watcher)).toEqual([]);
+test("with both flags on, the chart renders exactly a ClusterRole and a ClusterRoleBinding named for the watcher as its cluster-scoped objects", async () => {
+  const kinds = (await renderedWatcher())
+    .filter((doc) => !doc.metadata.namespace && doc.metadata.name === watcher)
+    .map((doc) => doc.kind);
+  expect(kinds.sort()).toEqual(["ClusterRole", "ClusterRoleBinding"]);
 });
 
+type Flags = [database: boolean, hook?: boolean];
+
+async function expectBaseline(flags: Flags, baseline: Flags) {
+  const render = async ([database, hook]: Flags) =>
+    renderChart(await withWatcherFlags(database, hook));
+  const text = await render(flags);
+  expect(text).toEqual(await render(baseline));
+  const docs = documentsOf(text);
+  expect(docs.filter((d) => d.metadata.name.startsWith(watcher))).toEqual([]);
+}
+
+test("with both flags off, the render equals the render with backup-request-hook absent and no object is named for the watcher", () =>
+  expectBaseline([false, false], [false]));
+
+test("with database-backups on and backup-request-hook off, the render equals the render with backup-request-hook absent and no object is named for the watcher", () =>
+  expectBaseline([true, false], [true]));
+
+test("with backup-request-hook on and database-backups off, the render equals the render with both flags off and no object is named for the watcher", () =>
+  expectBaseline([false, true], [false, false]));
+
 test.each([
-  ["namespace", "kore-backup"],
+  ["watcherServiceAccount", "kore-backup-watcher"],
   ["freshnessNamespace", "kore-backup-freshness"],
   ["dailyCronJob", "kore-backup-daily"],
   ["freshnessConfigMap", "kore-backup-freshness"],
