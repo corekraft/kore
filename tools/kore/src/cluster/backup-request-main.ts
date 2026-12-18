@@ -55,16 +55,27 @@ function statusOf(
   return { phase, message };
 }
 
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 async function createRequest(options: ClientOptions): Promise<void> {
-  expectOk(
-    await options.request("POST", listPathOf(options.namespace), {
+  const response = await options.request(
+    "POST",
+    listPathOf(options.namespace),
+    {
       apiVersion: `${backupRequestGroup}/v1alpha1`,
       kind: "BackupRequest",
       metadata: { name: options.name, namespace: options.namespace },
       spec: { clusters: options.clusters },
-    }),
-    `creating the request ${options.name}`,
+    },
   );
+  if (response.status === 409) {
+    throw new Error(
+      `the request ${options.name} already exists, so another request holds the name: this client touches nothing and exits 1; give this run a new request name and run again`,
+    );
+  }
+  expectOk(response, `creating the request ${options.name}`);
 }
 
 async function deleteRequest(options: ClientOptions): Promise<void> {
@@ -118,9 +129,31 @@ export async function requestBackupAndWait(
 ): Promise<number> {
   try {
     await createRequest(options);
+  } catch (error) {
+    options.print(errorText(error));
+    return 1;
+  }
+  try {
     return await waitForResult(options);
+  } catch (error) {
+    options.print(errorText(error));
+    return 1;
   } finally {
     await deleteRequest(options);
+  }
+}
+
+export async function runClientCommand(
+  argv: readonly string[],
+  env: NodeJS.ProcessEnv,
+  dependencies: Omit<ClientOptions, "namespace" | "name" | "clusters">,
+): Promise<number> {
+  try {
+    const inputs = clientInputs(argv, env);
+    return await requestBackupAndWait({ ...inputs, ...dependencies });
+  } catch (error) {
+    dependencies.print(`error: ${errorText(error)}`);
+    return 1;
   }
 }
 
@@ -163,22 +196,21 @@ export function clientInputs(
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const inputs = clientInputs(process.argv.slice(2), process.env);
-  requestBackupAndWait({
-    ...inputs,
-    request: inClusterApiRequest(process.env),
-    now: () => Date.now(),
-    pause: (milliseconds) =>
-      new Promise((resolve) => setTimeout(resolve, milliseconds)),
-    print: (line) => console.log(line),
-  })
+  Promise.resolve()
+    .then(() =>
+      runClientCommand(process.argv.slice(2), process.env, {
+        request: inClusterApiRequest(process.env),
+        now: () => Date.now(),
+        pause: (milliseconds) =>
+          new Promise((resolve) => setTimeout(resolve, milliseconds)),
+        print: (line) => console.log(line),
+      }),
+    )
     .then((exitCode) => {
       process.exitCode = exitCode;
     })
     .catch((error: unknown) => {
-      console.error(
-        `error: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      console.error(`error: ${errorText(error)}`);
       process.exitCode = 1;
     });
 }
