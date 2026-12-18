@@ -36,6 +36,8 @@ The history call answers each change of one flag in order, with `kind`, `at`, `a
 `reason`, `proof` (an object, or `null`), `from_stage` and `to_stage`. It holds no subject.
 The ADR makes `advance` refuse a flag with no audience, and the audience has its own path.
 
+The body of `POST /api/v1/apps/{app}/flags/{flag}/stage-records` holds `stage`, `digest`, `verdict`, the four counts, `reason`, `source` and `reference`. `source` is `live-run`, `owner-waiver` or `platform-window`. `reference` is a text that names the evidence, for example a run name or an issue. A stored record answers both fields in its view.
+
 Every refusal has the shape `{code, message, retry, detail}`.
 
 ## Roles file

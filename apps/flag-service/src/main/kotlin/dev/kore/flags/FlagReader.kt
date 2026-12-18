@@ -8,6 +8,7 @@ data class Snapshot(
     val source: String,
     val stage: Int,
     val audience: Map<String, Instant>,
+    val groupAudience: Map<String, Instant> = emptyMap(),
 )
 
 @Component
@@ -23,6 +24,11 @@ class FlagReader(private val jdbc: JdbcClient) {
                 .param("app", app).param("flag", flag)
                 .query { rs, _ -> rs.getString(1) to rs.getTimestamp(2).toInstant() }
                 .list().toMap()
-        return Snapshot(row.first, row.second, audience)
+        val groupAudience =
+            jdbc.sql("SELECT encode(subject_ref, 'hex'), max(ends_at) FROM audiences WHERE app = :app AND flag = :flag AND kind = 'group' GROUP BY subject_ref")
+                .param("app", app).param("flag", flag)
+                .query { rs, _ -> rs.getString(1) to rs.getTimestamp(2).toInstant() }
+                .list().toMap()
+        return Snapshot(row.first, row.second, audience, groupAudience)
     }
 }

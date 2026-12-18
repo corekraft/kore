@@ -39,3 +39,8 @@ export type {
   RevertTargetResult,
   VerifiedDigestPort,
 } from "./revert-target.js";
+export {
+  effectiveWindowMinutes,
+  revertWindowOn,
+} from "./revert-watch-window.js";
+export type { WindowedRelease } from "./revert-watch-window.js";

@@ -98,7 +98,7 @@ test("every drill account task and the postgres install are gated on the flag", 
   for (const block of blocks) {
     assert.match(
       block,
-      /^ {2}when: agents_weekly_drill_enabled( and agents_local_environment\.features\['database-backups'\] \| default\(false\))?$/m,
+      /^ {2}when: agents_weekly_drill_enabled( and agents_local_environment\.features\['database-backups'\] \| default\(false\))?( and not ansible_check_mode)?$/m,
     );
   }
 });
