@@ -3,9 +3,9 @@ import { execFileSync } from "node:child_process";
 import { test } from "vitest";
 import {
   loadRepository,
+  platformHostnameOwnershipFlag as flag,
   type Repository,
 } from "../../../src/config/index.js";
-import { platformHostnameOwnershipFlag as flag } from "../../../src/config/features.js";
 import { helmTemplateArgs } from "../../../src/platform/index.js";
 import { withAbsoluteChart } from "../../../src/testing/index.js";
 
