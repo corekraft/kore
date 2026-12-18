@@ -150,7 +150,7 @@ test("the BackupRequest schema defines status.message as a string", async () => 
   expect(message?.type).toBe("string");
 });
 
-test("the BackupRequest CustomResourceDefinition carries the Prune=false and Delete=false sync options that Argo CD reads, so a sync never deletes BackupRequest objects", async () => {
+test("the BackupRequest CustomResourceDefinition carries the annotation sync-options with the value Prune=false,Delete=false", async () => {
   const crd = await renderedCrd();
   expect(crd.metadata.annotations).toEqual({
     "argocd.argoproj.io/sync-options": "Prune=false,Delete=false",
