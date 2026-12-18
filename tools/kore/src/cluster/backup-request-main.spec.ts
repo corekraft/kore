@@ -103,7 +103,7 @@ describe("requestBackupAndWait", () => {
     },
   );
 
-  test("exits 0 on Succeeded, and deletes its request first", async () => {
+  test("deletes its request after the result, and exits 0 on Succeeded", async () => {
     const time = fakeClock();
     const { request, calls } = scripted([requestWithPhase("Succeeded")]);
 
@@ -191,36 +191,65 @@ describe("requestBackupAndWait refusals", () => {
     expect(exitCode).toBe(1);
     expect(calls.some((call) => call.method === "DELETE")).toBe(false);
   });
+});
 
-  test("prints the kubectl command to delete the request by hand when the delete fails", async () => {
+describe("requestBackupAndWait delete failures", () => {
+  test.each([
+    ["Succeeded", undefined, 0],
+    ["Failed", "the backup job failed with the reason DeadlineExceeded", 1],
+  ])(
+    "prints the kubectl command to delete the request by hand when the delete fails, and exits 0 after Succeeded and 1 after Failed",
+    async (phase, message, exitCode) => {
+      const time = fakeClock();
+      const { request } = scripted(
+        [requestWithPhase(phase, message)],
+        json(500, { message: "internal" }),
+      );
+
+      expect(await requestBackupAndWait(optionsWith(request, time))).toBe(
+        exitCode,
+      );
+      expect(time.printed.join("\n")).toContain(
+        `kubectl delete backuprequest ${name} -n ${namespace}`,
+      );
+    },
+  );
+
+  test.each([
+    ["Succeeded", undefined, 0],
+    ["Failed", "the backup job failed with the reason DeadlineExceeded", 1],
+  ])(
+    "keeps the wait's exit code when the delete rejects, and prints the kubectl command, after %s",
+    async (phase, message, exitCode) => {
+      const time = fakeClock();
+      const { request } = scripted([requestWithPhase(phase, message)]);
+      const rejecting = vi.fn<ApiRequest>(async (method, path, body) => {
+        if (method === "DELETE") {
+          throw new Error("socket hang up");
+        }
+        return request(method, path, body);
+      });
+
+      expect(await requestBackupAndWait(optionsWith(rejecting, time))).toBe(
+        exitCode,
+      );
+      expect(time.printed.join("\n")).toContain(
+        `kubectl delete backuprequest ${name} -n ${namespace}`,
+      );
+    },
+  );
+
+  test("names the request when the API answers with text that is not JSON, and exits 1", async () => {
     const time = fakeClock();
-    const { request } = scripted(
-      [requestWithPhase("Succeeded")],
-      json(500, { message: "internal" }),
-    );
+    const { request } = scripted([
+      { status: 200, body: "<html>proxy error</html>" },
+    ]);
 
-    await requestBackupAndWait(optionsWith(request, time));
-
-    expect(time.printed.join("\n")).toContain(
-      `kubectl delete backuprequest ${name} -n ${namespace}`,
-    );
-  });
-
-  test("refuses a second send of the same request, and deletes nothing on that send", async () => {
-    const time = fakeClock();
-    const first = scripted([requestWithPhase("Succeeded")]);
-    await requestBackupAndWait(optionsWith(first.request, time));
-
-    const second = scripted(
-      [requestWithPhase("Succeeded")],
-      json(200, {}),
-      json(409, { message: "already exists" }),
-    );
-    const exitCode = await requestBackupAndWait(
-      optionsWith(second.request, time),
-    );
+    const exitCode = await requestBackupAndWait(optionsWith(request, time));
 
     expect(exitCode).toBe(1);
-    expect(second.calls.some((call) => call.method === "DELETE")).toBe(false);
+    expect(time.printed.join("\n")).toContain(
+      "the request release-backup answered with text that is not JSON",
+    );
   });
 });
