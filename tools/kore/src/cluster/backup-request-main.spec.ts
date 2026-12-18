@@ -24,15 +24,18 @@ function requestWithPhase(phase: string, message?: string): ApiResponse {
 }
 
 function scripted(
-  gets: ApiResponse[],
+  gets: (ApiResponse | Error)[],
   deleteResponse = json(200, {}),
-  postResponse = json(201, {}),
+  postResponse: ApiResponse | Error = json(201, {}),
 ) {
   const calls: { method: string; path: string; body?: unknown }[] = [];
   let next = 0;
   const request = vi.fn<ApiRequest>(async (method, path, body) => {
     calls.push({ method, path, body });
     if (method === "POST" && path === listPath) {
+      if (postResponse instanceof Error) {
+        throw postResponse;
+      }
       return postResponse;
     }
     if (method === "DELETE" && path === requestPath) {
@@ -41,6 +44,9 @@ function scripted(
     if (method === "GET" && path === requestPath) {
       const response = gets[Math.min(next, gets.length - 1)];
       next += 1;
+      if (response instanceof Error) {
+        throw response;
+      }
       return response ?? json(404, {});
     }
     return json(404, { message: "not found" });
@@ -56,7 +62,7 @@ function fakeClock() {
   });
   return {
     pause,
-    printed,
+    text: () => printed.join("\n"),
     clock: () => now,
     print: (line: string) => {
       printed.push(line);
@@ -98,7 +104,7 @@ describe("requestBackupAndWait", () => {
       const exitCode = await requestBackupAndWait(optionsWith(request, time));
 
       expect(exitCode).toBe(1);
-      expect(time.printed.join("\n")).toContain(message);
+      expect(time.text()).toContain(message);
       expect(calls.some((call) => call.method === "DELETE")).toBe(true);
     },
   );
@@ -125,7 +131,7 @@ describe("requestBackupAndWait", () => {
     expect(time.pause).toHaveBeenCalledWith(pauseMilliseconds);
     const waited = time.pause.mock.calls.length * pauseMilliseconds;
     expect(waited).toBeGreaterThanOrEqual(waitLimitMilliseconds);
-    expect(time.printed.join("\n")).toContain("no result after 90 minutes");
+    expect(time.text()).toContain("no result after 90 minutes");
     expect(calls.some((call) => call.method === "DELETE")).toBe(true);
   });
 
@@ -159,7 +165,7 @@ describe("requestBackupAndWait", () => {
 });
 
 describe("requestBackupAndWait refusals", () => {
-  test("refuses a name another request holds, deletes nothing, and says how to recover", async () => {
+  test("refuses a name another request holds, sends only the POST, and says how to recover", async () => {
     const time = fakeClock();
     const { request, calls } = scripted(
       [requestWithPhase("Succeeded")],
@@ -170,26 +176,75 @@ describe("requestBackupAndWait refusals", () => {
     const exitCode = await requestBackupAndWait(optionsWith(request, time));
 
     expect(exitCode).toBe(1);
-    expect(time.printed.join("\n")).toContain("another request holds the name");
-    expect(time.printed.join("\n")).toContain("touches nothing");
-    expect(time.printed.join("\n")).toContain(
-      "give this run a new request name",
-    );
-    expect(calls.some((call) => call.method === "DELETE")).toBe(false);
+    expect(time.text()).toContain("another request holds the name");
+    expect(time.text()).toContain("touches nothing");
+    expect(time.text()).toContain("give this run a new request name");
+    expect(calls.map((call) => call.method)).toEqual(["POST"]);
   });
 
-  test("deletes nothing when the create fails", async () => {
+  test.each([
+    { failure: "answers 500", post: json(500, { message: "internal" }) },
+    { failure: "rejects", post: new Error("socket reset") },
+  ])(
+    "prints the kubectl delete line when the create $failure, sends only the POST, and exits 1",
+    async ({ post }) => {
+      const time = fakeClock();
+      const { request, calls } = scripted(
+        [requestWithPhase("Succeeded")],
+        json(200, {}),
+        post,
+      );
+
+      const exitCode = await requestBackupAndWait(optionsWith(request, time));
+
+      expect(exitCode).toBe(1);
+      expect(time.text()).toContain("the request may exist");
+      expect(time.text()).toContain(
+        `kubectl delete backuprequest ${name} -n ${namespace}`,
+      );
+      expect(calls.map((call) => call.method)).toEqual(["POST"]);
+    },
+  );
+});
+
+describe("requestBackupAndWait reads", () => {
+  test.each([
+    { label: "answers 500", read: json(500, { message: "internal" }) },
+    { label: "rejects", read: new Error("socket reset") },
+  ])(
+    "keeps reading after a read that $label, then exits 0 on Succeeded",
+    async ({ read }) => {
+      const time = fakeClock();
+      const { request, calls } = scripted([
+        read,
+        requestWithPhase("Succeeded"),
+      ]);
+
+      expect(await requestBackupAndWait(optionsWith(request, time))).toBe(0);
+      expect(time.pause).toHaveBeenCalledWith(pauseMilliseconds);
+      expect(calls.at(-1)?.method).toBe("DELETE");
+    },
+  );
+
+  test("fails after the wait limit when every read answers 500, and names the last failure", async () => {
     const time = fakeClock();
-    const { request, calls } = scripted(
-      [requestWithPhase("Succeeded")],
-      json(200, {}),
-      json(500, { message: "internal" }),
-    );
+    const { request, calls } = scripted([json(500, { message: "internal" })]);
 
-    const exitCode = await requestBackupAndWait(optionsWith(request, time));
+    expect(await requestBackupAndWait(optionsWith(request, time))).toBe(1);
+    const waited = time.pause.mock.calls.length * pauseMilliseconds;
+    expect(waited).toBeGreaterThanOrEqual(waitLimitMilliseconds);
+    expect(time.text()).toContain("no result after 90 minutes");
+    expect(time.text()).toContain("the last read failed: the API answered 500");
+    expect(calls.at(-1)?.method).toBe("DELETE");
+  });
 
-    expect(exitCode).toBe(1);
-    expect(calls.some((call) => call.method === "DELETE")).toBe(false);
+  test("fails at once on a 404 read, without pausing, and names the HTTP status", async () => {
+    const time = fakeClock();
+    const { request } = scripted([json(404, { message: "gone" })]);
+
+    expect(await requestBackupAndWait(optionsWith(request, time))).toBe(1);
+    expect(time.pause).not.toHaveBeenCalled();
+    expect(time.text()).toContain("HTTP 404");
   });
 });
 
@@ -221,7 +276,7 @@ describe("requestBackupAndWait delete failures", () => {
       expect(await requestBackupAndWait(optionsWith(failing, time))).toBe(
         exitCode,
       );
-      expect(time.printed.join("\n")).toContain(
+      expect(time.text()).toContain(
         `kubectl delete backuprequest ${name} -n ${namespace}`,
       );
     },
@@ -236,7 +291,7 @@ describe("requestBackupAndWait delete failures", () => {
     const exitCode = await requestBackupAndWait(optionsWith(request, time));
 
     expect(exitCode).toBe(1);
-    expect(time.printed.join("\n")).toContain(
+    expect(time.text()).toContain(
       "the request release-backup answered with text that is not JSON",
     );
   });
