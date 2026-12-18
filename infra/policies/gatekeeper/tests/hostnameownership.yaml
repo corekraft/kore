@@ -200,6 +200,26 @@ tests:
             objects/host-service-own.yaml,
           ]
         assertions: [{ violations: 1, message: cannot be checked }]
+      - name: rejects-claimed-host-when-the-reserved-names-are-not-a-list
+        object: objects/host-tlsroute-claimed.yaml
+        inventory:
+          [
+            objects/host-suborg-ns.yaml,
+            objects/host-suborg-org.yaml,
+            objects/host-service-own.yaml,
+            objects/host-reserved-names-not-a-list.yaml,
+          ]
+        assertions: [{ violations: 1, message: cannot be checked }]
+      - name: rejects-claimed-host-when-the-reserved-names-are-malformed
+        object: objects/host-tlsroute-claimed.yaml
+        inventory:
+          [
+            objects/host-suborg-ns.yaml,
+            objects/host-suborg-org.yaml,
+            objects/host-service-own.yaml,
+            objects/host-reserved-names-malformed.yaml,
+          ]
+        assertions: [{ violations: 1, message: cannot be checked }]
       - name: rejects-reserved-label-claimed-by-sibling-service
         object: objects/host-tlsroute-reserved-claimed.yaml
         inventory:

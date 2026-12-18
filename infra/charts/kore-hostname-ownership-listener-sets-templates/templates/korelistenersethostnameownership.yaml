@@ -88,7 +88,7 @@ spec:
         }
         reserved_list_present {
           cm := data.inventory.namespace["kore-system"]["v1"]["ConfigMap"]["kore-reserved-hostnames"]
-          cm.data["reserved-hostnames.json"]
+          is_array(json.unmarshal(cm.data["reserved-hostnames.json"]).names)
         }
         violation[{"msg": msg}] {
           host := hosts[_]
