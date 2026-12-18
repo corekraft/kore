@@ -12,7 +12,7 @@ class ContractFixtureTest : ApiTest() {
     private val contractFlag = "cockpit-look-first-title"
 
     @Test
-    fun `the read, history and list answers of a staged flag with three changes match the contract files`() {
+    fun `the read, history and list answers of a staged flag with four changes match the contract files`() {
         app = contractApp
         declareFlag(contractFlag, app = app)
         passTheStageMinimum()
@@ -50,6 +50,8 @@ class ContractFixtureTest : ApiTest() {
             if ((name == "at" || name == "clock_starts_at") && value.isString) {
                 requireInstant(name, value.stringValue())
                 node.put(name, FIXED_TIME)
+            } else if (name == "record_id" && value.isNumber) {
+                node.put(name, FIXED_RECORD_ID)
             } else {
                 replaceWallClockValues(value)
             }
@@ -66,5 +68,6 @@ class ContractFixtureTest : ApiTest() {
 
     companion object {
         const val FIXED_TIME = "2027-01-01T00:00:00Z"
+        const val FIXED_RECORD_ID = 1
     }
 }
