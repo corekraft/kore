@@ -30,7 +30,7 @@ class StageTooLongTest : ApiTest() {
     }
 
     @Test
-    fun `a stage of 7 days gives STAGE_TOO_LONG`() {
+    fun `a stage of 7 days and 2 seconds gives STAGE_TOO_LONG`() {
         startStageAgo(WEEK + REFUSAL_MARGIN)
 
         val result = advance("screen", 2)
@@ -41,7 +41,7 @@ class StageTooLongTest : ApiTest() {
     }
 
     @Test
-    fun `a stage of 8 days with a closed hold of 1 day is refused`() {
+    fun `a stage of 8 days and 2 seconds with a closed hold of 1 day is refused`() {
         val clockStart = startStageAgo(WEEK + DAY + REFUSAL_MARGIN)
         closedHold(since = clockStart.plusSeconds(DAY), lengthSeconds = DAY)
 
