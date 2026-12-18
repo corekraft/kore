@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -143,6 +144,16 @@ test("with database-backups off, the Service composition has no backup copy gran
   expect(pipelineSteps(rendered)).not.toContain(GRANT_STEP);
 });
 
+const flagOffRenderOfMain =
+  "a1254989c7968d2aecbe45481993533355d000656b19f941c6770d1063133507";
+
+test("with database-backups off, the chart renders byte-identical to the render at main", () => {
+  const rendered = renderChart("--set", "features.database-backups=false");
+  expect(createHash("sha256").update(rendered).digest("hex")).toBe(
+    flagOffRenderOfMain,
+  );
+});
+
 test("with database-backups absent (default off), the Service composition has no backup copy grant step", () => {
   expect(pipelineSteps(renderChart())).not.toContain(GRANT_STEP);
 });
@@ -269,6 +280,22 @@ test("a database with backup set to false, or with no backup field, gets no Role
     [{ name: "cache-db", backup: false }, { name: "search-db" }],
   );
   expect(grantDocuments(documents)).toEqual([]);
+});
+
+test("two backed-up databases with the same name are refused, and the message names the cause and the fix", () => {
+  expect(() =>
+    renderGrantStepTemplate(
+      grantStepTemplate(composition()),
+      "leads",
+      ["vps"],
+      [
+        { name: "leads-db", backup: true },
+        { name: "leads-db", backup: true },
+      ],
+    ),
+  ).toThrow(
+    /two backed-up databases are named "leads-db".*rename one of them in spec.databases/,
+  );
 });
 
 test("with no databases list in the Service, the grant step renders nothing and does not fail", () => {

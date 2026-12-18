@@ -50,13 +50,22 @@ spec:
           template: |
             {{`{{- $service := .observed.composite.resource.metadata.name }}
             {{- $databases := .observed.composite.resource.spec.databases | default (list) }}
-            {{- range $env := .observed.composite.resource.spec.environments }}
-            {{- $namespace := printf "%s--%s" $service $env }}
+            {{- $named := dict }}
             {{- range $db := $databases }}
             {{- if $db.backup }}
             {{- if not $db.name }}
             {{- fail "a database with backup set to true has an empty name. Give every backed-up database in spec.databases a name" }}
             {{- end }}
+            {{- if hasKey $named $db.name }}
+            {{- fail (printf "two backed-up databases are named %q. Each backed-up database needs its own copy, so rename one of them in spec.databases" $db.name) }}
+            {{- end }}
+            {{- $_ := set $named $db.name true }}
+            {{- end }}
+            {{- end }}
+            {{- range $env := .observed.composite.resource.spec.environments }}
+            {{- $namespace := printf "%s--%s" $service $env }}
+            {{- range $db := $databases }}
+            {{- if $db.backup }}
             ---
             apiVersion: rbac.authorization.k8s.io/v1
             kind: Role
