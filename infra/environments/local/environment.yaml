@@ -115,7 +115,7 @@
       "openbao": false,
       "database-backups": false,
       "ledger-offsite-copy": false,
-      "drill-setup": false,
+      "drill-setup": true,
       "certificate-capture": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,
