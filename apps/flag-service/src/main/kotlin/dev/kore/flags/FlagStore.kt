@@ -16,6 +16,8 @@ data class FlagState(
     val stage: Int,
     val revision: Long,
     val stageClockStartsAt: OffsetDateTime?,
+    val maxPercentage: Int = MAX_PERCENTAGE,
+    val percentage: Int? = null,
 )
 
 data class GroupMember(val subjectRef: ByteArray, val endsAt: OffsetDateTime)
@@ -42,22 +44,28 @@ class FlagStore(private val jdbc: JdbcClient) {
             rs.getString("safety_pattern"), rs.getObject("expires_on", java.time.LocalDate::class.java),
             rs.getString("digest"), rs.getInt("stage"), rs.getLong("revision"),
             rs.getObject("stage_clock_starts_at", OffsetDateTime::class.java),
+            rs.getInt("max_percentage"), rs.getObject("percentage") as Int?,
         )
 
     fun insert(state: FlagState, at: OffsetDateTime) {
         jdbc.sql(
-            "INSERT INTO flags (app, flag, kind, source, owner, safety_pattern, expires_on, digest, stage, revision, declared_at, stage_clock_starts_at) " +
-                "VALUES (:app, :flag, :kind, :source, :owner, :pattern, :expires, :digest, 0, 1, :at, :clock)",
+            "INSERT INTO flags (app, flag, kind, source, owner, safety_pattern, expires_on, digest, stage, revision, declared_at, stage_clock_starts_at, max_percentage) " +
+                "VALUES (:app, :flag, :kind, :source, :owner, :pattern, :expires, :digest, 0, 1, :at, :clock, :maximum)",
         )
             .param("app", state.app).param("flag", state.flag).param("kind", state.kind).param("source", state.source).param("owner", state.owner)
             .param("pattern", state.safetyPattern).param("expires", state.expiresOn).param("digest", state.digest)
-            .param("at", at).param("clock", state.stageClockStartsAt)
+            .param("at", at).param("clock", state.stageClockStartsAt).param("maximum", state.maxPercentage)
             .update()
+    }
+
+    fun setPercentage(app: String, flag: String, percentage: Int) {
+        jdbc.sql("UPDATE flags SET percentage = :percentage WHERE app = :app AND flag = :flag")
+            .param("percentage", percentage).param("app", app).param("flag", flag).update()
     }
 
     companion object {
         private const val COLUMNS =
-            "app, flag, kind, source, owner, safety_pattern, expires_on, digest, stage, revision, stage_clock_starts_at"
+            "app, flag, kind, source, owner, safety_pattern, expires_on, digest, stage, revision, stage_clock_starts_at, max_percentage, percentage"
     }
 
     fun setStage(app: String, flag: String, stage: Int, clockStartsAt: OffsetDateTime?) {

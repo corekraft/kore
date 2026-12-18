@@ -1,12 +1,24 @@
 {
   "$schema": "https://json-schema.org/draft-07/schema#",
   "type": "object",
-  "required": ["database"],
+  "required": ["database", "seed"],
   "additionalProperties": false,
   "properties": {
     "features": {
-      "description": "Kore passes the environment's feature flags here, as it does to every local chart. This chart reads none of them; the database-backups flag gates the component, not the chart.",
+      "description": "Kore passes the environment's feature flags here, as it does to every local chart. This chart reads one of them: database-backups gates the seed Job, and the same flag gates the whole component.",
       "type": "object"
+    },
+    "seed": {
+      "type": "object",
+      "required": ["image"],
+      "additionalProperties": false,
+      "properties": {
+        "image": {
+          "description": "The approved PostgreSQL 17 image, by digest, that runs the seed Job's psql",
+          "type": "string",
+          "minLength": 1
+        }
+      }
     },
     "database": {
       "type": "object",
