@@ -33,9 +33,9 @@ export async function ledgerCopy(
   readStdin: () => Promise<string> = () => readStageLedger(),
 ): Promise<LedgerCopyReport> {
   const { environment } = repository;
-  if (!featureEnabled(environment, "database-backups")) {
+  if (!featureEnabled(environment, "ledger-offsite-copy")) {
     throw new Error(
-      `database-backups is off in ${environment.name}; the stage ledger copy runs only where that flag is on, so nothing was read or copied; the flag turns on only through harness flag activate, after its live-run outcome is recorded`,
+      `ledger-offsite-copy is off in ${environment.name}; the stage ledger copy runs only where that flag is on, so nothing was read or copied; the flag turns on only through harness flag activate, after its live-run outcome is recorded`,
     );
   }
   const declared = environment.backup;
