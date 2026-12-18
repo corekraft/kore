@@ -42,6 +42,26 @@ This decision compares the three routes as follows.
   - [A repeatable constraint promotion and rollback procedure](0072-constraint-promotion-procedure.md) makes a promotion a file change. Its commands run no cluster call, and `kore platform up` applies the change. This decision keeps the file-change rule and the no-cluster-call rule. It extends the procedure to app-requested rules. It stages them local, nonprod, then prod, and Argo CD syncs them. Platform constraints keep the path that that decision states.
 - **The cheapest way to undo this decision.** Keep the capability request as a record with no write right. Keep every stage move on the pull request path with no cluster call. A revert then removes the record. A rule that Admission policy has already applied to a cluster stays there after a revert. So the cluster write is one-way, and the owner decides it on its own.
 
+## Rollout, checks and undo
+
+**Today's two hops.** A constraint reaches kore-nonprod in two hops today. The first hop is `kore platform up`, which writes the digest pin into the Argo CD Application. The second hop is Argo CD, which syncs that Application with automated sync. The change-over to Argo CD ownership of each release on nonprod has not run.
+
+**Who deletes an object.** After a first write, the owner of the rule deletes the object by a git change. Nobody deletes it by hand.
+
+**Terms.** Observe is the `dryrun` enforcement action, which reports violations and refuses nothing. Enforce is the `deny` enforcement action, which refuses each action that breaks the rule. Dryrun is the Gatekeeper enforcement action that records violations without refusing them. Gator is the Gatekeeper command that runs a rule's offline tests before any cluster sees it. Prune is the Argo CD setting that deletes a cluster object when git no longer lists it.
+
+**Why owner-main decides.** The [reserved list](../../../../tools/harness/src/decision/reserved.ts) names prune under destruction, and it names any action outside the repository. A cluster write is such an action. It is not a money limit.
+
+**Approval path.** Local needs no approval. The first write on nonprod needs approval of owner-main, and so does the first write on prod. Attach each approval to the pull request that bumps that environment's revision pin. Nonprod comes first, and prod follows after the lead records the nonprod write.
+
+**Move to enforce.** No move happens anywhere until a live revert round trip passes on local. The round trip writes the rule in observe, moves it to enforce, reverts it to observe, and removes it from git. The writer reads each step back from the cluster.
+
+**Checks.** Each environment passes these checks, in the order local, nonprod and prod. The offline gator suite passes. An audit of up to 14 days shows zero violations. A recorded check shows no refusal of an action that the rule must allow. A named checker, who is not the rule's writer, runs that check. Owner-main approves on the pin pull request.
+
+**Undo.** A revert returns the pin by the same two hops. An object that Argo CD already created stays, because prune is false.
+
+**Gap.** No git path removes one constraint object today, because [prune is false in the platform-config-delivery chart](../../../../infra/charts/platform-config-delivery/templates/applications.yaml). A hand delete is not the answer. Track the gap in [A git path removes one constraint object on kore-nonprod and kore-prod while Argo CD prune stays off](https://github.com/corekraft/kore/issues/6746).
+
 ## Consequences
 
 - Admission policy becomes the writer of hosted app rules. Its charter does not yet say so. The charter amendment is a separate change that owner-main makes. This decision changes no charter.
