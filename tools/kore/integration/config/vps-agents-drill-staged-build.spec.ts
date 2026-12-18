@@ -38,15 +38,18 @@ test("the production dependencies are installed root-owned from the pinned node,
   assert.match(deps, /- \/usr\/local\/libexec\/kore-drill\/tools\/kore/);
   assert.match(
     deps,
-    /^ {2}when: agents_weekly_drill_enabled and agents_local_environment\.features\['database-backups'\] \| default\(false\)$/m,
+    /^ {2}when: agents_weekly_drill_enabled and agents_local_environment\.features\['database-backups'\] \| default\(false\) and not ansible_check_mode$/m,
   );
 });
 
-test("the built dist and the package files are copied root-owned into the drill directory", async () => {
+test("the built dist and the package files are copied root-owned into the drill directory, replacing an earlier dist", async () => {
   const tasks = await readRoot(`${role}/tasks/main.yaml`);
+  const clear = taskBlocks(tasks, /Remove the staged dist/i)[0];
   const dist = taskBlocks(tasks, /Copy the built kore tools/i)[0];
   const files = taskBlocks(tasks, /package files root-owned/i)[0];
 
+  assert.ok(clear, "the role removes the staged dist before the copy");
+  assert.match(clear, /state: absent/);
   assert.ok(dist, "the role copies dist root-owned");
   assert.match(
     dist,
@@ -72,7 +75,7 @@ test("every staged build step is gated on the weekly drill flag", async () => {
   for (const block of blocks) {
     assert.match(
       block,
-      /^ {2}when: agents_weekly_drill_enabled and agents_local_environment\.features\['database-backups'\] \| default\(false\)$/m,
+      /^ {2}when: agents_weekly_drill_enabled and agents_local_environment\.features\['database-backups'\] \| default\(false\)( and not ansible_check_mode)?$/m,
     );
   }
 });

@@ -597,7 +597,7 @@
   loop:
     - package.json
     - package-lock.json
-  when: agents_weekly_drill_enabled and agents_local_environment.features['database-backups'] | default(false)
+  when: agents_weekly_drill_enabled and agents_local_environment.features['database-backups'] | default(false) and not ansible_check_mode
 
 - name: Install the production dependencies root-owned for the drill account
   tags: [kore-drill-identity]
@@ -612,7 +612,14 @@
   environment:
     PATH: "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}/bin:/usr/bin:/bin"
   changed_when: true
-  when: agents_weekly_drill_enabled and agents_local_environment.features['database-backups'] | default(false)
+  when: agents_weekly_drill_enabled and agents_local_environment.features['database-backups'] | default(false) and not ansible_check_mode
+
+- name: Remove the staged dist from an earlier build before copying the new one
+  tags: [kore-drill-identity]
+  ansible.builtin.file:
+    path: /usr/local/libexec/kore-drill/tools/kore/dist
+    state: absent
+  when: agents_weekly_drill_enabled and agents_local_environment.features['database-backups'] | default(false) and not ansible_check_mode
 
 - name: Copy the built kore tools into the root-owned directory
   tags: [kore-drill-identity]
@@ -624,7 +631,7 @@
     group: root
     mode: "0644"
     directory_mode: "0755"
-  when: agents_weekly_drill_enabled and agents_local_environment.features['database-backups'] | default(false)
+  when: agents_weekly_drill_enabled and agents_local_environment.features['database-backups'] | default(false) and not ansible_check_mode
 
 - name: Look up the pinned age install
   tags: [kore-drill-identity]
