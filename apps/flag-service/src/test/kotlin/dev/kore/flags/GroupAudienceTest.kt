@@ -168,7 +168,7 @@ class GroupAudienceTest : ApiTest() {
     }
 
     @Test
-    fun `the named user and a group member both read on at stage 1`() {
+    fun `the named user reads on at stage 1 and a group member does not`() {
         val flag = "f-" + UUID.randomUUID().toString().take(8)
         declareFlag(flag, app = EVALUATED_APP)
         passTheStageMinimum()
@@ -177,6 +177,6 @@ class GroupAudienceTest : ApiTest() {
         check(advance(flag, 3, app = EVALUATED_APP).status() == 200)
 
         assertTrue(evaluate(flag, "user-a").json().path("value").asBoolean())
-        assertTrue(evaluate(flag, "member-b").json().path("value").asBoolean())
+        assertFalse(evaluate(flag, "member-b").json().path("value").asBoolean())
     }
 }

@@ -2,9 +2,11 @@ package dev.kore.flags
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import org.springframework.test.context.TestPropertySource
 import java.time.Duration
 import java.util.UUID
 
+@TestPropertySource(properties = ["flag-service.group-audience-enabled=true"])
 class GroupEvaluationTest : ApiTest() {
     private fun member(user: String) =
         """{"user":"$user","ends_at":"${clock.instant().plus(Duration.ofHours(1))}"}"""
@@ -17,7 +19,7 @@ class GroupEvaluationTest : ApiTest() {
         )
 
     @Test
-    fun `at stage 1 a member of a stored group reads on and a non-member reads off`() {
+    fun `with the group switch on, a member of a stored group reads on at stage 1 and a non-member reads off`() {
         val flag = "g-" + UUID.randomUUID().toString().take(8)
         declareFlag(flag, app = EVALUATED_APP)
         passTheStageMinimum()
