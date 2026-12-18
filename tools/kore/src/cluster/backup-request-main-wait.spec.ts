@@ -1,89 +1,19 @@
 import { describe, expect, test, vi } from "vitest";
-import type { ApiRequest, ApiResponse } from "./backup-freshness-store.js";
+import type { ApiRequest } from "./backup-freshness-store.js";
+import { requestBackupAndWait } from "./backup-request-main.js";
 import {
-  requestBackupAndWait,
-  type ClientOptions,
-} from "./backup-request-main.js";
-
-const namespace = "auth--nonprod";
-const name = "release-backup";
-const requestPath = `/apis/backup.kore.dev/v1alpha1/namespaces/${namespace}/backuprequests/${name}`;
-const listPath = `/apis/backup.kore.dev/v1alpha1/namespaces/${namespace}/backuprequests`;
-const waitLimitMilliseconds = 90 * 60 * 1000;
-const pauseMilliseconds = 30 * 1000;
-
-function json(status: number, body: unknown): ApiResponse {
-  return { status, body: JSON.stringify(body) };
-}
-
-function requestWithPhase(phase: string, message?: string): ApiResponse {
-  return json(200, {
-    metadata: { name, namespace },
-    status: message === undefined ? { phase } : { phase, message },
-  });
-}
-
-function scripted(
-  gets: (ApiResponse | Error)[],
-  deleteResponse = json(200, {}),
-  postResponse: ApiResponse | Error = json(201, {}),
-) {
-  const calls: { method: string; path: string; body?: unknown }[] = [];
-  let next = 0;
-  const request = vi.fn<ApiRequest>(async (method, path, body) => {
-    calls.push({ method, path, body });
-    if (method === "POST" && path === listPath) {
-      if (postResponse instanceof Error) {
-        throw postResponse;
-      }
-      return postResponse;
-    }
-    if (method === "DELETE" && path === requestPath) {
-      return deleteResponse;
-    }
-    if (method === "GET" && path === requestPath) {
-      const response = gets[Math.min(next, gets.length - 1)];
-      next += 1;
-      if (response instanceof Error) {
-        throw response;
-      }
-      return response ?? json(404, {});
-    }
-    return json(404, { message: "not found" });
-  });
-  return { request, calls };
-}
-
-function fakeClock() {
-  let now = Date.parse("2026-12-18T10:00:00Z");
-  const printed: string[] = [];
-  const pause = vi.fn(async (milliseconds: number) => {
-    now += milliseconds;
-  });
-  return {
-    pause,
-    text: () => printed.join("\n"),
-    clock: () => now,
-    print: (line: string) => {
-      printed.push(line);
-    },
-  };
-}
-
-function optionsWith(
-  request: ApiRequest,
-  time: ReturnType<typeof fakeClock>,
-): ClientOptions {
-  return {
-    namespace,
-    name,
-    clusters: ["auth-cluster"],
-    request,
-    now: time.clock,
-    pause: time.pause,
-    print: time.print,
-  };
-}
+  deletesAfterLastGet,
+  fakeClock,
+  json,
+  listPath,
+  name,
+  namespace,
+  optionsWith,
+  pauseMilliseconds,
+  requestWithPhase,
+  scripted,
+  waitLimitMilliseconds,
+} from "./backup-request-main-wait.fixtures.js";
 
 describe("requestBackupAndWait", () => {
   test.each([
@@ -141,6 +71,7 @@ describe("requestBackupAndWait", () => {
 
     await requestBackupAndWait(optionsWith(request, time));
 
+    expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
     const created = calls.find((call) => call.method === "POST");
     expect(created?.path).toBe(listPath);
     expect(created?.body).toMatchObject({
@@ -207,48 +138,14 @@ describe("requestBackupAndWait refusals", () => {
   );
 });
 
-describe("requestBackupAndWait reads", () => {
-  test.each([
-    { label: "answers 500", read: json(500, { message: "internal" }) },
-    { label: "rejects", read: new Error("socket reset") },
-  ])(
-    "keeps reading after a read that $label, then exits 0 on Succeeded",
-    async ({ read }) => {
-      const time = fakeClock();
-      const { request, calls } = scripted([
-        read,
-        requestWithPhase("Succeeded"),
-      ]);
-
-      expect(await requestBackupAndWait(optionsWith(request, time))).toBe(0);
-      expect(time.pause).toHaveBeenCalledWith(pauseMilliseconds);
-      expect(calls.at(-1)?.method).toBe("DELETE");
-    },
-  );
-
-  test("fails after the wait limit when every read answers 500, and names the last failure", async () => {
-    const time = fakeClock();
-    const { request, calls } = scripted([json(500, { message: "internal" })]);
-
-    expect(await requestBackupAndWait(optionsWith(request, time))).toBe(1);
-    const waited = time.pause.mock.calls.length * pauseMilliseconds;
-    expect(waited).toBeGreaterThanOrEqual(waitLimitMilliseconds);
-    expect(time.text()).toContain("no result after 90 minutes");
-    expect(time.text()).toContain("the last read failed: the API answered 500");
-    expect(calls.at(-1)?.method).toBe("DELETE");
+function rejectingDeleteOf(request: ApiRequest): ApiRequest {
+  return vi.fn<ApiRequest>(async (method, path, body) => {
+    if (method === "DELETE") {
+      throw new Error("socket hang up");
+    }
+    return request(method, path, body);
   });
-
-  test("keeps reading through a 404 just after the create, because the request may not be visible yet", async () => {
-    const time = fakeClock();
-    const { request } = scripted([
-      json(404, { message: "gone" }),
-      requestWithPhase("Succeeded"),
-    ]);
-
-    expect(await requestBackupAndWait(optionsWith(request, time))).toBe(0);
-    expect(time.pause).toHaveBeenCalledWith(pauseMilliseconds);
-  });
-});
+}
 
 describe("requestBackupAndWait delete failures", () => {
   const deadline = "the backup job failed with the reason DeadlineExceeded";
@@ -265,15 +162,7 @@ describe("requestBackupAndWait delete failures", () => {
         [requestWithPhase(phase, message)],
         json(500, { message: "internal" }),
       );
-      const failing =
-        how === "rejects"
-          ? vi.fn<ApiRequest>(async (method, path, body) => {
-              if (method === "DELETE") {
-                throw new Error("socket hang up");
-              }
-              return request(method, path, body);
-            })
-          : request;
+      const failing = how === "rejects" ? rejectingDeleteOf(request) : request;
 
       expect(await requestBackupAndWait(optionsWith(failing, time))).toBe(
         exitCode,
@@ -295,6 +184,6 @@ describe("requestBackupAndWait delete failures", () => {
       time.pause.mock.calls.length * pauseMilliseconds,
     ).toBeGreaterThanOrEqual(waitLimitMilliseconds);
     expect(time.text()).toContain("answered with text that is not JSON");
-    expect(calls.at(-1)?.method).toBe("DELETE");
+    expect(deletesAfterLastGet(calls)).toBe(true);
   });
 });
