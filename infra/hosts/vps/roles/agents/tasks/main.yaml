@@ -571,7 +571,7 @@
     owner: root
     group: root
     mode: "0755"
-  when: agents_weekly_drill_enabled
+  when: agents_weekly_drill_enabled and agents_local_environment.features['database-backups'] | default(false)
 
 - name: Build the kore tools in the agent's checkout as the agent account
   tags: [kore-drill-identity]
@@ -583,7 +583,7 @@
       - -c
       - "cd /home/{{ agents_user }}/development/corekraft/kore && npm --prefix tools/kore ci --ignore-scripts && npm --prefix tools/kore run build"
   changed_when: true
-  when: agents_weekly_drill_enabled
+  when: agents_weekly_drill_enabled and agents_local_environment.features['database-backups'] | default(false)
 
 - name: Stage the kore tools' package files root-owned for the drill account
   tags: [kore-drill-identity]
@@ -597,7 +597,7 @@
   loop:
     - package.json
     - package-lock.json
-  when: agents_weekly_drill_enabled
+  when: agents_weekly_drill_enabled and agents_local_environment.features['database-backups'] | default(false)
 
 - name: Install the production dependencies root-owned for the drill account
   tags: [kore-drill-identity]
@@ -612,7 +612,7 @@
   environment:
     PATH: "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}/bin:/usr/bin:/bin"
   changed_when: true
-  when: agents_weekly_drill_enabled
+  when: agents_weekly_drill_enabled and agents_local_environment.features['database-backups'] | default(false)
 
 - name: Copy the built kore tools into the root-owned directory
   tags: [kore-drill-identity]
@@ -624,7 +624,7 @@
     group: root
     mode: "0644"
     directory_mode: "0755"
-  when: agents_weekly_drill_enabled
+  when: agents_weekly_drill_enabled and agents_local_environment.features['database-backups'] | default(false)
 
 - name: Look up the pinned age install
   tags: [kore-drill-identity]
