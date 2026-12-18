@@ -51,7 +51,7 @@ export function checkFlagStateChange(
     };
   }
   return refuse(
-    `${turnedOn.join(", ")} would turn on for ${change.service}, and the manifest check that admits a turn-on comes in the next change, so every turn-on is refused until it lands. Turn-offs and removals pass now.`,
+    `${turnedOn.join(", ")} would turn on for ${change.service}, and the manifest check that admits a turn-on comes in the next change, so every turn-on is refused until it lands. To fix: wait for that change to merge, then change the flag state again. Turn-offs and removals pass now.`,
   );
 }
 
