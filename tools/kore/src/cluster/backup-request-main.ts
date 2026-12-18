@@ -30,7 +30,7 @@ function requestPathOf(namespace: string, name: string): string {
   return `${listPathOf(namespace)}/${name}`;
 }
 
-function statusOf(
+export function statusOf(
   body: string,
   name: string,
 ): { phase: string | undefined; message: string | undefined } {
@@ -78,7 +78,7 @@ function createFailed(options: ClientOptions, reason: string): string {
   return `the create of request ${options.name} failed (${reason}), so the request may exist: delete it with ${deleteCommand(options)}, then run the release again`;
 }
 
-async function createRequest(options: ClientOptions): Promise<void> {
+export async function createRequest(options: ClientOptions): Promise<void> {
   let response: ApiResponse;
   try {
     response = await options.request("POST", listPathOf(options.namespace), {
@@ -102,7 +102,7 @@ async function createRequest(options: ClientOptions): Promise<void> {
   }
 }
 
-async function deleteRequest(options: ClientOptions): Promise<void> {
+export async function deleteRequest(options: ClientOptions): Promise<void> {
   try {
     const response = await options.request(
       "DELETE",
@@ -119,9 +119,9 @@ async function deleteRequest(options: ClientOptions): Promise<void> {
   }
 }
 
-type Read = { answer: ApiResponse } | { failure: string };
+export type Read = { answer: ApiResponse } | { failure: string };
 
-async function readRequest(options: ClientOptions): Promise<Read> {
+export async function readRequest(options: ClientOptions): Promise<Read> {
   let response: ApiResponse;
   try {
     response = await options.request(
