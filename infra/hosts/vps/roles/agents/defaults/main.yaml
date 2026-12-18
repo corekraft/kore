@@ -1,5 +1,6 @@
 agents_user: agent
 
+agents_drill_setup_enabled: "{{ agents_loop_host }}"
 agents_weekly_drill_enabled: "{{ agents_loop_host and agents_local_environment.features['database-backups'] | default(false) }}"
 agents_drill_user: kore-drill
 agents_drill_home: /var/lib/kore-drill

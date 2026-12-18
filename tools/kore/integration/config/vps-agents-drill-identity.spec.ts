@@ -63,14 +63,14 @@ test("the drill identity defaults to off, to the drill account and to the identi
   );
 });
 
-test("the identity step is one tagged task, gated on the flag, that refuses without the drill account and copies nothing off the host", async () => {
+test("the identity step is one tagged task, gated on the setup gate, that refuses without the drill account and copies nothing off the host", async () => {
   const tasks = await readRoot(`${role}/tasks/main.yaml`);
   const block = tasks
     .split(/^- name: /m)
     .find((candidate) => /drill identity/.test(candidate.split("\n")[0] ?? ""));
   assert.ok(block, "the role has the task that makes the drill identity");
   assert.match(block, /^ {2}tags: \[kore-drill-identity\]$/m);
-  assert.match(block, /^ {2}when: agents_weekly_drill_enabled$/m);
+  assert.match(block, /^ {2}when: agents_drill_setup_enabled$/m);
   assert.doesNotMatch(block, /\/var\/lib\/kore-drill/);
   assert.doesNotMatch(block, /ansible\.builtin\.(fetch|slurp)\b/);
 });

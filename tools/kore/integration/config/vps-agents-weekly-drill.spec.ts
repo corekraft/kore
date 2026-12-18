@@ -72,12 +72,67 @@ test("with the flag off, the role stops, disables and removes the weekly drill u
     off.some(
       (block) =>
         /state: absent/.test(block) &&
-        /kore-weekly-drill\.timer/.test(block) &&
-        /kore-weekly-drill\.service/.test(block) &&
-        /kore-weekly-drill\.sh|kore-weekly-drill"/.test(block),
+        /^ {4}- \/etc\/systemd\/system\/kore-weekly-drill\.timer$/m.test(
+          block,
+        ) &&
+        /^ {4}- \/etc\/systemd\/system\/kore-weekly-drill\.service$/m.test(
+          block,
+        ),
     ),
-    "the off branch removes the units and the wrapper",
+    "the off branch removes the timer and the service",
   );
+});
+
+test("the off-state cleanup removes the timer and the service only, never the drill account, its identity or its tools", async () => {
+  const tasks = await readRoot(`${role}/tasks/main.yaml`);
+  const cleanup = tasks
+    .split(/^- name: /m)
+    .find((block) =>
+      block.startsWith("Remove the weekly drill timer and service"),
+    );
+
+  assert.ok(cleanup, "the role has the off-state cleanup");
+  assert.deepEqual(
+    [...cleanup.matchAll(/^ {4}- (\S+)$/gm)].map((match) => match[1]),
+    [
+      "/etc/systemd/system/kore-weekly-drill.timer",
+      "/etc/systemd/system/kore-weekly-drill.service",
+    ],
+  );
+  assert.doesNotMatch(
+    cleanup,
+    /agents_drill_user|identity|kore-drill"|libexec\/kore-drill/,
+  );
+});
+
+test("the timer, the service and the wrapper stay behind the weekly flag, and the setup gate names no feature flag", async () => {
+  const defaults = await readRoot(`${role}/defaults/main.yaml`);
+  const tasks = await readRoot(`${role}/tasks/main.yaml`);
+  const setup = tasks
+    .split(/^- name: /m)
+    .filter((block) => /^ {2}tags: \[kore-drill-identity\]$/m.test(block));
+
+  assert.match(
+    defaults,
+    /^agents_drill_setup_enabled: "\{\{ agents_loop_host \}\}"$/m,
+    "the setup gate is the loop host alone",
+  );
+  assert.ok(setup.length > 0, "the setup tasks exist");
+  for (const block of setup) {
+    assert.doesNotMatch(block, /agents_weekly_drill_enabled/);
+  }
+  for (const name of [
+    "Install the weekly drill wrapper",
+    "Install the weekly drill service unit",
+    "Install the weekly drill timer unit",
+    "Run the weekly drill timer on Sundays at 05:00 UTC",
+  ]) {
+    const block = tasks
+      .split(/^- name: /m)
+      .find((candidate) => candidate.startsWith(name));
+    assert.ok(block, `the role has the task "${name}"`);
+    assert.match(block, /^ {2}when: agents_weekly_drill_enabled\b/m);
+  }
 });
 
 test("the timer fires on Sundays at 05:00 UTC, catches up after downtime, and starts the service", async () => {

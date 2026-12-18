@@ -20,15 +20,41 @@ test("the defaults name the drill account's home and the server's PostgreSQL ver
   );
 });
 
+test("the setup gate is the loop host alone, so the drill account and its tools are set up without the database-backups flag", async () => {
+  const defaults = await readRoot(`${role}/defaults/main.yaml`);
+  const tasks = await readRoot(`${role}/tasks/main.yaml`);
+  const tagged = tasks
+    .split(/^- name: /m)
+    .filter((block) => /^ {2}tags: \[kore-drill-identity\]$/m.test(block));
+
+  assert.match(
+    defaults,
+    /^agents_drill_setup_enabled: "\{\{ agents_loop_host \}\}"$/m,
+  );
+  assert.ok(
+    tagged.length >= 10,
+    "the setup tasks carry the kore-drill-identity tag",
+  );
+  for (const block of tagged) {
+    assert.match(
+      block,
+      /^ {2}when: agents_drill_setup_enabled(?=$| and )/m,
+      `the tagged task "${block.split("\n")[0]}" is gated on the setup gate`,
+    );
+    assert.doesNotMatch(
+      block,
+      /features\[/,
+      `the tagged task "${block.split("\n")[0]}" names no feature flag`,
+    );
+  }
+});
+
 test("the role creates the drill account as a system account with its own home, no login shell and no docker group", async () => {
   const tasks = await readRoot(`${role}/tasks/main.yaml`);
   const block = taskBlocks(tasks, /create the drill account/i)[0];
 
   assert.ok(block, "the role has the task that creates the drill account");
-  assert.match(
-    block,
-    /^ {2}when: agents_weekly_drill_enabled and agents_local_environment\.features\['database-backups'\] \| default\(false\)$/m,
-  );
+  assert.match(block, /^ {2}when: agents_drill_setup_enabled$/m);
   assert.match(block, /^ {4}name: "\{\{ agents_drill_user \}\}"$/m);
   assert.match(block, /^ {4}system: true$/m);
   assert.match(block, /^ {4}home: "\{\{ agents_drill_home \}\}"$/m);
@@ -46,15 +72,12 @@ test("the role no longer refuses to run because the drill account is missing, si
   assert.doesNotMatch(tasks, /getent passwd \{\{ agents_drill_user \}\}/);
 });
 
-test("the role installs the PostgreSQL server package the throwaway drill server needs, only while the flag is on", async () => {
+test("the role installs the PostgreSQL server package the throwaway drill server needs, only while the setup gate is on", async () => {
   const tasks = await readRoot(`${role}/tasks/main.yaml`);
   const block = taskBlocks(tasks, /PostgreSQL server/i)[0];
 
   assert.ok(block, "the role has the task that installs PostgreSQL");
-  assert.match(
-    block,
-    /^ {2}when: agents_weekly_drill_enabled and agents_local_environment\.features\['database-backups'\] \| default\(false\)$/m,
-  );
+  assert.match(block, /^ {2}when: agents_drill_setup_enabled$/m);
   assert.match(block, /ansible\.builtin\.apt:/);
   assert.match(block, /name: "postgresql-\{\{ agents_postgres_version \}\}"/);
 });
@@ -64,7 +87,7 @@ test("the role copies the age tools into a root-owned directory the drill accoun
   const copy = taskBlocks(tasks, /age tools/i)[0];
 
   assert.ok(copy, "the role has the task that copies the age tools");
-  assert.match(copy, /^ {2}when: agents_weekly_drill_enabled$/m);
+  assert.match(copy, /^ {2}when: agents_drill_setup_enabled$/m);
   assert.match(copy, /remote_src: true/);
   assert.match(
     copy,
@@ -87,7 +110,7 @@ test("the identity step finds age-keygen in the root-owned directory, not in the
   assert.doesNotMatch(identity, /mise where/);
 });
 
-test("every drill account task and the postgres install are gated on the flag", async () => {
+test("every setup task for the drill account and its PostgreSQL server is gated on the setup gate", async () => {
   const tasks = await readRoot(`${role}/tasks/main.yaml`);
   const blocks = taskBlocks(
     tasks,
@@ -98,7 +121,7 @@ test("every drill account task and the postgres install are gated on the flag", 
   for (const block of blocks) {
     assert.match(
       block,
-      /^ {2}when: agents_weekly_drill_enabled( and agents_local_environment\.features\['database-backups'\] \| default\(false\))?( and not ansible_check_mode)?$/m,
+      /^ {2}when: agents_drill_setup_enabled( and not ansible_check_mode)?$/m,
     );
   }
 });
@@ -111,10 +134,7 @@ test("the package never creates a default cluster, so the role drops no cluster 
   assert.ok(settings, "the role turns off the default cluster");
   assert.match(settings, /path: \/etc\/postgresql-common\/createcluster\.conf/);
   assert.match(settings, /line: create_main_cluster = false/);
-  assert.match(
-    settings,
-    /^ {2}when: agents_weekly_drill_enabled and agents_local_environment\.features\['database-backups'\] \| default\(false\)$/m,
-  );
+  assert.match(settings, /^ {2}when: agents_drill_setup_enabled$/m);
   const settingsAt = tasks.indexOf(
     "- name: Keep the PostgreSQL package from creating a default cluster",
   );
@@ -146,7 +166,7 @@ test("the node install is copied root-owned into the drill directory and checked
     copy,
     /creates: "\/usr\/local\/libexec\/kore-drill\/node-\{\{ agents_tools\.node \}\}\/bin\/node"/,
   );
-  assert.match(copy, /^ {2}when: agents_weekly_drill_enabled$/m);
+  assert.match(copy, /^ {2}when: agents_drill_setup_enabled$/m);
   assert.ok(check, "the role refuses to continue without node");
   assert.match(check, /ansible\.builtin\.assert:/);
   assert.match(check, /- agents_drill_node\.stat\.exists/);
@@ -187,6 +207,6 @@ test("the node copy checks the agent account's pinned install first and names th
   assert.match(refusal, /that:\n {6}- agents_drill_node\.stat\.exists/);
   assert.match(
     refusal,
-    /when: agents_weekly_drill_enabled and not ansible_check_mode/,
+    /when: agents_drill_setup_enabled and not ansible_check_mode/,
   );
 });
