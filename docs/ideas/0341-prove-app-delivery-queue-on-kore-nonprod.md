@@ -1,7 +1,7 @@
 ---
 summary: The nonprod step of app-delivery-queue: with the flag on in nonprod, kore delivery-pass orders a mixed arrival (revert, flag-off, bump, flag-on); with the flag off the queue part says skipped
-hypothesis: With app-delivery-queue on in nonprod, kore delivery-pass for one fixture bump gives the queue order revert, flag-off, bump, flag-on; with the flag off the queue part says skipped with the reason flag off, and no other part changes.
-expected-outcome: Both JSON outputs of kore delivery-pass for the same fixture bump, built from head (flag on) and from main (flag off), differ only in the queue part.
+hypothesis: With app-delivery-queue on in nonprod, kore delivery-pass for one fixture bump gives the queue order revert, flag-off, bump, flag-on. Three parts read app-delivery-queue and report skipped with the reason flag off when it is off: queueOrder (tools/kore/src/app-release/delivery-queue.ts line 3), changeScope (tools/kore/src/app-release/change-scope.ts line 3) and flagState (tools/kore/src/app-release/flag-state-change.ts line 51). The parts behind other flags, the bump checklist and the revert watch, are the same in both outputs.
+expected-outcome: Both JSON outputs of kore delivery-pass for the same fixture bump, built from head (flag on) and from main (flag off), differ in exactly three parts, queueOrder, changeScope and flagState, which are the three that read app-delivery-queue, and in no other part; bumpChecklist and revertWatch are the same in both.
 measurement: Run kore delivery-pass on one fixture file with each build and compare the two JSON outputs; the flag has no live caller, so no cluster is read.
 safety-pattern: feature-flagged
 date: 2026-12-18
