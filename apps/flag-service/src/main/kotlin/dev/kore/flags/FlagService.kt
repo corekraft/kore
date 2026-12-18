@@ -341,19 +341,16 @@ class FlagService(
             log.standingHoldOn(app, flag)?.let { refuseHeld("HOLD_FLAG", "flag $app/$flag", it) }
             log.standingHoldOn(app, APP_HOLD_FLAG)?.let { refuseHeld("HOLD_APP", "app $app", it) }
             holds.requireKnown()
-            val proof = proofOf(body.path("proof"))
-            if (proof.digest != state.digest) {
-                throw ApiException(
-                    HttpStatus.UNPROCESSABLE_ENTITY, "NO_CONFIRMED_RECORD",
-                    "The proof digest ${proof.digest} is not the digest ${state.digest} of the flag. Post proof of the declared digest.",
-                    detail = mapOf("problem" to "digest_mismatch", "proof_digest" to proof.digest, "flag_digest" to state.digest),
-                )
+            val record = stageRecords.latest(app, flag, state.stage, state.digest)
+                ?: refuseNoConfirmedRecord(app, flag, state, "no_record")
+            if (record.verdict != "confirmed") {
+                refuseNoConfirmedRecord(app, flag, state, "verdict_not_confirmed", record.verdict)
             }
-            if (proof.source != "live-run" && proof.source != "owner-waiver") {
+            if (record.source != "live-run" && record.source != "owner-waiver") {
                 throw ApiException(
                     HttpStatus.UNPROCESSABLE_ENTITY, "SOURCE_REFUSED",
-                    "The proof for stage 1 has the source \"${proof.source}\". Stage 1 accepts live-run or owner-waiver.",
-                    detail = mapOf("source" to proof.source),
+                    "The stage record ${record.id} has the source \"${record.source}\". Stage 1 accepts live-run or owner-waiver.",
+                    detail = mapOf("source" to record.source),
                 )
             }
             requireStageRun(state, now)
@@ -371,7 +368,9 @@ class FlagService(
             Written(
                 Outcome(HttpStatus.OK, response),
                 ChangeRow(
-                    app, flag, "advance", now, caller, reason, json.writeValueAsString(proof.asMap()), audience, state.stage,
+                    app, flag, "advance", now, caller, reason,
+                    json.writeValueAsString(linkedMapOf("source" to record.source, "reference" to record.reference, "digest" to record.digest, "record_id" to record.id)),
+                    audience, state.stage,
                     state.stage + 1, state.revision + 1, key, requestHash, 200, response,
                 ),
             )
@@ -425,23 +424,13 @@ class FlagService(
         }
     }
 
-    private class Proof(val source: String, val reference: String, val digest: String) {
-        fun asMap() = linkedMapOf("source" to source, "reference" to reference, "digest" to digest)
-    }
-
-    private fun proofOf(node: JsonNode): Proof {
-        fun field(name: String) = node.path(name).takeIf { it.isString }?.stringValue()?.takeIf { it.isNotBlank() }
-        val source = field("source")
-        val reference = field("reference")
-        val digest = field("digest")
-        if (source == null || reference == null || digest == null) {
-            throw ApiException(
-                HttpStatus.UNPROCESSABLE_ENTITY, "NO_CONFIRMED_RECORD",
-                "An advance to stage 1 needs the field \"proof\" with source, reference and digest. Post the live-run or owner-waiver proof and send the call again.",
-                detail = mapOf("stage" to 1, "problem" to "proof_incomplete"),
-            )
-        }
-        return Proof(source, reference, digest)
+    private fun refuseNoConfirmedRecord(app: String, flag: String, state: FlagState, problem: String, verdict: String? = null): Nothing {
+        val detail = if (verdict == null) mapOf("stage" to state.stage, "problem" to problem) else mapOf("stage" to state.stage, "problem" to problem, "verdict" to verdict)
+        throw ApiException(
+            HttpStatus.UNPROCESSABLE_ENTITY, "NO_CONFIRMED_RECORD",
+            "The flag $app/$flag has no confirmed stage record for stage ${state.stage} and the digest ${state.digest}. Post a confirmed stage record for the current stage with POST /api/v1/apps/$app/flags/$flag/stage-records, then send the call again. A record counts only when you post it after the last change of the stage, so post a new record after a return.",
+            detail = detail,
+        )
     }
 
     private fun existing(app: String, flag: String, forUpdate: Boolean = false): FlagState =
