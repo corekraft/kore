@@ -455,6 +455,50 @@ class FlagService(
         }
     }
 
+    fun restore(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
+        caller.require(Role.LANE_AGENT, Role.OPERATOR)
+        val key = requireKey(idempotencyKey)
+        val body = parse(rawBody)
+        val reason = reason(body)
+        val baseRevision = revision(body)
+        val toStage = body.path("to_stage").takeIf { it.isIntegralNumber }?.asInt()
+            ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the whole number \"to_stage\".")
+        return write(app, key, requestHash, changeIdInAnswer = true) { now ->
+            val state = existing(app, flag, forUpdate = true)
+            requireServing(state)
+            requireRevision(state, baseRevision)
+            val hold = judgeRestoreHold(holds.holdAllForRestore(), now)
+            val ceiling = judgeCeiling(holds.ceilingOf(hold.since, app, flag), hold.since)
+            if (toStage <= state.stage) {
+                throw ApiException(
+                    HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                    "A restore goes to a stage above the current stage ${state.stage}. The call asked for stage $toStage. Send a to_stage above ${state.stage}.",
+                    detail = mapOf("stage" to state.stage, "to_stage" to toStage),
+                )
+            }
+            if (toStage > ceiling.stage) {
+                throw ApiException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "HOLD_ALL_ABOVE_CEILING",
+                    "Hold all allows a restore up to stage ${ceiling.stage}, the stage the flag had when hold all began at ${hold.since}. The call asked for stage $toStage. Send a to_stage of ${ceiling.stage} or lower.",
+                    detail = mapOf(
+                        "since" to "${hold.since}", "stage" to state.stage, "to_stage" to toStage,
+                        "ceiling" to ceiling.stage, "problem" to "stage",
+                    ),
+                )
+            }
+            store.setStage(app, flag, toStage, now.plusSeconds(READ_LAG_SECONDS))
+            val response = json.writeValueAsString(readView(existing(app, flag)))
+            val proof = linkedMapOf("hold_since" to "${hold.since}", "ceiling" to ceiling.stage, "digest" to ceiling.digest)
+            Written(
+                Outcome(HttpStatus.OK, response),
+                ChangeRow(
+                    app, flag, "restore", now, caller, reason, json.writeValueAsString(proof), null,
+                    state.stage, toStage, state.revision + 1, key, requestHash, 200, response,
+                ),
+            )
+        }
+    }
+
     private fun refutedRecordOf(app: String, flag: String, state: FlagState): StoredStageRecord {
         val record =
             stageRecords.latest(app, flag, state.stage, state.digest)
