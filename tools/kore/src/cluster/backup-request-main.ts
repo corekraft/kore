@@ -1,4 +1,4 @@
-import type { ApiRequest } from "./backup-freshness-store.js";
+import type { ApiRequest, ApiResponse } from "./backup-freshness-store.js";
 import { backupRequestGroup, expectOk } from "./backup-request.js";
 
 export interface ClientOptions {
@@ -58,27 +58,40 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function deleteCommand(options: ClientOptions): string {
+  return `kubectl delete backuprequest ${options.name} -n ${options.namespace}`;
+}
+
+function notDeleted(options: ClientOptions, reason: string): string {
+  return `the request ${options.name} was not deleted, because ${reason}: delete it by hand with ${deleteCommand(options)}`;
+}
+
+function createFailed(options: ClientOptions, reason: string): string {
+  return `the create of request ${options.name} failed (${reason}), so the request may exist: delete it with ${deleteCommand(options)}, then run the release again`;
+}
+
 async function createRequest(options: ClientOptions): Promise<void> {
-  const response = await options.request(
-    "POST",
-    listPathOf(options.namespace),
-    {
+  let response: ApiResponse;
+  try {
+    response = await options.request("POST", listPathOf(options.namespace), {
       apiVersion: `${backupRequestGroup}/v1alpha1`,
       kind: "BackupRequest",
       metadata: { name: options.name, namespace: options.namespace },
       spec: { clusters: options.clusters },
-    },
-  );
+    });
+  } catch (error) {
+    throw new Error(createFailed(options, errorText(error)));
+  }
   if (response.status === 409) {
     throw new Error(
       `the request ${options.name} already exists, so another request holds the name: this client touches nothing and exits 1; give this run a new request name and run again`,
     );
   }
-  expectOk(response, `creating the request ${options.name}`);
-}
-
-function notDeleted(options: ClientOptions, reason: string): string {
-  return `the request ${options.name} was not deleted, because ${reason}: delete it by hand with kubectl delete backuprequest ${options.name} -n ${options.namespace}`;
+  try {
+    expectOk(response, `creating the request ${options.name}`);
+  } catch (error) {
+    throw new Error(createFailed(options, errorText(error)));
+  }
 }
 
 async function deleteRequest(options: ClientOptions): Promise<void> {
@@ -98,30 +111,52 @@ async function deleteRequest(options: ClientOptions): Promise<void> {
   }
 }
 
+type Read = { answer: ApiResponse } | { failure: string };
+
+async function readRequest(options: ClientOptions): Promise<Read> {
+  let response: ApiResponse;
+  try {
+    response = await options.request(
+      "GET",
+      requestPathOf(options.namespace, options.name),
+    );
+  } catch (error) {
+    return { failure: errorText(error) };
+  }
+  if (response.status >= 500) {
+    return { failure: `the API answered ${response.status}` };
+  }
+  return {
+    answer: expectOk(response, `reading the request ${options.name}`),
+  };
+}
+
+function lastReadText(read: Read): string {
+  return "failure" in read
+    ? `the last read failed: ${read.failure}`
+    : "the last read showed no result";
+}
+
 async function waitForResult(options: ClientOptions): Promise<number> {
   const started = options.now();
   for (;;) {
-    const response = expectOk(
-      await options.request(
-        "GET",
-        requestPathOf(options.namespace, options.name),
-      ),
-      `reading the request ${options.name}`,
-    );
-    const { phase, message } = statusOf(response.body, options.name);
-    if (phase === "Succeeded") {
-      options.print(`the backup of request ${options.name} succeeded`);
-      return 0;
-    }
-    if (phase === "Failed" || phase === "Refused") {
-      options.print(
-        `the backup of request ${options.name} is ${phase}: ${message ?? "no reason was recorded, so read the backup job's logs"}`,
-      );
-      return 1;
+    const read = await readRequest(options);
+    if ("answer" in read) {
+      const { phase, message } = statusOf(read.answer.body, options.name);
+      if (phase === "Succeeded") {
+        options.print(`the backup of request ${options.name} succeeded`);
+        return 0;
+      }
+      if (phase === "Failed" || phase === "Refused") {
+        options.print(
+          `the backup of request ${options.name} is ${phase}: ${message ?? "no reason was recorded, so read the backup job's logs"}`,
+        );
+        return 1;
+      }
     }
     if (options.now() - started >= waitLimitMilliseconds) {
       options.print(
-        `no result after 90 minutes for request ${options.name}: read the backup job's logs, then run the release again`,
+        `no result after 90 minutes for request ${options.name}; ${lastReadText(read)}. Read the backup job's logs, then run the release again`,
       );
       return 1;
     }
