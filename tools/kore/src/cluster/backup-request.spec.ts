@@ -6,7 +6,7 @@ const requests = "/apis/backup.kore.dev/v1alpha1/backuprequests";
 const jobs = "/apis/batch/v1/namespaces/kore-backup/jobs";
 const statusPath =
   "/apis/backup.kore.dev/v1alpha1/namespaces/auth--nonprod/backuprequests/auth-backup/status";
-const jobName = "kore-backup-daily-request-auth--nonprod-7";
+const jobName = "kore-backup-daily-request-auth--nonprod";
 
 type Call = { method: string; path: string; body?: unknown };
 
@@ -111,11 +111,41 @@ test.each([
 );
 
 test("lets a retried request reach the start when its own run is already active", async () => {
-  const own = [{ metadata: { name: jobName }, status: { active: 1 } }];
+  const own = [
+    {
+      metadata: {
+        name: jobName,
+        labels: {
+          "kore.dev/backup-request": "auth-backup",
+          "kore.dev/backup-namespace": "auth--nonprod",
+        },
+      },
+      status: { active: 1 },
+    },
+  ];
   const { outcome, start } = serve([request()], own);
 
   expect((await outcome).served[0]!.phase).toBe("Started");
   expect(start).toHaveBeenCalledOnce();
+});
+
+test("refuses a second request of the same namespace while the first request's run holds the fixed Job name", async () => {
+  const first = [
+    {
+      metadata: {
+        name: jobName,
+        labels: {
+          "kore.dev/backup-request": "auth-backup-first",
+          "kore.dev/backup-namespace": "auth--nonprod",
+        },
+      },
+      status: { active: 1 },
+    },
+  ];
+  const { outcome, start } = serve([request()], first);
+
+  expect((await outcome).served[0]!.phase).toBe("Refused");
+  expect(start).not.toHaveBeenCalled();
 });
 
 test("records a failure when the start throws an error that is not a refusal", async () => {

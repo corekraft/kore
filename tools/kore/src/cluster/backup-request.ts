@@ -38,8 +38,10 @@ interface JobSummary {
 
 export class Refusal extends Error {}
 
+export const requestLabel = "kore.dev/backup-request";
+
 export function jobNameOf(item: BackupRequestObject): string {
-  return `${dailyBackupCronJob}-request-${item.metadata.namespace}-${item.metadata.resourceVersion ?? "0"}`;
+  return `${dailyBackupCronJob}-request-${item.metadata.namespace}`;
 }
 
 export function expectOk(response: ApiResponse, action: string): ApiResponse {
@@ -71,8 +73,10 @@ function refuseNamedFields(item: BackupRequestObject): void {
 }
 
 function refuseRunning(item: BackupRequestObject, active: JobSummary[]): void {
-  const { namespace } = item.metadata;
-  const others = active.filter((run) => run.metadata.name !== jobNameOf(item));
+  const { namespace, name } = item.metadata;
+  const others = active.filter(
+    (run) => run.metadata.labels?.[requestLabel] !== name,
+  );
   const own = others.find(
     (run) => run.metadata.labels?.[runLabel] === namespace,
   );
