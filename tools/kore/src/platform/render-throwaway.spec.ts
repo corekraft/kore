@@ -105,8 +105,13 @@ test("the password is never in helm's arguments, and Grafana's stdin values are 
     .filter(([command]) => command === "helm")
     .map(([, args]) => args);
   expect(JSON.stringify(helmArgs)).not.toContain(password);
-  expect(helmTemplateArgs).toHaveBeenCalledWith(repository, grafana, true);
-  expect(helmTemplateArgs).toHaveBeenCalledWith(repository, reference, false);
+  expect(helmTemplateArgs).toHaveBeenCalledWith(repository, grafana, true, {});
+  expect(helmTemplateArgs).toHaveBeenCalledWith(
+    repository,
+    reference,
+    false,
+    {},
+  );
 });
 
 test("the chart written to disk is redaction's output for helm's output, so the password reaches disk only redacted", async () => {
@@ -146,7 +151,7 @@ test("an offline render with no throwaway password gives helm no stdin, so no ch
   await platformRender(repository, runner, undefined, { offline: true });
 
   expect(helmInputs(run)).toEqual([undefined, undefined]);
-  expect(helmTemplateArgs).toHaveBeenCalledWith(repository, grafana, false);
+  expect(helmTemplateArgs).toHaveBeenCalledWith(repository, grafana, false, {});
 });
 
 test("a throwaway password without offline is refused before any command runs or the output directory is created", async () => {
