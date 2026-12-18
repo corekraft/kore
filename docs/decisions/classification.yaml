@@ -1332,4 +1332,9 @@
       "home": "app-flags",
       "why": "The flag service's name, pool, SQL library, packages by domain and Kotlin rules are decided by App flags, which runs the service.",
     },
+  "0305":
+    {
+      "home": "policy",
+      "why": "A hosted app's admission rule is written, observed and moved to enforce by Admission policy, which owns every constraint.",
+    },
 }
