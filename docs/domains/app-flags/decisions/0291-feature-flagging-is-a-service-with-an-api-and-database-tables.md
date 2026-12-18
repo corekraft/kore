@@ -17,6 +17,8 @@ Refined 2026-12-17 ([Check Keycloak tokens in the flag service and map each clie
 
 Refined 2026-12-18 ([Make advance read the confirmed stage record and remove the inline proof](https://github.com/corekraft/kore/issues/6134)): The table stage_records also holds the fields source and reference. The source is live-run, owner-waiver or platform-window. advance reads the newest record of the stage before for the digest of the flag. The service stored that record after the last change of the stage of the flag. advance checks no run. The service compares the order of the rows in changes, not the time. It ignores a proof field in its body. The proof of an advance row in changes holds source, reference, digest and record_id of that record.
 
+Refined 2026-12-18 ([Add the import call for a flag at stage 1 or below to the flag service](https://github.com/corekraft/kore/issues/6102)): the refusal codes gain SOURCE_IS_SERVICE, which import answers with status 422 for a flag with source: service.
+
 ## Context
 
 Owner-main read the owner's words as a rejection of the first design of this pull request. That design kept flag state in a file in git and mounted it into the pod. The owner's words are the source of this ADR:
@@ -211,7 +213,7 @@ This list is complete for version 1. Every other file links to it.
 - A test user: `TEST_USER_IN_PROD` for an entry in production, and `TEST_USER_END_TOO_LONG` for an end time over one hour. The field `is_test_user` of the table `audiences` marks a test user.
 - During `hold all`: `HOLD_ALL` for `declare`, `retry`, `import` and an audience change that raises exposure.
 - `retry` and `import`: `HOLD_FLAG` and `HOLD_APP` when a flag hold or an app hold stands.
-- `import`: `IMPORT_HAS_HISTORY` when the flag already has history.
+- import: IMPORT_HAS_HISTORY when the flag already has history. SOURCE_IS_SERVICE when the flag has source: service, which serves and so takes no import.
 
 ### Undo
 

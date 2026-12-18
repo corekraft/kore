@@ -16,6 +16,26 @@
           }
         }
       }
+    },
+    "database": {
+      "type": "object",
+      "properties": {
+        "connectionSecretName": { "type": "string", "minLength": 1 },
+        "passwordSecret": {
+          "type": "object",
+          "required": ["name", "key"],
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "key": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "migrate": {
+      "type": "object",
+      "properties": {
+        "activeDeadlineSeconds": { "type": "integer", "minimum": 1 }
+      }
     }
   }
 }

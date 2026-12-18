@@ -10,6 +10,8 @@ export { fetchCharts } from "./fetch-charts.js";
 export { helmRenderer, platformRequests } from "./platform-requests.js";
 export { applyProbePatches } from "./patches.js";
 export { platformStatusReport } from "./crd-ownership-status.js";
+export { backupFreshnessStatusName } from "./backup-freshness-status.js";
+export { backupUnprotectedRowName } from "./backup-unprotected-status.js";
 export type { CrdOwnershipStatus } from "./crd-ownership-status.js";
 export { platformStatus } from "./status.js";
 export { chartVersionRowPrefix } from "./chart-version-status.js";
