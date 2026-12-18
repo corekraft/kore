@@ -9,7 +9,7 @@ import { ProcessRunner } from "../src/runtime/index.js";
 async function workloadFile(name: string): Promise<string> {
   const repository = await loadRepository("local");
   return readFile(
-    join(repository.root, `apps/flag-service/charts/workload/${name}`),
+    join(repository.root, `apps/flagger/charts/workload/${name}`),
     "utf8",
   );
 }
@@ -95,7 +95,7 @@ test("the flag-service workload chart passes the portability check with real hel
 
   const report = await validatePortability(repository, new ProcessRunner());
 
-  assert.ok(report.applications.includes("flag-service"));
+  assert.ok(report.applications.includes("flagger"));
 });
 
 async function renderedWorkload(...extraArgs: string[]): Promise<string> {
@@ -105,7 +105,7 @@ async function renderedWorkload(...extraArgs: string[]): Promise<string> {
     [
       "template",
       "flag-service",
-      join(repository.root, "apps/flag-service/charts/workload"),
+      join(repository.root, "apps/flagger/charts/workload"),
       "--set",
       "platform.gateway.hostname=x",
       ...extraArgs,
@@ -189,7 +189,7 @@ test("the migrate job runs the flyway main class from the default Jib layout", a
 
   assert.match(
     migrate,
-    /command:\n {12}- "java"\n {12}- "-cp"\n {12}- "\/app\/resources:\/app\/classes:\/app\/libs\/\*"\n {12}- "dev\.kore\.flags\.migration\.MigrateKt"$/m,
+    /command:\n {12}- "java"\n {12}- "-cp"\n {12}- "\/app\/resources:\/app\/classes:\/app\/libs\/\*"\n {12}- "dev\.kore\.flagger\.persistence\.MigrateKt"$/m,
   );
 });
 
@@ -236,7 +236,7 @@ test("the workload values name the database secrets and the deadline the migrate
 test("the flag-service README names the database Secrets that the chart does not create", async () => {
   const repository = await loadRepository("local");
   const readme = await readFile(
-    join(repository.root, "apps/flag-service/README.md"),
+    join(repository.root, "apps/flagger/README.md"),
     "utf8",
   );
   const section =
@@ -256,7 +256,7 @@ test("helm refuses a workload whose database connection secret name is empty", a
       [
         "template",
         "flag-service",
-        join(repository.root, "apps/flag-service/charts/workload"),
+        join(repository.root, "apps/flagger/charts/workload"),
         "--set",
         "platform.gateway.hostname=x",
         "--set",
