@@ -91,7 +91,7 @@
       "app-route-external-parent": true,
       "app-env-record-filter": true,
       "observability-record-filter": true,
-      "app-delivery-bump-checklist": false,
+      "app-delivery-bump-checklist": true,
       "app-delivery-revert": true,
       "app-delivery-queue": true,
       "applied-revision-header": false,
