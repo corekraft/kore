@@ -159,7 +159,7 @@
         "properties": {
           "app": {"type": "string"},
           "flag": {"type": "string"},
-          "kind": {"type": "string", "description": "The kind of the flag. Only staged is built."},
+          "kind": {"type": "string", "description": "The kind of the flag. The service builds staged and boolean."},
           "source": {"type": "string", "description": "service for a flag the service holds; file for a copy that does not serve."},
           "stage": {"type": "integer", "minimum": 0},
           "revision": {"type": "integer", "minimum": 0},

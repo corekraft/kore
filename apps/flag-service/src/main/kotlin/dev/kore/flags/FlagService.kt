@@ -41,11 +41,12 @@ class FlagService(
                 app, flag, text(body, "kind"), source, text(body, "owner"), text(body, "safety_pattern"),
                 date(body, "expires_on"), text(body, "digest"), 0, 1, null, maximum,
             )
-        if (state.kind == "boolean") {
-            throw ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "KIND_NOT_BUILT", "The skeleton of the flag service holds staged flags only. Declare the flag with kind staged.", detail = mapOf("kind" to state.kind))
-        }
-        if (state.kind != "staged") {
-            throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_INVALID", "The field \"kind\" must be \"staged\".", detail = mapOf("kind" to state.kind))
+        if (state.kind != "staged" && state.kind != Evaluator.BOOLEAN_KIND) {
+            throw ApiException(
+                HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                "The field \"kind\" must be \"staged\" or \"boolean\". Send staged for a flag with an audience and stages 1 to 4, or boolean for a flag that is on or off for all users.",
+                detail = mapOf("kind" to state.kind),
+            )
         }
         return write(app, key, requestHash) { now ->
             holds.requireHoldAllClear()
