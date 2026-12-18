@@ -10,6 +10,7 @@ import {
 } from "./backup-drill-adapters.js";
 import { drillAccessOf } from "./backup-drill-access.js";
 import { drillEvidenceStore } from "./backup-drill-evidence-store.js";
+import { clusterDrillTarget } from "./backup-drill-target.js";
 import type { WeeklyDrillDeps } from "./backup-main.js";
 import { databaseBackupsFlag } from "./backup-records.js";
 
@@ -73,20 +74,18 @@ export async function weeklyDrillDepsOf(
     readFile: options.readFile,
   });
   const primary = await canaryPrimary(repository, options.runner);
+  const target = clusterDrillTarget(repository, options.runner, {
+    namespace: drillCanaryNamespace,
+    cluster: drillCanaryCluster,
+    primary,
+  });
   return {
     features: repository.environment.features ?? {},
     refuseOutsidePrefix: outsidePrefixRefusal(storage, environment),
     canary: canaryDrillDeps({
       storage,
-      server: {
-        repository,
-        runner: options.runner,
-        cell: {
-          namespace: drillCanaryNamespace,
-          cluster: drillCanaryCluster,
-          primary,
-        },
-      },
+      runner: options.runner,
+      server: { target },
       identity,
       scratch: drillScratchDatabase,
       table: drillCanaryTable,
