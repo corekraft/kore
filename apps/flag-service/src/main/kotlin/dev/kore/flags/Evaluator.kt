@@ -58,7 +58,9 @@ class Evaluator(
 
     private fun answer(snapshot: Snapshot, targetingKey: String?, now: Instant, onReason: String): Evaluation {
         val stale = onReason == "STALE"
-        val on = snapshot.stage >= 1 && targetingKey != null && audienceEnds(snapshot, targetingKey).any { it.isAfter(now) }
+        val on =
+            snapshot.stage >= ALL_USERS_STAGE ||
+                (snapshot.stage >= 1 && targetingKey != null && audienceEnds(snapshot, targetingKey).any { it.isAfter(now) })
         return when {
             on -> Evaluation.Answer(true, if (stale) "STALE" else "TARGETING_MATCH")
             stale -> Evaluation.Answer(false, "STALE")
@@ -73,5 +75,6 @@ class Evaluator(
 
     companion object {
         val KEEP: Duration = Duration.ofMinutes(15)
+        const val ALL_USERS_STAGE = 4
     }
 }
