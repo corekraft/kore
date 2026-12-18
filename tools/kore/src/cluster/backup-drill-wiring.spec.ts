@@ -5,6 +5,7 @@ import {
   outsidePrefixRefusal,
 } from "./backup-drill-adapters.js";
 import { drillEvidenceStore } from "./backup-drill-evidence-store.js";
+import { clusterDrillTarget } from "./backup-drill-target.js";
 import { weeklyDrillDepsOf } from "./backup-drill-wiring.js";
 import { fakeRepository, fakeRunner } from "./cluster-support.js";
 
@@ -14,6 +15,9 @@ vi.mock("./backup-drill-adapters.js", () => ({
 }));
 vi.mock("./backup-drill-evidence-store.js", () => ({
   drillEvidenceStore: vi.fn(() => ({ append: vi.fn(), read: vi.fn() })),
+}));
+vi.mock("./backup-drill-target.js", () => ({
+  clusterDrillTarget: vi.fn(() => ({ kind: "cluster" })),
 }));
 
 const SECRET = "SECRETVALUEDONOTPRINT";
@@ -58,6 +62,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(canaryDrillDeps).mockReturnValue({} as never);
   vi.mocked(outsidePrefixRefusal).mockReturnValue(async () => {});
+  vi.mocked(clusterDrillTarget).mockReturnValue({ kind: "cluster" } as never);
 });
 
 test("builds no drill dependency while database-backups is off, reading no credential and running no command", async () => {
@@ -155,18 +160,21 @@ test("builds the canary deps on the current primary of the backup-canary databas
 
   await weeklyDrillDepsOf({ ...base, readFile });
 
+  expect(clusterDrillTarget).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.anything(),
+    {
+      namespace: "backup-canary",
+      cluster: "canary-db",
+      primary: "canary-db-1",
+    },
+  );
   expect(canaryDrillDeps).toHaveBeenCalledWith(
     expect.objectContaining({
       identity: ENV.KORE_DRILL_IDENTITY_PATH,
       scratch: "canary_drill",
       table: "canary_rows",
-      server: expect.objectContaining({
-        cell: {
-          namespace: "backup-canary",
-          cluster: "canary-db",
-          primary: "canary-db-1",
-        },
-      }),
+      server: { target: { kind: "cluster" } },
     }),
   );
   expect(drillEvidenceStore).toHaveBeenCalledWith(
