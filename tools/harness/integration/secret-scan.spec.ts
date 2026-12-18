@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { secretLineMessage, secretLines } from "../src/evidence/index.js";
 import { ProcessRunner } from "../src/runtime/index.js";
 
-const PLANTED = "ghp_Qx7Lm2Pz9Rt4Vb8Nc1Dk6Hj3Wf5Ys0Ga2Ue9Iw";
+const PLANTED = ["ghp", "Qx7Lm2Pz9Rt4Vb8Nc1Dk6Hj3Wf5Ys0Ga2Ue9Iw"].join("_");
 
 let root: string;
 
