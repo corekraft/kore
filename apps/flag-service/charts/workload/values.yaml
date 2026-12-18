@@ -8,4 +8,9 @@ flagService:
   rolesFile: classpath:roles.yaml
   holdGate: closed
   subjectKeySecret: { name: flag-service-subject-key, key: FLAG_SERVICE_SUBJECT_KEY }
+database:
+  connectionSecretName: flag-service-db-connection
+  passwordSecret: { name: flag-service-db-app, key: password }
+migrate:
+  activeDeadlineSeconds: 600
 secretVersion: ""

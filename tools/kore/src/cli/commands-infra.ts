@@ -6,6 +6,8 @@ import {
   clusterUp,
 } from "../cluster/index.js";
 import {
+  backupFreshnessStatusName,
+  backupUnprotectedRowName,
   bootstrapControllers,
   chartVersionRowPrefix,
   closeGateIfDegraded,
@@ -158,6 +160,8 @@ export async function platformCommand(
       ({ name, status }) =>
         name !== "crd-ownership" &&
         name !== "backups" &&
+        name !== backupFreshnessStatusName &&
+        name !== backupUnprotectedRowName &&
         !name.startsWith(chartVersionRowPrefix) &&
         status !== "ready" &&
         status !== "gated-off",
