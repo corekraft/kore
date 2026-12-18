@@ -46,7 +46,7 @@ function copyFor(log: string[]) {
     return CIPHERTEXT;
   });
   const copy = stageLedgerCopy({
-    environment: { name: "vps", features: { "database-backups": true } },
+    environment: { name: "vps", features: { "ledger-offsite-copy": true } },
     recipients: RECIPIENTS,
     kind: "interim",
     store,
@@ -69,16 +69,16 @@ beforeEach(() => {
   vi.mocked(buildLedgerManifest).mockReturnValue(MANIFEST_RECORD);
 });
 
-test("a copy is refused while database-backups is off, naming the flag and the environment, and encrypts and stores nothing", async () => {
+test("a copy is refused while ledger-offsite-copy is off, naming the flag and the environment, and encrypts and stores nothing", async () => {
   vi.mocked(featureEnabled).mockReturnValue(false);
   const { copy, store, encrypt } = copyFor([]);
 
   await expect(copy.copy(LEDGER)).rejects.toThrow(
-    "database-backups is off in vps; the stage ledger copy runs only where that flag is on, so nothing was encrypted or written; the flag turns on only through harness flag activate, after its live-run outcome is recorded (ADR 0155)",
+    "ledger-offsite-copy is off in vps; the stage ledger copy runs only where that flag is on, so nothing was encrypted or written; the flag turns on only through harness flag activate, after its live-run outcome is recorded (ADR 0155)",
   );
   expect(featureEnabled).toHaveBeenCalledWith(
-    { name: "vps", features: { "database-backups": true } },
-    "database-backups",
+    { name: "vps", features: { "ledger-offsite-copy": true } },
+    "ledger-offsite-copy",
   );
   expect(encrypt).not.toHaveBeenCalled();
   expect(store.put).not.toHaveBeenCalled();
