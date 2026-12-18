@@ -1,7 +1,6 @@
 import {
   assertCertificateCaptureEnabled,
   captureCertificateSecret,
-  certificateCaptureFlag,
   certificateSecrets,
   type CertificateSecretList,
 } from "../cluster/index.js";
@@ -89,7 +88,7 @@ export async function certificateCommand(
     );
     return 0;
   }
-  if (!featureEnabled(repository.environment, certificateCaptureFlag)) {
+  if (!featureEnabled(repository.environment, "certificate-capture")) {
     assertCertificateCaptureEnabled(repository.environment);
   }
   return await context.mutate("secrets certificate capture", async (runner) => {
