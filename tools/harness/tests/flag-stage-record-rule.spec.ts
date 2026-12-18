@@ -30,7 +30,7 @@ const STEP_7_ITEM_4 =
 const countOf = (text: string, part: string): number =>
   text.split(part).length - 1;
 
-describe("ADR 0288 records the stage record rule of advance", () => {
+describe("the ADR on a staged flag records the stage record rule of advance", () => {
   it("holds the Refined 2026-12-18 line once, between its Refines list and its Context", () => {
     const text = read(ADR_0288);
     expect(countOf(text, REFINED_0288)).toBe(1);
@@ -46,7 +46,7 @@ describe("ADR 0288 records the stage record rule of advance", () => {
   });
 });
 
-describe("ADR 0291 records the stage record rule of advance", () => {
+describe("the ADR on feature flagging as a service records the stage record rule of advance", () => {
   it("holds the Refined 2026-12-18 line once, after its Keycloak refinement", () => {
     const text = read(ADR_0291);
     expect(countOf(text, REFINED_0291)).toBe(1);
