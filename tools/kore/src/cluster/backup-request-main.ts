@@ -36,7 +36,12 @@ export function statusOf(
       `the request ${name} answered with text that is not JSON: check that the API server serves the BackupRequest path as JSON, then run the release again`,
     );
   }
-  if (typeof parsed !== "object" || parsed === null || !("status" in parsed)) {
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new Error(
+      `the request ${name} answered with a body that is not a JSON object: check that the API server serves the BackupRequest path as a JSON object, then run the release again`,
+    );
+  }
+  if (!("status" in parsed)) {
     return { phase: undefined, message: undefined };
   }
   const status = parsed.status;
