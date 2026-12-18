@@ -101,8 +101,10 @@ class AppDmlGrantsTest {
                 },
             )
             DriverManager.getConnection(fresh.jdbcUrl, fresh.username, fresh.password).use { conn ->
-                conn.createStatement().use { it.execute(migrationText()) }
-                val notices = generateSequence(conn.warnings) { it.nextWarning }.map { it.message }.toList()
+                val notices = conn.createStatement().use { st ->
+                    st.execute(migrationText())
+                    generateSequence(st.warnings) { it.nextWarning }.map { it.message }.toList()
+                }
                 assertTrue(notices.contains(SKIPPED_NOTICE), "The migration did not raise the notice. Notices: $notices")
                 assertEquals(listOf("0"), conn.column("SELECT count(*)::text FROM information_schema.role_table_grants WHERE grantee = 'app_dml'"))
                 assertEquals(listOf("0"), conn.column("SELECT count(*)::text FROM pg_roles WHERE rolname = 'app_dml'"))
