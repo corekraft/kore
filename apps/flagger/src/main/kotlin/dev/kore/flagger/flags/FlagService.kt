@@ -574,10 +574,11 @@ class FlagService(
                 )
             }
             if (latest.kind == "audience") return@write undoAudience(app, flag, state, changeId, caller, reason, key, requestHash, now)
+            if (latest.kind == "retry") return@write undoRetry(app, flag, state, changeId, caller, reason, key, requestHash, now)
             if (latest.kind != "advance") {
                 throw ApiException(
                     HttpStatus.UNPROCESSABLE_ENTITY, "UNDO_KIND_REFUSED",
-                    "The latest change of the flag $app/$flag has the kind ${latest.kind}. Undo reverts only an advance. Read the history with GET /api/v1/apps/$app/flags/$flag/history to see the change.",
+                    "The latest change of the flag $app/$flag has the kind ${latest.kind}. Undo reverts only an advance, an audience change or a retry. Read the history with GET /api/v1/apps/$app/flags/$flag/history to see the change.",
                     detail = mapOf("change_id" to changeId, "kind" to latest.kind),
                 )
             }
@@ -626,6 +627,29 @@ class FlagService(
             Outcome(HttpStatus.OK, response),
             ChangeRow(
                 app, flag, "undo", now, caller, reason, null, null,
+                state.stage, state.stage, state.revision + 1, key, requestHash, 200, response,
+            ),
+        )
+    }
+
+    private fun undoRetry(
+        app: String,
+        flag: String,
+        state: FlagState,
+        changeId: Long,
+        caller: Caller,
+        reason: String,
+        key: String,
+        requestHash: String,
+        now: OffsetDateTime,
+    ): Written {
+        store.setStage(app, flag, state.stage, null, state.revision + 1)
+        val response = json.writeValueAsString(readView(existing(app, flag)))
+        val proof = json.writeValueAsString(linkedMapOf("undone_change_id" to changeId))
+        return Written(
+            Outcome(HttpStatus.OK, response),
+            ChangeRow(
+                app, flag, "undo", now, caller, reason, proof, null,
                 state.stage, state.stage, state.revision + 1, key, requestHash, 200, response,
             ),
         )
