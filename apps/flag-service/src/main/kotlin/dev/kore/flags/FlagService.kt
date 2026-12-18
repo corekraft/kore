@@ -35,10 +35,11 @@ class FlagService(
         if (source != "file" && source != "service") {
             throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_INVALID", "The field \"source\" must be \"file\" or \"service\".", detail = mapOf("source" to source))
         }
+        val maximum = if (body.has("max_percentage")) percentageOf(body, "max_percentage", MAX_PERCENTAGE) else MAX_PERCENTAGE
         val state =
             FlagState(
                 app, flag, text(body, "kind"), source, text(body, "owner"), text(body, "safety_pattern"),
-                date(body, "expires_on"), text(body, "digest"), 0, 1, null,
+                date(body, "expires_on"), text(body, "digest"), 0, 1, null, maximum,
             )
         if (state.kind == "boolean") {
             throw ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "KIND_NOT_BUILT", "The skeleton of the flag service holds staged flags only. Declare the flag with kind staged.", detail = mapOf("kind" to state.kind))
@@ -175,6 +176,7 @@ class FlagService(
         caller.require(Role.PLATFORM_AGENT)
         val key = requireKey(idempotencyKey)
         val body = parse(rawBody)
+        if (body.has("percentage")) return namePercentage(caller, app, flag, body, key, requestHash)
         if (body.has("group")) {
             if (body.has("user")) {
                 throw ApiException(
@@ -240,6 +242,31 @@ class FlagService(
             Written(
                 Outcome(HttpStatus.OK, response),
                 ChangeRow(app, flag, "audience", now, caller, reason, null, members.size, state.stage, state.stage, state.revision + 1, key, requestHash, 200, response),
+            )
+        }
+    }
+
+    private fun namePercentage(caller: Caller, app: String, flag: String, body: JsonNode, key: String, requestHash: String): Outcome {
+        if (body.has("user") || body.has("group")) {
+            throw ApiException(
+                HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                "Send either the field \"percentage\", or the field \"user\" or \"group\", not both. A percentage takes no user.",
+            )
+        }
+        val reason = reason(body)
+        val baseRevision = revision(body)
+        return write(app, key, requestHash, changeIdInAnswer = true) { now ->
+            val state = existing(app, flag, forUpdate = true)
+            requireServing(state)
+            requireRevision(state, baseRevision)
+            holds.requireKnown()
+            val percentage = percentageOf(body, "percentage", state.maxPercentage)
+            store.setPercentage(app, flag, percentage)
+            store.bumpRevision(app, flag)
+            val response = json.writeValueAsString(readView(existing(app, flag)) + ("percentage" to percentage))
+            Written(
+                Outcome(HttpStatus.OK, response),
+                ChangeRow(app, flag, "audience", now, caller, reason, null, null, state.stage, state.stage, state.revision + 1, key, requestHash, 200, response),
             )
         }
     }
