@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { Refusal } from "./backup-request.js";
 import { startBackupRun } from "./backup-request-job.js";
 import {
+  namespace,
   cronJob,
   cronJobPath,
   fakeApi,
@@ -125,4 +126,26 @@ test("refuses, naming the holder and the fix, when the create loses to another r
     "the backup job kore-backup-daily-request-auth--nonprod is held by the request auth-old",
   );
   await expect(outcome).rejects.toThrow("request again once it finishes");
+});
+
+test("refuses to delete a finished Job while the request that holds it has no result yet", async () => {
+  const { request: api, calls } = fakeApi({
+    [`GET ${jobsPath}/${jobName}`]: jobFor(
+      "auth-old",
+      finished,
+      undefined,
+      "uid-old",
+    ),
+    [`GET /apis/backup.kore.dev/v1alpha1/namespaces/${namespace}/backuprequests/auth-old`]:
+      json(200, {
+        metadata: { name: "auth-old", namespace },
+        status: { phase: "Started" },
+      }),
+  });
+
+  const outcome = startBackupRun(api, requestObject());
+
+  await expect(outcome).rejects.toThrow(Refusal);
+  await expect(outcome).rejects.toThrow("has no result yet");
+  expect(calls.some((call) => call.method === "DELETE")).toBe(false);
 });
