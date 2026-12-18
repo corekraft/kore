@@ -206,3 +206,48 @@ test("a retry replaces a cached archive whose sha256 does not match the lock wit
     `${cache}/cert-manager-1.21.3.tgz`,
   );
 });
+
+test("a failed helm pull names the chart, its version and its repository, says to check network access and install helm, and says a rerun is safe", async () => {
+  const { runner, run } = setUp(lockWith([cert, gatekeeper]));
+  run.mockRejectedValueOnce(new Error("spawn helm ENOENT"));
+  await expect(fetchCharts(repository, runner, cache)).rejects.toThrow(
+    `Could not pull the chart cert-manager 1.21.3 from ${ociRepository} with helm. Check network access to ${ociRepository}, and install helm if the helm command is missing. Nothing was written to the cache, so a rerun is safe. Cause: spawn helm ENOENT`,
+  );
+});
+
+test("a helm pull that writes no archive names the chart, its version and its repository, and says a rerun is safe", async () => {
+  const { runner } = setUp(lockWith([cert, gatekeeper]));
+  await expect(fetchCharts(repository, runner, cache)).rejects.toThrow(
+    `Could not pull the chart cert-manager 1.21.3 from ${ociRepository} with helm.`,
+  );
+  await expect(fetchCharts(repository, runner, cache)).rejects.toThrow(
+    "so a rerun is safe",
+  );
+});
+
+test("a chart-cache lock that is not valid JSON is refused, naming the lock file and saying to restore it with git checkout", async () => {
+  const { runner, run } = setUp("{ not json");
+  await expect(fetchCharts(repository, runner, cache)).rejects.toThrow(
+    "infra/catalog/chart-cache.lock.json is not valid JSON. Restore it with git checkout -- infra/catalog/chart-cache.lock.json, then rerun.",
+  );
+  expect(run).not.toHaveBeenCalled();
+});
+
+test("a chart-cache lock with no charts array is refused, naming the lock file and saying to restore it with git checkout", async () => {
+  const { runner, run } = setUp(JSON.stringify({ version: 1 }));
+  await expect(fetchCharts(repository, runner, cache)).rejects.toThrow(
+    "infra/catalog/chart-cache.lock.json has no charts array. Restore it with git checkout -- infra/catalog/chart-cache.lock.json, then rerun.",
+  );
+  expect(run).not.toHaveBeenCalled();
+});
+
+test("a chart-cache lock that cannot be read is refused, naming the lock file and saying to restore it with git checkout", async () => {
+  const { runner, run } = setUp(lockWith([cert, gatekeeper]));
+  vi.mocked(readFile).mockRejectedValueOnce(
+    Object.assign(new Error("permission denied"), { code: "EACCES" }),
+  );
+  await expect(fetchCharts(repository, runner, cache)).rejects.toThrow(
+    "infra/catalog/chart-cache.lock.json cannot be read: permission denied. Restore it with git checkout -- infra/catalog/chart-cache.lock.json, then rerun.",
+  );
+  expect(run).not.toHaveBeenCalled();
+});
