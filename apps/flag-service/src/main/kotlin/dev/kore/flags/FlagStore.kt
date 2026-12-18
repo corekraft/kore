@@ -104,6 +104,11 @@ class FlagStore(private val jdbc: JdbcClient) {
             .param("app", app).param("flag", flag).param("now", now)
             .query(Int::class.java).single()
 
+    fun liveGroupCount(app: String, flag: String, now: OffsetDateTime): Int =
+        jdbc.sql("SELECT count(*) FROM audiences WHERE app = :app AND flag = :flag AND kind = 'group' AND ends_at > :now")
+            .param("app", app).param("flag", flag).param("now", now)
+            .query(Int::class.java).single()
+
     fun holdPeriods(clockStart: OffsetDateTime, now: OffsetDateTime): List<Pair<OffsetDateTime, OffsetDateTime?>> =
         jdbc.sql("SELECT since, ended_at FROM hold_all_periods WHERE since < :now AND (ended_at IS NULL OR ended_at > :clockStart)")
             .param("now", now).param("clockStart", clockStart)
