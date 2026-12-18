@@ -259,14 +259,10 @@ function chartTarget(
     return committed;
   }
   if (options?.chartCache && component.kind === "helm" && !component.archive) {
-    try {
-      const lockPath = join(repository.root, chartCacheLockFile);
-      const lock = JSON.parse(readFileSync(lockPath, "utf8"));
-      const entry = chartCacheEntry(lock, component.name);
-      return verifiedCachedChart(options.chartCache, entry, readFileSync);
-    } catch {
-      return helmTarget(component);
-    }
+    const lockPath = join(repository.root, chartCacheLockFile);
+    const lock = JSON.parse(readFileSync(lockPath, "utf8"));
+    const entry = chartCacheEntry(lock, component.name);
+    return verifiedCachedChart(options.chartCache, entry, readFileSync);
   }
   return helmTarget(component);
 }
