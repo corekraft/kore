@@ -21,6 +21,8 @@ Refined 2026-12-18 ([Add the import call for a flag at stage 1 or below to the f
 
 Refined 2026-12-18 ([Refuse import under a hold in the flag service](https://github.com/corekraft/kore/issues/6138), [decision](https://github.com/corekraft/kore/issues/6138#issuecomment-7830885660)): `import` takes a `stage` of 0 or 1 only and refuses any other `stage` with `FIELD_INVALID`. The refusal `NO_CONFIRMED_RECORD` does not apply to `import`. This replaces the sentence in the section Migration: "It refuses an imported stage above 1 without a confirmed stage record, with `NO_CONFIRMED_RECORD`."
 
+Refined 2026-12-18 ([Add the retry call to the flag service](https://github.com/corekraft/kore/issues/6089#issuecomment-7833349789)): the refusal codes gain `RETRY_NOT_REFUTED`, which the service answers with status 422 for a retry whose stage has no refuted stage record. `detail.problem` is `no_record`, `verdict_not_refuted` or `already_retried`.
+
 ## Context
 
 Owner-main read the owner's words as a rejection of the first design of this pull request. That design kept flag state in a file in git and mounted it into the pod. The owner's words are the source of this ADR:

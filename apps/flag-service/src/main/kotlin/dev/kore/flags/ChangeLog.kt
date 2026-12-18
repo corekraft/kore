@@ -115,6 +115,17 @@ class ChangeLog(private val jdbc: JdbcClient) {
             .single()
     }
 
+    fun retryNaming(app: String, flag: String, recordId: Long): Boolean =
+        jdbc.sql(
+            "SELECT EXISTS (SELECT 1 FROM changes WHERE app = :app AND flag = :flag AND kind = 'retry' " +
+                "AND CAST(proof AS jsonb) ->> 'record_id' = CAST(:recordId AS text))",
+        )
+            .param("app", app)
+            .param("flag", flag)
+            .param("recordId", recordId)
+            .query(Boolean::class.java)
+            .single()
+
     fun hasHistoryOf(app: String, flag: String): Boolean =
         jdbc.sql("SELECT EXISTS (SELECT 1 FROM changes WHERE app = :app AND flag = :flag AND kind <> 'declare')")
             .param("app", app)
