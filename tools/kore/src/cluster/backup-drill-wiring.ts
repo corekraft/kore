@@ -38,7 +38,7 @@ export async function weeklyDrillDepsOf(
   }
   if (!env["PGHOST"]) {
     throw new Error(
-      "PGHOST is not set: the weekly drill restores into the local PostgreSQL on its socket and makes no cluster call, so set PGHOST to the socket directory of that server (kore-weekly-drill.service sets it to its runtime directory), then run the drill again; nothing was read",
+      `PGHOST is not set: the weekly drill runs under ${databaseBackupsFlag} and restores into the local PostgreSQL on its socket, which makes no cluster call. Set PGHOST to the socket directory of that server (kore-weekly-drill.service sets it to its runtime directory), then run the drill again; nothing was read`,
     );
   }
   const { identity, storage } = await drillAccessOf({
