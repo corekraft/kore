@@ -9,7 +9,7 @@ const overlays = ["local", "vps", "managed-example", "nonprod", "prod"];
 const request =
   "[Capability request: decide whether an app may add an image rule of its own, and under which flag](https://github.com/corekraft/kore/issues/6758)";
 
-test(`the flag suborg-image-policy is in infra/catalog/flags.yaml and is off in every overlay`, async () => {
+test(`the flag suborg-image-policy is in infra/catalog/flags.yaml and is off in every overlay, where an absent key counts as off`, async () => {
   const { flags } = await loadRepository("local");
   assert.ok(
     flagEntry(flags, flag),

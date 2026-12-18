@@ -17,7 +17,7 @@ test.skip(`the flag app-rule-observe-check is in infra/catalog/flags.yaml, once 
   );
 });
 
-test.skip(`the flag app-rule-observe-check is off in every overlay, once ${request} lands`, async () => {
+test.skip(`the flag app-rule-observe-check is off in every overlay, where an absent key counts as off, once ${request} lands`, async () => {
   for (const name of overlays) {
     const { environment } = await loadRepository(name);
     assert.notEqual(

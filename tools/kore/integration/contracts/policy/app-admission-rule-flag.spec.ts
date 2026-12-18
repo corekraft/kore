@@ -20,7 +20,7 @@ test.skip(`the flag app-admission-rule is a feature in infra/catalog/flags.yaml 
   assert.deepEqual([...entry.applies].sort(), [...overlays].sort());
 });
 
-test.skip(`the flag app-admission-rule is off in every overlay, once ${request} lands`, async () => {
+test.skip(`the flag app-admission-rule is off in every overlay, where an absent key counts as off, once ${request} lands`, async () => {
   for (const name of overlays) {
     const { environment } = await loadRepository(name);
     assert.notEqual(
