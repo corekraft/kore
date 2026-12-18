@@ -83,6 +83,15 @@ repository has no row. Its `roles` list names every role, and a test checks that
 list of the code. On a local machine, set `FLAG_SERVICE_ROLES_FILE` to a file URL
 to use another file.
 
+## Database Secrets
+
+The chart reads two Secrets and does not create them. The migrate job takes the
+connection fields from `flag-service-db-connection`, with the keys `host`, `port`,
+`database`, `username` and `sslmode`. It takes the password from `flag-service-db-app`,
+with the key `password`. The ticket
+[Fill the resources chart of the flag service with its database claim](https://github.com/corekraft/kore/issues/6071)
+creates the database claim that makes them.
+
 ## Tables
 
 Flyway makes seven tables: `flags`, `audiences`, `changes`, `stage_records`, `holds`, `hold_ceilings` and `hold_all_periods`.
