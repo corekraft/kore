@@ -239,7 +239,7 @@ class FlagService(
                     )
                 }
                 store.replaceAudience(app, flag, subjectRef, endsAt, testUser, caller.actor, now)
-                store.bumpRevision(app, flag)
+                store.setRevision(app, flag, state.revision + 1)
                 val response = json.writeValueAsString(readView(existing(app, flag)) + ("audience_count" to 1))
                 Written(
                     Outcome(HttpStatus.OK, response),
@@ -271,7 +271,7 @@ class FlagService(
             val refs = members.map { GroupMember(subjects.ref(it.user), it.endsAt) }
             refuseRepeatedMember(refs)
             store.replaceGroup(app, flag, group, refs, caller.actor, now)
-            store.bumpRevision(app, flag)
+            store.setRevision(app, flag, state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)) + ("audience_count" to members.size))
             Written(
                 Outcome(HttpStatus.OK, response),
@@ -297,7 +297,7 @@ class FlagService(
             holds.requireHoldAllClear()
             val percentage = percentageOf(body, "percentage", state.maxPercentage)
             store.setPercentage(app, flag, percentage)
-            store.bumpRevision(app, flag)
+            store.setRevision(app, flag, state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)) + ("percentage" to percentage))
             Written(
                 Outcome(HttpStatus.OK, response),
@@ -400,7 +400,7 @@ class FlagService(
             requireStageNotTooLong(state, now)
             val audience = if (state.kind == Evaluator.BOOLEAN_KIND) null else requireAudienceFor(state, now)
             val clockStart = now.plusSeconds(READ_LAG_SECONDS)
-            store.setStage(app, flag, state.stage + 1, clockStart)
+            store.setStage(app, flag, state.stage + 1, clockStart, state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)))
             Written(
                 Outcome(HttpStatus.OK, response),
@@ -442,7 +442,7 @@ class FlagService(
                     detail = mapOf("stage" to state.stage, "to_stage" to toStage),
                 )
             }
-            store.setStage(app, flag, toStage, null)
+            store.setStage(app, flag, toStage, null, state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)))
             Written(
                 Outcome(HttpStatus.OK, response),
@@ -463,7 +463,7 @@ class FlagService(
             requireRevision(state, baseRevision)
             requireNoStandingHold(app, flag)
             val record = refutedRecordOf(app, flag, state)
-            store.setStage(app, flag, state.stage, now.plusSeconds(READ_LAG_SECONDS))
+            store.setStage(app, flag, state.stage, now.plusSeconds(READ_LAG_SECONDS), state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)))
             val proof =
                 linkedMapOf(
@@ -526,7 +526,7 @@ class FlagService(
             if (!stageRecords.hasRecord(app, flag, toStage - 1, state.digest, "confirmed")) {
                 refuseRestoreNoRecord(app, flag, state, toStage)
             }
-            store.setStage(app, flag, toStage, now.plusSeconds(READ_LAG_SECONDS))
+            store.setStage(app, flag, toStage, now.plusSeconds(READ_LAG_SECONDS), state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)))
             val proof = linkedMapOf("hold_since" to "${hold.since}", "ceiling" to ceiling.stage, "digest" to ceiling.digest)
             Written(
@@ -589,7 +589,7 @@ class FlagService(
                     detail = mapOf("stage" to fromStage, "problem" to "refuted_record"),
                 )
             }
-            store.setStage(app, flag, fromStage, null)
+            store.setStage(app, flag, fromStage, null, state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)))
             val proof = json.writeValueAsString(linkedMapOf("undone_change_id" to changeId))
             Written(
@@ -620,7 +620,7 @@ class FlagService(
                 detail = mapOf("change_id" to changeId, "kind" to "audience"),
             )
         }
-        store.bumpRevision(app, flag)
+        store.setRevision(app, flag, state.revision + 1)
         val response = json.writeValueAsString(readView(existing(app, flag)))
         return Written(
             Outcome(HttpStatus.OK, response),
@@ -715,7 +715,7 @@ class FlagService(
                     detail = mapOf("app" to app, "flag" to flag),
                 )
             }
-            store.setStage(app, flag, stage, now.plusSeconds(READ_LAG_SECONDS))
+            store.setStage(app, flag, stage, now.plusSeconds(READ_LAG_SECONDS), state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)))
             Written(
                 Outcome(HttpStatus.OK, response),
