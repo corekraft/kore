@@ -6,6 +6,7 @@ export const flagsOnByEnvironment: Readonly<
     "acme-issuers",
     "app-delivery",
     "app-delivery-queue",
+    "app-delivery-revert",
     "app-env-record-filter",
     "app-host-platform-organization",
     "app-image-ghcr-pull",
