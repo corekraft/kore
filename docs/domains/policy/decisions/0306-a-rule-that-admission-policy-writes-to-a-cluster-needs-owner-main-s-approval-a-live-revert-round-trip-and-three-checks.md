@@ -21,9 +21,9 @@ Owner-main decided these points on 2026-12-18, after the brief of [Decision: Sho
 - **The first write on kore-nonprod needs owner-main's approval.** Owner-main approves it on the pull request that bumps the nonprod revision pin.
 - **The first write on kore-prod needs owner-main's approval.** Owner-main approves it on the pull request that bumps the prod revision pin.
 - **Nonprod comes first.** Prod follows after the lead records the nonprod write.
-- **No move to enforce happens anywhere until a live revert round trip passes on local.** The round trip uses a throwaway constraint on the local cluster.
+- **No move to enforce happens anywhere until a live revert round trip passes on local.** The round trip uses a throwaway constraint on the local cluster. It runs on local only, because its removal step cannot pass on nonprod or prod until the gap below lands.
 - **The round trip writes the rule in observe, moves it to enforce and reverts it to observe.** The writer reads each step back from the cluster.
-- **The round trip's removal is the one hand delete this decision allows.** It is a `kubectl delete` on the local cluster, for a throwaway constraint on local only.
+- **The round trip's removal is the one hand delete this decision allows.** It is `kubectl --context kore-local delete` with `--ignore-not-found`, so a rerun is safe, and it runs for a throwaway constraint on local only.
 - **The owner of a rule deletes its object by a git change.** After a first write, nobody deletes the object by hand, except the removal step of the local round trip.
 - **Each environment passes three checks, in the order local, nonprod and prod.**
   1. The offline gator suite passes.
