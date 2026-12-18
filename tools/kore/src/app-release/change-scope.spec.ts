@@ -59,15 +59,7 @@ test("passes a flag-state change that edits only the flag state file of one app"
   ).toEqual({ verdict: "pass" });
 });
 
-test("passes a bump that changes only the digest and attestation of a release file", () => {
-  expect(
-    checkChangeScope(on, "bump", [
-      change(release, releaseText(sha("a")), releaseText(sha("b"))),
-    ]),
-  ).toEqual({ verdict: "pass" });
-});
-
-test("passes a bump that does not touch the flag state file, whatever that file holds", () => {
+test("passes a bump that changes a digest of a release file", () => {
   expect(
     checkChangeScope(on, "bump", [
       change(release, releaseText(sha("a")), releaseText(sha("b"))),
