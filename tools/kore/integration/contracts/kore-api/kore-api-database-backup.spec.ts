@@ -46,7 +46,7 @@ test("the rule model starts a tenant sync once the Kore API database restore end
   assert.equal(decision.started, true);
 });
 
-test.skip("Back up the Kore API database off host and test its restore before a tenant syncs (https://github.com/corekraft/kore/issues/5235). The real gate in tools/kore/src/cluster/kore-api-database-restore-gate.ts refuses a tenant sync while the Kore API database restore is not started, running or failed. This test runs only in the data-protection build of that ticket, behind its own flag that the build names when it lands.", async () => {
+test.skip("Back up the Kore API database off host and test its restore before a tenant syncs (https://github.com/corekraft/kore/issues/5235). The real gate in tools/kore/src/cluster/kore-api-database-restore-gate.ts refuses a tenant sync while the Kore API database restore is not started, running or failed. Un-skipped by the build ticket 6686 (https://github.com/corekraft/kore/issues/6686) behind the flag kore-api-restore-gate.", async () => {
   const loaded: unknown = await import(realGateModule);
   assert.ok(
     exportsTenantSyncGate(loaded),
