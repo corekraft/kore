@@ -16,6 +16,7 @@ import {
 } from "../config/index.js";
 import { chartCacheEnv } from "./chart-cache.js";
 import { chartTarget } from "./helm-cache-target.js";
+import { helmTarget } from "./helm-target.js";
 import { featureFreeCharts } from "./feature-free-charts.js";
 import { trailingArgs } from "./helm-trailing-args.js";
 import { externalGatewayIssuerDeliveryArgs } from "./external-gateway-issuer-args.js";
@@ -26,6 +27,7 @@ export { applyGoldenPathAppImages } from "./golden-path-delivery-app-images-appl
 export { refuseRemovedPrimaryDatabase } from "./golden-path-delivery-database-claims.js";
 export { goldenPathDeliveryRelease } from "./golden-path-delivery.js";
 export { refuseMovedServiceNamespace } from "./golden-path-delivery-namespace-move.js";
+export { helmTarget } from "./helm-target.js";
 const PATCH_PLUGIN = "kore-patch";
 
 export function helmEnv(
@@ -48,16 +50,6 @@ export function envOption(env: NodeJS.ProcessEnv | undefined): {
 } {
   return env ? { env } : {};
 }
-function helmTarget(component: Component): string {
-  if (component.kind === "local-chart") {
-    return component.chart!;
-  }
-  if (component.repository?.startsWith("oci://")) {
-    return component.repository;
-  }
-  return component.chart!;
-}
-
 const gatewayClassKeys: Record<string, string | undefined> = {
   "kore-platform-config": "gateway.className",
   "kore-platform-backstage": "gatewayClassName",

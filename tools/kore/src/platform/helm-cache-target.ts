@@ -8,16 +8,7 @@ import {
   type ChartCacheLock,
   verifiedCachedChart,
 } from "./chart-cache.js";
-
-function helmTarget(component: Component): string {
-  if (component.kind === "local-chart") {
-    return component.chart!;
-  }
-  if (component.repository?.startsWith("oci://")) {
-    return component.repository;
-  }
-  return component.chart!;
-}
+import { helmTarget } from "./helm-target.js";
 
 export function chartTarget(
   repository: Repository,
@@ -31,15 +22,21 @@ export function chartTarget(
   }
   if (options?.chartCache && component.kind === "helm" && !component.archive) {
     const lockPath = join(repository.root, chartCacheLockFile);
-    let lock: ChartCacheLock;
+    let lockContent: string;
     try {
-      lock = JSON.parse(readFileSync(lockPath, "utf8")) as ChartCacheLock;
+      lockContent = readFileSync(lockPath, "utf8");
     } catch (error) {
       if ((error as NodeJS.ErrnoException)?.code === "ENOENT") {
         throw new Error(
           `${chartCacheLockFile} not found. Run \`kore platform fetch-charts --chart-cache <dir>\` to create it.`,
         );
       }
+      throw error;
+    }
+    let lock: ChartCacheLock;
+    try {
+      lock = JSON.parse(lockContent) as ChartCacheLock;
+    } catch {
       throw new Error(
         `${chartCacheLockFile} is not valid JSON. Run \`git checkout -- ${chartCacheLockFile}\` to restore it.`,
       );
