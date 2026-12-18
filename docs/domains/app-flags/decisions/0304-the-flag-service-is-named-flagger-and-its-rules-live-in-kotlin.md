@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: The flagger takes its name, its pool, its SQL library and its packages by domain, and its rules move from the database to Kotlin.
 date: 2026-12-18
 last-verified: 2026-12-18
@@ -103,7 +103,7 @@ Step 4b is the rule move. It follows step 4. It moves the rules in the two inven
 
 ## Consequences
 
-The rules that the two inventories below list move to Kotlin. The one exception is the open point at the end. The concurrency guards stay in the database. They are the unique indexes `hold_all_periods_one_open` (V7) and `audiences_one_row_per_group_member` (V8), and the key `UNIQUE (app, idempotency_key)` (V1).
+The rules that the two inventories below list move to Kotlin. The concurrency guards stay in the database. They are the unique indexes `hold_all_periods_one_open` (V7) and `audiences_one_row_per_group_member` (V8), and the key `UNIQUE (app, idempotency_key)` (V1).
 
 ### The schema rules in V1 to V15
 
@@ -125,8 +125,8 @@ The rules that the two inventories below list move to Kotlin. The one exception 
 | `holds_scope_known` (V6) | The scope is `all`. |
 | `hold_ceilings_not_negative` (V6) | The ceiling is 0 or more. |
 | `hold_all_periods_end_not_before_start` (V7) | A period never ends before it starts. |
-| Triggers and function `refuse_change_log_edit` (V2) | The table `changes` accepts inserts only. |
-| Triggers and function `refuse_append_only_edit` (V3) | The table `stage_records` accepts inserts only. |
+| Triggers and function `refuse_change_log_edit` (V2) | The table `changes` accepts inserts only. Moves to a permission (see [The append-only tables](#the-append-only-tables)). |
+| Triggers and function `refuse_append_only_edit` (V3) | The table `stage_records` accepts inserts only. Moves to a permission (see [The append-only tables](#the-append-only-tables)). |
 
 ### The SQL strings in Kotlin
 
@@ -146,8 +146,16 @@ These strings sit under `apps/flag-service/src/main/kotlin/dev/kore/flags/`.
 | `FlagStore.kt` `UPDATE flags SET stage = :stage, revision = revision + 1` | The revision rises by 1. |
 | `ChangeLog.kt` `append` (`SELECT row_hash ... ORDER BY id DESC LIMIT 1`) | The previous hash is the hash of the newest row. Borderline. |
 
-### The open point
+### The append-only tables
 
-The append-only triggers of V2 and V3 enforce a rule. They also protect the audit log from a bug or a manual `UPDATE`. A database role without `UPDATE` and `DELETE` on those tables keeps the protection as a permission fact.
+Owner-main decided to replace the append-only triggers of V2 and V3 with a database permission.
 
-This ADR states the open point and does not decide it. It is the one open point of step 4b.
+The runtime role of flagger gets INSERT and SELECT only on the tables `changes` and `stage_records`. It gets no UPDATE and no DELETE.
+
+A grant is a permission fact. So it fits the rule that the database stores facts.
+
+The order has these steps.
+
+First, a test proves that the database refuses UPDATE and DELETE from the runtime role on both tables.
+
+Then a new migration, V16 or higher, drops the triggers and the functions `refuse_change_log_edit` and `refuse_append_only_edit`. Migrations keep running as the owner role. V1 to V15 stay unedited.
