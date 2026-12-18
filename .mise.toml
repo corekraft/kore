@@ -209,6 +209,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/platform/plat
 description = "Render platform-config with database-backups on, and the PostgreSQL composition with backups, role split and service classes, then scan every rendered object: no age identity text, no delete or write-all S3 action, and no key name that holds an identity. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-no-identity-render.spec.ts"
 
+[tasks.test-integration-service-composition-backup-copy]
+description = "Run the chart render spec of the backup copy grants in the Service composition alone: a Role and a RoleBinding for each backed-up database in each claim namespace, the grant step behind database-backups and skipped under suborg-tenancy, no wildcard in any grant, and the refusal of an empty or duplicate backed-up database name. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/service-composition-backup-copy.spec.ts"
+
 [tasks.test-integration-canary-seed-render]
 description = "Run the chart render spec of the canary database's seed Job alone: its three rows, its retry-safe insert, its password read only through a secret name, and its approved PostgreSQL 17 image. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/canary-seed-render.spec.ts"
