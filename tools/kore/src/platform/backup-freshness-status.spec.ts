@@ -145,6 +145,31 @@ test("degrades naming the read error when the freshness record cannot be read", 
   });
 });
 
+test("degrades when a database's success time is not a date, never counting it fresh", async () => {
+  const { runner } = cluster({
+    freshness: [
+      JSON.stringify({
+        data: {
+          leads: JSON.stringify(record("leads", "not-a-date")),
+          undercurrent: JSON.stringify(record("undercurrent", hoursAgo(1))),
+        },
+      }),
+    ],
+  });
+
+  const row = await backupFreshnessStatus(vps(), runner, NOW);
+
+  expect(row?.status).toBe("degraded");
+  expect(row?.detail).toBe(
+    "leads's success time is not a date. Run kore data backup --environment vps",
+  );
+  expect(row?.backup?.databases).toContainEqual({
+    database: "leads",
+    status: "unreadable",
+    ageMinutes: null,
+  });
+});
+
 test("reads the freshness ConfigMap with one kubectl get and decrypts nothing", async () => {
   const { runner, run } = cluster({
     freshness: [

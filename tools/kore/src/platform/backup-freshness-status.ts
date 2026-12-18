@@ -64,9 +64,13 @@ function freshnessOf(
   if (current === undefined) {
     return { database, status: "absent", ageMinutes: null };
   }
+  const successMs = Date.parse(current.time);
+  if (!Number.isFinite(successMs)) {
+    return { database, status: "unreadable", ageMinutes: null };
+  }
   const ageMinutes = Math.max(
     0,
-    Math.floor((now.getTime() - Date.parse(current.time)) / 60_000),
+    Math.floor((now.getTime() - successMs) / 60_000),
   );
   return {
     database,
@@ -82,6 +86,9 @@ function problemOf({
 }: DatabaseFreshness): string[] {
   if (status === "absent") {
     return [`${database} has no success recorded`];
+  }
+  if (status === "unreadable") {
+    return [`${database}'s success time is not a date`];
   }
   if (status === "stale") {
     return [
