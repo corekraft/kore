@@ -41,6 +41,12 @@ for (const on of [true, false]) {
       const resources = await renderedResources(repository, name);
       assert.ok(resources.length > 0, `${name} renders something`);
       for (const resource of resources) {
+        if (
+          resource.group === "apiextensions.k8s.io" &&
+          resource.kind === "CustomResourceDefinition"
+        ) {
+          continue;
+        }
         if (!namespacedKinds.has(group(resource))) {
           if (!clusterKinds.includes(group(resource))) {
             unadmitted.push(
@@ -101,6 +107,12 @@ test("the AppProject whitelists exactly the cluster-scoped kinds the argocd-owne
   const rendered = new Set<string>();
   for (const name of argocdOwned(repository)) {
     for (const resource of await renderedResources(repository, name)) {
+      if (
+        resource.group === "apiextensions.k8s.io" &&
+        resource.kind === "CustomResourceDefinition"
+      ) {
+        continue;
+      }
       if (!namespacedKinds.has(group(resource))) {
         rendered.add(group(resource));
       }

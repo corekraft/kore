@@ -23,6 +23,21 @@ spec:
         properties:
           spec:
             type: object
+            properties:
+              clusters:
+                type: array
+                items:
+                  type: string
           status:
             type: object
+            properties:
+              phase:
+                type: string
+                enum:
+                  - Started
+                  - Succeeded
+                  - Failed
+                  - Refused
+              message:
+                type: string
 {{- end }}

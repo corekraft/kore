@@ -74,6 +74,20 @@ test("with database-backups on, the BackupRequest CustomResourceDefinition rende
   expect(output).toContain("status: {}");
 });
 
+test("the BackupRequest CRD schema defines spec.clusters, status.phase with enum values, and status.message", async () => {
+  const output = renderChart(await vpsRepository(true, copyFacts));
+  const crd = extractCRD(output);
+  assert.ok(crd, "the render includes a CustomResourceDefinition");
+  expect(output).toContain("clusters:");
+  expect(output).toContain("phase:");
+  expect(output).toContain("enum:");
+  expect(output).toContain("- Started");
+  expect(output).toContain("- Succeeded");
+  expect(output).toContain("- Failed");
+  expect(output).toContain("- Refused");
+  expect(output).toContain("message:");
+});
+
 test("the BackupRequest CustomResourceDefinition carries the PruneLast annotation for Argo CD", async () => {
   const crd = extractCRD(renderChart(await vpsRepository(true, copyFacts)));
   assert.ok(crd, "the render includes a CustomResourceDefinition");
@@ -85,4 +99,14 @@ test("the BackupRequest CustomResourceDefinition carries the PruneLast annotatio
 test("with database-backups off, the BackupRequest CustomResourceDefinition does not render", async () => {
   const crd = extractCRD(renderChart(await vpsRepository(false)));
   expect(crd).toBeUndefined();
+});
+
+test("the platform-config chart renders exactly one CustomResourceDefinition when database-backups is on", async () => {
+  const output = renderChart(await vpsRepository(true, copyFacts));
+  const documents = documentsOf(output);
+  const crds = documents.filter((doc) => doc.kind === "CustomResourceDefinition");
+  expect(crds).toHaveLength(1);
+  const firstCrd = crds[0];
+  assert.ok(firstCrd, "first CRD exists");
+  expect(firstCrd.metadata.name).toBe("backuprequests.backup.kore.dev");
 });
