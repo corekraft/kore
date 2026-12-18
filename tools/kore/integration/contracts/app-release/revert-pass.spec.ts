@@ -78,8 +78,10 @@ function portsWith(
       rejectedDigests: vi.fn(async () => options.rejected ?? []),
     },
     reverted: {
-      revertedPullRequest: vi.fn(async () =>
-        opened.length > 0 ? pullRequestLink : undefined,
+      revertState: vi.fn(async () =>
+        opened.length > 0
+          ? { reverted: true as const, pullRequest: pullRequestLink }
+          : { reverted: false as const },
       ),
     },
     runner: {
@@ -232,7 +234,7 @@ test("calls no port and names the flag while app-delivery-revert is off", async 
   });
   expect(ports.applicationStatus.status).not.toHaveBeenCalled();
   expect(ports.ranOnVps.ranOnVpsDigests).not.toHaveBeenCalled();
-  expect(ports.reverted.revertedPullRequest).not.toHaveBeenCalled();
+  expect(ports.reverted.revertState).not.toHaveBeenCalled();
   expect(ports.runner.run).not.toHaveBeenCalled();
   expect(ports.pullRequest.open).not.toHaveBeenCalled();
   expect(opened).toEqual([]);
