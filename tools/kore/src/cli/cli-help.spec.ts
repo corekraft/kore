@@ -1,7 +1,13 @@
 import { describe, expect, test, vi } from "vitest";
+import { decideDeliveryPass } from "../app-release/index.js";
 import { main } from "./cli.js";
 import { COMMANDS } from "./commands.js";
 import { usage } from "./usage.js";
+
+vi.mock("../app-release/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../app-release/index.js")>()),
+  decideDeliveryPass: vi.fn(),
+}));
 
 const effects = vi.hoisted(() => {
   const processes: string[] = [];
@@ -131,6 +137,21 @@ const named = [
 ];
 
 const cases = [...walked, ...named];
+
+test("kore delivery-pass with --help or -h prints its usage and runs no pass", async () => {
+  vi.mocked(decideDeliveryPass).mockClear();
+  const printed: string[] = [];
+  vi.spyOn(console, "log").mockImplementation((text?: unknown) => {
+    printed.push(String(text));
+  });
+
+  for (const flag of ["--help", "-h"]) {
+    expect(await main(["delivery-pass", flag])).toBe(0);
+  }
+
+  expect(printed.join("\n")).toContain("  kore delivery-pass ");
+  expect(decideDeliveryPass).not.toHaveBeenCalled();
+});
 
 describe("kore help", () => {
   test.each(cases)(

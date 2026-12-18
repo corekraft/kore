@@ -71,10 +71,10 @@ describe("testFilesOf keeps only the test files a change touches", () => {
   it("keeps a Kotlin test file under a src/test directory", () => {
     expect(
       testFilesOf([
-        "apps/flag-service/src/test/kotlin/dev/kore/flags/AdvanceTest.kt",
+        "apps/flagger/src/test/kotlin/dev/kore/flagger/AdvanceTest.kt",
       ]),
     ).toEqual([
-      "apps/flag-service/src/test/kotlin/dev/kore/flags/AdvanceTest.kt",
+      "apps/flagger/src/test/kotlin/dev/kore/flagger/AdvanceTest.kt",
     ]);
   });
 
@@ -110,7 +110,7 @@ describe("testFilesOf keeps only the test files a change touches", () => {
   it("drops a Kotlin source file whose name does not end in Test, Tests or Spec", () => {
     expect(
       testFilesOf([
-        "apps/flag-service/src/main/kotlin/dev/kore/flags/FlagService.kt",
+        "apps/flagger/src/main/kotlin/dev/kore/flagger/FlagService.kt",
       ]),
     ).toEqual([]);
   });

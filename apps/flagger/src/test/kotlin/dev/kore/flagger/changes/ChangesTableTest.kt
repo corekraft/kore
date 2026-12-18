@@ -1,0 +1,111 @@
+package dev.kore.flagger.changes
+
+import dev.kore.flagger.api.ApiTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import java.util.concurrent.Callable
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
+
+class ChangesTableTest : ApiTest() {
+    @Autowired
+    private lateinit var log: ChangeLog
+
+    @Test
+    fun `an UPDATE, a DELETE and a TRUNCATE on changes fail`() {
+        declareFlag("screen")
+
+        listOf(
+            "UPDATE changes SET reason = 'edited' WHERE app = '$app'",
+            "DELETE FROM changes WHERE app = '$app'",
+            "TRUNCATE changes",
+        ).forEach { sql ->
+            val error = assertThrows(Exception::class.java) { jdbc.sql(sql).update() }
+            assertEquals(true, generateSequence<Throwable>(error) { it.cause }.any { it.message.orEmpty().contains("changes only accepts inserts") }, sql)
+        }
+        assertEquals(1, jdbc.sql("SELECT count(*) FROM changes WHERE app = :app").param("app", app).query(Int::class.java).single())
+    }
+
+    @Test
+    fun `the chain checks clean after writes, and a direct write breaks it and the check finds it`() {
+        declareFlag("screen")
+        nameUser("screen", "user-a", 1)
+        assertNull(log.firstBrokenRow())
+
+        val id = jdbc.sql("SELECT id FROM changes WHERE app = :app AND kind = 'audience'").param("app", app).query(Long::class.java).single()
+        val tamper = { reason: String ->
+            jdbc.sql("ALTER TABLE changes DISABLE TRIGGER USER").update()
+            jdbc.sql("UPDATE changes SET reason = :reason WHERE id = :id").param("reason", reason).param("id", id).update()
+            jdbc.sql("ALTER TABLE changes ENABLE TRIGGER USER").update()
+        }
+        val original = jdbc.sql("SELECT reason FROM changes WHERE id = :id").param("id", id).query(String::class.java).single()
+        tamper("rewritten later")
+        try {
+            assertEquals(id, log.firstBrokenRow())
+        } finally {
+            tamper(original)
+        }
+        assertNull(log.firstBrokenRow())
+    }
+
+    @Test
+    fun `the chain covers the stored response and its status`() {
+        declareFlag("screen")
+        val id = jdbc.sql("SELECT id FROM changes WHERE app = :app").param("app", app).query(Long::class.java).single()
+        val original = jdbc.sql("SELECT response, response_status FROM changes WHERE id = :id").param("id", id).query { rs, _ -> rs.getString(1) to rs.getInt(2) }.single()
+        fun tamper(response: String, status: Int) {
+            jdbc.sql("ALTER TABLE changes DISABLE TRIGGER USER").update()
+            jdbc.sql("UPDATE changes SET response = :r, response_status = :s WHERE id = :id").param("r", response).param("s", status).param("id", id).update()
+            jdbc.sql("ALTER TABLE changes ENABLE TRIGGER USER").update()
+        }
+        try {
+            tamper("{}", original.second)
+            assertEquals(id, log.firstBrokenRow())
+            tamper(original.first, 500)
+            assertEquals(id, log.firstBrokenRow())
+        } finally {
+            tamper(original.first, original.second)
+        }
+        assertNull(log.firstBrokenRow())
+    }
+
+    @Test
+    fun `two writers in parallel keep one chain`() {
+        val pool = Executors.newFixedThreadPool(8)
+        val barrier = CyclicBarrier(8)
+        val results =
+            (1..8).map { n ->
+                pool.submit(Callable { barrier.await(); declareFlag("flag-$n").status() })
+            }.map { it.get() }
+        pool.shutdown()
+
+        assertEquals(List(8) { 201 }, results)
+        assertNull(log.firstBrokenRow())
+        val heads = jdbc.sql("SELECT count(*) FROM changes WHERE prev_hash IS NULL").query(Int::class.java).single()
+        assertEquals(1, heads)
+        assertNotNull(jdbc.sql("SELECT row_hash FROM changes ORDER BY id DESC LIMIT 1").query { rs, _ -> rs.getBytes(1) }.single())
+    }
+
+    @Test
+    fun `no table other than audiences holds a subject`() {
+        declareFlag("screen")
+        passTheStageMinimum()
+        nameUser("screen", "user-needle-91", 1)
+        advance("screen", 2)
+        evaluate("screen", "user-needle-91", key = APP_KEY)
+
+        val columns =
+            jdbc.sql(
+                "SELECT table_name FROM information_schema.columns WHERE table_schema = current_schema() AND column_name LIKE '%subject%'",
+            ).query(String::class.java).list()
+        assertEquals(listOf("audiences"), columns)
+        listOf("flags", "changes").forEach { table ->
+            val text = jdbc.sql("SELECT coalesce(string_agg(row_to_json(t)::text, ''), '') FROM $table t").query(String::class.java).single()
+            assertEquals(false, text.contains("user-needle-91"), table)
+        }
+    }
+}
