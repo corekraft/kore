@@ -65,6 +65,21 @@ test("names the fix, and writes no status, when the fixed Job's body is not JSON
   expect(calls.some((call) => call.method === "PUT")).toBe(false);
 });
 
+test("names the call and the fix, and writes no status, when the list of requests is not JSON", async () => {
+  const calls: { method: string; path: string }[] = [];
+  const api: ApiRequest = async (method, path) => {
+    calls.push({ method, path });
+    return { status: 200, body: "<html>proxy error</html>" };
+  };
+
+  await expect(
+    serveBackupRequests({ request: api, start: vi.fn(async () => jobName) }),
+  ).rejects.toThrow(
+    "listing the backup requests did not return JSON, so the requests cannot be read: check that the API server answers this path with JSON, then the next pass retries",
+  );
+  expect(calls.some((call) => call.method === "PUT")).toBe(false);
+});
+
 describe("the message of a failed HTTP call names the fix", () => {
   test.each([
     [403, "ClusterRole"],
@@ -76,4 +91,20 @@ describe("the message of a failed HTTP call names the fix", () => {
       expectOk(json(status, { message: "x" }), "listing the backup jobs"),
     ).toThrow(fix);
   });
+});
+
+test("lets a failed listing of the Jobs propagate with no status written, so the next pass retries the request", async () => {
+  const calls: { method: string; path: string }[] = [];
+  const api: ApiRequest = async (method, path) => {
+    calls.push({ method, path });
+    if (path === requests) {
+      return json(200, { items: [request()] });
+    }
+    return json(503, { message: "unavailable" });
+  };
+
+  await expect(
+    serveBackupRequests({ request: api, start: vi.fn(async () => jobName) }),
+  ).rejects.toThrow("HTTP 503");
+  expect(calls.some((call) => call.method === "PUT")).toBe(false);
 });

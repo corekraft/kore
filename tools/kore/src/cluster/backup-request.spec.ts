@@ -93,18 +93,21 @@ test.each([
     request({ spec: { postgresDatabase: "billing" } }),
     [],
     "postgresDatabase",
+    "remove those fields, and the watcher backs up the database that its namespace claims",
   ],
   [
     "a request names a namespace",
     request({ spec: { namespace: "billing--nonprod" } }),
     [],
     "sets namespace",
+    "remove those fields, and the watcher backs up the database that its namespace claims",
   ],
   [
     "a dump is active",
     request(),
     [{ metadata: { name: "kore-backup-daily-1900" }, status: { active: 1 } }],
     "is active",
+    "wait for it to finish, then request again",
   ],
   [
     "another run for its namespace is active",
@@ -119,10 +122,11 @@ test.each([
       },
     ],
     "kore-backup-daily-request-auth--nonprod-6",
+    "request again once that run finishes",
   ],
 ])(
-  "refuses a request when %s, starts nothing, and records the refusal",
-  async (_case, item, active, expected) => {
+  "refuses a request when %s, starts nothing, and records the refusal with its fix",
+  async (_case, item, active, expected, fix) => {
     const { outcome, calls, start } = serve([item], active);
 
     await outcome;
@@ -132,6 +136,7 @@ test.each([
       phase: "Refused",
       message: expect.stringContaining(expected),
     });
+    expect(written(calls).message).toContain(fix);
   },
 );
 
@@ -152,7 +157,9 @@ test("refuses a second request of the same namespace while the first request's r
     [ownRun("auth-backup-first", "auth--nonprod", 1)],
   );
 
-  expect((await outcome).served[0]!.phase).toBe("Refused");
+  const served = (await outcome).served;
+  expect(served[0]!.phase).toBe("Refused");
+  expect(served[0]!.message).toContain("request again once that run finishes");
   expect(start).not.toHaveBeenCalled();
 });
 
@@ -167,6 +174,9 @@ test("names the request that started the run when a second request of the same n
   expect(written(calls).message).toContain(
     `started for the request auth-backup-first`,
   );
+  expect(written(calls).message).toContain(
+    "request again once that run finishes",
+  );
 });
 
 test("does not treat a run of another namespace that has the same request name as its own", async () => {
@@ -179,6 +189,9 @@ test("does not treat a run of another namespace that has the same request name a
 
   expect(start).not.toHaveBeenCalled();
   expect(written(calls).phase).toBe("Refused");
+  expect(written(calls).message).toContain(
+    "wait for it to finish, then request again",
+  );
 });
 
 test("records its own fixed Job as started when the Job already carries its request label", async () => {
@@ -201,7 +214,9 @@ test("refuses when the fixed Job is running for another request, without reading
     json(200, ownRun("auth-backup-first", "auth--nonprod", 1)),
   );
 
-  expect((await outcome).served[0]!.phase).toBe("Refused");
+  const served = (await outcome).served;
+  expect(served[0]!.phase).toBe("Refused");
+  expect(served[0]!.message).toContain("request again once it finishes");
   expect(start).not.toHaveBeenCalled();
 });
 
@@ -237,6 +252,9 @@ test("refuses to write the status of a request with no resourceVersion, and name
   expect(calls.some((call) => call.method === "PUT")).toBe(false);
   expect(served[0]!.phase).toBe("Unrecorded");
   expect(served[0]!.message).toContain("resourceVersion");
+  expect(served[0]!.message).toContain(
+    "read the request again, then the next pass serves it",
+  );
   expect(start).not.toHaveBeenCalled();
 });
 
@@ -266,22 +284,6 @@ test("reports a request whose result could not be recorded, so the operator sees
       message: expect.stringContaining("HTTP 409"),
     },
   ]);
-});
-
-test("lets a failed listing of the Jobs propagate with no status written, so the next pass retries the request", async () => {
-  const calls: Call[] = [];
-  const api: ApiRequest = async (method, path) => {
-    calls.push({ method, path });
-    if (path === requests) {
-      return json(200, { items: [request()] });
-    }
-    return json(503, { message: "unavailable" });
-  };
-
-  await expect(
-    serveBackupRequests({ request: api, start: vi.fn(async () => jobName) }),
-  ).rejects.toThrow("HTTP 503");
-  expect(calls.some((call) => call.method === "PUT")).toBe(false);
 });
 
 test("leaves a request that already has a status alone, so it is never served twice", async () => {
@@ -315,6 +317,9 @@ test.each([
       phase: "Refused",
       message: expect.stringContaining("is active"),
     });
+    expect(written(calls).message).toContain(
+      "wait for it to finish, then request again",
+    );
   },
 );
 

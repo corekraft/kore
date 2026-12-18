@@ -82,9 +82,15 @@ export function expectOk(response: ApiResponse, action: string): ApiResponse {
   return response;
 }
 
-export function listItems<T>(response: ApiResponse): T[] {
-  const body = JSON.parse(response.body || "{}") as { items?: T[] };
-  return body.items ?? [];
+export function listItems<T>(response: ApiResponse, action: string): T[] {
+  try {
+    const body = JSON.parse(response.body || "{}") as { items?: T[] };
+    return body.items ?? [];
+  } catch {
+    throw new Error(
+      `${action} did not return JSON, so the requests cannot be read: check that the API server answers this path with JSON, then the next pass retries`,
+    );
+  }
 }
 
 function errorText(error: unknown): string {
@@ -209,6 +215,7 @@ async function recordStatus(
 async function activeRuns(request: ApiRequest): Promise<JobSummary[]> {
   const jobs = listItems<JobSummary>(
     expectOk(await request("GET", jobsPath), "listing the backup jobs"),
+    "listing the backup jobs",
   );
   return jobs.filter(isActive);
 }
@@ -253,6 +260,7 @@ export async function serveBackupRequests(
       await options.request("GET", requestsPath),
       "listing the backup requests",
     ),
+    "listing the backup requests",
   );
   const served: ServedRequest[] = [];
   const pending = items
