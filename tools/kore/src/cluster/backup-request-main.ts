@@ -40,7 +40,7 @@ export function statusOf(
     return { phase: undefined, message: undefined };
   }
   const status = parsed.status;
-  if (typeof status !== "object" || status === null) {
+  if (typeof status !== "object" || status === null || Array.isArray(status)) {
     throw new Error(
       `the request ${name} has a status that is not an object: check the BackupRequest API, then run the release again`,
     );
@@ -75,6 +75,12 @@ function createFailed(options: ClientOptions, reason: string): string {
 function failureFix(status: number, isCreate: boolean): string {
   if (status === 401 || status === 403) {
     return "The release hook's service account was not accepted, or lacks this right: grant it create, get and delete on backuprequests in this namespace through the Role that the release hook uses, then run the release again.";
+  }
+  if (status === 404) {
+    return "The namespace does not exist: check the namespace the release passes, then run the release again.";
+  }
+  if (status === 429) {
+    return "The API server is limiting requests: wait, then run the hook again.";
   }
   if (isCreate && (status === 400 || status === 422)) {
     return "The create body is wrong: check the request name and the clusters the release passes, then run the release again.";
@@ -116,10 +122,8 @@ export async function deleteRequest(options: ClientOptions): Promise<void> {
       "DELETE",
       requestPathOf(options.namespace, options.name),
     );
-    if (
-      response.status !== 404 &&
-      (response.status < 200 || response.status >= 300)
-    ) {
+    const succeeded = response.status >= 200 && response.status < 300;
+    if (response.status !== 404 && !succeeded) {
       const reason = `the API answered ${response.status}: ${response.body.trim()}. ${failureFix(response.status, false)}`;
       options.print(notDeleted(options, reason));
     }
