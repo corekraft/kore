@@ -3,7 +3,9 @@ import { join } from "node:path";
 import {
   absolute,
   componentGatedOff,
+  featureEnabled,
   orderedComponents,
+  renderSkipsFlagOffFlag,
   type Component,
   type Repository,
 } from "../config/index.js";
@@ -115,6 +117,17 @@ async function validateRendered(
   );
 }
 
+function skippedByRender(
+  environment: Repository["environment"],
+  component: Component,
+): boolean {
+  return (
+    featureEnabled(environment, renderSkipsFlagOffFlag) &&
+    component.featureFlag !== undefined &&
+    !featureEnabled(environment, component.featureFlag)
+  );
+}
+
 const flagDarkComponents = new Set<string>(["kore-platform-canary"]);
 
 function omittedFromRender(
@@ -142,7 +155,10 @@ export async function platformRender(
   }
   const composed = await composeSuborgDelivery(repository, runner);
   for (const component of orderedComponents(composed.catalog)) {
-    if (omittedFromRender(composed, component)) {
+    if (
+      skippedByRender(composed.environment, component) ||
+      omittedFromRender(composed, component)
+    ) {
       continue;
     }
     if (component.kind === "manifest") {

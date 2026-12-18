@@ -81,12 +81,27 @@ abstract class ApiTest {
             "audience-$app-$flag-$revision-${user.hashCode()}",
         )
 
-    protected fun advance(flag: String, revision: Long, proof: String = LIVE_RUN, app: String = this.app, key: String = PLATFORM, extra: String = "") =
-        request(
+    protected fun postStageRecord(
+        flag: String,
+        revision: Long,
+        stage: Int = 0,
+        verdict: String = "confirmed",
+        source: String = "live-run",
+        app: String = this.app,
+    ) = request(
+        "POST", "/api/v1/apps/$app/flags/$flag/stage-records", PLATFORM,
+        """{"stage":$stage,"digest":"sha256:aaa","verdict":"$verdict","treated_users":40,"treated_bad_users":0,"control_users":38,"control_bad_users":1,"source":"$source","reference":"run-0001","reason":"stage $stage record for the advance"}""",
+        "stage-record-$app-$flag-$revision-$stage-$source-$verdict",
+    )
+
+    protected fun advance(flag: String, revision: Long, source: String = "live-run", record: Boolean = true, app: String = this.app, key: String = PLATFORM, extra: String = ""): MvcResult {
+        if (record) postStageRecord(flag, revision, source = source, app = app)
+        return request(
             "POST", "/api/v1/apps/$app/flags/$flag/advance", key,
-            """{"base_revision":$revision,"reason":"stage 1 proof is green"$extra${if (proof.isEmpty()) "" else ",\"proof\":$proof"}}""",
+            """{"base_revision":$revision,"reason":"stage 1 proof is green"$extra}""",
             "advance-$app-$flag-$revision-${key.take(4)}",
         )
+    }
 
     protected fun returnFlag(flag: String, revision: Long, toStage: Int, key: String = LANE, reason: String = "the signal went red", app: String = this.app) =
         request(
@@ -116,7 +131,6 @@ abstract class ApiTest {
         const val READER_KEY = "reader-key"
         const val HOLD_MIRROR = "hold-mirror-key"
         const val EVALUATED_APP = "evaluated-app"
-        const val LIVE_RUN = """{"source":"live-run","reference":"run-0001","digest":"sha256:aaa"}"""
         const val USER_KEY = "test-subject-key-0123456789abcdef0123456789abcdef"
 
         private fun sha(key: String) =

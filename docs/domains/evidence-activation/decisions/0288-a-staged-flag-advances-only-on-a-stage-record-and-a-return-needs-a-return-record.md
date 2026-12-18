@@ -2,7 +2,7 @@
 status: accepted
 summary: Each stage records counts from platform evidence in the flag service. The service refuses an advance without a confirmed record. An inconclusive comparison waits. A refuted verdict opens a return notice, and a return needs a return record. Production repeats the stages on its own records.
 date: 2026-12-16
-last-verified: 2026-12-16
+last-verified: 2026-12-18
 ---
 
 # ADR 0288: A staged flag advances only on a stage record and a return needs a return record
@@ -14,6 +14,8 @@ Refines:
 - [Feature flagging is a service with an API and database tables](../../app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md)
 - [The platform turns an app flag on from evidence it collected itself](0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md)
 - [The platform turns an app flag on under a controlled rollout](0173-the-platform-turns-an-app-flag-on-under-a-controlled-rollout.md)
+
+Refined 2026-12-18 ([Make advance read the confirmed stage record and remove the inline proof](https://github.com/corekraft/kore/issues/6134)): Version 1 finds the record by flag, stage before and digest. It takes the newest record of that key, stored after the flag's last change of stage, and it must have the verdict confirmed. A change of the stage is a row of the table changes whose to_stage differs from its from_stage, such as declare, advance or return. A return makes each earlier record useless, so the flag needs a new record to advance again. The service compares the order of the rows in changes, not the time. It checks no run, because no document defines a run and the stage record has no run field; a later ADR may define one.
 
 ## Context
 

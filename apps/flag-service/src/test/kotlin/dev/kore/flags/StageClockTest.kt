@@ -68,7 +68,7 @@ class StageClockTest : ApiTest() {
     fun `STAGE_TOO_SHORT comes after SOURCE_REFUSED and before AUDIENCE_INCOMPLETE`() {
         declareFlag("screen")
 
-        assertEquals("SOURCE_REFUSED", advance("screen", 1, proof = """{"source":"unit-test","reference":"r","digest":"sha256:aaa"}""").code())
+        assertEquals("SOURCE_REFUSED", advance("screen", 1, source = "platform-window").code())
         assertEquals("STAGE_TOO_SHORT", advance("screen", 1).code())
         passTheStageMinimum()
         assertEquals("AUDIENCE_INCOMPLETE", advance("screen", 1).code())

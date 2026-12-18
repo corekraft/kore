@@ -94,13 +94,11 @@ test("the service runs the whole drill step as the drill account from the agent'
 
   assert.match(unit, /^Type=oneshot$/m);
   assert.match(unit, /^User=\{\{ agents_drill_user \}\}$/m);
-  assert.match(
+  assert.match(unit, /^WorkingDirectory=\/usr\/local\/libexec\/kore-drill$/m);
+  assert.doesNotMatch(
     unit,
-    /^WorkingDirectory=\/home\/\{\{ agents_user \}\}\/development\/corekraft\/kore$/m,
-  );
-  assert.match(
-    unit,
-    /^ExecStartPre=\/usr\/bin\/env npm --prefix tools\/kore run build$/m,
+    /npm --prefix tools\/kore run build/,
+    "the unit builds nothing: the agent account builds in its own step",
   );
   assert.match(
     unit,
