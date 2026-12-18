@@ -1,4 +1,4 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { featureEnabled, type Repository } from "../config/index.js";
 import {
   composePlatformDelivery,
@@ -148,9 +148,12 @@ function scriptedRunner(cluster: Cluster) {
   return { runner: { run } as unknown as Runner, run };
 }
 
-function fenceOn(on: boolean): void {
+function fenceOn(on: boolean, repository: Repository): void {
   vi.mocked(featureEnabled).mockImplementation(
-    (_environment, flag) => on && flag === "platform-up-version-fence",
+    (environment, flag) =>
+      on &&
+      environment === repository.environment &&
+      flag === "platform-up-version-fence",
   );
 }
 
@@ -163,6 +166,10 @@ async function refusalOf(promise: Promise<void>): Promise<string> {
   return (error as Error).message;
 }
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(composePlatformDelivery).mockImplementation(
@@ -174,7 +181,8 @@ beforeEach(() => {
 });
 
 test("refuses platform up from a checkout without the recorded commit, and names both commits and the fetch fix", async () => {
-  fenceOn(true);
+  const repository = nonprodRepository();
+  fenceOn(true, repository);
   const { runner } = scriptedRunner({
     record: RECORDED,
     checkoutHasRecord: false,
@@ -184,7 +192,7 @@ test("refuses platform up from a checkout without the recorded commit, and names
       fakeContext({
         command: "platform",
         action: "up",
-        repository: nonprodRepository(),
+        repository,
         parsed: parsedArgs({}),
       }),
       runner,
@@ -198,7 +206,8 @@ test("refuses platform up from a checkout without the recorded commit, and names
 });
 
 test("refuses a missing record on a cluster with kore-owned releases, and names the record-reset fix", async () => {
-  fenceOn(true);
+  const repository = nonprodRepository();
+  fenceOn(true, repository);
   const { runner } = scriptedRunner({
     recordState: "missing",
     releases: JSON.stringify([{ name: "gateway", namespace: "kore-system" }]),
@@ -208,7 +217,7 @@ test("refuses a missing record on a cluster with kore-owned releases, and names 
       fakeContext({
         command: "platform",
         action: "up",
-        repository: nonprodRepository(),
+        repository,
         parsed: parsedArgs({}),
       }),
       runner,
@@ -221,14 +230,15 @@ test("refuses a missing record on a cluster with kore-owned releases, and names 
 });
 
 test("refuses platform up when kubectl cannot reach the cluster, and names the kubeconfig fix", async () => {
-  fenceOn(true);
+  const repository = nonprodRepository();
+  fenceOn(true, repository);
   const { runner } = scriptedRunner({ recordState: "unreachable" });
   const message = await refusalOf(
     platformUpAction(
       fakeContext({
         command: "platform",
         action: "up",
-        repository: nonprodRepository(),
+        repository,
         parsed: parsedArgs({}),
       }),
       runner,
@@ -241,7 +251,8 @@ test("refuses platform up when kubectl cannot reach the cluster, and names the k
 });
 
 test("refuses platform up when the record is missing and helm list fails, and names the kubeconfig fix", async () => {
-  fenceOn(true);
+  const repository = nonprodRepository();
+  fenceOn(true, repository);
   const { runner } = scriptedRunner({
     recordState: "missing",
     helmState: "unreachable",
@@ -251,7 +262,7 @@ test("refuses platform up when the record is missing and helm list fails, and na
       fakeContext({
         command: "platform",
         action: "up",
-        repository: nonprodRepository(),
+        repository,
         parsed: parsedArgs({}),
       }),
       runner,
@@ -264,7 +275,8 @@ test("refuses platform up when the record is missing and helm list fails, and na
 });
 
 test("runs platform up with no git, kubectl or helm call while the version fence flag is off", async () => {
-  fenceOn(false);
+  const repository = nonprodRepository();
+  fenceOn(false, repository);
   const { runner, run } = scriptedRunner({
     record: RECORDED,
     checkoutHasRecord: false,
@@ -273,11 +285,54 @@ test("runs platform up with no git, kubectl or helm call while the version fence
     fakeContext({
       command: "platform",
       action: "up",
-      repository: nonprodRepository(),
+      repository,
       parsed: parsedArgs({}),
     }),
     runner,
   );
   expect(run).not.toHaveBeenCalled();
+  expect(platformUpGated).toHaveBeenCalledTimes(1);
+});
+
+test("prints that the version fence check did not run on local, and still runs platform up", async () => {
+  const repository = fakeRepository({ name: "local" });
+  fenceOn(true, repository);
+  const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+  const { runner, run } = scriptedRunner({});
+  await platformUpAction(
+    fakeContext({
+      command: "platform",
+      action: "up",
+      repository,
+      parsed: parsedArgs({}),
+    }),
+    runner,
+  );
+  expect(log).toHaveBeenCalledTimes(1);
+  expect(log).toHaveBeenCalledWith(
+    "version fence check did not run on local: it checks only nonprod and prod. platform up goes on without it.",
+  );
+  expect(run).not.toHaveBeenCalled();
+  expect(platformUpGated).toHaveBeenCalledTimes(1);
+});
+
+test("prints the no-record note on a nonprod cluster with no record and no kore-owned release, and still runs platform up", async () => {
+  const repository = nonprodRepository();
+  fenceOn(true, repository);
+  const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+  const { runner } = scriptedRunner({ recordState: "missing", releases: "[]" });
+  await platformUpAction(
+    fakeContext({
+      command: "platform",
+      action: "up",
+      repository,
+      parsed: parsedArgs({}),
+    }),
+    runner,
+  );
+  expect(log).toHaveBeenCalledTimes(1);
+  expect(log).toHaveBeenCalledWith(
+    "no record kore-platform-version in kore-system on nonprod: the first record comes with the write of the next stage, and platform up goes on.",
+  );
   expect(platformUpGated).toHaveBeenCalledTimes(1);
 });

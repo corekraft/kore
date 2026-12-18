@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { featureEnabled } from "../config/index.js";
+import { featureEnabled, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { requireRecordedAncestor } from "./version-fence-compare.js";
 import { fakeRepository } from "./platform-support.js";
@@ -26,26 +26,37 @@ const nonprod = fakeRepository({
 });
 const local = fakeRepository({ name: "local", kubeContext: "k3d-kore-local" });
 
+const FLAG = "platform-up-version-fence";
+
+function fenceFlag(repository: Repository, on: boolean): void {
+  vi.mocked(featureEnabled).mockImplementation(
+    (environment, flag) =>
+      on && environment === repository.environment && flag === FLAG,
+  );
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(featureEnabled).mockReturnValue(true);
 });
 
-test("returns no note and reads nothing while the version fence flag is off", async () => {
-  vi.mocked(featureEnabled).mockReturnValue(false);
+test("returns no note and reads nothing while the version fence flag is off for the overlay", async () => {
+  fenceFlag(nonprod, false);
   await expect(checkVersionFence(nonprod, runner)).resolves.toBeUndefined();
+  expect(featureEnabled).toHaveBeenCalledWith(nonprod.environment, FLAG);
   expect(readRecordedCommit).not.toHaveBeenCalled();
   expect(noRecordNote).not.toHaveBeenCalled();
   expect(requireRecordedAncestor).not.toHaveBeenCalled();
 });
 
-test("returns no note on an overlay other than nonprod and prod while the flag is off", async () => {
-  vi.mocked(featureEnabled).mockReturnValue(false);
+test("returns no note and reads nothing on local while the version fence flag is off for local", async () => {
+  fenceFlag(local, false);
   await expect(checkVersionFence(local, runner)).resolves.toBeUndefined();
+  expect(featureEnabled).toHaveBeenCalledWith(local.environment, FLAG);
   expect(readRecordedCommit).not.toHaveBeenCalled();
 });
 
-test("returns a note that the check did not run on an overlay other than nonprod and prod, and reads nothing", async () => {
+test("returns a note that the check did not run on local, and reads nothing, while the flag is on for local", async () => {
+  fenceFlag(local, true);
   await expect(checkVersionFence(local, runner)).resolves.toBe(
     "version fence check did not run on local: it checks only nonprod and prod. platform up goes on without it.",
   );
@@ -54,21 +65,33 @@ test("returns a note that the check did not run on an overlay other than nonprod
   expect(requireRecordedAncestor).not.toHaveBeenCalled();
 });
 
-test("compares the checkout with the recorded commit and returns no note on nonprod", async () => {
-  vi.mocked(readRecordedCommit).mockResolvedValue(RECORDED);
+test("compares the checkout with the commit read from nonprod and returns no note", async () => {
+  fenceFlag(nonprod, true);
+  vi.mocked(readRecordedCommit).mockImplementation(async (repository, given) =>
+    repository === nonprod && given === runner ? RECORDED : undefined,
+  );
   await expect(checkVersionFence(nonprod, runner)).resolves.toBeUndefined();
+  expect(readRecordedCommit).toHaveBeenCalledWith(nonprod, runner);
   expect(requireRecordedAncestor).toHaveBeenCalledWith(
     nonprod,
     runner,
     RECORDED,
   );
+  expect(noRecordNote).not.toHaveBeenCalled();
 });
 
-test("returns the note from noRecordNote and compares nothing when the record is missing", async () => {
+test("returns the note that noRecordNote gives for nonprod and compares nothing when the record is missing", async () => {
+  fenceFlag(nonprod, true);
   vi.mocked(readRecordedCommit).mockResolvedValue(undefined);
-  vi.mocked(noRecordNote).mockResolvedValue("no record on nonprod");
+  vi.mocked(noRecordNote).mockImplementation(async (repository, given) =>
+    repository === nonprod && given === runner
+      ? "no record on nonprod"
+      : "wrong input",
+  );
   await expect(checkVersionFence(nonprod, runner)).resolves.toBe(
     "no record on nonprod",
   );
+  expect(readRecordedCommit).toHaveBeenCalledWith(nonprod, runner);
+  expect(noRecordNote).toHaveBeenCalledWith(nonprod, runner);
   expect(requireRecordedAncestor).not.toHaveBeenCalled();
 });
