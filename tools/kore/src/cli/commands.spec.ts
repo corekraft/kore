@@ -69,7 +69,7 @@ test("each command's mutating actions are exactly the actions that change its en
     local: ["up", "down"],
     signer: ["swap-key"],
     registry: ["rotate-credentials"],
-    secrets: ["sync", "smtp", "tokens", "backup"],
+    secrets: ["sync", "smtp", "tokens", "backup", "certificate"],
     trust: ["install"],
     dns: ["install", "uninstall"],
     eval: [],
