@@ -34,9 +34,17 @@ export function reportOf(
   return JSON.stringify(report);
 }
 
+export interface RerunAnswer {
+  code: number;
+  json?: string;
+}
+
 export interface World {
   files: Record<string, string>;
+  rerun?: (args: readonly string[]) => RerunAnswer;
 }
+
+const OUTPUT_FLAG = "--outputFile=";
 
 const notUsed = (): never => {
   throw new Error("not used by the test-budget hook");
@@ -56,14 +64,22 @@ export function gitAnswer(args: readonly string[]) {
   return { code: 0, stderr: "", stdout: "" };
 }
 
-export function depsOf({ files }: World) {
+export function depsOf({ files, rerun }: World) {
   const out: string[] = [];
   const err: string[] = [];
   const deps: CliDeps = {
     runner: {
-      run: vi.fn(async (_command: string, args: readonly string[]) =>
-        gitAnswer(args),
-      ),
+      run: vi.fn(async (command: string, args: readonly string[]) => {
+        const output = args.find((arg) => arg.startsWith(OUTPUT_FLAG));
+        if (command !== "npx" || output === undefined || rerun === undefined) {
+          return gitAnswer(args);
+        }
+        const answer = rerun(args);
+        if (answer.json !== undefined) {
+          files[output.slice(OUTPUT_FLAG.length)] = answer.json;
+        }
+        return { code: answer.code, stderr: "", stdout: "" };
+      }),
     },
     clock: { now: vi.fn(notUsed), sleep: vi.fn(notUsed) },
     ids: { next: vi.fn(notUsed) },
@@ -128,6 +144,7 @@ export async function runHook(
       ...world.files,
       [`${ROOT}/report.json`]: reportOf(specs, timing.runMs, timing.workers),
     },
+    ...(world.rerun === undefined ? {} : { rerun: world.rerun }),
   });
   const result = await callHandler(handler, deps, {
     package: "tools/kore",
@@ -138,6 +155,7 @@ export async function runHook(
     code: result.code ?? 0,
     out: result.stdout ?? "",
     err: result.stderr ?? "",
+    calls: vi.mocked(deps.runner.run).mock.calls,
   };
 }
 

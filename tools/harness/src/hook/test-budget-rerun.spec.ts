@@ -1,0 +1,119 @@
+import { describe, expect, it, vi } from "vitest";
+import { hookCommand } from "./io.js";
+import "./test-budget.js";
+import {
+  REPO,
+  ROOT,
+  one,
+  runHook,
+  withList,
+  type RerunAnswer,
+  type World,
+} from "./test-budget-support.js";
+
+vi.mock("./io.js");
+
+const [, , handler] = vi.mocked(hookCommand).mock.calls[0] as Parameters<
+  typeof hookCommand
+>;
+
+const SPEC = "tools/kore/src/security/scan.spec.ts";
+const OUTPUT = `--outputFile=${ROOT}/tools/kore/test-results/budget-rerun.json`;
+const RERUN = [
+  "npx",
+  [
+    "vitest",
+    "run",
+    "src/security/scan.spec.ts",
+    "-t",
+    "scans",
+    "--reporter=json",
+    OUTPUT,
+  ],
+  { cwd: `${ROOT}/tools/kore` },
+];
+const slow104 = () => [one("security/scan.spec.ts", "scans", 104)];
+
+const rerunWith = (answer: RerunAnswer): World => ({
+  ...REPO,
+  rerun: () => answer,
+});
+
+const vitestReport = (fullName: string, duration: number, status = "passed") =>
+  JSON.stringify({
+    testResults: [{ assertionResults: [{ fullName, status, duration }] }],
+  });
+
+describe("harness hook test-budget: rerun", () => {
+  it("passes a test at 104 ms against 100 ms when its rerun is inside the budget, and warns on stdout", async () => {
+    const { code, out, err, calls } = await runHook(
+      handler,
+      rerunWith({ code: 0, json: vitestReport("scans", 60) }),
+      slow104(),
+    );
+    expect(code).toBe(0);
+    expect(err).toBe("");
+    expect(out).toContain(
+      `${SPEC} > scans took 104 ms, 4 ms over the 100 ms test budget, but its rerun took 60 ms, so it passes on rerun`,
+    );
+    expect(calls).toContainEqual(RERUN);
+  });
+
+  it("fails a test at 104 ms when its rerun is also over the budget, naming the rerun time", async () => {
+    const { code, err } = await runHook(
+      handler,
+      rerunWith({ code: 1, json: vitestReport("scans", 110) }),
+      slow104(),
+    );
+    expect(code).toBe(1);
+    expect(err).toBe(
+      `test-budget: ${SPEC} > scans took 104 ms, 4 ms over the 100 ms test budget, and its rerun took 110 ms; mock what it imports and drop real timers and processes, so it tests one unit alone\n`,
+    );
+  });
+
+  it("fails a slow test when the rerun cannot run or its output cannot be read", async () => {
+    const garbage = await runHook(
+      handler,
+      rerunWith({ code: 1, json: "{not json" }),
+      slow104(),
+    );
+    const missing = await runHook(handler, rerunWith({ code: 1 }), slow104());
+    for (const result of [garbage, missing]) {
+      expect(result.code).toBe(1);
+      expect(result.err).toContain(
+        `${SPEC} > scans took 104 ms, 4 ms over the 100 ms test budget;`,
+      );
+    }
+  });
+
+  it("still fails a real failing test: a test that fails on rerun is slow twice", async () => {
+    const { code, err } = await runHook(
+      handler,
+      rerunWith({ code: 1, json: vitestReport("scans", 110, "failed") }),
+      slow104(),
+    );
+    expect(code).toBe(1);
+    expect(err).toContain(`${SPEC} > scans took 104 ms`);
+    expect(err).toContain("its rerun took 110 ms");
+  });
+
+  it("does not write the unit report or rerun a listed spec", async () => {
+    const listed = await runHook(
+      handler,
+      {
+        ...withList("old.ts\n"),
+        rerun: () => ({ code: 0, json: vitestReport("walks", 60) }),
+      },
+      [one("security/old.spec.ts", "walks", 900)],
+    );
+    expect(listed.calls.filter(([command]) => command === "npx")).toEqual([]);
+
+    const converted = await runHook(
+      handler,
+      rerunWith({ code: 0, json: vitestReport("scans", 60) }),
+      slow104(),
+    );
+    expect(converted.code).toBe(0);
+    expect(converted.calls).toContainEqual(RERUN);
+  });
+});
