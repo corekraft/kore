@@ -1063,13 +1063,14 @@
     daemon_reload: true
   when: not agents_weekly_drill_enabled and agents_weekly_drill_timer.stat.exists
 
-- name: Remove the weekly drill timer and service once their flag is off
+- name: Remove the weekly drill timer, service and wrapper once their flag is off
   ansible.builtin.file:
     path: "{{ item }}"
     state: absent
   loop:
     - /etc/systemd/system/kore-weekly-drill.timer
     - /etc/systemd/system/kore-weekly-drill.service
+    - /usr/local/libexec/kore-weekly-drill
   when: not agents_weekly_drill_enabled
 
 - name: Refuse to install the weekly drill without the S3 read file path

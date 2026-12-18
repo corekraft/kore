@@ -83,12 +83,14 @@ test("with the flag off, the role stops, disables and removes the weekly drill u
   );
 });
 
-test("the off-state cleanup removes the timer and the service only, never the drill account, its identity or its tools", async () => {
+test("the off-state cleanup removes the timer, the service and the wrapper, never the drill account, its identity or its tools", async () => {
   const tasks = await readRoot(`${role}/tasks/main.yaml`);
   const cleanup = tasks
     .split(/^- name: /m)
     .find((block) =>
-      block.startsWith("Remove the weekly drill timer and service"),
+      block.startsWith(
+        "Remove the weekly drill timer, service and wrapper once their flag is off",
+      ),
     );
 
   assert.ok(cleanup, "the role has the off-state cleanup");
@@ -97,6 +99,7 @@ test("the off-state cleanup removes the timer and the service only, never the dr
     [
       "/etc/systemd/system/kore-weekly-drill.timer",
       "/etc/systemd/system/kore-weekly-drill.service",
+      "/usr/local/libexec/kore-weekly-drill",
     ],
   );
   assert.doesNotMatch(
@@ -132,6 +135,20 @@ test("the timer, the service and the wrapper stay behind the weekly flag, and th
       .find((candidate) => candidate.startsWith(name));
     assert.ok(block, `the role has the task "${name}"`);
     assert.match(block, /^ {2}when: agents_weekly_drill_enabled\b/m);
+  }
+});
+
+test("no run part reads the setup gate, so the setup stays on while the timer, the service and the wrapper stay off", async () => {
+  const tasks = await readRoot(`${role}/tasks/main.yaml`);
+  const runParts = weeklyDrillBlocks(tasks);
+
+  assert.ok(runParts.length >= 6, "the role has the weekly drill run parts");
+  for (const block of runParts) {
+    assert.doesNotMatch(
+      block,
+      /agents_drill_setup_enabled/,
+      `the run part "${block.split("\n")[0]}" waits on the weekly flag alone`,
+    );
   }
 });
 
