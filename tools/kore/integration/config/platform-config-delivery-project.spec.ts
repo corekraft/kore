@@ -77,6 +77,23 @@ test("the AppProject admits the CustomResourceDefinition kind only while databas
   assert.ok(!admitted(appProject(unflagged)).clusterKinds.includes(kind));
 }, 120_000);
 
+test("the AppProject admits the ClusterRole and ClusterRoleBinding kinds only while backupRequests is true", async () => {
+  const kinds = [
+    "rbac.authorization.k8s.io/ClusterRole",
+    "rbac.authorization.k8s.io/ClusterRoleBinding",
+  ];
+  const flagged = await withFlags(false);
+  const { docs: unset } = await renderDelivery(flagged);
+  const { docs: set } = await renderDelivery(flagged, [
+    "--set",
+    "backupRequests=true",
+  ]);
+  for (const kind of kinds) {
+    assert.ok(!admitted(appProject(unset)).clusterKinds.includes(kind), kind);
+    assert.ok(admitted(appProject(set)).clusterKinds.includes(kind), kind);
+  }
+}, 120_000);
+
 test("with every flag on, the hostname-ownership constraint kind is an argocd-owned render the AppProject admits", async () => {
   const repository = await composed(await withFlags(true));
   const resources = await renderedResources(
