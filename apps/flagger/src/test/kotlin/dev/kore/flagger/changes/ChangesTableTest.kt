@@ -1,6 +1,8 @@
 package dev.kore.flagger.changes
 
 import dev.kore.flagger.api.ApiTest
+import dev.kore.flagger.api.Caller
+import dev.kore.flagger.api.Role
 import dev.kore.flagger.support.TestDatabase
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -10,6 +12,8 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import java.sql.Connection
 import java.sql.SQLException
+import java.time.OffsetDateTime
+import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
@@ -133,6 +137,31 @@ class ChangesTableTest : ApiTest() {
             val text = jdbc.sql("SELECT coalesce(string_agg(row_to_json(t)::text, ''), '') FROM $table t").query(String::class.java).single()
             assertEquals(false, text.contains("user-needle-91"), table)
         }
+    }
+
+    @Test
+    fun `a row whose time has sub-millisecond digits keeps the chain clean`() {
+        log.append(
+            ChangeRow(
+                app = app,
+                flag = "screen",
+                kind = "declare",
+                at = OffsetDateTime.parse("2027-01-31T10:00:00.123999600Z"),
+                caller = Caller("chain-test-agent", Role.PLATFORM_AGENT, null),
+                reason = "record a time that rounds across a millisecond",
+                proofJson = null,
+                audienceCount = null,
+                fromStage = null,
+                toStage = null,
+                revisionAfter = 1,
+                idempotencyKey = "sub-millisecond-${UUID.randomUUID()}",
+                requestHash = "sub-millisecond",
+                responseStatus = 201,
+                responseJson = "{}",
+            ),
+        )
+
+        assertNull(log.firstBrokenRow())
     }
 
     private val appendOnlyRole = "append_only_probe"
