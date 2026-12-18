@@ -138,11 +138,12 @@ async function refuseWhileResultPending(
     `reading the request ${holder}`,
     "so this pass cannot tell whether the run has a result: check that the API server answers the request path with JSON, then the next pass retries the request",
   ) as BackupRequestObject;
-  if (held.status?.phase === "Started") {
-    throw new Refusal(
-      `the request ${holder} has no result yet, so this request waits: request again once it has a result`,
-    );
+  if (held.status?.phase === "Succeeded" || held.status?.phase === "Failed") {
+    return;
   }
+  throw new Refusal(
+    `the request ${holder} has no result yet, so this request waits: request again once it has a result`,
+  );
 }
 
 async function clearFinishedJob(
