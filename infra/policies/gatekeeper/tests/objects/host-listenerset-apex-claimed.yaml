@@ -1,0 +1,10 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: ListenerSet
+metadata: {name: root, namespace: suborg-app}
+spec:
+  parentRef: {name: kore-gateway, namespace: kore-system}
+  listeners:
+    - name: root
+      hostname: "suborg-y.apps.example.com"
+      port: 443
+      protocol: HTTPS

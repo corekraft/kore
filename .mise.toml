@@ -129,6 +129,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/golden
 description = "Run the integration spec of the sealed-secrets component alone: its flag, its chart and image pins, and its readiness. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/sealed-secrets-flag.spec.ts"
 
+[tasks.test-integration-reserved-hostnames-chart]
+description = "Run the contract spec of the reserved-name copy: the templates chart's copy is byte-identical to infra/catalog/reserved-hostnames.json, and its ConfigMap renders kore-reserved-hostnames in kore-system. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/contracts/name-serving/reserved-hostnames-chart.spec.ts"
+
+[tasks.test-integration-hostname-service-sync]
+description = "Run the contract spec of the Service sync behind the hostname constraint. It is skipped until the policy sync replicates the Service, and the skip names that request. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/contracts/name-serving/hostname-service-sync.spec.ts"
+
 [tasks.test-integration-openbao-memory-seal]
 description = "Run the integration spec of the OpenBao component on kore-nonprod and kore-prod alone: the openbao flag is off in every overlay, with the flag off the OpenBao render has no memory-only seal path, the memory-only seal file names its path and no key file under /etc, and the readiness is its StatefulSet. The overlay wiring and the flag-on render tests come in a later pull request. Renders the OpenBao chart with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/openbao-memory-seal.spec.ts"
