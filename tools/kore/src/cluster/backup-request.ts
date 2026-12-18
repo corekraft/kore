@@ -103,7 +103,10 @@ function versionText(item: BackupRequestObject): string {
   return `the request ${namespace}/${name} has no resourceVersion, so its status write cannot be checked against the object it read: read the request again, then the next pass serves it`;
 }
 
-export function oldestFirst(a: BackupRequestObject, b: BackupRequestObject): number {
+export function oldestFirst(
+  a: BackupRequestObject,
+  b: BackupRequestObject,
+): number {
   const byTime = (a.metadata.creationTimestamp ?? "").localeCompare(
     b.metadata.creationTimestamp ?? "",
   );
