@@ -13,6 +13,7 @@ import dev.kore.flagger.evaluation.Subjects
 import dev.kore.flagger.evaluation.percentageOf
 import dev.kore.flagger.holds.APP_HOLD_FLAG
 import dev.kore.flagger.holds.HoldGate
+import dev.kore.flagger.holds.HoldCeiling
 import dev.kore.flagger.holds.HoldRule
 import dev.kore.flagger.holds.judgeCeiling
 import dev.kore.flagger.holds.judgeRestoreHold
@@ -494,6 +495,13 @@ class FlagService(
             val hold = judgeRestoreHold(holds.holdAllForRestore(), now)
             requireNoStandingFlagOrAppHold(app, flag)
             val ceiling = judgeCeiling(holds.ceilingOf(hold.since, app, flag), hold.since)
+            if (state.digest != ceiling.digest) {
+                throw ApiException(
+                    HttpStatus.CONFLICT, "HOLD_ALL_DIGEST",
+                    "The flag $app/$flag has the digest ${state.digest}, but its stage ceiling from hold all that began at ${hold.since} has the digest ${ceiling.digest}. Restore refuses the call, because the flag changed under hold all. Tell the platform owner that the flag changed under hold all.",
+                    detail = mapOf("since" to "${hold.since}", "digest" to state.digest, "ceiling_digest" to ceiling.digest),
+                )
+            }
             if (toStage <= state.stage) {
                 throw ApiException(
                     HttpStatus.BAD_REQUEST, "FIELD_INVALID",
@@ -511,6 +519,7 @@ class FlagService(
                     ),
                 )
             }
+            requirePercentageWithinCeiling(app, flag, state, toStage, ceiling, hold.since)
             if (stageRecords.hasRecord(app, flag, toStage, state.digest, "refuted")) {
                 refuseRestoreRefuted(app, flag, state, toStage)
             }
@@ -528,6 +537,21 @@ class FlagService(
                 ),
             )
         }
+    }
+
+    private fun requirePercentageWithinCeiling(app: String, flag: String, state: FlagState, toStage: Int, ceiling: HoldCeiling, since: OffsetDateTime) {
+        val percentage = state.percentage
+        if (toStage < Evaluator.PERCENTAGE_STAGE || percentage == null) return
+        if (ceiling.percentage != null && percentage <= ceiling.percentage) return
+        val ceilingText = ceiling.percentage?.let { "the percentage $it" } ?: "no percentage"
+        throw ApiException(
+            HttpStatus.UNPROCESSABLE_ENTITY, "HOLD_ALL_ABOVE_CEILING",
+            "The flag $app/$flag has the percentage $percentage. Its stage ceiling from hold all that began at $since holds $ceilingText. Restore does not raise the share of users above that ceiling, so a restore to stage $toStage is refused. Tell the platform owner that the percentage of the flag is above its ceiling under hold all.",
+            detail = mapOf(
+                "since" to "$since", "stage" to state.stage, "to_stage" to toStage, "ceiling" to ceiling.stage,
+                "problem" to "percentage", "percentage" to percentage, "ceiling_percentage" to ceiling.percentage,
+            ),
+        )
     }
 
     private fun refuseRestoreRefuted(app: String, flag: String, state: FlagState, toStage: Int): Nothing =
