@@ -10,7 +10,7 @@ owns:
     "tools/kore/src/delivery/flag-state*",
     "tools/*/integration/contracts/app-flags/**",
     "infra/environments/*/flags/**",
-    "apps/flag-service/**",
+    "apps/flagger/**",
   ]
 ---
 
@@ -29,7 +29,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 
 ## What it offers
 
-- **The flagger** (capability `app-flag-state`). One service runs in each environment. It is its own app at `apps/flag-service`. It ships through the golden path as a BFF with no frontend and has its own PostgreSQL claim. It opens no account and costs no money. Decided by [Feature flagging is a service with an API and database tables](decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md).
+- **The flagger** (capability `app-flag-state`). One service runs in each environment. It is its own app at `apps/flagger`. It ships through the golden path as a BFF with no frontend and has its own PostgreSQL claim. It opens no account and costs no money. Decided by [Feature flagging is a service with an API and database tables](decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md).
 - **The API.** Agents and people use the same calls to declare, read, stage, return, hold and undo a flag. Each write takes an idempotency key and each refusal has a code. The roles are `app`, `platform-agent`, `lane-agent`, `hold-mirror` and `operator`.
 - **Per-app flag state in tables.** Six tables hold the flags, the audiences, the stage records, the holds, the hold ceilings and the changes. The service writes a row for each change with who, when, why and the proof. The history only grows.
 - **Evaluation through OFREP** (capability `app-flag-evaluation`). An app asks the service for one flag and one user. The golden-path BFF wrapper keeps the last good answer in memory for 15 minutes. After that, and before the first answer, the flag reads off. [An app keeps the last good flag answer for 15 minutes and reads off before its first answer](decisions/0285-an-app-keeps-the-last-good-flag-answer-for-15-minutes-and-reads-off-before-its-first-answer.md) holds the rule.
@@ -88,14 +88,14 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 ## Public contracts
 
 The flagger has three read calls that other lanes may use. The OpenAPI file
-`apps/flag-service/openapi/read-api.openapi.json` lists them:
+`apps/flagger/openapi/read-api.openapi.json` lists them:
 
 - `GET /api/v1/apps/{app}/flags/{flag}` (read),
 - `GET /api/v1/apps/{app}/flags` (list),
 - `GET /api/v1/apps/{app}/flags/{flag}/history` (history).
 
 An app may use only these three calls and OFREP evaluate. The three contract files in
-`apps/flag-service/src/test/resources/contract` hold one recorded answer of each call.
+`apps/flagger/src/test/resources/contract` hold one recorded answer of each call.
 `ReadApiOpenApiTest.kt` checks that each file fits its response schema and that each path
 of the OpenAPI file is a route of `FlagsController.kt`.
 
@@ -114,7 +114,7 @@ The `owns:` globs above are the claim; the ownership check reads them.
 - `tools/*/integration/contracts/app-flags/**`: the contract tests this domain
   writes as a requester
   ([Work is shaped as decision, contract, flagged implementation, live proof and activation](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
-- `apps/flag-service/**`: the service. Its record `infra/services/flag-service.yaml` belongs to the suborgs charter, which owns `infra/services/**`.
+- `apps/flagger/**`: the service. Its record `infra/services/flag-service.yaml` belongs to the suborgs charter, which owns `infra/services/**`.
 - Not claimed: the app eval fixture `tools/kore/integration/delivery/fixtures/`,
   which App release pipeline's eval tests read; the workload and delivery
   charts, owned by the domains next door.
