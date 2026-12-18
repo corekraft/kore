@@ -102,7 +102,7 @@ describe("createRequest", () => {
       const message = await createRequest(optionsWith(request)).catch(
         (error: Error) => error.message,
       );
-
+      expect(message).toContain(`HTTP ${status}`);
       expect(message).toContain("bad spec");
       expect(message).toContain(fix);
       expect(message).not.toContain("may exist");
@@ -119,6 +119,7 @@ describe("deleteRequest", () => {
     async (status) => {
       const printed: string[] = [];
       await deleteRequest(optionsWith(answering(json(status, {})), printed));
+      expect(printed).toEqual([]);
     },
   );
 
@@ -190,7 +191,7 @@ describe("readRequest", () => {
       const result = await readRequest(
         optionsWith(answering(json(status, { message: "no" }))),
       ).catch((error: unknown) => error);
-
+      expect(result).toBeInstanceOf(Error);
       expect(String(result)).toContain(`HTTP ${status}`);
       expect(result).not.toHaveProperty("failure");
     },
