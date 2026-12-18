@@ -2,6 +2,7 @@ package dev.kore.flagger.flags
 
 import dev.kore.flagger.api.ApiTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.test.web.servlet.MvcResult
@@ -159,6 +160,9 @@ class UndoReturnRaisesExposureTest : ApiTest() {
         val result = undo(revisionOf(), changeIdOf("return"))
         assertEquals(422, result.status(), result.text())
         assertEquals("HOLD_ALL_ABOVE_CEILING", result.code())
+        val message = result.json().path("message").stringValue()
+        assertTrue(message.startsWith("Hold all allows an undo of a return"), message)
+        assertFalse(message.contains("to_stage"), message)
         assertEquals("stage", result.json().path("detail").path("problem").stringValue())
         assertEquals(0, result.json().path("detail").path("ceiling").asInt())
         assertEquals(0, stageOf())
