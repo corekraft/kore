@@ -38,6 +38,18 @@ describe("requestBackupAndWait keeps reading after a failed read", () => {
       expect(deletesAfterLastGet(calls)).toBe(true);
     },
   );
+
+  test("fails after the wait limit when every read answers 500, and names the last failure", async () => {
+    const time = fakeClock();
+    const { request, calls } = scripted([json(500, { message: "internal" })]);
+
+    expect(await requestBackupAndWait(optionsWith(request, time))).toBe(1);
+    const waited = time.pause.mock.calls.length * pauseMilliseconds;
+    expect(waited).toBeGreaterThanOrEqual(waitLimitMilliseconds);
+    expect(time.text()).toContain("no result after 90 minutes");
+    expect(time.text()).toContain("the last read failed: the API answered 500");
+    expect(deletesAfterLastGet(calls)).toBe(true);
+  });
 });
 
 describe("requestBackupAndWait keeps reading through a 404", () => {
@@ -53,15 +65,13 @@ describe("requestBackupAndWait keeps reading through a 404", () => {
     expect(deletesAfterLastGet(calls)).toBe(true);
   });
 
-  test("fails after the wait limit when every read answers 500, and names the last failure", async () => {
+  test("fails after the wait limit when every read answers 404, and names the last failure", async () => {
     const time = fakeClock();
-    const { request, calls } = scripted([json(500, { message: "internal" })]);
+    const { request, calls } = scripted([json(404, { message: "gone" })]);
 
     expect(await requestBackupAndWait(optionsWith(request, time))).toBe(1);
-    const waited = time.pause.mock.calls.length * pauseMilliseconds;
-    expect(waited).toBeGreaterThanOrEqual(waitLimitMilliseconds);
     expect(time.text()).toContain("no result after 90 minutes");
-    expect(time.text()).toContain("the last read failed: the API answered 500");
+    expect(time.text()).toContain("the last read failed: the API answered 404");
     expect(deletesAfterLastGet(calls)).toBe(true);
   });
 });

@@ -42,9 +42,7 @@ describe("requestBackupAndWait", () => {
   test("deletes its request after the result, and exits 0 on Succeeded", async () => {
     const time = fakeClock();
     const { request, calls } = scripted([requestWithPhase("Succeeded")]);
-
     const exitCode = await requestBackupAndWait(optionsWith(request, time));
-
     expect(exitCode).toBe(0);
     const deleteIndex = calls.findIndex((call) => call.method === "DELETE");
     expect(deleteIndex).toBeGreaterThan(-1);
@@ -54,9 +52,7 @@ describe("requestBackupAndWait", () => {
   test("keeps waiting on Started, then fails after 90 minutes with no result", async () => {
     const time = fakeClock();
     const { request, calls } = scripted([requestWithPhase("Started")]);
-
     const exitCode = await requestBackupAndWait(optionsWith(request, time));
-
     expect(exitCode).toBe(1);
     expect(time.pause).toHaveBeenCalledWith(pauseMilliseconds);
     const waited = time.pause.mock.calls.length * pauseMilliseconds;
@@ -68,9 +64,7 @@ describe("requestBackupAndWait", () => {
   test("creates one BackupRequest in its own namespace, with the cluster list", async () => {
     const time = fakeClock();
     const { request, calls } = scripted([requestWithPhase("Succeeded")]);
-
     await requestBackupAndWait(optionsWith(request, time));
-
     expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
     const created = calls.find((call) => call.method === "POST");
     expect(created?.path).toBe(listPath);

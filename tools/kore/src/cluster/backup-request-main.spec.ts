@@ -21,9 +21,7 @@ function answering(response: ApiResponse): ApiRequest {
 }
 
 function rejecting(error: Error): ApiRequest {
-  return vi.fn<ApiRequest>(async () => {
-    throw error;
-  });
+  return vi.fn<ApiRequest>(() => Promise.reject(error));
 }
 
 function methodsOf(request: ApiRequest): string[] {
@@ -41,18 +39,14 @@ function optionsWith(
     request,
     now: () => 0,
     pause: async () => {},
-    print: (line) => {
-      printed.push(line);
-    },
+    print: (line) => printed.push(line),
   };
 }
 
 describe("createRequest", () => {
   test("sends one POST to the namespace's list, with the name and the clusters", async () => {
     const request = answering(json(201, {}));
-
     await createRequest(optionsWith(request));
-
     expect(request).toHaveBeenCalledWith(
       "POST",
       `/apis/backup.kore.dev/v1alpha1/namespaces/${namespace}/backuprequests`,
@@ -66,7 +60,6 @@ describe("createRequest", () => {
 
   test("refuses a name another request holds, sends only the POST, and says it touches nothing", async () => {
     const request = answering(json(409, { message: "already exists" }));
-
     await expect(createRequest(optionsWith(request))).rejects.toThrow(
       "another request holds the name: this client touches nothing",
     );
@@ -89,8 +82,14 @@ describe("createRequest", () => {
 
   const bodyFix =
     "The create body is wrong: check the request name and the clusters the release passes, then run the release again.";
+  const namespaceFix =
+    "The namespace does not exist: check the namespace the release passes, then run the release again.";
+  const rateFix =
+    "The API server is limiting requests: wait, then run the hook again.";
   test.each([
     { status: 400, fix: bodyFix },
+    { status: 404, fix: namespaceFix },
+    { status: 429, fix: rateFix },
     {
       status: 403,
       fix: "The release hook's service account was not accepted, or lacks this right: grant it create, get and delete on backuprequests in this namespace through the Role that the release hook uses, then run the release again.",
@@ -116,7 +115,6 @@ describe("deleteRequest", () => {
     "prints nothing when the delete answers %i",
     async (status) => {
       const printed: string[] = [];
-
       await deleteRequest(optionsWith(answering(json(status, {})), printed));
 
       expect(printed).toEqual([]);
@@ -124,13 +122,11 @@ describe("deleteRequest", () => {
   );
 
   test.each([401, 403, 500])(
-    "prints the status, the body and the fix when the delete answers %i",
+    "prints the status and the body when the delete answers %i",
     async (status) => {
       const printed: string[] = [];
       const request = answering(json(status, { message: "no way" }));
-
       await deleteRequest(optionsWith(request, printed));
-
       expect(printed.join("\n")).toContain(
         `the API answered ${status}: {"message":"no way"}.`,
       );
@@ -146,11 +142,9 @@ describe("deleteRequest", () => {
 
   test("prints the kubectl line and the error when the delete rejects", async () => {
     const printed: string[] = [];
-
     await deleteRequest(
       optionsWith(rejecting(new Error("socket hang up")), printed),
     );
-
     expect(printed.join("\n")).toContain("socket hang up");
     expect(printed.join("\n")).toContain(deleteLine);
   });
@@ -159,7 +153,6 @@ describe("deleteRequest", () => {
 describe("readRequest", () => {
   test("returns the answer on a 200", async () => {
     const response = json(200, { status: { phase: "Started" } });
-
     expect(await readRequest(optionsWith(answering(response)))).toEqual({
       answer: response,
     });
@@ -230,9 +223,12 @@ describe("statusOf", () => {
     },
   );
 
-  test("names the request when the status is not an object", () => {
-    expect(() => statusOf(JSON.stringify({ status: 5 }), name)).toThrow(
-      "the request release-backup has a status that is not an object",
-    );
-  });
+  test.each(['{"status":5}', '{"status":[]}'])(
+    "names the request when the body is %s, whose status is not an object",
+    (body) => {
+      expect(() => statusOf(body, name)).toThrow(
+        "the request release-backup has a status that is not an object",
+      );
+    },
+  );
 });
