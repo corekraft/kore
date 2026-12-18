@@ -220,7 +220,8 @@ test("with both flags on, the two RoleBindings bind their Roles to the watcher S
 
 test("with both flags on, the chart renders exactly seven objects named for the watcher", async () => {
   const objects = watcherObjects(await renderedWatcher()).map(
-    (doc) => `${doc.kind} ${doc.metadata.namespace ?? "-"}/${doc.metadata.name}`,
+    (doc) =>
+      `${doc.kind} ${doc.metadata.namespace ?? "-"}/${doc.metadata.name}`,
   );
   expect(objects.sort()).toEqual(
     [
