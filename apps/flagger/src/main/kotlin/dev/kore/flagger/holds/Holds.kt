@@ -2,8 +2,8 @@ package dev.kore.flagger.holds
 
 import dev.kore.flagger.api.ApiException
 import dev.kore.flagger.api.Role
+import org.jdbi.v3.core.Jdbi
 import org.springframework.http.HttpStatus
-import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.JsonNode
@@ -62,42 +62,51 @@ private fun reasonOf(node: JsonNode): String =
 
 @Component
 class HoldAll(
-    private val jdbc: JdbcClient,
+    private val jdbi: Jdbi,
     private val clock: Clock,
     private val transactions: TransactionTemplate,
 ) {
     fun accept(call: HoldAllCall): HoldAllRow {
         val checkedAt = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC)
         return transactions.execute {
-            val stored = jdbc.sql("SELECT standing, since, source_url FROM holds WHERE scope = 'all' FOR UPDATE")
-                .query { rs, _ ->
-                    HoldAllRow(
-                        rs.getBoolean("standing"),
-                        rs.getObject("since", OffsetDateTime::class.java),
-                        rs.getString("source_url"),
-                        checkedAt,
-                    )
-                }
-                .optional().orElse(null)
+            val stored = jdbi.withHandle<HoldAllRow?, Exception> { handle ->
+                handle.createQuery("SELECT standing, since, source_url FROM holds WHERE scope = 'all' FOR UPDATE")
+                    .map { rs, _ ->
+                        HoldAllRow(
+                            rs.getBoolean("standing"),
+                            rs.getObject("since", OffsetDateTime::class.java),
+                            rs.getString("source_url"),
+                            checkedAt,
+                        )
+                    }
+                    .findOne().orElse(null)
+            }
             if (stored != null && stored.standing && call.standing) {
-                jdbc.sql("UPDATE holds SET checked_at = :checkedAt WHERE scope = 'all'").param("checkedAt", checkedAt).update()
+                jdbi.withHandle<Unit, Exception> { handle ->
+                    handle.createUpdate("UPDATE holds SET checked_at = :checkedAt WHERE scope = 'all'")
+                        .bind("checkedAt", checkedAt)
+                        .execute()
+                }
                 return@execute stored
             }
-            jdbc.sql(
-                """
-                INSERT INTO holds (scope, standing, since, source_url, checked_at)
-                VALUES ('all', :standing, :since, :reason, :checkedAt)
-                ON CONFLICT (scope) DO UPDATE SET
-                    standing = EXCLUDED.standing,
-                    since = EXCLUDED.since,
-                    source_url = EXCLUDED.source_url,
-                    checked_at = EXCLUDED.checked_at
-                """.trimIndent(),
-            ).param("standing", call.standing)
-                .param("since", call.since)
-                .param("reason", call.reason)
-                .param("checkedAt", checkedAt)
-                .update()
+            jdbi.withHandle<Unit, Exception> { handle ->
+                handle.createUpdate(
+                    """
+                    INSERT INTO holds (scope, standing, since, source_url, checked_at)
+                    VALUES ('all', :standing, :since, :reason, :checkedAt)
+                    ON CONFLICT (scope) DO UPDATE SET
+                        standing = EXCLUDED.standing,
+                        since = EXCLUDED.since,
+                        source_url = EXCLUDED.source_url,
+                        checked_at = EXCLUDED.checked_at
+                    """.trimIndent(),
+                )
+                    .bind("standing", call.standing)
+                    .bind("since", call.since)
+                    .bind("reason", call.reason)
+                    .bind("checkedAt", checkedAt)
+                    .execute()
+            }
             if (call.standing) {
                 writeCeilings(call.since)
                 openPeriod(call)
@@ -109,47 +118,58 @@ class HoldAll(
     }
 
     private fun openPeriod(call: HoldAllCall) {
-        jdbc.sql(
-            """
-            INSERT INTO hold_all_periods (since, ended_at, source_url)
-            VALUES (:since, NULL, :reason)
-            ON CONFLICT (since) DO NOTHING
-            """.trimIndent(),
-        ).param("since", call.since)
-            .param("reason", call.reason)
-            .update()
+        jdbi.withHandle<Unit, Exception> { handle ->
+            handle.createUpdate(
+                """
+                INSERT INTO hold_all_periods (since, ended_at, source_url)
+                VALUES (:since, NULL, :reason)
+                ON CONFLICT (since) DO NOTHING
+                """.trimIndent(),
+            )
+                .bind("since", call.since)
+                .bind("reason", call.reason)
+                .execute()
+        }
     }
 
     private fun endOpenPeriod(checkedAt: OffsetDateTime) {
-        jdbc.sql(
-            """
-            UPDATE hold_all_periods SET ended_at = GREATEST(CAST(:checkedAt AS timestamptz), since)
-            WHERE ended_at IS NULL
-            """.trimIndent(),
-        ).param("checkedAt", checkedAt).update()
+        jdbi.withHandle<Unit, Exception> { handle ->
+            handle.createUpdate(
+                """
+                UPDATE hold_all_periods SET ended_at = GREATEST(CAST(:checkedAt AS timestamptz), since)
+                WHERE ended_at IS NULL
+                """.trimIndent(),
+            )
+                .bind("checkedAt", checkedAt)
+                .execute()
+        }
     }
 
     private fun writeCeilings(since: OffsetDateTime) {
-        jdbc.sql(
-            """
-            WITH newer AS (
-                SELECT DISTINCT c.app, c.flag FROM changes c
-                WHERE c.at > CAST(:since AS timestamptz)
+        jdbi.withHandle<Unit, Exception> { handle ->
+            handle.createUpdate(
+                """
+                WITH newer AS (
+                    SELECT DISTINCT c.app, c.flag FROM changes c
+                    WHERE c.at > CAST(:since AS timestamptz)
+                )
+                INSERT INTO hold_ceilings (since, app, flag, ceiling, digest, percentage)
+                SELECT CAST(:since AS timestamptz), f.app, f.flag, COALESCE(
+                    (SELECT c.to_stage FROM changes c
+                     WHERE c.app = f.app AND c.flag = f.flag
+                       AND c.at <= CAST(:since AS timestamptz) AND c.to_stage IS NOT NULL
+                     ORDER BY c.at DESC, c.id DESC LIMIT 1),
+                    0),
+                    CASE WHEN n.app IS NULL THEN f.digest END,
+                    CASE WHEN n.app IS NULL THEN f.percentage END
+                FROM flags f
+                LEFT JOIN newer n ON n.app = f.app AND n.flag = f.flag
+                ON CONFLICT (since, app, flag) DO NOTHING
+                """.trimIndent(),
             )
-            INSERT INTO hold_ceilings (since, app, flag, ceiling, digest, percentage)
-            SELECT CAST(:since AS timestamptz), f.app, f.flag, COALESCE(
-                (SELECT c.to_stage FROM changes c
-                 WHERE c.app = f.app AND c.flag = f.flag
-                   AND c.at <= CAST(:since AS timestamptz) AND c.to_stage IS NOT NULL
-                 ORDER BY c.at DESC, c.id DESC LIMIT 1),
-                0),
-                CASE WHEN n.app IS NULL THEN f.digest END,
-                CASE WHEN n.app IS NULL THEN f.percentage END
-            FROM flags f
-            LEFT JOIN newer n ON n.app = f.app AND n.flag = f.flag
-            ON CONFLICT (since, app, flag) DO NOTHING
-            """.trimIndent(),
-        ).param("since", since).update()
+                .bind("since", since)
+                .execute()
+        }
     }
 }
 
@@ -227,7 +247,7 @@ fun judgeCeiling(ceiling: HoldCeiling?, since: OffsetDateTime): HoldCeiling {
 }
 
 @Component
-class HoldGate(private val jdbc: JdbcClient, private val clock: Clock) {
+class HoldGate(private val jdbi: Jdbi, private val clock: Clock) {
     fun requireHoldAllClear() {
         judgeHoldAll(holdAllRow(), OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))
     }
@@ -235,22 +255,26 @@ class HoldGate(private val jdbc: JdbcClient, private val clock: Clock) {
     fun holdAllForRestore(): HoldAllRow? = holdAllRow(lock = " FOR SHARE")
 
     fun ceilingOf(since: OffsetDateTime, app: String, flag: String): HoldCeiling? =
-        jdbc.sql("SELECT ceiling, digest, percentage FROM hold_ceilings WHERE since = :since AND app = :app AND flag = :flag")
-            .param("since", since)
-            .param("app", app)
-            .param("flag", flag)
-            .query { rs, _ -> HoldCeiling(rs.getInt("ceiling"), rs.getString("digest"), rs.getObject("percentage") as Int?) }
-            .optional().orElse(null)
+        jdbi.withHandle<HoldCeiling?, Exception> { handle ->
+            handle.createQuery("SELECT ceiling, digest, percentage FROM hold_ceilings WHERE since = :since AND app = :app AND flag = :flag")
+                .bind("since", since)
+                .bind("app", app)
+                .bind("flag", flag)
+                .map { rs, _ -> HoldCeiling(rs.getInt("ceiling"), rs.getString("digest"), rs.getObject("percentage") as Int?) }
+                .findOne().orElse(null)
+        }
 
     private fun holdAllRow(lock: String = ""): HoldAllRow? =
-        jdbc.sql("SELECT standing, since, source_url, checked_at FROM holds WHERE scope = 'all'$lock")
-            .query { rs, _ ->
-                HoldAllRow(
-                    rs.getBoolean("standing"),
-                    rs.getObject("since", OffsetDateTime::class.java),
-                    rs.getString("source_url"),
-                    rs.getObject("checked_at", OffsetDateTime::class.java),
-                )
-            }
-            .optional().orElse(null)
+        jdbi.withHandle<HoldAllRow?, Exception> { handle ->
+            handle.createQuery("SELECT standing, since, source_url, checked_at FROM holds WHERE scope = 'all'$lock")
+                .map { rs, _ ->
+                    HoldAllRow(
+                        rs.getBoolean("standing"),
+                        rs.getObject("since", OffsetDateTime::class.java),
+                        rs.getString("source_url"),
+                        rs.getObject("checked_at", OffsetDateTime::class.java),
+                    )
+                }
+                .findOne().orElse(null)
+        }
 }
