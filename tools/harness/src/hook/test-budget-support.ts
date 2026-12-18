@@ -67,20 +67,19 @@ export function gitAnswer(args: readonly string[]) {
 export function depsOf({ files, rerun }: World) {
   const out: string[] = [];
   const err: string[] = [];
+  const run = vi.fn(async (command: string, args: readonly string[]) => {
+    const output = args.find((arg) => arg.startsWith(OUTPUT_FLAG));
+    if (command !== "npx" || output === undefined || rerun === undefined) {
+      return gitAnswer(args);
+    }
+    const answer = rerun(args);
+    if (answer.json !== undefined) {
+      files[output.slice(OUTPUT_FLAG.length)] = answer.json;
+    }
+    return { code: answer.code, stderr: "", stdout: "" };
+  });
   const deps: CliDeps = {
-    runner: {
-      run: vi.fn(async (command: string, args: readonly string[]) => {
-        const output = args.find((arg) => arg.startsWith(OUTPUT_FLAG));
-        if (command !== "npx" || output === undefined || rerun === undefined) {
-          return gitAnswer(args);
-        }
-        const answer = rerun(args);
-        if (answer.json !== undefined) {
-          files[output.slice(OUTPUT_FLAG.length)] = answer.json;
-        }
-        return { code: answer.code, stderr: "", stdout: "" };
-      }),
-    },
+    runner: { run },
     clock: { now: vi.fn(notUsed), sleep: vi.fn(notUsed) },
     ids: { next: vi.fn(notUsed) },
     env: {},
@@ -121,7 +120,7 @@ export function depsOf({ files, rerun }: World) {
     stdout: (text: string) => out.push(text),
     stderr: (text: string) => err.push(text),
   };
-  return { deps, out: () => out.join(""), err: () => err.join("") };
+  return { deps, run, out: () => out.join(""), err: () => err.join("") };
 }
 
 export type Handler = (context: HookContext) => Promise<HookResult>;
@@ -141,7 +140,7 @@ export async function runHook(
   options: Record<string, string | boolean> = {},
   timing: { runMs?: number; workers?: number } = {},
 ) {
-  const { deps } = depsOf({
+  const { deps, run } = depsOf({
     files: {
       ...world.files,
       [`${ROOT}/report.json`]: reportOf(specs, timing.runMs, timing.workers),
@@ -157,7 +156,7 @@ export async function runHook(
     code: result.code ?? 0,
     out: result.stdout ?? "",
     err: result.stderr ?? "",
-    calls: vi.mocked(deps.runner.run).mock.calls,
+    calls: run.mock.calls,
   };
 }
 
