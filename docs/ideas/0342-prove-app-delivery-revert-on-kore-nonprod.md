@@ -21,4 +21,6 @@ outcome: confirmed
 - Evidence: https://github.com/corekraft/kore/issues/1577#issuecomment-7845063976
 - Recorded: 2026-12-18
 
-owner-main waived the live run before the nonprod step of app-delivery-revert (delegated by the owner 2026-12-17); proof plan and way back are in the comment
+owner-main waived the live run before the nonprod step of app-delivery-revert (delegated by the owner 2026-12-17); proof plan and way back are in the comment.
+
+The outputs of kore delivery-pass on one fixture with an unhealthy bump, built from head (flag on) and from main (flag off), are in https://github.com/corekraft/kore/issues/1577#issuecomment-7845289485. Exactly revertWatch differs: with the flag off it says skipped with the reason flag off, with the flag on it decides a revert. bumpChecklist, queueOrder, changeScope and flagState are the same. The waiver comment stays the basis for activating before a live run
