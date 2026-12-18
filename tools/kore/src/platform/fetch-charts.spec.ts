@@ -298,3 +298,26 @@ test("a pulled archive that cannot be moved into the cache is refused, naming th
     "Could not move the pulled archive for the chart cert-manager 1.21.3 into the cache file /cache/cert-manager-1.21.3.tgz: permission denied. Fix the permissions of the cache folder /cache, then rerun. A rerun is safe: nothing is written to the cache until a chart matches the lock.",
   );
 });
+
+test("a failed pull whose scratch folder also cannot be removed reports the pull error first and names the scratch folder that was left", async () => {
+  const { runner, run } = setUp(lockWith([cert, gatekeeper]));
+  run.mockRejectedValueOnce(new Error("spawn helm ENOENT"));
+  vi.mocked(rm).mockRejectedValueOnce(
+    Object.assign(new Error("permission denied"), { code: "EACCES" }),
+  );
+  await expect(fetchCharts(repository, runner, cache)).rejects.toThrow(
+    `Could not pull the chart cert-manager 1.21.3 from ${ociRepository} with helm. Check network access to ${ociRepository}, and install helm if the helm command is missing. Nothing was written to the cache, so a rerun is safe. Cause: spawn helm ENOENT. Cleaning up the scratch folder ${scratch} also failed: permission denied. Remove that folder by hand, then rerun.`,
+  );
+});
+
+test("a successful fetch whose scratch folder cannot be removed is refused, naming the chart and the scratch folder", async () => {
+  const { runner } = setUp(lockWith([cert, gatekeeper]), {
+    [`${scratch}/cert-manager-1.21.3.tgz`]: pulled,
+  });
+  vi.mocked(rm).mockRejectedValueOnce(
+    Object.assign(new Error("permission denied"), { code: "EACCES" }),
+  );
+  await expect(fetchCharts(repository, runner, cache)).rejects.toThrow(
+    `Could not remove the scratch folder ${scratch} left by the chart cert-manager 1.21.3: permission denied. Remove that folder by hand, then rerun. The chart cache file is already written and matches the lock, so a rerun is safe.`,
+  );
+});

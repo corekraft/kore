@@ -132,28 +132,76 @@ async function fetchOne(
       error,
     );
   }
+  let result: string;
   try {
-    const bytes = await pullArchive(runner, entry, scratch);
-    verifyArchiveBytes(
-      `The chart ${entry.component} ${entry.version} pulled from ${entry.repository}`,
-      bytes,
-      entry.sha256,
-      chartCacheLockFile,
-      "Nothing was written to the cache. Check the chart's OCI digest in infra/catalog/compatibility.md. To accept a deliberate upgrade, record the new version and sha256 in the lock; otherwise pin the version back in infra/catalog/versions.yaml.",
-    );
-    try {
-      await rename(join(scratch, chartCacheFileName(entry)), file);
-    } catch (error) {
-      throw cacheStepError(
-        `Could not move the pulled archive for the chart ${entry.component} ${entry.version} into the cache file`,
-        file,
-        error,
-      );
-    }
-    return file;
-  } finally {
-    await rm(scratch, { recursive: true, force: true });
+    result = await pullIntoCache(runner, entry, file, scratch);
+  } catch (error) {
+    const cleanup = await removeScratch(scratch);
+    throw cleanup === undefined
+      ? error
+      : withCleanupProblem(error, scratch, cleanup);
   }
+  const cleanup = await removeScratch(scratch);
+  if (cleanup !== undefined) {
+    throw leftScratchError(entry, scratch, cleanup);
+  }
+  return result;
+}
+
+async function pullIntoCache(
+  runner: Runner,
+  entry: ChartCacheEntry,
+  file: string,
+  scratch: string,
+): Promise<string> {
+  const bytes = await pullArchive(runner, entry, scratch);
+  verifyArchiveBytes(
+    `The chart ${entry.component} ${entry.version} pulled from ${entry.repository}`,
+    bytes,
+    entry.sha256,
+    chartCacheLockFile,
+    "Nothing was written to the cache. Check the chart's OCI digest in infra/catalog/compatibility.md. To accept a deliberate upgrade, record the new version and sha256 in the lock; otherwise pin the version back in infra/catalog/versions.yaml.",
+  );
+  try {
+    await rename(join(scratch, chartCacheFileName(entry)), file);
+  } catch (error) {
+    throw cacheStepError(
+      `Could not move the pulled archive for the chart ${entry.component} ${entry.version} into the cache file`,
+      file,
+      error,
+    );
+  }
+  return file;
+}
+
+async function removeScratch(scratch: string): Promise<string | undefined> {
+  try {
+    await rm(scratch, { recursive: true, force: true });
+    return undefined;
+  } catch (error) {
+    return errorMessage(error);
+  }
+}
+
+function withCleanupProblem(
+  error: unknown,
+  scratch: string,
+  cleanup: string,
+): Error {
+  const first = errorMessage(error).replace(/\.$/, "");
+  return new Error(
+    `${first}. Cleaning up the scratch folder ${scratch} also failed: ${cleanup}. Remove that folder by hand, then rerun.`,
+  );
+}
+
+function leftScratchError(
+  entry: ChartCacheEntry,
+  scratch: string,
+  cleanup: string,
+): Error {
+  return new Error(
+    `Could not remove the scratch folder ${scratch} left by the chart ${entry.component} ${entry.version}: ${cleanup}. Remove that folder by hand, then rerun. The chart cache file is already written and matches the lock, so a rerun is safe.`,
+  );
 }
 
 export async function fetchCharts(
