@@ -133,3 +133,33 @@ test("fails when the Job names no database for the request's namespace", async (
     message: expect.stringContaining("names no database"),
   });
 });
+
+test("fails naming the freshness record when the record for the cluster is not JSON", async () => {
+  const malformed = async () => ({ "auth-pg": "{not json" });
+
+  const verdict = await verdictOf(request, jobWith(complete), malformed, now);
+
+  expect(verdict).toMatchObject({
+    phase: "Failed",
+    message: expect.stringContaining(
+      "freshness record for auth-pg is not JSON",
+    ),
+  });
+});
+
+test("fails naming the Job when its --databases argument is not JSON", async () => {
+  const malformedArgs = jobWith(complete, name, [
+    "kore-backup",
+    "--databases",
+    "[not json",
+  ]);
+
+  const verdict = await verdictOf(request, malformedArgs, noRecord, now);
+
+  expect(verdict).toMatchObject({
+    phase: "Failed",
+    message: expect.stringContaining(
+      `the backup job ${jobName} names no database`,
+    ),
+  });
+});
