@@ -17,6 +17,8 @@ Refines:
 
 Refined 2026-12-18 ([Make advance read the confirmed stage record and remove the inline proof](https://github.com/corekraft/kore/issues/6134)): Version 1 finds the record by flag, stage before and digest. It takes the newest record of that key, stored after the flag's last change of stage, and it must have the verdict confirmed. A change of the stage is a row of the table changes whose to_stage differs from its from_stage, such as declare, advance or return. A return makes each earlier record useless, so the flag needs a new record to advance again. The service compares the order of the rows in changes, not the time. It checks no run, because no document defines a run and the stage record has no run field; a later ADR may define one.
 
+Refined 2026-12-18 ([Refuse a stage record whose verdict differs in the flag service](https://github.com/corekraft/kore/issues/6160#issuecomment-7832258275)): The record carries an optional list `evaluation_errors` of a group and a kind, with no identity. The recomputed verdict is a ceiling, and the service refuses a record more favourable than the ceiling with reason VERDICT_DIFFERS. A clean record may be confirmed, inconclusive or refuted. An absent evaluation_errors field means no errors reported, so the check is only as strong as the report of the caller. The service does not store the list and does not recompute rule 3 in version 1.
+
 ## Context
 
 [The platform turns an app flag on from evidence it collected itself](0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md) uses only platform evidence. It refuses a series that an app pushes about itself. It says that after activation a regression only alerts.
