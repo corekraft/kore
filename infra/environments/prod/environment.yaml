@@ -74,6 +74,7 @@
       "ingress-agentgateway": false,
       "managed-empty-target-check": false,
       "openbao": false,
+      "secrets-api": false,
       "otlp-route": false,
       "platform-argocd-delivery": true,
       "platform-dns-fixed-service": true,
@@ -221,11 +222,7 @@
         ["infra/environments/prod/values/mirror/metrics-server.yaml"],
       "external-dns":
         ["infra/environments/prod/values/mirror/external-dns.yaml"],
-      "openbao":
-        [
-          "infra/environments/prod/values/mirror/openbao.yaml",
-          "infra/environments/common/values/openbao-memory-seal.yaml"
-        ],
+      "openbao": ["infra/environments/prod/values/mirror/openbao.yaml"],
       "sealed-secrets":
         ["infra/environments/prod/values/mirror/sealed-secrets.yaml"]
     }
