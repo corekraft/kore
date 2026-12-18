@@ -74,8 +74,8 @@ class AllUsersStageTest : ApiTest() {
         declareAtStage(0)
 
         setStage(flag, 4)
-        assertThrows(IllegalArgumentException::class.java) { flagStore.setStage(EVALUATED_APP, flag, 5, null) }
-        assertThrows(IllegalArgumentException::class.java) { flagStore.setStage(EVALUATED_APP, flag, -1, null) }
+        assertThrows(IllegalArgumentException::class.java) { flagStore.setStage(EVALUATED_APP, flag, 5, null, 1L) }
+        assertThrows(IllegalArgumentException::class.java) { flagStore.setStage(EVALUATED_APP, flag, -1, null, 1L) }
         assertEquals(4, jdbc.sql("SELECT stage FROM flags WHERE app = :app AND flag = :flag").param("app", EVALUATED_APP).param("flag", flag).query(Int::class.java).single())
     }
 
