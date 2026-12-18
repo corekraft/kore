@@ -67,6 +67,30 @@ describe("the facts file refuses a document it cannot decide from", () => {
       readDeliveryPassFacts(textOf({ ...factsFile(), facts: rest })),
     ).toThrow('the facts file is missing "registryHolds"');
   });
+
+  test("refuses a queue arrival that is not a date, and names the field", () => {
+    const document = factsFile({
+      queueItems: [
+        { kind: "bump", app: "reference", id: "pr-7", arrivedAt: "yesterday" },
+      ],
+    });
+    expect(() => readDeliveryPassFacts(textOf(document))).toThrow(
+      '"queueItems[0].arrivedAt" is not a date',
+    );
+  });
+
+  test("refuses a revert time that is not a date, and names the field", () => {
+    const document = factsFile({
+      revert: {
+        app: { metadata: { name: "reference" }, spec: {} },
+        bumpedAt: "soon",
+        now: "2026-12-18T10:00:00.000Z",
+      },
+    });
+    expect(() => readDeliveryPassFacts(textOf(document))).toThrow(
+      '"revert.bumpedAt" is not a date',
+    );
+  });
 });
 
 describe("the facts file feeds each port", () => {

@@ -104,13 +104,23 @@ function parseDocument(text: string): Document {
   return top as unknown as Document;
 }
 
+function dateOf(value: string, field: string): Date {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    throw new Error(
+      `"${field}" is not a date: ${JSON.stringify(value)}. To fix: write "${field}" as an ISO 8601 time such as "2026-12-18T10:00:00.000Z"`,
+    );
+  }
+  return date;
+}
+
 export function readDeliveryPassFacts(text: string): DeliveryPassFacts {
   const document = parseDocument(text);
   const input: DeliveryPassInput = {
     app: document.app,
-    queueItems: document.queueItems.map((item) => ({
+    queueItems: document.queueItems.map((item, index) => ({
       ...item,
-      arrivedAt: new Date(item.arrivedAt),
+      arrivedAt: dateOf(item.arrivedAt, `queueItems[${index}].arrivedAt`),
     })),
     queueState: document.queueState,
     pullRequest: document.pullRequest,
@@ -122,8 +132,8 @@ export function readDeliveryPassFacts(text: string): DeliveryPassFacts {
       : {
           revert: {
             app: document.revert.app,
-            bumpedAt: new Date(document.revert.bumpedAt),
-            now: new Date(document.revert.now),
+            bumpedAt: dateOf(document.revert.bumpedAt, "revert.bumpedAt"),
+            now: dateOf(document.revert.now, "revert.now"),
           },
         }),
   };

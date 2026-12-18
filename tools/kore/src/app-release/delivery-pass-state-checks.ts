@@ -64,7 +64,14 @@ export function stateFlagPorts(facts: StateFacts): FlagStatePorts {
       },
     },
     parseFlagState: (text, manifest) => {
-      const state = JSON.parse(text) as { flags: Record<string, boolean> };
+      let state: { flags: Record<string, boolean> };
+      try {
+        state = JSON.parse(text) as { flags: Record<string, boolean> };
+      } catch (error) {
+        throw new Error(
+          `the flag state is not JSON (${error instanceof Error ? error.message : String(error)}). To fix: write the flag state as one JSON object with a "flags" key that maps each flag name to a boolean`,
+        );
+      }
       const declared = new Set(manifest.flags.map((flag) => flag.name));
       const failures = Object.keys(state.flags)
         .filter((name) => !declared.has(name))

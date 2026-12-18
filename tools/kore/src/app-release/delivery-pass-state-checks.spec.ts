@@ -1,5 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { stateChecks, type StateFacts } from "./delivery-pass-state-checks.js";
+import {
+  stateChecks,
+  stateFlagPorts,
+  type StateFacts,
+} from "./delivery-pass-state-checks.js";
 
 const digest = `sha256:${"c".repeat(64)}`;
 const reference = `ghcr.io/corekraft/reference/frontend@${digest}`;
@@ -15,6 +19,15 @@ const facts: StateFacts = {
   releaseFile: null,
   verifiedManifests: {},
 };
+
+describe("the flag state parser refuses text it cannot read, and says how to fix it", () => {
+  test("refuses flag state text that is not JSON, naming the fix", () => {
+    const ports = stateFlagPorts(facts);
+    expect(() =>
+      ports.parseFlagState("{", { service: "reference", flags: [] }),
+    ).toThrow("the flag state is not JSON");
+  });
+});
 
 describe("the state checks read the rejected list and the registry", () => {
   test("refuses a candidate digest that the rejected list names", async () => {
