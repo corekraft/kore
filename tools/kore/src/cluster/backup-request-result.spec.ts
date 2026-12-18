@@ -78,3 +78,58 @@ test("reads the Job only for requests whose phase is Started", async () => {
 
   expect(calls.filter((call) => call.path === jobPath)).toHaveLength(1);
 });
+
+test("sends no status write for a request with no resourceVersion, and says to read it again", async () => {
+  const unversioned = {
+    metadata: { name: requestName, namespace },
+    status: { phase: "Started" },
+  };
+  const { request, calls } = scenario([unversioned]);
+
+  const served = await recordRequestResults({ request, now });
+
+  expect(calls.filter((call) => call.method === "PUT")).toEqual([]);
+  expect(served).toEqual([
+    expect.objectContaining({
+      phase: "Unrecorded",
+      message: expect.stringContaining("read the request again"),
+    }),
+  ]);
+});
+
+test("records the next request's result when reading one request's Job fails", async () => {
+  const billingStatusPath =
+    "/apis/backup.kore.dev/v1alpha1/namespaces/billing--nonprod/backuprequests/billing-backup/status";
+  const billing = {
+    metadata: {
+      name: "billing-backup",
+      namespace: "billing--nonprod",
+      resourceVersion: "7",
+      creationTimestamp: "2026-12-18T10:00:00Z",
+    },
+    status: { phase: "Started" },
+  };
+  const { request, calls } = scenario([started(), billing], {
+    [`GET ${jobPath}`]: json(500, { message: "unavailable" }),
+    [`PUT ${billingStatusPath}`]: json(200, {}),
+  });
+
+  const served = await recordRequestResults({ request, now });
+
+  expect(
+    calls.filter(
+      (call) => call.method === "PUT" && call.path === billingStatusPath,
+    ),
+  ).toHaveLength(1);
+  expect(served).toEqual([
+    expect.objectContaining({
+      request: `${namespace}/${requestName}`,
+      phase: "Unrecorded",
+      message: expect.stringContaining("was not recorded"),
+    }),
+    expect.objectContaining({
+      request: "billing--nonprod/billing-backup",
+      phase: "Failed",
+    }),
+  ]);
+});
