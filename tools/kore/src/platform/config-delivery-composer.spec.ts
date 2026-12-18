@@ -29,8 +29,15 @@ function overlayWith(features: Record<string, boolean>): string {
 function environmentNamed(
   name: string,
   composerFlag = true,
+  renderFlagOff = true,
 ): { name: string; features: Record<string, boolean> } {
-  return { name, features: { "config-delivery-composer": composerFlag } };
+  return {
+    name,
+    features: {
+      "config-delivery-composer": composerFlag,
+      "render-skips-flag-off": renderFlagOff,
+    },
+  };
 }
 
 const nonprod = environmentNamed("nonprod");
