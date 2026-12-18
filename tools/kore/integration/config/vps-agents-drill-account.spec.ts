@@ -20,7 +20,7 @@ test("the defaults name the drill account's home and the server's PostgreSQL ver
   );
 });
 
-test("the setup gate is the loop host alone, so the drill account and its tools are set up without the database-backups flag", async () => {
+test("the setup gate reads the drill-setup flag on the loop host, so the drill account and its tools are set up with that flag alone", async () => {
   const defaults = await readRoot(`${role}/defaults/main.yaml`);
   const tasks = await readRoot(`${role}/tasks/main.yaml`);
   const tagged = tasks
@@ -29,7 +29,7 @@ test("the setup gate is the loop host alone, so the drill account and its tools 
 
   assert.match(
     defaults,
-    /^agents_drill_setup_enabled: "\{\{ agents_loop_host \}\}"$/m,
+    /^agents_drill_setup_enabled: "\{\{ agents_loop_host and agents_local_environment\.features\['drill-setup'\] \| default\(false\) \}\}"$/m,
   );
   assert.ok(
     tagged.length >= 10,
