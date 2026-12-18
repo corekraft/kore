@@ -223,9 +223,9 @@ function parseFlags(argv: readonly string[]) {
       },
       strict: true,
     }).values;
-  } catch {
+  } catch (error) {
     throw new Error(
-      "The client takes --namespace, --request and --clusters: pass only those flags, or set KORE_BACKUP_NAMESPACE, KORE_BACKUP_REQUEST and KORE_BACKUP_CLUSTERS instead.",
+      `${errorText(error)}. The client takes --namespace, --request and --clusters: pass only those flags, or set KORE_BACKUP_NAMESPACE, KORE_BACKUP_REQUEST and KORE_BACKUP_CLUSTERS instead.`,
     );
   }
 }
