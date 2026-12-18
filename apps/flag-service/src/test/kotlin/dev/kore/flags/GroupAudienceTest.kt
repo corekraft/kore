@@ -179,4 +179,18 @@ class GroupAudienceTest : ApiTest() {
         assertTrue(evaluate(flag, "user-a").json().path("value").asBoolean())
         assertFalse(evaluate(flag, "member-b").json().path("value").asBoolean())
     }
+
+    @Test
+    fun `with the group switch off, a stored group member reads off with reason DEFAULT`() {
+        val flag = "f-" + UUID.randomUUID().toString().take(8)
+        declareFlag(flag, app = EVALUATED_APP)
+        passTheStageMinimum()
+        check(nameUser(flag, "user-a", 1, app = EVALUATED_APP).status() == 200)
+        check(advance(flag, 2, app = EVALUATED_APP).status() == 200)
+        check(nameGroup(flag, 3, member("member-b", later()), app = EVALUATED_APP).status() == 200)
+
+        val result = evaluate(flag, "member-b")
+
+        assertEquals("""{"key":"$flag","value":false,"reason":"DEFAULT","variant":"off"}""", result.text())
+    }
 }
