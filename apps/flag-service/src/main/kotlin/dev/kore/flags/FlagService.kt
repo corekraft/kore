@@ -426,6 +426,71 @@ class FlagService(
         }
     }
 
+    fun retry(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
+        caller.require(Role.PLATFORM_AGENT, Role.LANE_AGENT)
+        val key = requireKey(idempotencyKey)
+        val body = parse(rawBody)
+        val reason = reason(body)
+        val baseRevision = revision(body)
+        return write(app, key, requestHash, changeIdInAnswer = true) { now ->
+            val state = existing(app, flag, forUpdate = true)
+            requireServing(state)
+            requireRevision(state, baseRevision)
+            requireNoStandingHold(app, flag)
+            val record = refutedRecordOf(app, flag, state)
+            store.setStage(app, flag, state.stage, now.plusSeconds(READ_LAG_SECONDS))
+            val response = json.writeValueAsString(readView(existing(app, flag)))
+            val proof =
+                linkedMapOf(
+                    "source" to record.source, "reference" to record.reference, "digest" to record.digest,
+                    "record_id" to record.id, "verdict" to record.verdict,
+                )
+            Written(
+                Outcome(HttpStatus.OK, response),
+                ChangeRow(
+                    app, flag, "retry", now, caller, reason, json.writeValueAsString(proof), null,
+                    state.stage, state.stage, state.revision + 1, key, requestHash, 200, response,
+                ),
+            )
+        }
+    }
+
+    private fun refutedRecordOf(app: String, flag: String, state: FlagState): StoredStageRecord {
+        val record =
+            stageRecords.latest(app, flag, state.stage, state.digest)
+                ?: refuseNotRefuted(app, flag, state, "no_record")
+        if (record.verdict != "refuted") {
+            refuseNotRefuted(app, flag, state, "verdict_not_refuted", verdict = record.verdict)
+        }
+        if (log.retryNaming(app, flag, record.id)) {
+            refuseNotRefuted(app, flag, state, "already_retried", recordId = record.id)
+        }
+        return record
+    }
+
+    private fun refuseNotRefuted(
+        app: String,
+        flag: String,
+        state: FlagState,
+        problem: String,
+        verdict: String? = null,
+        recordId: Long? = null,
+    ): Nothing {
+        val message =
+            when (problem) {
+                "no_record" ->
+                    "The flag $app/$flag has no stage record for stage ${state.stage} and the digest ${state.digest} after its last change of the stage. A retry restarts only a refuted stage. Post the refuted stage record with POST /api/v1/apps/$app/flags/$flag/stage-records, then send the call again."
+                "verdict_not_refuted" ->
+                    "The newest stage record of stage ${state.stage} of the flag $app/$flag has the verdict $verdict, not refuted. A retry restarts only a refuted stage. Post a refuted stage record with POST /api/v1/apps/$app/flags/$flag/stage-records only when the run refuted the stage."
+                else ->
+                    "The refuted stage record $recordId of stage ${state.stage} of the flag $app/$flag already has a retry. Post a new refuted stage record with POST /api/v1/apps/$app/flags/$flag/stage-records, then send the call again."
+            }
+        val detail = linkedMapOf<String, Any?>("stage" to state.stage, "problem" to problem)
+        verdict?.let { detail["verdict"] = it }
+        recordId?.let { detail["record_id"] = it }
+        throw ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "RETRY_NOT_REFUTED", message, detail = detail)
+    }
+
     fun import(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
         caller.require(Role.PLATFORM_AGENT)
         val key = requireKey(idempotencyKey)

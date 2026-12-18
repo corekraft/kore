@@ -24,13 +24,14 @@ Each call needs the header `Authorization: Bearer <key>`. Each call that changes
 | `PUT /api/v1/apps/{app}/flags/{flag}/audience`       | `platform-agent`                                     |
 | `POST /api/v1/apps/{app}/flags/{flag}/advance`       | `platform-agent`                                     |
 | `POST /api/v1/apps/{app}/flags/{flag}/return`        | `platform-agent`, `lane-agent`, `operator`           |
+| `POST /api/v1/apps/{app}/flags/{flag}/retry`         | `platform-agent`, `lane-agent`                       |
 | `POST /api/v1/holds`                                 | `platform-agent`, `lane-agent`, `operator`           |
 | `DELETE /api/v1/holds/{id}`                          | `platform-agent`, `lane-agent`, `operator`, by the release rule below |
 | `PUT /api/v1/hold-all`                               | `hold-mirror`                                        |
 | `POST /ofrep/v1/evaluate/flags/{key}`                | `app`, for its own flags                             |
 
 The role table in the ADR is the only role list. The audience call is the sixth call.
-The import call refuses with `HOLD_FLAG`, `HOLD_APP` and `HOLD_ALL` under a hold.
+The import and retry calls refuse with `HOLD_FLAG`, `HOLD_APP`, `HOLD_ALL` and `HOLD_UNKNOWN` under a hold.
 
 The list call answers `{app, flags}`. Each flag has the fields of the read call, sorted by flag name.
 The history call answers each change of one flag in order, with `kind`, `at`, `actor`, `role`,
@@ -42,6 +43,15 @@ The body of `POST /api/v1/apps/{app}/flags/{flag}/stage-records` holds `stage`, 
 The body may also hold `evaluation_errors`, a list of objects with `group` (`treated` or `control`) and `kind` (`provider_fatal`, `parse_error` or `flag_not_found`). It defaults to `[]`, and a malformed list gives `FIELD_INVALID`. The field is optional and additive, so a caller that does not yet send it keeps the answer it had before. An absent evaluation_errors field means no errors reported, so the check is only as strong as the report of the caller. The service does not store the list. A record whose verdict is more favourable than the verdict the hard rules allow is refused with `STAGE_RECORD_REFUSED` and reason `VERDICT_DIFFERS`. Its `detail` holds the posted `verdict`, the `ceiling`, the most favourable verdict the record may carry, and `sample_ratio`. The ceiling is `refuted` with a treated evaluation error or a failed sample ratio, `inconclusive` with no treated user, else `confirmed`. From stage 3 with a percentage, the sample ratio is an exact two-sided binomial test of the treated users at alpha 0.001. Each group must expect at least 8 users, and below that `sample_ratio` is `not testable`. Stage 2 and a flag with no percentage give `not applicable`. The service stores none of these results.
 
 Every refusal has the shape `{code, message, retry, detail}`.
+
+## Retry
+
+`POST /api/v1/apps/{app}/flags/{flag}/retry` restarts a refuted stage. The newest stage record of the current stage and digest must have the verdict `refuted`. Otherwise the call refuses with `RETRY_NOT_REFUTED`, and `detail.problem` is `no_record`, `verdict_not_refuted` or `already_retried`. A retry keeps the stage, the audience and the percentage. It raises the revision by 1 and starts the stage clock again. Its row of kind `retry` in `changes` names the refuted record in its proof. No stage record changes.
+
+Two conditions hold for a retry:
+
+- A stage record stored before the retry never counts toward `advance` after the retry. An older confirmed record cannot carry the flag past the refuted one.
+- A retry never moves the stage or the audience.
 
 ## Roles file
 
@@ -193,7 +203,7 @@ Each limit has a ticket.
 The refusal codes of [Feature flagging is a service with an API and database tables](../../docs/domains/app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md)
 keep their names: `ROLE_REFUSED`, `REVISION_MISMATCH`, `FLAG_EXPIRED`, `STAGE_NOT_NEXT`,
 `HOLD_FLAG`, `HOLD_APP`, `HOLD_ALL`, `HOLD_UNKNOWN`, `NO_CONFIRMED_RECORD`, `SOURCE_REFUSED`,
-`STAGE_TOO_SHORT`, `STAGE_TOO_LONG`, `AUDIENCE_INCOMPLETE` and `RETURN_NOT_BACK`.
+`STAGE_TOO_SHORT`, `STAGE_TOO_LONG`, `AUDIENCE_INCOMPLETE`, `RETURN_NOT_BACK` and `RETRY_NOT_REFUTED`.
 
 The skeleton adds these codes. The ADR has no name for them:
 
