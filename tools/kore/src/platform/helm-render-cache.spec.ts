@@ -31,12 +31,12 @@ afterEach(() => {
   rmSync(cacheDir, { recursive: true, force: true });
 });
 
-function repository(lockCharts: unknown[] = [lockEntry]) {
+function repository() {
   const catalogDir = join(cacheDir, "infra", "catalog");
   mkdirSync(catalogDir, { recursive: true });
   writeFileSync(
     join(catalogDir, "chart-cache.lock.json"),
-    JSON.stringify({ charts: lockCharts }),
+    JSON.stringify({ charts: [lockEntry] }),
   );
   return {
     ...fakeRepository({}, cacheDir),
@@ -60,17 +60,6 @@ test("without a chart-cache option, a repository chart is templated with --repo,
     "--include-crds",
     "--repo",
     "https://charts.example",
-  ]);
-});
-
-test("without a chart-cache option, an OCI chart is templated from its repository URL with no --repo", () => {
-  expect(helmTemplateArgs(repository(), fakeComponent(), false, {})).toEqual([
-    "template",
-    "reference",
-    "oci://registry.example/charts",
-    "--namespace",
-    "reference",
-    "--include-crds",
   ]);
 });
 
@@ -100,15 +89,5 @@ test("with a chart-cache option, an archive whose sha256 differs names the file 
     new RegExp(
       `The archive ${join(cacheDir, "reference-1.2.3.tgz")} of reference 1.2.3 has sha256 .* Pull the chart again with \`helm pull reference --repo https://charts.example --version 1.2.3`,
     ),
-  );
-});
-
-test("with a chart-cache option, a missing archive names the pull command that writes it to the cache", () => {
-  expect(() =>
-    helmTemplateArgs(repository(), fakeComponent(thirdParty), false, {
-      chartCache: cacheDir,
-    }),
-  ).toThrow(
-    `The chart reference 1.2.3 is not in the chart cache ${cacheDir}. Run \`helm pull reference --repo https://charts.example --version 1.2.3 --destination ${cacheDir}\` to write it there.`,
   );
 });

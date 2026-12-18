@@ -62,9 +62,15 @@ export async function clusterCommand(context: CommandContext): Promise<number> {
 
 async function platformRenderCommand(context: CommandContext): Promise<number> {
   const output = stringFlag(context.parsed, "output");
+  const chartCache = stringFlag(context.parsed, "chart-cache");
+  if (context.parsed.flags.has("chart-cache") && !chartCache) {
+    throw new Error(
+      "platform render --chart-cache needs a directory. To fix: rerun with --chart-cache /path/to/cache",
+    );
+  }
   await platformRender(context.repository, context.runner, output, {
     offline: boolFlag(context.parsed, "offline"),
-    chartCache: stringFlag(context.parsed, "chart-cache"),
+    chartCache,
     ...(await throwawayAdminPasswordOption(context.parsed)),
   });
   print(

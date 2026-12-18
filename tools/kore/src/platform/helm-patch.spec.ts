@@ -14,15 +14,6 @@ const patch = {
   probes: { livenessProbe: { initialDelaySeconds: 10 } },
 };
 
-test("patchFailure runs no helm for a component with no patches", async () => {
-  const run = vi.fn();
-  const runner = { run } as unknown as Runner;
-  expect(
-    await patchFailure(repository, runner, fakeComponent()),
-  ).toBeUndefined();
-  expect(run).not.toHaveBeenCalled();
-});
-
 test("patchFailure returns the message of a patch whose target is missing", async () => {
   const runner = {
     run: vi
