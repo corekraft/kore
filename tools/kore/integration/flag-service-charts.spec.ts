@@ -233,6 +233,20 @@ test("the workload values name the database secrets and the deadline the migrate
   assert.match(values, /activeDeadlineSeconds: 600$/m);
 });
 
+test("the flag-service README names the database Secrets that the chart does not create", async () => {
+  const repository = await loadRepository("local");
+  const readme = await readFile(
+    join(repository.root, "apps/flag-service/README.md"),
+    "utf8",
+  );
+  const section =
+    readme.split(/^## /m).find((part) => part.startsWith("Database Secrets")) ??
+    "";
+
+  assert.match(section, /flag-service-db-connection/);
+  assert.match(section, /flag-service-db-app/);
+});
+
 test("helm refuses a workload whose database connection secret name is empty", async () => {
   const repository = await loadRepository("local");
 
