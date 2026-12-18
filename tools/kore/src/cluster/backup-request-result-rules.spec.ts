@@ -1,0 +1,135 @@
+import { expect, test } from "vitest";
+import type { BackupRequestObject } from "./backup-request.js";
+import { requestLabel } from "./backup-request.js";
+import { type ResultJob, verdictOf } from "./backup-request-result-rules.js";
+
+const namespace = "auth--nonprod";
+const name = "auth-backup";
+const jobName = `kore-backup-daily-request-${namespace}`;
+const created = "2026-12-18T10:00:00Z";
+const completed = "2026-12-18T10:10:00Z";
+const databases = JSON.stringify([
+  { namespace, cluster: "auth-pg", postgresDatabase: "auth-db" },
+]);
+const request: BackupRequestObject = {
+  metadata: { name, namespace, resourceVersion: "5" },
+  status: { phase: "Started" },
+};
+const now = new Date("2026-12-18T10:20:00Z");
+const noRecord = async () => undefined;
+
+function jobWith(
+  status: ResultJob["status"],
+  holder = name,
+  args = ["kore-backup", "--databases", databases],
+): ResultJob {
+  return {
+    metadata: {
+      name: jobName,
+      creationTimestamp: created,
+      labels: { [requestLabel]: holder },
+    },
+    spec: { template: { spec: { containers: [{ args }] } } },
+    status,
+  };
+}
+
+const complete = {
+  conditions: [{ type: "Complete", status: "True" }],
+  completionTime: completed,
+};
+
+test("fails with the result unknown when the Job is missing", async () => {
+  const verdict = await verdictOf(request, undefined, noRecord, now);
+
+  expect(verdict).toMatchObject({
+    phase: "Failed",
+    message: expect.stringContaining("result is unknown"),
+  });
+});
+
+test("fails naming the other request when the Job's request label names it", async () => {
+  const verdict = await verdictOf(
+    request,
+    jobWith({}, "auth-old"),
+    noRecord,
+    now,
+  );
+
+  expect(verdict).toMatchObject({
+    phase: "Failed",
+    message: expect.stringContaining("auth-old"),
+  });
+});
+
+test("fails with the Job's reason when the Job's Failed condition is True", async () => {
+  const failed = jobWith({
+    conditions: [
+      { type: "Failed", status: "True", reason: "BackoffLimitExceeded" },
+    ],
+  });
+
+  const verdict = await verdictOf(request, failed, noRecord, now);
+
+  expect(verdict).toMatchObject({
+    phase: "Failed",
+    message: expect.stringContaining("BackoffLimitExceeded"),
+  });
+});
+
+test("succeeds when the Job completes and a freshness record newer than the Job exists", async () => {
+  const freshness = async () => ({
+    "auth-pg": JSON.stringify({ time: "2026-12-18T10:05:00Z" }),
+  });
+
+  const verdict = await verdictOf(request, jobWith(complete), freshness, now);
+
+  expect(verdict).toMatchObject({ phase: "Succeeded" });
+});
+
+test("fails with no manifest when the Job completed 1800 seconds ago and no record exists", async () => {
+  const verdict = await verdictOf(
+    request,
+    jobWith(complete),
+    noRecord,
+    new Date("2026-12-18T10:40:01Z"),
+  );
+
+  expect(verdict).toMatchObject({
+    phase: "Failed",
+    message: expect.stringContaining("no manifest"),
+  });
+});
+
+test("waits, with no verdict, while the Job is still running", async () => {
+  const verdict = await verdictOf(
+    request,
+    jobWith({ active: 1 }),
+    noRecord,
+    now,
+  );
+
+  expect(verdict).toBeUndefined();
+});
+
+test("waits, with no verdict, for the record within 1800 seconds of completion", async () => {
+  const verdict = await verdictOf(
+    request,
+    jobWith(complete),
+    noRecord,
+    new Date("2026-12-18T10:39:59Z"),
+  );
+
+  expect(verdict).toBeUndefined();
+});
+
+test("fails when the Job names no database for the request's namespace", async () => {
+  const noDatabases = jobWith(complete, name, ["kore-backup"]);
+
+  const verdict = await verdictOf(request, noDatabases, noRecord, now);
+
+  expect(verdict).toMatchObject({
+    phase: "Failed",
+    message: expect.stringContaining("names no database"),
+  });
+});
