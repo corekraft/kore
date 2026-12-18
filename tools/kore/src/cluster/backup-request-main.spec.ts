@@ -3,6 +3,7 @@ import type { ApiRequest, ApiResponse } from "./backup-freshness-store.js";
 import {
   clientInputs,
   requestBackupAndWait,
+  runClientCommand,
   type ClientOptions,
 } from "./backup-request-main.js";
 
@@ -24,13 +25,17 @@ function requestWithPhase(phase: string, message?: string): ApiResponse {
   });
 }
 
-function scripted(gets: ApiResponse[], deleteResponse = json(200, {})) {
+function scripted(
+  gets: ApiResponse[],
+  deleteResponse = json(200, {}),
+  postResponse = json(201, {}),
+) {
   const calls: { method: string; path: string; body?: unknown }[] = [];
   let next = 0;
   const request = vi.fn<ApiRequest>(async (method, path, body) => {
     calls.push({ method, path, body });
     if (method === "POST" && path === listPath) {
-      return json(201, {});
+      return postResponse;
     }
     if (method === "DELETE" && path === requestPath) {
       return deleteResponse;
@@ -87,7 +92,7 @@ describe("requestBackupAndWait", () => {
       "the request waits behind an earlier request: request again once it finishes",
     ],
   ])(
-    "fails the release on any result other than success, here %s",
+    "exits 1 on Failed and on Refused, and prints the reason",
     async (phase, message) => {
       const time = fakeClock();
       const { request, calls } = scripted([requestWithPhase(phase, message)]);
@@ -152,6 +157,92 @@ describe("requestBackupAndWait", () => {
       "POST",
     ]);
     expect(calls.every((call) => !call.path.includes("/secrets"))).toBe(true);
+  });
+});
+
+describe("requestBackupAndWait refusals", () => {
+  test("refuses a name another request holds, deletes nothing, and says how to recover", async () => {
+    const time = fakeClock();
+    const { request, calls } = scripted(
+      [requestWithPhase("Succeeded")],
+      json(200, {}),
+      json(409, { message: "already exists" }),
+    );
+
+    const exitCode = await requestBackupAndWait(optionsWith(request, time));
+
+    expect(exitCode).toBe(1);
+    expect(time.printed.join("\n")).toContain("another request holds the name");
+    expect(time.printed.join("\n")).toContain("touches nothing");
+    expect(time.printed.join("\n")).toContain(
+      "give this run a new request name",
+    );
+    expect(calls.some((call) => call.method === "DELETE")).toBe(false);
+  });
+
+  test("deletes nothing when the create fails", async () => {
+    const time = fakeClock();
+    const { request, calls } = scripted(
+      [requestWithPhase("Succeeded")],
+      json(200, {}),
+      json(500, { message: "internal" }),
+    );
+
+    const exitCode = await requestBackupAndWait(optionsWith(request, time));
+
+    expect(exitCode).toBe(1);
+    expect(calls.some((call) => call.method === "DELETE")).toBe(false);
+  });
+
+  test("prints the kubectl command to delete the request by hand when the delete fails", async () => {
+    const time = fakeClock();
+    const { request } = scripted(
+      [requestWithPhase("Succeeded")],
+      json(500, { message: "internal" }),
+    );
+
+    await requestBackupAndWait(optionsWith(request, time));
+
+    expect(time.printed.join("\n")).toContain(
+      `kubectl delete backuprequest ${name} -n ${namespace}`,
+    );
+  });
+
+  test("refuses a second send of the same request, and deletes nothing on that send", async () => {
+    const time = fakeClock();
+    const first = scripted([requestWithPhase("Succeeded")]);
+    await requestBackupAndWait(optionsWith(first.request, time));
+
+    const second = scripted(
+      [requestWithPhase("Succeeded")],
+      json(200, {}),
+      json(409, { message: "already exists" }),
+    );
+    const exitCode = await requestBackupAndWait(
+      optionsWith(second.request, time),
+    );
+
+    expect(exitCode).toBe(1);
+    expect(second.calls.some((call) => call.method === "DELETE")).toBe(false);
+  });
+});
+
+describe("runClientCommand", () => {
+  test("prints the fix and exits 1 when an input is missing, and sends no request", async () => {
+    const time = fakeClock();
+    const { request, calls } = scripted([requestWithPhase("Succeeded")]);
+
+    const exitCode = await runClientCommand(
+      ["--request", name],
+      {},
+      { request, now: time.clock, pause: time.pause, print: time.print },
+    );
+
+    expect(exitCode).toBe(1);
+    expect(time.printed.join("\n")).toContain(
+      "No namespace given. Pass --namespace or set KORE_BACKUP_NAMESPACE",
+    );
+    expect(calls).toHaveLength(0);
   });
 });
 
