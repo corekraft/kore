@@ -58,6 +58,11 @@
         "applies": ["nonprod", "prod"]
       },
       {
+        "name": "render-skips-flag-off",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "agentgateway-data-plane-metrics",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -481,6 +486,11 @@
       },
       {
         "name": "app-delivery-bump-checklist",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
+        "name": "app-delivery-revert",
         "kind": "feature",
         "applies": ["nonprod", "prod"]
       },

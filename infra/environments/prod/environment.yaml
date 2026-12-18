@@ -54,6 +54,7 @@
     },
   "features":
     {
+      "render-skips-flag-off": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,
       "platform-up-version-fence": false,
@@ -90,6 +91,7 @@
       "app-env-record-filter": true,
       "observability-record-filter": false,
       "app-delivery-bump-checklist": false,
+      "app-delivery-revert": false,
       "applied-revision-header": false,
       "migration-waits-for-release": false,
       "app-host-platform-organization": true,

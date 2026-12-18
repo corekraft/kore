@@ -13,7 +13,7 @@ class StageRecordRefusalTest : ApiTest() {
         digest: String = "sha256:aaa",
     ) = request(
         "POST", "/api/v1/apps/$app/flags/$flag/stage-records", PLATFORM,
-        """{"stage":$stage,"digest":"$digest","verdict":"confirmed","treated_users":40,"treated_bad_users":0,"control_users":38,"control_bad_users":1,"reason":"stage record of the control group"}""",
+        """{"stage":$stage,"digest":"$digest","verdict":"confirmed","treated_users":40,"treated_bad_users":0,"control_users":38,"control_bad_users":1,"source":"live-run","reference":"run-0001","reason":"stage record of the control group"}""",
         "refusal-$app-$flag-$stage-$digest",
     )
 
@@ -81,6 +81,7 @@ class StageRecordCheckTest {
     private fun record(stage: Int = 0, digest: String = "sha256:aaa") =
         StageRecord(
             app = "app", flag = "screen", stage = stage, digest = digest, verdict = "confirmed",
+            source = "live-run", reference = "run-0001",
             treatedUsers = 40, treatedBadUsers = 0, controlUsers = 38, controlBadUsers = 1,
         )
 

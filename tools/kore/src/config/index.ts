@@ -173,6 +173,7 @@ export {
   platformSyncWindowFlag,
   portalStagedInstallFlag,
   releaseRecoveryArgocdRefusalFlag,
+  renderSkipsFlagOffFlag,
   startsAfterDelivery,
   imageCopyFlag,
   registryPruneFlag,
