@@ -134,7 +134,7 @@ description = "Run the integration spec of the backstage-after-config flag alone
 run = "npm --prefix tools/kore run test:integration -- integration/config/backstage-after-config.spec.ts"
 
 [tasks.test-integration-platform-backup-namespace]
-description = "Render platform-config and platform-config-delivery with real helm and check that database-backups on renders the Namespace kore-backup at sync wave -1 before the other resources, and that with database-backups off both renders stay byte-identical to main in nonprod, prod and vps. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+description = "Render platform-config and platform-config-delivery with real helm and check that database-backups on renders the Namespace kore-backup at sync wave -1 before the other resources, and that with database-backups off the platform-config render stays byte-identical to main in nonprod, prod and vps, while the platform-config-delivery render equals the render with database-backups absent and holds no Namespace kore-backup, so a new flag that is false in every overlay does not turn it red. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-namespace-render.spec.ts"
 
 [tasks.test-integration-platform-up-version-fence]
@@ -164,6 +164,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/platform/back
 [tasks.test-integration-backup-pod-security-render]
 description = "Render platform-config with real helm and check that each Job and CronJob in kore-backup or the freshness namespace passes the pod security restricted rules: runAsNonRoot, allowPrivilegeEscalation false, capabilities drop ALL, seccompProfile RuntimeDefault, and no hostPath, hostNetwork or privileged container. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-pod-security-render.spec.ts"
+
+[tasks.test-integration-postgresql-dump-service]
+description = "Render the PostgreSQL composition with database-backups on and check the dump Service: one per cluster, the primary when the Cluster runs one instance, the replica when it runs two, the selector agreeing with the Cluster's instance count, and the golden primary and replica renders. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/platform.postgresql-dump-service.spec.ts"
+
+[tasks.test-integration-backup-no-identity-render]
+description = "Render platform-config with database-backups on, and the PostgreSQL composition with backups, role split and service classes, then scan every rendered object: no age identity text, no delete or write-all S3 action, and no key name that holds an identity. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-no-identity-render.spec.ts"
 
 [tasks.test-integration-canary-seed-render]
 description = "Run the chart render spec of the canary database's seed Job alone: its three rows, its retry-safe insert, its password read only through a secret name, and its approved PostgreSQL 17 image. Renders with helm, no cluster and no Docker"

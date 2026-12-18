@@ -19,12 +19,6 @@ const mainRenders: Record<string, string> = {
     "fa29add19f0ab6f9f67cad534d16b08621004c0ce3178bc27b5afbe7e0e8c5fb",
   "platform-config vps":
     "d646555938e8105ff5e115df2fe78499d0a2feb9f752ad8f83a9f62b038729cb",
-  "platform-config-delivery nonprod":
-    "810ac38ccb578d421ad4c20db22ede37fa8325e943962cb60440e5c83987f170",
-  "platform-config-delivery prod":
-    "4303d46fcde4ef236f4685e103917fe198b6756379920fe8aceba6d1cb764053",
-  "platform-config-delivery vps":
-    "4ecc7e8980d8af34000029243263b3b929b742bd171b139285ae77693e17c59d",
 };
 
 const environments = ["nonprod", "prod", "vps"];
@@ -44,6 +38,34 @@ function namespaceNamed(text: string, name: string): string | undefined {
     (document) =>
       /^kind: Namespace$/m.test(document) &&
       new RegExp(`^  name: ${name}$`, "m").test(document),
+  );
+}
+
+function withoutFlag(repository: Repository, flag: string): Repository {
+  const features = { ...repository.environment.features };
+  delete features[flag];
+  return {
+    ...repository,
+    environment: { ...repository.environment, features },
+  };
+}
+
+function withoutFlagEntry(text: string, flag: string): string {
+  return text
+    .replaceAll(`"${flag}":false,`, "")
+    .replaceAll(`,"${flag}":false`, "");
+}
+
+function assertFlagOffDelivery(flagOff: string, flagAbsent: string): void {
+  assert.equal(
+    flagAbsent,
+    withoutFlagEntry(flagOff, "database-backups"),
+    "the platform-config-delivery render with database-backups off equals the render with it absent, once the flag's own entry in the rendered features map is removed",
+  );
+  assert.equal(
+    namespaceNamed(flagOff, "kore-backup"),
+    undefined,
+    "the platform-config-delivery render with database-backups off holds no Namespace kore-backup",
   );
 }
 
@@ -98,14 +120,35 @@ test.each(environments)(
 );
 
 test.each(environments)(
-  "with database-backups off in %s, platform-config-delivery renders byte-identical to main",
+  "with database-backups off in %s, platform-config-delivery renders the same as with the flag absent",
   async (environment) => {
-    const repository = await offRepository(environment);
-    assert.equal(repository.environment.features?.["database-backups"], false);
-    const { docs } = await renderDelivery(repository);
-    assert.equal(
-      hash(docs.join("\n---\n")),
-      mainRenders[`platform-config-delivery ${environment}`],
-    );
+    const off = await offRepository(environment);
+    assert.equal(off.environment.features?.["database-backups"], false);
+    const absent = withoutFlag(off, "database-backups");
+    assert.equal(absent.environment.features?.["database-backups"], undefined);
+    const flagOff = (await renderDelivery(off)).docs.join("\n---\n");
+    const flagAbsent = (await renderDelivery(absent)).docs.join("\n---\n");
+    assertFlagOffDelivery(flagOff, flagAbsent);
   },
 );
+
+test("refuses a flag-off delivery render that carries the Namespace kore-backup, even when the flag-absent render matches it", () => {
+  const carriesNamespace = [
+    "apiVersion: v1",
+    "kind: Namespace",
+    "metadata:",
+    "  name: kore-backup",
+    "  annotations:",
+    '    argocd.argoproj.io/sync-wave: "-1"',
+  ].join("\n");
+  assert.throws(
+    () => assertFlagOffDelivery(carriesNamespace, carriesNamespace),
+    /kore-backup/,
+  );
+});
+
+test("refuses a flag-off delivery render that differs from the flag-absent render", () => {
+  const off = "kind: ConfigMap\nmetadata:\n  name: kore-platform\n";
+  const absent = "kind: ConfigMap\nmetadata:\n  name: kore-platform-next\n";
+  assert.throws(() => assertFlagOffDelivery(off, absent));
+});

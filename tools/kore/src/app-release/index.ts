@@ -30,6 +30,7 @@ export type {
   DeployedRecord,
   DeployedVersionPort,
 } from "./bump-checklist-version-greater.js";
+export { queueFlag, queueOn } from "./queue-flag.js";
 export { revertWatchFlag, revertWatchOn } from "./revert-watch-flag.js";
 export { checkRevertTarget } from "./revert-target.js";
 export { decideRevertWatch } from "./revert-watch-decision.js";
@@ -56,3 +57,11 @@ export { planRevert, withRejectedDigest } from "./revert-record.js";
 export type { RevertInput, RevertPlan, RevertResult } from "./revert-record.js";
 export { runRevertPass } from "./revert-pass.js";
 export type { RevertPassPorts, RevertPassResult } from "./revert-pass.js";
+export { orderQueue } from "./delivery-queue.js";
+export type {
+  AppQueueState,
+  HeldItem,
+  QueueItem,
+  QueueKind,
+  QueueOrder,
+} from "./delivery-queue.js";
