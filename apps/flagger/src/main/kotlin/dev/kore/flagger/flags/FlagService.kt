@@ -414,9 +414,13 @@ class FlagService(
     }
 
     private fun requireNoStandingHold(app: String, flag: String) {
+        requireNoStandingFlagOrAppHold(app, flag)
+        holds.requireHoldAllClear()
+    }
+
+    private fun requireNoStandingFlagOrAppHold(app: String, flag: String) {
         log.standingHoldOn(app, flag)?.let { refuseHeld("HOLD_FLAG", "flag $app/$flag", it) }
         log.standingHoldOn(app, APP_HOLD_FLAG)?.let { refuseHeld("HOLD_APP", "app $app", it) }
-        holds.requireHoldAllClear()
     }
 
     fun returnTo(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
@@ -488,6 +492,7 @@ class FlagService(
             requireServing(state)
             requireRevision(state, baseRevision)
             val hold = judgeRestoreHold(holds.holdAllForRestore(), now)
+            requireNoStandingFlagOrAppHold(app, flag)
             val ceiling = judgeCeiling(holds.ceilingOf(hold.since, app, flag), hold.since)
             if (toStage <= state.stage) {
                 throw ApiException(
@@ -506,6 +511,12 @@ class FlagService(
                     ),
                 )
             }
+            if (stageRecords.hasRecord(app, flag, toStage, state.digest, "refuted")) {
+                refuseRestoreRefuted(app, flag, state, toStage)
+            }
+            if (!stageRecords.hasRecord(app, flag, toStage - 1, state.digest, "confirmed")) {
+                refuseRestoreNoRecord(app, flag, state, toStage)
+            }
             store.setStage(app, flag, toStage, now.plusSeconds(READ_LAG_SECONDS))
             val response = json.writeValueAsString(readView(existing(app, flag)))
             val proof = linkedMapOf("hold_since" to "${hold.since}", "ceiling" to ceiling.stage, "digest" to ceiling.digest)
@@ -518,6 +529,20 @@ class FlagService(
             )
         }
     }
+
+    private fun refuseRestoreRefuted(app: String, flag: String, state: FlagState, toStage: Int): Nothing =
+        throw ApiException(
+            HttpStatus.UNPROCESSABLE_ENTITY, "RESTORE_REFUTED",
+            "The flag $app/$flag has a refuted stage record for stage $toStage and the digest ${state.digest}. A restore does not go to a stage that a run refuted, even when a confirmed record also stands. Send a to_stage that no refuted stage record names.",
+            detail = mapOf("stage" to toStage, "to_stage" to toStage, "problem" to "refuted_record"),
+        )
+
+    private fun refuseRestoreNoRecord(app: String, flag: String, state: FlagState, toStage: Int): Nothing =
+        throw ApiException(
+            HttpStatus.UNPROCESSABLE_ENTITY, "NO_CONFIRMED_RECORD",
+            "The flag $app/$flag has no confirmed stage record for stage ${toStage - 1} and the digest ${state.digest}. A restore to stage $toStage needs the record that let the flag reach stage $toStage. Post a confirmed stage record for stage ${toStage - 1} with POST /api/v1/apps/$app/flags/$flag/stage-records, then send the call again.",
+            detail = mapOf("stage" to toStage - 1, "to_stage" to toStage, "problem" to "no_confirmed_record"),
+        )
 
     private fun refutedRecordOf(app: String, flag: String, state: FlagState): StoredStageRecord {
         val record =

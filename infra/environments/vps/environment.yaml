@@ -159,6 +159,7 @@
       "workload-defaults-admission": false,
       "pvc-ownership-admission": false,
       "openbao": false,
+      "secrets-api": false,
       "database-backups": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,
