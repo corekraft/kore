@@ -5,10 +5,9 @@ import {
   loadRepository,
   type Repository,
 } from "../../../src/config/index.js";
+import { platformHostnameOwnershipFlag as flag } from "../../../src/config/features.js";
 import { helmTemplateArgs } from "../../../src/platform/index.js";
 import { withAbsoluteChart } from "../../../src/testing/index.js";
-
-const flag = "platform-hostname-ownership";
 
 const serviceEntry =
   /^\s*- \{ group: platform\.kore\.dev, version: v1alpha1, kind: Service \}$/m;
