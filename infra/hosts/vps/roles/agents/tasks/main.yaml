@@ -479,7 +479,20 @@
     state: present
     update_cache: true
 
+- name: Drop the default PostgreSQL cluster the package starts, so no server runs without an owner
+  tags: [kore-drill-identity]
+  ansible.builtin.command:
+    argv:
+      - pg_dropcluster
+      - --stop
+      - "{{ agents_postgres_version }}"
+      - main
+  args:
+    removes: "/etc/postgresql/{{ agents_postgres_version }}/main"
+  when: agents_weekly_drill_enabled
+
 - name: Look up the pinned age install
+  tags: [kore-drill-identity]
   ansible.builtin.find:
     paths: "/home/{{ agents_user }}/.local/share/mise/installs/age/{{ agents_tools.age }}"
     patterns:
@@ -489,7 +502,18 @@
   register: agents_drill_age_files
   when: agents_weekly_drill_enabled
 
+- name: Refuse to continue without the pinned age install
+  tags: [kore-drill-identity]
+  ansible.builtin.assert:
+    that:
+      - agents_drill_age_files.matched >= 2
+    fail_msg: >-
+      No age tools found under the pinned install of age on the agent account.
+      Install the pinned age tool for the agent account, then run this role again.
+  when: agents_weekly_drill_enabled
+
 - name: Make the root-owned directory the drill account runs its tools from
+  tags: [kore-drill-identity]
   ansible.builtin.file:
     path: /usr/local/libexec/kore-drill/bin
     state: directory
@@ -499,6 +523,7 @@
   when: agents_weekly_drill_enabled
 
 - name: Copy the age tools into the root-owned directory
+  tags: [kore-drill-identity]
   ansible.builtin.copy:
     src: "{{ item.path }}"
     remote_src: true

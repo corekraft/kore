@@ -100,7 +100,11 @@ test("the unit's PATH puts the root-owned age tools first and does not start und
     path.startsWith("/usr/local/libexec/kore-drill/bin:"),
     "the drill account finds age-keygen before anything else",
   );
-  assert.doesNotMatch(path, /^\/home\//);
+  assert.doesNotMatch(
+    path,
+    /\/home\//,
+    "no entry of the PATH is a writable home of the agent account",
+  );
 });
 
 test("the build step writes its output only into the drill account's runtime directory", async () => {
@@ -160,4 +164,16 @@ test("every drill account task and the postgres install are gated on the flag", 
   for (const block of blocks) {
     assert.match(block, /^ {2}when: agents_weekly_drill_enabled$/m);
   }
+});
+
+test("the default PostgreSQL cluster the package starts is dropped, and the age copy runs under the identity tag", async () => {
+  const tasks = await readRoot(`${role}/tasks/main.yaml`);
+  const drop = taskBlocks(tasks, /default PostgreSQL cluster/i)[0];
+  const copy = taskBlocks(tasks, /Copy the age tools/i)[0];
+
+  assert.ok(drop, "the role drops the default cluster");
+  assert.match(drop, /pg_dropcluster/);
+  assert.match(drop, /^ {2}when: agents_weekly_drill_enabled$/m);
+  assert.ok(copy, "the role copies the age tools");
+  assert.match(copy, /^ {2}tags: \[kore-drill-identity\]$/m);
 });
