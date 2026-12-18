@@ -14,10 +14,9 @@ import {
   type Component,
   type Repository,
 } from "../config/index.js";
-import type { Runner } from "../runtime/index.js";
 import { chartArchiveTarget } from "./chart-archive.js";
+import { chartCacheEnv } from "./chart-cache.js";
 import { featureFreeCharts } from "./feature-free-charts.js";
-import { applyProbePatches } from "./patches.js";
 import { trailingArgs } from "./helm-trailing-args.js";
 import { externalGatewayIssuerDeliveryArgs } from "./external-gateway-issuer-args.js";
 
@@ -27,27 +26,28 @@ export { applyGoldenPathAppImages } from "./golden-path-delivery-app-images-appl
 export { refuseRemovedPrimaryDatabase } from "./golden-path-delivery-database-claims.js";
 export { goldenPathDeliveryRelease } from "./golden-path-delivery.js";
 export { refuseMovedServiceNamespace } from "./golden-path-delivery-namespace-move.js";
-
 const PATCH_PLUGIN = "kore-patch";
 
 export function helmEnv(
   repository: Repository,
   component: Component,
+  options?: { chartCache?: string },
 ): NodeJS.ProcessEnv | undefined {
-  return component.patches?.length
+  const base = component.patches?.length
     ? {
         ...process.env,
         HELM_PLUGINS: absolute(repository, "infra/helm-plugins"),
       }
     : undefined;
+  return !options?.chartCache
+    ? base
+    : { ...(base || process.env), ...chartCacheEnv(options.chartCache) };
 }
-
 export function envOption(env: NodeJS.ProcessEnv | undefined): {
   env?: NodeJS.ProcessEnv;
 } {
   return env ? { env } : {};
 }
-
 function helmTarget(component: Component): string {
   if (component.kind === "local-chart") {
     return component.chart!;
@@ -276,39 +276,4 @@ export function manifestSource(
   return /^https?:\/\//.test(expanded)
     ? expanded
     : absolute(repository, expanded);
-}
-
-function withoutPostRenderer(args: string[]): string[] {
-  const at = args.indexOf("--post-renderer");
-  return at < 0 ? args : [...args.slice(0, at), ...args.slice(at + 4)];
-}
-
-export async function patchFailure(
-  repository: Repository,
-  runner: Runner,
-  component: Component,
-): Promise<string | undefined> {
-  if (!component.patches?.length) {
-    return undefined;
-  }
-  try {
-    const { stdout } = await runner.run(
-      "helm",
-      withAbsoluteChart(
-        repository,
-        component,
-        withoutPostRenderer(helmTemplateArgs(repository, component)),
-      ),
-      { capture: true, cwd: repository.root },
-    );
-    if (stdout.trim() === "") {
-      return undefined;
-    }
-    applyProbePatches(stdout, component.patches);
-    return undefined;
-  } catch (error) {
-    return error instanceof Error && error.message.startsWith("patch target ")
-      ? error.message
-      : undefined;
-  }
 }

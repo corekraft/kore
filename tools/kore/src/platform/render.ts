@@ -41,6 +41,7 @@ async function validateManifest(
 
 export interface RenderOptions {
   offline?: boolean;
+  chartCache?: string;
   throwawayAdminPassword?: string;
 }
 
@@ -77,20 +78,20 @@ async function renderChart(
   runner: Runner,
   component: Component,
   target: string | undefined,
-  password: string | undefined,
+  options: RenderOptions,
 ): Promise<string> {
-  const values = throwawayValues(component, password);
+  const values = throwawayValues(component, options.throwawayAdminPassword);
   const result = await runner.run(
     "helm",
     withAbsoluteChart(
       repository,
       component,
-      helmTemplateArgs(repository, component, values !== undefined),
+      helmTemplateArgs(repository, component, values !== undefined, options),
     ),
     {
       capture: true,
       cwd: repository.root,
-      ...envOption(helmEnv(repository, component)),
+      ...envOption(helmEnv(repository, component, options)),
       ...(values === undefined ? {} : { input: values }),
     },
   );
@@ -171,7 +172,7 @@ export async function platformRender(
         runner,
         component,
         target,
-        options.throwawayAdminPassword,
+        options,
       );
       if (!options.offline) {
         await validateRendered(runner, rendered);

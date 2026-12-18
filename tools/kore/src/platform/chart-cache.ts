@@ -110,3 +110,16 @@ export function chartCacheProblems(
   }
   return problems;
 }
+
+export function chartCacheEnv(
+  dir: string,
+): Pick<
+  NodeJS.ProcessEnv,
+  "HELM_CACHE_HOME" | "HELM_CONFIG_HOME" | "HELM_DATA_HOME"
+> {
+  return {
+    HELM_CACHE_HOME: dir,
+    HELM_CONFIG_HOME: dir,
+    HELM_DATA_HOME: dir,
+  };
+}
