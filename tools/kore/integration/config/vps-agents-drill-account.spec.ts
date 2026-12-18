@@ -16,7 +16,7 @@ test("the defaults name the drill account's home and the server's PostgreSQL ver
   assert.match(defaults, /^agents_postgres_version: "17"$/m);
   assert.match(
     defaults,
-    /^agents_weekly_drill_enabled: "\{\{ agents_loop_host and agents_local_environment\.features\['database-backups'\] \| default\(false\) \}\}"$/m,
+    /^agents_weekly_drill_enabled: "\{\{ agents_loop_host and agents_database_backups_enabled \}\}"$/m,
   );
 });
 

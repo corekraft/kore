@@ -18,7 +18,11 @@ test("the flag is declared as database-backups and is off by default", async () 
 
   assert.match(
     defaults,
-    /^agents_weekly_drill_enabled: "\{\{ agents_loop_host and agents_local_environment\.features\['database-backups'\] \| default\(false\) \}\}"$/m,
+    /^agents_database_backups_enabled: "\{\{ agents_local_environment\.features\['database-backups'\] \| default\(false\) \}\}"$/m,
+  );
+  assert.match(
+    defaults,
+    /^agents_weekly_drill_enabled: "\{\{ agents_loop_host and agents_database_backups_enabled \}\}"$/m,
   );
   assert.match(overlay, /"database-backups": false,/);
 });
@@ -152,14 +156,21 @@ test("no run part reads the setup gate, so the setup stays on while the timer, t
   }
 });
 
-test("the run gate reads the database-backups flag, and the setup gate reads no flag", async () => {
+test("the run gate reads the database-backups flag through its variable, and the setup gate reads no flag", async () => {
   const defaults = await readRoot(`${role}/defaults/main.yaml`);
+  const flagRead = defaults.match(
+    /^agents_database_backups_enabled: (.*)$/m,
+  )?.[1];
   const runGate = defaults.match(/^agents_weekly_drill_enabled: (.*)$/m)?.[1];
   const setupGate = defaults.match(/^agents_drill_setup_enabled: (.*)$/m)?.[1];
 
   assert.equal(
+    flagRead,
+    `"{{ agents_local_environment.features['database-backups'] | default(false) }}"`,
+  );
+  assert.equal(
     runGate,
-    `"{{ agents_loop_host and agents_local_environment.features['database-backups'] | default(false) }}"`,
+    `"{{ agents_loop_host and agents_database_backups_enabled }}"`,
   );
   assert.equal(setupGate, `"{{ agents_loop_host }}"`);
 });
