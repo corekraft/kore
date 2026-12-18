@@ -24,7 +24,8 @@ const RECORDED = "3333333333333333333333333333333333333333";
 const RUN_COMMIT = "2222222222222222222222222222222222222222";
 
 type Cluster = {
-  record?: string | "missing" | "unreachable";
+  record?: string;
+  recordState?: "missing" | "unreachable";
   releases?: string;
   checkoutHasRecord?: boolean;
 };
@@ -69,10 +70,10 @@ function answerGit(cluster: Cluster, args: readonly string[]): RunResult {
 }
 
 function answerKubectl(cluster: Cluster, args: readonly string[]): RunResult {
-  if (cluster.record === "unreachable") {
+  if (cluster.recordState === "unreachable") {
     throw failure(args, "The connection to the server was refused", 1);
   }
-  if (cluster.record === "missing" || cluster.record === undefined) {
+  if (cluster.recordState === "missing" || cluster.record === undefined) {
     throw failure(
       args,
       'Error from server (NotFound): configmaps "kore-platform-version" not found',
@@ -150,7 +151,7 @@ test("refuses platform up from a checkout without the recorded commit, and names
 test("refuses a missing record on a cluster with kore-owned releases, and names the record-reset fix", async () => {
   fenceOn(true);
   const { runner } = scriptedRunner({
-    record: "missing",
+    recordState: "missing",
     releases: JSON.stringify([{ name: "gateway", namespace: "kore-system" }]),
   });
   const message = await refusalOf(
@@ -172,7 +173,7 @@ test("refuses a missing record on a cluster with kore-owned releases, and names 
 
 test("refuses platform up when the cluster does not answer, and names the kubeconfig fix", async () => {
   fenceOn(true);
-  const { runner } = scriptedRunner({ record: "unreachable" });
+  const { runner } = scriptedRunner({ recordState: "unreachable" });
   const message = await refusalOf(
     platformUpAction(
       fakeContext({
