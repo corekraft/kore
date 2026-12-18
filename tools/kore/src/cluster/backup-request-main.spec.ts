@@ -123,13 +123,25 @@ describe("deleteRequest", () => {
     },
   );
 
-  test("prints the kubectl line when the delete answers 500", async () => {
+  test.each([401, 403, 500])(
+    "prints the status, the body and the fix when the delete answers %i",
+    async (status) => {
+      const printed: string[] = [];
+      const request = answering(json(status, { message: "no way" }));
+
+      await deleteRequest(optionsWith(request, printed));
+
+      expect(printed.join("\n")).toContain(
+        `the API answered ${status}: {"message":"no way"}.`,
+      );
+      expect(printed.join("\n")).toContain(deleteLine);
+    },
+  );
+
+  test("names the Role of the release hook when the delete answers 403", async () => {
     const printed: string[] = [];
-
-    await deleteRequest(optionsWith(answering(json(500, {})), printed));
-
-    expect(printed.join("\n")).toContain("the API answered 500");
-    expect(printed.join("\n")).toContain(deleteLine);
+    await deleteRequest(optionsWith(answering(json(403, {})), printed));
+    expect(printed.join("\n")).toContain("the Role that the release hook uses");
   });
 
   test("prints the kubectl line and the error when the delete rejects", async () => {
@@ -192,12 +204,8 @@ describe("readRequest", () => {
 
 describe("statusOf", () => {
   test("reads the phase and the message", () => {
-    expect(
-      statusOf(
-        JSON.stringify({ status: { phase: "Failed", message: "x" } }),
-        name,
-      ),
-    ).toEqual({ phase: "Failed", message: "x" });
+    const body = JSON.stringify({ status: { phase: "Failed", message: "x" } });
+    expect(statusOf(body, name)).toEqual({ phase: "Failed", message: "x" });
   });
 
   test("reads no phase from a body with no status", () => {

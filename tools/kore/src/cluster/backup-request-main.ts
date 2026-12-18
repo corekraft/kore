@@ -77,11 +77,11 @@ function createFailed(options: ClientOptions, reason: string): string {
   return `the create of request ${options.name} failed (${reason}), so the request may exist: delete it with ${deleteCommand(options)}, then run the release again`;
 }
 
-function failureFix(status: number, step: "create" | "read"): string {
+function failureFix(status: number, isCreate: boolean): string {
   if (status === 401 || status === 403) {
     return "The release hook's service account was not accepted, or lacks this right: grant it create, get and delete on backuprequests in this namespace through the Role that the release hook uses, then run the release again.";
   }
-  if (step === "create" && (status === 400 || status === 422)) {
+  if (isCreate && (status === 400 || status === 422)) {
     return "The create body is wrong: check the request name and the clusters the release passes, then run the release again.";
   }
   return "The API server refused the request: check the request name and the release hook's inputs, then run the release again.";
@@ -107,7 +107,7 @@ export async function createRequest(options: ClientOptions): Promise<void> {
       `the request ${options.name} already exists, so another request holds the name: this client touches nothing and exits 1; give this run a new request name and run again`,
     );
   }
-  const reason = `creating the request ${options.name} failed with HTTP ${response.status}: ${response.body.trim()}. ${failureFix(response.status, "create")}`;
+  const reason = `creating the request ${options.name} failed with HTTP ${response.status}: ${response.body.trim()}. ${failureFix(response.status, true)}`;
   throw new Error(
     response.status === 408 || response.status >= 500
       ? createFailed(options, reason)
@@ -125,7 +125,8 @@ export async function deleteRequest(options: ClientOptions): Promise<void> {
       response.status !== 404 &&
       (response.status < 200 || response.status >= 300)
     ) {
-      options.print(notDeleted(options, `the API answered ${response.status}`));
+      const reason = `the API answered ${response.status}: ${response.body.trim()}. ${failureFix(response.status, false)}`;
+      options.print(notDeleted(options, reason));
     }
   } catch (error) {
     options.print(notDeleted(options, errorText(error)));
@@ -151,7 +152,7 @@ export async function readRequest(options: ClientOptions): Promise<Read> {
   }
   if (response.status < 200 || response.status >= 300) {
     throw new Error(
-      `reading the request ${options.name} failed with HTTP ${response.status}: ${response.body.trim()}. ${failureFix(response.status, "read")}`,
+      `reading the request ${options.name} failed with HTTP ${response.status}: ${response.body.trim()}. ${failureFix(response.status, false)}`,
     );
   }
   return { answer: response };
