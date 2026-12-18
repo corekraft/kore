@@ -159,6 +159,7 @@
       "openbao": false,
       "secrets-api": false,
       "database-backups": false,
+      "backup-request-hook": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,
       "postgresql-image-mirror": true,

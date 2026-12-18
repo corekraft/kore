@@ -570,6 +570,14 @@
         "reason": "The scheduled backup job is a vps job; local backs up with kore data export (ADR 0155)."
       },
       {
+        "name": "backup-request-hook",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "requires": ["database-backups"],
+        "notApplicable": ["local", "managed-example"],
+        "reason": "The backup hook asks the daily backup job for a backup on the vps; local and managed-example have no daily backup job ([Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md))."
+      },
+      {
         "name": "certificate-capture",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
