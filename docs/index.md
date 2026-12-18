@@ -722,6 +722,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0341-prove-app-delivery-queue-on-kore-nonprod.md`](ideas/0341-prove-app-delivery-queue-on-kore-nonprod.md) — The nonprod step of app-delivery-queue: with the flag on in nonprod, kore delivery-pass orders a mixed arrival (revert, flag-off, bump, flag-on); with the flag off the queue part says skipped
 - [`docs/ideas/0342-prove-app-delivery-revert-on-kore-nonprod.md`](ideas/0342-prove-app-delivery-revert-on-kore-nonprod.md) — The nonprod step of app-delivery-revert: with the flag on in nonprod, the revertWatch part of kore delivery-pass gives a decision for an unhealthy bump; with the flag off it says skipped
 - [`docs/ideas/0343-prove-app-delivery-bump-checklist-on-kore-nonprod.md`](ideas/0343-prove-app-delivery-bump-checklist-on-kore-nonprod.md) — The nonprod step of app-delivery-bump-checklist: with the flag on in nonprod, the bumpChecklist part of kore delivery-pass runs the nine checklist items from the input facts; with the flag off it says skipped with the reason flag off
+- [`docs/ideas/0344-set-up-the-drill-account-on-kore-agents-behind-drill-setup.md`](ideas/0344-set-up-the-drill-account-on-kore-agents-behind-drill-setup.md) — With drill-setup on in the local overlay, the vps agents role creates the account kore-drill, its root-owned tools, the PostgreSQL 17 packages with no cluster and the identity helper on kore-agents, and nothing else
 
 ## Operations and Guides
 
