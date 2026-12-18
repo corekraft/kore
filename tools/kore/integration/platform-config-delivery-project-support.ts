@@ -180,6 +180,7 @@ export async function renderDelivery(
     ...(chartDelivery.inClusterCa === true
       ? ["--set", "inClusterCa=true"]
       : []),
+    ...(chartDelivery.backupRequests ? ["--set", "backupRequests=true"] : []),
     ...(chartDelivery.workloadDefaults === true
       ? ["--set", "workloadDefaults=true"]
       : []),
