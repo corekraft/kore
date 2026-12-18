@@ -159,7 +159,20 @@ test("fails naming the Job when its --databases argument is not JSON", async () 
   expect(verdict).toMatchObject({
     phase: "Failed",
     message: expect.stringContaining(
-      `the backup job ${jobName} names no database`,
+      `the --databases argument of backup job ${jobName} is not JSON`,
     ),
+  });
+});
+
+test("fails naming the missing completion time when a complete Job has none", async () => {
+  const noCompletionTime = jobWith({
+    conditions: [{ type: "Complete", status: "True" }],
+  });
+
+  const verdict = await verdictOf(request, noCompletionTime, noRecord, now);
+
+  expect(verdict).toMatchObject({
+    phase: "Failed",
+    message: expect.stringContaining("has no completion time"),
   });
 });
