@@ -152,6 +152,18 @@ test("no run part reads the setup gate, so the setup stays on while the timer, t
   }
 });
 
+test("the run gate reads the database-backups flag, and the setup gate reads no flag", async () => {
+  const defaults = await readRoot(`${role}/defaults/main.yaml`);
+  const runGate = defaults.match(/^agents_weekly_drill_enabled: (.*)$/m)?.[1];
+  const setupGate = defaults.match(/^agents_drill_setup_enabled: (.*)$/m)?.[1];
+
+  assert.equal(
+    runGate,
+    `"{{ agents_loop_host and agents_local_environment.features['database-backups'] | default(false) }}"`,
+  );
+  assert.equal(setupGate, `"{{ agents_loop_host }}"`);
+});
+
 test("the timer fires on Sundays at 05:00 UTC, catches up after downtime, and starts the service", async () => {
   const timer = await readRoot(TIMER);
 
