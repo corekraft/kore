@@ -1,4 +1,6 @@
+import { featureEnabled, type Environment } from "../config/index.js";
 import type { RejectedListPort } from "./bump-checklist-digest-not-rejected.js";
+import { revertWatchFlag } from "./revert-watch-flag.js";
 
 export interface RevertCandidate {
   service: string;
@@ -62,10 +64,17 @@ function unreadable(
 }
 
 export async function checkRevertTarget(
+  environment: Pick<Environment, "features">,
   candidate: RevertCandidate,
   ports: RevertTargetPorts,
 ): Promise<RevertTargetResult> {
   const { service, digest } = candidate;
+
+  if (!featureEnabled(environment, revertWatchFlag)) {
+    return refused(
+      `the revert target check refused digest ${digest} of ${service}, because the flag ${revertWatchFlag} is off. To fix: ${revertWatchFlag} must be on in this environment, which only harness flag activate sets after a recorded live-run outcome.`,
+    );
+  }
 
   const ran = await readDigests(() => ports.ranOnVps.ranOnVpsDigests(service));
   if (!ran.ok) {

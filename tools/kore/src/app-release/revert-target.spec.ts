@@ -1,9 +1,15 @@
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
+import { featureEnabled } from "../config/index.js";
 import { checkRevertTarget } from "./revert-target.js";
+
+vi.mock("../config/index.js", () => ({
+  featureEnabled: vi.fn(),
+}));
 
 const service = "leads";
 const digest = `sha256:${"a".repeat(64)}`;
 const otherDigest = `sha256:${"b".repeat(64)}`;
+const environment = { features: { "app-delivery-revert": true } };
 
 function portsOf(lists: {
   ranOnVps: string[];
@@ -17,13 +23,20 @@ function portsOf(lists: {
   };
 }
 
+beforeEach(() => {
+  vi.mocked(featureEnabled).mockReset();
+  vi.mocked(featureEnabled).mockReturnValue(true);
+});
+
 test("a revert target that ran on vps, is verified and is not rejected passes", async () => {
   const ports = portsOf({
     ranOnVps: [otherDigest, digest],
     verified: [digest],
     rejected: [otherDigest],
   });
-  expect(await checkRevertTarget({ service, digest }, ports)).toEqual({
+  expect(
+    await checkRevertTarget(environment, { service, digest }, ports),
+  ).toEqual({
     item: "revert-target",
     verdict: "pass",
   });
@@ -32,13 +45,39 @@ test("a revert target that ran on vps, is verified and is not rejected passes", 
   expect(ports.rejected.rejectedDigests).toHaveBeenCalledWith(service);
 });
 
+test("a revert target is refused while the app-delivery-revert flag is off, and the reason names the flag and says it is off", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+  const ports = portsOf({
+    ranOnVps: [digest],
+    verified: [digest],
+    rejected: [],
+  });
+  expect(
+    await checkRevertTarget(environment, { service, digest }, ports),
+  ).toMatchObject({
+    item: "revert-target",
+    verdict: "fail",
+    pullRequest: "open",
+    reason: expect.stringMatching(
+      /the flag app-delivery-revert is off\..*To fix:/,
+    ),
+  });
+  expect(featureEnabled).toHaveBeenCalledWith(
+    environment,
+    "app-delivery-revert",
+  );
+  expect(ports.ranOnVps.ranOnVpsDigests).not.toHaveBeenCalled();
+});
+
 test("a revert target that never ran on vps is refused, and the reason says never deployed and names the digest", async () => {
   const ports = portsOf({
     ranOnVps: [otherDigest],
     verified: [digest],
     rejected: [],
   });
-  expect(await checkRevertTarget({ service, digest }, ports)).toMatchObject({
+  expect(
+    await checkRevertTarget(environment, { service, digest }, ports),
+  ).toMatchObject({
     item: "revert-target",
     verdict: "fail",
     pullRequest: "open",
@@ -54,7 +93,9 @@ test("a revert target the platform did not verify is refused, and the reason say
     verified: [otherDigest],
     rejected: [],
   });
-  expect(await checkRevertTarget({ service, digest }, ports)).toMatchObject({
+  expect(
+    await checkRevertTarget(environment, { service, digest }, ports),
+  ).toMatchObject({
     item: "revert-target",
     verdict: "fail",
     pullRequest: "open",
@@ -70,7 +111,9 @@ test("a revert target on the rejected list is refused, and the reason says rejec
     verified: [digest],
     rejected: [digest],
   });
-  expect(await checkRevertTarget({ service, digest }, ports)).toMatchObject({
+  expect(
+    await checkRevertTarget(environment, { service, digest }, ports),
+  ).toMatchObject({
     item: "revert-target",
     verdict: "fail",
     pullRequest: "open",
@@ -89,7 +132,9 @@ test("a revert target is refused, and the item named, when a port fails to answe
   ports.verified.verifiedDigests.mockRejectedValue(
     new Error("verification store unreachable"),
   );
-  expect(await checkRevertTarget({ service, digest }, ports)).toMatchObject({
+  expect(
+    await checkRevertTarget(environment, { service, digest }, ports),
+  ).toMatchObject({
     item: "revert-target",
     verdict: "fail",
     pullRequest: "open",
