@@ -35,8 +35,6 @@
       "internalDomain": "internal.corekraft.ca",
       "organizationId": "platform"
     },
-  "gateway":
-    { "namespace": "kore-system", "name": "kore-gateway", "port": 443 },
   "gateways":
     {
       "internal":
@@ -159,6 +157,7 @@
       "workload-defaults-admission": false,
       "pvc-ownership-admission": false,
       "openbao": false,
+      "secrets-api": false,
       "database-backups": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,

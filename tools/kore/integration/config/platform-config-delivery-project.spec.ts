@@ -61,6 +61,22 @@ for (const on of [true, false]) {
   }, 120_000);
 }
 
+test("the AppProject admits the CustomResourceDefinition kind only while database-backups is on, so the BackupRequest CRD syncs only behind that flag", async () => {
+  const kind = "apiextensions.k8s.io/CustomResourceDefinition";
+  const flagged = await withFlags(true);
+  const off: typeof flagged = {
+    ...flagged,
+    environment: {
+      ...flagged.environment,
+      features: { ...flagged.environment.features, "database-backups": false },
+    },
+  };
+  const { docs: on } = await renderDelivery(flagged);
+  assert.ok(admitted(appProject(on)).clusterKinds.includes(kind));
+  const { docs: unflagged } = await renderDelivery(off);
+  assert.ok(!admitted(appProject(unflagged)).clusterKinds.includes(kind));
+}, 120_000);
+
 test("with every flag on, the hostname-ownership constraint kind is an argocd-owned render the AppProject admits", async () => {
   const repository = await composed(await withFlags(true));
   const resources = await renderedResources(

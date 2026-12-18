@@ -1,6 +1,10 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { featureEnabled, type Environment } from "../config/index.js";
+import {
+  featureEnabled,
+  renderSkipsFlagOffFlag,
+  type Environment,
+} from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
 
 const chartDirectory = "kore-config-delivery";
@@ -58,6 +62,11 @@ export async function composeConfigDeliveryFeatures(
 ): Promise<ComposedFile | undefined> {
   if (!featureEnabled(input.environment, "config-delivery-composer")) {
     return undefined;
+  }
+  if (!featureEnabled(input.environment, renderSkipsFlagOffFlag)) {
+    throw new Error(
+      `${renderSkipsFlagOffFlag} is off in ${input.environment.name}; turn it on by running "harness flag activate ${renderSkipsFlagOffFlag} --environment ${input.environment.name}" after a live-run or owner-waiver outcome is recorded for it (see "harness outcome record --help"). Activate sets features."${renderSkipsFlagOffFlag}" in infra/environments/${input.environment.name}/environment.yaml. Then rerun.`,
+    );
   }
   if (!hexObjectName.test(input.commit)) {
     throw new Error(
