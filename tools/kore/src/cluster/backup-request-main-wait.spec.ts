@@ -133,21 +133,23 @@ describe("requestBackupAndWait delete failures", () => {
 
 describe("requestBackupAndWait create failures", () => {
   test.each([
-    { label: "rejects", post: new Error("reset"), cause: "reset" },
-    { label: "answers 500", post: json(500, {}), cause: "HTTP 500" },
-    { label: "answers 409", post: json(409, {}), cause: "holds the name" },
+    ["rejects", new Error("reset"), "reset", true],
+    ["answers 500", json(500, {}), "HTTP 500", true],
+    ["answers 409", json(409, {}), "holds the name", false],
   ])(
-    "exits 1 when the create $label, prints the cause, and sends only the POST",
-    async ({ post, cause }) => {
+    "exits 1 when the create %s, and prints the kubectl delete command only when the create may have made the request",
+    async (_label, post, cause, mayExist) => {
       const time = fakeClock();
       const { request, calls } = scripted(
         [requestWithPhase("Succeeded")],
         json(200, {}),
         post,
       );
+      const deleteLine = `kubectl delete backuprequest ${name} -n ${namespace}`;
 
       expect(await requestBackupAndWait(optionsWith(request, time))).toBe(1);
       expect(time.text()).toContain(cause);
+      expect(time.text().includes(deleteLine)).toBe(mayExist);
       expect(calls.map((call) => call.method)).toEqual(["POST"]);
     },
   );
