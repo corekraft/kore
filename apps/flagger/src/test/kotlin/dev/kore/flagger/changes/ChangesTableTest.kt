@@ -69,9 +69,9 @@ class ChangesTableTest : ApiTest() {
 
         val id = jdbc.sql("SELECT id FROM changes WHERE app = :app AND kind = 'audience'").param("app", app).query(Long::class.java).single()
         val tamper = { reason: String ->
-            jdbc.sql("ALTER TABLE changes DISABLE TRIGGER USER").update()
-            jdbc.sql("UPDATE changes SET reason = :reason WHERE id = :id").param("reason", reason).param("id", id).update()
-            jdbc.sql("ALTER TABLE changes ENABLE TRIGGER USER").update()
+            jdbc.withTriggersOff("changes") {
+                jdbc.sql("UPDATE changes SET reason = :reason WHERE id = :id").param("reason", reason).param("id", id).update()
+            }
         }
         val original = jdbc.sql("SELECT reason FROM changes WHERE id = :id").param("id", id).query(String::class.java).single()
         tamper("rewritten later")
@@ -89,9 +89,9 @@ class ChangesTableTest : ApiTest() {
         val id = jdbc.sql("SELECT id FROM changes WHERE app = :app").param("app", app).query(Long::class.java).single()
         val original = jdbc.sql("SELECT response, response_status FROM changes WHERE id = :id").param("id", id).query { rs, _ -> rs.getString(1) to rs.getInt(2) }.single()
         fun tamper(response: String, status: Int) {
-            jdbc.sql("ALTER TABLE changes DISABLE TRIGGER USER").update()
-            jdbc.sql("UPDATE changes SET response = :r, response_status = :s WHERE id = :id").param("r", response).param("s", status).param("id", id).update()
-            jdbc.sql("ALTER TABLE changes ENABLE TRIGGER USER").update()
+            jdbc.withTriggersOff("changes") {
+                jdbc.sql("UPDATE changes SET response = :r, response_status = :s WHERE id = :id").param("r", response).param("s", status).param("id", id).update()
+            }
         }
         try {
             tamper("{}", original.second)
