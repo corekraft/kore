@@ -22,7 +22,7 @@
       }
     },
     "maintenanceHold": {
-      "description": "Set true by a maintenance run to hold the suborg AppProjects while the rebuild restores the databases. With suborg-tenancy and suborg-delivery-project on, each suborg's AppProject then carries a deny-all sync window, which denies every sync in it, manual ones too. Absent or false, the AppProjects carry no window.",
+      "description": "Set true to hold the suborg AppProjects while the rebuild restores the databases; kore sets it true while the platform-recovery-hold flag is on. With suborg-tenancy and suborg-delivery-project on, each suborg's AppProject then carries a deny-all sync window, which denies every sync in it, manual ones too. Absent or false, the AppProjects carry no window.",
       "type": "boolean"
     },
     "platformOrganizationId": {
