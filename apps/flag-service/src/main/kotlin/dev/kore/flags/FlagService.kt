@@ -341,9 +341,7 @@ class FlagService(
             if (booleanDone || (toStage != null && toStage != state.stage + 1)) {
                 refuseNotNext(state, toStage)
             }
-            log.standingHoldOn(app, flag)?.let { refuseHeld("HOLD_FLAG", "flag $app/$flag", it) }
-            log.standingHoldOn(app, APP_HOLD_FLAG)?.let { refuseHeld("HOLD_APP", "app $app", it) }
-            holds.requireHoldAllClear()
+            requireNoStandingHold(app, flag)
             val record = stageRecords.latest(app, flag, state.stage, state.digest)
                 ?: refuseNoConfirmedRecord(app, flag, state, "no_record")
             if (record.verdict != "confirmed") {
@@ -372,6 +370,12 @@ class FlagService(
                 ),
             )
         }
+    }
+
+    private fun requireNoStandingHold(app: String, flag: String) {
+        log.standingHoldOn(app, flag)?.let { refuseHeld("HOLD_FLAG", "flag $app/$flag", it) }
+        log.standingHoldOn(app, APP_HOLD_FLAG)?.let { refuseHeld("HOLD_APP", "app $app", it) }
+        holds.requireHoldAllClear()
     }
 
     fun returnTo(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
@@ -412,6 +416,7 @@ class FlagService(
             val state = existing(app, flag, forUpdate = true)
             requireFileSource(state)
             requireRevision(state, baseRevision)
+            requireNoStandingHold(app, flag)
             if (log.hasHistoryOf(app, flag)) {
                 throw ApiException(
                     HttpStatus.UNPROCESSABLE_ENTITY, "IMPORT_HAS_HISTORY",

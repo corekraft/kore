@@ -30,6 +30,7 @@ Each call needs the header `Authorization: Bearer <key>`. Each call that changes
 | `POST /ofrep/v1/evaluate/flags/{key}`                | `app`, for its own flags                             |
 
 The role table in the ADR is the only role list. The audience call is the sixth call.
+The import call refuses with `HOLD_FLAG`, `HOLD_APP` and `HOLD_ALL` under a hold.
 
 The list call answers `{app, flags}`. Each flag has the fields of the read call, sorted by flag name.
 The history call answers each change of one flag in order, with `kind`, `at`, `actor`, `role`,
