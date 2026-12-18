@@ -222,7 +222,11 @@
         ["infra/environments/prod/values/mirror/metrics-server.yaml"],
       "external-dns":
         ["infra/environments/prod/values/mirror/external-dns.yaml"],
-      "openbao": ["infra/environments/prod/values/mirror/openbao.yaml"],
+      "openbao":
+        [
+          "infra/environments/prod/values/mirror/openbao.yaml",
+          "infra/environments/common/values/openbao-memory-seal.yaml"
+        ],
       "sealed-secrets":
         ["infra/environments/prod/values/mirror/sealed-secrets.yaml"]
     }
