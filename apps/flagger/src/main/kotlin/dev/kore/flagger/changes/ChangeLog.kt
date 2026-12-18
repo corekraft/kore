@@ -2,8 +2,10 @@ package dev.kore.flagger.changes
 
 import dev.kore.flagger.api.Caller
 import dev.kore.flagger.api.Role
+import org.jdbi.v3.core.Handle
 import org.jdbi.v3.core.Jdbi
 import org.springframework.stereotype.Component
+import tools.jackson.databind.json.JsonMapper
 import java.security.MessageDigest
 import java.sql.ResultSet
 import java.time.OffsetDateTime
@@ -40,6 +42,8 @@ data class HistoryRow(
     val toStage: Int?,
 )
 
+data class LatestChange(val id: Long, val kind: String, val fromStage: Int?, val toStage: Int?)
+
 data class PlacedHold(
     val id: Long,
     val app: String,
@@ -51,23 +55,48 @@ data class PlacedHold(
 )
 
 @Component
-class ChangeLog(private val jdbi: Jdbi) {
+class ChangeLog(private val jdbi: Jdbi, private val json: JsonMapper) {
     fun holdById(id: Long): PlacedHold? =
         jdbi.withHandle<PlacedHold?, Exception> { handle ->
-            handle.createQuery("$HOLD_ROWS AND h.id = :id")
-                .bind("id", id)
-                .map { rs, _ -> placedHold(rs) }
-                .findOne().orElse(null)
+            val hold =
+                handle.createQuery("$HOLD_ROWS AND h.id = :id")
+                    .bind("id", id)
+                    .map { rs, _ -> placedHold(rs, released = false) }
+                    .findOne().orElse(null)
+                    ?: return@withHandle null
+            hold.copy(released = hold.id.toString() in releasedHoldIds(handle, hold.app))
         }
 
     fun standingHoldOn(app: String, flag: String): PlacedHold? =
         jdbi.withHandle<PlacedHold?, Exception> { handle ->
-            handle.createQuery("$HOLD_ROWS AND h.app = :app AND h.flag = :flag AND NOT $RELEASED ORDER BY h.id DESC LIMIT 1")
-                .bind("app", app)
-                .bind("flag", flag)
-                .map { rs, _ -> placedHold(rs) }
-                .findOne().orElse(null)
+            val holds =
+                handle.createQuery("$HOLD_ROWS AND h.app = :app AND h.flag = :flag ORDER BY h.id DESC")
+                    .bind("app", app)
+                    .bind("flag", flag)
+                    .map { rs, _ -> placedHold(rs, released = false) }
+                    .list()
+            standing(holds, releasedHoldIds(handle, app))
         }
+
+    private fun releasedHoldIds(handle: Handle, app: String): Set<String> =
+        handle.createQuery("SELECT proof FROM changes WHERE app = :app AND kind = 'release'")
+            .bind("app", app)
+            .map { rs, _ -> holdIdOf(rs.getString(1)) }
+            .list()
+            .filterNotNull()
+            .toSet()
+
+    private fun holdIdOf(proof: String?): String? = fieldOf(proof, "hold_id")
+
+    private fun recordIdOf(proof: String?): String? = fieldOf(proof, "record_id")
+
+    private fun fieldOf(proof: String?, field: String): String? {
+        if (proof == null) return null
+        check(proof.isNotBlank()) {
+            "A change proof is blank, so it holds no JSON object. Write the proof as a JSON object, such as {\"$field\":12}, or store null."
+        }
+        return json.readTree(proof).path(field).takeUnless { it.isNull || it.isMissingNode }?.asText()
+    }
 
     fun lock() {
         jdbi.withHandle<Unit, Exception> { handle ->
@@ -127,24 +156,22 @@ class ChangeLog(private val jdbi: Jdbi) {
 
     fun retryNaming(app: String, flag: String, recordId: Long): Boolean =
         jdbi.withHandle<Boolean, Exception> { handle ->
-            handle.createQuery(
-                "SELECT EXISTS (SELECT 1 FROM changes WHERE app = :app AND flag = :flag AND kind = 'retry' " +
-                    "AND CAST(proof AS jsonb) ->> 'record_id' = CAST(:recordId AS text))",
-            )
+            handle.createQuery("SELECT proof FROM changes WHERE app = :app AND flag = :flag AND kind = 'retry'")
                 .bind("app", app)
                 .bind("flag", flag)
-                .bind("recordId", recordId)
-                .map { rs, _ -> rs.getBoolean(1) }
-                .one()
+                .map { rs, _ -> rs.getString(1) }
+                .list()
+                .any { recordIdOf(it) == recordId.toString() }
         }
 
     fun hasHistoryOf(app: String, flag: String): Boolean =
         jdbi.withHandle<Boolean, Exception> { handle ->
-            handle.createQuery("SELECT EXISTS (SELECT 1 FROM changes WHERE app = :app AND flag = :flag AND kind <> 'declare')")
+            handle.createQuery("SELECT kind FROM changes WHERE app = :app AND flag = :flag")
                 .bind("app", app)
                 .bind("flag", flag)
-                .map { rs, _ -> rs.getBoolean(1) }
-                .one()
+                .map { rs, _ -> rs.getString(1) }
+                .list()
+                .any { it != "declare" }
         }
 
     fun historyOf(app: String, flag: String): List<HistoryRow> =
@@ -161,6 +188,21 @@ class ChangeLog(private val jdbi: Jdbi) {
                     )
                 }
                 .list()
+        }
+
+    fun latestChange(app: String, flag: String): LatestChange? =
+        jdbi.withHandle<LatestChange?, Exception> { handle ->
+            handle.createQuery("SELECT id, kind, from_stage, to_stage FROM changes WHERE app = :app AND flag = :flag AND kind <> 'stage-record' ORDER BY id DESC LIMIT 1")
+                .bind("app", app)
+                .bind("flag", flag)
+                .map { rs, _ ->
+                    LatestChange(
+                        rs.getLong("id"), rs.getString("kind"),
+                        rs.getInt("from_stage").takeUnless { rs.wasNull() },
+                        rs.getInt("to_stage").takeUnless { rs.wasNull() },
+                    )
+                }
+                .findOne().orElse(null)
         }
 
     fun firstBrokenRow(): Long? =
@@ -196,17 +238,16 @@ class ChangeLog(private val jdbi: Jdbi) {
     companion object {
         const val CHAIN_LOCK = 2_905_291L
 
-        private val RELEASED =
-            "EXISTS (SELECT 1 FROM changes r WHERE r.app = h.app AND r.kind = 'release' AND CAST(r.proof AS jsonb) ->> 'hold_id' = CAST(h.id AS text))"
+        private const val HOLD_ROWS = "SELECT h.id, h.app, h.flag, h.actor, h.role, h.reason FROM changes h WHERE h.kind = 'hold'"
 
-        private val HOLD_ROWS =
-            "SELECT h.id, h.app, h.flag, h.actor, h.role, h.reason, $RELEASED AS released FROM changes h WHERE h.kind = 'hold'"
-
-        private fun placedHold(rs: ResultSet) =
+        private fun placedHold(rs: ResultSet, released: Boolean) =
             PlacedHold(
                 rs.getLong("id"), rs.getString("app"), rs.getString("flag"), rs.getString("actor"),
-                rs.getString("role"), rs.getString("reason"), rs.getBoolean("released"),
+                rs.getString("role"), rs.getString("reason"), released,
             )
+
+        fun standing(holds: List<PlacedHold>, released: Set<String>): PlacedHold? =
+            holds.firstOrNull { it.id.toString() !in released }
 
         fun rowHash(previous: ByteArray?, row: ChangeRow): ByteArray {
             val digest = MessageDigest.getInstance("SHA-256")

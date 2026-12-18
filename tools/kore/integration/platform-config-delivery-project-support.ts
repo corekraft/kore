@@ -150,6 +150,16 @@ export const argocdOwned = (repository: Repository): string[] =>
     .filter((c) => c.owner === "argocd")
     .map((c) => c.name);
 
+const syncWaveAndCaArgs = (delivery: {
+  argocdCoreSyncWaves?: true;
+  inClusterCa?: boolean;
+}): string[] => [
+  ...(delivery.argocdCoreSyncWaves === true
+    ? ["--set", "argocdCoreSyncWaves=true"]
+    : []),
+  ...(delivery.inClusterCa === true ? ["--set", "inClusterCa=true"] : []),
+];
+
 export async function renderDelivery(
   repository: Repository,
   extra: string[] = [],
@@ -177,9 +187,8 @@ export async function renderDelivery(
     "--set-json",
     `releaseValues=${JSON.stringify(chartDelivery.releaseValues)}`,
     ...databaseRoutesDeliveryArgs(chartDelivery),
-    ...(chartDelivery.inClusterCa === true
-      ? ["--set", "inClusterCa=true"]
-      : []),
+    ...syncWaveAndCaArgs(chartDelivery),
+    ...(chartDelivery.backupRequests ? ["--set", "backupRequests=true"] : []),
     ...(chartDelivery.workloadDefaults === true
       ? ["--set", "workloadDefaults=true"]
       : []),

@@ -141,6 +141,22 @@ test("with database-backups on and no backup facts handed in, the namespaces are
   }
 });
 
+test("with database-backups on the values carry backupRequests, so the AppProject admits the BackupRequest CustomResourceDefinition kind; off they carry none, so the project is unchanged", () => {
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag === "database-backups",
+  );
+  try {
+    expect(chartDeliveryValues(repository, lock())).toMatchObject({
+      backupRequests: true,
+    });
+  } finally {
+    vi.mocked(featureEnabled).mockReset();
+  }
+  expect(chartDeliveryValues(repository, lock())).not.toHaveProperty(
+    "backupRequests",
+  );
+});
+
 test("the delivery arguments hand the chart the database-backups flag and its namespaces only while it is on", () => {
   const base: ChartDeliveryValues = {
     charts: {},

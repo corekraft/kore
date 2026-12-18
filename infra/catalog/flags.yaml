@@ -482,7 +482,8 @@
         "name": "flag-service",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
-        "requires": ["app-delivery"]
+        "requires": ["app-delivery"],
+        "gates": ["apps/flagger/**"]
       },
       {
         "name": "app-delivery-bump-checklist",
@@ -568,6 +569,7 @@
         "notApplicable": ["local", "managed-example"],
         "reason": "The scheduled backup job is a vps job; local backs up with kore data export (ADR 0155)."
       },
+      { "name": "drill-setup", "kind": "feature", "applies": ["local", "vps"] },
       {
         "name": "certificate-capture",
         "kind": "feature",
@@ -1109,7 +1111,8 @@
       {
         "name": "config-delivery-composer",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "requires": ["render-skips-flag-off"]
       }
     ]
 }

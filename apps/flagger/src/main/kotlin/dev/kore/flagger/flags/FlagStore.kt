@@ -52,6 +52,9 @@ class FlagStore(private val jdbi: Jdbi) {
         )
 
     fun insert(state: FlagState, at: OffsetDateTime) {
+        FlagRules.requireKind(state.kind)
+        FlagRules.requireSource(state.source)
+        FlagRules.requireMaxPercentage(state.maxPercentage)
         jdbi.withHandle<Unit, Exception> { handle ->
             handle.createUpdate(
                 "INSERT INTO flags (app, flag, kind, source, owner, safety_pattern, expires_on, digest, stage, revision, declared_at, stage_clock_starts_at, max_percentage) " +
@@ -66,8 +69,15 @@ class FlagStore(private val jdbi: Jdbi) {
 
     fun setPercentage(app: String, flag: String, percentage: Int) {
         jdbi.withHandle<Unit, Exception> { handle ->
-            handle.createUpdate("UPDATE flags SET percentage = :percentage WHERE app = :app AND flag = :flag")
-                .bind("percentage", percentage).bind("app", app).bind("flag", flag).execute()
+            handle.inTransaction<Unit, Exception> { tx ->
+                val maximum: Int? = tx.createQuery("SELECT max_percentage FROM flags WHERE app = :app AND flag = :flag FOR UPDATE")
+                    .bind("app", app).bind("flag", flag)
+                    .map { rs, _ -> rs.getInt(1) }
+                    .findOne().orElse(null)
+                if (maximum != null) FlagRules.requirePercentage(percentage, maximum)
+                tx.createUpdate("UPDATE flags SET percentage = :percentage WHERE app = :app AND flag = :flag")
+                    .bind("percentage", percentage).bind("app", app).bind("flag", flag).execute()
+            }
         }
     }
 
@@ -77,6 +87,7 @@ class FlagStore(private val jdbi: Jdbi) {
     }
 
     fun setStage(app: String, flag: String, stage: Int, clockStartsAt: OffsetDateTime?) {
+        FlagRules.requireStage(stage)
         jdbi.withHandle<Unit, Exception> { handle ->
             handle.createUpdate("UPDATE flags SET stage = :stage, revision = revision + 1, stage_clock_starts_at = :clock WHERE app = :app AND flag = :flag")
                 .bind("stage", stage).bindByType("clock", clockStartsAt, OffsetDateTime::class.java).bind("app", app).bind("flag", flag).execute()
@@ -91,6 +102,7 @@ class FlagStore(private val jdbi: Jdbi) {
     }
 
     fun replaceAudience(app: String, flag: String, subjectRef: ByteArray, endsAt: OffsetDateTime, testUser: Boolean, addedBy: String, at: OffsetDateTime) {
+        AudienceRules.requireRow("user", null, subjectRef)
         jdbi.withHandle<Unit, Exception> { handle ->
             handle.createUpdate("DELETE FROM audiences WHERE app = :app AND flag = :flag AND kind = 'user'")
                 .bind("app", app).bind("flag", flag).execute()
@@ -105,6 +117,7 @@ class FlagStore(private val jdbi: Jdbi) {
     }
 
     fun replaceGroup(app: String, flag: String, group: String, members: List<GroupMember>, addedBy: String, at: OffsetDateTime) {
+        members.forEach { AudienceRules.requireRow("group", group, it.subjectRef) }
         jdbi.withHandle<Unit, Exception> { handle ->
             handle.createUpdate("DELETE FROM audiences WHERE app = :app AND flag = :flag AND kind = 'group'")
                 .bind("app", app).bind("flag", flag).execute()
