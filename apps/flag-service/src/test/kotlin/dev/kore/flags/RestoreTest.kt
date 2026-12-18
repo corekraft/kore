@@ -19,9 +19,7 @@ class RestoreTest : ApiTest() {
         atStageTwo()
         mirrorChecksIn(standing = true)
         check(returnFlag("screen", revisionOf("screen"), 0).status() == 200)
-
         val result = restore("screen", revisionOf("screen"), 2)
-
         assertEquals(200, result.status(), result.text())
         assertEquals(2, stageOf("screen"))
     }
@@ -31,9 +29,7 @@ class RestoreTest : ApiTest() {
         atStageTwo()
         mirrorChecksIn(standing = true)
         check(returnFlag("screen", revisionOf("screen"), 1).status() == 200)
-
         val result = restore("screen", revisionOf("screen"), 2)
-
         assertEquals(200, result.status(), result.text())
         assertEquals(2, stageOf("screen"))
     }
@@ -42,9 +38,7 @@ class RestoreTest : ApiTest() {
     fun `refuses a restore above the stage ceiling of a flag at stage 2 and leaves the stage as it was`() {
         atStageTwo()
         mirrorChecksIn(standing = true)
-
         val result = restore("screen", revisionOf("screen"), 3)
-
         assertEquals(422, result.status(), result.text())
         assertEquals("HOLD_ALL_ABOVE_CEILING", result.code())
         assertEquals("stage", result.json().path("detail").path("problem").stringValue())
@@ -56,9 +50,7 @@ class RestoreTest : ApiTest() {
     fun `refuses a restore of a flag that was off when hold all began, and the flag stays off`() {
         declareFlag("screen")
         mirrorChecksIn(standing = true)
-
         val result = restore("screen", revisionOf("screen"), 1)
-
         assertEquals(422, result.status(), result.text())
         assertEquals("HOLD_ALL_ABOVE_CEILING", result.code())
         assertEquals(0, result.json().path("detail").path("ceiling").asInt())
@@ -69,9 +61,7 @@ class RestoreTest : ApiTest() {
     fun `refuses a restore when no hold all stands, with problem no_hold_all`() {
         atStageTwo()
         check(returnFlag("screen", revisionOf("screen"), 0).status() == 200)
-
         val result = restore("screen", revisionOf("screen"), 2)
-
         assertEquals(409, result.status(), result.text())
         assertEquals("RESTORE_NO_HOLD", result.code())
         assertEquals("no_hold_all", result.json().path("detail").path("problem").stringValue())
@@ -84,9 +74,7 @@ class RestoreTest : ApiTest() {
         check(returnFlag("screen", revisionOf("screen"), 0).status() == 200)
         mirrorChecksIn(standing = true)
         mirrorChecksIn(standing = false)
-
         val result = restore("screen", revisionOf("screen"), 2)
-
         assertEquals(409, result.status(), result.text())
         assertEquals("RESTORE_NO_HOLD", result.code())
         assertEquals("no_hold_all", result.json().path("detail").path("problem").stringValue())
@@ -98,9 +86,7 @@ class RestoreTest : ApiTest() {
         check(returnFlag("screen", revisionOf("screen"), 0).status() == 200)
         mirrorChecksIn(standing = true)
         clock.advance(Duration.ofMinutes(6))
-
         val result = restore("screen", revisionOf("screen"), 2)
-
         assertEquals(409, result.status(), result.text())
         assertEquals("RESTORE_NO_HOLD", result.code())
         assertEquals("mirror_silent", result.json().path("detail").path("problem").stringValue())
@@ -110,11 +96,8 @@ class RestoreTest : ApiTest() {
     fun `refuses a restore when the ceiling row of the flag is gone, with problem no_row`() {
         atStageTwo()
         mirrorChecksIn(standing = true)
-        jdbc.sql("DELETE FROM hold_ceilings WHERE app = :app AND flag = :flag")
-            .param("app", app).param("flag", "screen").update()
-
+        jdbc.sql("DELETE FROM hold_ceilings WHERE app = :app AND flag = :flag").param("app", app).param("flag", "screen").update()
         val result = restore("screen", revisionOf("screen"), 3)
-
         assertEquals(409, result.status(), result.text())
         assertEquals("HOLD_ALL_NO_CEILING", result.code())
         assertEquals("no_row", result.json().path("detail").path("problem").stringValue())
@@ -126,9 +109,7 @@ class RestoreTest : ApiTest() {
         atStageTwo()
         recordAdvance("screen", toStage = 2, at = clock.instant().plusSeconds(60).toString())
         mirrorChecksIn(standing = true)
-
         val result = restore("screen", revisionOf("screen"), 3)
-
         assertEquals(409, result.status(), result.text())
         assertEquals("HOLD_ALL_NO_CEILING", result.code())
         assertEquals("no_digest", result.json().path("detail").path("problem").stringValue())
@@ -140,10 +121,8 @@ class RestoreTest : ApiTest() {
         atStageTwo()
         mirrorChecksIn(standing = true)
         check(returnFlag("screen", revisionOf("screen"), 0).status() == 200)
-
         listOf(PLATFORM, APP_KEY, HOLD_MIRROR).forEach { key ->
             val result = restore("screen", revisionOf("screen"), 2, key = key)
-
             assertEquals(403, result.status(), result.text())
             assertEquals("ROLE_REFUSED", result.code())
         }
@@ -155,9 +134,7 @@ class RestoreTest : ApiTest() {
         atStageTwo()
         mirrorChecksIn(standing = true)
         check(returnFlag("screen", revisionOf("screen"), 0).status() == 200)
-
         val result = restore("screen", revisionOf("screen"), 2, key = LANE)
-
         assertEquals(200, result.status(), result.text())
         assertEquals(2, stageOf("screen"))
     }
@@ -167,9 +144,7 @@ class RestoreTest : ApiTest() {
         atStageTwo()
         mirrorChecksIn(standing = true)
         check(returnFlag("screen", revisionOf("screen"), 0).status() == 200)
-
         val result = restore("screen", revisionOf("screen"), 2, key = OPERATOR)
-
         assertEquals(200, result.status(), result.text())
         assertEquals(2, stageOf("screen"))
     }
@@ -180,9 +155,7 @@ class RestoreTest : ApiTest() {
         mirrorChecksIn(standing = true)
         val stale = revisionOf("screen")
         check(returnFlag("screen", stale, 0).status() == 200)
-
         val result = restore("screen", stale, 2)
-
         assertEquals(409, result.status(), result.text())
         assertEquals("REVISION_MISMATCH", result.code())
         assertEquals(0, stageOf("screen"))
@@ -192,9 +165,7 @@ class RestoreTest : ApiTest() {
     fun `refuses a to_stage that is not above the current stage with FIELD_INVALID`() {
         atStageTwo()
         mirrorChecksIn(standing = true)
-
         val result = restore("screen", revisionOf("screen"), 2)
-
         assertEquals(400, result.status(), result.text())
         assertEquals("FIELD_INVALID", result.code())
         assertEquals(2, result.json().path("detail").path("stage").asInt())
@@ -207,9 +178,7 @@ class RestoreTest : ApiTest() {
         atStageTwo()
         mirrorChecksIn(standing = true)
         check(returnFlag("screen", revisionOf("screen"), 0).status() == 200)
-
         val result = restore("screen", revisionOf("screen"), 2)
-
         assertEquals(200, result.status(), result.text())
         val row = changeFact(result.json().path("change_id").asLong())
         assertEquals("restore", row.kind)
@@ -224,13 +193,11 @@ class RestoreTest : ApiTest() {
         check(returnFlag("screen", revisionOf("screen"), 0).status() == 200)
         val base = revisionOf("screen")
         val key = "restore-${UUID.randomUUID()}"
-
         val first = restore("screen", base, 2, idempotencyKey = key)
         val second = restore("screen", base, 2, idempotencyKey = key)
-
         assertEquals(200, second.status(), second.text())
         assertEquals(first.json().path("change_id").asLong(), second.json().path("change_id").asLong())
-        assertEquals(1, restoreRowsOfApp())
+        assertEquals(1, count("kind = 'restore'"))
     }
 
     @Test
@@ -238,12 +205,10 @@ class RestoreTest : ApiTest() {
         atStageTwo()
         mirrorChecksIn(standing = true)
         check(returnFlag("screen", revisionOf("screen"), 0).status() == 200)
-        val rowsBefore = changeRowsOfApp()
-
+        val rowsBefore = count("TRUE")
         val result = restore("screen", revisionOf("screen"), 3)
-
         assertEquals(422, result.status(), result.text())
-        assertEquals(rowsBefore, changeRowsOfApp())
+        assertEquals(rowsBefore, count("TRUE"))
         assertEquals(0, stageOf("screen"))
     }
 
@@ -253,69 +218,54 @@ class RestoreTest : ApiTest() {
         toStage: Int,
         key: String = OPERATOR,
         idempotencyKey: String = "restore-${UUID.randomUUID()}",
-    ): MvcResult =
-        request(
-            "POST", "/api/v1/apps/$app/flags/$flag/restore", key,
-            """{"base_revision":$revision,"to_stage":$toStage,"reason":"the signal is green again"}""",
-            idempotencyKey,
-        )
+    ): MvcResult = request(
+        "POST", "/api/v1/apps/$app/flags/$flag/restore", key,
+        """{"base_revision":$revision,"to_stage":$toStage,"reason":"the signal is green again"}""", idempotencyKey,
+    )
 
     private fun revisionOf(flag: String): Long = read(flag).json().path("revision").asLong()
 
     private fun stageOf(flag: String): Int = read(flag).json().path("stage").asInt()
 
-    private fun changeFact(id: Long): ChangeFact =
-        jdbc.sql("SELECT kind, from_stage, to_stage FROM changes WHERE id = :id")
-            .param("id", id)
-            .query { rs, _ -> ChangeFact(rs.getString("kind"), rs.getInt("from_stage"), rs.getInt("to_stage")) }
-            .single()
+    private fun changeFact(id: Long): ChangeFact = jdbc.sql("SELECT kind, from_stage, to_stage FROM changes WHERE id = :id")
+        .param("id", id)
+        .query { rs, _ -> ChangeFact(rs.getString("kind"), rs.getInt("from_stage"), rs.getInt("to_stage")) }
+        .single()
 
-    private fun restoreRowsOfApp(): Int =
-        jdbc.sql("SELECT count(*) FROM changes WHERE app = :app AND kind = 'restore'")
-            .param("app", app).query(Int::class.java).single()
+    private fun count(filter: String): Int = jdbc.sql("SELECT count(*) FROM changes WHERE app = :app AND $filter")
+        .param("app", app).query(Int::class.java).single()
 
-    private fun changeRowsOfApp(): Int =
-        jdbc.sql("SELECT count(*) FROM changes WHERE app = :app")
-            .param("app", app).query(Int::class.java).single()
-
-    private fun later() = clock.instant().plusSeconds(3600).toString()
-
-    private fun nameGroup(flag: String, revision: Long): MvcResult =
-        request(
+    private fun nameGroup(flag: String, revision: Long): MvcResult {
+        val endsAt = clock.instant().plusSeconds(3600)
+        return request(
             "PUT", "/api/v1/apps/$app/flags/$flag/audience", PLATFORM,
-            """{"base_revision":$revision,"reason":"name the beta group","group":"beta","members":[{"user":"user-a","ends_at":"${later()}"}]}""",
+            """{"base_revision":$revision,"reason":"name the beta group","group":"beta","members":[{"user":"user-a","ends_at":"$endsAt"}]}""",
             "group-${UUID.randomUUID()}",
         )
+    }
 
     private fun recordedAdvance(flag: String, revision: Long, stage: Int): MvcResult {
         check(postStageRecord(flag, revision, stage = stage).status() == 201)
         return advance(flag, revision, record = false)
     }
 
-    private fun atStageOne(flag: String = "screen"): Long {
-        declareFlag(flag)
+    private fun atStageTwo() {
+        declareFlag("screen")
         passTheStageMinimum()
-        check(nameUser(flag, "user-a", 1).status() == 200)
-        val result = advance(flag, 2)
-        check(result.status() == 200) { result.text() }
-        return result.json().path("revision").asLong()
-    }
-
-    private fun atStageTwo(flag: String = "screen"): Long {
-        val one = atStageOne(flag)
+        check(nameUser("screen", "user-a", 1).status() == 200)
+        val one = advance("screen", 2).also { check(it.status() == 200) }.json().path("revision").asLong()
         passTheStageMinimum()
-        val grouped = nameGroup(flag, one)
+        val grouped = nameGroup("screen", one)
         check(grouped.status() == 200) { grouped.text() }
-        val result = recordedAdvance(flag, grouped.json().path("revision").asLong(), stage = 1)
-        check(result.status() == 200) { result.text() }
-        return result.json().path("revision").asLong()
+        check(recordedAdvance("screen", grouped.json().path("revision").asLong(), stage = 1).status() == 200)
     }
 
     private fun recordAdvance(flag: String, toStage: Int, at: String) {
-        val row = ChangeRow(
-            app, flag, "advance", OffsetDateTime.parse(at), Caller("lane-agent-test", Role.LANE_AGENT, null),
-            "stage proof is green", null, null, 0, toStage, 2, "advance-$app-$flag-$toStage", "sha256:test", 200, "{}",
+        changeLog.append(
+            ChangeRow(
+                app, flag, "advance", OffsetDateTime.parse(at), Caller("lane-agent-test", Role.LANE_AGENT, null),
+                "stage proof is green", null, null, 0, toStage, 2, "advance-$app-$flag-$toStage", "sha256:test", 200, "{}",
+            ),
         )
-        changeLog.append(row)
     }
 }
