@@ -191,6 +191,7 @@ class FlagService(
         }
         val user = text(body, "user").takeIf { it.isNotBlank() } ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the text field \"user\".")
         val endsAt = instant(body, "ends_at")
+        val testUser = testUserOf(body)
         val reason = reason(body)
         val baseRevision = revision(body)
         val subjectRef = subjects.ref(user)
@@ -209,7 +210,14 @@ class FlagService(
                         detail = mapOf("ends_at" to endsAt.toString()),
                     )
                 }
-                store.replaceAudience(app, flag, subjectRef, endsAt, caller.actor, now)
+                if (testUser && endsAt.isAfter(now.plusMinutes(MAX_TEST_USER_MINUTES))) {
+                    throw ApiException(
+                        HttpStatus.UNPROCESSABLE_ENTITY, "TEST_USER_END_TOO_LONG",
+                        "The end time of a test user must lie at most $MAX_TEST_USER_MINUTES minutes away. Send an earlier ends_at, then send the call again.",
+                        detail = mapOf("ends_at" to endsAt.toString(), "limit_minutes" to MAX_TEST_USER_MINUTES),
+                    )
+                }
+                store.replaceAudience(app, flag, subjectRef, endsAt, testUser, caller.actor, now)
                 store.bumpRevision(app, flag)
                 val response = json.writeValueAsString(readView(existing(app, flag)) + ("audience_count" to 1))
                 Written(
@@ -308,6 +316,19 @@ class FlagService(
                 )
             }
         }
+    }
+
+    private fun testUserOf(body: JsonNode): Boolean {
+        val node = body.path("is_test_user")
+        if (node.isMissingNode) return false
+        if (!node.isBoolean) {
+            throw ApiException(
+                HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                "The field \"is_test_user\" must be true or false. Send true for a test user, or leave the field out.",
+                detail = mapOf("is_test_user" to node.toString()),
+            )
+        }
+        return node.booleanValue()
     }
 
     private fun requireEndWithin(endsAt: OffsetDateTime, now: OffsetDateTime) {
@@ -657,6 +678,7 @@ class FlagService(
     companion object {
         const val READ_LAG_SECONDS = 30L
         const val MAX_AUDIENCE_DAYS = 30L
+        const val MAX_TEST_USER_MINUTES = 60L
         const val MIN_STAGE_HOURS = 24L
         const val MAX_STAGE_SECONDS = 604800L
         const val MAX_STAGE = 3

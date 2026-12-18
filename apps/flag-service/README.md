@@ -35,7 +35,7 @@ The import call refuses with `HOLD_FLAG`, `HOLD_APP` and `HOLD_ALL` under a hold
 The list call answers `{app, flags}`. Each flag has the fields of the read call, sorted by flag name.
 The history call answers each change of one flag in order, with `kind`, `at`, `actor`, `role`,
 `reason`, `proof` (an object, or `null`), `from_stage` and `to_stage`. It holds no subject.
-The ADR makes `advance` refuse a flag with no audience, and the audience has its own path.
+The ADR makes `advance` refuse a flag with no audience, and the audience has its own path. The audience call takes the boolean field `is_test_user`, which defaults to false; a test user whose `ends_at` lies more than 60 minutes away is refused with `TEST_USER_END_TOO_LONG`.
 
 The body of `POST /api/v1/apps/{app}/flags/{flag}/stage-records` holds `stage`, `digest`, `verdict`, the four counts, `reason`, `source` and `reference`. `source` is `live-run`, `owner-waiver` or `platform-window`. `reference` is a text that names the evidence, for example a run name or an issue. A stored record answers both fields in its view.
 
