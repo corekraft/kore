@@ -257,8 +257,3 @@ export function admitted(project: string) {
 
 export const appProject = (docs: string[]) =>
   docs.find((d) => /^kind: AppProject$/m.test(d))!;
-
-export const watcherKinds = [
-  "rbac.authorization.k8s.io/ClusterRole",
-  "rbac.authorization.k8s.io/ClusterRoleBinding",
-];

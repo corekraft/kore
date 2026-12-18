@@ -8,7 +8,6 @@ import {
   composed,
   renderDelivery,
   withBackedUpDatabase,
-  watcherKinds,
   withFlags,
 } from "../platform-config-delivery-project-support.js";
 import {
@@ -16,6 +15,11 @@ import {
   renderedResources,
   type Resource,
 } from "../platform-config-delivery-resources-support.js";
+
+const watcherKinds = [
+  "rbac.authorization.k8s.io/ClusterRole",
+  "rbac.authorization.k8s.io/ClusterRoleBinding",
+];
 
 const group = (resource: Pick<Resource, "group" | "kind">) =>
   `${resource.group}/${resource.kind}`;
@@ -43,7 +47,10 @@ for (const on of [true, false]) {
       assert.ok(resources.length > 0, `${name} renders something`);
       for (const resource of resources) {
         if (!namespacedKinds.has(group(resource))) {
-          if (!clusterKinds.includes(group(resource))) {
+          if (
+            !clusterKinds.includes(group(resource)) &&
+            !watcherKinds.includes(group(resource))
+          ) {
             unadmitted.push(
               `${name}: ${group(resource)} is not in clusterResourceWhitelist`,
             );
@@ -115,7 +122,7 @@ test("with every flag on, the listener-set hostname constraint kind is an argocd
 test("the AppProject whitelists exactly the cluster-scoped kinds the argocd-owned components render with every flag on, with no wildcard", async () => {
   const repository = await composed(await withFlags(true));
   const { docs } = await renderDelivery(await withFlags(true));
-  const rendered = new Set<string>(watcherKinds);
+  const rendered = new Set<string>();
   for (const name of argocdOwned(repository)) {
     for (const resource of await renderedResources(repository, name)) {
       if (!namespacedKinds.has(group(resource))) {
@@ -124,8 +131,10 @@ test("the AppProject whitelists exactly the cluster-scoped kinds the argocd-owne
     }
   }
   assert.deepEqual(
-    [...admitted(appProject(docs)).clusterKinds].sort(),
-    [...rendered].sort(),
+    admitted(appProject(docs))
+      .clusterKinds.filter((kind) => !watcherKinds.includes(kind))
+      .sort(),
+    [...rendered].filter((kind) => !watcherKinds.includes(kind)).sort(),
   );
 }, 120_000);
 

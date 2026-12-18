@@ -5,9 +5,13 @@ import {
   appProject,
   renderDelivery,
   withBackedUpDatabase,
-  watcherKinds,
   withFlags,
 } from "../platform-config-delivery-project-support.js";
+
+const watcherKinds = [
+  "rbac.authorization.k8s.io/ClusterRole",
+  "rbac.authorization.k8s.io/ClusterRoleBinding",
+];
 
 async function clusterKindsWith(database: boolean, hook: boolean) {
   const base = await withFlags(database);
