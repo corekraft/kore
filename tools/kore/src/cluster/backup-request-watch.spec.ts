@@ -47,6 +47,7 @@ function stopAfterPass() {
 test("records Started on a pending request, then ends when the signal fires after one pass", async () => {
   const { controller, pause } = stopAfterPass();
   const { request, calls } = fakeApi({
+    [`GET ${jobsPath}`]: json(200, { items: [] }),
     [`GET ${listPath}`]: listing(
       pending(requestName, namespace, "2026-12-18T10:00:00Z"),
     ),
@@ -73,6 +74,7 @@ test("records Started on a pending request, then ends when the signal fires afte
 test("starts every run from the CronJob template, so the Job differs from it only in --databases", async () => {
   const { controller, pause } = stopAfterPass();
   const { request, calls } = fakeApi({
+    [`GET ${jobsPath}`]: json(200, { items: [] }),
     [`GET ${listPath}`]: listing(
       pending(requestName, namespace, "2026-12-18T10:00:00Z"),
     ),
@@ -108,6 +110,7 @@ test("ends after the request in progress when the signal fires, and serves no la
     return jobName;
   };
   const { request, calls } = fakeApi({
+    [`GET ${jobsPath}`]: json(200, { items: [] }),
     [`GET ${listPath}`]: listing(
       pending("auth-backup", namespace, "2026-12-18T10:00:00Z"),
       pending("billing-backup", "billing--nonprod", "2026-12-18T10:01:00Z"),
@@ -133,7 +136,9 @@ test("ends after the request in progress when the signal fires, and serves no la
 test("lists nothing when the signal has already fired", async () => {
   const controller = new AbortController();
   controller.abort();
-  const { request, calls } = fakeApi({});
+  const { request, calls } = fakeApi({
+    [`GET ${jobsPath}`]: json(200, { items: [] }),
+  });
 
   await watchBackupRequests({
     request,
@@ -152,6 +157,7 @@ test("lists the requests again after each pause, until the signal fires", async 
     .mockImplementationOnce(async () => {})
     .mockImplementationOnce(async () => controller.abort());
   const { request, calls } = fakeApi({
+    [`GET ${jobsPath}`]: json(200, { items: [] }),
     [`GET ${listPath}`]: listing(),
   });
 

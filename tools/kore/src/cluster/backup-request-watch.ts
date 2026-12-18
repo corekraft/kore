@@ -1,5 +1,9 @@
+import { inClusterApiRequest } from "./backup-freshness-api.js";
 import type { ApiRequest } from "./backup-freshness-store.js";
-import type { StartRun } from "./backup-request.js";
+import { startBackupRun } from "./backup-request-job.js";
+import { serveBackupRequests, type StartRun } from "./backup-request.js";
+
+export const watchIntervalMilliseconds = 30_000;
 
 export interface WatchOptions {
   request: ApiRequest;
@@ -9,5 +13,44 @@ export interface WatchOptions {
 }
 
 export async function watchBackupRequests(
-  _options: WatchOptions,
-): Promise<void> {}
+  options: WatchOptions,
+): Promise<void> {
+  while (!options.signal.aborted) {
+    await serveBackupRequests({
+      request: options.request,
+      start: options.start,
+      signal: options.signal,
+    });
+    if (options.signal.aborted) {
+      return;
+    }
+    await options.pause(watchIntervalMilliseconds, options.signal);
+  }
+}
+
+export function pauseFor(
+  milliseconds: number,
+  signal: AbortSignal,
+): Promise<void> {
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, milliseconds);
+    signal.addEventListener("abort", finish, { once: true });
+  });
+}
+
+export function watchRequestsWithin(
+  env: NodeJS.ProcessEnv,
+  signal: AbortSignal,
+): Promise<void> {
+  return watchBackupRequests({
+    request: inClusterApiRequest(env),
+    start: startBackupRun,
+    signal,
+    pause: pauseFor,
+  });
+}
