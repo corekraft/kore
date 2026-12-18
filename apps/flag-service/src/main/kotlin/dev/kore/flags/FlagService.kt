@@ -331,10 +331,10 @@ class FlagService(
             if (!state.expiresOn.isAfter(now.toLocalDate())) {
                 throw ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "FLAG_EXPIRED", "The flag expired on ${state.expiresOn}. Declare a new expiry before the next stage.", detail = mapOf("expires_on" to state.expiresOn.toString()))
             }
-            if (state.stage >= MAX_STAGE || (toStage != null && toStage != state.stage + 1)) {
+            if (toStage != null && toStage != state.stage + 1) {
                 throw ApiException(
                     HttpStatus.UNPROCESSABLE_ENTITY, "STAGE_NOT_NEXT",
-                    "The flag is at stage ${state.stage}. This service version advances from stage 0 to stage 1 only.",
+                    "The flag is at stage ${state.stage}. A call moves it to stage ${state.stage + 1} only. Send to_stage ${state.stage + 1}, or send no to_stage, then send the call again.",
                     detail = mapOf("stage" to state.stage, "to_stage" to toStage),
                 )
             }
@@ -355,13 +355,7 @@ class FlagService(
             }
             requireStageRun(state, now)
             requireStageNotTooLong(state, now)
-            val audience = store.liveAudienceCount(app, flag, now)
-            if (audience == 0) {
-                throw ApiException(
-                    HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_INCOMPLETE",
-                    "Stage 1 needs one named user whose end time has not passed. Name the user with PUT /api/v1/apps/$app/flags/$flag/audience, then send the call again.",
-                )
-            }
+            val audience = requireAudienceFor(state, now)
             val clockStart = now.plusSeconds(READ_LAG_SECONDS)
             store.setStage(app, flag, state.stage + 1, clockStart)
             val response = json.writeValueAsString(readView(existing(app, flag)))
@@ -493,6 +487,46 @@ class FlagService(
         }
     }
 
+    private fun requireAudienceFor(state: FlagState, now: OffsetDateTime): Int? {
+        val app = state.app
+        val flag = state.flag
+        val path = "PUT /api/v1/apps/$app/flags/$flag/audience"
+        if (state.stage >= MAX_STAGE) {
+            throw ApiException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_INCOMPLETE",
+                "The flag is at stage ${state.stage}, the last stage of this service version. Stage ${state.stage + 1} needs a statistical comparison with the control group, which this service does not run yet.",
+                detail = mapOf("stage" to state.stage, "problem" to "needs_statistical_check"),
+            )
+        }
+        return when (state.stage) {
+            0 -> store.liveAudienceCount(app, flag, now).also {
+                if (it == 0) {
+                    throw ApiException(
+                        HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_INCOMPLETE",
+                        "Stage 1 needs one named user whose end time has not passed. Name the user with $path, then send the call again.",
+                    )
+                }
+            }
+            1 -> store.liveGroupCount(app, flag, now).also {
+                if (it == 0) {
+                    throw ApiException(
+                        HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_INCOMPLETE",
+                        "Stage 2 needs a group with one member whose end time has not passed. Name the group with $path, then send the call again.",
+                    )
+                }
+            }
+            else -> {
+                if (state.percentage == null) {
+                    throw ApiException(
+                        HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_INCOMPLETE",
+                        "Stage 3 needs a percentage. Set it with $path and the field \"percentage\", then send the call again.",
+                    )
+                }
+                null
+            }
+        }
+    }
+
     private fun requireRevision(state: FlagState, base: Long) {
         if (state.revision != base) {
             throw ApiException(
@@ -527,7 +561,7 @@ class FlagService(
         const val MAX_AUDIENCE_DAYS = 30L
         const val MIN_STAGE_HOURS = 24L
         const val MAX_STAGE_SECONDS = 604800L
-        const val MAX_STAGE = 1
+        const val MAX_STAGE = 3
     }
 
     private class Written(val outcome: Outcome, val change: ChangeRow)
