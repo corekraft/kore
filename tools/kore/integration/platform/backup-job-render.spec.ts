@@ -323,7 +323,7 @@ test("through the values kore itself hands, with platform-portal on the job take
   const args = programOf(job).args;
   const at = args.indexOf("--databases");
   assert.ok(at > 0, "kore hands the job its databases");
-  expect(JSON.parse(args[at + 1]!)).toEqual([...databases, ...owned]);
+  expect(JSON.parse(args[at + 1]!)).toStrictEqual([...databases, ...owned]);
   expect(programOf(job).env).toContainEqual({
     name: "KORE_BACKUP_KIND",
     value: "interim",
