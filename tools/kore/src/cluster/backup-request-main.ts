@@ -65,7 +65,7 @@ function deleteCommand(options: ClientOptions): string {
 }
 
 function notDeleted(options: ClientOptions, reason: string): string {
-  return `the request ${options.name} was not deleted, because ${reason}: delete it by hand with ${deleteCommand(options)}`;
+  return `the request ${options.name} was not deleted, because ${reason}: delete it by hand. Run this command against the cluster where the hook ran. ${deleteCommand(options)}`;
 }
 
 function createFailed(options: ClientOptions, reason: string): string {
