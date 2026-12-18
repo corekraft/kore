@@ -1,6 +1,6 @@
 package dev.kore.flagger.evaluation
 
-import org.springframework.jdbc.core.simple.JdbcClient
+import org.jdbi.v3.core.Jdbi
 import org.springframework.stereotype.Component
 import java.time.Instant
 
@@ -14,25 +14,31 @@ data class Snapshot(
 )
 
 @Component
-class FlagReader(private val jdbc: JdbcClient) {
-    fun snapshot(app: String, flag: String): Snapshot? {
-        val row =
-            jdbc.sql("SELECT source, kind, stage, percentage FROM flags WHERE app = :app AND flag = :flag")
-                .param("app", app).param("flag", flag)
-                .query { rs, _ -> FlagRow(rs.getString(1), rs.getString(2), rs.getInt(3), rs.getObject(4) as Int?) }
-                .optional().orElse(null) ?: return null
-        val audience =
-            jdbc.sql("SELECT encode(subject_ref, 'hex'), ends_at FROM audiences WHERE app = :app AND flag = :flag AND kind = 'user'")
-                .param("app", app).param("flag", flag)
-                .query { rs, _ -> rs.getString(1) to rs.getTimestamp(2).toInstant() }
-                .list().toMap()
-        val groupAudience =
-            jdbc.sql("SELECT encode(subject_ref, 'hex'), max(ends_at) FROM audiences WHERE app = :app AND flag = :flag AND kind = 'group' GROUP BY subject_ref")
-                .param("app", app).param("flag", flag)
-                .query { rs, _ -> rs.getString(1) to rs.getTimestamp(2).toInstant() }
-                .list().toMap()
-        return Snapshot(row.source, row.kind, row.stage, audience, groupAudience, row.percentage)
-    }
+class FlagReader(private val jdbi: Jdbi) {
+    fun snapshot(app: String, flag: String): Snapshot? =
+        jdbi.withHandle<Snapshot?, Exception> { handle ->
+            val row =
+                handle.createQuery("SELECT source, kind, stage, percentage FROM flags WHERE app = :app AND flag = :flag")
+                    .bind("app", app).bind("flag", flag)
+                    .map { rs, _ -> FlagRow(rs.getString(1), rs.getString(2), rs.getInt(3), rs.getObject(4) as Int?) }
+                    .findOne().orElse(null) ?: return@withHandle null
+            val audience =
+                handle.createQuery("SELECT encode(subject_ref, 'hex'), ends_at FROM audiences WHERE app = :app AND flag = :flag AND kind = 'user'")
+                    .bind("app", app).bind("flag", flag)
+                    .map { rs, _ -> rs.getString(1) to rs.getTimestamp(2).toInstant() }
+                    .list().toMap()
+            val groupAudience =
+                latestEnds(
+                    handle.createQuery("SELECT encode(subject_ref, 'hex'), ends_at FROM audiences WHERE app = :app AND flag = :flag AND kind = 'group'")
+                        .bind("app", app).bind("flag", flag)
+                        .map { rs, _ -> rs.getString(1) to rs.getTimestamp(2).toInstant() }
+                        .list(),
+                )
+            Snapshot(row.source, row.kind, row.stage, audience, groupAudience, row.percentage)
+        }
 
     private data class FlagRow(val source: String, val kind: String, val stage: Int, val percentage: Int?)
 }
+
+internal fun latestEnds(rows: List<Pair<String, Instant>>): Map<String, Instant> =
+    rows.groupBy({ it.first }, { it.second }).mapValues { (_, ends) -> ends.maxOf { it } }

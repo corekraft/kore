@@ -4,8 +4,8 @@ import dev.kore.flagger.api.ApiException
 import dev.kore.flagger.flags.FlagService
 import dev.kore.flagger.flags.FlagState
 import dev.kore.flagger.flags.FlagStore
+import org.jdbi.v3.core.Jdbi
 import org.springframework.http.HttpStatus
-import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 import tools.jackson.databind.JsonNode
 import java.time.OffsetDateTime
@@ -210,31 +210,48 @@ data class StoredStageRecord(
 )
 
 @Component
-class StageRecordStore(private val jdbc: JdbcClient, private val flags: FlagStore) {
+class StageRecordStore(private val jdbi: Jdbi, private val flags: FlagStore) {
     fun latest(app: String, flag: String, stage: Int, digest: String): StoredStageRecord? =
-        jdbc.sql(
-            """
-            SELECT r.id, r.verdict, r.source, r.reference, r.digest
-            FROM stage_records r
-            JOIN changes c ON c.app = r.app AND c.flag = r.flag AND c.kind = 'stage-record'
-                AND CAST(c.response AS jsonb) ->> 'id' = CAST(r.id AS text)
-            WHERE r.app = :app AND r.flag = :flag AND r.stage = :stage AND r.digest = :digest
-                AND c.id > COALESCE((SELECT max(s.id) FROM changes s
-                    WHERE s.app = r.app AND s.flag = r.flag AND s.to_stage IS NOT NULL
-                        AND (s.from_stage IS NULL OR s.from_stage <> s.to_stage)), 0)
-            ORDER BY r.id DESC
-            LIMIT 1
-            """.trimIndent(),
-        )
-            .param("app", app)
-            .param("flag", flag)
-            .param("stage", stage)
-            .param("digest", digest)
-            .query { rs, _ ->
-                StoredStageRecord(rs.getLong("id"), rs.getString("source"), rs.getString("reference"), rs.getString("digest"), rs.getString("verdict"))
-            }
-            .list()
-            .firstOrNull()
+        jdbi.withHandle<StoredStageRecord?, Exception> { handle ->
+            handle.createQuery(
+                """
+                SELECT r.id, r.verdict, r.source, r.reference, r.digest
+                FROM stage_records r
+                JOIN changes c ON c.app = r.app AND c.flag = r.flag AND c.kind = 'stage-record'
+                    AND CAST(c.response AS jsonb) ->> 'id' = CAST(r.id AS text)
+                WHERE r.app = :app AND r.flag = :flag AND r.stage = :stage AND r.digest = :digest
+                    AND c.id > COALESCE((SELECT max(s.id) FROM changes s
+                        WHERE s.app = r.app AND s.flag = r.flag AND s.to_stage IS NOT NULL
+                            AND (s.from_stage IS NULL OR s.from_stage <> s.to_stage)), 0)
+                ORDER BY r.id DESC
+                LIMIT 1
+                """.trimIndent(),
+            )
+                .bind("app", app)
+                .bind("flag", flag)
+                .bind("stage", stage)
+                .bind("digest", digest)
+                .map { rs, _ ->
+                    StoredStageRecord(rs.getLong("id"), rs.getString("source"), rs.getString("reference"), rs.getString("digest"), rs.getString("verdict"))
+                }
+                .list()
+                .firstOrNull()
+        }
+
+    fun hasRecord(app: String, flag: String, stage: Int, digest: String, verdict: String): Boolean =
+        jdbi.withHandle<Boolean, Exception> { handle ->
+            handle.createQuery(
+                "SELECT EXISTS (SELECT 1 FROM stage_records WHERE app = :app AND flag = :flag " +
+                    "AND stage = :stage AND digest = :digest AND verdict = :verdict)",
+            )
+                .bind("app", app)
+                .bind("flag", flag)
+                .bind("stage", stage)
+                .bind("digest", digest)
+                .bind("verdict", verdict)
+                .map { rs, _ -> rs.getBoolean(1) }
+                .one()
+        }
 
     fun insert(record: StageRecord, recordedAt: OffsetDateTime): Long {
         val flag =
@@ -245,26 +262,28 @@ class StageRecordStore(private val jdbc: JdbcClient, private val flags: FlagStor
                     detail = mapOf("app" to record.app, "flag" to record.flag),
                 )
         record.refuseAgainst(flag)
-        return jdbc.sql(
-            """
-            INSERT INTO stage_records (app, flag, stage, digest, verdict, source, reference, treated_users, treated_bad_users, control_users, control_bad_users, recorded_at)
-            VALUES (:app, :flag, :stage, :digest, :verdict, :source, :reference, :treatedUsers, :treatedBadUsers, :controlUsers, :controlBadUsers, :recordedAt)
-            RETURNING id
-            """.trimIndent(),
-        )
-            .param("app", record.app)
-            .param("flag", record.flag)
-            .param("stage", record.stage)
-            .param("digest", record.digest)
-            .param("verdict", record.verdict)
-            .param("source", record.source)
-            .param("reference", record.reference)
-            .param("treatedUsers", record.treatedUsers)
-            .param("treatedBadUsers", record.treatedBadUsers)
-            .param("controlUsers", record.controlUsers)
-            .param("controlBadUsers", record.controlBadUsers)
-            .param("recordedAt", recordedAt)
-            .query(Long::class.java)
-            .single()
+        return jdbi.withHandle<Long, Exception> { handle ->
+            handle.createQuery(
+                """
+                INSERT INTO stage_records (app, flag, stage, digest, verdict, source, reference, treated_users, treated_bad_users, control_users, control_bad_users, recorded_at)
+                VALUES (:app, :flag, :stage, :digest, :verdict, :source, :reference, :treatedUsers, :treatedBadUsers, :controlUsers, :controlBadUsers, :recordedAt)
+                RETURNING id
+                """.trimIndent(),
+            )
+                .bind("app", record.app)
+                .bind("flag", record.flag)
+                .bind("stage", record.stage)
+                .bind("digest", record.digest)
+                .bind("verdict", record.verdict)
+                .bind("source", record.source)
+                .bind("reference", record.reference)
+                .bind("treatedUsers", record.treatedUsers)
+                .bind("treatedBadUsers", record.treatedBadUsers)
+                .bind("controlUsers", record.controlUsers)
+                .bind("controlBadUsers", record.controlBadUsers)
+                .bind("recordedAt", recordedAt)
+                .mapTo(Long::class.javaObjectType)
+                .one()
+        }
     }
 }

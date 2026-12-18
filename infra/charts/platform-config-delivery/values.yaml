@@ -2,3 +2,4 @@ namespace: argocd
 project: platform-configuration
 operatorsGroup: platform-operators
 dynamicDdlCredential: false
+backupRequests: false

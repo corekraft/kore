@@ -93,7 +93,7 @@ function covers(pattern: string, name: string): boolean {
   return new RegExp(`^${source}$`).test(name);
 }
 
-test.skip("Capability request: the suborg AppProject carries a deny window while the rebuild hold stands, behind maintenanceHold (https://github.com/corekraft/kore/issues/5302): with maintenanceHold on, the AppProject has a deny window", async () => {
+test("Capability request: the suborg AppProject carries a deny window while the rebuild hold stands, behind maintenanceHold (https://github.com/corekraft/kore/issues/5302): with maintenanceHold on, the AppProject has a deny window", async () => {
   const denies = syncWindows(await suborgProject(holdOn)).filter(
     (window) => window.kind === "deny",
   );
@@ -103,7 +103,7 @@ test.skip("Capability request: the suborg AppProject carries a deny window while
   );
 });
 
-test.skip("Capability request: the deny window covers every application of the suborg project while the rebuild hold stands, behind maintenanceHold (https://github.com/corekraft/kore/issues/5302): with maintenanceHold on, a deny window covers each tenant application of the project", async () => {
+test("Capability request: the deny window covers every application of the suborg project while the rebuild hold stands, behind maintenanceHold (https://github.com/corekraft/kore/issues/5302): with maintenanceHold on, a deny window covers each tenant application of the project", async () => {
   const project = await suborgProject(holdOn);
   const denies = syncWindows(project).filter(
     (window) => window.kind === "deny",
