@@ -18,6 +18,10 @@ management:
     health:
       probes:
         enabled: true
+      group:
+        readiness:
+          include: readinessState,appFlags
+          show-details: always
 spring:
   autoconfigure:
     exclude:
