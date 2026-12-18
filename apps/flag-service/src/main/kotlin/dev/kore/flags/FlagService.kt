@@ -341,9 +341,7 @@ class FlagService(
             if (booleanDone || (toStage != null && toStage != state.stage + 1)) {
                 refuseNotNext(state, toStage)
             }
-            log.standingHoldOn(app, flag)?.let { refuseHeld("HOLD_FLAG", "flag $app/$flag", it) }
-            log.standingHoldOn(app, APP_HOLD_FLAG)?.let { refuseHeld("HOLD_APP", "app $app", it) }
-            holds.requireHoldAllClear()
+            requireNoStandingHold(app, flag)
             val record = stageRecords.latest(app, flag, state.stage, state.digest)
                 ?: refuseNoConfirmedRecord(app, flag, state, "no_record")
             if (record.verdict != "confirmed") {
@@ -372,6 +370,12 @@ class FlagService(
                 ),
             )
         }
+    }
+
+    private fun requireNoStandingHold(app: String, flag: String) {
+        log.standingHoldOn(app, flag)?.let { refuseHeld("HOLD_FLAG", "flag $app/$flag", it) }
+        log.standingHoldOn(app, APP_HOLD_FLAG)?.let { refuseHeld("HOLD_APP", "app $app", it) }
+        holds.requireHoldAllClear()
     }
 
     fun returnTo(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
@@ -412,6 +416,10 @@ class FlagService(
             val state = existing(app, flag, forUpdate = true)
             requireFileSource(state)
             requireRevision(state, baseRevision)
+            requireNoStandingHold(app, flag)
+            if (stage > LAST_STAGE_IMPORTED_WITHOUT_RECORD) {
+                requireConfirmedRecordForImport(app, flag, stage, state.digest)
+            }
             if (log.hasHistoryOf(app, flag)) {
                 throw ApiException(
                     HttpStatus.UNPROCESSABLE_ENTITY, "IMPORT_HAS_HISTORY",
@@ -436,14 +444,32 @@ class FlagService(
         if (node.isMissingNode) {
             throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the whole number \"stage\". Send 0 for a flag that is off, or 1 for a flag that is on for all users.")
         }
-        if (!node.isIntegralNumber || node.asInt() !in 0..1) {
+        if (!node.isIntegralNumber || node.asInt() !in 0..MAX_STAGE) {
             throw ApiException(
                 HttpStatus.BAD_REQUEST, "FIELD_INVALID",
-                "The field \"stage\" must be 0 or 1. Send 0 for a flag that is off, or 1 for a flag that is on for all users.",
+                "The field \"stage\" must be a whole number from 0 to $MAX_STAGE. Send 0 for a flag that is off, or 1 for a flag that is on for all users. A stage above 1 needs a confirmed stage record for that stage first.",
                 detail = mapOf("stage" to node.toString()),
             )
         }
         return node.asInt()
+    }
+
+    private fun requireConfirmedRecordForImport(app: String, flag: String, stage: Int, digest: String) {
+        val record = stageRecords.latest(app, flag, stage, digest)
+            ?: refuseImportWithoutRecord(app, flag, stage, digest, "no_record")
+        if (record.verdict != "confirmed") {
+            refuseImportWithoutRecord(app, flag, stage, digest, "verdict_not_confirmed", record.verdict)
+        }
+    }
+
+    private fun refuseImportWithoutRecord(app: String, flag: String, stage: Int, digest: String, problem: String, verdict: String? = null): Nothing {
+        val detail = linkedMapOf<String, Any?>("stage" to stage, "problem" to problem)
+        if (verdict != null) detail["verdict"] = verdict
+        throw ApiException(
+            HttpStatus.UNPROCESSABLE_ENTITY, "NO_CONFIRMED_RECORD",
+            "The import of the flag $app/$flag to stage $stage has no confirmed stage record for stage $stage and the digest $digest. Post a confirmed stage record for stage $stage with POST /api/v1/apps/$app/flags/$flag/stage-records, then send the import again. A record counts only when you post it after the last change of the stage.",
+            detail = detail,
+        )
     }
 
     private fun requireFileSource(state: FlagState) {
@@ -655,6 +681,7 @@ class FlagService(
         const val MIN_STAGE_HOURS = 24L
         const val MAX_STAGE_SECONDS = 604800L
         const val MAX_STAGE = 3
+        const val LAST_STAGE_IMPORTED_WITHOUT_RECORD = 1
     }
 
     private class Written(val outcome: Outcome, val change: ChangeRow)

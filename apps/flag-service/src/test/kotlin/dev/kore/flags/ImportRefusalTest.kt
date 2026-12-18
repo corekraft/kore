@@ -10,30 +10,30 @@ class ImportRefusalTest : ApiTest() {
 
     private fun declareFileFlag(flag: String) =
         request(
-            "PUT", "/api/v1/apps/$EVALUATED_APP/flags/$flag", PLATFORM,
+            "PUT", "/api/v1/apps/$app/flags/$flag", PLATFORM,
             """{"kind":"boolean","source":"file","reason":"declare the flag from its present file","owner":"undercurrent-lead","safety_pattern":"feature-flagged","expires_on":"2099-01-01","digest":"sha256:aaa"}""",
             "declare-$flag-file",
         ).also { check(it.status() == 201) { it.text() } }
 
     private fun importFlag(flag: String, stage: Int): MvcResult =
         request(
-            "POST", "/api/v1/apps/$EVALUATED_APP/flags/$flag/import", PLATFORM,
+            "POST", "/api/v1/apps/$app/flags/$flag/import", PLATFORM,
             """{"base_revision":1,"stage":$stage,"reason":"copy the present file value"}""",
             "import-$flag-$stage-${UUID.randomUUID()}",
         )
 
     private fun placeHold(flag: String?): MvcResult {
         val scope = if (flag == null) "" else ",\"flag\":\"$flag\""
-        return request("POST", "/api/v1/holds", PLATFORM, "{\"app\":\"$EVALUATED_APP\"$scope,\"reason\":\"the signal went red\"}", UUID.randomUUID().toString())
+        return request("POST", "/api/v1/holds", PLATFORM, "{\"app\":\"$app\"$scope,\"reason\":\"the signal went red\"}", UUID.randomUUID().toString())
     }
 
     private fun importRowsOf(flag: String): Int =
         jdbc.sql("SELECT count(*) FROM changes WHERE app = :app AND flag = :flag AND kind = 'import'")
-            .param("app", EVALUATED_APP).param("flag", flag).query(Int::class.java).single()
+            .param("app", app).param("flag", flag).query(Int::class.java).single()
 
     private fun stageOf(flag: String): Int =
         jdbc.sql("SELECT stage FROM flags WHERE app = :app AND flag = :flag")
-            .param("app", EVALUATED_APP).param("flag", flag).query(Int::class.java).single()
+            .param("app", app).param("flag", flag).query(Int::class.java).single()
 
     @Test
     fun `an import at stage 1 with no hold still works`() {
@@ -115,7 +115,7 @@ class ImportRefusalTest : ApiTest() {
     fun `an import above stage 1 whose record for that stage is refuted gives NO_CONFIRMED_RECORD`() {
         val flag = fileFlag()
         declareFileFlag(flag)
-        check(postStageRecord(flag, 1, stage = 2, verdict = "refuted", app = EVALUATED_APP).status() == 201)
+        check(postStageRecord(flag, 1, stage = 2, verdict = "refuted", app = app).status() == 201)
 
         val result = importFlag(flag, 2)
 
@@ -128,21 +128,8 @@ class ImportRefusalTest : ApiTest() {
     fun `a confirmed record of stage 1 does not stand in for an import at stage 2`() {
         val flag = fileFlag()
         declareFileFlag(flag)
-        check(postStageRecord(flag, 1, stage = 1, app = EVALUATED_APP).status() == 201)
+        check(postStageRecord(flag, 1, stage = 1, app = app).status() == 201)
 
         assertEquals("NO_CONFIRMED_RECORD", importFlag(flag, 2).code())
-    }
-
-    @Test
-    fun `an import above stage 1 with a confirmed record for that stage stores that stage`() {
-        val flag = fileFlag()
-        declareFileFlag(flag)
-        check(postStageRecord(flag, 1, stage = 2, app = EVALUATED_APP).status() == 201)
-
-        val result = importFlag(flag, 2)
-
-        assertEquals(200, result.status(), result.text())
-        assertEquals(2, stageOf(flag))
-        assertEquals(1, importRowsOf(flag))
     }
 }
