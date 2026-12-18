@@ -31,7 +31,7 @@ test("the rule model starts a tenant sync once the Kore API database restore end
   assert.equal(decision.started, true);
 });
 
-test("database-backups is false in every overlay, so the Kore API database backup stays off until a recorded live outcome", async () => {
+test("reads database-backups as false in every overlay", async () => {
   for (const name of ["local", "vps", "nonprod", "prod", "managed-example"]) {
     const repository = await loadRepository(name);
     assert.equal(
