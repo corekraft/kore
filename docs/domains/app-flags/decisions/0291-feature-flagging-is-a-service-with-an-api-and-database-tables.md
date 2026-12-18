@@ -25,6 +25,8 @@ Refined 2026-12-18 ([Add the retry call to the flag service](https://github.com/
 
 Refined 2026-12-18 ([Store the digest and the percentage in hold_ceilings](https://github.com/corekraft/kore/issues/6572)): The table hold_ceilings also holds the fields digest and percentage. The service reads the stage from changes and the digest and the percentage from flags when it accepts the standing row, up to 5 minutes after the start time, as the stage has the same window. A flag with a change in changes newer than the start time gets no digest and no percentage, so restore counts it as no ceiling. The decision is [Add the restore call to the flag service](https://github.com/corekraft/kore/issues/6090#issuecomment-7834047640).
 
+Refined 2026-12-18 ([The flag service is named flagger, and its rules live in Kotlin](0304-the-flag-service-is-named-flagger-and-its-rules-live-in-kotlin.md)): the name of the product is now flagger.
+
 ## Context
 
 Owner-main read the owner's words as a rejection of the first design of this pull request. That design kept flag state in a file in git and mounted it into the pod. The owner's words are the source of this ADR:
