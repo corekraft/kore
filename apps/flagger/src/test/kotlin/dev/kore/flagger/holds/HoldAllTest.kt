@@ -11,6 +11,7 @@ import dev.kore.flagger.support.TestClock
 import dev.kore.flagger.support.TestDatabase
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -139,6 +140,23 @@ class HoldAllTest {
     }
 
     @Test
+    fun `a negative stage ceiling refuses the call and leaves the hold and its ceilings as they were`() {
+        val change = "2100-01-01T00:00:00Z"
+        val since = "2100-01-02T00:00:00Z"
+        declareFlag("screen")
+        recordAdvance("screen", toStage = -1, at = change)
+
+        val refusal = assertThrows(IllegalStateException::class.java) {
+            holdAll.accept(HoldAllCall(standing = true, since = OffsetDateTime.parse(since), reason = URL))
+        }
+
+        assertTrue(refusal.message!!.contains("-1"), refusal.message)
+        assertEquals(0, ceilingsAt(since))
+        assertEquals(false, holdStanding())
+        assertEquals(Instant.parse(SINCE), holdSince().toInstant())
+    }
+
+    @Test
     fun `a rollback of the call that begins hold all leaves no ceiling row and keeps the old row`() {
         declareFlag("screen")
         holdAll(standing = false, since = OLDER)
@@ -238,6 +256,78 @@ class HoldAllTest {
     }
 
     @Test
+    fun `two changes at the same time let the larger id decide the ceiling`() {
+        declareFlag("screen")
+        recordAdvance("screen", toStage = 3, at = "2026-12-17T09:00:00Z")
+        recordAdvance("screen", toStage = 1, at = "2026-12-17T09:00:00Z")
+
+        holdAll(standing = true, since = SINCE)
+
+        assertEquals(1, ceilingOf("screen"))
+    }
+
+    @Test
+    fun `a change exactly at since counts as before, so the ceiling uses it and the digest stays`() {
+        declareFlag("screen")
+        recordAdvance("screen", toStage = 2, at = FUTURE)
+
+        holdAll(standing = true, since = FUTURE)
+
+        assertEquals(2, ceilingOf("screen", FUTURE))
+        assertEquals("sha256:aaa", digestOf("screen", FUTURE))
+    }
+
+    @Test
+    fun `a change with no stage before since does not set the ceiling, which is 0`() {
+        declareFlag("screen")
+        setPercentage("screen", 50)
+        recordChangeWithoutStage("screen", kind = "hold", at = "2098-12-31T00:00:00Z")
+
+        holdAll(standing = true, since = FUTURE)
+
+        assertEquals(0, ceilingOf("screen", FUTURE))
+        assertEquals("sha256:aaa", digestOf("screen", FUTURE))
+        assertEquals(50, percentageOf("screen", FUTURE))
+    }
+
+    @Test
+    fun `a change with no stage after since gives a null digest and a null percentage`() {
+        declareFlag("screen")
+        setPercentage("screen", 50)
+        recordChangeWithoutStage("screen", kind = "stage-record", at = AFTER_FUTURE)
+
+        holdAll(standing = true, since = FUTURE)
+
+        assertEquals(0, ceilingOf("screen", FUTURE))
+        assertNull(digestOf("screen", FUTURE))
+        assertNull(percentageOf("screen", FUTURE))
+    }
+
+    @Test
+    fun `a flag with no change gets ceiling 0 and keeps its digest`() {
+        jdbc.sql(
+            "INSERT INTO flags (app, flag, kind, owner, safety_pattern, expires_on, digest, declared_at) " +
+                "VALUES (:app, 'quiet', 'staged', 'undercurrent-lead', 'dark-launch', DATE '2099-01-01', 'sha256:quiet', :declaredAt)",
+        ).param("app", app).param("declaredAt", OffsetDateTime.parse(EARLIER)).update()
+
+        holdAll(standing = true, since = FUTURE)
+
+        assertEquals(0, ceilingOf("quiet", FUTURE))
+        assertEquals("sha256:quiet", digestOf("quiet", FUTURE))
+    }
+
+    @Test
+    fun `a since with nanoseconds counts a change at the rounded microsecond as the database does`() {
+        declareFlag("screen")
+        recordChangeAt("screen", toStage = 2, at = "2099-01-01T00:00:00.123457Z")
+
+        holdAll(standing = true, since = "2099-01-01T00:00:00.123456789Z")
+
+        assertEquals(2, ceilingOf("screen", "2099-01-01T00:00:00.123456789Z"))
+        assertEquals("sha256:aaa", digestOf("screen", "2099-01-01T00:00:00.123456789Z"))
+    }
+
+    @Test
     fun `refuses every role but hold-mirror and leaves the hold row as it was`() {
         listOf(PLATFORM_KEY, APP_KEY).forEach { key ->
             val result = holdAll(standing = true, since = SINCE, key = key)
@@ -299,6 +389,39 @@ class HoldAllTest {
             "stage proof is green", null, null, 0, toStage, 2, "advance-$app-$flag-$toStage", "sha256:test", 200, "{}",
         )
         changeLog.append(row)
+    }
+
+    private fun recordChangeWithoutStage(flag: String, kind: String, at: String) {
+        changeLog.append(
+            ChangeRow(
+                app, flag, kind, OffsetDateTime.parse(at), Caller("lane-agent-test", Role.LANE_AGENT, null),
+                "change with no stage", null, null, null, null, 2, "$kind-$app-$flag-$at", "sha256:test", 200, "{}",
+            ),
+        )
+    }
+
+    private fun recordChangeAt(flag: String, toStage: Int, at: String) {
+        val row = ChangeRow(
+            app, flag, "advance", OffsetDateTime.parse(at), Caller("lane-agent-test", Role.LANE_AGENT, null),
+            "stage proof is green", null, null, 0, toStage, 2, "advance-$app-$flag-$at", "sha256:test", 200, "{}",
+        )
+        val previous = jdbc.sql("SELECT row_hash FROM changes ORDER BY id DESC LIMIT 1")
+            .query { rs, _ -> rs.getBytes(1) }.optional().orElse(null)
+        jdbc.sql(
+            """
+            INSERT INTO changes (app, flag, kind, at, actor, role, reason, from_stage, to_stage, revision_after,
+                idempotency_key, request_hash, response_status, response, prev_hash, row_hash)
+            VALUES (:app, :flag, :kind, :at, :actor, :role, :reason, :fromStage, :toStage, :revision,
+                :key, :requestHash, :status, :response, :prev, :hash)
+            """.trimIndent(),
+        )
+            .param("app", row.app).param("flag", row.flag).param("kind", row.kind).param("at", row.at)
+            .param("actor", row.caller.actor).param("role", row.caller.role.label).param("reason", row.reason)
+            .param("fromStage", row.fromStage).param("toStage", row.toStage).param("revision", row.revisionAfter)
+            .param("key", row.idempotencyKey).param("requestHash", row.requestHash)
+            .param("status", row.responseStatus).param("response", row.responseJson)
+            .param("prev", previous).param("hash", ChangeLog.rowHash(previous, row))
+            .update()
     }
 
     private fun ceilingOf(flag: String, since: String = SINCE): Int? =

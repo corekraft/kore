@@ -87,7 +87,10 @@ test("the role copies the age tools into a root-owned directory the drill accoun
   const copy = taskBlocks(tasks, /age tools/i)[0];
 
   assert.ok(copy, "the role has the task that copies the age tools");
-  assert.match(copy, /^ {2}when: agents_drill_setup_enabled$/m);
+  assert.match(
+    copy,
+    /^ {2}when: agents_drill_setup_enabled and not ansible_check_mode$/m,
+  );
   assert.match(copy, /remote_src: true/);
   assert.match(
     copy,

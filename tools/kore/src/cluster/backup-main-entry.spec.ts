@@ -35,6 +35,9 @@ vi.mock("./backup-s3.js");
 vi.mock("./backup-tools.js");
 
 const NOW = new Date("2026-12-10T03:30:00.000Z");
+const LOCAL_SOCKET_DIR = "/run/kore-weekly-drill";
+const CANARY_KEY = "vps/golden-path/pg-main/app/2026-12-09T03-30-00Z.sql.age";
+const OTHER_RECIPIENT = "age1other";
 const SECRET = "SECRETVALUEDONOTPRINT";
 const KEY_ID = "AKIDVALUEDONOTPRINT";
 const NOT_BUILT = "kore-backup --mode weekly-restore-drill is not built yet";
@@ -123,15 +126,42 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
+function canaryManifest(): string {
+  return JSON.stringify({
+    version: 1,
+    environment: "vps",
+    createdAt: NOW.toISOString(),
+    recipient: OTHER_RECIPIENT,
+    artifact: { file: CANARY_KEY, sha256: "0".repeat(64), bytes: 1 },
+    contents: {
+      kind: "cnpg-database",
+      namespace: "golden-path",
+      cluster: "pg-main",
+      database: "app",
+      format: "pg_dump-plain",
+    },
+    target: { kind: "off-host" },
+    recipients: [OTHER_RECIPIENT],
+    dump: { tool: "pg_dump", version: "16.4", postgresMajor: 16 },
+  });
+}
+
 test("the weekly drill entry reaches the canary and appends one line of weekly-canary evidence", async () => {
   const { runner, run } = clusterRunner();
+  vi.mocked(canary.list).mockResolvedValue([CANARY_KEY]);
+  vi.mocked(canary.get).mockResolvedValue(canaryManifest());
 
-  const verdict = await backupMain({ argv: drillArgv, env, runner, now: NOW });
+  const verdict = await backupMain({
+    argv: drillArgv,
+    env: { ...env, PGHOST: LOCAL_SOCKET_DIR },
+    runner,
+    now: NOW,
+  });
 
   expect(canary.list).toHaveBeenCalledWith("vps/golden-path/pg-main/app/");
   expect(verdict).toEqual({
     verdict: "failed",
-    reason: expect.stringContaining("has not been written"),
+    reason: expect.stringContaining("does not name the drill-only recipient"),
     outcome: {
       recorded: true,
       record: {
@@ -142,11 +172,7 @@ test("the weekly drill entry reaches the canary and appends one line of weekly-c
       },
     },
   });
-  expect(run).toHaveBeenCalledWith(
-    "kubectl",
-    expect.arrayContaining(["backup-canary", "canary-db"]),
-    expect.anything(),
-  );
+  expect(run.mock.calls.map(([command]) => command)).not.toContain("kubectl");
   const lines = (await readFile(evidencePath(), "utf8"))
     .split("\n")
     .filter((line) => line !== "");
@@ -162,7 +188,12 @@ test("the weekly drill entry reaches the canary and appends one line of weekly-c
 test("the weekly drill entry prints only that the credential is present, never its value", async () => {
   const { runner } = clusterRunner();
 
-  await backupMain({ argv: drillArgv, env, runner, now: NOW });
+  await backupMain({
+    argv: drillArgv,
+    env: { ...env, PGHOST: LOCAL_SOCKET_DIR },
+    runner,
+    now: NOW,
+  });
 
   expect(console.log).toHaveBeenCalledWith("credential present: yes");
   const printed = JSON.stringify(vi.mocked(console.log).mock.calls);
