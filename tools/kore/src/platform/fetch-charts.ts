@@ -143,7 +143,7 @@ async function fetchOne(
   }
   const cleanup = await removeScratch(scratch);
   if (cleanup !== undefined) {
-    throw leftScratchError(entry, scratch, cleanup);
+    throw leftScratchError(entry, file, scratch, cleanup);
   }
   return result;
 }
@@ -196,11 +196,12 @@ function withCleanupProblem(
 
 function leftScratchError(
   entry: ChartCacheEntry,
+  file: string,
   scratch: string,
   cleanup: string,
 ): Error {
   return new Error(
-    `Could not remove the scratch folder ${scratch} left by the chart ${entry.component} ${entry.version}: ${cleanup}. Remove that folder by hand, then rerun. The chart cache file is already written and matches the lock, so a rerun is safe.`,
+    `Could not remove the scratch folder ${scratch} left by the chart ${entry.component} ${entry.version} after its cache file ${file} was written: ${cleanup}. Remove that folder by hand, then rerun. The cache file matches the lock, so a rerun is safe.`,
   );
 }
 

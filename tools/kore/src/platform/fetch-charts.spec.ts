@@ -318,6 +318,6 @@ test("a successful fetch whose scratch folder cannot be removed is refused, nami
     Object.assign(new Error("permission denied"), { code: "EACCES" }),
   );
   await expect(fetchCharts(repository, runner, cache)).rejects.toThrow(
-    `Could not remove the scratch folder ${scratch} left by the chart cert-manager 1.21.3: permission denied. Remove that folder by hand, then rerun. The chart cache file is already written and matches the lock, so a rerun is safe.`,
+    `Could not remove the scratch folder ${scratch} left by the chart cert-manager 1.21.3 after its cache file /cache/cert-manager-1.21.3.tgz was written: permission denied. Remove that folder by hand, then rerun. The cache file matches the lock, so a rerun is safe.`,
   );
 });
