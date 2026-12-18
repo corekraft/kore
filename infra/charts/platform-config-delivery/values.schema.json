@@ -146,6 +146,10 @@
       "description": "Only while platform-sync-window is on, kore passes true, and the AppProject may carry the maintenance deny window (ADR 0153, issue 1540). Absent, the project is unchanged.",
       "type": "boolean"
     },
+    "argocdCoreSyncWaves": {
+      "description": "Only while argocd-core-sync-waves is on, kore passes true, and the kore-platform-config Application takes it as the argocdCoreSyncWaves Helm parameter, so the platform wildcard Certificate carries its sync wave. Absent, the Application carries no argocdCoreSyncWaves parameter.",
+      "type": "boolean"
+    },
     "maintenanceHold": {
       "description": "Set true by a maintenance run to hold the configuration project: with syncWindow, the AppProject then denies every sync in it, manual ones too (ADR 0153, issue 1540). Absent or false, the project carries no window.",
       "type": "boolean"

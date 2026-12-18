@@ -144,6 +144,14 @@ function releaseOrderValues(
     : {};
 }
 
+function argocdCoreSyncWavesValues(
+  repository: Repository,
+): Pick<ChartDeliveryValues, "argocdCoreSyncWaves"> {
+  return featureEnabled(repository.environment, argocdCoreSyncWavesFlag)
+    ? { argocdCoreSyncWaves: true }
+    : {};
+}
+
 function externalGatewayIssuerValues(
   repository: Repository,
 ): Pick<ChartDeliveryValues, "externalGatewayIssuer"> {
@@ -226,6 +234,7 @@ export function chartDeliveryValues(
     ...platformMirrorValues(repository),
     ...sealedSecretValues(repository),
     ...releaseOrderValues(repository, components),
+    ...argocdCoreSyncWavesValues(repository),
     ...(featureEnabled(repository.environment, inClusterCaFlag)
       ? { inClusterCa: true as const }
       : {}),

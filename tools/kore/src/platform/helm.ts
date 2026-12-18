@@ -18,6 +18,7 @@ import { chartArchiveTarget } from "./chart-archive.js";
 import { cachedChartTarget, usesChartCache } from "./helm-cache-target.js";
 import { featureFreeCharts } from "./feature-free-charts.js";
 import { trailingArgs } from "./helm-trailing-args.js";
+import { argocdCoreSyncWavesDeliveryArgs } from "./argocd-core-sync-waves-args.js";
 import { externalGatewayIssuerDeliveryArgs } from "./external-gateway-issuer-args.js";
 
 export { assertAcmeTokenSecret } from "./acme-dns01-token.js";
@@ -101,6 +102,7 @@ function chartDeliveryArgs(
       ? ["--set", "externalGatewayAdmission=true"]
       : []),
     ...(delivery.syncWindow === true ? ["--set", "syncWindow=true"] : []),
+    ...argocdCoreSyncWavesDeliveryArgs(delivery),
     ...(delivery.serviceClassInstances === true
       ? ["--set", "serviceClassInstances=true"]
       : []),
