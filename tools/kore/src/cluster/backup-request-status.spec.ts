@@ -28,6 +28,9 @@ test("writes the status with the resourceVersion that the request was read with"
     if (method === "GET" && path === requests) {
       return json(200, { items: [request()] });
     }
+    if (method === "GET" && path === jobs) {
+      return json(200, { items: [] });
+    }
     return json(404, { message: "not found" });
   };
 
