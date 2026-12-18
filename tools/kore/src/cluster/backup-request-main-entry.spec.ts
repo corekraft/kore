@@ -1,6 +1,12 @@
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { ApiRequest, ApiResponse } from "./backup-freshness-store.js";
-import { runClientCommand, runEntryPoint } from "./backup-request-main.js";
+import {
+  isEntryPoint,
+  runClientCommand,
+  runEntryPoint,
+} from "./backup-request-main.js";
 
 const namespace = "auth--nonprod";
 const name = "release-backup";
@@ -108,7 +114,7 @@ describe("runEntryPoint's exit code", () => {
     vi.restoreAllMocks();
   });
 
-  test("sets the exit code to 1 once and prints the error when the live dependencies cannot be built", async () => {
+  test("sets the exit code to 1 once and prints the error when building the dependencies throws", async () => {
     const codes: number[] = [];
     const printed = vi.spyOn(console, "error").mockImplementation(() => {});
 
@@ -141,5 +147,50 @@ describe("runEntryPoint's exit code", () => {
 
     expect(codes).toEqual([0]);
     expect(calls.map((call) => call.method)).toEqual(["POST", "GET", "DELETE"]);
+  });
+
+  test("exits 1 and says the request client cannot reach the API server when the environment has no Kubernetes host", async () => {
+    const codes: number[] = [];
+    const printed = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await runEntryPoint(flags, {}, (code) => codes.push(code));
+
+    expect(codes).toEqual([1]);
+    expect(printed).toHaveBeenCalledWith(
+      expect.stringContaining("the request client cannot reach the API server"),
+    );
+  });
+});
+
+describe("isEntryPoint", () => {
+  const script = "/work/my tools/backup-request-main.js";
+  const moduleUrl = pathToFileURL(script).href;
+
+  test("runs when the script path is the module's own path, even with a space in it", () => {
+    expect(isEntryPoint(moduleUrl, script, (path) => path)).toBe(true);
+  });
+
+  test("runs when the script is reached through a symlink, by its real path", () => {
+    expect(
+      isEntryPoint(moduleUrl, "/link/backup-request-main.js", () => script),
+    ).toBe(true);
+  });
+
+  test("runs when the script is named by a relative path", () => {
+    expect(
+      isEntryPoint(moduleUrl, "my tools/backup-request-main.js", (path) =>
+        resolve("/work", path),
+      ),
+    ).toBe(true);
+  });
+
+  test("does not run when the script is another file", () => {
+    expect(isEntryPoint(moduleUrl, "/work/other.js", (path) => path)).toBe(
+      false,
+    );
+  });
+
+  test("does not run when there is no script path", () => {
+    expect(isEntryPoint(moduleUrl, undefined)).toBe(false);
   });
 });

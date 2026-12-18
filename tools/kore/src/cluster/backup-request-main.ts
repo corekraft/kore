@@ -1,3 +1,5 @@
+import { realpathSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { clientInputs } from "./backup-request-inputs.js";
 import type { ApiRequest, ApiResponse } from "./backup-freshness-store.js";
 import { inClusterApiRequest } from "./backup-freshness-api.js";
@@ -239,6 +241,11 @@ type ClientDependencies = Omit<
 >;
 
 function liveDependencies(env: NodeJS.ProcessEnv): ClientDependencies {
+  if (env["KUBERNETES_SERVICE_HOST"] === undefined) {
+    throw new Error(
+      "the request client cannot reach the API server, because KUBERNETES_SERVICE_HOST is not set: run the request client in a pod of the cluster, such as the release hook's job, where Kubernetes sets that variable",
+    );
+  }
   return {
     request: inClusterApiRequest(env),
     now: () => Date.now(),
@@ -264,7 +271,18 @@ export async function runEntryPoint(
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+export function isEntryPoint(
+  moduleUrl: string,
+  script: string | undefined,
+  realpath: (path: string) => string = realpathSync,
+): boolean {
+  if (script === undefined) {
+    return false;
+  }
+  return moduleUrl === pathToFileURL(realpath(script)).href;
+}
+
+if (isEntryPoint(import.meta.url, process.argv[1])) {
   void runEntryPoint(process.argv.slice(2), process.env, (code) => {
     process.exitCode = code;
   });

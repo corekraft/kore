@@ -94,21 +94,67 @@ describe("clientInputs refuses bad inputs", () => {
   test("refuses a flag with no value, and names the parser's reason", () => {
     expect(() => clientInputs(["--namespace"], {})).toThrow("argument missing");
   });
+});
 
+describe("clientInputs refuses a value that is not a DNS-1123 label", () => {
   test.each([
-    { flag: "--namespace", variable: "KORE_BACKUP_NAMESPACE", value: "x/../y" },
-    { flag: "--namespace", variable: "KORE_BACKUP_NAMESPACE", value: "Upper" },
-    { flag: "--request", variable: "KORE_BACKUP_REQUEST", value: "name?x=1" },
+    {
+      argv: ["--namespace", "x/../y", "--request", name, "--clusters", "a"],
+      env: {},
+      variable: "--namespace",
+    },
+    {
+      argv: ["--namespace", "Upper", "--request", name, "--clusters", "a"],
+      env: {},
+      variable: "--namespace",
+    },
+    {
+      argv: [
+        "--namespace",
+        namespace,
+        "--request",
+        "name?x=1",
+        "--clusters",
+        "a",
+      ],
+      env: {},
+      variable: "--request",
+    },
+    {
+      argv: [
+        "--namespace",
+        namespace,
+        "--request",
+        "a".repeat(64),
+        "--clusters",
+        "a",
+      ],
+      env: {},
+      variable: "--request",
+    },
+    {
+      argv: [],
+      env: {
+        KORE_BACKUP_NAMESPACE: "Upper",
+        KORE_BACKUP_REQUEST: name,
+        KORE_BACKUP_CLUSTERS: "a",
+      },
+      variable: "KORE_BACKUP_NAMESPACE",
+    },
+    {
+      argv: [],
+      env: {
+        KORE_BACKUP_NAMESPACE: namespace,
+        KORE_BACKUP_REQUEST: "name?x=1",
+        KORE_BACKUP_CLUSTERS: "a",
+      },
+      variable: "KORE_BACKUP_REQUEST",
+    },
   ])(
-    "refuses $flag with the value $value, which is not a DNS-1123 label",
-    ({ flag, variable, value }) => {
-      const argv =
-        flag === "--namespace"
-          ? ["--namespace", value, "--request", name, "--clusters", "a"]
-          : ["--namespace", namespace, "--request", value, "--clusters", "a"];
-
-      expect(() => clientInputs(argv, {})).toThrow("DNS-1123 label");
-      expect(() => clientInputs(argv, {})).toThrow(variable);
+    "refuses the value given for $variable, which is not a DNS-1123 label",
+    ({ argv, env, variable }) => {
+      expect(() => clientInputs(argv, env)).toThrow("DNS-1123 label");
+      expect(() => clientInputs(argv, env)).toThrow(variable);
     },
   );
 });
