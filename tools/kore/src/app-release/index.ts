@@ -44,3 +44,9 @@ export {
   revertWindowOn,
 } from "./revert-watch-window.js";
 export type { WindowedRelease } from "./revert-watch-window.js";
+export { planRevert, withRejectedDigest } from "./revert-record.js";
+export type {
+  RevertInput,
+  RevertResult,
+  RevertRunnerPort,
+} from "./revert-record.js";
