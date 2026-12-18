@@ -75,6 +75,7 @@
       "ingress-agentgateway": false,
       "managed-empty-target-check": false,
       "openbao": false,
+      "secrets-api": false,
       "otlp-route": false,
       "platform-argocd-delivery": true,
       "platform-dns-fixed-service": true,

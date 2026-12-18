@@ -133,13 +133,9 @@ class GroupAudienceTest : ApiTest() {
     }
 
     @Test
-    fun `the table refuses a group row with no group name`() {
-        declareFlag("screen")
-
-        assertThrows(DataAccessException::class.java) {
-            jdbc.sql(
-                "INSERT INTO audiences (app, flag, kind, subject_ref, ends_at, added_by, added_at) VALUES (:app, 'screen', 'group', :ref, now(), 'x', now())",
-            ).param("app", app).param("ref", keyed("user-a")).update()
+    fun `the rule refuses a group row with no group name`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            AudienceRules.requireRow("group", null, keyed("user-a"))
         }
     }
 

@@ -1,9 +1,12 @@
 package dev.kore.flagger.rollout
 
 import dev.kore.flagger.api.ApiTest
+import dev.kore.flagger.support.TestDatabase
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
+import java.sql.Connection
+import java.sql.SQLException
 
 class StageRecordsTableTest : ApiTest() {
     @Test
@@ -25,6 +28,30 @@ class StageRecordsTableTest : ApiTest() {
                 },
                 sql,
             )
+        }
+        assertEquals(1, jdbc.sql("SELECT count(*) FROM stage_records WHERE app = :app").param("app", app).query(Int::class.java).single())
+    }
+
+    @Test
+    fun `a role with INSERT and SELECT only is refused UPDATE, DELETE and TRUNCATE on stage_records with SQLSTATE 42501`() {
+        declareFlag("screen")
+        insertStageRecord("screen")
+        val password = TestDatabase.createRole(appendOnlyRole, "GRANT SELECT, INSERT ON stage_records TO $appendOnlyRole")
+
+        TestDatabase.connectionAs(appendOnlyRole, password).use { conn ->
+            assertEquals(1, countStageRecordsAs(conn))
+            insertProbeRecordAndRollBack(conn)
+
+            listOf(
+                "UPDATE stage_records SET verdict = 'refuted' WHERE app = '$app'",
+                "DELETE FROM stage_records WHERE app = '$app'",
+                "TRUNCATE stage_records",
+            ).forEach { sql ->
+                val error = assertThrows(SQLException::class.java) { conn.createStatement().use { it.executeUpdate(sql) } }
+                assertEquals("42501", error.sqlState, sql)
+                assertEquals(true, error.message.orEmpty().contains("permission denied for table stage_records"), sql)
+                assertEquals(false, error.message.orEmpty().contains("only accepts inserts"), sql)
+            }
         }
         assertEquals(1, jdbc.sql("SELECT count(*) FROM stage_records WHERE app = :app").param("app", app).query(Int::class.java).single())
     }
@@ -71,5 +98,31 @@ class StageRecordsTableTest : ApiTest() {
             VALUES (:app, :flag, 0, 'sha256:aaa', 'confirmed', 1, 0, 1, 0, :source, 'run-0001', now())
             """.trimIndent(),
         ).param("app", app).param("flag", flag).param("source", source).update()
+    }
+
+    private val appendOnlyRole = "append_only_probe"
+
+    private fun countStageRecordsAs(conn: Connection): Int =
+        conn.prepareStatement("SELECT count(*) FROM stage_records WHERE app = ?").use { select ->
+            select.setString(1, app)
+            select.executeQuery().use { rs ->
+                rs.next()
+                rs.getInt(1)
+            }
+        }
+
+    private fun insertProbeRecordAndRollBack(conn: Connection) {
+        conn.autoCommit = false
+        conn.prepareStatement(
+            """
+            INSERT INTO stage_records (app, flag, stage, digest, verdict, treated_users, treated_bad_users, control_users, control_bad_users, source, reference, recorded_at)
+            VALUES (?, 'screen', 0, 'sha256:aaa', 'confirmed', 1, 0, 1, 0, 'live-run', 'run-0001', now())
+            """.trimIndent(),
+        ).use { insert ->
+            insert.setString(1, app)
+            assertEquals(1, insert.executeUpdate())
+        }
+        conn.rollback()
+        conn.autoCommit = true
     }
 }

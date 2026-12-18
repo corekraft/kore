@@ -115,6 +115,7 @@
       "openbao": false,
       "database-backups": false,
       "ledger-offsite-copy": false,
+      "drill-setup": false,
       "certificate-capture": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,
@@ -247,8 +248,6 @@
       "kore-registry": "The registry serves the signatures the verifier needs, so enrolling it would make a registry restart depend on the registry (ADR 0056)."
     },
   "platform": { "domain": "kore.internal", "organizationId": "platform" },
-  "gateway":
-    { "namespace": "kore-system", "name": "kore-gateway", "port": 8443 },
   "gateways":
     {
       "internal":

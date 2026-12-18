@@ -2,13 +2,14 @@ package dev.kore.flagger.rollout
 
 import dev.kore.flagger.api.ApiTest
 import dev.kore.flagger.evaluation.FlagReader
+import dev.kore.flagger.flags.FlagStore
 import dev.kore.flagger.support.TestDatabase
 import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.doThrow
-import org.springframework.dao.DataAccessException
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 import java.time.Duration
 import java.util.UUID
@@ -16,6 +17,9 @@ import java.util.UUID
 class AllUsersStageTest : ApiTest() {
     @MockitoSpyBean
     private lateinit var reader: FlagReader
+
+    @Autowired
+    private lateinit var flagStore: FlagStore
 
     private val flag = "all-" + UUID.randomUUID().toString().take(8)
 
@@ -66,13 +70,13 @@ class AllUsersStageTest : ApiTest() {
     }
 
     @Test
-    fun `the table accepts stage 4 and refuses stage 5 and stage -1`() {
+    fun `the store accepts stage 4 and refuses stage 5 and stage -1`() {
         declareAtStage(0)
 
         setStage(flag, 4)
+        assertThrows(IllegalArgumentException::class.java) { flagStore.setStage(EVALUATED_APP, flag, 5, null) }
+        assertThrows(IllegalArgumentException::class.java) { flagStore.setStage(EVALUATED_APP, flag, -1, null) }
         assertEquals(4, jdbc.sql("SELECT stage FROM flags WHERE app = :app AND flag = :flag").param("app", EVALUATED_APP).param("flag", flag).query(Int::class.java).single())
-        assertThrows(DataAccessException::class.java) { setStage(flag, 5) }
-        assertThrows(DataAccessException::class.java) { setStage(flag, -1) }
     }
 
     @Test

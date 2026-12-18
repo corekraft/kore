@@ -18,7 +18,7 @@ const [, , handler] = vi.mocked(hookCommand).mock.calls[0] as Parameters<
 
 const MAIN = "/main";
 const SLOW =
-  "test-budget: tools/kore/src/security/scan.spec.ts > scans took 154 ms, 54 ms over the 100 ms test budget; mock what it imports and drop real timers and processes, so it tests one unit alone (ADR 0098)\n";
+  "test-budget: tools/kore/src/security/scan.spec.ts > scans took 154 ms, 54 ms over the 100 ms test budget; its rerun left no readable time; check npx vitest runs in the package\n";
 
 function sourceUnder(root: string): Record<string, string> {
   return {

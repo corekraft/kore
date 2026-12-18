@@ -1264,6 +1264,10 @@
         "dependencies": ["kore-storage"],
         "timeout": "10m",
         "values": ["infra/environments/common/values/openbao.yaml"],
+        "valuesFlags":
+          {
+            "infra/environments/common/values/openbao-memory-seal.yaml": "openbao"
+          },
         "readiness": ["statefulset/openbao"]
       },
       {
@@ -1338,7 +1342,7 @@
         "kind": "local-chart",
         "chart": "infra/charts/platform-config",
         "version": "local",
-        "ownsCRDs": [],
+        "ownsCRDs": ["backuprequests.backup.kore.dev"],
         "dependencies":
           [
             "kore-postgresql-api",
