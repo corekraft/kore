@@ -24,6 +24,7 @@ const nonprod = fakeRepository({
   name: "nonprod",
   kubeContext: "kore-nonprod",
 });
+const prod = fakeRepository({ name: "prod", kubeContext: "kore-prod" });
 const local = fakeRepository({ name: "local", kubeContext: "k3d-kore-local" });
 
 const FLAG = "platform-up-version-fence";
@@ -77,6 +78,17 @@ test("compares the checkout with the commit read from nonprod and returns no not
     runner,
     RECORDED,
   );
+  expect(noRecordNote).not.toHaveBeenCalled();
+});
+
+test("compares the checkout with the commit read from prod and returns no note", async () => {
+  fenceFlag(prod, true);
+  vi.mocked(readRecordedCommit).mockImplementation(async (repository, given) =>
+    repository === prod && given === runner ? RECORDED : undefined,
+  );
+  await expect(checkVersionFence(prod, runner)).resolves.toBeUndefined();
+  expect(readRecordedCommit).toHaveBeenCalledWith(prod, runner);
+  expect(requireRecordedAncestor).toHaveBeenCalledWith(prod, runner, RECORDED);
   expect(noRecordNote).not.toHaveBeenCalled();
 });
 
