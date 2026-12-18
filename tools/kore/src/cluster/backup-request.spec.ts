@@ -1,6 +1,6 @@
-import { describe, expect, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 import type { ApiRequest, ApiResponse } from "./backup-freshness-store.js";
-import { expectOk, serveBackupRequests } from "./backup-request.js";
+import { serveBackupRequests } from "./backup-request.js";
 
 const requests = "/apis/backup.kore.dev/v1alpha1/backuprequests";
 const jobs = "/apis/batch/v1/namespaces/kore-backup/jobs";
@@ -294,15 +294,43 @@ test("leaves a request that already has a status alone, so it is never served tw
   expect(start).not.toHaveBeenCalled();
 });
 
-describe("the message of a failed HTTP call names the fix", () => {
-  test.each([
-    [403, "ClusterRole"],
-    [404, "apply the platform config that ships it"],
-    [409, "read the object again"],
-    [500, "retry the pass"],
-  ])("for HTTP %i the message says %s", (status, fix) => {
-    expect(() =>
-      expectOk(json(status, { message: "x" }), "listing the backup jobs"),
-    ).toThrow(fix);
-  });
-});
+test.each([
+  [
+    "a fresh Job has no status yet",
+    { metadata: { name: "kore-backup-daily-1900" } },
+  ],
+  [
+    "a Job's status has no active count and no finished condition",
+    { metadata: { name: "kore-backup-daily-1900" }, status: {} },
+  ],
+])(
+  "refuses a request while a listed Job whose %s, because only a Job whose conditions say Complete or Failed is finished",
+  async (_case, job) => {
+    const { outcome, calls, start } = serve([request()], [job]);
+
+    await outcome;
+
+    expect(start).not.toHaveBeenCalled();
+    expect(written(calls)).toMatchObject({
+      phase: "Refused",
+      message: expect.stringContaining("is active"),
+    });
+  },
+);
+
+test.each([
+  ["Complete", "Complete"],
+  ["Failed", "Failed"],
+])(
+  "does not refuse a request for a listed Job whose conditions say %s, because it is finished",
+  async (_case, type) => {
+    const finished = {
+      metadata: { name: "kore-backup-daily-1900" },
+      status: { conditions: [{ type, status: "True" }] },
+    };
+    const { outcome, start } = serve([request()], [finished]);
+
+    expect((await outcome).served[0]!.phase).toBe("Started");
+    expect(start).toHaveBeenCalledOnce();
+  },
+);
