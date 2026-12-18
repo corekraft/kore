@@ -13,8 +13,27 @@ import java.time.Duration
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeParseException
+import java.time.temporal.ChronoUnit
 
 const val APP_HOLD_FLAG = "*"
+
+const val HOLD_ALL_SCOPE = "all"
+
+object HoldInvariants {
+    fun requireScope(scope: String) {
+        check(scope == HOLD_ALL_SCOPE) {
+            "The hold scope is \"$scope\", but only \"$HOLD_ALL_SCOPE\" is known. Store the hold under the scope \"$HOLD_ALL_SCOPE\"."
+        }
+    }
+
+    fun requireCeiling(ceiling: Int) {
+        check(ceiling >= 0) {
+            "The stage ceiling is $ceiling, but it must be 0 or more. Check the stage of the last change before the hold began."
+        }
+    }
+
+    fun periodEnd(since: OffsetDateTime, checkedAt: OffsetDateTime): OffsetDateTime = maxOf(checkedAt, since)
+}
 
 object HoldRule {
     fun mayRelease(releaser: Role, placedBy: Role): Boolean =
@@ -60,6 +79,23 @@ private fun reasonOf(node: JsonNode): String =
     node.path("reason").takeIf { it.isString }?.stringValue()?.trim()?.takeIf { it.isNotEmpty() }
         ?: throw ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "REASON_REQUIRED", "Every write needs a reason. Send the text field \"reason\" with the link of the hold comment.")
 
+data class FlagState(val app: String, val flag: String, val digest: String, val percentage: Int?)
+
+data class ChangeStep(val app: String, val flag: String, val id: Long, val at: OffsetDateTime, val toStage: Int?)
+
+val HALF_A_MICROSECOND: Duration = Duration.ofNanos(500)
+
+fun roundedToMicros(time: OffsetDateTime): OffsetDateTime = time.plus(HALF_A_MICROSECOND).truncatedTo(ChronoUnit.MICROS)
+
+fun newerChange(rows: List<ChangeStep>, since: OffsetDateTime): Boolean = rows.any { it.at.isAfter(since) }
+
+fun ceilingBefore(rows: List<ChangeStep>, since: OffsetDateTime): Int =
+    rows
+        .filter { !it.at.isAfter(since) && it.toStage != null }
+        .maxWithOrNull(compareBy<ChangeStep>({ it.at }, { it.id }))
+        ?.toStage
+        ?: 0
+
 @Component
 class HoldAll(
     private val jdbi: Jdbi,
@@ -89,11 +125,12 @@ class HoldAll(
                 }
                 return@execute stored
             }
+            HoldInvariants.requireScope(HOLD_ALL_SCOPE)
             jdbi.withHandle<Unit, Exception> { handle ->
                 handle.createUpdate(
                     """
                     INSERT INTO holds (scope, standing, since, source_url, checked_at)
-                    VALUES ('all', :standing, :since, :reason, :checkedAt)
+                    VALUES (:scope, :standing, :since, :reason, :checkedAt)
                     ON CONFLICT (scope) DO UPDATE SET
                         standing = EXCLUDED.standing,
                         since = EXCLUDED.since,
@@ -101,6 +138,7 @@ class HoldAll(
                         checked_at = EXCLUDED.checked_at
                     """.trimIndent(),
                 )
+                    .bind("scope", HOLD_ALL_SCOPE)
                     .bind("standing", call.standing)
                     .bind("since", call.since)
                     .bind("reason", call.reason)
@@ -134,41 +172,54 @@ class HoldAll(
 
     private fun endOpenPeriod(checkedAt: OffsetDateTime) {
         jdbi.withHandle<Unit, Exception> { handle ->
-            handle.createUpdate(
-                """
-                UPDATE hold_all_periods SET ended_at = GREATEST(CAST(:checkedAt AS timestamptz), since)
-                WHERE ended_at IS NULL
-                """.trimIndent(),
-            )
-                .bind("checkedAt", checkedAt)
+            val since = handle.createQuery("SELECT since FROM hold_all_periods WHERE ended_at IS NULL")
+                .mapTo(OffsetDateTime::class.java)
+                .findOne().orElse(null) ?: return@withHandle
+            handle.createUpdate("UPDATE hold_all_periods SET ended_at = :endedAt WHERE since = :since AND ended_at IS NULL")
+                .bind("endedAt", HoldInvariants.periodEnd(since, checkedAt))
+                .bind("since", since)
                 .execute()
         }
     }
 
     private fun writeCeilings(since: OffsetDateTime) {
+        val at = roundedToMicros(since)
         jdbi.withHandle<Unit, Exception> { handle ->
-            handle.createUpdate(
+            val flags = handle.createQuery("SELECT app, flag, digest, percentage FROM flags")
+                .map { rs, _ ->
+                    FlagState(rs.getString("app"), rs.getString("flag"), rs.getString("digest"), rs.getObject("percentage") as Int?)
+                }
+                .list()
+            val changesByFlag = handle.createQuery("SELECT app, flag, id, at, to_stage FROM changes")
+                .map { rs, _ ->
+                    ChangeStep(
+                        rs.getString("app"), rs.getString("flag"), rs.getLong("id"),
+                        rs.getObject("at", OffsetDateTime::class.java), rs.getObject("to_stage") as Int?,
+                    )
+                }
+                .list()
+                .groupBy { it.app to it.flag }
+            val batch = handle.prepareBatch(
                 """
-                WITH newer AS (
-                    SELECT DISTINCT c.app, c.flag FROM changes c
-                    WHERE c.at > CAST(:since AS timestamptz)
-                )
                 INSERT INTO hold_ceilings (since, app, flag, ceiling, digest, percentage)
-                SELECT CAST(:since AS timestamptz), f.app, f.flag, COALESCE(
-                    (SELECT c.to_stage FROM changes c
-                     WHERE c.app = f.app AND c.flag = f.flag
-                       AND c.at <= CAST(:since AS timestamptz) AND c.to_stage IS NOT NULL
-                     ORDER BY c.at DESC, c.id DESC LIMIT 1),
-                    0),
-                    CASE WHEN n.app IS NULL THEN f.digest END,
-                    CASE WHEN n.app IS NULL THEN f.percentage END
-                FROM flags f
-                LEFT JOIN newer n ON n.app = f.app AND n.flag = f.flag
+                VALUES (:since, :app, :flag, :ceiling, :digest, :percentage)
                 ON CONFLICT (since, app, flag) DO NOTHING
                 """.trimIndent(),
             )
-                .bind("since", since)
-                .execute()
+            flags.forEach { flag ->
+                val changes = changesByFlag[flag.app to flag.flag].orEmpty()
+                val ceiling = ceilingBefore(changes, at)
+                HoldInvariants.requireCeiling(ceiling)
+                val newer = newerChange(changes, at)
+                batch.bind("since", at)
+                    .bind("app", flag.app)
+                    .bind("flag", flag.flag)
+                    .bind("ceiling", ceiling)
+                    .bindByType("digest", flag.digest.takeUnless { newer }, String::class.java)
+                    .bindByType("percentage", flag.percentage.takeUnless { newer }, Int::class.javaObjectType)
+                    .add()
+            }
+            batch.execute()
         }
     }
 }
