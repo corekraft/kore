@@ -228,7 +228,7 @@ class FlagService(
                 if (testUser && environment !in TEST_USER_ENVIRONMENTS) {
                     throw ApiException(
                         HttpStatus.UNPROCESSABLE_ENTITY, "TEST_USER_IN_PROD",
-                        "Production takes no test user. Send the entry without the field \"is_test_user\".",
+                        "Production takes no test user, and the environment \"$environment\" is not local or kore-nonprod. Send the entry without the field \"is_test_user\".",
                         detail = mapOf("environment" to environment),
                     )
                 }
