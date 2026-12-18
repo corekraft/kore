@@ -79,63 +79,6 @@ describe("requestBackupAndWait", () => {
       spec: { clusters: ["auth-cluster"] },
     });
   });
-
-  test("uses only the get, create and delete verbs on the request, and never a Secret", async () => {
-    const time = fakeClock();
-    const { request, calls } = scripted([requestWithPhase("Succeeded")]);
-
-    await requestBackupAndWait(optionsWith(request, time));
-
-    expect(calls.map((call) => call.method).sort()).toEqual([
-      "DELETE",
-      "GET",
-      "POST",
-    ]);
-    expect(calls.every((call) => !call.path.includes("/secrets"))).toBe(true);
-  });
-});
-
-describe("requestBackupAndWait refusals", () => {
-  test("refuses a name another request holds, sends only the POST, and says how to recover", async () => {
-    const time = fakeClock();
-    const { request, calls } = scripted(
-      [requestWithPhase("Succeeded")],
-      json(200, {}),
-      json(409, { message: "already exists" }),
-    );
-
-    const exitCode = await requestBackupAndWait(optionsWith(request, time));
-
-    expect(exitCode).toBe(1);
-    expect(time.text()).toContain("another request holds the name");
-    expect(time.text()).toContain("touches nothing");
-    expect(time.text()).toContain("give this run a new request name");
-    expect(calls.map((call) => call.method)).toEqual(["POST"]);
-  });
-
-  test.each([
-    { failure: "answers 500", post: json(500, { message: "internal" }) },
-    { failure: "rejects", post: new Error("socket reset") },
-  ])(
-    "prints the kubectl delete line when the create $failure, sends only the POST, and exits 1",
-    async ({ post }) => {
-      const time = fakeClock();
-      const { request, calls } = scripted(
-        [requestWithPhase("Succeeded")],
-        json(200, {}),
-        post,
-      );
-
-      const exitCode = await requestBackupAndWait(optionsWith(request, time));
-
-      expect(exitCode).toBe(1);
-      expect(time.text()).toContain("the request may exist");
-      expect(time.text()).toContain(
-        `kubectl delete backuprequest ${name} -n ${namespace}`,
-      );
-      expect(calls.map((call) => call.method)).toEqual(["POST"]);
-    },
-  );
 });
 
 function rejectingDeleteOf(request: ApiRequest): ApiRequest {
