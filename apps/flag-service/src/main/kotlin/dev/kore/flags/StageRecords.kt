@@ -140,8 +140,41 @@ data class StageRecord(
     }
 }
 
+data class StoredStageRecord(
+    val id: Long,
+    val source: String,
+    val reference: String,
+    val digest: String,
+    val verdict: String,
+)
+
 @Component
 class StageRecordStore(private val jdbc: JdbcClient, private val flags: FlagStore) {
+    fun latest(app: String, flag: String, stage: Int, digest: String): StoredStageRecord? =
+        jdbc.sql(
+            """
+            SELECT r.id, r.verdict, r.source, r.reference, r.digest
+            FROM stage_records r
+            JOIN changes c ON c.app = r.app AND c.flag = r.flag AND c.kind = 'stage-record'
+                AND CAST(c.response AS jsonb) ->> 'id' = CAST(r.id AS text)
+            WHERE r.app = :app AND r.flag = :flag AND r.stage = :stage AND r.digest = :digest
+                AND c.id > COALESCE((SELECT max(s.id) FROM changes s
+                    WHERE s.app = r.app AND s.flag = r.flag AND s.to_stage IS NOT NULL
+                        AND (s.from_stage IS NULL OR s.from_stage <> s.to_stage)), 0)
+            ORDER BY r.id DESC
+            LIMIT 1
+            """.trimIndent(),
+        )
+            .param("app", app)
+            .param("flag", flag)
+            .param("stage", stage)
+            .param("digest", digest)
+            .query { rs, _ ->
+                StoredStageRecord(rs.getLong("id"), rs.getString("source"), rs.getString("reference"), rs.getString("digest"), rs.getString("verdict"))
+            }
+            .list()
+            .firstOrNull()
+
     fun insert(record: StageRecord, recordedAt: OffsetDateTime): Long {
         val flag =
             flags.find(record.app, record.flag)
