@@ -102,6 +102,7 @@ class FlagStore(private val jdbi: Jdbi) {
     }
 
     fun replaceAudience(app: String, flag: String, subjectRef: ByteArray, endsAt: OffsetDateTime, testUser: Boolean, addedBy: String, at: OffsetDateTime) {
+        AudienceRules.requireRow("user", null, subjectRef)
         jdbi.withHandle<Unit, Exception> { handle ->
             handle.createUpdate("DELETE FROM audiences WHERE app = :app AND flag = :flag AND kind = 'user'")
                 .bind("app", app).bind("flag", flag).execute()
@@ -116,6 +117,7 @@ class FlagStore(private val jdbi: Jdbi) {
     }
 
     fun replaceGroup(app: String, flag: String, group: String, members: List<GroupMember>, addedBy: String, at: OffsetDateTime) {
+        members.forEach { AudienceRules.requireRow("group", group, it.subjectRef) }
         jdbi.withHandle<Unit, Exception> { handle ->
             handle.createUpdate("DELETE FROM audiences WHERE app = :app AND flag = :flag AND kind = 'group'")
                 .bind("app", app).bind("flag", flag).execute()
