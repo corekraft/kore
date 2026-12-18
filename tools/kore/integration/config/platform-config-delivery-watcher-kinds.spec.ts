@@ -30,14 +30,16 @@ async function clusterKindsWith(database: boolean, hook: boolean) {
 
 test("with database-backups on and backup-request-hook off, the AppProject has no ClusterRole entry and no ClusterRoleBinding entry", async () => {
   const kinds = await clusterKindsWith(true, false);
-  for (const kind of watcherKinds) {
-    assert.ok(!kinds.includes(kind), kind);
-  }
+  assert.deepEqual(
+    kinds.filter((kind) => watcherKinds.includes(kind)),
+    [],
+  );
 }, 120_000);
 
 test("with database-backups and backup-request-hook on, the AppProject has a ClusterRole entry and a ClusterRoleBinding entry", async () => {
   const kinds = await clusterKindsWith(true, true);
-  for (const kind of watcherKinds) {
-    assert.ok(kinds.includes(kind), kind);
-  }
+  assert.deepEqual(
+    kinds.filter((kind) => watcherKinds.includes(kind)).sort(),
+    watcherKinds,
+  );
 }, 120_000);
