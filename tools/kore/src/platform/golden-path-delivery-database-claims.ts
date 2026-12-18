@@ -57,6 +57,8 @@ function claimedPrimaryArguments(
   ];
 }
 
+export const migrationBackupCommand = ["kore-backup", "--mode", "backup"];
+
 function migrationArguments(record: ServiceRecord, command: unknown): string[] {
   return [
     "--set-json",
@@ -65,6 +67,7 @@ function migrationArguments(record: ServiceRecord, command: unknown): string[] {
       command,
       connectionSecret: { name: `${record.name}-db-connection` },
       credentialSecret: { name: `${record.name}-db-app` },
+      backup: { command: migrationBackupCommand },
     })}`,
     "--set-json",
     `features=${JSON.stringify({ "app-delivery": true, "database-backups": true })}`,

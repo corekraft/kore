@@ -26,6 +26,7 @@ const migrationCommand = [
   "--experimental-strip-types",
   "src/migrate-main.ts",
 ];
+const backupCommand = ["kore-backup", "--mode", "backup"];
 
 function committed(records: Record<string, object>) {
   vi.mocked(git).mockImplementation(async (_repository, _runner, args) => {
@@ -73,6 +74,7 @@ test("with the migration hook on, a record with spec.migration is rendered with 
         command: migrationCommand,
         connectionSecret: { name: "auth-db-connection" },
         credentialSecret: { name: "auth-db-app" },
+        backup: { command: backupCommand },
       })}`,
       "--set-json",
       `features=${JSON.stringify({ "app-delivery": true, "database-backups": true })}`,
@@ -86,6 +88,29 @@ test("with the migration hook off, a record with spec.migration is not rendered,
   const { runner, run } = fakeRunner();
   await refuseUnacceptedDatabases(repository, runner, revision, images, false);
   expect(run).not.toHaveBeenCalled();
+});
+
+test("with the migration hook off, a record with databases is rendered with no migration and no backup command, so the flag-off helm call is the one delivery made before", async () => {
+  committed({ auth: { databases: [entry] } });
+  const { runner, run } = fakeRunner();
+  await refuseUnacceptedDatabases(repository, runner, revision, images, false);
+  expect(run).toHaveBeenCalledExactlyOnceWith(
+    "helm",
+    [
+      "template",
+      "golden-path-workload",
+      "/repo/infra/charts/golden-path-workload",
+      "--set-string",
+      "service=auth",
+      "--set-string",
+      "frontend.image=ghcr.io/o/fe@sha256:1",
+      "--set-string",
+      "bff.image=ghcr.io/o/bff@sha256:2",
+      "--set-json",
+      `databases=${JSON.stringify([entry])}`,
+    ],
+    { capture: true },
+  );
 });
 
 test("with the migration hook on, a migration whose command is a string is rendered as it is, so the chart schema refuses it before apply", async () => {
@@ -102,6 +127,7 @@ test("with the migration hook on, a migration whose command is a string is rende
         command: "node migrate.ts",
         connectionSecret: { name: "auth-db-connection" },
         credentialSecret: { name: "auth-db-app" },
+        backup: { command: backupCommand },
       })}`,
     ]),
     { capture: true },
@@ -236,6 +262,7 @@ test("with sign-in and the shared session on, a migrating record with no spec.da
         command: migrationCommand,
         connectionSecret: { name: "auth-db-connection" },
         credentialSecret: { name: "auth-db-app" },
+        backup: { command: backupCommand },
       })}`,
       "--set-json",
       `features=${JSON.stringify({ "app-delivery": true, "database-backups": true })}`,
