@@ -539,6 +539,61 @@ class FlagService(
         }
     }
 
+    fun undo(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
+        caller.require(Role.PLATFORM_AGENT, Role.LANE_AGENT, Role.OPERATOR)
+        val key = requireKey(idempotencyKey)
+        val body = parse(rawBody)
+        val reason = reason(body)
+        val baseRevision = revision(body)
+        val changeId = body.path("change_id").takeIf { it.isIntegralNumber }?.asLong()
+            ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the whole number \"change_id\". Send the change_id of the change to undo, which the history lists.")
+        return write(app, key, requestHash, changeIdInAnswer = true) { now ->
+            val state = existing(app, flag, forUpdate = true)
+            requireServing(state)
+            requireRevision(state, baseRevision)
+            val latest = log.latestChange(app, flag)
+            if (latest == null || latest.id != changeId) {
+                throw ApiException(
+                    HttpStatus.CONFLICT, "UNDO_NOT_LATEST",
+                    "The change $changeId is not the latest change of the flag $app/$flag. Undo reverts only the latest change. Read the history with GET /api/v1/apps/$app/flags/$flag/history, then send the change_id of the latest change.",
+                    detail = mapOf("change_id" to changeId, "latest_change_id" to latest?.id),
+                )
+            }
+            if (latest.kind == "undo") {
+                throw ApiException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "UNDO_OF_UNDO",
+                    "The latest change of the flag $app/$flag is an undo, and the service refuses an undo of an undo. Read the flag with GET /api/v1/apps/$app/flags/$flag to see its stage.",
+                    detail = mapOf("change_id" to changeId, "kind" to latest.kind),
+                )
+            }
+            if (latest.kind != "advance") {
+                throw ApiException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "UNDO_KIND_REFUSED",
+                    "The latest change of the flag $app/$flag has the kind ${latest.kind}. Undo reverts only an advance. Read the history with GET /api/v1/apps/$app/flags/$flag/history to see the change.",
+                    detail = mapOf("change_id" to changeId, "kind" to latest.kind),
+                )
+            }
+            val fromStage = checkNotNull(latest.fromStage) { "The advance row $changeId holds no from_stage. Check the changes table." }
+            if (stageRecords.hasRecord(app, flag, fromStage, state.digest, "refuted")) {
+                throw ApiException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "UNDO_REFUTED",
+                    "The flag $app/$flag has a refuted stage record for stage $fromStage and the digest ${state.digest}. An undo does not go back to a stage that a run refuted. Send a return with POST /api/v1/apps/$app/flags/$flag/return to a stage that no refuted stage record names.",
+                    detail = mapOf("stage" to fromStage, "problem" to "refuted_record"),
+                )
+            }
+            store.setStage(app, flag, fromStage, null)
+            val response = json.writeValueAsString(readView(existing(app, flag)))
+            val proof = json.writeValueAsString(linkedMapOf("undone_change_id" to changeId))
+            Written(
+                Outcome(HttpStatus.OK, response),
+                ChangeRow(
+                    app, flag, "undo", now, caller, reason, proof, null,
+                    state.stage, fromStage, state.revision + 1, key, requestHash, 200, response,
+                ),
+            )
+        }
+    }
+
     private fun requirePercentageWithinCeiling(app: String, flag: String, state: FlagState, toStage: Int, ceiling: HoldCeiling, since: OffsetDateTime) {
         val percentage = state.percentage
         if (toStage < Evaluator.PERCENTAGE_STAGE || percentage == null) return
