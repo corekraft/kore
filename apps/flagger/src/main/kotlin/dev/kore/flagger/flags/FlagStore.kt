@@ -69,13 +69,15 @@ class FlagStore(private val jdbi: Jdbi) {
 
     fun setPercentage(app: String, flag: String, percentage: Int) {
         jdbi.withHandle<Unit, Exception> { handle ->
-            val maximum: Int? = handle.createQuery("SELECT max_percentage FROM flags WHERE app = :app AND flag = :flag")
-                .bind("app", app).bind("flag", flag)
-                .map { rs, _ -> rs.getInt(1) }
-                .findOne().orElse(null)
-            if (maximum != null) FlagRules.requirePercentage(percentage, maximum)
-            handle.createUpdate("UPDATE flags SET percentage = :percentage WHERE app = :app AND flag = :flag")
-                .bind("percentage", percentage).bind("app", app).bind("flag", flag).execute()
+            handle.inTransaction<Unit, Exception> { tx ->
+                val maximum: Int? = tx.createQuery("SELECT max_percentage FROM flags WHERE app = :app AND flag = :flag FOR UPDATE")
+                    .bind("app", app).bind("flag", flag)
+                    .map { rs, _ -> rs.getInt(1) }
+                    .findOne().orElse(null)
+                if (maximum != null) FlagRules.requirePercentage(percentage, maximum)
+                tx.createUpdate("UPDATE flags SET percentage = :percentage WHERE app = :app AND flag = :flag")
+                    .bind("percentage", percentage).bind("app", app).bind("flag", flag).execute()
+            }
         }
     }
 
