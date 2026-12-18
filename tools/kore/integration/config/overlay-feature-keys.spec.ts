@@ -8,14 +8,24 @@ const overlaysDirectory = "infra/environments";
 const overlayFile = "environment.yaml";
 
 export function duplicateFeatureNames(text: string): string[] {
+  const body = featuresMapBody(text);
   const counts = new Map<string, number>();
+  const key = /"([^"]+)"\s*:/y;
   let depth = 0;
-  for (const line of featuresMapBody(text).split("\n")) {
-    const name = depth === 1 ? /^\s*"([^"]+)"\s*:/.exec(line)?.[1] : undefined;
-    if (name !== undefined) {
-      counts.set(name, (counts.get(name) ?? 0) + 1);
+  for (let index = 0; index < body.length; index += 1) {
+    const character = body[index];
+    if (character === "{") {
+      depth += 1;
+    } else if (character === "}") {
+      depth -= 1;
+    } else if (character === '"' && depth === 1) {
+      key.lastIndex = index;
+      const match = key.exec(body);
+      if (match?.[1] !== undefined) {
+        counts.set(match[1], (counts.get(match[1]) ?? 0) + 1);
+        index += match[0].length - 1;
+      }
     }
-    depth += countOf(line, "{") - countOf(line, "}");
   }
   return [...counts].filter(([, count]) => count > 1).map(([name]) => name);
 }
@@ -47,10 +57,6 @@ function featuresMapBody(text: string): string {
   );
 }
 
-function countOf(line: string, character: string): number {
-  return line.split(character).length - 1;
-}
-
 async function overlayNames(root: string): Promise<string[]> {
   const entries = await readdir(join(root, overlaysDirectory), {
     withFileTypes: true,
@@ -78,6 +84,12 @@ test("refuses a features map that names one flag twice", () => {
     "    }",
     "}",
   ].join("\n");
+  assert.deepEqual(duplicateFeatureNames(text), ["gh-reader-wrapper"]);
+});
+
+test("refuses an inline features map that names one flag twice", () => {
+  const text =
+    '{ "features": { "gh-reader-wrapper": false, "gh-reader-wrapper": true } }';
   assert.deepEqual(duplicateFeatureNames(text), ["gh-reader-wrapper"]);
 });
 
