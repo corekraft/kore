@@ -39,6 +39,53 @@ spec:
                 platform.kore.dev/shared-gateway: "true"{{ end }}{{- if and .Values.features (index .Values.features "golden-path-template-admission") }}
                 policy.sigstore.dev/include: "true"{{ end }}{{`
             {{- end }}`}}{{- end }}
+{{- if and .Values.features (index .Values.features "database-backups") }}
+    - step: compose-backup-copy-grants
+      functionRef: { name: function-go-templating }
+      input:
+        apiVersion: gotemplating.fn.crossplane.io/v1beta1
+        kind: GoTemplate
+        source: Inline
+        inline:
+          template: |
+            {{`{{- $service := .observed.composite.resource.metadata.name }}
+            {{- range $env := .observed.composite.resource.spec.environments }}
+            {{- $namespace := printf "%s--%s" $service $env }}
+            {{- range $db := (.observed.composite.resource.spec.databases | default (list)) }}
+            {{- if $db.backup }}
+            ---
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: Role
+            metadata:
+              name: {{ $db.name }}-backup-copy
+              namespace: {{ $namespace }}
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: backup-copy-role-{{ $env }}-{{ $db.name }}
+            rules:
+            - apiGroups: [""]
+              resources: ["secrets"]
+              resourceNames: ["{{ $db.name }}-backup"]
+              verbs: ["get"]
+            ---
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+              name: {{ $db.name }}-backup-copy
+              namespace: {{ $namespace }}
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: backup-copy-rolebinding-{{ $env }}-{{ $db.name }}
+            roleRef:
+              apiGroup: rbac.authorization.k8s.io
+              kind: Role
+              name: {{ $db.name }}-backup-copy
+            subjects:
+            - kind: ServiceAccount
+              name: kore-backup-copy
+              namespace: kore-backup
+            {{- end }}
+            {{- end }}
+            {{- end }}`}}
+{{- end }}
 {{- if and .Values.features (index .Values.features "suborg-tenancy") (index .Values.features "suborg-network-policy") }}
     - step: compose-grant-policies
       functionRef: { name: function-go-templating }
