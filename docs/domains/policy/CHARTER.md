@@ -1,6 +1,6 @@
 ---
 status: active
-summary: Admission policy holds the application admission gate, which stays closed until bootstrap opens it for the current generation after every component is ready, the Gatekeeper engine that ships every constraint in dryrun, the one procedure that promotes a constraint to deny from recorded zero-violation evidence, the shared workload defaults, and the admission rules that a hosted app asks for. It is dormant: it has no lane until the owner ranks it or its item #2004. It never owns another domain's constraint, its rule or its ADR, and gate-check only closes the gate.
+summary: Admission policy holds the application admission gate, which stays closed until bootstrap opens it for the current generation after every component is ready, the Gatekeeper engine that ships every constraint in dryrun, the one procedure that promotes a constraint to deny from recorded zero-violation evidence, the shared workload defaults, and the admission rules that a hosted app asks for. It is dormant: it has no lane until owner-main starts one. It never owns another domain's constraint, its rule or its ADR, and gate-check only closes the gate.
 last-verified: 2026-12-18
 owns:
   [
@@ -57,8 +57,8 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 [context map](../context-map.md), then this charter, then this domain's
 [glossary](GLOSSARY.md) and [capabilities](CAPABILITIES.md)
 ([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
-The domain is dormant: it has no lane until the owner ranks it or its item
-(#2004). Until then its items wait like any unranked item.
+The domain is dormant: it has no lane until owner-main starts one. Until then
+its items wait like any unranked item.
 
 ## What it offers
 
@@ -105,6 +105,12 @@ The domain is dormant: it has no lane until the owner ranks it or its item
   [A repeatable constraint promotion and rollback procedure](decisions/0072-constraint-promotion-procedure.md#decision).
   No committed constraint is promoted yet, and the opt-in live round trip
   (`test:live:policy`) has not run ([A repeatable constraint promotion and rollback procedure](decisions/0072-constraint-promotion-procedure.md#consequences)).
+- **A hosted app** asks Admission policy for its own admission rule through a
+  recorded capability request. Admission policy proves the rule offline with
+  gator. Admission policy observes the rule first. The rule then moves to
+  enforce one environment at a time, and each move is a git change that Argo CD
+  syncs. Decided by
+  [A hosted app asks Admission policy for its own admission rule](decisions/0305-a-hosted-app-asks-admission-policy-for-its-own-admission-rule.md).
 
 ### Not yet a capability
 
@@ -191,12 +197,6 @@ or it would come as a filed capability request.
 - **Golden-path app kit** and **App release pipeline** own the workload charts
   and the delivery whose workloads the gate admits or refuses. **Host and node**
   owns the node capacity that [Workloads run two replicas, roll out one surge pod at a time and keep a disruption budget](../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md)'s defaults assume.
-- **A hosted app** asks Admission policy for its own admission rule through a
-  recorded capability request. Admission policy proves the rule offline with
-  gator. Admission policy observes the rule first. The rule then moves to
-  enforce one environment at a time, and each move is a git change that Argo CD
-  syncs. Decided by
-  [A hosted app asks Admission policy for its own admission rule](decisions/0305-a-hosted-app-asks-admission-policy-for-its-own-admission-rule.md).
 
 ## Invariants
 
