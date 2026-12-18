@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { beforeEach, expect, test, vi } from "vitest";
-import { MANIFEST_SUFFIX, sha256 } from "./export-manifest.js";
+import { MANIFEST_SUFFIX } from "./export-manifest.js";
 import { parseBackupManifest, type BackupManifest } from "./backup-manifest.js";
 import { decryptBackup, DecryptRefusedError } from "./backup-restore.js";
 import {
@@ -12,6 +13,9 @@ import {
 } from "./backup-drill-check.js";
 
 vi.mock("./backup-manifest.js");
+vi.mock("./export-manifest.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./export-manifest.js")>()),
+}));
 vi.mock("./backup-restore.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./backup-restore.js")>()),
   decryptBackup: vi.fn(),
@@ -114,7 +118,7 @@ test("refuses a canary dump from another PostgreSQL major than the local server,
     ...manifestFor([...REAL_RECIPIENTS, DRILL_RECIPIENT]),
     artifact: {
       file: "2026-12-08T03-30-00Z.sql.age",
-      sha256: sha256(ciphertext),
+      sha256: createHash("sha256").update(ciphertext).digest("hex"),
       bytes: Buffer.byteLength(ciphertext),
     },
   };
