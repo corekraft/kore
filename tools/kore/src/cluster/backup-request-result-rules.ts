@@ -31,27 +31,24 @@ function conditionTrue(job: ResultJob, type: string) {
   );
 }
 
+function parseOrUndefined<T>(text: string): T | undefined {
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return undefined;
+  }
+}
+
 function claimedCluster(job: ResultJob, namespace: string): string | undefined {
   const args = job.spec?.template?.spec?.containers?.[0]?.args ?? [];
   const index = args.indexOf("--databases");
   if (index === -1) {
     return undefined;
   }
-  const entries = JSON.parse(args[index + 1] ?? "[]") as {
-    namespace?: string;
-    cluster?: string;
-  }[];
-  return entries.find((entry) => entry.namespace === namespace)?.cluster;
-}
-
-function recordTime(
-  data: Record<string, string> | undefined,
-  cluster: string,
-): string | undefined {
-  const text = data?.[cluster];
-  return text === undefined
-    ? undefined
-    : (JSON.parse(text) as { time?: string }).time;
+  const entries = parseOrUndefined<{ namespace?: string; cluster?: string }[]>(
+    args[index + 1] ?? "[]",
+  );
+  return entries?.find((entry) => entry.namespace === namespace)?.cluster;
 }
 
 export async function verdictOf(
@@ -92,10 +89,18 @@ export async function verdictOf(
       message: `the backup job ${name} names no database for ${item.metadata.namespace}, so the result is unknown: apply the platform config that ships it`,
     };
   }
-  const time = recordTime(await freshness(), cluster);
+  const text = (await freshness())?.[cluster];
+  const record =
+    text === undefined ? {} : parseOrUndefined<{ time?: string }>(text);
+  if (record === undefined) {
+    return {
+      phase: "Failed",
+      message: `the freshness record for ${cluster} is not JSON, so the result is unknown: delete that record so the next backup writes it again`,
+    };
+  }
   if (
-    time !== undefined &&
-    Date.parse(time) > Date.parse(job.metadata.creationTimestamp ?? "")
+    record.time !== undefined &&
+    Date.parse(record.time) > Date.parse(job.metadata.creationTimestamp ?? "")
   ) {
     return {
       phase: "Succeeded",
