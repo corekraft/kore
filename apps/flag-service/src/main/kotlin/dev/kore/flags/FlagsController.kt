@@ -123,6 +123,16 @@ class FlagsController(
     ): ResponseEntity<String> =
         answer(service.advance(callers.resolve(authorization), app, flag, body, idempotencyKey, hash("POST /apps/$app/flags/$flag/advance", body)))
 
+    @PostMapping("/apps/{app}/flags/{flag}/import")
+    fun import(
+        @RequestHeader("Authorization", required = false) authorization: String?,
+        @RequestHeader("Idempotency-Key", required = false) idempotencyKey: String?,
+        @PathVariable app: String,
+        @PathVariable flag: String,
+        @RequestBody(required = false) body: String?,
+    ): ResponseEntity<String> =
+        answer(service.import(callers.resolve(authorization), app, flag, body, idempotencyKey, hash("POST /apps/$app/flags/$flag/import", body)))
+
     @PostMapping("/apps/{app}/flags/{flag}/return")
     fun returnTo(
         @RequestHeader("Authorization", required = false) authorization: String?,
