@@ -2,6 +2,7 @@ package dev.kore.flags
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -158,6 +159,76 @@ class HoldAllTest {
     }
 
     @Test
+    fun `the ceiling row of a flag holds the digest and the percentage that flags has when hold all begins`() {
+        declareFlag("screen")
+        setPercentage("screen", 50)
+
+        val result = holdAll(standing = true, since = FUTURE)
+
+        assertEquals(200, result.status)
+        assertNotNull(ceilingOf("screen", FUTURE))
+        assertEquals("sha256:aaa", digestOf("screen", FUTURE))
+        assertEquals(50, percentageOf("screen", FUTURE))
+    }
+
+    @Test
+    fun `a flag with no percentage gets a null percentage and keeps its digest`() {
+        declareFlag("screen")
+
+        holdAll(standing = true, since = FUTURE)
+
+        assertNotNull(ceilingOf("screen", FUTURE))
+        assertNull(percentageOf("screen", FUTURE))
+        assertEquals("sha256:aaa", digestOf("screen", FUTURE))
+    }
+
+    @Test
+    fun `a change newer than since leaves the ceiling row of that flag with no digest and no percentage`() {
+        declareFlag("screen")
+        declareFlag("other")
+        setPercentage("screen", 50)
+        recordAdvance("screen", toStage = 1, at = AFTER_FUTURE)
+
+        holdAll(standing = true, since = FUTURE)
+
+        assertNotNull(ceilingOf("screen", FUTURE))
+        assertNull(digestOf("screen", FUTURE))
+        assertNull(percentageOf("screen", FUTURE))
+        assertEquals("sha256:aaa", digestOf("other", FUTURE))
+    }
+
+    @Test
+    fun `a row written before the migration reads back with no digest and no percentage, and a hold all call with its since changes no row`() {
+        declareFlag("screen")
+        jdbc.sql("INSERT INTO hold_ceilings (since, app, flag, ceiling) VALUES (:since, :app, :flag, 0)")
+            .param("since", OffsetDateTime.parse(EARLIER)).param("app", app).param("flag", "screen")
+            .update()
+        assertNotNull(ceilingOf("screen", EARLIER))
+        assertNull(digestOf("screen", EARLIER))
+        assertNull(percentageOf("screen", EARLIER))
+
+        holdAll(standing = true, since = EARLIER)
+
+        assertEquals(0, ceilingOf("screen", EARLIER))
+        assertNull(digestOf("screen", EARLIER))
+        assertNull(percentageOf("screen", EARLIER))
+    }
+
+    @Test
+    fun `a second hold all inside a standing one changes no ceiling row, digest and percentage included`() {
+        declareFlag("screen")
+        setPercentage("screen", 50)
+        holdAll(standing = true, since = FUTURE)
+        setPercentage("screen", 80)
+
+        holdAll(standing = true, since = LATER)
+
+        assertEquals("sha256:aaa", digestOf("screen", FUTURE))
+        assertEquals(50, percentageOf("screen", FUTURE))
+        assertEquals(0, ceilingsAt(LATER))
+    }
+
+    @Test
     fun `refuses every role but hold-mirror and leaves the hold row as it was`() {
         listOf(PLATFORM_KEY, APP_KEY).forEach { key ->
             val result = holdAll(standing = true, since = SINCE, key = key)
@@ -226,6 +297,22 @@ class HoldAllTest {
             .param("app", app).param("flag", flag).param("since", OffsetDateTime.parse(since))
             .query(Int::class.java).optional().orElse(null)
 
+    private fun digestOf(flag: String, since: String = SINCE): String? =
+        jdbc.sql("SELECT digest FROM hold_ceilings WHERE app = :app AND flag = :flag AND since = :since")
+            .param("app", app).param("flag", flag).param("since", OffsetDateTime.parse(since))
+            .query(String::class.java).optional().orElse(null)
+
+    private fun percentageOf(flag: String, since: String = SINCE): Int? =
+        jdbc.sql("SELECT percentage FROM hold_ceilings WHERE app = :app AND flag = :flag AND since = :since")
+            .param("app", app).param("flag", flag).param("since", OffsetDateTime.parse(since))
+            .query(Int::class.java).optional().orElse(null)
+
+    private fun setPercentage(flag: String, percentage: Int) {
+        jdbc.sql("UPDATE flags SET percentage = :percentage WHERE app = :app AND flag = :flag")
+            .param("percentage", percentage).param("app", app).param("flag", flag)
+            .update()
+    }
+
     private fun ceilingsAt(since: String): Int =
         jdbc.sql("SELECT count(*) FROM hold_ceilings WHERE since = :since")
             .param("since", OffsetDateTime.parse(since)).query(Int::class.java).single()
@@ -268,6 +355,9 @@ class HoldAllTest {
         const val SINCE = "2026-12-17T10:00:00Z"
         const val LATER = "2026-12-17T10:30:00Z"
         const val OLDER = "2026-12-17T08:00:00Z"
+        const val EARLIER = "2026-12-17T07:30:00Z"
+        const val FUTURE = "2099-01-01T00:00:00Z"
+        const val AFTER_FUTURE = "2099-01-02T00:00:00Z"
         const val URL = "https://github.com/corekraft/kore/issues/1923#issuecomment-1"
 
         private fun sha(key: String) =

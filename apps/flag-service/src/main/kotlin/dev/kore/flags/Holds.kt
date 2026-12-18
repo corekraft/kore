@@ -130,14 +130,21 @@ class HoldAll(
     private fun writeCeilings(since: OffsetDateTime) {
         jdbc.sql(
             """
-            INSERT INTO hold_ceilings (since, app, flag, ceiling)
+            WITH newer AS (
+                SELECT DISTINCT c.app, c.flag FROM changes c
+                WHERE c.at > CAST(:since AS timestamptz)
+            )
+            INSERT INTO hold_ceilings (since, app, flag, ceiling, digest, percentage)
             SELECT CAST(:since AS timestamptz), f.app, f.flag, COALESCE(
                 (SELECT c.to_stage FROM changes c
                  WHERE c.app = f.app AND c.flag = f.flag
                    AND c.at <= CAST(:since AS timestamptz) AND c.to_stage IS NOT NULL
                  ORDER BY c.at DESC, c.id DESC LIMIT 1),
-                0)
+                0),
+                CASE WHEN n.app IS NULL THEN f.digest END,
+                CASE WHEN n.app IS NULL THEN f.percentage END
             FROM flags f
+            LEFT JOIN newer n ON n.app = f.app AND n.flag = f.flag
             ON CONFLICT (since, app, flag) DO NOTHING
             """.trimIndent(),
         ).param("since", since).update()

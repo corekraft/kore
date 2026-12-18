@@ -2,7 +2,7 @@
 status: accepted
 summary: Anyone may hold a staged flag. The flag service refuses an advance while a hold or hold all stands. While hold all stands, an agent may turn a feature off and back on up to the stage it had when the hold began.
 date: 2026-12-16
-last-verified: 2026-12-16
+last-verified: 2026-12-18
 ---
 
 # ADR 0289: A hold stops a staged flag's advance, and hold all lets an agent turn a feature off and back on up to its start stage
@@ -13,6 +13,8 @@ Refines:
 
 - [Feature flagging is a service with an API and database tables](../../app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md)
 - [A flag turned on outside local is an activation the judge checks with its proof](0242-a-flag-turned-on-outside-local-is-an-activation-the-judge-checks-with-its-proof.md)
+
+Refined 2026-12-18 ([Store the digest and the percentage in hold_ceilings](https://github.com/corekraft/kore/issues/6572)): `hold_ceilings` also holds the digest and the percentage of each flag. The service reads the stage from `changes`, and it reads the digest and the percentage from `flags` when it accepts the standing row, up to 5 minutes after the start time, as the stage has the same window. A flag with a change in `changes` newer than the start time gets no digest and no percentage, so `restore` counts it as no ceiling and refuses it with `HOLD_ALL_NO_CEILING`. The decision is [Add the restore call to the flag service](https://github.com/corekraft/kore/issues/6090#issuecomment-7834047640).
 
 ## Context
 
