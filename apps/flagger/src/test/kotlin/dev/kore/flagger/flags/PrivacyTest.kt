@@ -5,13 +5,12 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.springframework.test.context.TestPropertySource
 import org.springframework.test.web.servlet.MvcResult
 import java.util.UUID
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
-@TestPropertySource(properties = ["flag-service.environment=local"])
+@org.springframework.test.context.TestPropertySource(properties = ["flag-service.environment=local"])
 class PrivacyTest : ApiTest() {
     private val rolloutTables = listOf("stage_records", "holds", "hold_ceilings", "hold_all_periods")
     private val scannedTables = listOf("flags", "audiences", "changes") + rolloutTables
