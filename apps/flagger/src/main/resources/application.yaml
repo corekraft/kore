@@ -23,6 +23,7 @@ management:
       probes:
         enabled: true
 flag-service:
+  environment: kore-prod
   roles-file: classpath:roles.yaml
   keycloak-tokens:
     enabled: false
