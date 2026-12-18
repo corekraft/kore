@@ -1,0 +1,11 @@
+apiVersion: platform.kore.dev/v1alpha1
+kind: PostgreSQLInstance
+metadata:
+  name: canary-db
+  namespace: {{ .Release.Namespace }}
+spec:
+  serviceClass: standard
+  storageSize: {{ .Values.database.storageSize }}
+  compatibilityVersion: {{ .Values.database.compatibilityVersion }}
+  connectionSecretName: canary-db-connection
+  retentionPolicy: Retain

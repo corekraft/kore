@@ -38,6 +38,7 @@
     },
   "features":
     {
+      "render-skips-flag-off": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,
       "platform-up-version-fence": false,
@@ -92,6 +93,7 @@
       "external-dns": false,
       "openbao": false,
       "database-backups": false,
+      "certificate-capture": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,
       "postgresql-image-mirror": false,

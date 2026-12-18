@@ -410,6 +410,7 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/domains/name-serving/decisions/0301-one-acme-certificate-for-each-environment-with-the-solver-chosen-for-each-name.md`](domains/name-serving/decisions/0301-one-acme-certificate-for-each-environment-with-the-solver-chosen-for-each-name.md) — Each environment holds one ACME certificate for its public names, and cert-manager chooses the solver for each name.
 - [`docs/domains/data-protection/decisions/0302-the-drill-s3-read-identity-is-a-recorded-exception-to-secrets-living-only-in-the-store.md`](domains/data-protection/decisions/0302-the-drill-s3-read-identity-is-a-recorded-exception-to-secrets-living-only-in-the-store.md) — The drill's read-and-list S3 identity for kore-backups stays in one root-only file on kore-agents and reaches the canary prefix only, a recorded exception to secrets living only in the store.
 - [`docs/domains/data-protection/decisions/0303-the-captured-certificate-secret-is-a-recorded-exception-to-secrets-living-only-in-the-store.md`](domains/data-protection/decisions/0303-the-captured-certificate-secret-is-a-recorded-exception-to-secrets-living-only-in-the-store.md) — The captured copy of the certificate Secret is one age-encrypted object in the existing off-box backup bucket, readable only by the owner, a recorded exception to secrets living only in the store until the secrets API is live on prod.
+- [`docs/domains/app-flags/decisions/0304-the-flag-service-is-named-flagger-and-its-rules-live-in-kotlin.md`](domains/app-flags/decisions/0304-the-flag-service-is-named-flagger-and-its-rules-live-in-kotlin.md) — The flagger takes its name, its pool, its SQL library and its packages by domain, and its rules move from the database to Kotlin.
 
 ## Proposed Decisions
 
@@ -717,6 +718,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0338-flag-activation-warning-on-proof-backed-prs.md`](ideas/0338-flag-activation-warning-on-proof-backed-prs.md) — Quiet the flag-activation warning on proof-backed activation pull requests
 - [`docs/ideas/0339-prove-observability-record-filter-on-kore-nonprod.md`](ideas/0339-prove-observability-record-filter-on-kore-nonprod.md) — The nonprod step of observability-record-filter, merged as 6234, drops the delivery-probe and golden-path-example observability and keeps the undercurrent observability
 - [`docs/ideas/0340-follow-up-0339-prove-observability-record-filter-on-kore-non.md`](ideas/0340-follow-up-0339-prove-observability-record-filter-on-kore-non.md) — Follow up on idea 0339 after a inconclusive outcome
+- [`docs/ideas/0341-prove-app-delivery-queue-on-kore-nonprod.md`](ideas/0341-prove-app-delivery-queue-on-kore-nonprod.md) — The nonprod step of app-delivery-queue: with the flag on in nonprod, kore delivery-pass orders a mixed arrival (revert, flag-off, bump, flag-on); with the flag off the queue part says skipped
 
 ## Operations and Guides
 

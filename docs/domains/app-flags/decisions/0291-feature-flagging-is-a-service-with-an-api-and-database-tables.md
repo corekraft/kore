@@ -2,7 +2,7 @@
 status: accepted
 summary: A flag service, its own app, holds each app flag's state, stages, holds and history in Postgres tables and answers through an API and OFREP. The state no longer lives in a git file.
 date: 2026-12-16
-last-verified: 2026-12-17
+last-verified: 2026-12-18
 ---
 
 # ADR 0291: Feature flagging is a service with an API and database tables
@@ -11,9 +11,23 @@ Source: [Flag Service Plan § Step 0](../../../../infra/plans/25-flag-service.md
 
 Refines: [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md)
 
-Refined 2026-12-17 ([Count the 7 day limit of a stage in the flag service, without the time under hold all](https://github.com/corekraft/kore/issues/6378)): seven tables.
+Refined 2026-12-17 ([Count the 7 day limit of a stage in the flag service, without the time under hold all](https://github.com/corekraft/kore/issues/6378)): seven tables, thirteen codes.
 
 Refined 2026-12-17 ([Check Keycloak tokens in the flag service and map each client to a role](https://github.com/corekraft/kore/issues/5991)): the refusal codes gain `KEY_SET_UNREACHABLE`, which the service answers with status 503 and `retry` true when it cannot read the key set of the realm.
+
+Refined 2026-12-18 ([Make advance read the confirmed stage record and remove the inline proof](https://github.com/corekraft/kore/issues/6134)): The table stage_records also holds the fields source and reference. The source is live-run, owner-waiver or platform-window. advance reads the newest record of the stage before for the digest of the flag. The service stored that record after the last change of the stage of the flag. advance checks no run. The service compares the order of the rows in changes, not the time. It ignores a proof field in its body. The proof of an advance row in changes holds source, reference, digest and record_id of that record.
+
+Refined 2026-12-18 ([Add the import call for a flag at stage 1 or below to the flag service](https://github.com/corekraft/kore/issues/6102)): the refusal codes gain `SOURCE_IS_SERVICE`, which import answers with status 422 for a flag with `source: service`.
+
+Refined 2026-12-18 ([Refuse import under a hold in the flag service](https://github.com/corekraft/kore/issues/6138), [decision](https://github.com/corekraft/kore/issues/6138#issuecomment-7830885660)): `import` takes a `stage` of 0 or 1 only and refuses any other `stage` with `FIELD_INVALID`. The refusal `NO_CONFIRMED_RECORD` does not apply to `import`. This replaces the sentence in the section Migration: "It refuses an imported stage above 1 without a confirmed stage record, with `NO_CONFIRMED_RECORD`."
+
+Refined 2026-12-18 ([Add the retry call to the flag service](https://github.com/corekraft/kore/issues/6089#issuecomment-7833349789)): the refusal codes gain `RETRY_NOT_REFUTED`, which the service answers with status 422 for a retry whose stage has no refuted stage record. `detail.problem` is `no_record`, `verdict_not_refuted` or `already_retried`.
+
+Refined 2026-12-18 ([Store the `digest` and the `percentage` in `hold_ceilings`](https://github.com/corekraft/kore/issues/6572)): The table `hold_ceilings` also holds the fields `digest` and `percentage`. The service reads the stage from `changes` and the `digest` and the `percentage` from `flags` when it accepts the standing row, up to 5 minutes after the start time, as the stage has the same window. A flag with a change in `changes` newer than the start time gets no `digest` and no `percentage`, so restore counts it as no ceiling. The decision is [Add the restore call to the flag service](https://github.com/corekraft/kore/issues/6090#issuecomment-7834047640).
+
+Refined 2026-12-18 ([Add the restore call to the flag service](https://github.com/corekraft/kore/issues/6090)): The restore call takes the field `to_stage`. A `to_stage` that is not above the current stage gives `FIELD_INVALID`. Until [Restore refusals under hold, with a missing or refuted stage record](https://github.com/corekraft/kore/issues/6197) merges, a stale hold mirror row gives `RESTORE_NO_HOLD` with `problem` `mirror_silent`.
+
+Refined 2026-12-18 ([The flag service is named flagger, and its rules live in Kotlin](0304-the-flag-service-is-named-flagger-and-its-rules-live-in-kotlin.md)): the name of the product is now flagger.
 
 ## Context
 
@@ -162,9 +176,10 @@ The harness and the service each implement the three hard rules, and one shared 
 - No confirmed stage record exists for the stage before, the run and the digest.
 - The record for stage 1 has a source other than `live-run` or `owner-waiver`.
 - The stage lasted less than 24 hours.
+- The stage counted 7 days or more, without the time while `hold all` stood.
 - The audience, the percentage or the statistical check is missing.
 
-The codes of `advance` are in the order of the list: `ROLE_REFUSED`, `REVISION_MISMATCH`, `FLAG_EXPIRED`, `STAGE_NOT_NEXT`, `HOLD_FLAG`, `HOLD_APP`, `HOLD_ALL`, `HOLD_UNKNOWN`, `NO_CONFIRMED_RECORD`, `SOURCE_REFUSED`, `STAGE_TOO_SHORT` and `AUDIENCE_INCOMPLETE`. The section [Refusal codes](#refusal-codes) holds the codes of the other calls.
+The codes of `advance` are in the order of the list: `ROLE_REFUSED`, `REVISION_MISMATCH`, `FLAG_EXPIRED`, `STAGE_NOT_NEXT`, `HOLD_FLAG`, `HOLD_APP`, `HOLD_ALL`, `HOLD_UNKNOWN`, `NO_CONFIRMED_RECORD`, `SOURCE_REFUSED`, `STAGE_TOO_SHORT`, `STAGE_TOO_LONG` and `AUDIENCE_INCOMPLETE`. The section [Refusal codes](#refusal-codes) holds the codes of the other calls.
 
 A `return` needs a reason and no proof. A hold never blocks a `return`, and an unreadable hold never blocks it. The service never makes a `return` by itself.
 
@@ -191,7 +206,7 @@ This list is complete for version 1. Every other file links to it.
 - Audience calls:
   - `AUDIENCE_END_INVALID` when an end time is past or more than 30 days away.
   - `KIND_NOT_BUILT` when the audience kind is not built in version 1.
-- `advance`: the twelve codes in the list above.
+- `advance`: the thirteen codes in the list above.
 - `return`: `RETURN_NOT_BACK` when the `to_stage` or the percentage is not lower.
 - `undo`:
   - `UNDO_NOT_LATEST` when the change is not the latest change of the flag.
@@ -208,7 +223,7 @@ This list is complete for version 1. Every other file links to it.
 - A test user: `TEST_USER_IN_PROD` for an entry in production, and `TEST_USER_END_TOO_LONG` for an end time over one hour. The field `is_test_user` of the table `audiences` marks a test user.
 - During `hold all`: `HOLD_ALL` for `declare`, `retry`, `import` and an audience change that raises exposure.
 - `retry` and `import`: `HOLD_FLAG` and `HOLD_APP` when a flag hold or an app hold stands.
-- `import`: `IMPORT_HAS_HISTORY` when the flag already has history.
+- import: IMPORT_HAS_HISTORY when the flag already has history. `SOURCE_IS_SERVICE` when the flag has `source: service`, which serves and so takes no import.
 
 ### Undo
 
@@ -251,7 +266,7 @@ When the service cannot tell whether `hold all` stands, it refuses every change 
 
 A stage clock starts when the service commits the stage change, plus the longest time an app keeps an answer without asking the service. That time is 30 seconds. The read call returns it.
 
- The 24 hour minimum and the 7 day maximum count from that moment. Time while `hold all` stands does not count toward the 7 day limit. A `return` can take up to 15 minutes to reach an app that cannot reach the service. The stage clock does not cover that case. The Argo CD revision, the ConfigMap hash and the 90 second wait no longer apply.
+ The 24 hour minimum and the 7 day maximum count from that moment. Time while `hold all` stands does not count toward the 7 day limit. The service counts the 7 days minus the time that hold_all_periods records, and it stores no total. A `return` can take up to 15 minutes to reach an app that cannot reach the service. The stage clock does not cover that case. The Argo CD revision, the ConfigMap hash and the 90 second wait no longer apply.
 
 ### How an app reads
 
@@ -301,7 +316,7 @@ The move is expand, then contract. The present flag files and the overlay `featu
   3. In one release, change the declaration to `source: service` and remove the key from the state file. The service serves from this release on.
   4. A revert of that release restores the key, and the file answers again. The copy stays unchanged.
 - At the end remove the mount and the file reader.
-- `import` is a call of the `platform-agent` only. The service accepts it only for a flag with no history and with a copy that does not serve. It refuses it under any hold with `HOLD_FLAG`, `HOLD_APP` or `HOLD_ALL`. It refuses an imported stage above 1 without a confirmed stage record, with `NO_CONFIRMED_RECORD`.
+- `import` is a call of the `platform-agent` only. The service accepts it only for a flag with no history and with a copy that does not serve. It refuses it under any hold with `HOLD_FLAG`, `HOLD_APP` or `HOLD_ALL`. It takes a stage of 0 or 1 only, because a file holds an on or off value, and it refuses any other stage with `FIELD_INVALID`.
 - Contract needs a restorable backup of the flag database.
 
 A flag that gates the service is a platform flag in an overlay. It never moves into the service. The service evaluates no flag for itself.

@@ -63,10 +63,12 @@ accepted on #2498 (2026-12-02). Its capabilities are listed in
   the pull request open with the failed item named.
 - **The automatic revert and the rejected list** (#1577). A bump whose
   Application is not Synced and Healthy within its revert window is reverted
-  through git, and its digest is never bumped again.
+  through git, and its digest is never bumped again. Its code ships behind
+  `app-delivery-revert`, off in every overlay.
 - **One delivery queue per app** (#1578). A revert and a flag turned off go
   first, a bump next, and a flag turned on waits while a bump is in flight or
-  watched.
+  watched. Its queue code ships behind `app-delivery-queue`, off in every
+  overlay.
 
 ## What it does not offer
 

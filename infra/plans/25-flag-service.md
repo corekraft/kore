@@ -183,7 +183,7 @@ Done when:
 
 After this step the service declares, reads, changes and refuses, and it writes who, when, why and the proof.
 
-- [ ] Build the service as one Kotlin BFF at `apps/flag-service`. The routes are under `/api/v1`.
+- [ ] Build the service as one Kotlin BFF at `apps/flagger`. The routes are under `/api/v1`.
 - [ ] Add the calls `PUT /apps/{app}/flags/{flag}`, the two reads, `POST .../stage-records`, `PUT .../audience`, `POST .../advance`, `POST .../return` and `GET .../history`.
 - [ ] Add `roles.yaml` and the role check. The service refuses a call with no row. A header never grants a role.
 - [ ] Add the idempotency key with the stored `request_hash`, the `Idempotent-Replayed` header and `IDEMPOTENCY_CONFLICT`.
@@ -258,7 +258,7 @@ The interim route of the comment of owner-main of 2026-12-16 stays as it is. Thi
   1. Post the stage 0 record.
   2. Put the named user in the audience.
   3. Run the live proof in local with the in-memory provider.
-  4. Post the live-run record.
+  4. Post the live-run record. It is a stage 0 record with the source live-run. Post it after the baseline record, so that it is the newest.
   5. Call `advance` to stage 1.
   6. Run the live proof in local again, now with the service.
 - [ ] At stage 0 the service answers off for every user, the named user included. The live run before stage 1 therefore does not read the flag from the service. It starts the app in local with the OpenFeature in-memory provider, with the flag on for the first user and off for the second user. After the advance to stage 1, a second run reads the service. It shows the flag on for the named user and off for the other user.
@@ -307,7 +307,7 @@ After this step the service supports all four stages, and each stage records cou
 - [ ] Add the audience kinds group and percentage. A named group member lasts 30 days at most.
 - [ ] Hash the bucket from the flag key and the raw targeting key in memory only. Add the shared vectors file for the bucket hash. A change of the hash runs the old and the new hash on the vectors. A moved bucket fails the change unless an ADR accepts it.
 - [ ] Add the list of stages and the maximum percentage to the flags manifest and its parser. A test refuses a manifest with fewer than four stages for a staged flag.
-- [ ] Write the stage record as in the stage-record ADR. It holds the stage, the digest, the verdict, the counts of treated and control users and the counts of bad users in each. It holds counts and no identity. A new digest makes the earlier records of the flag invalid.
+- [ ] Write the stage record as in the stage-record ADR. It holds the stage, the digest, the verdict, the source, the reference and the counts. The counts are of treated and control users, and of bad users in each. The reference names the evidence, for example a run name or an issue. It holds counts and no identity. A new digest makes the earlier records of the flag invalid.
 - [ ] Write the stage 0 record in the same form. Step 7 posts the first one by hand.
 - [ ] Take the treated set from the service read call. The service keeps no per-user evaluation log.
 - [ ] Apply the three hard rules at any size. A failed first or third rule gives the verdict refuted. The second rule, no data, waits and never gives refuted.
@@ -317,7 +317,7 @@ After this step the service supports all four stages, and each stage records cou
   - A one-sided sequential test from 30 treated and 30 control users.
   - A Fisher exact test from 5 treated users.
   - The manual check below 5 treated users.
-- [ ] A stage lasts at least 24 hours and at most 7 days. At 7 days with no decision, the stage does not advance, and the platform agent opens a ticket for the flag owner role.
+- [ ] A stage lasts at least 24 hours and at most 7 days. At 7 days or more of counted time, advance refuses with `STAGE_TOO_LONG`, and the platform agent opens a ticket for the flag owner role.
 - [ ] The platform agent comments the verdict and the record id on the rollout ticket. A ledger event `flag.stage-changed` points to the change row and holds nothing else.
   - The harness command writes this event, and the service does not. No code reads the event to decide anything. The changes table is the one record of a stage.
   - The event id derives from the change row id. `return`, `undo` and `restore` write the event the same way.
@@ -436,6 +436,7 @@ Each item below says what version 1 does until someone answers it, or which step
   - Telemetry is dormant, so the request has no lane until the owner ranks Telemetry or the request. The owner also decides any cost or paid service.
   - Version 1 default: no step builds the source. Stages 1 and 2 rest on the hard rules and the manual check. No flag advances from stage 3 to stage 4.
 - **The hold mirror limit.** The mirror could clear the `hold all` row. Version 1 accepts the limit and the service answers `HOLD_UNKNOWN` when the mirror is silent.
+- **A stage that nobody advances.** A stage that nobody tries to advance gives no refusal, so it opens no ticket.
 - **The trigger until the role split.** Until `database-role-split` is on, the owner role can drop the trigger on `changes`. The hash chain shows it.
 - **The lane proof.** The service proves the client and its role, from the token. The caller only states the lane or session name, and the service stores it as stated.
 - **The flag owner role of a hosted app.** The brief of the app names it.

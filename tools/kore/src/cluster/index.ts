@@ -37,9 +37,11 @@ export { backedUpDatabases } from "./backup-databases.js";
 export {
   backupJobNamespace,
   databaseBackupsFlag,
+  databaseRecoveryPointMinutes,
   freshnessNamespace,
   restorable,
 } from "./backup-records.js";
+export { readFreshness } from "./backup-on-demand-read.js";
 export { restorableBackup } from "./backup-restorable.js";
 export type { FreshnessRecord } from "./backup-records.js";
 export { runOnDemandBackup } from "./backup-on-demand.js";
@@ -77,6 +79,14 @@ export type { S3Credentials, S3Target } from "./backup-s3.js";
 export { ObjectExistsError, s3ObjectStore } from "./backup-s3.js";
 export { encryptDump } from "./backup-tools.js";
 export { exportRecipients } from "./export-recipient.js";
+export {
+  ACME_ACCOUNT_KEY_SECRETS,
+  assertCertificateCaptureEnabled,
+  captureCertificateSecret,
+  certificateCaptureFlag,
+  certificateSecrets,
+} from "./certificate-capture.js";
+export type { CertificateSecretList } from "./certificate-capture.js";
 export { stageLedgerCopy } from "./backup-ledger.js";
 export type {
   StageLedgerCopyOptions,
