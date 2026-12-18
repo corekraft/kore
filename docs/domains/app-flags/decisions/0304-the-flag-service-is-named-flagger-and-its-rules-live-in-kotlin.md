@@ -95,6 +95,8 @@ The tickets of the flag service that wait resume after step 2, with titles that 
 | The migrations V1 to V15 and the Flyway history | Never renamed |
 | The path `/api/v1` of the API | Unchanged |
 
+Step 4b is the rule move. It follows step 4. It moves the rules in the two inventories below to Kotlin, one area for each pull request. Under How, the section on rules gives the order of one move.
+
 ## Consequences
 
 The rules that the two inventories below list move to Kotlin. The one exception is the open point at the end. The concurrency guards stay in the database. They are the unique indexes `hold_all_periods_one_open` (V7) and `audiences_one_row_per_group_member` (V8), and the key `UNIQUE (app, idempotency_key)` (V1).
