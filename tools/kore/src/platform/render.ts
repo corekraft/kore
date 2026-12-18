@@ -45,6 +45,7 @@ export interface RenderOptions {
 }
 
 const throwawayAdminChart = "grafana";
+const throwawayAdminSecret = "grafana";
 
 function throwawayValues(
   component: Component,
@@ -53,7 +54,7 @@ function throwawayValues(
   if (password === undefined || component.name !== throwawayAdminChart) {
     return undefined;
   }
-  return `adminPassword: ${JSON.stringify(password)}\n`;
+  return `admin:\n  existingSecret: ${throwawayAdminSecret}\n  userKey: admin-user\n  passwordKey: admin-password\n`;
 }
 
 function validateThrowawayPassword(options: RenderOptions): void {
