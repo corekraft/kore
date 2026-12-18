@@ -90,6 +90,9 @@ function failureFix(status: number, isCreate: boolean): string {
   if (isCreate && (status === 400 || status === 422)) {
     return "The create body is wrong: check the request name and the clusters the release passes, then run the release again.";
   }
+  if (status === 408 || status >= 500) {
+    return "The API server failed: run the hook again after it recovers.";
+  }
   return "The API server refused the request: check the request name and the release hook's inputs, then run the release again.";
 }
 
@@ -114,19 +117,14 @@ export async function createRequest(options: ClientOptions): Promise<void> {
     );
   }
   const reason = `creating the request ${options.name} failed with HTTP ${response.status}: ${response.body.trim()}. ${failureFix(response.status, true)}`;
-  throw new Error(
-    response.status === 408 || response.status >= 500
-      ? createFailed(options, reason)
-      : reason,
-  );
+  const retry = response.status === 408 || response.status >= 500;
+  throw new Error(retry ? createFailed(options, reason) : reason);
 }
 
 export async function deleteRequest(options: ClientOptions): Promise<void> {
   try {
-    const response = await options.request(
-      "DELETE",
-      requestPathOf(options.namespace, options.name),
-    );
+    const path = requestPathOf(options.namespace, options.name);
+    const response = await options.request("DELETE", path);
     const succeeded = response.status >= 200 && response.status < 300;
     if (response.status !== 404 && !succeeded) {
       const reason = `the API answered ${response.status}: ${response.body.trim()}. ${failureFix(response.status, false)}`;
@@ -142,10 +140,8 @@ export type Read = { answer: ApiResponse } | { failure: string };
 export async function readRequest(options: ClientOptions): Promise<Read> {
   let response: ApiResponse;
   try {
-    response = await options.request(
-      "GET",
-      requestPathOf(options.namespace, options.name),
-    );
+    const path = requestPathOf(options.namespace, options.name);
+    response = await options.request("GET", path);
   } catch (error) {
     return { failure: errorText(error) };
   }

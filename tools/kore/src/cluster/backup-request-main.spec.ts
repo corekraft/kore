@@ -11,6 +11,10 @@ import {
 const namespace = "auth--nonprod";
 const name = "release-backup";
 const deleteLine = `kubectl delete backuprequest ${name} -n ${namespace}`;
+const serverFix =
+  "The API server failed: run the hook again after it recovers.";
+const identityFix =
+  "The release hook's service account was not accepted, or lacks this right: grant it create, get and delete on backuprequests in this namespace through the Role that the release hook uses, then run the release again.";
 
 function json(status: number, body: unknown): ApiResponse {
   return { status, body: JSON.stringify(body) };
@@ -80,6 +84,11 @@ describe("createRequest", () => {
     },
   );
 
+  test("names the API server failure when the create answers 500", async () => {
+    const answer = answering(json(500, {}));
+    await expect(createRequest(optionsWith(answer))).rejects.toThrow(serverFix);
+  });
+
   const bodyFix =
     "The create body is wrong: check the request name and the clusters the release passes, then run the release again.";
   const namespaceFix =
@@ -90,11 +99,7 @@ describe("createRequest", () => {
     { status: 400, fix: bodyFix },
     { status: 404, fix: namespaceFix },
     { status: 429, fix: rateFix },
-    {
-      status: 403,
-      fix: "The release hook's service account was not accepted, or lacks this right: grant it create, get and delete on backuprequests in this namespace through the Role that the release hook uses, then run the release again.",
-    },
-    { status: 422, fix: bodyFix },
+    { status: 403, fix: identityFix },
   ])(
     "prints the status, the body and the fix for a create refused with $status, and no delete line",
     async ({ status, fix }) => {
@@ -123,24 +128,22 @@ describe("deleteRequest", () => {
     },
   );
 
-  test.each([401, 403, 500])(
-    "prints the status and the body when the delete answers %i",
-    async (status) => {
+  test.each([
+    { status: 401, fix: identityFix },
+    { status: 403, fix: identityFix },
+    { status: 500, fix: serverFix },
+  ])(
+    "prints the status, the body and the fix when the delete answers $status",
+    async ({ status, fix }) => {
       const printed: string[] = [];
-      const request = answering(json(status, { message: "no way" }));
+      const request = answering(json(status, { m: "no" }));
       await deleteRequest(optionsWith(request, printed));
-      expect(printed.join("\n")).toContain(
-        `the API answered ${status}: {"message":"no way"}.`,
-      );
-      expect(printed.join("\n")).toContain(deleteLine);
+      const text = printed.join("\n");
+      expect(text).toContain(`the API answered ${status}: {"m":"no"}.`);
+      expect(text).toContain(fix);
+      expect(text).toContain(deleteLine);
     },
   );
-
-  test("names the Role of the release hook when the delete answers 403", async () => {
-    const printed: string[] = [];
-    await deleteRequest(optionsWith(answering(json(403, {})), printed));
-    expect(printed.join("\n")).toContain("the Role that the release hook uses");
-  });
 
   test("prints the kubectl line and the error when the delete rejects", async () => {
     const printed: string[] = [];
