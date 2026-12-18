@@ -67,14 +67,15 @@ test("with drill-setup on and database-backups on, the setup and the timer both 
   );
 });
 
-test("drill-setup is a feature flag that applies to local and vps, and is off in both overlays", async () => {
+test("drill-setup is a feature flag that applies to local and vps, and is on in local (owner-main order on ticket 6456) and off in vps", async () => {
   const { flags } = await loadRepository("vps");
   const entry = flagEntry(flags, "drill-setup");
 
   assert.equal(entry?.kind, "feature");
   assert.deepEqual(entry?.applies, ["local", "vps"]);
-  for (const name of ["local", "vps"]) {
+  const expected = { local: true, vps: false };
+  for (const [name, value] of Object.entries(expected)) {
     const { environment } = await loadRepository(name);
-    assert.equal(environment.features?.["drill-setup"], false, name);
+    assert.equal(environment.features?.["drill-setup"], value, name);
   }
 });

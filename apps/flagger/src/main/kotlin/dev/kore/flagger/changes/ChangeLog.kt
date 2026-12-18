@@ -117,8 +117,9 @@ class ChangeLog(private val jdbi: Jdbi, private val json: JsonMapper) {
                 .findOne().orElse(null)
         }
 
-    fun append(row: ChangeRow): Long =
-        jdbi.withHandle<Long, Exception> { handle ->
+    fun append(row: ChangeRow): Long {
+        ChangeKinds.requireKnown(row.kind)
+        return jdbi.withHandle<Long, Exception> { handle ->
             val previous: ByteArray? =
                 handle.createQuery("SELECT row_hash FROM changes ORDER BY id DESC LIMIT 1")
                     .map { rs, _ -> rs.getBytes(1) }
@@ -156,6 +157,7 @@ class ChangeLog(private val jdbi: Jdbi, private val json: JsonMapper) {
                 .mapTo(Long::class.javaObjectType)
                 .one()
         }
+    }
 
     fun retryNaming(app: String, flag: String, recordId: Long): Boolean =
         jdbi.withHandle<Boolean, Exception> { handle ->
