@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   absolute,
   componentValues,
@@ -15,7 +17,12 @@ import {
   type Repository,
 } from "../config/index.js";
 import { chartArchiveTarget } from "./chart-archive.js";
-import { chartCacheEnv } from "./chart-cache.js";
+import {
+  chartCacheEnv,
+  chartCacheEntry,
+  chartCacheLockFile,
+  verifiedCachedChart,
+} from "./chart-cache.js";
 import { featureFreeCharts } from "./feature-free-charts.js";
 import { trailingArgs } from "./helm-trailing-args.js";
 import { externalGatewayIssuerDeliveryArgs } from "./external-gateway-issuer-args.js";
@@ -131,12 +138,19 @@ function chartDeliveryArgs(
 function chartSelectionArgs(
   repository: Repository,
   component: Component,
+  options?: { chartCache?: string },
 ): string[] {
   const args: string[] = [];
+  const isCachedThirdParty =
+    options?.chartCache &&
+    component.kind === "helm" &&
+    !component.archive &&
+    component.repository;
   if (
     component.kind === "helm" &&
     component.repository &&
-    !component.repository.startsWith("oci://")
+    !component.repository.startsWith("oci://") &&
+    !isCachedThirdParty
   ) {
     args.push("--repo", component.repository);
   }
@@ -231,24 +245,47 @@ export function helmUpgradeArgs(
   ];
 }
 
+function chartTarget(
+  repository: Repository,
+  component: Component,
+  options?: { chartCache?: string },
+): string {
+  const committed = chartArchiveTarget(
+    repository,
+    component,
+    componentVersion(repository, component),
+  );
+  if (committed) {
+    return committed;
+  }
+  if (options?.chartCache && component.kind === "helm" && !component.archive) {
+    try {
+      const lockPath = join(repository.root, chartCacheLockFile);
+      const lock = JSON.parse(readFileSync(lockPath, "utf8"));
+      const entry = chartCacheEntry(lock, component.name);
+      return verifiedCachedChart(options.chartCache, entry, readFileSync);
+    } catch {
+      return helmTarget(component);
+    }
+  }
+  return helmTarget(component);
+}
+
 export function helmTemplateArgs(
   repository: Repository,
   component: Component,
   stdinValues = false,
+  options?: { chartCache?: string },
 ): string[] {
   return [
     "template",
     component.name,
-    chartArchiveTarget(
-      repository,
-      component,
-      componentVersion(repository, component),
-    ) ?? helmTarget(component),
+    chartTarget(repository, component, options),
     "--namespace",
     component.namespace,
     "--include-crds",
     ...(stdinValues ? ["--values", "-"] : []),
-    ...chartSelectionArgs(repository, component),
+    ...chartSelectionArgs(repository, component, options),
   ];
 }
 

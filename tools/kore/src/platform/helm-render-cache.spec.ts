@@ -6,7 +6,12 @@ function setupRepository() {
   return {
     ...fakeRepository({}, "/repo"),
     catalog: { components: [fakeComponent()] },
-    versions: { components: { reference: "1.2.3" } },
+    versions: {
+      tools: {},
+      kubernetes: "1.28",
+      components: { reference: "1.2.3" },
+      images: {},
+    },
   } as ReturnType<typeof fakeRepository>;
 }
 
