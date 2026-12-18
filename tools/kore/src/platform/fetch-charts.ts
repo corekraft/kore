@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rename, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { componentVersion, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { verifyArchiveBytes } from "./chart-archive.js";
@@ -35,6 +35,16 @@ function pullArguments(entry: ChartCacheEntry, scratch: string): string[] {
     : ["pull", entry.chart, "--repo", entry.repository, ...version];
 }
 
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function cacheStepError(sentence: string, file: string, error: unknown): Error {
+  return new Error(
+    `${sentence} ${file}: ${errorMessage(error)}. Fix the permissions of the cache folder ${dirname(file)}, then rerun. A rerun is safe: nothing is written to the cache until a chart matches the lock.`,
+  );
+}
+
 async function cachedMatches(
   file: string,
   entry: ChartCacheEntry,
@@ -46,13 +56,13 @@ async function cachedMatches(
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       return false;
     }
-    throw error;
+    throw cacheStepError(
+      `Could not read the cached copy of the chart ${entry.component} ${entry.version} in the cache file`,
+      file,
+      error,
+    );
   }
   return createHash("sha256").update(bytes).digest("hex") === entry.sha256;
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 const restoreLock = `Restore it with git checkout -- ${chartCacheLockFile}, then rerun.`;
@@ -112,7 +122,16 @@ async function fetchOne(
   if (await cachedMatches(file, entry)) {
     return file;
   }
-  const scratch = await mkdtemp(join(cacheDirectory, ".fetch-"));
+  let scratch: string;
+  try {
+    scratch = await mkdtemp(join(cacheDirectory, ".fetch-"));
+  } catch (error) {
+    throw cacheStepError(
+      `Could not create a scratch folder for the chart ${entry.component} ${entry.version} in the cache file`,
+      file,
+      error,
+    );
+  }
   try {
     const bytes = await pullArchive(runner, entry, scratch);
     verifyArchiveBytes(
@@ -122,7 +141,15 @@ async function fetchOne(
       chartCacheLockFile,
       "Nothing was written to the cache. Check the chart's OCI digest in infra/catalog/compatibility.md. To accept a deliberate upgrade, record the new version and sha256 in the lock; otherwise pin the version back in infra/catalog/versions.yaml.",
     );
-    await rename(join(scratch, chartCacheFileName(entry)), file);
+    try {
+      await rename(join(scratch, chartCacheFileName(entry)), file);
+    } catch (error) {
+      throw cacheStepError(
+        `Could not move the pulled archive for the chart ${entry.component} ${entry.version} into the cache file`,
+        file,
+        error,
+      );
+    }
     return file;
   } finally {
     await rm(scratch, { recursive: true, force: true });
@@ -140,7 +167,13 @@ export async function fetchCharts(
   if (problems.length > 0) {
     throw new Error(problems.join("\n"));
   }
-  await mkdir(cacheDirectory, { recursive: true });
+  try {
+    await mkdir(cacheDirectory, { recursive: true });
+  } catch (error) {
+    throw new Error(
+      `Could not create the cache folder ${cacheDirectory}: ${errorMessage(error)}. Fix the permissions of its parent folder, then rerun. A rerun is safe: nothing is written to the cache until a chart matches the lock.`,
+    );
+  }
   const files: string[] = [];
   for (const pin of pins) {
     files.push(

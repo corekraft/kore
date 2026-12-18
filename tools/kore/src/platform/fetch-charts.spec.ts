@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, rename, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rename, rm } from "node:fs/promises";
 import { expect, test, vi } from "vitest";
 import { fetchCharts, thirdPartyCharts } from "./fetch-charts.js";
 import { chartCacheLockFile } from "./chart-cache.js";
@@ -250,4 +250,51 @@ test("a chart-cache lock that cannot be read is refused, naming the lock file an
     "infra/catalog/chart-cache.lock.json cannot be read: permission denied. Restore it with git checkout -- infra/catalog/chart-cache.lock.json, then rerun.",
   );
   expect(run).not.toHaveBeenCalled();
+});
+
+test("a cached archive that cannot be read, for a reason other than a missing file, is refused naming the chart, its version and the cache file", async () => {
+  const { runner, run } = setUp(lockWith([cert, gatekeeper]));
+  vi.mocked(readFile)
+    .mockResolvedValueOnce(lockWith([cert, gatekeeper]) as never)
+    .mockRejectedValueOnce(
+      Object.assign(new Error("permission denied"), { code: "EACCES" }),
+    );
+  await expect(fetchCharts(repository, runner, cache)).rejects.toThrow(
+    "Could not read the cached copy of the chart cert-manager 1.21.3 in the cache file /cache/cert-manager-1.21.3.tgz: permission denied. Fix the permissions of the cache folder /cache, then rerun. A rerun is safe: nothing is written to the cache until a chart matches the lock.",
+  );
+  expect(run).not.toHaveBeenCalled();
+});
+
+test("a cache folder that cannot be created is refused, naming the folder and saying to fix its permissions and rerun", async () => {
+  const { runner, run } = setUp(lockWith([cert, gatekeeper]));
+  vi.mocked(mkdir).mockRejectedValueOnce(
+    Object.assign(new Error("permission denied"), { code: "EACCES" }),
+  );
+  await expect(fetchCharts(repository, runner, cache)).rejects.toThrow(
+    "Could not create the cache folder /cache: permission denied. Fix the permissions of its parent folder, then rerun. A rerun is safe: nothing is written to the cache until a chart matches the lock.",
+  );
+  expect(run).not.toHaveBeenCalled();
+});
+
+test("a scratch folder that cannot be created is refused, naming the chart, its version and the cache file", async () => {
+  const { runner, run } = setUp(lockWith([cert, gatekeeper]));
+  vi.mocked(mkdtemp).mockRejectedValueOnce(
+    Object.assign(new Error("permission denied"), { code: "EACCES" }),
+  );
+  await expect(fetchCharts(repository, runner, cache)).rejects.toThrow(
+    "Could not create a scratch folder for the chart cert-manager 1.21.3 in the cache file /cache/cert-manager-1.21.3.tgz: permission denied. Fix the permissions of the cache folder /cache, then rerun. A rerun is safe: nothing is written to the cache until a chart matches the lock.",
+  );
+  expect(run).not.toHaveBeenCalled();
+});
+
+test("a pulled archive that cannot be moved into the cache is refused, naming the chart, its version and the cache file", async () => {
+  const { runner } = setUp(lockWith([cert, gatekeeper]), {
+    [`${scratch}/cert-manager-1.21.3.tgz`]: pulled,
+  });
+  vi.mocked(rename).mockRejectedValueOnce(
+    Object.assign(new Error("permission denied"), { code: "EACCES" }),
+  );
+  await expect(fetchCharts(repository, runner, cache)).rejects.toThrow(
+    "Could not move the pulled archive for the chart cert-manager 1.21.3 into the cache file /cache/cert-manager-1.21.3.tgz: permission denied. Fix the permissions of the cache folder /cache, then rerun. A rerun is safe: nothing is written to the cache until a chart matches the lock.",
+  );
 });
