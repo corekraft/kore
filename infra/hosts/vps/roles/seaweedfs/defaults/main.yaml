@@ -3,7 +3,7 @@ seaweedfs_archive_url: "https://github.com/seaweedfs/seaweedfs/releases/download
 seaweedfs_sha256: "3cb3b788cd8fee3405599af32ac06a47f19d9087b4beed57239befe765f2b7d7"
 seaweedfs_archive_dir: /var/cache/kore/seaweedfs
 seaweedfs_name: seaweedfs
-seaweedfs_image: images:debian/13
+seaweedfs_image: images:96298e5ab21934a13fd3171b19a8fe558c2d17688ca0d8457462549fb9b1704a
 seaweedfs_cpus: 2
 seaweedfs_memory: 4GiB
 seaweedfs_bridge: incusbr0
