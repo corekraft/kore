@@ -21,11 +21,11 @@ const LEDGER = "/repo/.kore/state/ledger.jsonl";
 const LEDGER_TEXT =
   '{"kind":"platform.rolled-out"}\n{"kind":"orchestrate.tick-plan"}\n';
 const TARGET_TEXT = JSON.stringify({
-  features: { "database-backups": true },
+  features: { "ledger-offsite-copy": true },
   backup: { target: { kind: "interim" } },
 });
 const NO_TARGET_TEXT = JSON.stringify({
-  features: { "database-backups": true },
+  features: { "ledger-offsite-copy": true },
 });
 const FILES = {} as ArchiveFiles;
 
@@ -42,11 +42,11 @@ beforeEach(() => {
   fs = fakeFileSystem();
 });
 
-describe("copyStageLedger skips with a named message while database-backups is off", () => {
+describe("copyStageLedger skips with a named message while ledger-offsite-copy is off", () => {
   it("names the flag and the environment, and reads neither the ledger nor the copy", async () => {
     expect(
       await copyStageLedger(
-        overlay({ "database-backups": false }, TARGET_TEXT),
+        overlay({ "ledger-offsite-copy": false }, TARGET_TEXT),
         fs,
         ROOT,
         copy,
@@ -54,7 +54,7 @@ describe("copyStageLedger skips with a named message while database-backups is o
       ),
     ).toMatchObject({
       status: "skipped",
-      message: expect.stringContaining("database-backups is off in vps"),
+      message: expect.stringContaining("ledger-offsite-copy is off in vps"),
     });
     expect(historyText).not.toHaveBeenCalled();
     expect(copy.copy).not.toHaveBeenCalled();
@@ -65,7 +65,27 @@ describe("copyStageLedger skips with a named message while database-backups is o
       await copyStageLedger(overlay({}, TARGET_TEXT), fs, ROOT, copy, FILES),
     ).toMatchObject({
       status: "skipped",
-      message: expect.stringContaining("database-backups is off in vps"),
+      message: expect.stringContaining("ledger-offsite-copy is off in vps"),
+    });
+    expect(historyText).not.toHaveBeenCalled();
+    expect(copy.copy).not.toHaveBeenCalled();
+  });
+
+  it("does not copy on database-backups alone, since the ledger is not a database", async () => {
+    expect(
+      await copyStageLedger(
+        overlay(
+          { "database-backups": true, "ledger-offsite-copy": false },
+          TARGET_TEXT,
+        ),
+        fs,
+        ROOT,
+        copy,
+        FILES,
+      ),
+    ).toMatchObject({
+      status: "skipped",
+      message: expect.stringContaining("ledger-offsite-copy is off in vps"),
     });
     expect(historyText).not.toHaveBeenCalled();
     expect(copy.copy).not.toHaveBeenCalled();
@@ -76,7 +96,7 @@ describe("copyStageLedger skips with a named message while the backup target is 
   it("names the target and the environment, and copies nothing", async () => {
     expect(
       await copyStageLedger(
-        overlay({ "database-backups": true }, NO_TARGET_TEXT),
+        overlay({ "ledger-offsite-copy": true }, NO_TARGET_TEXT),
         fs,
         ROOT,
         copy,
@@ -94,7 +114,7 @@ describe("copyStageLedger skips with a named message while the backup target is 
     expect(
       await copyStageLedger(
         overlay(
-          { "database-backups": true },
+          { "ledger-offsite-copy": true },
           JSON.stringify({ features: {}, backup: {} }),
         ),
         fs,
@@ -117,7 +137,7 @@ describe("copyStageLedger hands the stage ledger, and nothing else, to the copy"
 
     expect(
       await copyStageLedger(
-        overlay({ "database-backups": true }, TARGET_TEXT),
+        overlay({ "ledger-offsite-copy": true }, TARGET_TEXT),
         fs,
         ROOT,
         copy,
@@ -134,7 +154,7 @@ describe("copyStageLedger hands the stage ledger, and nothing else, to the copy"
 
     await expect(
       copyStageLedger(
-        overlay({ "database-backups": true }, TARGET_TEXT),
+        overlay({ "ledger-offsite-copy": true }, TARGET_TEXT),
         fs,
         ROOT,
         copy,
@@ -151,7 +171,7 @@ describe("copyStageLedger hands the stage ledger, and nothing else, to the copy"
 
     await expect(
       copyStageLedger(
-        overlay({ "database-backups": true }, TARGET_TEXT),
+        overlay({ "ledger-offsite-copy": true }, TARGET_TEXT),
         fs,
         ROOT,
         copy,
