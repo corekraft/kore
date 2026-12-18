@@ -11,9 +11,6 @@ export interface ClientOptions {
   print: (line: string) => void;
 }
 
-const pauseMilliseconds = 30 * 1000;
-const waitLimitMilliseconds = 90 * 60 * 1000;
-
 function listPathOf(namespace: string): string {
   return `/apis/${backupRequestGroup}/v1alpha1/namespaces/${namespace}/backuprequests`;
 }
@@ -22,7 +19,7 @@ function requestPathOf(namespace: string, name: string): string {
   return `${listPathOf(namespace)}/${name}`;
 }
 
-function statusOf(
+export function statusOf(
   body: string,
   name: string,
 ): { phase: string | undefined; message: string | undefined } {
@@ -70,7 +67,7 @@ function createFailed(options: ClientOptions, reason: string): string {
   return `the create of request ${options.name} failed (${reason}), so the request may exist: delete it with ${deleteCommand(options)}, then run the release again`;
 }
 
-async function createRequest(options: ClientOptions): Promise<void> {
+export async function createRequest(options: ClientOptions): Promise<void> {
   let response: ApiResponse;
   try {
     response = await options.request("POST", listPathOf(options.namespace), {
@@ -94,7 +91,7 @@ async function createRequest(options: ClientOptions): Promise<void> {
   }
 }
 
-async function deleteRequest(options: ClientOptions): Promise<void> {
+export async function deleteRequest(options: ClientOptions): Promise<void> {
   try {
     const response = await options.request(
       "DELETE",
@@ -111,9 +108,9 @@ async function deleteRequest(options: ClientOptions): Promise<void> {
   }
 }
 
-type Read = { answer: ApiResponse } | { failure: string };
+export type Read = { answer: ApiResponse } | { failure: string };
 
-async function readRequest(options: ClientOptions): Promise<Read> {
+export async function readRequest(options: ClientOptions): Promise<Read> {
   let response: ApiResponse;
   try {
     response = await options.request(
@@ -129,56 +126,4 @@ async function readRequest(options: ClientOptions): Promise<Read> {
   return {
     answer: expectOk(response, `reading the request ${options.name}`),
   };
-}
-
-function lastReadText(read: Read): string {
-  return "failure" in read
-    ? `the last read failed: ${read.failure}`
-    : "the last read showed no result";
-}
-
-async function waitForResult(options: ClientOptions): Promise<number> {
-  const started = options.now();
-  for (;;) {
-    const read = await readRequest(options);
-    if ("answer" in read) {
-      const { phase, message } = statusOf(read.answer.body, options.name);
-      if (phase === "Succeeded") {
-        options.print(`the backup of request ${options.name} succeeded`);
-        return 0;
-      }
-      if (phase === "Failed" || phase === "Refused") {
-        options.print(
-          `the backup of request ${options.name} is ${phase}: ${message ?? "no reason was recorded, so read the backup job's logs"}`,
-        );
-        return 1;
-      }
-    }
-    if (options.now() - started >= waitLimitMilliseconds) {
-      options.print(
-        `no result after 90 minutes for request ${options.name}; ${lastReadText(read)}. Read the backup job's logs, then run the release again`,
-      );
-      return 1;
-    }
-    await options.pause(pauseMilliseconds);
-  }
-}
-
-export async function requestBackupAndWait(
-  options: ClientOptions,
-): Promise<number> {
-  try {
-    await createRequest(options);
-  } catch (error) {
-    options.print(errorText(error));
-    return 1;
-  }
-  try {
-    return await waitForResult(options);
-  } catch (error) {
-    options.print(errorText(error));
-    return 1;
-  } finally {
-    await deleteRequest(options);
-  }
 }
