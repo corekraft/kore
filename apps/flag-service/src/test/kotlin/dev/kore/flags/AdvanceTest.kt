@@ -215,13 +215,14 @@ class AdvanceTest : ApiTest() {
     }
 
     @Test
-    fun `stage 2 is not built in the skeleton, so a flag at stage 1 refuses to advance`() {
+    fun `a call from stage 1 that names to_stage 3 skips stage 2 and gives STAGE_NOT_NEXT`() {
         ready()
         advance("screen", 2)
 
-        val result = advance("screen", 3)
+        val result = advance("screen", 3, extra = ",\"to_stage\":3")
 
         assertEquals(422, result.status())
         assertEquals("STAGE_NOT_NEXT", result.code())
+        assertEquals(1, stage())
     }
 }

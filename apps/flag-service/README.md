@@ -148,8 +148,9 @@ The address is valid after the service record of the flag service merges.
 
 Each limit has a ticket.
 
-- A flag has stage 0 or stage 1. `advance` refuses stage 2 with `STAGE_NOT_NEXT`.
-  [#5994](https://github.com/corekraft/kore/issues/5994) tracks the other stages and calls.
+- A flag has stages 0 to 3. `advance` moves a flag one stage up and refuses a skipped stage
+  with `STAGE_NOT_NEXT`. Stage 4 is not built, so `advance` from stage 3 gives `AUDIENCE_INCOMPLETE`.
+  [#5994](https://github.com/corekraft/kore/issues/5994) tracks the other calls.
 - Only the kind `staged` exists. `KIND_NOT_BUILT` refuses `boolean`.
   [#5994](https://github.com/corekraft/kore/issues/5994) tracks it.
 - The call `PUT /api/v1/hold-all` stores the hold row and writes the ceilings. The loop
