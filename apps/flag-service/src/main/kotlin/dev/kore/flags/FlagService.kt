@@ -48,6 +48,7 @@ class FlagService(
             throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_INVALID", "The field \"kind\" must be \"staged\".", detail = mapOf("kind" to state.kind))
         }
         return write(app, key, requestHash) { now ->
+            holds.requireHoldAllClear()
             if (store.find(app, flag) != null) {
                 throw ApiException(
                     HttpStatus.CONFLICT, "FLAG_EXISTS",
@@ -196,7 +197,7 @@ class FlagService(
                 val state = existing(app, flag, forUpdate = true)
                 requireServing(state)
                 requireRevision(state, baseRevision)
-                holds.requireKnown()
+                holds.requireHoldAllClear()
                 val limit = now.plusDays(MAX_AUDIENCE_DAYS)
                 if (!endsAt.isAfter(now) || endsAt.isAfter(limit)) {
                     throw ApiException(
@@ -226,7 +227,7 @@ class FlagService(
             val state = existing(app, flag, forUpdate = true)
             requireServing(state)
             requireRevision(state, baseRevision)
-            holds.requireKnown()
+            holds.requireHoldAllClear()
             if (members.isEmpty()) {
                 throw ApiException(
                     HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_INCOMPLETE",
@@ -259,7 +260,7 @@ class FlagService(
             val state = existing(app, flag, forUpdate = true)
             requireServing(state)
             requireRevision(state, baseRevision)
-            holds.requireKnown()
+            holds.requireHoldAllClear()
             val percentage = percentageOf(body, "percentage", state.maxPercentage)
             store.setPercentage(app, flag, percentage)
             store.bumpRevision(app, flag)
@@ -340,7 +341,7 @@ class FlagService(
             }
             log.standingHoldOn(app, flag)?.let { refuseHeld("HOLD_FLAG", "flag $app/$flag", it) }
             log.standingHoldOn(app, APP_HOLD_FLAG)?.let { refuseHeld("HOLD_APP", "app $app", it) }
-            holds.requireKnown()
+            holds.requireHoldAllClear()
             val record = stageRecords.latest(app, flag, state.stage, state.digest)
                 ?: refuseNoConfirmedRecord(app, flag, state, "no_record")
             if (record.verdict != "confirmed") {

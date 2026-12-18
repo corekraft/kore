@@ -201,7 +201,7 @@ class AdvanceTest : ApiTest() {
     @Test
     fun `a flag past its expiry is refused`() {
         ready()
-        clock.advance(Duration.ofDays(365 * 80L))
+        moveClock(Duration.ofDays(365 * 80L))
 
         assertEquals("FLAG_EXPIRED", advance("screen", 2).code())
     }
@@ -209,7 +209,7 @@ class AdvanceTest : ApiTest() {
     @Test
     fun `an audience whose end time has passed counts as missing`() {
         ready()
-        clock.advance(Duration.ofHours(2))
+        moveClock(Duration.ofHours(2))
 
         assertEquals("AUDIENCE_INCOMPLETE", advance("screen", 2).code())
     }
