@@ -228,7 +228,7 @@
       "openbao":
         [
           "infra/environments/nonprod/values/mirror/openbao.yaml",
-          "infra/environments/nonprod/values/openbao.yaml"
+          "infra/environments/common/values/openbao-memory-seal.yaml"
         ],
       "sealed-secrets":
         ["infra/environments/nonprod/values/mirror/sealed-secrets.yaml"]

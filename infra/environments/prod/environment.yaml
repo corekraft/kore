@@ -224,7 +224,7 @@
       "openbao":
         [
           "infra/environments/prod/values/mirror/openbao.yaml",
-          "infra/environments/prod/values/openbao.yaml"
+          "infra/environments/common/values/openbao-memory-seal.yaml"
         ],
       "sealed-secrets":
         ["infra/environments/prod/values/mirror/sealed-secrets.yaml"]

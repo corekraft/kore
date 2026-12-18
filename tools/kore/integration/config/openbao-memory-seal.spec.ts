@@ -12,20 +12,18 @@ import { renderChart } from "../../src/testing/index.js";
 
 const memoryPath = "/run/kore/openbao";
 const commonValues = "infra/environments/common/values/openbao.yaml";
+const memorySeal = "infra/environments/common/values/openbao-memory-seal.yaml";
+const keyId = "kore-memory-static-seal-1";
 
 const flagOverlays = ["local", "vps", "managed-example", "nonprod", "prod"];
 
 const seals = [
   {
     name: "nonprod",
-    keyId: "kore-nonprod-static-seal-1",
-    values: "infra/environments/nonprod/values/openbao.yaml",
     mirror: "infra/environments/nonprod/values/mirror/openbao.yaml",
   },
   {
     name: "prod",
-    keyId: "kore-prod-static-seal-1",
-    values: "infra/environments/prod/values/openbao.yaml",
     mirror: "infra/environments/prod/values/mirror/openbao.yaml",
   },
 ];
@@ -88,13 +86,13 @@ for (const seal of seals) {
         withOpenbao(repository, true),
         openbaoComponent(repository),
       ),
-      [commonValues, seal.mirror, seal.values],
+      [commonValues, seal.mirror, memorySeal],
     );
   });
 
   test(`${seal.name}: the seal file names a memory-only path and no static seal key file under /etc`, async () => {
     const repository = await loadRepository(seal.name);
-    const text = await readFile(join(repository.root, seal.values), "utf8");
+    const text = await readFile(join(repository.root, memorySeal), "utf8");
     assert.match(text, new RegExp(`path": "${memoryPath}"`));
     assert.doesNotMatch(text, /\/etc\/kore\/openbao/);
     assert.doesNotMatch(text, /place-seal-key/);
@@ -121,7 +119,7 @@ for (const seal of seals) {
     assert.match(
       rendered,
       new RegExp(
-        `current_key_id = "${seal.keyId}"\\n\\s*current_key = "file:\\/\\/\\/openbao\\/seal\\/static-seal\\.key"`,
+        `current_key_id = "${keyId}"\\n\\s*current_key = "file:\\/\\/\\/openbao\\/seal\\/static-seal\\.key"`,
       ),
     );
     assert.match(statefulSet, /^\s+path: \/run\/kore\/openbao$/m);
