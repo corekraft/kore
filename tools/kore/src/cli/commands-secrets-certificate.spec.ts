@@ -74,6 +74,8 @@ test("dry run lists each certificate Secret with its issuer, names and end date,
 
   expect(context.mutate).not.toHaveBeenCalled();
   expect(readSources).not.toHaveBeenCalled();
+  const printed = JSON.stringify(vi.mocked(print).mock.calls);
+  expect(printed).not.toContain("FAKE-KEY-FIXTURE");
   expect(print).toHaveBeenCalledWith(
     expect.objectContaining({
       status: "dry-run",
