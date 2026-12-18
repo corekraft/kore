@@ -45,7 +45,7 @@ async function renderedClusterKinds(repository: Repository): Promise<string[]> {
 }
 
 for (const on of [true, false]) {
-  test(`the AppProject admits every cluster-scoped kind and namespace the argocd-owned components render with every flag ${on ? "on" : "off"}, and with a backed-up database as well`, async () => {
+  test(`the AppProject admits every cluster-scoped kind and namespace the argocd-owned components render with ${on ? "every flag on except backup-request-hook" : "every flag off"}, and with a backed-up database as well`, async () => {
     const flagged = withHook(await withFlags(on), false);
     const repository = await composed(
       on ? withBackedUpDatabase(flagged) : flagged,
