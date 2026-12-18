@@ -1,7 +1,9 @@
 package dev.kore.flags
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -28,7 +30,7 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.UUID
 
-@SpringBootTest(properties = ["flag-service.hold-gate=none-built"])
+@SpringBootTest
 @Import(TestClock::class)
 class HoldAllTest {
     @Autowired private lateinit var context: WebApplicationContext
@@ -37,6 +39,7 @@ class HoldAllTest {
     @Autowired private lateinit var changeLog: ChangeLog
     @Autowired private lateinit var holdAll: HoldAll
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
+    @Autowired private lateinit var clock: MutableClock
 
     private val mockMvc: MockMvc by lazy { MockMvcBuilders.webAppContextSetup(context).build() }
 
@@ -46,7 +49,62 @@ class HoldAllTest {
     fun freshState() {
         app = "app-" + UUID.randomUUID().toString().take(8)
         jdbc.sql("DELETE FROM hold_ceilings").update()
+        jdbc.sql("DELETE FROM hold_all_periods").update()
         jdbc.sql("DELETE FROM holds").update()
+        holdAll(standing = false, since = SINCE)
+    }
+
+    @Test
+    fun `a standing call opens one hold all period, and a repeat call writes no row`() {
+        holdAll(standing = true, since = SINCE)
+        holdAll(standing = true, since = SINCE)
+
+        assertEquals(1, periodCount())
+        assertNull(periodEnd())
+    }
+
+    @Test
+    fun `a release ends the open period at the service time, not at the since of the body`() {
+        holdAll(standing = true, since = Instant.now().minusSeconds(3600).toString())
+        val before = Instant.now()
+
+        val result = holdAll(standing = false, since = "2030-01-01T00:00:00Z")
+        val after = Instant.now()
+
+        assertEquals(200, result.status)
+        val endedAt = periodEnd()!!.toInstant()
+        assertTrue(!endedAt.isBefore(before.minusMillis(1)) && !endedAt.isAfter(after.plusMillis(1)), endedAt.toString())
+        assertNotEquals(Instant.parse("2030-01-01T00:00:00Z"), endedAt)
+    }
+
+    @Test
+    fun `a release with an earlier since still ends the open period at the service time`() {
+        val begun = Instant.now().minusSeconds(3600)
+        holdAll(standing = true, since = begun.toString())
+        val before = Instant.now()
+
+        holdAll(standing = false, since = begun.minusSeconds(600).toString())
+        val after = Instant.now()
+
+        val endedAt = periodEnd()!!.toInstant()
+        assertTrue(!endedAt.isBefore(before.minusMillis(1)) && !endedAt.isAfter(after.plusMillis(1)), endedAt.toString())
+    }
+
+    @Test
+    fun `a release ends the open period at its since when the service clock is earlier`() {
+        clock.reset()
+        holdAll(standing = true, since = "2099-01-01T00:00:00Z")
+
+        holdAll(standing = false, since = SINCE)
+
+        assertEquals(Instant.parse("2099-01-01T00:00:00Z"), periodEnd()!!.toInstant())
+    }
+
+    @Test
+    fun `a release when no hold stands opens no period`() {
+        holdAll(standing = false, since = SINCE)
+
+        assertEquals(0, periodCount())
     }
 
     @Test
@@ -81,6 +139,7 @@ class HoldAllTest {
         }
 
         assertEquals(0, ceilingsAt(SINCE))
+        assertEquals(0, periodCount())
         assertEquals(false, holdStanding())
         assertEquals(Instant.parse(OLDER), holdSince().toInstant())
     }
@@ -99,7 +158,7 @@ class HoldAllTest {
     }
 
     @Test
-    fun `refuses every role but hold-mirror and writes no row`() {
+    fun `refuses every role but hold-mirror and leaves the hold row as it was`() {
         listOf(PLATFORM_KEY, APP_KEY).forEach { key ->
             val result = holdAll(standing = true, since = SINCE, key = key)
 
@@ -110,7 +169,7 @@ class HoldAllTest {
 
         assertEquals(401, missingKey.status)
         assertEquals("KEY_MISSING", missingKey.code)
-        assertEquals(0, holdRowCount())
+        assertEquals(false, holdStands())
     }
 
     @Test
@@ -171,7 +230,12 @@ class HoldAllTest {
         jdbc.sql("SELECT count(*) FROM hold_ceilings WHERE since = :since")
             .param("since", OffsetDateTime.parse(since)).query(Int::class.java).single()
 
-    private fun holdRowCount(): Int = jdbc.sql("SELECT count(*) FROM holds").query(Int::class.java).single()
+    private fun holdStands(): Boolean = jdbc.sql("SELECT standing FROM holds WHERE scope = 'all'").query(Boolean::class.java).single()
+
+    private fun periodCount(): Int = jdbc.sql("SELECT count(*) FROM hold_all_periods").query(Int::class.java).single()
+
+    private fun periodEnd(): OffsetDateTime? =
+        jdbc.sql("SELECT ended_at FROM hold_all_periods").query(OffsetDateTime::class.java).optional().orElse(null)
 
     private fun holdStanding(): Boolean = jdbc.sql("SELECT standing FROM holds WHERE scope = 'all'").query(Boolean::class.java).single()
 

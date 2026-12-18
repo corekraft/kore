@@ -12,6 +12,8 @@ data class StageRecord(
     val stage: Int,
     val digest: String,
     val verdict: String,
+    val source: String,
+    val reference: String,
     val treatedUsers: Int,
     val treatedBadUsers: Int,
     val controlUsers: Int,
@@ -48,6 +50,8 @@ data class StageRecord(
             "stage" to stage,
             "digest" to digest,
             "verdict" to verdict,
+            "source" to source,
+            "reference" to reference,
             "treated_users" to treatedUsers,
             "treated_bad_users" to treatedBadUsers,
             "control_users" to controlUsers,
@@ -57,6 +61,7 @@ data class StageRecord(
 
     companion object {
         val VERDICTS = listOf("confirmed", "refuted", "inconclusive")
+        val SOURCES = listOf("live-run", "owner-waiver", "platform-window")
 
         fun from(app: String, flag: String, body: JsonNode): StageRecord {
             val verdict = text(body, "verdict")
@@ -67,6 +72,15 @@ data class StageRecord(
                     detail = mapOf("verdict" to verdict),
                 )
             }
+            val source = text(body, "source")
+            if (source !in SOURCES) {
+                throw ApiException(
+                    HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                    "The field \"source\" must be live-run, owner-waiver or platform-window. Send one of these three sources.",
+                    detail = mapOf("source" to source),
+                )
+            }
+            val reference = text(body, "reference")
             val treatedUsers = count(body, "treated_users")
             val treatedBadUsers = count(body, "treated_bad_users")
             val controlUsers = count(body, "control_users")
@@ -79,6 +93,8 @@ data class StageRecord(
                 stage = count(body, "stage"),
                 digest = text(body, "digest"),
                 verdict = verdict,
+                source = source,
+                reference = reference,
                 treatedUsers = treatedUsers,
                 treatedBadUsers = treatedBadUsers,
                 controlUsers = controlUsers,
@@ -124,8 +140,41 @@ data class StageRecord(
     }
 }
 
+data class StoredStageRecord(
+    val id: Long,
+    val source: String,
+    val reference: String,
+    val digest: String,
+    val verdict: String,
+)
+
 @Component
 class StageRecordStore(private val jdbc: JdbcClient, private val flags: FlagStore) {
+    fun latest(app: String, flag: String, stage: Int, digest: String): StoredStageRecord? =
+        jdbc.sql(
+            """
+            SELECT r.id, r.verdict, r.source, r.reference, r.digest
+            FROM stage_records r
+            JOIN changes c ON c.app = r.app AND c.flag = r.flag AND c.kind = 'stage-record'
+                AND CAST(c.response AS jsonb) ->> 'id' = CAST(r.id AS text)
+            WHERE r.app = :app AND r.flag = :flag AND r.stage = :stage AND r.digest = :digest
+                AND c.id > COALESCE((SELECT max(s.id) FROM changes s
+                    WHERE s.app = r.app AND s.flag = r.flag AND s.to_stage IS NOT NULL
+                        AND (s.from_stage IS NULL OR s.from_stage <> s.to_stage)), 0)
+            ORDER BY r.id DESC
+            LIMIT 1
+            """.trimIndent(),
+        )
+            .param("app", app)
+            .param("flag", flag)
+            .param("stage", stage)
+            .param("digest", digest)
+            .query { rs, _ ->
+                StoredStageRecord(rs.getLong("id"), rs.getString("source"), rs.getString("reference"), rs.getString("digest"), rs.getString("verdict"))
+            }
+            .list()
+            .firstOrNull()
+
     fun insert(record: StageRecord, recordedAt: OffsetDateTime): Long {
         val flag =
             flags.find(record.app, record.flag)
@@ -137,8 +186,8 @@ class StageRecordStore(private val jdbc: JdbcClient, private val flags: FlagStor
         record.refuseAgainst(flag)
         return jdbc.sql(
             """
-            INSERT INTO stage_records (app, flag, stage, digest, verdict, treated_users, treated_bad_users, control_users, control_bad_users, recorded_at)
-            VALUES (:app, :flag, :stage, :digest, :verdict, :treatedUsers, :treatedBadUsers, :controlUsers, :controlBadUsers, :recordedAt)
+            INSERT INTO stage_records (app, flag, stage, digest, verdict, source, reference, treated_users, treated_bad_users, control_users, control_bad_users, recorded_at)
+            VALUES (:app, :flag, :stage, :digest, :verdict, :source, :reference, :treatedUsers, :treatedBadUsers, :controlUsers, :controlBadUsers, :recordedAt)
             RETURNING id
             """.trimIndent(),
         )
@@ -147,6 +196,8 @@ class StageRecordStore(private val jdbc: JdbcClient, private val flags: FlagStor
             .param("stage", record.stage)
             .param("digest", record.digest)
             .param("verdict", record.verdict)
+            .param("source", record.source)
+            .param("reference", record.reference)
             .param("treatedUsers", record.treatedUsers)
             .param("treatedBadUsers", record.treatedBadUsers)
             .param("controlUsers", record.controlUsers)

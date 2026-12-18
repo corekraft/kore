@@ -2,6 +2,7 @@ package dev.kore.flags
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class HistoryTest : ApiTest() {
@@ -9,8 +10,9 @@ class HistoryTest : ApiTest() {
         request("GET", "/api/v1/apps/$app/flags/$flag/history", key)
 
     @Test
-    fun `history shows a declare, an audience change, an advance and a return, in order, and holds no subject`() {
+    fun `history shows a declare, an audience change, a stage record, an advance and a return, in order, and holds no subject`() {
         declareFlag("screen")
+        passTheStageMinimum()
         check(nameUser("screen", "user-a", 1).status() == 200)
         check(advance("screen", 2).status() == 200)
         check(returnFlag("screen", 3, 0).status() == 200)
@@ -23,6 +25,7 @@ class HistoryTest : ApiTest() {
             listOf(
                 listOf("declare", "platform-agent-test", "platform-agent", "declare the flag from the release manifest", null, 0),
                 listOf("audience", "platform-agent-test", "platform-agent", "name the user of the first proof", 0, 0),
+                listOf("stage-record", "platform-agent-test", "platform-agent", "stage 0 record for the advance", null, 0),
                 listOf("advance", "platform-agent-test", "platform-agent", "stage 1 proof is green", 0, 1),
                 listOf("return", "lane-agent-test", "lane-agent", "the signal went red", 1, 0),
             ),
@@ -34,7 +37,9 @@ class HistoryTest : ApiTest() {
                 )
             },
         )
-        assertEquals(mapper.readTree(LIVE_RUN), rows[2].path("proof"))
+        val proof = rows[3].path("proof")
+        assertEquals(listOf("live-run", "run-0001", "sha256:aaa"), listOf(proof.path("source").stringValue(), proof.path("reference").stringValue(), proof.path("digest").stringValue()))
+        assertTrue(proof.path("record_id").isNumber)
         assertEquals(null, rows[0].path("proof").stringValue())
         assertFalse(result.text().contains("user-a"))
     }

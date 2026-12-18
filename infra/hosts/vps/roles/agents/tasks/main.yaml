@@ -458,35 +458,234 @@
   loop_control:
     label: "{{ item.item.key }}"
 
+- name: Create the drill account on kore-agents
+  tags: [kore-drill-identity]
+  when: agents_weekly_drill_enabled and agents_local_environment.features['database-backups'] | default(false)
+  ansible.builtin.user:
+    name: "{{ agents_drill_user }}"
+    system: true
+    home: "{{ agents_drill_home }}"
+    create_home: true
+    shell: /usr/sbin/nologin
+    groups: []
+    append: false
+    password: "!"
+
+- name: Keep the PostgreSQL package from creating a default cluster
+  tags: [kore-drill-identity]
+  when: agents_weekly_drill_enabled and agents_local_environment.features['database-backups'] | default(false)
+  block:
+    - name: Make the directory for the PostgreSQL cluster settings
+      ansible.builtin.file:
+        path: /etc/postgresql-common
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Turn off the default cluster in the PostgreSQL cluster settings
+      ansible.builtin.lineinfile:
+        path: /etc/postgresql-common/createcluster.conf
+        regexp: "^create_main_cluster"
+        line: create_main_cluster = false
+        owner: root
+        group: root
+        mode: "0644"
+        create: true
+
+- name: Install the PostgreSQL server for the weekly drill's throwaway database
+  tags: [kore-drill-identity]
+  when: agents_weekly_drill_enabled and agents_local_environment.features['database-backups'] | default(false)
+  ansible.builtin.apt:
+    name: "postgresql-{{ agents_postgres_version }}"
+    state: present
+    update_cache: true
+
+- name: Make the root-owned directory the drill account's tools live under
+  tags: [kore-drill-identity]
+  ansible.builtin.file:
+    path: /usr/local/libexec/kore-drill
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: agents_weekly_drill_enabled
+
+- name: Make sure the agent account has the pinned node to copy
+  tags: [kore-drill-identity]
+  ansible.builtin.stat:
+    path: "{{ agents_drill_agent_node_dir }}/bin/node"
+  register: agents_agent_node
+  check_mode: false
+  when: agents_weekly_drill_enabled
+
+- name: Refuse to copy node without the pinned install on the agent account
+  tags: [kore-drill-identity]
+  ansible.builtin.assert:
+    that:
+      - agents_agent_node.stat.exists
+    fail_msg: >-
+      No node {{ agents_tools.node }} under the agent account's mise installs.
+      Install node {{ agents_tools.node }} for the agent account with mise, then run this role again.
+  when: agents_weekly_drill_enabled
+
+- name: Copy the pinned node install into a root-owned directory the drill account runs
+  tags: [kore-drill-identity]
+  ansible.builtin.shell:
+    cmd: >-
+      rm -rf "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}.partial"
+      && cp -R --preserve=mode
+      "/home/{{ agents_user }}/.local/share/mise/installs/node/{{ agents_tools.node }}"
+      "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}.partial"
+      && mv
+      "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}.partial"
+      "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}"
+    executable: /bin/bash
+  args:
+    creates: "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}/bin/node"
+  when: agents_weekly_drill_enabled
+
+- name: Look for node in the root-owned drill directory
+  tags: [kore-drill-identity]
+  ansible.builtin.stat:
+    path: "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}/bin/node"
+  register: agents_drill_node
+  check_mode: false
+  when: agents_weekly_drill_enabled
+
+- name: Refuse to continue without node in the root-owned directory
+  tags: [kore-drill-identity]
+  ansible.builtin.assert:
+    that:
+      - agents_drill_node.stat.exists
+    fail_msg: >-
+      No node {{ agents_tools.node }} in the root-owned drill directory.
+      Run this role again without check mode, so the copy runs first.
+  when: agents_weekly_drill_enabled and not ansible_check_mode
+
+- name: Make the directory that holds the drill's staged kore tools
+  tags: [kore-drill-identity]
+  ansible.builtin.file:
+    path: /usr/local/libexec/kore-drill/tools/kore
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: agents_weekly_drill_enabled and agents_local_environment.features['database-backups'] | default(false)
+
+- name: Build the kore tools in the agent's checkout as the agent account
+  tags: [kore-drill-identity]
+  ansible.builtin.command:
+    argv:
+      - runuser
+      - -l
+      - "{{ agents_user }}"
+      - -c
+      - "cd /home/{{ agents_user }}/development/corekraft/kore && npm --prefix tools/kore ci --ignore-scripts && npm --prefix tools/kore run build"
+  changed_when: true
+  when: agents_weekly_drill_enabled and agents_local_environment.features['database-backups'] | default(false)
+
+- name: Stage the kore tools' package files root-owned for the drill account
+  tags: [kore-drill-identity]
+  ansible.builtin.copy:
+    src: "/home/{{ agents_user }}/development/corekraft/kore/tools/kore/{{ item }}"
+    dest: "/usr/local/libexec/kore-drill/tools/kore/{{ item }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - package.json
+    - package-lock.json
+  when: agents_weekly_drill_enabled and agents_local_environment.features['database-backups'] | default(false) and not ansible_check_mode
+
+- name: Install the production dependencies root-owned for the drill account
+  tags: [kore-drill-identity]
+  ansible.builtin.command:
+    argv:
+      - "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}/bin/npm"
+      - ci
+      - --omit=dev
+      - --ignore-scripts
+      - --prefix
+      - /usr/local/libexec/kore-drill/tools/kore
+  environment:
+    PATH: "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}/bin:/usr/bin:/bin"
+  changed_when: true
+  when: agents_weekly_drill_enabled and agents_local_environment.features['database-backups'] | default(false) and not ansible_check_mode
+
+- name: Remove the staged dist from an earlier build before copying the new one
+  tags: [kore-drill-identity]
+  ansible.builtin.file:
+    path: /usr/local/libexec/kore-drill/tools/kore/dist
+    state: absent
+  when: agents_weekly_drill_enabled and agents_local_environment.features['database-backups'] | default(false) and not ansible_check_mode
+
+- name: Copy the built kore tools into the root-owned directory
+  tags: [kore-drill-identity]
+  ansible.builtin.copy:
+    src: "/home/{{ agents_user }}/development/corekraft/kore/tools/kore/dist/"
+    dest: /usr/local/libexec/kore-drill/tools/kore/dist/
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0644"
+    directory_mode: "0755"
+  when: agents_weekly_drill_enabled and agents_local_environment.features['database-backups'] | default(false) and not ansible_check_mode
+
+- name: Look up the pinned age install
+  tags: [kore-drill-identity]
+  ansible.builtin.find:
+    paths: "/home/{{ agents_user }}/.local/share/mise/installs/age/{{ agents_tools.age }}"
+    patterns:
+      - "age*"
+    file_type: file
+    recurse: true
+  register: agents_drill_age_files
+  when: agents_weekly_drill_enabled
+
+- name: Refuse to continue without the pinned age install
+  tags: [kore-drill-identity]
+  ansible.builtin.assert:
+    that:
+      - agents_drill_age_files.matched >= 2
+    fail_msg: >-
+      No age tools found under the pinned install of age on the agent account.
+      Install the pinned age tool for the agent account, then run this role again.
+  when: agents_weekly_drill_enabled
+
+- name: Make the root-owned directory the drill account runs its tools from
+  tags: [kore-drill-identity]
+  ansible.builtin.file:
+    path: /usr/local/libexec/kore-drill/bin
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: agents_weekly_drill_enabled
+
+- name: Copy the age tools into the root-owned directory
+  tags: [kore-drill-identity]
+  ansible.builtin.copy:
+    src: "{{ item.path }}"
+    remote_src: true
+    dest: "/usr/local/libexec/kore-drill/bin/{{ item.path | basename }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ agents_drill_age_files.files }}"
+  when: agents_weekly_drill_enabled
+
 - name: Make the drill identity on kore-agents and show its public recipient
   tags: [kore-drill-identity]
   when: agents_weekly_drill_enabled
   block:
-    - name: Read the drill account on the agent's host
-      ansible.builtin.command: getent passwd {{ agents_drill_user }}
-      register: agents_drill_account
-      changed_when: false
-      failed_when: false
-      check_mode: false
-
-    - name: Refuse to make the identity without the drill account
-      ansible.builtin.assert:
-        that:
-          - agents_drill_account.rc == 0
-        fail_msg: No account named {{ agents_drill_user }} on kore-agents. Create it, then run this role again. This step makes no account.
-
     - name: Create the drill identity's directory for the drill account
       ansible.builtin.file:
         path: "{{ agents_drill_identity_path | dirname }}"
         state: directory
         owner: "{{ agents_drill_user }}"
         mode: "0700"
-
-    - name: Find the age tools the agent account installs
-      ansible.builtin.command: runuser -l {{ agents_user }} -c 'mise where age'
-      register: agents_drill_age
-      changed_when: false
-      check_mode: false
 
     - name: Look for the drill identity on kore-agents
       ansible.builtin.stat:
@@ -507,7 +706,7 @@
           - /usr/local/libexec/kore-drill-identity
           - "{{ agents_drill_identity_path }}"
       environment:
-        AGE_DIR: "{{ agents_drill_age.stdout }}"
+        AGE_DIR: /usr/local/libexec/kore-drill/bin
       register: agents_drill_recipient
       changed_when: not agents_drill_identity.stat.exists
       when: not ansible_check_mode
@@ -849,3 +1048,70 @@
     enabled: true
     state: started
   when: agents_cockpit_publish_enabled and not (ansible_check_mode and agents_cockpit_publish_timer_install.changed)
+
+- name: Look for the weekly drill timer on the agent's host
+  ansible.builtin.stat:
+    path: /etc/systemd/system/kore-weekly-drill.timer
+  register: agents_weekly_drill_timer
+  when: not agents_weekly_drill_enabled
+
+- name: Stop and disable the weekly drill timer once its flag is off
+  ansible.builtin.systemd_service:
+    name: kore-weekly-drill.timer
+    enabled: false
+    state: stopped
+    daemon_reload: true
+  when: not agents_weekly_drill_enabled and agents_weekly_drill_timer.stat.exists
+
+- name: Remove the weekly drill units and wrapper once their flag is off
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/kore-weekly-drill.timer
+    - /etc/systemd/system/kore-weekly-drill.service
+    - "/usr/local/libexec/kore-weekly-drill"
+  when: not agents_weekly_drill_enabled
+
+- name: Refuse to install the weekly drill without the S3 read file path
+  ansible.builtin.assert:
+    that:
+      - agents_drill_s3_read_file | length > 0
+    fail_msg: Set agents_drill_s3_read_file to the path of the root-only S3 read file on kore-agents, then run this role again. This role makes no S3 read file.
+  when: agents_weekly_drill_enabled
+
+- name: Install the weekly drill wrapper
+  ansible.builtin.copy:
+    src: kore-weekly-drill.sh
+    dest: /usr/local/libexec/kore-weekly-drill
+    owner: root
+    group: root
+    mode: "0755"
+  when: agents_weekly_drill_enabled
+
+- name: Install the weekly drill service unit
+  ansible.builtin.template:
+    src: kore-weekly-drill.service.j2
+    dest: /etc/systemd/system/kore-weekly-drill.service
+    owner: root
+    group: root
+    mode: "0644"
+  when: agents_weekly_drill_enabled
+
+- name: Install the weekly drill timer unit
+  ansible.builtin.copy:
+    src: kore-weekly-drill.timer
+    dest: /etc/systemd/system/kore-weekly-drill.timer
+    owner: root
+    group: root
+    mode: "0644"
+  register: agents_weekly_drill_timer_install
+  when: agents_weekly_drill_enabled
+
+- name: Run the weekly drill timer on Sundays at 05:00 UTC
+  ansible.builtin.systemd_service:
+    name: kore-weekly-drill.timer
+    daemon_reload: true
+    enabled: true
+    state: started
+  when: agents_weekly_drill_enabled and not (ansible_check_mode and agents_weekly_drill_timer_install.changed)

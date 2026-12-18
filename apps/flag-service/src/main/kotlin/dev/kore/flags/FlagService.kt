@@ -7,6 +7,7 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.node.ObjectNode
 import java.time.Clock
+import java.time.Duration
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.format.DateTimeParseException
@@ -34,10 +35,11 @@ class FlagService(
         if (source != "file" && source != "service") {
             throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_INVALID", "The field \"source\" must be \"file\" or \"service\".", detail = mapOf("source" to source))
         }
+        val maximum = if (body.has("max_percentage")) percentageOf(body, "max_percentage", MAX_PERCENTAGE) else MAX_PERCENTAGE
         val state =
             FlagState(
                 app, flag, text(body, "kind"), source, text(body, "owner"), text(body, "safety_pattern"),
-                date(body, "expires_on"), text(body, "digest"), 0, 1, null,
+                date(body, "expires_on"), text(body, "digest"), 0, 1, null, maximum,
             )
         if (state.kind == "boolean") {
             throw ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "KIND_NOT_BUILT", "The skeleton of the flag service holds staged flags only. Declare the flag with kind staged.", detail = mapOf("kind" to state.kind))
@@ -46,6 +48,7 @@ class FlagService(
             throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_INVALID", "The field \"kind\" must be \"staged\".", detail = mapOf("kind" to state.kind))
         }
         return write(app, key, requestHash) { now ->
+            holds.requireHoldAllClear()
             if (store.find(app, flag) != null) {
                 throw ApiException(
                     HttpStatus.CONFLICT, "FLAG_EXISTS",
@@ -53,7 +56,7 @@ class FlagService(
                     detail = mapOf("app" to app, "flag" to flag),
                 )
             }
-            store.insert(state, now)
+            store.insert(state.copy(stageClockStartsAt = now.plusSeconds(READ_LAG_SECONDS)), now)
             val response = json.writeValueAsString(state.view())
             Written(
                 Outcome(HttpStatus.CREATED, response),
@@ -156,6 +159,13 @@ class FlagService(
         }
     }
 
+    private fun refuseHeld(code: String, scope: String, hold: PlacedHold): Nothing =
+        throw ApiException(
+            HttpStatus.CONFLICT, code,
+            "The $scope is on hold, placed by the role ${hold.role}. Ask that role to release hold ${hold.id}, or send DELETE /api/v1/holds/${hold.id} with a role that may release it. A return still works.",
+            detail = mapOf("hold_id" to hold.id, "placed_by_role" to hold.role),
+        )
+
     private fun holdNotFound(holdId: Long) =
         ApiException(
             HttpStatus.NOT_FOUND, "HOLD_NOT_FOUND",
@@ -163,10 +173,20 @@ class FlagService(
             detail = mapOf("hold_id" to holdId),
         )
 
-    fun nameUser(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
+    fun nameAudience(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
         caller.require(Role.PLATFORM_AGENT)
         val key = requireKey(idempotencyKey)
         val body = parse(rawBody)
+        if (body.has("percentage")) return namePercentage(caller, app, flag, body, key, requestHash)
+        if (body.has("group")) {
+            if (body.has("user")) {
+                throw ApiException(
+                    HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                    "Send either the field \"user\" or the field \"group\", not both. A group takes the field \"members\".",
+                )
+            }
+            return nameGroup(caller, app, flag, body, key, requestHash)
+        }
         val user = text(body, "user").takeIf { it.isNotBlank() } ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the text field \"user\".")
         val endsAt = instant(body, "ends_at")
         val reason = reason(body)
@@ -177,7 +197,7 @@ class FlagService(
                 val state = existing(app, flag, forUpdate = true)
                 requireServing(state)
                 requireRevision(state, baseRevision)
-                holds.requireKnown()
+                holds.requireHoldAllClear()
                 val limit = now.plusDays(MAX_AUDIENCE_DAYS)
                 if (!endsAt.isAfter(now) || endsAt.isAfter(limit)) {
                     throw ApiException(
@@ -197,6 +217,104 @@ class FlagService(
         return outcome.copy(body = withSubjectRef(outcome.body, subjectRef))
     }
 
+    private fun nameGroup(caller: Caller, app: String, flag: String, body: JsonNode, key: String, requestHash: String): Outcome {
+        val group = text(body, "group").takeIf { it.isNotBlank() }
+            ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the text field \"group\".")
+        val members = groupMembers(body)
+        val reason = reason(body)
+        val baseRevision = revision(body)
+        return write(app, key, requestHash, changeIdInAnswer = true) { now ->
+            val state = existing(app, flag, forUpdate = true)
+            requireServing(state)
+            requireRevision(state, baseRevision)
+            holds.requireHoldAllClear()
+            if (members.isEmpty()) {
+                throw ApiException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_INCOMPLETE",
+                    "A group needs at least one member. Send the field \"members\" with one object holding \"user\" and \"ends_at\", then send the call again.",
+                )
+            }
+            members.forEach { requireEndWithin(it.endsAt, now) }
+            val refs = members.map { GroupMember(subjects.ref(it.user), it.endsAt) }
+            refuseRepeatedMember(refs)
+            store.replaceGroup(app, flag, group, refs, caller.actor, now)
+            store.bumpRevision(app, flag)
+            val response = json.writeValueAsString(readView(existing(app, flag)) + ("audience_count" to members.size))
+            Written(
+                Outcome(HttpStatus.OK, response),
+                ChangeRow(app, flag, "audience", now, caller, reason, null, members.size, state.stage, state.stage, state.revision + 1, key, requestHash, 200, response),
+            )
+        }
+    }
+
+    private fun namePercentage(caller: Caller, app: String, flag: String, body: JsonNode, key: String, requestHash: String): Outcome {
+        if (body.has("user") || body.has("group")) {
+            throw ApiException(
+                HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                "Send either the field \"percentage\", or the field \"user\" or \"group\", not both. A percentage takes no user.",
+            )
+        }
+        val reason = reason(body)
+        val baseRevision = revision(body)
+        return write(app, key, requestHash, changeIdInAnswer = true) { now ->
+            val state = existing(app, flag, forUpdate = true)
+            requireServing(state)
+            requireRevision(state, baseRevision)
+            holds.requireHoldAllClear()
+            val percentage = percentageOf(body, "percentage", state.maxPercentage)
+            store.setPercentage(app, flag, percentage)
+            store.bumpRevision(app, flag)
+            val response = json.writeValueAsString(readView(existing(app, flag)) + ("percentage" to percentage))
+            Written(
+                Outcome(HttpStatus.OK, response),
+                ChangeRow(app, flag, "audience", now, caller, reason, null, null, state.stage, state.stage, state.revision + 1, key, requestHash, 200, response),
+            )
+        }
+    }
+
+    private class GroupMemberInput(val user: String, val endsAt: OffsetDateTime)
+
+    private fun groupMembers(body: JsonNode): List<GroupMemberInput> {
+        val members = body.path("members")
+        if (members.isMissingNode || members.isNull) return emptyList()
+        if (!members.isArray) {
+            throw ApiException(
+                HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                "The field \"members\" must be a list of objects, each with the text field \"user\" and the time field \"ends_at\".",
+            )
+        }
+        val parsed = mutableListOf<GroupMemberInput>()
+        for (member in members) {
+            val user = text(member, "user").takeIf { it.isNotBlank() }
+                ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "Each member needs the text field \"user\".")
+            parsed.add(GroupMemberInput(user, instant(member, "ends_at")))
+        }
+        return parsed
+    }
+
+    private fun refuseRepeatedMember(members: List<GroupMember>) {
+        val seen = HashSet<String>()
+        for (member in members) {
+            val ref = HexFormat.of().formatHex(member.subjectRef)
+            if (!seen.add(ref)) {
+                throw ApiException(
+                    HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                    "The member with subject_ref starting \"${ref.take(12)}\" is named twice. A group takes each user once. Send each user once in the field \"members\", then send the call again.",
+                )
+            }
+        }
+    }
+
+    private fun requireEndWithin(endsAt: OffsetDateTime, now: OffsetDateTime) {
+        if (!endsAt.isAfter(now) || endsAt.isAfter(now.plusDays(MAX_AUDIENCE_DAYS))) {
+            throw ApiException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_END_INVALID",
+                "The end time of an audience must lie after now and at most $MAX_AUDIENCE_DAYS days away.",
+                detail = mapOf("ends_at" to endsAt.toString()),
+            )
+        }
+    }
+
     private fun withSubjectRef(body: String, subjectRef: ByteArray): String =
         json.writeValueAsString((json.readTree(body) as ObjectNode).put("subject_ref", HexFormat.of().formatHex(subjectRef)))
 
@@ -214,43 +332,40 @@ class FlagService(
             if (!state.expiresOn.isAfter(now.toLocalDate())) {
                 throw ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "FLAG_EXPIRED", "The flag expired on ${state.expiresOn}. Declare a new expiry before the next stage.", detail = mapOf("expires_on" to state.expiresOn.toString()))
             }
-            if (state.stage >= MAX_STAGE || (toStage != null && toStage != state.stage + 1)) {
+            if (toStage != null && toStage != state.stage + 1) {
                 throw ApiException(
                     HttpStatus.UNPROCESSABLE_ENTITY, "STAGE_NOT_NEXT",
-                    "The flag is at stage ${state.stage}. This service version advances from stage 0 to stage 1 only.",
+                    "The flag is at stage ${state.stage}. A call moves it to stage ${state.stage + 1} only. Send to_stage ${state.stage + 1}, or send no to_stage, then send the call again.",
                     detail = mapOf("stage" to state.stage, "to_stage" to toStage),
                 )
             }
-            holds.requireKnown()
-            val proof = proofOf(body.path("proof"))
-            if (proof.digest != state.digest) {
-                throw ApiException(
-                    HttpStatus.UNPROCESSABLE_ENTITY, "NO_CONFIRMED_RECORD",
-                    "The proof digest ${proof.digest} is not the digest ${state.digest} of the flag. Post proof of the declared digest.",
-                    detail = mapOf("problem" to "digest_mismatch", "proof_digest" to proof.digest, "flag_digest" to state.digest),
-                )
+            log.standingHoldOn(app, flag)?.let { refuseHeld("HOLD_FLAG", "flag $app/$flag", it) }
+            log.standingHoldOn(app, APP_HOLD_FLAG)?.let { refuseHeld("HOLD_APP", "app $app", it) }
+            holds.requireHoldAllClear()
+            val record = stageRecords.latest(app, flag, state.stage, state.digest)
+                ?: refuseNoConfirmedRecord(app, flag, state, "no_record")
+            if (record.verdict != "confirmed") {
+                refuseNoConfirmedRecord(app, flag, state, "verdict_not_confirmed", record.verdict)
             }
-            if (proof.source != "live-run" && proof.source != "owner-waiver") {
+            if (record.source != "live-run" && record.source != "owner-waiver") {
                 throw ApiException(
                     HttpStatus.UNPROCESSABLE_ENTITY, "SOURCE_REFUSED",
-                    "The proof for stage 1 has the source \"${proof.source}\". Stage 1 accepts live-run or owner-waiver.",
-                    detail = mapOf("source" to proof.source),
+                    "The stage record ${record.id} has the source \"${record.source}\". Stage 1 accepts live-run or owner-waiver.",
+                    detail = mapOf("source" to record.source),
                 )
             }
-            val audience = store.liveAudienceCount(app, flag, now)
-            if (audience == 0) {
-                throw ApiException(
-                    HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_INCOMPLETE",
-                    "Stage 1 needs one named user whose end time has not passed. Name the user with PUT /api/v1/apps/$app/flags/$flag/audience, then send the call again.",
-                )
-            }
+            requireStageRun(state, now)
+            requireStageNotTooLong(state, now)
+            val audience = requireAudienceFor(state, now)
             val clockStart = now.plusSeconds(READ_LAG_SECONDS)
             store.setStage(app, flag, state.stage + 1, clockStart)
             val response = json.writeValueAsString(readView(existing(app, flag)))
             Written(
                 Outcome(HttpStatus.OK, response),
                 ChangeRow(
-                    app, flag, "advance", now, caller, reason, json.writeValueAsString(proof.asMap()), audience, state.stage,
+                    app, flag, "advance", now, caller, reason,
+                    json.writeValueAsString(linkedMapOf("source" to record.source, "reference" to record.reference, "digest" to record.digest, "record_id" to record.id)),
+                    audience, state.stage,
                     state.stage + 1, state.revision + 1, key, requestHash, 200, response,
                 ),
             )
@@ -304,23 +419,13 @@ class FlagService(
         }
     }
 
-    private class Proof(val source: String, val reference: String, val digest: String) {
-        fun asMap() = linkedMapOf("source" to source, "reference" to reference, "digest" to digest)
-    }
-
-    private fun proofOf(node: JsonNode): Proof {
-        fun field(name: String) = node.path(name).takeIf { it.isString }?.stringValue()?.takeIf { it.isNotBlank() }
-        val source = field("source")
-        val reference = field("reference")
-        val digest = field("digest")
-        if (source == null || reference == null || digest == null) {
-            throw ApiException(
-                HttpStatus.UNPROCESSABLE_ENTITY, "NO_CONFIRMED_RECORD",
-                "An advance to stage 1 needs the field \"proof\" with source, reference and digest. Post the live-run or owner-waiver proof and send the call again.",
-                detail = mapOf("stage" to 1, "problem" to "proof_incomplete"),
-            )
-        }
-        return Proof(source, reference, digest)
+    private fun refuseNoConfirmedRecord(app: String, flag: String, state: FlagState, problem: String, verdict: String? = null): Nothing {
+        val detail = if (verdict == null) mapOf("stage" to state.stage, "problem" to problem) else mapOf("stage" to state.stage, "problem" to problem, "verdict" to verdict)
+        throw ApiException(
+            HttpStatus.UNPROCESSABLE_ENTITY, "NO_CONFIRMED_RECORD",
+            "The flag $app/$flag has no confirmed stage record for stage ${state.stage} and the digest ${state.digest}. Post a confirmed stage record for the current stage with POST /api/v1/apps/$app/flags/$flag/stage-records, then send the call again. A record counts only when you post it after the last change of the stage, so post a new record after a return.",
+            detail = detail,
+        )
     }
 
     private fun existing(app: String, flag: String, forUpdate: Boolean = false): FlagState =
@@ -338,6 +443,88 @@ class FlagService(
                 "The flag ${state.app}/${state.flag} says source: file, so the service holds a copy that does not serve. Change the declaration to source: service in its release first.",
                 detail = mapOf("source" to state.source),
             )
+        }
+    }
+
+    private fun requireStageRun(state: FlagState, now: OffsetDateTime) {
+        val startedAt = state.stageClockStartsAt
+        if (startedAt == null) {
+            throw ApiException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "STAGE_TOO_SHORT",
+                "The stage clock of the flag ${state.app}/${state.flag} never started, so the service cannot show that stage ${state.stage} lasted $MIN_STAGE_HOURS hours. Ask the platform owner to start the stage clock of this flag.",
+                detail = mapOf("stage" to state.stage, "clock_starts_at" to null),
+            )
+        }
+        val earliest = startedAt.plusHours(MIN_STAGE_HOURS)
+        if (now.isBefore(earliest)) {
+            throw ApiException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "STAGE_TOO_SHORT",
+                "Stage ${state.stage} of the flag ${state.app}/${state.flag} lasts at least $MIN_STAGE_HOURS hours. Its clock started at ${startedAt.toInstant()}, so it may advance at ${earliest.toInstant()}. Send the call again after that time.",
+                detail = mapOf(
+                    "stage" to state.stage,
+                    "clock_starts_at" to startedAt.toInstant().toString(),
+                    "earliest_advance_at" to earliest.toInstant().toString(),
+                ),
+            )
+        }
+    }
+
+    private fun requireStageNotTooLong(state: FlagState, now: OffsetDateTime) {
+        val clockStart = state.stageClockStartsAt ?: return
+        val paused = pausedSeconds(store.holdPeriods(clockStart, now), clockStart, now)
+        val counted = Duration.between(clockStart, now).seconds - paused
+        if (counted >= MAX_STAGE_SECONDS) {
+            throw ApiException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "STAGE_TOO_LONG",
+                "Stage ${state.stage} of the flag ${state.app}/${state.flag} counted $counted seconds, which is 7 days or more. The flag owner role decides whether to return the flag: send POST /api/v1/apps/${state.app}/flags/${state.flag}/return with a reason.",
+                detail = mapOf(
+                    "stage" to state.stage,
+                    "clock_starts_at" to clockStart.toInstant().toString(),
+                    "counted_seconds" to counted,
+                    "paused_seconds" to paused,
+                    "limit_seconds" to MAX_STAGE_SECONDS,
+                ),
+            )
+        }
+    }
+
+    private fun requireAudienceFor(state: FlagState, now: OffsetDateTime): Int? {
+        val app = state.app
+        val flag = state.flag
+        val path = "PUT /api/v1/apps/$app/flags/$flag/audience"
+        if (state.stage >= MAX_STAGE) {
+            throw ApiException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_INCOMPLETE",
+                "The flag is at stage ${state.stage}, the last stage of this service version. Stage ${state.stage + 1} needs a statistical comparison with the control group, which this service does not run yet. Keep the flag at stage ${state.stage}. Read the flag with GET /api/v1/apps/${state.app}/flags/${state.flag} to see its stage.",
+                detail = mapOf("stage" to state.stage, "problem" to "needs_statistical_check"),
+            )
+        }
+        return when (state.stage) {
+            0 -> store.liveAudienceCount(app, flag, now).also {
+                if (it == 0) {
+                    throw ApiException(
+                        HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_INCOMPLETE",
+                        "Stage 1 needs one named user whose end time has not passed. Name the user with $path, then send the call again.",
+                    )
+                }
+            }
+            1 -> store.liveGroupCount(app, flag, now).also {
+                if (it == 0) {
+                    throw ApiException(
+                        HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_INCOMPLETE",
+                        "Stage 2 needs a group with one member whose end time has not passed. Name the group with $path, then send the call again.",
+                    )
+                }
+            }
+            else -> {
+                if (state.percentage == null) {
+                    throw ApiException(
+                        HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_INCOMPLETE",
+                        "Stage 3 needs a percentage. Set it with $path and the field \"percentage\", then send the call again.",
+                    )
+                }
+                null
+            }
         }
     }
 
@@ -373,7 +560,9 @@ class FlagService(
     companion object {
         const val READ_LAG_SECONDS = 30L
         const val MAX_AUDIENCE_DAYS = 30L
-        const val MAX_STAGE = 1
+        const val MIN_STAGE_HOURS = 24L
+        const val MAX_STAGE_SECONDS = 604800L
+        const val MAX_STAGE = 3
     }
 
     private class Written(val outcome: Outcome, val change: ChangeRow)

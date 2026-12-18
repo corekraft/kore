@@ -38,6 +38,8 @@ export const VPS_ENVIRONMENT = {
 
 export const CANARY_PLAINTEXT = "alpha\nbravo\ncharlie";
 
+export const REFUSED_OUTSIDE_PREFIX = async () => {};
+
 export function decryptWith(identity: string, armored: string): string {
   const [header, ...rest] = armored.split("\n");
   if (!header!.split(" ").includes(identity)) {

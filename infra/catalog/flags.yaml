@@ -58,6 +58,11 @@
         "applies": ["nonprod", "prod"]
       },
       {
+        "name": "render-skips-flag-off",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "agentgateway-data-plane-metrics",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -285,6 +290,14 @@
         "requires": ["acme-dns01"]
       },
       {
+        "name": "acme-one-certificate",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "requires": ["acme-dns01", "acme-issuers"],
+        "notApplicable": ["local", "vps", "managed-example"],
+        "reason": "acme-one-certificate acts only on nonprod and prod; local, vps and managed-example keep the key false."
+      },
+      {
         "name": "database-routes",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
@@ -477,6 +490,11 @@
         "applies": ["nonprod", "prod"]
       },
       {
+        "name": "app-delivery-revert",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
         "name": "app-sizing",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -537,6 +555,13 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "notApplicable": ["local", "managed-example"],
         "reason": "The scheduled backup job is a vps job; local backs up with kore data export (ADR 0155)."
+      },
+      {
+        "name": "certificate-capture",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["vps"],
+        "reason": "The certificate capture stores the encrypted copy of a certificate Secret in the backup target; it stays off until its live-run outcome is recorded ([The captured certificate Secret is a recorded exception to secrets living only in the store](docs/domains/data-protection/decisions/0303-the-captured-certificate-secret-is-a-recorded-exception-to-secrets-living-only-in-the-store.md))."
       },
       {
         "name": "openbao-snapshots",
@@ -1068,6 +1093,11 @@
         "name": "migration-waits-for-release",
         "kind": "feature",
         "applies": ["nonprod", "prod"]
+      },
+      {
+        "name": "config-delivery-composer",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       }
     ]
 }

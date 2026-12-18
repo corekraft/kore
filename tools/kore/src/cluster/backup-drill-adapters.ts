@@ -1,19 +1,13 @@
-import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
+import type { DrillTarget } from "./backup-drill-target.js";
 import {
+  DrillCheckError,
   RestoreFailedError,
   type CanaryCheckDeps,
   type CanaryRow,
 } from "./backup-drill-check.js";
 import { s3ObjectAdmin } from "./backup-s3-admin.js";
 import type { S3Credentials, S3Target } from "./backup-s3.js";
-import {
-  dropDatabase,
-  loadDump,
-  psqlOutput,
-  serverMajor,
-  type ServerCell,
-} from "./restore-target-server.js";
 
 export interface CanaryStorage {
   target: S3Target;
@@ -23,13 +17,12 @@ export interface CanaryStorage {
 }
 
 export interface CanaryServer {
-  repository: Repository;
-  runner: Runner;
-  cell: ServerCell;
+  target: DrillTarget;
 }
 
 export interface CanaryDrillOptions {
   storage: CanaryStorage;
+  runner: Runner;
   server: CanaryServer;
   identity: string;
   scratch: string;
@@ -103,34 +96,28 @@ function parseRows(output: string, table: string): CanaryRow[] {
 }
 
 async function dropScratch(
-  repository: Repository,
-  runner: Runner,
-  cell: ServerCell,
+  target: DrillTarget,
   scratch: string,
 ): Promise<void> {
   try {
-    await dropDatabase(repository, runner, cell, scratch);
+    await target.dropDatabase(scratch);
   } catch (error) {
     throw new RestoreFailedError(
-      `dropping scratch database ${scratch} failed: ${messageOf(error)}; drop it by hand with DROP DATABASE "${scratch}" in ${cell.cluster}, or the next drill fails at CREATE DATABASE`,
+      `dropping scratch database ${scratch} failed: ${messageOf(error)}; drop it by hand with DROP DATABASE "${scratch}" in ${target.name}, or the next drill fails at CREATE DATABASE`,
       { cause: error },
     );
   }
 }
 
 export function scratchRestore(
-  options: CanaryDrillOptions,
+  options: Pick<CanaryDrillOptions, "server" | "scratch" | "table">,
 ): (plaintext: string) => Promise<readonly CanaryRow[]> {
-  const { repository, runner, cell } = options.server;
+  const { target } = options.server;
   const scratch = plainName(options.scratch, "scratch");
   const table = plainName(options.table, "table");
   return async (plaintext) => {
     try {
-      await loadDump(repository, runner, cell, scratch, {
-        create: true,
-        replace: false,
-        plaintext,
-      });
+      await target.loadDump(scratch, plaintext);
     } catch (error) {
       throw new RestoreFailedError(
         `loading the canary dump into scratch database ${scratch} failed: ${messageOf(error)}; no row was read, and only ${scratch} was written`,
@@ -140,10 +127,7 @@ export function scratchRestore(
     let rows: CanaryRow[] | undefined;
     let readFailure: unknown;
     try {
-      const output = await psqlOutput(
-        repository,
-        runner,
-        cell,
+      const output = await target.psql(
         scratch,
         `SELECT id, label FROM ${table} ORDER BY id`,
       );
@@ -152,7 +136,7 @@ export function scratchRestore(
       readFailure = error;
     }
     try {
-      await dropScratch(repository, runner, cell, scratch);
+      await dropScratch(target, scratch);
     } catch (dropFailure) {
       if (readFailure === undefined) {
         throw dropFailure;
@@ -176,11 +160,46 @@ export function scratchRestore(
 }
 
 export function canaryDrillDeps(options: CanaryDrillOptions): CanaryCheckDeps {
-  const { repository, runner, cell } = options.server;
   return {
     ...canaryObjects(options.storage),
-    serverMajor: () => serverMajor(repository, runner, cell),
-    decrypt: ageDecrypt(runner, options.identity),
+    serverMajor: () => options.server.target.serverMajor(),
+    decrypt: ageDecrypt(options.runner, options.identity),
     restore: scratchRestore(options),
+  };
+}
+
+const REFUSED_HTTP = /HTTP 403\b/;
+
+async function refusedRead(
+  attempt: () => Promise<unknown>,
+  what: string,
+): Promise<void> {
+  try {
+    await attempt();
+  } catch (error) {
+    if (REFUSED_HTTP.test(messageOf(error))) {
+      return;
+    }
+    throw new DrillCheckError(
+      `the drill could not prove that the read credential is refused for ${what}: ${messageOf(error)}; the refusal must be an HTTP 403 before the drill reads the canary, so nothing was read`,
+    );
+  }
+  throw new DrillCheckError(
+    `the drill S3 read credential can read ${what}, which is outside the canary prefix: narrow the identity to the canary prefix, then run the drill again; nothing was read`,
+  );
+}
+
+export function outsidePrefixRefusal(
+  storage: CanaryStorage,
+  environment: string,
+): () => Promise<void> {
+  const admin = s3ObjectAdmin(storage);
+  const probe = `${environment}/drill-refusal-probe`;
+  return async () => {
+    await refusedRead(() => admin.get(probe), `the object ${probe}`);
+    await refusedRead(
+      () => admin.list(`${environment}/`),
+      `the listing of ${environment}/`,
+    );
   };
 }

@@ -43,12 +43,32 @@ class StageRecordsTableTest : ApiTest() {
         assertEquals(emptyList<String>(), subjectColumns)
     }
 
-    private fun insertStageRecord(flag: String) {
+    @Test
+    fun `the table has the source and reference columns, and an insert with another source fails`() {
+        declareFlag("screen")
+
+        val columns =
+            jdbc.sql(
+                "SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'stage_records' AND column_name IN ('source', 'reference') ORDER BY column_name",
+            ).query(String::class.java).list()
+        assertEquals(listOf("reference", "source"), columns)
+
+        val error = assertThrows(Exception::class.java) { insertStageRecord("screen", source = "other") }
+
+        assertEquals(
+            true,
+            generateSequence<Throwable>(error) { it.cause }.any { it.message.orEmpty().contains("stage_records_source_known") },
+            error.message,
+        )
+        assertEquals(0, jdbc.sql("SELECT count(*) FROM stage_records WHERE app = :app").param("app", app).query(Int::class.java).single())
+    }
+
+    private fun insertStageRecord(flag: String, source: String = "live-run") {
         jdbc.sql(
             """
-            INSERT INTO stage_records (app, flag, stage, digest, verdict, treated_users, treated_bad_users, control_users, control_bad_users, recorded_at)
-            VALUES (:app, :flag, 0, 'sha256:aaa', 'confirmed', 1, 0, 1, 0, now())
+            INSERT INTO stage_records (app, flag, stage, digest, verdict, treated_users, treated_bad_users, control_users, control_bad_users, source, reference, recorded_at)
+            VALUES (:app, :flag, 0, 'sha256:aaa', 'confirmed', 1, 0, 1, 0, :source, 'run-0001', now())
             """.trimIndent(),
-        ).param("app", app).param("flag", flag).update()
+        ).param("app", app).param("flag", flag).param("source", source).update()
     }
 }

@@ -101,7 +101,7 @@ class FlagsController(
         @PathVariable flag: String,
         @RequestBody(required = false) body: String?,
     ): ResponseEntity<String> =
-        answer(service.nameUser(callers.resolve(authorization), app, flag, body, idempotencyKey, hash("PUT /apps/$app/flags/$flag/audience", withKeyedUser(body))))
+        answer(service.nameAudience(callers.resolve(authorization), app, flag, body, idempotencyKey, hash("PUT /apps/$app/flags/$flag/audience", withKeyedMembers(withKeyedUser(body)))))
 
     @PostMapping("/apps/{app}/flags/{flag}/stage-records")
     fun stageRecord(
@@ -143,6 +143,20 @@ class FlagsController(
             val node = json.readTree(body ?: "")
             if (node is ObjectNode && node.path("user").isString) {
                 node.put("user", subjects.ref(node.path("user").stringValue()).joinToString("") { "%02x".format(it) })
+                json.writeValueAsString(node)
+            } else {
+                body
+            }
+        } catch (error: Exception) {
+            body
+        }
+
+    private fun withKeyedMembers(body: String?): String? =
+        try {
+            val node = json.readTree(body ?: "")
+            val members = node.path("members").filterIsInstance<ObjectNode>().filter { it.path("user").isString }
+            if (node is ObjectNode && members.isNotEmpty()) {
+                members.forEach { it.put("user", subjects.ref(it.path("user").stringValue()).joinToString("") { byte -> "%02x".format(byte) }) }
                 json.writeValueAsString(node)
             } else {
                 body

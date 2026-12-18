@@ -54,6 +54,8 @@
     },
   "features":
     {
+      "render-skips-flag-off": false,
+      "config-delivery-composer": false,
       "keychain-secret-read": false,
       "platform-up-version-fence": false,
       "mirror-legacy-signature": false,
@@ -66,6 +68,7 @@
       "autoscaling-defaults": false,
       "canary-prober": false,
       "database-backups": false,
+      "certificate-capture": false,
       "event-push-target": false,
       "external-dns": false,
       "ingress-agentgateway": false,
@@ -88,6 +91,7 @@
       "app-env-record-filter": true,
       "observability-record-filter": true,
       "app-delivery-bump-checklist": false,
+      "app-delivery-revert": false,
       "applied-revision-header": false,
       "migration-waits-for-release": false,
       "app-host-platform-organization": true,
@@ -111,6 +115,7 @@
       "keycloak-public-route": true,
       "external-gateway": true,
       "external-gateway-static-listener": true,
+      "acme-one-certificate": false,
       "postgresql-image-mirror": true,
       "overlay-mirror-values": true,
       "overlay-real-domain": true

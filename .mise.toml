@@ -85,6 +85,18 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/flag-s
 description = "Run the config spec of the drill-only identity on kore-agents: its variables default to off, the identity path and the drill account, the one tagged task, the script that makes the identity once with mode 0600 and prints only the public recipient, and that no file in infra holds a private key. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-drill-identity.spec.ts"
 
+[tasks.test-integration-vps-agents-drill-account]
+description = "Run the config spec of the drill account on kore-agents: the system account kore-drill with its own home, no login shell and no docker group, the root-owned age tools it runs, HOME and PATH without the agent's home, the build output and the throwaway PostgreSQL server on a unix socket with peer authentication, and no cluster credential. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-drill-account.spec.ts"
+
+[tasks.test-integration-vps-agents-drill-staged-build]
+description = "Run the config spec of the drill's staged build on kore-agents: the agent account builds the kore tools in its own checkout with install scripts off, the production dependencies install root-owned from the pinned node with dev packages left out, and the built dist and package files are copied root-owned. No host and no build run here"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-drill-staged-build.spec.ts"
+
+[tasks.test-integration-vps-agents-weekly-drill]
+description = "Run the config spec of the weekly restore drill timer on kore-agents: its flag is database-backups and defaults off, the timer fires Sunday at 05:00 UTC, the service runs the drill mode as the drill account, the root step derives only the public recipient from the drill identity path, and the units carry no key or secret. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-weekly-drill.spec.ts"
+
 [tasks.test-kotlin-bff-app-flags]
 description = "Run the app flag specs of the kotlin-bff template: the memory-only request path, the cold start that reads off, the missing entry and the stub OFREP server, under pinned Gradle and Java. No Docker and no network to a real service"
 run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.flags.AppFlags*'"
@@ -105,6 +117,10 @@ run = "KOTLIN_BFF_POSTGRES_TESTS=true mise exec java@temurin-21.0.13.1+2.0.LTS g
 description = "Lint each kotlin-bff migration with squawk at the pinned version. Every migration skips require-timeout-settings, because the migrate command's initSql sets lock_timeout and statement_timeout on each connection, so no migration file needs a SET line. V1 also skips the column type rules its Spring Session columns trip"
 run = 'mise install -q npm:squawk-cli && for m in templates/kotlin-bff/src/main/resources/db/migration/*.sql; do case "$m" in *V1__create_session_tables.sql) x="--exclude require-timeout-settings,ban-char-field,prefer-bigint-over-int,prefer-text-field";; *) x="--exclude require-timeout-settings";; esac; mise exec -- squawk $x "$m" || exit 1; done'
 
+[tasks.test-integration-acme-one-certificate]
+description = "Run the flag manifest spec of acme-one-certificate alone: it is declared off in every overlay, requires acme-dns01 and acme-issuers, applies to nonprod and prod, and is refused on in vps. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/flag-manifest-acme-one-certificate.spec.ts"
+
 [tasks.test-integration-service-env-secrets]
 description = "Run the integration spec of the golden-path-service-env-secrets flag alone: the ApplicationSet passes envSecrets only with the flag on, and the workload renders one ExternalSecret and one secretKeyRef per entry and refuses a key outside its service path. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/golden-path-service-env-secrets-chart.spec.ts"
@@ -116,6 +132,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/sealed
 [tasks.test-integration-backstage-after-config]
 description = "Run the integration spec of the backstage-after-config flag alone: the nonprod catalog loaded with the flag off and on, and the install order. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/backstage-after-config.spec.ts"
+
+[tasks.test-integration-platform-backup-namespace]
+description = "Render platform-config and platform-config-delivery with real helm and check that database-backups on renders the Namespace kore-backup at sync wave -1 before the other resources, and that with database-backups off both renders stay byte-identical to main in nonprod, prod and vps. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-namespace-render.spec.ts"
 
 [tasks.test-integration-platform-up-version-fence]
 description = "Run the integration spec of the platform-up-version-fence flag alone: its catalog entry for every overlay and its off value in each overlay. No cluster and no Docker"
@@ -140,6 +160,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/enviro
 [tasks.test-integration-backup-job-secret-render]
 description = "Run the chart render spec of the daily backup job's write-only Secret alone: its secretKeyRef under the config domain's key names, and its refusal when no Secret name is handed in. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-job-secret-render.spec.ts"
+
+[tasks.test-integration-canary-seed-render]
+description = "Run the chart render spec of the canary database's seed Job alone: its three rows, its retry-safe insert, its password read only through a secret name, and its approved PostgreSQL 17 image. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/canary-seed-render.spec.ts"
 
 [tasks.test-integration-argocd-core-sync-waves-nonprod]
 description = "Run the integration spec of the argocd-core-sync-waves flag alone: the six configuration releases in the platform-up order with the flag on in nonprod, and no release order with it off in nonprod and prod. No cluster and no Docker"

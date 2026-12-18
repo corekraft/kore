@@ -58,6 +58,29 @@ class ReadApiOpenApiTest : ApiTest() {
     }
 
     @Test
+    fun `each read call answers 503 with KEY_SET_UNREACHABLE and retry true, in the shared Refusal schema`() {
+        listOf(flagPath, listPath, historyPath).forEach { path ->
+            assertEquals(
+                "#/components/schemas/Refusal",
+                responseSchema(path, "503").path("\$ref").stringValue(""),
+                "GET $path must answer 503 with the shared Refusal schema.",
+            )
+            val values = operation(path).path("responses").path("503").path("content").path("application/json")
+                .path("examples").properties().map { (_, example) -> example.path("value") }
+            assertEquals(
+                listOf("KEY_SET_UNREACHABLE"),
+                values.map { it.path("code").stringValue("") },
+                "GET $path must name KEY_SET_UNREACHABLE in its 503 example.",
+            )
+            assertEquals(
+                listOf(true),
+                values.map { it.path("retry").booleanValue() },
+                "GET $path must set retry to true in its 503 example.",
+            )
+        }
+    }
+
+    @Test
     fun `the read call and the history call refuse an unknown flag with FLAG_NOT_FOUND and status 404`() {
         listOf(flagPath, historyPath).forEach { path ->
             val response = operation(path).path("responses").path("404")

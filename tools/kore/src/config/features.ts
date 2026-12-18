@@ -16,6 +16,8 @@ export function featureHelmArgs(
     .flatMap(([flag, on]) => ["--set", `features.${flag}=${on}`]);
 }
 
+export const renderSkipsFlagOffFlag = "render-skips-flag-off";
+
 export const ingressFlag = "ingress-agentgateway";
 
 export const recordOrganizationHostFlag = "record-organization-host";
@@ -195,6 +197,8 @@ export const acmeDns01Flag = "acme-dns01";
 export const acmeDns01TokenCheckFlag = "acme-dns01-token-check";
 
 export const acmeIssuersFlag = "acme-issuers";
+
+export const acmeOneCertificateFlag = "acme-one-certificate";
 
 export const goldenPathTemplateAdmissionFlag = "golden-path-template-admission";
 

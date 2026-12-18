@@ -79,7 +79,7 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
   [
     "secrets",
     {
-      mutations: ["sync", "smtp", "tokens", "backup"],
+      mutations: ["sync", "smtp", "tokens", "backup", "certificate"],
       alwaysMutates: true,
       run: secretsCommand,
     },

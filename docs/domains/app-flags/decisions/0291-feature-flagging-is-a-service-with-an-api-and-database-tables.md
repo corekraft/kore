@@ -2,7 +2,7 @@
 status: accepted
 summary: A flag service, its own app, holds each app flag's state, stages, holds and history in Postgres tables and answers through an API and OFREP. The state no longer lives in a git file.
 date: 2026-12-16
-last-verified: 2026-12-16
+last-verified: 2026-12-18
 ---
 
 # ADR 0291: Feature flagging is a service with an API and database tables
@@ -10,6 +10,12 @@ last-verified: 2026-12-16
 Source: [Flag Service Plan § Step 0](../../../../infra/plans/25-flag-service.md#step-0-decide-and-prove-the-stack)
 
 Refines: [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md)
+
+Refined 2026-12-17 ([Count the 7 day limit of a stage in the flag service, without the time under hold all](https://github.com/corekraft/kore/issues/6378)): seven tables, thirteen codes.
+
+Refined 2026-12-17 ([Check Keycloak tokens in the flag service and map each client to a role](https://github.com/corekraft/kore/issues/5991)): the refusal codes gain `KEY_SET_UNREACHABLE`, which the service answers with status 503 and `retry` true when it cannot read the key set of the realm.
+
+Refined 2026-12-18 ([Make advance read the confirmed stage record and remove the inline proof](https://github.com/corekraft/kore/issues/6134)): The table stage_records also holds the fields source and reference. The source is live-run, owner-waiver or platform-window. advance reads the newest record of the stage before for the digest of the flag. The service stored that record after the last change of the stage of the flag. advance checks no run. The service compares the order of the rows in changes, not the time. It ignores a proof field in its body. The proof of an advance row in changes holds source, reference, digest and record_id of that record.
 
 ## Context
 
@@ -109,13 +115,14 @@ A Keycloak client in our own realm commits no money, so it is not an account in 
 
 ### The tables
 
-Six tables, in one schema that only the service owns:
+Seven tables, in one schema that only the service owns:
 
 - `flags` holds the declaration reference, the stage, the percentage, the digest, the revision and the stage clock.
 - `audiences` holds the named users and the members of a named group, each as a keyed hash, with an end time and the field `is_test_user`.
 - `stage_records` holds each stage proof: counts, checks and the verdict. It only accepts inserts.
 - `holds` holds each hold of a flag, an app, or `hold all`.
 - `hold_ceilings` holds the stage and the percentage that each flag had at the start time of a `hold all`. The service writes it once.
+- `hold_all_periods` holds the start and the end of each `hold all`. The service inserts a row at the start and sets the end once.
 - `changes` holds each change with who, when, why, the proof and a hash of the row before. It only accepts inserts.
 
 A trigger refuses UPDATE, DELETE and TRUNCATE on `changes` and `stage_records`. The code holds no such statement. `database-role-split` is off in every environment today. Until it turns on, the owner role can drop the trigger, and the hash chain shows it. When the flag turns on, the service moves to a role that holds only inserts and reads.
@@ -157,9 +164,10 @@ The harness and the service each implement the three hard rules, and one shared 
 - No confirmed stage record exists for the stage before, the run and the digest.
 - The record for stage 1 has a source other than `live-run` or `owner-waiver`.
 - The stage lasted less than 24 hours.
+- The stage counted 7 days or more, without the time while `hold all` stood.
 - The audience, the percentage or the statistical check is missing.
 
-The codes of `advance` are in the order of the list: `ROLE_REFUSED`, `REVISION_MISMATCH`, `FLAG_EXPIRED`, `STAGE_NOT_NEXT`, `HOLD_FLAG`, `HOLD_APP`, `HOLD_ALL`, `HOLD_UNKNOWN`, `NO_CONFIRMED_RECORD`, `SOURCE_REFUSED`, `STAGE_TOO_SHORT` and `AUDIENCE_INCOMPLETE`. The section [Refusal codes](#refusal-codes) holds the codes of the other calls.
+The codes of `advance` are in the order of the list: `ROLE_REFUSED`, `REVISION_MISMATCH`, `FLAG_EXPIRED`, `STAGE_NOT_NEXT`, `HOLD_FLAG`, `HOLD_APP`, `HOLD_ALL`, `HOLD_UNKNOWN`, `NO_CONFIRMED_RECORD`, `SOURCE_REFUSED`, `STAGE_TOO_SHORT`, `STAGE_TOO_LONG` and `AUDIENCE_INCOMPLETE`. The section [Refusal codes](#refusal-codes) holds the codes of the other calls.
 
 A `return` needs a reason and no proof. A hold never blocks a `return`, and an unreadable hold never blocks it. The service never makes a `return` by itself.
 
@@ -171,6 +179,7 @@ This list is complete for version 1. Every other file links to it.
   - `ROLE_REFUSED`, as the sections above say.
   - `KEY_MISSING` when the call carries no API key.
   - `KEY_UNKNOWN` when the service does not know the API key.
+  - `KEY_SET_UNREACHABLE` when the service cannot read the key set of the realm. It answers 503 with `retry` true.
   - `IDEMPOTENCY_KEY_REQUIRED` when a write has no `Idempotency-Key`.
   - `IDEMPOTENCY_CONFLICT` when the same `Idempotency-Key` comes with a different body.
   - `BODY_INVALID` when the body is not valid JSON.
@@ -185,7 +194,7 @@ This list is complete for version 1. Every other file links to it.
 - Audience calls:
   - `AUDIENCE_END_INVALID` when an end time is past or more than 30 days away.
   - `KIND_NOT_BUILT` when the audience kind is not built in version 1.
-- `advance`: the twelve codes in the list above.
+- `advance`: the thirteen codes in the list above.
 - `return`: `RETURN_NOT_BACK` when the `to_stage` or the percentage is not lower.
 - `undo`:
   - `UNDO_NOT_LATEST` when the change is not the latest change of the flag.
@@ -245,7 +254,7 @@ When the service cannot tell whether `hold all` stands, it refuses every change 
 
 A stage clock starts when the service commits the stage change, plus the longest time an app keeps an answer without asking the service. That time is 30 seconds. The read call returns it.
 
- The 24 hour minimum and the 7 day maximum count from that moment. Time while `hold all` stands does not count toward the 7 day limit. A `return` can take up to 15 minutes to reach an app that cannot reach the service. The stage clock does not cover that case. The Argo CD revision, the ConfigMap hash and the 90 second wait no longer apply.
+ The 24 hour minimum and the 7 day maximum count from that moment. Time while `hold all` stands does not count toward the 7 day limit. The service counts the 7 days minus the time that hold_all_periods records, and it stores no total. A `return` can take up to 15 minutes to reach an app that cannot reach the service. The stage clock does not cover that case. The Argo CD revision, the ConfigMap hash and the 90 second wait no longer apply.
 
 ### How an app reads
 

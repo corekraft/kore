@@ -1,6 +1,5 @@
 package dev.kore.flags
 
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
@@ -8,6 +7,7 @@ import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.time.Clock
+import java.time.Duration
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeParseException
@@ -98,9 +98,33 @@ class HoldAll(
                 .update()
             if (call.standing) {
                 writeCeilings(call.since)
+                openPeriod(call)
+            } else if (stored?.standing == true) {
+                endOpenPeriod(checkedAt)
             }
             HoldAllRow(call.standing, call.since, call.reason, checkedAt)
         }
+    }
+
+    private fun openPeriod(call: HoldAllCall) {
+        jdbc.sql(
+            """
+            INSERT INTO hold_all_periods (since, ended_at, source_url)
+            VALUES (:since, NULL, :reason)
+            ON CONFLICT (since) DO NOTHING
+            """.trimIndent(),
+        ).param("since", call.since)
+            .param("reason", call.reason)
+            .update()
+    }
+
+    private fun endOpenPeriod(checkedAt: OffsetDateTime) {
+        jdbc.sql(
+            """
+            UPDATE hold_all_periods SET ended_at = GREATEST(CAST(:checkedAt AS timestamptz), since)
+            WHERE ended_at IS NULL
+            """.trimIndent(),
+        ).param("checkedAt", checkedAt).update()
     }
 
     private fun writeCeilings(since: OffsetDateTime) {
@@ -120,21 +144,55 @@ class HoldAll(
     }
 }
 
-@Component
-class HoldGate(@Value("\${flag-service.hold-gate}") private val mode: String) {
-    init {
-        check(mode == "closed" || mode == "none-built") {
-            "flag-service.hold-gate must be closed or none-built, not \"$mode\""
+fun pausedSeconds(rows: List<Pair<OffsetDateTime, OffsetDateTime?>>, clockStart: OffsetDateTime, now: OffsetDateTime): Long {
+    val intervals = rows
+        .map { (since, endedAt) -> maxOf(since, clockStart) to minOf(now, endedAt ?: now) }
+        .filter { (start, end) -> end.isAfter(start) }
+        .sortedBy { it.first }
+    val merged = mutableListOf<Pair<OffsetDateTime, OffsetDateTime>>()
+    for ((start, end) in intervals) {
+        val last = merged.lastOrNull()
+        if (last != null && !start.isAfter(last.second)) {
+            merged[merged.lastIndex] = last.first to maxOf(last.second, end)
+        } else {
+            merged.add(start to end)
         }
     }
+    return merged.sumOf { Duration.between(it.first, it.second).seconds }
+}
 
-    fun requireKnown() {
-        if (mode == "closed") {
-            throw ApiException(
-                HttpStatus.SERVICE_UNAVAILABLE, "HOLD_UNKNOWN",
-                "The service cannot tell whether hold all stands, because the hold mirror is not built (#5990). It refuses every change that raises a stage. A return still works.",
-                retry = true,
-            )
-        }
+val HOLD_ALL_MAX_AGE: Duration = Duration.ofMinutes(5)
+
+fun judgeHoldAll(row: HoldAllRow?, now: OffsetDateTime) {
+    if (row != null && row.standing) {
+        throw ApiException(
+            HttpStatus.CONFLICT, "HOLD_ALL",
+            "Hold all stands, from ${row.reason}, since ${row.since}. Only the owner ends hold all, with a comment on the owner-items issue. A return still works.",
+            detail = mapOf("source_url" to row.reason, "since" to "${row.since}"),
+        )
+    }
+    if (row == null || row.checkedAt.isBefore(now.minus(HOLD_ALL_MAX_AGE))) {
+        throw ApiException(
+            HttpStatus.SERVICE_UNAVAILABLE, "HOLD_UNKNOWN",
+            "The service cannot tell whether hold all stands, because the hold mirror has not checked in within the last 5 minutes, or has never checked in. The mirror checks in at most once each minute. A return still works.",
+            retry = true,
+        )
+    }
+}
+
+@Component
+class HoldGate(private val jdbc: JdbcClient, private val clock: Clock) {
+    fun requireHoldAllClear() {
+        val row = jdbc.sql("SELECT standing, since, source_url, checked_at FROM holds WHERE scope = 'all'")
+            .query { rs, _ ->
+                HoldAllRow(
+                    rs.getBoolean("standing"),
+                    rs.getObject("since", OffsetDateTime::class.java),
+                    rs.getString("source_url"),
+                    rs.getObject("checked_at", OffsetDateTime::class.java),
+                )
+            }
+            .optional().orElse(null)
+        judgeHoldAll(row, OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))
     }
 }

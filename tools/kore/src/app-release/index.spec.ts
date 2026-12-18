@@ -1,23 +1,33 @@
 import { expect, test } from "vitest";
 import * as appRelease from "./index.js";
 
-test("the app-release barrel exposes exactly the bump checklist gate, its flag name, the checklist item checks and the merge through the judge", () => {
+test("the app-release barrel exposes exactly the bump checklist gate, its flag name, the checklist item checks, the merge through the judge, the checklist tool and registry adapter, the revert watch flag and its reader, the revert target check, the revert window and its reader, the revert watch decision, and the revert plan and the rejected list writer", () => {
   expect(Object.keys(appRelease).sort()).toEqual([
+    "askChecklistTool",
     "bumpChecklistFlag",
     "checkAttestedRepository",
     "checkDiffScope",
     "checkDigestNotRejected",
     "checkFlagsDefaultOff",
     "checkRegistryHoldsDigest",
+    "checkRevertTarget",
     "checkSafetyPattern",
     "checkSignatureAndAttestations",
     "checkSignerTrusted",
     "checkVersionGreater",
     "checklistItemsOn",
-    "gateBumpChecklist",
+    "cosignSignaturePort",
+    "craneRegistryPort",
+    "decideRevertWatch",
+    "effectiveWindowMinutes",
     "harnessMergeCommand",
     "mergeBumpWhenItemsPass",
+    "planRevert",
+    "revertWatchFlag",
+    "revertWatchOn",
+    "revertWindowOn",
     "runChecklistItem",
     "signatureChecksOn",
+    "withRejectedDigest",
   ]);
 });
