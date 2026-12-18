@@ -149,3 +149,32 @@ test("refuses to delete a finished Job while the request that holds it has no re
   await expect(outcome).rejects.toThrow("has no result yet");
   expect(calls.some((call) => call.method === "DELETE")).toBe(false);
 });
+
+test.each([
+  ["no phase at all", undefined],
+  ["the phase Started", "Started"],
+  ["the phase Refused", "Refused"],
+])(
+  "refuses to delete a finished Job while its holder has %s, so an unrecorded result is never lost",
+  async (_label, phase) => {
+    const holder = {
+      metadata: { name: "auth-old", namespace },
+      ...(phase === undefined ? {} : { status: { phase } }),
+    };
+    const { request: api, calls } = fakeApi({
+      [`GET ${jobsPath}/${jobName}`]: jobFor(
+        "auth-old",
+        finished,
+        undefined,
+        "uid-old",
+      ),
+      [`GET /apis/backup.kore.dev/v1alpha1/namespaces/${namespace}/backuprequests/auth-old`]:
+        json(200, holder),
+    });
+
+    const outcome = startBackupRun(api, requestObject());
+
+    await expect(outcome).rejects.toThrow(Refusal);
+    expect(calls.some((call) => call.method === "DELETE")).toBe(false);
+  },
+);
