@@ -123,14 +123,29 @@ test("waits, with no verdict, for the record within 1800 seconds of completion",
   expect(verdict).toBeUndefined();
 });
 
-test("fails when the Job names no database for the request's namespace", async () => {
+test("fails when the Job names no --databases argument", async () => {
   const noDatabases = jobWith(complete, name, ["kore-backup"]);
 
   const verdict = await verdictOf(request, noDatabases, noRecord, now);
 
   expect(verdict).toMatchObject({
     phase: "Failed",
-    message: expect.stringContaining("names no database"),
+    message: expect.stringContaining("names no --databases argument"),
+  });
+});
+
+test("fails naming the namespace when the --databases argument has no entry for it", async () => {
+  const otherNamespace = jobWith(complete, name, [
+    "kore-backup",
+    "--databases",
+    JSON.stringify([{ namespace: "billing--nonprod", cluster: "billing-pg" }]),
+  ]);
+
+  const verdict = await verdictOf(request, otherNamespace, noRecord, now);
+
+  expect(verdict).toMatchObject({
+    phase: "Failed",
+    message: expect.stringContaining(`names no database for ${namespace}`),
   });
 });
 
