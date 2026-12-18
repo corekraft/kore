@@ -7,14 +7,13 @@ vi.mock("node:fs/promises");
 const root = "/repo";
 const commit = "9f3c2ab";
 
-function runnerShowing(text: string): Runner {
-  return {
-    run: vi.fn(async () => ({ stdout: text, stderr: "", exitCode: 0 })),
-  } as unknown as Runner;
-}
-
 test("refuses render-skips-flag-off off with actionable error naming flag and environment, before git", async () => {
-  const runner = runnerShowing(JSON.stringify({ features: {} }));
+  const runMock = vi.fn(async () => ({
+    stdout: JSON.stringify({ features: {} }),
+    stderr: "",
+    exitCode: 0,
+  }));
+  const runner: Runner = { run: runMock };
   await expect(
     composeConfigDeliveryFeatures(
       {
@@ -33,13 +32,16 @@ test("refuses render-skips-flag-off off with actionable error naming flag and en
   ).rejects.toThrow(
     "render-skips-flag-off is off in nonprod; turn it on before running this composer",
   );
-  expect(runner.run).not.toHaveBeenCalled();
+  expect(runMock).not.toHaveBeenCalled();
 });
 
 test("composes when render-skips-flag-off is on", async () => {
-  const runner = runnerShowing(
-    JSON.stringify({ features: { "config-delivery-composer": true } }),
-  );
+  const runMock = vi.fn(async () => ({
+    stdout: JSON.stringify({ features: { "config-delivery-composer": true } }),
+    stderr: "",
+    exitCode: 0,
+  }));
+  const runner: Runner = { run: runMock };
   const composed = await composeConfigDeliveryFeatures(
     {
       root,
@@ -55,5 +57,5 @@ test("composes when render-skips-flag-off is on", async () => {
     runner,
   );
   expect(composed?.relativePath).toBe("kore-config-delivery/features.json");
-  expect(runner.run).toHaveBeenCalled();
+  expect(runMock).toHaveBeenCalled();
 });
