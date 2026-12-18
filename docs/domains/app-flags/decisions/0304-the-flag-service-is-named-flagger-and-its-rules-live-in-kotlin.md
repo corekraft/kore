@@ -11,7 +11,7 @@ Source: [`infra/plans/25-flag-service.md` § Step 0](../../../../infra/plans/25-
 
 Refines: [Feature flagging is a service with an API and database tables](0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md)
 
-Refined 2026-12-18 ([Add the gate for the append-only triggers](https://github.com/corekraft/kore/issues/6664)): The triggers of V2 and V3 stay until the flagger connects as `app_dml`. The migration that drops them waits for the proofs under [The append-only tables](#the-append-only-tables).
+Refined 2026-12-18 ([Add the gate for the append-only triggers](https://github.com/corekraft/kore/issues/6664)): The triggers of V2 and V3 stay until the flagger connects as `app_dml`. Today the flagger runs as the owner role, and the owner role can drop a trigger. The migration that drops them waits for the proofs under [The append-only tables](#the-append-only-tables).
 
 ## Context
 
