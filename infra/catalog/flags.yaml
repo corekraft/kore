@@ -1109,7 +1109,8 @@
       {
         "name": "config-delivery-composer",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "requires": ["render-skips-flag-off"]
       }
     ]
 }
