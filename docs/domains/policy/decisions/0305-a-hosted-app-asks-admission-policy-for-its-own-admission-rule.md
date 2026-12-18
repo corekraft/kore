@@ -11,7 +11,7 @@ Source: [`infra/plans/2-implementation.md` § Platform Bootstrap Completion Gate
 
 Revises: [The application admission gate, closed at the end of the foundation](0054-application-admission-gate-closed-at-foundation.md), [A repeatable constraint promotion and rollback procedure](0072-constraint-promotion-procedure.md)
 
-Decided by owner-main on issue 6622, delegated by the owner on 2026-12-17. The decision issue is [Decision: Should a hosted app add its own admission rule, observe it and move it to enforce? If yes, which route writes the rule: the Kore API, the Kore repository, or a recorded capability request to Admission policy?](https://github.com/corekraft/kore/issues/6622).
+Decided by owner-main on [Decision: Should a hosted app add its own admission rule, observe it and move it to enforce? If yes, which route writes the rule: the Kore API, the Kore repository, or a recorded capability request to Admission policy?](https://github.com/corekraft/kore/issues/6622), delegated by the owner on 2026-12-17.
 
 ## Context
 
