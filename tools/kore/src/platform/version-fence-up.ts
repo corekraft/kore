@@ -13,11 +13,12 @@ export async function checkVersionFence(
   repository: Repository,
   runner: Runner,
 ): Promise<string | undefined> {
-  if (
-    !fencedOverlays.includes(repository.environment.name) ||
-    !featureEnabled(repository.environment, platformUpVersionFenceFlag)
-  ) {
+  if (!featureEnabled(repository.environment, platformUpVersionFenceFlag)) {
     return undefined;
+  }
+  const overlay = repository.environment.name;
+  if (!fencedOverlays.includes(overlay)) {
+    return `version fence check did not run on ${overlay}: it checks only nonprod and prod. platform up goes on without it.`;
   }
   const recorded = await readRecordedCommit(repository, runner);
   if (recorded === undefined) {

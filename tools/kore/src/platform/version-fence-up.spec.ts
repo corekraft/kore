@@ -31,7 +31,7 @@ beforeEach(() => {
   vi.mocked(featureEnabled).mockReturnValue(true);
 });
 
-test("reads no record and compares no commit while the version fence flag is off", async () => {
+test("returns no note and reads nothing while the version fence flag is off", async () => {
   vi.mocked(featureEnabled).mockReturnValue(false);
   await expect(checkVersionFence(nonprod, runner)).resolves.toBeUndefined();
   expect(readRecordedCommit).not.toHaveBeenCalled();
@@ -39,13 +39,22 @@ test("reads no record and compares no commit while the version fence flag is off
   expect(requireRecordedAncestor).not.toHaveBeenCalled();
 });
 
-test("reads no record and compares no commit on an overlay other than nonprod and prod", async () => {
+test("returns no note on an overlay other than nonprod and prod while the flag is off", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
   await expect(checkVersionFence(local, runner)).resolves.toBeUndefined();
   expect(readRecordedCommit).not.toHaveBeenCalled();
+});
+
+test("returns a note that the check did not run on an overlay other than nonprod and prod, and reads nothing", async () => {
+  await expect(checkVersionFence(local, runner)).resolves.toBe(
+    "version fence check did not run on local: it checks only nonprod and prod. platform up goes on without it.",
+  );
+  expect(readRecordedCommit).not.toHaveBeenCalled();
+  expect(noRecordNote).not.toHaveBeenCalled();
   expect(requireRecordedAncestor).not.toHaveBeenCalled();
 });
 
-test("compares the run's checkout with the commit that the record holds", async () => {
+test("compares the checkout with the recorded commit and returns no note on nonprod", async () => {
   vi.mocked(readRecordedCommit).mockResolvedValue(RECORDED);
   await expect(checkVersionFence(nonprod, runner)).resolves.toBeUndefined();
   expect(requireRecordedAncestor).toHaveBeenCalledWith(
@@ -55,7 +64,7 @@ test("compares the run's checkout with the commit that the record holds", async 
   );
 });
 
-test("returns the new cluster note and compares nothing when the record is missing", async () => {
+test("returns the note from noRecordNote and compares nothing when the record is missing", async () => {
   vi.mocked(readRecordedCommit).mockResolvedValue(undefined);
   vi.mocked(noRecordNote).mockResolvedValue("no record on nonprod");
   await expect(checkVersionFence(nonprod, runner)).resolves.toBe(

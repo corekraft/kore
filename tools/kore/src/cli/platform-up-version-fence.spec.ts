@@ -23,9 +23,40 @@ vi.mock("../platform/index.js", async (importOriginal) => ({
 const RECORDED = "3333333333333333333333333333333333333333";
 const RUN_COMMIT = "2222222222222222222222222222222222222222";
 
+const READ_RECORD = [
+  "--context",
+  "kore-nonprod",
+  "--namespace",
+  "kore-system",
+  "get",
+  "configmap",
+  "kore-platform-version",
+  "--output",
+  "json",
+  "--request-timeout=10s",
+];
+const LIST_RELEASES = [
+  "list",
+  "--all-namespaces",
+  "--kube-context",
+  "kore-nonprod",
+  "--output",
+  "json",
+];
+const FETCH_MAIN = ["fetch", "origin", "main"];
+const READ_HEAD = ["rev-parse", "HEAD"];
+const KNOWN_RECORD = ["cat-file", "-e", `${RECORDED}^{commit}`];
+const RECORD_IS_ANCESTOR = [
+  "merge-base",
+  "--is-ancestor",
+  RECORDED,
+  RUN_COMMIT,
+];
+
 type Cluster = {
   record?: string;
   recordState?: "missing" | "unreachable";
+  helmState?: "unreachable";
   releases?: string;
   checkoutHasRecord?: boolean;
 };
@@ -43,44 +74,62 @@ function nonprodRepository(): Repository {
 
 const ok = (stdout = ""): RunResult => ({ stdout, stderr: "", code: 0 });
 
-function failure(args: readonly string[], stderr: string, code = 1) {
-  return new CommandError("kubectl", args, { stdout: "", stderr, code });
+function failure(command: string, args: readonly string[], stderr: string) {
+  return new CommandError(command, args, { stdout: "", stderr, code: 1 });
+}
+
+function isCall(args: readonly string[], expected: readonly string[]): boolean {
+  return JSON.stringify(args) === JSON.stringify(expected);
+}
+
+function unexpectedCall(command: string, args: readonly string[]): Error {
+  return new Error(`unexpected ${command} call: ${command} ${args.join(" ")}`);
 }
 
 function answerGit(cluster: Cluster, args: readonly string[]): RunResult {
-  switch (args[0]) {
-    case "fetch":
-      return ok();
-    case "rev-parse":
-      return ok(`${RUN_COMMIT}\n`);
-    case "cat-file":
-      return ok();
-    case "merge-base":
-      if (cluster.checkoutHasRecord === false) {
-        throw new CommandError("git", args, {
-          stdout: "",
-          stderr: "",
-          code: 1,
-        });
-      }
-      return ok();
-    default:
-      throw new Error(`unexpected git call: git ${args.join(" ")}`);
+  if (isCall(args, FETCH_MAIN)) {
+    return ok();
   }
+  if (isCall(args, READ_HEAD)) {
+    return ok(`${RUN_COMMIT}\n`);
+  }
+  if (isCall(args, KNOWN_RECORD)) {
+    return ok();
+  }
+  if (isCall(args, RECORD_IS_ANCESTOR)) {
+    if (cluster.checkoutHasRecord === false) {
+      throw failure("git", args, "");
+    }
+    return ok();
+  }
+  throw unexpectedCall("git", args);
 }
 
 function answerKubectl(cluster: Cluster, args: readonly string[]): RunResult {
+  if (!isCall(args, READ_RECORD)) {
+    throw unexpectedCall("kubectl", args);
+  }
   if (cluster.recordState === "unreachable") {
-    throw failure(args, "The connection to the server was refused", 1);
+    throw failure("kubectl", args, "The connection to the server was refused");
   }
   if (cluster.recordState === "missing" || cluster.record === undefined) {
     throw failure(
+      "kubectl",
       args,
       'Error from server (NotFound): configmaps "kore-platform-version" not found',
-      1,
     );
   }
   return ok(JSON.stringify({ data: { commit: cluster.record } }));
+}
+
+function answerHelm(cluster: Cluster, args: readonly string[]): RunResult {
+  if (!isCall(args, LIST_RELEASES)) {
+    throw unexpectedCall("helm", args);
+  }
+  if (cluster.helmState === "unreachable") {
+    throw failure("helm", args, "Kubernetes cluster unreachable");
+  }
+  return ok(cluster.releases ?? "[]");
 }
 
 function scriptedRunner(cluster: Cluster) {
@@ -92,9 +141,9 @@ function scriptedRunner(cluster: Cluster) {
       return answerKubectl(cluster, args);
     }
     if (command === "helm") {
-      return ok(cluster.releases ?? "[]");
+      return answerHelm(cluster, args);
     }
-    throw new Error(`unexpected call: ${command} ${args.join(" ")}`);
+    throw unexpectedCall(command, args);
   });
   return { runner: { run } as unknown as Runner, run };
 }
@@ -171,7 +220,7 @@ test("refuses a missing record on a cluster with kore-owned releases, and names 
   expect(platformUpGated).not.toHaveBeenCalled();
 });
 
-test("refuses platform up when the cluster does not answer, and names the kubeconfig fix", async () => {
+test("refuses platform up when kubectl cannot reach the cluster, and names the kubeconfig fix", async () => {
   fenceOn(true);
   const { runner } = scriptedRunner({ recordState: "unreachable" });
   const message = await refusalOf(
@@ -185,9 +234,31 @@ test("refuses platform up when the cluster does not answer, and names the kubeco
       runner,
     ),
   );
-  expect(message).toContain("kore-nonprod did not answer");
-  expect(message).toContain(
-    "Check the kubeconfig context kore-nonprod and that the cluster answers, then rerun platform up.",
+  expect(message).toBe(
+    "kore-nonprod did not answer: kubectl --context kore-nonprod get configmap kore-platform-version failed: kubectl --context kore-nonprod --namespace kore-system get configmap kore-platform-version --output json --request-timeout=10s failed (1): The connection to the server was refused. platform up cannot check the version fence without the cluster. Check the kubeconfig context kore-nonprod and that the cluster answers, then rerun platform up.",
+  );
+  expect(platformUpGated).not.toHaveBeenCalled();
+});
+
+test("refuses platform up when the record is missing and helm list fails, and names the kubeconfig fix", async () => {
+  fenceOn(true);
+  const { runner } = scriptedRunner({
+    recordState: "missing",
+    helmState: "unreachable",
+  });
+  const message = await refusalOf(
+    platformUpAction(
+      fakeContext({
+        command: "platform",
+        action: "up",
+        repository: nonprodRepository(),
+        parsed: parsedArgs({}),
+      }),
+      runner,
+    ),
+  );
+  expect(message).toBe(
+    "helm list on kore-nonprod failed: helm list --all-namespaces --kube-context kore-nonprod --output json failed (1): Kubernetes cluster unreachable. platform up cannot check the version fence without the cluster. Check the kubeconfig context kore-nonprod and that the cluster answers, then rerun platform up.",
   );
   expect(platformUpGated).not.toHaveBeenCalled();
 });
