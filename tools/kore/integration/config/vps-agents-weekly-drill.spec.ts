@@ -195,6 +195,42 @@ test("the recipient step runs as the drill account, so it needs no root step and
   assert.match(unit, /^RuntimeDirectory=kore-weekly-drill$/m);
 });
 
+test("the service sets HOME to the drill account's own home, never the agent account's", async () => {
+  const defaults = await readRoot(`${role}/defaults/main.yaml`);
+  const unit = await readRoot(SERVICE);
+
+  assert.match(defaults, /^agents_drill_home: \/var\/lib\/kore-drill$/m);
+  assert.match(unit, /^Environment=HOME=\{\{ agents_drill_home \}\}$/m);
+  assert.doesNotMatch(
+    unit,
+    /Environment=HOME=\/home\/|Environment=HOME=\{\{ agents_user \}\}/,
+    "HOME is not the home of the agent account",
+  );
+});
+
+test("a failed load leaves no postmaster.pid and no data directory: the server stops after the unit, and the data lives in the runtime directory systemd removes", async () => {
+  const unit = await readRoot(SERVICE);
+  const wrapper = await readRoot(WRAPPER);
+
+  assert.match(
+    unit,
+    /^ExecStopPost=\/usr\/local\/libexec\/kore-weekly-drill database-stop$/m,
+    "the stop runs after a failed start or a failed load",
+  );
+  assert.match(
+    wrapper,
+    /database-stop\)\n[\s\S]*?-f "\$data\/postmaster\.pid"[\s\S]*?--mode=fast --wait stop/,
+    "the stop shuts the server down when its postmaster.pid is there",
+  );
+  assert.match(unit, /^RuntimeDirectory=kore-weekly-drill$/m);
+  assert.match(wrapper, /data="\$RUNTIME_DIRECTORY\/pgdata"/);
+  assert.doesNotMatch(
+    unit,
+    /RuntimeDirectoryPreserve=/,
+    "systemd removes the runtime directory, with the data directory in it, when the unit ends",
+  );
+});
+
 test("the service loads the S3 read file as a systemd credential and passes the credential and identity paths to the drill", async () => {
   const unit = await readRoot(SERVICE);
 
