@@ -4,6 +4,7 @@ import dev.kore.flagger.api.ApiTest
 import dev.kore.flagger.api.Caller
 import dev.kore.flagger.api.Role
 import dev.kore.flagger.support.TestDatabase
+import dev.kore.flagger.support.withTriggersOff
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -101,6 +102,19 @@ class ChangesTableTest : ApiTest() {
             tamper(original.first, original.second)
         }
         assertNull(log.firstBrokenRow())
+    }
+
+    @Test
+    fun `the triggers on changes stay on when the action throws`() {
+        assertThrows(IllegalStateException::class.java) {
+            jdbc.withTriggersOff("changes") { throw IllegalStateException("boom") }
+        }
+
+        val states =
+            jdbc.sql(
+                "SELECT tgenabled FROM pg_trigger WHERE tgrelid = 'changes'::regclass AND tgname IN ('changes_refuse_row_edit', 'changes_refuse_truncate') ORDER BY tgname",
+            ).query { rs, _ -> rs.getString("tgenabled") }.list()
+        assertEquals(listOf("O", "O"), states)
     }
 
     @Test
