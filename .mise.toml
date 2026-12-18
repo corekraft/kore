@@ -134,7 +134,7 @@ description = "Run the integration spec of the backstage-after-config flag alone
 run = "npm --prefix tools/kore run test:integration -- integration/config/backstage-after-config.spec.ts"
 
 [tasks.test-integration-platform-config-delivery-project]
-description = "Run the integration spec of the platform-config-delivery AppProject: every argocd-owned render with every flag on, with and without a backed-up database, is admitted by the AppProject whitelist, and the BackupRequest CustomResourceDefinition stays off the whitelist until its follow-up lands. Renders with helm, no cluster and no Docker"
+description = "Run the integration spec of the platform-config-delivery AppProject: every argocd-owned render with every flag on, with and without a backed-up database, is admitted by the AppProject whitelist, and the CustomResourceDefinition kind is admitted only while database-backups is on, so the BackupRequest CRD syncs only behind that flag. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/platform-config-delivery-project.spec.ts"
 
 [tasks.test-integration-backup-request-crd-render]

@@ -19,11 +19,6 @@ import {
 const group = (resource: Pick<Resource, "group" | "kind">) =>
   `${resource.group}/${resource.kind}`;
 
-const isBackupRequestCrd = (resource: Resource) =>
-  resource.group === "apiextensions.k8s.io" &&
-  resource.kind === "CustomResourceDefinition" &&
-  resource.name === "backuprequests.backup.kore.dev";
-
 for (const on of [true, false]) {
   test(`the AppProject admits every cluster-scoped kind and namespace the argocd-owned components render with every flag ${on ? "on" : "off"}, and with a backed-up database as well`, async () => {
     const flagged = await withFlags(on);
@@ -46,9 +41,6 @@ for (const on of [true, false]) {
       const resources = await renderedResources(repository, name);
       assert.ok(resources.length > 0, `${name} renders something`);
       for (const resource of resources) {
-        if (isBackupRequestCrd(resource)) {
-          continue;
-        }
         if (!namespacedKinds.has(group(resource))) {
           if (!clusterKinds.includes(group(resource))) {
             unadmitted.push(
@@ -69,14 +61,20 @@ for (const on of [true, false]) {
   }, 120_000);
 }
 
-test("the AppProject does not whitelist the CustomResourceDefinition kind yet, so the BackupRequest CRD skip in this spec still holds", async () => {
-  const { docs } = await renderDelivery(await withFlags(true));
-  assert.ok(
-    !admitted(appProject(docs)).clusterKinds.includes(
-      "apiextensions.k8s.io/CustomResourceDefinition",
-    ),
-    "The AppProject now whitelists apiextensions.k8s.io/CustomResourceDefinition. Remove isBackupRequestCrd and its two skips from platform-config-delivery-project.spec.ts. The AppProject whitelist follow-up is tracked by https://github.com/corekraft/kore/issues/6474",
-  );
+test("the AppProject admits the CustomResourceDefinition kind only while database-backups is on, so the BackupRequest CRD syncs only behind that flag", async () => {
+  const kind = "apiextensions.k8s.io/CustomResourceDefinition";
+  const flagged = await withFlags(true);
+  const off: typeof flagged = {
+    ...flagged,
+    environment: {
+      ...flagged.environment,
+      features: { ...flagged.environment.features, "database-backups": false },
+    },
+  };
+  const { docs: on } = await renderDelivery(flagged);
+  assert.ok(admitted(appProject(on)).clusterKinds.includes(kind));
+  const { docs: unflagged } = await renderDelivery(off);
+  assert.ok(!admitted(appProject(unflagged)).clusterKinds.includes(kind));
 }, 120_000);
 
 test("with every flag on, the hostname-ownership constraint kind is an argocd-owned render the AppProject admits", async () => {
@@ -119,9 +117,6 @@ test("the AppProject whitelists exactly the cluster-scoped kinds the argocd-owne
   const rendered = new Set<string>();
   for (const name of argocdOwned(repository)) {
     for (const resource of await renderedResources(repository, name)) {
-      if (isBackupRequestCrd(resource)) {
-        continue;
-      }
       if (!namespacedKinds.has(group(resource))) {
         rendered.add(group(resource));
       }
