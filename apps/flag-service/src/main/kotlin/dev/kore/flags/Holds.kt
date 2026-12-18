@@ -187,10 +187,62 @@ fun judgeHoldAll(row: HoldAllRow?, now: OffsetDateTime) {
     }
 }
 
+data class HoldCeiling(val stage: Int, val digest: String?, val percentage: Int?)
+
+fun judgeRestoreHold(row: HoldAllRow?, now: OffsetDateTime): HoldAllRow {
+    if (row == null || !row.standing) {
+        throw ApiException(
+            HttpStatus.CONFLICT, "RESTORE_NO_HOLD",
+            "Restore works only while hold all stands. No hold all stands now. To move the flag up, post a confirmed stage record and send the advance call.",
+            detail = mapOf("problem" to "no_hold_all"),
+        )
+    }
+    if (row.checkedAt.isBefore(now.minus(HOLD_ALL_MAX_AGE))) {
+        throw ApiException(
+            HttpStatus.CONFLICT, "RESTORE_NO_HOLD",
+            "Restore works only while the hold mirror has checked in within the last 5 minutes. The mirror last checked in at ${row.checkedAt}. Send the call again after the mirror checks in.",
+            detail = mapOf("problem" to "mirror_silent", "checked_at" to "${row.checkedAt}"),
+        )
+    }
+    return row
+}
+
+fun judgeCeiling(ceiling: HoldCeiling?, since: OffsetDateTime): HoldCeiling {
+    if (ceiling == null) {
+        throw ApiException(
+            HttpStatus.CONFLICT, "HOLD_ALL_NO_CEILING",
+            "The service has no stage ceiling for this flag from hold all that began at $since. Restore refuses the call. Tell the platform owner that the ceiling is missing.",
+            detail = mapOf("since" to "$since", "problem" to "no_row"),
+        )
+    }
+    if (ceiling.digest == null) {
+        throw ApiException(
+            HttpStatus.CONFLICT, "HOLD_ALL_NO_CEILING",
+            "The flag changed after hold all began at $since, so its stage ceiling holds no digest. Restore refuses the call. Tell the platform owner that the flag changed under hold all.",
+            detail = mapOf("since" to "$since", "problem" to "no_digest"),
+        )
+    }
+    return ceiling
+}
+
 @Component
 class HoldGate(private val jdbc: JdbcClient, private val clock: Clock) {
     fun requireHoldAllClear() {
-        val row = jdbc.sql("SELECT standing, since, source_url, checked_at FROM holds WHERE scope = 'all'")
+        judgeHoldAll(holdAllRow(), OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))
+    }
+
+    fun holdAllForRestore(): HoldAllRow? = holdAllRow(lock = " FOR SHARE")
+
+    fun ceilingOf(since: OffsetDateTime, app: String, flag: String): HoldCeiling? =
+        jdbc.sql("SELECT ceiling, digest, percentage FROM hold_ceilings WHERE since = :since AND app = :app AND flag = :flag")
+            .param("since", since)
+            .param("app", app)
+            .param("flag", flag)
+            .query { rs, _ -> HoldCeiling(rs.getInt("ceiling"), rs.getString("digest"), rs.getObject("percentage") as Int?) }
+            .optional().orElse(null)
+
+    private fun holdAllRow(lock: String = ""): HoldAllRow? =
+        jdbc.sql("SELECT standing, since, source_url, checked_at FROM holds WHERE scope = 'all'$lock")
             .query { rs, _ ->
                 HoldAllRow(
                     rs.getBoolean("standing"),
@@ -200,6 +252,4 @@ class HoldGate(private val jdbc: JdbcClient, private val clock: Clock) {
                 )
             }
             .optional().orElse(null)
-        judgeHoldAll(row, OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))
-    }
 }

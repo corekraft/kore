@@ -16,6 +16,8 @@ Refines:
 
 Refined 2026-12-18 ([Store the digest and the percentage in hold_ceilings](https://github.com/corekraft/kore/issues/6572)): `hold_ceilings` also holds the digest and the percentage of each flag. The service reads the stage from `changes`, and it reads the digest and the percentage from `flags` when it accepts the standing row, up to 5 minutes after the start time, as the stage has the same window. A flag with a change in `changes` newer than the start time gets no digest and no percentage, so `restore` counts it as no ceiling and refuses it with `HOLD_ALL_NO_CEILING`. The decision is [Add the restore call to the flag service](https://github.com/corekraft/kore/issues/6090#issuecomment-7834047640).
 
+Refined 2026-12-18 ([Add the restore call to the flag service](https://github.com/corekraft/kore/issues/6090)): The restore call takes `to_stage`. A `to_stage` that is not above the current stage gives `FIELD_INVALID`. Until [Restore refusals under hold, with a missing or refuted stage record](https://github.com/corekraft/kore/issues/6197) merges, a stale hold mirror row gives `RESTORE_NO_HOLD` with `problem` `mirror_silent`.
+
 ## Context
 
 [A flag turned on outside local is an activation the judge checks with its proof](0242-a-flag-turned-on-outside-local-is-an-activation-the-judge-checks-with-its-proof.md) lets the judge read only overlay `features:` flips. The flag service now holds the state of a staged flag, and the owner's `hold all` must stop its advance. The judge cannot see an API call, so the service holds the gate.

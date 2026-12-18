@@ -25,6 +25,7 @@ Each call needs the header `Authorization: Bearer <key>`. Each call that changes
 | `POST /api/v1/apps/{app}/flags/{flag}/advance`       | `platform-agent`                                     |
 | `POST /api/v1/apps/{app}/flags/{flag}/return`        | `platform-agent`, `lane-agent`, `operator`           |
 | `POST /api/v1/apps/{app}/flags/{flag}/retry`         | `platform-agent`, `lane-agent`                       |
+| `POST /api/v1/apps/{app}/flags/{flag}/restore`       | `lane-agent`, `operator`                             |
 | `POST /api/v1/holds`                                 | `platform-agent`, `lane-agent`, `operator`           |
 | `DELETE /api/v1/holds/{id}`                          | `platform-agent`, `lane-agent`, `operator`, by the release rule below |
 | `PUT /api/v1/hold-all`                               | `hold-mirror`                                        |
