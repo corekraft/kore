@@ -18,7 +18,17 @@ data class StageRecord(
     val treatedBadUsers: Int,
     val controlUsers: Int,
     val controlBadUsers: Int,
+    val evaluationErrors: List<EvaluationError> = emptyList(),
 ) {
+    fun ceiling(): String {
+        val recomputed = recomputeHardRuleVerdict(HardRuleInput(treatedUsers, evaluationErrors))
+        return when {
+            recomputed == HardRuleVerdict.REFUTED -> "refuted"
+            treatedUsers == 0 -> "inconclusive"
+            else -> "confirmed"
+        }
+    }
+
     fun refuseAgainst(flag: FlagState) {
         if (stage > FlagService.MAX_STAGE) {
             refuse(
@@ -32,6 +42,14 @@ data class StageRecord(
                 "DIGEST_WRONG",
                 "The record digest $digest is not the digest ${flag.digest} of the flag. Post the record with the digest of the flag, which GET returns.",
                 mapOf("digest" to digest, "flag_digest" to flag.digest),
+            )
+        }
+        val ceiling = ceiling()
+        if (VERDICT_ORDER.indexOf(verdict) > VERDICT_ORDER.indexOf(ceiling)) {
+            refuse(
+                "VERDICT_DIFFERS",
+                "The verdict $verdict is more favourable than the hard rules allow. The hard rules allow $ceiling at most. Post the verdict $ceiling or a stricter one, with the evaluation_errors and treated_users of the record.",
+                mapOf("verdict" to verdict, "ceiling" to ceiling),
             )
         }
     }
@@ -62,6 +80,7 @@ data class StageRecord(
     companion object {
         val VERDICTS = listOf("confirmed", "refuted", "inconclusive")
         val SOURCES = listOf("live-run", "owner-waiver", "platform-window")
+        private val VERDICT_ORDER = listOf("refuted", "inconclusive", "confirmed")
 
         fun from(app: String, flag: String, body: JsonNode): StageRecord {
             val verdict = text(body, "verdict")
@@ -87,6 +106,7 @@ data class StageRecord(
             val controlBadUsers = count(body, "control_bad_users")
             refuseMoreBadThanUsers("treated_bad_users", treatedBadUsers, "treated_users", treatedUsers)
             refuseMoreBadThanUsers("control_bad_users", controlBadUsers, "control_users", controlUsers)
+            val evaluationErrors = evaluationErrors(body)
             return StageRecord(
                 app = app,
                 flag = flag,
@@ -99,8 +119,35 @@ data class StageRecord(
                 treatedBadUsers = treatedBadUsers,
                 controlUsers = controlUsers,
                 controlBadUsers = controlBadUsers,
+                evaluationErrors = evaluationErrors,
             )
         }
+
+        private fun evaluationErrors(body: JsonNode): List<EvaluationError> {
+            val node = body.path("evaluation_errors")
+            if (node.isMissingNode) return emptyList()
+            if (!node.isArray) {
+                throw invalidEvaluationErrors("The field \"evaluation_errors\" must be an array of objects with \"group\" and \"kind\". Send [] when the caller reports no evaluation errors.")
+            }
+            return node.toList().map { element ->
+                if (!element.isObject) {
+                    throw invalidEvaluationErrors("Each element of \"evaluation_errors\" must be an object with \"group\" and \"kind\". Send each error as {\"group\": \"treated\", \"kind\": \"parse_error\"}.")
+                }
+                EvaluationError(
+                    group = wireValue(element, "group", AudienceGroup.entries, "treated or control"),
+                    kind = wireValue(element, "kind", EvaluationErrorKind.entries, "provider_fatal, parse_error or flag_not_found"),
+                )
+            }
+        }
+
+        private fun <T : Enum<T>> wireValue(element: JsonNode, field: String, values: List<T>, allowed: String): T {
+            val raw = element.path(field).takeIf { it.isString }?.stringValue()
+            return values.firstOrNull { it.name.lowercase() == raw }
+                ?: throw invalidEvaluationErrors("The field \"$field\" of each evaluation error must be $allowed. Send one of these values.", mapOf(field to raw))
+        }
+
+        private fun invalidEvaluationErrors(message: String, detail: Map<String, Any?> = emptyMap()) =
+            ApiException(HttpStatus.BAD_REQUEST, "FIELD_INVALID", message, detail = detail)
 
         private fun text(body: JsonNode, field: String): String {
             val value =

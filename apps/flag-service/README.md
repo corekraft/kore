@@ -39,6 +39,8 @@ The ADR makes `advance` refuse a flag with no audience, and the audience has its
 
 The body of `POST /api/v1/apps/{app}/flags/{flag}/stage-records` holds `stage`, `digest`, `verdict`, the four counts, `reason`, `source` and `reference`. `source` is `live-run`, `owner-waiver` or `platform-window`. `reference` is a text that names the evidence, for example a run name or an issue. A stored record answers both fields in its view.
 
+The body may also hold `evaluation_errors`, a list of objects with `group` (`treated` or `control`) and `kind` (`provider_fatal`, `parse_error` or `flag_not_found`). It defaults to `[]`, and a malformed list gives `FIELD_INVALID`. The field is optional and additive, so a caller that does not yet send it keeps the answer it had before. An absent evaluation_errors field means no errors reported, so the check is only as strong as the report of the caller. The service does not store the list. A record whose verdict is more favourable than the verdict the hard rules allow is refused with `STAGE_RECORD_REFUSED` and reason `VERDICT_DIFFERS`. Its `detail` holds the posted `verdict` and the `ceiling`, the most favourable verdict the record may carry: `refuted` with a treated evaluation error, `inconclusive` with no treated user, else `confirmed`.
+
 Every refusal has the shape `{code, message, retry, detail}`.
 
 ## Roles file
