@@ -161,6 +161,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/contracts/nam
 description = "Run the contract spec that the flag external-gateway-limits applies to nonprod and prod in the flag manifest. It is skipped until the manifest lists both, and the skip names that request. Reads the manifest, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/contracts/name-serving/external-gateway-limits-applies.spec.ts"
 
+[tasks.test-integration-policy-contracts]
+description = "Run the contract specs that Admission policy writes against the capability requests of other products: the flags app-admission-rule, app-rule-observe-check and suborg-image-policy, the namespace list of one app, and the catalog component of the app-scoped admission rule family. Each request's spec skips until that request lands, and the skip names it. Reads the catalog, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/contracts/policy/"
+
 [tasks.test-integration-openbao-memory-seal]
 description = "Run the integration spec of the OpenBao component on kore-nonprod and kore-prod alone: the openbao flag is off in every overlay, with the flag off the OpenBao render has no memory-only seal path, the memory-only seal file names its path and no key file under /etc, and the readiness is its StatefulSet. The overlay wiring and the flag-on render tests come in a later pull request. Renders the OpenBao chart with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/openbao-memory-seal.spec.ts"
