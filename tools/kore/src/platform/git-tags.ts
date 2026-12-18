@@ -11,24 +11,35 @@ export interface TagGit {
   readAtTag: TagFileReader;
 }
 
+const absentObject =
+  /invalid object name|does not exist in|exists on disk, but not in|no tag exactly matches/;
+
 async function outputOrAbsent(
+  root: string,
   run: () => Promise<{ stdout: string }>,
 ): Promise<string | undefined> {
   try {
     return (await run()).stdout;
   } catch (error) {
-    if (error instanceof CommandError) {
+    if (!(error instanceof CommandError)) {
+      throw error;
+    }
+    const stderr = error.result.stderr.trim();
+    if (absentObject.test(stderr)) {
       return undefined;
     }
-    throw error;
+    throw new Error(
+      `git could not read ${root}: ${stderr}. To fix: check that ${root} is a git checkout that git can read, then rerun the rollout`,
+    );
   }
 }
 
 export function tagGit(repository: Repository, runner: Runner): TagGit {
-  const options = { cwd: repository.root, capture: true };
+  const root = repository.root;
+  const options = { cwd: root, capture: true };
   return {
     currentTag: async () => {
-      const stdout = await outputOrAbsent(() =>
+      const stdout = await outputOrAbsent(root, () =>
         runner.run(
           "git",
           ["describe", "--tags", "--exact-match", "HEAD"],
@@ -38,7 +49,7 @@ export function tagGit(repository: Repository, runner: Runner): TagGit {
       return stdout?.trim() || undefined;
     },
     readAtTag: (tag, path) =>
-      outputOrAbsent(() =>
+      outputOrAbsent(root, () =>
         runner.run("git", ["show", `${tag}:${path}`], options),
       ),
   };

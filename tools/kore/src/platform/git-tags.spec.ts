@@ -18,12 +18,11 @@ function runnerAnswering(
   return { run, runner: { run } as unknown as Runner };
 }
 
-function gitFailure(args: readonly string[]): CommandError {
-  return new CommandError("git", args, {
-    stdout: "",
-    stderr: "fatal: no such tag",
-    code: 128,
-  });
+function gitFailure(
+  args: readonly string[],
+  stderr = "fatal: invalid object name 'v9.9.9'.",
+): CommandError {
+  return new CommandError("git", args, { stdout: "", stderr, code: 128 });
 }
 
 test("a head that sits exactly on a release tag reports that tag", async () => {
@@ -41,8 +40,19 @@ test("a head that sits exactly on a release tag reports that tag", async () => {
 });
 
 test("a head that no tag names reports no tag, so the rollout records nothing", async () => {
-  const { runner } = runnerAnswering((args) => gitFailure(args));
+  const { runner } = runnerAnswering((args) =>
+    gitFailure(args, "fatal: no tag exactly matches 'abc1234'."),
+  );
   expect(await tagGit(repository, runner).currentTag()).toBeUndefined();
+});
+
+test("a git failure that is not a missing tag, such as a broken checkout, is rethrown with its cause and the fix", async () => {
+  const { runner } = runnerAnswering((args) =>
+    gitFailure(args, "fatal: not a git repository (or any parent)"),
+  );
+  await expect(tagGit(repository, runner).currentTag()).rejects.toThrow(
+    "not a git repository (or any parent). To fix: check that /repo is a git checkout",
+  );
 });
 
 test("a file read at a tag returns the file text exactly as git prints it", async () => {
@@ -64,7 +74,7 @@ test("a file read at a tag returns the file text exactly as git prints it", asyn
   );
 });
 
-test("a tag or file that git cannot read reads as no file, so the gate can fall back to undefined", async () => {
+test("a tag git does not know reads as no file, so the gate can fall back to undefined", async () => {
   const { runner } = runnerAnswering((args) => gitFailure(args));
   expect(
     await tagGit(repository, runner).readAtTag(
@@ -72,6 +82,36 @@ test("a tag or file that git cannot read reads as no file, so the gate can fall 
       "infra/catalog/versions.yaml",
     ),
   ).toBeUndefined();
+});
+
+test("a file that is absent at a tag reads as no file", async () => {
+  const { runner } = runnerAnswering((args) =>
+    gitFailure(
+      args,
+      "fatal: path 'infra/catalog/versions.yaml' does not exist in 'v1.4.0'",
+    ),
+  );
+  expect(
+    await tagGit(repository, runner).readAtTag(
+      "v1.4.0",
+      "infra/catalog/versions.yaml",
+    ),
+  ).toBeUndefined();
+});
+
+test("a git read that fails for another reason is rethrown, not read as no file", async () => {
+  const { runner } = runnerAnswering((args) =>
+    gitFailure(
+      args,
+      "fatal: unable to read object database: permission denied",
+    ),
+  );
+  await expect(
+    tagGit(repository, runner).readAtTag(
+      "v1.4.0",
+      "infra/catalog/versions.yaml",
+    ),
+  ).rejects.toThrow("permission denied");
 });
 
 test("a failure that is not git's own exit is rethrown, not read as no file", async () => {

@@ -73,3 +73,15 @@ test("a tag that git cannot read gives no BEFORE files at all, so the gate falls
     await readReleaseFilesAtTag("v9.9.9", repositoryPaths, reader),
   ).toBeUndefined();
 });
+
+test("a read that fails for another reason rejects the whole BEFORE set, so no partial set reaches the gate", async () => {
+  const failing: TagFileReader = async (_tag, path) => {
+    if (path === "infra/catalog/versions.yaml") {
+      throw new Error("EIO: read failed");
+    }
+    return "text";
+  };
+  await expect(
+    readReleaseFilesAtTag("v1.0.0", repositoryPaths, failing),
+  ).rejects.toThrow("EIO: read failed");
+});
