@@ -18,7 +18,8 @@ const [, , handler] = vi.mocked(hookCommand).mock.calls[0] as Parameters<
 >;
 
 const SPEC = "tools/kore/src/security/scan.spec.ts";
-const OUTPUT = `--outputFile=${ROOT}/tools/kore/test-results/budget-rerun.json`;
+const OUTPUT_PATH = `${ROOT}/tools/kore/test-results/budget-rerun.json`;
+const OUTPUT = `--outputFile=${OUTPUT_PATH}`;
 const RERUN = [
   "npx",
   [
@@ -97,7 +98,7 @@ describe("harness hook test-budget: rerun", () => {
     expect(err).toContain("its rerun took 110 ms");
   });
 
-  it("does not write the unit report or rerun a listed spec", async () => {
+  it("reruns only converted specs, never a listed one", async () => {
     const listed = await runHook(
       handler,
       {
@@ -115,5 +116,49 @@ describe("harness hook test-budget: rerun", () => {
     );
     expect(converted.code).toBe(0);
     expect(converted.calls).toContainEqual(RERUN);
+  });
+});
+
+describe("harness hook test-budget: rerun limits", () => {
+  it("fails a slow test whose rerun writes no output, even when an earlier run left a passing file", async () => {
+    const { code, err } = await runHook(
+      handler,
+      {
+        files: { ...REPO.files, [OUTPUT_PATH]: vitestReport("scans", 60) },
+        rerun: () => ({ code: 0 }),
+      },
+      slow104(),
+    );
+    expect(code).toBe(1);
+    expect(err).toContain(
+      `${SPEC} > scans took 104 ms, 4 ms over the 100 ms test budget;`,
+    );
+    expect(err).not.toContain("rerun took");
+  });
+
+  it("reruns the five slowest slow tests and fails the sixth with no rerun", async () => {
+    const titles = ["t1", "t2", "t3", "t4", "t5", "t6"];
+    const specs = [
+      {
+        path: "security/scan.spec.ts",
+        cases: titles.map((title, i) => ({ title, duration: 101 + i })),
+      },
+    ];
+    const { code, err, calls } = await runHook(
+      handler,
+      {
+        ...REPO,
+        rerun: (args) => ({
+          code: 0,
+          json: vitestReport(args[args.indexOf("-t") + 1] ?? "", 60),
+        }),
+      },
+      specs,
+    );
+    expect(calls.filter(([command]) => command === "npx")).toHaveLength(5);
+    expect(code).toBe(1);
+    expect(err).toBe(
+      `test-budget: ${SPEC} > t1 took 101 ms, 1 ms over the 100 ms test budget; mock what it imports and drop real timers and processes, so it tests one unit alone (ADR 0098)\n`,
+    );
   });
 });

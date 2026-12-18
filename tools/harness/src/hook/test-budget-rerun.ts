@@ -47,6 +47,7 @@ async function rerunTest(
   { spec, test }: SlowTest,
 ): Promise<Rerun> {
   const output = `${dir}/test-results/budget-rerun.json`;
+  await deps.fs.remove(output);
   const run = await deps.runner.run(
     "npx",
     [

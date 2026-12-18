@@ -98,7 +98,9 @@ export function depsOf({ files, rerun }: World) {
       writeFile: vi.fn(notUsed),
       createFile: vi.fn(notUsed),
       appendFile: vi.fn(notUsed),
-      remove: vi.fn(notUsed),
+      remove: vi.fn(async (path: string) => {
+        delete files[path];
+      }),
       readlink: vi.fn(notUsed),
       hasGlobMatch: vi.fn(notUsed),
       mtimeMs: vi.fn(notUsed),
