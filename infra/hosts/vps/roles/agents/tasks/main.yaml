@@ -545,14 +545,23 @@
     creates: "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}/bin/node"
   when: agents_weekly_drill_enabled
 
-- name: Refuse to continue without node in the root-owned directory
+- name: Look for node in the root-owned drill directory
   tags: [kore-drill-identity]
   ansible.builtin.stat:
     path: "/usr/local/libexec/kore-drill/node-{{ agents_tools.node }}/bin/node"
   register: agents_drill_node
   check_mode: false
-  failed_when: not agents_drill_node.stat.exists
   when: agents_weekly_drill_enabled
+
+- name: Refuse to continue without node in the root-owned directory
+  tags: [kore-drill-identity]
+  ansible.builtin.assert:
+    that:
+      - agents_drill_node.stat.exists
+    fail_msg: >-
+      No node {{ agents_tools.node }} in the root-owned drill directory.
+      Run this role again without check mode, so the copy runs first.
+  when: agents_weekly_drill_enabled and not ansible_check_mode
 
 - name: Look up the pinned age install
   tags: [kore-drill-identity]

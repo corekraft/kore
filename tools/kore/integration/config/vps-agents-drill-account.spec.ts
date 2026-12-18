@@ -148,7 +148,8 @@ test("the node install is copied root-owned into the drill directory and checked
   );
   assert.match(copy, /^ {2}when: agents_weekly_drill_enabled$/m);
   assert.ok(check, "the role refuses to continue without node");
-  assert.match(check, /failed_when: not agents_drill_node\.stat\.exists/);
+  assert.match(check, /ansible\.builtin\.assert:/);
+  assert.match(check, /- agents_drill_node\.stat\.exists/);
 });
 
 test("the age copy runs under the identity tag", async () => {
@@ -159,7 +160,7 @@ test("the age copy runs under the identity tag", async () => {
   assert.match(copy, /^ {2}tags: \[kore-drill-identity\]$/m);
 });
 
-test("the node copy checks the agent account's pinned install first and names the fix, and the refusal runs in check mode", async () => {
+test("the node copy checks the agent account's pinned install first and names the fix, and the refusal is skipped in check mode", async () => {
   const tasks = await readRoot(`${role}/tasks/main.yaml`);
   const source = taskBlocks(tasks, /pinned node to copy/i)[0];
   const refuse = taskBlocks(tasks, /without the pinned install/i)[0];
@@ -183,5 +184,9 @@ test("the node copy checks the agent account's pinned install first and names th
     refusal,
     "the role refuses without node in the root-owned directory",
   );
-  assert.match(refusal, /check_mode: false/);
+  assert.match(refusal, /that:\n {6}- agents_drill_node\.stat\.exists/);
+  assert.match(
+    refusal,
+    /when: agents_weekly_drill_enabled and not ansible_check_mode/,
+  );
 });
