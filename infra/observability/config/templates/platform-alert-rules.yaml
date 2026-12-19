@@ -44,6 +44,12 @@
 {{- $alerts = append $alerts (dict "uid" "kore-platform-event-pushed" "name" "KoreEventPushedNotice" "severity" "warning" "for" "0s" "type" "lt" "params" (list 900) "expr" `time() - kore_event_pushed_timestamp_seconds` "summary" "Event {{ $labels.event }} was pushed to the shared push target less than fifteen minutes ago") }}
 {{- $groups = append $groups (dict "name" "kore.platform.event-push" "alerts" $alerts) }}
 {{- end }}
+{{- if index $features "flag-service" }}
+{{- $alerts := list }}
+{{- $alerts = append $alerts (dict "uid" "kore-platform-flag-service-return-notice-age" "name" "FlagServiceReturnNoticeOpenTooLong" "severity" "warning" "for" "0s" "type" "gt" "params" (list 3600) "expr" `flag_service_oldest_return_notice_age_seconds` "summary" "A flag service return notice has been open for more than an hour") }}
+{{- $alerts = append $alerts (dict "uid" "kore-platform-flag-service-hold-age" "name" "FlagServiceHoldTooOld" "severity" "warning" "for" "0s" "type" "gt" "params" (list 604800) "expr" `flag_service_oldest_hold_age_seconds` "summary" "A flag service hold is older than seven days") }}
+{{- $groups = append $groups (dict "name" "kore.platform.flag-service" "alerts" $alerts) }}
+{{- end }}
 {{- $grafanaGroups := list }}
 {{- range $groups }}
 {{- $rules := list }}
