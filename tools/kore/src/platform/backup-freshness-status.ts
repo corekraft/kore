@@ -13,6 +13,13 @@ export const backupFreshnessStatusName = "backup-freshness";
 const interimNote =
   "The target is interim: the mechanics are proven, the copies are not off-host";
 
+export function labelForTarget(
+  text: string,
+  targetKind: "interim" | "off-host" | undefined,
+): string {
+  return targetKind === "interim" ? `${text}. ${interimNote}` : text;
+}
+
 export interface DatabaseFreshness {
   database: string;
   status: "fresh" | "stale" | "absent" | "unreadable";
@@ -108,8 +115,7 @@ async function freshnessRow(
   const { environment } = repository;
   const name = backupFreshnessStatusName;
   const recoveryPointMinutes = databaseRecoveryPointMinutes;
-  const labelled = (text: string) =>
-    targetKind === "interim" ? `${text}. ${interimNote}` : text;
+  const labelled = (text: string) => labelForTarget(text, targetKind);
   if (databases.length === 0) {
     return {
       name,
