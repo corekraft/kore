@@ -17,7 +17,7 @@ class StageRecordRefusalTest : ApiTest() {
         digest: String = "sha256:aaa",
     ) = request(
         "POST", "/api/v1/apps/$app/flags/$flag/stage-records", PLATFORM,
-        """{"stage":$stage,"digest":"$digest","verdict":"confirmed","treated_users":40,"treated_bad_users":0,"control_users":38,"control_bad_users":1,"source":"live-run","reference":"run-0001","reason":"stage record of the control group"}""",
+        """{"stage":$stage,"digest":"$digest","verdict":"confirmed","treated_users":40,"treated_bad_users":0,"control_users":38,"control_bad_users":1,"source":"live-run","reference":"run-0001","reason":"stage record of the control group","evaluation_errors":[]}""",
         "refusal-$app-$flag-$stage-$digest",
     )
 

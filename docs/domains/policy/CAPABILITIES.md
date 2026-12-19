@@ -1,7 +1,7 @@
 ---
 status: active
 summary: The capabilities Admission policy offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the shared workload defaults wait on #2004, since "Workloads run two replicas, roll out one surge pod at a time and keep a disruption budget" is accepted.
-last-verified: 2026-11-30
+last-verified: 2026-12-18
 capabilities:
   [
     {
@@ -35,6 +35,16 @@ capabilities:
       products: [policy, evidence-activation, images, mesh-security, secrets],
       items: [],
       decided-by: [59, 72],
+      environments: {},
+    },
+    {
+      id: app-admission-rule,
+      title: "A hosted app's own admission rule, which Admission policy writes, observes in dryrun and moves to enforce one environment at a time, by recorded capability request",
+      status: decided,
+      flag: app-admission-rule,
+      products: [policy, ship-an-app],
+      items: [],
+      decided-by: [305],
       environments: {},
     },
   ]
@@ -123,6 +133,39 @@ dryrun and keeps its evidence. `kore validate` applies the same checks
   the procedure moves.
 - **Items:** none open.
 - **Environments:** none activated; it has no flag.
+
+## app-admission-rule
+
+A hosted app can ask Admission policy for its own admission rule. It makes the
+request as a recorded capability request. The app writes no rule. Admission
+policy writes each rule, and it proves the rule offline with gator before any
+cluster sees it.
+
+Enforcement stays dryrun. Each new rule starts in observe, which is the dryrun
+enforcement action. A rule moves to enforce only on its own recorded proof, and
+only one environment at a time, in the order local, nonprod, then prod. Each
+move is a git change. It reaches the cluster in two hops: kore platform up
+writes the pin, then Argo CD syncs it.
+
+The first write in nonprod and in prod needs the approval of owner-main on the
+pin pull request. Each move to enforce needs the same approval. It also needs a
+live revert round trip on local, and the three checks. No first write in
+nonprod or prod happens before a git path can remove the rule. See
+[A git path removes one constraint object on kore-nonprod and kore-prod while Argo CD prune stays off](https://github.com/corekraft/kore/issues/6746).
+
+- **Decided by**
+  [A hosted app asks Admission policy for its own admission rule](decisions/0305-a-hosted-app-asks-admission-policy-for-its-own-admission-rule.md#decision)
+  (accepted): "A hosted app may add its own admission rule. It asks Admission
+  policy for the rule through a recorded capability request. The app writes no
+  rule."
+- **Flag:** `app-admission-rule`. The repository has no flag record of that name
+  yet, so no environment has the rule.
+- **Products:** Admission policy itself; Ship an app, whose workloads the rule
+  checks.
+- **Items:** none open.
+- **Environments:** none activated; it has no flag record yet.
+- **Approval path:** the decision brief
+  [Decision: Should a hosted app add its own admission rule, observe it and move it to enforce? If yes, which route writes the rule: the Kore API, the Kore repository, or a recorded capability request to Admission policy?](https://github.com/corekraft/kore/issues/6622)
 
 ## Not yet a capability
 
