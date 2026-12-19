@@ -162,6 +162,7 @@
       "flag-proof-kube-context": true,
       "judge-evidence-valid": true,
       "pr-declaration-blocks": true,
+      "capability-line-blocks": false,
       "evidence-on-actions": true,
       "evidence-in-ci": true,
       "type-aware-lint-in-ci": true,
