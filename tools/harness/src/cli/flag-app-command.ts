@@ -5,6 +5,7 @@ import { declareCallOf } from "./flag-app-declare.js";
 import { recordStageEvent } from "./flag-app-stage-event.js";
 import { advanceCallOf, returnCallOf } from "./flag-app-stage.js";
 import { runRestore } from "./flag-app-restore.js";
+import { retryCallOf } from "./flag-app-retry.js";
 import {
   connectionOf,
   FAILED,
@@ -19,8 +20,8 @@ const STATUS_USAGE = "Run `harness flag app status --app <app> --flag <flag>`.";
 
 const flagAppHelp: CommandHelp = {
   purpose:
-    "Reads, declares, sets the audience of, moves and restores app flags in the flag service, the service that holds each app's flag state, stages and holds. Every flag app command goes through one client that sends the service's base URL and bearer token, and that prints a refusal with its code and a next step. The base URL and the token come from KORE_FLAG_SERVICE_URL and KORE_FLAG_SERVICE_TOKEN; the token is never printed. `status` prints one flag as JSON: its stage, revision and clock start. `declare` declares one staged flag and prints the flag that the service stores. `audience` puts one named user on a flag's audience until its end time, reads the user's raw sign-in subject from stdin, and prints only the keyed subject_ref that the service answers. `advance` moves a staged flag up, to the next stage or to the stage that --to-stage names. `return` moves it back to the stage that --to-stage names, and 0 turns it off. Each advance or return prints the service's answer as JSON and writes one flag.stage-changed event to the ledger, once for its change_id. `restore` returns a held flag to an earlier stage and prints the flag that the service answers, then writes one flag.stage-changed event to the ledger. The service enforces the role, the order, the proof and the hold; the command decides none of them.",
-  when: "To read the stage and revision of an app flag in the flag service, or to read its clock start before counting a stage's time. To declare a staged flag in the flag service. To put one named user on a staged flag's audience. To advance a staged flag to its next stage, or return it to an earlier stage, once the service holds the proof that the change needs. To return a held flag to an earlier stage.",
+    "Reads, declares, sets the audience of, moves and restores app flags in the flag service, the service that holds each app's flag state, stages and holds. Every flag app command goes through one client that sends the service's base URL and bearer token, and that prints a refusal with its code and a next step. The base URL and the token come from KORE_FLAG_SERVICE_URL and KORE_FLAG_SERVICE_TOKEN; the token is never printed. `status` prints one flag as JSON: its stage, revision and clock start. `declare` declares one staged flag and prints the flag that the service stores. `audience` puts one named user on a flag's audience until its end time, reads the user's raw sign-in subject from stdin, and prints only the keyed subject_ref that the service answers. `advance` moves a staged flag up, to the next stage or to the stage that --to-stage names. `return` moves it back to the stage that --to-stage names, and 0 turns it off. Each advance or return prints the service's answer as JSON and writes one flag.stage-changed event to the ledger, once for its change_id. `restore` returns a held flag to an earlier stage and prints the flag that the service answers, then writes one flag.stage-changed event to the ledger. `retry` sends a retry of a stage change to the flag service and prints the service's answer as JSON, then writes one flag.stage-changed event to the ledger, once for its change_id. The service enforces the role, the order, the proof and the hold; the command decides none of them.",
+  when: "To read the stage and revision of an app flag in the flag service, or to read its clock start before counting a stage's time. To declare a staged flag in the flag service. To put one named user on a staged flag's audience. To advance a staged flag to its next stage, or return it to an earlier stage, once the service holds the proof that the change needs. To return a held flag to an earlier stage. To retry a flag's stage change in the flag service, as the platform-agent or the lane-agent.",
   whenNot:
     "To read the flags that an app declares in its repository: use harness flag progress. To hold or resume a flag: no flag app command does that yet.",
   flags: {
@@ -37,16 +38,16 @@ const flagAppHelp: CommandHelp = {
     digest:
       "The digest of the flag's declaration, such as sha256:0a1b2c. Required by declare.",
     reason:
-      "Why the write is made. The service keeps it in the flag's history. Required by declare, audience, advance, return and restore.",
+      "Why the write is made. The service keeps it in the flag's history. Required by declare, audience, advance, return, restore and retry.",
     "ends-at":
       "The time at which the named user leaves the audience, such as 2027-01-31T00:00:00Z. Required by audience.",
     "base-revision":
-      "The revision of the flag that you read, such as 7. The service refuses the call when the flag has moved on. Required by audience, advance, return and restore.",
+      "The revision of the flag that you read, such as 7. The service refuses the call when the flag has moved on. Required by audience, advance, return, restore and retry.",
     "to-stage":
       "The stage that the flag moves to, such as 2. Required by return. Optional for advance, where it names the stage that the flag moves to. For restore, the held flag returns to that stage, as a whole number. The service refuses the call when that stage is not on the flag's record.",
   },
   operand:
-    "The flag app command to run: `status`, `declare`, `audience`, `advance`, `return` or `restore`.",
+    "The flag app command to run: `status`, `declare`, `audience`, `advance`, `return`, `restore` or `retry`.",
   examples: [
     {
       command: "harness flag app status --app checkout --flag new-cart",
@@ -135,13 +136,14 @@ const SUBCOMMANDS: Record<
   advance: runAdvance,
   return: runReturn,
   restore: runRestore,
+  retry: runRetry,
 };
 
 async function runFlagApp(context: CommandContext): Promise<number> {
   const { deps, operand } = context;
   if (operand === undefined) {
     deps.stderr(
-      "Name the flag app command. `status`, `declare` and `audience` are the commands now. `advance`, `return` and `restore` are too. Run `harness flag app --help` to see the commands.\n",
+      "Name the flag app command. `status`, `declare` and `audience` are the commands now. `advance`, `return`, `restore` and `retry` are too. Run `harness flag app --help` to see the commands.\n",
     );
     return FAILED;
   }
@@ -232,6 +234,15 @@ async function runAdvance(context: CommandContext): Promise<number> {
 
 async function runReturn(context: CommandContext): Promise<number> {
   const call = returnCallOf((key) => optionOf(context, key));
+  if ("problem" in call) {
+    context.deps.stderr(`${call.problem}\n`);
+    return FAILED;
+  }
+  return sendCall(context, call, recordStageEvent);
+}
+
+async function runRetry(context: CommandContext): Promise<number> {
+  const call = retryCallOf((key) => optionOf(context, key));
   if ("problem" in call) {
     context.deps.stderr(`${call.problem}\n`);
     return FAILED;
