@@ -4,6 +4,7 @@
     "title": "Grants API",
     "version": "1.0.0"
   },
+  "security": [{ "bearer": [] }],
   "paths": {
     "/api/v1/grant-requests": {
       "post": {
@@ -22,6 +23,30 @@
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/GrantRequest" }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not a valid grant request.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "The call has no valid bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not request this grant.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
               }
             }
           }
@@ -60,6 +85,30 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "A query value is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "The call has no valid bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not list these grant requests.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
           }
         }
       }
@@ -81,6 +130,30 @@
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/GrantRequest" }
+              }
+            }
+          },
+          "400": {
+            "description": "The id is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "The call has no valid bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not read this grant request.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
               }
             }
           },
@@ -107,6 +180,30 @@
         "responses": {
           "204": {
             "description": "The grant request is removed. The grant of the request ends."
+          },
+          "400": {
+            "description": "The id is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "The call has no valid bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not remove this grant request.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
           }
         }
       }
