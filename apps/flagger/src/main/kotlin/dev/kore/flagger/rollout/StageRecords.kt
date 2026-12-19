@@ -236,6 +236,8 @@ data class StoredStageRecord(
 
 data class ReturnNotice(val recordId: Long, val flag: String, val stage: Int, val openedAt: OffsetDateTime)
 
+private data class ProofRow(val id: Long, val kind: String, val proof: String)
+
 data class StageChange(val id: Long, val fromStage: Int?, val toStage: Int?)
 
 data class StageRecordChange(val id: Long, val response: JsonNode)
@@ -313,12 +315,17 @@ class StageRecordStore(private val jdbi: Jdbi, private val flags: FlagStore, pri
 
     fun openNotices(app: String): List<ReturnNotice> =
         jdbi.withHandle<List<ReturnNotice>, Exception> { handle ->
-            val closedRecordIds =
-                handle.createQuery("SELECT proof FROM changes WHERE app = :app AND kind = 'return' AND proof IS NOT NULL")
+            val proofRows =
+                handle.createQuery("SELECT id, kind, proof FROM changes WHERE app = :app AND kind IN ('retry', 'return', 'undo') AND proof IS NOT NULL")
                     .bind("app", app)
-                    .map { rs, _ -> rs.getString(1) }
+                    .map { rs, _ -> ProofRow(rs.getLong("id"), rs.getString("kind"), rs.getString("proof")) }
                     .list()
-                    .mapNotNull { proof -> stageRecordIdOf(proof) }
+            val undoneChangeIds =
+                proofRows.filter { it.kind == "undo" }.mapNotNull { proofField(it.proof, "undone_change_id") }.toSet()
+            val closedRecordIds =
+                proofRows
+                    .filterNot { it.id in undoneChangeIds }
+                    .mapNotNull { row -> if (row.kind == "retry") proofField(row.proof, "record_id") else proofField(row.proof, "stage_record_id") }
                     .toSet()
             handle.createQuery(
                 """
@@ -341,8 +348,8 @@ class StageRecordStore(private val jdbi: Jdbi, private val flags: FlagStore, pri
                 .filterNot { it.recordId in closedRecordIds }
         }
 
-    private fun stageRecordIdOf(proof: String): Long? =
-        json.readTree(proof).path("stage_record_id").takeUnless { it.isNull || it.isMissingNode }?.asLong()
+    private fun proofField(proof: String, field: String): Long? =
+        json.readTree(proof).path(field).takeUnless { it.isNull || it.isMissingNode }?.asLong()
 
     fun hasRecord(app: String, flag: String, stage: Int, digest: String, verdict: String): Boolean =
         jdbi.withHandle<Boolean, Exception> { handle ->

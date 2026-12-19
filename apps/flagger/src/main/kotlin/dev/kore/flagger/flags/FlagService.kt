@@ -479,6 +479,11 @@ class FlagService(
     }
 
     private fun proofNamingRecord(app: String, flag: String, recordId: Long): String {
+        requireStageRecord(app, flag, recordId)
+        return json.writeValueAsString(linkedMapOf("stage_record_id" to recordId))
+    }
+
+    private fun requireStageRecord(app: String, flag: String, recordId: Long) {
         if (!stageRecords.exists(app, flag, recordId)) {
             throw ApiException(
                 HttpStatus.BAD_REQUEST, "FIELD_INVALID",
@@ -486,7 +491,14 @@ class FlagService(
                 detail = mapOf("stage_record_id" to recordId),
             )
         }
-        return json.writeValueAsString(linkedMapOf("stage_record_id" to recordId))
+    }
+
+    private fun undoProof(app: String, flag: String, undoneChangeId: Long?, recordId: Long?): String? {
+        recordId?.let { requireStageRecord(app, flag, it) }
+        val proof = linkedMapOf<String, Any?>()
+        undoneChangeId?.let { proof["undone_change_id"] = it }
+        recordId?.let { proof["stage_record_id"] = it }
+        return if (proof.isEmpty()) null else json.writeValueAsString(proof)
     }
 
     fun returnNotices(caller: Caller, app: String): String {
@@ -609,6 +621,7 @@ class FlagService(
         val baseRevision = revision(body)
         val changeId = body.path("change_id").takeIf { it.isIntegralNumber }?.asLong()
             ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the whole number \"change_id\". Send the change_id of the change to undo, which the history lists.")
+        val recordId = stageRecordIdOf(body)
         return write(app, key, requestHash, changeIdInAnswer = true) { now ->
             val state = existing(app, flag, forUpdate = true)
             requireServing(state)
@@ -628,9 +641,9 @@ class FlagService(
                     detail = mapOf("change_id" to changeId, "kind" to latest.kind),
                 )
             }
-            if (latest.kind == "return") return@write undoReturn(app, flag, state, changeId, caller, reason, key, requestHash, now)
-            if (latest.kind == "audience") return@write undoAudience(app, flag, state, changeId, caller, reason, key, requestHash, now)
-            if (latest.kind == "retry") return@write undoRetry(app, flag, state, changeId, caller, reason, key, requestHash, now)
+            if (latest.kind == "return") return@write undoReturn(app, flag, state, changeId, recordId, caller, reason, key, requestHash, now)
+            if (latest.kind == "audience") return@write undoAudience(app, flag, state, changeId, recordId, caller, reason, key, requestHash, now)
+            if (latest.kind == "retry") return@write undoRetry(app, flag, state, changeId, recordId, caller, reason, key, requestHash, now)
             if (latest.kind != "advance") {
                 throw ApiException(
                     HttpStatus.UNPROCESSABLE_ENTITY, "UNDO_KIND_REFUSED",
@@ -646,9 +659,9 @@ class FlagService(
                     detail = mapOf("stage" to fromStage, "problem" to "refuted_record"),
                 )
             }
+            val proof = undoProof(app, flag, changeId, recordId)
             store.setStage(app, flag, fromStage, null, state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)))
-            val proof = json.writeValueAsString(linkedMapOf("undone_change_id" to changeId))
             Written(
                 Outcome(HttpStatus.OK, response),
                 ChangeRow(
@@ -664,12 +677,14 @@ class FlagService(
         flag: String,
         state: FlagState,
         changeId: Long,
+        recordId: Long?,
         caller: Caller,
         reason: String,
         key: String,
         requestHash: String,
         now: OffsetDateTime,
     ): Written {
+        val proof = undoProof(app, flag, null, recordId)
         if (store.endAudienceRows(app, flag, changeId, now) == 0) {
             throw ApiException(
                 HttpStatus.UNPROCESSABLE_ENTITY, "UNDO_KIND_REFUSED",
@@ -682,7 +697,7 @@ class FlagService(
         return Written(
             Outcome(HttpStatus.OK, response),
             ChangeRow(
-                app, flag, "undo", now, caller, reason, null, null,
+                app, flag, "undo", now, caller, reason, proof, null,
                 state.stage, state.stage, state.revision + 1, key, requestHash, 200, response,
             ),
         )
@@ -693,15 +708,16 @@ class FlagService(
         flag: String,
         state: FlagState,
         changeId: Long,
+        recordId: Long?,
         caller: Caller,
         reason: String,
         key: String,
         requestHash: String,
         now: OffsetDateTime,
     ): Written {
+        val proof = undoProof(app, flag, changeId, recordId)
         store.setStage(app, flag, state.stage, null, state.revision + 1)
         val response = json.writeValueAsString(readView(existing(app, flag)))
-        val proof = json.writeValueAsString(linkedMapOf("undone_change_id" to changeId))
         return Written(
             Outcome(HttpStatus.OK, response),
             ChangeRow(
@@ -716,6 +732,7 @@ class FlagService(
         flag: String,
         state: FlagState,
         changeId: Long,
+        recordId: Long?,
         caller: Caller,
         reason: String,
         key: String,
@@ -723,6 +740,13 @@ class FlagService(
         now: OffsetDateTime,
     ): Written {
         caller.require(Role.LANE_AGENT, Role.OPERATOR)
+        if (recordId != null) {
+            throw ApiException(
+                HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                "An undo of a return does not take the field \"stage_record_id\", because that undo raises exposure again and closes no notice. Send the undo without the field, or send an advance with POST /api/v1/apps/$app/flags/$flag/advance, or a retry with POST /api/v1/apps/$app/flags/$flag/retry, which carry the proof.",
+                detail = mapOf("change_id" to changeId, "kind" to "return", "stage_record_id" to recordId),
+            )
+        }
         if (holds.holdAllForRestore()?.standing != true) {
             throw ApiException(
                 HttpStatus.UNPROCESSABLE_ENTITY, "UNDO_RAISES_EXPOSURE",
