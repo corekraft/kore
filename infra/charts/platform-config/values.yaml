@@ -33,6 +33,7 @@ backupJobs:
   weeklyRestoreDrillCronJob: kore-backup-weekly-restore-drill
   freshnessNamespace: kore-backup-freshness
   freshnessConfigMap: kore-backup-freshness
+  watcherServiceAccount: kore-backup-watcher
   lastSuccessTimestampMetric: "kore:backup_last_success_timestamp_seconds"
   lastSuccessSizeMetric: "kore:backup_last_success_size_bytes"
   deadlineSeconds: 3600
