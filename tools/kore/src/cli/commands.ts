@@ -62,7 +62,14 @@ export async function serviceCommand(
     );
     return 0;
   }
-  const result = serviceStatusCommand(name, store.list());
+  const records = store.list();
+  if (records.length === 0) {
+    process.stdout.write(
+      `No attachment records for service ${name}: no persistent attachment store is wired yet, so kore service status reads none. Records appear once the attachment store is wired.\n`,
+    );
+    return 1;
+  }
+  const result = serviceStatusCommand(name, records);
   process.stdout.write(result.text);
   return result.code;
 }

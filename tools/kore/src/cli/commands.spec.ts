@@ -191,15 +191,16 @@ test("kore service status prints the attachment rows of the named service as JSO
   ]);
 });
 
-test("kore service status names the service and exits 1 with the flag on and no records in the store", async () => {
+test("kore service status says no persistent store is wired and exits 1 with the flag on and an empty store", async () => {
   const { code, text } = await runCapturingStdout(() =>
     serviceCommand(
       serviceContext({ "kore-api-attachment": true }, ["orders"]),
       memoryStore(),
     ),
   );
-  expect(code).not.toBe(0);
+  expect(code).toBe(1);
   expect(text).toContain("orders");
+  expect(text).toContain("no persistent attachment store is wired");
 });
 
 test("kore service status refuses a call with no service name and names the usage", async () => {
