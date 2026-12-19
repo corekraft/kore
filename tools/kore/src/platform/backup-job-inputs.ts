@@ -1,6 +1,9 @@
 import {
   type ApprovedImageManifest,
   type BackupFacts,
+  canaryClaim,
+  canaryDrillRecipient,
+  databaseBackupsFlag,
   type Environment,
   isAgeRecipient,
   PLACEHOLDER_RECIPIENT,
@@ -26,6 +29,7 @@ export interface BackedUpDatabase {
   host: string;
   user: string;
   passwordSecret: string;
+  drillRecipient?: string | undefined;
 }
 
 export interface BackupJobInputs {
@@ -94,6 +98,7 @@ function backedUpDatabases(
   sources: Pick<Repository, "catalog" | "environment">,
   backupFacts: BackupFacts | undefined,
 ): BackedUpDatabase[] {
+  const drillOn = sources.environment.features?.[databaseBackupsFlag] === true;
   const serviceClaims = Object.entries(backupFacts?.services ?? {}).flatMap(
     ([service, record]) =>
       (record.backedUpDatabases ?? []).map((cluster) => ({
@@ -117,6 +122,10 @@ function backedUpDatabases(
     host: `${cluster}-dump.${namespace}.svc`,
     user: dumpUser,
     passwordSecret: `${cluster}-backup`,
+    drillRecipient:
+      drillOn && cluster === canaryClaim.name
+        ? canaryDrillRecipient
+        : undefined,
   }));
 }
 

@@ -7,7 +7,10 @@ import {
   stageLedgerCopy,
   type StageLedgerCopyOptions,
 } from "../cluster/index.js";
-import { backupWriteCredentials } from "../security/index.js";
+import {
+  absentBackupWriteCredential,
+  backupWriteCredentials,
+} from "../security/index.js";
 import { Readable } from "node:stream";
 import { ledgerCopy, readStageLedger } from "./commands-backup-ledger.js";
 import { fakeRepository, sharedRunner } from "./cli-support.js";
@@ -51,26 +54,47 @@ function stageLedgerCopyOptions(): StageLedgerCopyOptions {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(absentBackupWriteCredential).mockResolvedValue(undefined);
   vi.mocked(backupWriteCredentials).mockResolvedValue(WRITE);
   vi.mocked(exportRecipients).mockResolvedValue(RECIPIENTS);
   vi.mocked(s3ObjectStore).mockReturnValue({ put: vi.fn() });
   vi.mocked(stageLedgerCopy).mockReturnValue(copyPort());
 });
 
-test("a copy is refused while ledger-offsite-copy is off, before reading stdin, decrypting a credential or storing anything", async () => {
+test("with ledger-offsite-copy off, the copy prints a named skip before reading stdin, decrypting a credential or storing anything", async () => {
   vi.mocked(featureEnabled).mockReturnValue(false);
   const stdin = readStdin();
 
-  await expect(ledgerCopy(repository, sharedRunner, stdin)).rejects.toThrow(
-    "ledger-offsite-copy is off in vps; the stage ledger copy runs only where that flag is on, so nothing was read or copied; the flag turns on only through harness flag activate, after its live-run outcome is recorded",
-  );
+  expect(await ledgerCopy(repository, sharedRunner, stdin)).toEqual({
+    status: "skipped",
+    environment: "vps",
+    message:
+      "ledger-offsite-copy is off in vps; the stage ledger copy runs only where that flag is on, so nothing was read or copied; the flag turns on only through harness flag activate, after its live-run outcome is recorded",
+  });
   expect(featureEnabled).toHaveBeenCalledWith(
     expect.objectContaining({ name: "vps" }),
     "ledger-offsite-copy",
   );
   expect(stdin).not.toHaveBeenCalled();
+  expect(absentBackupWriteCredential).not.toHaveBeenCalled();
   expect(backupWriteCredentials).not.toHaveBeenCalled();
   expect(exportRecipients).not.toHaveBeenCalled();
+  expect(stageLedgerCopy).not.toHaveBeenCalled();
+});
+
+test("with no credential document, the copy prints a named skip, reads no stdin and copies nothing", async () => {
+  const document = "/repo/infra/environments/vps/secrets/backup-write.enc.yaml";
+  vi.mocked(absentBackupWriteCredential).mockResolvedValue(document);
+  const stdin = readStdin();
+
+  expect(await ledgerCopy(repository, sharedRunner, stdin)).toEqual({
+    status: "skipped",
+    environment: "vps",
+    message: `no credential document at ${document} for the stage ledger copy of vps; create it with sops as a Secret named backup-write, with stringData.AWS_ACCESS_KEY_ID and stringData.AWS_SECRET_ACCESS_KEY, then rerun cat <ledger file> | kore backup ledger-copy --environment vps; the copy was skipped, so nothing was copied`,
+  });
+  expect(absentBackupWriteCredential).toHaveBeenCalledWith(repository);
+  expect(stdin).not.toHaveBeenCalled();
+  expect(backupWriteCredentials).not.toHaveBeenCalled();
   expect(stageLedgerCopy).not.toHaveBeenCalled();
 });
 

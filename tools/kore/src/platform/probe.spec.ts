@@ -1,5 +1,6 @@
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import type { Component, Repository } from "../config/index.js";
+import { readinessGatedOff } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import {
   assertOwnedCrdsExist,
@@ -7,6 +8,15 @@ import {
   helmReleaseStatus,
   releaseStatusOf,
 } from "./probe.js";
+
+vi.mock("../config/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/index.js")>()),
+  readinessGatedOff: vi.fn(),
+}));
+
+beforeEach(() => {
+  vi.mocked(readinessGatedOff).mockReturnValue(false);
+});
 
 type Run = Runner["run"];
 
@@ -144,4 +154,50 @@ test("a missing owned CRD fails the check and does not look up the CRDs after it
   ).rejects.toThrow('"gateways.example.io" not found');
 
   expect(run).toHaveBeenCalledTimes(1);
+});
+
+const backupCrd = "backuprequests.backup.kore.dev";
+const backupGate = `crd/${backupCrd}`;
+
+function backupComponent(): Component {
+  return component({
+    ownsCRDs: [backupCrd],
+    readinessFlags: { [backupGate]: "database-backups" },
+  });
+}
+
+test("a CRD whose flag is off is not waited on, so the wait runs no kubectl call and does not fail", async () => {
+  vi.mocked(readinessGatedOff).mockReturnValue(true);
+  const { runner, run } = fakeRunner();
+  const owned = backupComponent();
+
+  await expect(
+    assertOwnedCrdsExist(repository, runner, owned),
+  ).resolves.toBeUndefined();
+
+  expect(readinessGatedOff).toHaveBeenCalledWith(
+    repository.environment,
+    owned,
+    backupGate,
+  );
+  expect(run).not.toHaveBeenCalled();
+});
+
+test("a CRD whose flag is on is still looked up by name, so the wait runs", async () => {
+  vi.mocked(readinessGatedOff).mockReturnValue(false);
+  const { runner, run } = fakeRunner();
+  const owned = backupComponent();
+
+  await assertOwnedCrdsExist(repository, runner, owned);
+
+  expect(readinessGatedOff).toHaveBeenCalledWith(
+    repository.environment,
+    owned,
+    backupGate,
+  );
+  expect(run).toHaveBeenCalledWith(
+    "kubectl",
+    ["--context", "k3d-kore-local", "get", `crd/${backupCrd}`, "-o", "name"],
+    { capture: true },
+  );
 });
