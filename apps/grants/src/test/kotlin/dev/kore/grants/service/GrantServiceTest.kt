@@ -147,7 +147,7 @@ class GrantServiceTest {
         val key = UUID.randomUUID().toString()
         create(key = key, scopes = setOf("read"))
         val error =
-            assertThrows(IllegalStateException::class.java) {
+            assertThrows(IdempotencyKeyReusedException::class.java) {
                 create(key = key, scopes = setOf("write"))
             }
         assertEquals(
@@ -155,6 +155,19 @@ class GrantServiceTest {
             error.message,
         )
         assertEquals(1, provider.calls.size)
+    }
+
+    @Test
+    fun `remove of a request still being granted fails and leaves it pending`() {
+        policies.put("provider-a", "*", Policy.APPROVE)
+        val key = UUID.randomUUID().toString()
+        flaky.failNextGrant = true
+        assertThrows(ProviderDown::class.java) { create(key = key) }
+        val pending = store.findRequestByKey(key)!!
+        assertThrows(RequestStillPendingException::class.java) {
+            service.remove(pending.id, pending.version)
+        }
+        assertEquals(RequestState.PENDING, store.findRequest(pending.id)?.state)
     }
 
     @Test
@@ -179,6 +192,24 @@ class GrantServiceTest {
         val second = service.remove(request.id, first.version)
         assertEquals(first, second)
         assertEquals(RequestState.REMOVED, second.state)
+        assertEquals(
+            listOf(
+                ProviderCall("grant", "client-a", "provider-a", "billing", setOf("read")),
+                ProviderCall("revoke", "client-a", "provider-a", "billing"),
+            ),
+            provider.calls,
+        )
+    }
+
+    @Test
+    fun `a repeat remove with the earlier version gives the removed request and changes nothing`() {
+        policies.put("provider-a", "*", Policy.APPROVE)
+        val request = create()
+        val first = service.remove(request.id, request.version)
+        val again = service.remove(request.id, request.version)
+        assertEquals(first, again)
+        assertEquals(RequestState.REMOVED, again.state)
+        assertEquals(first.version, store.findRequest(request.id)?.version)
         assertEquals(
             listOf(
                 ProviderCall("grant", "client-a", "provider-a", "billing", setOf("read")),

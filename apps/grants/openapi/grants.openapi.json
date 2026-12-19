@@ -192,6 +192,13 @@
             "in": "path",
             "required": true,
             "schema": { "type": "string" }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "description": "Send the version that read returned, in the form of its ETag, such as \"1\". The server answers 412 as a Problem when the version is not current. The server answers 400 as a Problem when the header is missing.",
+            "schema": { "type": "string" }
           }
         ],
         "responses": {
@@ -216,6 +223,14 @@
           },
           "403": {
             "description": "The caller may not remove this grant request.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "412": {
+            "description": "The If-Match version is not the current version of the grant request.",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
