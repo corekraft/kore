@@ -17,27 +17,37 @@ function flagsStub(): {
   adapter: ProductAdapter;
   bringUp: () => void;
   calls: () => number;
+  withdrawals: () => number;
 } {
   let up = false;
   let callCount = 0;
+  let withdrawCount = 0;
+  const unreachable = () =>
+    new AdapterUnreachable(
+      "The flag service did not answer.",
+      "Deploy again when the flag service is up.",
+    );
   return {
     adapter: {
       attach: async () => {
         callCount += 1;
         if (!up) {
-          throw new AdapterUnreachable(
-            "The flag service did not answer.",
-            "Deploy again when the flag service is up.",
-          );
+          throw unreachable();
         }
         return { kind: "accepted" };
       },
-      withdraw: async () => {},
+      withdraw: async () => {
+        withdrawCount += 1;
+        if (!up) {
+          throw unreachable();
+        }
+      },
     },
     bringUp: () => {
       up = true;
     },
     calls: () => callCount,
+    withdrawals: () => withdrawCount,
   };
 }
 
@@ -59,16 +69,25 @@ test("keeps a pending record pending while the product is down, attaches it once
   expect(flags.calls()).toBe(callsBeforeRunThree);
 });
 
-test("makes no call for a pending record whose withdraw is wanted, and leaves it pending", async () => {
+test("withdraws a record whose withdraw is wanted once the product is up, and keeps it wanted while the product is down", async () => {
   const store = memoryStore();
   const wanted: AttachmentRecord = { ...pending, withdrawWanted: true };
   store.put(wanted);
   const flags = flagsStub();
+  const adapterFor = () => flags.adapter;
 
-  await retryPending(store, () => flags.adapter);
-
-  expect(flags.calls()).toBe(0);
+  await retryPending(store, adapterFor);
+  expect(flags.withdrawals()).toBe(1);
   expect(store.get(attachmentKey(wanted))).toEqual(wanted);
+
+  flags.bringUp();
+  await retryPending(store, adapterFor);
+  expect(store.get(attachmentKey(wanted))).toEqual({
+    ...wanted,
+    state: "withdrawn",
+    withdrawWanted: false,
+  });
+  expect(flags.calls()).toBe(0);
 });
 
 test("makes no call for a failed or withdrawn record and leaves its state as it is", async () => {
