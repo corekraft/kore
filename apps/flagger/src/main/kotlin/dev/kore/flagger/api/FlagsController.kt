@@ -178,6 +178,16 @@ class FlagsController(
     ): ResponseEntity<String> =
         answer(service.undo(callers.resolve(authorization), app, flag, body, idempotencyKey, hash("POST /apps/$app/flags/$flag/undo", body)))
 
+    @DeleteMapping("/subjects/{subject_ref}")
+    fun purgeSubject(
+        @RequestHeader("Authorization", required = false) authorization: String?,
+        @RequestHeader("Idempotency-Key", required = false) idempotencyKey: String?,
+        @PathVariable("subject_ref") subjectRef: String,
+        @RequestBody(required = false) body: String?,
+    ): ResponseEntity<String> =
+        ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
+            .body(service.purgeSubject(callers.resolve(authorization), subjectRef, body, idempotencyKey))
+
     private fun answer(outcome: Outcome): ResponseEntity<String> =
         ResponseEntity.status(outcome.status).contentType(MediaType.APPLICATION_JSON)
             .apply { if (outcome.replayed) header("Idempotent-Replayed", "true") }
