@@ -998,7 +998,7 @@
       },
       {
         "name": "kore-cockpit-mandates",
-        "kind": "harness",
+        "kind": "feature",
         "applies": ["local", "nonprod"]
       },
       { "name": "ledger-archive", "kind": "harness", "applies": ["local"] },
