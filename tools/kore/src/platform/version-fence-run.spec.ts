@@ -142,6 +142,24 @@ test("refuses an unreadable lock before the run, and names the lock path and the
   );
 });
 
+test("refuses a lock that is not JSON before the run, and names the lock path and the fix", async () => {
+  readLocks({ [CHART_LOCK]: "this is not json" });
+  const { runner } = gitRunner({});
+  const message = await readRunVersion(fenceOn, runner, {
+    chartLock: CHART_LOCK,
+    templateLock: undefined,
+  }).then(
+    () => "",
+    (error: Error) => error.message,
+  );
+  expect(message).toContain(
+    `the lock ${CHART_LOCK} is not JSON, so platform up cannot record its digest:`,
+  );
+  expect(message).toContain(
+    "Pass the platform-charts.lock.json attached to the release, then rerun platform up.",
+  );
+});
+
 test("reads nothing and runs no git call while the flag is off", async () => {
   const { runner, run } = gitRunner({});
   await expect(
