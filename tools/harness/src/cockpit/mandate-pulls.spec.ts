@@ -30,10 +30,9 @@ function searchBody(nodes: unknown[], hasNextPage = false): unknown {
 
 describe("the pull request search", () => {
   it("asks for the body and the dates of each pull request that matches the qualifiers", () => {
-    const body = JSON.parse(pullSearchBody(KORE, "is:open")) as {
-      query: string;
-      variables: { q: string };
-    };
+    const body: { query: string; variables: { q: string } } = JSON.parse(
+      pullSearchBody(KORE, "is:open"),
+    );
 
     expect(body.variables.q).toBe("repo:corekraft/kore is:pr is:open");
     expect(body.query).toContain("body");
@@ -123,10 +122,8 @@ describe("the pull requests of a page", () => {
 
 describe("the labels of the issues that pull requests name", () => {
   it("asks for the labels of each issue in one query", () => {
-    const body = JSON.parse(labelsQueryBody(KORE, [7165, 7170])) as {
-      query: string;
-      variables: { owner: string; name: string };
-    };
+    const body: { query: string; variables: { owner: string; name: string } } =
+      JSON.parse(labelsQueryBody(KORE, [7165, 7170]));
 
     expect(body.query).toContain("i7165: issue(number: 7165)");
     expect(body.query).toContain("i7170: issue(number: 7170)");
