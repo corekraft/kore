@@ -40,11 +40,15 @@ export async function attach(
     state: "pending",
     withdrawWanted: false,
   };
-  const current = store.get(attachmentKey(fresh)) ?? fresh;
+  const stored = store.get(attachmentKey(fresh)) ?? fresh;
+  const current: AttachmentRecord =
+    stored.state === "withdrawn" ? { ...stored, state: "pending" } : stored;
   const answer = await askProduct(request, adapter);
   const moved = move(current, stateAfter(answer, current.state));
   if (!moved.ok) {
-    throw new Error(moved.reason);
+    throw new Error(
+      `${moved.reason} Withdraw the attachment, then attach again.`,
+    );
   }
   store.put(moved.record);
   return answer;
