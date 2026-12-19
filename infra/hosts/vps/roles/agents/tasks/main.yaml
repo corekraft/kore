@@ -960,6 +960,18 @@
     state: started
   when: agents_ledger_copy_enabled and not (ansible_check_mode and agents_ledger_copy_timer_install.changed)
 
+- name: Look for the stage ledger copy write credential on the agent's host
+  ansible.builtin.stat:
+    path: /etc/credstore.encrypted/ledger-copy-write
+    get_checksum: false
+  register: agents_ledger_copy_credential
+  when: agents_ledger_offsite_copy_enabled
+
+- name: Report whether the stage ledger copy write credential is present
+  ansible.builtin.debug:
+    msg: "{{ 'The stage ledger copy write credential is present on this host; its value is not printed.' if agents_ledger_copy_credential.stat.exists else 'The stage ledger copy write credential is absent from /etc/credstore.encrypted. The copy prints a named skip until it is created, as docs/operations/ledger-offsite-copy.md describes.' }}"
+  when: agents_ledger_offsite_copy_enabled
+
 - name: Look for the scorecard timer on the agent's host
   ansible.builtin.stat:
     path: /etc/systemd/system/kore-scorecard.timer
