@@ -9,12 +9,12 @@ import {
 } from "./request-reader.js";
 import type { ReleaseFileReader } from "./release-file.js";
 import { fileServiceFiles } from "./service-files.js";
-import type { RecordStore } from "./store.js";
+import type { AsyncRecordStore } from "./store.js";
 
 export interface AttachmentDeployDeps {
   reader: RequestReader;
   adapterFor: (product: string) => ProductAdapter;
-  store: RecordStore;
+  store: AsyncRecordStore;
   enabled: boolean;
 }
 
@@ -63,7 +63,7 @@ export const productDeclarations: readonly ProductDeclaration[] = [
 export function attachmentDeps(
   root: string,
   enabled: boolean,
-  store: RecordStore,
+  store: AsyncRecordStore,
   releases: ReleaseFileReader,
   digest: string,
 ): AttachmentDeployDeps {
