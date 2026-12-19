@@ -1,14 +1,17 @@
 import type { AttachmentRecord } from "./record.js";
-import { statusRows } from "./status.js";
+import { type StatusRow, statusRows } from "./status.js";
 
 export interface StatusCommandResult {
   code: number;
   text: string;
 }
 
+export type RowReader = (records: readonly AttachmentRecord[]) => StatusRow[];
+
 export function serviceStatusCommand(
   name: string,
   records: readonly AttachmentRecord[],
+  readRows: RowReader = statusRows,
 ): StatusCommandResult {
   const own = records.filter((record) => record.member === name);
   if (own.length === 0) {
@@ -19,6 +22,6 @@ export function serviceStatusCommand(
   }
   return {
     code: 0,
-    text: `${JSON.stringify(statusRows(own), null, 2)}\n`,
+    text: `${JSON.stringify(readRows(own), null, 2)}\n`,
   };
 }

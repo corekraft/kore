@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import type { AttachmentRecord } from "./record.js";
 import { serviceStatusCommand } from "./status-command.js";
 
@@ -22,28 +22,35 @@ const ordersRecords: AttachmentRecord[] = [
   { ...base, product: "telemetry", environment: "prod", state: "failed" },
 ];
 
-test("gives code 0 and the status rows of the named service as JSON", () => {
-  const result = serviceStatusCommand("orders", ordersRecords);
+const stubRows = [
+  { product: "flags", environment: "prod", state: "attached" as const },
+];
+
+test("gives code 0 and the rows from the row reader as JSON", () => {
+  const readRows = vi.fn(() => stubRows);
+  const result = serviceStatusCommand("orders", ordersRecords, readRows);
   expect(result.code).toBe(0);
-  expect(JSON.parse(result.text)).toEqual([
-    { product: "flags", environment: "prod", state: "attached" },
-    { product: "undercurrent", environment: "nonprod", state: "pending" },
-    { product: "telemetry", environment: "prod", state: "failed" },
-  ]);
+  expect(JSON.parse(result.text)).toEqual(stubRows);
 });
 
-test("leaves out the records of other services", () => {
-  const result = serviceStatusCommand("orders", [
-    ...ordersRecords,
-    { ...base, member: "billing", product: "undercurrent", state: "failed" },
-  ]);
-  expect(result.code).toBe(0);
-  expect(JSON.parse(result.text)).toHaveLength(3);
+test("passes only the records of the named service to the row reader", () => {
+  const readRows = vi.fn(() => stubRows);
+  serviceStatusCommand(
+    "orders",
+    [
+      ...ordersRecords,
+      { ...base, member: "billing", product: "undercurrent", state: "failed" },
+    ],
+    readRows,
+  );
+  expect(readRows).toHaveBeenCalledWith(ordersRecords);
 });
 
-test("refuses an unknown service with a non-zero code and the fix", () => {
-  const result = serviceStatusCommand("billing", ordersRecords);
+test("refuses an unknown service with a non-zero code and the fix, without reading rows", () => {
+  const readRows = vi.fn(() => stubRows);
+  const result = serviceStatusCommand("billing", ordersRecords, readRows);
   expect(result.code).not.toBe(0);
   expect(result.text).toContain("billing");
   expect(result.text).toContain("infra/services/billing.yaml");
+  expect(readRows).not.toHaveBeenCalled();
 });
