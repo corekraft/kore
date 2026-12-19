@@ -64,12 +64,18 @@ class DecisionsControllerTest {
 
     @Test
     fun `a decision by the caller answers 403`() {
-        val id = waitingRequest(newName())
+        val provider = newName()
+        val id = waitingRequest(provider)
+        val before = service.read(id)
 
         decide(id, "approve", decidedBy = CALLER)
             .andExpect(status().isForbidden())
             .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
             .andExpect(jsonPath("$.status").value(403))
+
+        assertEquals(before, service.read(id))
+        mockMvc.perform(get(GRANTS).param("provider", provider))
+            .andExpect(jsonPath("$.length()").value(0))
     }
 
     @Test
@@ -83,11 +89,14 @@ class DecisionsControllerTest {
     fun `a decision with another outcome than the stored one answers 409`() {
         val id = waitingRequest(newName())
         decide(id, "approve").andExpect(status().isOk())
+        val before = service.read(id)
 
         decide(id, "refuse")
             .andExpect(status().isConflict())
             .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
             .andExpect(jsonPath("$.status").value(409))
+
+        assertEquals(before, service.read(id))
     }
 
     @Test

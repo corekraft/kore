@@ -3,6 +3,7 @@ package dev.kore.grants.api
 import dev.kore.grants.service.Decision
 import dev.kore.grants.service.Grant
 import dev.kore.grants.service.GrantService
+import dev.kore.grants.service.OutcomeConflictException
 import dev.kore.grants.service.StaleVersionException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -50,7 +51,7 @@ class DecisionsController(private val service: GrantService) {
                     "Read the grant request, then send the decision again with If-Match set to the ETag that the read returns, such as \"2\".",
                     retryable = true,
                 )
-            } catch (error: IllegalStateException) {
+            } catch (error: OutcomeConflictException) {
                 throw ApiException(
                     HttpStatus.CONFLICT,
                     error.message ?: "The grant request has a stored outcome that differs from the decision.",

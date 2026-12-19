@@ -107,11 +107,11 @@ class GrantService(
             request.state == RequestState.WAITING -> refuse(request)
             request.state == RequestState.PENDING && decision == Decision.APPROVE -> grant(request, decidedBy, reason)
             request.state == RequestState.PENDING ->
-                throw IllegalStateException(
+                throw OutcomeConflictException(
                     "The grant request is still being granted, so it cannot be refused. Send decide with APPROVE to finish it.",
                 )
             else ->
-                throw IllegalStateException(
+                throw OutcomeConflictException(
                     "The grant request is `${request.state}`, so a `$decision` decision cannot change it. Read the grant request to see its state; only a waiting request takes a decision.",
                 )
         }
@@ -205,3 +205,5 @@ class GrantService(
             Outcome.REFUSED -> RequestState.REFUSED
         }
 }
+
+class OutcomeConflictException(message: String) : IllegalStateException(message)
