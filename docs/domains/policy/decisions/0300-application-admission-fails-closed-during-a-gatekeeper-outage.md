@@ -41,6 +41,14 @@ Owner-main decided this on 2026-12-17 (issue 6301); the owner approved this char
 - The webhook fails for every Gatekeeper constraint in application namespaces, including the `dryrun` constraints. During an outage, those namespaces refuse changes that the constraints would only have reported.
 - With more than one Gatekeeper replica, the webhook refuses only when no replica answers. The repository sets no replica count. The live proof for each environment reads the upstream default for the pinned Gatekeeper version first.
 
+Amendment (live webhook check before enforce, and the local outage proof; proposed, and accepted when the judge merges the change that carries it): before any app rule moves to enforce, a live webhook check on local must run. That check must show no evaluation error and no timeout for that rule. A rule that fails the check stays in observe.
+
+The local outage proof of 2026-12-18 ran on an old local cluster, context `k3d-kore-local`, with Gatekeeper v3.23.1. That cluster is not main. The run patched the failurePolicy of each Gatekeeper webhook entry to Fail for the run, then restored the recorded values. Gatekeeper ran at zero replicas, and the webhook refused every create in both test namespaces. The refusal named the webhook and no rule. The namespace with an observe rule and the namespace without one got the same refusal.
+
+In the two dry-run cases that ran after Gatekeeper returned, the cluster admitted each create. The message field of the proof report holds the object output, which shows the admission. The run did not reach the timeout case, so the timeout case stays unproven. The recorded failurePolicy of the webhook `validation.gatekeeper.sh` on that cluster is Ignore. The closed behaviour therefore exists there only after the patch. This proof is local only, and it proves nothing on kore-nonprod.
+
+Proposed, for owner-main to confirm. Admission policy owns the refusal message, because it owns the gate. The message names the gate and the outage, and it names no rule. A docs-only pull request carries the principle change, and a judge who is not its author reviews it. Owner-main reads the principle text before the merge. If a later proof fails, a `git revert` undoes the principle change, the failing proof reopens its ticket, and no app rule moves to enforce.
+
 ## Related issues
 
 | Role | Issue |
