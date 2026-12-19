@@ -1,5 +1,5 @@
-import { expect, test } from "vitest";
-import { memoryCredentials, type CredentialPort } from "./credential.js";
+import { expect, test, vi } from "vitest";
+import type { CredentialPort } from "./credential.js";
 import { AdapterUnreachable, type ProductAdapter } from "./attach.js";
 import { attachmentKey, type AttachmentRecord } from "./record.js";
 import type { AttachmentRequest } from "./request-reader.js";
@@ -44,18 +44,16 @@ function countingCredentials(): {
   credentials: CredentialPort;
   revoked: string[];
 } {
-  const inner = memoryCredentials();
   const revoked: string[] = [];
-  return {
-    revoked,
-    credentials: {
-      ...inner,
-      revoke: (id) => {
-        revoked.push(id);
-        inner.revoke(id);
-      },
-    },
+  const credentials: CredentialPort = {
+    issue: vi.fn((requestId: string) => `credential-for-${requestId}`),
+    markInUse: vi.fn(),
+    revoke: vi.fn((id: string) => {
+      revoked.push(id);
+    }),
+    isValid: vi.fn((id: string) => !revoked.includes(id)),
   };
+  return { credentials, revoked };
 }
 
 function withdrawingAdapter(calls: AttachmentRequest[]): ProductAdapter {
@@ -84,7 +82,7 @@ test("withdraws each attached record of one agent and lists both as withdrawn", 
     "agent-7",
     store,
     () => withdrawingAdapter(calls),
-    memoryCredentials(),
+    countingCredentials().credentials,
   );
   expect(calls.map((call) => call.environment)).toEqual(["prod", "nonprod"]);
   expect(store.list()).toEqual([
@@ -101,7 +99,7 @@ test("withdraws a pending record and leaves a failed record of the same agent as
     "agent-7",
     store,
     () => withdrawingAdapter([]),
-    memoryCredentials(),
+    countingCredentials().credentials,
   );
   expect(store.list()).toEqual([
     { ...pending, state: "withdrawn", withdrawWanted: false },
@@ -112,7 +110,7 @@ test("withdraws a pending record and leaves a failed record of the same agent as
 test("a repeat call changes nothing once every record is withdrawn", async () => {
   const calls: AttachmentRequest[] = [];
   const store = fakeStore([agentInProd, agentInNonprod]);
-  const credentials = memoryCredentials();
+  const credentials = countingCredentials().credentials;
   await withdrawMember(
     "agent-7",
     store,
@@ -136,7 +134,7 @@ test("an unreachable product sets withdrawWanted and keeps the record attached",
     "agent-7",
     store,
     () => unreachableAdapter,
-    memoryCredentials(),
+    countingCredentials().credentials,
   );
   expect(store.list()).toEqual([
     { ...agentInProd, state: "attached", withdrawWanted: true },
@@ -150,7 +148,7 @@ test("a withdrawal that succeeds clears withdrawWanted left by an earlier unreac
     "agent-7",
     store,
     () => withdrawingAdapter([]),
-    memoryCredentials(),
+    countingCredentials().credentials,
   );
   expect(store.list()).toEqual([
     { ...wanted, state: "withdrawn", withdrawWanted: false },
@@ -164,7 +162,7 @@ test("leaves the records of other members as they are", async () => {
     "agent-7",
     store,
     () => withdrawingAdapter([]),
-    memoryCredentials(),
+    countingCredentials().credentials,
   );
   expect(store.list()).toEqual([
     { ...agentInProd, state: "withdrawn", withdrawWanted: false },
@@ -181,7 +179,12 @@ test("an error that is not AdapterUnreachable makes withdrawMember throw and cha
   };
   const store = fakeStore([agentInProd]);
   await expect(
-    withdrawMember("agent-7", store, () => brokenAdapter, memoryCredentials()),
+    withdrawMember(
+      "agent-7",
+      store,
+      () => brokenAdapter,
+      countingCredentials().credentials,
+    ),
   ).rejects.toThrow("The flag adapter has no URL configured.");
   expect(store.list()).toEqual([agentInProd]);
 });
