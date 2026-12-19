@@ -22,6 +22,7 @@ export interface GithubMandateInput {
   token: string | undefined;
   fetch: Fetch;
   repo?: string;
+  warn?: (line: string) => void;
 }
 
 interface Reply {
@@ -39,8 +40,9 @@ export function githubMandateSourceOf(
   input: GithubMandateInput,
 ): MandateSource {
   const repo = input.repo ?? KORE_REPO;
-  const reads = readsOf(input, repo);
-  const snapshot = once(() => snapshotOf(reads));
+  const warn = input.warn ?? (() => undefined);
+  const reads = readsOf(input, repo, warn);
+  const snapshot = once(() => snapshotOf(reads, repo, warn));
 
   return {
     async hasLabel(label) {
@@ -90,6 +92,9 @@ export function githubMandateSourceOf(
       );
       const latest = latestOf(merges);
       if (merged.hasNextPage && !reachesBack(latest, merged.pulls)) {
+        warn(
+          `The last merge of ${label} is unknown: the merged pull requests of the last 30 days run past the first page of 100, and that page does not reach back to a merge of ${label}.`,
+        );
         return null;
       }
       return latest ?? "none";
@@ -104,7 +109,11 @@ export function githubMandateSourceOf(
   };
 }
 
-function readsOf(input: GithubMandateInput, repo: string) {
+function readsOf(
+  input: GithubMandateInput,
+  repo: string,
+  warn: (line: string) => void,
+) {
   async function get(
     url: string,
     init: { method?: string; body?: string } = {},
@@ -135,20 +144,33 @@ function readsOf(input: GithubMandateInput, repo: string) {
     return get(`${API}/search/issues?${query.toString()}`);
   }
 
-  async function pullPage(qualifiers: string): Promise<PullPage | null> {
+  async function pullPage(
+    qualifiers: string,
+    what: string,
+  ): Promise<PullPage | null> {
     const reply = await get(`${API}/graphql`, {
       method: "POST",
       body: pullSearchBody(repo, qualifiers),
     });
-    return reply?.status === 200 ? pageOf(reply.body, repo) : null;
+    const page = reply?.status === 200 ? pageOf(reply.body, repo) : null;
+    if (page === null) {
+      warn(failureOf(what, reply, repo));
+    }
+    return page;
   }
 
   async function labelsOf(numbers: number[]): Promise<IssueLabels | null> {
+    const what = "The labels of the issues that the pull requests name";
     const reply = await get(`${API}/graphql`, {
       method: "POST",
       body: labelsQueryBody(repo, numbers),
     });
-    return reply?.status === 200 ? labelsByIssueOf(reply.body, numbers) : null;
+    const labels =
+      reply?.status === 200 ? labelsByIssueOf(reply.body, numbers) : null;
+    if (labels === null) {
+      warn(failureOf(what, reply, repo));
+    }
+    return labels;
   }
 
   return { get, search, pullPage, labelsOf };
@@ -156,11 +178,22 @@ function readsOf(input: GithubMandateInput, repo: string) {
 
 async function snapshotOf(
   reads: ReturnType<typeof readsOf>,
+  repo: string,
+  warn: (line: string) => void,
 ): Promise<Snapshot> {
-  const open = await reads.pullPage("is:open");
+  const open = await reads.pullPage(
+    "is:open",
+    `The open pull requests of ${repo}`,
+  );
   const merged = await reads.pullPage(
     `is:merged merged:>=${sinceDate()} sort:updated-desc`,
+    `The merged pull requests of ${repo} in the last 30 days`,
   );
+  if (open?.hasNextPage === true) {
+    warn(
+      `The open pull requests of ${repo} run past the first page of 100, so their counts are unknown. The reader reads one page only.`,
+    );
+  }
   const numbers = [
     ...new Set(
       [...(open?.pulls ?? []), ...(merged?.pulls ?? [])].flatMap(
@@ -173,6 +206,16 @@ async function snapshotOf(
       ? new Map<number, string[]>()
       : await reads.labelsOf(numbers);
   return { open, merged, labels };
+}
+
+function failureOf(what: string, reply: Reply | null, repo: string): string {
+  if (reply === null) {
+    return `${what} could not be read: the request to GitHub failed. Check the network from this host, then run the command again.`;
+  }
+  if (reply.status !== 200) {
+    return `${what} could not be read: GitHub answered ${reply.status}. Check that GITHUB_TOKEN can read ${repo}, then run the command again.`;
+  }
+  return `${what} could not be read: GitHub returned an error in its answer. Run the command again. If it repeats, check the query in tools/harness/src/cockpit/mandate-github.ts.`;
 }
 
 function countOf(reply: Reply | null): number | null {

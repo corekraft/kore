@@ -46,12 +46,15 @@ export function fetchFixture(replies: Record<string, Reply>): {
 
 export function sourceWith(replies: Record<string, Reply>) {
   const fixture = fetchFixture(replies);
+  const warnings: string[] = [];
   return {
     source: githubMandateSourceOf({
       token: TOKEN,
       fetch: fixture.fetch,
+      warn: (line) => warnings.push(line),
     }),
     requested: fixture.requested,
+    warnings,
   };
 }
 
