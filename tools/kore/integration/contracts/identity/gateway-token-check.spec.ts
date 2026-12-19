@@ -89,10 +89,9 @@ test.skip("Capability request: both ingress Gateways check the issuer, the audie
       document,
     ]),
   );
-  expect([...documents.keys()].sort()).toEqual([
-    "kore-gateway-external-token-check",
-    "kore-gateway-token-check",
-  ]);
+  expect(new Set(documents.keys())).toEqual(
+    new Set(["kore-gateway-external-token-check", "kore-gateway-token-check"]),
+  );
 
   const internal = documents.get("kore-gateway-token-check")!;
   expect(targetGateway(internal)).toBe("kore-gateway");
