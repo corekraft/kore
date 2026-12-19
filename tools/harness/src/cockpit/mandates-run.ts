@@ -16,6 +16,7 @@ export interface MandatesRunInput {
   observedAt: string;
   env: Readonly<Record<string, string | undefined>>;
   fetch: Fetch;
+  stderr?: (text: string) => void;
 }
 
 export async function mandatesRunOf(
@@ -24,10 +25,12 @@ export async function mandatesRunOf(
   if (!(await flagIsOn(input))) {
     return undefined;
   }
+  const stderr = input.stderr ?? (() => undefined);
   return mandatesOf({
     source: githubMandateSourceOf({
       token: input.env.GITHUB_TOKEN,
       fetch: input.fetch,
+      warn: (line) => stderr(`${line}\n`),
     }),
     observedAt: input.observedAt,
     releaseCommit: await releaseCommitOf(input.fs, input.root),
