@@ -43,6 +43,12 @@ describe("addCapabilityLine", () => {
     ).toThrow(ALREADY);
   });
 
+  it("refuses a body whose Capability line has no space after the colon, as the checker reads it as a line", () => {
+    expect(() =>
+      addCapabilityLine("Title\n\nCapability:cli/flag-read\n", LINE),
+    ).toThrow(ALREADY);
+  });
+
   it("refuses a line that does not match the format, and names the format", () => {
     expect(() =>
       addCapabilityLine("Title\n", "Capability: Factory/Line"),

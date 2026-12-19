@@ -1,6 +1,6 @@
 import { CAPABILITY_LINE_FORMAT, FORMAT_REFUSAL } from "./line.js";
 
-const CAPABILITY_PREFIX = "Capability: ";
+const CAPABILITY_PREFIX = "Capability:";
 const TRAILING_NEWLINES = /(?:\r?\n)+$/;
 const LINE_END = /\r?\n/;
 const ALREADY_REFUSAL =
