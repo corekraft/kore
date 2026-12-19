@@ -1,0 +1,78 @@
+import type { FileSystem } from "../runtime/index.js";
+import type { Fetch } from "./ingest.js";
+import { githubMandateSourceOf } from "./mandate-github.js";
+import { mandatesOf, type MandateRow } from "./mandates.js";
+
+export const MANDATES_FLAG = "kore-cockpit-mandates";
+
+const RELEASE_RECORD =
+  "infra/environments/nonprod/services/undercurrent.release.json";
+const COMMIT = /^[0-9a-f]{40}$/u;
+
+export interface MandatesRunInput {
+  fs: FileSystem;
+  root: string;
+  environment: string;
+  observedAt: string;
+  env: Readonly<Record<string, string | undefined>>;
+  fetch: Fetch;
+}
+
+export async function mandatesRunOf(
+  input: MandatesRunInput,
+): Promise<MandateRow[] | undefined> {
+  if (!(await flagIsOn(input))) {
+    return undefined;
+  }
+  return mandatesOf({
+    source: githubMandateSourceOf({
+      token: input.env.GITHUB_TOKEN,
+      fetch: input.fetch,
+    }),
+    observedAt: input.observedAt,
+    releaseCommit: await releaseCommitOf(input.fs, input.root),
+  });
+}
+
+async function flagIsOn(input: MandatesRunInput): Promise<boolean> {
+  const overlay = input.environment.replace(/^kore-/u, "");
+  const path = `${input.root}/infra/environments/${overlay}/environment.yaml`;
+  let text: string;
+  try {
+    text = await input.fs.readFile(path);
+  } catch (error) {
+    if (isMissing(error)) {
+      return false;
+    }
+    throw error;
+  }
+  return featureOf(text, MANDATES_FLAG) === true;
+}
+
+function featureOf(text: string, name: string): unknown {
+  const parsed = JSON.parse(text) as {
+    features?: Record<string, unknown>;
+  } | null;
+  return parsed?.features?.[name];
+}
+
+async function releaseCommitOf(
+  fs: FileSystem,
+  root: string,
+): Promise<string | null> {
+  try {
+    const record = JSON.parse(
+      await fs.readFile(`${root}/${RELEASE_RECORD}`),
+    ) as {
+      spec?: { commit?: unknown };
+    };
+    const commit = record.spec?.commit;
+    return typeof commit === "string" && COMMIT.test(commit) ? commit : null;
+  } catch {
+    return null;
+  }
+}
+
+function isMissing(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
+}
