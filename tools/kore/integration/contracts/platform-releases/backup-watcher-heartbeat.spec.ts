@@ -89,7 +89,7 @@ describe.runIf(process.env.KORE_CONTRACT_RUN === "1")(
       await expectBoth(200, 200);
     });
 
-    test("serves the probes on the port of KORE_WATCH_PROBE_PORT", async () => {
+    test("serves /readyz on the port of KORE_WATCH_PROBE_PORT", async () => {
       await waitForFirstBeat();
 
       expect(

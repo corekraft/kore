@@ -8,6 +8,14 @@ const childPreload = resolve(
   "integration/contracts/platform-releases/backup-watcher-child-support.ts",
 );
 
+const requestsPath = "/apis/backup.kore.dev/v1alpha1/backuprequests";
+const serviceAccountToken = [
+  "watcher",
+  "service",
+  "account",
+  "credential",
+].join("-");
+
 export interface FakeApi {
   port: number;
   hold: () => void;
@@ -30,7 +38,11 @@ export async function startFakeApi(): Promise<FakeApi> {
   };
   const server = createServer((request, response) => {
     request.resume();
-    if (holding) {
+    if (request.headers.authorization !== `Bearer ${serviceAccountToken}`) {
+      response.writeHead(401).end();
+    } else if (request.method !== "GET" || request.url !== requestsPath) {
+      response.writeHead(404).end();
+    } else if (holding) {
       held.push(response);
     } else {
       answer(response);
@@ -78,6 +90,7 @@ export function startWatcher(apiPort: number, probePort: number): Watcher {
       KUBERNETES_SERVICE_HOST: "127.0.0.1",
       KUBERNETES_SERVICE_PORT: String(apiPort),
       KORE_WATCH_PROBE_PORT: String(probePort),
+      KORE_TEST_SERVICE_ACCOUNT_TOKEN: serviceAccountToken,
     },
     stdio: ["ignore", "ignore", "ignore", "ipc"],
   });

@@ -24,7 +24,6 @@ const realDateNow = Date.now.bind(Date);
 const realPerformanceNow = performance.now.bind(performance);
 const realHrtimeBigint = process.hrtime.bigint.bind(process.hrtime);
 const realSetTimeout = globalThis.setTimeout;
-const realReadFile = fs.readFile.bind(fs);
 let shiftMilliseconds = 0;
 
 process.on("message", (message: unknown) => {
@@ -67,15 +66,39 @@ const fastSetTimeout = ((
   )) as typeof setTimeout;
 globalThis.setTimeout = fastSetTimeout;
 
-fs.readFile = ((path: string, ...rest: unknown[]) =>
-  typeof path === "string" && path.startsWith(serviceAccountDirectory)
-    ? Promise.resolve("fake")
-    : (realReadFile as (...all: unknown[]) => Promise<unknown>)(
-        path,
-        ...rest,
-      )) as typeof fs.readFile;
+const serviceAccountFiles = new Map<string, string>([
+  [
+    `${serviceAccountDirectory}/token`,
+    process.env["KORE_TEST_SERVICE_ACCOUNT_TOKEN"] ?? "",
+  ],
+  [`${serviceAccountDirectory}/namespace`, "kore-test"],
+  [`${serviceAccountDirectory}/ca.crt`, "fake-ca"],
+]);
 
-https.request = ((options: http.RequestOptions, callback: never) =>
-  http.request(options, callback)) as unknown as typeof https.request;
+fs.readFile = ((path: string) => {
+  const content = serviceAccountFiles.get(path);
+  return content === undefined
+    ? Promise.reject(
+        new Error(
+          `The watcher read ${String(path)}, which the contract test does not fake: the watcher may read only the token, namespace and ca.crt of the service account.`,
+        ),
+      )
+    : Promise.resolve(content);
+}) as unknown as typeof fs.readFile;
+
+https.request = ((options: http.RequestOptions, callback: never) => {
+  const host = process.env["KUBERNETES_SERVICE_HOST"];
+  const port = process.env["KUBERNETES_SERVICE_PORT"];
+  if (
+    typeof options !== "object" ||
+    options.hostname !== host ||
+    String(options.port) !== port
+  ) {
+    throw new Error(
+      `The watcher called the API at ${String(options.hostname)}:${String(options.port)}, but the contract test fakes only ${String(host)}:${String(port)}: the watcher must call the host and port of KUBERNETES_SERVICE_HOST and KUBERNETES_SERVICE_PORT.`,
+    );
+  }
+  return http.request(options, callback);
+}) as unknown as typeof https.request;
 
 syncBuiltinESMExports();
