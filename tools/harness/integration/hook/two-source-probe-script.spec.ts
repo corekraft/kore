@@ -23,6 +23,7 @@ const SERVED_RUNNER = "0 1 0\n1 1 0\n2 1 0\n";
 const OUTSIDE_RANGES = `{"actions":["198.51.100.0/24"]}`;
 const INSIDE_RANGES = `{"actions":["203.0.113.0/24"]}`;
 const LOOKUP = `printf '%s STREAM %s\\n' '${ADDRESS}' '${PUBLIC_NAME}'`;
+const HOST_PATH = process.env.PATH ?? "";
 
 const roots: string[] = [];
 
@@ -73,15 +74,16 @@ function run(setup: Setup): Run {
   for (const [name, body] of Object.entries(setup.files ?? {})) {
     writeFileSync(join(root, name), body);
   }
+  const base = setup.base ?? START - 180;
   const result = spawnSync("bash", [SCRIPT, ...setup.args], {
     cwd: root,
     encoding: "utf8",
     input: setup.stdin ?? "",
     timeout: 20_000,
     env: cleanGitEnv({
-      PATH: `${bin}:${process.env.PATH ?? ""}`,
+      PATH: `${bin}:${HOST_PATH}`,
       HOME: root,
-      FAKE_BASE: String(setup.base ?? START - 180),
+      FAKE_BASE: String(base),
       FAKE_TICKS: join(root, "ticks"),
       CALLS: join(root, "calls"),
       GITHUB_STEP_SUMMARY: join(root, "summary"),
