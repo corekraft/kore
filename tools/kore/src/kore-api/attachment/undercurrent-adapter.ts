@@ -14,7 +14,7 @@ export function undercurrentAdapter(
     async attach(request) {
       const reply = await transport.post(
         path,
-        keyOf(request),
+        keyOf(request, "attach"),
         bodyOf("attach", request),
       );
       return answerFromStatus(reply.status, reply.body);
@@ -22,7 +22,7 @@ export function undercurrentAdapter(
     async withdraw(request) {
       const reply = await transport.post(
         path,
-        keyOf(request),
+        keyOf(request, "withdraw"),
         bodyOf("withdraw", request),
       );
       if (reply.status === 409 && saysAlreadyWithdrawn(reply.body)) {
@@ -55,11 +55,13 @@ function saysAlreadyWithdrawn(body: unknown): boolean {
   );
 }
 
-function keyOf(request: AttachmentRequest): string {
-  return attachmentRequestKey(request.member, request.environment);
+function keyOf(request: AttachmentRequest, action: Action): string {
+  return `${attachmentRequestKey(request.member, request.environment)}/${action}`;
 }
 
-function bodyOf(action: "attach" | "withdraw", request: AttachmentRequest) {
+type Action = "attach" | "withdraw";
+
+function bodyOf(action: Action, request: AttachmentRequest) {
   return {
     action,
     member: request.member,

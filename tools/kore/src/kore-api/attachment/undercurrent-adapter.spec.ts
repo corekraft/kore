@@ -37,8 +37,8 @@ describe("attach", () => {
     await adapter.attach(request);
     await adapter.attach(request);
     expect(calls.map((call) => call.key)).toEqual([
-      "orders/prod",
-      "orders/prod",
+      "orders/prod/attach",
+      "orders/prod/attach",
     ]);
   });
 
@@ -79,14 +79,25 @@ describe("attach", () => {
 });
 
 describe("withdraw", () => {
-  test("sends the same key as the attach of the same member and environment", async () => {
+  test("sends a different key from the attach of the same member and environment", async () => {
     const { transport, calls } = stubTransport({ status: 200, body: {} });
     const adapter = undercurrentAdapter(transport, "/api/cards");
     await adapter.attach(request);
     await adapter.withdraw(request);
     expect(calls.map((call) => call.key)).toEqual([
-      "orders/prod",
-      "orders/prod",
+      "orders/prod/attach",
+      "orders/prod/withdraw",
+    ]);
+  });
+
+  test("sends the same key for a repeat of the same withdraw", async () => {
+    const { transport, calls } = stubTransport({ status: 200, body: {} });
+    const adapter = undercurrentAdapter(transport, "/api/cards");
+    await adapter.withdraw(request);
+    await adapter.withdraw(request);
+    expect(calls.map((call) => call.key)).toEqual([
+      "orders/prod/withdraw",
+      "orders/prod/withdraw",
     ]);
   });
 
