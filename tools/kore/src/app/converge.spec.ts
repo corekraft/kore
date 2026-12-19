@@ -86,6 +86,18 @@ test("converge runs the attachment gate once, before admission, and runs the sam
   expect(installResources).toHaveBeenCalledTimes(1);
 });
 
+test("with the attachment flag off, the real gate makes no runner call, and converge runs the same installs as before", async () => {
+  const actual = await vi.importActual<typeof import("../kore-api/index.js")>(
+    "../kore-api/index.js",
+  );
+  vi.mocked(attachmentGate).mockImplementation(actual.attachmentGate);
+  const { runner, run } = fakeRunner();
+  await converge(repository, runner, name, image, {});
+  expect(run).not.toHaveBeenCalled();
+  expect(installResources).toHaveBeenCalledTimes(1);
+  expect(installWorkload).toHaveBeenCalledTimes(1);
+});
+
 test("converge stops before admission and installs nothing when the attachment gate refuses, and the running version stays", async () => {
   vi.mocked(attachmentGate).mockRejectedValue(new Error("attachment refused"));
   const { runner } = fakeRunner();
