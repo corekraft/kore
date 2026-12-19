@@ -178,6 +178,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/contracts/nam
 description = "Run the contract spec of the Service sync behind the hostname constraint. It is skipped until the policy sync replicates the Service, and the skip names that request. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/contracts/name-serving/hostname-service-sync.spec.ts"
 
+[tasks.test-integration-wave-contract]
+description = "Run the contract spec of the platform wildcard Certificate's sync wave: with argocd-core-sync-waves on in nonprod the Certificate carries wave 1 and every other resource of platform-config carries none, and with the flag off the render matches an overlay that never names it. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/contracts/name-serving/platform-wildcard-certificate-wave.spec.ts"
+
 [tasks.test-integration-external-gateway-limits-applies]
 description = "Run the contract spec that the flag external-gateway-limits applies to nonprod and prod in the flag manifest. It is skipped until the manifest lists both, and the skip names that request. Reads the manifest, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/contracts/name-serving/external-gateway-limits-applies.spec.ts"
@@ -221,6 +225,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/platform/back
 [tasks.test-integration-rebuild-hold-suborg-projects]
 description = "Run the contract spec that the rebuild hold reaches each suborg AppProject, and the render spec that proves the AppProject is unchanged with the hold off. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/contracts/kore-api/rebuild-hold-suborg-projects.spec.ts integration/platform/suborg-delivery-project-render.spec.ts"
+
+[tasks.test-integration-kore-api-database-backup]
+description = "Run the contract spec of the Kore API database backup: the real restore gate in tools/kore/src/cluster/kore-api-database-restore-gate.ts refuses a tenant sync while the Kore API database restore is not ended, and the rule model agrees. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/contracts/kore-api/kore-api-database-backup.spec.ts"
 
 [tasks.test-integration-platform-up-version-fence]
 description = "Run the integration spec of the platform-up-version-fence flag alone: its catalog entry for every overlay and its off value in each overlay. No cluster and no Docker"
