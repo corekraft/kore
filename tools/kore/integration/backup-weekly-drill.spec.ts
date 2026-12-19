@@ -1,6 +1,5 @@
 import { expect, test, vi } from "vitest";
 import {
-  expectedAudit,
   restorableBackup,
   runBackup,
   runWeeklyRestoreDrill,
@@ -22,6 +21,7 @@ import {
   freshnessOf,
   memoryEvidence,
   storeWithBackups,
+  healthyAudit,
 } from "./backup-weekly-drill-support.js";
 
 test("a weekly drill restores the newest canary backup, checks its rows and records a passed weekly-canary drill of the canary database", async () => {
@@ -85,7 +85,7 @@ test("a canary whose restored rows differ from the fixed rows is recorded as a f
     canary: canaryDeps(objects, {
       restore: async () => ({
         rows: [{ id: 1, label: "alpha" }],
-        audit: expectedAudit,
+        audit: healthyAudit,
       }),
     }),
     refuseOutsidePrefix: REFUSED_OUTSIDE_PREFIX,

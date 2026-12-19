@@ -146,12 +146,10 @@ test("a restored database whose audit table cannot be read is refused as a resto
     .mockResolvedValueOnce("1|alpha\n")
     .mockRejectedValueOnce(new Error('relation "canary_audit" does not exist'));
 
-  const failure = await scratchRestore(drillOptions())(
-    "CREATE TABLE canary_rows;",
-  ).catch((error: unknown) => error);
+  const attempt = scratchRestore(drillOptions())("CREATE TABLE canary_rows;");
 
-  expect(failure).toBeInstanceOf(RestoreFailedError);
-  expect((failure as Error).message).toMatch(
+  await expect(attempt).rejects.toBeInstanceOf(RestoreFailedError);
+  await expect(attempt).rejects.toThrow(
     /reading canary_audit from scratch database drill_scratch failed: relation "canary_audit" does not exist.*append-only trigger.*canary_auditor/,
   );
 });
