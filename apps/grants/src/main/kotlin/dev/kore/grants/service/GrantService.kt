@@ -68,6 +68,11 @@ class GrantService(
 
     fun list(provider: String): List<GrantRequest> = store.listRequests().filter { it.provider == provider }
 
+    fun listGrants(provider: String, caller: String?): List<Grant> =
+        store.listRequests()
+            .mapNotNull { store.findGrant(it.id) }
+            .filter { it.provider == provider && (caller == null || it.caller == caller) }
+
     fun remove(id: String, expectedVersion: Int): GrantRequest {
         val request = read(id)
         if (request.state == RequestState.REMOVED) return request
@@ -176,6 +181,7 @@ class GrantService(
                 provider = request.provider,
                 component = request.component,
                 scopes = request.scopes,
+                grantedAt = clock.instant(),
                 decidedBy = decidedBy,
                 reason = reason,
             ),
