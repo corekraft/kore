@@ -17,7 +17,7 @@ const SHA = "0123456789abcdef0123456789abcdef01234567";
 const REF = "ghcr.io/corekraft/kore/api";
 const NO_COMMIT = "1".repeat(40);
 
-describe("the app-images workflow is a reusable workflow with no inputs", () => {
+describe("the app-images workflow is a reusable workflow with no secret and one input", () => {
   it("is triggered by workflow_call alone, so a caller pins it by SHA and nothing else runs it", async () => {
     const body = await text();
     expect(body).toMatch(/^on:\n {2}workflow_call:\n/m);
@@ -26,8 +26,13 @@ describe("the app-images workflow is a reusable workflow with no inputs", () => 
     );
   });
 
-  it("declares no inputs or secrets that could disable an eval", async () => {
-    expect(await text()).not.toMatch(/^\s*(inputs|secrets):/m);
+  it("declares no secret and no input but the images folder, which names where images.json is and skips no eval", async () => {
+    const body = await text();
+    expect(body).not.toMatch(/^\s*secrets:/m);
+    const inputs = [...body.matchAll(/^ {6}([a-z][\w-]*):$/gm)].map(
+      (match) => match[1],
+    );
+    expect(inputs).toEqual(["images-folder"]);
   });
 });
 
