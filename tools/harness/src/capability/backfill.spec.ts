@@ -37,6 +37,12 @@ describe("addCapabilityLine", () => {
     expect(() => addCapabilityLine("Capability: Bad\n", LINE)).toThrow(ALREADY);
   });
 
+  it("refuses a body with an indented Capability line, as the checker reads it as a line", () => {
+    expect(() =>
+      addCapabilityLine("Title\n\n  Capability: cli/flag-read\n", LINE),
+    ).toThrow(ALREADY);
+  });
+
   it("refuses a line that does not match the format, and names the format", () => {
     expect(() =>
       addCapabilityLine("Title\n", "Capability: Factory/Line"),

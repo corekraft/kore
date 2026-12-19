@@ -14,7 +14,7 @@ export interface TicketBody {
 function hasCapabilityLine(body: string): boolean {
   return body
     .split(LINE_END)
-    .some((line) => line.startsWith(CAPABILITY_PREFIX));
+    .some((line) => line.trim().startsWith(CAPABILITY_PREFIX));
 }
 
 export function addCapabilityLine(body: string, line: string): string {
