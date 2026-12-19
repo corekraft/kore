@@ -104,15 +104,32 @@ describe("withdraw", () => {
     ).rejects.toBeInstanceOf(AdapterUnreachable);
   });
 
-  test("throws an error that names the member, the environment and the reason for a 4xx", async () => {
+  test("names the withdraw, not the attach, when the product is unreachable", async () => {
+    const { transport } = stubTransport({ status: null, body: undefined });
+    await expect(
+      undercurrentAdapter(transport, "/api/cards").withdraw(request),
+    ).rejects.toThrow(/withdraw/);
+  });
+
+  test("resolves a 409 on withdraw, because the card is already withdrawn and a retry does no harm", async () => {
     const { transport } = stubTransport({
       status: 409,
       body: { reason: "The card is already withdrawn." },
     });
     await expect(
       undercurrentAdapter(transport, "/api/cards").withdraw(request),
+    ).resolves.toBeUndefined();
+  });
+
+  test("throws an error that names the member, the environment and the reason for a 4xx refusal", async () => {
+    const { transport } = stubTransport({
+      status: 422,
+      body: { reason: "Undercurrent has no owner for orders." },
+    });
+    await expect(
+      undercurrentAdapter(transport, "/api/cards").withdraw(request),
     ).rejects.toThrow(
-      /orders.*prod.*The card is already withdrawn\.[\s\S]*withdraw again/,
+      /orders.*prod.*Undercurrent has no owner for orders\.[\s\S]*withdraw again/,
     );
   });
 });

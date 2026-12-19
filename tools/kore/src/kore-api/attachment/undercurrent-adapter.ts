@@ -25,12 +25,18 @@ export function undercurrentAdapter(
         keyOf(request),
         bodyOf("withdraw", request),
       );
+      if (reply.status === 409) {
+        return;
+      }
       const answer = answerFromStatus(reply.status, reply.body);
       if (answer.kind === "accepted") {
         return;
       }
       if (answer.kind === "unreachable") {
-        throw new AdapterUnreachable(answer.cause, answer.nextStep);
+        throw new AdapterUnreachable(
+          `Undercurrent did not confirm the withdraw of ${request.member} in ${request.environment}.`,
+          "Check that Undercurrent is running and reachable from this host, then run the withdraw again.",
+        );
       }
       throw new Error(
         `Undercurrent refused to withdraw ${request.member} in ${request.environment}: ${answer.reason} Fix the cause the reason names, then run the withdraw again.`,
