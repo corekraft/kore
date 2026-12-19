@@ -11,11 +11,11 @@ Kore is the safe place to run ideas and agents and have them deliver. The
 agent runtime is the domain that runs the agents. Each agent session runs in
 its own agent sandbox: a throwaway microVM with full permissions inside and
 only its grants outside. The agent needs no guards, because no token is in the
-sandbox and nothing on its disk outlives it.
+agent sandbox and nothing on its disk outlives it.
 
 The decision is
 [Agents run in throwaway smolvm agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../decisions/0316-agents-run-in-throwaway-smolvm-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md).
-Where the sandboxes run is
+Where the agent sandboxes run is
 [kore-agent-runner becomes the tainted agent sandbox node of kore-nonprod](../host-node/decisions/0317-kore-agent-runner-becomes-the-tainted-agent-sandbox-node-of-kore-nonprod.md).
 
 Read [`AGENTS.md`](../../../AGENTS.md), then the
@@ -33,20 +33,20 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   and idea labels, its holder, its state (warm, held, archiving or gone), its
   size, its start time, and links to its telemetry and its transcript.
 - **Steering through Herdr.** Each agent sandbox runs its own hc. The owner's
-  Mac adds each held sandbox as an hc machine, and a holder steers the
-  sandboxes its grants name.
+  Mac adds each held agent sandbox as an hc machine, and a holder steers the
+  agent sandboxes its grants name.
 - **An archive at the end.** The transcript goes to SeaweedFS and the
-  OpenTelemetry data goes to the telemetry stack before the sandbox ends.
+  OpenTelemetry data goes to the telemetry stack before the agent sandbox ends.
 
 ## What it does not offer
 
 - **A view.** Undercurrent gives the overall view, and the Lanes product gives
   the lanes view. Both read the list.
-- **A token in the sandbox.** Tokens come from the secrets store and are added
+- **A token in the agent sandbox.** Tokens come from the secrets store and are added
   outside the microVM.
-- **A sandbox that lives on.** A sandbox is never used twice. A held sandbox
+- **An agent sandbox that lives on.** An agent sandbox is never used twice. A held agent sandbox
   ends after 2 hours idle or 24 hours alive.
-- **Its own access model.** A sandbox is a caller, and its access is the set of
+- **Its own access model.** An agent sandbox is a caller, and its access is the set of
   grants it holds, as the [App model](../app-model.md) defines.
 
 ## Next to other domains
@@ -55,19 +55,20 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   sandboxes one at a time.
 - **Host and node** runs kore-agent-runner as the agent sandbox node of
   kore-nonprod.
-- **Identity** keeps the grants. Until the Grants service is delivered, the
-  grants are a fixed, reviewed list in this domain's configuration.
+- **Identity** owns the grants. Until the Grants service is delivered, the
+  grants of the `factory` suborg are one interim list. Identity approves that
+  list, and this domain reads it.
 - **Secrets** keeps each suborg's model key and tokens.
 - **Telemetry** keeps the OpenTelemetry data: cost, tool calls and sessions.
 - **Data protection** keeps the transcripts in SeaweedFS.
-- **Images** builds and signs the sandbox image.
+- **Images** builds and signs the agent sandbox image.
 - **Undercurrent** and **Lanes** read the list of agent sandboxes.
 
 ## Invariants
 
-- **One session, one sandbox.** No sandbox runs two sessions or runs again.
-- **No token enters a sandbox.**
-- **Archive first.** A sandbox ends only after its archive is confirmed.
-- **No sandbox sees another** unless a grant names it.
+- **One session, one agent sandbox.** No agent sandbox runs two sessions or runs again.
+- **No token enters an agent sandbox.**
+- **Archive first.** An agent sandbox ends only after its archive is confirmed.
+- **No agent sandbox sees another** unless a grant names it.
 - **No downtime.** A change to the agent runtime or its node stops no running
   lane.

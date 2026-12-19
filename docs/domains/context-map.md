@@ -181,12 +181,14 @@ lacks its label).
 
 ## Domain products
 
-The 19 domains: the 16 the owner settled, kore-api, which
+The 20 domains: the 16 the owner settled, kore-api, which
 [Spec: the Kore API keeps tenant state as data, and app repositories register their own services](https://github.com/corekraft/kore/issues/5190)
 adds, and undercurrent, which
 [Undercurrent is a platform service that keeps the records of every subject Kore runs](../decisions/0306-undercurrent-is-a-platform-service-that-keeps-the-records-of-every-subject-kore-runs.md)
-adds. Identity has its lane under [the Access and Grants Plan](../../infra/plans/26-access-and-grants.md). Each has one lane. Capabilities in short come from the map, and for
-kore-api and identity from their charters, which state them in full.
+adds. Identity has its lane under [the Access and Grants Plan](../../infra/plans/26-access-and-grants.md). Agent runtime, which
+[Agents run in throwaway smolvm agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../decisions/0316-agents-run-in-throwaway-smolvm-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md)
+adds. Each has one lane. Capabilities in short come from the map, and for
+kore-api, identity and agent-runtime from their charters, which state them in full.
 
 | Slug                | Capabilities, in short                                                                                                 |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------- |

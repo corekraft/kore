@@ -25,7 +25,7 @@ Facts on 2026-12-19:
   kore-prod and kore-agent-runner.
 - The host has about 6 GiB of memory free. All other memory is given to the
   three VMs, so a VM cannot grow without more hardware.
-- kore-nonprod has about 9 GiB free, enough for 3 or 4 sandboxes.
+- kore-nonprod has about 9 GiB free, enough for 3 or 4 agent sandboxes.
   kore-agent-runner has about 36 GiB free and runs about 18 sessions.
 
 ## Decision
@@ -39,7 +39,7 @@ Facts on 2026-12-19:
   networking. It connects only to what its grants allow. kore-prod still cannot
   reach kore-agent-runner.
 - Ansible from git makes the change, as for every host change.
-- While lanes still run on the VM outside sandboxes, the kubelet reserves their
+- While lanes still run on the VM outside agent sandboxes, the kubelet reserves their
   memory. The reservation goes down as each lane moves. When the last lane
   moves, the worktrees, the checkouts and the bare agent tooling leave the VM.
 

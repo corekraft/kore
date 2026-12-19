@@ -19,6 +19,6 @@ Each entry is decided by
 
 - **Agent sandboxes**: start, get, list and stop, through the API.
 - **The warm pool**.
-- **Steering through Herdr**: an hc in each sandbox and the sync on the owner's
+- **Steering through Herdr**: an hc in each agent sandbox and the sync on the owner's
   Mac.
 - **The archive**: the transcript and the OpenTelemetry data of each session.
