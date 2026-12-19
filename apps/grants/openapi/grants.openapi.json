@@ -224,6 +224,296 @@
           }
         }
       }
+    },
+    "/api/v1/grant-requests/{id}/decision": {
+      "post": {
+        "operationId": "decideGrantRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Decision" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The grant request, with its state after the decision: granted when approved, refused when refused.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GrantRequest" }
+              }
+            }
+          },
+          "400": {
+            "description": "The id or the body is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "The call has no valid bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "The decidedBy is the caller of the grant request, or the caller may not decide this grant request.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "The grant request does not have the state waiting, so it has no decision to take.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/grants": {
+      "get": {
+        "operationId": "listGrants",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "caller",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The grants that match the query values.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Grant" }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query value is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "The call has no valid bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not list these grants.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/grants/{id}/revoke": {
+      "post": {
+        "operationId": "revokeGrant",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Revocation" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The grant, with its revokedAt. The grant ends within 5 minutes, because a token lives 5 minutes.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Grant" }
+              }
+            }
+          },
+          "400": {
+            "description": "The id or the body is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "The call has no valid bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not revoke this grant.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/approval-policies/{provider}/{service}": {
+      "put": {
+        "operationId": "putApprovalPolicy",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "description": "The provider that the policy applies to.",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "service",
+            "in": "path",
+            "required": true,
+            "description": "The service that the policy applies to. The service * is the default policy of the organization of the provider.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ApprovalPolicy" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The policy that is now set.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApprovalPolicy" }
+              }
+            }
+          },
+          "400": {
+            "description": "The provider, the service or the body is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "The call has no valid bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not set this approval policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "readApprovalPolicy",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "description": "The provider that the policy applies to.",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "service",
+            "in": "path",
+            "required": true,
+            "description": "The service that the policy applies to. The service * is the default policy of the organization of the provider.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The effective policy. With no policy set, the effective policy is review.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApprovalPolicy" }
+              }
+            }
+          },
+          "400": {
+            "description": "The provider or the service is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "The call has no valid bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not read this approval policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -287,6 +577,65 @@
           "detail": { "type": "string" },
           "fix": { "type": "string" },
           "retryable": { "type": "boolean" }
+        }
+      },
+      "Decision": {
+        "type": "object",
+        "required": ["decision", "decidedBy"],
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": ["approve", "refuse"]
+          },
+          "reason": { "type": "string" },
+          "decidedBy": { "type": "string" }
+        }
+      },
+      "Grant": {
+        "type": "object",
+        "required": [
+          "id",
+          "requestId",
+          "caller",
+          "provider",
+          "component",
+          "scopes",
+          "grantedAt",
+          "revokedAt",
+          "decidedBy"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "requestId": { "type": "string" },
+          "caller": { "type": "string" },
+          "provider": { "type": "string" },
+          "component": { "type": "string" },
+          "scopes": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "grantedAt": { "type": "string", "format": "date-time" },
+          "revokedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "decidedBy": { "type": ["string", "null"] }
+        }
+      },
+      "Revocation": {
+        "type": "object",
+        "properties": {
+          "reason": { "type": "string" }
+        }
+      },
+      "ApprovalPolicy": {
+        "type": "object",
+        "required": ["policy"],
+        "properties": {
+          "policy": {
+            "type": "string",
+            "enum": ["approve", "review", "refuse"]
+          }
         }
       }
     }
