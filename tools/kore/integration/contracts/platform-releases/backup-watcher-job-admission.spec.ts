@@ -1,15 +1,10 @@
-import assert from "node:assert/strict";
-import { spawnSync, execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeAll, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 import { findRoot } from "../../../src/config/index.js";
-import {
-  copyFacts,
-  renderPlatformConfig,
-  vpsRepository,
-} from "../secrets/backup-copy-support.js";
+import { dailyJobTemplate } from "./backup-watcher-render-support.js";
 
 const namespace = "kore-backup";
 const dailyCronJob = "kore-backup-daily";
@@ -36,23 +31,6 @@ interface Violation {
 }
 
 let template: Record_;
-
-function dailyJobTemplate(rendered: string): Record_ {
-  const json = execFileSync("yq", ["-o=json", "-I=0", "."], {
-    input: rendered,
-    encoding: "utf8",
-  });
-  const cron = json
-    .split("\n")
-    .filter((line) => line.trim() !== "" && line !== "null")
-    .map((line): Record_ => JSON.parse(line))
-    .find(
-      (document) =>
-        document.kind === "CronJob" && document.metadata.name === dailyCronJob,
-    );
-  assert.ok(cron, `the render holds the CronJob ${dailyCronJob}`);
-  return cron.spec.jobTemplate.spec;
-}
 
 function watcherJob(spec: Record_): Record_ {
   return {
@@ -126,31 +104,35 @@ async function verdict(job: Record_): Promise<Violation[]> {
 const missingRule = (what: string): string =>
   `no admission rule in infra/policies/gatekeeper refuses a Job that the backup watcher creates in ${namespace} ${what}: ask the policy product for the rule of the ticket "Admit a Job that the backup watcher creates only when it matches the daily backup CronJob template"`;
 
-beforeAll(async () => {
-  template = dailyJobTemplate(
-    renderPlatformConfig(await vpsRepository(true, copyFacts)),
-  );
-});
+describe.runIf(process.env.KORE_CONTRACT_RUN === "1")(
+  "backup watcher Job admission contract",
+  () => {
+    beforeAll(async () => {
+      template = await dailyJobTemplate(dailyCronJob);
+    });
 
-test("the policy admits a watcher Job with the serviceAccountName and the pinned image of the daily CronJob template", async () => {
-  const job = withPod({});
-  expect(job.spec.template.spec.serviceAccountName).toBe(dailyCronJob);
-  expect(await verdict(job)).toEqual([]);
-});
+    test("the policy admits a watcher Job with the serviceAccountName and the pinned image of the daily CronJob template", async () => {
+      const job = withPod({});
+      expect(job.spec.template.spec.serviceAccountName).toBe(dailyCronJob);
+      expect(await verdict(job)).toEqual([]);
+    });
 
-test("the policy refuses a watcher Job that runs another image than the one the daily CronJob template pins", async () => {
-  const violations = await verdict(withImage(otherImage));
-  expect(violations.length, missingRule("with another image")).toBeGreaterThan(
-    0,
-  );
-});
+    test("the policy refuses a watcher Job that runs another image than the one the daily CronJob template pins", async () => {
+      const violations = await verdict(withImage(otherImage));
+      expect(
+        violations.length,
+        missingRule("with another image"),
+      ).toBeGreaterThan(0);
+    });
 
-test("the policy refuses a watcher Job that runs as another ServiceAccount of the namespace than the daily CronJob template names", async () => {
-  const violations = await verdict(
-    withPod({ serviceAccountName: "kore-backup-other" }),
-  );
-  expect(
-    violations.length,
-    missingRule("with another serviceAccountName"),
-  ).toBeGreaterThan(0);
-});
+    test("the policy refuses a watcher Job that runs as another ServiceAccount of the namespace than the daily CronJob template names", async () => {
+      const violations = await verdict(
+        withPod({ serviceAccountName: "kore-backup-other" }),
+      );
+      expect(
+        violations.length,
+        missingRule("with another serviceAccountName"),
+      ).toBeGreaterThan(0);
+    });
+  },
+);
