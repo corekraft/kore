@@ -118,3 +118,9 @@ Question 2:
 - Keep Keycloak at 26.8.2 in `infra/catalog/versions.yaml`. If the pin moves, read the feature registry of the new version again before a later step relies on this answer.
 - The session name needs the `parameterized-scopes:v1` preview feature. The docs say it is not recommended for production. Owner decision needed: whether the platform's Keycloak may run a preview feature. If not, Kore must build a custom protocol mapper in a provider, and the platform then owns that code.
 - Give the session-name scope a `custom` type with a regular expression. A value that fails the check is then dropped without an error, so the live test above must watch for a missing claim.
+
+## Decision of the owner
+
+- Standard token exchange goes ahead. Each requester client gets the attribute `standard.token.exchange.enabled` through the chart, behind a flag that is off by default. The render goes to the owner before nonprod.
+- The platform runs the preview feature `parameterized-scopes:v1` in nonprod only, behind a flag that is off in prod. It never turns on in prod while it is a preview feature.
+- The prod route is a custom protocol mapper. Prod activation needs that mapper proven in nonprod, or the feature marked stable in a Keycloak release that Kore pins.
