@@ -88,4 +88,6 @@ jobs:
       - name: Fetch the pull request head
         run: git fetch --no-tags origin "refs/pull/${PR}/head"
       - name: Write the evidence
+        env:
+          KORE_HARNESS_BUNDLE: ${{ github.workspace }}/skills/bin/harness.mjs
         run: node skills/bin/harness.mjs pr evidence "$PR" --args-json "$EVIDENCE_ARGS"
