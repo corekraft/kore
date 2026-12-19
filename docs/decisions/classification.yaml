@@ -1387,4 +1387,9 @@
       "home": "platform",
       "why": "Sets who acts for every product and its lane, how the owner weights products and how work moves for every domain.",
     },
+  "0319":
+    {
+      "home": "platform",
+      "why": "Sets what proves a change for every domain and binds testing, the agent runtime, app flags and evidence and activation.",
+    },
 }
