@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { featureEnabled, type Repository } from "../config/index.js";
 import {
@@ -130,6 +130,26 @@ export async function applyBackupCredential(
       ),
   );
   return { secret: name, namespace };
+}
+
+export async function absentBackupWriteCredential(
+  repository: Repository,
+): Promise<string | undefined> {
+  const { environment, root } = repository;
+  const name = environment.backup?.target.credentials.secret;
+  if (name === undefined) {
+    return undefined;
+  }
+  const path = credentialDocumentPath(root, environment.name, name);
+  try {
+    await access(path);
+    return undefined;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return path;
+    }
+    throw error;
+  }
 }
 
 export async function backupWriteCredentials(
