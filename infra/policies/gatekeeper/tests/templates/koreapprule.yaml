@@ -1,0 +1,25 @@
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata: { name: koreapprequiredlabels }
+spec:
+  crd:
+    spec:
+      names: { kind: KoreAppRequiredLabels }
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            labels:
+              type: array
+              minItems: 1
+              maxItems: 5
+              items: { type: string }
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package kore.apprequiredlabels
+        violation[{"msg": msg}] {
+          key := input.parameters.labels[_]
+          object.get(input.review.object.metadata, ["labels", key], "") == ""
+          msg := sprintf("%s %s must carry label %s with a non-empty value", [input.review.kind.kind, input.review.object.metadata.name, key])
+        }
