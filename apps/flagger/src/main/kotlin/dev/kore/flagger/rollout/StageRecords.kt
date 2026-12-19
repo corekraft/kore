@@ -164,7 +164,9 @@ data class StageRecord(
 
         private fun evaluationErrors(body: JsonNode): List<EvaluationError> {
             val node = body.path("evaluation_errors")
-            if (node.isMissingNode) return emptyList()
+            if (node.isMissingNode) {
+                throw invalidEvaluationErrors("The field \"evaluation_errors\" is required. Send [] when the caller reports no evaluation errors.")
+            }
             if (!node.isArray) {
                 throw invalidEvaluationErrors("The field \"evaluation_errors\" must be an array of objects with \"group\" and \"kind\". Send [] when the caller reports no evaluation errors.")
             }
