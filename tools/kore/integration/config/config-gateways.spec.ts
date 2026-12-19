@@ -46,19 +46,18 @@ test("the shipped local, vps and managed-example overlays declare the internal G
     const { environment } = await loadRepository(name);
     const declared = environment.gateways?.internal;
     assert.ok(declared, `${name} declares gateways.internal`);
-    const { issuer, ...entry } = declared;
+    const { issuer } = declared;
     assert.ok(issuer.length > 0, `${name} names the internal issuer`);
-    assert.deepEqual(entry, environment.gateway);
     assert.deepEqual(internalGateway(environment), declared);
   }
 });
 
 test("a fixture with only the single gateway field and one with only gateways.internal validate and render the same Helm arguments", async () => {
   const base = await loadRepository("local");
-  const { gateway, gateways, ...rest } = base.environment;
+  const { gateways, ...rest } = base.environment;
   const entry = gateways?.internal;
-  assert.ok(gateway, "the local overlay keeps the single gateway field");
   assert.ok(entry, "the local overlay declares gateways.internal");
+  const { issuer: _issuer, ...gateway } = entry;
   const singleOnly: Repository = {
     ...base,
     environment: { ...rest, gateway },

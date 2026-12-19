@@ -10,12 +10,10 @@ import {
 } from "./backup-drill-adapters.js";
 import { drillAccessOf } from "./backup-drill-access.js";
 import { drillEvidenceStore } from "./backup-drill-evidence-store.js";
-import { clusterDrillTarget, localDrillTarget } from "./backup-drill-target.js";
+import { localDrillTarget } from "./backup-drill-target.js";
 import type { WeeklyDrillDeps } from "./backup-main.js";
 import { databaseBackupsFlag } from "./backup-records.js";
 
-export const drillCanaryNamespace = "backup-canary";
-export const drillCanaryCluster = "canary-db";
 export const drillCanaryBucket = "kore-backups";
 export const drillScratchDatabase = "canary_drill";
 export const drillCanaryTable = "canary_rows";
@@ -30,34 +28,6 @@ export interface WeeklyDrillDepsOptions {
   log?: (line: string) => void;
 }
 
-async function canaryPrimary(
-  repository: Repository,
-  runner: Runner,
-): Promise<string> {
-  const result = await runner.run(
-    "kubectl",
-    [
-      "--context",
-      repository.environment.kubeContext,
-      "--namespace",
-      drillCanaryNamespace,
-      "get",
-      "cluster.postgresql.cnpg.io",
-      drillCanaryCluster,
-      "-o",
-      "jsonpath={.status.currentPrimary}",
-    ],
-    { capture: true },
-  );
-  const primary = result.stdout.trim();
-  if (primary === "") {
-    throw new Error(
-      `the canary database ${drillCanaryNamespace}/${drillCanaryCluster} names no current primary yet: check it with kubectl get cluster.postgresql.cnpg.io ${drillCanaryCluster} in ${drillCanaryNamespace}, then run the drill again; nothing was read`,
-    );
-  }
-  return primary;
-}
-
 export async function weeklyDrillDepsOf(
   options: WeeklyDrillDepsOptions,
 ): Promise<WeeklyDrillDeps | undefined> {
@@ -66,6 +36,11 @@ export async function weeklyDrillDepsOf(
   if (!featureEnabled(repository.environment, databaseBackupsFlag)) {
     return undefined;
   }
+  if (!env["PGHOST"]) {
+    throw new Error(
+      `PGHOST is not set: the weekly drill runs under ${databaseBackupsFlag} and restores into the local PostgreSQL on its socket, which makes no cluster call. Set PGHOST to the socket directory of that server (kore-weekly-drill.service sets it to its runtime directory), then run the drill again; nothing was read`,
+    );
+  }
   const { identity, storage } = await drillAccessOf({
     env,
     bucket: drillCanaryBucket,
@@ -73,13 +48,7 @@ export async function weeklyDrillDepsOf(
     log: options.log ?? console.log,
     readFile: options.readFile,
   });
-  const target = env["PGHOST"]
-    ? localDrillTarget(options.runner, env["KORE_DRILL_PG_BIN"])
-    : clusterDrillTarget(repository, options.runner, {
-        namespace: drillCanaryNamespace,
-        cluster: drillCanaryCluster,
-        primary: await canaryPrimary(repository, options.runner),
-      });
+  const target = localDrillTarget(options.runner, env["KORE_DRILL_PG_BIN"]);
   return {
     features: repository.environment.features ?? {},
     refuseOutsidePrefix: outsidePrefixRefusal(storage, environment),

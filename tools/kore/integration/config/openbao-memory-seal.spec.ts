@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "vitest";
+import {
+  componentValues,
+  loadRepository,
+  type Component,
+  type Repository,
+} from "../../src/config/index.js";
+import { renderChart } from "../../src/testing/index.js";
+
+const memoryPath = "/run/kore/openbao";
+const commonValues = "infra/environments/common/values/openbao.yaml";
+const memorySeal = "infra/environments/common/values/openbao-memory-seal.yaml";
+
+const flagOverlays = ["local", "vps", "managed-example", "nonprod", "prod"];
+
+const seals = [
+  {
+    name: "nonprod",
+    mirror: "infra/environments/nonprod/values/mirror/openbao.yaml",
+  },
+  {
+    name: "prod",
+    mirror: "infra/environments/prod/values/mirror/openbao.yaml",
+  },
+];
+
+const keyLike = /[A-Za-z0-9+/]{43}=/;
+
+function withOpenbao(repository: Repository, on: boolean): Repository {
+  return {
+    ...repository,
+    environment: {
+      ...repository.environment,
+      features: { ...repository.environment.features, openbao: on },
+    },
+  };
+}
+
+function openbaoComponent(repository: Repository): Component {
+  const component = repository.catalog.components.find(
+    ({ name }) => name === "openbao",
+  );
+  assert.ok(component, "openbao is a catalog component");
+  return component;
+}
+
+test("the openbao flag is off in every overlay", async () => {
+  for (const name of flagOverlays) {
+    const repository = await loadRepository(name);
+    assert.equal(repository.environment.features?.openbao, false, name);
+  }
+});
+
+for (const seal of seals) {
+  test(`${seal.name}: with the openbao flag off, Helm gets the same OpenBao values as before, with no memory-only seal file`, async () => {
+    const repository = await loadRepository(seal.name);
+    assert.deepEqual(
+      componentValues(
+        withOpenbao(repository, false),
+        openbaoComponent(repository),
+      ),
+      [commonValues, seal.mirror],
+    );
+  });
+
+  test(`${seal.name}: with the openbao flag off, the OpenBao render has no memory-only seal path`, async () => {
+    const repository = await loadRepository(seal.name);
+    const rendered = await renderChart(
+      withOpenbao(repository, false),
+      openbaoComponent(repository),
+    );
+    assert.equal(rendered.includes(memoryPath), false);
+    assert.equal(rendered.includes("file:///openbao/seal/"), false);
+  });
+
+  test(`${seal.name}: the memory-only seal file names a memory-only path and no static seal key file under /etc`, async () => {
+    const repository = await loadRepository(seal.name);
+    const text = await readFile(join(repository.root, memorySeal), "utf8");
+    assert.match(text, new RegExp(`path": "${memoryPath}"`));
+    assert.doesNotMatch(text, /\/etc\/kore\/openbao/);
+    assert.doesNotMatch(text, /place-seal-key/);
+    assert.doesNotMatch(text, keyLike);
+  });
+
+  test(`${seal.name}: the openbao readiness is its StatefulSet, named in the catalog`, async () => {
+    const repository = await loadRepository(seal.name);
+    assert.deepEqual(openbaoComponent(repository).readiness, [
+      "statefulset/openbao",
+    ]);
+  });
+}

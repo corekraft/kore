@@ -75,15 +75,25 @@ function helmInputs(run: ReturnType<typeof fakeRunner>["run"]) {
     .map(([, , runOptions]) => runOptions?.input);
 }
 
-test("an offline render gives the throwaway admin password to helm on stdin, for the Grafana chart only", async () => {
+test("an offline throwaway render gives helm stdin values that name the grafana Secret for the admin password, for the Grafana chart only", async () => {
   const { runner, run } = fakeRunner();
 
   await platformRender(repository, runner, undefined, options);
 
   expect(helmInputs(run)).toEqual([
-    `adminPassword: "${password}"\n`,
+    "admin:\n  existingSecret: grafana\n  userKey: admin-user\n  passwordKey: admin-password\n",
     undefined,
   ]);
+});
+
+test("an offline throwaway render sets no plain adminPassword, and the throwaway password reaches no helm input", async () => {
+  const { runner, run } = fakeRunner();
+
+  await platformRender(repository, runner, undefined, options);
+
+  const inputs = JSON.stringify(helmInputs(run));
+  expect(inputs).not.toContain("adminPassword");
+  expect(inputs).not.toContain(password);
 });
 
 test("the password is never in helm's arguments, and Grafana's stdin values are its first values file", async () => {
@@ -95,8 +105,13 @@ test("the password is never in helm's arguments, and Grafana's stdin values are 
     .filter(([command]) => command === "helm")
     .map(([, args]) => args);
   expect(JSON.stringify(helmArgs)).not.toContain(password);
-  expect(helmTemplateArgs).toHaveBeenCalledWith(repository, grafana, true);
-  expect(helmTemplateArgs).toHaveBeenCalledWith(repository, reference, false);
+  expect(helmTemplateArgs).toHaveBeenCalledWith(repository, grafana, true, {});
+  expect(helmTemplateArgs).toHaveBeenCalledWith(
+    repository,
+    reference,
+    false,
+    {},
+  );
 });
 
 test("the chart written to disk is redaction's output for helm's output, so the password reaches disk only redacted", async () => {
@@ -136,7 +151,7 @@ test("an offline render with no throwaway password gives helm no stdin, so no ch
   await platformRender(repository, runner, undefined, { offline: true });
 
   expect(helmInputs(run)).toEqual([undefined, undefined]);
-  expect(helmTemplateArgs).toHaveBeenCalledWith(repository, grafana, false);
+  expect(helmTemplateArgs).toHaveBeenCalledWith(repository, grafana, false, {});
 });
 
 test("a throwaway password without offline is refused before any command runs or the output directory is created", async () => {

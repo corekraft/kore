@@ -11,6 +11,8 @@ export interface ChartDeliveryValues {
   databaseRoleSplit?: true;
   databaseBackups?: true;
   backupNamespaces?: string[];
+  backupRequests?: true;
+  backupWatcher?: true;
   dynamicDdlCredential?: true;
   platformMirror?: string;
   appliedCommit?: string;
@@ -21,6 +23,7 @@ export interface ChartDeliveryValues {
   externalGatewayAdmission?: true;
   externalGatewayIssuer?: string;
   syncWindow?: true;
+  argocdCoreSyncWaves?: true;
   organizationId?: string;
   gatewayName?: string;
   gatewayNamespace?: string;

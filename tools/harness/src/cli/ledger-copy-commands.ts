@@ -16,16 +16,16 @@ const NO_ROOT =
 
 const ledgerCopyHelp: CommandHelp = {
   purpose:
-    "Copies the stage ledger to the backup target for the vps environment, through kore's backup ledger-copy. It names vps itself and never reads the local overlay. While the vps overlay's database-backups flag is off, or no backup.target is declared there, it prints the named skip and copies nothing: it reads neither the ledger nor the target. Only with database-backups on and a target declared does it read the ledger and hand its text to kore on stdin.",
-  when: "Run it by hand to copy the stage ledger to vps now, or to see the copy's state: while database-backups is off in vps, it prints the named skip.",
+    "Copies the stage ledger to the backup target for the vps environment, through kore's backup ledger-copy. It names vps itself and never reads the local overlay. While the vps overlay's ledger-offsite-copy flag is off, or no backup.target is declared there, it prints the named skip and copies nothing: it reads neither the ledger nor the target. Only with ledger-offsite-copy on and a target declared does it read the ledger and hand its text to kore on stdin.",
+  when: "Run it by hand to copy the stage ledger to vps now, or to see the copy's state: while ledger-offsite-copy is off in vps, it prints the named skip.",
   whenNot:
-    "To copy the ledger for another environment: this command names vps only. To turn database-backups on: harness flag activate, after its live-run outcome.",
+    "To copy the ledger for another environment: this command names vps only. To turn ledger-offsite-copy on: harness flag activate, after its live-run outcome.",
   flags: {},
   examples: [
     {
       command: "harness ledger copy",
       shows:
-        "the named skip line while database-backups is off in vps, or the line that the ledger was copied to vps",
+        "the named skip line while ledger-offsite-copy is off in vps, or the line that the ledger was copied to vps",
     },
     {
       command: "harness ledger copy --json",
@@ -47,7 +47,7 @@ const ledgerCopyHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "only with database-backups on in vps and a backup target declared: kore backup ledger-copy writes an encrypted copy of the stage ledger to that target. Otherwise nothing is read or written.",
+      "only with ledger-offsite-copy on in vps and a backup target declared: kore backup ledger-copy writes an encrypted copy of the stage ledger to that target. Otherwise nothing is read or written.",
   },
   seeAlso: ["ledger list", "flag activate"],
 };
@@ -94,7 +94,7 @@ async function ledgerCopyRun(context: CommandContext): Promise<number> {
 
 export const ledgerCopyCommand: Command = {
   summary:
-    "copy the stage ledger to the vps backup target, or print the named skip while database-backups is off in vps",
+    "copy the stage ledger to the vps backup target, or print the named skip while ledger-offsite-copy is off in vps",
   help: ledgerCopyHelp,
   run: ledgerCopyRun,
 };

@@ -17,7 +17,7 @@ const LATER_CIPHERTEXT =
   "-----BEGIN AGE ENCRYPTED FILE-----\nLATER\n-----END AGE ENCRYPTED FILE-----\n";
 const VPS = `age1${"q".repeat(58)}`;
 const RECOVERY = `age1${"z".repeat(58)}`;
-const ENVIRONMENT = { name: "vps", features: { "database-backups": true } };
+const ENVIRONMENT = { name: "vps", features: { "ledger-offsite-copy": true } };
 const FIRST = new Date("2026-12-03T04:05:06.000Z");
 const SECOND = new Date("2026-12-04T04:05:06.000Z");
 const OBJECT = "vps/stage-ledger/2026-12-03T04-05-06Z.jsonl.age";
@@ -198,7 +198,7 @@ test("a placeholder recipient is refused before anything is encrypted or sent", 
   expect(bucket.sent).toEqual([]);
 });
 
-test("while database-backups is off nothing is encrypted and nothing is sent", async () => {
+test("while ledger-offsite-copy is off nothing is encrypted and nothing is sent", async () => {
   const bucket = fakeBucket();
   const age = scriptedAge();
 
@@ -207,9 +207,9 @@ test("while database-backups is off nothing is encrypted and nothing is sent", a
       bucket,
       age,
       now: FIRST,
-      environment: { name: "vps", features: { "database-backups": false } },
+      environment: { name: "vps", features: { "ledger-offsite-copy": false } },
     }).copy(LEDGER),
-  ).rejects.toThrow("database-backups is off in vps");
+  ).rejects.toThrow("ledger-offsite-copy is off in vps");
   expect(age.calls).toEqual([]);
   expect(bucket.sent).toEqual([]);
 });

@@ -4,10 +4,11 @@ import dev.kore.flagger.api.ApiException
 import dev.kore.flagger.flags.FlagService
 import dev.kore.flagger.flags.FlagState
 import dev.kore.flagger.flags.FlagStore
+import org.jdbi.v3.core.Jdbi
 import org.springframework.http.HttpStatus
-import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
 import java.time.OffsetDateTime
 
 data class StageRecord(
@@ -35,6 +36,30 @@ data class StageRecord(
     }
 
     private fun sampleRatio(percentage: Int?): SampleRatio = sampleRatioOf(stage, percentage, treatedUsers, controlUsers)
+
+    fun refuseMalformed() {
+        require(stage >= 0) {
+            "The field \"stage\" must be 0 or more, not $stage. Send the stage number the flag is on."
+        }
+        require(verdict in VERDICTS) {
+            "The field \"verdict\" must be confirmed, refuted or inconclusive, not \"$verdict\". Send one of these three verdicts."
+        }
+        require(source in SOURCES) {
+            "The field \"source\" must be live-run, owner-waiver or platform-window, not \"$source\". Send one of these three sources."
+        }
+        require(treatedUsers >= 0) {
+            "The field \"treated_users\" must be 0 or more, not $treatedUsers. Send the count of users, not a negative number."
+        }
+        require(treatedBadUsers in 0..treatedUsers) {
+            "The field \"treated_bad_users\" must be from 0 to \"treated_users\" at $treatedUsers, not $treatedBadUsers. Send a bad count no larger than its user count."
+        }
+        require(controlUsers >= 0) {
+            "The field \"control_users\" must be 0 or more, not $controlUsers. Send the count of users, not a negative number."
+        }
+        require(controlBadUsers in 0..controlUsers) {
+            "The field \"control_bad_users\" must be from 0 to \"control_users\" at $controlUsers, not $controlBadUsers. Send a bad count no larger than its user count."
+        }
+    }
 
     fun refuseAgainst(flag: FlagState) {
         if (stage > FlagService.MAX_STAGE) {
@@ -139,7 +164,9 @@ data class StageRecord(
 
         private fun evaluationErrors(body: JsonNode): List<EvaluationError> {
             val node = body.path("evaluation_errors")
-            if (node.isMissingNode) return emptyList()
+            if (node.isMissingNode) {
+                throw invalidEvaluationErrors("The field \"evaluation_errors\" is required. Send [] when the caller reports no evaluation errors.")
+            }
             if (!node.isArray) {
                 throw invalidEvaluationErrors("The field \"evaluation_errors\" must be an array of objects with \"group\" and \"kind\". Send [] when the caller reports no evaluation errors.")
             }
@@ -209,34 +236,140 @@ data class StoredStageRecord(
     val verdict: String,
 )
 
+data class ReturnNotice(val recordId: Long, val flag: String, val stage: Int, val openedAt: OffsetDateTime)
+
+private data class ProofRow(val id: Long, val kind: String, val proof: String)
+
+data class StageChange(val id: Long, val fromStage: Int?, val toStage: Int?)
+
+data class StageRecordChange(val id: Long, val response: JsonNode)
+
 @Component
-class StageRecordStore(private val jdbc: JdbcClient, private val flags: FlagStore) {
+class StageRecordStore(private val jdbi: Jdbi, private val flags: FlagStore, private val json: JsonMapper) {
     fun latest(app: String, flag: String, stage: Int, digest: String): StoredStageRecord? =
-        jdbc.sql(
-            """
-            SELECT r.id, r.verdict, r.source, r.reference, r.digest
-            FROM stage_records r
-            JOIN changes c ON c.app = r.app AND c.flag = r.flag AND c.kind = 'stage-record'
-                AND CAST(c.response AS jsonb) ->> 'id' = CAST(r.id AS text)
-            WHERE r.app = :app AND r.flag = :flag AND r.stage = :stage AND r.digest = :digest
-                AND c.id > COALESCE((SELECT max(s.id) FROM changes s
-                    WHERE s.app = r.app AND s.flag = r.flag AND s.to_stage IS NOT NULL
-                        AND (s.from_stage IS NULL OR s.from_stage <> s.to_stage)), 0)
-            ORDER BY r.id DESC
-            LIMIT 1
-            """.trimIndent(),
-        )
-            .param("app", app)
-            .param("flag", flag)
-            .param("stage", stage)
-            .param("digest", digest)
-            .query { rs, _ ->
-                StoredStageRecord(rs.getLong("id"), rs.getString("source"), rs.getString("reference"), rs.getString("digest"), rs.getString("verdict"))
+        jdbi.withHandle<StoredStageRecord?, Exception> { handle ->
+            val stageChanges =
+                handle.createQuery("SELECT id, from_stage, to_stage FROM changes WHERE app = :app AND flag = :flag")
+                    .bind("app", app)
+                    .bind("flag", flag)
+                    .map { rs, _ ->
+                        StageChange(
+                            rs.getLong("id"),
+                            rs.getObject("from_stage", Int::class.javaObjectType),
+                            rs.getObject("to_stage", Int::class.javaObjectType),
+                        )
+                    }
+                    .list()
+            val stageRecordChanges =
+                handle.createQuery("SELECT id, response FROM changes WHERE app = :app AND flag = :flag AND kind = 'stage-record'")
+                    .bind("app", app)
+                    .bind("flag", flag)
+                    .map { rs, _ -> StageRecordChange(rs.getLong("id"), json.readTree(rs.getString("response"))) }
+                    .list()
+            val records =
+                handle.createQuery(
+                    """
+                    SELECT id, verdict, source, reference, digest
+                    FROM stage_records
+                    WHERE app = :app AND flag = :flag AND stage = :stage AND digest = :digest
+                    ORDER BY id DESC
+                    """.trimIndent(),
+                )
+                    .bind("app", app)
+                    .bind("flag", flag)
+                    .bind("stage", stage)
+                    .bind("digest", digest)
+                    .map { rs, _ ->
+                        StoredStageRecord(rs.getLong("id"), rs.getString("source"), rs.getString("reference"), rs.getString("digest"), rs.getString("verdict"))
+                    }
+                    .list()
+            val lastMove = lastStageMove(stageChanges)
+            val changeIds = changeIdOf(stageRecordChanges)
+            records.firstOrNull { record -> changeIds[record.id.toString()]?.let { it > lastMove } == true }
+        }
+
+    companion object {
+        fun lastStageMove(changes: List<StageChange>): Long =
+            changes
+                .filter { it.toStage != null && (it.fromStage == null || it.fromStage != it.toStage) }
+                .maxOfOrNull { it.id } ?: 0L
+
+        fun changeIdOf(changes: List<StageRecordChange>): Map<String, Long> {
+            val ids = mutableMapOf<String, Long>()
+            changes.forEach { change ->
+                val recordId =
+                    change.response.path("id").takeUnless { it.isNull || it.isMissingNode }?.asText() ?: return@forEach
+                ids[recordId] = maxOf(change.id, ids[recordId] ?: 0L)
             }
-            .list()
-            .firstOrNull()
+            return ids
+        }
+    }
+
+    fun exists(app: String, flag: String, recordId: Long): Boolean =
+        jdbi.withHandle<Boolean, Exception> { handle ->
+            handle.createQuery("SELECT EXISTS (SELECT 1 FROM stage_records WHERE app = :app AND flag = :flag AND id = :id)")
+                .bind("app", app)
+                .bind("flag", flag)
+                .bind("id", recordId)
+                .map { rs, _ -> rs.getBoolean(1) }
+                .one()
+        }
+
+    fun openNotices(app: String): List<ReturnNotice> =
+        jdbi.withHandle<List<ReturnNotice>, Exception> { handle ->
+            val proofRows =
+                handle.createQuery("SELECT id, kind, proof FROM changes WHERE app = :app AND kind IN ('retry', 'return', 'undo') AND proof IS NOT NULL")
+                    .bind("app", app)
+                    .map { rs, _ -> ProofRow(rs.getLong("id"), rs.getString("kind"), rs.getString("proof")) }
+                    .list()
+            val undoneChangeIds =
+                proofRows.filter { it.kind == "undo" }.mapNotNull { proofField(it.proof, "undone_change_id") }.toSet()
+            val closedRecordIds =
+                proofRows
+                    .filterNot { it.id in undoneChangeIds }
+                    .mapNotNull { row -> if (row.kind == "retry") proofField(row.proof, "record_id") else proofField(row.proof, "stage_record_id") }
+                    .toSet()
+            handle.createQuery(
+                """
+                SELECT id, flag, stage, recorded_at
+                FROM stage_records
+                WHERE app = :app AND verdict = 'refuted'
+                ORDER BY recorded_at, id
+                """.trimIndent(),
+            )
+                .bind("app", app)
+                .map { rs, _ ->
+                    ReturnNotice(
+                        recordId = rs.getLong("id"),
+                        flag = rs.getString("flag"),
+                        stage = rs.getInt("stage"),
+                        openedAt = rs.getObject("recorded_at", OffsetDateTime::class.java),
+                    )
+                }
+                .list()
+                .filterNot { it.recordId in closedRecordIds }
+        }
+
+    private fun proofField(proof: String, field: String): Long? =
+        json.readTree(proof).path(field).takeUnless { it.isNull || it.isMissingNode }?.asLong()
+
+    fun hasRecord(app: String, flag: String, stage: Int, digest: String, verdict: String): Boolean =
+        jdbi.withHandle<Boolean, Exception> { handle ->
+            handle.createQuery(
+                "SELECT EXISTS (SELECT 1 FROM stage_records WHERE app = :app AND flag = :flag " +
+                    "AND stage = :stage AND digest = :digest AND verdict = :verdict)",
+            )
+                .bind("app", app)
+                .bind("flag", flag)
+                .bind("stage", stage)
+                .bind("digest", digest)
+                .bind("verdict", verdict)
+                .map { rs, _ -> rs.getBoolean(1) }
+                .one()
+        }
 
     fun insert(record: StageRecord, recordedAt: OffsetDateTime): Long {
+        record.refuseMalformed()
         val flag =
             flags.find(record.app, record.flag)
                 ?: throw ApiException(
@@ -245,26 +378,28 @@ class StageRecordStore(private val jdbc: JdbcClient, private val flags: FlagStor
                     detail = mapOf("app" to record.app, "flag" to record.flag),
                 )
         record.refuseAgainst(flag)
-        return jdbc.sql(
-            """
-            INSERT INTO stage_records (app, flag, stage, digest, verdict, source, reference, treated_users, treated_bad_users, control_users, control_bad_users, recorded_at)
-            VALUES (:app, :flag, :stage, :digest, :verdict, :source, :reference, :treatedUsers, :treatedBadUsers, :controlUsers, :controlBadUsers, :recordedAt)
-            RETURNING id
-            """.trimIndent(),
-        )
-            .param("app", record.app)
-            .param("flag", record.flag)
-            .param("stage", record.stage)
-            .param("digest", record.digest)
-            .param("verdict", record.verdict)
-            .param("source", record.source)
-            .param("reference", record.reference)
-            .param("treatedUsers", record.treatedUsers)
-            .param("treatedBadUsers", record.treatedBadUsers)
-            .param("controlUsers", record.controlUsers)
-            .param("controlBadUsers", record.controlBadUsers)
-            .param("recordedAt", recordedAt)
-            .query(Long::class.java)
-            .single()
+        return jdbi.withHandle<Long, Exception> { handle ->
+            handle.createQuery(
+                """
+                INSERT INTO stage_records (app, flag, stage, digest, verdict, source, reference, treated_users, treated_bad_users, control_users, control_bad_users, recorded_at)
+                VALUES (:app, :flag, :stage, :digest, :verdict, :source, :reference, :treatedUsers, :treatedBadUsers, :controlUsers, :controlBadUsers, :recordedAt)
+                RETURNING id
+                """.trimIndent(),
+            )
+                .bind("app", record.app)
+                .bind("flag", record.flag)
+                .bind("stage", record.stage)
+                .bind("digest", record.digest)
+                .bind("verdict", record.verdict)
+                .bind("source", record.source)
+                .bind("reference", record.reference)
+                .bind("treatedUsers", record.treatedUsers)
+                .bind("treatedBadUsers", record.treatedBadUsers)
+                .bind("controlUsers", record.controlUsers)
+                .bind("controlBadUsers", record.controlBadUsers)
+                .bind("recordedAt", recordedAt)
+                .mapTo(Long::class.javaObjectType)
+                .one()
+        }
     }
 }

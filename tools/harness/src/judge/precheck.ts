@@ -19,13 +19,12 @@ import { readChangeCommits } from "./change-authors.js";
 import type { ChangedFile } from "./diff.js";
 import {
   declarationOf,
+  declaredHints,
   frictionFields,
   frictionOf,
   type Api,
-  hintsOf,
   parseDeclaration,
   verdictReport,
-  withMode,
   releaseEvidence,
   type Declaration,
   type Pattern,
@@ -39,6 +38,7 @@ import { retirementOf, withRetirement } from "./retire-gather.js";
 import type { RetireRead } from "./retire-gather.js";
 import { apiFor, gh, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
+import { withToolingOnly } from "./tooling-only.js";
 
 export type { Report };
 
@@ -251,16 +251,16 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     reviewers,
     declaration,
   });
-  const hints = withMode(
-    await hintsOf(
-      declaration.pattern,
+  const hints = withToolingOnly(
+    await declaredHints(declaration, {
       api,
       repo,
-      { ...view, activation: { context, stop: options.ownerStop } },
+      view: { ...view, activation: { context, stop: options.ownerStop } },
       files,
-    ),
-    options.upstreamGate,
-    declaration.pattern,
+      mode: options.upstreamGate,
+    }),
+    declaration,
+    files,
   );
   const { proven, unavailable, releaseProof, challenge } = await provenOf({
     context,

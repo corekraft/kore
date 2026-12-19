@@ -11,6 +11,8 @@ Source: [`infra/plans/25-flag-service.md` § Step 0](../../../../infra/plans/25-
 
 Refines: [Feature flagging is a service with an API and database tables](0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md)
 
+Refined 2026-12-18 ([Add the gate for the append-only triggers](https://github.com/corekraft/kore/issues/6664)): The triggers of V2 and V3 stay until the flagger connects as `app_dml`. Today the flagger runs as the owner role, and the owner role can drop a trigger. The migration that drops them waits for the proofs under [The append-only tables](#the-append-only-tables).
+
 ## Context
 
 The flag service sits in `apps/flag-service`. Its name, its connection pool, its SQL library, its code layout and its rules need one recorded decision before any code moves.
@@ -159,3 +161,7 @@ The order has these steps.
 First, a test proves that the database refuses UPDATE and DELETE from the runtime role on both tables.
 
 Then a new migration, V16 or higher, drops the triggers and the functions `refuse_change_log_edit` and `refuse_append_only_edit`. Migrations keep running as the owner role. V1 to V15 stay unedited.
+
+The triggers of V2 and V3 stay until the platform flag `database-role-split` is on where the flagger runs. They also stay until the flagger connects as `app_dml`. The migration that drops them waits for the activation of that flag after its live proof. It also waits for the test that proves the database refuses UPDATE and DELETE for a role with INSERT and SELECT only.
+
+The flagger migration grants the rights to `app_dml` in a DO block, which raises a notice naming each skipped grant if `app_dml` does not exist.

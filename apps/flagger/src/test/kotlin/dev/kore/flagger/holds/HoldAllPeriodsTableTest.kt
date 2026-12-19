@@ -3,6 +3,7 @@ package dev.kore.flagger.holds
 import dev.kore.flagger.api.ApiTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.OffsetDateTime
@@ -35,12 +36,20 @@ class HoldAllPeriodsTableTest : ApiTest() {
     }
 
     @Test
-    fun `an end before the start fails the check`() {
-        assertThrows(Exception::class.java) {
-            insertPeriod(since = "2026-12-17T11:00:00Z", endedAt = "2026-12-17T10:00:00Z")
-        }
+    fun `the hold tables keep none of the three checks that moved to Kotlin`() {
+        val checks =
+            jdbc.sql(
+                "SELECT conname FROM pg_constraint WHERE conrelid IN ('holds'::regclass, 'hold_ceilings'::regclass, 'hold_all_periods'::regclass) AND contype = 'c'",
+            ).query(String::class.java).list()
 
-        assertEquals(0, periodCount())
+        assertEquals(emptyList<String>(), checks.filter { it in MOVED_CHECKS })
+    }
+
+    @Test
+    fun `the open period index stays as the guard against a second open period`() {
+        val indexes = jdbc.sql("SELECT indexname FROM pg_indexes WHERE tablename = 'hold_all_periods'").query(String::class.java).list()
+
+        assertTrue("hold_all_periods_one_open" in indexes, indexes.toString())
     }
 
     private fun insertPeriod(since: String, endedAt: String?) {
@@ -55,5 +64,6 @@ class HoldAllPeriodsTableTest : ApiTest() {
 
     companion object {
         const val URL = "https://github.com/corekraft/kore/issues/1923#issuecomment-1"
+        val MOVED_CHECKS = listOf("holds_scope_known", "hold_ceilings_not_negative", "hold_all_periods_end_not_before_start")
     }
 }

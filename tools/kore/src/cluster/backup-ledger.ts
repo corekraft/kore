@@ -27,9 +27,9 @@ export function stageLedgerCopy(
   const { environment, recipients, kind, store, encrypt, now } = options;
   return {
     async copy(ledger) {
-      if (!featureEnabled(environment, "database-backups")) {
+      if (!featureEnabled(environment, "ledger-offsite-copy")) {
         throw new Error(
-          `database-backups is off in ${environment.name}; the stage ledger copy runs only where that flag is on, so nothing was encrypted or written; the flag turns on only through harness flag activate, after its live-run outcome is recorded (ADR 0155)`,
+          `ledger-offsite-copy is off in ${environment.name}; the stage ledger copy runs only where that flag is on, so nothing was encrypted or written; the flag turns on only through harness flag activate, after its live-run outcome is recorded (ADR 0155)`,
         );
       }
       const instant = now();

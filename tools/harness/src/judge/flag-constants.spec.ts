@@ -263,3 +263,30 @@ describe("harnessFlagConstantsOf follows a chain of re-exports up to three deep"
     expect(await collect([readsFlag(READ_FLOW, FROM_INDEX)])).toEqual([]);
   });
 });
+
+const KORE_READ = "tools/kore/src/app-release/revert-target.ts";
+const REVERT_WATCH = "tools/kore/src/app-release/revert-watch-flag.ts";
+const SCRIPT = "scripts/x.ts";
+const REVERT_TEXT = 'export const revertWatchFlag = "app-delivery-revert";\n';
+const IMPORTS_REVERT = importing("./revert-watch-flag.js", "revertWatchFlag");
+
+describe("harnessFlagConstantsOf reads a constant a changed kore source imports", () => {
+  it("returns the flag an imported kore constant holds, read from the module at the merge base", async () => {
+    filesAt({
+      [`${HEAD}:${KORE_READ}`]: IMPORTS_REVERT,
+      [`${MERGE_BASE}:${REVERT_WATCH}`]: REVERT_TEXT,
+    });
+    expect(await collect([readsFlag(KORE_READ, IMPORTS_REVERT)])).toEqual([
+      { name: "revertWatchFlag", flag: "app-delivery-revert" },
+    ]);
+  });
+
+  it("names nothing for an import that leaves both source folders", async () => {
+    const leaves = importing("../../../../scripts/x.js", "SCRIPT_FLAG");
+    filesAt({
+      [`${HEAD}:${KORE_READ}`]: leaves,
+      [`${MERGE_BASE}:${SCRIPT}`]: 'export const SCRIPT_FLAG = "script";\n',
+    });
+    expect(await collect([readsFlag(KORE_READ, leaves)])).toEqual([]);
+  });
+});

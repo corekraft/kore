@@ -183,6 +183,7 @@ export {
   serviceListenerSetsFlag,
   signinAwaitsPortal,
   suborgDeliveryProjectFlag,
+  platformHostnameOwnershipFlag,
   recordOrganizationHostFlag,
   suborgImagePolicyFlag,
   suborgTenancyFlag,

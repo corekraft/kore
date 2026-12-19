@@ -74,7 +74,6 @@
       "kore-scorecard-timer": false,
       "kore-ledger-copy-timer": true,
       "kore-cockpit-publish-timer": false,
-      "gh-reader-wrapper": false,
       "owner-writer": true,
       "light-path": false,
       "merge-stage-split": false,
@@ -114,6 +113,9 @@
       "external-dns": false,
       "openbao": false,
       "database-backups": false,
+      "backup-request-hook": false,
+      "ledger-offsite-copy": false,
+      "drill-setup": true,
       "certificate-capture": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,
@@ -246,8 +248,6 @@
       "kore-registry": "The registry serves the signatures the verifier needs, so enrolling it would make a registry restart depend on the registry (ADR 0056)."
     },
   "platform": { "domain": "kore.internal", "organizationId": "platform" },
-  "gateway":
-    { "namespace": "kore-system", "name": "kore-gateway", "port": 8443 },
   "gateways":
     {
       "internal":

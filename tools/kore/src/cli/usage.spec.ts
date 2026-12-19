@@ -48,6 +48,19 @@ test("usage lists the stage-ledger copy under backup, with its environment flag"
   expect(usage).toContain("kore backup ledger-copy --environment <name>");
 });
 
+test("usage says the stage-ledger copy refuses while ledger-offsite-copy is off, not database-backups", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) =>
+      candidate.includes("kore backup ledger-copy --environment"),
+    );
+  expect(line).toBeDefined();
+  expect(line).toContain(
+    "it refuses while ledger-offsite-copy is off, before it reads stdin",
+  );
+  expect(line).not.toContain("database-backups");
+});
+
 test("usage says --service narrows only the wait, and the backup job still dumps every database", () => {
   const line = usage
     .split("\n")

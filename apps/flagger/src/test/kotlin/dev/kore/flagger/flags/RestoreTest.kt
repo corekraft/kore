@@ -66,6 +66,7 @@ class RestoreTest : ApiTest() {
     fun `refuses a restore when no hold all stands, with problem no_hold_all`() {
         atStageTwo()
         check(returnFlag("screen", revisionOf("screen"), 0).status() == 200)
+        mirrorChecksIn(standing = false)
         val result = restore("screen", revisionOf("screen"), 2)
         assertEquals(409, result.status(), result.text())
         assertEquals("RESTORE_NO_HOLD", result.code())
@@ -86,15 +87,15 @@ class RestoreTest : ApiTest() {
     }
 
     @Test
-    fun `refuses a restore when the hold mirror has not checked in for 5 minutes, with problem mirror_silent`() {
+    fun `refuses a restore when the hold mirror has not checked in for 5 minutes, with HOLD_UNKNOWN`() {
         atStageTwo()
         check(returnFlag("screen", revisionOf("screen"), 0).status() == 200)
         mirrorChecksIn(standing = true)
         clock.advance(Duration.ofMinutes(6))
         val result = restore("screen", revisionOf("screen"), 2)
-        assertEquals(409, result.status(), result.text())
-        assertEquals("RESTORE_NO_HOLD", result.code())
-        assertEquals("mirror_silent", result.json().path("detail").path("problem").stringValue())
+        assertEquals(503, result.status(), result.text())
+        assertEquals("HOLD_UNKNOWN", result.code())
+        assertEquals(0, stageOf("screen"))
     }
 
     @Test
@@ -217,6 +218,91 @@ class RestoreTest : ApiTest() {
         assertEquals(0, stageOf("screen"))
     }
 
+    @Test
+    fun `refuses a restore after the digest of the flag changed under hold all, with HOLD_ALL_DIGEST, and the stage stays`() {
+        atStageTwo()
+        mirrorChecksIn(standing = true)
+        check(returnFlag("screen", revisionOf("screen"), 1).status() == 200)
+        jdbc.sql("UPDATE flags SET digest = 'sha256:bbb' WHERE app = :app AND flag = :flag").param("app", app).param("flag", "screen").update()
+        val result = restore("screen", revisionOf("screen"), 2)
+        assertEquals(409, result.status(), result.text())
+        assertEquals("HOLD_ALL_DIGEST", result.code())
+        assertEquals("sha256:bbb", result.json().path("detail").path("digest").stringValue())
+        assertEquals("sha256:aaa", result.json().path("detail").path("ceiling_digest").stringValue())
+        assertEquals(1, stageOf("screen"))
+    }
+
+    @Test
+    fun `refuses a restore to stage 3 when the percentage of the flag is above the ceiling percentage, with problem percentage`() {
+        atStageThree()
+        mirrorChecksIn(standing = true)
+        check(returnFlag("screen", revisionOf("screen"), 2).status() == 200)
+        jdbc.sql("UPDATE flags SET percentage = 20 WHERE app = :app AND flag = :flag").param("app", app).param("flag", "screen").update()
+        val result = restore("screen", revisionOf("screen"), 3)
+        assertEquals(422, result.status(), result.text())
+        assertEquals("HOLD_ALL_ABOVE_CEILING", result.code())
+        assertEquals("percentage", result.json().path("detail").path("problem").stringValue())
+        assertEquals(20, result.json().path("detail").path("percentage").asInt())
+        assertEquals(10, result.json().path("detail").path("ceiling_percentage").asInt())
+        assertEquals(2, stageOf("screen"))
+    }
+
+    @Test
+    fun `restores to stage 3 with the percentage unchanged, and the percentage stays as it was`() {
+        atStageThree()
+        mirrorChecksIn(standing = true)
+        check(returnFlag("screen", revisionOf("screen"), 2).status() == 200)
+        val result = restore("screen", revisionOf("screen"), 3)
+        assertEquals(200, result.status(), result.text())
+        assertEquals(3, stageOf("screen"))
+        assertEquals(10, percentageOf("screen"))
+    }
+
+    @Test
+    fun `refuses a restore to stage 3 when the ceiling holds no percentage and the flag has one, with problem percentage`() {
+        atStageThree()
+        mirrorChecksIn(standing = true)
+        check(returnFlag("screen", revisionOf("screen"), 2).status() == 200)
+        jdbc.sql("UPDATE hold_ceilings SET percentage = NULL WHERE app = :app AND flag = :flag").param("app", app).param("flag", "screen").update()
+        val result = restore("screen", revisionOf("screen"), 3)
+        assertEquals(422, result.status(), result.text())
+        assertEquals("HOLD_ALL_ABOVE_CEILING", result.code())
+        assertEquals("percentage", result.json().path("detail").path("problem").stringValue())
+        assertEquals(2, stageOf("screen"))
+    }
+
+    @Test
+    fun `restores to stage 3 when the flag has no percentage, since the percentage check passes`() {
+        atStageThree()
+        mirrorChecksIn(standing = true)
+        check(returnFlag("screen", revisionOf("screen"), 2).status() == 200)
+        jdbc.sql("UPDATE flags SET percentage = NULL WHERE app = :app AND flag = :flag").param("app", app).param("flag", "screen").update()
+        val result = restore("screen", revisionOf("screen"), 3)
+        assertEquals(200, result.status(), result.text())
+        assertEquals(3, stageOf("screen"))
+    }
+
+    @Test
+    fun `leaves the hold tables as they were after an accepted restore`() {
+        atStageTwo()
+        mirrorChecksIn(standing = true)
+        check(returnFlag("screen", revisionOf("screen"), 0).status() == 200)
+        val before = holdTables()
+        val result = restore("screen", revisionOf("screen"), 2)
+        assertEquals(200, result.status(), result.text())
+        assertEquals(before, holdTables())
+    }
+
+    @Test
+    fun `leaves the hold tables as they were after a refused restore`() {
+        atStageTwo()
+        mirrorChecksIn(standing = true)
+        val before = holdTables()
+        val result = restore("screen", revisionOf("screen"), 3)
+        assertEquals(422, result.status(), result.text())
+        assertEquals(before, holdTables())
+    }
+
     private fun restore(
         flag: String,
         revision: Long,
@@ -264,6 +350,32 @@ class RestoreTest : ApiTest() {
         check(grouped.status() == 200) { grouped.text() }
         check(recordedAdvance("screen", grouped.json().path("revision").asLong(), stage = 1).status() == 200)
     }
+
+    private fun atStageThree() {
+        atStageTwo()
+        passTheStageMinimum()
+        val percentage = setPercentage("screen", revisionOf("screen"), 10)
+        check(percentage.status() == 200) { percentage.text() }
+        check(recordedAdvance("screen", percentage.json().path("revision").asLong(), stage = 2).status() == 200)
+    }
+
+    private fun setPercentage(flag: String, revision: Long, percentage: Int): MvcResult =
+        request(
+            "PUT", "/api/v1/apps/$app/flags/$flag/audience", PLATFORM,
+            """{"base_revision":$revision,"reason":"set the share of the test","percentage":$percentage}""",
+            "percentage-${UUID.randomUUID()}",
+        )
+
+    private fun percentageOf(flag: String): Int? = jdbc.sql("SELECT percentage FROM flags WHERE app = :app AND flag = :flag")
+        .param("app", app).param("flag", flag)
+        .query { rs, _ -> rs.getObject("percentage") as Int? }
+        .single()
+
+    private fun holdTables(): List<List<Map<String, Any?>>> = listOf(
+        "SELECT * FROM holds ORDER BY scope",
+        "SELECT * FROM hold_all_periods ORDER BY since",
+        "SELECT * FROM hold_ceilings ORDER BY app, flag, since",
+    ).map { sql -> jdbc.sql(sql).query().listOfRows() }
 
     private fun recordAdvance(flag: String, toStage: Int, at: String) {
         changeLog.append(
