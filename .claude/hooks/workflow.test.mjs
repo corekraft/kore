@@ -117,6 +117,7 @@ const checkNeeds = new RegExp(
     "barrel-rule",
     "validate-catalogs",
     "static-checks",
+    "unit-kore",
   ]
     .map((job) => ` {6}- ${job}\\n`)
     .join("")} {4}if: always\\(\\)$`,
@@ -226,6 +227,8 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run validate",
     ...installSteps,
     ...staticCheckSteps.map((step) => step.run),
+    ...installSteps,
+    "mise run test-kore",
   ]);
 });
 
@@ -441,6 +444,45 @@ test("each static check filter matches the paths its tasks read and not a docs p
   assert.doesNotMatch("infra/policies/opa/a.rego", tofu);
 });
 
+test("the kore unit tests run in the PR check, and check waits for them, when a PR changes tools/kore, apps/, infra/, the harness source or the mise tasks", () => {
+  assert.match(
+    check(),
+    /^ {6}kore_unit: \$\{\{ steps\.filter\.outputs\.kore_unit \}\}$/m,
+  );
+  assert.match(
+    check().slice(check().indexOf("- id: filter")),
+    /echo "kore_unit=true"/,
+  );
+  assert.equal(
+    filterOf("kore_unit"),
+    "^(tools/kore/|apps/|infra/|tools/harness/src/|\\.mise\\.toml$|\\.github/workflows/check\\.yml$)",
+  );
+  const filter = new RegExp(filterOf("kore_unit"));
+  for (const path of [
+    "tools/kore/src/cli/commands.ts",
+    "infra/catalog/components.yaml",
+    "apps/reference/package.json",
+  ]) {
+    assert.match(path, filter, path);
+  }
+  assert.doesNotMatch("docs/a.md", filter);
+  const job = checkJob("unit-kore");
+  assert.match(job, /^ {4}needs: changes$/m);
+  assert.match(job, /^ {4}if: needs\.changes\.outputs\.kore_unit == 'true'$/m);
+  assert.match(job, /^ {4}timeout-minutes: 15$/m);
+  assert.match(job, /^ {4}permissions:\n {6}contents: read\n/m);
+  assert.match(job, /^ {6}MISE_TASK_RUN_AUTO_INSTALL: "false"$/m);
+  assert.match(job, /^ {6}KORE_TEST_WORKERS: "4"$/m);
+  assert.match(job, /persist-credentials: false\n {10}fetch-depth: 0\n/);
+  assert.doesNotMatch(job, /Merge origin\/main/);
+  assert.match(job, /^ {10}install_args: node npm age$/m);
+  for (const run of installSteps) {
+    assert.match(job, new RegExp(`^ {8}run: ${run}$`, "m"));
+  }
+  assert.match(job, /^ {8}run: mise run test-kore$/m);
+  assert.match(check(), checkNeeds);
+});
+
 test("the kore integration job runs in the PR integration run when a PR changes any package-lock.json or a path under apps/", () => {
   const match = integration().match(/kore_paths='([^']+)'/);
   assert.ok(match, "integration.yml has no kore_paths path filter");
@@ -490,7 +532,7 @@ test("the workflows never call a model", () => {
 
 test("mise tasks cannot install tools beyond the ones each job installed", () => {
   for (const [text, count] of [
-    [check(), 6],
+    [check(), 7],
     [full(), 4],
   ]) {
     const jobs = text
