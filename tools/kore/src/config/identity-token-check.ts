@@ -36,6 +36,12 @@ export function checkToken({
     );
   }
 
+  if (typeof claims.iat !== "number") {
+    faults.push(
+      "The claim `iat` is missing or is not a number. Mint the token with `iat` set to the issue time in seconds.",
+    );
+  }
+
   if (typeof claims.exp !== "number") {
     faults.push(
       "The claim `exp` is missing. Mint the token with an expiry in seconds.",

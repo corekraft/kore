@@ -86,6 +86,12 @@ test("a lifetime of 300 seconds passes", () => {
   ).toEqual([]);
 });
 
+test("the code refuses a missing issued-at", () => {
+  expect(check(without(goodClaims, "iat"))).toEqual([
+    expect.stringContaining("`iat`"),
+  ]);
+});
+
 test("the code refuses a missing scope claim", () => {
   expect(check(without(goodClaims, "scope"))).toEqual([
     expect.stringContaining("`scope`"),
