@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { beforeAll, describe, expect, test } from "vitest";
+import { join, resolve } from "node:path";
+import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { findRoot } from "../../../src/config/index.js";
 import {
   dailyJobTemplate,
@@ -72,6 +72,17 @@ function withImage(image: string): WatcherJob {
 
 async function verdict(job: WatcherJob): Promise<Violation[]> {
   const root = await findRoot();
+  const configured = (process.env.KORE_GATEKEEPER_PATHS ?? "")
+    .split(":")
+    .filter((path) => path !== "");
+  const policyPaths = (
+    configured.length > 0
+      ? configured
+      : [
+          "infra/policies/gatekeeper/templates",
+          "infra/policies/gatekeeper/constraints",
+        ]
+  ).map((path) => resolve(root, path));
   const directory = await mkdtemp(join(tmpdir(), "backup-watcher-job-"));
   try {
     const file = join(directory, "job.json");
@@ -83,10 +94,7 @@ async function verdict(job: WatcherJob): Promise<Violation[]> {
       "gator",
       [
         "test",
-        "--filename",
-        join(root, "infra/policies/gatekeeper/templates"),
-        "--filename",
-        join(root, "infra/policies/gatekeeper/constraints"),
+        ...policyPaths.flatMap((path) => ["--filename", path]),
         "--filename",
         file,
         "--output",
@@ -100,7 +108,8 @@ async function verdict(job: WatcherJob): Promise<Violation[]> {
         `gator gave no verdict (${result.error?.message ?? result.stderr}): run mise install to get the pinned gator, then run the spec again`,
       );
     }
-    const all = stdout.trim() === "" ? [] : (JSON.parse(stdout) as Violation[]);
+    const all =
+      (JSON.parse(stdout.trim() || "null") as Violation[] | null) ?? [];
     return all.filter(
       (violation) =>
         violation.violatingObject.kind === "Job" &&
@@ -117,6 +126,10 @@ const missingRule = (what: string): string =>
 describe.runIf(process.env.KORE_CONTRACT_RUN === "1")(
   "backup watcher Job admission contract",
   () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
     beforeAll(async () => {
       template = await dailyJobTemplate(dailyCronJob);
     });
@@ -143,6 +156,15 @@ describe.runIf(process.env.KORE_CONTRACT_RUN === "1")(
         violations.length,
         missingRule("with another serviceAccountName"),
       ).toBeGreaterThan(0);
+    });
+
+    test("a path list in KORE_GATEKEEPER_PATHS that holds a rule denying another image makes the policy refuse Job B and admit Job A", async () => {
+      vi.stubEnv(
+        "KORE_GATEKEEPER_PATHS",
+        "tools/kore/integration/contracts/platform-releases/fixtures",
+      );
+      expect(await verdict(withPod({}))).toEqual([]);
+      expect((await verdict(withImage(otherImage))).length).toBeGreaterThan(0);
     });
   },
 );
