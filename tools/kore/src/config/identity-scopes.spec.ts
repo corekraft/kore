@@ -131,4 +131,7 @@ test("the code denies a call with a scope that the component does not offer", ()
 
 test("serviceTokenChecksOn is false when the flag is missing", () => {
   expect(serviceTokenChecksOn({})).toBe(false);
+  expect(serviceTokenChecksOn({ "service-token-checks": true })).toBe(true);
+  expect(serviceTokenChecksOn({ "service-token-checks": "true" })).toBe(false);
+  expect(serviceTokenChecksOn({ "service-token-checks": 1 })).toBe(false);
 });
