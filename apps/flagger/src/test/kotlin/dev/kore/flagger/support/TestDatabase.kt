@@ -11,17 +11,28 @@ object TestDatabase {
     private const val IMAGE =
         "ghcr.io/cloudnative-pg/postgresql:17.4@sha256:3c0ba08ea353c9705a755c113e4ae395be76553e0ed68076e5410cb09b9d17d9"
 
-    private val container: PostgreSQLContainer by lazy {
-        PostgreSQLContainer(DockerImageName.parse(IMAGE).asCompatibleSubstituteFor("postgres")).apply { start() }
-    }
+    private const val APP_DML = "app_dml"
+
+    private val container: PostgreSQLContainer by lazy { startContainer() }
+
+    private var appDmlPassword: String? = null
 
     val url: String get() = container.jdbcUrl
     val username: String get() = container.username
     val password: String get() = container.password
 
     val migrated: Boolean by lazy {
+        appDmlPassword = createRole(APP_DML)
         migrate(dataSource())
         true
+    }
+
+    fun startContainer(): PostgreSQLContainer =
+        PostgreSQLContainer(DockerImageName.parse(IMAGE).asCompatibleSubstituteFor("postgres")).apply { start() }
+
+    fun appDmlConnection(): Connection {
+        check(migrated) { "The shared test database did not migrate. Read the Flyway error in the test output." }
+        return connectionAs(APP_DML, checkNotNull(appDmlPassword) { "The app_dml role has no password. Read TestDatabase.migrated, which creates it." })
     }
 
     fun dataSource() =

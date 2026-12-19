@@ -196,6 +196,68 @@ const pathIsTooling = (path: string) =>
   UNCONVERTED.test(path) ||
   isInfraTestFolder(path);
 
+const WORKFLOW_FILE = /^\.github\/workflows\/[^/]+\.ya?ml$/;
+const ON_KEY = /^["']?on["']?\s*:(.*)$/;
+const BLOCK_ITEM = /^- (.*)$/;
+const BLOCK_KEY = /^([a-z_]+)\s*:/;
+
+const indentOf = (line: string) => line.length - line.trimStart().length;
+
+const bare = (text: string) => text.replace(/\s+#.*$/, "").trim();
+
+function triggerName(text: string | undefined): string | undefined {
+  return /^["']?([a-z_]+)["']?$/.exec(bare(text ?? ""))?.[1];
+}
+
+function namesOf(items: readonly (string | undefined)[]): string[] | undefined {
+  const names = items.map(triggerName);
+  return names.every((name): name is string => name !== undefined)
+    ? names
+    : undefined;
+}
+
+function blockItems(lines: readonly string[]): (string | undefined)[] {
+  const body: string[] = [];
+  for (const line of lines) {
+    if (line.trim() === "" || line.trimStart().startsWith("#")) {
+      continue;
+    }
+    if (!/^\s/.test(line)) {
+      break;
+    }
+    body.push(line);
+  }
+  const indent = indentOf(body[0] ?? "");
+  return body
+    .filter((line) => indentOf(line) === indent)
+    .map((line) => {
+      const text = line.trim();
+      return BLOCK_ITEM.exec(text)?.[1] ?? BLOCK_KEY.exec(text)?.[1];
+    });
+}
+
+function triggersOf(lines: readonly string[]): string[] | undefined {
+  const at = lines.findIndex((line) => ON_KEY.test(line));
+  if (at === -1 || lines.slice(at + 1).some((line) => ON_KEY.test(line))) {
+    return undefined;
+  }
+  const inline = bare(ON_KEY.exec(lines[at] ?? "")?.[1] ?? "");
+  if (inline !== "") {
+    const flow = inline.startsWith("[") && inline.endsWith("]");
+    return namesOf(flow ? inline.slice(1, -1).split(",") : [inline]);
+  }
+  return namesOf(blockItems(lines.slice(at + 1)));
+}
+
+function isDispatchOnlyWorkflow(file: ChangedFile): boolean {
+  if (!WORKFLOW_FILE.test(file.path) || file.status !== "added") {
+    return false;
+  }
+  return isDeepStrictEqual(triggersOf(file.after.map((line) => line.text)), [
+    "workflow_dispatch",
+  ]);
+}
+
 export function isTooling(file: ChangedFile): boolean {
   if (file.path !== file.previousPath) {
     return pathIsTooling(file.path) && pathIsTooling(file.previousPath);
@@ -212,5 +274,5 @@ export function isTooling(file: ChangedFile): boolean {
   if (file.path === LOCKFILE) {
     return lockfileIsTooling(file.trail);
   }
-  return pathIsTooling(file.path);
+  return pathIsTooling(file.path) || isDispatchOnlyWorkflow(file);
 }

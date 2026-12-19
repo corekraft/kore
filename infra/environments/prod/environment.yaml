@@ -69,6 +69,7 @@
       "canary-prober": false,
       "database-backups": false,
       "backup-request-hook": false,
+      "ledger-offsite-copy": false,
       "certificate-capture": false,
       "event-push-target": false,
       "external-dns": false,

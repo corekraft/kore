@@ -57,12 +57,16 @@ beforeEach(() => {
   vi.mocked(stageLedgerCopy).mockReturnValue(copyPort());
 });
 
-test("a copy is refused while database-backups is off, before reading stdin, decrypting a credential or storing anything", async () => {
+test("a copy is refused while ledger-offsite-copy is off, before reading stdin, decrypting a credential or storing anything", async () => {
   vi.mocked(featureEnabled).mockReturnValue(false);
   const stdin = readStdin();
 
   await expect(ledgerCopy(repository, sharedRunner, stdin)).rejects.toThrow(
-    "database-backups is off in vps; the stage ledger copy runs only where that flag is on, so nothing was read or copied; the flag turns on only through harness flag activate, after its live-run outcome is recorded",
+    "ledger-offsite-copy is off in vps; the stage ledger copy runs only where that flag is on, so nothing was read or copied; the flag turns on only through harness flag activate, after its live-run outcome is recorded",
+  );
+  expect(featureEnabled).toHaveBeenCalledWith(
+    expect.objectContaining({ name: "vps" }),
+    "ledger-offsite-copy",
   );
   expect(stdin).not.toHaveBeenCalled();
   expect(backupWriteCredentials).not.toHaveBeenCalled();
