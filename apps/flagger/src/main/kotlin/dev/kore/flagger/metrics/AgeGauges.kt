@@ -1,6 +1,7 @@
 package dev.kore.flagger.metrics
 
 import dev.kore.flagger.holds.HoldAllRow
+import dev.kore.flagger.holds.HoldGate
 import dev.kore.flagger.rollout.ReturnNotice
 import dev.kore.flagger.rollout.StageRecordStore
 import io.micrometer.core.instrument.Gauge
@@ -21,22 +22,14 @@ interface AgeSource {
 }
 
 @Component
-class FlaggerAgeSource(private val jdbi: Jdbi, private val stageRecords: StageRecordStore) : AgeSource {
+class FlaggerAgeSource(
+    private val jdbi: Jdbi,
+    private val stageRecords: StageRecordStore,
+    private val holdGate: HoldGate,
+) : AgeSource {
     override fun openNotices(): List<ReturnNotice> = appsOfFlags().flatMap { stageRecords.openNotices(it) }
 
-    override fun standingHolds(): List<HoldAllRow> =
-        jdbi.withHandle<List<HoldAllRow>, Exception> { handle ->
-            handle.createQuery("SELECT standing, since, source_url, checked_at FROM holds WHERE scope = 'all'")
-                .map { rs, _ ->
-                    HoldAllRow(
-                        rs.getBoolean("standing"),
-                        rs.getObject("since", OffsetDateTime::class.java),
-                        rs.getString("source_url"),
-                        rs.getObject("checked_at", OffsetDateTime::class.java),
-                    )
-                }
-                .list()
-        }
+    override fun standingHolds(): List<HoldAllRow> = listOfNotNull(holdGate.holdAllForRestore())
 
     private fun appsOfFlags(): List<String> =
         jdbi.withHandle<List<String>, Exception> { handle ->
