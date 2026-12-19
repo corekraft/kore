@@ -1392,4 +1392,9 @@
       "home": "platform",
       "why": "Sets what proves a change for every domain and binds testing, the agent runtime, app flags and evidence and activation.",
     },
+  "0321":
+    {
+      "home": "cli",
+      "why": "Kore reads each Service record as block-style YAML through one pinned yaml module, and refines the Kore CLI's JSON-compatible subset rule.",
+    },
 }

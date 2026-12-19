@@ -125,6 +125,17 @@ capabilities:
       decided-by: [238],
       environments: {},
     },
+    {
+      id: yaml-records,
+      title: A Service record is read as block-style YAML through the pinned yaml package,
+      status: decided,
+      flag: none,
+      flag-reason: A read of a repository record that changes nothing a cluster runs by itself,
+      products: [cli],
+      items: [],
+      decided-by: [321],
+      environments: {},
+    },
   ]
 ---
 
@@ -136,7 +147,7 @@ from its evidence, never by hand
 Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md).
 
-None of the eleven has a flag. Each is older than flags or a read-only check,
+None of the twelve has a flag. Each is older than flags or a read-only check,
 and none changes what a cluster runs by itself. None has a `shape:impl` item,
 so the status command does not count any as `built` yet, though each is built
 and runs today.
@@ -314,4 +325,18 @@ it exits 1 when a check fails.
 - **Products:** the Kore CLI itself; Local environment, whose prerequisites it
   reports.
 - **Items:** [Decide the Kore CLI's built capabilities: command table, output, contexts, lock, journal, runner and doctor](https://github.com/corekraft/kore/issues/2522).
+- **Environments:** none.
+
+## yaml-records
+
+A Service record is read as block-style YAML. The `yaml` package is pinned at
+2.9.1 and loads only when a record is parsed, so the kore-backup entry starts
+without it.
+
+- **Decided by** [The Service records are read as block-style YAML through one pinned module](decisions/0321-the-service-records-are-read-as-block-style-yaml-through-one-pinned-module.md)
+  (accepted).
+- **Flag:** none. A read of a repository record that changes nothing a cluster
+  runs by itself.
+- **Products:** the Kore CLI itself.
+- **Items:** none yet.
 - **Environments:** none.
