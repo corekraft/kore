@@ -86,6 +86,10 @@ run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon
 description = "Run the tests of the Grants app under pinned Gradle and Java. The Grants store tests start a pinned PostgreSQL through Testcontainers, so the task needs Docker"
 run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/grants test"
 
+[tasks.test-session-mapper]
+description = "Run the tests of the session mapper under pinned Gradle and Java. It is plain Java and JUnit, with no database and no Docker"
+run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/keycloak-session-mapper test"
+
 [tasks.build-flag-service-image]
 description = "Build the flag service image with Jib under pinned Gradle and Java, as the tar file apps/flagger/build/jib-image.tar. It pulls the base image from ghcr.io and never pushes the image or signs it"
 run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/flagger jibBuildTar"
