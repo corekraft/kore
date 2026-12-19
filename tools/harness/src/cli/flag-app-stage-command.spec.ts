@@ -148,7 +148,7 @@ describe("harness flag app advance makes one call and writes one flag.stage-chan
     ]);
   });
 
-  it("sends the reason, the base revision and to_stage in the body when --to-stage is given", async () => {
+  it("sends the reason, the base revision and to_stage in the body when the call names --to-stage", async () => {
     const service = stubFlagService({
       [`POST ${FLAG_URL}/advance`]: { status: 200, body: ANSWERED },
     });
@@ -224,7 +224,7 @@ describe("harness flag app stage calls refuse a bad call and write no event", ()
     expect(found.ledger.files.size).toBe(0);
   });
 
-  it("refuses when --to-stage is missing from return, and says it is required", async () => {
+  it("refuses return without --to-stage, and names the missing option", async () => {
     const service = stubFlagService({});
     vi.stubGlobal("fetch", service);
     const found = stageRun("return", ADVANCE_OPTIONS);

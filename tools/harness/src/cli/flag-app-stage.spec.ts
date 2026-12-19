@@ -27,14 +27,14 @@ function without(values: Record<string, string>, key: string) {
 }
 
 describe("advanceCallOf builds one POST to the advance route with its body", () => {
-  it("posts the reason and base revision to the advance route when no stage is given", () => {
+  it("posts the reason and base revision to the advance route when the call names no stage", () => {
     expect(advanceCallOf(readOf(ADVANCE_OPTIONS))).toEqual({
       route: { method: "POST", path: `${FLAG_ROUTE}/advance` },
       body: { reason: REASON, base_revision: 7 },
     });
   });
 
-  it("adds to_stage to the body when --to-stage is given as a whole number", () => {
+  it("adds to_stage to the body when the call names --to-stage as a whole number", () => {
     const call = advanceCallOf(readOf({ ...ADVANCE_OPTIONS, "to-stage": "2" }));
     expect(call).toEqual({
       route: { method: "POST", path: `${FLAG_ROUTE}/advance` },
