@@ -32,6 +32,8 @@ export const flagAppHelp: CommandHelp = {
       "The revision of the flag that you read, such as 7. The service refuses the call when the flag has moved on. Required by audience, advance, return, restore, undo and retry.",
     "to-stage":
       "The stage that the flag moves to, such as 2. Required by return. Optional for advance, where it names the stage that the flag moves to. For restore, the held flag returns to that stage, as a whole number. The service refuses the call when that stage is not on the flag's record.",
+    "stage-record-id":
+      "The id of the stage record whose return notice the return closes, such as 12. Optional for return.",
     stage: "The stage of the record, such as 2. Stage 0 is valid.",
     verdict: "confirmed, refuted or inconclusive. The service checks it.",
     "record-source": "Source: live-run, owner-waiver or platform-window.",
@@ -130,7 +132,7 @@ export const flagAppHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused and nothing is printed to stdout: a missing option, a --to-stage, --base-revision, --change-id, --hold-id, --stage or count that is not a whole number, an --evaluation-errors pair that is not group:kind, no subject on stdin, KORE_FLAG_SERVICE_URL or KORE_FLAG_SERVICE_TOKEN, an unknown command, the service refused the call or cannot be reached, or gh cannot read the owner's comments for hold-sync. A stage change that the service saved, but whose flag.stage-changed event is not written, prints the service answer on stdout and exits 1.",
+        "refused and nothing is printed to stdout: a missing option, a --to-stage, --base-revision, --change-id, --hold-id, --stage-record-id, --stage or count that is not a whole number, an --evaluation-errors pair that is not group:kind, no subject on stdin, KORE_FLAG_SERVICE_URL or KORE_FLAG_SERVICE_TOKEN, an unknown command, the service refused the call or cannot be reached, or gh cannot read the owner's comments for hold-sync. A stage change that the service saved, but whose flag.stage-changed event is not written, prints the service answer on stdout and exits 1.",
     },
   ],
   effects: {

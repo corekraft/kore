@@ -131,3 +131,37 @@ describe("returnCallOf builds one POST to the return route with its body", () =>
     },
   );
 });
+
+describe("returnCallOf names the stage record that the return closes", () => {
+  it("sends stage_record_id as a whole number when the call names --stage-record-id", () => {
+    expect(
+      returnCallOf(readOf({ ...RETURN_OPTIONS, "stage-record-id": "12" })),
+    ).toEqual({
+      route: { method: "POST", path: `${FLAG_ROUTE}/return` },
+      body: {
+        reason: REASON,
+        base_revision: 7,
+        to_stage: 1,
+        stage_record_id: 12,
+      },
+    });
+  });
+
+  it("sends the body as before when the call names no --stage-record-id", () => {
+    expect(returnCallOf(readOf(RETURN_OPTIONS))).toStrictEqual({
+      route: { method: "POST", path: `${FLAG_ROUTE}/return` },
+      body: { reason: REASON, base_revision: 7, to_stage: 1 },
+    });
+  });
+
+  it("refuses --stage-record-id abc, which is not a whole number, and builds no call", () => {
+    const call = returnCallOf(
+      readOf({ ...RETURN_OPTIONS, "stage-record-id": "abc" }),
+    );
+    expect(call).toEqual({
+      problem: expect.stringContaining(
+        "--stage-record-id must be a whole number",
+      ),
+    });
+  });
+});

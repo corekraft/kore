@@ -93,3 +93,7 @@ CD and Grafana. The sign-in only authenticates the person; what they may do is
 decided by the tools and by the groups in the token
 ([Run a Keycloak for the platform organization's operators](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision)).
 _Avoid_: Login, SSO
+
+**Grants**:
+The Identity product that keeps every grant request, grant and approval policy, and publishes the scopes a caller's token carries. People, agents and systems reach it through one API; its approval screen is linked from Undercurrent.
+_Avoid_: Access service, entitlements, ACL service
