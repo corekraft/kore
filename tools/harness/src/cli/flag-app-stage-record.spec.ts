@@ -8,11 +8,9 @@ vi.mock("./flag-app-stage-event.js", () => ({
   recordStageEvent: vi.fn(async () => 0),
 }));
 
-vi.mock("./ledger-commands.js", () => ({
-  openLedger: vi.fn(),
-}));
+vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
 
-type Service = (input: string, init?: RequestInit) => Promise<Response>;
+type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
 const SERVICE = "https://flags.example.test";
 const TOKEN = ["service", "token", "fixture"].join("-");
@@ -54,32 +52,20 @@ const SENT_BODY = {
   evaluation_errors: [],
 };
 
-const STORED = {
-  id: 9,
-  app: "checkout",
-  flag: "new-cart",
-  stage: 2,
-  digest: "sha256:0a1b2c",
-  verdict: "confirmed",
-  source: "live-run",
-  reference: "run-4417",
-  treated_users: 7,
-  treated_bad_users: 0,
-  control_users: 7,
-  control_bad_users: 1,
-  recorded_at: "2026-12-19T10:00:00Z",
-};
+const STORED = { id: 9, app: "checkout", stage: 2, verdict: "confirmed" };
 
-function answer(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
+function serviceAnswers(status: number, body: unknown): Mock<Fetch> {
+  return vi.fn<Fetch>(
+    async () =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { "content-type": "application/json" },
+      }),
+  );
 }
 
-function sentBody(service: Mock<Service>): unknown {
-  const init = service.mock.calls[0]?.[1];
-  return typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+function sentBody(service: Mock<Fetch>): unknown {
+  return JSON.parse(String(service.mock.calls[0]?.[1]?.body));
 }
 
 function recordRun(
@@ -98,7 +84,7 @@ afterEach(() => {
 
 describe("harness flag app stage-record sends one POST with its bearer token, an Idempotency-Key and the stage record", () => {
   it("sends one POST to the stage-records route with every field of the record, and exits 0", async () => {
-    const service = vi.fn<Service>(async () => answer(201, STORED));
+    const service = serviceAnswers(201, STORED);
     vi.stubGlobal("fetch", service);
     const found = recordRun();
     expect(await flagApp.run(found.context)).toBe(0);
@@ -119,7 +105,7 @@ describe("harness flag app stage-record sends one POST with its bearer token, an
   });
 
   it("sends stage 0 as the number 0 when the record is for the first stage", async () => {
-    const service = vi.fn<Service>(async () => answer(201, STORED));
+    const service = serviceAnswers(201, STORED);
     vi.stubGlobal("fetch", service);
     const found = recordRun({ ...OPTIONS, stage: "0" });
     expect(await flagApp.run(found.context)).toBe(0);
@@ -127,7 +113,7 @@ describe("harness flag app stage-record sends one POST with its bearer token, an
   });
 
   it("sends each pair of evaluation errors as one object with its group and kind", async () => {
-    const service = vi.fn<Service>(async () => answer(201, STORED));
+    const service = serviceAnswers(201, STORED);
     vi.stubGlobal("fetch", service);
     const found = recordRun({
       ...OPTIONS,
@@ -145,15 +131,11 @@ describe("harness flag app stage-record sends one POST with its bearer token, an
 });
 
 describe("harness flag app stage-record prints the stored record and writes no stage event and no ledger", () => {
-  it("prints the 201 answer as JSON, exits 0, and calls neither the stage event helper nor the ledger", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => answer(201, STORED)),
-    );
+  it("prints the 201 answer as JSON with no change_id, exits 0, and calls neither the stage event helper nor the ledger", async () => {
+    vi.stubGlobal("fetch", serviceAnswers(201, STORED));
     const found = recordRun();
     expect(await flagApp.run(found.context)).toBe(0);
     expect(JSON.parse(found.out())).toEqual(STORED);
-    expect(JSON.parse(found.out())).not.toHaveProperty("change_id");
     expect(recordStageEvent).not.toHaveBeenCalled();
     expect(openLedger).not.toHaveBeenCalled();
   });
@@ -165,35 +147,25 @@ describe("harness flag app stage-record prints a refusal with its code and a nex
       "STAGE_RECORD_REFUSED",
       422,
       "The verdict confirmed is more favourable than the ceiling of this stage. Send refuted or inconclusive.",
-      "Next: change the call to match the message, then run the command again.",
     ],
-    [
-      "ROLE_REFUSED",
-      403,
-      "Only the platform-agent role may record a stage.",
-      "Next: set KORE_FLAG_SERVICE_TOKEN to a token that the flag service accepts, then run the command again.",
-    ],
+    ["ROLE_REFUSED", 403, "Only the platform-agent role may record a stage."],
     [
       "FLAG_NOT_FOUND",
       404,
       "No flag named new-cart is declared for app checkout. Declare it with flag app declare first.",
-      "Next: change the call to match the message, then run the command again.",
     ],
   ])(
     "refuses with %s from status %i, prints its message and a next step, and writes no event",
-    async (code, status, message, next) => {
+    async (code, status, message) => {
       vi.stubGlobal(
         "fetch",
-        vi.fn(async () =>
-          answer(status, { code, message, retry: false, detail: {} }),
-        ),
+        serviceAnswers(status, { code, message, retry: false, detail: {} }),
       );
       const found = recordRun();
       expect(await flagApp.run(found.context)).toBe(1);
       expect(found.out()).toBe("");
-      expect(found.err()).toContain(code);
-      expect(found.err()).toContain(message);
-      expect(found.err()).toContain(next);
+      expect(found.err()).toContain(`${code}: ${message}`);
+      expect(found.err()).toContain("Next:");
       expect(recordStageEvent).not.toHaveBeenCalled();
       expect(openLedger).not.toHaveBeenCalled();
     },

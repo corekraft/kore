@@ -26,11 +26,6 @@ const COUNT_NAMES = [
 
 const PAIR = /^(treated|control):(.+)$/;
 
-interface EvaluationError {
-  group: string;
-  kind: string;
-}
-
 interface StageRecordBody {
   reason: string;
   stage: number;
@@ -42,7 +37,7 @@ interface StageRecordBody {
   treated_bad_users: number;
   control_users: number;
   control_bad_users: number;
-  evaluation_errors: EvaluationError[];
+  evaluation_errors: { group: string; kind: string }[];
 }
 
 type StageRecordCall =
@@ -102,11 +97,11 @@ function stageRecordCallOf(
 
 function evaluationErrorsOf(
   value: string,
-): { errors: EvaluationError[] } | { problem: string } {
+): { errors: StageRecordBody["evaluation_errors"] } | { problem: string } {
   if (value === "none") {
     return { errors: [] };
   }
-  const errors: EvaluationError[] = [];
+  const errors: StageRecordBody["evaluation_errors"] = [];
   for (const pair of value.split(",")) {
     const match = PAIR.exec(pair.trim());
     if (match === null) {
