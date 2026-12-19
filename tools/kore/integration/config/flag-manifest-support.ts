@@ -89,6 +89,7 @@ export const vpsAppliedFlags = [
   "backup-request-hook",
   "ledger-offsite-copy",
   "kore-api-restore-gate",
+  "kore-api-attachment",
   "openbao-snapshots",
   "dynamic-ddl-credential",
   "postgresql-image-mirror",

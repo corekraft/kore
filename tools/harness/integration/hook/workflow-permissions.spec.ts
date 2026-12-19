@@ -83,6 +83,39 @@ describe("hook workflow-permissions, with workflows", () => {
   });
 });
 
+const imagesCaller = (on: string) => `name: images
+on:
+${on}
+permissions: {}
+jobs:
+  images:
+    uses: corekraft/kore/.github/workflows/app-images.yml@e2f6bc2ea7688d545e2f39cc6651d06ab6f82710
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+`;
+
+describe("hook workflow-permissions, with the images caller", () => {
+  it("passes silently for the images caller that calls app-images.yml at a full commit SHA on push to main", async () => {
+    expect(
+      await hook(
+        wf("images.yml", imagesCaller("  push:\n    branches: [main]")),
+      ),
+    ).toEqual({ code: 0, out: "", err: "" });
+  });
+
+  it("refuses the images caller that also runs on a pull request, and exits 1", async () => {
+    const result = await hook(
+      wf("images.yml", imagesCaller("  pull_request:\n    branches: [main]")),
+    );
+    expect(result.code).toBe(1);
+    expect(result.err).toContain(
+      "images.yml: must run only on a push to main, so no pull request, fork or workflow_run can reach its signing job; it runs on pull_request;",
+    );
+  });
+});
+
 describe("hook workflow-permissions fails open", () => {
   it("fails open, with the fix, when .github/workflows is missing", async () => {
     const h = testHarness();

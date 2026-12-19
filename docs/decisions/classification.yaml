@@ -1367,4 +1367,9 @@
       "home": "kore-api",
       "why": "Attachment of members to platform products is a capability of the Kore API.",
     },
+  "0315":
+    {
+      "home": "platform",
+      "why": "Sets what a product, a lane and a capability are for every domain and for the factory.",
+    },
 }

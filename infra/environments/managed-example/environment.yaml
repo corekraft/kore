@@ -95,6 +95,7 @@
       "backup-request-hook": false,
       "ledger-offsite-copy": false,
       "kore-api-restore-gate": false,
+      "kore-api-attachment": false,
       "certificate-capture": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,
