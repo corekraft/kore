@@ -1,8 +1,5 @@
-import {
-  FLAG_STAGES,
-  type ReturnNotice,
-  type SeriesInput,
-} from "../flag/index.js";
+import type { ReturnNotice, SeriesInput } from "../flag/index.js";
+import { FLAG_STAGES } from "../flag/index.js";
 import type { FlagAppOutcome, Refusal } from "./flag-app-client.js";
 
 const NOT_FOLLOWED =
