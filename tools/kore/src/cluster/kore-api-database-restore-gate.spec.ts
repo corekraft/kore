@@ -68,13 +68,11 @@ test("applies the restore order in an environment where kore-api-restore-gate is
   expect(gate("ended", request).started).toBe(true);
 });
 
-test("refuses every tenant sync in an environment where kore-api-restore-gate is off, and names the flag", () => {
+test("starts every tenant sync in an environment where kore-api-restore-gate is off, so the gate has no effect", () => {
   vi.mocked(featureEnabled).mockReturnValue(false);
   const gate = tenantSyncGateFor(environment);
 
-  const decision = gate("ended", request);
-
-  expect(decision.started).toBe(false);
-  expect(decision.message).toContain("kore-api-restore-gate is off in vps");
-  expect(decision.message).toContain("Kore API database restore");
+  expect(gate("running", request).started).toBe(true);
+  expect(gate("failed", request).started).toBe(true);
+  expect(gate("ended", request).started).toBe(true);
 });

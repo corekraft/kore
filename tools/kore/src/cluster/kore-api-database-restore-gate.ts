@@ -1,8 +1,8 @@
 import { featureEnabled, type Environment } from "../config/index.js";
 
-export const kubeApiRestoreGateFlag = "kore-api-restore-gate";
+export const koreApiRestoreGateFlag = "kore-api-restore-gate";
 
-export type KubeApiRestoreState =
+export type KoreApiRestoreState =
   "not started" | "running" | "ended" | "failed";
 
 export interface TenantSyncRequest {
@@ -15,11 +15,11 @@ export interface TenantSyncDecision {
 }
 
 export type TenantSyncGate = (
-  restore: KubeApiRestoreState,
+  restore: KoreApiRestoreState,
   request: TenantSyncRequest,
 ) => TenantSyncDecision;
 
-type NotEndedState = Exclude<KubeApiRestoreState, "ended">;
+type NotEndedState = Exclude<KoreApiRestoreState, "ended">;
 
 const nextStep: Record<NotEndedState, string> = {
   "not started":
@@ -47,24 +47,14 @@ function refuse(
   };
 }
 
-function refuseFlagOff(
-  environment: Pick<Environment, "name">,
-  request: TenantSyncRequest,
-): TenantSyncDecision {
-  return {
-    started: false,
-    message: `No tenant sync starts for ${request.tenant}: ${kubeApiRestoreGateFlag} is off in ${environment.name}, so the Kore API database restore gate does not run. The flag turns on only through harness flag activate, after its live-run outcome is recorded.`,
-  };
-}
-
 export const tenantSyncGate: TenantSyncGate = (restore, request) =>
   restore === "ended" ? start(request) : refuse(restore, request);
 
 export function tenantSyncGateFor(
-  environment: Pick<Environment, "name" | "features">,
+  environment: Pick<Environment, "features">,
 ): TenantSyncGate {
-  if (featureEnabled(environment, kubeApiRestoreGateFlag)) {
+  if (featureEnabled(environment, koreApiRestoreGateFlag)) {
     return tenantSyncGate;
   }
-  return (_restore, request) => refuseFlagOff(environment, request);
+  return (_restore, request) => start(request);
 }
