@@ -85,7 +85,6 @@ test("the cluster barrel exposes exactly the cluster domain's public entry point
     "s3ObjectStore",
     "serializeCanaryRecord",
     "stageLedgerCopy",
-    "startBackupRun",
   ]);
 });
 

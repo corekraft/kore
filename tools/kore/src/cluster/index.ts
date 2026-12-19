@@ -45,8 +45,6 @@ export { readFreshness } from "./backup-on-demand-read.js";
 export { restorableBackup } from "./backup-restorable.js";
 export type { FreshnessRecord } from "./backup-records.js";
 export { runOnDemandBackup } from "./backup-on-demand.js";
-export { startBackupRun } from "./backup-request-job.js";
-export type { ApiRequest } from "./backup-freshness-store.js";
 export type {
   OnDemandBackupOptions,
   OnDemandBackupResult,

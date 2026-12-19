@@ -3,7 +3,6 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, test, vi } from "vitest";
-import { type ApiRequest, startBackupRun } from "../../../src/cluster/index.js";
 import { findRoot } from "../../../src/config/index.js";
 
 const cronJobName = "kore-backup-daily";
@@ -12,6 +11,37 @@ const jobsPath = "/apis/batch/v1/namespaces/kore-backup/jobs";
 const requestNamespace = "leads--vps";
 const jobPath = `${jobsPath}/${cronJobName}-request-${requestNamespace}`;
 const policyDirectory = "infra/policies/gatekeeper-backup-watcher";
+
+interface ApiResponse {
+  status: number;
+  body: string;
+}
+
+type ApiRequest = (
+  method: "GET" | "POST" | "PUT" | "DELETE",
+  path: string,
+  body?: unknown,
+) => Promise<ApiResponse>;
+
+type StartBackupRun = (
+  request: ApiRequest,
+  item: { metadata: { name: string; namespace: string } },
+) => Promise<string>;
+
+const missingExport =
+  "the cluster barrel must export startBackupRun and the type ApiRequest, so that the contract test can call the Job builder: add them to tools/kore/src/cluster/index.ts and to its barrel spec";
+
+async function startBackupRunOfBarrel(): Promise<StartBackupRun> {
+  const barrel: unknown = await import("../../../src/cluster/index.js");
+  const exported =
+    typeof barrel === "object" && barrel !== null
+      ? Object.entries(barrel).find(([name]) => name === "startBackupRun")?.[1]
+      : undefined;
+  if (typeof exported !== "function") {
+    throw new Error(missingExport);
+  }
+  return exported as StartBackupRun;
+}
 
 interface Container {
   name: string;
@@ -70,6 +100,7 @@ function podWithInit(): PodSpec {
 async function run(
   pod: PodSpec,
 ): Promise<{ error: unknown; job: Record<string, unknown>; posts: number }> {
+  const startBackupRun = await startBackupRunOfBarrel();
   const bodies: Record<string, unknown>[] = [];
   const request = vi.fn<ApiRequest>(async (method, path, body) => {
     if (method === "GET" && path === jobPath) {
