@@ -44,20 +44,20 @@ export function checkExchangedToken({
     faults.push(
       'The claim `act` is not an object with a string `sub`. Mint the token with `act` set to `{ "sub": "<agent id>" }`.',
     );
-    return { faults, person: sub, agent: agentId };
+  } else {
+    if (act.sub !== agentId) {
+      faults.push(
+        `The claim \`act.sub\` is \`${act.sub}\`, not the agent \`${agentId}\`. Mint the token for the agent \`${agentId}\`.`,
+      );
+    }
+
+    if (act.act !== undefined) {
+      faults.push(
+        "The claim `act` is nested inside `act`. Kore allows one acting agent only. Mint the token with a single `act` object.",
+      );
+    }
   }
 
-  if (act.sub !== agentId) {
-    faults.push(
-      `The claim \`act.sub\` is \`${act.sub}\`, not the agent \`${agentId}\`. Mint the token for the agent \`${agentId}\`.`,
-    );
-  }
-
-  if (act.act !== undefined) {
-    faults.push(
-      "The claim `act` is nested inside `act`. Kore allows one acting agent only. Mint the token with a single `act` object.",
-    );
-  }
-
-  return { faults, person: sub, agent: agentId };
+  const person = faults.length === 0 ? sub : undefined;
+  return { faults, person, agent: agentId };
 }

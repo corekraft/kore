@@ -61,6 +61,7 @@ test("an act.sub that is not the agent id gives a fault that names both values",
   expect(result.faults).toHaveLength(1);
   expect(result.faults[0]).toContain("agent-other");
   expect(result.faults[0]).toContain(agentId);
+  expect(result.person).toBeUndefined();
 });
 
 test("a nested act gives a fault", () => {
