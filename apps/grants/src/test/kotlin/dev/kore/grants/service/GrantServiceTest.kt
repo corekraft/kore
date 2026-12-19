@@ -180,7 +180,7 @@ class GrantServiceTest {
     }
 
     @Test
-    fun `send late`() {
+    fun `remove with a stale version is refused and changes nothing`() {
         policies.put("provider-a", "*", Policy.APPROVE)
         val request = create()
         val error =
