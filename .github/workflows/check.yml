@@ -115,9 +115,11 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           if [ "$EVENT_NAME" != pull_request ]; then
-            echo "flag_service=true" >> "$GITHUB_OUTPUT"
-            echo "barrel_rule=true" >> "$GITHUB_OUTPUT"
-            echo "validate_catalogs=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "flag_service=true"
+              echo "barrel_rule=true"
+              echo "validate_catalogs=true"
+            } >> "$GITHUB_OUTPUT"
             exit 0
           fi
           changed="$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA")"
