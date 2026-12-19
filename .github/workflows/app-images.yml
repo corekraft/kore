@@ -244,7 +244,6 @@ jobs:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
       APP: ${{ github.workspace }}/app/${{ inputs.images-folder }}
       REGISTRY: ghcr.io
-      REPO: ${{ github.repository }}
       IMAGE_NAMESPACE: ${{ inputs.image-namespace || github.repository }}
       SHA: ${{ github.sha }}
       BASE: ${{ github.event.before }}
@@ -591,7 +590,6 @@ jobs:
       APP: ${{ github.workspace }}/app/${{ inputs.images-folder }}
       KORE: ${{ github.workspace }}/platform/tools/kore/dist/src/cli/cli.js
       REGISTRY: ghcr.io
-      REPO: ${{ github.repository }}
       IMAGE_NAMESPACE: ${{ inputs.image-namespace || github.repository }}
       SHA: ${{ github.sha }}
       ISSUER: https://token.actions.githubusercontent.com
@@ -747,7 +745,7 @@ jobs:
               continue
             fi
             name="$(jq -r .name <<< "$image")"
-            ref="${REPO,,}/$name"
+            ref="${IMAGE_NAMESPACE,,}/$name"
             if ! token="$(printf 'user = "%s:%s"\n' "$ACTOR" "$GITHUB_TOKEN" | curl -fsS -K - "https://ghcr.io/token?service=ghcr.io&scope=repository:$ref:pull" | jq -er .token)"; then
               echo "$ref: ghcr.io gave no pull token for the caller's GITHUB_TOKEN, so nothing is pushed. Check that the caller can read $ref, then rerun the workflow." >&2
               exit 1

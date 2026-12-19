@@ -88,6 +88,7 @@ function checkRun(
       GITHUB_TOKEN: "github-token",
       GITHUB_REPOSITORY: repo,
       REPO: repo,
+      IMAGE_NAMESPACE: repo,
       PLAINTEXT_SCAN: plaintextScan,
     }),
     stubs: {

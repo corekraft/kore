@@ -12,6 +12,7 @@ afterEach(removeStepRoots);
 
 const LIST = "List the images of images.json and check their names";
 const CHECK = "Check the image-namespace input";
+const VISIBILITY = "Check each image name's visibility before any registry write";
 const JOBS = ["build-jib", "build-image", "base", "n1", "sign"];
 const FIX = "corekraft/example-app";
 const NAMESPACE_ENV = "IMAGE_NAMESPACE: ${{ inputs.image-namespace }}";
@@ -85,6 +86,35 @@ describe("app-images takes an image-namespace input whose default keeps every ca
       "utf8",
     );
     expect(candidates).toContain('"ref":"ghcr.io/corekraft/kore/frontend"');
+  });
+});
+
+describe("app-images checks the visibility of the namespace's packages, not the caller's", () => {
+  it("probes the ref of the namespace when the caller's repository differs", async () => {
+    const body = await text();
+    const result = runStep(body, VISIBILITY, {
+      env: (root) => ({
+        OUT: join(root, "out"),
+        GITHUB_REPOSITORY: "corekraft/kore",
+        GITHUB_TOKEN: "stub-value",
+        ACTOR: "stub-actor",
+        REPO: "corekraft/kore",
+        IMAGE_NAMESPACE: "corekraft/example-app",
+        PLAINTEXT_SCAN: "true",
+      }),
+      setup: (root) => {
+        mkdirSync(join(root, "out"), { recursive: true });
+        writeFileSync(
+          join(root, "out", "images.ndjson"),
+          JSON.stringify({ name: "frontend", visibility: "private" }) + "\n",
+        );
+      },
+      stubs: { gh: "echo false", curl: "exit 22" },
+    });
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("corekraft/example-app/frontend");
+    expect(result.stderr).not.toContain("corekraft/kore/frontend");
   });
 });
 
