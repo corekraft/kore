@@ -1,0 +1,16 @@
+kind: Suite
+apiVersion: test.gatekeeper.sh/v1alpha1
+tests:
+  - name: app-required-labels
+    template: templates/koreapprule.yaml
+    constraint: constraints/apprule-app-example.yaml
+    cases:
+      - name: admits-deployment-with-required-label
+        object: objects/ar-deployment-labelled.yaml
+        assertions: [{ violations: 0 }]
+      - name: refuses-deployment-without-required-label
+        object: objects/ar-deployment-unlabelled.yaml
+        assertions: [{ violations: 1, message: team }]
+      - name: refuses-deployment-with-empty-required-label
+        object: objects/ar-deployment-empty-label.yaml
+        assertions: [{ violations: 1, message: team }]
