@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { AdapterUnreachable, attach, type ProductAdapter } from "./attach.js";
 import type { AttachmentRecord } from "./record.js";
 import type { AttachmentRequest } from "./request-reader.js";
-import { memoryAsyncStore, type AsyncRecordStore } from "./store.js";
+import { memoryStore, type RecordStore } from "./store.js";
 
 const request: AttachmentRequest = {
   member: "orders",
@@ -11,8 +11,8 @@ const request: AttachmentRequest = {
   product: "flags",
 };
 
-async function storeWith(seed?: AttachmentRecord): Promise<AsyncRecordStore> {
-  const store = memoryAsyncStore();
+async function storeWith(seed?: AttachmentRecord): Promise<RecordStore> {
+  const store = memoryStore();
   if (seed) {
     await store.put(seed);
   }
