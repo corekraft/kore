@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: A rule in observe refuses nothing because of what it finds, a gate may refuse a whole namespace in an outage, and the local outage proof is recorded here with its three answers.
 date: 2026-12-19
 last-verified: 2026-12-19
@@ -25,7 +25,7 @@ A rule in observe refuses nothing because of what it finds. A gate may refuse fo
 
 Before any app rule moves to enforce, a live webhook check on local must run. That check must show no evaluation error and no timeout for that rule. A rule that fails the check stays in observe.
 
-The principle text changes in [A change activates in stages, each on proof](../../../principles/platform/change-activates-in-stages.md) and in [Fail closed](../../../principles/platform/fail-closed.md) go to owner-main before the merge. Owner-main decides these three answers, and confirms them when it reads the principle text:
+The principle text changes in [A change activates in stages, each on proof](../../../principles/platform/change-activates-in-stages.md) and in [Fail closed](../../../principles/platform/fail-closed.md) go to owner-main before the merge. Owner-main confirms the three answers when it reads the principle text before the merge. The three answers are:
 
 1. Admission policy owns the refusal message, because it owns the gate.
 2. The change is a docs-only pull request, and a judge who is not its author reviews it.

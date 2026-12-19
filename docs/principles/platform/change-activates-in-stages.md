@@ -12,11 +12,12 @@ The first stage is to observe. The change runs and records what it does, but
 it has no effect on users:
 
 - A feature runs dark, or behind a flag that is off.
-- A rule in observe refuses nothing because of what it finds. A gate may refuse
-  for the whole namespace, as in the outage refusal of
-  [Application admission fails closed during a Gatekeeper outage](../../domains/policy/decisions/0300-application-admission-fails-closed-during-a-gatekeeper-outage.md);
-  that refusal belongs to the gate. A rule is an admission policy, an image
-  policy, a scan, a check, a guard or a judge rule.
+- A rule in observe reports each action that it would refuse, and it refuses
+  nothing because of what it finds. A refusal that a gate makes for the whole
+  namespace belongs to the gate, as in the outage refusal of
+  [Application admission fails closed during a Gatekeeper outage](../../domains/policy/decisions/0300-application-admission-fails-closed-during-a-gatekeeper-outage.md).
+  A rule is an admission policy, an image policy, a scan, a check, a guard or a
+  judge rule.
 - An agent or skill definition runs its evals. A passing eval run is the proof
   that the agent obeys its expectations
   ([Agent expectations only expand](../platform-agents/agent-expectations-only-expand.md)).

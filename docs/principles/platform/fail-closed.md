@@ -11,11 +11,12 @@ the cause. Proof that is missing, out of date or unreadable counts as no proof.
 - **An app at startup.** Kore admits the app only after each platform
   prerequisite proves that it is ready.
 
-A rule in its observe stage refuses nothing because of what it finds
+A rule in its observe stage reports each action that it would refuse, and it
+refuses nothing because of what it finds
 ([A change activates in stages, each on proof](change-activates-in-stages.md)).
-A gate may refuse for the whole namespace, as in the outage refusal of
-[Application admission fails closed during a Gatekeeper outage](../../domains/policy/decisions/0300-application-admission-fails-closed-during-a-gatekeeper-outage.md);
-that refusal belongs to the gate.
+A refusal that a gate makes for the whole namespace belongs to the gate, as in
+the outage refusal of
+[Application admission fails closed during a Gatekeeper outage](../../domains/policy/decisions/0300-application-admission-fails-closed-during-a-gatekeeper-outage.md).
 A decision record names each other exception and its reason.
 
 Part of the [Platform principles](README.md).
