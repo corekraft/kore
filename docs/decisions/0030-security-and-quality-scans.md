@@ -3,7 +3,7 @@ status: accepted
 scope: platform
 summary: Repository scans run through pinned mise tools - TruffleHog (secrets), OSV-Scanner (npm lockfiles), Semgrep with committed rules (SAST), actionlint and zizmor (workflows), hadolint (Dockerfiles) - gated in CI at any finding, with narrow inline ignores only.
 date: 2026-11-08
-last-verified: 2026-11-08
+last-verified: 2026-12-19
 ---
 
 # ADR 0030: Security and quality scans
@@ -64,6 +64,8 @@ git, and audit-before-enforce.
   scanning reported a commit-hash link as an unverified GitHubOauth2 token, so
   `.trufflehog-exclude-tree` (the working-tree pass only) skips that path while
   the history pass still reads every committed version.
+
+Refined 2026-12-19 by the change in [ci(check): run the knowledge-base check in the PR check on every pull request](https://github.com/corekraft/kore/pull/7108). The parts of the job `knowledge-base` in [check.yml](../../.github/workflows/check.yml) that read only the checkout always run, and each finding in them fails the job. The step skips only one finding: a GitHub rate limit on the capability status read, after retries at 20, 40 and 60 seconds. The skip prints a `::notice::` line and writes two summary lines: `### kb-check skipped one part` and `- capability status: skipped, because GitHub rate-limited the read of the issue state after retries. Every part that reads only the checkout ran and passed. Rerun the job after the limit resets to run it.` The full run in `full.yml` still runs the capability status part.
 
 ## Not added
 
