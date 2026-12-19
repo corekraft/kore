@@ -20,6 +20,9 @@ flagServiceClients:
       credential: device-code
       roles: []
       displayName: Flags CLI
+agentClients:
+  enabled: false
+  clients: []
 publicGateway:
   name: kore-gateway-external
   namespace: kore-system

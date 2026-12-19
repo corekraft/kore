@@ -166,6 +166,17 @@ capabilities:
       decided-by: [319],
       environments: {},
     },
+    {
+      id: capability-line,
+      title: "Each ticket and each pull request names one capability on one line, and the checks refuse a missing line or an unknown slug",
+      status: decided,
+      flag: none,
+      flag-reason: "Developer tooling. It changes nothing that a cluster runs.",
+      products: [factory],
+      items: [],
+      decided-by: [315],
+      environments: {},
+    },
   ]
 ---
 
@@ -182,7 +193,7 @@ Every capability here serves one product, this domain's own, so no row of the
 None is a single ranked cross-domain product, so none needs a pre-fill entry in
 [`ranking.yaml`](../ranking.yaml).
 
-None of the fifteen has a `shape:impl` item yet, so the status command counts
+None of the sixteen has a `shape:impl` item yet, so the status command counts
 each as `decided` by its accepted ADR, not `built`.
 
 ## role-sessions
