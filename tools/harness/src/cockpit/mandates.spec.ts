@@ -116,6 +116,12 @@ const EXPECTED_ROWS = [
     lastMergedAt: "2026-12-17T16:45:00Z",
   },
   { name: "prod-path", label: "tier:now-4", ...UNKNOWN_FACTS },
+  {
+    name: "agent runtime",
+    label: "product-agent-runtime",
+    ...UNKNOWN_FACTS,
+  },
+  { name: "products", label: "uc-products", ...UNKNOWN_FACTS },
 ];
 
 describe("the mandates section", () => {
@@ -262,8 +268,10 @@ describe("the release facts and the names of the mandates", () => {
     const withRelease = rows.filter((row) => "release" in row);
     expect(withRelease.map((row) => row.name)).toEqual(["Undercurrent"]);
   });
+});
 
-  it("names the seven mandates in the fixed order", () => {
+describe("the names and labels of the mandate rows", () => {
+  it("names the nine mandates in the fixed order", () => {
     expect(MANDATES.map((mandate) => mandate.name)).toEqual([
       "Undercurrent",
       "feature flags",
@@ -272,6 +280,22 @@ describe("the release facts and the names of the mandates", () => {
       "names",
       "data",
       "prod-path",
+      "agent runtime",
+      "products",
     ]);
+  });
+
+  it("labels the agent runtime and products rows with their own labels", () => {
+    const byName = new Map(MANDATES.map((mandate) => [mandate.name, mandate]));
+    expect(byName.get("agent runtime")).toEqual({
+      name: "agent runtime",
+      label: "product-agent-runtime",
+      release: false,
+    });
+    expect(byName.get("products")).toEqual({
+      name: "products",
+      label: "uc-products",
+      release: false,
+    });
   });
 });
