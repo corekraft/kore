@@ -1,0 +1,190 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Grants API",
+    "version": "1.0.0",
+    "description": "The Grants API has four operations on grant requests. Use them to ask for a grant, list grant requests, read one and remove one. A caller, an agent, a screen or a pull request can use them."
+  },
+  "security": [{ "bearer": [] }],
+  "paths": {
+    "/api/v1/grant-requests": {
+      "post": {
+        "operationId": "createGrantRequest",
+        "summary": "Ask for a grant",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/GrantRequestInput" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The grant request, with its state: granted, waiting or refused.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GrantRequest" }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listGrantRequests",
+        "summary": "List grant requests",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "caller",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["granted", "waiting", "refused", "expired", "removed"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The grant requests that match the query values.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/GrantRequest" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/grant-requests/{id}": {
+      "get": {
+        "operationId": "readGrantRequest",
+        "summary": "Read one grant request",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The grant request.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GrantRequest" }
+              }
+            }
+          },
+          "404": {
+            "description": "No grant request has this id.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeGrantRequest",
+        "summary": "Remove one grant request",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The server removes the grant request. Its grant ends."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "GrantRequestInput": {
+        "type": "object",
+        "required": ["caller", "provider", "component", "scopes"],
+        "properties": {
+          "caller": { "type": "string" },
+          "provider": { "type": "string" },
+          "component": { "type": "string" },
+          "scopes": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      },
+      "GrantRequest": {
+        "type": "object",
+        "required": [
+          "id",
+          "caller",
+          "provider",
+          "component",
+          "scopes",
+          "state",
+          "createdAt",
+          "expiresAt"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "caller": { "type": "string" },
+          "provider": { "type": "string" },
+          "component": { "type": "string" },
+          "scopes": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "state": {
+            "type": "string",
+            "enum": ["granted", "waiting", "refused", "expired", "removed"]
+          },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "expiresAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "description": "An error answer in the form of RFC 9457.",
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri-reference",
+            "default": "about:blank"
+          },
+          "title": { "type": "string" },
+          "status": { "type": "integer" },
+          "detail": { "type": "string" }
+        }
+      }
+    }
+  }
+}
