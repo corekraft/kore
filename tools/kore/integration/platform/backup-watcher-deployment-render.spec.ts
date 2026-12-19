@@ -1,20 +1,23 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { loadRepository, type Repository } from "../../src/config/index.js";
 import { helmTemplateArgs } from "../../src/platform/index.js";
-import { withAbsoluteChart } from "../../src/testing/index.js";
 import {
-  copyFacts,
-  vpsRepository,
-} from "../contracts/secrets/backup-copy-support.js";
+  documentsOf,
+  renderWatcherChart,
+  withWatcherFlags,
+} from "./backup-watcher-render-support.js";
 
 interface Container {
   image?: string;
   command?: string[];
   args?: string[];
+  resources?: {
+    requests?: Record<string, string>;
+    limits?: Record<string, string>;
+  };
 }
 
 interface Document {
@@ -36,47 +39,6 @@ interface Document {
       spec?: { template?: { spec?: { containers?: Container[] } } };
     };
   };
-}
-
-function renderChart(repository: Repository, extra: string[] = []): string {
-  const component = repository.catalog.components.find(
-    (c) => c.name === "kore-platform-config",
-  )!;
-  return execFileSync(
-    "helm",
-    withAbsoluteChart(repository, component, [
-      ...helmTemplateArgs(repository, component),
-      ...extra,
-    ]),
-    { cwd: repository.root, encoding: "utf8" },
-  );
-}
-
-function documentsOf(text: string): Document[] {
-  const json = execFileSync("yq", ["-o=json", "-I=0", "."], {
-    input: text,
-    encoding: "utf8",
-  });
-  return json
-    .split("\n")
-    .filter((line) => line.trim() !== "" && line !== "null")
-    .map((line): Document => JSON.parse(line));
-}
-
-async function withWatcherFlags(
-  database: boolean,
-  hook: boolean | undefined,
-): Promise<Repository> {
-  const base = await vpsRepository(database, copyFacts);
-  const features: Record<string, boolean> = {
-    ...base.environment.features,
-  };
-  if (hook === undefined) {
-    delete features["backup-request-hook"];
-  } else {
-    features["backup-request-hook"] = hook;
-  }
-  return { ...base, environment: { ...base.environment, features } };
 }
 
 const watcher = "kore-backup-watcher";
@@ -114,7 +76,9 @@ function handedBackupImage(repository: Repository): string {
 }
 
 async function renderedDocs(): Promise<Document[]> {
-  return documentsOf(renderChart(await withWatcherFlags(true, true)));
+  return documentsOf<Document>(
+    renderWatcherChart(await withWatcherFlags(true, true)),
+  );
 }
 
 async function renderedDeployment(): Promise<Document> {
@@ -151,8 +115,8 @@ test("with both flags on, the pod runs as the watcher ServiceAccount that the ri
 
 test("the pod takes its ServiceAccount name from backupJobs.watcherServiceAccount", async () => {
   const renamed = "kore-backup-watcher-test";
-  const docs = documentsOf(
-    renderChart(await withWatcherFlags(true, true), [
+  const docs = documentsOf<Document>(
+    renderWatcherChart(await withWatcherFlags(true, true), [
       "--set",
       `backupJobs.watcherServiceAccount=${renamed}`,
     ]),
@@ -165,7 +129,7 @@ test("the pod takes its ServiceAccount name from backupJobs.watcherServiceAccoun
 test("with both flags on and a blank backupJobs.namespace, the render refuses, naming backupJobs.namespace and its example kore-backup", async () => {
   const repository = await withWatcherFlags(true, true);
   expect(() =>
-    renderChart(repository, [
+    renderWatcherChart(repository, [
       "--show-only",
       "templates/backup-watcher-deployment.yaml",
       "--set-string",
@@ -183,7 +147,7 @@ test("with both flags on, the pod sets automountServiceAccountToken to true", as
 
 test("with both flags on, the container image is backupJob.image, pinned by a sha256 digest, and equals the image of the daily CronJob", async () => {
   const repository = await withWatcherFlags(true, true);
-  const docs = documentsOf(renderChart(repository));
+  const docs = documentsOf<Document>(renderWatcherChart(repository));
   const [container] =
     named(docs, "Deployment", watcher).spec?.template?.spec?.containers ?? [];
   const [cronContainer] =
@@ -202,14 +166,97 @@ test("with both flags on, the container command is the node path of the watcher 
   expect(containers[0]?.args).toBeUndefined();
 });
 
+test("with both flags on, the watcher container requests 10m of CPU and 96Mi of memory", async () => {
+  const [container] =
+    (await renderedDeployment()).spec?.template?.spec?.containers ?? [];
+  expect(container?.resources?.requests).toEqual({
+    cpu: "10m",
+    memory: "96Mi",
+  });
+});
+
+test("with both flags on, the watcher container limits CPU to 100m and its memory limit equals its 96Mi memory request", async () => {
+  const [container] =
+    (await renderedDeployment()).spec?.template?.spec?.containers ?? [];
+  expect(container?.resources?.limits).toEqual({
+    cpu: "100m",
+    memory: "96Mi",
+  });
+  expect(container?.resources?.limits?.memory).toBe(
+    container?.resources?.requests?.memory,
+  );
+});
+
+function refusalOf(repository: Repository, setting: string) {
+  return () =>
+    renderWatcherChart(repository, [
+      "--show-only",
+      "templates/backup-watcher-deployment.yaml",
+      "--set-string",
+      `${setting}=`,
+    ]);
+}
+
+test("with both flags on and a blank backupJobs.watcherServiceAccount, the render refuses naming backupJobs.watcherServiceAccount and its example kore-backup-watcher, and the watcher rights template refuses first", async () => {
+  expect(
+    refusalOf(
+      await withWatcherFlags(true, true),
+      "backupJobs.watcherServiceAccount",
+    ),
+  ).toThrow(
+    /backup-watcher-rbac\.yaml:[^)]*\): backupJobs\.watcherServiceAccount must be set .*for example kore-backup-watcher, or turn/,
+  );
+});
+
+test("with both flags on and a blank backupJobs.watcherResources.cpu, the render refuses, naming backupJobs.watcherResources.cpu and its example 10m", async () => {
+  expect(
+    refusalOf(
+      await withWatcherFlags(true, true),
+      "backupJobs.watcherResources.cpu",
+    ),
+  ).toThrow(
+    /backup-watcher-deployment\.yaml:[^)]*\): backupJobs\.watcherResources\.cpu must be set .*for example 10m, or turn/,
+  );
+});
+
+test("with both flags on and a blank backupJobs.watcherResources.cpuLimit, the render refuses, naming backupJobs.watcherResources.cpuLimit and its example 100m", async () => {
+  expect(
+    refusalOf(
+      await withWatcherFlags(true, true),
+      "backupJobs.watcherResources.cpuLimit",
+    ),
+  ).toThrow(
+    /backup-watcher-deployment\.yaml:[^)]*\): backupJobs\.watcherResources\.cpuLimit must be set .*for example 100m, or turn/,
+  );
+});
+
+test("with both flags on and a blank backupJobs.watcherResources.memory, the render refuses, naming backupJobs.watcherResources.memory and its example 96Mi", async () => {
+  expect(
+    refusalOf(
+      await withWatcherFlags(true, true),
+      "backupJobs.watcherResources.memory",
+    ),
+  ).toThrow(
+    /backup-watcher-deployment\.yaml:[^)]*\): backupJobs\.watcherResources\.memory must be set .*for example 96Mi, or turn/,
+  );
+});
+
+test("with both flags on and a blank backupJob.image, the render refuses, naming backupJob.image", async () => {
+  expect(
+    refusalOf(await withWatcherFlags(true, true), "backupJob.image"),
+  ).toThrow(
+    /backup-watcher-deployment\.yaml:[^)]*\): backupJob\.image must be handed in by kore/,
+  );
+});
+
 test("with both flags on, the Deployment adds one object to the watcher rights and leaves every other object equal to the render with the hook off", async () => {
   const withHook = await renderedDocs();
-  const withoutHook = documentsOf(
-    renderChart(await withWatcherFlags(true, false)),
+  const withoutHook = documentsOf<Document>(
+    renderWatcherChart(await withWatcherFlags(true, false)),
   );
   const isWatcher = (doc: Document) => doc.metadata.name.startsWith(watcher);
-  const rights = documentsOf(
-    renderChart(await withWatcherFlags(true, true), [
+  const rights = documentsOf<Document>(
+    renderWatcherChart(await withWatcherFlags(true, true), [
       "--show-only",
       "templates/backup-watcher-rbac.yaml",
     ]),
@@ -229,10 +276,10 @@ type Flags = [database: boolean, hook?: boolean];
 
 async function expectBaseline(flags: Flags, baseline: Flags) {
   const render = async ([database, hook]: Flags) =>
-    renderChart(await withWatcherFlags(database, hook));
+    renderWatcherChart(await withWatcherFlags(database, hook));
   const text = await render(flags);
   expect(text).toEqual(await render(baseline));
-  expect(deploymentsIn(documentsOf(text))).toEqual([]);
+  expect(deploymentsIn(documentsOf<Document>(text))).toEqual([]);
 }
 
 test("with both flags off, the render equals the render with backup-request-hook absent and holds no Deployment in kore-backup", () =>
