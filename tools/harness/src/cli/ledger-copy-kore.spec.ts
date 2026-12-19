@@ -90,9 +90,9 @@ describe("koreLedgerCopy hands back the outcome kore reports, so a skip is not r
     const runner = scripted(0, "", "not json\n");
 
     await expect(
-      koreLedgerCopy(runner, ROOT, "vps").copy("{}\n"),
+      koreLedgerCopy(runner, ROOT, "nonprod").copy("{}\n"),
     ).rejects.toThrow(
-      "kore backup ledger-copy --environment vps printed no readable copy report on stdout, so this run cannot tell whether the copy was stored; check the stage ledger objects in the vps backup target, then rerun harness ledger copy",
+      "kore backup ledger-copy --environment nonprod printed no readable copy report on stdout, so this run cannot tell whether the copy was stored; check the stage ledger objects in the nonprod backup target, then rerun harness ledger copy",
     );
   });
 });

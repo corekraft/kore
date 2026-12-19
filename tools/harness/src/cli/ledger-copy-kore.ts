@@ -9,7 +9,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function outcomeOf(stdout: string, command: string): StageLedgerCopy {
+function outcomeOf(
+  stdout: string,
+  command: string,
+  environment: string,
+): StageLedgerCopy {
   let report: unknown;
   try {
     report = JSON.parse(stdout);
@@ -27,7 +31,7 @@ function outcomeOf(stdout: string, command: string): StageLedgerCopy {
     return { status: "skipped", message: report["message"] };
   }
   throw new CommandError(
-    `${command} printed no readable copy report on stdout, so this run cannot tell whether the copy was stored; check the stage ledger objects in the vps backup target, then rerun harness ledger copy`,
+    `${command} printed no readable copy report on stdout, so this run cannot tell whether the copy was stored; check the stage ledger objects in the ${environment} backup target, then rerun harness ledger copy`,
   );
 }
 
@@ -60,7 +64,7 @@ export function koreLedgerCopy(
           `${command} exited ${done.code}: ${done.stderr.trim() || "no message on stderr"}; the stage ledger was not copied. Fix the cause named above, then rerun harness ledger copy`,
         );
       }
-      return outcomeOf(done.stdout, command);
+      return outcomeOf(done.stdout, command, environment);
     },
   };
 }
