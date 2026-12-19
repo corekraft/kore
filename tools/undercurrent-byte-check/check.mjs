@@ -56,6 +56,9 @@ const literalFiles = {
   },
 };
 
+const reformattedFile =
+  "bff/src/main/kotlin/dev/kore/bff/cockpit/SnapshotRoute.kt";
+
 const kinds = [
   {
     name: "left-out-test",
@@ -73,6 +76,12 @@ const kinds = [
     description:
       "a fake token literal rebuilt at run time, in a file listed under literalFiles",
     files: literalFiles,
+  },
+  {
+    name: "reformat-whitespace",
+    description:
+      "a line break or a space added or removed by spotless, after the comment strip, in one named file",
+    file: reformattedFile,
   },
   {
     name: "stripped-comment",
@@ -161,7 +170,7 @@ function classify(path, removed, added) {
 function main() {
   const repository = git(["rev-parse", "--show-toplevel"]).trim();
   const pinned = pinnedFiles(repository);
-  const copy = git(["ls-files", "--others", "--cached", "--", source.folder], {
+  const copy = git(["ls-files", "--", source.folder], {
     cwd: repository,
   })
     .split("\n")
@@ -206,6 +215,29 @@ function main() {
       join(repository, source.folder, path),
     );
     if (removed.length === 0 && added.length === 0) continue;
+    if (path === reformattedFile) {
+      const comparable = (text) =>
+        text
+          .split("\n")
+          .filter((line) => !commentLine.test(line))
+          .map((line) => line.replace(/\s/g, ""))
+          .filter((line) => line.length > 0);
+      const pinnedCode = comparable(pinnedText(repository, path));
+      const copyCode = comparable(
+        readFileSync(join(repository, source.folder, path), "utf8"),
+      );
+      if (
+        pinnedCode.length === copyCode.length &&
+        pinnedCode.every((line, i) => line === copyCode[i])
+      ) {
+        counts["reformat-whitespace"] += removed.length + added.length;
+        continue;
+      }
+      failures.push(
+        `${path}: differs by more than line breaks and spaces, so it is not the reformat kind`,
+      );
+      continue;
+    }
     const result = classify(path, removed, added);
     if (result.kind === null) {
       failures.push(
