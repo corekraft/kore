@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { AdapterUnreachable, type ProductAdapter } from "./attach.js";
 import { attachmentKey, type AttachmentRecord } from "./record.js";
 import { retryPending } from "./retry.js";
-import { memoryStore } from "./store.js";
+import { memoryAsyncStore } from "./store.js";
 
 const pending: AttachmentRecord = {
   member: "orders",
@@ -52,17 +52,17 @@ function flagsStub(): {
 }
 
 test("keeps a pending record pending while the product is down, attaches it once the product is up, and makes no call on the third run", async () => {
-  const store = memoryStore();
-  store.put(pending);
+  const store = memoryAsyncStore();
+  await store.put(pending);
   const flags = flagsStub();
   const adapterFor = () => flags.adapter;
 
   await retryPending(store, adapterFor);
-  expect(store.get(attachmentKey(pending))?.state).toBe("pending");
+  expect((await store.get(attachmentKey(pending)))?.state).toBe("pending");
 
   flags.bringUp();
   await retryPending(store, adapterFor);
-  expect(store.get(attachmentKey(pending))?.state).toBe("attached");
+  expect((await store.get(attachmentKey(pending)))?.state).toBe("attached");
 
   const callsBeforeRunThree = flags.calls();
   await retryPending(store, adapterFor);
@@ -70,19 +70,19 @@ test("keeps a pending record pending while the product is down, attaches it once
 });
 
 test("withdraws a record whose withdraw is wanted once the product is up, and keeps it wanted while the product is down", async () => {
-  const store = memoryStore();
+  const store = memoryAsyncStore();
   const wanted: AttachmentRecord = { ...pending, withdrawWanted: true };
-  store.put(wanted);
+  await store.put(wanted);
   const flags = flagsStub();
   const adapterFor = () => flags.adapter;
 
   await retryPending(store, adapterFor);
   expect(flags.withdrawals()).toBe(1);
-  expect(store.get(attachmentKey(wanted))).toEqual(wanted);
+  expect(await store.get(attachmentKey(wanted))).toEqual(wanted);
 
   flags.bringUp();
   await retryPending(store, adapterFor);
-  expect(store.get(attachmentKey(wanted))).toEqual({
+  expect(await store.get(attachmentKey(wanted))).toEqual({
     ...wanted,
     state: "withdrawn",
     withdrawWanted: false,
@@ -91,7 +91,7 @@ test("withdraws a record whose withdraw is wanted once the product is up, and ke
 });
 
 test("makes no call for a failed or withdrawn record and leaves its state as it is", async () => {
-  const store = memoryStore();
+  const store = memoryAsyncStore();
   const failed: AttachmentRecord = {
     ...pending,
     environment: "nonprod",
@@ -102,13 +102,13 @@ test("makes no call for a failed or withdrawn record and leaves its state as it 
     environment: "dev",
     state: "withdrawn",
   };
-  store.put(failed);
-  store.put(withdrawn);
+  await store.put(failed);
+  await store.put(withdrawn);
   const flags = flagsStub();
 
   await retryPending(store, () => flags.adapter);
 
   expect(flags.calls()).toBe(0);
-  expect(store.get(attachmentKey(failed))?.state).toBe("failed");
-  expect(store.get(attachmentKey(withdrawn))?.state).toBe("withdrawn");
+  expect((await store.get(attachmentKey(failed)))?.state).toBe("failed");
+  expect((await store.get(attachmentKey(withdrawn)))?.state).toBe("withdrawn");
 });

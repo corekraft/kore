@@ -1,10 +1,10 @@
 import { expect, test } from "vitest";
 import * as kore from "./index.js";
 
-test("exports attachmentEnabled, serviceStatusCommand and memoryStore as functions", () => {
+test("exports attachmentEnabled, serviceStatusCommand and memoryAsyncStore as functions", () => {
   expect(typeof kore.attachmentEnabled).toBe("function");
   expect(typeof kore.serviceStatusCommand).toBe("function");
-  expect(typeof kore.memoryStore).toBe("function");
+  expect(typeof kore.memoryAsyncStore).toBe("function");
 });
 
 test("exports attachmentGate as a function, the one gate that the app's converge calls", () => {
@@ -15,12 +15,12 @@ test("exports attachmentFlag as the flag name kore-api-attachment, which the app
   expect(kore.attachmentFlag).toBe("kore-api-attachment");
 });
 
-test("exports no value beyond attachmentEnabled, attachmentFlag, attachmentGate, memoryStore and serviceStatusCommand", () => {
+test("exports no value beyond attachmentEnabled, attachmentFlag, attachmentGate, memoryAsyncStore and serviceStatusCommand", () => {
   expect(Object.keys(kore).sort()).toEqual([
     "attachmentEnabled",
     "attachmentFlag",
     "attachmentGate",
-    "memoryStore",
+    "memoryAsyncStore",
     "serviceStatusCommand",
   ]);
 });
