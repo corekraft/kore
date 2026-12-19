@@ -10,3 +10,4 @@ spec:
         kinds: [Deployment, StatefulSet]
   parameters:
     labels: [team]
+    appNamespaces: [app-example]

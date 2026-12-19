@@ -14,12 +14,25 @@ spec:
               minItems: 1
               maxItems: 5
               items: { type: string }
+            appNamespaces:
+              type: array
+              items: { type: string }
   targets:
     - target: admission.k8s.gatekeeper.sh
       rego: |
         package kore.apprequiredlabels
+        import future.keywords.in
         violation[{"msg": msg}] {
           key := input.parameters.labels[_]
           object.get(input.review.object.metadata, ["labels", key], "") == ""
           msg := sprintf("%s %s must carry label %s with a non-empty value", [input.review.kind.kind, input.review.object.metadata.name, key])
+        }
+        # The constraint match filters objects before this rule runs, so an
+        # object here is one the match reaches. A match that reaches a namespace
+        # outside the app refuses that object. An absent appNamespaces refuses
+        # every object (fail closed).
+        violation[{"msg": msg}] {
+          namespace := input.review.object.metadata.namespace
+          not namespace in input.parameters.appNamespaces
+          msg := sprintf("%s %s is in namespace %s, which is outside the namespaces of its app. Remove %s from match.namespaces, or list it in parameters.appNamespaces if it belongs to the app.", [input.review.kind.kind, input.review.object.metadata.name, namespace, namespace])
         }
