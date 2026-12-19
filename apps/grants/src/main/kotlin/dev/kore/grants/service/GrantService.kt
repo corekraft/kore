@@ -67,6 +67,7 @@ class GrantService(
 
     fun remove(id: String, expectedVersion: Int): GrantRequest {
         val request = read(id)
+        if (request.state == RequestState.REMOVED) return request
         if (request.version != expectedVersion) throw StaleVersionException()
         when (request.state) {
             RequestState.REMOVED, RequestState.REFUSED -> return request
