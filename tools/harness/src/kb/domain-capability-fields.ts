@@ -13,6 +13,16 @@ export const CAPABILITY_STATUSES = [
 
 export type CapabilityStatus = (typeof CAPABILITY_STATUSES)[number];
 
+const STATUS_BY_TOKEN: ReadonlyMap<string, CapabilityStatus> = new Map([
+  ["decided", "decided"],
+  ["contract", "contract"],
+  ["built-dark", "built"],
+  ["built", "built"],
+  ["proven", "proven"],
+  ["live", "live"],
+]);
+const FIX_STATUS = "use one of decided, contract, built-dark, proven, live";
+
 const NONE = "none";
 const FLAG_NAME = /^[a-z][a-z0-9.-]*$/;
 const ENVIRONMENT_NAME = /^[a-z][a-z0-9-]*$/;
@@ -77,12 +87,9 @@ export function statusOf(
   if (value === null) {
     return null;
   }
-  const status = CAPABILITY_STATUSES.find((name) => name === value);
+  const status = STATUS_BY_TOKEN.get(value);
   if (status === undefined) {
-    report(
-      `status ${value} is not on the capability ladder`,
-      `use one of ${CAPABILITY_STATUSES.join(", ")}`,
-    );
+    report(`status ${value} is not on the capability ladder`, FIX_STATUS);
   }
   return status ?? null;
 }
