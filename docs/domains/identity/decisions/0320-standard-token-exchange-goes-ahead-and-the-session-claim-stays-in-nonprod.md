@@ -5,7 +5,7 @@ date: 2026-12-19
 last-verified: 2026-12-19
 ---
 
-# ADR 0320: Standard token exchange goes ahead, and the session claim stays in nonprod
+# ADR 0320: Standard token exchange goes ahead, and the session claim comes from a custom mapper in nonprod and prod
 
 Source: [`infra/plans/26-access-and-grants.md`](../../../../infra/plans/26-access-and-grants.md)
 
