@@ -2,138 +2,77 @@ name: two-source-probe
 
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: send runs the GitHub-hosted burst; record writes the outcome
+        required: true
+        type: choice
+        options:
+          - send
+          - record
+      start_at:
+        description: UTC epoch seconds on a minute boundary, at least three minutes ahead (send mode)
+        required: false
+        default: ""
+        type: string
+      send_run_id:
+        description: The run id of the send run that holds the first source's record (record mode)
+        required: false
+        default: ""
+        type: string
+      runner_lines:
+        description: The lines the runner script printed, unchanged (record mode)
+        required: false
+        default: ""
+        type: string
 
 permissions: {}
 
 jobs:
-  plan:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions: {}
-    outputs:
-      start: ${{ steps.start.outputs.start }}
-    steps:
-      - name: Pick one start time for both sources
-        id: start
-        run: |
-          echo "start=$(( $(date +%s) + 180 ))" >> "$GITHUB_OUTPUT"
-
-  first-source:
-    needs: plan
+  send:
+    if: inputs.mode == 'send'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions: {}
-    outputs:
-      throttled: ${{ steps.send.outputs.throttled }}
+    permissions:
+      contents: read
     steps:
-      - name: Send from the first source for the window
-        id: send
+      - name: Check out the probe script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Send the GitHub-hosted burst for the window
         env:
-          START: ${{ needs.plan.outputs.start }}
-          WINDOW_SECONDS: "30"
-          PUBLIC_NAME: platform.nonprod.corekraft.ca
-          GATEWAY_ADDRESS: ${{ secrets.KORE_NONPROD_EXTERNAL_GATEWAY_ADDRESS }}
+          START_AT: ${{ inputs.start_at }}
         run: |
-          if [ -z "$GATEWAY_ADDRESS" ]; then
-            echo "the secret KORE_NONPROD_EXTERNAL_GATEWAY_ADDRESS is not set; set it, then run this workflow again"
-            exit 1
-          fi
-          while [ "$(date +%s)" -lt "$START" ]; do sleep 1; done
-          end=$((START + WINDOW_SECONDS))
-          log="$RUNNER_TEMP/first-source.log"
-          : > "$log"
-          for _ in $(seq 20); do
-            (
-              while [ "$(date +%s)" -lt "$end" ]; do
-                now=$(date +%s)
-                code=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 5 --resolve "$PUBLIC_NAME:443:$GATEWAY_ADDRESS" "https://$PUBLIC_NAME/" 2>/dev/null) || code=000
-                echo "$now $code" >> "$log"
-              done
-            ) &
-          done
-          wait
-          reached=$(awk '$2 != "000"' "$log" | wc -l)
-          if [ "$reached" -eq 0 ]; then
-            echo "no request reached the external Gateway at $PUBLIC_NAME, so no second is recorded; check the secret KORE_NONPROD_EXTERNAL_GATEWAY_ADDRESS and the public name, then run this workflow again"
-            exit 1
-          fi
-          throttled=$(awk '$2 == 429 { print $1 }' "$log" | sort -un | tr '\n' ' ')
-          echo "throttled=${throttled% }" >> "$GITHUB_OUTPUT"
-
-  second-source:
-    needs: plan
-    runs-on: ubuntu-26.04
-    timeout-minutes: 10
-    permissions: {}
-    outputs:
-      probed: ${{ steps.send.outputs.probed }}
-    steps:
-      - name: Send from the second source for the window
-        id: send
-        env:
-          START: ${{ needs.plan.outputs.start }}
-          WINDOW_SECONDS: "30"
-          PUBLIC_NAME: platform.nonprod.corekraft.ca
-          GATEWAY_ADDRESS: ${{ secrets.KORE_NONPROD_EXTERNAL_GATEWAY_ADDRESS }}
-        run: |
-          if [ -z "$GATEWAY_ADDRESS" ]; then
-            echo "the secret KORE_NONPROD_EXTERNAL_GATEWAY_ADDRESS is not set; set it, then run this workflow again"
-            exit 1
-          fi
-          while [ "$(date +%s)" -lt "$START" ]; do sleep 1; done
-          end=$((START + WINDOW_SECONDS))
-          log="$RUNNER_TEMP/second-source.log"
-          : > "$log"
-          while [ "$(date +%s)" -lt "$end" ]; do
-            now=$(date +%s)
-            code=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 5 --resolve "$PUBLIC_NAME:443:$GATEWAY_ADDRESS" "https://$PUBLIC_NAME/" 2>/dev/null) || code=000
-            echo "$now $code" >> "$log"
-            sleep 0.5
-          done
-          reached=$(awk '$2 != "000"' "$log" | wc -l)
-          if [ "$reached" -eq 0 ]; then
-            echo "no request reached the external Gateway at $PUBLIC_NAME, so no second is recorded; check the secret KORE_NONPROD_EXTERNAL_GATEWAY_ADDRESS and the public name, then run this workflow again"
-            exit 1
-          fi
-          probed=$(awk '{ printf "%s:%s ", $1, $2 }' "$log")
-          echo "probed=${probed% }" >> "$GITHUB_OUTPUT"
+          tools/kore/scripts/two-source-probe.sh send "$START_AT" flood > "$RUNNER_TEMP/first-source.txt"
+      - name: Upload the first source's record
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: two-source-first-source
+          path: ${{ runner.temp }}/first-source.txt
+          if-no-files-found: error
 
   record:
-    needs: [first-source, second-source]
+    if: inputs.mode == 'record'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions: {}
+    permissions:
+      actions: read
+      contents: read
     steps:
+      - name: Check out the probe script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Download the first source's record from the send run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SEND_RUN_ID: ${{ inputs.send_run_id }}
+        run: |
+          gh run download "$SEND_RUN_ID" --name two-source-first-source --dir "$RUNNER_TEMP/first-source"
       - name: Record whether the key separated the two sources
         env:
-          THROTTLED: ${{ needs.first-source.outputs.throttled }}
-          PROBED: ${{ needs.second-source.outputs.probed }}
+          RUNNER_LINES: ${{ inputs.runner_lines }}
         run: |
-          if [ -z "$THROTTLED" ]; then
-            echo "the first source saw no 429, so the Gateway throttled nothing and no outcome is recorded; turn external-gateway-limits on for kore-nonprod, then run this workflow again"
-            exit 1
-          fi
-          served=0
-          throttled=0
-          for entry in $PROBED; do
-            second=${entry%%:*}
-            code=${entry#*:}
-            case " $THROTTLED " in
-              *" $second "*) ;;
-              *) continue ;;
-            esac
-            case "$code" in
-              200) served=$((served + 1)) ;;
-              429) throttled=$((throttled + 1)) ;;
-            esac
-          done
-          if [ "$throttled" -gt 0 ]; then
-            verdict="not separated"
-          elif [ "$served" -gt 0 ]; then
-            verdict="separated"
-          else
-            echo "no second-source request landed in a second the first source was throttled, so no outcome is recorded; run this workflow again so the two sources overlap"
-            exit 1
-          fi
-          echo "$verdict" >> "$GITHUB_STEP_SUMMARY"
-          echo "$verdict"
+          printf '%s\n' "$RUNNER_LINES" | tools/kore/scripts/two-source-probe.sh record "$RUNNER_TEMP/first-source/first-source.txt"
