@@ -1,10 +1,6 @@
 import type { Fetch } from "./ingest.js";
 import type { IssueCount, MandateSource, OpenPulls } from "./mandates.js";
-import {
-  type Reply,
-  capWarningOf,
-  countFailureOf,
-} from "./mandate-github-failures.js";
+import { type Reply, capWarningOf } from "./mandate-github-failures.js";
 import {
   type IssueLabels,
   type PullPage,
@@ -74,9 +70,6 @@ export function githubMandateSourceOf(
       const closedCount = countOf(closed);
       const totalCount = countOf(total);
       if (closedCount === null || totalCount === null) {
-        warn(
-          countFailureOf(label, closedCount === null ? closed : total, repo),
-        );
         return null;
       }
       return { closed: closedCount, total: totalCount };
@@ -256,6 +249,12 @@ async function lastMergeOf(
     }
     if (reachesBack(latest, pulls)) {
       return latest;
+    }
+    if (last.endCursor === null) {
+      context.warn(
+        `The last merge of ${label} is unknown: GitHub reported a next page of merged pull requests without an end cursor, so the reader cannot read it. Run the command again. If it repeats, check the query in tools/harness/src/cockpit/mandate-github.ts.`,
+      );
+      return null;
     }
     if (merged.pages.length >= MERGED_PAGE_LIMIT) {
       context.warn(capWarningOf(label));

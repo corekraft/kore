@@ -41,6 +41,34 @@ describe("the second page of merged pull requests", () => {
 });
 
 describe("the page cap and the failures of a later page", () => {
+  it("says why the last merge is unknown when a page has a next page but no end cursor", async () => {
+    const { source, requested, warnings } = sourceWith({
+      [MERGED_PULLS]: {
+        status: 200,
+        body: {
+          data: {
+            search: {
+              pageInfo: { hasNextPage: true, endCursor: null },
+              nodes: [merged(7170, "2026-12-18T11:00:00Z")],
+            },
+          },
+        },
+      },
+      [OPEN_PULLS]: searchReply([]),
+      [ISSUE_LABELS]: issuesReply({ 7170: ["tier:now-2"] }),
+    });
+
+    expect(await source.lastMergedAt("tier:now-1")).toBeNull();
+    expect(
+      requested.filter((call) => call.body.includes(MERGED_PULLS)),
+    ).toHaveLength(1);
+    expect(
+      warnings.some(
+        (line) => line.includes("tier:now-1") && line.includes("end cursor"),
+      ),
+    ).toBe(true);
+  });
+
   it("stops at five pages and says why the last merge is unknown", async () => {
     const { source, requested, warnings } = sourceWith({
       [MERGED_PULLS]: searchReply([merged(7170, "2026-12-18T11:00:00Z")], true),
