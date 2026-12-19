@@ -24,9 +24,7 @@ const GENERATION = /^[1-9][0-9]*$/;
 const WRITE_BOUND = "10s";
 const RECORD_FIX =
   "Ask the release owner for the record-reset step, then rerun platform up.";
-const missingRecordLine = new RegExp(
-  `configmaps "${versionRecordName}" not found`,
-);
+const missingRecordLine = `configmaps "${versionRecordName}" not found`;
 const losingWriteLine = /AlreadyExists|Conflict|the object has been modified/;
 
 export async function writeVersionRecord(
@@ -114,7 +112,7 @@ async function readGeneration(
   } catch (error) {
     if (
       error instanceof CommandError &&
-      missingRecordLine.test(error.result.stderr)
+      error.result.stderr.includes(missingRecordLine)
     ) {
       return undefined;
     }
