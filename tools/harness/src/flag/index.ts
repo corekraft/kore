@@ -120,4 +120,5 @@ export type {
   StageClockTicketGh,
 } from "./stage-clock-ticket-open.js";
 export { FLAG_STAGES } from "./manifest.js";
+export { stageClockGhOf } from "./stage-clock-gh.js";
 export type { FlagStage } from "./manifest.js";

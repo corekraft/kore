@@ -87,6 +87,7 @@ const BARREL_NAMES = [
   "retireRefusals",
   "retirementEnvironments",
   "serviceFlagKeysToRemove",
+  "stageClockGhOf",
   "unprovenFlags",
   "unprovenLine",
   "VERDICT_CONFIGMAP_NAMESPACE",
