@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 import { loadRepository, type Repository } from "../../src/config/index.js";
 import { helmTemplateArgs } from "../../src/platform/index.js";
-import { backupJobInputs } from "../../src/platform/backup-job-inputs.js";
 import { withAbsoluteChart } from "../../src/testing/index.js";
 import {
   copyFacts,
@@ -103,6 +102,17 @@ function named(docs: Document[], kind: string, name: string): Document {
   return found!;
 }
 
+function handedBackupImage(repository: Repository): string {
+  const component = repository.catalog.components.find(
+    (c) => c.name === "kore-platform-config",
+  )!;
+  const handed = helmTemplateArgs(repository, component).find((arg) =>
+    arg.startsWith("backupJob="),
+  );
+  assert.ok(handed, "kore hands a backupJob argument to the chart");
+  return JSON.parse(handed.slice("backupJob=".length)).image;
+}
+
 async function renderedDocs(): Promise<Document[]> {
   return documentsOf(renderChart(await withWatcherFlags(true, true)));
 }
@@ -165,7 +175,7 @@ test("with both flags on, the container image is backupJob.image, pinned by a sh
   const [cronContainer] =
     named(docs, "CronJob", dailyCronJob).spec?.jobTemplate?.spec?.template?.spec
       ?.containers ?? [];
-  expect(container?.image).toBe(backupJobInputs(repository).image);
+  expect(container?.image).toBe(handedBackupImage(repository));
   expect(container?.image).toMatch(/@sha256:[0-9a-f]{64}$/);
   expect(container?.image).toBe(cronContainer?.image);
 });
