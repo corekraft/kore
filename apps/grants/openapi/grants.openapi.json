@@ -9,6 +9,15 @@
     "/api/v1/grant-requests": {
       "post": {
         "operationId": "createGrantRequest",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "A key that the caller makes for each new request. The same key with the same body returns the first grant request. The same key with a different body returns 409 as a Problem. A missing key returns 400 as a Problem.",
+            "schema": { "type": "string" }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -27,7 +36,7 @@
             }
           },
           "400": {
-            "description": "The body is not a valid grant request.",
+            "description": "The body is not a valid grant request, or the Idempotency-Key header is missing.",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
@@ -44,6 +53,14 @@
           },
           "403": {
             "description": "The caller may not request this grant.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "The Idempotency-Key was used before with a different body.",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
@@ -262,12 +279,14 @@
       },
       "Problem": {
         "type": "object",
-        "required": ["type", "title", "status", "detail"],
+        "required": ["type", "title", "status", "detail", "fix", "retryable"],
         "properties": {
           "type": { "type": "string", "format": "uri-reference" },
           "title": { "type": "string" },
           "status": { "type": "integer" },
-          "detail": { "type": "string" }
+          "detail": { "type": "string" },
+          "fix": { "type": "string" },
+          "retryable": { "type": "boolean" }
         }
       }
     }
