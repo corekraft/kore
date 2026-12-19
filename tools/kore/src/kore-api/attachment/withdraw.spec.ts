@@ -22,6 +22,8 @@ const agentInNonprod: AttachmentRecord = {
 const keyOf = (record: AttachmentRecord): string =>
   [record.member, record.environment, record.product].join("/");
 
+const idFor = (requestId: string): string => `credential-for-${requestId}`;
+
 function fakeStore(seed: AttachmentRecord[]): RecordStore {
   const records = [...seed];
   const indexOf = (record: AttachmentRecord): number =>
@@ -40,13 +42,17 @@ function fakeStore(seed: AttachmentRecord[]): RecordStore {
   };
 }
 
-function countingCredentials(): {
+function countingCredentials(withCredentials: AttachmentRecord[] = []): {
   credentials: CredentialPort;
   revoked: string[];
 } {
   const revoked: string[] = [];
+  const held = new Set(withCredentials.map((record) => attachmentKey(record)));
   const credentials: CredentialPort = {
-    issue: vi.fn((requestId: string) => `credential-for-${requestId}`),
+    issue: vi.fn((requestId: string) => idFor(requestId)),
+    find: vi.fn((requestId: string) =>
+      held.has(requestId) ? idFor(requestId) : undefined,
+    ),
     markInUse: vi.fn(),
     revoke: vi.fn((id: string) => {
       revoked.push(id);
@@ -190,7 +196,7 @@ test("an error that is not AdapterUnreachable makes withdrawMember throw and cha
 });
 
 test("an accepted withdrawal revokes the credential of the record once", async () => {
-  const { credentials, revoked } = countingCredentials();
+  const { credentials, revoked } = countingCredentials([agentInProd]);
   const store = fakeStore([agentInProd]);
   await withdrawMember(
     "agent-7",
@@ -198,13 +204,12 @@ test("an accepted withdrawal revokes the credential of the record once", async (
     () => withdrawingAdapter([]),
     credentials,
   );
-  const id = credentials.issue(attachmentKey(agentInProd));
-  expect(revoked).toEqual([id]);
-  expect(credentials.isValid(id)).toBe(false);
+  expect(revoked).toEqual([idFor(attachmentKey(agentInProd))]);
+  expect(credentials.isValid(idFor(attachmentKey(agentInProd)))).toBe(false);
 });
 
 test("a repeat call revokes no credential again", async () => {
-  const { credentials, revoked } = countingCredentials();
+  const { credentials, revoked } = countingCredentials([agentInProd]);
   const store = fakeStore([agentInProd]);
   await withdrawMember(
     "agent-7",
@@ -221,16 +226,35 @@ test("a repeat call revokes no credential again", async () => {
   expect(revoked).toHaveLength(1);
 });
 
+test("a record with no credential gets no revoke and no new credential", async () => {
+  const { credentials, revoked } = countingCredentials([]);
+  const store = fakeStore([agentInProd]);
+  await withdrawMember(
+    "agent-7",
+    store,
+    () => withdrawingAdapter([]),
+    credentials,
+  );
+  expect(revoked).toEqual([]);
+  expect(credentials.issue).not.toHaveBeenCalled();
+  expect(store.list()).toEqual([
+    { ...agentInProd, state: "withdrawn", withdrawWanted: false },
+  ]);
+});
+
 test("an unreachable product revokes no credential", async () => {
-  const { credentials, revoked } = countingCredentials();
+  const { credentials, revoked } = countingCredentials([agentInProd]);
   const store = fakeStore([agentInProd]);
   await withdrawMember("agent-7", store, () => unreachableAdapter, credentials);
   expect(revoked).toEqual([]);
 });
 
 test("a withdrawal revokes no credential of another member", async () => {
-  const { credentials } = countingCredentials();
   const otherAgent: AttachmentRecord = { ...agentInProd, member: "agent-8" };
+  const { credentials, revoked } = countingCredentials([
+    agentInProd,
+    otherAgent,
+  ]);
   const store = fakeStore([agentInProd, otherAgent]);
   await withdrawMember(
     "agent-7",
@@ -238,13 +262,11 @@ test("a withdrawal revokes no credential of another member", async () => {
     () => withdrawingAdapter([]),
     credentials,
   );
-  expect(
-    credentials.isValid(credentials.issue(attachmentKey(otherAgent))),
-  ).toBe(true);
+  expect(revoked).toEqual([idFor(attachmentKey(agentInProd))]);
 });
 
 test("a failing withdrawal that is not unreachable revokes no credential", async () => {
-  const { credentials, revoked } = countingCredentials();
+  const { credentials, revoked } = countingCredentials([agentInProd]);
   const brokenAdapter: ProductAdapter = {
     attach: async () => ({ kind: "accepted" }),
     withdraw: async () => {

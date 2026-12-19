@@ -46,7 +46,10 @@ async function withdrawRecord(
     }
     throw error;
   }
-  credentials.revoke(credentials.issue(attachmentKey(record)));
+  const credentialId = credentials.find(attachmentKey(record));
+  if (credentialId !== undefined) {
+    credentials.revoke(credentialId);
+  }
   const moved = move(record, "withdrawn");
   if (!moved.ok) {
     throw new Error(moved.reason);
