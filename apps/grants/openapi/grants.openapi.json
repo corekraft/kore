@@ -11,6 +11,16 @@
       "post": {
         "operationId": "createGrantRequest",
         "summary": "Ask for a grant",
+        "description": "The caller learns the outcome at once. A retry with the same Idempotency-Key returns the first grant request.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key that makes a retry safe. The same key with a different body returns 409.",
+            "schema": { "type": "string" }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -27,7 +37,11 @@
                 "schema": { "$ref": "#/components/schemas/GrantRequest" }
               }
             }
-          }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" }
         }
       },
       "get": {
@@ -67,7 +81,10 @@
                 }
               }
             }
-          }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
         }
       }
     },
@@ -92,14 +109,10 @@
               }
             }
           },
-          "404": {
-            "description": "No grant request has this id.",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          }
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
         }
       },
       "delete": {
@@ -115,8 +128,11 @@
         ],
         "responses": {
           "204": {
-            "description": "The server removes the grant request. Its grant ends."
-          }
+            "description": "The server removes the grant request, and its grant ends. The answer is also 204 when the grant request is already gone."
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
         }
       }
     }
@@ -126,6 +142,48 @@
       "bearer": {
         "type": "http",
         "scheme": "bearer"
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "The request is not valid. The fix field names the change to make.",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "The call has no bearer token, or the token is not valid.",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "The token may not use this operation.",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "The same Idempotency-Key came with a different body.",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "No grant request has this id.",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" }
+          }
+        }
       }
     },
     "schemas": {
@@ -173,7 +231,7 @@
       },
       "Problem": {
         "type": "object",
-        "description": "An error answer in the form of RFC 9457.",
+        "description": "An error answer in the form of RFC 9457. The fix field says how to fix the error. The retryable field says if a retry can succeed.",
         "properties": {
           "type": {
             "type": "string",
@@ -182,7 +240,9 @@
           },
           "title": { "type": "string" },
           "status": { "type": "integer" },
-          "detail": { "type": "string" }
+          "detail": { "type": "string" },
+          "fix": { "type": "string" },
+          "retryable": { "type": "boolean" }
         }
       }
     }
