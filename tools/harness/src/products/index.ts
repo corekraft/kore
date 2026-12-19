@@ -32,6 +32,7 @@ export {
   type LabelSkip,
   type OpenIssue,
 } from "./plan.js";
+export { renderProductTable } from "./render.js";
 export {
   PRODUCT_KINDS,
   parseProductTable,
