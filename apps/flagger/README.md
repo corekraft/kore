@@ -144,9 +144,13 @@ Start a Postgres container from the image that
 [`TestDatabase.kt`](src/test/kotlin/dev/kore/flagger/support/TestDatabase.kt) pins. The command sets a
 user, a password and a database. It generates the password, so no password appears in this file.
 
+The first line removes a container of this name that an earlier run left behind, with its data. The
+database is a throwaway, so a rerun begins from an empty one.
+
 ```bash
 PG_PORT=55432
 PG_PASSWORD="$(openssl rand -hex 24)"
+docker rm -f flagger-local-pg >/dev/null 2>&1 || true
 docker run -d --name flagger-local-pg \
   -e POSTGRES_USER=flagger \
   -e POSTGRES_PASSWORD="$PG_PASSWORD" \
