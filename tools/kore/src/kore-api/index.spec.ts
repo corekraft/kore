@@ -15,7 +15,7 @@ test("exports attachmentFlag as the flag name kore-api-attachment, which the app
   expect(kore.attachmentFlag).toBe("kore-api-attachment");
 });
 
-test("exports no value beyond attachmentFlag, attachmentGate and three functions", () => {
+test("exports no value beyond attachmentEnabled, attachmentFlag, attachmentGate, memoryStore and serviceStatusCommand", () => {
   expect(Object.keys(kore).sort()).toEqual([
     "attachmentEnabled",
     "attachmentFlag",

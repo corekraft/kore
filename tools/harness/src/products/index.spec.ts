@@ -24,6 +24,7 @@ describe("the products domain's public surface", () => {
       "readOpenIssues",
       "readProductState",
       "readPullRequest",
+      "renderProductTable",
     ]);
   });
 

@@ -137,6 +137,7 @@ domain's glossary ([Each domain keeps its own charter, capabilities, glossary an
 - [Unit test](docs/domains/context-map.md#testing): shared (context map)
 - [Integration test](docs/domains/context-map.md#testing): shared (context map)
 - [Live test](docs/domains/context-map.md#testing): shared (context map)
+- [Runtime proof](docs/domains/context-map.md#testing): shared (context map)
 - [Code domain](docs/domains/context-map.md#testing): shared (context map)
 
 ## Flags and production

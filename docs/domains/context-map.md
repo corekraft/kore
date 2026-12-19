@@ -621,6 +621,16 @@ _Avoid_: Script test, wiring test, bundle test
 A test that creates, changes or destroys a cluster. It runs only when asked.
 _Avoid_: Integration test, live spec, e2e test
 
+**Runtime proof**:
+The record that an agent makes in an agent sandbox when it uses a change in the
+running application as its user does. That user is a person or an agent. A
+**Proof run** of a platform flag records one. It uses one test
+identity inside the audience and one outside it. It names the build, the
+environment, the identities, the actions and the result, with a screenshot or
+the output for each identity. A passing test is not a runtime proof
+([Try it, then observe it](../principles/testing/try-it-then-observe-it.md)).
+_Avoid_: Test run, smoke test, e2e, screenshot alone
+
 **Code domain**:
 A group of units with one area of responsibility inside one tool. Units in
 other code domains reach it only through its public surface. It sits inside
