@@ -74,6 +74,7 @@
       "kore-scorecard-timer": false,
       "kore-ledger-copy-timer": true,
       "kore-cockpit-publish-timer": false,
+      "kore-cockpit-mandates": false,
       "owner-writer": true,
       "light-path": false,
       "merge-stage-split": false,
