@@ -3,7 +3,6 @@ import type { LockedImage } from "../../images/index.js";
 import type { Runner } from "../../runtime/index.js";
 import { attachmentDeps, runAttachmentDeployStep } from "./deploy-hook.js";
 import { attachmentEnabled } from "./flag.js";
-import { knownDomainsUnder } from "./known-domains.js";
 import { craneReleaseFileReader } from "./release-crane.js";
 import { memoryStore } from "./store.js";
 
@@ -26,7 +25,7 @@ export async function attachmentGate(
       store: memoryStore(),
       releases: craneReleaseFileReader(runner, repositoryOf(image.reference)),
       digest: image.digest,
-      knownDomains: await knownDomainsUnder(root),
+      knownDomains: [],
     }),
   );
   if (decision.kind === "stop") {
