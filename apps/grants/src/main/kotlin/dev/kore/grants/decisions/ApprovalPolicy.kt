@@ -20,18 +20,45 @@ fun requireDecider(caller: String, decidedBy: String) {
     }
 }
 
+const val NO_POLICY_VERSION = 0
+
+data class StoredPolicy(val policy: Policy, val version: Int)
+
 interface PolicyStore {
     fun put(provider: String, service: String, policy: Policy)
 
     fun find(provider: String, service: String): Policy?
+
+    fun stored(provider: String, service: String): StoredPolicy?
+
+    fun putIfVersion(provider: String, service: String, policy: Policy, expectedVersion: Int): StoredPolicy?
 }
 
 class InMemoryPolicyStore : PolicyStore {
-    private val policies = mutableMapOf<Pair<String, String>, Policy>()
+    private val policies = mutableMapOf<Pair<String, String>, StoredPolicy>()
 
     override fun put(provider: String, service: String, policy: Policy) {
-        policies[provider to service] = policy
+        synchronized(policies) { write(provider, service, policy) }
     }
 
-    override fun find(provider: String, service: String): Policy? = policies[provider to service]
+    override fun find(provider: String, service: String): Policy? = stored(provider, service)?.policy
+
+    override fun stored(provider: String, service: String): StoredPolicy? =
+        synchronized(policies) { policies[provider to service] }
+
+    override fun putIfVersion(
+        provider: String,
+        service: String,
+        policy: Policy,
+        expectedVersion: Int,
+    ): StoredPolicy? =
+        synchronized(policies) {
+            val current = policies[provider to service]?.version ?: NO_POLICY_VERSION
+            if (current == expectedVersion) write(provider, service, policy) else null
+        }
+
+    private fun write(provider: String, service: String, policy: Policy): StoredPolicy {
+        val version = (policies[provider to service]?.version ?: NO_POLICY_VERSION) + 1
+        return StoredPolicy(policy, version).also { policies[provider to service] = it }
+    }
 }
