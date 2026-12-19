@@ -12,7 +12,7 @@ import {
 import type { CliDeps } from "../runtime/index.js";
 
 const RULE = "factory-budget";
-const PR_CAP = 200;
+const PULLS_PATH = "repos/{owner}/{repo}/pulls?state=open&per_page=100";
 const ISSUE_CAP = 1000;
 const TICKET = /^#([1-9]\d{0,8})$/;
 
@@ -134,24 +134,43 @@ async function openIssues(deps: Deps, main: string): Promise<Labelled[]> {
   );
 }
 
+function pagesOf(stdout: string): unknown[][] {
+  let pages: unknown;
+  try {
+    pages = JSON.parse(stdout);
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      throw unlistable("api pulls", "open pull requests");
+    }
+    throw error;
+  }
+  if (!Array.isArray(pages) || !pages.every(Array.isArray)) {
+    throw unlistable("api pulls", "open pull requests");
+  }
+  return pages;
+}
+
 async function openPullBodies(deps: Deps, main: string): Promise<string[]> {
-  const rows = await ghRows(
-    deps,
-    main,
-    [
-      "pr",
-      "list",
-      "--state",
-      "open",
-      "--json",
-      "number,body",
-      "--limit",
-      String(PR_CAP),
-    ],
-    PR_CAP,
-    "open pull requests",
+  const done = await deps.runner.run(
+    "gh",
+    ["api", PULLS_PATH, "--paginate", "--slurp"],
+    { cwd: main },
   );
-  return rows.map(({ body }) => (typeof body === "string" ? body : ""));
+  if (done.code !== 0) {
+    throw new FactoryReadError(
+      `gh api pulls failed: ${done.stderr.trim() || "no output"}`,
+      `Check gh auth status and the network. ${UNRESOLVED}`,
+    );
+  }
+  return pagesOf(done.stdout)
+    .flat()
+    .map((row) => {
+      const body =
+        typeof row === "object" && row !== null
+          ? (row as { body?: unknown }).body
+          : undefined;
+      return typeof body === "string" ? body : "";
+    });
 }
 
 async function verdictOf(
