@@ -61,7 +61,7 @@ const publish: Command = {
             observedAt,
             env: deps.env,
             fetch: globalThis.fetch,
-            stderr: deps.stderr,
+            stderr: (text) => deps.stderr(text),
           })
         : undefined;
     if (dryRun) {
