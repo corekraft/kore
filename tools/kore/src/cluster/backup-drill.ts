@@ -63,7 +63,8 @@ export async function runWeeklyRestoreDrill(
 ): Promise<WeeklyRestoreDrillVerdict> {
   const { job, canary, refuseOutsidePrefix, environment, evidence, now } =
     inputs;
-  if (!featureEnabled(environment, databaseBackupsFlag)) {
+  const databaseBackupsOn = featureEnabled(environment, databaseBackupsFlag);
+  if (!databaseBackupsOn) {
     throw new Error(
       `database-backups is off in ${environment.name}, so the weekly canary drill ran nothing and read no canary; the flag turns on only through harness flag activate, after its live-run outcome is recorded`,
     );
