@@ -65,7 +65,8 @@ function serviceAnswers(status: number, body: unknown): Mock<Fetch> {
 }
 
 function sentBody(service: Mock<Fetch>): unknown {
-  return JSON.parse(String(service.mock.calls[0]?.[1]?.body));
+  const body = service.mock.calls[0]?.[1]?.body;
+  return typeof body === "string" ? JSON.parse(body) : undefined;
 }
 
 function recordRun(
