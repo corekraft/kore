@@ -65,7 +65,7 @@ export async function ledgerCopy(
     return {
       status: "skipped",
       environment: environment.name,
-      message: `${absent}; the stage ledger copy of ${environment.name} was skipped, so nothing was read or copied; create the credential on kore-agents as docs/operations/ledger-offsite-copy.md describes, then rerun cat <ledger file> | kore backup ledger-copy --environment ${environment.name}`,
+      message: `${absent}; the stage ledger copy of ${environment.name} was skipped, so nothing was read or copied; follow the section "Owner steps" in the record about the ledger copy write credential, 0314-the-ledger-copy-write-credential-is-a-recorded-exception-to-secrets-living-only-in-the-store.md, to create the credential on kore-agents, then rerun cat <ledger file> | kore backup ledger-copy --environment ${environment.name}`,
     };
   }
   const ledger = await readStdin();

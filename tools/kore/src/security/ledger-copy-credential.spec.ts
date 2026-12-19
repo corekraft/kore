@@ -25,8 +25,7 @@ const DOCUMENT = JSON.stringify({
   AWS_SECRET_ACCESS_KEY: SECRET_KEY,
 });
 const CREDENTIAL = "ledger-copy-write";
-const SHAPE =
-  "the document must hold exactly AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY; re-create the credential as docs/operations/ledger-offsite-copy.md describes, then rerun";
+const SHAPE = `the document must hold exactly AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY; follow the section "Owner steps" in the record about the ledger copy write credential, 0314-the-ledger-copy-write-credential-is-a-recorded-exception-to-secrets-living-only-in-the-store.md, to re-create the credential, then rerun`;
 
 let folder: string;
 

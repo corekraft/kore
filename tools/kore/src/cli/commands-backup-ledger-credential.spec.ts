@@ -103,7 +103,7 @@ test("with no ledger-copy-write credential file, the copy prints a named skip an
   expect(report).toEqual({
     status: "skipped",
     environment: "vps",
-    message: `no ledger-copy-write credential at ${CREDENTIAL_FILE}; the stage ledger copy of vps was skipped, so nothing was read or copied; create the credential on kore-agents as docs/operations/ledger-offsite-copy.md describes, then rerun cat <ledger file> | kore backup ledger-copy --environment vps`,
+    message: `no ledger-copy-write credential at ${CREDENTIAL_FILE}; the stage ledger copy of vps was skipped, so nothing was read or copied; follow the section "Owner steps" in the record about the ledger copy write credential, 0314-the-ledger-copy-write-credential-is-a-recorded-exception-to-secrets-living-only-in-the-store.md, to create the credential on kore-agents, then rerun cat <ledger file> | kore backup ledger-copy --environment vps`,
   });
   expect(readFile).not.toHaveBeenCalled();
   expect(run).not.toHaveBeenCalled();

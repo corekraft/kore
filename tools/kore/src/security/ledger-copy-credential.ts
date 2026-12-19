@@ -10,7 +10,7 @@ import { featureEnabled, type Environment } from "../config/index.js";
 export const LEDGER_COPY_CREDENTIAL = "ledger-copy-write";
 
 const keys = [ACCESS_KEY_ID, SECRET_ACCESS_KEY];
-const shape = `the document must hold exactly ${keys.join(" and ")}; re-create the credential as docs/operations/ledger-offsite-copy.md describes, then rerun`;
+const shape = `the document must hold exactly ${keys.join(" and ")}; follow the section "Owner steps" in the record about the ledger copy write credential, 0314-the-ledger-copy-write-credential-is-a-recorded-exception-to-secrets-living-only-in-the-store.md, to re-create the credential, then rerun`;
 const unset = `CREDENTIALS_DIRECTORY is not set, so systemd loaded no ${LEDGER_COPY_CREDENTIAL} credential`;
 
 type Variables = Readonly<Record<string, string | undefined>>;
