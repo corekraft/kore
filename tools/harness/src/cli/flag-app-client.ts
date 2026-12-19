@@ -37,6 +37,15 @@ export function flagAppClient(connection: FlagAppConnection) {
     read(app: string, flag: string): Promise<FlagAppOutcome> {
       return send(connection, "GET", flagPath(app, flag), undefined, false);
     },
+    history(app: string, flag: string): Promise<FlagAppOutcome> {
+      return send(
+        connection,
+        "GET",
+        `${flagPath(app, flag)}/history`,
+        undefined,
+        false,
+      );
+    },
     write(route: FlagAppWrite, body: unknown): Promise<FlagAppOutcome> {
       return send(connection, route.method, route.path, body, true);
     },
