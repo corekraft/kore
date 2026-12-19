@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { shouldOpenStageClockTicket } from "./stage-clock-ticket.js";
 import {
   openStageClockTicket,
   type StageClockTicket,
@@ -6,6 +7,11 @@ import {
   type StageClockTicketRequest,
 } from "./stage-clock-ticket-open.js";
 
+vi.mock("./stage-clock-ticket.js", () => ({
+  shouldOpenStageClockTicket: vi.fn(),
+}));
+
+const shouldOpen = vi.mocked(shouldOpenStageClockTicket);
 const SEVEN_DAYS_SECONDS = 7 * 24 * 60 * 60;
 const FLAG = "app-delivery";
 const STAGE = "percentage";
@@ -23,8 +29,13 @@ function fakeGh(openTickets: StageClockTicket[] = []) {
   return { gh, listOpenTickets, createTicket };
 }
 
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
 describe("openStageClockTicket", () => {
-  it("opens one ticket for the flag owner role when the stage is 7 days old", async () => {
+  it("opens one ticket for the flag owner role when the rule says a ticket is due", async () => {
+    shouldOpen.mockReturnValue(true);
     const { gh, createTicket } = fakeGh();
 
     const opened = await openStageClockTicket(
@@ -34,6 +45,7 @@ describe("openStageClockTicket", () => {
       gh,
     );
 
+    expect(shouldOpen).toHaveBeenCalledWith(SEVEN_DAYS_SECONDS, false);
     expect(createTicket).toHaveBeenCalledTimes(1);
     const request = createTicket.mock.calls[0]?.[0];
     expect(request?.title).toContain(FLAG);
@@ -42,7 +54,8 @@ describe("openStageClockTicket", () => {
     expect(opened).toEqual(TICKET);
   });
 
-  it("opens no ticket when the stage is 7 days minus one second old", async () => {
+  it("opens no ticket when the rule says no ticket is due", async () => {
+    shouldOpen.mockReturnValue(false);
     const { gh, createTicket } = fakeGh();
 
     const opened = await openStageClockTicket(
@@ -52,11 +65,13 @@ describe("openStageClockTicket", () => {
       gh,
     );
 
+    expect(shouldOpen).toHaveBeenCalledWith(SEVEN_DAYS_SECONDS - 1, false);
     expect(createTicket).not.toHaveBeenCalled();
     expect(opened).toBeUndefined();
   });
 
-  it("opens no second ticket on a repeat run while a ticket of this flag and stage is open", async () => {
+  it("tells the rule a ticket is open when the list finds one, and creates none", async () => {
+    shouldOpen.mockReturnValue(false);
     const { gh, createTicket } = fakeGh([TICKET]);
 
     const opened = await openStageClockTicket(
@@ -66,11 +81,13 @@ describe("openStageClockTicket", () => {
       gh,
     );
 
+    expect(shouldOpen).toHaveBeenCalledWith(SEVEN_DAYS_SECONDS, true);
     expect(createTicket).not.toHaveBeenCalled();
     expect(opened).toBeUndefined();
   });
 
   it("lists the open tickets of this flag and stage before it creates a ticket", async () => {
+    shouldOpen.mockReturnValue(true);
     const { gh, listOpenTickets, createTicket } = fakeGh();
 
     await openStageClockTicket(FLAG, STAGE, SEVEN_DAYS_SECONDS, gh);
@@ -81,7 +98,7 @@ describe("openStageClockTicket", () => {
     );
   });
 
-  it("stops before it creates a ticket when the list of open tickets fails", async () => {
+  it("stops before it asks the rule or creates a ticket when the list of open tickets fails", async () => {
     const failure = new Error("gh issue list exited with code 1");
     const listOpenTickets = vi.fn(async () => {
       throw failure;
@@ -94,6 +111,7 @@ describe("openStageClockTicket", () => {
     await expect(
       openStageClockTicket(FLAG, STAGE, SEVEN_DAYS_SECONDS, gh),
     ).rejects.toBe(failure);
+    expect(shouldOpen).not.toHaveBeenCalled();
     expect(createTicket).not.toHaveBeenCalled();
   });
 });
