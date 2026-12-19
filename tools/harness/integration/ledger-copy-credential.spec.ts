@@ -22,9 +22,12 @@ function credentialBlocks(tasks: string): string[] {
 }
 
 describe("the stage ledger copy loads its write credential from a systemd encrypted credential", () => {
-  it("loads the credential by its name with no path, so the unit starts without it and the copy names its skip", () => {
+  it("loads the credential by its name with no path, only while ledger-offsite-copy is on", () => {
     expect(read(SERVICE)).toMatch(
-      new RegExp(`^LoadCredentialEncrypted=${CREDENTIAL}$`, "m"),
+      new RegExp(
+        `^\\{% if agents_ledger_offsite_copy_enabled %\\}\\nLoadCredentialEncrypted=${CREDENTIAL}\\n\\{% endif %\\}$`,
+        "m",
+      ),
     );
   });
 
