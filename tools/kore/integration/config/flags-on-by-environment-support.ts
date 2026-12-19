@@ -36,6 +36,7 @@ export const flagsOnByEnvironment: Readonly<
     "postgresql-image-mirror",
     "sealed-secrets",
     "undercurrent-delivery",
+    "undercurrent-images",
   ],
   prod: [
     "acme-dns01",

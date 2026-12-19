@@ -3,10 +3,12 @@ import { flagEntry, loadRepository } from "../../src/config/index.js";
 
 const OVERLAYS = ["local", "vps", "managed-example", "nonprod", "prod"];
 
-test("undercurrent-images is declared false in every overlay, prod included, so the Undercurrent images stay dark", async () => {
+test("undercurrent-images is true in nonprod only and false in every other overlay, prod included, so the Undercurrent images build in nonprod and stay dark elsewhere", async () => {
   for (const environment of OVERLAYS) {
     const { environment: overlay } = await loadRepository(environment);
-    expect(overlay.features?.["undercurrent-images"], environment).toBe(false);
+    expect(overlay.features?.["undercurrent-images"], environment).toBe(
+      environment === "nonprod",
+    );
   }
 });
 
