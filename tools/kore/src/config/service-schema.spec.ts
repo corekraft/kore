@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
+import { serviceApiVersion, specFileErrors } from "./app-record-rules.js";
 import {
   serviceReleaseSchema,
   serviceSpecSchema,
@@ -129,4 +130,60 @@ test("a Service XRD with no v1alpha1 spec schema is refused by name", async () =
   await expect(serviceSpecSchema(input(runner))).rejects.toThrow(
     "has no v1alpha1 spec schema",
   );
+});
+
+const serviceDomainSpec = {
+  type: "object",
+  required: ["organization", "environments"],
+  properties: {
+    organization: { type: "string" },
+    environments: { type: "array" },
+    components: { type: "object", minProperties: 1 },
+    domain: {
+      type: "string",
+      pattern: "^[a-z][a-z0-9-]*$",
+      description: "the one domain of the service, a slug such as undercurrent",
+    },
+  },
+};
+
+function serviceRecord(domain: unknown) {
+  return {
+    apiVersion: serviceApiVersion,
+    kind: "Service",
+    metadata: { name: "undercurrent" },
+    spec: {
+      organization: "kore",
+      environments: ["nonprod"],
+      components: { frontend: {} },
+      domain,
+    },
+  };
+}
+
+async function recordErrors(domain: unknown): Promise<string[]> {
+  const { runner } = fakeRunner(undefined, JSON.stringify(serviceDomainSpec));
+  const schema = await serviceSpecSchema(input(runner));
+  return specFileErrors({
+    file: "undercurrent.yaml",
+    stem: "undercurrent",
+    manifest: serviceRecord(domain),
+    xrdSpec: schema,
+  });
+}
+
+test("a Service record with spec.domain undercurrent passes the Service schema", async () => {
+  expect(await recordErrors("undercurrent")).toEqual([]);
+});
+
+test("a Service record with spec.domain 3 is refused: the domain must be a string", async () => {
+  expect(await recordErrors(3)).toEqual([
+    expect.stringContaining("undercurrent.yaml: spec.domain"),
+  ]);
+});
+
+test("a Service record with spec.domain Not A Slug is refused: the domain must match the slug pattern", async () => {
+  expect(await recordErrors("Not A Slug")).toEqual([
+    expect.stringContaining("undercurrent.yaml: spec.domain must match"),
+  ]);
 });
