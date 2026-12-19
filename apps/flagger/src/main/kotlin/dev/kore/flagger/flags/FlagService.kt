@@ -112,6 +112,7 @@ class FlagService(
         val rows =
             log.historyOf(app, flag).map { row ->
                 linkedMapOf(
+                    "change_id" to row.changeId,
                     "kind" to row.kind,
                     "at" to row.at.toInstant().toString(),
                     "actor" to row.actor,

@@ -52,6 +52,8 @@ class ContractFixtureTest : ApiTest() {
                 node.put(name, FIXED_TIME)
             } else if (name == "record_id" && value.isNumber) {
                 node.put(name, FIXED_RECORD_ID)
+            } else if (name == "change_id" && value.isNumber) {
+                node.put(name, FIXED_CHANGE_ID)
             } else {
                 replaceWallClockValues(value)
             }
@@ -69,5 +71,6 @@ class ContractFixtureTest : ApiTest() {
     companion object {
         const val FIXED_TIME = "2027-01-01T00:00:00Z"
         const val FIXED_RECORD_ID = 1
+        const val FIXED_CHANGE_ID = 1
     }
 }
