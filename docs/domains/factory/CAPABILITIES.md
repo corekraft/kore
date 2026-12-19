@@ -156,6 +156,17 @@ capabilities:
       decided-by: [315],
       environments: {},
     },
+    {
+      id: capability-line,
+      title: "Each ticket and each pull request names one capability on one line, and the checks refuse a missing line or an unknown slug",
+      status: decided,
+      flag: none,
+      flag-reason: "Developer tooling. It changes nothing that a cluster runs.",
+      products: [factory],
+      items: [],
+      decided-by: [315],
+      environments: {},
+    },
   ]
 ---
 
