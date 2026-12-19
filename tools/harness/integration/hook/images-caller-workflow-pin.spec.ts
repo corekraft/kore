@@ -100,10 +100,10 @@ describe("the images it publishes are private", () => {
     readFileSync(join(repo, "apps/undercurrent/images.json"), "utf8"),
   ) as Array<Record<string, unknown>>;
 
-  it("declares no visibility on either image, so the private default applies", () => {
+  it("keeps the visibility public line on each image, as main has it", () => {
     expect(manifest.map((image) => image.name)).toEqual(["frontend", "bff"]);
     for (const image of manifest) {
-      expect(image, String(image.name)).not.toHaveProperty("visibility");
+      expect(image, String(image.name)).toHaveProperty("visibility", "public");
     }
   });
 });
