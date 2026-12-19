@@ -67,11 +67,8 @@ test("returns no row when the loader has no backup target to judge", async () =>
 const INTERIM_NOTE =
   "The target is interim: the mechanics are proven, the copies are not off-host";
 
-function onTarget(
-  targetKind: "interim" | "off-host",
-  flagOn = true,
-): Repository {
-  const base = withFlag(flagOn);
+function onTarget(targetKind: "interim" | "off-host"): Repository {
+  const base = withFlag(true);
   return {
     ...base,
     backupFacts: { ...base.backupFacts, targetKind },
@@ -102,8 +99,15 @@ test("says interim on a ready unprotected row whenever the target kind is interi
 
 test("returns no row, and reads no records, for an interim target while database-backups is off", async () => {
   vi.mocked(loadUnprotectedDatabases).mockClear();
+  const base = repository({
+    "database-backups": false,
+  }) as unknown as Repository;
+  const interim = {
+    ...base,
+    backupFacts: { ...base.backupFacts, targetKind: "interim" },
+  } as unknown as Repository;
 
-  const row = await backupUnprotectedStatus(onTarget("interim", false));
+  const row = await backupUnprotectedStatus(interim);
 
   expect(row).toBeUndefined();
   expect(loadUnprotectedDatabases).not.toHaveBeenCalled();
