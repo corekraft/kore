@@ -14,7 +14,11 @@ spec:
   selector: {matchLabels: {app.kubernetes.io/name: grants}}
   template:
     metadata:
-      labels: {app.kubernetes.io/name: grants, app.kubernetes.io/part-of: grants, platform.kore.dev/service-account: grants, istio.io/dataplane-mode: ambient}
+      labels:
+        app.kubernetes.io/name: grants
+        app.kubernetes.io/part-of: grants
+        platform.kore.dev/service-account: grants
+        istio.io/dataplane-mode: ambient
     spec:
       serviceAccountName: grants
       automountServiceAccountToken: false
@@ -23,10 +27,22 @@ spec:
           image: "{{- if .Values.image.digest }}{{ .Values.image.repository }}@{{ .Values.image.digest }}{{ else }}{{ .Values.image.repository }}:{{ .Values.image.tag }}{{ end }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports: [{name: http, containerPort: 8080}]
-          livenessProbe: {httpGet: {path: /actuator/health/liveness, port: http}, initialDelaySeconds: 10, periodSeconds: 10}
-          readinessProbe: {httpGet: {path: /actuator/health/readiness, port: http}, initialDelaySeconds: 5, periodSeconds: 5}
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: http}
+            initialDelaySeconds: 5
+            periodSeconds: 5
           resources: {{ toYaml .Values.resources | nindent 12 }}
-          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, capabilities: {drop: [ALL]}}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            capabilities: {drop: [ALL]}
 ---
 apiVersion: v1
 kind: Service
