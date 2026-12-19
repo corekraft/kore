@@ -76,7 +76,8 @@ async function run(options: RunOptions = {}) {
 }
 
 function linesOf(createComment: { mock: { calls: unknown[][] } }): string[] {
-  return String(createComment.mock.calls[0]?.[1] ?? "").split("\n");
+  const body = createComment.mock.calls[0]?.[1];
+  return typeof body === "string" ? body.split("\n") : [];
 }
 
 beforeEach(() => {
