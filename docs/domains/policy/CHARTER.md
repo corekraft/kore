@@ -325,11 +325,11 @@ must build here. Its one open item, #2004, is its own work and needs no request.
   ownership check summarises them) until the domain whose rule each one checks
   settles it. The lanes settle it when that charter is drafted; no owner
   decision is asked.
-- **Does `kore-policy-sync` keep its `policy-inventory` gate?** #2004
+- **Does `kore-policy-sync` keep its `policy-inventory` gate?** [Gatekeeper: the workload-defaults constraint audits the PodDisruptionBudget and the autoscaled replica count](https://github.com/corekraft/kore/issues/2004)
   asks that the PodDisruptionBudget rule not be gated on
   `platform-hostname-ownership`, and that one `Config` carry both needs.
   `platform-hostname-ownership` stays Name serving's; the chart's shape follows
-  #2004.
+  that issue.
 
 ## Decisions
 
