@@ -21,7 +21,8 @@ const readRecord = async (): Promise<ServiceRecord> => {
     await findRoot(),
     "infra/environments/vps/services/undercurrent.json",
   );
-  return JSON.parse(await readFile(path, "utf8")) as ServiceRecord;
+  const record: ServiceRecord = JSON.parse(await readFile(path, "utf8"));
+  return record;
 };
 
 test.skip("request 6912: [Capability request: the Undercurrent record on vps states public-user](https://github.com/corekraft/kore/issues/6912) gives its frontend and bff components public-user access and sets no gateway, once its request lands", async () => {
