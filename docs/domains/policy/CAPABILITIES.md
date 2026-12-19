@@ -144,7 +144,10 @@ cluster sees it.
 Enforcement stays dryrun. Each new rule starts in observe, which is the dryrun
 enforcement action. A rule moves to enforce only on its own recorded proof, and
 only one environment at a time, in the order local, nonprod, then prod. Each
-move is a git change that Argo CD syncs.
+move is a git change. It reaches the cluster in two hops: kore platform up
+writes the pin, then Argo CD syncs it. The first write in nonprod and in prod,
+and each move to enforce, need owner-main's approval on the pin pull request, a
+live revert round trip on local, and the three checks.
 
 - **Decided by**
   [A hosted app asks Admission policy for its own admission rule](decisions/0305-a-hosted-app-asks-admission-policy-for-its-own-admission-rule.md#decision)
@@ -157,6 +160,8 @@ move is a git change that Argo CD syncs.
   checks.
 - **Items:** none open.
 - **Environments:** none activated; it has no flag record yet.
+- **Approval path:** the decision brief
+  [Decision: Should a hosted app add its own admission rule, observe it and move it to enforce? If yes, which route writes the rule: the Kore API, the Kore repository, or a recorded capability request to Admission policy?](https://github.com/corekraft/kore/issues/6622)
 
 ## Not yet a capability
 
