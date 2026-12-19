@@ -68,7 +68,9 @@ describe("the caller runs only on a push to main, and grants its called jobs the
   it("watches the nonprod overlay the flag is read from, and not the vps overlay", async () => {
     const body = await callerText();
 
-    expect(body).toContain('      - "infra/environments/nonprod/environment.yaml"');
+    expect(body).toContain(
+      '      - "infra/environments/nonprod/environment.yaml"',
+    );
     expect(body).not.toContain("infra/environments/vps/environment.yaml");
   });
 
@@ -95,7 +97,7 @@ describe("the caller runs only on a push to main, and grants its called jobs the
   });
 });
 
-describe("the images it publishes are private", () => {
+describe("the images keep the visibility public line, as main has it", () => {
   const manifest = JSON.parse(
     readFileSync(join(repo, "apps/undercurrent/images.json"), "utf8"),
   ) as Array<Record<string, unknown>>;
