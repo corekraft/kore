@@ -3,7 +3,7 @@ import { flagPath, type FlagAppWrite } from "./flag-app-client.js";
 const ADVANCE_USAGE =
   "Run `harness flag app advance --app <app> --flag <flag> --reason <reason> --base-revision <revision> [--to-stage <stage>]`.";
 const RETURN_USAGE =
-  "Run `harness flag app return --app <app> --flag <flag> --reason <reason> --base-revision <revision> --to-stage <stage>`.";
+  "Run `harness flag app return --app <app> --flag <flag> --reason <reason> --base-revision <revision> --to-stage <stage> [--stage-record-id <id>]`.";
 
 export interface AdvanceBody {
   reason: string;
@@ -15,6 +15,7 @@ export interface ReturnBody {
   reason: string;
   base_revision: number;
   to_stage: number;
+  stage_record_id?: number;
 }
 
 export type AdvanceCall =
@@ -61,14 +62,19 @@ export function returnCallOf(read: Reader): ReturnCall {
   if ("problem" in stage) {
     return stage;
   }
-  return {
-    route: { method: "POST", path: `${common.path}/return` },
-    body: {
-      reason: common.reason,
-      base_revision: common.revision,
-      to_stage: stage.value,
-    },
+  const body: ReturnBody = {
+    reason: common.reason,
+    base_revision: common.revision,
+    to_stage: stage.value,
   };
+  if (read("stage-record-id") !== undefined) {
+    const record = numberOf(read, "stage-record-id", RETURN_USAGE);
+    if ("problem" in record) {
+      return record;
+    }
+    body.stage_record_id = record.value;
+  }
+  return { route: { method: "POST", path: `${common.path}/return` }, body };
 }
 
 function commonOf(read: Reader, usage: string): Common | { problem: string } {

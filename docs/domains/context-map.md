@@ -386,7 +386,7 @@ and each charter corrects them.
 | local-environment   | images ([Deliver locally signed images by digest into the local cluster](images/decisions/0015-local-signed-image-delivery.md)), names-certificates ([Local names resolve through platform DNS and one loopback entry point](names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md)), cli, catalog-engine ([Restart readiness and transient kubectl retry](catalog-engine/decisions/0065-restart-readiness-and-transient-kubectl-retry.md))                                                |
 | kore-api            | suborgs, name-serving, secrets, identity, images, policy, app-release, golden-path, data-services, data-protection                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | policy              | evidence-activation, app-release, suborgs, catalog-engine, images                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| undercurrent        | kore-api, factory, telemetry, data-protection, signals-alerts, identity                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| undercurrent        | kore-api, factory, telemetry, data-protection, signals-alerts, identity, images, app-release, platform-releases, portal, secrets, evidence-activation, app-flags                                                                                                                                                                                                                                                                                                                                                                                |
 
 Host and node, Factory delivery loop, Mesh and network security, the Kore CLI
 and the catalog engine file no requests yet.
@@ -445,7 +445,7 @@ terms today:
   edge, contract test and merge queue, defined below under
   [Work graph](#work-graph).
 - **App model:** service, suborg, suborg namespace, app record, grant, defined
-  in [App model](app-model.md).
+  in [App model](app-model.md), with access, reach, caller and scope.
 - **Change safety:** capacity budget and maintenance window, defined below
   under [Change safety](#change-safety), not in the root glossary.
 - **Domain terms that two or more domains use in one sense:** Argo CD,
