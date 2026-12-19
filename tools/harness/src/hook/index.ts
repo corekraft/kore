@@ -44,6 +44,7 @@ import { context, delta, record } from "./session-hooks.js";
 import { retroScan } from "./retro-hook.js";
 import { testHooks } from "./test-hooks.js";
 import {
+  commitIdentity,
   kbCheckHook,
   skillLinks,
   workflowPermissions,
@@ -106,6 +107,7 @@ export const hook: Record<string, Command> = {
   delta,
   feedback: feedbackHook,
   guard: guardHook,
+  "commit-identity": commitIdentity,
   "kb-check": kbCheckHook,
   record,
   "retro-scan": retroScan,

@@ -32,6 +32,12 @@ jobs:
         run: npm ci --prefix tools/harness
       - name: Build harness bundle
         run: mise run harness-build
+      - name: Check the author and committer of each commit of the pull request
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: .claude/hooks/harness.sh hook commit-identity --base "$BASE_SHA" --head "$HEAD_SHA" --strict
       - name: Typecheck, lint and related unit tests
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}

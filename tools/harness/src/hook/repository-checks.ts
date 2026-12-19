@@ -4,6 +4,8 @@ import { workflowProblems } from "./workflow-permissions.js";
 import { hookCommand } from "./io.js";
 import { kbCheck } from "./kb-check.js";
 
+export { commitIdentity } from "./commit-identity.js";
+
 const skillLinksHelp: CommandHelp = {
   purpose:
     "Reports each skill under skills/ that the .claude or .codex directory does not link by its relative path, one line per problem.",
