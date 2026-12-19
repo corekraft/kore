@@ -1367,4 +1367,9 @@
       "home": "policy",
       "why": "Admission policy writes an app's admission rule to kore-nonprod or kore-prod only after owner-main's approval, and moves it to enforce only after a live revert round trip on local and three checks.",
     },
+  "0313":
+    {
+      "home": "kore-api",
+      "why": "Attachment of members to platform products is a capability of the Kore API.",
+    },
 }
