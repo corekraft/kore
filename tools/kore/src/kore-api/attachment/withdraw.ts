@@ -1,11 +1,13 @@
 import { AdapterUnreachable, type ProductAdapter } from "./attach.js";
-import { move, type AttachmentRecord } from "./record.js";
+import type { CredentialPort } from "./credential.js";
+import { attachmentKey, move, type AttachmentRecord } from "./record.js";
 import type { RecordStore } from "./store.js";
 
 export async function withdrawMember(
   member: string,
   store: RecordStore,
   adapterFor: (product: string) => ProductAdapter,
+  credentials: CredentialPort,
 ): Promise<void> {
   const open = store
     .list()
@@ -15,7 +17,12 @@ export async function withdrawMember(
         (record.state === "attached" || record.state === "pending"),
     );
   for (const record of open) {
-    await withdrawRecord(record, store, adapterFor(record.product));
+    await withdrawRecord(
+      record,
+      store,
+      adapterFor(record.product),
+      credentials,
+    );
   }
 }
 
@@ -23,6 +30,7 @@ async function withdrawRecord(
   record: AttachmentRecord,
   store: RecordStore,
   adapter: ProductAdapter,
+  credentials: CredentialPort,
 ): Promise<void> {
   try {
     await adapter.withdraw({
@@ -37,6 +45,10 @@ async function withdrawRecord(
       return;
     }
     throw error;
+  }
+  const credentialId = credentials.find(attachmentKey(record));
+  if (credentialId !== undefined) {
+    credentials.revoke(credentialId);
   }
   const moved = move(record, "withdrawn");
   if (!moved.ok) {

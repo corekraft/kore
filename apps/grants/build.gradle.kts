@@ -21,7 +21,11 @@ dependencies {
     implementation("org.springframework.security:spring-security-oauth2-jose")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("tools.jackson.module:jackson-module-kotlin")
+    implementation("org.flywaydb:flyway-core:12.4.0")
+    implementation("org.flywaydb:flyway-database-postgresql:12.4.0")
+    implementation("org.postgresql:postgresql:42.7.14")
     testImplementation("org.springframework.boot:spring-boot-starter-test:4.1.2")
+    testImplementation("org.testcontainers:testcontainers-postgresql:2.0.5")
 }
 
 tasks.test {
