@@ -26,13 +26,13 @@ describe("the app-images workflow is a reusable workflow with no secret and one 
     );
   });
 
-  it("declares no secret and no input but the images folder, which names where images.json is and skips no eval", async () => {
+  it("declares no secret and no input but the images folder and the image namespace, which name where images.json is and which repository holds each image, and skip no eval", async () => {
     const body = await text();
     expect(body).not.toMatch(/^\s*secrets:/m);
     const inputs = [...body.matchAll(/^ {6}([a-z][\w-]*):$/gm)].map(
       (match) => match[1],
     );
-    expect(inputs).toEqual(["images-folder"]);
+    expect(inputs).toEqual(["images-folder", "image-namespace"]);
   });
 });
 
@@ -95,6 +95,7 @@ function pushNonJibImage(
       OUT: join(root, "out"),
       REGISTRY: "ghcr.io",
       REPO: "corekraft/kore",
+      IMAGE_NAMESPACE: "corekraft/kore",
       SHA,
       GITHUB_WORKSPACE: root,
     }),

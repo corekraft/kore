@@ -51,6 +51,7 @@ describe("app-images reads images.json from the folder the caller names", () => 
         APP: join(root, "app", FOLDER),
         REGISTRY: "ghcr.io",
         REPO: "corekraft/kore",
+        IMAGE_NAMESPACE: "corekraft/kore",
       }),
       setup: (root) => {
         const path = join(root, "app", FOLDER, "images.json");
@@ -74,6 +75,7 @@ describe("app-images reads images.json from the folder the caller names", () => 
         APP: join(root, "app", FOLDER),
         REGISTRY: "ghcr.io",
         REPO: "corekraft/kore",
+        IMAGE_NAMESPACE: "corekraft/kore",
       }),
       setup: (root) => {
         mkdirSync(join(root, "app", FOLDER), { recursive: true });
