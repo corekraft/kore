@@ -623,7 +623,8 @@ _Avoid_: Integration test, live spec, e2e test
 
 **Runtime proof**:
 The record that an agent makes in an agent sandbox when it uses a change in the
-running application as its user does, a person or an agent. It uses one test
+running application as its user does. That user is a person or an agent. A
+**Proof run** of a platform flag records one. It uses one test
 identity inside the audience and one outside it. It names the build, the
 environment, the identities, the actions and the result, with a screenshot or
 the output for each identity. A passing test is not a runtime proof

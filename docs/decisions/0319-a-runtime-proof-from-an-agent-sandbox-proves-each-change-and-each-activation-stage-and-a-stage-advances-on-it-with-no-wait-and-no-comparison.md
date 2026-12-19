@@ -65,9 +65,9 @@ agent.
   record decision and in the refusal `STAGE_TOO_SHORT` of the flag service
   decision. The 7-day maximum stays.
 - The stage record still holds the counts of the treated users and the control
-  group, as information. Its verdict comes from the runtime proof. A hard rule
-  that refutes a stage still returns the flag. A rule that waits for data no
-  longer holds an advance.
+  group, as information. Its verdict comes from the runtime proof. The hard
+  rules, the sample ratio check and the statistical test no longer decide the
+  verdict. The least time of 8 days for one flag ends.
 - The rule against anomalies between the treated users and the control group
   leaves the principle. A later decision can bring it back.
 - The agent runtime gives each agent sandbox a browser and a proof grant. The
