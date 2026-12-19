@@ -1,0 +1,78 @@
+name: two-source-probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: send runs the GitHub-hosted burst; record writes the outcome
+        required: true
+        type: choice
+        options:
+          - send
+          - record
+      start_at:
+        description: UTC epoch seconds on a minute boundary, at least three minutes ahead (send mode)
+        required: false
+        default: ""
+        type: string
+      send_run_id:
+        description: The run id of the send run that holds the first source's record (record mode)
+        required: false
+        default: ""
+        type: string
+      runner_lines:
+        description: The lines the runner script printed, unchanged (record mode)
+        required: false
+        default: ""
+        type: string
+
+permissions: {}
+
+jobs:
+  send:
+    if: inputs.mode == 'send'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the probe script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Send the GitHub-hosted burst for the window
+        env:
+          START_AT: ${{ inputs.start_at }}
+        run: |
+          tools/kore/scripts/two-source-probe.sh send "$START_AT" flood > "$RUNNER_TEMP/first-source.txt"
+      - name: Upload the first source's record
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: two-source-first-source
+          path: ${{ runner.temp }}/first-source.txt
+          if-no-files-found: error
+
+  record:
+    if: inputs.mode == 'record'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Check out the probe script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Download the first source's record from the send run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SEND_RUN_ID: ${{ inputs.send_run_id }}
+        run: |
+          gh run download "$SEND_RUN_ID" --name two-source-first-source --dir "$RUNNER_TEMP/first-source"
+      - name: Record whether the key separated the two sources
+        env:
+          RUNNER_LINES: ${{ inputs.runner_lines }}
+        run: |
+          printf '%s\n' "$RUNNER_LINES" | tools/kore/scripts/two-source-probe.sh record "$RUNNER_TEMP/first-source/first-source.txt"
