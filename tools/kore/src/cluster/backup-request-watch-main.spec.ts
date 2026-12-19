@@ -1,5 +1,8 @@
 import { expect, test } from "vitest";
+import type { Beat } from "./backup-request-watch-beat.js";
 import {
+  probePort,
+  probeStatus,
   type StopSource,
   watchRequestsUntilStopped,
 } from "./backup-request-watch-main.js";
@@ -11,6 +14,14 @@ function recordingSignals(): StopSource & { events: string[] } {
     once: (event) => {
       events.push(event);
     },
+  };
+}
+
+function beatAged(ageMilliseconds: number | undefined): Beat {
+  return {
+    beat: () => {},
+    beatWithin: (milliseconds) =>
+      ageMilliseconds !== undefined && ageMilliseconds <= milliseconds,
   };
 }
 
@@ -27,5 +38,50 @@ test("refuses to start outside the cluster, and names the watcher and the fix", 
     watchRequestsUntilStopped({}, recordingSignals()),
   ).rejects.toThrow(
     "KUBERNETES_SERVICE_HOST is not set, so the request watcher cannot reach the API server: run the request watcher in a pod of the cluster, because Kubernetes sets that variable in every pod",
+  );
+});
+
+test("answers 200 on /readyz while the last beat is at most 120 seconds old", () => {
+  expect(probeStatus(beatAged(120_000), "/readyz")).toBe(200);
+});
+
+test("answers 503 on /readyz once the last beat is older than 120 seconds, and still 200 on /livez", () => {
+  const beat = beatAged(120_001);
+
+  expect(probeStatus(beat, "/readyz")).toBe(503);
+  expect(probeStatus(beat, "/livez")).toBe(200);
+});
+
+test("answers 503 on /livez once the last beat is older than 300 seconds", () => {
+  expect(probeStatus(beatAged(300_001), "/livez")).toBe(503);
+});
+
+test("answers 503 on both routes before the first beat", () => {
+  const beat = beatAged(undefined);
+
+  expect(probeStatus(beat, "/readyz")).toBe(503);
+  expect(probeStatus(beat, "/livez")).toBe(503);
+});
+
+test("answers 404 on any path other than /readyz and /livez", () => {
+  expect(probeStatus(beatAged(0), "/healthz")).toBe(404);
+  expect(probeStatus(beatAged(0), undefined)).toBe(404);
+});
+
+test("serves the probes on the port of KORE_WATCH_PROBE_PORT", () => {
+  expect(probePort({ KORE_WATCH_PROBE_PORT: "9100" })).toBe(9100);
+});
+
+test("serves the probes on port 8081 when KORE_WATCH_PROBE_PORT is not set", () => {
+  expect(probePort({})).toBe(8081);
+});
+
+test("refuses a KORE_WATCH_PROBE_PORT that is not a port number, and names the variable and the fix", () => {
+  const message =
+    'KORE_WATCH_PROBE_PORT is "eighty", which is not a port number from 1 to 65535: set it to a port number, or unset it to use port 8081';
+
+  expect(() => probePort({ KORE_WATCH_PROBE_PORT: "eighty" })).toThrow(message);
+  expect(() => probePort({ KORE_WATCH_PROBE_PORT: "70000" })).toThrow(
+    'KORE_WATCH_PROBE_PORT is "70000", which is not a port number from 1 to 65535: set it to a port number, or unset it to use port 8081',
   );
 });
