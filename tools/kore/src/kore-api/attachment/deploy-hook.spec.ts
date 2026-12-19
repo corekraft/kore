@@ -6,11 +6,10 @@ import {
   unwiredAdapter,
 } from "./deploy-hook.js";
 import { runAttachStep } from "./deploy-step.js";
-import { attachmentKey, type AttachmentRecord } from "./record.js";
 import type { ReleaseFileReader } from "./release-file.js";
 import type { AttachmentRequest, RequestReader } from "./request-reader.js";
 import { fileServiceFiles } from "./service-files.js";
-import type { RecordStore } from "./store.js";
+import { memoryAsyncStore } from "./store.js";
 
 vi.mock("./deploy-step.js");
 vi.mock("./request-reader.js");
@@ -29,17 +28,6 @@ const stagingFlags: AttachmentRequest = {
 };
 
 const RELEASE_DIGEST = "sha256:release";
-
-function inMemoryStore(): RecordStore {
-  const records = new Map<string, AttachmentRecord>();
-  return {
-    get: (key) => records.get(key),
-    put: (record) => {
-      records.set(attachmentKey(record), record);
-    },
-    list: () => [...records.values()],
-  };
-}
 
 function stubReader(requests: AttachmentRequest[]): RequestReader {
   return { read: vi.fn(async () => requests) };
@@ -71,7 +59,7 @@ test("returns the decision of the attach step, with its reason and next step", a
   const decision = await runAttachmentDeployStep("orders", "prod", {
     reader: stubReader([prodFlags]),
     adapterFor: () => stubAdapter(),
-    store: inMemoryStore(),
+    store: memoryAsyncStore(),
     enabled: true,
   });
 
@@ -84,7 +72,7 @@ test("reads nothing and proceeds when the attachment flag is off", async () => {
   const decision = await runAttachmentDeployStep("orders", "prod", {
     reader: { read },
     adapterFor: () => stubAdapter(),
-    store: inMemoryStore(),
+    store: memoryAsyncStore(),
     enabled: false,
   });
 
@@ -95,7 +83,7 @@ test("reads nothing and proceeds when the attachment flag is off", async () => {
 
 test("asks the attach step only the requests of the named environment", async () => {
   const adapterFor = () => stubAdapter();
-  const store = inMemoryStore();
+  const store = memoryAsyncStore();
   vi.mocked(runAttachStep).mockResolvedValue({ kind: "proceed" });
 
   await runAttachmentDeployStep("orders", "prod", {
@@ -133,7 +121,7 @@ test("refuses a withdraw as unreachable, because no transport exists", async () 
 test("the service files are read from the root, against the release and its digest", () => {
   const releases = releaseReader();
 
-  attachmentDeps("/repo", true, inMemoryStore(), releases, RELEASE_DIGEST);
+  attachmentDeps("/repo", true, memoryAsyncStore(), releases, RELEASE_DIGEST);
 
   expect(fileServiceFiles).toHaveBeenCalledWith(
     "/repo",
@@ -143,7 +131,7 @@ test("the service files are read from the root, against the release and its dige
 });
 
 test("the deps carry the store they are given, with no store of their own", () => {
-  const store = inMemoryStore();
+  const store = memoryAsyncStore();
 
   const deps = attachmentDeps(
     "/repo",

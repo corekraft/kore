@@ -1,12 +1,12 @@
 import { attach, type Answer, type ProductAdapter } from "./attach.js";
 import { deployDecision, type DeployDecision } from "./deploy-decision.js";
 import type { AttachmentRequest } from "./request-reader.js";
-import { asyncOf, type RecordStore } from "./store.js";
+import type { AsyncRecordStore } from "./store.js";
 
 export async function runAttachStep(
   requests: readonly AttachmentRequest[],
   adapterFor: (product: string) => ProductAdapter,
-  store: RecordStore,
+  store: AsyncRecordStore,
   enabled: boolean,
 ): Promise<DeployDecision> {
   if (!enabled) {
@@ -14,9 +14,7 @@ export async function runAttachStep(
   }
   const answers: Answer[] = [];
   for (const request of requests) {
-    answers.push(
-      await attach(request, adapterFor(request.product), asyncOf(store)),
-    );
+    answers.push(await attach(request, adapterFor(request.product), store));
   }
   return deployDecision(answers);
 }
