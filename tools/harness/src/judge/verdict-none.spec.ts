@@ -203,6 +203,23 @@ describe("assess none: the pull request must close a bug issue in its own reposi
         "none, but the issues it closes could not be read. Check `gh auth status`, then rerun the precheck.",
     });
   });
+
+  it("passes a tooling-only diff that closes no bug issue", () => {
+    expect(judge({ closedIssues: [], toolingOnly: true })).toMatchObject({
+      patternMatches: true,
+      unverified: [FIX],
+    });
+  });
+
+  it("keeps the other none conditions for a tooling-only diff", () => {
+    expect(
+      judge({ closedIssues: [], toolingOnly: true, testChanged: false }),
+    ).toMatchObject({
+      patternMatches: false,
+      patternMismatch:
+        "none, but the diff carries no test change that fails at the merge base",
+    });
+  });
 });
 
 describe("assess none: an overlay outside local whose features cannot be read refuses", () => {
