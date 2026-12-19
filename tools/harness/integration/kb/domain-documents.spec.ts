@@ -304,7 +304,7 @@ test("a malformed charter and capability list are kb-check findings, each naming
       line: 5,
       message:
         "capability kb-check: status shipped is not on the capability ladder",
-      fix: "use one of decided, contract, built, proven, live",
+      fix: "use one of decided, contract, built-dark, proven, live",
     },
     {
       file: CHARTER,
