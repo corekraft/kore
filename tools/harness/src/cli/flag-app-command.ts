@@ -2,6 +2,7 @@ import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import { flagAppClient } from "./flag-app-client.js";
 import { audienceCallOf, subjectRefOf } from "./flag-app-audience.js";
 import { declareCallOf } from "./flag-app-declare.js";
+import { runHoldSync } from "./flag-app-hold-sync.js";
 import {
   connectionOf,
   FAILED,
@@ -16,10 +17,10 @@ const STATUS_USAGE = "Run `harness flag app status --app <app> --flag <flag>`.";
 
 const flagAppHelp: CommandHelp = {
   purpose:
-    "Reads, declares and sets the audience of app flags in the flag service, the service that holds each app's flag state, stages and holds. Every flag app command goes through one client that sends the service's base URL and bearer token, and that prints a refusal with its code and a next step. The base URL and the token come from KORE_FLAG_SERVICE_URL and KORE_FLAG_SERVICE_TOKEN; the token is never printed. `status` prints one flag as JSON: its stage, revision and clock start. `declare` declares one staged flag and prints the flag that the service stores. `audience` puts one named user on a flag's audience until its end time, reads the user's raw sign-in subject from stdin, and prints only the keyed subject_ref that the service answers.",
-  when: "To read the stage and revision of an app flag in the flag service, or to read its clock start before counting a stage's time. To declare a staged flag in the flag service. To put one named user on a staged flag's audience.",
+    "Reads, declares and sets the audience of app flags in the flag service, the service that holds each app's flag state, stages and holds. Every flag app command goes through one client that sends the service's base URL and bearer token, and that prints a refusal with its code and a next step. The base URL and the token come from KORE_FLAG_SERVICE_URL and KORE_FLAG_SERVICE_TOKEN; the token is never printed. `status` prints one flag as JSON: its stage, revision and clock start. `declare` declares one staged flag and prints the flag that the service stores. `audience` puts one named user on a flag's audience until its end time, reads the user's raw sign-in subject from stdin, and prints only the keyed subject_ref that the service answers. `hold-sync` reads the owner's hold all comments on the owner-items issue through gh, and sends the standing hold all state to the flag service, which stores it.",
+  when: "To read the stage and revision of an app flag in the flag service, or to read its clock start before counting a stage's time. To declare a staged flag in the flag service. To put one named user on a staged flag's audience. To send the owner's hold all state to the flag service.",
   whenNot:
-    "To read the flags that an app declares in its repository: use harness flag progress. To move a flag through its stages or hold it: no flag app command does that yet.",
+    "To read the flags that an app declares in its repository: use harness flag progress. To move a flag through its stages: no flag app command does that yet. To hold one flag: no flag app command does that, because hold-sync sets the hold all state for every flag.",
   flags: {
     app: "The app that owns the flag, as the flag service names it, such as checkout.",
     flag: "The flag's name within that app, such as new-cart.",
@@ -40,7 +41,8 @@ const flagAppHelp: CommandHelp = {
     "base-revision":
       "The revision of the flag that you read, such as 7. The service refuses the call when the flag has moved on. Required by audience.",
   },
-  operand: "The flag app command to run: `status`, `declare` or `audience`.",
+  operand:
+    "The flag app command to run: `status`, `declare`, `audience` or `hold-sync`.",
   examples: [
     {
       command: "harness flag app status --app checkout --flag new-cart",
@@ -59,19 +61,24 @@ const flagAppHelp: CommandHelp = {
       shows:
         'the keyed reference as one JSON object, such as {"subject_ref":"sr_7f3a90c2"}',
     },
+    {
+      command: "harness flag app hold-sync",
+      shows:
+        "the hold all state that the service stores as one JSON object on stdout, with its standing and checked_at",
+    },
   ],
   exits: [
     { code: 0, meaning: "the flag or the subject_ref is printed as JSON" },
     {
       code: 1,
       meaning:
-        "refused and nothing is printed to stdout: a missing option, no subject on stdin, KORE_FLAG_SERVICE_URL or KORE_FLAG_SERVICE_TOKEN, an unknown command, the service refused the call or cannot be reached",
+        "refused and nothing is printed to stdout: a missing option, no subject on stdin, KORE_FLAG_SERVICE_URL or KORE_FLAG_SERVICE_TOKEN, an unknown command, the service refused the call or cannot be reached, or gh cannot read the owner's comments for hold-sync",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "status calls GET /api/v1/apps/{app}/flags/{flag} on the flag service and writes nothing. declare calls PUT /api/v1/apps/{app}/flags/{flag} on the flag service with an Idempotency-Key. audience calls PUT /api/v1/apps/{app}/flags/{flag}/audience on the flag service with an Idempotency-Key and the raw subject from stdin, which the service keys. None writes a file nor opens a ledger.",
+      "status calls GET /api/v1/apps/{app}/flags/{flag} on the flag service and writes nothing. declare calls PUT /api/v1/apps/{app}/flags/{flag} on the flag service with an Idempotency-Key. audience calls PUT /api/v1/apps/{app}/flags/{flag}/audience on the flag service with an Idempotency-Key and the raw subject from stdin, which the service keys. hold-sync reads the comments of the owner-items issue through gh and calls PUT /api/v1/hold-all on the flag service with an Idempotency-Key. None writes a file nor opens a ledger.",
   },
   seeAlso: ["flag progress", "flag activate"],
 };
@@ -103,6 +110,7 @@ const SUBCOMMANDS: Record<
   status: runStatus,
   declare: runDeclare,
   audience: runAudience,
+  "hold-sync": runHoldSync,
 };
 
 async function runFlagApp(context: CommandContext): Promise<number> {
