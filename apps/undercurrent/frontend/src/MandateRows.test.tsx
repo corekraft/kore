@@ -44,16 +44,12 @@ test('an unknown value on the screen shows the word unknown', () => {
   expect(within(row).getAllByText('unknown').length).toBeGreaterThanOrEqual(4);
 });
 
-test('the card list shows the mandate rows only when the mandates flag is on', () => {
-  const snapshot = withSection(SECTION);
-  const off = render(<CardList snapshot={snapshot} source="file" now={NOW} />);
-  expect(off.container.querySelector('.mandate-list')).toBeNull();
-  cleanup();
-  const on = render(<CardList snapshot={snapshot} source="file" now={NOW} mandatesOn />);
-  expect(on.container.querySelectorAll('li.mandate-row')).toHaveLength(7);
+test('the card list shows the mandate rows when the served snapshot carries the section', () => {
+  const { container } = render(<CardList snapshot={withSection(SECTION)} source="file" now={NOW} />);
+  expect(container.querySelectorAll('li.mandate-row')).toHaveLength(7);
 });
 
 test('the card list shows no mandate rows when the snapshot has no mandates section', () => {
-  const { container } = render(<CardList snapshot={withSection(undefined)} source="file" now={NOW} mandatesOn />);
+  const { container } = render(<CardList snapshot={withSection(undefined)} source="file" now={NOW} />);
   expect(container.querySelector('.mandate-list')).toBeNull();
 });
