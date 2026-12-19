@@ -56,8 +56,11 @@ class GrantRequestsController(private val service: GrantService) {
                 "The If-Match header `$ifMatch` holds no version.",
                 "Send If-Match with the ETag that read returns, such as \"1\".",
             )
-        runCatching { service.remove(id, version) }
-            .onFailure { if (it !is NoSuchElementException) throw it }
+        try {
+            service.remove(id, version)
+        } catch (error: NoSuchElementException) {
+            return ResponseEntity.noContent().build()
+        }
         return ResponseEntity.noContent().build()
     }
 }

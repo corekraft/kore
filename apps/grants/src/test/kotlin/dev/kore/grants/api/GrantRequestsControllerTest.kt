@@ -39,7 +39,7 @@ class GrantRequestsControllerTest {
     private val json = JsonMapper.builder().build()
 
     @Test
-    fun `create answers 201 with the state waiting`() {
+    fun `a new request with no policy answers 201 with the state waiting`() {
         mockMvc.perform(
             post(GRANT_REQUESTS)
                 .header("Idempotency-Key", newKey())
@@ -51,7 +51,7 @@ class GrantRequestsControllerTest {
     }
 
     @Test
-    fun `create with an empty scope list answers 400 with a problem body`() {
+    fun `a request with an empty scope list answers 400 with a problem body`() {
         mockMvc.perform(
             post(GRANT_REQUESTS)
                 .header("Idempotency-Key", newKey())
@@ -67,7 +67,7 @@ class GrantRequestsControllerTest {
     }
 
     @Test
-    fun `read answers 200`() {
+    fun `a stored request reads back with 200 and its ETag holding the version`() {
         val id = createWaiting(newName())
 
         mockMvc.perform(get("$GRANT_REQUESTS/$id"))
@@ -76,7 +76,7 @@ class GrantRequestsControllerTest {
     }
 
     @Test
-    fun `read of an unknown id answers 404 with a problem body`() {
+    fun `a read of an unknown id answers 404 with a problem body`() {
         mockMvc.perform(get("$GRANT_REQUESTS/${newName()}"))
             .andExpect(status().isNotFound())
             .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
@@ -84,7 +84,7 @@ class GrantRequestsControllerTest {
     }
 
     @Test
-    fun `list filters by provider`() {
+    fun `a list returns only the requests of the provider it names`() {
         val wanted = newName()
         createWaiting(wanted)
         createWaiting(newName())
@@ -96,7 +96,15 @@ class GrantRequestsControllerTest {
     }
 
     @Test
-    fun `remove answers 204`() {
+    fun `a list without the provider query value answers 400 with a problem body`() {
+        mockMvc.perform(get(GRANT_REQUESTS))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+            .andExpect(jsonPath("$.status").value(400))
+    }
+
+    @Test
+    fun `a remove with the current version answers 204 and marks the request removed`() {
         val id = createWaiting(newName())
 
         mockMvc.perform(delete("$GRANT_REQUESTS/$id").header("If-Match", "\"1\""))
@@ -107,7 +115,27 @@ class GrantRequestsControllerTest {
     }
 
     @Test
-    fun `create with the same key and the same body returns the first request`() {
+    fun `a remove without If-Match answers 400 with a problem body`() {
+        val id = createWaiting(newName())
+
+        mockMvc.perform(delete("$GRANT_REQUESTS/$id"))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+            .andExpect(jsonPath("$.status").value(400))
+    }
+
+    @Test
+    fun `a remove with a non-numeric If-Match answers 400 with a problem body`() {
+        val id = createWaiting(newName())
+
+        mockMvc.perform(delete("$GRANT_REQUESTS/$id").header("If-Match", "\"abc\""))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+            .andExpect(jsonPath("$.status").value(400))
+    }
+
+    @Test
+    fun `a repeated create with the same key and body returns the first request`() {
         val key = newKey()
         val body = requestBody(provider = newName())
 
@@ -118,7 +146,28 @@ class GrantRequestsControllerTest {
     }
 
     @Test
-    fun `remove with a stale version answers 412 with a problem body`() {
+    fun `a reused key with another body answers 409 and keeps the first request`() {
+        val key = newKey()
+        val provider = newName()
+        create(key, requestBody(provider = provider))
+
+        mockMvc.perform(
+            post(GRANT_REQUESTS)
+                .header("Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requestBody(provider = provider, scopes = "\"write\"")),
+        )
+            .andExpect(status().isConflict())
+            .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+            .andExpect(jsonPath("$.status").value(409))
+
+        mockMvc.perform(get(GRANT_REQUESTS).param("provider", provider))
+            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].scopes[0]").value("read"))
+    }
+
+    @Test
+    fun `a remove with a stale version answers 412 and leaves the request waiting`() {
         val id = createWaiting(newName())
 
         mockMvc.perform(delete("$GRANT_REQUESTS/$id").header("If-Match", "\"9\""))
@@ -128,6 +177,27 @@ class GrantRequestsControllerTest {
 
         mockMvc.perform(get("$GRANT_REQUESTS/$id"))
             .andExpect(jsonPath("$.state").value("waiting"))
+    }
+
+    @Test
+    fun `a repeat remove answers success and changes nothing`() {
+        val id = createWaiting(newName())
+
+        mockMvc.perform(delete("$GRANT_REQUESTS/$id").header("If-Match", "\"1\""))
+            .andExpect(status().isNoContent())
+
+        mockMvc.perform(delete("$GRANT_REQUESTS/$id").header("If-Match", "\"1\""))
+            .andExpect(status().isNoContent())
+
+        mockMvc.perform(get("$GRANT_REQUESTS/$id"))
+            .andExpect(jsonPath("$.state").value("removed"))
+            .andExpect(header().string("ETag", "\"2\""))
+    }
+
+    @Test
+    fun `a remove of an unknown id answers 204`() {
+        mockMvc.perform(delete("$GRANT_REQUESTS/${newName()}").header("If-Match", "\"1\""))
+            .andExpect(status().isNoContent())
     }
 
     private fun createWaiting(provider: String): String = idOf(create(newKey(), requestBody(provider = provider)))

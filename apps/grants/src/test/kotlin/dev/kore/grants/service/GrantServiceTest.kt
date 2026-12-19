@@ -180,6 +180,24 @@ class GrantServiceTest {
     }
 
     @Test
+    fun `a repeat remove with the earlier version gives the removed request and changes nothing`() {
+        policies.put("provider-a", "*", Policy.APPROVE)
+        val request = create()
+        val first = service.remove(request.id, request.version)
+        val again = service.remove(request.id, request.version)
+        assertEquals(first, again)
+        assertEquals(RequestState.REMOVED, again.state)
+        assertEquals(first.version, store.findRequest(request.id)?.version)
+        assertEquals(
+            listOf(
+                ProviderCall("grant", "client-a", "provider-a", "billing", setOf("read")),
+                ProviderCall("revoke", "client-a", "provider-a", "billing"),
+            ),
+            provider.calls,
+        )
+    }
+
+    @Test
     fun `remove with a stale version is refused and changes nothing`() {
         policies.put("provider-a", "*", Policy.APPROVE)
         val request = create()
