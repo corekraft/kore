@@ -25,7 +25,17 @@ function pull(issues: number[], dates: Partial<PullNode> = {}): PullNode {
 }
 
 function searchBody(nodes: unknown[], hasNextPage = false): unknown {
-  return { data: { search: { pageInfo: { hasNextPage }, nodes } } };
+  return {
+    data: {
+      search: {
+        pageInfo: {
+          hasNextPage,
+          endCursor: hasNextPage ? "cursor-next" : null,
+        },
+        nodes,
+      },
+    },
+  };
 }
 
 describe("the pull request search", () => {
@@ -37,6 +47,15 @@ describe("the pull request search", () => {
     expect(body.variables.q).toBe("repo:corekraft/kore is:pr is:open");
     expect(body.query).toContain("body");
     expect(body.query).toContain("mergedAt");
+  });
+
+  it("asks for the page that follows a cursor, and for the first page with none", () => {
+    const next = JSON.parse(pullSearchBody(KORE, "is:open", "cursor-next"));
+
+    expect(
+      JSON.parse(pullSearchBody(KORE, "is:open")).variables.after,
+    ).toBeNull();
+    expect(next.variables.after).toBe("cursor-next");
   });
 });
 
@@ -86,6 +105,7 @@ describe("the pull requests of a page", () => {
 
     expect(page).toEqual({
       hasNextPage: false,
+      endCursor: null,
       pulls: [
         {
           createdAt: "2026-12-17T10:00:00Z",
@@ -97,9 +117,10 @@ describe("the pull requests of a page", () => {
     });
   });
 
-  it("reports whether GitHub holds a further page", () => {
+  it("reports whether GitHub holds a further page, and the cursor that reads it", () => {
     expect(pageOf(searchBody([], true), KORE)).toEqual({
       hasNextPage: true,
+      endCursor: "cursor-next",
       pulls: [],
     });
   });

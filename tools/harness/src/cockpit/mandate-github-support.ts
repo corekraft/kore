@@ -76,7 +76,11 @@ export function pullNode(body: string, dates: PullDates = {}) {
 export function searchReply(nodes: unknown[], hasNextPage = false): Reply {
   return {
     status: 200,
-    body: { data: { search: { pageInfo: { hasNextPage }, nodes } } },
+    body: {
+      data: {
+        search: { pageInfo: { hasNextPage, endCursor: "cursor-next" }, nodes },
+      },
+    },
   };
 }
 
