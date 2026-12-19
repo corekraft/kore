@@ -1,8 +1,6 @@
-import type { FlagStage } from "./manifest.js";
-
 export interface ReturnNotice {
   flag: string;
-  stage: FlagStage;
+  stage: number;
   record_id: number;
   opened_at: string;
 }
