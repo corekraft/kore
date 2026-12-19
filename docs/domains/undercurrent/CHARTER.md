@@ -67,6 +67,14 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **App flags** and **Evidence and activation** supply the activation cells.
 - **Signals and alerts** owns the alert email that the outside prober sends.
 - **Identity** declares the sign-in clients for people and agents.
+- **Images** builds, signs and attests the Undercurrent images from the Kore
+  repository.
+- **App release** owns the release path of the app.
+- **Platform releases** owns the catalog entry that `platform up` installs, and
+  the flag line that turns it on.
+- **Portal** supplies the deploy state of each service, read from Argo CD.
+- **Secrets** holds the ingest credential. It enters the platform only through
+  the secrets API.
 
 ## Invariants
 

@@ -43,7 +43,7 @@ Owner-main decided this on 2026-12-17 (issue 6301); the owner approved this char
 
 ## Related issues
 
-Refined by [A rule in observe refuses nothing, and a gate's outage refusal of a whole namespace belongs to the gate](0308-a-rule-in-observe-refuses-nothing-and-a-gate-s-outage-refusal-of-a-whole-namespace-belongs-to-the-gate.md).
+Refined by [A rule in observe refuses nothing, and a gate's outage refusal of a whole namespace belongs to the gate](0312-a-rule-in-observe-refuses-nothing-and-a-gate-s-outage-refusal-of-a-whole-namespace-belongs-to-the-gate.md).
 
 | Role | Issue |
 |---|---|
