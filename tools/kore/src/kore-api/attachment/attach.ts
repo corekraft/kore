@@ -46,9 +46,7 @@ export async function attach(
   const answer = await askProduct(request, adapter);
   const moved = move(current, stateAfter(answer, current.state));
   if (!moved.ok) {
-    throw new Error(
-      `${moved.reason} Withdraw the attachment, then attach again.`,
-    );
+    throw new Error(moved.reason);
   }
   store.put(moved.record);
   return answer;
@@ -58,10 +56,13 @@ function stateAfter(answer: Answer, current: AttachmentState): AttachmentState {
   if (answer.kind === "accepted") {
     return "attached";
   }
+  if (current === "attached") {
+    return "attached";
+  }
   if (answer.kind === "refused") {
     return "failed";
   }
-  return current === "attached" ? "attached" : "pending";
+  return "pending";
 }
 
 async function askProduct(

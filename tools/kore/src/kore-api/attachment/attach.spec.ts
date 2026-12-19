@@ -137,17 +137,22 @@ test("an unreachable answer keeps an attached record attached and keeps its with
   ]);
 });
 
-test("a refusal for an attached record throws with the next step and saves nothing", async () => {
+test("a refusal for an attached record returns the refusal and keeps the record attached", async () => {
   const stored: AttachmentRecord = {
     ...request,
     state: "attached",
     withdrawWanted: false,
   };
   const { store, saved } = recordingStore(stored);
-  await expect(attach(request, refusing, store)).rejects.toThrow(
-    "Withdraw the attachment, then attach again.",
-  );
-  expect(saved).toEqual([]);
+  const answer = await attach(request, refusing, store);
+  expect(answer).toEqual({
+    kind: "refused",
+    reason: "The flag service has no caller row for orders.",
+    nextStep: "Add the caller row, then deploy again.",
+  });
+  expect(saved).toEqual([
+    { ...request, state: "attached", withdrawWanted: false },
+  ]);
 });
 
 test("an accepted answer for a withdrawn record saves it attached", async () => {
