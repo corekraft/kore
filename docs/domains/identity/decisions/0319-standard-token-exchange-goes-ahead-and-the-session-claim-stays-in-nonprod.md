@@ -9,6 +9,8 @@ last-verified: 2026-12-19
 
 Source: [`infra/plans/26-access-and-grants.md`](../../../../infra/plans/26-access-and-grants.md)
 
+Refines: [Agents have their own identity for each role and act for a person only by token exchange](0310-agents-have-their-own-identity-for-each-role-and-act-for-a-person-only-by-token-exchange.md). That record sets token exchange as the only route for an agent to act for a person. This record decides how the session name reaches the token, and in which environments.
+
 ## Context
 
 The [spike report on token exchange and the session claim](../spike-token-exchange-and-session-claim.md) answers two questions for Keycloak 26.8.2.
@@ -21,9 +23,13 @@ The [spike report on token exchange and the session claim](../spike-token-exchan
 Owner-main decided under the owner's delegation, with four points.
 
 1. Standard token exchange goes ahead. Each requester client gets `standard.token.exchange.enabled=true` through the chart, behind a flag that is off by default. The render goes to owner-main before nonprod.
+   - Reason: Keycloak 26.8.2 supports this feature as a stable feature. The new token carries the person in `sub` and holds no `act`. The flag stays off by default, so no client gets the attribute before owner-main checks the render.
 2. The platform runs the preview feature `parameterized-scopes:v1` in nonprod only, behind a flag that is off in prod.
+   - Reason: The session name needs this preview feature. Keycloak's documentation says preview features are not recommended for production. Nonprod lets the proof run without that risk.
 3. The prod route is a custom protocol mapper. It lives in a provider that Kore pins and builds in its image path. The provider has its own tests.
+   - Reason: The mapper keeps the preview feature out of prod. Its cost is a provider that Kore builds, pins and tests itself.
 4. Prod activation needs that mapper proven in nonprod. The other option is the feature marked stable in a Keycloak release that Kore pins.
+   - Reason: Keycloak drops an invalid session value and logs a warning. The request still succeeds, so an audit can miss the session. Proof in nonprod, or a stable release, comes before prod.
 
 ## Consequences
 
