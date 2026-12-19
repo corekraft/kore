@@ -17,6 +17,7 @@ import {
 const API = "https://api.github.com";
 const KORE_REPO = "corekraft/kore";
 const MERGE_WINDOW_MILLIS = 30 * 86_400_000;
+const MERGED_PAGE_LIMIT = 5;
 
 export interface GithubMandateInput {
   token: string | undefined;
@@ -30,10 +31,15 @@ interface Reply {
   body: unknown;
 }
 
+interface MergedRead {
+  qualifiers: string;
+  pages: PullPage[];
+}
+
 interface Snapshot {
   open: PullPage | null;
-  merged: PullPage | null;
-  labels: IssueLabels | null;
+  merged: MergedRead | null;
+  labelsReady: boolean;
 }
 
 export function githubMandateSourceOf(
@@ -42,7 +48,9 @@ export function githubMandateSourceOf(
   const repo = input.repo ?? KORE_REPO;
   const warn = input.warn ?? (() => undefined);
   const reads = readsOf(input, repo, warn);
-  const snapshot = once(() => snapshotOf(reads, repo, warn));
+  const labels: IssueLabels = new Map();
+  const learn = labelsLearnerOf(reads, labels);
+  const snapshot = once(() => snapshotOf(reads, repo, warn, learn));
 
   return {
     async hasLabel(label) {
@@ -65,14 +73,15 @@ export function githubMandateSourceOf(
       const total = await reads.search(`label:"${label}"`, { per_page: "1" });
       const closedCount = countOf(closed);
       const totalCount = countOf(total);
-      return closedCount === null || totalCount === null
-        ? null
-        : { closed: closedCount, total: totalCount };
+      if (closedCount === null || totalCount === null) {
+        return null;
+      }
+      return { closed: closedCount, total: totalCount };
     },
 
     async openPulls(label): Promise<OpenPulls | null> {
-      const { open, labels } = await snapshot();
-      if (open === null || labels === null || open.hasNextPage) {
+      const { open, labelsReady } = await snapshot();
+      if (open === null || !labelsReady || open.hasNextPage) {
         return null;
       }
       const pulls = pullsNaming(open.pulls, label, labels);
@@ -83,21 +92,11 @@ export function githubMandateSourceOf(
     },
 
     async lastMergedAt(label) {
-      const { merged, labels } = await snapshot();
-      if (merged === null || labels === null) {
+      const { merged, labelsReady } = await snapshot();
+      if (merged === null || !labelsReady) {
         return null;
       }
-      const merges = pullsNaming(merged.pulls, label, labels).flatMap((pull) =>
-        pull.mergedAt === null ? [] : [pull.mergedAt],
-      );
-      const latest = latestOf(merges);
-      if (merged.hasNextPage && !reachesBack(latest, merged.pulls)) {
-        warn(
-          `The last merge of ${label} is unknown: the first page of 100 merged pull requests of the last 30 days does not reach back to a merge of ${label}. Make the reader in tools/harness/src/cockpit/mandate-github.ts read more pages, then run the command again.`,
-        );
-        return null;
-      }
-      return latest ?? "none";
+      return lastMergeOf(label, merged, { repo, labels, reads, learn, warn });
     },
 
     async branchHead(branchRepo, branch) {
@@ -147,10 +146,11 @@ function readsOf(
   async function pullPage(
     qualifiers: string,
     what: string,
+    after: string | null = null,
   ): Promise<PullPage | null> {
     const reply = await get(`${API}/graphql`, {
       method: "POST",
-      body: pullSearchBody(repo, qualifiers),
+      body: pullSearchBody(repo, qualifiers, after),
     });
     const page = reply?.status === 200 ? pageOf(reply.body, repo) : null;
     if (page === null) {
@@ -176,36 +176,108 @@ function readsOf(
   return { get, search, pullPage, labelsOf };
 }
 
+function labelsLearnerOf(
+  reads: ReturnType<typeof readsOf>,
+  labels: IssueLabels,
+) {
+  return async (pages: (PullPage | null)[]): Promise<boolean> => {
+    const numbers = [
+      ...new Set(
+        pages.flatMap((page) =>
+          page === null ? [] : page.pulls.flatMap((pull) => pull.issues),
+        ),
+      ),
+    ].filter((number) => !labels.has(number));
+    if (numbers.length === 0) {
+      return true;
+    }
+    const read = await reads.labelsOf(numbers);
+    if (read === null) {
+      return false;
+    }
+    for (const [number, names] of read) {
+      labels.set(number, names);
+    }
+    return true;
+  };
+}
+
 async function snapshotOf(
   reads: ReturnType<typeof readsOf>,
   repo: string,
   warn: (line: string) => void,
+  learn: (pages: (PullPage | null)[]) => Promise<boolean>,
 ): Promise<Snapshot> {
+  const qualifiers = `is:merged merged:>=${sinceDate()} sort:updated-desc`;
   const open = await reads.pullPage(
     "is:open",
     `The open pull requests of ${repo}`,
   );
-  const merged = await reads.pullPage(
-    `is:merged merged:>=${sinceDate()} sort:updated-desc`,
-    `The merged pull requests of ${repo} in the last 30 days`,
-  );
+  const first = await reads.pullPage(qualifiers, mergedWhatOf(repo));
   if (open?.hasNextPage === true) {
     warn(
       `The open pull requests of ${repo} run past the first page of 100, so their counts are unknown. Close open pull requests until fewer than 100 are open, or make the reader in tools/harness/src/cockpit/mandate-github.ts read more pages, then run the command again.`,
     );
   }
-  const numbers = [
-    ...new Set(
-      [...(open?.pulls ?? []), ...(merged?.pulls ?? [])].flatMap(
-        (pull) => pull.issues,
+  const labelsReady = await learn([open, first]);
+  return {
+    open,
+    merged: first === null ? null : { qualifiers, pages: [first] },
+    labelsReady,
+  };
+}
+
+interface MergeContext {
+  repo: string;
+  labels: IssueLabels;
+  reads: ReturnType<typeof readsOf>;
+  learn: (pages: (PullPage | null)[]) => Promise<boolean>;
+  warn: (line: string) => void;
+}
+
+async function lastMergeOf(
+  label: string,
+  merged: MergedRead,
+  context: MergeContext,
+): Promise<string | null> {
+  for (;;) {
+    const pulls = merged.pages.flatMap((page) => page.pulls);
+    const latest = latestOf(
+      pullsNaming(pulls, label, context.labels).flatMap((pull) =>
+        pull.mergedAt === null ? [] : [pull.mergedAt],
       ),
-    ),
-  ];
-  const labels =
-    numbers.length === 0
-      ? new Map<number, string[]>()
-      : await reads.labelsOf(numbers);
-  return { open, merged, labels };
+    );
+    const last = merged.pages.at(-1);
+    if (last === undefined || !last.hasNextPage) {
+      return latest ?? "none";
+    }
+    if (reachesBack(latest, pulls)) {
+      return latest;
+    }
+    if (last.endCursor === null) {
+      context.warn(
+        `The last merge of ${label} is unknown: GitHub reported a next page of merged pull requests without an end cursor, so the reader cannot read it. Run the command again. If it repeats, check the query in tools/harness/src/cockpit/mandate-github.ts.`,
+      );
+      return null;
+    }
+    if (merged.pages.length >= MERGED_PAGE_LIMIT) {
+      context.warn(capWarningOf(label));
+      return null;
+    }
+    const next = await context.reads.pullPage(
+      merged.qualifiers,
+      mergedWhatOf(context.repo),
+      last.endCursor,
+    );
+    if (next === null || !(await context.learn([next]))) {
+      return null;
+    }
+    merged.pages.push(next);
+  }
+}
+
+function mergedWhatOf(repo: string): string {
+  return `The merged pull requests of ${repo} in the last 30 days`;
 }
 
 function failureOf(what: string, reply: Reply | null, repo: string): string {
@@ -237,6 +309,10 @@ function once<T>(read: () => Promise<T>): () => Promise<T> {
     value ??= read();
     return value;
   };
+}
+
+function capWarningOf(label: string): string {
+  return `The last merge of ${label} is unknown: the merged pull requests of the last 30 days, read in five pages of 100, do not reach back to a merge of ${label}. The reader stops at five pages to keep within the GitHub rate limit. Change the page cap in tools/harness/src/cockpit/mandate-github.ts only after a rate-limit check, then run the command again.`;
 }
 
 function sinceDate(): string {

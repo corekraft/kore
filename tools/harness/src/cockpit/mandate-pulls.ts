@@ -1,6 +1,6 @@
-const PULL_SEARCH = `query ($q: String!) {
-  search(query: $q, type: ISSUE, first: 100) {
-    pageInfo { hasNextPage }
+const PULL_SEARCH = `query ($q: String!, $after: String) {
+  search(query: $q, type: ISSUE, first: 100, after: $after) {
+    pageInfo { hasNextPage endCursor }
     nodes { ... on PullRequest {
       body createdAt mergedAt updatedAt
     } }
@@ -17,15 +17,20 @@ export interface PullNode {
 
 export interface PullPage {
   hasNextPage: boolean;
+  endCursor: string | null;
   pulls: PullNode[];
 }
 
 export type IssueLabels = Map<number, string[]>;
 
-export function pullSearchBody(repo: string, qualifiers: string): string {
+export function pullSearchBody(
+  repo: string,
+  qualifiers: string,
+  after: string | null = null,
+): string {
   return JSON.stringify({
     query: PULL_SEARCH,
-    variables: { q: `repo:${repo} is:pr ${qualifiers}` },
+    variables: { q: `repo:${repo} is:pr ${qualifiers}`, after },
   });
 }
 
@@ -73,8 +78,15 @@ export function pageOf(body: unknown, repo: string): PullPage | null {
     }
     pulls.push(pull);
   }
-  const hasNextPage = search.pageInfo.hasNextPage;
-  return typeof hasNextPage === "boolean" ? { hasNextPage, pulls } : null;
+  const { hasNextPage, endCursor } = search.pageInfo;
+  if (typeof hasNextPage !== "boolean") {
+    return null;
+  }
+  return {
+    hasNextPage,
+    endCursor: typeof endCursor === "string" ? endCursor : null,
+    pulls,
+  };
 }
 
 export function labelsByIssueOf(

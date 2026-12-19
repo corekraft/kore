@@ -145,6 +145,17 @@ capabilities:
       decided-by: [250],
       environments: {},
     },
+    {
+      id: capability-list,
+      title: "A domain lists each capability with a slug and a state, and a capability enters the list when the first ticket names it",
+      status: decided,
+      flag: none,
+      flag-reason: "Developer tooling. It changes nothing that a cluster runs.",
+      products: [factory],
+      items: [],
+      decided-by: [315],
+      environments: {},
+    },
   ]
 ---
 
