@@ -80,7 +80,37 @@ function withReleasedValuesMarked(text: string, spec: ReleaseSpec): string {
   );
 }
 
-test.skip("request 6776: [Capability request: release Undercurrent to nonprod from the images that Kore builds, with no change in the screen](https://github.com/corekraft/kore/issues/6776) changes only the commit, digest and attestation of the nonprod render, and nothing under infra/environments/prod", async () => {
+const contractFields = ["commit", "digest", "attestation"];
+
+function fieldsOf(spec: ReleaseSpec): Record<string, string> {
+  const fields: Record<string, string> = { commit: spec.commit };
+  for (const [name, component] of Object.entries(spec.components)) {
+    fields[`${name}.digest`] = component.digest;
+    fields[`${name}.attestation`] = component.attestation;
+    fields[`${name}.repository`] = component.attestation.slice(
+      0,
+      component.attestation.lastIndexOf(`/${name}@`),
+    );
+  }
+  return fields;
+}
+
+function changedFields(before: ReleaseSpec, after: ReleaseSpec): string[] {
+  const from = fieldsOf(before);
+  const to = fieldsOf(after);
+  return Object.keys({ ...from, ...to })
+    .filter((field) => from[field] !== to[field])
+    .sort();
+}
+
+function outsideContract(changed: string[]): string[] {
+  return changed.filter(
+    (field) =>
+      !contractFields.some((allowed) => field === allowed || field.endsWith(`.${allowed}`)),
+  );
+}
+
+test.skip("request 6776:[Capability request: release Undercurrent to nonprod from the images that Kore builds, with no change in the screen](https://github.com/corekraft/kore/issues/6776) changes only the commit, digest and attestation of the nonprod render, and nothing under infra/environments/prod", async () => {
   const root = await findRoot();
   const before = await releaseFrom(join(root, beforeReleasePath));
   const after = await releaseFrom(join(root, releasePath));
@@ -98,6 +128,41 @@ test.skip("request 6776: [Capability request: release Undercurrent to nonprod fr
   expect(afterRender).toBe(beforeRender);
 
   expect(await prodChanges(root)).toBe("");
+});
+
+const fixtureDirectory = "tools/kore/integration/config/fixtures";
+
+test("a release that changes only the commit, digest and attestation is inside the contract", async () => {
+  const root = await findRoot();
+  const before = await releaseFrom(join(root, beforeReleasePath));
+  const after = await releaseFrom(
+    join(root, fixtureDirectory, "undercurrent-nonprod-release-new-build.json"),
+  );
+  const changed = changedFields(before, after);
+  expect(changed).toEqual([
+    "bff.attestation",
+    "bff.digest",
+    "commit",
+    "frontend.attestation",
+    "frontend.digest",
+  ]);
+  expect(outsideContract(changed)).toEqual([]);
+});
+
+test("a release that changes the image repository is outside the contract, so the contract rejects it", async () => {
+  const root = await findRoot();
+  const before = await releaseFrom(join(root, beforeReleasePath));
+  const after = await releaseFrom(
+    join(root, fixtureDirectory, "undercurrent-nonprod-release-new-repository.json"),
+  );
+  const changed = changedFields(before, after);
+  expect(changed).toEqual([
+    "bff.attestation",
+    "bff.repository",
+    "frontend.attestation",
+    "frontend.repository",
+  ]);
+  expect(outsideContract(changed)).toEqual(["bff.repository", "frontend.repository"]);
 });
 
 test("the nonprod release file of undercurrent exists and carries a digest and an attestation for the frontend and the bff", async () => {
