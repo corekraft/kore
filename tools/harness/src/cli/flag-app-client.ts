@@ -46,6 +46,15 @@ export function flagAppClient(connection: FlagAppConnection) {
         false,
       );
     },
+    notices(app: string): Promise<FlagAppOutcome> {
+      return send(
+        connection,
+        "GET",
+        `/apps/${encodeURIComponent(app)}/return-notices`,
+        undefined,
+        false,
+      );
+    },
     write(route: FlagAppWrite, body: unknown): Promise<FlagAppOutcome> {
       return send(connection, route.method, route.path, body, true);
     },
