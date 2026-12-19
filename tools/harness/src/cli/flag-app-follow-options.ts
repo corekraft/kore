@@ -1,16 +1,9 @@
+import type { SeriesInput, SeriesResult } from "../flag/index.js";
 import type { FileSystem } from "../runtime/index.js";
 
 const USAGE =
   "Run 'harness flag app follow --app <app> --rollout-ticket <n> --series-file <path>'.";
 const RESULTS: readonly string[] = ["failed", "passed", "absent"];
-
-export type SeriesResult = "failed" | "passed" | "absent";
-
-export interface SeriesInput {
-  flag: string;
-  stage: number;
-  result: SeriesResult;
-}
 
 export interface FollowOptions {
   app: string;
