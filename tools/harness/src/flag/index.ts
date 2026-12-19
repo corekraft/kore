@@ -112,6 +112,7 @@ export type {
   ReturnCallOutcome,
   ReturnOptions,
   SeriesInput,
+  SeriesResult,
 } from "./notice-return.js";
 export { openStageClockTicket } from "./stage-clock-ticket-open.js";
 export type {
