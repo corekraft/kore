@@ -132,6 +132,10 @@ const chartsPending = new Map<string, string>([
     "undercurrent",
     "its charts land in the slice of [spec(undercurrent): Steps 12 to 17 make Undercurrent a platform service and a glanceable factory view](https://github.com/corekraft/kore/issues/6771) that adds them",
   ],
+  [
+    "grants",
+    "its charts land in a later slice of [spec(identity): Access and Grants, Steps 1 to 6 of the Access and Grants Plan](https://github.com/corekraft/kore/issues/6896) that adds them",
+  ],
 ]);
 
 async function hasResourcesChart(root: string, name: string): Promise<boolean> {
