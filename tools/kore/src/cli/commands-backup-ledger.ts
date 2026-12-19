@@ -74,7 +74,7 @@ export async function ledgerCopy(
       `the stage ledger on stdin is empty for ${environment.name}, so nothing was encrypted or stored; pipe the ledger in, as in cat <ledger file> | kore backup ledger-copy --environment ${environment.name}`,
     );
   }
-  const credentials = await ledgerCopyCredentials();
+  const credentials = await ledgerCopyCredentials(environment);
   const admin = s3ObjectAdmin({
     target: declared.target,
     credentials,

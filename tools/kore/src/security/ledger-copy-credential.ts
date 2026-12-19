@@ -5,6 +5,7 @@ import {
   SECRET_ACCESS_KEY,
   type S3Credentials,
 } from "../cluster/index.js";
+import { featureEnabled, type Environment } from "../config/index.js";
 
 export const LEDGER_COPY_CREDENTIAL = "ledger-copy-write";
 
@@ -12,19 +13,19 @@ const keys = [ACCESS_KEY_ID, SECRET_ACCESS_KEY];
 const shape = `the document must hold exactly ${keys.join(" and ")}; re-create the credential as docs/operations/ledger-offsite-copy.md describes, then rerun`;
 const unset = `CREDENTIALS_DIRECTORY is not set, so systemd loaded no ${LEDGER_COPY_CREDENTIAL} credential`;
 
-type Environment = Readonly<Record<string, string | undefined>>;
+type Variables = Readonly<Record<string, string | undefined>>;
 
-function credentialPath(env: Environment): string | undefined {
-  const folder = env["CREDENTIALS_DIRECTORY"];
+function credentialPath(variables: Variables): string | undefined {
+  const folder = variables["CREDENTIALS_DIRECTORY"];
   return folder === undefined || folder === ""
     ? undefined
     : join(folder, LEDGER_COPY_CREDENTIAL);
 }
 
 export async function absentLedgerCopyCredential(
-  env: Environment = process.env,
+  variables: Variables = process.env,
 ): Promise<string | undefined> {
-  const path = credentialPath(env);
+  const path = credentialPath(variables);
   if (path === undefined) {
     return unset;
   }
@@ -40,9 +41,15 @@ export async function absentLedgerCopyCredential(
 }
 
 export async function ledgerCopyCredentials(
-  env: Environment = process.env,
+  environment: Environment,
+  variables: Variables = process.env,
 ): Promise<S3Credentials> {
-  const path = credentialPath(env);
+  if (!featureEnabled(environment, "ledger-offsite-copy")) {
+    throw new Error(
+      `ledger-offsite-copy is off in ${environment.name}, so no ledger copy credential was read; the flag turns on only through harness flag activate, after its live-run outcome is recorded`,
+    );
+  }
+  const path = credentialPath(variables);
   if (path === undefined) {
     throw new Error(unset);
   }

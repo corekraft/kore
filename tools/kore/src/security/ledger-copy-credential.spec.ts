@@ -1,12 +1,21 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { featureEnabled } from "../config/index.js";
 import {
   absentLedgerCopyCredential,
   ledgerCopyCredentials,
   parseLedgerCopyCredential,
 } from "./ledger-copy-credential.js";
+
+vi.mock("../config/index.js", () => ({ featureEnabled: vi.fn() }));
+
+type Environment = Parameters<typeof ledgerCopyCredentials>[0];
+const ENVIRONMENT = {
+  name: "vps",
+  features: { "ledger-offsite-copy": true },
+} as unknown as Environment;
 
 const fakeValue = (text: string): string => text.split("~").join("-");
 const ACCESS_KEY = fakeValue("FAKE~WRITE~KEY");
@@ -23,17 +32,37 @@ let folder: string;
 
 beforeEach(async () => {
   folder = await mkdtemp(join(tmpdir(), "ledger-copy-credential-"));
+  vi.mocked(featureEnabled).mockReturnValue(true);
 });
 
 afterEach(async () => {
   await rm(folder, { recursive: true, force: true });
 });
 
+test("refuses to read the credential while ledger-offsite-copy is off, naming the flag and opening no file", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+  await writeFile(join(folder, CREDENTIAL), DOCUMENT);
+
+  const error = await ledgerCopyCredentials(ENVIRONMENT, {
+    CREDENTIALS_DIRECTORY: folder,
+  }).catch((refused: Error) => refused);
+
+  expect(featureEnabled).toHaveBeenCalledWith(
+    ENVIRONMENT,
+    "ledger-offsite-copy",
+  );
+  expect((error as Error).message).toBe(
+    "ledger-offsite-copy is off in vps, so no ledger copy credential was read; the flag turns on only through harness flag activate, after its live-run outcome is recorded",
+  );
+  expect((error as Error).message).not.toContain(ACCESS_KEY);
+  expect((error as Error).message).not.toContain(SECRET_KEY);
+});
+
 test("reads the write credential by its name from the folder that CREDENTIALS_DIRECTORY names", async () => {
   await writeFile(join(folder, CREDENTIAL), DOCUMENT);
 
   expect(
-    await ledgerCopyCredentials({ CREDENTIALS_DIRECTORY: folder }),
+    await ledgerCopyCredentials(ENVIRONMENT, { CREDENTIALS_DIRECTORY: folder }),
   ).toEqual({ accessKeyId: ACCESS_KEY, secretAccessKey: SECRET_KEY });
 });
 
