@@ -1,5 +1,6 @@
 package dev.kore.grants.service
 
+import dev.kore.grants.lifecycle.Channel
 import java.time.Instant
 
 enum class RequestState {
@@ -8,7 +9,10 @@ enum class RequestState {
     GRANTED,
     REFUSED,
     REMOVED,
+    EXPIRED,
 }
+
+enum class Decision { APPROVE, REFUSE }
 
 data class GrantRequest(
     val id: String,
@@ -20,6 +24,7 @@ data class GrantRequest(
     val createdAt: Instant,
     val expiresAt: Instant,
     val version: Int,
+    val sentChannels: Set<Channel> = emptySet(),
 )
 
 data class Grant(
@@ -28,4 +33,8 @@ data class Grant(
     val provider: String,
     val component: String,
     val scopes: Set<String>,
+    val decidedBy: String? = null,
+    val reason: String? = null,
+    val revokedAt: Instant? = null,
+    val revokeReason: String? = null,
 )

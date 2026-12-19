@@ -120,6 +120,15 @@ class GrantServiceTest {
     }
 
     @Test
+    fun `remove of an expired request gives it unchanged and calls nothing`() {
+        val request = create()
+        val expired = request.copy(state = RequestState.EXPIRED, version = request.version + 1)
+        store.saveRequest(expired)
+        assertEquals(expired, service.remove(request.id, expired.version))
+        assertEquals(emptyList<ProviderCall>(), provider.calls)
+    }
+
+    @Test
     fun `send twice gives the stored request and calls grantScopes once`() {
         policies.put("provider-a", "*", Policy.APPROVE)
         val key = UUID.randomUUID().toString()
