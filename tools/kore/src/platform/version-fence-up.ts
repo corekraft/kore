@@ -6,6 +6,7 @@ import {
   platformUpVersionFenceFlag,
   readRecordedCommit,
 } from "./version-fence-read.js";
+import { readResetMarker, resetNote } from "./version-fence-reset.js";
 
 const fencedOverlays: readonly string[] = ["nonprod", "prod"];
 
@@ -23,6 +24,10 @@ export async function checkVersionFence(
   const recorded = await readRecordedCommit(repository, runner);
   if (recorded === undefined) {
     return await noRecordNote(repository, runner);
+  }
+  const marker = await readResetMarker(repository);
+  if (marker?.recordedCommit === recorded) {
+    return resetNote(repository, marker);
   }
   await requireRecordedAncestor(repository, runner, recorded);
   return undefined;
