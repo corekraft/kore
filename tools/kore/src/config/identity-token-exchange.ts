@@ -15,10 +15,6 @@ export interface ExchangedTokenResult {
   agent: string;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 export function checkExchangedToken({
   claims,
   issuer,
@@ -28,42 +24,41 @@ export function checkExchangedToken({
   agentId,
 }: ExchangedTokenCheck): ExchangedTokenResult {
   const faults = checkToken({ claims, issuer, audience, scope, nowSeconds });
-  const act = claims.act;
-  const sub = typeof claims.sub === "string" ? claims.sub : undefined;
+  const sub = claims.sub;
+  const azp = claims.azp;
 
-  if (act === undefined) {
-    if (claims.sub !== agentId) {
+  if (claims.act !== undefined) {
+    faults.push(
+      "Kore does not use act. Read the person in sub and the agent in azp.",
+    );
+  }
+
+  if (azp === undefined) {
+    if (sub !== agentId) {
       faults.push(
-        `The claim \`sub\` is \`${String(claims.sub)}\`, not the agent \`${agentId}\`. A token of an agent that acts alone must hold the agent id in \`sub\`. Mint the token for the agent \`${agentId}\`.`,
+        `The claim \`sub\` is \`${String(sub)}\`, not the agent \`${agentId}\`. A token of an agent that acts alone must hold the agent id in \`sub\`. Mint the token for the agent \`${agentId}\`.`,
       );
     }
     return { faults, person: undefined, agent: agentId };
   }
 
-  if (!isRecord(act) || typeof act.sub !== "string") {
+  if (azp !== agentId) {
     faults.push(
-      'The claim `act` is not an object with a string `sub`. Mint the token with `act` set to `{ "sub": "<agent id>" }`.',
+      `The claim \`azp\` is \`${String(azp)}\`, not the agent \`${agentId}\`. Mint the token from the agent \`${agentId}\`.`,
     );
-  } else {
-    if (act.sub !== agentId) {
-      faults.push(
-        `The claim \`act.sub\` is \`${act.sub}\`, not the agent \`${agentId}\`. Mint the token for the agent \`${agentId}\`.`,
-      );
-    }
-
-    if (act.act !== undefined) {
-      faults.push(
-        "The claim `act` is nested inside `act`. Kore allows one acting agent only. Mint the token with a single `act` object.",
-      );
-    }
   }
 
-  if (sub === undefined || sub === "") {
+  if (typeof sub !== "string" || sub === "") {
     faults.push(
       "The claim `sub` is missing or is not a non-empty string. Mint the token with the person id in `sub`.",
     );
+  } else if (sub === agentId) {
+    faults.push(
+      `The claim \`sub\` is the agent \`${agentId}\`. A token that an agent holds for a person must hold the person's id in \`sub\`.`,
+    );
   }
 
-  const person = faults.length === 0 ? sub : undefined;
+  const person =
+    faults.length === 0 && typeof sub === "string" ? sub : undefined;
   return { faults, person, agent: agentId };
 }
