@@ -57,7 +57,11 @@ Status in 26.8.2:
 - `client-auth-federated:v1`, the authenticator feature, has the type `DEFAULT`. The registry defines that type as "Fully supported and enabled by default."
 - `kubernetes-service-accounts:v1`, the identity provider feature, has the same type. It depends on `client-auth-federated`.
 - The features page lists both under the supported features that are on by default.
-- The 26.8.2 release lists its fixes. None names the federated authenticator or the Kubernetes provider. Three entries name SAML assertions (#54703, #54711, #54712). They do not concern client assertions.
+- The 26.8.2 release lists its fixes. None names the federated authenticator or the Kubernetes provider.
+- Three fixes name SAML assertions. They do not concern client assertions:
+  - [SAML adapter accepts assertions from the wrong configured issuer](https://github.com/keycloak/keycloak/issues/54703)
+  - [Keycloak SAML Broker Accepts Holder-of-Key Assertions Without Proof of Key Possession](https://github.com/keycloak/keycloak/issues/54711)
+  - [Keycloak SAML Identity Broker Ignores ProxyRestriction, Allowing Forbidden Downstream Assertion Issuance](https://github.com/keycloak/keycloak/issues/54712)
 - The latest guide still says a new realm needs "the preview feature client-auth-federated enabled". The source of 26.8.2 shows that the feature is no longer preview. The source is the authority for this answer.
 - The guide says that an existing realm needs the Signed JWT - Federated step added to its client authentication flow by hand. I did not check this against a running realm, because the spike runs no cluster.
 - I found no documentation page for 26.8.2 alone. The docs read are the latest published pages. The status comes from the 26.8.2 source tag.
