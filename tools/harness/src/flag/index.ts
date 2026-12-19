@@ -104,3 +104,20 @@ export {
   writeActivationRecord,
 } from "./activation-records.js";
 export type { ActivationRecord } from "./activation-records.js";
+export { mirrorReturnNotice } from "./notice-mirror.js";
+export type { ReturnNotice } from "./notice-mirror.js";
+export { rolloutGhOf } from "./rollout-gh.js";
+export { returnOnNotice } from "./notice-return.js";
+export type {
+  ReturnCallOutcome,
+  ReturnOptions,
+  SeriesInput,
+  SeriesResult,
+} from "./notice-return.js";
+export { openStageClockTicket } from "./stage-clock-ticket-open.js";
+export type {
+  StageClockTicket,
+  StageClockTicketGh,
+} from "./stage-clock-ticket-open.js";
+export { FLAG_STAGES } from "./manifest.js";
+export type { FlagStage } from "./manifest.js";
