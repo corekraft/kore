@@ -1,3 +1,4 @@
+export { attachmentGate } from "./attachment/deploy-gate.js";
 export { attachmentEnabled } from "./attachment/flag.js";
 export type { AttachmentRecord } from "./attachment/record.js";
 export { memoryStore, type RecordStore } from "./attachment/store.js";

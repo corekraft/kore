@@ -7,9 +7,14 @@ test("exports attachmentEnabled, serviceStatusCommand and memoryStore as functio
   expect(typeof kore.memoryStore).toBe("function");
 });
 
-test("exports no value beyond those three functions", () => {
+test("exports attachmentGate as a function, the one gate that the app's converge calls", () => {
+  expect(typeof kore.attachmentGate).toBe("function");
+});
+
+test("exports no value beyond those four functions", () => {
   expect(Object.keys(kore).sort()).toEqual([
     "attachmentEnabled",
+    "attachmentGate",
     "memoryStore",
     "serviceStatusCommand",
   ]);
