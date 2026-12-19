@@ -21,6 +21,8 @@ owns:
     "infra/policies/gatekeeper/tests/constraints/backupwatcherjob-*.yaml",
     "infra/policies/gatekeeper/tests/objects/bw-*.yaml",
     "tools/kore/integration/config/backupwatcherjob-overlay.spec.ts",
+    "infra/policies/gatekeeper-backup-watcher/**",
+    "tools/kore/integration/config/backupwatcherjob-install.spec.ts",
     "tools/kore/integration/contracts/policy/**",
     "infra/charts/admission-gate/**",
     "infra/charts/kore-policy-sync/**",
