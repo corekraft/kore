@@ -2,6 +2,7 @@ package dev.kore.flagger.rollout
 
 import dev.kore.flagger.api.ApiTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.test.web.servlet.MvcResult
 import java.time.OffsetDateTime
@@ -65,6 +66,35 @@ class NoticeTest : ApiTest() {
             .param("recordedAt", recordedAt)
             .query(Long::class.java)
             .single()
+
+    private fun postRefutedRecord(flag: String, stage: Int, treatedUsers: Int, controlUsers: Int, evaluationErrors: String): Long {
+        val result =
+            request(
+                "POST", "/api/v1/apps/$app/flags/$flag/stage-records", PLATFORM,
+                """{"stage":$stage,"digest":"sha256:aaa","verdict":"refuted","treated_users":$treatedUsers,"treated_bad_users":0,""" +
+                    """"control_users":$controlUsers,"control_bad_users":0,"source":"live-run","reference":"run-0001",""" +
+                    """"reason":"stage $stage record of a failed hard rule","evaluation_errors":$evaluationErrors}""",
+                "refuted-$app-$flag-$stage-$treatedUsers-$controlUsers-${evaluationErrors.hashCode()}",
+            )
+        check(result.status() == 201) { result.text() }
+        return result.json().path("id").asLong()
+    }
+
+    private fun declareWithPercentage(flag: String, percentage: Int) {
+        declareFlag(flag)
+        val set =
+            request(
+                "PUT", "/api/v1/apps/$app/flags/$flag/audience", PLATFORM,
+                """{"base_revision":1,"reason":"set the share of the test","percentage":$percentage}""",
+                "audience-$app-$flag-$percentage",
+            )
+        check(set.status() == 200) { set.text() }
+    }
+
+    private val treatedParseError = """[{"group":"treated","kind":"parse_error"}]"""
+
+    private fun ruleOf(record: Long): tools.jackson.databind.JsonNode =
+        noticesOf().json().path("notices").toList().single { it.path("record_id").asLong() == record }.path("rule")
 
     @Test
     fun `a return that names a stage record writes its id in proof and closes the notice`() {
@@ -191,5 +221,59 @@ class NoticeTest : ApiTest() {
         val refused = noticesOf(APP_KEY)
         assertEquals(403, refused.status())
         assertEquals("ROLE_REFUSED", refused.code())
+    }
+
+    @Test
+    fun `a refuted record with a treated evaluation error opens a notice that names treated_evaluation_error`() {
+        declareFlag("screen")
+        val record = postRefutedRecord("screen", stage = 1, treatedUsers = 40, controlUsers = 38, evaluationErrors = treatedParseError)
+
+        assertEquals("treated_evaluation_error", ruleOf(record).stringValue(""))
+    }
+
+    @Test
+    fun `a refuted record at the percentage stage with a failed sample ratio opens a notice that names sample_ratio`() {
+        declareWithPercentage("screen", 50)
+        val record = postRefutedRecord("screen", stage = 3, treatedUsers = 553, controlUsers = 447, evaluationErrors = "[]")
+
+        assertEquals("sample_ratio", ruleOf(record).stringValue(""))
+    }
+
+    @Test
+    fun `a record that fails both hard rules names treated_evaluation_error, the first rule`() {
+        declareWithPercentage("screen", 50)
+        val record = postRefutedRecord("screen", stage = 3, treatedUsers = 553, controlUsers = 447, evaluationErrors = treatedParseError)
+
+        assertEquals("treated_evaluation_error", ruleOf(record).stringValue(""))
+    }
+
+    @Test
+    fun `a refuted record that fails no hard rule opens a notice with a null rule`() {
+        atStage1()
+        val record = refutedRecord()
+
+        val rule = ruleOf(record)
+
+        assertTrue(rule.isNull, "The notice must carry \"rule\": null, and it carries $rule.")
+    }
+
+    @Test
+    fun `an old record with no stored rule shows a null rule and not a missing one`() {
+        atStage1()
+        val record = insertRefutedRecord("screen", OffsetDateTime.now(ZoneOffset.UTC))
+
+        val rule = ruleOf(record)
+
+        assertTrue(rule.isNull, "The notice must carry \"rule\": null, and it carries $rule.")
+    }
+
+    @Test
+    fun `each notice carries flag, stage, record_id, opened_at and then rule`() {
+        atStage1()
+        refutedRecord()
+
+        val notice = noticesOf().json().path("notices").toList().single()
+
+        assertEquals(listOf("flag", "stage", "record_id", "opened_at", "rule"), notice.propertyNames().toList())
     }
 }
