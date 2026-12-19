@@ -16,7 +16,7 @@ import {
   waitForSecretSource,
 } from "./readiness.js";
 import { verifyImage } from "./verify.js";
-import { attachmentEnabled, attachmentGate } from "../kore-api/index.js";
+import { attachmentFlag, attachmentGate } from "../kore-api/index.js";
 import { converge } from "./converge.js";
 import { fakeImage, fakeRepository, fakeRunner } from "./app-support.js";
 
@@ -27,7 +27,8 @@ vi.mock("./verify.js");
 vi.mock("../kore-api/index.js");
 
 const name = "reference";
-const repository = fakeRepository();
+const repository = fakeRepository({ features: { [attachmentFlag]: true } });
+const flagOffRepository = fakeRepository({ features: {} });
 const charts = { resources: "/charts/resources", workload: "/charts/workload" };
 const image = fakeImage();
 
@@ -35,7 +36,6 @@ beforeEach(() => {
   vi.mocked(assertAppAdmissible).mockResolvedValue("g-abc");
   vi.mocked(resolveCharts).mockResolvedValue(charts);
   vi.mocked(waitForSecretSource).mockResolvedValue("");
-  vi.mocked(attachmentEnabled).mockReturnValue(true);
   vi.mocked(attachmentGate).mockResolvedValue(undefined);
 });
 
@@ -88,20 +88,17 @@ test("converge runs the attachment gate once, before admission, and runs the sam
 });
 
 test("with the attachment flag off, converge makes no gate call and runs the same installs as before", async () => {
-  vi.mocked(attachmentEnabled).mockReturnValue(false);
   const { runner, run } = fakeRunner();
-  await converge(repository, runner, name, image, {});
+  await converge(flagOffRepository, runner, name, image, {});
   expect(attachmentGate).not.toHaveBeenCalled();
   expect(run).not.toHaveBeenCalled();
   expect(installResources).toHaveBeenCalledTimes(1);
   expect(installWorkload).toHaveBeenCalledTimes(1);
 });
 
-test("with the attachment flag on, converge calls the gate, and reads the flag from the target environment", async () => {
-  vi.mocked(attachmentEnabled).mockReturnValue(true);
+test("with the attachment flag on in the target environment, converge calls the gate once", async () => {
   const { runner } = fakeRunner();
   await converge(repository, runner, name, image, {});
-  expect(attachmentEnabled).toHaveBeenCalledWith(repository.environment);
   expect(attachmentGate).toHaveBeenCalledTimes(1);
 });
 

@@ -11,9 +11,14 @@ test("exports attachmentGate as a function, the one gate that the app's converge
   expect(typeof kore.attachmentGate).toBe("function");
 });
 
-test("exports no value beyond those four functions", () => {
+test("exports attachmentFlag as the flag name kore-api-attachment, which the app's converge reads", () => {
+  expect(kore.attachmentFlag).toBe("kore-api-attachment");
+});
+
+test("exports no value beyond attachmentFlag, attachmentGate and three functions", () => {
   expect(Object.keys(kore).sort()).toEqual([
     "attachmentEnabled",
+    "attachmentFlag",
     "attachmentGate",
     "memoryStore",
     "serviceStatusCommand",
