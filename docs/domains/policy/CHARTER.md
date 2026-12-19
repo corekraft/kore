@@ -327,8 +327,9 @@ must build here. Its one open item, #2004, is its own work and needs no request.
   decision is asked.
 - **Does `kore-policy-sync` keep its `policy-inventory` gate?** #2004
   asks that the PodDisruptionBudget rule not be gated on
-  `platform-hostname-ownership`, and that one `Config` carry both needs. The
-  flag stays Name serving's; the chart's shape follows #2004.
+  `platform-hostname-ownership`, and that one `Config` carry both needs.
+  `platform-hostname-ownership` stays Name serving's; the chart's shape follows
+  #2004.
 
 ## Decisions
 
