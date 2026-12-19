@@ -77,7 +77,7 @@ beforeEach(() => {
 });
 
 test("with ledger-offsite-copy on and database-backups off, the copy reads its write credential and applies no Secret", async () => {
-  const port = { copy: vi.fn(async () => undefined) };
+  const port = { copy: vi.fn(async () => ({})) };
   vi.mocked(stageLedgerCopy).mockReturnValue(port);
 
   const report = await ledgerCopy(repository, runner, async () => LEDGER);

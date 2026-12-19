@@ -62,8 +62,12 @@ function nextTokenIn(body: string): string | undefined {
   return match === null ? undefined : unescapeXml(match[1] ?? "");
 }
 
-function listingFix(bucket: string, prefix: string): string {
-  return `check that the read credential may list ${bucket}/${prefix} and the endpoint is right`;
+function listingFix(
+  bucket: string,
+  prefix: string,
+  credential: string,
+): string {
+  return `check that the ${credential} may list ${bucket}/${prefix} and the endpoint is right`;
 }
 
 function environmentPrefix(key: string): string {
@@ -78,6 +82,15 @@ function readFix(bucket: string, prefix: string): string {
   return `check that the read credential may read objects under ${bucket}/${prefix} and the endpoint is right`;
 }
 
+export class ObjectDeniedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ObjectDeniedError";
+  }
+}
+
+const DENIED_STATUSES = [401, 403];
+
 async function failure(
   response: Response,
   bucket: string,
@@ -86,9 +99,10 @@ async function failure(
 ): Promise<Error> {
   const detail = (await response.text()).slice(0, DETAIL_CHARS).trim();
   const suffix = fix === undefined ? "" : `; ${fix}`;
-  return new Error(
-    `${operation} from ${bucket} failed with HTTP ${response.status}: ${detail}${suffix}`,
-  );
+  const message = `${operation} from ${bucket} failed with HTTP ${response.status}: ${detail}${suffix}`;
+  return DENIED_STATUSES.includes(response.status)
+    ? new ObjectDeniedError(message)
+    : new Error(message);
 }
 
 function signedCall(
@@ -135,13 +149,19 @@ function signedCall(
   };
 }
 
+interface ListingTarget {
+  bucketPrefix: string;
+  bucket: string;
+  credential: string;
+}
+
 async function listPage(
   call: Call,
-  bucketPrefix: string,
-  bucket: string,
+  where: ListingTarget,
   prefix: string,
   token: string | undefined,
 ): Promise<{ keys: string[]; next: string | undefined }> {
+  const { bucketPrefix, bucket, credential } = where;
   const parameters: [string, string][] = [
     ["list-type", "2"],
     ["prefix", prefix],
@@ -159,7 +179,7 @@ async function listPage(
       response,
       bucket,
       `listing ${prefix}`,
-      listingFix(bucket, prefix),
+      listingFix(bucket, prefix, credential),
     );
   }
   const body = await response.text();
@@ -170,7 +190,7 @@ async function listPage(
   const next = nextTokenIn(body);
   if (next === undefined) {
     throw new Error(
-      `the listing of ${prefix} in ${bucket} is truncated but names no continuation token; nothing was deleted; ${listingFix(bucket, prefix)}`,
+      `the listing of ${prefix} in ${bucket} is truncated but names no continuation token; nothing was deleted; ${listingFix(bucket, prefix, credential)}`,
     );
   }
   return { keys, next };
@@ -179,10 +199,12 @@ async function listPage(
 export function s3ObjectAdmin(options: {
   target: S3Target;
   credentials: S3Credentials;
+  listCredential?: string;
   now?: () => Date;
   fetch?: typeof fetch;
 }): ObjectAdmin & ObjectReader {
   const { target } = options;
+  const listCredential = options.listCredential ?? "read credential";
   const endpoint = new URL(target.endpoint);
   const host = target.pathStyle
     ? endpoint.host
@@ -215,8 +237,7 @@ export function s3ObjectAdmin(options: {
       do {
         const page = await listPage(
           call,
-          bucketPrefix,
-          target.bucket,
+          { bucketPrefix, bucket: target.bucket, credential: listCredential },
           prefix,
           token,
         );
