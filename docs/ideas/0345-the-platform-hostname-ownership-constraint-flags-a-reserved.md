@@ -32,4 +32,4 @@ The constraint does not read the reserved names. The flag service-listener-sets 
 - Evidence: https://github.com/corekraft/kore/issues/6719#issuecomment-7867946368
 - Recorded: 2026-12-19
 
-<SUMMARY>
+Turn-on is proven in local on main fb634314, with the flags policy-inventory and platform-hostname-ownership on in the working tree only. kore platform up exited 0. The constraint kore-hostname-ownership audits HTTPRoute hostnames in dryrun mode. The audit baseline was 4 violations. One HTTPRoute outside the zone of its organization raised it to 5, and the new violation names that route. After removal of the route and its namespace the audit returned to 4. The retained-data snapshots S1 and S2 match: no object missing, no new UID, the same node. Turn-off is not proven.
