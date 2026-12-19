@@ -83,7 +83,7 @@ description = "Run the tests of the flag service under pinned Gradle and Java. T
 run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/flagger test"
 
 [tasks.test-grants]
-description = "Run the tests of the empty Grants app under pinned Gradle and Java. It starts no database and needs no Docker"
+description = "Run the tests of the Grants app under pinned Gradle and Java. The Grants store tests start a pinned PostgreSQL through Testcontainers, so the task needs Docker"
 run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/grants test"
 
 [tasks.build-flag-service-image]
