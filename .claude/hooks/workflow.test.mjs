@@ -246,6 +246,24 @@ test("the barrel-rule test runs in the PR check, and check waits for it, when a 
   );
 });
 
+test("the barrel-rule test runs in the PR check when a PR changes one of its test files, a package.json or a package-lock.json", () => {
+  const match = check().match(/barrel_rule=false\n\s+if grep -qE '([^']+)'/m);
+  assert.ok(match, "check.yml has no barrel_rule path filter");
+  const filter = new RegExp(match[1]);
+  for (const path of [
+    "tools/kore/tests/barrel-rule.test.mjs",
+    "tools/kore/tests/incremental-typecheck.test.mjs",
+    "tools/harness/tests/barrel-rule.test.mjs",
+    "tools/kore/package.json",
+    "tools/harness/package.json",
+    "tools/kore/package-lock.json",
+    "tools/harness/package-lock.json",
+  ]) {
+    assert.match(path, filter, path);
+  }
+  assert.doesNotMatch("tools/kore/README.md", filter);
+});
+
 test("the catalog validation runs in the PR check, and check waits for it, when a PR changes a directory under apps/ or infra/services/", () => {
   assert.match(
     check(),

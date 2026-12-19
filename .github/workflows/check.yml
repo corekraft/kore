@@ -129,7 +129,7 @@ jobs:
           fi
           echo "flag_service=$flag_service" >> "$GITHUB_OUTPUT"
           barrel_rule=false
-          if grep -qE '^(tools/(kore|harness)/src/|tools/(kore|harness)/\.oxlintrc\.json$|\.github/workflows/check\.yml$)' <<<"$changed"; then
+          if grep -qE '^(tools/(kore|harness)/src/|tools/(kore|harness)/\.oxlintrc\.json$|tools/(kore|harness)/(tests/barrel-rule\.test\.mjs|package(-lock)?\.json)$|tools/kore/tests/incremental-typecheck\.test\.mjs$|\.github/workflows/check\.yml$)' <<<"$changed"; then
             barrel_rule=true
           fi
           echo "barrel_rule=$barrel_rule" >> "$GITHUB_OUTPUT"
