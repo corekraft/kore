@@ -133,6 +133,17 @@ export function liveChainLinkReaders(
   };
 }
 
+export function chainLinkReadersFor(
+  repository: ChainRepository,
+  target: ChainTarget,
+  runner: Pick<Runner, "run">,
+  host: Pick<ResolverHost, "probe"> = systemResolverHost(),
+): ChainLinkReaders {
+  return featureEnabled(repository.environment, serviceListenerSetsFlag)
+    ? liveChainLinkReaders(target, runner, host)
+    : stubChainLinks;
+}
+
 export async function hostnameChainStatus(
   repository: ChainRepository,
   runner: Pick<Runner, "run">,

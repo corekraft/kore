@@ -20,8 +20,8 @@ import {
 } from "./image-inventory.js";
 import { gatedReleaseProblem } from "./gated-release.js";
 import {
+  chainLinkReadersFor,
   hostnameChainStatus,
-  liveChainLinkReaders,
   platformChainTarget,
 } from "./hostname-chain.js";
 import {
@@ -104,7 +104,8 @@ export async function platformStatus(
         ...(await hostnameChainStatus(
           repository,
           runner,
-          liveChainLinkReaders(
+          chainLinkReadersFor(
+            repository,
             platformChainTarget(repository.environment),
             runner,
           ),

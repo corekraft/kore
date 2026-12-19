@@ -6,6 +6,7 @@ import {
   type ClaimListenerLink,
 } from "./hostname-chain-links.js";
 import {
+  chainLinkReadersFor,
   hostnameChainStatus,
   liveChainLinkReaders,
   type ChainTarget,
@@ -174,4 +175,40 @@ test("a Certificate that kubectl cannot read reports kubectl's error text", asyn
 
   expect(row?.status).toBe("degraded");
   expect(row?.detail).toContain(`"${certificateName}" not found`);
+});
+
+test("with service-listener-sets on, the chain reads its Certificate live", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  const runner = scriptedKubectl({ certificate: readyCertificate });
+
+  const readers = chainLinkReadersFor(
+    repository,
+    target,
+    runner,
+    answeringHost(),
+  );
+  const fact = await readers.certificate(acceptedClaim);
+
+  expect(fact).toEqual({
+    state: "ready",
+    detail: `Certificate ${certificateName} is Ready`,
+  });
+  expect(runner.run).toHaveBeenCalled();
+});
+
+test("with service-listener-sets off, the chain keeps the stub and reads nothing", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+  const runner = scriptedKubectl({ certificate: readyCertificate });
+
+  const readers = chainLinkReadersFor(
+    repository,
+    target,
+    runner,
+    answeringHost(),
+  );
+  const fact = await readers.certificate(acceptedClaim);
+
+  expect(fact.state).toBe("not-read");
+  expect(fact.detail).toContain("is a stub");
+  expect(runner.run).not.toHaveBeenCalled();
 });
