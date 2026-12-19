@@ -117,6 +117,20 @@ test("gives no output for a family other than app-required-labels", async () => 
   ).toEqual({ errors: [], constraints: [] });
 });
 
+test("refuses labels that are not a list of keys, even when the validator accepts the request", async () => {
+  expect(
+    await renderAppRule(
+      { ...request, parameters: { labels: "team" } },
+      context(),
+    ),
+  ).toEqual({
+    errors: [
+      "labels must be a list of 1 to 5 label keys. Set parameters.labels to that list.",
+    ],
+    constraints: [],
+  });
+});
+
 test("refuses an app that owns no namespace, and says what to add", async () => {
   expect(await renderAppRule(request, context({}))).toEqual({
     errors: [
