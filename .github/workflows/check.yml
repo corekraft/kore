@@ -388,14 +388,43 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          delays="${KB_RETRY_DELAYS:-20 40 60}"
+          limited='^capability status could not read its evidence: gh api graphql for the capability items was refused: (gh: )?(API rate limit|HTTP 403: You have exceeded a secondary rate limit|HTTP 429: Too Many Requests)'
           code=0
-          output="$(mise run kb-check -- --strict 2>&1)" || code=$?
-          printf '%s\n' "$output"
+          output=""
+          run_check() {
+            code=0
+            output="$(mise run kb-check -- --strict 2>&1)" || code=$?
+            printf '%s\n' "$output"
+          }
+          only_github_skipped() {
+            total="$(printf '%s\n' "$output" | sed -En 's/^kb-check: ([0-9]+) findings?$/\1/p')"
+            if [ "$total" != 1 ]; then
+              return 1
+            fi
+            if printf '%s\n' "$output" | grep -q '^kb-check: skill audit failed'; then
+              return 1
+            fi
+            printf '%s\n' "$output" | grep -qE "$limited"
+          }
+          run_check
+          for delay in $delays; do
+            if [ "$code" -eq 0 ] || ! only_github_skipped; then
+              break
+            fi
+            echo "GitHub rate limit: GitHub refused the issue read of kb-check. Retry in $delay seconds."
+            sleep "$delay"
+            run_check
+          done
           if [ "$code" -eq 0 ]; then
             exit 0
           fi
-          if printf '%s\n' "$output" | grep -qE 'gh api graphql for the capability items was refused: (gh: )?(API rate limit|HTTP 403: You have exceeded a secondary rate limit|HTTP 429: Too Many Requests)'; then
-            echo "::notice::GitHub rate limit: GitHub refused the issue read of kb-check, so this job ends green without a full result. Rerun the job after the limit resets to run the whole check."
+          if only_github_skipped; then
+            echo "::notice::GitHub rate limit: kb-check skipped its capability status part, which reads the GitHub issue state. Every part that reads only the checkout ran and passed. Rerun the job after the limit resets."
+            {
+              echo "### kb-check skipped one part"
+              echo "- capability status: skipped, because GitHub rate-limited the read of the issue state after retries. Every part that reads only the checkout ran and passed. Rerun the job after the limit resets to run it."
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           exit "$code"

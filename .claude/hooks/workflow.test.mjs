@@ -511,7 +511,7 @@ test("the knowledge-base job runs kb-check on every pull request with its own re
   );
   const runs = [...job.matchAll(/^ {8}run: ([^|].*)$/gm)].map((m) => m[1]);
   assert.deepEqual(runs, installSteps);
-  assert.match(job, /\n {10}output="\$\(mise run kb-check -- --strict 2>&1\)"/);
+  assert.match(job, /output="\$\(mise run kb-check -- --strict 2>&1\)"/);
   assert.equal(check().match(/GH_TOKEN/g)?.length, 1);
   const step =
     job
@@ -533,73 +533,144 @@ const kbStep = () => {
   return body.replace(/^ {10}/gm, "");
 };
 
-const runKbStep = ({ code, output }) => {
+const runKbStep = ({ first, rest = first }) => {
   const dir = mkdtempSync(join(tmpdir(), "kore-kb-check-"));
   try {
     const bin = join(dir, "bin");
     mkdirSync(bin);
+    const calls = join(dir, "calls.log");
+    const summary = join(dir, "summary.md");
     writeFileSync(
       join(bin, "mise"),
       [
         "#!/usr/bin/env bash",
         'printf \'%s\\n\' "$*" >> "$CALLS"',
-        "printf '%s\\n' \"$FAKE_OUTPUT\"",
-        'exit "$FAKE_CODE"',
+        'if [ "$(wc -l < "$CALLS")" -eq 1 ]; then',
+        "  printf '%s\\n' \"$FAKE_FIRST_OUTPUT\"",
+        '  exit "$FAKE_FIRST_CODE"',
+        "fi",
+        "printf '%s\\n' \"$FAKE_REST_OUTPUT\"",
+        'exit "$FAKE_REST_CODE"',
         "",
       ].join("\n"),
       { mode: 0o755 },
     );
     const script = join(dir, "step.sh");
     writeFileSync(script, kbStep());
-    const calls = join(dir, "calls.log");
     const run = spawnSync("bash", ["-e", script], {
       encoding: "utf8",
       env: {
         PATH: `${bin}:${process.env.PATH}`,
         CALLS: calls,
-        FAKE_OUTPUT: output,
-        FAKE_CODE: String(code),
+        GITHUB_STEP_SUMMARY: summary,
+        KB_RETRY_DELAYS: "0 0 0",
+        FAKE_FIRST_OUTPUT: first.output,
+        FAKE_FIRST_CODE: String(first.code),
+        FAKE_REST_OUTPUT: rest.output,
+        FAKE_REST_CODE: String(rest.code),
       },
     });
     return {
       status: run.status,
       stdout: run.stdout,
-      called: existsSync(calls) ? readFileSync(calls, "utf8").trim() : "",
+      runs: existsSync(calls)
+        ? readFileSync(calls, "utf8").trim().split("\n").length
+        : 0,
+      called: existsSync(calls)
+        ? readFileSync(calls, "utf8").trim().split("\n")[0]
+        : "",
+      summary: existsSync(summary) ? readFileSync(summary, "utf8") : "",
     };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 };
 
-const refusedBy = (reason) =>
-  `gh api graphql for the capability items was refused: ${reason}. A rate limit or query limit clears on its own, so wait and rerun.`;
+const unreadable = (reason) =>
+  `capability status could not read its evidence: gh api graphql for the capability items was refused: ${reason}. A rate limit or query limit clears on its own, so wait and rerun. For any other message, check gh auth status, then rerun.`;
+const localFinding =
+  "docs/a.md:3: link target docs/b.md does not exist; point the link at an existing file or remove it";
+const rateLimited = (...lines) => ({
+  code: 1,
+  output: [
+    ...lines,
+    `kb-check: ${lines.length} ${lines.length === 1 ? "finding" : "findings"}`,
+  ].join("\n"),
+});
+const limitReasons = [
+  "API rate limit exceeded",
+  "gh: API rate limit exceeded for user ID 1",
+  "HTTP 403: You have exceeded a secondary rate limit",
+  "HTTP 429: Too Many Requests",
+];
 
-test("the Knowledge base step turns a GitHub rate-limit answer into one notice and exit 0, and keeps the exit code of every other failure", () => {
-  const passed = runKbStep({ code: 0, output: "kb-check: clean" });
+test("the Knowledge base step runs kb-check once on a clean tree and prints no notice", () => {
+  const passed = runKbStep({ first: { code: 0, output: "kb-check: clean" } });
   assert.equal(passed.status, 0);
+  assert.equal(passed.runs, 1);
   assert.equal(passed.called, "run kb-check -- --strict");
   assert.doesNotMatch(passed.stdout, /::notice::/);
-  for (const reason of [
-    "API rate limit exceeded",
-    "gh: API rate limit exceeded for user ID 1",
-    "HTTP 403: You have exceeded a secondary rate limit",
-    "HTTP 429: Too Many Requests",
-  ]) {
-    const limited = runKbStep({ code: 1, output: refusedBy(reason) });
+  assert.equal(passed.summary, "");
+});
+
+test("the Knowledge base step skips only the GitHub issue read on a rate limit, after retries, with one notice and a summary line that names the skipped part", () => {
+  for (const reason of limitReasons) {
+    const limited = runKbStep({ first: rateLimited(unreadable(reason)) });
     assert.equal(limited.status, 0, reason);
+    assert.equal(limited.runs, 4, `${reason}: the first run and three retries`);
     assert.equal(limited.stdout.match(/^::notice::.+$/gm)?.length, 1, reason);
     assert.match(limited.stdout, /GitHub rate limit/, reason);
+    assert.match(limited.summary, /capability status/, reason);
+    assert.match(limited.summary, /skipped/, reason);
   }
-  for (const output of [
-    refusedBy("Resource not accessible by integration (HTTP 403)"),
-    refusedBy("Bad credentials (HTTP 401)"),
-    "docs/a.md: broken link to docs/b.md. The text rate limit is only a word here.",
-    "gh api graphql for the capability items failed: HTTP 502. Set GH_TOKEN to the workflow token in CI, or run gh auth login, then rerun.",
+});
+
+test("the Knowledge base step passes without a notice when a retry reads GitHub", () => {
+  const recovered = runKbStep({
+    first: rateLimited(unreadable(limitReasons[0])),
+    rest: { code: 0, output: "kb-check: clean" },
+  });
+  assert.equal(recovered.status, 0);
+  assert.equal(recovered.runs, 2);
+  assert.doesNotMatch(recovered.stdout, /::notice::/);
+  assert.equal(recovered.summary, "");
+});
+
+test("the Knowledge base step fails on a local finding, even when GitHub is rate-limited, and never retries or skips it", () => {
+  for (const lines of [
+    [localFinding],
+    [localFinding, unreadable(limitReasons[0])],
   ]) {
-    const failed = runKbStep({ code: 3, output });
-    assert.equal(failed.status, 3, output);
+    const failed = runKbStep({ first: rateLimited(...lines) });
+    assert.equal(failed.status, 1, lines.join("|"));
+    assert.equal(failed.runs, 1, lines.join("|"));
+    assert.doesNotMatch(failed.stdout, /::notice::/);
+    assert.equal(failed.summary, "");
+    assert.ok(failed.stdout.includes(localFinding));
+  }
+  const audit = runKbStep({
+    first: {
+      code: 1,
+      output: `${unreadable(limitReasons[0])}\nkb-check: 1 finding\nkb-check: skill audit failed`,
+    },
+  });
+  assert.equal(audit.status, 1);
+  assert.equal(audit.runs, 1);
+  assert.doesNotMatch(audit.stdout, /::notice::/);
+});
+
+test("the Knowledge base step keeps the exit code of a GitHub failure that is not a rate-limit answer", () => {
+  for (const output of [
+    unreadable("Resource not accessible by integration (HTTP 403)"),
+    unreadable("Bad credentials (HTTP 401)"),
+    "capability status could not read its evidence: gh api graphql for the capability items failed: HTTP 502. Set GH_TOKEN to the workflow token in CI, or run gh auth login, then rerun.",
+    "docs/a.md: the text rate limit is only a word here.",
+  ]) {
+    const failed = runKbStep({ first: rateLimited(output) });
+    assert.equal(failed.status, 1, output);
+    assert.equal(failed.runs, 1, output);
     assert.doesNotMatch(failed.stdout, /::notice::/, output);
-    assert.ok(failed.stdout.includes(output), output);
+    assert.equal(failed.summary, "", output);
   }
 });
 
