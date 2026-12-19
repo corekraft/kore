@@ -172,7 +172,10 @@ test("the chart values list the four flag service clients as namedClients return
   }));
   const result = namedClients({ requests, allowedRoles: [] });
   assert.deepEqual(result.errors, []);
-  assert.deepEqual(result.clients, requests);
+  assert.deepEqual(
+    result.clients,
+    [...requests].sort((a, b) => (a.name < b.name ? -1 : 1)),
+  );
   assert.deepEqual(
     Object.fromEntries(listed.map(({ name, credential }) => [name, credential])),
     {
