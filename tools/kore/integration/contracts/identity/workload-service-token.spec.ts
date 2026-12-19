@@ -32,7 +32,7 @@ const named = (docs: string[], kind: string, name: string) =>
       doc.includes(`\n  name: ${name}\n`),
   ) ?? "";
 
-test.skip("request 6930: the BFF mounts a projected service account token for kore-token-exchange at /var/run/secrets/kore/token, read only, once its request lands", async () => {
+test.skip("request 6930: the workload projects a ServiceAccount token for the token exchange behind service-token-checks, once its request lands", async () => {
   const docs = await workload([
     "--set",
     "serviceToken.audience=kore-token-exchange",
