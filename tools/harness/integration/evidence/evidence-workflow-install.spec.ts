@@ -47,3 +47,27 @@ describe("the evidence workflow installs the kore dependencies in every run", ()
     expect(contract).not.toMatch(/npm ci/);
   });
 });
+
+describe("the evidence workflow points the harness launcher at the bundle built from main", () => {
+  const BUNDLE = "${{ github.workspace }}/skills/bin/harness.mjs";
+
+  it("sets KORE_HARNESS_BUNDLE on the step that writes the evidence, so a command in a clean checkout finds a bundle", () => {
+    const write = stepBlock(workflow("evidence.yml"), "Write the evidence");
+    expect(write).toMatch(
+      new RegExp(`^        env:\\n          KORE_HARNESS_BUNDLE: ${BUNDLE.replace(/[$.{}]/g, "\\$&")}$`, "m"),
+    );
+  });
+
+  it("builds the bundle from main before the step that writes the evidence", () => {
+    const text = workflow("evidence.yml");
+    expect(text.indexOf("      - name: Build harness bundle from main\n")).toBeGreaterThan(-1);
+    expect(text.indexOf("      - name: Build harness bundle from main\n")).toBeLessThan(
+      text.indexOf("      - name: Write the evidence\n"),
+    );
+  });
+
+  it("keeps the variable out of the job env block", () => {
+    const job = workflow("evidence.yml").split("    steps:\n")[0] ?? "";
+    expect(job).not.toMatch(/KORE_HARNESS_BUNDLE/);
+  });
+});
