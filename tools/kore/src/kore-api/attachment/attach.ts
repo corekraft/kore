@@ -1,39 +1,63 @@
-import type { AttachmentRecord, AttachmentState } from "./record.js";
+import {
+  attachmentKey,
+  move,
+  type AttachmentRecord,
+  type AttachmentState,
+} from "./record.js";
 import type { AttachmentRequest } from "./request-reader.js";
 import type { RecordStore } from "./store.js";
 
 export type Answer =
   | { kind: "accepted" }
   | { kind: "refused"; reason: string; nextStep: string }
-  | { kind: "unreachable" };
+  | { kind: "unreachable"; cause: string; nextStep: string };
+
+export class AdapterUnreachable extends Error {
+  constructor(
+    readonly cause: string,
+    readonly nextStep: string,
+  ) {
+    super(cause);
+    this.name = "AdapterUnreachable";
+  }
+}
 
 export interface ProductAdapter {
   attach(request: AttachmentRequest): Promise<Answer>;
   withdraw(request: AttachmentRequest): Promise<void>;
 }
 
-const stateAfter: Record<Answer["kind"], AttachmentState> = {
-  accepted: "attached",
-  refused: "failed",
-  unreachable: "pending",
-};
-
 export async function attach(
   request: AttachmentRequest,
   adapter: ProductAdapter,
   store: RecordStore,
 ): Promise<Answer> {
-  const answer = await askProduct(request, adapter);
-  const record: AttachmentRecord = {
+  const fresh: AttachmentRecord = {
     member: request.member,
     memberKind: request.memberKind,
     environment: request.environment,
     product: request.product,
-    state: stateAfter[answer.kind],
+    state: "pending",
     withdrawWanted: false,
   };
-  store.put(record);
+  const current = store.get(attachmentKey(fresh)) ?? fresh;
+  const answer = await askProduct(request, adapter);
+  const moved = move(current, stateAfter(answer, current.state));
+  if (!moved.ok) {
+    throw new Error(moved.reason);
+  }
+  store.put(moved.record);
   return answer;
+}
+
+function stateAfter(answer: Answer, current: AttachmentState): AttachmentState {
+  if (answer.kind === "accepted") {
+    return "attached";
+  }
+  if (answer.kind === "refused") {
+    return "failed";
+  }
+  return current === "attached" ? "attached" : "pending";
 }
 
 async function askProduct(
@@ -42,7 +66,14 @@ async function askProduct(
 ): Promise<Answer> {
   try {
     return await adapter.attach(request);
-  } catch {
-    return { kind: "unreachable" };
+  } catch (error) {
+    if (error instanceof AdapterUnreachable) {
+      return {
+        kind: "unreachable",
+        cause: error.cause,
+        nextStep: error.nextStep,
+      };
+    }
+    throw error;
   }
 }

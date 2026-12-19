@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { attach, type ProductAdapter } from "./attach.js";
+import { AdapterUnreachable, attach, type ProductAdapter } from "./attach.js";
 import type { AttachmentRecord } from "./record.js";
 import type { AttachmentRequest } from "./request-reader.js";
 import type { RecordStore } from "./store.js";
@@ -11,12 +11,15 @@ const request: AttachmentRequest = {
   product: "flags",
 };
 
-function recordingStore(): { store: RecordStore; saved: AttachmentRecord[] } {
+function recordingStore(seed?: AttachmentRecord): {
+  store: RecordStore;
+  saved: AttachmentRecord[];
+} {
   const saved: AttachmentRecord[] = [];
   return {
     saved,
     store: {
-      get: () => undefined,
+      get: () => seed,
       put: (record) => {
         saved.push(record);
       },
@@ -40,13 +43,27 @@ const refusing: ProductAdapter = {
 };
 
 const unreachable: ProductAdapter = {
-  attach: async () => ({ kind: "unreachable" }),
+  attach: async () => ({
+    kind: "unreachable",
+    cause: "The flag service did not answer.",
+    nextStep: "Deploy again when the flag service is up.",
+  }),
   withdraw: async () => {},
 };
 
-const throwing: ProductAdapter = {
+const throwingUnreachable: ProductAdapter = {
   attach: async () => {
-    throw new Error("connect ECONNREFUSED");
+    throw new AdapterUnreachable(
+      "connect ECONNREFUSED 10.0.0.7:443",
+      "Start the flag service, then deploy again.",
+    );
+  },
+  withdraw: async () => {},
+};
+
+const throwingBug: ProductAdapter = {
+  attach: async () => {
+    throw new Error("The flag adapter has no URL configured.");
   },
   withdraw: async () => {},
 };
@@ -73,20 +90,49 @@ test("saves the record as failed and returns the refusal when the product refuse
   });
 });
 
-test("saves the record as pending and returns unreachable when the product cannot be reached", async () => {
+test("saves the record as pending and returns the cause when the product answers unreachable", async () => {
   const { store, saved } = recordingStore();
   const answer = await attach(request, unreachable, store);
   expect(saved).toEqual([
     { ...request, state: "pending", withdrawWanted: false },
   ]);
-  expect(answer).toEqual({ kind: "unreachable" });
+  expect(answer).toEqual({
+    kind: "unreachable",
+    cause: "The flag service did not answer.",
+    nextStep: "Deploy again when the flag service is up.",
+  });
 });
 
-test("a fault thrown by the adapter saves the record as pending and returns unreachable", async () => {
+test("an AdapterUnreachable thrown by the adapter saves the record as pending and returns its cause", async () => {
   const { store, saved } = recordingStore();
-  const answer = await attach(request, throwing, store);
+  const answer = await attach(request, throwingUnreachable, store);
   expect(saved).toEqual([
     { ...request, state: "pending", withdrawWanted: false },
   ]);
-  expect(answer).toEqual({ kind: "unreachable" });
+  expect(answer).toEqual({
+    kind: "unreachable",
+    cause: "connect ECONNREFUSED 10.0.0.7:443",
+    nextStep: "Start the flag service, then deploy again.",
+  });
+});
+
+test("an error thrown by the adapter that is not AdapterUnreachable makes attach throw and saves nothing", async () => {
+  const { store, saved } = recordingStore();
+  await expect(attach(request, throwingBug, store)).rejects.toThrow(
+    "The flag adapter has no URL configured.",
+  );
+  expect(saved).toEqual([]);
+});
+
+test("an unreachable answer keeps an attached record attached and keeps its withdrawWanted", async () => {
+  const stored: AttachmentRecord = {
+    ...request,
+    state: "attached",
+    withdrawWanted: true,
+  };
+  const { store, saved } = recordingStore(stored);
+  await attach(request, unreachable, store);
+  expect(saved).toEqual([
+    { ...request, state: "attached", withdrawWanted: true },
+  ]);
 });
