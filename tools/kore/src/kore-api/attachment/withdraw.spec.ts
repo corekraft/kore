@@ -45,11 +45,13 @@ function fakeStore(seed: AttachmentRecord[]): RecordStore {
 function countingCredentials(withCredentials: AttachmentRecord[] = []): {
   credentials: CredentialPort;
   revoked: string[];
+  issue: ReturnType<typeof vi.fn>;
 } {
   const revoked: string[] = [];
   const held = new Set(withCredentials.map((record) => attachmentKey(record)));
+  const issue = vi.fn((requestId: string) => idFor(requestId));
   const credentials: CredentialPort = {
-    issue: vi.fn((requestId: string) => idFor(requestId)),
+    issue,
     find: vi.fn((requestId: string) =>
       held.has(requestId) ? idFor(requestId) : undefined,
     ),
@@ -59,7 +61,7 @@ function countingCredentials(withCredentials: AttachmentRecord[] = []): {
     }),
     isValid: vi.fn((id: string) => !revoked.includes(id)),
   };
-  return { credentials, revoked };
+  return { credentials, revoked, issue };
 }
 
 function withdrawingAdapter(calls: AttachmentRequest[]): ProductAdapter {
@@ -227,7 +229,7 @@ test("a repeat call revokes no credential again", async () => {
 });
 
 test("a record with no credential gets no revoke and no new credential", async () => {
-  const { credentials, revoked } = countingCredentials([]);
+  const { credentials, revoked, issue } = countingCredentials([]);
   const store = fakeStore([agentInProd]);
   await withdrawMember(
     "agent-7",
@@ -236,7 +238,7 @@ test("a record with no credential gets no revoke and no new credential", async (
     credentials,
   );
   expect(revoked).toEqual([]);
-  expect(credentials.issue).not.toHaveBeenCalled();
+  expect(issue).not.toHaveBeenCalled();
   expect(store.list()).toEqual([
     { ...agentInProd, state: "withdrawn", withdrawWanted: false },
   ]);
