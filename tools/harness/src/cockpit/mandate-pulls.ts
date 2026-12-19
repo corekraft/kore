@@ -44,10 +44,17 @@ export function labelsQueryBody(repo: string, numbers: number[]): string {
 }
 
 export function issuesNamedBy(body: string, repo: string): number[] {
-  const links = new RegExp(`github\\.com/${repo}/issues/(\\d+)\\b`, "gu");
-  return [...body.matchAll(/\bRefs #(\d+)\b/gu), ...body.matchAll(links)].map(
-    (match) => Number(match[1]),
+  const refs = [...body.matchAll(/\bRefs #(\d+)\b/gu)].map((match) =>
+    Number(match[1]),
   );
+  const links = body
+    .split(`github.com/${repo}/issues/`)
+    .slice(1)
+    .flatMap((rest) => {
+      const digits = /^\d+/u.exec(rest);
+      return digits === null ? [] : [Number(digits[0])];
+    });
+  return [...refs, ...links];
 }
 
 export function pageOf(body: unknown, repo: string): PullPage | null {
