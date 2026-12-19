@@ -1,6 +1,7 @@
 image: { repository: kore/flag-service, tag: 0.1.0, pullPolicy: IfNotPresent }
 platform:
   gateway: { name: kore-gateway, namespace: kore-system, hostname: REQUIRED }
+metrics: { export: { enabled: false } }
 resources:
   requests: { cpu: 25m, memory: 64Mi }
   limits: { cpu: 250m, memory: 256Mi }

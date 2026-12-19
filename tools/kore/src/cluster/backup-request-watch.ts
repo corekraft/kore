@@ -11,12 +11,14 @@ export interface WatchOptions {
   start: StartRun;
   signal: AbortSignal;
   pause: (milliseconds: number, signal: AbortSignal) => Promise<void>;
+  beat?: () => void;
 }
 
 export async function watchBackupRequests(
   options: WatchOptions,
 ): Promise<void> {
   while (!options.signal.aborted) {
+    options.beat?.();
     await recordRequestResults({
       request: options.request,
       now: () => new Date(),
@@ -51,11 +53,13 @@ export function pauseFor(
 export function watchRequestsWithin(
   env: NodeJS.ProcessEnv,
   signal: AbortSignal,
+  beat: () => void,
 ): Promise<void> {
   return watchBackupRequests({
     request: inClusterApiRequest(env),
     start: startBackupRun,
     signal,
     pause: pauseFor,
+    beat,
   });
 }
