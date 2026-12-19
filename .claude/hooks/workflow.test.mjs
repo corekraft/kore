@@ -20,6 +20,8 @@ const actionTags = JSON.parse(
   readFileSync(join(root, "infra", "catalog", "versions.yaml"), "utf8"),
 ).actions;
 const check = () => readFileSync(join(workflows, "check.yml"), "utf8");
+const integration = () =>
+  readFileSync(join(workflows, "integration.yml"), "utf8");
 
 test("every third-party action is pinned by full commit SHA, with its release tag in versions.yaml and no comment on the line", () => {
   const files = readdirSync(workflows).filter((f) => /\.ya?ml$/.test(f));
@@ -41,6 +43,13 @@ test("the workflow runs on pull requests and pushes to main only", () => {
   assert.match(
     text,
     /^on:\n {2}pull_request:\n {2}push:\n {4}branches: \[main\]\n/m,
+  );
+});
+
+test("integration groups each push by its commit so every main commit gets a run, and pull requests keep their ref group, with nothing cancelled in progress", () => {
+  assert.match(
+    integration(),
+    /^concurrency:\n {2}group: integration-\$\{\{ github\.event_name == 'push' && github\.sha \|\| github\.ref \}\}\n {2}cancel-in-progress: false\n/m,
   );
 });
 
@@ -143,6 +152,9 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run lint:yaml-flow",
     "mise run scan",
     "mise run test-flagger",
+    "npm ci --prefix tools/kore",
+    "npm ci --prefix tools/harness",
+    "mise run test-barrel-rule",
   ]);
 });
 
@@ -204,8 +216,32 @@ test("full.yml is dispatch-only, so a pull request or a push never runs the full
 });
 
 test("check needs fast and scan, and check.yml has no dispatch trigger, so a dispatch never posts a check", () => {
-  assert.match(check(), /^ {4}needs: \[fast, scan, changes, flag-service\]$/m);
+  assert.match(
+    check(),
+    /^ {4}needs: \[fast, scan, changes, flag-service, barrel-rule\]$/m,
+  );
   assert.doesNotMatch(check(), /workflow_dispatch/);
+});
+
+test("the barrel-rule test runs in the PR check, and check waits for it, when a PR changes a directory under src", () => {
+  assert.match(
+    check(),
+    /^ {6}barrel_rule: \$\{\{ steps\.filter\.outputs\.barrel_rule \}\}$/m,
+  );
+  const job =
+    check()
+      .split(/^ {2}(?=[\w-]+:\n)/m)
+      .find((block) => block.startsWith("barrel-rule:\n")) ?? "";
+  assert.match(job, /^ {4}needs: changes$/m);
+  assert.match(
+    job,
+    /^ {4}if: needs\.changes\.outputs\.barrel_rule == 'true'$/m,
+  );
+  assert.match(job, /^ {8}run: mise run test-barrel-rule$/m);
+  assert.match(
+    check(),
+    /^ {4}needs: \[fast, scan, changes, flag-service, barrel-rule\]$/m,
+  );
 });
 
 test("mise installs only the tools the checks need", () => {
@@ -228,7 +264,7 @@ test("the workflows never call a model", () => {
 
 test("mise tasks cannot install tools beyond the ones each job installed", () => {
   for (const [text, count] of [
-    [check(), 3],
+    [check(), 4],
     [full(), 4],
   ]) {
     const jobs = text

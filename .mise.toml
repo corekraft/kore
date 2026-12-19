@@ -217,6 +217,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/platform/back
 description = "Run the contract spec that the rebuild hold reaches each suborg AppProject, and the render spec that proves the AppProject is unchanged with the hold off. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/contracts/kore-api/rebuild-hold-suborg-projects.spec.ts integration/platform/suborg-delivery-project-render.spec.ts"
 
+[tasks.test-integration-kore-api-database-backup]
+description = "Run the contract spec of the Kore API database backup: the real restore gate in tools/kore/src/cluster/kore-api-database-restore-gate.ts refuses a tenant sync while the Kore API database restore is not ended, and the rule model agrees. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/contracts/kore-api/kore-api-database-backup.spec.ts"
+
 [tasks.test-integration-platform-up-version-fence]
 description = "Run the integration spec of the platform-up-version-fence flag alone: its catalog entry for every overlay and its off value in each overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/platform-up-version-fence-flag.spec.ts"
@@ -510,7 +514,7 @@ run = [
 
 [tasks.scan-vulns]
 description = "Scan npm lockfiles for known vulnerabilities with OSV-Scanner (queries the OSV API); add each new lockfile here"
-run = "osv-scanner scan source --config tools/harness/osv-scanner.toml -L tools/kore/package-lock.json -L tools/harness/package-lock.json -L images/backstage/package-lock.json"
+run = "osv-scanner scan source --config tools/harness/osv-scanner.toml -L tools/kore/package-lock.json -L tools/harness/package-lock.json -L images/backstage/package-lock.json -L apps/undercurrent/frontend/package-lock.json"
 
 [tasks.scan-sast]
 description = "Run the committed Semgrep rules (infra/policies/semgrep) over source; offline, no telemetry; tests are not scanned"

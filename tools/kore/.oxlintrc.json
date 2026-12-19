@@ -101,6 +101,10 @@
             "message": "import from the images barrel (images/index.js), not one of its files"
           },
           {
+            "group": ["**/kore-api/**", "!**/kore-api/index.js"],
+            "message": "import from the kore-api barrel (kore-api/index.js), not one of its files"
+          },
+          {
             "group": ["**/local/**", "!**/local/index.js"],
             "message": "import from the local barrel (local/index.js), not one of its files"
           },
@@ -190,6 +194,10 @@
               {
                 "group": ["**/images/**", "!**/images/index.js"],
                 "message": "import from the images barrel (images/index.js), not one of its files"
+              },
+              {
+                "group": ["**/kore-api/**", "!**/kore-api/index.js"],
+                "message": "import from the kore-api barrel (kore-api/index.js), not one of its files"
               },
               {
                 "group": ["**/local/**", "!**/local/index.js"],
