@@ -101,7 +101,7 @@ A change to the layout is a change to this contract and to both scripts at once.
 | kore-api            | domain       | Kore API: tenant state as data   | none                                                                                                                  |
 | undercurrent        | domain       | Undercurrent: the factory view   | none                                                                                                                  |
 | telemetry           | dormant      | Telemetry                        | #1134, #1135, #1136, #1137, #1179, #1180, #1181, #1182                                                                |
-| identity            | dormant      | Identity and access              | #1138, #1139, #1140, #1141, #1142, #1143                                                                              |
+| identity            | domain       | Identity and access              | #1138, #1139, #1140, #1141, #1142, #1143                                                                              |
 | policy              | dormant      | Admission policy                 | none                                                                                                                  |
 | portal              | dormant      | Operator portal and GitOps       | #2037, #1358                                                                                                          |
 | data-services       | dormant      | Data services                    | none                                                                                                                  |
@@ -213,7 +213,6 @@ kore-api from its charter, which states them in full.
 [What a dormant domain is, and how it gets a lane](dormant-domains.md).
 
 - [Telemetry (`telemetry`)](dormant-telemetry.md)
-- [Identity and access (`identity`)](dormant-identity-and-access.md)
 - [Admission policy (`policy`)](dormant-admission-policy.md)
 - [Operator portal and GitOps (`portal`)](dormant-operator-portal-and-gitops.md)
 
