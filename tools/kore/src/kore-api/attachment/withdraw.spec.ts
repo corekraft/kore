@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { AdapterUnreachable, type ProductAdapter } from "./attach.js";
-import { attachmentKey, type AttachmentRecord } from "./record.js";
+import type { AttachmentRecord } from "./record.js";
 import type { AttachmentRequest } from "./request-reader.js";
 import type { RecordStore } from "./store.js";
 import { withdrawMember } from "./withdraw.js";
@@ -18,12 +18,15 @@ const agentInNonprod: AttachmentRecord = {
   environment: "nonprod",
 };
 
+const keyOf = (record: AttachmentRecord): string =>
+  [record.member, record.environment, record.product].join("/");
+
 function fakeStore(seed: AttachmentRecord[]): RecordStore {
   const records = [...seed];
   const indexOf = (record: AttachmentRecord): number =>
-    records.findIndex((held) => attachmentKey(held) === attachmentKey(record));
+    records.findIndex((held) => keyOf(held) === keyOf(record));
   return {
-    get: (key) => records.find((held) => attachmentKey(held) === key),
+    get: (key) => records.find((held) => keyOf(held) === key),
     put: (record) => {
       const index = indexOf(record);
       if (index === -1) {
