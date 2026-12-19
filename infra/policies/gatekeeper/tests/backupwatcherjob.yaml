@@ -17,3 +17,15 @@ tests:
       - name: passes-job-without-watcher-labels
         object: objects/bw-job-unlabelled.yaml
         assertions: [{ violations: 0 }]
+      - name: refuses-job-without-serviceaccount-name
+        object: objects/bw-job-no-serviceaccount.yaml
+        assertions: [{ violations: 1, message: serviceAccountName }]
+      - name: refuses-job-with-init-container-of-other-image
+        object: objects/bw-job-init-other-image.yaml
+        assertions: [{ violations: 1, message: image }]
+      - name: passes-labelled-job-in-other-namespace
+        object: objects/bw-job-labelled-other-namespace.yaml
+        assertions: [{ violations: 0 }]
+      - name: refuses-unlabelled-job-created-by-watcher
+        object: objects/bw-ar-watcher-unlabelled.yaml
+        assertions: [{ violations: 1, message: serviceAccountName }]

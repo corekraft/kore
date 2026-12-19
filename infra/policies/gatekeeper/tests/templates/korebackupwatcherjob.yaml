@@ -11,23 +11,35 @@ spec:
           properties:
             serviceAccountName: {type: string}
             images: {type: array, items: {type: string}}
+            watcherUsername: {type: string}
   targets:
     - target: admission.k8s.gatekeeper.sh
       rego: |
         package kore.backupwatcherjob
         import future.keywords.in
-        # A Job that the backup watcher creates in kore-backup carries both watcher
-        # labels. A Job without them is out of scope and passes. Scope is checked
+        # A Job in kore-backup is in scope when it carries both watcher labels, or
+        # when the watcher ServiceAccount (parameters.watcherUsername) creates it.
+        # A Job in any other namespace is out of scope and passes. Scope is checked
         # here too, so the rule does not depend on how a constraint matches objects.
         backup_namespace := "kore-backup"
         run_label := "kore.dev/backup-namespace"
         request_label := "kore.dev/backup-request"
         meta := object.get(input.review.object, "metadata", {})
         labels := object.get(meta, "labels", {})
+        creator := object.get(object.get(input.review, "userInfo", {}), "username", "")
+        watcher_creator {
+          name := object.get(input.parameters, "watcherUsername", "")
+          name != ""
+          creator == name
+        }
         in_scope {
           meta.namespace == backup_namespace
           object.get(labels, run_label, null) != null
           object.get(labels, request_label, null) != null
+        }
+        in_scope {
+          meta.namespace == backup_namespace
+          watcher_creator
         }
         pod_template := object.get(object.get(input.review.object, "spec", {}), "template", {})
         pod_spec := object.get(pod_template, "spec", {})
