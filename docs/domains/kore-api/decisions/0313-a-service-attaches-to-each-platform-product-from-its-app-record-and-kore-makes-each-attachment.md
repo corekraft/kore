@@ -5,7 +5,7 @@ date: 2026-12-18
 last-verified: 2026-12-18
 ---
 
-# ADR 0311: A service attaches to each platform product from its app record, and Kore makes each attachment
+# ADR 0313: A service attaches to each platform product from its app record, and Kore makes each attachment
 
 Source: [`infra/plans/24-undercurrent-cockpit.md` § Step 14](../../../../infra/plans/24-undercurrent-cockpit.md#step-14-owners-register-their-subjects)
 
