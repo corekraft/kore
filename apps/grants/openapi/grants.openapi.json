@@ -196,7 +196,7 @@
         ],
         "responses": {
           "204": {
-            "description": "The grant request is removed. The grant of the request ends."
+            "description": "The grant request is removed. The grant of the request ends. An id that names no grant request also returns 204, so a repeat is safe."
           },
           "400": {
             "description": "The id is not valid.",
