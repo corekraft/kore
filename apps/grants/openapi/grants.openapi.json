@@ -16,8 +16,8 @@
           {
             "name": "Idempotency-Key",
             "in": "header",
-            "required": false,
-            "description": "A key that makes a retry safe. The same key with a different body returns 409.",
+            "required": true,
+            "description": "A key that makes a retry safe. A missing key returns the 400 Problem. The same key with a different body returns 409.",
             "schema": { "type": "string" }
           }
         ],
