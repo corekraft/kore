@@ -1,0 +1,14 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: manual-backup
+  namespace: kore-backup
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: kore-backup-other
+      containers:
+        - name: backup
+          image: registry.example/other-backup@sha256:1111111111111111111111111111111111111111111111111111111111111111
