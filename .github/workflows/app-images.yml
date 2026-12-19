@@ -1,5 +1,11 @@
 on:
   workflow_call:
+    inputs:
+      images-folder:
+        description: "The folder of the caller's checkout that holds images.json. The context and dockerfile paths of images.json are relative to it. The default is the root."
+        type: string
+        required: false
+        default: "."
 
 permissions: {}
 
@@ -12,7 +18,7 @@ jobs:
     outputs:
       present: ${{ steps.jib.outputs.present }}
     env:
-      APP: ${{ github.workspace }}/app
+      APP: ${{ github.workspace }}/app/${{ inputs.images-folder }}
     steps:
       - name: Check out the application at the caller's commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -51,7 +57,7 @@ jobs:
           java-version: "25.0.2"
       - name: Build each Jib image and save it as a tar file
         id: jib
-        working-directory: app
+        working-directory: app/${{ inputs.images-folder }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/jib"
@@ -85,7 +91,7 @@ jobs:
     outputs:
       present: ${{ steps.images.outputs.present }}
     env:
-      APP: ${{ github.workspace }}/app
+      APP: ${{ github.workspace }}/app/${{ inputs.images-folder }}
     steps:
       - name: Check out the application at the caller's commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -120,7 +126,7 @@ jobs:
           echo "count=$(wc -l < "$RUNNER_TEMP/image-entries.ndjson")" >> "$GITHUB_OUTPUT"
       - name: Build each image and save it as an OCI tar file
         id: images
-        working-directory: app
+        working-directory: app/${{ inputs.images-folder }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/images"
@@ -167,7 +173,7 @@ jobs:
       bases: ${{ steps.bases.outputs.bases }}
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
-      APP: ${{ github.workspace }}/app
+      APP: ${{ github.workspace }}/app/${{ inputs.images-folder }}
       REGISTRY: ghcr.io
       REPO: ${{ github.repository }}
       SHA: ${{ github.sha }}
@@ -350,7 +356,7 @@ jobs:
       contents: read
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
-      APP: ${{ github.workspace }}/app
+      APP: ${{ github.workspace }}/app/${{ inputs.images-folder }}
       KORE: ${{ github.workspace }}/platform/tools/kore/dist/src/cli/cli.js
     steps:
       - name: Check out the platform at the commit the caller pinned
@@ -448,7 +454,7 @@ jobs:
       packages: write
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
-      APP: ${{ github.workspace }}/app
+      APP: ${{ github.workspace }}/app/${{ inputs.images-folder }}
       KORE: ${{ github.workspace }}/platform/tools/kore/dist/src/cli/cli.js
       REGISTRY: ghcr.io
       REPO: ${{ github.repository }}
