@@ -23,7 +23,29 @@ const check = () => readFileSync(join(workflows, "check.yml"), "utf8");
 const integration = () =>
   readFileSync(join(workflows, "integration.yml"), "utf8");
 
-test("every third-party action is pinned by full commit SHA, with its release tag in versions.yaml and no comment on the line", () => {
+const FULL_SHA = /^[0-9a-f]{40}$/;
+const OWN_WORKFLOW = /^corekraft\/kore\/\.github\/workflows\/[\w.-]+\.ya?ml$/;
+
+function pinRefusal(line) {
+  const match = line.match(/uses: ([^@\s]+)@(\S+)\s*$/);
+  if (match === null) {
+    return "no pinned reference: write uses: <action>@<40-hex commit SHA>";
+  }
+  const [, action, ref] = match;
+  if (!FULL_SHA.test(ref)) {
+    return `${action}@${ref} is not a full 40-hex commit SHA`;
+  }
+  if (action.startsWith("corekraft/kore/")) {
+    return OWN_WORKFLOW.test(action)
+      ? null
+      : `${action} is not a reusable workflow of corekraft/kore`;
+  }
+  return /^v\d+\.\d+\.\d+$/.test(actionTags[action] ?? "")
+    ? null
+    : `${action} has no release tag in versions.yaml`;
+}
+
+test("every third-party action is pinned by full commit SHA, with its release tag in versions.yaml, and a reusable workflow of corekraft/kore by full commit SHA, with no comment on the line", () => {
   const files = readdirSync(workflows).filter((f) => /\.ya?ml$/.test(f));
   assert.ok(files.length > 0);
   for (const file of files) {
@@ -31,11 +53,28 @@ test("every third-party action is pinned by full commit SHA, with its release ta
       .split("\n")
       .filter((line) => /^\s*-?\s*uses:/.test(line));
     for (const line of uses) {
-      const match = line.match(/uses: ([^@\s]+)@[0-9a-f]{40}\s*$/);
-      assert.ok(match, `${file}: ${line.trim()}`);
-      assert.match(actionTags[match[1]] ?? "", /^v\d+\.\d+\.\d+$/, match[1]);
+      assert.equal(pinRefusal(line), null, `${file}: ${line.trim()}`);
     }
   }
+});
+
+const OWN_SHA = "e2f6bc2ea7688d545e2f39cc6651d06ab6f82710";
+const OWN_CALL = "corekraft/kore/.github/workflows/app-images.yml";
+
+test("a reusable workflow of corekraft/kore passes the pin test at a full commit SHA", () => {
+  assert.equal(pinRefusal(`    uses: ${OWN_CALL}@${OWN_SHA}`), null);
+});
+
+test("a reusable workflow of corekraft/kore fails the pin test on a branch", () => {
+  assert.notEqual(pinRefusal(`    uses: ${OWN_CALL}@main`), null);
+});
+
+test("a reusable workflow of corekraft/kore fails the pin test on a tag", () => {
+  assert.notEqual(pinRefusal(`    uses: ${OWN_CALL}@v1.2.3`), null);
+});
+
+test("a reusable workflow of corekraft/kore fails the pin test on a short ref", () => {
+  assert.notEqual(pinRefusal(`    uses: ${OWN_CALL}@e2f6bc2`), null);
 });
 
 test("the workflow runs on pull requests and pushes to main only", () => {
