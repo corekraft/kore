@@ -8,6 +8,7 @@ import { issueJobProblems } from "./workflow-permissions-issue.js";
 import {
   imagesTriggerProblems,
   onValueProblems,
+  triggers,
 } from "./workflow-permissions-on.js";
 
 export const UNREADABLE_ON_FLAG = "workflow-permissions-unreadable-on";
@@ -16,9 +17,8 @@ const RELEASE = "release.yaml";
 const IMAGES_FILE = "images.yml";
 const IMAGES_JOB = "images";
 const CALLED_APP_IMAGES = "corekraft/kore/.github/workflows/app-images.yml";
-const CALLED_AT_SHA = new RegExp(
-  `^${CALLED_APP_IMAGES.replace(/[./]/g, "\\$&")}@[0-9a-f]{40}$`,
-);
+const CALLED_AT_SHA =
+  /^corekraft\/kore\/\.github\/workflows\/app-images\.yml@[0-9a-f]{40}$/;
 const SIGNING_SCOPES = ["id-token", "packages"];
 const TAG_GATE = "github.ref_type == 'tag'";
 const MAIN_GATE = "github.ref == 'refs/heads/main'";
@@ -125,17 +125,6 @@ function writeScopes(permissions: string | Node | undefined): string[] | null {
   );
 }
 
-function triggers(on: string | Node | undefined): string[] {
-  if (isMap(on)) {
-    return Object.keys(on);
-  }
-  return String(on ?? "")
-    .replace(/[[\]]/g, "")
-    .split(",")
-    .map((t) => t.trim())
-    .filter(Boolean);
-}
-
 function appImagesSigningProblems(
   file: string,
   name: string,
@@ -177,22 +166,22 @@ function imagesJobProblems(
         `${IMAGES_FILE}: job ${name} requests ${scope}: write; only the ${IMAGES_JOB} job of ${IMAGES_FILE} may write, so drop it`,
     );
   }
-  const problems: string[] = [];
   const extra = scopes.filter((s) => !SIGNING_SCOPES.includes(s));
-  if (extra.length > 0) {
-    const asked = extra.map((scope) => `${scope}: write`).join(", ");
-    problems.push(
-      `${IMAGES_FILE}: job ${IMAGES_JOB} requests ${asked}; it may request only id-token: write and packages: write, so drop the rest`,
-    );
-  }
   const signs = scopes.some((s) => SIGNING_SCOPES.includes(s));
-  if (signs && !(typeof uses === "string" && CALLED_AT_SHA.test(uses))) {
-    const got = typeof uses === "string" ? uses : "no reusable workflow";
-    problems.push(
-      `${IMAGES_FILE}: job ${IMAGES_JOB} may sign or push only when it calls ${CALLED_APP_IMAGES} pinned by a full 40-hex commit SHA, as \`uses: ${CALLED_APP_IMAGES}@<40-hex commit>\`; it calls ${got}`,
-    );
-  }
-  return problems;
+  const called = typeof uses === "string" && CALLED_AT_SHA.test(uses);
+  const got = typeof uses === "string" ? uses : "no reusable workflow";
+  return [
+    ...(extra.length > 0
+      ? [
+          `${IMAGES_FILE}: job ${IMAGES_JOB} requests ${extra.map((s) => `${s}: write`).join(", ")}; it may request only id-token: write and packages: write, so drop the rest`,
+        ]
+      : []),
+    ...(signs && !called
+      ? [
+          `${IMAGES_FILE}: job ${IMAGES_JOB} may sign or push only when it calls ${CALLED_APP_IMAGES} pinned by a full 40-hex commit SHA, as \`uses: ${CALLED_APP_IMAGES}@<40-hex commit>\`; it calls ${got}`,
+        ]
+      : []),
+  ];
 }
 
 function jobProblems(

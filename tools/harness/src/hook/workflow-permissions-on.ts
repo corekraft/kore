@@ -39,6 +39,17 @@ function blockProblems(file: string, body: string[]): string[] {
   return [];
 }
 
+export function triggers(on: unknown): string[] {
+  if (isObject(on)) {
+    return Object.keys(on);
+  }
+  return String(on ?? "")
+    .replace(/[[\]]/g, "")
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
+}
+
 export function imagesTriggerProblems(
   file: string,
   on: string[] | null,
