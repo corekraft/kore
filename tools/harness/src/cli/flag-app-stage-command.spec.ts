@@ -87,6 +87,9 @@ function ledgerFileSystem() {
     async appendFile(path: string, content: string): Promise<void> {
       files.set(path, `${files.get(path) ?? ""}${content}`);
     },
+    async exists(path: string): Promise<boolean> {
+      return files.has(path);
+    },
     async remove(path: string): Promise<void> {
       files.delete(path);
     },
@@ -111,6 +114,9 @@ function stageRun(
   const found = fakeContext({ operand, options });
   found.deps.env = env;
   found.deps.fs = ledger.fs;
+  found.deps.runner = {
+    run: () => Promise.resolve({ stdout: "/repo/.git\n", stderr: "", code: 0 }),
+  };
   return { ...found, ledger };
 }
 

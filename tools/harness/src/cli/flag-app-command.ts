@@ -2,6 +2,8 @@ import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import { flagAppClient } from "./flag-app-client.js";
 import { audienceCallOf, subjectRefOf } from "./flag-app-audience.js";
 import { declareCallOf } from "./flag-app-declare.js";
+import { recordStageEvent } from "./flag-app-stage-event.js";
+import { advanceCallOf, returnCallOf } from "./flag-app-stage.js";
 import {
   connectionOf,
   FAILED,
@@ -16,10 +18,10 @@ const STATUS_USAGE = "Run `harness flag app status --app <app> --flag <flag>`.";
 
 const flagAppHelp: CommandHelp = {
   purpose:
-    "Reads, declares and sets the audience of app flags in the flag service, the service that holds each app's flag state, stages and holds. Every flag app command goes through one client that sends the service's base URL and bearer token, and that prints a refusal with its code and a next step. The base URL and the token come from KORE_FLAG_SERVICE_URL and KORE_FLAG_SERVICE_TOKEN; the token is never printed. `status` prints one flag as JSON: its stage, revision and clock start. `declare` declares one staged flag and prints the flag that the service stores. `audience` puts one named user on a flag's audience until its end time, reads the user's raw sign-in subject from stdin, and prints only the keyed subject_ref that the service answers.",
-  when: "To read the stage and revision of an app flag in the flag service, or to read its clock start before counting a stage's time. To declare a staged flag in the flag service. To put one named user on a staged flag's audience.",
+    "Reads, declares, sets the audience of and moves app flags in the flag service, the service that holds each app's flag state, stages and holds. Every flag app command goes through one client that sends the service's base URL and bearer token, and that prints a refusal with its code and a next step. The base URL and the token come from KORE_FLAG_SERVICE_URL and KORE_FLAG_SERVICE_TOKEN; the token is never printed. `status` prints one flag as JSON: its stage, revision and clock start. `declare` declares one staged flag and prints the flag that the service stores. `audience` puts one named user on a flag's audience until its end time, reads the user's raw sign-in subject from stdin, and prints only the keyed subject_ref that the service answers. `advance` moves a staged flag up, to the next stage or to the stage that --to-stage names. `return` moves it back to the stage that --to-stage names, and 0 turns it off. Each advance or return prints the service's answer as JSON and writes one flag.stage-changed event to the ledger, once for its change_id. The service enforces the role, the order, the proof and the hold; the command decides none of them.",
+  when: "To read the stage and revision of an app flag in the flag service, or to read its clock start before counting a stage's time. To declare a staged flag in the flag service. To put one named user on a staged flag's audience. To advance a staged flag to its next stage, or return it to an earlier stage, once the service holds the proof that the change needs.",
   whenNot:
-    "To read the flags that an app declares in its repository: use harness flag progress. To move a flag through its stages or hold it: no flag app command does that yet.",
+    "To read the flags that an app declares in its repository: use harness flag progress. To hold or resume a flag: no flag app command does that yet.",
   flags: {
     app: "The app that owns the flag, as the flag service names it, such as checkout.",
     flag: "The flag's name within that app, such as new-cart.",
@@ -34,13 +36,16 @@ const flagAppHelp: CommandHelp = {
     digest:
       "The digest of the flag's declaration, such as sha256:0a1b2c. Required by declare.",
     reason:
-      "Why the write is made. The service keeps it in the flag's history. Required by declare and audience.",
+      "Why the write is made. The service keeps it in the flag's history. Required by declare, audience, advance and return.",
     "ends-at":
       "The time at which the named user leaves the audience, such as 2027-01-31T00:00:00Z. Required by audience.",
     "base-revision":
-      "The revision of the flag that you read, such as 7. The service refuses the call when the flag has moved on. Required by audience.",
+      "The revision of the flag that you read, such as 7. The service refuses the call when the flag has moved on. Required by audience, advance and return.",
+    "to-stage":
+      "The stage that the flag moves to, such as 2. Required by return. Optional for advance, where it names the stage that the flag moves to.",
   },
-  operand: "The flag app command to run: `status`, `declare` or `audience`.",
+  operand:
+    "The flag app command to run: `status`, `declare`, `audience`, `advance` or `return`.",
   examples: [
     {
       command: "harness flag app status --app checkout --flag new-cart",
@@ -59,19 +64,35 @@ const flagAppHelp: CommandHelp = {
       shows:
         'the keyed reference as one JSON object, such as {"subject_ref":"sr_7f3a90c2"}',
     },
+    {
+      command:
+        "harness flag app advance --app checkout --flag new-cart --reason 'the cart check passed' --base-revision 7 --to-stage 2",
+      shows:
+        "the service answer as one JSON object on stdout, with its change_id, and one flag.stage-changed event in the ledger",
+    },
+    {
+      command:
+        "harness flag app return --app checkout --flag new-cart --reason 'the cart check failed' --base-revision 8 --to-stage 0",
+      shows:
+        "the service answer as one JSON object on stdout, with its change_id, and one flag.stage-changed event in the ledger",
+    },
   ],
   exits: [
-    { code: 0, meaning: "the flag or the subject_ref is printed as JSON" },
+    {
+      code: 0,
+      meaning:
+        "the flag, the subject_ref or the service answer of a stage change is printed as JSON",
+    },
     {
       code: 1,
       meaning:
-        "refused and nothing is printed to stdout: a missing option, no subject on stdin, KORE_FLAG_SERVICE_URL or KORE_FLAG_SERVICE_TOKEN, an unknown command, the service refused the call or cannot be reached",
+        "refused and nothing is printed to stdout: a missing option, a bad number, no subject on stdin, KORE_FLAG_SERVICE_URL or KORE_FLAG_SERVICE_TOKEN, an unknown command, the service refused the call or cannot be reached. A stage change that the service saved, but whose flag.stage-changed event is not written, prints the service answer on stdout and exits 1.",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "status calls GET /api/v1/apps/{app}/flags/{flag} on the flag service and writes nothing. declare calls PUT /api/v1/apps/{app}/flags/{flag} on the flag service with an Idempotency-Key. audience calls PUT /api/v1/apps/{app}/flags/{flag}/audience on the flag service with an Idempotency-Key and the raw subject from stdin, which the service keys. None writes a file nor opens a ledger.",
+      "status calls GET /api/v1/apps/{app}/flags/{flag} on the flag service and writes nothing. declare calls PUT /api/v1/apps/{app}/flags/{flag} on the flag service with an Idempotency-Key. audience calls PUT /api/v1/apps/{app}/flags/{flag}/audience on the flag service with an Idempotency-Key and the raw subject from stdin, which the service keys. advance calls POST /api/v1/apps/{app}/flags/{flag}/advance and return calls POST /api/v1/apps/{app}/flags/{flag}/return, each with an Idempotency-Key. After a saved stage change, advance and return append one flag.stage-changed event to the shared ledger, once for each change_id. status, declare and audience write no file and open no ledger.",
   },
   seeAlso: ["flag progress", "flag activate"],
 };
@@ -79,7 +100,7 @@ const flagAppHelp: CommandHelp = {
 export const flagApp: Command = {
   help: flagAppHelp,
   summary:
-    "read or declare one app flag in the flag service; `flag app status` reads it and `flag app declare` declares it",
+    "read, declare or move one app flag in the flag service; `flag app status` reads it, `flag app declare` declares it, and `flag app advance` and `flag app return` move its stage",
   operand: "command",
   options: {
     app: "string",
@@ -92,6 +113,7 @@ export const flagApp: Command = {
     reason: "string",
     "ends-at": "string",
     "base-revision": "string",
+    "to-stage": "string",
   },
   run: (context) => runFlagApp(context),
 };
@@ -103,13 +125,15 @@ const SUBCOMMANDS: Record<
   status: runStatus,
   declare: runDeclare,
   audience: runAudience,
+  advance: runAdvance,
+  return: runReturn,
 };
 
 async function runFlagApp(context: CommandContext): Promise<number> {
   const { deps, operand } = context;
   if (operand === undefined) {
     deps.stderr(
-      "Name the flag app command. `status`, `declare` and `audience` are the commands now. Run `harness flag app --help` to see the commands.\n",
+      "Name the flag app command. `status`, `declare` and `audience` are the commands now. `advance` and `return` are too. Run `harness flag app --help` to see the commands.\n",
     );
     return FAILED;
   }
@@ -187,4 +211,22 @@ async function runAudience(context: CommandContext): Promise<number> {
   }
   deps.stdout(`${JSON.stringify({ subject_ref: ref })}\n`);
   return 0;
+}
+
+async function runAdvance(context: CommandContext): Promise<number> {
+  const call = advanceCallOf((key) => optionOf(context, key));
+  if ("problem" in call) {
+    context.deps.stderr(`${call.problem}\n`);
+    return FAILED;
+  }
+  return sendCall(context, call, recordStageEvent);
+}
+
+async function runReturn(context: CommandContext): Promise<number> {
+  const call = returnCallOf((key) => optionOf(context, key));
+  if ("problem" in call) {
+    context.deps.stderr(`${call.problem}\n`);
+    return FAILED;
+  }
+  return sendCall(context, call, recordStageEvent);
 }
