@@ -44,7 +44,7 @@ export function checkExchangedToken({
 
   if (azp !== agentId) {
     faults.push(
-      `The claim \`azp\` is \`${String(azp)}\`, not the agent \`${agentId}\`. Mint the token from the agent \`${agentId}\`.`,
+      `The claim \`azp\` is ${JSON.stringify(azp)}, not the agent \`${agentId}\`. Mint the token from the agent \`${agentId}\`.`,
     );
   }
 
