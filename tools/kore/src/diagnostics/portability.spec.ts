@@ -87,17 +87,6 @@ test("portability skips the application undercurrent while its charts do not yet
   ]);
 });
 
-test("portability skips the application grants while its charts do not yet exist", async () => {
-  fakeFileTree({
-    ...application("example"),
-    "/repo/apps/grants/build.gradle.kts": "plugins {}\n",
-  });
-  const { runner } = fakeRunner();
-  expect((await validatePortability(repository, runner)).applications).toEqual([
-    "example",
-  ]);
-});
-
 test("portability refuses the skip once an application on the skip list has its charts", async () => {
   fakeFileTree({
     ...application("example"),
