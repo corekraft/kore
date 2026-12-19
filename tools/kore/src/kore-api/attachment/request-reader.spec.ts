@@ -171,3 +171,72 @@ test("refuses a record with no metadata.name, and the error says which field to 
     "The service record at infra/services/leads.yaml has no metadata.name. Set metadata.name to the service name.",
   );
 });
+
+test("gives each request the domain that the record names", async () => {
+  const record = JSON.stringify({
+    metadata: { name: "leads" },
+    spec: { environments: ["prod"], domain: "undercurrent" },
+  });
+  const reader = new ServiceRecordRequestReader(
+    [undercurrent],
+    serviceFiles(record, false),
+  );
+  expect(await reader.read("leads")).toStrictEqual([
+    {
+      member: "leads",
+      memberKind: "service",
+      environment: "prod",
+      product: "undercurrent",
+      domain: "undercurrent",
+    },
+  ]);
+});
+
+test("leaves the domain off each request when the record names no domain", async () => {
+  const reader = new ServiceRecordRequestReader(
+    [undercurrent],
+    serviceFiles(leadsRecord, false),
+  );
+  expect(await reader.read("leads")).toStrictEqual([
+    {
+      member: "leads",
+      memberKind: "service",
+      environment: "nonprod",
+      product: "undercurrent",
+    },
+    {
+      member: "leads",
+      memberKind: "service",
+      environment: "prod",
+      product: "undercurrent",
+    },
+  ]);
+});
+
+test("refuses a spec.domain that is not text, and the error shows a domain slug", async () => {
+  const record = JSON.stringify({
+    metadata: { name: "leads" },
+    spec: { environments: ["prod"], domain: 3 },
+  });
+  const reader = new ServiceRecordRequestReader(
+    [undercurrent],
+    serviceFiles(record, false),
+  );
+  await expect(reader.read("leads")).rejects.toThrow(
+    "The service record at infra/services/leads.yaml has a spec.domain that is not text. Set spec.domain to one domain slug, such as undercurrent.",
+  );
+});
+
+test("refuses a spec.domain that is null, because null is not text", async () => {
+  const record = JSON.stringify({
+    metadata: { name: "leads" },
+    spec: { environments: ["prod"], domain: null },
+  });
+  const reader = new ServiceRecordRequestReader(
+    [undercurrent],
+    serviceFiles(record, false),
+  );
+  await expect(reader.read("leads")).rejects.toThrow(
+    "The service record at infra/services/leads.yaml has a spec.domain that is not text.",
+  );
+});
