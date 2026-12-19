@@ -510,6 +510,7 @@ class FlagService(
                     "stage" to notice.stage,
                     "record_id" to notice.recordId,
                     "opened_at" to notice.openedAt.toInstant().toString(),
+                    "rule" to notice.rule,
                 )
             }
         return json.writeValueAsString(linkedMapOf("app" to app, "notices" to notices))

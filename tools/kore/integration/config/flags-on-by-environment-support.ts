@@ -23,6 +23,7 @@ export const flagsOnByEnvironment: Readonly<
     "golden-path-signin-after-portal",
     "in-cluster-ca",
     "keycloak-public-route",
+    "kore-cockpit-mandates",
     "observability-record-filter",
     "overlay-mirror-values",
     "overlay-real-domain",

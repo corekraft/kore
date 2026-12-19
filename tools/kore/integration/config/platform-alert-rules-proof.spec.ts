@@ -219,3 +219,91 @@ test("the 21-day expiry rule fires at twenty-one days or less left, and stays qu
     ],
   );
 });
+
+const flagServiceRule = async (title: string) => {
+  const rule = allRules(
+    await renderWithFlags({ "flag-service": true }),
+  ).find((r) => r.title === title);
+  assert.ok(rule, `${title} is rendered with flag-service on`);
+  return rule;
+};
+
+test("the return-notice rule fires when the oldest open return notice is over an hour old, and stays quiet at fifty-nine minutes", async () => {
+  const rule = await flagServiceRule("FlagServiceReturnNoticeOpenTooLong");
+  assert.equal(rule.labels.enforcement, "notify-only");
+  const age = "flag_service_oldest_return_notice_age_seconds";
+  await runPromtool(
+    [rule],
+    [
+      {
+        interval: "1m",
+        name: "an open return notice of 3660 seconds fires",
+        input_series: [{ series: age, values: "3660x40" }],
+        alert_rule_test: [
+          {
+            eval_time: "2m",
+            alertname: rule.title,
+            exp_alerts: [
+              {
+                exp_labels: { severity: "warning", enforcement: "notify-only" },
+                exp_annotations: rule.annotations,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        interval: "1m",
+        name: "an open return notice of 3540 seconds stays quiet",
+        input_series: [{ series: age, values: "3540x40" }],
+        alert_rule_test: [
+          {
+            eval_time: "2m",
+            alertname: rule.title,
+            exp_alerts: [],
+          },
+        ],
+      },
+    ],
+  );
+});
+
+test("the hold rule fires when the oldest hold is over seven days old, and stays quiet at six days", async () => {
+  const rule = await flagServiceRule("FlagServiceHoldTooOld");
+  assert.equal(rule.labels.enforcement, "notify-only");
+  const age = "flag_service_oldest_hold_age_seconds";
+  await runPromtool(
+    [rule],
+    [
+      {
+        interval: "1m",
+        name: "an oldest hold of 691200 seconds fires",
+        input_series: [{ series: age, values: "691200x40" }],
+        alert_rule_test: [
+          {
+            eval_time: "2m",
+            alertname: rule.title,
+            exp_alerts: [
+              {
+                exp_labels: { severity: "warning", enforcement: "notify-only" },
+                exp_annotations: rule.annotations,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        interval: "1m",
+        name: "an oldest hold of 518400 seconds stays quiet",
+        input_series: [{ series: age, values: "518400x40" }],
+        alert_rule_test: [
+          {
+            eval_time: "2m",
+            alertname: rule.title,
+            exp_alerts: [],
+          },
+        ],
+      },
+    ],
+  );
+});

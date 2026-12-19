@@ -732,6 +732,8 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0344-set-up-the-drill-account-on-kore-agents-behind-drill-setup.md`](ideas/0344-set-up-the-drill-account-on-kore-agents-behind-drill-setup.md) — With drill-setup on in the local overlay, the vps agents role creates the account kore-drill, its root-owned tools, the PostgreSQL 17 packages with no cluster and the identity helper on kore-agents, and nothing else
 - [`docs/ideas/0345-the-platform-hostname-ownership-constraint-flags-a-reserved.md`](ideas/0345-the-platform-hostname-ownership-constraint-flags-a-reserved.md) — The platform hostname ownership constraint audits a reserved label in local
 - [`docs/ideas/0346-a-platform-app-answers-through-the-https-platform-listener-i.md`](ideas/0346-a-platform-app-answers-through-the-https-platform-listener-i.md) — A platform app with equal domains answers through the https-platform listener in local
+- [`docs/ideas/0347-policy-inventory-works-live-in-local.md`](ideas/0347-policy-inventory-works-live-in-local.md) — policy-inventory works live in local
+- [`docs/ideas/0348-prove-kore-cockpit-mandates-on-kore-nonprod.md`](ideas/0348-prove-kore-cockpit-mandates-on-kore-nonprod.md) — Prove kore-cockpit-mandates on kore-nonprod
 
 ## Operations and Guides
 
