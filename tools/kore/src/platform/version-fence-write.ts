@@ -170,11 +170,15 @@ async function sendWrite(
     }
     if (timedOut(error)) {
       throw new Error(
-        `the write of the record ${versionRecordName} in ${versionRecordNamespace} on ${repository.environment.name} timed out. The cluster may still apply the write, so the record may exist with the new values. Check it with kubectl --context ${repository.environment.kubeContext} --namespace ${versionRecordNamespace} get configmap ${versionRecordName} --output yaml, then rerun platform up.`,
+        `the write of the record ${versionRecordName} in ${versionRecordNamespace} on ${repository.environment.name} timed out. ${mayExistLine(repository)}`,
       );
     }
     throw new Error(
-      `the write of the record ${versionRecordName} in ${versionRecordNamespace} on ${repository.environment.name} failed: ${errorMessage(error)}. The record keeps its old values. Check the kubeconfig context ${repository.environment.kubeContext} and that the cluster answers, then rerun platform up.`,
+      `the write of the record ${versionRecordName} in ${versionRecordNamespace} on ${repository.environment.name} failed: ${errorMessage(error)}. ${mayExistLine(repository)}`,
     );
   }
+}
+
+function mayExistLine(repository: Repository): string {
+  return `The cluster may still apply the write, so the record may exist with the new values. Check it with kubectl --context ${repository.environment.kubeContext} --namespace ${versionRecordNamespace} get configmap ${versionRecordName} --output yaml, then rerun platform up.`;
 }

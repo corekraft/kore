@@ -182,7 +182,7 @@ test("writes generation 1 when the record does not exist yet", async () => {
   });
 });
 
-test("leaves the old record when the write fails", async () => {
+test("says the record may exist after a write that fails, and names the kubectl get check", async () => {
   const { runner, cluster } = clusterRunner({
     record: storedRecord("4"),
     writeError: "error",
@@ -191,7 +191,11 @@ test("leaves the old record when the write fails", async () => {
     (caught) => caught,
   );
   expect(error.message).toContain(`the record ${RECORD} in kore-system`);
-  expect(error.message).toContain("keeps its old values");
+  expect(error.message).toContain("the record may exist with the new values");
+  expect(error.message).toContain(
+    "kubectl --context kore-nonprod --namespace kore-system get configmap kore-platform-version --output yaml",
+  );
+  expect(error.message).not.toContain("keeps its old values");
   expect(cluster.record?.data.commit).toBe(OLD_COMMIT);
   expect(cluster.record?.data.generation).toBe("4");
 });
