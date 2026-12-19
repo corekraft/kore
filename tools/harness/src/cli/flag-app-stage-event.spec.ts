@@ -15,6 +15,8 @@ const REFUSED = { ok: false, field: "label", message: "The ledger is full." };
 const NO_ROOT = "Cannot find the main checkout root for the shared ledger.";
 const SAVED = "The flag service saved the change with change_id 12.";
 const NOT_WRITTEN = "The flag.stage-changed event is not written.";
+const SYNC_HINT =
+  "Run `harness flag app sync-events --app <app> --flag <flag>` to write it later.";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -73,7 +75,7 @@ describe("recordStageEvent prints the cause and returns 1 when the event is not 
     expect(found.err()).toContain(SAVED);
     expect(found.err()).toContain(NOT_WRITTEN);
     expect(found.err()).toContain("The ledger is full.");
-    expect(found.err()).not.toContain("harness flag");
+    expect(found.err()).toContain(SYNC_HINT);
   });
 
   it("says the service saved the change and the event is not written when no ledger opens", async () => {
@@ -84,6 +86,6 @@ describe("recordStageEvent prints the cause and returns 1 when the event is not 
     expect(found.err()).toContain(SAVED);
     expect(found.err()).toContain(NOT_WRITTEN);
     expect(found.err()).toContain(NO_ROOT);
-    expect(found.err()).not.toContain("harness flag");
+    expect(found.err()).toContain(SYNC_HINT);
   });
 });
