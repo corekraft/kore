@@ -267,7 +267,14 @@ jobs:
         run: mise run validate
 
   check:
-    needs: [fast, scan, changes, flag-service, barrel-rule, validate-catalogs, undercurrent]
+    needs:
+      - fast
+      - scan
+      - changes
+      - flag-service
+      - barrel-rule
+      - validate-catalogs
+      - undercurrent
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
