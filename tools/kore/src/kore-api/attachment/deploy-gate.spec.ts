@@ -5,7 +5,7 @@ import { attachmentGate } from "./deploy-gate.js";
 import { attachmentDeps, runAttachmentDeployStep } from "./deploy-hook.js";
 import { attachmentEnabled } from "./flag.js";
 import { craneReleaseFileReader } from "./release-crane.js";
-import { memoryStore } from "./store.js";
+import { memoryAsyncStore, type AsyncRecordStore } from "./store.js";
 
 vi.mock("./deploy-hook.js");
 vi.mock("./flag.js");
@@ -74,10 +74,14 @@ test("lets the install proceed when the step accepts", async () => {
 });
 
 test("runs the step for the named service and environment with the image digest", async () => {
-  const store = memoryStore();
+  const store: AsyncRecordStore = {
+    get: vi.fn(),
+    put: vi.fn(),
+    list: vi.fn(),
+  };
   const reader = { read: vi.fn() };
   const deps = { reader, adapterFor: vi.fn(), store, enabled: true };
-  vi.mocked(memoryStore).mockReturnValue(store);
+  vi.mocked(memoryAsyncStore).mockReturnValue(store);
   vi.mocked(craneReleaseFileReader).mockReturnValue(reader);
   vi.mocked(attachmentDeps).mockReturnValue(deps);
   const runner = stubRunner();

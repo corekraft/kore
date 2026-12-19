@@ -3,7 +3,7 @@ import { attach, type Answer, type ProductAdapter } from "./attach.js";
 import { deployDecision } from "./deploy-decision.js";
 import { runAttachStep } from "./deploy-step.js";
 import type { AttachmentRequest } from "./request-reader.js";
-import type { RecordStore } from "./store.js";
+import { memoryAsyncStore } from "./store.js";
 
 vi.mock("./attach.js");
 vi.mock("./deploy-decision.js");
@@ -39,11 +39,7 @@ const adapter: ProductAdapter = {
   withdraw: vi.fn(),
 };
 
-const store: RecordStore = {
-  get: vi.fn(),
-  put: vi.fn(),
-  list: vi.fn(),
-};
+const store = memoryAsyncStore();
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -87,15 +83,14 @@ test("asks each request through its own product, in order, when the flag is on",
   expect(adapterFor).toHaveBeenNthCalledWith(2, "queue");
 });
 
-test("hands each attach a store whose calls return promises, so attach can await them", async () => {
+test("hands each attach the store it was given, so every attach writes to the same store", async () => {
   const adapterFor = vi.fn(() => adapter);
   vi.mocked(attach).mockResolvedValue(accepted);
   vi.mocked(deployDecision).mockReturnValue({ kind: "proceed" });
 
   await runAttachStep([flagsRequest], adapterFor, store, true);
 
-  const attachedStore = vi.mocked(attach).mock.calls[0]?.[2];
-  await expect(attachedStore?.list()).resolves.toBeUndefined();
+  expect(vi.mocked(attach).mock.calls[0]?.[2]).toBe(store);
 });
 
 test("decides the deploy from the answers of every request", async () => {

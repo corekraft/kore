@@ -16,6 +16,7 @@ import {
   waitForSecretSource,
 } from "./readiness.js";
 import { verifyImage } from "./verify.js";
+import { attachmentFlag, attachmentGate } from "../kore-api/index.js";
 import { converge } from "./converge.js";
 import { fakeImage, fakeRepository, fakeRunner } from "./app-support.js";
 
@@ -23,9 +24,11 @@ vi.mock("./install.js");
 vi.mock("./cleanup.js");
 vi.mock("./readiness.js");
 vi.mock("./verify.js");
+vi.mock("../kore-api/index.js");
 
 const name = "reference";
-const repository = fakeRepository();
+const repository = fakeRepository({ features: { [attachmentFlag]: true } });
+const flagOffRepository = fakeRepository({ features: {} });
 const charts = { resources: "/charts/resources", workload: "/charts/workload" };
 const image = fakeImage();
 
@@ -33,15 +36,17 @@ beforeEach(() => {
   vi.mocked(assertAppAdmissible).mockResolvedValue("g-abc");
   vi.mocked(resolveCharts).mockResolvedValue(charts);
   vi.mocked(waitForSecretSource).mockResolvedValue("");
+  vi.mocked(attachmentGate).mockResolvedValue(undefined);
 });
 
 const first = (fn: (...args: never[]) => unknown): number =>
   vi.mocked(fn).mock.invocationCallOrder[0] ?? Number.NaN;
 
-test("converge runs the whole sequence in order: admission, verification, charts, enrollment, activation, Crossplane, cleanup, resources, the Secret, workload, rollouts, routes", async () => {
+test("converge runs the whole sequence in order: the attachment gate, admission, verification, charts, enrollment, activation, Crossplane, cleanup, resources, the Secret, workload, rollouts, routes", async () => {
   const { runner } = fakeRunner();
   await converge(repository, runner, name, image, {});
   const steps = [
+    attachmentGate,
     assertAppAdmissible,
     verifyImage,
     resolveCharts,
@@ -59,6 +64,55 @@ test("converge runs the whole sequence in order: admission, verification, charts
   const at = steps.map(first);
   expect(at.every(Number.isFinite)).toBe(true);
   expect([...at].sort((a, b) => a - b)).toEqual(at);
+});
+
+test("converge passes the repository root, the app name, the target environment, the runner and the image to the attachment gate", async () => {
+  const { runner } = fakeRunner();
+  await converge(repository, runner, name, image, {});
+  expect(attachmentGate).toHaveBeenCalledWith(
+    "/repo",
+    name,
+    repository.environment,
+    runner,
+    image,
+  );
+});
+
+test("converge runs the attachment gate once, before admission, and runs the same installs when the gate accepts", async () => {
+  const { runner } = fakeRunner();
+  await converge(repository, runner, name, image, {});
+  expect(attachmentGate).toHaveBeenCalledTimes(1);
+  expect(first(attachmentGate)).toBeLessThan(first(assertAppAdmissible));
+  expect(installWorkload).toHaveBeenCalledTimes(1);
+  expect(installResources).toHaveBeenCalledTimes(1);
+});
+
+test("with the attachment flag off, converge makes no gate call and runs the same installs as before", async () => {
+  const { runner, run } = fakeRunner();
+  await converge(flagOffRepository, runner, name, image, {});
+  expect(attachmentGate).not.toHaveBeenCalled();
+  expect(run).not.toHaveBeenCalled();
+  expect(installResources).toHaveBeenCalledTimes(1);
+  expect(installWorkload).toHaveBeenCalledTimes(1);
+});
+
+test("with the attachment flag on in the target environment, converge calls the gate once", async () => {
+  const { runner } = fakeRunner();
+  await converge(repository, runner, name, image, {});
+  expect(attachmentGate).toHaveBeenCalledTimes(1);
+});
+
+test("converge stops before admission and installs nothing when the attachment gate refuses, and the running version stays", async () => {
+  vi.mocked(attachmentGate).mockRejectedValue(new Error("attachment refused"));
+  const { runner } = fakeRunner();
+  await expect(converge(repository, runner, name, image, {})).rejects.toThrow(
+    "attachment refused",
+  );
+  expect(assertAppAdmissible).not.toHaveBeenCalled();
+  expect(verifyImage).not.toHaveBeenCalled();
+  expect(enrollNamespace).not.toHaveBeenCalled();
+  expect(installResources).not.toHaveBeenCalled();
+  expect(installWorkload).not.toHaveBeenCalled();
 });
 
 test("converge installs nothing and touches no namespace when admission is closed", async () => {
