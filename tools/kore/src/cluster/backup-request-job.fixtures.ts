@@ -9,6 +9,8 @@ export const jobName = "kore-backup-daily-request-auth--nonprod";
 export const requestName = "auth-backup";
 export const namespace = "auth--nonprod";
 export const requestLabel = "kore.dev/backup-request";
+export const digest = `sha256:${"a".repeat(64)}`;
+export const pinnedImage = `ghcr.io/corekraft/kore-backup@${digest}`;
 
 export const databases = JSON.stringify([
   { namespace: "auth--nonprod", database: "auth-db" },
@@ -27,7 +29,7 @@ export function template(): Record<string, unknown> {
         containers: [
           {
             name: "backup",
-            image: "ghcr.io/corekraft/kore-backup@sha256:1",
+            image: pinnedImage,
             args: [
               "kore-backup",
               "--databases",
