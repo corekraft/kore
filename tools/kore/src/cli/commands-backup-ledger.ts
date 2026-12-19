@@ -44,7 +44,8 @@ export async function ledgerCopy(
   readStdin: () => Promise<string> = () => readStageLedger(),
 ): Promise<LedgerCopyOutcome> {
   const { environment } = repository;
-  if (!featureEnabled(environment, "ledger-offsite-copy")) {
+  const offsiteCopyOn = featureEnabled(environment, "ledger-offsite-copy");
+  if (!offsiteCopyOn) {
     return {
       status: "skipped",
       environment: environment.name,
