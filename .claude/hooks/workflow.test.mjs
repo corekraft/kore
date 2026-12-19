@@ -20,6 +20,8 @@ const actionTags = JSON.parse(
   readFileSync(join(root, "infra", "catalog", "versions.yaml"), "utf8"),
 ).actions;
 const check = () => readFileSync(join(workflows, "check.yml"), "utf8");
+const integration = () =>
+  readFileSync(join(workflows, "integration.yml"), "utf8");
 
 test("every third-party action is pinned by full commit SHA, with its release tag in versions.yaml and no comment on the line", () => {
   const files = readdirSync(workflows).filter((f) => /\.ya?ml$/.test(f));
@@ -41,6 +43,13 @@ test("the workflow runs on pull requests and pushes to main only", () => {
   assert.match(
     text,
     /^on:\n {2}pull_request:\n {2}push:\n {4}branches: \[main\]\n/m,
+  );
+});
+
+test("integration groups each push by its commit so every main commit gets a run, and pull requests keep their ref group, with nothing cancelled in progress", () => {
+  assert.match(
+    integration(),
+    /^concurrency:\n {2}group: integration-\$\{\{ github\.event_name == 'push' && github\.sha \|\| github\.ref \}\}\n {2}cancel-in-progress: false\n/m,
   );
 });
 
