@@ -18,6 +18,10 @@ const commit = "9f3c2ab";
 const outputDirectory = "/out";
 const nonprod = fakeRepository({
   name: "nonprod",
+  features: { "config-delivery-composer": true },
+});
+const nonprodOff = fakeRepository({
+  name: "nonprod",
   features: { "config-delivery-composer": false },
 });
 
@@ -31,11 +35,12 @@ test("refuses to compose while config-delivery-composer is off, names the flag, 
   const context = fakeContext({
     command: "platform",
     action: "compose-config-delivery",
-    repository: nonprod,
+    repository: nonprodOff,
   });
   await expect(composeConfigDeliveryCommand(context)).rejects.toThrow(
     "`config-delivery-composer` is off in nonprod, so no file was composed or written. Run `harness flag progress` to see the flags, then rerun once the flag is on for nonprod.",
   );
+  expect(composeConfigDeliveryFeatures).not.toHaveBeenCalled();
   expect(writeComposedFile).not.toHaveBeenCalled();
 });
 
