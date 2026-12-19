@@ -165,6 +165,13 @@ class FlagStore(private val jdbi: Jdbi) {
                 .count { it.isAfter(now) }
         }
 
+    fun deleteSubject(subjectRef: ByteArray): Int =
+        jdbi.withHandle<Int, Exception> { handle ->
+            handle.createUpdate("DELETE FROM audiences WHERE subject_ref = :ref")
+                .bind("ref", subjectRef)
+                .execute()
+        }
+
     fun holdPeriods(clockStart: OffsetDateTime, now: OffsetDateTime): List<Pair<OffsetDateTime, OffsetDateTime?>> =
         jdbi.withHandle<List<Pair<OffsetDateTime, OffsetDateTime?>>, Exception> { handle ->
             handle.createQuery("SELECT since, ended_at FROM hold_all_periods")
