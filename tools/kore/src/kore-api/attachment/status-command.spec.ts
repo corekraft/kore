@@ -23,8 +23,46 @@ const ordersRecords: AttachmentRecord[] = [
 ];
 
 const stubRows = [
-  { product: "flags", environment: "prod", state: "attached" as const },
+  {
+    product: "flags",
+    environment: "prod",
+    state: "attached" as const,
+    domain: null,
+  },
 ];
+
+test("prints the status row of the service with its domain, as JSON text", () => {
+  const result = serviceStatusCommand("undercurrent", [
+    {
+      ...base,
+      member: "undercurrent",
+      product: "undercurrent",
+      environment: "nonprod",
+      state: "attached",
+      domain: "undercurrent",
+    },
+  ]);
+  expect(result.text).toBe(
+    [
+      "[",
+      "  {",
+      '    "product": "undercurrent",',
+      '    "environment": "nonprod",',
+      '    "state": "attached",',
+      '    "domain": "undercurrent"',
+      "  }",
+      "]",
+      "",
+    ].join("\n"),
+  );
+});
+
+test("prints the domain as null in the JSON for a record with no domain", () => {
+  const result = serviceStatusCommand("orders", [
+    { ...base, product: "flags", environment: "prod", state: "attached" },
+  ]);
+  expect(result.text).toContain('"domain": null');
+});
 
 test("gives code 0 and the rows from the row reader as JSON", () => {
   const readRows = vi.fn(() => stubRows);
