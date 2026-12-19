@@ -1,0 +1,294 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Grants API",
+    "version": "1.0.0"
+  },
+  "security": [{ "bearer": [] }],
+  "paths": {
+    "/api/v1/grant-requests": {
+      "post": {
+        "operationId": "createGrantRequest",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "A key that the caller makes for each new request. The same key with the same body returns the first grant request. The same key with a different body returns 409 as a Problem. A missing key returns 400 as a Problem.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/GrantRequestInput" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The grant request, with its state: granted, waiting or refused.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GrantRequest" }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not a valid grant request, or the Idempotency-Key header is missing.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "The call has no valid bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not request this grant.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "The Idempotency-Key was used before with a different body.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listGrantRequests",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "caller",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": { "$ref": "#/components/schemas/GrantRequestState" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The grant requests that match the query values.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/GrantRequest" }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query value is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "The call has no valid bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not list these grant requests.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/grant-requests/{id}": {
+      "get": {
+        "operationId": "readGrantRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The grant request.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GrantRequest" }
+              }
+            }
+          },
+          "400": {
+            "description": "The id is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "The call has no valid bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not read this grant request.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "No grant request has this id.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeGrantRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The grant request is removed. The grant of the request ends. An id that names no grant request also returns 204, so a repeat is safe."
+          },
+          "400": {
+            "description": "The id is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "The call has no valid bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not remove this grant request.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "GrantRequestState": {
+        "type": "string",
+        "enum": ["granted", "waiting", "refused", "expired", "removed"]
+      },
+      "GrantRequestInput": {
+        "type": "object",
+        "required": ["caller", "provider", "component", "scopes"],
+        "properties": {
+          "caller": { "type": "string" },
+          "provider": { "type": "string" },
+          "component": { "type": "string" },
+          "scopes": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      },
+      "GrantRequest": {
+        "type": "object",
+        "required": [
+          "id",
+          "caller",
+          "provider",
+          "component",
+          "scopes",
+          "state",
+          "createdAt",
+          "expiresAt"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "caller": { "type": "string" },
+          "provider": { "type": "string" },
+          "component": { "type": "string" },
+          "scopes": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "state": { "$ref": "#/components/schemas/GrantRequestState" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "expiresAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "required": ["type", "title", "status", "detail", "fix", "retryable"],
+        "properties": {
+          "type": { "type": "string", "format": "uri-reference" },
+          "title": { "type": "string" },
+          "status": { "type": "integer" },
+          "detail": { "type": "string" },
+          "fix": { "type": "string" },
+          "retryable": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}
