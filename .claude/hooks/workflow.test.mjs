@@ -20,6 +20,12 @@ const actionTags = JSON.parse(
   readFileSync(join(root, "infra", "catalog", "versions.yaml"), "utf8"),
 ).actions;
 const check = () => readFileSync(join(workflows, "check.yml"), "utf8");
+const checkNeeds = () =>
+  [
+    ...(check().match(/^ {4}needs:\n(?: {6}- .+\n)+/m)?.[0] ?? "").matchAll(
+      /^ {6}- (.+)$/gm,
+    ),
+  ].map((m) => m[1]);
 const integration = () =>
   readFileSync(join(workflows, "integration.yml"), "utf8");
 
@@ -151,6 +157,8 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run lint:comments",
     "mise run lint:yaml-flow",
     "mise run scan",
+    "mise run check-undercurrent-bytes",
+    "mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent",
     "mise run test-flagger",
     "npm ci --prefix tools/kore",
     "npm ci --prefix tools/harness",
@@ -218,10 +226,15 @@ test("full.yml is dispatch-only, so a pull request or a push never runs the full
 });
 
 test("check needs fast and scan, and check.yml has no dispatch trigger, so a dispatch never posts a check", () => {
-  assert.match(
-    check(),
-    /^ {4}needs: \[fast, scan, changes, flag-service, barrel-rule, validate-catalogs\]$/m,
-  );
+  assert.deepEqual(checkNeeds(), [
+    "fast",
+    "scan",
+    "changes",
+    "flag-service",
+    "barrel-rule",
+    "validate-catalogs",
+    "undercurrent",
+  ]);
   assert.doesNotMatch(check(), /workflow_dispatch/);
 });
 
@@ -240,10 +253,7 @@ test("the barrel-rule test runs in the PR check, and check waits for it, when a 
     /^ {4}if: needs\.changes\.outputs\.barrel_rule == 'true'$/m,
   );
   assert.match(job, /^ {8}run: mise run test-barrel-rule$/m);
-  assert.match(
-    check(),
-    /^ {4}needs: \[fast, scan, changes, flag-service, barrel-rule, validate-catalogs\]$/m,
-  );
+  assert.ok(checkNeeds().includes("barrel-rule"));
 });
 
 test("the catalog validation runs in the PR check, and check waits for it, when a PR changes a directory under apps/ or infra/services/", () => {
@@ -261,10 +271,7 @@ test("the catalog validation runs in the PR check, and check waits for it, when 
     /^ {4}if: needs\.changes\.outputs\.validate_catalogs == 'true'$/m,
   );
   assert.match(job, /^ {8}run: mise run validate$/m);
-  assert.match(
-    check(),
-    /^ {4}needs: \[fast, scan, changes, flag-service, barrel-rule, validate-catalogs\]$/m,
-  );
+  assert.ok(checkNeeds().includes("validate-catalogs"));
 });
 
 test("mise installs only the tools the checks need", () => {
@@ -287,7 +294,7 @@ test("the workflows never call a model", () => {
 
 test("mise tasks cannot install tools beyond the ones each job installed", () => {
   for (const [text, count] of [
-    [check(), 5],
+    [check(), 6],
     [full(), 4],
   ]) {
     const jobs = text
