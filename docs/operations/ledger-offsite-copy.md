@@ -45,6 +45,8 @@ No command restores a ledger copy yet. The owner reads a copy by hand, as above.
 
 The copy writes with its own R2 token. The token is for one bucket, with Object Read & Write on that bucket. The repository holds no token, no encrypted blob and no sops file. While `ledger-offsite-copy` is on, the unit loads the credential by its name, `ledger-copy-write`, with `LoadCredentialEncrypted=`. Systemd decrypts it into the credentials folder for the run only. The kore reader reads it from there.
 
+The credential is held on the host as a recorded exception to secrets living only in the store: [The ledger copy write credential is a recorded exception to secrets living only in the store](https://github.com/corekraft/kore/blob/main/docs/domains/data-protection/decisions/0314-the-ledger-copy-write-credential-is-a-recorded-exception-to-secrets-living-only-in-the-store.md).
+
 The credential is one JSON object with exactly two keys, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. A document with any other key is refused, and the refusal names the key, never its value.
 
 To give the token to kore-agents, the owner does these steps on kore-agents:
