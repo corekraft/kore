@@ -74,6 +74,11 @@ test.skip("request 6776: [Capability request: release Undercurrent to nonprod fr
     }
   ).spec;
 
+  expect(
+    after,
+    "the nonprod release record of undercurrent is the same as on origin/main: no image built by Kore has a digest yet, so no release names one. Publish the release and commit infra/environments/nonprod/services/undercurrent.release.json with the new digests",
+  ).not.toEqual(before);
+
   const beforeRender = withReleasedValuesMarked(
     await render(root, before),
     before,
