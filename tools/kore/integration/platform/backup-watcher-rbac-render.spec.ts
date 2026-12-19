@@ -291,7 +291,7 @@ test.each([
       ]),
     ).toThrow(
       new RegExp(
-        `backupJobs\\.${value} must be set in the platform-config values while database-backups.*for example ${example},`,
+        `backupJobs\\.${value} must be set in the platform-config values while database-backups and backup-request-hook are on, for example ${example},`,
       ),
     );
   },
