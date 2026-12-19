@@ -50,9 +50,12 @@ describe("the stage ledger copy loads its write credential from a systemd encryp
     const blocks = credentialBlocks(read("tasks/main.yaml"));
 
     expect(blocks).toHaveLength(2);
-    for (const block of blocks) {
-      expect(block).toMatch(/^ {2}when: agents_ledger_offsite_copy_enabled$/m);
-    }
+    expect(blocks[0]).toMatch(
+      /^ {2}when: agents_ledger_offsite_copy_enabled$/m,
+    );
+    expect(blocks[1]).toMatch(
+      /^ {2}when: agents_ledger_offsite_copy_enabled and not agents_ledger_copy_credential\.stat\.exists$/m,
+    );
     expect(blocks[0]).toMatch(
       new RegExp(
         `ansible\\.builtin\\.stat:\\n {4}path: ${CREDSTORE_FILE}\\n {4}get_checksum: false\\n {2}register: agents_ledger_copy_credential`,
@@ -60,7 +63,7 @@ describe("the stage ledger copy loads its write credential from a systemd encryp
     );
   });
 
-  it("reports only whether the file is present, and reads no content into the run", () => {
+  it("stops the Ansible run, naming the fix and printing no value, while the flag is on and the file is absent", () => {
     const blocks = credentialBlocks(read("tasks/main.yaml"));
 
     for (const block of blocks) {
@@ -69,7 +72,7 @@ describe("the stage ledger copy loads its write credential from a systemd encryp
       );
     }
     expect(blocks[1]).toMatch(
-      /ansible\.builtin\.debug:\n {4}msg: "\{\{ 'The stage ledger copy write credential is present on this host; its value is not printed\.' if agents_ledger_copy_credential\.stat\.exists else 'The stage ledger copy write credential is absent from \/etc\/credstore\.encrypted\./,
+      /ansible\.builtin\.fail:\n {4}msg: "The stage ledger copy write credential is absent from \/etc\/credstore\.encrypted; create it as docs\/operations\/ledger-offsite-copy\.md describes, then rerun the Ansible run\."\n {2}when: agents_ledger_offsite_copy_enabled and not agents_ledger_copy_credential\.stat\.exists/,
     );
   });
 });

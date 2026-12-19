@@ -55,7 +55,7 @@ To give the token to kore-agents, the owner does these steps on kore-agents:
 4. Type the JSON object on standard input, then press Ctrl-D.
 5. Check that the file is there: `sudo test -f /etc/credstore.encrypted/ledger-copy-write && echo present`. The check prints only the word.
 
-Until the file is there, each run prints the named skip. Nothing is copied.
+While `ledger-offsite-copy` is on, the Ansible run for kore-agents stops until the file is there, and it names this page as the fix. If the copy runs without the file, it prints the named skip and copies nothing.
 
 ## Which steps stay live
 

@@ -1,5 +1,6 @@
 import { access, readFile } from "node:fs/promises";
-import { beforeEach, expect, test, vi } from "vitest";
+import { join } from "node:path";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { featureEnabled } from "../config/index.js";
 import {
   encryptDump,
@@ -7,7 +8,7 @@ import {
   s3ObjectStore,
   stageLedgerCopy,
 } from "../cluster/index.js";
-import type { Runner, RunResult } from "../runtime/index.js";
+import type { Runner } from "../runtime/index.js";
 import { ledgerCopy } from "./commands-backup-ledger.js";
 import { fakeRepository } from "./cli-support.js";
 
@@ -25,7 +26,8 @@ vi.mock("../cluster/index.js", async (importOriginal) => ({
   stageLedgerCopy: vi.fn(),
 }));
 
-const DOCUMENT = "/repo/infra/environments/vps/secrets/backup-write.enc.yaml";
+const CREDENTIALS = "/run/credentials/kore-ledger-copy";
+const CREDENTIAL_FILE = join(CREDENTIALS, "ledger-copy-write");
 const ACCESS_KEY = ["write", "access", "key"].join("-");
 const SECRET_KEY = ["write", "secret", "value"].join("-");
 const LEDGER = '{"kind":"platform.rolled-out"}\n';
@@ -46,37 +48,32 @@ const repository = fakeRepository(
   "/repo",
 );
 
-function sopsDocument(): string {
-  return JSON.stringify({
-    kind: "Secret",
-    metadata: { name: "backup-write", namespace: "kore-backup" },
-    stringData: {
-      AWS_ACCESS_KEY_ID: ACCESS_KEY,
-      AWS_SECRET_ACCESS_KEY: SECRET_KEY,
-    },
-  });
-}
-
-const run = vi.fn<Runner["run"]>(async (command): Promise<RunResult> => ({
-  stdout: command === "sops" ? sopsDocument() : "",
-  stderr: "",
-  code: 0,
-}));
+const run = vi.fn<Runner["run"]>();
 const runner = { run } as unknown as Runner;
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.stubEnv("CREDENTIALS_DIRECTORY", CREDENTIALS);
   vi.mocked(featureEnabled).mockImplementation(
     (_environment, flag) => flag === "ledger-offsite-copy",
   );
   vi.mocked(access).mockResolvedValue(undefined);
-  vi.mocked(readFile).mockResolvedValue(Buffer.from("ciphertext"));
+  vi.mocked(readFile).mockResolvedValue(
+    JSON.stringify({
+      AWS_ACCESS_KEY_ID: ACCESS_KEY,
+      AWS_SECRET_ACCESS_KEY: SECRET_KEY,
+    }),
+  );
   vi.mocked(exportRecipients).mockResolvedValue(["age1vps"]);
   vi.mocked(encryptDump).mockResolvedValue("AGE-CIPHERTEXT");
   vi.mocked(s3ObjectStore).mockReturnValue({ put: vi.fn() });
 });
 
-test("with ledger-offsite-copy on and database-backups off, the copy reads its write credential and applies no Secret", async () => {
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+test("with ledger-offsite-copy on, the copy reads its write credential from the systemd credentials folder and runs no sops", async () => {
   const port = { copy: vi.fn(async () => ({})) };
   vi.mocked(stageLedgerCopy).mockReturnValue(port);
 
@@ -87,17 +84,27 @@ test("with ledger-offsite-copy on and database-backups off, the copy reads its w
     environment: "vps",
     bucket: "backups",
   });
-  expect(readFile).toHaveBeenCalledExactlyOnceWith(DOCUMENT);
-  expect(run.mock.calls).toEqual([
-    [
-      "sops",
-      ["--decrypt", "--output-type", "json", DOCUMENT],
-      { capture: true },
-    ],
-  ]);
+  expect(readFile).toHaveBeenCalledExactlyOnceWith(CREDENTIAL_FILE, "utf8");
+  expect(run).not.toHaveBeenCalled();
   expect(s3ObjectStore).toHaveBeenCalledWith({
     target: declared.target,
     credentials: { accessKeyId: ACCESS_KEY, secretAccessKey: SECRET_KEY },
   });
   expect(port.copy).toHaveBeenCalledExactlyOnceWith(LEDGER);
+});
+
+test("with no ledger-copy-write credential file, the copy prints a named skip and reads no credential", async () => {
+  vi.mocked(access).mockRejectedValue(
+    Object.assign(new Error("missing"), { code: "ENOENT" }),
+  );
+
+  const report = await ledgerCopy(repository, runner, async () => LEDGER);
+
+  expect(report).toEqual({
+    status: "skipped",
+    environment: "vps",
+    message: `no ledger-copy-write credential at ${CREDENTIAL_FILE}; the stage ledger copy of vps was skipped, so nothing was read or copied; create the credential on kore-agents as docs/operations/ledger-offsite-copy.md describes, then rerun cat <ledger file> | kore backup ledger-copy --environment vps`,
+  });
+  expect(readFile).not.toHaveBeenCalled();
+  expect(run).not.toHaveBeenCalled();
 });
