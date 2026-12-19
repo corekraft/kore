@@ -1,4 +1,5 @@
 import contract from "./snapshot.schema.json" with { type: "json" };
+import { MANDATE_PATTERNS } from "./mandate-patterns.js";
 
 type Node = Record<string, unknown>;
 
@@ -49,6 +50,7 @@ const PATTERNS = new Map<string, RegExp>([
     "^https://github\\.com/[^\\s]+/(issues|pull)/[0-9]+$",
     /^https:\/\/github\.com\/[^\s]+\/(issues|pull)\/[0-9]+$/u,
   ],
+  ...MANDATE_PATTERNS,
 ]);
 
 const TYPES: Record<string, (value: unknown) => boolean> = {

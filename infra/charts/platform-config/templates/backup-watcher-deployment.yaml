@@ -4,6 +4,7 @@
 {{- $cpu := required "backupJobs.watcherResources.cpu must be set in the platform-config values while database-backups and backup-request-hook are on, for example 10m, or turn them off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.watcherResources.cpu }}
 {{- $cpuLimit := required "backupJobs.watcherResources.cpuLimit must be set in the platform-config values while database-backups and backup-request-hook are on, for example 100m, or turn them off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.watcherResources.cpuLimit }}
 {{- $memory := required "backupJobs.watcherResources.memory must be set in the platform-config values while database-backups and backup-request-hook are on, for example 96Mi, or turn them off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.watcherResources.memory }}
+{{- $probePort := required "backupJobs.watcherProbePort must be set in the platform-config values while database-backups and `backup-request-hook` are on, for example 8081, or turn them off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.watcherProbePort }}
 {{- $image := required "backupJob.image must be handed in by kore while database-backups is on: approve the kore-backup digest in infra/catalog/approved-images.yaml, or turn database-backups off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJob.image }}
 apiVersion: apps/v1
 kind: Deployment
@@ -30,10 +31,21 @@ spec:
         - name: watcher
           image: {{ $image | quote }}
           command: ["/nodejs/bin/node", "/app/dist/src/cluster/backup-request-watch-main.js"]
+          ports:
+            - {name: probe, containerPort: {{ $probePort }}}
+          env:
+            - {name: KORE_WATCH_PROBE_PORT, value: {{ $probePort | quote }}}
           readinessProbe:
-            exec: {command: ["/nodejs/bin/node", "-e", "process.exit(0)"]}
+            httpGet: {path: /readyz, port: probe}
             periodSeconds: 30
             timeoutSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /livez, port: probe}
+            initialDelaySeconds: 30
+            periodSeconds: 60
+            timeoutSeconds: 5
+            failureThreshold: 3
           resources:
             requests: {cpu: {{ $cpu | quote }}, memory: {{ $memory | quote }}}
             limits: {cpu: {{ $cpuLimit | quote }}, memory: {{ $memory | quote }}}
