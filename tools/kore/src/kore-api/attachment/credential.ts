@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 export interface CredentialPort {
   issue(requestId: string): string;
+  find(requestId: string): string | undefined;
   markInUse(id: string): void;
   revoke(id: string): void;
   isValid(id: string): boolean;
@@ -34,6 +35,9 @@ export function memoryCredentials(): CredentialPort {
       states.set(id, "valid");
       idByRequest.set(requestId, id);
       return id;
+    },
+    find(requestId) {
+      return idByRequest.get(requestId);
     },
     markInUse(id) {
       if (stateOf(id) === "revoked") {

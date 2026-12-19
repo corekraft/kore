@@ -94,6 +94,23 @@ test("reports a credential that was never issued as not valid", () => {
   expect(memoryCredentials().isValid("not-issued")).toBe(false);
 });
 
+test("find returns the id that issue gave for the requestId", () => {
+  const credentials = memoryCredentials();
+  const id = credentials.issue("found-request");
+  expect(credentials.find("found-request")).toBe(id);
+});
+
+test("find returns nothing for a requestId that was never issued", () => {
+  expect(memoryCredentials().find("never-requested")).toBeUndefined();
+});
+
+test("find still returns the id of a credential that was revoked", () => {
+  const credentials = memoryCredentials();
+  const id = credentials.issue("revoked-request");
+  credentials.revoke(id);
+  expect(credentials.find("revoked-request")).toBe(id);
+});
+
 test("the calls that change a credential return nothing", () => {
   const credentials = memoryCredentials();
   const id = credentials.issue("only-request");
