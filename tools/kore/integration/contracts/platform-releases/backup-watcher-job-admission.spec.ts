@@ -4,7 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, test } from "vitest";
 import { findRoot } from "../../../src/config/index.js";
-import { dailyJobTemplate } from "./backup-watcher-render-support.js";
+import {
+  dailyJobTemplate,
+  type JobSpec,
+} from "./backup-watcher-render-support.js";
 
 const namespace = "kore-backup";
 const dailyCronJob = "kore-backup-daily";
@@ -21,7 +24,12 @@ const backupNamespace = {
   },
 };
 
-type Record_ = Record<string, any>;
+interface WatcherJob {
+  apiVersion: string;
+  kind: string;
+  metadata: { name: string; namespace: string; labels: Record<string, string> };
+  spec: JobSpec;
+}
 
 interface Violation {
   msg: string;
@@ -30,9 +38,9 @@ interface Violation {
   violatingObject: { kind: string };
 }
 
-let template: Record_;
+let template: JobSpec;
 
-function watcherJob(spec: Record_): Record_ {
+function watcherJob(spec: JobSpec): WatcherJob {
   return {
     apiVersion: "batch/v1",
     kind: "Job",
@@ -48,19 +56,21 @@ function watcherJob(spec: Record_): Record_ {
   };
 }
 
-function withPod(change: Record_): Record_ {
+function withPod(change: Record<string, unknown>): WatcherJob {
   const spec = structuredClone(template);
   Object.assign(spec.template.spec, change);
   return watcherJob(spec);
 }
 
-function withImage(image: string): Record_ {
+function withImage(image: string): WatcherJob {
   const spec = structuredClone(template);
-  spec.template.spec.containers[0].image = image;
+  spec.template.spec.containers = spec.template.spec.containers.map(
+    (container) => ({ ...container, image }),
+  );
   return watcherJob(spec);
 }
 
-async function verdict(job: Record_): Promise<Violation[]> {
+async function verdict(job: WatcherJob): Promise<Violation[]> {
   const root = await findRoot();
   const directory = await mkdtemp(join(tmpdir(), "backup-watcher-job-"));
   try {

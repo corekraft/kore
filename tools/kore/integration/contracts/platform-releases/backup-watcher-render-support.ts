@@ -68,9 +68,24 @@ async function backupRepository(): Promise<Repository> {
   };
 }
 
-export async function dailyJobTemplate(
-  cronJobName: string,
-): Promise<Record<string, any>> {
+export interface JobSpec {
+  template: {
+    spec: {
+      serviceAccountName?: string;
+      containers: { image: string }[];
+      [field: string]: unknown;
+    };
+  };
+  [field: string]: unknown;
+}
+
+interface RenderedDocument {
+  kind: string;
+  metadata: { name: string };
+  spec: { jobTemplate: { spec: JobSpec } };
+}
+
+export async function dailyJobTemplate(cronJobName: string): Promise<JobSpec> {
   const repository = await backupRepository();
   const component = repository.catalog.components.find(
     (c) => c.name === "kore-platform-config",
@@ -91,7 +106,7 @@ export async function dailyJobTemplate(
   const cron = json
     .split("\n")
     .filter((line) => line.trim() !== "" && line !== "null")
-    .map((line): Record<string, any> => JSON.parse(line))
+    .map((line): RenderedDocument => JSON.parse(line))
     .find(
       (document) =>
         document.kind === "CronJob" && document.metadata.name === cronJobName,
