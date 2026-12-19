@@ -1,9 +1,35 @@
 import { join } from "node:path";
 import { cliBuilt, KORE_CLI } from "../judge/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
-import type { LedgerCopy } from "../ledger/index.js";
+import type { LedgerCopy, StageLedgerCopy } from "../ledger/index.js";
 
 export const KORE_LEDGER_COPY = ["backup", "ledger-copy"] as const;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function outcomeOf(stdout: string, command: string): StageLedgerCopy {
+  let report: unknown;
+  try {
+    report = JSON.parse(stdout);
+  } catch {
+    report = undefined;
+  }
+  if (isRecord(report) && report["status"] === "copied") {
+    return { status: "copied" };
+  }
+  if (
+    isRecord(report) &&
+    report["status"] === "skipped" &&
+    typeof report["message"] === "string"
+  ) {
+    return { status: "skipped", message: report["message"] };
+  }
+  throw new CommandError(
+    `${command} printed no readable copy report on stdout, so this run cannot tell whether the copy was stored; check the stage ledger objects in the vps backup target, then rerun harness ledger copy`,
+  );
+}
 
 export function koreLedgerCopy(
   runner: Runner,
@@ -25,6 +51,7 @@ export function koreLedgerCopy(
           ...KORE_LEDGER_COPY,
           "--environment",
           environment,
+          "--json",
         ],
         { cwd: root, input: ledger },
       );
@@ -33,6 +60,7 @@ export function koreLedgerCopy(
           `${command} exited ${done.code}: ${done.stderr.trim() || "no message on stderr"}; the stage ledger was not copied. Fix the cause named above, then rerun harness ledger copy`,
         );
       }
+      return outcomeOf(done.stdout, command);
     },
   };
 }

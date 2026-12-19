@@ -38,7 +38,7 @@ let fs: ReturnType<typeof fakeFileSystem>;
 
 beforeEach(() => {
   vi.resetAllMocks();
-  copy = { copy: vi.fn(() => Promise.resolve()) };
+  copy = { copy: vi.fn(() => Promise.resolve({ status: "copied" as const })) };
   fs = fakeFileSystem();
 });
 
@@ -179,5 +179,27 @@ describe("copyStageLedger hands the stage ledger, and nothing else, to the copy"
       ),
     ).rejects.toThrow("EACCES: permission denied");
     expect(copy.copy).not.toHaveBeenCalled();
+  });
+});
+
+describe("copyStageLedger returns the outcome the copy reports, so a named skip from kore is not reported as copied", () => {
+  it("returns the skip the copy reports, as the outcome", async () => {
+    vi.mocked(historyText).mockResolvedValue(LEDGER_TEXT);
+    const skip = {
+      status: "skipped" as const,
+      message:
+        "no credential document at /repo/infra/environments/vps/secrets/backup-write.enc.yaml",
+    };
+    copy.copy = vi.fn(() => Promise.resolve(skip));
+
+    expect(
+      await copyStageLedger(
+        overlay({ "ledger-offsite-copy": true }, TARGET_TEXT),
+        fs,
+        ROOT,
+        copy,
+        FILES,
+      ),
+    ).toEqual(skip);
   });
 });
