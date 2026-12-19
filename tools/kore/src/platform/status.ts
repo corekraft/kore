@@ -19,7 +19,11 @@ import {
   type ImageInventory,
 } from "./image-inventory.js";
 import { gatedReleaseProblem } from "./gated-release.js";
-import { hostnameChainStatus, liveChainLinkReaders } from "./hostname-chain.js";
+import {
+  hostnameChainStatus,
+  liveChainLinkReaders,
+  platformChainTarget,
+} from "./hostname-chain.js";
 import {
   readinessFailure,
   retryBudget,
@@ -100,7 +104,10 @@ export async function platformStatus(
         ...(await hostnameChainStatus(
           repository,
           runner,
-          liveChainLinkReaders(repository, runner),
+          liveChainLinkReaders(
+            platformChainTarget(repository.environment),
+            runner,
+          ),
         )),
       );
     }

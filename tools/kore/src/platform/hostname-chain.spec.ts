@@ -109,3 +109,20 @@ test("a row keeps every link, so the JSON chain matches the text", async () => {
     { link: "dns", state: "ready", detail: "DNS answers" },
   ]);
 });
+
+test("each link reader is handed the whole claim, so the Certificate can be named", async () => {
+  const certificate = vi.fn(readyReaders.certificate);
+
+  await hostnameChainStatus(repository, runner, {
+    certificate,
+    dns: readyReaders.dns,
+  });
+
+  expect(certificate).toHaveBeenCalledWith(
+    expect.objectContaining({
+      host: "shop.example.com",
+      service: "shop",
+      namespace: "acme",
+    }),
+  );
+});

@@ -1,31 +1,36 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { featureEnabled, type Environment } from "../config/index.js";
-import { resolverTarget } from "../resolver/index.js";
-import { claimListenerLinks } from "./hostname-chain-links.js";
+import { featureEnabled } from "../config/index.js";
+import {
+  claimListenerLinks,
+  type ChainRepository,
+  type ClaimListenerLink,
+} from "./hostname-chain-links.js";
 import {
   hostnameChainStatus,
   liveChainLinkReaders,
+  type ChainTarget,
   type HostnameChainRow,
 } from "./hostname-chain.js";
 
 vi.mock("../config/index.js");
-vi.mock("../resolver/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../resolver/index.js")>()),
-  resolverTarget: vi.fn(),
-}));
 vi.mock("./hostname-chain-links.js");
 
-const repository = {
-  environment: { kubeContext: "kore-prod" } as Environment,
+const repository: ChainRepository = {
+  environment: { kubeContext: "kore-prod" },
 };
 
-const acceptedClaim = {
+const target: ChainTarget = {
+  kubeContext: "kore-prod",
+  dnsServer: () => ({ address: "127.0.0.1", port: 5353 }),
+};
+
+const acceptedClaim: ClaimListenerLink = {
   host: "shop.example.com",
   service: "shop",
   namespace: "acme",
   listenerLink: {
-    link: "listener-set" as const,
-    state: "ready" as const,
+    link: "listener-set",
+    state: "ready",
     detail: "ListenerSet shop-external accepts shop.example.com",
   },
 };
@@ -82,7 +87,7 @@ async function statusRow(
   const rows = await hostnameChainStatus(
     repository,
     runner,
-    liveChainLinkReaders(repository, runner, host),
+    liveChainLinkReaders(target, runner, host),
   );
   return rows[0];
 }
@@ -90,13 +95,6 @@ async function statusRow(
 beforeEach(() => {
   vi.mocked(featureEnabled).mockReturnValue(true);
   vi.mocked(claimListenerLinks).mockResolvedValue([acceptedClaim]);
-  vi.mocked(resolverTarget).mockReturnValue({
-    path: "/etc/resolver/example",
-    zone: "example",
-    nameserver: "127.0.0.1",
-    port: 5353,
-    content: "",
-  });
 });
 
 test("a Certificate that is not Ready leaves its ACME error text on the first broken link", async () => {

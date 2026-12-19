@@ -67,24 +67,33 @@ function certificateName(claim: ChainClaim): string {
   return `${claim.service}-external-${digest}`;
 }
 
+export interface ChainTarget {
+  kubeContext: string;
+  dnsServer(): { address: string; port: number };
+}
+
+export function platformChainTarget(environment: Environment): ChainTarget {
+  return {
+    kubeContext: environment.kubeContext,
+    dnsServer: () => {
+      const resolved = resolverTarget(environment);
+      return { address: resolved.nameserver, port: resolved.port };
+    },
+  };
+}
+
 export function liveChainLinkReaders(
-  repository: { environment: Environment },
+  target: ChainTarget,
   runner: Pick<Runner, "run">,
   host: Pick<ResolverHost, "probe"> = systemResolverHost(),
 ): ChainLinkReaders {
-  const { environment } = repository;
   return {
     certificate: async (claim) => {
       const name = certificateName(claim);
       try {
         const fact = await hostnameCertificate(
           runner,
-          [
-            "--context",
-            environment.kubeContext,
-            "--namespace",
-            claim.namespace,
-          ],
+          ["--context", target.kubeContext, "--namespace", claim.namespace],
           claim.host,
           name,
         );
@@ -103,8 +112,7 @@ export function liveChainLinkReaders(
     },
     dns: async (claim) => {
       try {
-        const target = resolverTarget(environment);
-        const server = { address: target.nameserver, port: target.port };
+        const server = target.dnsServer();
         const fact = await hostnameDns(host, server, claim.host);
         return fact.state === "answering"
           ? {
