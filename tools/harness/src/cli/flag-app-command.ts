@@ -12,6 +12,7 @@ import { runUndo } from "./flag-app-undo.js";
 import { holdCallOf, resumeCallOf } from "./flag-app-hold.js";
 import { runSyncEvents } from "./flag-app-sync-events.js";
 import { runStageRecord } from "./flag-app-stage-record.js";
+import { runNotices } from "./flag-app-notices.js";
 import {
   connectionOf,
   FAILED,
@@ -27,7 +28,7 @@ const STATUS_USAGE = "Run `harness flag app status --app <app> --flag <flag>`.";
 export const flagApp: Command = {
   help: flagAppHelp,
   summary:
-    "read, declare, move, restore, undo, hold, resume or retry one app flag in the flag service; `flag app status` reads it, `flag app declare` declares it, `flag app advance` and `flag app return` move its stage, `flag app restore` returns a held flag to an earlier stage, `flag app undo` takes back the latest change, `flag app hold` places a hold and `flag app resume` releases it, and `flag app sync-events` writes the flag.stage-changed events that a stage change missed, and `flag app stage-record` records a stage's verdict and counts",
+    "read, declare, move, restore, undo, hold, resume or retry one app flag in the flag service; `flag app status` reads it, `flag app declare` declares it, `flag app advance` and `flag app return` move its stage, `flag app restore` returns a held flag to an earlier stage, `flag app undo` takes back the latest change, `flag app hold` places a hold and `flag app resume` releases it, and `flag app sync-events` writes the flag.stage-changed events that a stage change missed, and `flag app stage-record` records a stage's verdict and counts, and `flag app notices` mirrors the open return notices of an app to a rollout ticket",
   operand: "command",
   options: {
     app: "string",
@@ -54,6 +55,7 @@ export const flagApp: Command = {
     "control-users": "string",
     "control-bad-users": "string",
     "evaluation-errors": "string",
+    "rollout-ticket": "string",
   },
   run: (context) => runFlagApp(context),
 };
@@ -75,6 +77,7 @@ export const SUBCOMMANDS: Record<
   retry: runRetry,
   "sync-events": runSyncEvents,
   "stage-record": runStageRecord,
+  notices: runNotices,
 };
 
 function commandNames(): string {
