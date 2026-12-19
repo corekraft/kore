@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import type { Beat } from "./backup-request-watch-beat.js";
 import {
   probePort,
@@ -6,6 +6,10 @@ import {
   type StopSource,
   watchRequestsUntilStopped,
 } from "./backup-request-watch-main.js";
+
+vi.mock("./backup-request-watch-beat.js", () => ({
+  createBeat: () => ({ beat: () => {}, beatWithin: () => false }),
+}));
 
 function recordingSignals(): StopSource & { events: string[] } {
   const events: string[] = [];
