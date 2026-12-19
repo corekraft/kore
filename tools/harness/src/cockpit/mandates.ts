@@ -16,6 +16,7 @@ export const MANDATES: readonly Mandate[] = [
   { name: "prod-path", label: "tier:now-4", release: false },
   { name: "agent runtime", label: "product-agent-runtime", release: false },
   { name: "products", label: "uc-products", release: false },
+  { name: "lanes", label: "product-lanes", release: false },
 ];
 
 export interface IssueCount {

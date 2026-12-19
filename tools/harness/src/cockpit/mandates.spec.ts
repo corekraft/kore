@@ -122,6 +122,7 @@ const EXPECTED_ROWS = [
     ...UNKNOWN_FACTS,
   },
   { name: "products", label: "uc-products", ...UNKNOWN_FACTS },
+  { name: "lanes", label: "product-lanes", ...UNKNOWN_FACTS },
 ];
 
 describe("the mandates section", () => {
@@ -271,7 +272,7 @@ describe("the release facts and the names of the mandates", () => {
 });
 
 describe("the names and labels of the mandate rows", () => {
-  it("names the nine mandates in the fixed order", () => {
+  it("names the ten mandates in the fixed order", () => {
     expect(MANDATES.map((mandate) => mandate.name)).toEqual([
       "Undercurrent",
       "feature flags",
@@ -282,7 +283,17 @@ describe("the names and labels of the mandate rows", () => {
       "prod-path",
       "agent runtime",
       "products",
+      "lanes",
     ]);
+  });
+
+  it("labels the lanes row with the product-lanes label", () => {
+    const byName = new Map(MANDATES.map((mandate) => [mandate.name, mandate]));
+    expect(byName.get("lanes")).toEqual({
+      name: "lanes",
+      label: "product-lanes",
+      release: false,
+    });
   });
 
   it("labels the agent runtime and products rows with their own labels", () => {
