@@ -204,6 +204,30 @@ test("eval of the app folder inside its repository, with no --folder, reads only
   expect(report.failures).toEqual([]);
 });
 
+test("a plaintext scan of the app folder apps/x inside its repository reads each file at HEAD from that folder, so its VERSION is found and the eval passes", async () => {
+  await mkdir(join(app, "apps", "x"), { recursive: true });
+  await writeFile(join(app, "apps", "x", "VERSION"), "1.2.3\n");
+  await writeFile(
+    join(app, "apps", "x", "flags.yaml"),
+    await fixtureText("flags.json"),
+  );
+  git("add", "-A");
+  git(
+    "commit",
+    "--quiet",
+    "-m",
+    "feat: add the new checkout",
+    "-m",
+    "Safety-pattern: feature-flagged",
+  );
+  const { code, report } = await evalApp(
+    ["--plaintext-scan"],
+    join(app, "apps", "x"),
+  );
+  expect(code).toBe(0);
+  expect(report.failures).toEqual([]);
+});
+
 test("a flag whose default is on fails the eval, exits 1 and yields no payload to sign", async () => {
   const flags = (await fixtureText("flags.json")).replace(
     '"default": false',
