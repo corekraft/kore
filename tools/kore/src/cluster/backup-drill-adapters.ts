@@ -1,6 +1,7 @@
 import type { Runner } from "../runtime/index.js";
 import type { DrillTarget } from "./backup-drill-target.js";
 import {
+  auditGrant,
   auditTable,
   DrillCheckError,
   RestoreFailedError,
@@ -115,7 +116,7 @@ function parseGrants(output: string): AuditGrant[] {
   });
 }
 
-async function readAudit(
+async function readAuditTables(
   target: DrillTarget,
   scratch: string,
 ): Promise<AuditSnapshot> {
@@ -139,6 +140,20 @@ async function readAudit(
     ),
   );
   return { rows, triggers, grants };
+}
+
+async function readAudit(
+  target: DrillTarget,
+  scratch: string,
+): Promise<AuditSnapshot> {
+  try {
+    return await readAuditTables(target, scratch);
+  } catch (error) {
+    throw new RestoreFailedError(
+      `reading ${auditTable} from scratch database ${scratch} failed: ${messageOf(error)}; the restored database must keep ${auditTable} with its append-only trigger and its grant to ${auditGrant.grantee}, so check that the dump of ${target.name} holds them, then run the drill again`,
+      { cause: error },
+    );
+  }
 }
 
 async function dropScratch(

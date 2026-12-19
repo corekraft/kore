@@ -141,6 +141,21 @@ test("reads the audit rows, the append-only trigger and the grant of the restore
   expect(sql[3]).toContain("canary_audit");
 });
 
+test("a restored database whose audit table cannot be read is refused as a restore failure that names the table and the trigger it must keep", async () => {
+  target.psql
+    .mockResolvedValueOnce("1|alpha\n")
+    .mockRejectedValueOnce(new Error('relation "canary_audit" does not exist'));
+
+  const failure = await scratchRestore(drillOptions())(
+    "CREATE TABLE canary_rows;",
+  ).catch((error: unknown) => error);
+
+  expect(failure).toBeInstanceOf(RestoreFailedError);
+  expect((failure as Error).message).toMatch(
+    /reading canary_audit from scratch database drill_scratch failed: relation "canary_audit" does not exist.*append-only trigger.*canary_auditor/,
+  );
+});
+
 test("drops the scratch database after reading the rows", async () => {
   target.psql.mockResolvedValue("1|alpha");
 
