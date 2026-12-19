@@ -11,6 +11,8 @@ const repository = new URL("../../../../", import.meta.url);
 const releasePath =
   "infra/environments/nonprod/services/undercurrent.release.json";
 const prodPath = "infra/environments/prod";
+const beforeReleasePath =
+  "tools/kore/integration/config/fixtures/undercurrent-nonprod-release-before-release.json";
 const baseRef = "origin/main";
 const imageRepository = "ghcr.io/corekraft/undercurrent";
 const frontendTemplate = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
@@ -23,11 +25,24 @@ type ReleaseSpec = {
 
 const run = promisify(execFile);
 
-async function releaseAt(root: string, ref: string): Promise<ReleaseSpec> {
-  const { stdout } = await run("git", ["show", `${ref}:${releasePath}`], {
-    cwd: root,
-  });
-  return (JSON.parse(stdout) as { spec: ReleaseSpec }).spec;
+async function releaseFrom(path: string): Promise<ReleaseSpec> {
+  return (JSON.parse(await readFile(path, "utf8")) as { spec: ReleaseSpec })
+    .spec;
+}
+
+async function prodChanges(root: string): Promise<string> {
+  try {
+    const { stdout } = await run(
+      "git",
+      ["diff", "--name-only", `${baseRef}...HEAD`, "--", prodPath],
+      { cwd: root },
+    );
+    return stdout;
+  } catch (error) {
+    throw new Error(
+      `git cannot diff ${baseRef}...HEAD in ${root}: this checkout has no ${baseRef}. Run git fetch origin main in the worktree, then rerun this test. Cause: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
 }
 
 async function render(root: string, spec: ReleaseSpec): Promise<string> {
@@ -67,16 +82,12 @@ function withReleasedValuesMarked(text: string, spec: ReleaseSpec): string {
 
 test.skip("request 6776: [Capability request: release Undercurrent to nonprod from the images that Kore builds, with no change in the screen](https://github.com/corekraft/kore/issues/6776) changes only the commit, digest and attestation of the nonprod render, and nothing under infra/environments/prod", async () => {
   const root = await findRoot();
-  const before = await releaseAt(root, baseRef);
-  const after = (
-    JSON.parse(await readFile(join(root, releasePath), "utf8")) as {
-      spec: ReleaseSpec;
-    }
-  ).spec;
+  const before = await releaseFrom(join(root, beforeReleasePath));
+  const after = await releaseFrom(join(root, releasePath));
 
   expect(
     after,
-    "the nonprod release record of undercurrent is the same as on origin/main: no image built by Kore has a digest yet, so no release names one. Publish the release and commit infra/environments/nonprod/services/undercurrent.release.json with the new digests",
+    `the nonprod release record of undercurrent is the same as the record pinned in ${beforeReleasePath}: no image built by Kore has a digest yet, so no release names one. Publish the release and commit infra/environments/nonprod/services/undercurrent.release.json with the new digests`,
   ).not.toEqual(before);
 
   const beforeRender = withReleasedValuesMarked(
@@ -86,12 +97,7 @@ test.skip("request 6776: [Capability request: release Undercurrent to nonprod fr
   const afterRender = withReleasedValuesMarked(await render(root, after), after);
   expect(afterRender).toBe(beforeRender);
 
-  const { stdout: prodChanges } = await run(
-    "git",
-    ["diff", "--name-only", `${baseRef}...HEAD`, "--", prodPath],
-    { cwd: root },
-  );
-  expect(prodChanges).toBe("");
+  expect(await prodChanges(root)).toBe("");
 });
 
 test("the nonprod release file of undercurrent exists and carries a digest and an attestation for the frontend and the bff", async () => {
