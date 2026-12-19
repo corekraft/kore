@@ -141,7 +141,10 @@ async function hasResourcesChart(root: string, name: string): Promise<boolean> {
       "utf8",
     );
     return true;
-  } catch {
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      throw error;
+    }
     return false;
   }
 }
@@ -159,7 +162,7 @@ async function applicationNames(root: string): Promise<string[]> {
   for (const name of entries) {
     if (chartsPending.has(name) && (await hasResourcesChart(root, name))) {
       throw new Error(
-        `${name}: has a resources chart, so remove it from the skip list`,
+        `${name}: has a resources chart at apps/${name}/charts/resources/Chart.yaml, so remove it from chartsPending in tools/kore/src/diagnostics/portability.ts`,
       );
     }
   }

@@ -94,7 +94,24 @@ test("portability refuses the skip once an application on the skip list has its 
   });
   const { runner } = fakeRunner();
   await expect(validatePortability(repository, runner)).rejects.toThrow(
-    /^undercurrent: has a resources chart, so remove it from the skip list$/,
+    /^undercurrent: has a resources chart at apps\/undercurrent\/charts\/resources\/Chart\.yaml, so remove it from chartsPending in tools\/kore\/src\/diagnostics\/portability\.ts$/,
+  );
+});
+
+test("portability reports a read error on a skipped app's chart instead of skipping the app quietly", async () => {
+  fakeFileTree({
+    ...application("example"),
+    "/repo/apps/undercurrent/README.md": "# undercurrent\n",
+  });
+  vi.mocked(readFile).mockImplementation(async (path) => {
+    if (String(path).includes("undercurrent")) {
+      throw Object.assign(new Error("permission denied"), { code: "EACCES" });
+    }
+    return "name: example\n";
+  });
+  const { runner } = fakeRunner();
+  await expect(validatePortability(repository, runner)).rejects.toThrow(
+    /permission denied/,
   );
 });
 
