@@ -72,9 +72,9 @@ product label check (#2284). Its layout is fixed:
 - `Items` is `none`, or open issue numbers written `#<number>` and separated by
   `, `. An issue number appears in one row only. Pull requests are never listed;
   a pull request's product comes from the label on its linked issue.
-- Rows run in this order: the 20 domain products, the 16 in the order of the
+- Rows run in this order: the 21 domain products, the 16 in the order of the
   map in [Product Lanes Plan](../../infra/plans/18-product-lanes.md), and then
-  kore-api, undercurrent, identity and agent-runtime, the dormant domains, the cross-domain products, then `none`.
+  kore-api, undercurrent, identity, agent-runtime and lanes, the dormant domains, the cross-domain products, then `none`.
 
 A change to the layout is a change to this contract and to both scripts at once.
 
@@ -102,6 +102,7 @@ A change to the layout is a change to this contract and to both scripts at once.
 | undercurrent        | domain       | Undercurrent: the factory view     | none                                                                                                                  |
 | identity            | domain       | Identity and access                | #1138, #1139, #1140, #1141, #1142, #1143                                                                              |
 | agent-runtime       | domain       | Agent runtime: agents in sandboxes | none                                                                                                                  |
+| lanes               | domain       | Lanes: work structured to live     | none                                                                                                                  |
 | telemetry           | dormant      | Telemetry                          | #1134, #1135, #1136, #1137, #1179, #1180, #1181, #1182                                                                |
 | policy              | dormant      | Admission policy                   | none                                                                                                                  |
 | portal              | dormant      | Operator portal and GitOps         | #2037, #1358                                                                                                          |
@@ -181,14 +182,16 @@ lacks its label).
 
 ## Domain products
 
-The 20 domains: the 16 the owner settled, kore-api, which
+The 21 domains: the 16 the owner settled, kore-api, which
 [Spec: the Kore API keeps tenant state as data, and app repositories register their own services](https://github.com/corekraft/kore/issues/5190)
 adds, and undercurrent, which
 [Undercurrent is a platform service that keeps the records of every subject Kore runs](../decisions/0306-undercurrent-is-a-platform-service-that-keeps-the-records-of-every-subject-kore-runs.md)
 adds. Identity has its lane under [the Access and Grants Plan](../../infra/plans/26-access-and-grants.md). Agent runtime, which
 [Agents run in throwaway smolvm agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../decisions/0316-agents-run-in-throwaway-smolvm-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md)
-adds. Each has one lane. Capabilities in short come from the map, and for
-kore-api, identity and agent-runtime from their charters, which state them in full.
+adds. Lanes, which
+[A product envoy and a lane lead run each product, the owner sets weights, and Lanes moves work by events](../decisions/0318-a-product-envoy-and-a-lane-lead-run-each-product-the-owner-sets-weights-and-lanes-moves-work-by-events.md)
+splits from factory, adds. Each has one lane. Capabilities in short come from the map, and for
+kore-api, identity, agent-runtime and lanes from their charters, which state them in full.
 
 | Slug                | Capabilities, in short                                                                                                 |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------- |
@@ -212,6 +215,7 @@ kore-api, identity and agent-runtime from their charters, which state them in fu
 | undercurrent        | The cockpit; registration by each owner; agent state from OpenTelemetry; factory band, agent statistics and spend      |
 | identity            | Who may call a component: workload principals, one OPA authorizer, operator sign-in, Grants, short-lived tokens        |
 | agent-runtime       | Agent sandboxes started, listed and stopped through an API; warm pool; steering through Herdr; archive of each session |
+| lanes               | Wayfinder and claims; owner weights and product queues; request states; rules on events; owner digest; lanes view      |
 
 ## Dormant domains
 
@@ -392,6 +396,7 @@ and each charter corrects them.
 | policy              | evidence-activation, app-release, suborgs, catalog-engine, images                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | undercurrent        | kore-api, factory, telemetry, data-protection, signals-alerts, identity, images, app-release, platform-releases, portal, secrets, evidence-activation, app-flags                                                                                                                                                                                                                                                                                                                                                                                |
 | agent-runtime       | host-node, identity, secrets, telemetry, data-protection, images                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| lanes               | agent-runtime, undercurrent, app-flags, identity, factory                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 Host and node, Factory delivery loop, Mesh and network security, the Kore CLI
 and the catalog engine file no requests yet.
