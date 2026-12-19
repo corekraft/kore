@@ -9,7 +9,7 @@ issue: 7074
 outcome: confirmed
 ---
 
-# Idea 0347: Prove kore-cockpit-mandates on kore-nonprod
+# Idea 0348: Prove kore-cockpit-mandates on kore-nonprod
 
 ## Outcome
 

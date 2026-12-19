@@ -733,7 +733,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0345-the-platform-hostname-ownership-constraint-flags-a-reserved.md`](ideas/0345-the-platform-hostname-ownership-constraint-flags-a-reserved.md) — The platform hostname ownership constraint audits a reserved label in local
 - [`docs/ideas/0346-a-platform-app-answers-through-the-https-platform-listener-i.md`](ideas/0346-a-platform-app-answers-through-the-https-platform-listener-i.md) — A platform app with equal domains answers through the https-platform listener in local
 - [`docs/ideas/0347-policy-inventory-works-live-in-local.md`](ideas/0347-policy-inventory-works-live-in-local.md) — policy-inventory works live in local
-- [`docs/ideas/0347-prove-kore-cockpit-mandates-on-kore-nonprod.md`](ideas/0347-prove-kore-cockpit-mandates-on-kore-nonprod.md) — Prove kore-cockpit-mandates on kore-nonprod
+- [`docs/ideas/0348-prove-kore-cockpit-mandates-on-kore-nonprod.md`](ideas/0348-prove-kore-cockpit-mandates-on-kore-nonprod.md) — Prove kore-cockpit-mandates on kore-nonprod
 
 ## Operations and Guides
 
