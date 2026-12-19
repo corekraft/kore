@@ -1,0 +1,256 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { expect, test } from "vitest";
+import { loadRepository, type Repository } from "../../src/config/index.js";
+import { helmTemplateArgs } from "../../src/platform/index.js";
+import { backupJobInputs } from "../../src/platform/backup-job-inputs.js";
+import { withAbsoluteChart } from "../../src/testing/index.js";
+import {
+  copyFacts,
+  vpsRepository,
+} from "../contracts/secrets/backup-copy-support.js";
+
+interface Container {
+  image?: string;
+  command?: string[];
+  args?: string[];
+}
+
+interface Document {
+  kind: string;
+  metadata: { name: string; namespace?: string };
+  spec?: {
+    replicas?: number;
+    strategy?: { type?: string };
+    selector?: { matchLabels?: Record<string, string> };
+    template?: {
+      metadata?: { labels?: Record<string, string> };
+      spec?: {
+        serviceAccountName?: string;
+        automountServiceAccountToken?: boolean;
+        containers?: Container[];
+      };
+    };
+    jobTemplate?: {
+      spec?: { template?: { spec?: { containers?: Container[] } } };
+    };
+  };
+}
+
+function renderChart(repository: Repository, extra: string[] = []): string {
+  const component = repository.catalog.components.find(
+    (c) => c.name === "kore-platform-config",
+  )!;
+  return execFileSync(
+    "helm",
+    withAbsoluteChart(repository, component, [
+      ...helmTemplateArgs(repository, component),
+      ...extra,
+    ]),
+    { cwd: repository.root, encoding: "utf8" },
+  );
+}
+
+function documentsOf(text: string): Document[] {
+  const json = execFileSync("yq", ["-o=json", "-I=0", "."], {
+    input: text,
+    encoding: "utf8",
+  });
+  return json
+    .split("\n")
+    .filter((line) => line.trim() !== "" && line !== "null")
+    .map((line): Document => JSON.parse(line));
+}
+
+async function withWatcherFlags(
+  database: boolean,
+  hook: boolean | undefined,
+): Promise<Repository> {
+  const base = await vpsRepository(database, copyFacts);
+  const features: Record<string, boolean> = {
+    ...base.environment.features,
+  };
+  if (hook === undefined) {
+    delete features["backup-request-hook"];
+  } else {
+    features["backup-request-hook"] = hook;
+  }
+  return { ...base, environment: { ...base.environment, features } };
+}
+
+const watcher = "kore-backup-watcher";
+const backupNamespace = "kore-backup";
+const dailyCronJob = "kore-backup-daily";
+const watcherCommand = [
+  "/nodejs/bin/node",
+  "/app/dist/src/cluster/backup-request-watch-main.js",
+];
+
+function deploymentsIn(docs: Document[]): Document[] {
+  return docs.filter(
+    (doc) =>
+      doc.kind === "Deployment" && doc.metadata.namespace === backupNamespace,
+  );
+}
+
+function named(docs: Document[], kind: string, name: string): Document {
+  const found = docs.find(
+    (doc) => doc.kind === kind && doc.metadata.name === name,
+  );
+  expect(found, `${kind} ${name} renders`).toBeDefined();
+  return found!;
+}
+
+async function renderedDocs(): Promise<Document[]> {
+  return documentsOf(renderChart(await withWatcherFlags(true, true)));
+}
+
+async function renderedDeployment(): Promise<Document> {
+  return named(await renderedDocs(), "Deployment", watcher);
+}
+
+test("with both flags on, the render holds the Deployment kore-backup-watcher as the only Deployment in kore-backup", async () => {
+  const deployments = deploymentsIn(await renderedDocs());
+  expect(deployments.map((doc) => doc.metadata.name)).toEqual([watcher]);
+});
+
+test("with both flags on, the Deployment runs one replica with the Recreate strategy", async () => {
+  const { spec } = await renderedDeployment();
+  expect(spec?.replicas).toBe(1);
+  expect(spec?.strategy).toEqual({ type: "Recreate" });
+});
+
+test("with both flags on, the Deployment selector labels equal the pod labels and name the watcher", async () => {
+  const { spec } = await renderedDeployment();
+  expect(spec?.selector?.matchLabels).toEqual(spec?.template?.metadata?.labels);
+  expect(spec?.selector?.matchLabels).toEqual({
+    "app.kubernetes.io/name": watcher,
+    "app.kubernetes.io/managed-by": "Helm",
+  });
+});
+
+test("with both flags on, the pod runs as the watcher ServiceAccount that the rights template renders", async () => {
+  const docs = await renderedDocs();
+  const account = named(docs, "ServiceAccount", watcher);
+  expect(named(docs, "Deployment", watcher).spec?.template?.spec).toMatchObject(
+    { serviceAccountName: account.metadata.name },
+  );
+});
+
+test("the pod takes its ServiceAccount name from backupJobs.watcherServiceAccount", async () => {
+  const renamed = "kore-backup-watcher-test";
+  const docs = documentsOf(
+    renderChart(await withWatcherFlags(true, true), [
+      "--set",
+      `backupJobs.watcherServiceAccount=${renamed}`,
+    ]),
+  );
+  const pod = named(docs, "Deployment", watcher).spec?.template?.spec;
+  expect(pod?.serviceAccountName).toBe(renamed);
+  named(docs, "ServiceAccount", renamed);
+});
+
+test("with both flags on, the pod sets automountServiceAccountToken to true", async () => {
+  const pod = (await renderedDeployment()).spec?.template?.spec;
+  expect(pod?.automountServiceAccountToken).toBe(true);
+});
+
+test("with both flags on, the container image is backupJob.image, pinned by a sha256 digest, and equals the image of the daily CronJob", async () => {
+  const repository = await withWatcherFlags(true, true);
+  const docs = documentsOf(renderChart(repository));
+  const [container] =
+    named(docs, "Deployment", watcher).spec?.template?.spec?.containers ?? [];
+  const [cronContainer] =
+    named(docs, "CronJob", dailyCronJob).spec?.jobTemplate?.spec?.template?.spec
+      ?.containers ?? [];
+  expect(container?.image).toBe(backupJobInputs(repository).image);
+  expect(container?.image).toMatch(/@sha256:[0-9a-f]{64}$/);
+  expect(container?.image).toBe(cronContainer?.image);
+});
+
+test("with both flags on, the container command is the node path of the watcher program and the container has no args", async () => {
+  const containers =
+    (await renderedDeployment()).spec?.template?.spec?.containers ?? [];
+  expect(containers).toHaveLength(1);
+  expect(containers[0]?.command).toEqual(watcherCommand);
+  expect(containers[0]?.args).toBeUndefined();
+});
+
+test("with both flags on, the Deployment adds one object to the watcher rights and leaves every other object equal to the render with the hook off", async () => {
+  const withHook = await renderedDocs();
+  const withoutHook = documentsOf(
+    renderChart(await withWatcherFlags(true, false)),
+  );
+  const isWatcher = (doc: Document) => doc.metadata.name.startsWith(watcher);
+  const rights = documentsOf(
+    renderChart(await withWatcherFlags(true, true), [
+      "--show-only",
+      "templates/backup-watcher-rbac.yaml",
+    ]),
+  );
+  expect(withHook.filter((doc) => !isWatcher(doc))).toEqual(withoutHook);
+  const watcherObjects = withHook.filter(isWatcher);
+  expect(watcherObjects).toHaveLength(rights.length + 1);
+  expect(
+    watcherObjects.filter((doc) => doc.kind === "Deployment"),
+  ).toHaveLength(1);
+  expect(watcherObjects.filter((doc) => doc.kind !== "Deployment")).toEqual(
+    rights,
+  );
+});
+
+type Flags = [database: boolean, hook?: boolean];
+
+async function expectBaseline(flags: Flags, baseline: Flags) {
+  const render = async ([database, hook]: Flags) =>
+    renderChart(await withWatcherFlags(database, hook));
+  const text = await render(flags);
+  expect(text).toEqual(await render(baseline));
+  expect(deploymentsIn(documentsOf(text))).toEqual([]);
+}
+
+test("with both flags off, the render equals the render with backup-request-hook absent and holds no Deployment in kore-backup", () =>
+  expectBaseline([false, false], [false]));
+
+test("with database-backups on and backup-request-hook off, the render equals the render with backup-request-hook absent and holds no Deployment in kore-backup", () =>
+  expectBaseline([true, false], [true]));
+
+test("with backup-request-hook on and database-backups off, the render equals the render with both flags off and holds no Deployment in kore-backup", () =>
+  expectBaseline([false, true], [false, false]));
+
+const overlays = ["local", "vps", "managed-example", "nonprod", "prod"];
+const digestsWithoutWatcherCommand = [
+  "sha256:f14a740bf3c4a4e461bd8fcbf73ecb7c6cd6318c55497a02d0522fbfe17fe448",
+];
+
+async function approvedBackupImage(): Promise<string> {
+  const root = (await loadRepository("vps")).root;
+  const approved: { images: { name: string; image: string }[] } = JSON.parse(
+    await readFile(join(root, "infra/catalog/approved-images.yaml"), "utf8"),
+  );
+  const [entry] = approved.images.filter((e) => e.name === "kore-backup");
+  assert.ok(entry, "approved-images.yaml lists kore-backup");
+  return entry.image;
+}
+
+test("the approved kore-backup digest is still the v0.26.0 digest, which holds no watcher command", async () => {
+  expect(await approvedBackupImage()).toMatch(
+    new RegExp(`@${digestsWithoutWatcherCommand[0]}$`),
+  );
+});
+
+test("no overlay turns database-backups and backup-request-hook both on while the approved kore-backup digest holds no watcher command", async () => {
+  const image = await approvedBackupImage();
+  const without = digestsWithoutWatcherCommand.some((d) =>
+    image.endsWith(`@${d}`),
+  );
+  for (const name of overlays) {
+    const { features } = (await loadRepository(name)).environment;
+    const both =
+      features?.["database-backups"] === true &&
+      features?.["backup-request-hook"] === true;
+    expect(without && both, `${name} turns both flags on`).toBe(false);
+  }
+});
