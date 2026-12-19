@@ -19,13 +19,6 @@ export interface VersionRecordInput {
   lockDigests: readonly LockDigestEntry[];
 }
 
-type RecordState = { resourceVersion: string; generation: number };
-
-type RecordJSON = {
-  metadata?: { resourceVersion?: unknown };
-  data?: { generation?: unknown };
-};
-
 const COMMIT_ID = /^[0-9a-f]{40}$/;
 const GENERATION = /^[1-9][0-9]*$/;
 const WRITE_BOUND = "10s";
@@ -48,8 +41,12 @@ export async function writeVersionRecord(
       ", because the flag `platform-up-version-fence` is off. platform up goes on without it."
     );
   }
-  requireFullCommit(input.commit);
-  const current = await readRecordState(repository, runner);
+  if (!COMMIT_ID.test(input.commit)) {
+    throw new Error(
+      `the commit ${input.commit} is not a full commit id, so the version record cannot hold it. Pass the 40-character commit that git rev-parse HEAD prints, then rerun platform up.`,
+    );
+  }
+  const current = await readGeneration(repository, runner);
   const generation = current === undefined ? 1 : current.generation + 1;
   const data = {
     commit: input.commit,
@@ -57,26 +54,44 @@ export async function writeVersionRecord(
     lockDigests: JSON.stringify(input.lockDigests),
     generation: String(generation),
   };
-  if (current === undefined) {
-    await createRecord(repository, runner, data);
-  } else {
-    await replaceRecord(repository, runner, current.resourceVersion, data);
-  }
+  const context = repository.environment.kubeContext;
+  const scope = ["--context", context, "--namespace", versionRecordNamespace];
+  const verb =
+    current === undefined
+      ? [
+          "create",
+          "configmap",
+          versionRecordName,
+          ...Object.entries(data).map(
+            ([key, value]) => `--from-literal=${key}=${value}`,
+          ),
+        ]
+      : [
+          "patch",
+          "configmap",
+          versionRecordName,
+          "--type",
+          "merge",
+          "--patch",
+          JSON.stringify({
+            metadata: { resourceVersion: current.resourceVersion },
+            data,
+          }),
+        ];
+  await sendWrite(repository, runner, [
+    ...scope,
+    ...verb,
+    `--request-timeout=${WRITE_BOUND}`,
+  ]);
   return undefined;
 }
 
-function requireFullCommit(commit: string): void {
-  if (!COMMIT_ID.test(commit)) {
-    throw new Error(
-      `the commit ${commit} is not a full commit id, so the version record cannot hold it. Pass the 40-character commit that git rev-parse HEAD prints, then rerun platform up.`,
-    );
-  }
-}
+type Generation = { resourceVersion: string; generation: number };
 
-async function readRecordState(
+async function readGeneration(
   repository: Repository,
   runner: Runner,
-): Promise<RecordState | undefined> {
+): Promise<Generation | undefined> {
   const context = repository.environment.kubeContext;
   let stdout: string;
   try {
@@ -107,16 +122,21 @@ async function readRecordState(
       `${context} did not answer: kubectl --context ${context} get configmap ${versionRecordName} failed: ${errorMessage(error)}. platform up cannot write the version record without the cluster. Check the kubeconfig context ${context} and that the cluster answers, then rerun platform up.`,
     );
   }
-  return parseRecordState(repository, stdout);
-}
-
-function parseRecordState(repository: Repository, stdout: string): RecordState {
-  const record = parseJSON(stdout);
+  let record:
+    | {
+        metadata?: { resourceVersion?: unknown };
+        data?: { generation?: unknown };
+      }
+    | undefined;
+  try {
+    record = JSON.parse(stdout);
+  } catch {
+    record = undefined;
+  }
   const resourceVersion = record?.metadata?.resourceVersion;
   const generation = record?.data?.generation;
   if (
     typeof resourceVersion !== "string" ||
-    resourceVersion === "" ||
     typeof generation !== "string" ||
     !GENERATION.test(generation)
   ) {
@@ -127,66 +147,11 @@ function parseRecordState(repository: Repository, stdout: string): RecordState {
   return { resourceVersion, generation: Number(generation) };
 }
 
-function parseJSON(stdout: string): RecordJSON | undefined {
-  try {
-    return JSON.parse(stdout) as RecordJSON;
-  } catch {
-    return undefined;
-  }
-}
-
-async function createRecord(
-  repository: Repository,
-  runner: Runner,
-  data: Record<string, string>,
-): Promise<void> {
-  const context = repository.environment.kubeContext;
-  const literals = Object.entries(data).map(
-    ([key, value]) => `--from-literal=${key}=${value}`,
-  );
-  await sendWrite(repository, runner, [
-    "--context",
-    context,
-    "--namespace",
-    versionRecordNamespace,
-    "create",
-    "configmap",
-    versionRecordName,
-    ...literals,
-    `--request-timeout=${WRITE_BOUND}`,
-  ]);
-}
-
-async function replaceRecord(
-  repository: Repository,
-  runner: Runner,
-  resourceVersion: string,
-  data: Record<string, string>,
-): Promise<void> {
-  const context = repository.environment.kubeContext;
-  const patch = JSON.stringify({ metadata: { resourceVersion }, data });
-  await sendWrite(repository, runner, [
-    "--context",
-    context,
-    "--namespace",
-    versionRecordNamespace,
-    "patch",
-    "configmap",
-    versionRecordName,
-    "--type",
-    "merge",
-    "--patch",
-    patch,
-    `--request-timeout=${WRITE_BOUND}`,
-  ]);
-}
-
 async function sendWrite(
   repository: Repository,
   runner: Runner,
   args: readonly string[],
 ): Promise<void> {
-  const context = repository.environment.kubeContext;
   try {
     await runner.run("kubectl", args, { capture: true });
   } catch (error) {
@@ -199,7 +164,7 @@ async function sendWrite(
       );
     }
     throw new Error(
-      `the write of the record ${versionRecordName} in ${versionRecordNamespace} on ${repository.environment.name} failed: ${errorMessage(error)}. The record keeps its old values. Check the kubeconfig context ${context} and that the cluster answers, then rerun platform up.`,
+      `the write of the record ${versionRecordName} in ${versionRecordNamespace} on ${repository.environment.name} failed: ${errorMessage(error)}. The record keeps its old values. Check the kubeconfig context ${repository.environment.kubeContext} and that the cluster answers, then rerun platform up.`,
     );
   }
 }
