@@ -63,3 +63,44 @@ test("returns no row when the loader has no backup target to judge", async () =>
 
   expect(row).toBeUndefined();
 });
+
+const INTERIM_NOTE =
+  "The target is interim: the mechanics are proven, the copies are not off-host";
+
+function onTarget(targetKind: "interim" | "off-host"): Repository {
+  const base = withFlag(true);
+  return {
+    ...base,
+    backupFacts: { ...base.backupFacts, targetKind },
+  } as unknown as Repository;
+}
+
+test("says interim on a degraded unprotected row whenever the target kind is interim", async () => {
+  vi.mocked(loadUnprotectedDatabases).mockResolvedValue(["reports-db"]);
+
+  const row = await backupUnprotectedStatus(onTarget("interim"));
+
+  expect(row?.status).toBe("degraded");
+  expect(row?.detail).toBe(
+    `reports-db is declared but not backed up. Set backup: true on each database to protect it. ${INTERIM_NOTE}`,
+  );
+});
+
+test("says interim on a ready unprotected row whenever the target kind is interim", async () => {
+  vi.mocked(loadUnprotectedDatabases).mockResolvedValue([]);
+
+  const row = await backupUnprotectedStatus(onTarget("interim"));
+
+  expect(row?.status).toBe("ready");
+  expect(row?.detail).toBe(
+    `every declared database is backed up. ${INTERIM_NOTE}`,
+  );
+});
+
+test("does not say interim on the unprotected row for an off-host target", async () => {
+  vi.mocked(loadUnprotectedDatabases).mockResolvedValue(["reports-db"]);
+
+  const row = await backupUnprotectedStatus(onTarget("off-host"));
+
+  expect(row?.detail).not.toContain("interim");
+});

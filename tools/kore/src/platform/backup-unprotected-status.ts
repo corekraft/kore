@@ -4,6 +4,7 @@ import {
   type Repository,
 } from "../config/index.js";
 import { databaseBackupsFlag } from "../cluster/index.js";
+import { labelForTarget } from "./backup-freshness-status.js";
 
 export const backupUnprotectedRowName = "backup-unprotected";
 
@@ -29,11 +30,13 @@ export async function backupUnprotectedStatus(
     return undefined;
   }
   const identity = { name: backupUnprotectedRowName, namespace: "cluster" };
+  const labelled = (text: string) =>
+    labelForTarget(text, repository.backupFacts?.targetKind);
   if (unprotected.length === 0) {
     return {
       ...identity,
       status: "ready",
-      detail: "every declared database is backed up",
+      detail: labelled("every declared database is backed up"),
       unprotected,
     };
   }
@@ -41,7 +44,9 @@ export async function backupUnprotectedStatus(
   return {
     ...identity,
     status: "degraded",
-    detail: `${unprotected.join(", ")} ${verb} declared but not backed up. Set backup: true on each database to protect it`,
+    detail: labelled(
+      `${unprotected.join(", ")} ${verb} declared but not backed up. Set backup: true on each database to protect it`,
+    ),
     unprotected,
   };
 }
