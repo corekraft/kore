@@ -27,7 +27,7 @@ const COMMENT_ARGS = [
 ];
 const NOTICE: ReturnNotice = {
   flag: "app-delivery",
-  stage: "percentage",
+  stage: 2,
   record_id: 42,
   opened_at: "2026-12-18T21:44:20-07:00",
 };
@@ -204,7 +204,7 @@ describe("rolloutGhOf works with mirrorReturnNotice", () => {
     expect(second).toBeUndefined();
     expect(store.comments).toHaveLength(1);
     expect(store.comments[0]?.body).toContain(
-      "return-notice: app-delivery percentage 42",
+      "return-notice: app-delivery 2 42",
     );
   });
 });
