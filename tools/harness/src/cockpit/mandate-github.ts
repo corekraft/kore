@@ -3,6 +3,18 @@ import type { IssueCount, MandateSource, OpenPulls } from "./mandates.js";
 
 const API = "https://api.github.com";
 const KORE_REPO = "corekraft/kore";
+const MERGE_WINDOW_MILLIS = 30 * 86_400_000;
+const PULL_SEARCH = `query ($q: String!) {
+  search(query: $q, type: ISSUE, first: 100) {
+    pageInfo { hasNextPage }
+    nodes { ... on PullRequest {
+      createdAt mergedAt updatedAt
+      closingIssuesReferences(first: 10) {
+        nodes { labels(first: 20) { nodes { name } } }
+      }
+    } }
+  }
+}`;
 
 export interface GithubMandateInput {
   token: string | undefined;
@@ -15,8 +27,23 @@ interface Reply {
   body: unknown;
 }
 
+interface PullNode {
+  createdAt: string;
+  mergedAt: string | null;
+  updatedAt: string;
+  labels: string[];
+}
+
+interface PullPage {
+  hasNextPage: boolean;
+  pulls: PullNode[];
+}
+
 function readsOf(input: GithubMandateInput) {
-  async function get(url: string): Promise<Reply | null> {
+  async function get(
+    url: string,
+    init: { method?: string; body?: string } = {},
+  ): Promise<Reply | null> {
     const headers: Record<string, string> = {
       Accept: "application/vnd.github+json",
     };
@@ -24,7 +51,7 @@ function readsOf(input: GithubMandateInput) {
       headers.Authorization = `Bearer ${input.token}`;
     }
     try {
-      const response = await input.fetch(url, { headers });
+      const response = await input.fetch(url, { ...init, headers });
       const body: unknown = await response.json().catch(() => null);
       return { status: response.status, body };
     } catch {
@@ -33,25 +60,42 @@ function readsOf(input: GithubMandateInput) {
   }
 
   async function search(
-    kind: "issue" | "pr",
     qualifiers: string,
     extra: Record<string, string> = {},
   ): Promise<Reply | null> {
     const query = new URLSearchParams({
-      q: `repo:${input.repo ?? KORE_REPO} is:${kind} ${qualifiers}`,
+      q: `repo:${input.repo ?? KORE_REPO} is:issue ${qualifiers}`,
       ...extra,
     });
     return get(`${API}/search/issues?${query.toString()}`);
   }
 
-  return { get, search };
+  async function pullPage(
+    repo: string,
+    qualifiers: string,
+  ): Promise<PullPage | null> {
+    const reply = await get(`${API}/graphql`, {
+      method: "POST",
+      body: JSON.stringify({
+        query: PULL_SEARCH,
+        variables: { q: `repo:${repo} is:pr ${qualifiers}` },
+      }),
+    });
+    return reply?.status === 200 ? pageOf(reply.body) : null;
+  }
+
+  return { get, search, pullPage };
 }
 
 export function githubMandateSourceOf(
   input: GithubMandateInput,
 ): MandateSource {
   const repo = input.repo ?? KORE_REPO;
-  const { get, search } = readsOf(input);
+  const { get, search, pullPage } = readsOf(input);
+  const openPage = once(() => pullPage(repo, "is:open"));
+  const mergedPage = once(() =>
+    pullPage(repo, `is:merged merged:>=${sinceDate()} sort:updated-desc`),
+  );
 
   return {
     async hasLabel(label) {
@@ -68,12 +112,10 @@ export function githubMandateSourceOf(
     },
 
     async issueCount(label): Promise<IssueCount | null> {
-      const closed = await search("issue", `is:closed label:"${label}"`, {
+      const closed = await search(`is:closed label:"${label}"`, {
         per_page: "1",
       });
-      const total = await search("issue", `label:"${label}"`, {
-        per_page: "1",
-      });
+      const total = await search(`label:"${label}"`, { per_page: "1" });
       const closedCount = totalOf(closed);
       const totalCount = totalOf(total);
       return closedCount === null || totalCount === null
@@ -82,32 +124,30 @@ export function githubMandateSourceOf(
     },
 
     async openPulls(label): Promise<OpenPulls | null> {
-      const reply = await search("pr", `is:open label:"${label}"`, {
-        sort: "created",
-        order: "asc",
-        per_page: "1",
-      });
-      const count = totalOf(reply);
-      if (count === null || reply === null) {
+      const page = await openPage();
+      if (page === null || page.hasNextPage) {
         return null;
       }
-      return { count, oldestCreatedAt: firstItemField(reply, "created_at") };
+      const pulls = pullsWith(page, label);
+      return {
+        count: pulls.length,
+        oldestCreatedAt: earliestOf(pulls.map((pull) => pull.createdAt)),
+      };
     },
 
     async lastMergedAt(label) {
-      const reply = await search("pr", `is:merged label:"${label}"`, {
-        sort: "updated",
-        order: "desc",
-        per_page: "1",
-      });
-      const count = totalOf(reply);
-      if (count === null) {
+      const page = await mergedPage();
+      if (page === null) {
         return null;
       }
-      if (count === 0) {
-        return "none";
+      const merges = pullsWith(page, label).flatMap((pull) =>
+        pull.mergedAt === null ? [] : [pull.mergedAt],
+      );
+      const latest = latestOf(merges);
+      if (page.hasNextPage && !reachesBack(latest, page.pulls)) {
+        return null;
       }
-      return firstItemPull(reply);
+      return latest ?? "none";
     },
 
     async branchHead(branchRepo, branch) {
@@ -119,6 +159,78 @@ export function githubMandateSourceOf(
   };
 }
 
+function once<T>(read: () => Promise<T>): () => Promise<T> {
+  let value: Promise<T> | undefined;
+  return () => {
+    value ??= read();
+    return value;
+  };
+}
+
+function sinceDate(): string {
+  return new Date(Date.now() - MERGE_WINDOW_MILLIS).toISOString().slice(0, 10);
+}
+
+function pullsWith(page: PullPage, label: string): PullNode[] {
+  return page.pulls.filter((pull) => pull.labels.includes(label));
+}
+
+function reachesBack(latest: string | null, pulls: PullNode[]): boolean {
+  const oldestUpdate = earliestOf(pulls.map((pull) => pull.updatedAt));
+  return latest !== null && oldestUpdate !== null && latest >= oldestUpdate;
+}
+
+function earliestOf(dates: string[]): string | null {
+  return [...dates].sort()[0] ?? null;
+}
+
+function latestOf(dates: string[]): string | null {
+  return [...dates].sort().reverse()[0] ?? null;
+}
+
+function pageOf(body: unknown): PullPage | null {
+  if (!isRecord(body) || body.errors !== undefined) {
+    return null;
+  }
+  const search = isRecord(body.data) ? body.data.search : undefined;
+  if (!isRecord(search) || !isRecord(search.pageInfo)) {
+    return null;
+  }
+  const pulls: PullNode[] = [];
+  for (const node of nodesOf(search)) {
+    const pull = pullOf(node);
+    if (pull === null) {
+      return null;
+    }
+    pulls.push(pull);
+  }
+  const hasNextPage = search.pageInfo.hasNextPage;
+  return typeof hasNextPage === "boolean" ? { hasNextPage, pulls } : null;
+}
+
+function pullOf(node: unknown): PullNode | null {
+  if (!isRecord(node)) {
+    return null;
+  }
+  const { createdAt, mergedAt, updatedAt } = node;
+  if (
+    typeof createdAt !== "string" ||
+    typeof updatedAt !== "string" ||
+    (mergedAt !== null && typeof mergedAt !== "string")
+  ) {
+    return null;
+  }
+  const labels = nodesOf(node.closingIssuesReferences)
+    .flatMap((issue) => nodesOf(isRecord(issue) ? issue.labels : undefined))
+    .flatMap((label) => (isRecord(label) ? [label.name] : []))
+    .filter((name): name is string => typeof name === "string");
+  return { createdAt, mergedAt, updatedAt, labels };
+}
+
+function nodesOf(value: unknown): unknown[] {
+  return isRecord(value) && Array.isArray(value.nodes) ? value.nodes : [];
+}
+
 function totalOf(reply: Reply | null): number | null {
   if (reply?.status !== 200 || !isRecord(reply.body)) {
     return null;
@@ -126,30 +238,6 @@ function totalOf(reply: Reply | null): number | null {
   return typeof reply.body.total_count === "number"
     ? reply.body.total_count
     : null;
-}
-
-function firstItemField(reply: Reply, field: string): string | null {
-  const item = firstItem(reply);
-  const value = item?.[field];
-  return typeof value === "string" ? value : null;
-}
-
-function firstItemPull(reply: Reply | null): string | null {
-  const item = firstItem(reply);
-  const pull = item?.pull_request;
-  if (!isRecord(pull) || typeof pull.merged_at !== "string") {
-    return null;
-  }
-  return pull.merged_at;
-}
-
-function firstItem(reply: Reply | null): Record<string, unknown> | undefined {
-  if (reply?.status !== 200 || !isRecord(reply.body)) {
-    return undefined;
-  }
-  const items = reply.body.items;
-  const first: unknown = Array.isArray(items) ? items[0] : undefined;
-  return isRecord(first) ? first : undefined;
 }
 
 function shaOf(body: unknown): string | null {
