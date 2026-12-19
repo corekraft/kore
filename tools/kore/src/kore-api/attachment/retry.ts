@@ -1,7 +1,7 @@
 import { AdapterUnreachable, attach, type ProductAdapter } from "./attach.js";
 import { move, type AttachmentRecord } from "./record.js";
 import type { AttachmentRequest } from "./request-reader.js";
-import type { RecordStore } from "./store.js";
+import { asyncOf, type RecordStore } from "./store.js";
 
 export async function retryPending(
   store: RecordStore,
@@ -15,7 +15,7 @@ export async function retryPending(
     if (record.state !== "pending") {
       continue;
     }
-    await attach(requestOf(record), adapterFor(record.product), store);
+    await attach(requestOf(record), adapterFor(record.product), asyncOf(store));
   }
 }
 
