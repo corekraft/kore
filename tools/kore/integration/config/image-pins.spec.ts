@@ -17,6 +17,8 @@ const DIGEST = /@sha256:[0-9a-f]{64}$/;
 const NOT_YET_DIGEST_PINNED = new Set(["reference"]);
 
 const UNUSED_UNTIL_DEPLOYED: Record<string, string> = {
+  "kore-backup":
+    "nothing deploys the backup image until the scheduled backup job is built (ADR 0155)",
   "canary-prober": "no file hands the digest to the chart yet",
 };
 
@@ -142,7 +144,8 @@ test("every approved image is used: its digest appears in a chart, values file, 
       (file) =>
         file !== "" &&
         !file.startsWith("infra/plans/") &&
-        !file.startsWith("infra/catalog/"),
+        !file.startsWith("infra/catalog/") &&
+        !file.startsWith("infra/policies/gatekeeper-backup-watcher/"),
     );
   const text = (
     await Promise.all(files.map((file) => readFile(join(root, file), "utf8")))
