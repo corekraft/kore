@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ReturnOptions } from "../flag/index.js";
 import { fakeContext } from "./command-support.js";
 import {
   actionLineOf,
   returnRunnerOf,
   type FollowAction,
-  type ReturnOptions,
 } from "./flag-app-follow-return.js";
 import { recordStageEvent } from "./flag-app-stage-event.js";
 
