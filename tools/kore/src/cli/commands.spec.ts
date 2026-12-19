@@ -12,7 +12,7 @@ import {
   serviceCommand,
   usage as commandsUsage,
 } from "./commands.js";
-import { memoryStore, type AttachmentRecord } from "../kore-api/index.js";
+import { memoryAsyncStore, type AttachmentRecord } from "../kore-api/index.js";
 import type { CommandContext } from "./context.js";
 import { usage } from "./usage.js";
 
@@ -168,7 +168,7 @@ async function runCapturingStdout(
 
 test("kore service status prints that attachment is off and exits 0 while kore-api-attachment is off", async () => {
   const { code, text } = await runCapturingStdout(() =>
-    serviceCommand(serviceContext({}, ["orders"]), memoryStore()),
+    serviceCommand(serviceContext({}, ["orders"]), memoryAsyncStore()),
   );
   expect(code).toBe(0);
   expect(text).toContain("Attachment is off");
@@ -176,9 +176,28 @@ test("kore service status prints that attachment is off and exits 0 while kore-a
 });
 
 test("kore service status prints the attachment rows of the named service as JSON while kore-api-attachment is on", async () => {
-  const store = memoryStore();
-  store.put(base);
-  store.put({ ...base, member: "billing", state: "failed" });
+  const store = memoryAsyncStore();
+  await store.put(base);
+  await store.put({ ...base, member: "billing", state: "failed" });
+  const { code, text } = await runCapturingStdout(() =>
+    serviceCommand(
+      serviceContext({ "kore-api-attachment": true }, ["orders"]),
+      store,
+    ),
+  );
+  expect(code).toBe(0);
+  expect(JSON.parse(text)).toEqual([
+    { product: "flags", environment: "local", state: "attached" },
+  ]);
+});
+
+test("kore service status waits for the rows of the async store before it reads them", async () => {
+  const records = [{ ...base, state: "attached" as const }];
+  const store = {
+    get: async () => undefined,
+    put: async () => undefined,
+    list: async () => records,
+  };
   const { code, text } = await runCapturingStdout(() =>
     serviceCommand(
       serviceContext({ "kore-api-attachment": true }, ["orders"]),
@@ -195,7 +214,7 @@ test("kore service status says no persistent store is wired and exits 1 with the
   const { code, text } = await runCapturingStdout(() =>
     serviceCommand(
       serviceContext({ "kore-api-attachment": true }, ["orders"]),
-      memoryStore(),
+      memoryAsyncStore(),
     ),
   );
   expect(code).toBe(1);
@@ -206,7 +225,7 @@ test("kore service status says no persistent store is wired and exits 1 with the
 test("kore service status refuses a call with no service name and names the usage", async () => {
   const error = await serviceCommand(
     serviceContext({ "kore-api-attachment": true }, []),
-    memoryStore(),
+    memoryAsyncStore(),
   ).catch((caught: unknown) => caught);
   expect(String(error)).toContain("kore service status <name>");
 });

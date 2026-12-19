@@ -33,16 +33,16 @@ import {
 import type { CommandContext, CommandSpec } from "./context.js";
 import {
   attachmentEnabled,
-  memoryStore,
+  memoryAsyncStore,
   serviceStatusCommand,
-  type RecordStore,
+  type AsyncRecordStore,
 } from "../kore-api/index.js";
 
 export { usage } from "./usage.js";
 
 export async function serviceCommand(
   context: CommandContext,
-  store: RecordStore = memoryStore(),
+  store: AsyncRecordStore = memoryAsyncStore(),
 ): Promise<number> {
   const { action, parsed, repository, environmentName } = context;
   if (action !== "status") {
@@ -62,7 +62,7 @@ export async function serviceCommand(
     );
     return 0;
   }
-  const records = store.list();
+  const records = await store.list();
   if (records.length === 0) {
     process.stdout.write(
       `No attachment records for service ${name}: no persistent attachment store is wired yet, so kore service status reads none. Records appear once the attachment store is wired.\n`,
