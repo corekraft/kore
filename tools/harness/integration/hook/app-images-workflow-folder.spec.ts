@@ -11,6 +11,7 @@ import {
 afterEach(removeStepRoots);
 
 const LIST = "List the images of images.json and check their names";
+const CHECK = "Check the images-folder input";
 const FOLDER = "apps/undercurrent";
 const JOBS = ["build-jib", "build-image", "base", "n1", "sign"];
 const APP_ENV =
@@ -41,68 +42,6 @@ describe("app-images reads images.json from the folder the caller names", () => 
         "working-directory: app/${{ inputs.images-folder }}",
       );
     }
-  });
-
-  describe("refuses an images-folder it cannot trust, before any build", () => {
-    const CHECK = "Check the images-folder input";
-    const run = (body: string, folder: string, exists: boolean) =>
-      runStep(body, CHECK, {
-        env: (root) => ({
-          IMAGES_FOLDER: folder,
-          APP: join(root, "app", folder),
-        }),
-        setup: (root) => {
-          if (exists) {
-            mkdirSync(join(root, "app", folder), { recursive: true });
-          }
-        },
-      });
-
-    it("refuses an absolute folder and names the fix", async () => {
-      const body = await text();
-      const result = run(body, "/etc", true);
-
-      expect(result.status).not.toBe(0);
-      expect(result.stderr).toContain("is an absolute path");
-      expect(result.stderr).toContain("apps/undercurrent");
-    });
-
-    it("refuses a folder that holds .. and names the fix", async () => {
-      const body = await text();
-      const result = run(body, "apps/../secrets", true);
-
-      expect(result.status).not.toBe(0);
-      expect(result.stderr).toContain('contains ".."');
-      expect(result.stderr).toContain("apps/undercurrent");
-    });
-
-    it("refuses a folder that is missing from the checkout and names the fix", async () => {
-      const body = await text();
-      const result = run(body, "apps/missing", false);
-
-      expect(result.status).not.toBe(0);
-      expect(result.stderr).toContain("does not exist in the checkout");
-      expect(result.stderr).toContain("apps/undercurrent");
-    });
-
-    it("accepts a folder that exists under the checkout", async () => {
-      const body = await text();
-      const result = run(body, "apps/undercurrent", true);
-
-      expect(result.status, result.stderr).toBe(0);
-    });
-
-    it("runs the check in every job that reads images.json", async () => {
-      const body = await text();
-
-      for (const job of JOBS) {
-        const section = jobText(body, job);
-        expect(section, `job ${job}`).toContain("- name: Check the images-folder input");
-        expect(section, `job ${job}`).toContain(
-          "IMAGES_FOLDER: ${{ inputs.images-folder }}",
-        );
-      }
-    });
   });
 
   it("lists the images of an images.json in the folder the caller names", async () => {
@@ -145,5 +84,64 @@ describe("app-images reads images.json from the folder the caller names", () => 
     expect(result.stderr).toContain("cannot read images.json");
     expect(result.stderr).toContain("in the images folder of the application");
     expect(result.stderr).not.toContain("at the root of the application");
+  });
+});
+
+describe("app-images refuses an images-folder it cannot trust, before any build", () => {
+  const run = (body: string, folder: string, exists: boolean) =>
+    runStep(body, CHECK, {
+      env: (root) => ({
+        IMAGES_FOLDER: folder,
+        APP: join(root, "app", folder),
+      }),
+      setup: (root) => {
+        if (exists) {
+          mkdirSync(join(root, "app", folder), { recursive: true });
+        }
+      },
+    });
+
+  it("refuses an absolute folder and names the fix", async () => {
+    const result = run(await text(), "/etc", true);
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("is an absolute path");
+    expect(result.stderr).toContain("apps/undercurrent");
+  });
+
+  it("refuses a folder that holds .. and names the fix", async () => {
+    const result = run(await text(), "apps/../secrets", true);
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('contains ".."');
+    expect(result.stderr).toContain("apps/undercurrent");
+  });
+
+  it("refuses a folder that is missing from the checkout and names the fix", async () => {
+    const result = run(await text(), "apps/missing", false);
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("does not exist in the checkout");
+    expect(result.stderr).toContain("apps/undercurrent");
+  });
+
+  it("accepts a folder that exists under the checkout", async () => {
+    const result = run(await text(), "apps/undercurrent", true);
+
+    expect(result.status, result.stderr).toBe(0);
+  });
+
+  it("runs the check in every job that reads images.json", async () => {
+    const body = await text();
+
+    for (const job of JOBS) {
+      const section = jobText(body, job);
+      expect(section, `job ${job}`).toContain(
+        `- name: ${CHECK}`,
+      );
+      expect(section, `job ${job}`).toContain(
+        "IMAGES_FOLDER: ${{ inputs.images-folder }}",
+      );
+    }
   });
 });
