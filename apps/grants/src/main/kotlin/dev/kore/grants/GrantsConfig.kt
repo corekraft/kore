@@ -9,25 +9,16 @@ import dev.kore.grants.service.GrantStore
 import dev.kore.grants.service.InMemoryGrantStore
 import dev.kore.grants.service.NoticeSink
 import dev.kore.grants.service.RecordingNoticeSink
-import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.scheduling.annotation.EnableScheduling
-import org.springframework.scheduling.annotation.Scheduled
 import java.time.Clock
-
-private const val EXPIRY_INTERVAL_MILLIS = 5L * 60 * 1000
 
 @Configuration
 @EnableScheduling
 class GrantsConfig {
-    @Autowired
-    private lateinit var grantService: GrantService
-
-    @Scheduled(fixedRate = EXPIRY_INTERVAL_MILLIS)
-    fun expireDueRequests() {
-        grantService.expireDue()
-    }
+    @Bean
+    fun expiryScheduler(grantService: GrantService): ExpiryScheduler = ExpiryScheduler(grantService)
 
     @Bean
     fun grantStore(): GrantStore = InMemoryGrantStore()
