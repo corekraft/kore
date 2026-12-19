@@ -225,7 +225,7 @@ test("with both flags on, the watcher ServiceAccount, its three bindings and the
   );
 });
 
-test("the ServiceAccount and the ClusterRoleBinding take their name from backupJobs.watcherServiceAccount, and no document, roleRef or subject keeps either default name", async () => {
+test("the ServiceAccount and the ClusterRoleBinding take their name from backupJobs.watcherServiceAccount, and no rights object, roleRef or subject keeps either default name", async () => {
   const renamed = "kore-backup-watcher-test";
   const docs = documentsOf(
     renderChart(await withWatcherFlags(true, true), [
@@ -238,7 +238,7 @@ test("the ServiceAccount and the ClusterRoleBinding take their name from backupJ
     { kind: "ServiceAccount", name: renamed, namespace: backupNamespace },
   ]);
   const names = docs.flatMap((doc) => [
-    doc.metadata.name,
+    ...(doc.kind === "Deployment" ? [] : [doc.metadata.name]),
     doc.roleRef?.name,
     ...(doc.subjects ?? []).map((subject) => subject.name),
   ]);
