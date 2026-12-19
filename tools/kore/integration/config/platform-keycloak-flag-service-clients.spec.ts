@@ -6,10 +6,28 @@ import { test } from "vitest";
 import {
   findRoot,
   loadRepository,
+  namedClients,
   platformHelmArgs,
 } from "../../src/config/index.js";
 
 const run = promisify(execFile);
+
+interface ChartClient {
+  name: string;
+  credential: string;
+  roles: string[];
+  displayName: string;
+}
+
+async function chartClients(): Promise<ChartClient[]> {
+  const root = await findRoot();
+  const { stdout } = await run("yq", [
+    "--output-format=json",
+    ".flagServiceClients.clients",
+    join(root, "infra/charts/platform-keycloak/values.yaml"),
+  ]);
+  return JSON.parse(stdout) as ChartClient[];
+}
 
 const confidentialClients = [
   "flags-platform-agent",
@@ -143,4 +161,53 @@ test("each flag service client orphans its Keycloak client on delete and is neve
       `${clientId} is never pruned by Argo`,
     );
   }
+});
+
+test("the chart values list the four flag service clients as namedClients returns them, each with its credential mode", async () => {
+  const listed = await chartClients();
+  const requests = listed.map(({ name, credential, roles }) => ({
+    name,
+    credential,
+    roles,
+  }));
+  const result = namedClients({ requests, allowedRoles: [] });
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.clients, requests);
+  assert.deepEqual(
+    Object.fromEntries(listed.map(({ name, credential }) => [name, credential])),
+    {
+      "flags-cli": "device-code",
+      "flags-hold-mirror": "client-secret",
+      "flags-lane-agent": "client-secret",
+      "flags-platform-agent": "client-secret",
+    },
+  );
+});
+
+const onlyClient = (client: Partial<ChartClient>): string[] => [
+  ...enabled,
+  "--set-json",
+  `flagServiceClients.clients=${JSON.stringify([
+    {
+      name: "flags-cli",
+      credential: "device-code",
+      roles: [],
+      displayName: "Flags CLI",
+      ...client,
+    },
+  ])}`,
+];
+
+test("a client whose credential mode the chart does not map fails the render, and the error names that mode", async () => {
+  await assert.rejects(
+    render(onlyClient({ credential: "federated-jwt" })),
+    /"federated-jwt", which the chart does not map/,
+  );
+});
+
+test("a client that asks for a role fails the render, because the chart maps no roles yet", async () => {
+  await assert.rejects(
+    render(onlyClient({ roles: ["admin"] })),
+    /"flags-cli" takes roles, which the chart does not map yet/,
+  );
 });

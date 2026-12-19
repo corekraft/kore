@@ -1,36 +1,17 @@
 {{- if .Values.flagServiceClients.enabled }}
-apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
-kind: Client
-metadata:
-  name: flags-platform-agent
-  namespace: {{ .Release.Namespace }}
-  annotations:
-    argocd.argoproj.io/sync-options: Prune=false
-spec:
-  deletionPolicy: Orphan
-  providerConfigRef:
-    kind: ClusterProviderConfig
-    name: keycloak
-  forProvider:
-    realmId: platform
-    clientId: flags-platform-agent
-    name: Flags platform agent
-    enabled: true
-    accessType: CONFIDENTIAL
-    standardFlowEnabled: false
-    implicitFlowEnabled: false
-    directAccessGrantsEnabled: false
-    serviceAccountsEnabled: true
-    oauth2DeviceAuthorizationGrantEnabled: false
-    clientSecretSecretRef:
-      name: flags-platform-agent-oidc
-      key: client-secret
+{{- range .Values.flagServiceClients.clients }}
+{{- if .roles }}
+{{- fail (printf "The flag service client %q takes roles, which the chart does not map yet. Remove the roles from flagServiceClients.clients in values.yaml, or map them in templates/flag-service-clients.yaml." .name) }}
+{{- end }}
+{{- if not (or (eq .credential "client-secret") (eq .credential "device-code")) }}
+{{- fail (printf "The flag service client %q asks for the credential mode %q, which the chart does not map. The chart maps client-secret and device-code. Give the client one of those modes, or map the mode in templates/flag-service-clients.yaml." .name .credential) }}
+{{- end }}
 ---
 apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
 kind: Client
 metadata:
-  name: flags-lane-agent
-  namespace: {{ .Release.Namespace }}
+  name: {{ .name }}
+  namespace: {{ $.Release.Namespace }}
   annotations:
     argocd.argoproj.io/sync-options: Prune=false
 spec:
@@ -40,67 +21,19 @@ spec:
     name: keycloak
   forProvider:
     realmId: platform
-    clientId: flags-lane-agent
-    name: Flags lane agent
+    clientId: {{ .name }}
+    name: {{ .displayName }}
     enabled: true
-    accessType: CONFIDENTIAL
+    accessType: {{ if eq .credential "client-secret" }}CONFIDENTIAL{{ else }}PUBLIC{{ end }}
     standardFlowEnabled: false
     implicitFlowEnabled: false
     directAccessGrantsEnabled: false
-    serviceAccountsEnabled: true
-    oauth2DeviceAuthorizationGrantEnabled: false
+    serviceAccountsEnabled: {{ eq .credential "client-secret" }}
+    oauth2DeviceAuthorizationGrantEnabled: {{ eq .credential "device-code" }}
+{{- if eq .credential "client-secret" }}
     clientSecretSecretRef:
-      name: flags-lane-agent-oidc
+      name: {{ .name }}-oidc
       key: client-secret
----
-apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
-kind: Client
-metadata:
-  name: flags-hold-mirror
-  namespace: {{ .Release.Namespace }}
-  annotations:
-    argocd.argoproj.io/sync-options: Prune=false
-spec:
-  deletionPolicy: Orphan
-  providerConfigRef:
-    kind: ClusterProviderConfig
-    name: keycloak
-  forProvider:
-    realmId: platform
-    clientId: flags-hold-mirror
-    name: Flags hold mirror
-    enabled: true
-    accessType: CONFIDENTIAL
-    standardFlowEnabled: false
-    implicitFlowEnabled: false
-    directAccessGrantsEnabled: false
-    serviceAccountsEnabled: true
-    oauth2DeviceAuthorizationGrantEnabled: false
-    clientSecretSecretRef:
-      name: flags-hold-mirror-oidc
-      key: client-secret
----
-apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
-kind: Client
-metadata:
-  name: flags-cli
-  namespace: {{ .Release.Namespace }}
-  annotations:
-    argocd.argoproj.io/sync-options: Prune=false
-spec:
-  deletionPolicy: Orphan
-  providerConfigRef:
-    kind: ClusterProviderConfig
-    name: keycloak
-  forProvider:
-    realmId: platform
-    clientId: flags-cli
-    name: Flags CLI
-    enabled: true
-    accessType: PUBLIC
-    standardFlowEnabled: false
-    implicitFlowEnabled: false
-    directAccessGrantsEnabled: false
-    serviceAccountsEnabled: false
-    oauth2DeviceAuthorizationGrantEnabled: true
+{{- end }}
+{{- end }}
 {{- end }}
