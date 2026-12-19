@@ -54,3 +54,4 @@ The `## Files` section lists the files or directories the ticket changes. Tools 
 Each blocked-by link has a kind, needed-to-build or needed-to-prove. The kind is never typed by hand: an edge into a `shape:live-proof` or `shape:activation` ticket is needed-to-prove, and any other edge is needed-to-build. The blocked ticket's `## Edges` section names each edge with its kind.
 
 A blocked-by link that exists only because two tickets share a file is a hot-file edge. Label the blocked ticket `edge:hot-file`, and name the shared file in its `## Edges` section. A link with another reason, such as a build that needs the other ticket's contract, does not take the label, even when the two tickets also share a file.
+Throwaway proof, closed after the run.
