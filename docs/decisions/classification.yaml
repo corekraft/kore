@@ -1339,6 +1339,11 @@
     },
   "0306":
     {
+      "home": "platform",
+      "why": "Undercurrent becomes a platform service that keeps the records of every subject Kore runs; it moves to the undercurrent domain once that charter is on main.",
+    },
+  "0307":
+    {
       "home": "policy",
       "why": "Admission policy writes an app's admission rule to a cluster only after owner-main's approval, a live revert round trip and three checks.",
     },

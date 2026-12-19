@@ -5,7 +5,7 @@ date: 2026-12-18
 last-verified: 2026-12-18
 ---
 
-# ADR 0306: A rule that Admission policy writes to a cluster needs owner-main's approval, a live revert round trip and three checks
+# ADR 0307: A rule that Admission policy writes to a cluster needs owner-main's approval, a live revert round trip and three checks
 
 Source: [`infra/plans/2-implementation.md` § Platform Bootstrap Completion Gate](../../../../infra/plans/2-implementation.md#platform-bootstrap-completion-gate)
 
@@ -21,6 +21,7 @@ Owner-main decided these points on 2026-12-18, after the brief of [Decision: Sho
 - **The first write on kore-nonprod needs owner-main's approval.** Owner-main approves it on the pull request that bumps the nonprod revision pin.
 - **The first write on kore-prod needs owner-main's approval.** Owner-main approves it on the pull request that bumps the prod revision pin.
 - **Nonprod comes first.** Prod follows after the lead records the nonprod write.
+- **Nobody writes the first app rule to kore-nonprod and kore-prod early.** Early means before [A git path removes one constraint object on kore-nonprod and kore-prod while Argo CD prune stays off](https://github.com/corekraft/kore/issues/6746) closes.
 - **No move to enforce happens anywhere until a live revert round trip passes on local.** The round trip uses a throwaway constraint on the local cluster. It runs on local only, because its removal step cannot pass on nonprod or prod until the gap below lands.
 - **The round trip writes the rule in observe, moves it to enforce and reverts it to observe.** The writer reads each step back from the cluster.
 - **The round trip's removal is the one hand delete this decision allows.** It is `kubectl --context kore-local delete` with `--ignore-not-found`, so a rerun is safe, and it runs for a throwaway constraint on local only.

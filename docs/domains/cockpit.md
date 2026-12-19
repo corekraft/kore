@@ -1,7 +1,7 @@
 ---
 status: active
 summary: The terms of the Undercurrent cockpit, the glanceable view of each registered service: its snapshot, publisher, glance stage, activation cell, uptime state and as-of stamp.
-last-verified: 2026-12-16
+last-verified: 2026-12-18
 owner: platform
 ---
 
@@ -14,7 +14,7 @@ The Undercurrent screen with one card for each registered service. A card has th
 _Avoid_: Dashboard, monitor, ticket board
 
 **Registered service**:
-A service that has a record in `infra/services/`. It is the only unit the cockpit registers. A feature is a service-prefixed app flag of the service, and an idea joins the service through the name of its flag. A function has no record and is not a unit.
+The [subject](undercurrent/GLOSSARY.md) of kind service: a service that Kore hosts for a repository that registered with Kore. It joins Undercurrent when the repository registers, without a separate step. An idea joins the service through the name of its flag.
 _Avoid_: Registered feature, registered function
 
 **Snapshot**:
@@ -52,7 +52,7 @@ The first part of a card. It shows the plan of the service as a purpose line and
 _Avoid_: Roadmap, progress bar
 
 **Subject key**:
-The opaque key of an idea, a plan or a step. The BFF mints it once, at first sight. It stays when a title, an order or a flag changes.
+The opaque key of a [subject](undercurrent/GLOSSARY.md). The BFF mints it once, at first sight. It stays when a title, an order or a flag changes.
 _Avoid_: Id, slug
 
 **Alias**:

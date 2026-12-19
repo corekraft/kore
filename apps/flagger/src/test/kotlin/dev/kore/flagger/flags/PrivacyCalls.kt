@@ -11,6 +11,7 @@ data class PrivacyCall(
     val key: String,
     val body: String?,
     val idempotencyKey: String?,
+    val status: Int = 200,
 )
 
 data class PrivacySubjects(
@@ -51,7 +52,7 @@ data class PrivacySubjects(
 class PrivacyCalls(
     private val app: String,
     private val flag: String,
-    now: Instant,
+    private val now: Instant,
     private val subjects: PrivacySubjects,
 ) {
     private val endsAt = now.plusSeconds(3_600).toString()
@@ -75,6 +76,27 @@ class PrivacyCalls(
             naming("same key, another user", 3, subjects.memberOne, endsAt, "naming-user-$flag"),
             naming("ends_at that is not a time", 6, subjects.refused, "not a time", "naming-time-$flag"),
         ) + evaluations() + reads()
+
+    fun rolloutWrites(): List<PrivacyCall> {
+        val since = now.toString()
+        val reason = "the hold of the privacy proof of $flag"
+        return listOf(
+            PrivacyCall(
+                "stage record of the flag", "POST", "/api/v1/apps/$app/flags/$flag/stage-records", ApiTest.PLATFORM,
+                """{"stage":0,"digest":"sha256:aaa","verdict":"confirmed","source":"live-run","reference":"run-$flag","treated_users":40,"treated_bad_users":0,"control_users":38,"control_bad_users":1,"reason":"record the stage 0 proof of the privacy run"}""",
+                "stage-record-$flag",
+                status = 201,
+            ),
+            PrivacyCall(
+                "hold of every app", "PUT", "/api/v1/hold-all", ApiTest.HOLD_MIRROR,
+                """{"standing":true,"since":"$since","reason":"$reason"}""", "hold-on-$flag",
+            ),
+            PrivacyCall(
+                "release of every hold", "PUT", "/api/v1/hold-all", ApiTest.HOLD_MIRROR,
+                """{"standing":false,"since":"$since","reason":"$reason"}""", "hold-off-$flag",
+            ),
+        )
+    }
 
     private fun naming(
         name: String,
