@@ -14,11 +14,12 @@ export function httpTransport(
         "Idempotency-Key": key,
         Authorization: `Bearer ${token()}`,
       };
+      const payload = JSON.stringify(body);
       try {
         const response = await send(`${baseUrl}${path}`, {
           method: "POST",
           headers,
-          body: JSON.stringify(body),
+          body: payload,
           signal: AbortSignal.timeout(replyTimeoutMilliseconds),
         });
         return { status: response.status, body: await jsonOrNull(response) };

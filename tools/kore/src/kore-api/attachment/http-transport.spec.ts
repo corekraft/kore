@@ -149,6 +149,20 @@ test("gives a null status when the call fails on the network", async () => {
   expect(reply.status).toBeNull();
 });
 
+test("rejects a body that cannot be serialised, without calling send or reporting the product unreachable", async () => {
+  const { send, calls } = recordingSend(
+    () => new Response("{}", { status: 200 }),
+  );
+  const transport = httpTransport(baseUrl, () => fakeToken("bearer"), send);
+  const circular: Record<string, unknown> = {};
+  circular.self = circular;
+
+  await expect(
+    transport.post("/v1/attachments", "orders/prod", circular),
+  ).rejects.toThrow(TypeError);
+  expect(calls).toHaveLength(0);
+});
+
 test("lets a token that cannot be read reject the post instead of reporting the product unreachable", async () => {
   const { send, calls } = recordingSend(
     () => new Response("{}", { status: 200 }),
