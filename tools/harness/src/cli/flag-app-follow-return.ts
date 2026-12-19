@@ -1,20 +1,8 @@
+import type { ReturnCallOutcome, ReturnOptions } from "../flag/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { FAILED, sendCall } from "./flag-app-support.js";
 import { returnCallOf } from "./flag-app-stage.js";
 import { recordStageEvent } from "./flag-app-stage-event.js";
-
-export interface ReturnOptions {
-  app: string;
-  flag: string;
-  reason: string;
-  "base-revision": number;
-  "to-stage": number;
-  "stage-record-id": number;
-}
-
-export type ReturnCallOutcome =
-  | { status: "returned"; overdue: boolean }
-  | { status: "return-failed"; exitCode: number; overdue: boolean };
 
 export type FollowAction =
   | { kind: "return"; flag: string; stage: number; outcome: ReturnCallOutcome }

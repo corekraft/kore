@@ -43,7 +43,8 @@ type Stored = { resourceVersion: string; data: Record<string, string> };
 
 type Scenario = {
   record?: Stored;
-  writeError?: "error";
+  readError?: "unreachable";
+  writeError?: "error" | "timeout";
 };
 
 const ok = (stdout = "") => ({ stdout, stderr: "", code: 0 });
@@ -65,6 +66,28 @@ function literals(args: readonly string[]): Record<string, string> {
   );
 }
 
+function answerRead(
+  scenario: Scenario,
+  record: Stored | undefined,
+  args: readonly string[],
+) {
+  if (scenario.readError === "unreachable") {
+    throw failure(args, "The connection to the server was refused");
+  }
+  if (record === undefined) {
+    throw failure(
+      args,
+      `Error from server (NotFound): configmaps "${RECORD}" not found`,
+    );
+  }
+  return ok(
+    JSON.stringify({
+      metadata: { resourceVersion: record.resourceVersion },
+      data: record.data,
+    }),
+  );
+}
+
 function clusterRunner(scenario: Scenario) {
   const cluster: { record: Stored | undefined; version: number } = {
     record: scenario.record,
@@ -76,21 +99,16 @@ function clusterRunner(scenario: Scenario) {
     }
     const verb = args[4];
     if (verb === "get") {
-      if (cluster.record === undefined) {
-        throw failure(
-          args,
-          `Error from server (NotFound): configmaps "${RECORD}" not found`,
-        );
-      }
-      return ok(
-        JSON.stringify({
-          metadata: { resourceVersion: cluster.record.resourceVersion },
-          data: cluster.record.data,
-        }),
-      );
+      return answerRead(scenario, cluster.record, args);
     }
     if (scenario.writeError === "error") {
       throw failure(args, "the server closed the connection");
+    }
+    if (scenario.writeError === "timeout") {
+      throw failure(
+        args,
+        "Unable to connect to the server: net/http: request canceled (Client.Timeout exceeded while awaiting headers)",
+      );
     }
     if (verb === "create") {
       if (cluster.record !== undefined) {
@@ -164,7 +182,7 @@ test("writes generation 1 when the record does not exist yet", async () => {
   });
 });
 
-test("leaves the old record when the write fails", async () => {
+test("says the record may exist after a write that fails, and names the kubectl get check", async () => {
   const { runner, cluster } = clusterRunner({
     record: storedRecord("4"),
     writeError: "error",
@@ -173,7 +191,11 @@ test("leaves the old record when the write fails", async () => {
     (caught) => caught,
   );
   expect(error.message).toContain(`the record ${RECORD} in kore-system`);
-  expect(error.message).toContain("keeps its old values");
+  expect(error.message).toContain("the record may exist with the new values");
+  expect(error.message).toContain(
+    "kubectl --context kore-nonprod --namespace kore-system get configmap kore-platform-version --output yaml",
+  );
+  expect(error.message).not.toContain("keeps its old values");
   expect(cluster.record?.data.commit).toBe(OLD_COMMIT);
   expect(cluster.record?.data.generation).toBe("4");
 });
@@ -217,4 +239,62 @@ test("writes nothing and makes no cluster call while the flag is off, and says t
   );
   expect(run).not.toHaveBeenCalled();
   expect(cluster.record?.data.commit).toBe(OLD_COMMIT);
+});
+
+test("refuses a commit id that is not 40 hex characters before it calls the cluster", async () => {
+  const { runner, run } = clusterRunner({ record: storedRecord("4") });
+  const error = await writeVersionRecord(fenceOn, runner, {
+    ...runInput,
+    commit: "abc123",
+  }).catch((caught) => caught);
+  expect(error.message).toBe(
+    "the commit abc123 is not a full commit id, so the version record cannot hold it. Pass the 40-character commit that git rev-parse HEAD prints, then rerun platform up.",
+  );
+  expect(run).not.toHaveBeenCalled();
+});
+
+test("refuses when the cluster does not answer the read, and names the kubectl get check", async () => {
+  const { runner, run, cluster } = clusterRunner({
+    record: storedRecord("4"),
+    readError: "unreachable",
+  });
+  const error = await writeVersionRecord(fenceOn, runner, runInput).catch(
+    (caught) => caught,
+  );
+  expect(error.message).toBe(
+    "kore-nonprod did not answer: kubectl --context kore-nonprod get configmap kore-platform-version failed: kubectl --context kore-nonprod --namespace kore-system get configmap kore-platform-version --output json --request-timeout=10s failed (1): The connection to the server was refused. platform up cannot write the version record without the cluster. Check the kubeconfig context kore-nonprod and that the cluster answers, then rerun platform up.",
+  );
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(cluster.record?.data.generation).toBe("4");
+});
+
+test("refuses a record whose generation is not a positive whole number, and writes nothing", async () => {
+  const { runner, run, cluster } = clusterRunner({
+    record: {
+      ...storedRecord("4"),
+      data: { ...storedRecord("4").data, generation: "four" },
+    },
+  });
+  const error = await writeVersionRecord(fenceOn, runner, runInput).catch(
+    (caught) => caught,
+  );
+  expect(error.message).toBe(
+    "the record kore-platform-version in kore-system on nonprod has no readable generation or resource version, so the write cannot tell which generation comes next. Ask the release owner for the record-reset step, then rerun platform up.",
+  );
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(cluster.record?.data.generation).toBe("four");
+});
+
+test("says the record may exist after a write that times out, and names the kubectl get check", async () => {
+  const { runner } = clusterRunner({
+    record: storedRecord("4"),
+    writeError: "timeout",
+  });
+  const error = await writeVersionRecord(fenceOn, runner, runInput).catch(
+    (caught) => caught,
+  );
+  expect(error.message).toBe(
+    "the write of the record kore-platform-version in kore-system on nonprod timed out. The cluster may still apply the write, so the record may exist with the new values. Check it with kubectl --context kore-nonprod --namespace kore-system get configmap kore-platform-version --output yaml, then rerun platform up.",
+  );
+  expect(error.message).not.toContain("keeps its old values");
 });

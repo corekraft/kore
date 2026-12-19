@@ -101,6 +101,8 @@ jobs:
       contents: read
     outputs:
       flag_service: ${{ steps.filter.outputs.flag_service }}
+      barrel_rule: ${{ steps.filter.outputs.barrel_rule }}
+      validate_catalogs: ${{ steps.filter.outputs.validate_catalogs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -113,7 +115,11 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           if [ "$EVENT_NAME" != pull_request ]; then
-            echo "flag_service=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "flag_service=true"
+              echo "barrel_rule=true"
+              echo "validate_catalogs=true"
+            } >> "$GITHUB_OUTPUT"
             exit 0
           fi
           changed="$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA")"
@@ -122,6 +128,16 @@ jobs:
             flag_service=true
           fi
           echo "flag_service=$flag_service" >> "$GITHUB_OUTPUT"
+          barrel_rule=false
+          if grep -qE '^(tools/(kore|harness)/src/|tools/(kore|harness)/\.oxlintrc\.json$|tools/(kore|harness)/(tests/barrel-rule\.test\.mjs|package(-lock)?\.json)$|tools/kore/tests/incremental-typecheck\.test\.mjs$|\.github/workflows/check\.yml$)' <<<"$changed"; then
+            barrel_rule=true
+          fi
+          echo "barrel_rule=$barrel_rule" >> "$GITHUB_OUTPUT"
+          validate_catalogs=false
+          if grep -qE '^(apps/|infra/services/|\.github/workflows/check\.yml$)' <<<"$changed"; then
+            validate_catalogs=true
+          fi
+          echo "validate_catalogs=$validate_catalogs" >> "$GITHUB_OUTPUT"
 
   flag-service:
     needs: changes
@@ -172,8 +188,56 @@ jobs:
           )
           echo "Counted from apps/flagger/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
 
+  barrel-rule:
+    needs: changes
+    if: needs.changes.outputs.barrel_rule == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: node npm
+          cache: true
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Install harness dependencies
+        run: npm ci --prefix tools/harness
+      - name: Run the barrel-rule test of the CLI and the harness
+        run: mise run test-barrel-rule
+
+  validate-catalogs:
+    needs: changes
+    if: needs.changes.outputs.validate_catalogs == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: node npm
+          cache: true
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Validate catalogs
+        run: mise run validate
+
   check:
-    needs: [fast, scan, changes, flag-service]
+    needs: [fast, scan, changes, flag-service, barrel-rule, validate-catalogs]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

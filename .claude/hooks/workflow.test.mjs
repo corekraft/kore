@@ -152,6 +152,11 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run lint:yaml-flow",
     "mise run scan",
     "mise run test-flagger",
+    "npm ci --prefix tools/kore",
+    "npm ci --prefix tools/harness",
+    "mise run test-barrel-rule",
+    "npm ci --prefix tools/kore",
+    "mise run validate",
   ]);
 });
 
@@ -213,8 +218,71 @@ test("full.yml is dispatch-only, so a pull request or a push never runs the full
 });
 
 test("check needs fast and scan, and check.yml has no dispatch trigger, so a dispatch never posts a check", () => {
-  assert.match(check(), /^ {4}needs: \[fast, scan, changes, flag-service\]$/m);
+  assert.match(
+    check(),
+    /^ {4}needs: \[fast, scan, changes, flag-service, barrel-rule, validate-catalogs\]$/m,
+  );
   assert.doesNotMatch(check(), /workflow_dispatch/);
+});
+
+test("the barrel-rule test runs in the PR check, and check waits for it, when a PR changes a directory under src", () => {
+  assert.match(
+    check(),
+    /^ {6}barrel_rule: \$\{\{ steps\.filter\.outputs\.barrel_rule \}\}$/m,
+  );
+  const job =
+    check()
+      .split(/^ {2}(?=[\w-]+:\n)/m)
+      .find((block) => block.startsWith("barrel-rule:\n")) ?? "";
+  assert.match(job, /^ {4}needs: changes$/m);
+  assert.match(
+    job,
+    /^ {4}if: needs\.changes\.outputs\.barrel_rule == 'true'$/m,
+  );
+  assert.match(job, /^ {8}run: mise run test-barrel-rule$/m);
+  assert.match(
+    check(),
+    /^ {4}needs: \[fast, scan, changes, flag-service, barrel-rule, validate-catalogs\]$/m,
+  );
+});
+
+test("the barrel-rule test runs in the PR check when a PR changes one of its test files, a package.json or a package-lock.json", () => {
+  const match = check().match(/barrel_rule=false\n\s+if grep -qE '([^']+)'/m);
+  assert.ok(match, "check.yml has no barrel_rule path filter");
+  const filter = new RegExp(match[1]);
+  for (const path of [
+    "tools/kore/tests/barrel-rule.test.mjs",
+    "tools/kore/tests/incremental-typecheck.test.mjs",
+    "tools/harness/tests/barrel-rule.test.mjs",
+    "tools/kore/package.json",
+    "tools/harness/package.json",
+    "tools/kore/package-lock.json",
+    "tools/harness/package-lock.json",
+  ]) {
+    assert.match(path, filter, path);
+  }
+  assert.doesNotMatch("tools/kore/README.md", filter);
+});
+
+test("the catalog validation runs in the PR check, and check waits for it, when a PR changes a directory under apps/ or infra/services/", () => {
+  assert.match(
+    check(),
+    /^ {6}validate_catalogs: \$\{\{ steps\.filter\.outputs\.validate_catalogs \}\}$/m,
+  );
+  const job =
+    check()
+      .split(/^ {2}(?=[\w-]+:\n)/m)
+      .find((block) => block.startsWith("validate-catalogs:\n")) ?? "";
+  assert.match(job, /^ {4}needs: changes$/m);
+  assert.match(
+    job,
+    /^ {4}if: needs\.changes\.outputs\.validate_catalogs == 'true'$/m,
+  );
+  assert.match(job, /^ {8}run: mise run validate$/m);
+  assert.match(
+    check(),
+    /^ {4}needs: \[fast, scan, changes, flag-service, barrel-rule, validate-catalogs\]$/m,
+  );
 });
 
 test("mise installs only the tools the checks need", () => {
@@ -237,7 +305,7 @@ test("the workflows never call a model", () => {
 
 test("mise tasks cannot install tools beyond the ones each job installed", () => {
   for (const [text, count] of [
-    [check(), 3],
+    [check(), 5],
     [full(), 4],
   ]) {
     const jobs = text

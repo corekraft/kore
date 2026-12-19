@@ -1,6 +1,7 @@
 import {
   dryRunOf,
   dryRunUptimeOf,
+  mandatesRunOf,
   postUptimeOf,
   publishInputOf,
   tilesCheckOf,
@@ -50,10 +51,28 @@ const publish: Command = {
       }
       uptime = check;
     }
+    const environment = options.environment;
+    const mandates =
+      typeof environment === "string"
+        ? await mandatesRunOf({
+            fs: deps.fs,
+            root: await deps.root(),
+            environment,
+            observedAt,
+            env: deps.env,
+            fetch: globalThis.fetch,
+          })
+        : undefined;
     if (dryRun) {
       return report(
         deps,
-        await dryRunOf(deps.fs, await deps.root(), observedAt, uptime),
+        await dryRunOf(
+          deps.fs,
+          await deps.root(),
+          observedAt,
+          uptime,
+          mandates,
+        ),
       );
     }
     if (deps.env.COCKPIT_PUBLISH !== "1") {
@@ -69,6 +88,7 @@ const publish: Command = {
         env: deps.env,
         fetch: globalThis.fetch,
         uptime,
+        mandates,
       }),
     );
   },
