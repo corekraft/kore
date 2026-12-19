@@ -73,11 +73,11 @@ describe("a problem in a CAPABILITIES file", () => {
   });
 });
 
-describe("a capability with no decided evidence", () => {
+describe("a planner problem with no status", () => {
   it("refuses every mode, and is named by the planner's problem", async () => {
     const undecided = finding(
       FILE,
-      "capability kb-check has no decided evidence",
+      "capability kb-check decided-by names no single ADR",
     );
     documents([capability("kb-check", "built")], {
       plan: { problems: [undecided], statuses: [] },
