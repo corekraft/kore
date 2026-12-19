@@ -1,4 +1,5 @@
 {{- if and (index (.Values.features | default dict) "database-backups") (index (.Values.features | default dict) "backup-request-hook") }}
+{{- $namespace := required "backupJobs.namespace must be set in the platform-config values while database-backups and backup-request-hook are on, for example kore-backup, or turn them off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.namespace }}
 {{- $account := required "backupJobs.watcherServiceAccount must be set in the platform-config values while database-backups and backup-request-hook are on, for example kore-backup-watcher, or turn them off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.watcherServiceAccount }}
 {{- $cpu := required "backupJobs.watcherResources.cpu must be set in the platform-config values while database-backups and backup-request-hook are on, for example 10m, or turn them off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.watcherResources.cpu }}
 {{- $cpuLimit := required "backupJobs.watcherResources.cpuLimit must be set in the platform-config values while database-backups and backup-request-hook are on, for example 100m, or turn them off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.watcherResources.cpuLimit }}
@@ -8,7 +9,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: kore-backup-watcher
-  namespace: {{ .Values.backupJobs.namespace }}
+  namespace: {{ $namespace }}
   labels: {app.kubernetes.io/name: kore-backup-watcher, app.kubernetes.io/managed-by: Helm}
 spec:
   replicas: 1

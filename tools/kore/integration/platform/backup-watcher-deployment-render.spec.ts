@@ -162,6 +162,20 @@ test("the pod takes its ServiceAccount name from backupJobs.watcherServiceAccoun
   named(docs, "ServiceAccount", renamed);
 });
 
+test("with both flags on and a blank backupJobs.namespace, the render refuses, naming backupJobs.namespace and its example kore-backup", async () => {
+  const repository = await withWatcherFlags(true, true);
+  expect(() =>
+    renderChart(repository, [
+      "--show-only",
+      "templates/backup-watcher-deployment.yaml",
+      "--set-string",
+      "backupJobs.namespace=",
+    ]),
+  ).toThrow(
+    /backupJobs\.namespace must be set in the platform-config values while database-backups .*for example kore-backup, or turn/,
+  );
+});
+
 test("with both flags on, the pod sets automountServiceAccountToken to true", async () => {
   const pod = (await renderedDeployment()).spec?.template?.spec;
   expect(pod?.automountServiceAccountToken).toBe(true);
