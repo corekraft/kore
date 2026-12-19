@@ -37,9 +37,10 @@ jobs:
   images:
     needs: read-flag
     if: needs.read-flag.outputs.enabled == 'true'
-    uses: corekraft/kore/.github/workflows/app-images.yml@a5994cb666aeea05ce602c34f1c81be04e163884
+    uses: corekraft/kore/.github/workflows/app-images.yml@e2f6bc2ea7688d545e2f39cc6651d06ab6f82710
     with:
       images-folder: apps/undercurrent
+      image-namespace: corekraft/undercurrent
     permissions:
       contents: read
       id-token: write

@@ -8,12 +8,12 @@ import {
   callerText,
 } from "./images-caller-workflow-support.js";
 
-const SLICE_A_MERGE = "a5994cb666aeea05ce602c34f1c81be04e163884";
-const CALLED = `uses: corekraft/kore/.github/workflows/app-images.yml@${SLICE_A_MERGE}`;
+const PINNED_COMMIT = "e2f6bc2ea7688d545e2f39cc6651d06ab6f82710";
+const CALLED = `uses: corekraft/kore/.github/workflows/app-images.yml@${PINNED_COMMIT}`;
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 
 describe("the caller pins app-images.yml by its full commit, not by a branch", () => {
-  it("calls app-images.yml of corekraft/kore at the slice A merge commit", async () => {
+  it("calls app-images.yml of corekraft/kore at the A2 merge commit", async () => {
     const body = await callerText();
 
     expect(body).toContain(`    ${CALLED}\n`);
@@ -32,12 +32,12 @@ describe("the caller pins app-images.yml by its full commit, not by a branch", (
     }
   });
 
-  it("sets images-folder to apps/undercurrent, the folder slice A reads", async () => {
+  it("sets images-folder to apps/undercurrent and image-namespace to corekraft/undercurrent", async () => {
     const body = await callerText();
     const images = callerJobText(body, "images");
 
     expect(images).toContain(
-      "    with:\n      images-folder: apps/undercurrent\n",
+      "    with:\n      images-folder: apps/undercurrent\n      image-namespace: corekraft/undercurrent\n",
     );
   });
 
