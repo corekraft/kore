@@ -121,6 +121,11 @@ const flagAppHelp: CommandHelp = {
       shows:
         "the service answer as one JSON object on stdout, with its change_id, and one flag.stage-changed event in the ledger",
     },
+    {
+      command: "harness flag app sync-events --app checkout --flag new-cart",
+      shows:
+        'the counts as one JSON object on stdout, such as {"written":1,"present":3}, and one flag.stage-changed event in the ledger for each missing change',
+    },
   ],
   exits: [
     {
