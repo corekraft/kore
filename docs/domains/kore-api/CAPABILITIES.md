@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The capabilities the Kore API offers, each decided by an accepted ADR, with its flag or the reason it has none, the products it serves and its items. A service names its domain in its app record, and Kore refuses an unknown domain.
+summary: The capabilities the Kore API offers, each decided by an accepted ADR, with its flag or the reason it has none, the products it serves and its items. A service names its domain in its app record, and Kore refuses a domain that is not a slug.
 last-verified: 2026-12-19
 capabilities:
   [
