@@ -61,7 +61,7 @@ async function mirrorAll(
   ticket: number,
   notices: ReturnNotice[],
 ): Promise<number> {
-  const gh = rolloutGhOf(context.deps.runner, REPO);
+  const gh = markedGh(rolloutGhOf(context.deps.runner, REPO));
   for (const notice of notices) {
     const head = {
       flag: notice.flag,
@@ -76,14 +76,39 @@ async function mirrorAll(
           : { ...head, mirror: "commented", url: written.url };
       context.deps.stdout(`${JSON.stringify(line)}\n`);
     } catch (error) {
-      const cause = error instanceof Error ? error.message : String(error);
+      if (!(error instanceof GhFailure)) {
+        throw error;
+      }
       return fail(
         context,
-        `gh failed for notice ${notice.flag} ${notice.stage} ${notice.record_id}: ${cause}`,
+        `gh failed for notice ${notice.flag} ${notice.stage} ${notice.record_id}: ${error.message}`,
       );
     }
   }
   return 0;
+}
+
+class GhFailure extends Error {}
+
+async function marked<T>(call: Promise<T>): Promise<T> {
+  try {
+    return await call;
+  } catch (error) {
+    throw new GhFailure(
+      error instanceof Error ? error.message : String(error),
+      {
+        cause: error,
+      },
+    );
+  }
+}
+
+function markedGh(gh: ReturnType<typeof rolloutGhOf>) {
+  return {
+    listComments: (ticket: number) => marked(gh.listComments(ticket)),
+    createComment: (ticket: number, body: string) =>
+      marked(gh.createComment(ticket, body)),
+  };
 }
 
 function ticketOf(text: string): number | undefined {
