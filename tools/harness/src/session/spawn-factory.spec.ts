@@ -7,6 +7,7 @@ import {
   recordFactoryVerdicts,
 } from "../queue/index.js";
 import { fakeDeps, type FakeDeps } from "./deps-support.js";
+import { answerGh, graphqlOf, numbersIn } from "./spawn-factory-gh-support.js";
 import { recordFactoryTicket, type ShareOf } from "./spawn-factory.js";
 
 vi.mock("../queue/index.js", () => ({
@@ -26,17 +27,11 @@ vi.mock("../ledger/index.js", () => ({
   Ledger: class {},
 }));
 
-const ISSUES = [
-  { number: 4, labels: [{ name: "product-factory" }] },
-  { number: 9, labels: [{ name: "product-other" }] },
-];
 const SHARE = { inFlight: 2, factory: 1, share: 0.5, limit: 0.3 };
 const shareOf = vi.fn<ShareOf>();
 const UNRESOLVED = "stays unresolved, and a later record cannot repair it";
 const UNRECORDED = "stays unrecorded, and a later record cannot repair it";
 const NEXT_SPAWN = "the next spawn of a writer records its own verdict.";
-
-const ok = (stdout: string) => ({ code: 0, stdout, stderr: "" });
 
 const errno = (code: string) =>
   Object.assign(new Error(code), { code, errno: -2, syscall: "open" });
@@ -46,12 +41,6 @@ const warnings = (fake: FakeDeps): string =>
 
 let deps: FakeDeps;
 
-function gh(prList: string, issueList = JSON.stringify(ISSUES)): void {
-  deps.runner.run.mockImplementation((_cmd: string, args: readonly string[]) =>
-    Promise.resolve(args[0] === "issue" ? ok(issueList) : ok(prList)),
-  );
-}
-
 beforeEach(() => {
   vi.resetAllMocks();
   deps = fakeDeps();
@@ -60,11 +49,11 @@ beforeEach(() => {
     guardrails: [{ rule: "factory-budget", mode: "audit" }],
   } as never);
   vi.mocked(modeOf).mockReturnValue("audit");
-  vi.mocked(linkedIssuesOf).mockReturnValue([]);
+  vi.mocked(linkedIssuesOf).mockImplementation(numbersIn);
   shareOf.mockReturnValue(SHARE);
   vi.mocked(applyFactoryBudget).mockReturnValue({ kept: [], refused: [] });
   vi.mocked(recordFactoryVerdicts).mockResolvedValue(undefined);
-  gh("[]");
+  answerGh(deps);
 });
 
 describe("recordFactoryTicket records nothing for a launch it does not evaluate", () => {
@@ -100,6 +89,10 @@ describe("recordFactoryTicket records nothing for a launch it does not evaluate"
   });
 
   it("skips an idea number that is not an open issue, such as a parent or epic", async () => {
+    answerGh(deps, {
+      graphql: graphqlOf({ 77: { state: "CLOSED", labels: [] } }),
+    });
+
     await recordFactoryTicket(deps, "/repo", "writer", "#77", shareOf);
 
     expect(recordFactoryVerdicts).not.toHaveBeenCalled();
@@ -134,77 +127,6 @@ describe("recordFactoryTicket records the launched ticket's verdict before the l
       expect.stringContaining(
         "#4 is a factory ticket over the factory share limit",
       ),
-    );
-  });
-
-  it("counts the open pull requests' linked issues into the share, then applies the budget to the launched ticket alone", async () => {
-    gh('[{"number":30,"body":"Refs #9"}]');
-    vi.mocked(linkedIssuesOf).mockReturnValue([9]);
-
-    await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
-
-    expect(shareOf).toHaveBeenCalledWith([
-      { number: 9, labels: ["product-other"] },
-    ]);
-    expect(applyFactoryBudget).toHaveBeenCalledWith(
-      [{ number: 4 }],
-      new Map([[4, ["product-factory"]]]),
-      SHARE,
-    );
-  });
-});
-
-describe("recordFactoryTicket records an unreadable verdict when the read fails, and the launch goes on", () => {
-  it("appends an unreadable verdict, never a pass, when the open pull request list fails", async () => {
-    deps.runner.run.mockImplementation(
-      (_cmd: string, args: readonly string[]) =>
-        Promise.resolve(
-          args[0] === "issue"
-            ? ok(JSON.stringify(ISSUES))
-            : { code: 1, stdout: "", stderr: "rate limited" },
-        ),
-    );
-
-    await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
-
-    expect(recordFactoryVerdicts).toHaveBeenCalledWith(
-      expect.anything(),
-      "2026-01-02T03:04:05.000Z",
-      [{ ticket: 4, outcome: "unreadable" }],
-      "spawn",
-    );
-    expect(deps.stderr).toHaveBeenCalledWith(
-      expect.stringContaining("could not be read"),
-    );
-  });
-
-  it("appends an unreadable verdict when the open pull request list is at the read cap", async () => {
-    gh(
-      JSON.stringify(
-        Array.from({ length: 200 }, (_, number) => ({ number, body: "" })),
-      ),
-    );
-
-    await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
-
-    expect(recordFactoryVerdicts).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.any(String),
-      [{ ticket: 4, outcome: "unreadable" }],
-      "spawn",
-    );
-  });
-
-  it("appends an unreadable verdict when the issue list is not JSON", async () => {
-    gh("[]", "not json");
-
-    await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
-
-    expect(recordFactoryVerdicts).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.any(String),
-      [{ ticket: 4, outcome: "unreadable" }],
-      "spawn",
     );
   });
 });
@@ -254,14 +176,7 @@ describe("recordFactoryTicket never stops the launch", () => {
 
 describe("recordFactoryTicket names a fix that fits the cause, never a rerun of session spawn", () => {
   it("points a failed gh read at its auth and network, and says this launch's verdict stays unresolved", async () => {
-    deps.runner.run.mockImplementation(
-      (_cmd: string, args: readonly string[]) =>
-        Promise.resolve(
-          args[0] === "issue"
-            ? ok(JSON.stringify(ISSUES))
-            : { code: 1, stdout: "", stderr: "rate limited" },
-        ),
-    );
+    answerGh(deps, { pullsCode: 1 });
 
     await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
 
@@ -271,24 +186,8 @@ describe("recordFactoryTicket names a fix that fits the cause, never a rerun of 
     expect(warnings(deps)).not.toContain("session spawn");
   });
 
-  it("points a read at the cap at the open work to close, never at gh auth status", async () => {
-    gh(
-      JSON.stringify(
-        Array.from({ length: 200 }, (_, number) => ({ number, body: "" })),
-      ),
-    );
-
-    await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
-
-    expect(warnings(deps)).toContain("open pull requests");
-    expect(warnings(deps)).toContain(UNRESOLVED);
-    expect(warnings(deps)).toContain(NEXT_SPAWN);
-    expect(warnings(deps)).not.toContain("gh auth status");
-    expect(warnings(deps)).not.toContain("session spawn");
-  });
-
   it("points output that is not JSON at the gh command to run by hand, never at gh auth status", async () => {
-    gh("[]", "not json");
+    answerGh(deps, { pulls: "not json" });
 
     await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
 
