@@ -3,13 +3,20 @@ package dev.kore.flagger.metrics
 import dev.kore.flagger.api.ApiTest
 import dev.kore.flagger.holds.HoldAllRow
 import dev.kore.flagger.rollout.ReturnNotice
+import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
+import io.micrometer.registry.otlp.OtlpMeterRegistry
+import io.opentelemetry.sdk.logs.export.LogRecordExporter
+import io.opentelemetry.sdk.trace.export.SpanExporter
 import org.junit.jupiter.api.Assertions.assertDoesNotThrow
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.mockito.BDDMockito.given
 import org.mockito.Mockito.mock
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.context.ApplicationContext
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -107,14 +114,43 @@ class AgeGaugesTest {
 }
 
 class AgeGaugesEndpointTest : ApiTest() {
-    @Test
-    fun `answers both age gauges at the prometheus endpoint`() {
-        val result = request("GET", "/actuator/prometheus", key = null)
+    @Autowired
+    private lateinit var applicationContext: ApplicationContext
 
-        assertEquals(200, result.response.status, result.response.contentAsString)
-        val lines = result.response.contentAsString.lines()
-        assertTrue(lines.any { it.startsWith("$RETURN_NOTICE_AGE_METRIC ") }, "no line for $RETURN_NOTICE_AGE_METRIC")
-        assertTrue(lines.any { it.startsWith("$HOLD_AGE_METRIC ") }, "no line for $HOLD_AGE_METRIC")
+    @Test
+    fun `holds both age gauges in the metrics registry`() {
+        val registry = context.getBean(MeterRegistry::class.java)
+
+        assertNotNull(registry.find(RETURN_NOTICE_AGE_METRIC).gauge(), "No gauge named $RETURN_NOTICE_AGE_METRIC is in the MeterRegistry. Check that AgeGauges binds to it.")
+        assertNotNull(registry.find(HOLD_AGE_METRIC).gauge(), "No gauge named $HOLD_AGE_METRIC is in the MeterRegistry. Check that AgeGauges binds to it.")
+    }
+
+    @Test
+    fun `starts no OTLP registry while the OTLP export is off`() {
+        val registries = applicationContext.getBeanNamesForType(OtlpMeterRegistry::class.java).toList()
+
+        assertEquals(
+            emptyList<String>(),
+            registries,
+            "The OTLP export is off, so no OtlpMeterRegistry bean starts. Set management.otlp.metrics.export.enabled to false in application.yaml.",
+        )
+    }
+
+    @Test
+    fun `starts no span exporter and no log exporter while only the metrics export is on`() {
+        val spanExporters = applicationContext.getBeanNamesForType(SpanExporter::class.java).toList()
+        val logExporters = applicationContext.getBeanNamesForType(LogRecordExporter::class.java).toList()
+
+        assertEquals(
+            emptyList<String>(),
+            spanExporters,
+            "The flagger exports metrics only, so no SpanExporter bean may start. Find the setting in application.yaml that starts a span exporter and remove it.",
+        )
+        assertEquals(
+            emptyList<String>(),
+            logExporters,
+            "The flagger exports metrics only, so no LogRecordExporter bean may start. Set management.otlp.logging.export.enabled to false in application.yaml.",
+        )
     }
 }
 
