@@ -71,10 +71,31 @@ test("asks each request through its own product, in order, when the flag is on",
 
   await runAttachStep([flagsRequest, queueRequest], adapterFor, store, true);
 
-  expect(attach).toHaveBeenNthCalledWith(1, flagsRequest, adapter, store);
-  expect(attach).toHaveBeenNthCalledWith(2, queueRequest, adapter, store);
+  expect(attach).toHaveBeenNthCalledWith(
+    1,
+    flagsRequest,
+    adapter,
+    expect.anything(),
+  );
+  expect(attach).toHaveBeenNthCalledWith(
+    2,
+    queueRequest,
+    adapter,
+    expect.anything(),
+  );
   expect(adapterFor).toHaveBeenNthCalledWith(1, "flags");
   expect(adapterFor).toHaveBeenNthCalledWith(2, "queue");
+});
+
+test("hands each attach a store whose calls return promises, so attach can await them", async () => {
+  const adapterFor = vi.fn(() => adapter);
+  vi.mocked(attach).mockResolvedValue(accepted);
+  vi.mocked(deployDecision).mockReturnValue({ kind: "proceed" });
+
+  await runAttachStep([flagsRequest], adapterFor, store, true);
+
+  const attachedStore = vi.mocked(attach).mock.calls[0]?.[2];
+  await expect(attachedStore?.list()).resolves.toBeUndefined();
 });
 
 test("decides the deploy from the answers of every request", async () => {

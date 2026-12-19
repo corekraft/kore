@@ -5,7 +5,7 @@ import {
   type AttachmentState,
 } from "./record.js";
 import type { AttachmentRequest } from "./request-reader.js";
-import type { RecordStore } from "./store.js";
+import type { AsyncRecordStore } from "./store.js";
 
 export type Answer =
   | { kind: "accepted" }
@@ -30,7 +30,7 @@ export interface ProductAdapter {
 export async function attach(
   request: AttachmentRequest,
   adapter: ProductAdapter,
-  store: RecordStore,
+  store: AsyncRecordStore,
 ): Promise<Answer> {
   const fresh: AttachmentRecord = {
     member: request.member,
@@ -40,7 +40,7 @@ export async function attach(
     state: "pending",
     withdrawWanted: false,
   };
-  const stored = store.get(attachmentKey(fresh)) ?? fresh;
+  const stored = (await store.get(attachmentKey(fresh))) ?? fresh;
   const current: AttachmentRecord =
     stored.state === "withdrawn" ? { ...stored, state: "pending" } : stored;
   const answer = await askProduct(request, adapter);
@@ -48,7 +48,7 @@ export async function attach(
   if (!moved.ok) {
     throw new Error(moved.reason);
   }
-  store.put(moved.record);
+  await store.put(moved.record);
   return answer;
 }
 
