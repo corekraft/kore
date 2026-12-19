@@ -130,7 +130,7 @@ async function renderCommon(
 const chartsPending = new Map<string, string>([
   [
     "undercurrent",
-    "its charts land in the slice of spec(undercurrent): Steps 12 to 17 make Undercurrent a platform service (https://github.com/corekraft/kore/issues/6771) that adds them",
+    "its charts land in the slice of [spec(undercurrent): Steps 12 to 17 make Undercurrent a platform service and a glanceable factory view](https://github.com/corekraft/kore/issues/6771) that adds them",
   ],
 ]);
 
@@ -142,7 +142,7 @@ async function hasResourcesChart(root: string, name: string): Promise<boolean> {
     );
     return true;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+    if (errorCode(error) !== "ENOENT") {
       throw error;
     }
     return false;
