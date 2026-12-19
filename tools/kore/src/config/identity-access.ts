@@ -139,10 +139,13 @@ function noneConflicts(entries: AccessEntry[]): string[] {
   });
 }
 
+const reachNames: readonly string[] = reaches;
+const callerNames: readonly string[] = callers;
+
 function isReach(value: string): value is Reach {
-  return (reaches as readonly string[]).includes(value);
+  return reachNames.includes(value);
 }
 
 function isCaller(value: string): value is Caller {
-  return (callers as readonly string[]).includes(value);
+  return callerNames.includes(value);
 }
