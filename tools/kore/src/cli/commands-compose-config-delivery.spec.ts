@@ -3,6 +3,7 @@ import {
   composeConfigDeliveryFeatures,
   writeComposedFile,
 } from "../platform/index.js";
+import { platformCommand } from "./commands-infra.js";
 import { composeConfigDeliveryCommand } from "./commands-compose-config-delivery.js";
 import { flags } from "./commands-infra-support.js";
 import { fakeContext, fakeRepository, sharedRunner } from "./cli-support.js";
@@ -107,6 +108,25 @@ test("refuses a run with no --output, and names the flag to pass", async () => {
     "platform compose-config-delivery needs --output <directory>",
   );
   expect(composeConfigDeliveryFeatures).not.toHaveBeenCalled();
+});
+
+test("the platform command dispatches compose-config-delivery to the handler, which writes the file", async () => {
+  flags({ commit, output: outputDirectory });
+  const file = {
+    relativePath: "kore-config-delivery/features.json",
+    text: '{\n  "features": {}\n}\n',
+  };
+  vi.mocked(composeConfigDeliveryFeatures).mockResolvedValue(file);
+  vi.mocked(writeComposedFile).mockResolvedValue(
+    "/out/kore-config-delivery/features.json",
+  );
+  const context = fakeContext({
+    command: "platform",
+    action: "compose-config-delivery",
+    repository: nonprod,
+  });
+  expect(await platformCommand(context)).toBe(0);
+  expect(writeComposedFile).toHaveBeenCalledWith(outputDirectory, file);
 });
 
 test("usage lists kore platform compose-config-delivery with its environment, commit and output", () => {
