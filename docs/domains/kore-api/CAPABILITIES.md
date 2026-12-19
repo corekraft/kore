@@ -9,7 +9,7 @@ capabilities:
       title: "A service names its domain in its app record, and Kore refuses an unknown domain",
       status: decided,
       flag: none,
-      flag-reason: "spec.domain is an optional field: a record without it renders and validates as before, so it changes nothing a cluster runs by itself",
+      flag-reason: "spec.domain is an optional property that no record carries yet, so no running service changes; the slug check applies only to a record that sets it",
       products: [kore-api],
       items: [],
       decided-by: [315],
