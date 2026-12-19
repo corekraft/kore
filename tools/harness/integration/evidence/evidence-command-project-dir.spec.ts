@@ -17,10 +17,14 @@ const tempDir = (): string => {
 };
 
 afterEach(() => {
-  if (original === undefined) delete process.env["CLAUDE_PROJECT_DIR"];
-  else process.env["CLAUDE_PROJECT_DIR"] = original;
-  for (const dir of made.splice(0))
+  if (original === undefined) {
+    delete process.env["CLAUDE_PROJECT_DIR"];
+  } else {
+    process.env["CLAUDE_PROJECT_DIR"] = original;
+  }
+  for (const dir of made.splice(0)) {
     rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 describe("an evidence command run for a head reads that checkout", () => {
