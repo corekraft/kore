@@ -12,6 +12,10 @@ const repository = fileURLToPath(new URL("../../../../", import.meta.url));
 const chart = "infra/charts/platform-apis";
 const scopes = /^\s+scopes:\s*$/gm;
 const grants = /^\s+grants:\s*$/gm;
+const serviceRecordRequest =
+  "[Capability request: the Service record takes scopes and grants behind service-token-checks](https://github.com/corekraft/kore/issues/6918)";
+const recordRulesRequest =
+  "[Capability request: the record rules check scopes and grants behind service-token-checks](https://github.com/corekraft/kore/issues/6921)";
 
 const made: Fixture[] = [];
 
@@ -50,7 +54,7 @@ function count(text: string, pattern: RegExp): number {
   return text.match(pattern)?.length ?? 0;
 }
 
-test.skip("request 6918: the Service XRD declares scopes and grants only while service-token-checks is on, once its request lands", () => {
+test.skip(`request 6918: ${serviceRecordRequest}. The Service XRD declares scopes and grants only while service-token-checks is on, once its request lands`, () => {
   const on = renderServiceXrd(true);
   expect(count(on, scopes)).toBe(2);
   expect(count(on, grants)).toBe(2);
@@ -60,7 +64,7 @@ test.skip("request 6918: the Service XRD declares scopes and grants only while s
   expect(count(off, grants)).toBe(0);
 });
 
-test.skip("request 6921: a Service with internal-system access and no scopes fails only while service-token-checks is on, once its request lands", async () => {
+test.skip(`request 6921: ${recordRulesRequest}. A Service with internal-system access and no scopes fails only while service-token-checks is on, once its request lands`, async () => {
   const f = await repo({
     [`${dir}/leads.json`]: record("leads", {
       components: { bff: { access: "internal-system" } },
