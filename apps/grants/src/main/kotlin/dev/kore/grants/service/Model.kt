@@ -33,6 +33,7 @@ data class Grant(
     val provider: String,
     val component: String,
     val scopes: Set<String>,
+    val grantedAt: Instant,
     val decidedBy: String? = null,
     val reason: String? = null,
     val revokedAt: Instant? = null,
