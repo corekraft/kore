@@ -30,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           if ! jq -e 'type == "array"' "$APP/images.json" > /dev/null 2>&1; then
-            echo "build-jib cannot read images.json at the root of the application as a JSON list, so nothing is built. Fix the file so it is a JSON list of images, then rerun the workflow." >&2
+            echo "build-jib cannot read images.json in the images folder of the application as a JSON list, so nothing is built. Fix the file so it is a JSON list of images, then rerun the workflow." >&2
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/jib"
@@ -103,7 +103,7 @@ jobs:
         run: |
           set -euo pipefail
           if ! jq -e 'type == "array"' "$APP/images.json" > /dev/null 2>&1; then
-            echo "build-image cannot read images.json at the root of the application as a JSON list, so nothing is built. Fix the file so it is a JSON list of images, then rerun the workflow." >&2
+            echo "build-image cannot read images.json in the images folder of the application as a JSON list, so nothing is built. Fix the file so it is a JSON list of images, then rerun the workflow." >&2
             exit 1
           fi
           jq -c '.[] | select(type == "object" and .builder != "jib") | {name, context, dockerfile}' "$APP/images.json" > "$RUNNER_TEMP/image-entries.ndjson"
@@ -267,7 +267,7 @@ jobs:
           echo "OUT=$OUT" >> "$GITHUB_ENV"
           mkdir -p "$OUT"
           if ! jq -e 'type == "array"' "$APP/images.json" > /dev/null 2>&1; then
-            echo "base cannot read images.json at the root of the application as a JSON list, so no eval base is found. Fix the file so it is a JSON list of images, then rerun the workflow." >&2
+            echo "base cannot read images.json in the images folder of the application as a JSON list, so no eval base is found. Fix the file so it is a JSON list of images, then rerun the workflow." >&2
             exit 1
           fi
           pattern='^[a-z0-9]+([._-][a-z0-9]+)*$'
@@ -420,7 +420,7 @@ jobs:
         run: |
           set -euo pipefail
           if ! jq -e 'type == "array"' "$APP/images.json" > /dev/null 2>&1; then
-            echo "n1 cannot read images.json at the root of the application as a JSON list, so the N-1 check cannot run and nothing is signed. Fix the file so it is a JSON list of images, then rerun the workflow." >&2
+            echo "n1 cannot read images.json in the images folder of the application as a JSON list, so the N-1 check cannot run and nothing is signed. Fix the file so it is a JSON list of images, then rerun the workflow." >&2
             exit 1
           fi
           carrier="$(jq -c '[.[] | select(type == "object" and .carriesPlan == true)] | .[0] // empty' "$APP/images.json")"

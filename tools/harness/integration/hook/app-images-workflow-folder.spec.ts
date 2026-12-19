@@ -81,5 +81,7 @@ describe("app-images reads images.json from the folder the caller names", () => 
 
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("cannot read images.json");
+    expect(result.stderr).toContain("in the images folder of the application");
+    expect(result.stderr).not.toContain("at the root of the application");
   });
 });
