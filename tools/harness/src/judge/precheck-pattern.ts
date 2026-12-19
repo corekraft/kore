@@ -99,6 +99,29 @@ export function withMode(
     ? { ...hints, upstreamMode: mode ?? "audit" }
     : hints;
 }
+
+export async function declaredHints(
+  declaration: Extract<Declaration, { ok: true }>,
+  read: {
+    api: Api;
+    repo: string;
+    view: Parameters<typeof hintsOf>[3];
+    files: readonly ChangedFile[];
+    mode: Mode | undefined;
+  },
+): Promise<Hints> {
+  return withMode(
+    await hintsOf(
+      declaration.pattern,
+      read.api,
+      read.repo,
+      read.view,
+      read.files,
+    ),
+    read.mode,
+    declaration.pattern,
+  );
+}
 export function verdictReport<
   T extends {
     upstreamAudit?:

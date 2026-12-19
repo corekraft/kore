@@ -1344,6 +1344,26 @@
     },
   "0307":
     {
+      "home": "platform",
+      "why": "Access binds name serving, identity and the golden path record at once.",
+    },
+  "0308":
+    {
+      "home": "identity",
+      "why": "Grants is an Identity product that keeps grant decisions.",
+    },
+  "0309":
+    {
+      "home": "identity",
+      "why": "Workload identity and token issuing are Identity resources.",
+    },
+  "0310":
+    {
+      "home": "identity",
+      "why": "Agent identity and token exchange are Identity resources.",
+    },
+  "0311":
+    {
       "home": "policy",
       "why": "Admission policy writes an app's admission rule to kore-nonprod or kore-prod only after owner-main's approval, and moves it to enforce only after a live revert round trip on local and three checks.",
     },

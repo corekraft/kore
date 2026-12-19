@@ -5,7 +5,7 @@ date: 2026-12-18
 last-verified: 2026-12-18
 ---
 
-# ADR 0307: A rule that Admission policy writes to a cluster needs owner-main's approval, a live revert round trip and three checks
+# ADR 0311: A rule that Admission policy writes to a cluster needs owner-main's approval, a live revert round trip and three checks
 
 Source: [`infra/plans/2-implementation.md` § Platform Bootstrap Completion Gate](../../../../infra/plans/2-implementation.md#platform-bootstrap-completion-gate)
 
