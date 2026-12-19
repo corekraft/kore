@@ -43,6 +43,74 @@ describe("flag app client reads one flag with the bearer token and no Idempotenc
   });
 });
 
+describe("flag app client reads the open return notices of an app with the bearer token and no Idempotency-Key", () => {
+  it("sends a GET to the app's return notices with the bearer token", async () => {
+    const fetch = vi.fn<Fetch>(async () => answer(200, "{}"));
+    await flagAppClient(connectionWith(fetch)).notices("checkout");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [url, init] = fetch.mock.calls[0] ?? [];
+    expect(url).toBe(`${BASE}/api/v1/apps/checkout/return-notices`);
+    expect(init?.method).toBe("GET");
+    expect(sentHeader(init, "authorization")).toBe(`Bearer ${TOKEN}`);
+    expect(sentHeader(init, "idempotency-key")).toBeNull();
+  });
+
+  it("encodes the app name in the route", async () => {
+    const fetch = vi.fn<Fetch>(async () => answer(200, "{}"));
+    await flagAppClient(connectionWith(fetch)).notices("my app");
+    const [url] = fetch.mock.calls[0] ?? [];
+    expect(url).toBe(`${BASE}/api/v1/apps/my%20app/return-notices`);
+  });
+
+  it("returns the body of a 200 answer that holds two notices", async () => {
+    const body = {
+      app: "checkout",
+      notices: [
+        {
+          flag: "new-cart",
+          stage: 2,
+          record_id: 42,
+          opened_at: "2026-12-18T21:44:20-07:00",
+        },
+        {
+          flag: "app-delivery",
+          stage: 3,
+          record_id: 44,
+          opened_at: "2026-12-19T08:02:11-07:00",
+        },
+      ],
+    };
+    const fetch = vi.fn<Fetch>(async () => answer(200, JSON.stringify(body)));
+    expect(
+      await flagAppClient(connectionWith(fetch)).notices("checkout"),
+    ).toEqual({ ok: true, body });
+  });
+
+  it("returns the code and message of a refusal with its status", async () => {
+    const fetch = vi.fn<Fetch>(async () =>
+      answer(
+        403,
+        JSON.stringify({
+          code: "FORBIDDEN",
+          message: "The token cannot read the notices of checkout.",
+        }),
+      ),
+    );
+    expect(
+      await flagAppClient(connectionWith(fetch)).notices("checkout"),
+    ).toEqual({
+      ok: false,
+      refusal: {
+        status: 403,
+        code: "FORBIDDEN",
+        message: "The token cannot read the notices of checkout.",
+        retry: false,
+        detail: {},
+      },
+    });
+  });
+});
+
 describe("flag app client sends each write with an Idempotency-Key and its body as JSON", () => {
   it("sends the method, the route, the key and the body of a write", async () => {
     const fetch = vi.fn<Fetch>(async () => answer(200, "{}"));
