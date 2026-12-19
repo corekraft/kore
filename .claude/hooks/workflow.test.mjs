@@ -66,6 +66,73 @@ const installSteps = [
   "npm ci --prefix tools/harness",
   "mise run harness-build",
 ];
+const staticCheckSteps = [
+  ["Typecheck", "tools_static", "npm --prefix tools/kore run check"],
+  ["Harness typecheck and lint", "tools_static", "mise run harness-check"],
+  [
+    "Kore unit specs hook",
+    "tools_static",
+    ".claude/hooks/harness.sh hook unit-specs --package tools/kore",
+  ],
+  [
+    "Harness unit specs hook",
+    "tools_static",
+    ".claude/hooks/harness.sh hook unit-specs --package tools/harness",
+  ],
+  [
+    "Skill links",
+    "hooks_static",
+    ".claude/hooks/harness.sh hook skill-links --strict",
+  ],
+  [
+    "Workflow permissions",
+    "hooks_static",
+    ".claude/hooks/harness.sh hook workflow-permissions --strict",
+  ],
+  [
+    "Settings deny list",
+    "hooks_static",
+    ".claude/hooks/harness.sh guardrail deny --check",
+  ],
+  ["Policy tests", "policy_static", "mise run test-opa"],
+  ["Gatekeeper policy tests", "policy_static", "mise run test-gatekeeper"],
+  ["Test Prometheus rules", "policy_static", "mise run test-promtool"],
+  ["Validate OpenTofu stacks", "tofu_static", "mise run validate-tofu"],
+].map(([name, output, run]) => ({ name, output, run }));
+const staticFilters = {
+  tools_static:
+    "^(tools/(kore|harness)/|\\.mise\\.toml$|\\.github/workflows/check\\.yml$)",
+  hooks_static:
+    "^(skills/|\\.claude/|\\.codex/|\\.github/workflows/|tools/harness/src/|\\.mise\\.toml$)",
+  policy_static:
+    "^(infra/policies/|infra/charts/image-policy/|infra/charts/service-observability/|infra/observability/config/|\\.mise\\.toml$|\\.github/workflows/check\\.yml$)",
+  tofu_static: "^(infra/tofu/|\\.github/workflows/check\\.yml$)",
+};
+const checkNeeds = new RegExp(
+  `^ {4}needs:\\n${[
+    "fast",
+    "scan",
+    "changes",
+    "flag-service",
+    "barrel-rule",
+    "validate-catalogs",
+    "static-checks",
+  ]
+    .map((job) => ` {6}- ${job}\\n`)
+    .join("")} {4}if: always\\(\\)$`,
+  "m",
+);
+const checkJob = (name) =>
+  check()
+    .split(/^ {2}(?=[\w-]+:\n)/m)
+    .find((block) => block.startsWith(`${name}:\n`)) ?? "";
+const filterOf = (output) => {
+  const match = check().match(
+    new RegExp(`${output}=false\\n\\s+if grep -qE '([^']+)'`),
+  );
+  assert.ok(match, `check.yml has no ${output} path filter`);
+  return match[1];
+};
 
 test("full.yml runs every full-suite check the commit and stop hooks run, in order", () => {
   const runs = [...full().matchAll(/^\s+run: ([^|].*)$/gm)].map((m) => m[1]);
@@ -157,6 +224,8 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run test-barrel-rule",
     "npm ci --prefix tools/kore",
     "mise run validate",
+    ...installSteps,
+    ...staticCheckSteps.map((step) => step.run),
   ]);
 });
 
@@ -218,10 +287,7 @@ test("full.yml is dispatch-only, so a pull request or a push never runs the full
 });
 
 test("check needs fast and scan, and check.yml has no dispatch trigger, so a dispatch never posts a check", () => {
-  assert.match(
-    check(),
-    /^ {4}needs: \[fast, scan, changes, flag-service, barrel-rule, validate-catalogs\]$/m,
-  );
+  assert.match(check(), checkNeeds);
   assert.doesNotMatch(check(), /workflow_dispatch/);
 });
 
@@ -240,10 +306,7 @@ test("the barrel-rule test runs in the PR check, and check waits for it, when a 
     /^ {4}if: needs\.changes\.outputs\.barrel_rule == 'true'$/m,
   );
   assert.match(job, /^ {8}run: mise run test-barrel-rule$/m);
-  assert.match(
-    check(),
-    /^ {4}needs: \[fast, scan, changes, flag-service, barrel-rule, validate-catalogs\]$/m,
-  );
+  assert.match(check(), checkNeeds);
 });
 
 test("the barrel-rule test runs in the PR check when a PR changes one of its test files, a package.json or a package-lock.json", () => {
@@ -264,7 +327,7 @@ test("the barrel-rule test runs in the PR check when a PR changes one of its tes
   assert.doesNotMatch("tools/kore/README.md", filter);
 });
 
-test("the catalog validation runs in the PR check, and check waits for it, when a PR changes a directory under apps/ or infra/services/", () => {
+test("the catalog validation runs in the PR check, and check waits for it, when a PR changes apps/, infra/, tools/kore/src/ or the mise tasks", () => {
   assert.match(
     check(),
     /^ {6}validate_catalogs: \$\{\{ steps\.filter\.outputs\.validate_catalogs \}\}$/m,
@@ -279,10 +342,103 @@ test("the catalog validation runs in the PR check, and check waits for it, when 
     /^ {4}if: needs\.changes\.outputs\.validate_catalogs == 'true'$/m,
   );
   assert.match(job, /^ {8}run: mise run validate$/m);
-  assert.match(
-    check(),
-    /^ {4}needs: \[fast, scan, changes, flag-service, barrel-rule, validate-catalogs\]$/m,
+  assert.match(check(), checkNeeds);
+  assert.equal(
+    filterOf("validate_catalogs"),
+    "^(apps/|infra/|tools/kore/src/|\\.mise\\.toml$|\\.github/workflows/check\\.yml$)",
   );
+  const filter = new RegExp(filterOf("validate_catalogs"));
+  for (const path of [
+    "infra/catalog/components.yaml",
+    "infra/environments/prod/environment.yaml",
+    "infra/hosts/vps/port-table.yaml",
+    "tools/kore/src/config/validate.ts",
+    "apps/flagger/build.gradle.kts",
+  ]) {
+    assert.match(path, filter, path);
+  }
+  assert.doesNotMatch("docs/a.md", filter);
+});
+
+test("the static checks of full.yml run in the PR check, each one only when a PR changes a path it reads", () => {
+  const filterBlock = check().slice(check().indexOf("- id: filter"));
+  for (const output of Object.keys(staticFilters)) {
+    assert.match(
+      check(),
+      new RegExp(
+        `^ {6}${output}: \\$\\{\\{ steps\\.filter\\.outputs\\.${output} \\}\\}$`,
+        "m",
+      ),
+    );
+    assert.match(filterBlock, new RegExp(`echo "${output}=true"`));
+    assert.equal(filterOf(output), staticFilters[output]);
+  }
+  const job = checkJob("static-checks");
+  assert.match(job, /^ {4}needs: changes$/m);
+  const outputsOr = Object.keys(staticFilters)
+    .map((output) => `needs\\.changes\\.outputs\\.${output} == 'true'`)
+    .join(" \\|\\| ");
+  assert.match(job, new RegExp(`^ {4}if: ${outputsOr}$`, "m"));
+  assert.match(job, /^ {4}timeout-minutes: 15$/m);
+  assert.match(job, /^ {4}permissions:\n {6}contents: read\n/m);
+  assert.match(job, /^ {6}MISE_TASK_RUN_AUTO_INSTALL: "false"$/m);
+  assert.match(job, /persist-credentials: false\n {10}fetch-depth: 0\n/);
+  assert.doesNotMatch(job, /Merge origin\/main/);
+  assert.match(
+    job,
+    /^ {10}install_args: node npm opa gator helm promtool opentofu$/m,
+  );
+  for (const run of installSteps) {
+    assert.match(job, new RegExp(`^ {8}run: ${run}$`, "m"));
+  }
+  for (const { name, output, run } of staticCheckSteps) {
+    assert.ok(
+      job.includes(
+        `      - name: ${name}\n        if: needs.changes.outputs.${output} == 'true'\n        run: ${run}\n`,
+      ),
+      `static-checks has no step ${name} under the ${output} output`,
+    );
+  }
+  assert.doesNotMatch(job, /test-hooks/);
+});
+
+test("each static check filter matches the paths its tasks read and not a docs path", () => {
+  const matches = {
+    tools_static: [
+      "tools/kore/src/config/validate.ts",
+      "tools/harness/package.json",
+      ".mise.toml",
+      ".github/workflows/check.yml",
+    ],
+    hooks_static: [
+      "skills/harness/SKILL.md",
+      ".claude/hooks/workflow.test.mjs",
+      ".codex/config.toml",
+      ".github/workflows/full.yml",
+      "tools/harness/src/cli/main.ts",
+      ".mise.toml",
+    ],
+    policy_static: [
+      "infra/policies/opa/bundles/v1/a.rego",
+      "infra/charts/image-policy/policies/a.rego",
+      "infra/charts/service-observability/values.yaml",
+      "infra/observability/config/tests/platform.test.yaml",
+      ".mise.toml",
+      ".github/workflows/check.yml",
+    ],
+    tofu_static: ["infra/tofu/stacks/a/main.tf", ".github/workflows/check.yml"],
+  };
+  for (const [output, paths] of Object.entries(matches)) {
+    const filter = new RegExp(filterOf(output));
+    for (const path of paths) {
+      assert.match(path, filter, `${output}: ${path}`);
+    }
+    assert.doesNotMatch("docs/a.md", filter, output);
+  }
+  const policy = new RegExp(filterOf("policy_static"));
+  const tofu = new RegExp(filterOf("tofu_static"));
+  assert.doesNotMatch("infra/tofu/stacks/a/main.tf", policy);
+  assert.doesNotMatch("infra/policies/opa/a.rego", tofu);
 });
 
 test("the kore integration job runs in the PR integration run when a PR changes any package-lock.json or a path under apps/", () => {
@@ -325,13 +481,16 @@ test("mise installs only the tools the checks need", () => {
 
 test("the workflows never call a model", () => {
   for (const text of [check(), full()]) {
-    assert.doesNotMatch(text, /\bclaude\b|eval-harness|ANTHROPIC/i);
+    assert.doesNotMatch(
+      text.replaceAll(/\\?\.claude\//g, ""),
+      /\bclaude\b|eval-harness|ANTHROPIC/i,
+    );
   }
 });
 
 test("mise tasks cannot install tools beyond the ones each job installed", () => {
   for (const [text, count] of [
-    [check(), 5],
+    [check(), 6],
     [full(), 4],
   ]) {
     const jobs = text
