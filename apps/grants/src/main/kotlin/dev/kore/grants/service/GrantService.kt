@@ -11,6 +11,7 @@ import java.time.Clock
 import java.util.UUID
 
 private const val DEFAULT_SERVICE = "*"
+private const val FIRST_VERSION = 1
 
 class GrantService(
     private val store: GrantStore,
@@ -41,6 +42,7 @@ class GrantService(
                 state = initialStateOf(outcome(policy)),
                 createdAt = createdAt,
                 expiresAt = expiresAt(createdAt),
+                version = FIRST_VERSION,
             )
         store.saveRequest(request)
         store.bindKey(idempotencyKey, request.id)
@@ -63,8 +65,9 @@ class GrantService(
 
     fun list(provider: String): List<GrantRequest> = store.listRequests().filter { it.provider == provider }
 
-    fun remove(id: String): GrantRequest {
+    fun remove(id: String, expectedVersion: Int): GrantRequest {
         val request = read(id)
+        if (request.version != expectedVersion) throw StaleVersionException()
         when (request.state) {
             RequestState.REMOVED, RequestState.REFUSED -> return request
             RequestState.PENDING ->
@@ -77,7 +80,7 @@ class GrantService(
             provider.revokeScopes(request.caller, request.provider, request.component)
             store.removeGrant(id)
         }
-        val removed = request.copy(state = RequestState.REMOVED)
+        val removed = request.copy(state = RequestState.REMOVED, version = request.version + 1)
         store.saveRequest(removed)
         return removed
     }
@@ -100,7 +103,7 @@ class GrantService(
     private fun grant(request: GrantRequest): GrantRequest {
         provider.grantScopes(request.caller, request.provider, request.component, request.scopes)
         store.saveGrant(Grant(request.id, request.caller, request.provider, request.component, request.scopes))
-        val granted = request.copy(state = RequestState.GRANTED)
+        val granted = request.copy(state = RequestState.GRANTED, version = request.version + 1)
         store.saveRequest(granted)
         return granted
     }

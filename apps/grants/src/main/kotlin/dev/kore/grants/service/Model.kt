@@ -19,6 +19,7 @@ data class GrantRequest(
     val state: RequestState,
     val createdAt: Instant,
     val expiresAt: Instant,
+    val version: Int,
 )
 
 data class Grant(

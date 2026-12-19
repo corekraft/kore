@@ -100,7 +100,7 @@ class GrantServiceTest {
     fun `remove of a granted request calls revokeScopes`() {
         policies.put("provider-a", "*", Policy.APPROVE)
         val request = create()
-        val removed = service.remove(request.id)
+        val removed = service.remove(request.id, request.version)
         assertEquals(RequestState.REMOVED, removed.state)
         assertEquals(
             listOf(
@@ -115,7 +115,7 @@ class GrantServiceTest {
     @Test
     fun `remove of a waiting request calls nothing`() {
         val request = create()
-        service.remove(request.id)
+        service.remove(request.id, request.version)
         assertEquals(emptyList<ProviderCall>(), provider.calls)
     }
 
@@ -166,8 +166,8 @@ class GrantServiceTest {
     fun `remove twice revokes once and gives the removed request`() {
         policies.put("provider-a", "*", Policy.APPROVE)
         val request = create()
-        val first = service.remove(request.id)
-        val second = service.remove(request.id)
+        val first = service.remove(request.id, request.version)
+        val second = service.remove(request.id, first.version)
         assertEquals(first, second)
         assertEquals(RequestState.REMOVED, second.state)
         assertEquals(
@@ -175,6 +175,25 @@ class GrantServiceTest {
                 ProviderCall("grant", "client-a", "provider-a", "billing", setOf("read")),
                 ProviderCall("revoke", "client-a", "provider-a", "billing"),
             ),
+            provider.calls,
+        )
+    }
+
+    @Test
+    fun `send late`() {
+        policies.put("provider-a", "*", Policy.APPROVE)
+        val request = create()
+        val error =
+            assertThrows(StaleVersionException::class.java) {
+                service.remove(request.id, expectedVersion = request.version - 1)
+            }
+        assertEquals(
+            "The grant request changed after you read it. Read it again, then retry remove with the version the read returns: a retry with a fresh read can help.",
+            error.message,
+        )
+        assertEquals(RequestState.GRANTED, store.findRequest(request.id)?.state)
+        assertEquals(
+            listOf(ProviderCall("grant", "client-a", "provider-a", "billing", setOf("read"))),
             provider.calls,
         )
     }
