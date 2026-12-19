@@ -11,6 +11,8 @@ Source: [`infra/plans/26-access-and-grants.md`](../../../../infra/plans/26-acces
 
 Refines: [Agents have their own identity for each role and act for a person only by token exchange](0310-agents-have-their-own-identity-for-each-role-and-act-for-a-person-only-by-token-exchange.md). That record sets token exchange as the only route for an agent to act for a person. This record decides how the session name reaches the token, and in which environments.
 
+Refines: [Run a Keycloak for the platform organization's operators](0113-run-a-keycloak-for-the-platform-organization-s-operators.md).
+
 ## Context
 
 The [spike report on token exchange and the session claim](../spike-token-exchange-and-session-claim.md) answers two questions for Keycloak 26.8.2.
@@ -31,8 +33,12 @@ Owner-main decided under the owner's delegation, with four points.
 4. Prod activation needs that mapper proven in nonprod. The other option is the feature marked stable in a Keycloak release that Kore pins.
    - Reason: Keycloak drops an invalid session value and logs a warning. The request still succeeds, so an audit can miss the session. Proof in nonprod, or a stable release, comes before prod.
 
+The preview feature exception applies to nonprod only, refining [Run a Keycloak for the platform organization's operators](0113-run-a-keycloak-for-the-platform-organization-s-operators.md) there.
+
 ## Consequences
 
+- In nonprod, the preview feature drops an invalid session name by design. Grants and audit then record no session, and they log the client and the reason. They do not refuse.
+- In prod, the custom mapper fails closed. It refuses to issue the token when the caller gives an invalid session name. The error tells the caller the fix. Grants and audit never see a silent gap.
 - No preview feature runs in prod.
 - A prod token gets the session claim only through the custom mapper. Prod activation waits for the proof in nonprod, or for the stable feature in a pinned Keycloak release.
 - Each live test in the spike report stays open. The team closes it when the test runs on a test realm and records the result.
