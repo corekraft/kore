@@ -15,6 +15,7 @@ import {
 
 const jobsPath = `/apis/batch/v1/namespaces/${backupJobNamespace}/jobs`;
 const cronJobPath = `/apis/batch/v1/namespaces/${backupJobNamespace}/cronjobs/${dailyBackupCronJob}`;
+const digestPattern = /@sha256:[0-9a-f]{64}$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -35,9 +36,44 @@ function jobTemplateOf(cron: unknown): Record<string, unknown> {
   return jobTemplate.spec;
 }
 
-function containerArgs(template: Record<string, unknown>): string[] {
+function podSpecOf(template: Record<string, unknown>): Record<string, unknown> {
   const pod = isRecord(template.template) ? template.template : {};
-  const podSpec = isRecord(pod.spec) ? pod.spec : {};
+  return isRecord(pod.spec) ? pod.spec : {};
+}
+
+function imagesOf(podSpec: Record<string, unknown>, field: string): string[] {
+  const containers: unknown = podSpec[field];
+  if (!Array.isArray(containers)) {
+    return [];
+  }
+  return containers.map((container) =>
+    isRecord(container) && typeof container.image === "string"
+      ? container.image
+      : "(no image)",
+  );
+}
+
+function refuseUnpinnedTemplate(template: Record<string, unknown>): void {
+  const podSpec = podSpecOf(template);
+  if (
+    typeof podSpec.serviceAccountName !== "string" ||
+    podSpec.serviceAccountName === ""
+  ) {
+    throw cronShapeError("has no serviceAccountName in its pod template");
+  }
+  for (const field of ["containers", "initContainers"]) {
+    for (const image of imagesOf(podSpec, field)) {
+      if (!digestPattern.test(image)) {
+        throw cronShapeError(
+          `has the image ${image} in its ${field} with no digest`,
+        );
+      }
+    }
+  }
+}
+
+function containerArgs(template: Record<string, unknown>): string[] {
+  const podSpec = podSpecOf(template);
   const container = Array.isArray(podSpec.containers)
     ? podSpec.containers[0]
     : undefined;
@@ -198,7 +234,9 @@ export async function startBackupRun(
   if (own !== undefined) {
     return own;
   }
-  const spec = claimedTemplate(await readJobTemplate(request), namespace);
+  const template = await readJobTemplate(request);
+  refuseUnpinnedTemplate(template);
+  const spec = claimedTemplate(template, namespace);
   const response = await request("POST", jobsPath, {
     apiVersion: "batch/v1",
     kind: "Job",

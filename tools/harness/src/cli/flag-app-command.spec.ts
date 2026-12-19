@@ -285,3 +285,28 @@ describe("harness flag app routes declare through the command group, and refuses
     expect(JSON.parse(found.out())).toEqual({ subject_ref: "sr_7f3a90c2" });
   });
 });
+
+describe("harness flag app notices is wired into the command table with its option", () => {
+  it("routes the notices operand to runNotices, which makes one GET to the return-notices route and exits 0", async () => {
+    const route = `${SERVICE}/api/v1/apps/checkout/return-notices`;
+    const service = stubFlagService({
+      [`GET ${route}`]: { status: 200, body: { app: "checkout", notices: [] } },
+    });
+    vi.stubGlobal("fetch", service);
+    const found = fakeContext({
+      operand: "notices",
+      options: { app: "checkout", "rollout-ticket": "7" },
+    });
+    found.deps.env = CONFIGURED;
+    expect(await flagApp.run(found.context)).toBe(0);
+    expect(service).toHaveBeenCalledTimes(1);
+    expect(service).toHaveBeenCalledWith(
+      route,
+      expect.objectContaining({ method: "GET" }),
+    );
+  });
+
+  it("declares the rollout-ticket option as a string in the command table", () => {
+    expect(flagApp.options?.["rollout-ticket"]).toBe("string");
+  });
+});
