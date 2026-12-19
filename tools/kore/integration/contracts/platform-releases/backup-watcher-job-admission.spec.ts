@@ -91,7 +91,7 @@ async function verdict(job: Record_): Promise<Violation[]> {
       file,
       [backupNamespace, job].map((object) => JSON.stringify(object)).join("\n"),
     );
-    const { stdout } = spawnSync(
+    const result = spawnSync(
       "gator",
       [
         "test",
@@ -106,6 +106,12 @@ async function verdict(job: Record_): Promise<Violation[]> {
       ],
       { cwd: root, encoding: "utf8", input: "" },
     );
+    const { stdout } = result;
+    if (result.error || (stdout.trim() === "" && result.status !== 0)) {
+      throw new Error(
+        `gator gave no verdict (${result.error?.message ?? result.stderr}): run mise install to get the pinned gator, then run the spec again`,
+      );
+    }
     const all = stdout.trim() === "" ? [] : (JSON.parse(stdout) as Violation[]);
     return all.filter(
       (violation) =>
