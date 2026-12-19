@@ -30,9 +30,42 @@ import {
   journalCommand,
   validateCommand,
 } from "./commands-read.js";
-import type { CommandSpec } from "./context.js";
+import type { CommandContext, CommandSpec } from "./context.js";
+import {
+  attachmentEnabled,
+  memoryStore,
+  serviceStatusCommand,
+  type RecordStore,
+} from "../kore-api/index.js";
 
 export { usage } from "./usage.js";
+
+export async function serviceCommand(
+  context: CommandContext,
+  store: RecordStore = memoryStore(),
+): Promise<number> {
+  const { action, parsed, repository, environmentName } = context;
+  if (action !== "status") {
+    throw new Error(
+      `kore service has one action, status, and got ${action ?? "none"}. Usage: kore service status <name>`,
+    );
+  }
+  const name = parsed.positional[0];
+  if (name === undefined) {
+    throw new Error(
+      "kore service status needs a service name. Usage: kore service status <name>",
+    );
+  }
+  if (!attachmentEnabled(repository.environment)) {
+    process.stdout.write(
+      `Attachment is off in environment ${environmentName}: the feature kore-api-attachment is off, so kore service status reads no rows. Turn the feature on in the environment's overlay to read them.\n`,
+    );
+    return 0;
+  }
+  const result = serviceStatusCommand(name, store.list());
+  process.stdout.write(result.text);
+  return result.code;
+}
 
 export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
   string,
@@ -97,6 +130,7 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
   ["app-images", { mutations: [], noAction: true, run: appImagesCommand }],
   ["images", { mutations: ["lock", "copy-app"], run: imagesCommand }],
   ["app-secret", { mutations: [], noAction: true, run: appSecretCommand }],
+  ["service", { mutations: [], run: serviceCommand }],
 ]);
 
 export function isMutating(
