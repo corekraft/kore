@@ -254,6 +254,13 @@ importOriginal()), fn: vi.fn() }))`.
   `KORE_RUN_AGENTGATEWAY_PROBE=1 tools/kore/scripts/agentgateway-listener-probe.sh`
   on a throwaway cluster with only the controller and the Gateway API
   definitions ([the probe](../operations/agentgateway-listener-probe.md)).
+- A `--test` of `harness pr evidence` runs in a checkout of the merge base, which
+  installs the dependencies of `tools/kore` and `tools/harness` only
+  ([the merge-base proof checkout](../../tools/harness/src/evidence/merge-base.ts)).
+  So a `--test` of a task in those two packages, such as `mise run test-barrel-rule`,
+  can run there. A `--test` of a task in any other package, such as `apps/reference`,
+  runs without that package's dependencies. A `--run` runs in a checkout of the head,
+  which installs only the packages the change touches.
 
 ## The harness bundle
 

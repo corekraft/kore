@@ -40,7 +40,7 @@ You change files for exactly one piece of work, in the worktree you run in. That
 
 16. **Decision PRs.** A decision names its brief with a `Refs #<n>` line in its body.
 
-17. **Commands as mise tasks.** Name each `--run` and `--test` command as a `mise` task, such as `mise run test-related <files>` or `mise run test-integration-harness`. Never use a raw `npx` or `vitest` path. `pr evidence` runs each command in a fresh checkout of the head. A hand-built config or root path can fail to resolve there and post a failing proof. The evidence checkout of each `--test` is the merge base, and it installs the dependencies of `tools/kore` and `tools/harness` only. So a `--test` of a task in those two packages, such as `mise run test-barrel-rule`, can run there. A `--test` of a task in `apps/reference` cannot, because its dependencies are not installed there. A `--run` runs in the head checkout, which installs only the packages your change touches.
+17. **Commands as mise tasks.** Name each `--run` and `--test` command as a `mise` task, such as `mise run test-related <files>` or `mise run test-integration-harness`. Never use a raw `npx` or `vitest` path. `pr evidence` runs each command in a fresh checkout of the head. A hand-built config or root path can fail to resolve there and post a failing proof.
 
 18. **Code and contract PRs.** pr open passes only `--run`, so it warns for a code or contract PR; with `evidence-in-ci` and `evidence-on-actions` on, its workflow run refuses the same way. Rerun `pr evidence` now, with `--diagram` and `--test`.
 
