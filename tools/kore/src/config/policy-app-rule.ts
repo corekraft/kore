@@ -5,11 +5,13 @@ export interface AppRuleRequest {
   sender: string;
   families: string[];
   enforcement: "dryrun";
+  match?: Record<string, unknown>;
   parameters?: Record<string, unknown>;
 }
 
 export interface AppRuleRequestContext {
   serviceRecords: () => Promise<readonly ServiceRecord[]>;
+  appNamespaces: (service: string) => Promise<readonly string[]>;
   shippedFamilies: readonly string[];
 }
 
@@ -33,7 +35,7 @@ const notAnObject =
   "The app rule request must be an object with requester, sender, families and enforcement. Write it as one object with those four fields.";
 
 const namespaceRefusal = (field: string): string =>
-  `The app rule request names a namespace in ${field}. Remove ${field}: Admission policy derives the namespaces from the Service record and the tenant labels, so the request cannot set them.`;
+  `The app rule request names a namespace in ${field}. Remove ${field} and name the namespace in match.namespaces instead. Admission policy checks match.namespaces against the namespaces of the app.`;
 
 const requesterMissing =
   "requester is missing or not text. Write requester as app- and the Service name, such as app-undercurrent.";
@@ -74,6 +76,35 @@ const labelReserved = (key: string): string =>
 
 const enforcementRefusal = (value: unknown): string =>
   `enforcement is ${String(value)}, but a request accepts only dryrun. Set enforcement to dryrun. Only Admission policy moves a rule to deny, through a promotion record.`;
+
+const matchMissing = (app: string): string =>
+  `The app rule request has no match, so the rule reaches every namespace. Add match with namespaces that list the namespaces of app ${app}.`;
+
+const matchNotObject = (app: string): string =>
+  `match must be an object with a namespaces list. Set match to { namespaces: [...] } with the namespaces of app ${app}.`;
+
+const matchNamespacesNotList = (app: string): string =>
+  `match.namespaces must be a list of namespace names. Set match.namespaces to the names of the namespaces of app ${app}.`;
+
+const matchNamespacesEmpty =
+  "match.namespaces is empty, so the rule reaches every namespace. List at least one namespace of the app in match.namespaces.";
+
+const matchWildcard = (namespace: string): string =>
+  `match.namespaces names ${namespace}, which is a wildcard. Replace ${namespace} with the names of the namespaces of the app, one entry for each.`;
+
+const matchNamespaceOutside = (
+  namespace: string,
+  app: string,
+  owned: readonly string[],
+): string =>
+  `namespace ${namespace} is not a namespace of app ${app}. Remove ${namespace} from match.namespaces. ${
+    owned.length > 0
+      ? `The namespaces of ${app} are ${owned.join(", ")}.`
+      : `App ${app} has no namespace yet, so every namespace is refused.`
+  }`;
+
+const matchSelector = (app: string): string =>
+  `match.namespaceSelector cannot be checked against the namespaces of app ${app}. Remove namespaceSelector and list the namespaces of the app in match.namespaces.`;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -153,6 +184,40 @@ function parameterErrors(families: unknown, parameters: unknown): string[] {
   return labelErrors(isRecord(parameters) ? parameters.labels : undefined);
 }
 
+async function matchErrors(
+  match: unknown,
+  app: string | undefined,
+  appNamespaces: AppRuleRequestContext["appNamespaces"],
+): Promise<string[]> {
+  if (app === undefined) {
+    return [];
+  }
+  if (match === undefined) {
+    return [matchMissing(app)];
+  }
+  if (!isRecord(match)) {
+    return [matchNotObject(app)];
+  }
+  if (match.namespaceSelector !== undefined) {
+    return [matchSelector(app)];
+  }
+  const namespaces = match.namespaces;
+  if (!isStringList(namespaces)) {
+    return [matchNamespacesNotList(app)];
+  }
+  if (namespaces.length === 0) {
+    return [matchNamespacesEmpty];
+  }
+  const wildcards = namespaces.filter((namespace) => namespace.includes("*"));
+  if (wildcards.length > 0) {
+    return wildcards.map(matchWildcard);
+  }
+  const owned = await appNamespaces(app);
+  return namespaces
+    .filter((namespace) => !owned.includes(namespace))
+    .map((namespace) => matchNamespaceOutside(namespace, app, owned));
+}
+
 function enforcementErrors(enforcement: unknown): string[] {
   return enforcement === dryrunAction ? [] : [enforcementRefusal(enforcement)];
 }
@@ -180,5 +245,6 @@ export async function appRuleRequestErrors(
     ...familyErrors(input.families, context.shippedFamilies),
     ...parameterErrors(input.families, input.parameters),
     ...enforcementErrors(input.enforcement),
+    ...(await matchErrors(input.match, requester.app, context.appNamespaces)),
   ];
 }
