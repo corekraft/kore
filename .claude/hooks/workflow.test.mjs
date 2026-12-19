@@ -118,6 +118,7 @@ const checkNeeds = new RegExp(
     "validate-catalogs",
     "static-checks",
     "unit-kore",
+    "knowledge-base",
   ]
     .map((job) => ` {6}- ${job}\\n`)
     .join("")} {4}if: always\\(\\)$`,
@@ -229,6 +230,7 @@ test("check.yml runs the fast set and the scans only", () => {
     ...staticCheckSteps.map((step) => step.run),
     ...installSteps,
     "mise run test-kore",
+    ...installSteps,
   ]);
 });
 
@@ -483,6 +485,124 @@ test("the kore unit tests run in the PR check, and check waits for them, when a 
   assert.match(check(), checkNeeds);
 });
 
+test("the knowledge-base job runs kb-check on every pull request with its own read scopes, a token in one step, and no filter, and check waits for it", () => {
+  const job = checkJob("knowledge-base");
+  assert.notEqual(job, "", "check.yml has no job knowledge-base");
+  assert.doesNotMatch(job, /^ {4}if:/m);
+  assert.doesNotMatch(job, /^ {4}needs:/m);
+  assert.doesNotMatch(check(), /steps\.filter\.outputs\.kb/);
+  assert.doesNotMatch(checkJob("changes"), /^ {6}kb\w*:/m);
+  assert.doesNotMatch(
+    check().slice(check().indexOf("- id: filter")),
+    /\bkb(_\w+)?=/,
+  );
+  assert.match(job, /^ {4}timeout-minutes: 15$/m);
+  assert.match(job, /^ {6}MISE_TASK_RUN_AUTO_INSTALL: "false"$/m);
+  assert.match(
+    job,
+    /^ {4}permissions:\n {6}contents: read\n {6}issues: read\n {6}pull-requests: read\n {4}env:\n/m,
+  );
+  assert.match(check(), /^permissions:\n {2}contents: read\n\njobs:\n/m);
+  assert.match(job, /persist-credentials: false\n {10}fetch-depth: 0\n/);
+  assert.match(job, /^ {10}install_args: node npm$/m);
+  assert.deepEqual(
+    job.match(/^ {6}- uses: .+$/gm),
+    checkJob("unit-kore").match(/^ {6}- uses: .+$/gm),
+  );
+  const runs = [...job.matchAll(/^ {8}run: ([^|].*)$/gm)].map((m) => m[1]);
+  assert.deepEqual(runs, installSteps);
+  assert.match(job, /\n {10}output="\$\(mise run kb-check -- --strict 2>&1\)"/);
+  assert.equal(check().match(/GH_TOKEN/g)?.length, 1);
+  const step =
+    job
+      .split("      - name: Knowledge base\n")[1]
+      ?.split("\n      - name:")[0] ?? "";
+  assert.match(
+    step,
+    /^ {8}env:\n {10}GH_TOKEN: \$\{\{ github\.token \}\}\n {8}run: \|\n/,
+  );
+  assert.match(check(), checkNeeds);
+});
+
+const kbStep = () => {
+  const step =
+    checkJob("knowledge-base")
+      .split("      - name: Knowledge base\n")[1]
+      ?.split("\n      - name:")[0] ?? "";
+  const body = step.split("        run: |\n")[1] ?? "";
+  return body.replace(/^ {10}/gm, "");
+};
+
+const runKbStep = ({ code, output }) => {
+  const dir = mkdtempSync(join(tmpdir(), "kore-kb-check-"));
+  try {
+    const bin = join(dir, "bin");
+    mkdirSync(bin);
+    writeFileSync(
+      join(bin, "mise"),
+      [
+        "#!/usr/bin/env bash",
+        'printf \'%s\\n\' "$*" >> "$CALLS"',
+        "printf '%s\\n' \"$FAKE_OUTPUT\"",
+        'exit "$FAKE_CODE"',
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+    const script = join(dir, "step.sh");
+    writeFileSync(script, kbStep());
+    const calls = join(dir, "calls.log");
+    const run = spawnSync("bash", ["-e", script], {
+      encoding: "utf8",
+      env: {
+        PATH: `${bin}:${process.env.PATH}`,
+        CALLS: calls,
+        FAKE_OUTPUT: output,
+        FAKE_CODE: String(code),
+      },
+    });
+    return {
+      status: run.status,
+      stdout: run.stdout,
+      called: existsSync(calls) ? readFileSync(calls, "utf8").trim() : "",
+    };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+const refusedBy = (reason) =>
+  `gh api graphql for the capability items was refused: ${reason}. A rate limit or query limit clears on its own, so wait and rerun.`;
+
+test("the Knowledge base step turns a GitHub rate-limit answer into one notice and exit 0, and keeps the exit code of every other failure", () => {
+  const passed = runKbStep({ code: 0, output: "kb-check: clean" });
+  assert.equal(passed.status, 0);
+  assert.equal(passed.called, "run kb-check -- --strict");
+  assert.doesNotMatch(passed.stdout, /::notice::/);
+  for (const reason of [
+    "API rate limit exceeded",
+    "gh: API rate limit exceeded for user ID 1",
+    "HTTP 403: You have exceeded a secondary rate limit",
+    "HTTP 429: Too Many Requests",
+  ]) {
+    const limited = runKbStep({ code: 1, output: refusedBy(reason) });
+    assert.equal(limited.status, 0, reason);
+    assert.equal(limited.stdout.match(/^::notice::.+$/gm)?.length, 1, reason);
+    assert.match(limited.stdout, /GitHub rate limit/, reason);
+  }
+  for (const output of [
+    refusedBy("Resource not accessible by integration (HTTP 403)"),
+    refusedBy("Bad credentials (HTTP 401)"),
+    "docs/a.md: broken link to docs/b.md. The text rate limit is only a word here.",
+    "gh api graphql for the capability items failed: HTTP 502. Set GH_TOKEN to the workflow token in CI, or run gh auth login, then rerun.",
+  ]) {
+    const failed = runKbStep({ code: 3, output });
+    assert.equal(failed.status, 3, output);
+    assert.doesNotMatch(failed.stdout, /::notice::/, output);
+    assert.ok(failed.stdout.includes(output), output);
+  }
+});
+
 test("the kore integration job runs in the PR integration run when a PR changes any package-lock.json or a path under apps/", () => {
   const match = integration().match(/kore_paths='([^']+)'/);
   assert.ok(match, "integration.yml has no kore_paths path filter");
@@ -532,7 +652,7 @@ test("the workflows never call a model", () => {
 
 test("mise tasks cannot install tools beyond the ones each job installed", () => {
   for (const [text, count] of [
-    [check(), 7],
+    [check(), 8],
     [full(), 4],
   ]) {
     const jobs = text
