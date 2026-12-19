@@ -2,7 +2,7 @@
 status: accepted
 summary: A flag service, its own app, holds each app flag's state, stages, holds and history in Postgres tables and answers through an API and OFREP. The state no longer lives in a git file.
 date: 2026-12-16
-last-verified: 2026-12-18
+last-verified: 2026-12-19
 ---
 
 # ADR 0291: Feature flagging is a service with an API and database tables
@@ -328,6 +328,8 @@ The platform's own flags keep their overlay booleans and `harness flag activate`
 The four stages stay: one named user, one named group, a percentage of users, all users.
 
 A stage lasts at least 24 hours and at most 7 days.
+
+Refined 2026-12-19 ([A runtime proof from an agent sandbox proves each change and each activation stage, and a stage advances on it with no wait and no comparison](../../../decisions/0319-a-runtime-proof-from-an-agent-sandbox-proves-each-change-and-each-activation-stage-and-a-stage-advances-on-it-with-no-wait-and-no-comparison.md)): The 24-hour minimum and the refusal `STAGE_TOO_SHORT` end. The 7-day maximum stays.
 
 Each stage needs its proof.
 

@@ -95,6 +95,78 @@ test("a caller with no record gets no client and one error", () => {
   expect(errors[0]).toContain("billing");
 });
 
+test("a grant from an agent role gives a client with the agent id and the scopes", () => {
+  const { clients, errors } = callerClients({
+    services: [
+      service("orders", [
+        { caller: "billing", scopes: ["orders:read", "orders:list"] },
+      ]),
+    ],
+    agentRoles: ["billing"],
+    environment: "prod",
+    trustDomain,
+  });
+  expect(errors).toEqual([]);
+  expect(clients).toEqual([
+    {
+      clientId: "spiffe://kore.example/ns/agents--prod/sa/billing",
+      scopes: ["orders:list", "orders:read"],
+    },
+  ]);
+});
+
+test("a name that is both an agent role and a service gives an error", () => {
+  const { clients, errors } = callerClients({
+    services: [
+      service("orders", [{ caller: "billing", scopes: ["orders:read"] }]),
+      service("billing"),
+    ],
+    agentRoles: ["billing"],
+    environment: "prod",
+    trustDomain,
+  });
+  expect(clients).toEqual([]);
+  expect(errors).toHaveLength(1);
+  expect(errors[0]).toContain("both an agent role and a service");
+  expect(errors[0]).toContain("billing");
+});
+
+test("an unknown caller still gets the no-record error when agent roles are given", () => {
+  const { clients, errors } = callerClients({
+    services: [
+      service("orders", [{ caller: "billing", scopes: ["orders:read"] }]),
+    ],
+    agentRoles: ["reports"],
+    environment: "prod",
+    trustDomain,
+  });
+  expect(clients).toEqual([]);
+  expect(errors).toHaveLength(1);
+  expect(errors[0]).toContain("has no record");
+  expect(errors[0]).toContain("billing");
+});
+
+test("without agentRoles the result is the same as before", () => {
+  expect(
+    callerClients({
+      services: [
+        service("orders", [{ caller: "billing", scopes: ["orders:read"] }]),
+        service("billing"),
+      ],
+      environment: "prod",
+      trustDomain,
+    }),
+  ).toEqual({
+    clients: [
+      {
+        clientId: "spiffe://kore.example/ns/billing--prod/sa/billing",
+        scopes: ["orders:read"],
+      },
+    ],
+    errors: [],
+  });
+});
+
 test("a service that no grant names gets no client", () => {
   const { clients } = callerClients({
     services: [
