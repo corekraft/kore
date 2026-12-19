@@ -83,7 +83,7 @@ function output(): string {
   return written.join("");
 }
 
-test.skip("request 6910: kore validate refuses a public-user service, once its request lands", async () => {
+test.skip("request 6910: [Capability request: a service with the reach public needs the external Gateway behind service-access-field](https://github.com/corekraft/kore/issues/6910) refuses a public-user service, once its request lands", async () => {
   await records({
     [`${servicesDir}/leads.json`]: service("leads", "public-user"),
   });
