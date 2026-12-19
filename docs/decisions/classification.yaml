@@ -1395,6 +1395,6 @@
   "0321":
     {
       "home": "cli",
-      "why": "Kore reads each Service record as block-style YAML through one pinned yaml module, and refines the Kore CLI's JSON-compatible subset rule.",
+      "why": "The registration readers read each Service record as block-style YAML through one pinned yaml module, and refine the Kore CLI's JSON-compatible subset rule.",
     },
 }

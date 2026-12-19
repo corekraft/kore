@@ -127,7 +127,7 @@ capabilities:
     },
     {
       id: yaml-records,
-      title: A Service record is read as block-style YAML through the pinned yaml package,
+      title: The registration readers read a Service record as block-style YAML through the pinned yaml package,
       status: decided,
       flag: none,
       flag-reason: A read of a repository record that changes nothing a cluster runs by itself,
@@ -329,9 +329,10 @@ it exits 1 when a check fails.
 
 ## yaml-records
 
-A Service record is read as block-style YAML. The `yaml` package is pinned at
-2.9.1 and loads only when a record is parsed, so the kore-backup entry starts
-without it.
+The registration readers read a Service record as block-style YAML. The `yaml`
+package is pinned at 2.9.1 and loads only when a record is parsed, so the
+kore-backup entry starts without it. The attachment request reader and the
+golden-path readers still parse Service records as JSON.
 
 - **Decided by** [The Service records are read as block-style YAML through one pinned module](decisions/0321-the-service-records-are-read-as-block-style-yaml-through-one-pinned-module.md)
   (accepted).
