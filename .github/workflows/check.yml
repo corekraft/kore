@@ -103,6 +103,11 @@ jobs:
       flag_service: ${{ steps.filter.outputs.flag_service }}
       barrel_rule: ${{ steps.filter.outputs.barrel_rule }}
       validate_catalogs: ${{ steps.filter.outputs.validate_catalogs }}
+      tools_static: ${{ steps.filter.outputs.tools_static }}
+      hooks_static: ${{ steps.filter.outputs.hooks_static }}
+      policy_static: ${{ steps.filter.outputs.policy_static }}
+      tofu_static: ${{ steps.filter.outputs.tofu_static }}
+      kore_unit: ${{ steps.filter.outputs.kore_unit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -119,6 +124,11 @@ jobs:
               echo "flag_service=true"
               echo "barrel_rule=true"
               echo "validate_catalogs=true"
+              echo "tools_static=true"
+              echo "hooks_static=true"
+              echo "policy_static=true"
+              echo "tofu_static=true"
+              echo "kore_unit=true"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -134,10 +144,35 @@ jobs:
           fi
           echo "barrel_rule=$barrel_rule" >> "$GITHUB_OUTPUT"
           validate_catalogs=false
-          if grep -qE '^(apps/|infra/services/|\.github/workflows/check\.yml$)' <<<"$changed"; then
+          if grep -qE '^(apps/|infra/|tools/kore/src/|\.mise\.toml$|\.github/workflows/check\.yml$)' <<<"$changed"; then
             validate_catalogs=true
           fi
           echo "validate_catalogs=$validate_catalogs" >> "$GITHUB_OUTPUT"
+          tools_static=false
+          if grep -qE '^(tools/(kore|harness)/|\.mise\.toml$|\.github/workflows/check\.yml$)' <<<"$changed"; then
+            tools_static=true
+          fi
+          echo "tools_static=$tools_static" >> "$GITHUB_OUTPUT"
+          hooks_static=false
+          if grep -qE '^(skills/|\.claude/|\.codex/|\.github/workflows/|tools/harness/src/|\.mise\.toml$)' <<<"$changed"; then
+            hooks_static=true
+          fi
+          echo "hooks_static=$hooks_static" >> "$GITHUB_OUTPUT"
+          policy_static=false
+          if grep -qE '^(infra/policies/|infra/charts/image-policy/|infra/charts/service-observability/|infra/observability/config/|\.mise\.toml$|\.github/workflows/check\.yml$)' <<<"$changed"; then
+            policy_static=true
+          fi
+          echo "policy_static=$policy_static" >> "$GITHUB_OUTPUT"
+          tofu_static=false
+          if grep -qE '^(infra/tofu/|\.github/workflows/check\.yml$)' <<<"$changed"; then
+            tofu_static=true
+          fi
+          echo "tofu_static=$tofu_static" >> "$GITHUB_OUTPUT"
+          kore_unit=false
+          if grep -qE '^(tools/kore/|apps/|infra/|tools/harness/src/|\.mise\.toml$|\.github/workflows/check\.yml$)' <<<"$changed"; then
+            kore_unit=true
+          fi
+          echo "kore_unit=$kore_unit" >> "$GITHUB_OUTPUT"
 
   flag-service:
     needs: changes
@@ -236,8 +271,104 @@ jobs:
       - name: Validate catalogs
         run: mise run validate
 
+  static-checks:
+    needs: changes
+    if: needs.changes.outputs.tools_static == 'true' || needs.changes.outputs.hooks_static == 'true' || needs.changes.outputs.policy_static == 'true' || needs.changes.outputs.tofu_static == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: node npm opa gator helm promtool opentofu
+          cache: true
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Install harness dependencies
+        run: npm ci --prefix tools/harness
+      - name: Build harness bundle
+        run: mise run harness-build
+      - name: Typecheck
+        if: needs.changes.outputs.tools_static == 'true'
+        run: npm --prefix tools/kore run check
+      - name: Harness typecheck and lint
+        if: needs.changes.outputs.tools_static == 'true'
+        run: mise run harness-check
+      - name: Kore unit specs hook
+        if: needs.changes.outputs.tools_static == 'true'
+        run: .claude/hooks/harness.sh hook unit-specs --package tools/kore
+      - name: Harness unit specs hook
+        if: needs.changes.outputs.tools_static == 'true'
+        run: .claude/hooks/harness.sh hook unit-specs --package tools/harness
+      - name: Skill links
+        if: needs.changes.outputs.hooks_static == 'true'
+        run: .claude/hooks/harness.sh hook skill-links --strict
+      - name: Workflow permissions
+        if: needs.changes.outputs.hooks_static == 'true'
+        run: .claude/hooks/harness.sh hook workflow-permissions --strict
+      - name: Settings deny list
+        if: needs.changes.outputs.hooks_static == 'true'
+        run: .claude/hooks/harness.sh guardrail deny --check
+      - name: Policy tests
+        if: needs.changes.outputs.policy_static == 'true'
+        run: mise run test-opa
+      - name: Gatekeeper policy tests
+        if: needs.changes.outputs.policy_static == 'true'
+        run: mise run test-gatekeeper
+      - name: Test Prometheus rules
+        if: needs.changes.outputs.policy_static == 'true'
+        run: mise run test-promtool
+      - name: Validate OpenTofu stacks
+        if: needs.changes.outputs.tofu_static == 'true'
+        run: mise run validate-tofu
+
+  unit-kore:
+    needs: changes
+    if: needs.changes.outputs.kore_unit == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      KORE_TEST_WORKERS: "4"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: node npm age
+          cache: true
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Install harness dependencies
+        run: npm ci --prefix tools/harness
+      - name: Build harness bundle
+        run: mise run harness-build
+      - name: Kore and reference app unit tests
+        run: mise run test-kore
+
   check:
-    needs: [fast, scan, changes, flag-service, barrel-rule, validate-catalogs]
+    needs:
+      - fast
+      - scan
+      - changes
+      - flag-service
+      - barrel-rule
+      - validate-catalogs
+      - static-checks
+      - unit-kore
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
