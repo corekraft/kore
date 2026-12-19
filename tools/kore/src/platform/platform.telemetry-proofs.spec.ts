@@ -179,6 +179,24 @@ test("no application names a storage backend and only standard OTEL variables ar
   }
 });
 
+test("an unnamed file that addresses a backend still fails, and the named exception passes", () => {
+  const prometheus = "http://prometheus-server:9090/api/v1/query";
+  assert.equal(
+    addressesUnnamedBackend(
+      "apps/undercurrent/bff/src/main/kotlin/dev/kore/bff/cockpit/Unnamed.kt",
+      prometheus,
+    ),
+    true,
+  );
+  assert.equal(
+    addressesUnnamedBackend(
+      "apps/undercurrent/bff/src/main/kotlin/dev/kore/bff/cockpit/CockpitAvailability.kt",
+      prometheus,
+    ),
+    false,
+  );
+});
+
 test("the endpoint an application receives is the Collector, never a backend port", async () => {
   const repository = await localRepository();
   const environment = await readText(
