@@ -133,4 +133,24 @@ describe("a malformed overlay", () => {
       `${OVERLAY_PATH} is not valid JSON, so the flag ${MANDATES_FLAG} cannot be read. Repair the JSON in ${OVERLAY_PATH}, then run the command again.`,
     );
   });
+
+  it("names the release record and the fix when its JSON is malformed", async () => {
+    const { fetch } = fetchThatAnswersNothing();
+
+    const run = mandatesRunOf({
+      fs: filesOf({
+        [OVERLAY_PATH]: overlayWith(true),
+        [RELEASE_PATH]: "{ spec",
+      }),
+      root: ROOT,
+      environment: "kore-nonprod",
+      observedAt: OBSERVED,
+      env: {},
+      fetch,
+    });
+
+    await expect(run).rejects.toThrow(
+      `${RELEASE_PATH} is not valid JSON, so the release commit cannot be read. Repair the JSON in ${RELEASE_PATH}, then run the command again.`,
+    );
+  });
 });

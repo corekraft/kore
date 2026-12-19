@@ -65,17 +65,26 @@ async function releaseCommitOf(
   fs: FileSystem,
   root: string,
 ): Promise<string | null> {
+  const path = `${root}/${RELEASE_RECORD}`;
+  let text: string;
   try {
-    const record = JSON.parse(
-      await fs.readFile(`${root}/${RELEASE_RECORD}`),
-    ) as {
-      spec?: { commit?: unknown };
-    };
-    const commit = record.spec?.commit;
-    return typeof commit === "string" && COMMIT.test(commit) ? commit : null;
-  } catch {
-    return null;
+    text = await fs.readFile(path);
+  } catch (error) {
+    if (isMissing(error)) {
+      return null;
+    }
+    throw error;
   }
+  let record: { spec?: { commit?: unknown } } | null;
+  try {
+    record = JSON.parse(text) as { spec?: { commit?: unknown } } | null;
+  } catch {
+    throw new Error(
+      `${path} is not valid JSON, so the release commit cannot be read. Repair the JSON in ${path}, then run the command again.`,
+    );
+  }
+  const commit = record?.spec?.commit;
+  return typeof commit === "string" && COMMIT.test(commit) ? commit : null;
 }
 
 function isMissing(error: unknown): boolean {
