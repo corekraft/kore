@@ -19,9 +19,17 @@ class GrantService(
     private val notices: NoticeSink,
     private val clock: Clock,
 ) {
-    fun create(caller: String, provider: String, component: String, scopes: Set<String>): GrantRequest {
+    fun create(
+        idempotencyKey: String,
+        caller: String,
+        provider: String,
+        component: String,
+        scopes: Set<String>,
+    ): GrantRequest {
+        store.findRequestByKey(idempotencyKey)?.let { stored ->
+            return replay(stored, caller, provider, component, scopes)
+        }
         val policy = effective(policies.find(provider, component), policies.find(provider, DEFAULT_SERVICE))
-        val state = stateOf(outcome(policy))
         val createdAt = clock.instant()
         val request =
             GrantRequest(
@@ -30,23 +38,21 @@ class GrantService(
                 provider = provider,
                 component = component,
                 scopes = scopes,
-                state = state,
+                state = initialStateOf(outcome(policy)),
                 createdAt = createdAt,
                 expiresAt = expiresAt(createdAt),
             )
         store.saveRequest(request)
-        when (state) {
-            RequestState.GRANTED -> {
-                store.saveGrant(Grant(request.id, caller, provider, component, scopes))
-                this.provider.grantScopes(caller, provider, component, scopes)
-            }
+        store.bindKey(idempotencyKey, request.id)
+        return when (request.state) {
+            RequestState.PENDING -> grant(request)
             RequestState.WAITING -> {
                 notices.send(Channel.INBOX, request)
                 notices.send(Channel.AGENT, request)
+                request
             }
-            RequestState.REFUSED, RequestState.REMOVED -> Unit
+            else -> request
         }
-        return request
     }
 
     fun read(id: String): GrantRequest =
@@ -59,6 +65,14 @@ class GrantService(
 
     fun remove(id: String): GrantRequest {
         val request = read(id)
+        when (request.state) {
+            RequestState.REMOVED, RequestState.REFUSED -> return request
+            RequestState.PENDING ->
+                throw IllegalStateException(
+                    "The grant request is still being granted. Send create with the same Idempotency-Key to finish it, then remove it.",
+                )
+            RequestState.WAITING, RequestState.GRANTED -> Unit
+        }
         if (store.findGrant(id) != null) {
             provider.revokeScopes(request.caller, request.provider, request.component)
             store.removeGrant(id)
@@ -68,9 +82,32 @@ class GrantService(
         return removed
     }
 
-    private fun stateOf(outcome: Outcome): RequestState =
+    private fun replay(
+        stored: GrantRequest,
+        caller: String,
+        provider: String,
+        component: String,
+        scopes: Set<String>,
+    ): GrantRequest {
+        if (stored.caller != caller || stored.provider != provider || stored.component != component || stored.scopes != scopes) {
+            throw IllegalStateException(
+                "The Idempotency-Key was used for another grant request. Send a new key for a new request.",
+            )
+        }
+        return if (stored.state == RequestState.PENDING) grant(stored) else stored
+    }
+
+    private fun grant(request: GrantRequest): GrantRequest {
+        provider.grantScopes(request.caller, request.provider, request.component, request.scopes)
+        store.saveGrant(Grant(request.id, request.caller, request.provider, request.component, request.scopes))
+        val granted = request.copy(state = RequestState.GRANTED)
+        store.saveRequest(granted)
+        return granted
+    }
+
+    private fun initialStateOf(outcome: Outcome): RequestState =
         when (outcome) {
-            Outcome.GRANTED -> RequestState.GRANTED
+            Outcome.GRANTED -> RequestState.PENDING
             Outcome.WAITING -> RequestState.WAITING
             Outcome.REFUSED -> RequestState.REFUSED
         }

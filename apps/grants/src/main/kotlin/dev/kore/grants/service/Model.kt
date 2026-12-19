@@ -4,6 +4,7 @@ import java.time.Instant
 
 enum class RequestState {
     WAITING,
+    PENDING,
     GRANTED,
     REFUSED,
     REMOVED,

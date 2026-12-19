@@ -3,6 +3,7 @@ package dev.kore.grants.service
 import dev.kore.grants.decisions.InMemoryPolicyStore
 import dev.kore.grants.decisions.Policy
 import dev.kore.grants.lifecycle.Channel
+import dev.kore.grants.provider.IdentityProviderPort
 import dev.kore.grants.provider.ProviderCall
 import dev.kore.grants.provider.RecordingIdentityProvider
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -13,18 +14,20 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.UUID
 
 class GrantServiceTest {
     private val now = Instant.parse("2026-12-19T10:00:00Z")
     private val policies = InMemoryPolicyStore()
     private val provider = RecordingIdentityProvider()
+    private val flaky = FlakyIdentityProvider(provider)
     private val notices = RecordingNoticeSink()
     private val store = InMemoryGrantStore()
     private val service =
         GrantService(
             store = store,
             policies = policies,
-            provider = provider,
+            provider = flaky,
             notices = notices,
             clock = Clock.fixed(now, ZoneOffset.UTC),
         )
@@ -116,10 +119,96 @@ class GrantServiceTest {
         assertEquals(emptyList<ProviderCall>(), provider.calls)
     }
 
+    @Test
+    fun `send twice gives the stored request and calls grantScopes once`() {
+        policies.put("provider-a", "*", Policy.APPROVE)
+        val key = UUID.randomUUID().toString()
+        val first = create(key = key)
+        val second = create(key = key)
+        assertEquals(first, second)
+        assertEquals(
+            listOf(ProviderCall("grant", "client-a", "provider-a", "billing", setOf("read"))),
+            provider.calls,
+        )
+    }
+
+    @Test
+    fun `same key other body fails and calls nothing`() {
+        policies.put("provider-a", "*", Policy.APPROVE)
+        val key = UUID.randomUUID().toString()
+        create(key = key, scopes = setOf("read"))
+        val error =
+            assertThrows(IllegalStateException::class.java) {
+                create(key = key, scopes = setOf("write"))
+            }
+        assertEquals(
+            "The Idempotency-Key was used for another grant request. Send a new key for a new request.",
+            error.message,
+        )
+        assertEquals(1, provider.calls.size)
+    }
+
+    @Test
+    fun `stop and run again resumes the pending request`() {
+        policies.put("provider-a", "*", Policy.APPROVE)
+        val key = UUID.randomUUID().toString()
+        flaky.failNextGrant = true
+        assertThrows(ProviderDown::class.java) { create(key = key) }
+        assertEquals(RequestState.PENDING, store.findRequestByKey(key)?.state)
+        assertEquals(RequestState.GRANTED, create(key = key).state)
+        assertEquals(
+            listOf(ProviderCall("grant", "client-a", "provider-a", "billing", setOf("read"))),
+            provider.calls,
+        )
+    }
+
+    @Test
+    fun `remove twice revokes once and gives the removed request`() {
+        policies.put("provider-a", "*", Policy.APPROVE)
+        val request = create()
+        val first = service.remove(request.id)
+        val second = service.remove(request.id)
+        assertEquals(first, second)
+        assertEquals(RequestState.REMOVED, second.state)
+        assertEquals(
+            listOf(
+                ProviderCall("grant", "client-a", "provider-a", "billing", setOf("read")),
+                ProviderCall("revoke", "client-a", "provider-a", "billing"),
+            ),
+            provider.calls,
+        )
+    }
+
     private fun create(
+        key: String = UUID.randomUUID().toString(),
         caller: String = "client-a",
         provider: String = "provider-a",
         component: String = "billing",
         scopes: Set<String> = setOf("read"),
-    ): GrantRequest = service.create(caller = caller, provider = provider, component = component, scopes = scopes)
+    ): GrantRequest =
+        service.create(
+            idempotencyKey = key,
+            caller = caller,
+            provider = provider,
+            component = component,
+            scopes = scopes,
+        )
+}
+
+private class ProviderDown : RuntimeException("The identity provider did not apply the grant.")
+
+private class FlakyIdentityProvider(private val recorded: IdentityProviderPort) : IdentityProviderPort {
+    var failNextGrant = false
+
+    override fun grantScopes(caller: String, provider: String, component: String, scopes: Set<String>) {
+        if (failNextGrant) {
+            failNextGrant = false
+            throw ProviderDown()
+        }
+        recorded.grantScopes(caller, provider, component, scopes)
+    }
+
+    override fun revokeScopes(caller: String, provider: String, component: String) {
+        recorded.revokeScopes(caller, provider, component)
+    }
 }

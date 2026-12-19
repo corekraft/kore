@@ -7,6 +7,10 @@ interface GrantStore {
 
     fun listRequests(): List<GrantRequest>
 
+    fun bindKey(key: String, requestId: String)
+
+    fun findRequestByKey(key: String): GrantRequest?
+
     fun saveGrant(grant: Grant)
 
     fun findGrant(id: String): Grant?
@@ -16,6 +20,7 @@ interface GrantStore {
 
 class InMemoryGrantStore : GrantStore {
     private val requests = linkedMapOf<String, GrantRequest>()
+    private val requestIdByKey = mutableMapOf<String, String>()
     private val grants = mutableMapOf<String, Grant>()
 
     override fun saveRequest(request: GrantRequest) {
@@ -25,6 +30,12 @@ class InMemoryGrantStore : GrantStore {
     override fun findRequest(id: String): GrantRequest? = requests[id]
 
     override fun listRequests(): List<GrantRequest> = requests.values.toList()
+
+    override fun bindKey(key: String, requestId: String) {
+        requestIdByKey[key] = requestId
+    }
+
+    override fun findRequestByKey(key: String): GrantRequest? = requestIdByKey[key]?.let { requests[it] }
 
     override fun saveGrant(grant: Grant) {
         grants[grant.id] = grant
