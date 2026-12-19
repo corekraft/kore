@@ -4,7 +4,10 @@ kind: Client
 metadata:
   name: flags-platform-agent
   namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
 spec:
+  deletionPolicy: Orphan
   providerConfigRef:
     kind: ClusterProviderConfig
     name: keycloak
@@ -28,7 +31,10 @@ kind: Client
 metadata:
   name: flags-lane-agent
   namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
 spec:
+  deletionPolicy: Orphan
   providerConfigRef:
     kind: ClusterProviderConfig
     name: keycloak
@@ -52,7 +58,10 @@ kind: Client
 metadata:
   name: flags-hold-mirror
   namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
 spec:
+  deletionPolicy: Orphan
   providerConfigRef:
     kind: ClusterProviderConfig
     name: keycloak
@@ -76,7 +85,10 @@ kind: Client
 metadata:
   name: flags-cli
   namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
 spec:
+  deletionPolicy: Orphan
   providerConfigRef:
     kind: ClusterProviderConfig
     name: keycloak

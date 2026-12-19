@@ -126,3 +126,21 @@ test("each confidential client names its secret by clientSecretSecretRef, and th
   assert.equal(/^\s*clientSecret:/m.test(rendered), false);
   assert.equal(/^kind: Secret$/m.test(rendered), false);
 });
+
+test("each flag service client orphans its Keycloak client on delete and is never pruned by Argo, so a revert re-adopts it", async () => {
+  const documents = clientDocuments(await render(enabled));
+  assert.equal(documents.length, 4);
+  for (const document of documents) {
+    const clientId = clientIdOf(document);
+    assert.match(
+      document,
+      /^  deletionPolicy: Orphan$/m,
+      `${clientId} keeps its Keycloak client when its Crossplane object is deleted`,
+    );
+    assert.match(
+      document,
+      /^    argocd\.argoproj\.io\/sync-options: Prune=false$/m,
+      `${clientId} is never pruned by Argo`,
+    );
+  }
+});
