@@ -14,3 +14,17 @@ tests:
       - name: refuses-deployment-with-empty-required-label
         object: objects/ar-deployment-empty-label.yaml
         assertions: [{ violations: 1, message: team }]
+  - name: app-namespace-scope-inside
+    template: templates/koreapprule.yaml
+    constraint: constraints/apprule-scope-inside.yaml
+    cases:
+      - name: accepts-match-inside-app-namespaces
+        object: objects/ar-deployment-labelled.yaml
+        assertions: [{ violations: 0 }]
+  - name: app-namespace-scope-outside
+    template: templates/koreapprule.yaml
+    constraint: constraints/apprule-scope-outside.yaml
+    cases:
+      - name: refuses-match-reaching-outside-app-namespaces
+        object: objects/ar-deployment-outside-namespace.yaml
+        assertions: [{ violations: 1, message: app-other }]

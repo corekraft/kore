@@ -2,6 +2,7 @@ import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import { flagAppClient } from "./flag-app-client.js";
 import { audienceCallOf, subjectRefOf } from "./flag-app-audience.js";
 import { declareCallOf } from "./flag-app-declare.js";
+import { runRestore } from "./flag-app-restore.js";
 import {
   connectionOf,
   FAILED,
@@ -16,10 +17,10 @@ const STATUS_USAGE = "Run `harness flag app status --app <app> --flag <flag>`.";
 
 const flagAppHelp: CommandHelp = {
   purpose:
-    "Reads, declares and sets the audience of app flags in the flag service, the service that holds each app's flag state, stages and holds. Every flag app command goes through one client that sends the service's base URL and bearer token, and that prints a refusal with its code and a next step. The base URL and the token come from KORE_FLAG_SERVICE_URL and KORE_FLAG_SERVICE_TOKEN; the token is never printed. `status` prints one flag as JSON: its stage, revision and clock start. `declare` declares one staged flag and prints the flag that the service stores. `audience` puts one named user on a flag's audience until its end time, reads the user's raw sign-in subject from stdin, and prints only the keyed subject_ref that the service answers.",
-  when: "To read the stage and revision of an app flag in the flag service, or to read its clock start before counting a stage's time. To declare a staged flag in the flag service. To put one named user on a staged flag's audience.",
+    "Reads, declares, sets the audience of and restores app flags in the flag service, the service that holds each app's flag state, stages and holds. Every flag app command goes through one client that sends the service's base URL and bearer token, and that prints a refusal with its code and a next step. The base URL and the token come from KORE_FLAG_SERVICE_URL and KORE_FLAG_SERVICE_TOKEN; the token is never printed. `status` prints one flag as JSON: its stage, revision and clock start. `declare` declares one staged flag and prints the flag that the service stores. `audience` puts one named user on a flag's audience until its end time, reads the user's raw sign-in subject from stdin, and prints only the keyed subject_ref that the service answers. `restore` returns a held flag to an earlier stage and prints the flag that the service answers, then writes one flag.stage-changed event to the ledger.",
+  when: "To read the stage and revision of an app flag in the flag service, or to read its clock start before counting a stage's time. To declare a staged flag in the flag service. To put one named user on a staged flag's audience. To return a held flag to an earlier stage.",
   whenNot:
-    "To read the flags that an app declares in its repository: use harness flag progress. To move a flag through its stages or hold it: no flag app command does that yet.",
+    "To read the flags that an app declares in its repository: use harness flag progress. To move a flag forward through its stages or to hold it: no flag app command does that yet.",
   flags: {
     app: "The app that owns the flag, as the flag service names it, such as checkout.",
     flag: "The flag's name within that app, such as new-cart.",
@@ -34,13 +35,16 @@ const flagAppHelp: CommandHelp = {
     digest:
       "The digest of the flag's declaration, such as sha256:0a1b2c. Required by declare.",
     reason:
-      "Why the write is made. The service keeps it in the flag's history. Required by declare and audience.",
+      "Why the write is made. The service keeps it in the flag's history. Required by declare, audience and restore.",
     "ends-at":
       "The time at which the named user leaves the audience, such as 2027-01-31T00:00:00Z. Required by audience.",
     "base-revision":
-      "The revision of the flag that you read, such as 7. The service refuses the call when the flag has moved on. Required by audience.",
+      "The revision of the flag that you read, such as 7. The service refuses the call when the flag has moved on. Required by audience and restore.",
+    "to-stage":
+      "The stage that the held flag returns to, such as 1, as a whole number. The service refuses the call when that stage is not on the flag's record. Required by restore.",
   },
-  operand: "The flag app command to run: `status`, `declare` or `audience`.",
+  operand:
+    "The flag app command to run: `status`, `declare`, `audience` or `restore`.",
   examples: [
     {
       command: "harness flag app status --app checkout --flag new-cart",
@@ -59,19 +63,25 @@ const flagAppHelp: CommandHelp = {
       shows:
         'the keyed reference as one JSON object, such as {"subject_ref":"sr_7f3a90c2"}',
     },
+    {
+      command:
+        "harness flag app restore --app checkout --flag new-cart --to-stage 1 --base-revision 7 --reason 'roll the cart flag back'",
+      shows:
+        "the restored flag as one JSON object on stdout, with its stage and revision, and one flag.stage-changed event in the ledger",
+    },
   ],
   exits: [
     { code: 0, meaning: "the flag or the subject_ref is printed as JSON" },
     {
       code: 1,
       meaning:
-        "refused and nothing is printed to stdout: a missing option, no subject on stdin, KORE_FLAG_SERVICE_URL or KORE_FLAG_SERVICE_TOKEN, an unknown command, the service refused the call or cannot be reached",
+        "refused and nothing is printed to stdout: a missing option, a --to-stage or --base-revision that is not a whole number, no subject on stdin, KORE_FLAG_SERVICE_URL or KORE_FLAG_SERVICE_TOKEN, an unknown command, the service refused the call or cannot be reached",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "status calls GET /api/v1/apps/{app}/flags/{flag} on the flag service and writes nothing. declare calls PUT /api/v1/apps/{app}/flags/{flag} on the flag service with an Idempotency-Key. audience calls PUT /api/v1/apps/{app}/flags/{flag}/audience on the flag service with an Idempotency-Key and the raw subject from stdin, which the service keys. None writes a file nor opens a ledger.",
+      "status calls GET /api/v1/apps/{app}/flags/{flag} on the flag service and writes nothing. declare calls PUT /api/v1/apps/{app}/flags/{flag} on the flag service with an Idempotency-Key. audience calls PUT /api/v1/apps/{app}/flags/{flag}/audience on the flag service with an Idempotency-Key and the raw subject from stdin, which the service keys. restore calls POST /api/v1/apps/{app}/flags/{flag}/restore on the flag service with an Idempotency-Key, and after a 200 it writes one flag.stage-changed event to the ledger. None writes a file.",
   },
   seeAlso: ["flag progress", "flag activate"],
 };
@@ -92,6 +102,7 @@ export const flagApp: Command = {
     reason: "string",
     "ends-at": "string",
     "base-revision": "string",
+    "to-stage": "string",
   },
   run: (context) => runFlagApp(context),
 };
@@ -103,6 +114,7 @@ const SUBCOMMANDS: Record<
   status: runStatus,
   declare: runDeclare,
   audience: runAudience,
+  restore: runRestore,
 };
 
 async function runFlagApp(context: CommandContext): Promise<number> {
