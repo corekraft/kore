@@ -45,3 +45,11 @@ _Avoid_: Auth mode, noauth
 **Scope**:
 One named permission a component offers to `system` and `agent` callers. A caller's token holds the scopes it was given.
 _Avoid_: Role, permission set
+
+**Member**:
+A service, an agent or a person that Kore knows and can attach to platform products.
+_Avoid_: Principal (a mesh identity in the Identity glossary), subject (an Undercurrent record), account
+
+**Attachment**:
+The link between one member in one environment and one platform product, such as Undercurrent, the flag service or telemetry. Kore makes, changes and withdraws it when the member arrives, changes or leaves: a service when it tries to deploy, an agent when it is spawned, a person when their account is made. The member takes no other step and shapes the attachment only through what it requests. The product keeps its history when an attachment is withdrawn.
+_Avoid_: Registration, enrolment, binding, onboarding
