@@ -23,7 +23,7 @@ In the two dry-run cases that ran after Gatekeeper returned, the cluster admitte
 
 A rule in observe refuses nothing because of what it finds. A gate may refuse for the whole namespace, and that refusal belongs to the gate. The refusal message is to name the gate and the outage, and to name no rule. The local proof observed only that the refusal named the webhook, so the wording of the message is not yet proven.
 
-Before any app rule moves to enforce, a live webhook check on local must run. That check must show no evaluation error and no timeout for that rule. A rule that fails the check stays in observe.
+Before any app rule moves to enforce in an environment, a live webhook check must run in that environment. That check must show no evaluation error and no timeout for that rule. A rule that fails the check stays in observe.
 
 The principle text changes in [A change activates in stages, each on proof](../../../principles/platform/change-activates-in-stages.md) and in [Fail closed](../../../principles/platform/fail-closed.md) go to owner-main before the merge. Owner-main confirms the three answers when it reads the principle text before the merge. The three answers are:
 
