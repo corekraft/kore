@@ -72,9 +72,9 @@ product label check (#2284). Its layout is fixed:
 - `Items` is `none`, or open issue numbers written `#<number>` and separated by
   `, `. An issue number appears in one row only. Pull requests are never listed;
   a pull request's product comes from the label on its linked issue.
-- Rows run in this order: the 18 domain products, the 16 in the order of the
+- Rows run in this order: the 19 domain products, the 16 in the order of the
   map in [Product Lanes Plan](../../infra/plans/18-product-lanes.md), and then
-  kore-api and undercurrent, the dormant domains, the cross-domain products, then `none`.
+  kore-api, undercurrent and identity, the dormant domains, the cross-domain products, then `none`.
 
 A change to the layout is a change to this contract and to both scripts at once.
 
@@ -100,8 +100,8 @@ A change to the layout is a change to this contract and to both scripts at once.
 | mesh-security       | domain       | Mesh and network security        | none                                                                                                                  |
 | kore-api            | domain       | Kore API: tenant state as data   | none                                                                                                                  |
 | undercurrent        | domain       | Undercurrent: the factory view   | none                                                                                                                  |
-| telemetry           | dormant      | Telemetry                        | #1134, #1135, #1136, #1137, #1179, #1180, #1181, #1182                                                                |
 | identity            | domain       | Identity and access              | #1138, #1139, #1140, #1141, #1142, #1143                                                                              |
+| telemetry           | dormant      | Telemetry                        | #1134, #1135, #1136, #1137, #1179, #1180, #1181, #1182                                                                |
 | policy              | dormant      | Admission policy                 | none                                                                                                                  |
 | portal              | dormant      | Operator portal and GitOps       | #2037, #1358                                                                                                          |
 | data-services       | dormant      | Data services                    | none                                                                                                                  |
