@@ -19,9 +19,34 @@ import {
 const group = (resource: Pick<Resource, "group" | "kind">) =>
   `${resource.group}/${resource.kind}`;
 
+function withHook(repository: Repository, on: boolean): Repository {
+  return {
+    ...repository,
+    environment: {
+      ...repository.environment,
+      features: {
+        ...repository.environment.features,
+        "backup-request-hook": on,
+      },
+    },
+  };
+}
+
+async function renderedClusterKinds(repository: Repository): Promise<string[]> {
+  const kinds = new Set<string>();
+  for (const name of argocdOwned(repository)) {
+    for (const resource of await renderedResources(repository, name)) {
+      if (!namespacedKinds.has(group(resource))) {
+        kinds.add(group(resource));
+      }
+    }
+  }
+  return [...kinds].sort();
+}
+
 for (const on of [true, false]) {
-  test(`the AppProject admits every cluster-scoped kind and namespace the argocd-owned components render with every flag ${on ? "on" : "off"}, and with a backed-up database as well`, async () => {
-    const flagged = await withFlags(on);
+  test(`the AppProject admits every cluster-scoped kind and namespace the argocd-owned components render with ${on ? "every flag on except backup-request-hook" : "every flag off"}, and with a backed-up database as well`, async () => {
+    const flagged = withHook(await withFlags(on), false);
     const repository = await composed(
       on ? withBackedUpDatabase(flagged) : flagged,
     );
@@ -111,20 +136,13 @@ test("with every flag on, the listener-set hostname constraint kind is an argocd
   );
 }, 120_000);
 
-test("the AppProject whitelists exactly the cluster-scoped kinds the argocd-owned components render with every flag on, with no wildcard", async () => {
-  const repository = await composed(await withFlags(true));
-  const { docs } = await renderDelivery(await withFlags(true));
-  const rendered = new Set<string>();
-  for (const name of argocdOwned(repository)) {
-    for (const resource of await renderedResources(repository, name)) {
-      if (!namespacedKinds.has(group(resource))) {
-        rendered.add(group(resource));
-      }
-    }
-  }
+test("the AppProject whitelists exactly the cluster-scoped kinds the argocd-owned components render with every flag on except backup-request-hook, with no wildcard", async () => {
+  const flagged = withHook(await withFlags(true), false);
+  const repository = await composed(flagged);
+  const { docs } = await renderDelivery(flagged);
   assert.deepEqual(
     [...admitted(appProject(docs)).clusterKinds].sort(),
-    [...rendered].sort(),
+    await renderedClusterKinds(repository),
   );
 }, 120_000);
 
