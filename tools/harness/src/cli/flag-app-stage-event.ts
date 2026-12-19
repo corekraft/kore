@@ -4,6 +4,8 @@ import { openLedger } from "./ledger-commands.js";
 
 const WRITTEN = 0;
 const FAILED = 1;
+const SYNC_HINT =
+  "Run `harness flag app sync-events --app <app> --flag <flag>` to write it later.";
 
 export async function recordStageEvent(
   context: CommandContext,
@@ -19,14 +21,14 @@ export async function recordStageEvent(
   const opened = await openLedger(context);
   if ("error" in opened) {
     context.deps.stderr(
-      `The flag service saved the change with change_id ${changeId}. The flag.stage-changed event is not written. No ledger opened: ${opened.error}\n`,
+      `The flag service saved the change with change_id ${changeId}. The flag.stage-changed event is not written. No ledger opened: ${opened.error} ${SYNC_HINT}\n`,
     );
     return FAILED;
   }
   const result = await recordStageChanged(opened.ledger, String(changeId));
   if (!result.ok) {
     context.deps.stderr(
-      `The flag service saved the change with change_id ${changeId}. The flag.stage-changed event is not written. The ledger refused the write: ${result.message}\n`,
+      `The flag service saved the change with change_id ${changeId}. The flag.stage-changed event is not written. The ledger refused the write: ${result.message} ${SYNC_HINT}\n`,
     );
     return FAILED;
   }

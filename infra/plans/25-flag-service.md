@@ -309,7 +309,7 @@ After this step the service supports all four stages, and each stage records cou
 - [ ] Add the list of stages and the maximum percentage to the flags manifest and its parser. A test refuses a manifest with fewer than four stages for a staged flag.
 - [ ] Write the stage record as in the stage-record ADR. It holds the stage, the digest, the verdict, the source, the reference and the counts. The counts are of treated and control users, and of bad users in each. The reference names the evidence, for example a run name or an issue. It holds counts and no identity. A new digest makes the earlier records of the flag invalid.
 - [ ] Write the stage 0 record in the same form. Step 7 posts the first one by hand.
-- [ ] Take the treated set from the service read call. The service keeps no per-user evaluation log.
+- [ ] The read call lists no audience and no percentage. The platform agent gives the four counts of a stage record from its own platform evidence. The service keeps no per-user evaluation log.
 - [ ] Apply the three hard rules at any size. A failed first or third rule gives the verdict refuted. The second rule, no data, waits and never gives refuted.
 - [ ] From the percentage stage on, check the sample ratio with an exact binomial test at alpha 0.001. The test is two-sided, and a p value at or below alpha gives refuted. It needs at least 8 expected users in each group.
 - [ ] Decide stages 1 and 2 by the hard rules and a manual check. An agent reads the platform traces of every treated user and writes "0 bad of n" in the record.

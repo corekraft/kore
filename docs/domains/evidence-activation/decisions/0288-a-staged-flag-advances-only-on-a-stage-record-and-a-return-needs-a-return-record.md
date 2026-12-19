@@ -35,6 +35,8 @@ The service checks the stage record before it stores it. It checks the poster, t
 
 The platform takes the treated set from the read call of the flag service, which lists the audience and the percentage. It does not take the set from what the app reports. The service keeps no per-user evaluation log. An app event is diagnostic and never evidence.
 
+Refined 2026-12-19 ([Capability request: a per-user platform source of measures for the treated and control comparison of staged app flags](https://github.com/corekraft/kore/issues/6155)). The read call of the flag service lists no audience and no percentage. The four counts of a stage record are the gap. The platform agent gives the four counts from its own platform evidence. The ticket [Add the harness command flag app stage-record](https://github.com/corekraft/kore/issues/6108) builds the command that posts them.
+
 A user is bad on a 5xx answer in the gateway logs. That count needs a per-user platform source. A flag evaluation error that the app reports can stop a stage and never advances one. A front-end error counts later, when the platform collects it. The control group entry of the glossary says what the stage 0 record is for.
 
 The comparison uses rules by size. The hard rules apply at any size. There are three hard rules.
