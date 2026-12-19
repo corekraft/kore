@@ -1,6 +1,5 @@
 import type { Fetch } from "./ingest.js";
 import type { IssueCount, MandateSource, OpenPulls } from "./mandates.js";
-import { type Reply, capWarningOf } from "./mandate-github-failures.js";
 import {
   type IssueLabels,
   type PullPage,
@@ -25,6 +24,11 @@ export interface GithubMandateInput {
   fetch: Fetch;
   repo?: string;
   warn?: (line: string) => void;
+}
+
+interface Reply {
+  status: number;
+  body: unknown;
 }
 
 interface MergedRead {
@@ -305,6 +309,10 @@ function once<T>(read: () => Promise<T>): () => Promise<T> {
     value ??= read();
     return value;
   };
+}
+
+function capWarningOf(label: string): string {
+  return `The last merge of ${label} is unknown: the merged pull requests of the last 30 days, read in five pages of 100, do not reach back to a merge of ${label}. The reader stops at five pages to keep within the GitHub rate limit. Change the page cap in tools/harness/src/cockpit/mandate-github.ts only after a rate-limit check, then run the command again.`;
 }
 
 function sinceDate(): string {
