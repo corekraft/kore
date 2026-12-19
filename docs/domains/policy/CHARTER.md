@@ -1,7 +1,7 @@
 ---
 status: active
-summary: Admission policy holds the application admission gate, which stays closed until bootstrap opens it for the current generation after every component is ready, the Gatekeeper engine that ships every constraint in dryrun, the one procedure that promotes a constraint to deny from recorded zero-violation evidence, the shared workload defaults, and the admission rules that a hosted app asks for. It is dormant: it has no lane until owner-main starts one. It never owns another domain's constraint, its rule or its ADR, and gate-check only closes the gate.
-last-verified: 2026-12-18
+summary: Admission policy holds the application admission gate, which stays closed until bootstrap opens it for the current generation after every component is ready, the Gatekeeper engine that ships every constraint in dryrun, the one procedure that promotes a constraint to deny from recorded zero-violation evidence, the shared workload defaults, and the admission rules that a hosted app or another product asks for by a recorded request. Admission policy owns the constraint and the rule of such a request. The asking domain keeps its decision and its ADR. Without a recorded request, Admission policy never owns another domain's constraint, rule or ADR. The gate-check command only closes the gate.
+last-verified: 2026-12-19
 owns:
   [
     "docs/domains/policy/**",
@@ -12,6 +12,18 @@ owns:
     "infra/policies/gatekeeper/tests/objects/gate-*.yaml",
     "infra/policies/gatekeeper/tests/workloaddefaults.yaml",
     "infra/policies/gatekeeper/tests/objects/wd-*.yaml",
+    "infra/policies/gatekeeper/tests/templates/koreapprule*.yaml",
+    "infra/policies/gatekeeper/tests/apprule*.yaml",
+    "infra/policies/gatekeeper/tests/constraints/apprule-*.yaml",
+    "infra/policies/gatekeeper/tests/objects/ar-*.yaml",
+    "infra/policies/gatekeeper/tests/templates/korebackupwatcherjob*.yaml",
+    "infra/policies/gatekeeper/tests/backupwatcherjob*.yaml",
+    "infra/policies/gatekeeper/tests/constraints/backupwatcherjob-*.yaml",
+    "infra/policies/gatekeeper/tests/objects/bw-*.yaml",
+    "tools/kore/integration/config/backupwatcherjob-overlay.spec.ts",
+    "infra/policies/gatekeeper-backup-watcher/**",
+    "tools/kore/integration/config/backupwatcherjob-install.spec.ts",
+    "tools/kore/integration/contracts/policy/**",
     "infra/charts/admission-gate/**",
     "infra/charts/kore-policy-sync/**",
     "infra/charts/kore-workload-defaults/**",

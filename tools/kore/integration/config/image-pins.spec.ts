@@ -144,7 +144,8 @@ test("every approved image is used: its digest appears in a chart, values file, 
       (file) =>
         file !== "" &&
         !file.startsWith("infra/plans/") &&
-        !file.startsWith("infra/catalog/"),
+        !file.startsWith("infra/catalog/") &&
+        !file.startsWith("infra/policies/gatekeeper-backup-watcher/"),
     );
   const text = (
     await Promise.all(files.map((file) => readFile(join(root, file), "utf8")))

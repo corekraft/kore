@@ -54,6 +54,11 @@
         "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
       }
     },
+    "backupWatcher": {
+      "description": "Only while database-backups and backup-request-hook are both on, kore passes true, and the AppProject admits the ClusterRole and ClusterRoleBinding kinds, so Argo CD syncs the backup watcher's cluster-scoped RBAC. Absent or false, the project is unchanged.",
+      "type": "boolean",
+      "default": false
+    },
     "backupRequests": {
       "description": "Only while database-backups is on, kore passes true, and the AppProject admits the CustomResourceDefinition kind, so Argo CD syncs the BackupRequest CRD that the backup hook requests through. Absent or false, the project is unchanged.",
       "type": "boolean",

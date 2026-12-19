@@ -97,3 +97,4 @@ export {
   type SendBackCategory,
 } from "./schema-send-back.js";
 export { HANDOVER_REASONS, type HandoverReason } from "./schema-sender.js";
+export { recordStageChanged } from "./ledger-stage-changed.js";

@@ -181,8 +181,9 @@
       },
       "HistoryChange": {
         "type": "object",
-        "required": ["kind", "at", "actor", "role", "reason", "proof", "from_stage", "to_stage"],
+        "required": ["change_id", "kind", "at", "actor", "role", "reason", "proof", "from_stage", "to_stage"],
         "properties": {
+          "change_id": {"type": "integer"},
           "kind": {"type": "string"},
           "at": {"type": "string", "format": "date-time"},
           "actor": {"type": "string"},

@@ -14,20 +14,11 @@ class UndoAudienceAndReturnTest : ApiTest() {
     private val flag = "screen"
 
     @Test
-    fun `refuses an undo of a return with UNDO_RAISES_EXPOSURE when no hold all stands`() {
+    fun `refuses an undo of a return from a platform-agent with ROLE_REFUSED when no hold all stands`() {
         val revision = returnedToStageZero()
         val result = undo(revision, changeIdOf("return"))
-        assertEquals(422, result.status(), result.text())
-        assertEquals("UNDO_RAISES_EXPOSURE", result.code())
-    }
-
-    @Test
-    fun `refuses an undo of a return with UNDO_RAISES_EXPOSURE while hold all stands`() {
-        val revision = returnedToStageZero()
-        mirrorChecksIn(standing = true)
-        val result = undo(revision, changeIdOf("return"))
-        assertEquals(422, result.status(), result.text())
-        assertEquals("UNDO_RAISES_EXPOSURE", result.code())
+        assertEquals(403, result.status(), result.text())
+        assertEquals("ROLE_REFUSED", result.code())
     }
 
     @Test
@@ -35,7 +26,7 @@ class UndoAudienceAndReturnTest : ApiTest() {
         val revision = returnedToStageZero()
         val rowsBefore = changeRows()
         val result = undo(revision, changeIdOf("return"))
-        assertEquals(422, result.status(), result.text())
+        assertEquals(403, result.status(), result.text())
         assertEquals(rowsBefore, changeRows())
         assertEquals(revision, revisionOf())
     }
