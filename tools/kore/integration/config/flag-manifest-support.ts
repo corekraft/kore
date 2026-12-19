@@ -73,6 +73,7 @@ export const vpsAppliedFlags = [
   "golden-path-external-frontend",
   "app-delivery",
   "app-image-trust",
+  "release-integration-parallel",
   "shadow-migration",
   "flag-service",
   "app-sizing",

@@ -187,6 +187,7 @@
       "golden-path-digest-pr": false,
       "app-delivery": false,
       "app-image-trust": false,
+      "release-integration-parallel": false,
       "shadow-migration": false,
       "flag-service": false,
       "app-sizing": false,
