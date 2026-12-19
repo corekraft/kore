@@ -109,6 +109,7 @@
       "sealed-secrets": true,
       "sealed-secret-delivery": false,
       "undercurrent-delivery": true,
+      "kore-cockpit-mandates": false,
       "signin-test-user-proof": false,
       "golden-path-databases": true,
       "in-cluster-ca": true,
