@@ -145,9 +145,13 @@ Enforcement stays dryrun. Each new rule starts in observe, which is the dryrun
 enforcement action. A rule moves to enforce only on its own recorded proof, and
 only one environment at a time, in the order local, nonprod, then prod. Each
 move is a git change. It reaches the cluster in two hops: kore platform up
-writes the pin, then Argo CD syncs it. The first write in nonprod and in prod,
-and each move to enforce, need owner-main's approval on the pin pull request, a
-live revert round trip on local, and the three checks.
+writes the pin, then Argo CD syncs it.
+
+The first write in nonprod and in prod needs the approval of owner-main on the
+pin pull request. Each move to enforce needs the same approval. It also needs a
+live revert round trip on local, and the three checks. No first write in
+nonprod or prod happens before a git path can remove the rule. See
+[A git path removes one constraint object on kore-nonprod and kore-prod while Argo CD prune stays off](https://github.com/corekraft/kore/issues/6746).
 
 - **Decided by**
   [A hosted app asks Admission policy for its own admission rule](decisions/0305-a-hosted-app-asks-admission-policy-for-its-own-admission-rule.md#decision)
