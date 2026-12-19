@@ -9,19 +9,17 @@ export async function runAttachStep(
   adapterFor: (product: string) => ProductAdapter,
   store: RecordStore,
   enabled: boolean,
-  knownDomains?: readonly string[],
+  knownDomains: readonly string[],
 ): Promise<DeployDecision> {
   if (!enabled) {
     return { kind: "proceed" };
   }
   const answers: Answer[] = [];
   for (const request of requests) {
-    if (knownDomains !== undefined) {
-      const domain = domainAnswer(request, knownDomains);
-      if (domain.kind === "refused") {
-        answers.push(domain);
-        continue;
-      }
+    const domain = domainAnswer(request, knownDomains);
+    if (domain.kind === "refused") {
+      answers.push(domain);
+      continue;
     }
     answers.push(await attach(request, adapterFor(request.product), store));
   }

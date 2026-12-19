@@ -60,13 +60,13 @@ test("proceeds and calls no adapter for an unknown domain when the flag is off",
   expect(attach).not.toHaveBeenCalled();
 });
 
-test("asks the adapter for a domain it does not check when knownDomains is not given", async () => {
+test("asks the adapter for a request with no domain, though no domains are known", async () => {
   const adapterFor = vi.fn(() => adapter);
 
-  await runAttachStep([unknownDomainRequest], adapterFor, store, flagOn);
+  await runAttachStep([noDomainRequest], adapterFor, store, flagOn, []);
 
   expect(adapterFor).toHaveBeenCalledWith("flags");
-  expect(attach).toHaveBeenCalledWith(unknownDomainRequest, adapter, store);
+  expect(attach).toHaveBeenCalledWith(noDomainRequest, adapter, store);
 });
 
 test("stops with the reason and next step, and asks no adapter, for an unknown domain", async () => {
