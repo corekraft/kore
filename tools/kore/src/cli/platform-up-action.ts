@@ -22,11 +22,12 @@ export async function platformUpAction(
   if (note !== undefined) {
     console.log(note);
   }
-  const runVersion = await readRunVersion(
-    context.repository,
-    mutationRunner,
-    locks,
-  );
+  const runVersion = featureEnabled(
+    context.repository.environment,
+    "platform-up-version-fence",
+  )
+    ? await readRunVersion(context.repository, mutationRunner, locks)
+    : undefined;
   await platformUpGated({
     repository: context.repository,
     runner: mutationRunner,

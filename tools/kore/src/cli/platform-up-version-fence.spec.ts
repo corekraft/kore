@@ -144,6 +144,7 @@ test("writes no version record while the version fence flag is off", async () =>
     }),
     runner,
   );
+  expect(readRunVersion).not.toHaveBeenCalled();
   expect(writeVersionRecord).not.toHaveBeenCalled();
   expect(run).not.toHaveBeenCalled();
   expect(platformUpGated).toHaveBeenCalledTimes(1);
