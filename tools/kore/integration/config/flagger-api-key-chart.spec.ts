@@ -50,6 +50,20 @@ test("with keycloakClients enabled the render holds no Keycloak client, because 
   assert.equal(/clientId:/.test(rendered), false);
 });
 
+test("the chart files hold no Keycloak, Crossplane or Client object", async () => {
+  const root = await findRoot();
+  const files = await filesUnder(join(root, chartPath));
+  assert.ok(files.length > 0);
+  for (const file of files) {
+    const text = await readFile(file, "utf8");
+    assert.equal(
+      /keycloak\.|crossplane|^kind: Client$/im.test(text),
+      false,
+      `${relative(root, file)} names a Keycloak, Crossplane or Client object`,
+    );
+  }
+});
+
 test("with keycloakClients enabled the external secret names the API key secret and holds no value, with the secret store from the default value", async () => {
   const rendered = await render(enabled);
   const [document, ...others] = documentsOf(rendered, "ExternalSecret");
