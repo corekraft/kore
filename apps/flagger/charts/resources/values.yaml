@@ -1,3 +1,4 @@
-environment: ""
+keycloakClients:
+  enabled: false
 platform:
   secretStore: platform-secrets
