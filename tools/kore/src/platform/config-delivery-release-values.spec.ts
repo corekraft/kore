@@ -11,8 +11,15 @@ const GIT = "git";
 function environmentNamed(
   name: string,
   composerFlag = true,
+  renderSkipsFlag = true,
 ): { name: string; features: Record<string, boolean> } {
-  return { name, features: { "config-delivery-composer": composerFlag } };
+  return {
+    name,
+    features: {
+      "config-delivery-composer": composerFlag,
+      "render-skips-flag-off": renderSkipsFlag,
+    },
+  };
 }
 
 const nonprod = environmentNamed("nonprod");
@@ -96,6 +103,40 @@ test.each(["acmeDns01", "suborgListeners", "backupFacts", "canaryProber"])(
     expect(runner.run).not.toHaveBeenCalled();
   },
 );
+
+test("refuses to compose while render-skips-flag-off is off, before git runs, and names the flag", async () => {
+  const runner = runnerServing({});
+  await expect(
+    composeConfigDeliveryReleaseValues(
+      {
+        root,
+        environment: environmentNamed("nonprod", true, false),
+        commit,
+        runtimeValues: [],
+      },
+      runner,
+    ),
+  ).rejects.toThrow(
+    `render-skips-flag-off is off in nonprod; turn it on by running "harness flag activate render-skips-flag-off --environment nonprod"`,
+  );
+  expect(runner.run).not.toHaveBeenCalled();
+});
+
+test("refuses a values file that the overlay lists but the commit lacks, naming the path and the commit", async () => {
+  const runner = runnerServing({
+    [overlay]: JSON.stringify({
+      componentValues: { "kore-config-delivery": [valuesFile] },
+    }),
+  });
+  await expect(
+    composeConfigDeliveryReleaseValues(
+      { root, environment: nonprod, commit, runtimeValues: [] },
+      runner,
+    ),
+  ).rejects.toThrow(
+    `${valuesFile} is listed for kore-config-delivery in ${overlay} but is not in commit ${commit} (git: fatal: path '${valuesFile}' does not exist in '${commit}'); commit ${valuesFile}, then rerun`,
+  );
+});
 
 test("refuses a commit that git cannot find, and puts git's stderr in the message", async () => {
   const runner = {

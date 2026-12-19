@@ -1,23 +1,20 @@
-import { featureEnabled, type Environment } from "../config/index.js";
-import { CommandError, type Runner } from "../runtime/index.js";
+import {
+  featureEnabled,
+  renderSkipsFlagOffFlag,
+  type Environment,
+} from "../config/index.js";
+import { type Runner } from "../runtime/index.js";
+import {
+  environmentCatalog,
+  hexObjectName,
+  isUnknownCommitOrPath,
+  overlayPath,
+  parseOverlay,
+} from "./config-delivery-composer.js";
 
 const releaseName = "kore-config-delivery";
 
 const composerFlag = "config-delivery-composer";
-
-const environmentCatalog = [
-  "local",
-  "managed-example",
-  "nonprod",
-  "prod",
-  "vps",
-];
-
-const hexObjectName = /^[0-9a-f]{7,40}$/;
-
-const gitFatalExitCode = 128;
-
-const unknownCommitOrPath = /invalid object name|does not exist in/;
 
 export type RuntimeValue =
   "acmeDns01" | "suborgListeners" | "backupFacts" | "canaryProber";
@@ -40,25 +37,12 @@ export interface ComposeReleaseValuesInput {
   runtimeValues: readonly RuntimeValue[];
 }
 
-function overlayPath(environment: string): string {
-  return `infra/environments/${environment}/environment.yaml`;
-}
-
-function isUnknownCommitOrPath(
-  error: unknown,
-): error is CommandError & { result: { stderr: string } } {
-  return (
-    error instanceof CommandError &&
-    error.result.code === gitFatalExitCode &&
-    unknownCommitOrPath.test(error.result.stderr)
-  );
-}
-
 async function showAtCommit(
   runner: Runner,
   root: string,
   commit: string,
   file: string,
+  refusal: (stderr: string) => string,
 ): Promise<string> {
   try {
     const result = await runner.run("git", [
@@ -70,21 +54,9 @@ async function showAtCommit(
     return result.stdout;
   } catch (error) {
     if (isUnknownCommitOrPath(error)) {
-      throw new Error(
-        `cannot read ${file} at commit ${commit} (git: ${error.result.stderr.trim()}); fetch the commit into this checkout, then rerun`,
-      );
+      throw new Error(refusal(error.result.stderr.trim()));
     }
     throw error;
-  }
-}
-
-function parseOverlay(text: string, file: string, commit: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new Error(
-      `${file} at ${commit} is not JSON-compatible; write it in JSON syntax and commit it, then rerun`,
-    );
   }
 }
 
@@ -126,12 +98,17 @@ export async function composeConfigDeliveryReleaseValues(
   if (!featureEnabled(input.environment, composerFlag)) {
     return undefined;
   }
+  const environment = input.environment.name;
+  if (!featureEnabled(input.environment, renderSkipsFlagOffFlag)) {
+    throw new Error(
+      `${renderSkipsFlagOffFlag} is off in ${environment}; turn it on by running "harness flag activate ${renderSkipsFlagOffFlag} --environment ${environment}" after a live-run or owner-waiver outcome is recorded for it (see "harness outcome record --help"). Activate sets features."${renderSkipsFlagOffFlag}" in infra/environments/${environment}/environment.yaml. Then rerun.`,
+    );
+  }
   if (!hexObjectName.test(input.commit)) {
     throw new Error(
       `commit "${input.commit}" is not a hex object name; pass 7 to 40 lowercase hex digits, the name of a commit, then rerun`,
     );
   }
-  const environment = input.environment.name;
   if (!environmentCatalog.includes(environment)) {
     throw new Error(
       `environment "${environment}" is not in the catalog; use one of ${environmentCatalog.join(", ")}`,
@@ -146,13 +123,27 @@ export async function composeConfigDeliveryReleaseValues(
   }
   const file = overlayPath(environment);
   const overlay = parseOverlay(
-    await showAtCommit(runner, input.root, input.commit, file),
+    await showAtCommit(
+      runner,
+      input.root,
+      input.commit,
+      file,
+      (stderr) =>
+        `cannot read ${file} at commit ${input.commit} (git: ${stderr}); fetch the commit into this checkout, then rerun`,
+    ),
     file,
     input.commit,
   );
   const texts: string[] = [];
   for (const path of valuesFilesOf(overlay, file, input.commit)) {
-    texts.push(await showAtCommit(runner, input.root, input.commit, path));
+    texts.push(
+      await showAtCommit(runner, input.root, input.commit, path, (stderr) =>
+        [
+          `${path} is listed for ${releaseName} in ${file} but is not in commit ${input.commit} (git: ${stderr})`,
+          `commit ${path}, then rerun`,
+        ].join("; "),
+      ),
+    );
   }
   return texts;
 }
