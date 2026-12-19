@@ -44,6 +44,38 @@ function fetchThatAnswersNothing(): { fetch: Fetch; calls: string[] } {
   return { fetch, calls };
 }
 
+describe("the stderr of a failed GitHub read", () => {
+  it("writes each failed read to stderr as one line that holds no token", async () => {
+    const lines: string[] = [];
+
+    const rows = await mandatesRunOf({
+      fs: filesOf({ ...FILES, [OVERLAY_PATH]: overlayWith(true) }),
+      root: ROOT,
+      environment: "kore-nonprod",
+      observedAt: OBSERVED,
+      env: { GITHUB_TOKEN: "read-token-for-test" },
+      fetch: async (input) => {
+        if (input.toString().includes("/labels/")) {
+          return new Response("{}", { status: 200 });
+        }
+        throw new Error("connection reset");
+      },
+      stderr: (text) => lines.push(text),
+    });
+
+    expect(rows?.length).toBeGreaterThan(0);
+    expect(lines.some((text) => text.includes("could not be read"))).toBe(true);
+    expect(
+      lines.every(
+        (text) => text.endsWith("\n") && !text.slice(0, -1).includes("\n"),
+      ),
+    ).toBe(true);
+    expect(lines.some((text) => text.includes("read-token-for-test"))).toBe(
+      false,
+    );
+  });
+});
+
 describe("the run of the mandates section", () => {
   it("builds no section and reads no GitHub answer while the flag is off", async () => {
     const { fetch, calls } = fetchThatAnswersNothing();

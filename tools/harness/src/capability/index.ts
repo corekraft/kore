@@ -10,6 +10,7 @@ export type {
 } from "./command.js";
 export { capabilityCheck } from "./check.js";
 export type { CapabilityProblems } from "./check.js";
+export { knownCapabilities } from "./known.js";
 export { evidenceSource } from "./source.js";
 export type { SourceInput } from "./source.js";
 export { repositoryTree } from "./tree.js";
