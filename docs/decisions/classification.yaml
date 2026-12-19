@@ -1342,4 +1342,24 @@
       "home": "platform",
       "why": "Undercurrent becomes a platform service that keeps the records of every subject Kore runs; it moves to the undercurrent domain once that charter is on main.",
     },
+  "0307":
+    {
+      "home": "platform",
+      "why": "Access binds name serving, identity and the golden path record at once.",
+    },
+  "0308":
+    {
+      "home": "identity",
+      "why": "Grants is an Identity product that keeps grant decisions.",
+    },
+  "0309":
+    {
+      "home": "identity",
+      "why": "Workload identity and token issuing are Identity resources.",
+    },
+  "0310":
+    {
+      "home": "identity",
+      "why": "Agent identity and token exchange are Identity resources.",
+    },
 }
