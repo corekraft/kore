@@ -2,7 +2,7 @@
 status: accepted
 summary: Each stage records counts from platform evidence in the flag service. The service refuses an advance without a confirmed record. An inconclusive comparison waits. A refuted verdict opens a return notice, and a return needs a return record. Production repeats the stages on its own records.
 date: 2026-12-16
-last-verified: 2026-12-18
+last-verified: 2026-12-19
 ---
 
 # ADR 0288: A staged flag advances only on a stage record and a return needs a return record
@@ -36,6 +36,8 @@ The service checks the stage record before it stores it. It checks the poster, t
 The platform takes the treated set from the read call of the flag service, which lists the audience and the percentage. It does not take the set from what the app reports. The service keeps no per-user evaluation log. An app event is diagnostic and never evidence.
 
 Refined 2026-12-19 ([Capability request: a per-user platform source of measures for the treated and control comparison of staged app flags](https://github.com/corekraft/kore/issues/6155)). The read call of the flag service lists no audience and no percentage. The four counts of a stage record are the gap. The platform agent gives the four counts from its own platform evidence. The ticket [Add the harness command flag app stage-record](https://github.com/corekraft/kore/issues/6108) builds the command that posts them.
+
+Refined 2026-12-19 ([Require evaluation_errors in the stage-records call of the flag service](https://github.com/corekraft/kore/issues/6561)): The field `evaluation_errors` of a stage record is now required. An absent `evaluation_errors` field gives the refusal FIELD_INVALID. An empty list `[]` means that the caller reports no errors. This line replaces the sentence of the line of 2026-12-18 that starts with "The field is optional and additive".
 
 A user is bad on a 5xx answer in the gateway logs. That count needs a per-user platform source. A flag evaluation error that the app reports can stop a stage and never advances one. A front-end error counts later, when the platform collects it. The control group entry of the glossary says what the stage 0 record is for.
 
