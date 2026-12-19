@@ -7,7 +7,7 @@ export async function retryPending(
   adapterFor: (product: string) => ProductAdapter,
 ): Promise<void> {
   for (const record of store.list()) {
-    if (record.state !== "pending") {
+    if (record.state !== "pending" || record.withdrawWanted) {
       continue;
     }
     const request: AttachmentRequest = {

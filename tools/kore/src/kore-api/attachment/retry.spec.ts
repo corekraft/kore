@@ -59,6 +59,18 @@ test("keeps a pending record pending while the product is down, attaches it once
   expect(flags.calls()).toBe(callsBeforeRunThree);
 });
 
+test("makes no call for a pending record whose withdraw is wanted, and leaves it pending", async () => {
+  const store = memoryStore();
+  const wanted: AttachmentRecord = { ...pending, withdrawWanted: true };
+  store.put(wanted);
+  const flags = flagsStub();
+
+  await retryPending(store, () => flags.adapter);
+
+  expect(flags.calls()).toBe(0);
+  expect(store.get(attachmentKey(wanted))).toEqual(wanted);
+});
+
 test("makes no call for a failed or withdrawn record and leaves its state as it is", async () => {
   const store = memoryStore();
   const failed: AttachmentRecord = {
