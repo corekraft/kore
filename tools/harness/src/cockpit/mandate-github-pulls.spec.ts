@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { githubMandateSourceOf } from "./mandate-github.js";
 import {
   ISSUE_LABELS,
   MERGED_PULLS,
   OPEN_PULLS,
+  TOKEN,
   issuesReply,
   pullNode,
   searchReply,
@@ -130,6 +132,97 @@ describe("the reads that serve the pull request counts", () => {
     });
 
     expect(await source.openPulls("tier:now-3")).toBeNull();
+  });
+});
+
+describe("the reasons that a pull request read is unknown", () => {
+  it("says why the open pull requests are unknown when GitHub refuses the search", async () => {
+    const { source, warnings } = sourceWith({
+      [OPEN_PULLS]: { status: 403, body: { message: "Forbidden" } },
+      [MERGED_PULLS]: searchReply([]),
+    });
+
+    expect(await source.openPulls("tier:now-3")).toBeNull();
+    expect(
+      warnings.some(
+        (line) => line.includes("403") && line.includes("GITHUB_TOKEN"),
+      ),
+    ).toBe(true);
+    expect(warnings.every((line) => !line.includes("\n"))).toBe(true);
+  });
+
+  it("says why the open pull requests are unknown when the labels of their issues cannot be read", async () => {
+    const { source, warnings } = sourceWith({
+      [OPEN_PULLS]: { ...searchReply([pullNode("Refs #7165")]) },
+      [MERGED_PULLS]: searchReply([]),
+      [ISSUE_LABELS]: { status: 502, body: {} },
+    });
+
+    expect(await source.openPulls("tier:now-3")).toBeNull();
+    expect(
+      warnings.some(
+        (line) => line.includes("labels of the issues") && line.includes("502"),
+      ),
+    ).toBe(true);
+  });
+
+  it("never logs the token, even when GitHub answers with an error", async () => {
+    const { source, warnings } = sourceWith({
+      [OPEN_PULLS]: {
+        status: 200,
+        body: { errors: [{ message: `bad credentials for ${TOKEN}` }] },
+      },
+      [MERGED_PULLS]: searchReply([]),
+    });
+
+    await source.openPulls("tier:now-3");
+
+    expect(warnings.length).toBeGreaterThan(0);
+    expect(warnings.some((line) => line.includes(TOKEN))).toBe(false);
+  });
+});
+
+describe("the reasons that a merge read is unknown", () => {
+  it("says why the last merge is unknown when the network fails", async () => {
+    const warnings: string[] = [];
+    const source = githubMandateSourceOf({
+      token: TOKEN,
+      fetch: async () => {
+        throw new Error("connection reset");
+      },
+      warn: (line) => warnings.push(line),
+    });
+
+    expect(await source.lastMergedAt("tier:now-1")).toBeNull();
+    expect(
+      warnings.some((line) => line.includes("the request to GitHub failed")),
+    ).toBe(true);
+  });
+
+  it("says why the last merge is unknown when the newest merges do not reach back to the label", async () => {
+    const { source, warnings } = sourceWith({
+      [MERGED_PULLS]: {
+        ...searchReply(
+          [
+            pullNode("Refs #7165", {
+              mergedAt: "2026-12-10T12:00:00Z",
+              updatedAt: "2026-12-11T00:00:00Z",
+            }),
+          ],
+          true,
+        ),
+      },
+      [OPEN_PULLS]: searchReply([]),
+      [ISSUE_LABELS]: issuesReply({ 7165: ["tier:now-1"] }),
+    });
+
+    await source.lastMergedAt("tier:now-1");
+
+    expect(
+      warnings.some(
+        (line) => line.includes("tier:now-1") && line.includes("30 days"),
+      ),
+    ).toBe(true);
   });
 });
 
