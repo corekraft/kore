@@ -41,8 +41,8 @@ describe("the ADR on a staged flag records the stage record rule of advance", ()
     expect(text.indexOf(REFINED_0288)).toBeLessThan(text.indexOf("## Context"));
   });
 
-  it("carries last-verified 2026-12-18", () => {
-    expect(read(ADR_0288)).toMatch(/^last-verified: 2026-12-18$/m);
+  it("carries last-verified 2026-12-19", () => {
+    expect(read(ADR_0288)).toMatch(/^last-verified: 2026-12-19$/m);
   });
 });
 

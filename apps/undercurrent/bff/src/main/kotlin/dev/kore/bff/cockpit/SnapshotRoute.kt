@@ -241,9 +241,7 @@ class SnapshotController(
     fun read(): ResponseEntity<JsonNode> =
         when {
             SNAPSHOT_FLAG !in states.onNames() -> ResponseEntity.notFound().build()
-
             view == null -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build()
-
             else -> answerOf(view.read())
         }
 
