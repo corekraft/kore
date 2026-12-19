@@ -1362,4 +1362,9 @@
       "home": "identity",
       "why": "Agent identity and token exchange are Identity resources.",
     },
+  "0313":
+    {
+      "home": "kore-api",
+      "why": "Attachment of members to platform products is a capability of the Kore API.",
+    },
 }
