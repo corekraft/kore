@@ -53,43 +53,28 @@ export interface ReturnOnNoticeResult {
 const RETURN_REASON = "open return notice";
 const OVERDUE_MS = 60 * 60 * 1000;
 
-interface ReturnPlan {
-  options: ReturnOptions;
-  overdue: boolean;
-}
-
-function planReturn(input: ReturnOnNoticeInput): ReturnPlan | undefined {
+async function callReturn(
+  input: ReturnOnNoticeInput,
+  runReturn: (options: ReturnOptions) => Promise<number>,
+): Promise<ReturnCallOutcome | undefined> {
   const notice = input.notice;
   if (notice === undefined || notice.stage < 1) {
     return undefined;
   }
   const ageMs = Date.parse(input.now) - Date.parse(notice.opened_at);
-  return {
-    options: {
-      app: input.app,
-      flag: notice.flag,
-      reason: RETURN_REASON,
-      "base-revision": input.revision,
-      "to-stage": notice.stage - 1,
-      "stage-record-id": notice.record_id,
-    },
-    overdue: ageMs > OVERDUE_MS,
-  };
-}
-
-async function callReturn(
-  input: ReturnOnNoticeInput,
-  runReturn: (options: ReturnOptions) => Promise<number>,
-): Promise<ReturnCallOutcome | undefined> {
-  const plan = planReturn(input);
-  if (plan === undefined) {
-    return undefined;
-  }
-  const exitCode = await runReturn(plan.options);
+  const overdue = ageMs > OVERDUE_MS;
+  const exitCode = await runReturn({
+    app: input.app,
+    flag: notice.flag,
+    reason: RETURN_REASON,
+    "base-revision": input.revision,
+    "to-stage": notice.stage - 1,
+    "stage-record-id": notice.record_id,
+  });
   if (exitCode === 0) {
-    return { status: "returned", overdue: plan.overdue };
+    return { status: "returned", overdue };
   }
-  return { status: "return-failed", exitCode, overdue: plan.overdue };
+  return { status: "return-failed", exitCode, overdue };
 }
 
 function markerOf(app: string, series: SeriesInput): string {
