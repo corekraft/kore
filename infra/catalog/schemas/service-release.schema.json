@@ -34,6 +34,11 @@
           "pattern": "^v\\d+\\.\\d+\\.\\d+$",
           "description": "the version the release deploys, as vX.Y.Z; the bump checklist compares a candidate with it"
         },
+        "revertWindowMinutes": {
+          "type": "integer",
+          "minimum": 15,
+          "description": "the minutes the delivery pass watches the Application after a bump before it reverts an unhealthy one; absent means 15, and the window is never lowered below 15"
+        },
         "components": {
           "type": "object",
           "minProperties": 1,

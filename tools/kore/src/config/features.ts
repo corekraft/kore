@@ -16,6 +16,8 @@ export function featureHelmArgs(
     .flatMap(([flag, on]) => ["--set", `features.${flag}=${on}`]);
 }
 
+export const renderSkipsFlagOffFlag = "render-skips-flag-off";
+
 export const ingressFlag = "ingress-agentgateway";
 
 export const recordOrganizationHostFlag = "record-organization-host";
@@ -196,6 +198,8 @@ export const acmeDns01TokenCheckFlag = "acme-dns01-token-check";
 
 export const acmeIssuersFlag = "acme-issuers";
 
+export const acmeOneCertificateFlag = "acme-one-certificate";
+
 export const goldenPathTemplateAdmissionFlag = "golden-path-template-admission";
 
 export const databaseRoutesFlag = "database-routes";
@@ -203,6 +207,7 @@ export const databaseRoutesFlag = "database-routes";
 export const databaseRoleSplitFlag = "database-role-split";
 
 export const databaseBackupsFlag = "database-backups";
+export const backupRequestHookFlag = "backup-request-hook";
 
 export const openbaoSnapshotsFlag = "openbao-snapshots";
 

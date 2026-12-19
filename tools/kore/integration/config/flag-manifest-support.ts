@@ -10,6 +10,7 @@ export const vpsAppliedFlags = [
   "app-eval-published-range",
   "gateway-rollback-order",
   "ingress-agentgateway",
+  "render-skips-flag-off",
   "agentgateway-data-plane-metrics",
   "agentgateway-data-plane-scrape-bypass",
   "agentgateway-pod-scrape-rules",
@@ -82,7 +83,11 @@ export const vpsAppliedFlags = [
   "host-published-ports",
   "gateway-namespace-marks",
   "openbao",
+  "secrets-api",
   "database-backups",
+  "drill-setup",
+  "backup-request-hook",
+  "ledger-offsite-copy",
   "openbao-snapshots",
   "dynamic-ddl-credential",
   "postgresql-image-mirror",
@@ -105,6 +110,7 @@ export const vpsAppliedFlags = [
   "host-update-shadow",
   "image-scan-report",
   "mirror-legacy-signature",
+  "config-delivery-composer",
 ];
 
 export async function withFeatures(

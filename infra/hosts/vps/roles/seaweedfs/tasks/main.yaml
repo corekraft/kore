@@ -1,3 +1,52 @@
+- name: Stat the SeaweedFS identities file on the host
+  ansible.builtin.stat:
+    path: "{{ seaweedfs_identities_path }}"
+  register: seaweedfs_identities
+  check_mode: false
+
+- name: Require the SeaweedFS identities file to exist
+  ansible.builtin.assert:
+    that:
+      - seaweedfs_identities.stat.exists
+    fail_msg: >-
+      The SeaweedFS identities file is missing at {{ seaweedfs_identities_path }}.
+      Nothing changed. Place it as root: install -d -m 0700 {{ seaweedfs_identities_dir }},
+      then install -m 0400 <file> {{ seaweedfs_identities_path }}. Rerun after that.
+
+- name: Require the SeaweedFS identities file to be root-only
+  ansible.builtin.assert:
+    that:
+      - seaweedfs_identities.stat.mode == "0400"
+      - seaweedfs_identities.stat.pw_name == "root"
+      - seaweedfs_identities.stat.gr_name == "root"
+    fail_msg: >-
+      The SeaweedFS identities file at {{ seaweedfs_identities_path }} is not mode 0400
+      owned by root and group root. The run stops and changes nothing. Set the owner
+      with chown root:root and the mode with chmod 0400 on that path, then rerun.
+    success_msg: The SeaweedFS identities file is root-only.
+
+- name: Search the SeaweedFS identities file for a read identity
+  ansible.builtin.command:
+    argv:
+      - grep
+      - -Eq
+      - '"(Read|List)'
+      - "{{ seaweedfs_identities_path }}"
+  register: seaweedfs_identities_read
+  failed_when: false
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Require the SeaweedFS identities file to hold no read identity
+  ansible.builtin.assert:
+    that:
+      - seaweedfs_identities_read.rc == 1
+    fail_msg: >-
+      The SeaweedFS identities file at {{ seaweedfs_identities_path }} holds a read or
+      list identity. Only the write identity belongs on the box. The run stops and
+      changes nothing. Remove the read identity by hand, then rerun.
+
 - name: Read the SeaweedFS data volume
   ansible.builtin.command: incus storage volume show {{ seaweedfs_pool }} {{ seaweedfs_volume }}
   register: seaweedfs_volume_info
@@ -92,6 +141,52 @@
       - weed
   when: seaweedfs_installed.rc != 0 or seaweedfs_version not in seaweedfs_installed.stdout.split()
   changed_when: true
+
+- name: Stat the SeaweedFS identities file's checksum on the host
+  ansible.builtin.stat:
+    path: "{{ seaweedfs_identities_path }}"
+    checksum_algorithm: sha256
+    get_checksum: true
+  register: seaweedfs_identities_host
+  no_log: true
+  check_mode: false
+
+- name: Read the SeaweedFS identities file's checksum in the container
+  ansible.builtin.command:
+    argv:
+      - incus
+      - exec
+      - "{{ seaweedfs_name }}"
+      - --
+      - sha256sum
+      - "{{ seaweedfs_identities_container_path }}"
+  register: seaweedfs_identities_container
+  failed_when: false
+  changed_when: false
+  check_mode: false
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Push the SeaweedFS identities file into the container
+  ansible.builtin.command:
+    argv:
+      - incus
+      - file
+      - push
+      - --create-dirs
+      - --uid
+      - "0"
+      - --gid
+      - "0"
+      - --mode
+      - "0400"
+      - "{{ seaweedfs_identities_path }}"
+      - "{{ seaweedfs_name }}{{ seaweedfs_identities_container_path }}"
+  when:
+    - not ansible_check_mode
+    - seaweedfs_identities_container.rc != 0 or seaweedfs_identities_container.stdout.split()[0] != seaweedfs_identities_host.stat.checksum
+  changed_when: true
+  no_log: true
 
 - name: Converge the SeaweedFS unit inside the container
   ansible.builtin.command:

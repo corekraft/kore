@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, expectTypeOf, test } from "vitest";
 import * as config from "./index.js";
 import { approvedImageList } from "./approved.js";
 import {
@@ -42,4 +42,9 @@ test("each entry point is the function its own unit defines, not a copy", () => 
   expect(config.platformOwnedDatabases).toBe(platformOwnedDatabases);
   expect(config.platformOwnedClaims).toBe(platformOwnedClaims);
   expect(config.databaseBackupsFlag).toBe(databaseBackupsFlag);
+});
+
+test("the barrel exports the database entry types, which have no runtime value, so a removed type fails the typecheck", () => {
+  expectTypeOf<config.DatabaseEntry>().toHaveProperty("retentionPolicy");
+  expectTypeOf<config.ServiceDatabases>().toHaveProperty("databases");
 });

@@ -173,6 +173,7 @@ export {
   platformSyncWindowFlag,
   portalStagedInstallFlag,
   releaseRecoveryArgocdRefusalFlag,
+  renderSkipsFlagOffFlag,
   startsAfterDelivery,
   imageCopyFlag,
   registryPruneFlag,
@@ -182,6 +183,7 @@ export {
   serviceListenerSetsFlag,
   signinAwaitsPortal,
   suborgDeliveryProjectFlag,
+  platformHostnameOwnershipFlag,
   recordOrganizationHostFlag,
   suborgImagePolicyFlag,
   suborgTenancyFlag,
@@ -248,6 +250,7 @@ export {
   type DatabaseEntry,
   type ServiceDatabases,
 } from "./database-backup.js";
+export { loadUnprotectedDatabases } from "./backup-facts-load.js";
 export {
   platformOwnedClaims,
   type PlatformOwnedClaim,

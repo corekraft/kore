@@ -1285,7 +1285,7 @@
   "0288":
     {
       "home": "evidence-activation",
-      "why": "A staged flag advances only on a stage record that compares treated users with a control group, and the flag service refuses an advance without it.",
+      "why": "A staged flag advances only on a stage record that compares treated users with a control group, and the flagger refuses an advance without it.",
     },
   "0289":
     {
@@ -1317,9 +1317,54 @@
       "home": "evidence-activation",
       "why": "The judge reads activation evidence on kore-vps through an in-cluster reader with no stored credential, revoked by git.",
     },
+  "0299":
+    {
+      "home": "secrets",
+      "why": "The secrets store root key has two copies, and a read-only KV token replaces the OpenBao static seal key as the recorded exception.",
+    },
   "0300":
     {
       "home": "policy",
       "why": "The application admission gate fails closed during a Gatekeeper outage and moves to deny one environment at a time, which Admission policy owns.",
+    },
+  "0304":
+    {
+      "home": "app-flags",
+      "why": "The flag service's name, pool, SQL library, packages by domain and Kotlin rules are decided by App flags, which runs the service.",
+    },
+  "0305":
+    {
+      "home": "policy",
+      "why": "A hosted app's admission rule is written, observed and moved to enforce by Admission policy, which owns every constraint.",
+    },
+  "0306":
+    {
+      "home": "platform",
+      "why": "Undercurrent becomes a platform service that keeps the records of every subject Kore runs; it moves to the undercurrent domain once that charter is on main.",
+    },
+  "0307":
+    {
+      "home": "platform",
+      "why": "Access binds name serving, identity and the golden path record at once.",
+    },
+  "0308":
+    {
+      "home": "identity",
+      "why": "Grants is an Identity product that keeps grant decisions.",
+    },
+  "0309":
+    {
+      "home": "identity",
+      "why": "Workload identity and token issuing are Identity resources.",
+    },
+  "0310":
+    {
+      "home": "identity",
+      "why": "Agent identity and token exchange are Identity resources.",
+    },
+  "0313":
+    {
+      "home": "kore-api",
+      "why": "Attachment of members to platform products is a capability of the Kore API.",
     },
 }

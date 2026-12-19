@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeContext } from "./command-support.js";
-import { flagApp } from "./flag-app-command.js";
+import { flagApp, SUBCOMMANDS } from "./flag-app-command.js";
 
 const SERVICE = "https://flags.example.test";
 const TOKEN = "service-token-secret";
@@ -215,14 +215,16 @@ describe("harness flag app status refuses before any request when its call or it
     expect(found.err()).toContain("Run `harness flag app --help`");
   });
 
-  it("names status and declare as the commands when no operand is given", async () => {
+  it("names every flag app command when no operand is given", async () => {
     const service = vi.fn();
     vi.stubGlobal("fetch", service);
     const found = fakeContext({ options: {} });
     found.deps.env = CONFIGURED;
     expect(await flagApp.run(found.context)).toBe(1);
     expect(service).not.toHaveBeenCalled();
-    expect(found.err()).toContain("`status` and `declare`");
+    for (const name of Object.keys(SUBCOMMANDS)) {
+      expect(found.err()).toContain(`\`${name}\``);
+    }
   });
 });
 
@@ -252,5 +254,34 @@ describe("harness flag app routes declare through the command group, and refuses
       FLAG_URL,
       expect.objectContaining({ method: "PUT" }),
     );
+  });
+
+  it("routes the audience operand to the audience command, which makes its one PUT and exits 0", async () => {
+    const service = stubFlagService({
+      [`PUT ${FLAG_URL}/audience`]: {
+        status: 200,
+        body: { subject_ref: "sr_7f3a90c2" },
+      },
+    });
+    vi.stubGlobal("fetch", service);
+    const found = fakeContext({
+      operand: "audience",
+      options: {
+        app: "checkout",
+        flag: "new-cart",
+        "ends-at": "2027-01-31T00:00:00Z",
+        reason: "test user for the cart check",
+        "base-revision": "7",
+      },
+    });
+    found.deps.env = CONFIGURED;
+    found.deps.stdin = () => Promise.resolve("raw-sign-in-subject\n");
+    expect(await flagApp.run(found.context)).toBe(0);
+    expect(service).toHaveBeenCalledTimes(1);
+    expect(service).toHaveBeenCalledWith(
+      `${FLAG_URL}/audience`,
+      expect.objectContaining({ method: "PUT" }),
+    );
+    expect(JSON.parse(found.out())).toEqual({ subject_ref: "sr_7f3a90c2" });
   });
 });

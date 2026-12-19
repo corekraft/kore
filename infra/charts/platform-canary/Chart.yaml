@@ -1,0 +1,5 @@
+apiVersion: v2
+name: platform-canary
+description: The canary database claim that the daily backup job protects, installed only under the database-backups flag
+type: application
+version: 0.1.0

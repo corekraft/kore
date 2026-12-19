@@ -26,9 +26,10 @@ const deliveryOn: string[] = [
 
 async function suborgAppProject(
   resource: Record<string, unknown> = suborg,
+  extra: string[] = [],
 ): Promise<string> {
   const step = stepTemplate(
-    composition(render(...deliveryOn), "organization-local"),
+    composition(render(...deliveryOn, ...extra), "organization-local"),
     "compose-suborg-appproject",
   );
   return renderStep(step, resource);
@@ -206,4 +207,35 @@ test("with the flag on and no Kore repository URL passed, the chart refuses to r
       return true;
     },
   );
+});
+
+test("with maintenanceHold absent or false the suborg AppProject renders exactly as it does today, with no sync window", async () => {
+  const today = [
+    "apiVersion: argoproj.io/v1alpha1",
+    "kind: AppProject",
+    "metadata:",
+    "  name: api",
+    "  namespace: argocd",
+    "  annotations:",
+    "    gotemplating.fn.crossplane.io/composition-resource-name: appproject",
+    "spec:",
+    "  description: The services of suborg api, deployed only into its own namespace (ADR 0165)",
+    "  sourceRepos:",
+    `    - "${repoURL}"`,
+    "  destinations:",
+    "    - server: https://kubernetes.default.svc",
+    "      namespace: api",
+    "  clusterResourceWhitelist: []",
+  ].join("\n");
+  for (const extra of [[], ["--set", "maintenanceHold=false"]]) {
+    const [project] = appProjects(await suborgAppProject(suborg, extra));
+    assert.equal(
+      project!
+        .split("\n")
+        .filter((line) => !line.startsWith("#"))
+        .join("\n"),
+      today,
+      `with ${extra.join(" ") || "no hold value"} the AppProject is unchanged`,
+    );
+  }
 });

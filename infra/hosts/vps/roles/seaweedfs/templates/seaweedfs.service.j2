@@ -4,7 +4,7 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-ExecStart=/usr/local/bin/weed server -dir={{ seaweedfs_data_dir }} -ip={{ seaweedfs_address }} -ip.bind={{ seaweedfs_address }} -s3 -s3.ip.bind={{ seaweedfs_address }} -s3.port={{ seaweedfs_s3_port }}
+ExecStart=/usr/local/bin/weed server -dir={{ seaweedfs_data_dir }} -ip={{ seaweedfs_address }} -ip.bind={{ seaweedfs_address }} -s3 -s3.config={{ seaweedfs_identities_container_path }} -s3.ip.bind={{ seaweedfs_address }} -s3.port={{ seaweedfs_s3_port }}
 Restart=on-failure
 
 [Install]

@@ -848,6 +848,19 @@
           ["statefulset/keycloak", "organization.platform.kore.dev/platform"]
       },
       {
+        "name": "kore-platform-canary",
+        "phase": "configuration",
+        "namespace": "backup-canary",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-canary",
+        "version": "local",
+        "featureFlag": "database-backups",
+        "ownsCRDs": [],
+        "dependencies": ["kore-postgresql-api", "kore-crossplane-functions"],
+        "timeout": "5m",
+        "readiness": ["postgresqlinstance.platform.kore.dev/canary-db"]
+      },
+      {
         "name": "kore-service-observability",
         "phase": "configuration",
         "namespace": "observability",
@@ -1251,6 +1264,10 @@
         "dependencies": ["kore-storage"],
         "timeout": "10m",
         "values": ["infra/environments/common/values/openbao.yaml"],
+        "valuesFlags":
+          {
+            "infra/environments/common/values/openbao-memory-seal.yaml": "openbao"
+          },
         "readiness": ["statefulset/openbao"]
       },
       {
@@ -1325,7 +1342,7 @@
         "kind": "local-chart",
         "chart": "infra/charts/platform-config",
         "version": "local",
-        "ownsCRDs": [],
+        "ownsCRDs": ["backuprequests.backup.kore.dev"],
         "dependencies":
           [
             "kore-postgresql-api",

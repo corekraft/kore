@@ -61,6 +61,7 @@ The owner decided on 2026-12-17 that the k3s key and the OpenBao unseal key on d
 
 - The backup read credential and the age identity of the dumps must work when the store is lost. Kore rebuilds from git and from backups in that case.
 - The owner holds both off the box, for example in a password manager. This is the same as the OpenBao recovery shares. Only the owner reads them. The owner rotates them every year, and at once after any suspected exposure.
+- The owner keeps two copies of the dump age identity, in two places, and each copy holds both owner identities. Copy one is in the password manager. Copy two is one offline kit, printed or on USB, kept apart from copy one. The owner no longer follows the rule that no medium holds both owner identities; two places protect the identity. Decided by owner-main on 2026-12-17. The brief is [Decision: How many copies of the age recovery identity does the owner keep, and on which media?](https://github.com/corekraft/kore/issues/6411).
 - This is a recorded exception under the principle [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md). Its location is the owner's off-box holding, its reader is the owner, and its rotation is yearly and on suspected exposure.
 - Rejected: the API store. A store that holds the key to its own backups cannot be rebuilt when it is lost.
 - Rejected: git, because git is public.

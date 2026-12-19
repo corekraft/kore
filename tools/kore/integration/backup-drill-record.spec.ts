@@ -160,6 +160,7 @@ test("only the drill record writer in tools/kore/src calls append, and only the 
   expect(
     await filesMatching(/\brecordRestoreDrill\b|backup-drill-record/),
   ).toEqual([
+    "cluster/backup-drill-evidence-store.spec.ts",
     "cluster/backup-drill-record.spec.ts",
     "cluster/backup-drill-record.ts",
     "cluster/backup-drill.spec.ts",
@@ -168,6 +169,7 @@ test("only the drill record writer in tools/kore/src calls append, and only the 
     "cluster/index.ts",
   ]);
   expect(await filesMatching(/\bDrillEvidence\b/)).toEqual([
+    "cluster/backup-drill-evidence-store.ts",
     "cluster/backup-drill-record.spec.ts",
     "cluster/backup-drill-record.ts",
     "cluster/backup-drill.ts",

@@ -17,7 +17,7 @@ export function flagConstants(text: string): FlagConstant[] {
   );
 }
 
-const HARNESS_SOURCE = /^tools\/harness\/src\/.+\.ts$/;
+const FLAG_SOURCE = /^tools\/(?:harness|kore)\/src\/.+\.ts$/;
 
 const IMPORT = /import\s*\{([^}]*)\}\s*from\s*["'](\.{1,2}\/[^"'\n]+)["']/g;
 
@@ -41,11 +41,11 @@ interface ExplicitReexport {
 
 type Read = (path: string, sha: string) => Promise<string | undefined>;
 
-function harnessModule(from: string, specifier: string): string | undefined {
+function sourceModule(from: string, specifier: string): string | undefined {
   const path = posix
     .join(posix.dirname(from), specifier)
     .replace(/\.js$/, ".ts");
-  return HARNESS_SOURCE.test(path) ? path : undefined;
+  return FLAG_SOURCE.test(path) ? path : undefined;
 }
 
 function namesIn(list: string): string[] {
@@ -57,7 +57,7 @@ function namesIn(list: string): string[] {
 
 function bindingsOf(from: string, text: string): Binding[] {
   return [...text.matchAll(IMPORT)].flatMap((match) => {
-    const module = harnessModule(from, match[2] ?? "");
+    const module = sourceModule(from, match[2] ?? "");
     return module === undefined
       ? []
       : namesIn(match[1] ?? "").map((name) => ({ module, name }));
@@ -108,7 +108,7 @@ function readOnce(api: Api, repo: string): Read {
 
 function explicitReexportsOf(module: string, text: string): ExplicitReexport[] {
   return [...text.matchAll(REEXPORT)].flatMap((match) => {
-    const target = harnessModule(module, match[2] ?? "");
+    const target = sourceModule(module, match[2] ?? "");
     return target === undefined
       ? []
       : [{ target, listed: namesIn(match[1] ?? "") }];
@@ -137,7 +137,7 @@ async function reachedThrough(
 
 function starTargetsOf(module: string, text: string): string[] {
   return [...text.matchAll(EXPORT_ALL)].flatMap((match) => {
-    const target = harnessModule(module, match[1] ?? "");
+    const target = sourceModule(module, match[1] ?? "");
     return target === undefined ? [] : [target];
   });
 }
@@ -226,7 +226,7 @@ export async function harnessFlagConstantsOf(
 ): Promise<FlagConstant[]> {
   const read = readOnce(api, repo);
   const sources = nonTestSources(files).filter(
-    (f) => !f.deleted && HARNESS_SOURCE.test(f.path),
+    (f) => !f.deleted && FLAG_SOURCE.test(f.path),
   );
   const bindings = (
     await mapLimited(sources, READ_CONCURRENCY, async (f) => {

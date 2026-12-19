@@ -12,7 +12,7 @@ test("validate reports portable applications for the selected environment", asyn
     await main(["validate", "--environment", "managed-example", "--json"]),
     0,
   );
-  assert.match(output.join(""), /"applications": \[\n\s+"flag-service",\n\s+"reference"/);
+  assert.match(output.join(""), /"applications": \[\n\s+"flagger",\n\s+"reference"/);
 });
 
 test("the tunnel command no longer exists and usage does not mention it", async () => {

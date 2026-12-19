@@ -19,9 +19,11 @@ export const lastSuccessTimestampMetric =
 
 export const lastSuccessSizeMetric = "kore:backup_last_success_size_bytes";
 
-export type DrillStatus = "passed" | "failed" | "missed";
+export type DrillStatus = "passed" | "failed" | "missed" | "none";
 
 export const weeklyDrillWindowMs = 8 * 24 * 60 * 60 * 1000;
+
+export const databaseRecoveryPointMinutes = 24 * 60;
 
 export interface FreshnessRecord {
   database: string;

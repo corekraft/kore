@@ -46,13 +46,16 @@ export function drillStatusOf(
       latest = record;
     }
   }
-  if (
-    latest === undefined ||
-    now.getTime() - Date.parse(latest.time) > weeklyDrillWindowMs
-  ) {
+  if (latest === undefined) {
+    return "none";
+  }
+  if (latest.result === "failed") {
+    return "failed";
+  }
+  if (now.getTime() - Date.parse(latest.time) > weeklyDrillWindowMs) {
     return "missed";
   }
-  return latest.result;
+  return "passed";
 }
 
 export function freshnessRecordOf(

@@ -8,6 +8,7 @@ import {
   databaseRoutes,
   documents,
   inlineTemplate,
+  kind,
   renderStep,
 } from "./platform.postgresql-chart-support.js";
 
@@ -20,6 +21,25 @@ const fixture = async (name: string) =>
     "utf8",
   );
 
+const replicaGolden = `---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders-db-dump
+  namespace: orders
+  annotations:
+    gotemplating.fn.crossplane.io/composition-resource-name: dump-service
+    gotemplating.fn.crossplane.io/ready: "True"
+spec:
+  selector:
+    cnpg.io/cluster: orders-db
+    cnpg.io/instanceRole: replica
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+`;
+
 const services = (stdout: string): string[] =>
   documents(stdout).filter((doc) => /^kind: Service$/m.test(doc));
 
@@ -30,6 +50,31 @@ async function composedDumpServices(
   const template = inlineTemplate(await chart(...set), "compose-dump-service");
   return renderStep(template, 17, undefined, undefined, serviceClass);
 }
+
+async function composedCluster(
+  set: string[] = [],
+  serviceClass = "development",
+): Promise<string> {
+  const template = inlineTemplate(
+    await chart(...set),
+    "compose-cloudnative-pg",
+  );
+  const cluster = kind(
+    await renderStep(template, 17, undefined, undefined, serviceClass),
+    "Cluster",
+  );
+  assert.ok(cluster, "a Cluster is composed");
+  return cluster;
+}
+
+const instanceCount = (cluster: string): number => {
+  const count = /^ {2}instances: (\d+)$/m.exec(cluster);
+  assert.ok(count, "the Cluster declares its instance count");
+  return Number(count[1]);
+};
+
+const selectedRole = (dump: string): string | undefined =>
+  /cnpg\.io\/instanceRole: (\w+)\n/.exec(dump)?.[1];
 
 test("with database-backups off no dump step is declared and no dump service is composed", async () => {
   assert.doesNotMatch(await chart(), /compose-dump-service|-dump\n/);
@@ -104,4 +149,39 @@ test("with database-backups on the dump service matches the golden flag-on rende
       .join(""),
     await fixture("postgresql-dump-service-flag-on.yaml"),
   );
+});
+
+test("with database-backups on and two instances the dump service matches the golden replica render", async () => {
+  const dump = await composedDumpServices(
+    [...backups, ...serviceClassInstances],
+    "standard",
+  );
+  assert.equal(
+    documents(dump)
+      .map((doc) => `---\n${doc}`)
+      .join(""),
+    replicaGolden,
+  );
+});
+
+test("the dump service selects the replica exactly when the Cluster it serves runs two instances", async () => {
+  const cases = [
+    { set: backups, serviceClass: "development" },
+    { set: backups, serviceClass: "standard" },
+    {
+      set: [...backups, ...serviceClassInstances],
+      serviceClass: "development",
+    },
+    { set: [...backups, ...serviceClassInstances], serviceClass: "standard" },
+  ];
+  for (const { set, serviceClass } of cases) {
+    const count = instanceCount(await composedCluster(set, serviceClass));
+    const [dump] = services(await composedDumpServices(set, serviceClass));
+    assert.ok(dump, "a dump service is composed");
+    assert.equal(
+      selectedRole(dump),
+      count === 2 ? "replica" : "primary",
+      `a ${serviceClass} Cluster with ${count} instances is served by the ${count === 2 ? "replica" : "primary"}`,
+    );
+  }
 });

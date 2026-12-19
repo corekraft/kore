@@ -1,0 +1,16 @@
+image: { repository: kore/flag-service, tag: 0.1.0, pullPolicy: IfNotPresent }
+platform:
+  gateway: { name: kore-gateway, namespace: kore-system, hostname: REQUIRED }
+resources:
+  requests: { cpu: 25m, memory: 64Mi }
+  limits: { cpu: 250m, memory: 256Mi }
+flagService:
+  rolesFile: classpath:roles.yaml
+  holdGate: closed
+  subjectKeySecret: { name: flag-service-subject-key, key: FLAG_SERVICE_SUBJECT_KEY }
+database:
+  connectionSecretName: flag-service-db-connection
+  passwordSecret: { name: flag-service-db-app, key: password }
+migrate:
+  activeDeadlineSeconds: 600
+secretVersion: ""

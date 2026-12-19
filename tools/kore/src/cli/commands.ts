@@ -20,6 +20,7 @@ import { dnsCommand } from "./commands-dns.js";
 import {
   appImagesCommand,
   appCheckCommand,
+  deliveryPassCommand,
   evalCommand,
   imagesCommand,
   n1Command,
@@ -79,7 +80,7 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
   [
     "secrets",
     {
-      mutations: ["sync", "smtp", "tokens", "backup"],
+      mutations: ["sync", "smtp", "tokens", "backup", "certificate"],
       alwaysMutates: true,
       run: secretsCommand,
     },
@@ -89,6 +90,10 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
   ["eval", { mutations: [], noAction: true, run: evalCommand }],
   ["app-check", { mutations: [], noAction: true, run: appCheckCommand }],
   ["n1", { mutations: [], noAction: true, run: n1Command }],
+  [
+    "delivery-pass",
+    { mutations: [], noAction: true, run: deliveryPassCommand },
+  ],
   ["app-images", { mutations: [], noAction: true, run: appImagesCommand }],
   ["images", { mutations: ["lock", "copy-app"], run: imagesCommand }],
   ["app-secret", { mutations: [], noAction: true, run: appSecretCommand }],

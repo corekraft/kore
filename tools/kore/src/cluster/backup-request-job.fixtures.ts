@@ -1,0 +1,110 @@
+import { vi } from "vitest";
+import type { ApiRequest, ApiResponse } from "./backup-freshness-store.js";
+import { runLabel } from "./backup-request.js";
+
+export const cronJobPath =
+  "/apis/batch/v1/namespaces/kore-backup/cronjobs/kore-backup-daily";
+export const jobsPath = "/apis/batch/v1/namespaces/kore-backup/jobs";
+export const jobName = "kore-backup-daily-request-auth--nonprod";
+export const requestName = "auth-backup";
+export const namespace = "auth--nonprod";
+export const requestLabel = "kore.dev/backup-request";
+
+export const databases = JSON.stringify([
+  { namespace: "auth--nonprod", database: "auth-db" },
+  { namespace: "billing--nonprod", database: "billing-db" },
+]);
+
+export function template(): Record<string, unknown> {
+  return {
+    backoffLimit: 0,
+    activeDeadlineSeconds: 3600,
+    template: {
+      spec: {
+        restartPolicy: "Never",
+        serviceAccountName: "kore-backup",
+        securityContext: { runAsNonRoot: true },
+        containers: [
+          {
+            name: "backup",
+            image: "ghcr.io/corekraft/kore-backup@sha256:1",
+            args: [
+              "kore-backup",
+              "--databases",
+              databases,
+              "--password-dir",
+              "/secrets/passwords",
+            ],
+            volumeMounts: [{ name: "passwords", mountPath: "/secrets" }],
+          },
+        ],
+        volumes: [{ name: "passwords", secret: { secretName: "backup-pw" } }],
+      },
+    },
+  };
+}
+
+export function json(status: number, body: unknown): ApiResponse {
+  return { status, body: JSON.stringify(body) };
+}
+
+export function fakeApi(responses: Record<string, ApiResponse>) {
+  const calls: { method: string; path: string; body?: unknown }[] = [];
+  const request = vi.fn<ApiRequest>(async (method, path, body) => {
+    calls.push({ method, path, body });
+    const key = `${method} ${path}`;
+    return responses[key] ?? json(404, { message: "not found" });
+  });
+  return { request, calls };
+}
+
+export function requestObject() {
+  return {
+    metadata: { name: requestName, namespace, resourceVersion: "7" },
+  };
+}
+
+export function cronJob(): ApiResponse {
+  return json(200, { spec: { jobTemplate: { spec: template() } } });
+}
+
+export function jobFor(
+  holder: string,
+  status: Record<string, unknown>,
+  labels: Record<string, string> = {
+    [runLabel]: namespace,
+    [requestLabel]: holder,
+  },
+  uid = "uid-current",
+): ApiResponse {
+  return json(200, { metadata: { name: jobName, uid, labels }, status });
+}
+
+export const finished = { conditions: [{ type: "Complete", status: "True" }] };
+
+export function claimedJob(
+  calls: { method: string; path: string; body?: unknown }[],
+) {
+  const post = calls.find((call) => call.method === "POST");
+  return post?.body as { metadata: unknown; spec: Record<string, unknown> };
+}
+
+export function cronBody(databasesValue: string): unknown {
+  const spec = template();
+  (
+    spec.template as { spec: { containers: { args: string[] }[] } }
+  ).spec.containers[0]!.args[2] = databasesValue;
+  return { spec: { jobTemplate: { spec } } };
+}
+export function lostRace(winner: ApiResponse): ApiRequest {
+  const reads = [json(404, {}), winner];
+  return async (method, path) => {
+    if (method === "GET" && path === `${jobsPath}/${jobName}`) {
+      return reads.shift()!;
+    }
+    if (method === "GET" && path === cronJobPath) {
+      return cronJob();
+    }
+    return json(409, {});
+  };
+}

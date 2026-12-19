@@ -224,6 +224,14 @@ const FORWARDS: Record<string, readonly string[]> = {
     "verdict",
   ],
   "./network-policy-pair.js": ["pairEnforces"],
+  "./certificate-capture.fixtures.js": [
+    "CERT_END_DATE",
+    "CERT_NAMES",
+    "CERT_PEM",
+    "SECRET_FIXTURE_JSON",
+    "kubectlList",
+    "tlsSecret",
+  ],
   "./backup-on-demand.fixtures.js": [
     "activeJob",
     "cluster",

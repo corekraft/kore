@@ -1,5 +1,6 @@
 import { featureEnabled, platformRolloutRemoveFlag } from "../config/index.js";
 import {
+  checkVersionFence,
   composePlatformDelivery,
   platformUp,
   platformUpGated,
@@ -15,6 +16,10 @@ export async function platformUpAction(
     chartLock: stringFlag(context.parsed, "platform-chart-lock"),
     templateLock: stringFlag(context.parsed, "platform-template-lock"),
   };
+  const note = await checkVersionFence(context.repository, mutationRunner);
+  if (note !== undefined) {
+    console.log(note);
+  }
   await platformUpGated({
     repository: context.repository,
     runner: mutationRunner,

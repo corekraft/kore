@@ -22,7 +22,7 @@ export type FlagAppOutcome =
   { ok: true; body: unknown } | { ok: false; refusal: Refusal };
 
 export interface FlagAppWrite {
-  method: "PUT" | "POST";
+  method: "PUT" | "POST" | "DELETE";
   path: string;
 }
 
@@ -36,6 +36,24 @@ export function flagAppClient(connection: FlagAppConnection) {
   return {
     read(app: string, flag: string): Promise<FlagAppOutcome> {
       return send(connection, "GET", flagPath(app, flag), undefined, false);
+    },
+    history(app: string, flag: string): Promise<FlagAppOutcome> {
+      return send(
+        connection,
+        "GET",
+        `${flagPath(app, flag)}/history`,
+        undefined,
+        false,
+      );
+    },
+    notices(app: string): Promise<FlagAppOutcome> {
+      return send(
+        connection,
+        "GET",
+        `/apps/${encodeURIComponent(app)}/return-notices`,
+        undefined,
+        false,
+      );
     },
     write(route: FlagAppWrite, body: unknown): Promise<FlagAppOutcome> {
       return send(connection, route.method, route.path, body, true);

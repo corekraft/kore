@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The terms App flags uses in its own sense, from the app flag, the flag service and its state to the rollout and soak window an app declares and the activation stages, audiences, holds and changes of a staged flag; shared terms link to the context map.
+summary: The terms App flags uses in its own sense, from the app flag, the flagger and its state to the rollout and soak window an app declares and the activation stages, audiences, holds and changes of a staged flag; shared terms link to the context map.
 last-verified: 2026-12-16
 ---
 
@@ -16,20 +16,20 @@ A word with another meaning elsewhere is listed as a pair under
 **App flag**:
 A flag an application declares in its own repository (name, default off, owner,
 safety pattern) and reads at run time. The platform alone holds its on or off
-state in the **Flag service** and alone turns it on, from live evidence and a
+state in the **Flagger** and alone turns it on, from live evidence and a
 recorded outcome. A flag in an environment overlay is a platform flag, not an
 app flag.
 _Avoid_: Feature toggle, runtime flag
 
-**Flag service**:
+**Flagger**:
 The app that holds the **Flag state** of every app flag in an environment. It
 answers an app's question about one flag for one user. One runs in each
 environment. It is not a platform flag and it has no flag of its own.
-_Avoid_: Flag server, flag backend, flag store
+_Avoid_: Flag server, flag backend, flag store, Flag service (the old name)
 
 **Flag state**:
 The stage, the percentage and the **Audience** of each of an app's flags, held
-by the **Flag service** and changed only through its calls. A flag with no
+by the **Flagger** and changed only through its calls. A flag with no
 state reads off.
 _Avoid_: Flag config, flag value
 
@@ -67,7 +67,7 @@ _Avoid_: Bake time, cooldown
 
 **Staged flag**:
 An **App flag** that reaches users through the **Activation stages** in order
-instead of in one step. An app declares it as staged. The **Flag service** moves it
+instead of in one step. An app declares it as staged. The **Flagger** moves it
 from one stage to the next, and only on a call from the platform agent.
 _Avoid_: Gradual flag, progressive flag, canary flag
 
@@ -108,7 +108,7 @@ in at a lower one. It is a share of users, not a split of traffic.
 _Avoid_: Traffic split, canary, random sample
 
 **Targeting key**:
-The opaque identifier that an app gives the **Flag service** for the user who
+The opaque identifier that an app gives the **Flagger** for the user who
 makes a request. The service uses it to find the user's **Audience**. It holds
 no name and no email address. A request with no key is in no **Audience** before
 the last stage. The service never stores it in the raw form.
@@ -119,7 +119,7 @@ A recorded stop that keeps a **Staged flag** at its **Activation stage**. A hold
 covers one flag, one app or every flag (`hold all`). Anyone may place a hold on a
 flag or an app.
 
-Release follows the role table of the flag service decision. A lane agent
+Release follows the role table of the flagger decision. A lane agent
 releases only a hold that a lane agent placed. Only the owner's comment ends
 `hold all`. The flag owner role is the lane or role that the `owner` field of
 `flags.yaml` names. The owner's `hold all` blocks every stage advance of every

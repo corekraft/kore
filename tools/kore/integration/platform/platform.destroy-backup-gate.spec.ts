@@ -103,7 +103,11 @@ async function withIsolatedHome(run: () => Promise<void>): Promise<void> {
 test("with database-backups on, a destroy is refused before any removal, naming each database without a restorable backup and the fix", async () => {
   await withIsolatedHome(async () => {
     const repository = await repositoryWithBackups(true);
-    const { runner, calls } = destroyRunner(["app", "keycloak-db"]);
+    const { runner, calls } = destroyRunner([
+      "app",
+      "canary-db",
+      "keycloak-db",
+    ]);
 
     const error = await platformDestroy(
       repository,
@@ -114,8 +118,13 @@ test("with database-backups on, a destroy is refused before any removal, naming 
 
     expect(error).toMatchObject({ name: "DestroyBackupRefusedError" });
     const message = messageOf(error);
-    expect(message).toContain("app, keycloak-db have no restorable backup");
+    expect(message).toContain(
+      "app, canary-db, keycloak-db have no restorable backup",
+    );
     expect(message).toContain("app: the freshness and drill records of app");
+    expect(message).toContain(
+      "canary-db: the freshness and drill records of canary-db",
+    );
     expect(message).toContain(
       "keycloak-db: the freshness and drill records of keycloak-db",
     );
@@ -131,7 +140,11 @@ test("with database-backups on, a destroy is refused before any removal, naming 
 test("with database-backups on and --purge-data, the destroy refuses with nothing removed while the on-demand backup that takes the final backup is not built", async () => {
   await withIsolatedHome(async () => {
     const repository = await repositoryWithBackups(true);
-    const { runner, calls } = destroyRunner(["app", "keycloak-db"]);
+    const { runner, calls } = destroyRunner([
+      "app",
+      "canary-db",
+      "keycloak-db",
+    ]);
 
     const error = await platformDestroy(
       repository,
@@ -179,7 +192,11 @@ test("a refused destroy, with or without --purge-data, deletes nothing in the ba
         [true, true],
       ] as const) {
         const repository = await repositoryWithBackups(databaseBackups);
-        const { runner, calls } = destroyRunner(["app", "keycloak-db"]);
+        const { runner, calls } = destroyRunner([
+          "app",
+          "canary-db",
+          "keycloak-db",
+        ]);
         await expect(
           platformDestroy(
             repository,

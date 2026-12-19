@@ -38,11 +38,27 @@ export function chartArchiveTarget(
     }
     throw error;
   }
+  verifyArchiveBytes(
+    described,
+    bytes,
+    archive.sha256,
+    "infra/catalog/components.yaml",
+    `Restore the file with \`git checkout -- ${archive.path}\`. For a deliberate upgrade, pull the chart again, check its OCI digest against infra/catalog/compatibility.md, and record the new sha256.`,
+  );
+  return file;
+}
+
+export function verifyArchiveBytes(
+  described: string,
+  bytes: Buffer,
+  recorded: string,
+  recordedIn: string,
+  fix: string,
+): void {
   const actual = createHash("sha256").update(bytes).digest("hex");
-  if (actual !== archive.sha256) {
+  if (actual !== recorded) {
     throw new Error(
-      `${described} has sha256 ${actual}, but infra/catalog/components.yaml records ${archive.sha256}. Restore the file with \`git checkout -- ${archive.path}\`. For a deliberate upgrade, pull the chart again, check its OCI digest against infra/catalog/compatibility.md, and record the new sha256.`,
+      `${described} has sha256 ${actual}, but ${recordedIn} records ${recorded}. ${fix}`,
     );
   }
-  return file;
 }

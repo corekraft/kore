@@ -24,8 +24,6 @@
     },
   "platform":
     { "domain": "platform.example.com", "organizationId": "platform" },
-  "gateway":
-    { "namespace": "kore-system", "name": "kore-gateway", "port": 443 },
   "gateways":
     {
       "internal":
@@ -38,6 +36,8 @@
     },
   "features":
     {
+      "render-skips-flag-off": false,
+      "config-delivery-composer": false,
       "keychain-secret-read": false,
       "platform-up-version-fence": false,
       "mirror-legacy-signature": false,
@@ -83,6 +83,7 @@
       "platform-shared-gateway": false,
       "service-listener-sets": false,
       "external-gateway-static-listener": false,
+      "acme-one-certificate": false,
       "external-gateway": false,
       "external-gateway-limits": false,
       "external-gateway-suborg-routes": false,
@@ -90,6 +91,9 @@
       "external-dns": false,
       "openbao": false,
       "database-backups": false,
+      "backup-request-hook": false,
+      "ledger-offsite-copy": false,
+      "certificate-capture": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,
       "postgresql-image-mirror": false,

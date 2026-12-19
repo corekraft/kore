@@ -11,6 +11,14 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
+
+data class AppFlagsHealth(
+    val lastGoodAt: Instant?,
+    val failuresInARow: Int,
+    val breakerOpen: Boolean,
+    val entries: Int,
+)
 
 class AppFlags(
     private val provider: FeatureProvider,
@@ -19,8 +27,20 @@ class AppFlags(
     private val answers = ConcurrentHashMap<Answer, Entry>()
     private val readCount = AtomicLong()
     private val breaker = Breaker()
+    private val lastGoodAt = AtomicReference<Instant?>(null)
 
     internal val entryCount: Int get() = answers.size
+
+    fun health(): AppFlagsHealth {
+        val current = now()
+        val breakerState = breaker.state(current)
+        return AppFlagsHealth(
+            lastGoodAt = lastGoodAt.get(),
+            failuresInARow = breakerState.failuresInARow,
+            breakerOpen = breakerState.open,
+            entries = answers.size,
+        )
+    }
 
     fun isOn(flag: String, targetingKey: String): Boolean {
         val entry = answers.computeIfAbsent(Answer(flag, targetingKey)) { firstRead(it) }
@@ -68,7 +88,9 @@ class AppFlags(
     private fun evaluate(answer: Answer): Outcome {
         if (!breaker.admits(now())) return Outcome.KeepsLastGood
         val outcome = call(answer)
-        breaker.record(outcome, now())
+        val current = now()
+        breaker.record(outcome, current)
+        if (outcome is Outcome.Answered) lastGoodAt.set(current)
         return outcome
     }
 
@@ -99,6 +121,8 @@ class AppFlags(
 
     private data class Good(val value: Boolean, val at: Instant)
 
+    private data class BreakerState(val failuresInARow: Int, val open: Boolean)
+
     private sealed interface Outcome {
         data class Answered(val value: Boolean) : Outcome
         data object KeepsLastGood : Outcome
@@ -108,6 +132,10 @@ class AppFlags(
     private class Breaker {
         private var failuresInARow = 0
         private var openUntil: Instant? = null
+
+        @Synchronized
+        fun state(current: Instant): BreakerState =
+            BreakerState(failuresInARow, openUntil?.let { current < it } ?: false)
 
         @Synchronized
         fun admits(current: Instant): Boolean {

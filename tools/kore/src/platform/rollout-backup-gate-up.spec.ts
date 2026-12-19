@@ -11,23 +11,30 @@ import {
 } from "./rollout-backup-gate-up.js";
 
 vi.mock("../cluster/index.js", () => ({
-
-  assertManagedCluster: async () => undefined,  backedUpDatabases: vi.fn(),
+  assertManagedCluster: async () => undefined,
+  backedUpDatabases: vi.fn(),
   restorable: vi.fn(),
 }));
 vi.mock("../config/index.js", () => ({
+  databaseBackupsFlag: "database-backups",
   featureEnabled: vi.fn(),
   platformRecoveryHoldFlag: "platform-recovery-hold",
 }));
 vi.mock("./preflight.js");
 vi.mock("./recovery-hold-refusal.js");
 vi.mock("./rollout-backup-gate.js");
+vi.mock("./platform-state.js");
 
 const repository = {
   root: "/repo",
   environment: { name: "vps", features: {} },
 } as unknown as Repository;
 const runner = {} as Runner;
+const tags = {
+  currentTag: async () => undefined,
+  treeClean: async () => true,
+  readAtTag: async () => undefined,
+};
 const chartLock = "/locks/platform-charts.lock.json";
 const files = {
   platformChartsLock: undefined,
@@ -44,7 +51,7 @@ function input(
     templateLock: undefined,
   },
 ): PlatformUpGatedInput {
-  return { repository, runner, locks, up };
+  return { repository, runner, locks, up, tags };
 }
 
 beforeEach(() => {

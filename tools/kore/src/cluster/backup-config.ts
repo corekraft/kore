@@ -7,7 +7,7 @@ export interface BackupConfig {
   kind: BackupTargetKind;
 }
 
-function requiredValue(
+export function requiredValue(
   env: NodeJS.ProcessEnv,
   name: string,
   hint: string,
@@ -19,7 +19,7 @@ function requiredValue(
   return value;
 }
 
-function endpointOf(value: string): string {
+export function endpointOf(value: string): string {
   try {
     return new URL(value).origin;
   } catch {
@@ -27,7 +27,7 @@ function endpointOf(value: string): string {
   }
 }
 
-function pathStyleOf(value: string | undefined): boolean {
+export function pathStyleOf(value: string | undefined): boolean {
   if (value !== "true" && value !== "false") {
     throw new Error('KORE_BACKUP_PATH_STYLE must be "true" or "false"');
   }

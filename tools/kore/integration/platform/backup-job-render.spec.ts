@@ -15,18 +15,18 @@ const recipients = [
   "age15rqqd3c7t086rv5twzel6yf6k86qqc4p39gdgsau2d846puf94ese5axdq",
 ];
 
-const claim = (service: string) => ({
+const claim = (service: string, namespace = `${service}--vps`) => ({
   service,
   database: `${service}-db`,
-  namespace: `${service}--vps`,
+  namespace,
   cluster: `${service}-db`,
   postgresDatabase: "app",
-  host: `${service}-db-dump.${service}--vps.svc`,
+  host: `${service}-db-dump.${namespace}.svc`,
   user: "app_backup",
   passwordSecret: `${service}-db-backup`,
 });
 
-const databases = ["leads", "shop"].map(claim);
+const databases = ["leads", "shop"].map((service) => claim(service));
 
 const contractJob = {
   schedule: "03:30",
@@ -309,13 +309,9 @@ test("with database-backups off, no job renders, and a render handed a backupJob
   expect(render(off, contractJob)).toBe(without);
 });
 
-const platformOwnedClaim = {
-  ...claim("keycloak"),
-  namespace: "keycloak",
-  host: "keycloak-db-dump.keycloak.svc",
-};
+const owned = [claim("keycloak", "keycloak"), claim("canary", "backup-canary")];
 
-test("through the values kore itself hands, with platform-portal on the job takes the overlay's target, each service's claim databases and the platform-owned keycloak-db with their password copies", async () => {
+test("through the values kore itself hands, with platform-portal on the job takes the overlay's target, each service's claim databases and the platform-owned keycloak-db and canary-db with their password copies", async () => {
   const repository = await vpsRepository(true, copyFacts, true);
   const job = cronJob(
     renderAsKore(repository, ["--show-only", "templates/backup-job.yaml"]),
@@ -323,7 +319,7 @@ test("through the values kore itself hands, with platform-portal on the job take
   const args = programOf(job).args;
   const at = args.indexOf("--databases");
   assert.ok(at > 0, "kore hands the job its databases");
-  expect(JSON.parse(args[at + 1]!)).toEqual([...databases, platformOwnedClaim]);
+  expect(JSON.parse(args[at + 1]!)).toEqual([...databases, ...owned]);
   expect(programOf(job).env).toContainEqual({
     name: "KORE_BACKUP_KIND",
     value: "interim",

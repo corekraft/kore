@@ -7,7 +7,7 @@ import {
 import { historyText } from "./ledger-archive.js";
 import { DEFAULT_LEDGER } from "./ledger.js";
 
-export const BACKUP_FLAG = "database-backups";
+export const LEDGER_OFFSITE_FLAG = "ledger-offsite-copy";
 
 export interface LedgerCopy {
   copy(ledger: string): Promise<void>;
@@ -58,16 +58,16 @@ export async function copyStageLedger(
   files: ArchiveFiles = nodeArchiveFiles,
 ): Promise<StageLedgerCopy> {
   const { environment } = overlay;
-  if (overlay.features[BACKUP_FLAG] !== true) {
+  if (overlay.features[LEDGER_OFFSITE_FLAG] !== true) {
     return {
       status: "skipped",
-      message: `${BACKUP_FLAG} is off in ${environment}; the stage ledger copy runs only where that flag is on, so nothing was read or copied`,
+      message: `${LEDGER_OFFSITE_FLAG} is off in ${environment}; the stage ledger copy runs only where that flag is on, so nothing was read or copied`,
     };
   }
   if (!declaresTarget(overlay.text)) {
     return {
       status: "skipped",
-      message: `backup.target is not declared in ${environment}; declare it in the overlay, or turn ${BACKUP_FLAG} off, so the stage ledger copy has nowhere to write and nothing was read or copied`,
+      message: `backup.target is not declared in ${environment}; declare it in the overlay, or turn ${LEDGER_OFFSITE_FLAG} off, so the stage ledger copy has nowhere to write and nothing was read or copied`,
     };
   }
   await copy.copy(await readLedger(fs, files, root));

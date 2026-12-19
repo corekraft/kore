@@ -2,6 +2,7 @@ import { platformOwnedClaims } from "./backup-claims.js";
 import { externalGateway, internalGateway } from "./gateways.js";
 import {
   argocdCoreSyncWavesFlag,
+  backupRequestHookFlag,
   databaseBackupsFlag,
   databaseRoleSplitFlag,
   databaseRoutesFlag,
@@ -144,6 +145,14 @@ function releaseOrderValues(
     : {};
 }
 
+function argocdCoreSyncWavesValues(
+  repository: Repository,
+): Pick<ChartDeliveryValues, "argocdCoreSyncWaves"> {
+  return featureEnabled(repository.environment, argocdCoreSyncWavesFlag)
+    ? { argocdCoreSyncWaves: true }
+    : {};
+}
+
 function externalGatewayIssuerValues(
   repository: Repository,
 ): Pick<ChartDeliveryValues, "externalGatewayIssuer"> {
@@ -190,6 +199,18 @@ function releaseEntries(
   };
 }
 
+function backupRequestValues(
+  repository: Repository,
+): Pick<ChartDeliveryValues, "backupRequests" | "backupWatcher"> {
+  const backups = featureEnabled(repository.environment, databaseBackupsFlag);
+  return {
+    ...(backups ? { backupRequests: true as const } : {}),
+    ...(backups && featureEnabled(repository.environment, backupRequestHookFlag)
+      ? { backupWatcher: true as const }
+      : {}),
+  };
+}
+
 export function chartDeliveryValues(
   repository: Repository,
   lock: unknown,
@@ -217,12 +238,14 @@ export function chartDeliveryValues(
           backupNamespaces: copyNamespaces(repository),
         }
       : {}),
+    ...backupRequestValues(repository),
     ...(featureEnabled(repository.environment, dynamicDdlCredentialFlag)
       ? { dynamicDdlCredential: true as const }
       : {}),
     ...platformMirrorValues(repository),
     ...sealedSecretValues(repository),
     ...releaseOrderValues(repository, components),
+    ...argocdCoreSyncWavesValues(repository),
     ...(featureEnabled(repository.environment, inClusterCaFlag)
       ? { inClusterCa: true as const }
       : {}),

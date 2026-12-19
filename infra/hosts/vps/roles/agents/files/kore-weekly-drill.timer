@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the weekly restore drill every Sunday from kore-agents
+
+[Timer]
+OnCalendar=Sun *-*-* 05:00:00 UTC
+Persistent=true
+Unit=kore-weekly-drill.service
+
+[Install]
+WantedBy=timers.target

@@ -2,7 +2,7 @@
 status: accepted
 summary: Each stage records counts from platform evidence in the flag service. The service refuses an advance without a confirmed record. An inconclusive comparison waits. A refuted verdict opens a return notice, and a return needs a return record. Production repeats the stages on its own records.
 date: 2026-12-16
-last-verified: 2026-12-16
+last-verified: 2026-12-18
 ---
 
 # ADR 0288: A staged flag advances only on a stage record and a return needs a return record
@@ -14,6 +14,12 @@ Refines:
 - [Feature flagging is a service with an API and database tables](../../app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md)
 - [The platform turns an app flag on from evidence it collected itself](0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md)
 - [The platform turns an app flag on under a controlled rollout](0173-the-platform-turns-an-app-flag-on-under-a-controlled-rollout.md)
+
+Refined 2026-12-18 ([Make advance read the confirmed stage record and remove the inline proof](https://github.com/corekraft/kore/issues/6134)): Version 1 finds the record by flag, stage before and digest. It takes the newest record of that key, stored after the flag's last change of stage, and it must have the verdict confirmed. A change of the stage is a row of the table changes whose to_stage differs from its from_stage, such as declare, advance or return. A return makes each earlier record useless, so the flag needs a new record to advance again. The service compares the order of the rows in changes, not the time. It checks no run, because no document defines a run and the stage record has no run field; a later ADR may define one.
+
+Refined 2026-12-18 ([Refuse a stage record whose verdict differs in the flag service](https://github.com/corekraft/kore/issues/6160#issuecomment-7832258275)): The record carries an optional list `evaluation_errors` of a group and a kind, with no identity. The recomputed verdict is a ceiling, and the service refuses a record more favourable than the ceiling with reason VERDICT_DIFFERS. A clean record may be confirmed, inconclusive or refuted. The field is optional and additive, so a caller that does not yet send it keeps the answer it had before. An absent evaluation_errors field means no errors reported, so the check is only as strong as the report of the caller. The service does not store the list and does not recompute rule 3 in version 1.
+
+Refined 2026-12-18 ([Add the sample ratio check of hard rule 3 to the flag service](https://github.com/corekraft/kore/issues/6077#issuecomment-7832896173)): The service recomputes hard rule 3 from version 1 on. This line supersedes the clause "does not recompute rule 3 in version 1" of the line of 2026-12-18 that [Refuse a stage record whose verdict differs in the flag service](https://github.com/corekraft/kore/issues/6160#issuecomment-7832258275) adds, by addition. A failed sample ratio gives the ceiling refuted, and it can only lower the ceiling and never raise it. A result of "not testable" or "not applicable" leaves the ceiling as it is. The service stores no result and names the sample ratio in the detail of a refusal. A record with no treated user waits under rule 2 before rule 3 applies. The effect test of the decision (alpha 0.05, sequential, Fisher) still waits for the per-user platform source, because the sample ratio is the third hard rule and needs only the counts and the percentage.
 
 ## Context
 
@@ -28,6 +34,8 @@ Each stage writes a stage record of counts, never of identity. The platform agen
 The service checks the stage record before it stores it. It checks the poster, the form, the stage, the digest and the three hard rules. It recomputes the verdict and refuses a record whose verdict differs. The service and the harness each implement the hard rules, and one shared vectors file tests both. The service cannot check that the counts are true. The platform agent owns that.
 
 The platform takes the treated set from the read call of the flag service, which lists the audience and the percentage. It does not take the set from what the app reports. The service keeps no per-user evaluation log. An app event is diagnostic and never evidence.
+
+Refined 2026-12-19 ([Capability request: a per-user platform source of measures for the treated and control comparison of staged app flags](https://github.com/corekraft/kore/issues/6155)). The read call of the flag service lists no audience and no percentage. The four counts of a stage record are the gap. The platform agent gives the four counts from its own platform evidence. The ticket [Add the harness command flag app stage-record](https://github.com/corekraft/kore/issues/6108) builds the command that posts them.
 
 A user is bad on a 5xx answer in the gateway logs. That count needs a per-user platform source. A flag evaluation error that the app reports can stop a stage and never advances one. A front-end error counts later, when the platform collects it. The control group entry of the glossary says what the stage 0 record is for.
 

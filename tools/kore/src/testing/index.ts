@@ -260,3 +260,11 @@ export {
   started,
   timing,
 } from "./backup-on-demand.fixtures.js";
+export {
+  CERT_END_DATE,
+  CERT_NAMES,
+  CERT_PEM,
+  SECRET_FIXTURE_JSON,
+  kubectlList,
+  tlsSecret,
+} from "./certificate-capture.fixtures.js";
