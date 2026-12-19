@@ -1,6 +1,6 @@
 ---
 status: active
-summary: Keycloak 26.8.2 supports token exchange from a person's token as a stable feature, enabled by default, but a session name reaches an agent's token only through a preview feature or custom code.
+summary: Keycloak 26.8.2 supports token exchange from a person's token as a stable feature, enabled by default. A session name reaches an agent's token only through a preview feature or custom code, and the decision runs the preview feature in nonprod only, with custom code for prod.
 last-verified: 2026-12-19
 ---
 
@@ -116,11 +116,5 @@ Question 2:
 - Use standard token exchange. Keep `token-exchange-standard:v2` on. Do not turn on the legacy `token-exchange:v1` feature.
 - The person is in `sub`, and the agent client is in `azp`. Do not depend on `act` to name the agent.
 - Keep Keycloak at 26.8.2 in `infra/catalog/versions.yaml`. If the pin moves, read the feature registry of the new version again before a later step relies on this answer.
-- The session name needs the `parameterized-scopes:v1` preview feature. The docs say it is not recommended for production. Owner decision needed: whether the platform's Keycloak may run a preview feature. If not, Kore must build a custom protocol mapper in a provider, and the platform then owns that code.
+- The session name needs the `parameterized-scopes:v1` preview feature. The docs say it is not recommended for production. Decided: whether the platform's Keycloak may run a preview feature. It runs in nonprod only. Prod uses a custom protocol mapper in a provider that Kore builds and pins. See [Standard token exchange goes ahead, and the session claim stays in nonprod](decisions/0319-standard-token-exchange-goes-ahead-and-the-session-claim-stays-in-nonprod.md).
 - Give the session-name scope a `custom` type with a regular expression. A value that fails the check is then dropped without an error, so the live test above must watch for a missing claim.
-
-## Decision of the owner
-
-- Standard token exchange goes ahead. Each requester client gets the attribute `standard.token.exchange.enabled` through the chart, behind a flag that is off by default. The render goes to the owner before nonprod.
-- The platform runs the preview feature `parameterized-scopes:v1` in nonprod only, behind a flag that is off in prod. It never turns on in prod while it is a preview feature.
-- The prod route is a custom protocol mapper. Prod activation needs that mapper proven in nonprod, or the feature marked stable in a Keycloak release that Kore pins.
