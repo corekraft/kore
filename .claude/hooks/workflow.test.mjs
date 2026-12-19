@@ -285,6 +285,32 @@ test("the catalog validation runs in the PR check, and check waits for it, when 
   );
 });
 
+test("the kore integration job runs in the PR integration run when a PR changes any package-lock.json or a path under apps/", () => {
+  const match = integration().match(/kore_paths='([^']+)'/);
+  assert.ok(match, "integration.yml has no kore_paths path filter");
+  const filter = new RegExp(match[1]);
+  for (const path of [
+    "apps/undercurrent/package-lock.json",
+    "apps/flagger/package-lock.json",
+    "package-lock.json",
+    "tools/harness/package-lock.json",
+    "tools/kore/package-lock.json",
+    "apps/undercurrent/README.md",
+    "apps/flagger/build.gradle.kts",
+  ]) {
+    assert.match(path, filter, path);
+  }
+  for (const path of [
+    "docs/README.md",
+    "infra/services/package.json",
+    "tools/harness/README.md",
+    "docs/not-a-package-lock.json",
+    "docs/package-lock.json.md",
+  ]) {
+    assert.doesNotMatch(path, filter, path);
+  }
+});
+
 test("mise installs only the tools the checks need", () => {
   const text = check();
   assert.match(
