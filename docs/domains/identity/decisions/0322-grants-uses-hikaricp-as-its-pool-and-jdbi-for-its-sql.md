@@ -5,7 +5,7 @@ date: 2026-12-19
 last-verified: 2026-12-19
 ---
 
-# ADR 0321: Grants uses HikariCP as its pool and JDBI for its SQL
+# ADR 0322: Grants uses HikariCP as its pool and JDBI for its SQL
 
 Source: [`infra/plans/26-access-and-grants.md` § Step 3](../../../../infra/plans/26-access-and-grants.md#step-3-the-grants-service)
 
