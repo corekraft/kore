@@ -135,6 +135,10 @@ function diffLines(repository, pinnedPath, copyPath) {
         maxBuffer: 1 << 28,
       });
     } catch (error) {
+      if (error.status !== 1)
+        throw new Error(
+          `diff could not compare ${copyPath} with the pinned ${pinnedPath}: ${error.message}. Check that the diff command is installed and that the file can be read, then run mise run check-undercurrent-bytes again.`,
+        );
       output = error.stdout ?? "";
     }
     const removed = [];
