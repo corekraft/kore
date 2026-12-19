@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component
 import java.time.Clock
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
-import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 
 interface AgeSource {
     fun openNotices(): List<ReturnNotice>
@@ -41,8 +41,8 @@ class FlaggerAgeSource(
 
 @Component
 class AgeGauges(private val source: AgeSource, private val clock: Clock) : MeterBinder {
-    private val lastNoticeAge = AtomicLong(0L)
-    private val lastHoldAge = AtomicLong(0L)
+    private val lastNoticeAge = AtomicReference(Double.NaN)
+    private val lastHoldAge = AtomicReference(Double.NaN)
 
     override fun bindTo(registry: MeterRegistry) {
         Gauge.builder(RETURN_NOTICE_AGE_METRIC, this) { it.noticeAgeSeconds() }.register(registry)
@@ -61,13 +61,13 @@ class AgeGauges(private val source: AgeSource, private val clock: Clock) : Meter
 
     private fun now(): OffsetDateTime = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC)
 
-    private fun keepLastValueOnFailure(name: String, last: AtomicLong, read: () -> Long): Double {
+    private fun keepLastValueOnFailure(name: String, last: AtomicReference<Double>, read: () -> Long): Double {
         try {
-            last.set(read())
+            last.set(read().toDouble())
         } catch (error: Exception) {
             log.error("The gauge {} keeps its last value, because its read failed. Check that the flag service can reach its database.", name, error)
         }
-        return last.get().toDouble()
+        return last.get()
     }
 
     private companion object {

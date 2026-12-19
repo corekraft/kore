@@ -82,6 +82,16 @@ class AgeGaugesTest {
     }
 
     @Test
+    fun `reads NaN for the notice gauge when its first read fails and no value is kept`() {
+        given(source.openNotices()).willThrow(IllegalStateException("the connection was refused"))
+        given(source.standingHolds()).willReturn(emptyList())
+
+        assertDoesNotThrow { bind() }
+
+        assertTrue(gaugeValue(RETURN_NOTICE_AGE_METRIC).isNaN())
+    }
+
+    @Test
     fun `keeps the last hold age and does not throw when the hold read fails`() {
         val movingClock = MovingClock(NOW)
         given(source.openNotices()).willReturn(emptyList())
