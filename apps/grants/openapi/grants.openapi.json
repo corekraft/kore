@@ -249,6 +249,13 @@
             "in": "path",
             "required": true,
             "schema": { "type": "string" }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "The version that read returned, in the form of its ETag, such as \"1\". With no If-Match, the decision uses the current version. The server answers 412 as a Problem when the version is not current.",
+            "schema": { "type": "string" }
           }
         ],
         "requestBody": {
@@ -307,6 +314,14 @@
                 "schema": { "$ref": "#/components/schemas/Problem" }
               }
             }
+          },
+          "412": {
+            "description": "The If-Match version is not the current version of the grant request.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
           }
         }
       }
@@ -318,7 +333,7 @@
           {
             "name": "provider",
             "in": "query",
-            "required": false,
+            "required": true,
             "schema": { "type": "string" }
           },
           {
