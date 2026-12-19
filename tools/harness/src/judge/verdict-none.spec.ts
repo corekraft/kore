@@ -272,3 +272,36 @@ describe("assess none: the diff may only change files that are tests, markdown o
     });
   });
 });
+
+const TOOLING_DIFF = {
+  title: "feat(harness): add an option",
+  toolingOnly: true,
+  closedIssues: [],
+  uncheckedFiles: ["tools/harness/src/cli/flag-app-help.fixture.txt"],
+  addedSourceFiles: ["tools/harness/src/cli/new.fixture.txt"],
+};
+
+describe("assess none: a tooling-only diff with a Reason is not held to the title, the closed issue or the file names", () => {
+  it("matches a feat title with no closed issue, an unreadable .txt file and an added .txt file", () => {
+    vi.mocked(isFixTitle).mockReturnValue(false);
+    expect(judge(TOOLING_DIFF)).toMatchObject({
+      patternMatches: true,
+      unverified: [FIX],
+    });
+  });
+
+  it("fails the same hints when the diff is not tooling-only, naming the title, the file and the added file", () => {
+    vi.mocked(isFixTitle).mockReturnValue(false);
+    const mismatch = judge({
+      ...TOOLING_DIFF,
+      toolingOnly: false,
+    }).patternMismatch;
+    expect(mismatch).toContain(TITLE_FAIL("feat(harness): add an option"));
+    expect(mismatch).toContain(
+      "the diff changes a file that the none rule cannot read: tools/harness/src/cli/flag-app-help.fixture.txt.",
+    );
+    expect(mismatch).toContain(
+      "the diff adds, copies or renames a file that is neither a test nor markdown outside the prompt paths: tools/harness/src/cli/new.fixture.txt. Declare a safety pattern that fits it, or take the file out of the change",
+    );
+  });
+});
