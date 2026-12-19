@@ -1,0 +1,178 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Grants API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/v1/grant-requests": {
+      "post": {
+        "operationId": "createGrantRequest",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/GrantRequestInput" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The grant request, with its state: granted, waiting or refused.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GrantRequest" }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listGrantRequests",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "caller",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": { "$ref": "#/components/schemas/GrantRequestState" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The grant requests that match the query values.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/GrantRequest" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/grant-requests/{id}": {
+      "get": {
+        "operationId": "readGrantRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The grant request.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GrantRequest" }
+              }
+            }
+          },
+          "404": {
+            "description": "No grant request has this id.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeGrantRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The grant request is removed. The grant of the request ends."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "GrantRequestState": {
+        "type": "string",
+        "enum": ["granted", "waiting", "refused", "expired", "removed"]
+      },
+      "GrantRequestInput": {
+        "type": "object",
+        "required": ["caller", "provider", "component", "scopes"],
+        "properties": {
+          "caller": { "type": "string" },
+          "provider": { "type": "string" },
+          "component": { "type": "string" },
+          "scopes": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      },
+      "GrantRequest": {
+        "type": "object",
+        "required": [
+          "id",
+          "caller",
+          "provider",
+          "component",
+          "scopes",
+          "state",
+          "createdAt",
+          "expiresAt"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "caller": { "type": "string" },
+          "provider": { "type": "string" },
+          "component": { "type": "string" },
+          "scopes": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "state": { "$ref": "#/components/schemas/GrantRequestState" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "expiresAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "required": ["type", "title", "status", "detail"],
+        "properties": {
+          "type": { "type": "string", "format": "uri-reference" },
+          "title": { "type": "string" },
+          "status": { "type": "integer" },
+          "detail": { "type": "string" }
+        }
+      }
+    }
+  }
+}
