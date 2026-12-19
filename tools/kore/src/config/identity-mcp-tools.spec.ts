@@ -10,8 +10,12 @@ function toolOf(operation: Record<string, unknown>) {
 
 function faultsOf(operation: Record<string, unknown>): string[] {
   const result = toolOf(operation);
-  expect(result).toHaveProperty("faults");
-  return (result as { faults: string[] }).faults;
+  if ("name" in result) {
+    throw new Error(
+      `Expected faults, but the operation gave the tool "${result.name}".`,
+    );
+  }
+  return result.faults;
 }
 
 test("an operation with an operationId and a valid x-kore-scope gives its name and its scope", () => {
