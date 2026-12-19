@@ -43,6 +43,7 @@ export const flagApp: Command = {
     "ends-at": "string",
     "base-revision": "string",
     "to-stage": "string",
+    "stage-record-id": "string",
     "change-id": "string",
     stage: "string",
     verdict: "string",
