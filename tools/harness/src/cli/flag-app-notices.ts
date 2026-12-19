@@ -13,55 +13,47 @@ import {
   settingProblem,
 } from "./flag-app-support.js";
 
-const NOTICES_USAGE =
+const USAGE =
   "Run `harness flag app notices --app <app> --rollout-ticket <n>`.";
 const REPO = "corekraft/kore";
 const NOT_MIRRORED =
   "so nothing is mirrored. Check the return-notices answer of the flag service, then run the command again.";
 
-type NoticesCall = { app: string; ticket: number } | { problem: string };
-type NoticesRead = { notices: ReturnNotice[] } | { problem: string };
-
 export async function runNotices(context: CommandContext): Promise<number> {
   const { deps } = context;
-  const call = noticesCallOf((key) => optionOf(context, key));
-  if ("problem" in call) {
-    deps.stderr(`${call.problem}\n`);
-    return FAILED;
-  }
-  const problem = settingProblem(deps.env);
-  if (problem !== undefined) {
-    deps.stderr(`${problem}\n`);
-    return FAILED;
-  }
-  const outcome = await flagAppClient(connectionOf(deps.env)).notices(call.app);
-  if (!outcome.ok) {
-    return printRefusal(context, outcome.refusal);
-  }
-  const read = noticesOf(outcome.body);
-  if ("problem" in read) {
-    deps.stderr(`${read.problem}\n`);
-    return FAILED;
-  }
-  return mirrorAll(context, call.ticket, read.notices);
-}
-
-function noticesCallOf(read: (key: string) => string | undefined): NoticesCall {
-  const app = read("app");
+  const app = optionOf(context, "app");
   if (app === undefined) {
-    return { problem: `Missing --app. ${NOTICES_USAGE}` };
+    return fail(context, `Missing --app. ${USAGE}`);
   }
-  const text = read("rollout-ticket");
+  const text = optionOf(context, "rollout-ticket");
   if (text === undefined) {
-    return { problem: `Missing --rollout-ticket. ${NOTICES_USAGE}` };
+    return fail(context, `Missing --rollout-ticket. ${USAGE}`);
   }
   const ticket = ticketOf(text);
   if (ticket === undefined) {
-    return {
-      problem: `--rollout-ticket must be a whole number above 0, such as 7. ${NOTICES_USAGE}`,
-    };
+    return fail(
+      context,
+      `--rollout-ticket must be a whole number above 0, such as 7. ${USAGE}`,
+    );
   }
-  return { app, ticket };
+  const problem = settingProblem(deps.env);
+  if (problem !== undefined) {
+    return fail(context, problem);
+  }
+  const outcome = await flagAppClient(connectionOf(deps.env)).notices(app);
+  if (!outcome.ok) {
+    return printRefusal(context, outcome.refusal);
+  }
+  const notices = noticesOf(outcome.body);
+  if (typeof notices === "string") {
+    return fail(context, notices);
+  }
+  return mirrorAll(context, ticket, notices);
+}
+
+function fail(context: CommandContext, message: string): number {
+  context.deps.stderr(`${message}\n`);
+  return FAILED;
 }
 
 async function mirrorAll(
@@ -69,84 +61,74 @@ async function mirrorAll(
   ticket: number,
   notices: ReturnNotice[],
 ): Promise<number> {
-  const { deps } = context;
-  const gh = rolloutGhOf(deps.runner, REPO);
+  const gh = rolloutGhOf(context.deps.runner, REPO);
   for (const notice of notices) {
+    const head = {
+      flag: notice.flag,
+      stage: notice.stage,
+      record_id: notice.record_id,
+    };
     try {
       const written = await mirrorReturnNotice(notice, ticket, gh);
-      deps.stdout(`${JSON.stringify(lineOf(notice, written))}\n`);
+      const line =
+        written === undefined
+          ? { ...head, mirror: "present" }
+          : { ...head, mirror: "commented", url: written.url };
+      context.deps.stdout(`${JSON.stringify(line)}\n`);
     } catch (error) {
-      deps.stderr(
-        `gh failed for notice ${notice.flag} ${notice.stage} ${notice.record_id}: ${messageOf(error)}\n`,
+      const cause = error instanceof Error ? error.message : String(error);
+      return fail(
+        context,
+        `gh failed for notice ${notice.flag} ${notice.stage} ${notice.record_id}: ${cause}`,
       );
-      return FAILED;
     }
   }
   return 0;
 }
 
-function lineOf(
-  notice: ReturnNotice,
-  written: { url: string } | undefined,
-): Record<string, string | number> {
-  const fields = {
-    flag: notice.flag,
-    stage: notice.stage,
-    record_id: notice.record_id,
-  };
-  return written === undefined
-    ? { ...fields, mirror: "present" }
-    : { ...fields, mirror: "commented", url: written.url };
-}
-
 function ticketOf(text: string): number | undefined {
-  if (!/^\d+$/.test(text)) {
-    return undefined;
-  }
   const ticket = Number(text);
-  return Number.isSafeInteger(ticket) && ticket >= 1 ? ticket : undefined;
+  return /^\d+$/.test(text) && Number.isSafeInteger(ticket) && ticket >= 1
+    ? ticket
+    : undefined;
 }
 
-function noticesOf(body: unknown): NoticesRead {
-  if (!isRecord(body) || !Array.isArray(body["notices"])) {
-    return {
-      problem: `The flag service answered without a notices list, ${NOT_MIRRORED}`,
-    };
+function noticesOf(body: unknown): ReturnNotice[] | string {
+  const rows = isRecord(body) ? body["notices"] : undefined;
+  if (!Array.isArray(rows)) {
+    return `The flag service answered without a notices list, ${NOT_MIRRORED}`;
   }
   const notices: ReturnNotice[] = [];
-  for (const row of body["notices"]) {
+  for (const row of rows) {
     const notice = noticeOf(row);
-    if ("field" in notice) {
-      return {
-        problem: `The flag service answered a return notice whose "${notice.field}" is not as expected, ${NOT_MIRRORED}`,
-      };
+    if (typeof notice === "string") {
+      return notice;
     }
     notices.push(notice);
   }
-  return { notices };
+  return notices;
 }
 
-function noticeOf(row: unknown): ReturnNotice | { field: string } {
-  if (!isRecord(row)) {
-    return { field: "notice" };
-  }
-  const flag = row["flag"];
-  const stage = row["stage"];
-  const recordId = row["record_id"];
-  const openedAt = row["opened_at"];
+function noticeOf(row: unknown): ReturnNotice | string {
+  const fields = isRecord(row) ? row : {};
+  const { flag, stage, record_id, opened_at } = fields;
   if (typeof flag !== "string") {
-    return { field: "flag" };
+    return badField("flag");
   }
   if (!isWholeNumber(stage)) {
-    return { field: "stage" };
+    return badField("stage");
   }
-  if (!isWholeNumber(recordId)) {
-    return { field: "record_id" };
+  if (!isWholeNumber(record_id)) {
+    return badField("record_id");
   }
-  if (typeof openedAt !== "string") {
-    return { field: "opened_at" };
+  if (typeof opened_at !== "string") {
+    return badField("opened_at");
   }
-  return { flag, stage, record_id: recordId, opened_at: openedAt };
+  return { flag, stage, record_id, opened_at };
+}
+
+function badField(field: string): string {
+  return `The flag service answered a return notice whose "${field}" is not as expected, ${NOT_MIRRORED}`;
 }
 
 function isWholeNumber(value: unknown): value is number {
@@ -155,8 +137,4 @@ function isWholeNumber(value: unknown): value is number {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
