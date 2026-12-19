@@ -6,6 +6,7 @@ import { cardAnchor } from './card-anchor';
 import { withHeartbeat, type HeartbeatView } from './heartbeat';
 import { APP_NAME, SummaryBar, availabilityWord, markOf, type AvailabilityShown } from './SummaryBar';
 import type { ActivationStage } from './api';
+import { MandateRows } from './MandateRows';
 
 export function CardList({
   snapshot,
@@ -14,6 +15,7 @@ export function CardList({
   availability = null,
   heartbeat = null,
   activation = null,
+  mandatesOn = false,
 }: {
   readonly snapshot: Snapshot;
   readonly source: SnapshotSource;
@@ -21,6 +23,7 @@ export function CardList({
   readonly availability?: AvailabilityShown | null;
   readonly heartbeat?: HeartbeatView | null;
   readonly activation?: ActivationStage[] | null;
+  readonly mandatesOn?: boolean;
 }) {
   const shown = availability !== null && heartbeat !== null ? withHeartbeat(availability, heartbeat) : availability;
   const stale = isPageGrey(snapshot.observedAt, now);
@@ -34,6 +37,7 @@ export function CardList({
         </p>
       </header>
       <SummaryBar snapshot={snapshot} now={now} availability={shown} pods={availability} heartbeat={heartbeat} />
+      {mandatesOn && snapshot.mandates !== undefined ? <MandateRows mandates={snapshot.mandates} /> : null}
       <div className="cockpit-grid">
         {rankServices(snapshot, now).map((service, index) => (
           <div key={index} id={cardAnchor(service.name)} className="cockpit-slot">

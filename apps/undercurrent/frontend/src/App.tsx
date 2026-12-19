@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { BoardView } from './BoardView';
 import { CardList } from './CardList';
 import { readActivation, readAvailability, readCockpitSnapshot, readOnFlags, type CockpitReading } from './api';
-import { COCKPIT_SCREEN_FLAG, FLAGS_KEY } from './flags';
+import { COCKPIT_SCREEN_FLAG, FLAGS_KEY, MANDATES_SCREEN_FLAG } from './flags';
 import { Ribbon } from './Ribbon';
 import { createQueryClient } from './query-client';
 import { HEARTBEAT_FLAG } from './heartbeat';
@@ -28,6 +28,7 @@ function useCockpit() {
   });
   const cockpitOn = onFlags.includes(COCKPIT_SCREEN_FLAG);
   const availabilityOn = onFlags.includes(AVAILABILITY_FLAG);
+  const mandatesOn = cockpitOn && onFlags.includes(MANDATES_SCREEN_FLAG);
   const heartbeat = useHeartbeat(cockpitOn && availabilityOn && onFlags.includes(HEARTBEAT_FLAG), currentFetch);
   const { data: reading } = useQuery({
     queryKey: COCKPIT_KEY,
@@ -54,6 +55,7 @@ function useCockpit() {
   });
   return {
     cockpitOn,
+    mandatesOn,
     reading,
     heartbeat,
     availability: availabilityOn ? (availability ?? PENDING_AVAILABILITY) : null,
@@ -67,7 +69,7 @@ function Refusal({ reading }: { readonly reading: CockpitReading | undefined }) 
 }
 
 function Page() {
-  const { cockpitOn, reading, availability, heartbeat, activation } = useCockpit();
+  const { cockpitOn, mandatesOn, reading, availability, heartbeat, activation } = useCockpit();
   if (cockpitOn && reading?.kind === 'shown') {
     return (
       <CardList
@@ -77,6 +79,7 @@ function Page() {
         availability={availability}
         heartbeat={heartbeat}
         activation={activation}
+        mandatesOn={mandatesOn}
       />
     );
   }
