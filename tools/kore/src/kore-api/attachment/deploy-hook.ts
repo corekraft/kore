@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { AdapterUnreachable, type ProductAdapter } from "./attach.js";
 import type { DeployDecision } from "./deploy-decision.js";
 import { runAttachStep } from "./deploy-step.js";
@@ -8,9 +6,10 @@ import {
   ServiceRecordRequestReader,
   type AttachmentRequest,
   type RequestReader,
-  type ServiceFiles,
 } from "./request-reader.js";
-import { memoryStore, type RecordStore } from "./store.js";
+import type { ReleaseFileReader } from "./release-file.js";
+import { fileServiceFiles } from "./service-files.js";
+import type { RecordStore } from "./store.js";
 
 export interface AttachmentDeployDeps {
   reader: RequestReader;
@@ -64,41 +63,17 @@ export const productDeclarations: readonly ProductDeclaration[] = [
 export function attachmentDeps(
   root: string,
   enabled: boolean,
+  store: RecordStore,
+  releases: ReleaseFileReader,
+  digest: string,
 ): AttachmentDeployDeps {
   return {
     reader: new ServiceRecordRequestReader(
       productDeclarations,
-      fileServiceFiles(root),
+      fileServiceFiles(root, releases, digest),
     ),
     adapterFor: () => unwiredAdapter,
-    store: memoryStore(),
+    store,
     enabled,
   };
-}
-
-function fileServiceFiles(root: string): ServiceFiles {
-  return {
-    async read(path) {
-      try {
-        return await readFile(join(root, path), "utf8");
-      } catch (error) {
-        if (isMissingFile(error)) {
-          return undefined;
-        }
-        throw error;
-      }
-    },
-    async hasFlagsFile() {
-      return false;
-    },
-  };
-}
-
-function isMissingFile(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    error.code === "ENOENT"
-  );
 }
