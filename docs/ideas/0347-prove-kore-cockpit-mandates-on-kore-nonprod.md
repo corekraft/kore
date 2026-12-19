@@ -6,6 +6,19 @@ measurement: A screenshot of the nonprod cockpit after sync, attached to issue 6
 safety-pattern: feature-flagged
 date: 2026-12-19
 issue: 6994
+outcome: confirmed
 ---
 
 # Idea 0347: Prove kore-cockpit-mandates on kore-nonprod
+
+## Outcome
+
+- Result: confirmed
+- Kind: verification
+- Source: owner-waiver
+- Flag: kore-cockpit-mandates
+- Environment: nonprod
+- Evidence: https://github.com/corekraft/kore/issues/6994#issuecomment-7865444181
+- Recorded: 2026-12-19
+
+Owner-main waives the live run of kore-cockpit-mandates in kore-nonprod only. Nobody made a live run.

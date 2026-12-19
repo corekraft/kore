@@ -101,6 +101,12 @@
       "environment": "local",
       "activatedAt": "2026-12-18T19:53:37.201Z",
       "proof": "0344"
+    },
+    {
+      "flag": "kore-cockpit-mandates",
+      "environment": "nonprod",
+      "activatedAt": "2026-12-19T10:37:11.688Z",
+      "proof": "0347"
     }
   ]
 }
