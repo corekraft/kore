@@ -22,7 +22,7 @@ export type FlagAppOutcome =
   { ok: true; body: unknown } | { ok: false; refusal: Refusal };
 
 export interface FlagAppWrite {
-  method: "PUT" | "POST";
+  method: "PUT" | "POST" | "DELETE";
   path: string;
 }
 

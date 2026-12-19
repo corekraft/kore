@@ -67,6 +67,14 @@ domain's glossary ([Each domain keeps its own charter, capabilities, glossary an
 - [Change evidence](docs/domains/factory/GLOSSARY.md#progress-and-evidence): Factory delivery loop
 - [Stale change evidence](docs/domains/factory/GLOSSARY.md#progress-and-evidence): Factory delivery loop
 
+## Undercurrent
+
+- [Undercurrent](docs/domains/undercurrent/GLOSSARY.md): shared (context map)
+- [Agent](docs/domains/undercurrent/GLOSSARY.md): shared (context map)
+- [Agent state](docs/domains/undercurrent/GLOSSARY.md): shared (context map)
+- [Subject](docs/domains/undercurrent/GLOSSARY.md): shared (context map)
+- [Subject kind](docs/domains/undercurrent/GLOSSARY.md): shared (context map)
+
 ## Cockpit
 
 - [Cockpit](docs/domains/cockpit.md): shared (context map)
