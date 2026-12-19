@@ -4,8 +4,11 @@ import dev.kore.grants.decisions.Outcome
 import dev.kore.grants.decisions.PolicyStore
 import dev.kore.grants.decisions.effective
 import dev.kore.grants.decisions.outcome
+import dev.kore.grants.decisions.requireDecider
 import dev.kore.grants.lifecycle.Channel
 import dev.kore.grants.lifecycle.expiresAt
+import dev.kore.grants.lifecycle.isExpired
+import dev.kore.grants.lifecycle.noticesDue
 import dev.kore.grants.provider.IdentityProviderPort
 import java.time.Clock
 import java.util.UUID
@@ -47,7 +50,7 @@ class GrantService(
         store.saveRequest(request)
         store.bindKey(idempotencyKey, request.id)
         return when (request.state) {
-            RequestState.PENDING -> grant(request)
+            RequestState.PENDING -> grant(request, null, null)
             RequestState.WAITING -> {
                 notices.send(Channel.INBOX, request)
                 notices.send(Channel.AGENT, request)
@@ -68,13 +71,10 @@ class GrantService(
     fun remove(id: String, expectedVersion: Int): GrantRequest {
         val request = read(id)
         if (request.state == RequestState.REMOVED) return request
-        if (request.version != expectedVersion) throw StaleVersionException()
+        if (request.version != expectedVersion) throw StaleVersionException("remove")
         when (request.state) {
-            RequestState.REMOVED, RequestState.REFUSED -> return request
-            RequestState.PENDING ->
-                throw IllegalStateException(
-                    "The grant request is still being granted. Send create with the same Idempotency-Key to finish it, then remove it.",
-                )
+            RequestState.REMOVED, RequestState.REFUSED, RequestState.EXPIRED -> return request
+            RequestState.PENDING -> throw RequestStillPendingException()
             RequestState.WAITING, RequestState.GRANTED -> Unit
         }
         if (store.findGrant(id) != null) {
@@ -86,6 +86,62 @@ class GrantService(
         return removed
     }
 
+    fun decide(
+        id: String,
+        decision: Decision,
+        reason: String,
+        decidedBy: String,
+        expectedVersion: Int,
+    ): GrantRequest {
+        val request = read(id)
+        requireDecider(request.caller, decidedBy)
+        if (storedOutcomeOf(request.state) == decision) return request
+        if (request.version != expectedVersion) throw StaleVersionException("decide")
+        return when {
+            request.state == RequestState.WAITING && decision == Decision.APPROVE -> approve(request, decidedBy, reason)
+            request.state == RequestState.WAITING -> refuse(request)
+            request.state == RequestState.PENDING && decision == Decision.APPROVE -> grant(request, decidedBy, reason)
+            request.state == RequestState.PENDING ->
+                throw IllegalStateException(
+                    "The grant request is still being granted, so it cannot be refused. Send decide with APPROVE to finish it.",
+                )
+            else ->
+                throw IllegalStateException(
+                    "The grant request is `${request.state}`, so a `$decision` decision cannot change it. Read the grant request to see its state; only a waiting request takes a decision.",
+                )
+        }
+    }
+
+    fun revoke(id: String, reason: String): Grant {
+        val stored =
+            store.findGrant(id)
+                ?: throw NoSuchElementException(
+                    "The grant request `$id` has no grant to revoke. Only an approved request has a grant. Read the grant request to see its state.",
+                )
+        if (stored.revokedAt != null) return stored
+        provider.revokeScopes(stored.caller, stored.provider, stored.component)
+        val revoked = stored.copy(revokedAt = clock.instant(), revokeReason = reason)
+        store.saveGrant(revoked)
+        return revoked
+    }
+
+    fun expireDue(): Int {
+        val now = clock.instant()
+        var expired = 0
+        for (request in store.listRequests().filter { it.state == RequestState.WAITING }) {
+            if (isExpired(request.createdAt, now)) {
+                store.saveRequest(request.copy(state = RequestState.EXPIRED, version = request.version + 1))
+                expired++
+            } else if (Channel.EMAIL in noticesDue(request.createdAt, now, request.sentChannels)) {
+                notices.send(Channel.EMAIL, request)
+                store.saveRequest(
+                    request.copy(sentChannels = request.sentChannels + Channel.EMAIL, version = request.version + 1),
+                )
+            }
+        }
+        return expired
+    }
+
     private fun replay(
         stored: GrantRequest,
         caller: String,
@@ -94,20 +150,47 @@ class GrantService(
         scopes: Set<String>,
     ): GrantRequest {
         if (stored.caller != caller || stored.provider != provider || stored.component != component || stored.scopes != scopes) {
-            throw IllegalStateException(
-                "The Idempotency-Key was used for another grant request. Send a new key for a new request.",
-            )
+            throw IdempotencyKeyReusedException()
         }
-        return if (stored.state == RequestState.PENDING) grant(stored) else stored
+        return if (stored.state == RequestState.PENDING) grant(stored, null, null) else stored
     }
 
-    private fun grant(request: GrantRequest): GrantRequest {
+    private fun approve(request: GrantRequest, decidedBy: String, reason: String): GrantRequest {
+        val pending = request.copy(state = RequestState.PENDING, version = request.version + 1)
+        store.saveRequest(pending)
+        return grant(pending, decidedBy, reason)
+    }
+
+    private fun refuse(request: GrantRequest): GrantRequest {
+        val refused = request.copy(state = RequestState.REFUSED, version = request.version + 1)
+        store.saveRequest(refused)
+        return refused
+    }
+
+    private fun grant(request: GrantRequest, decidedBy: String?, reason: String?): GrantRequest {
         provider.grantScopes(request.caller, request.provider, request.component, request.scopes)
-        store.saveGrant(Grant(request.id, request.caller, request.provider, request.component, request.scopes))
+        store.saveGrant(
+            Grant(
+                id = request.id,
+                caller = request.caller,
+                provider = request.provider,
+                component = request.component,
+                scopes = request.scopes,
+                decidedBy = decidedBy,
+                reason = reason,
+            ),
+        )
         val granted = request.copy(state = RequestState.GRANTED, version = request.version + 1)
         store.saveRequest(granted)
         return granted
     }
+
+    private fun storedOutcomeOf(state: RequestState): Decision? =
+        when (state) {
+            RequestState.GRANTED -> Decision.APPROVE
+            RequestState.REFUSED -> Decision.REFUSE
+            else -> null
+        }
 
     private fun initialStateOf(outcome: Outcome): RequestState =
         when (outcome) {

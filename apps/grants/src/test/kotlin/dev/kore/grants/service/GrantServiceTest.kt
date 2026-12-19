@@ -120,6 +120,15 @@ class GrantServiceTest {
     }
 
     @Test
+    fun `remove of an expired request gives it unchanged and calls nothing`() {
+        val request = create()
+        val expired = request.copy(state = RequestState.EXPIRED, version = request.version + 1)
+        store.saveRequest(expired)
+        assertEquals(expired, service.remove(request.id, expired.version))
+        assertEquals(emptyList<ProviderCall>(), provider.calls)
+    }
+
+    @Test
     fun `send twice gives the stored request and calls grantScopes once`() {
         policies.put("provider-a", "*", Policy.APPROVE)
         val key = UUID.randomUUID().toString()
@@ -138,7 +147,7 @@ class GrantServiceTest {
         val key = UUID.randomUUID().toString()
         create(key = key, scopes = setOf("read"))
         val error =
-            assertThrows(IllegalStateException::class.java) {
+            assertThrows(IdempotencyKeyReusedException::class.java) {
                 create(key = key, scopes = setOf("write"))
             }
         assertEquals(
@@ -146,6 +155,19 @@ class GrantServiceTest {
             error.message,
         )
         assertEquals(1, provider.calls.size)
+    }
+
+    @Test
+    fun `remove of a request still being granted fails and leaves it pending`() {
+        policies.put("provider-a", "*", Policy.APPROVE)
+        val key = UUID.randomUUID().toString()
+        flaky.failNextGrant = true
+        assertThrows(ProviderDown::class.java) { create(key = key) }
+        val pending = store.findRequestByKey(key)!!
+        assertThrows(RequestStillPendingException::class.java) {
+            service.remove(pending.id, pending.version)
+        }
+        assertEquals(RequestState.PENDING, store.findRequest(pending.id)?.state)
     }
 
     @Test

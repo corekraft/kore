@@ -1,5 +1,7 @@
 package dev.kore.grants.api
 
+import dev.kore.grants.service.IdempotencyKeyReusedException
+import dev.kore.grants.service.RequestStillPendingException
 import dev.kore.grants.service.StaleVersionException
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -66,12 +68,20 @@ class ApiErrors {
             retryable = true,
         )
 
-    @ExceptionHandler(IllegalStateException::class)
-    fun conflict(error: IllegalStateException): ResponseEntity<ProblemDetail> =
+    @ExceptionHandler(IdempotencyKeyReusedException::class)
+    fun reusedKey(error: IdempotencyKeyReusedException): ResponseEntity<ProblemDetail> =
         problem(
             HttpStatus.CONFLICT,
-            error.message ?: "The grant request is in a state that does not allow this call.",
-            "Read the grant request to see its state, then send the call that its state allows.",
+            error.message ?: "The Idempotency-Key was used for another grant request.",
+            "Send a new Idempotency-Key for a new request.",
+        )
+
+    @ExceptionHandler(RequestStillPendingException::class)
+    fun stillPending(error: RequestStillPendingException): ResponseEntity<ProblemDetail> =
+        problem(
+            HttpStatus.CONFLICT,
+            error.message ?: "The grant request is still being granted.",
+            "Send create with the same Idempotency-Key to finish the request, then send remove.",
         )
 
     private fun problem(

@@ -101,6 +101,7 @@ data class GrantRequestView(
                 RequestState.GRANTED -> "granted"
                 RequestState.REFUSED -> "refused"
                 RequestState.REMOVED -> "removed"
+                RequestState.EXPIRED -> "expired"
             }
     }
 }
