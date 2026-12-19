@@ -19,7 +19,8 @@ export interface BackupUnprotectedStatus {
 export async function backupUnprotectedStatus(
   repository: Repository,
 ): Promise<BackupUnprotectedStatus | undefined> {
-  if (!featureEnabled(repository.environment, databaseBackupsFlag)) {
+  const backupsOn = featureEnabled(repository.environment, databaseBackupsFlag);
+  if (!backupsOn) {
     return undefined;
   }
   const unprotected = await loadUnprotectedDatabases(
