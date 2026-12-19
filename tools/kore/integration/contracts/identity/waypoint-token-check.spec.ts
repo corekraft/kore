@@ -58,7 +58,7 @@ function documents(output: string, kind: string): string[] {
     .filter((document) => new RegExp(`^kind: ${kind}$`, "m").test(document));
 }
 
-test.skip(`request 6928: ${request}, once its request lands`, async () => {
+test.skip(`request 6928: ${request} renders the token check with the issuer, the audience and the scope when the flag is on, and no token check when it is off, once its request lands`, async () => {
   const repository = await loadRepository("vps");
 
   const on = render(repository, tokenCheckArgs(true));
