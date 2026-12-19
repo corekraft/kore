@@ -58,3 +58,26 @@ test("keeps a pending record pending while the product is down, attaches it once
   await retryPending(store, adapterFor);
   expect(flags.calls()).toBe(callsBeforeRunThree);
 });
+
+test("makes no call for a failed or withdrawn record and leaves its state as it is", async () => {
+  const store = memoryStore();
+  const failed: AttachmentRecord = {
+    ...pending,
+    environment: "nonprod",
+    state: "failed",
+  };
+  const withdrawn: AttachmentRecord = {
+    ...pending,
+    environment: "dev",
+    state: "withdrawn",
+  };
+  store.put(failed);
+  store.put(withdrawn);
+  const flags = flagsStub();
+
+  await retryPending(store, () => flags.adapter);
+
+  expect(flags.calls()).toBe(0);
+  expect(store.get(attachmentKey(failed))?.state).toBe("failed");
+  expect(store.get(attachmentKey(withdrawn))?.state).toBe("withdrawn");
+});
