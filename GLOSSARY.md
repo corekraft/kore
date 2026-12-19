@@ -30,6 +30,26 @@ domain's glossary ([Each domain keeps its own charter, capabilities, glossary an
 - [Charter](docs/domains/product-lanes.md): shared (context map)
 - [Context map](docs/domains/product-lanes.md): shared (context map)
 - [Platform-wide ADR](docs/domains/product-lanes.md): shared (context map)
+- [Wayfinder](docs/domains/product-lanes.md): shared (context map)
+- [Owning product](docs/domains/product-lanes.md): shared (context map)
+- [Product envoy](docs/domains/product-lanes.md): shared (context map)
+- [Lane lead](docs/domains/product-lanes.md): shared (context map)
+- [Request](docs/domains/product-lanes.md): shared (context map)
+- [Request brief](docs/domains/product-lanes.md): shared (context map)
+
+## Lanes
+
+- [Lanes](docs/domains/lanes/GLOSSARY.md): Lanes
+- [Claim](docs/domains/lanes/GLOSSARY.md): Lanes
+- [Leaf](docs/domains/lanes/GLOSSARY.md): Lanes
+- [Weight](docs/domains/lanes/GLOSSARY.md): Lanes
+- [Queue](docs/domains/lanes/GLOSSARY.md): Lanes
+- [Rule](docs/domains/lanes/GLOSSARY.md): Lanes
+- [Stop-the-line](docs/domains/lanes/GLOSSARY.md): Lanes
+- [Idea-to-live](docs/domains/lanes/GLOSSARY.md): Lanes
+- [Owner digest](docs/domains/lanes/GLOSSARY.md): Lanes
+- [Veto](docs/domains/lanes/GLOSSARY.md): Lanes
+- [Steer](docs/domains/lanes/GLOSSARY.md): Lanes
 
 ## Agent roles
 
