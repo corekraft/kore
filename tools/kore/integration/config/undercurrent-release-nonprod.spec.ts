@@ -1,12 +1,93 @@
+import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { expect, test } from "vitest";
-import { checkAppRecords } from "../../src/config/index.js";
+import { checkAppRecords, findRoot } from "../../src/config/index.js";
 import { ProcessRunner } from "../../src/runtime/index.js";
 
 const repository = new URL("../../../../", import.meta.url);
 const releasePath =
   "infra/environments/nonprod/services/undercurrent.release.json";
+const prodPath = "infra/environments/prod";
+const baseRef = "origin/main";
+const imageRepository = "ghcr.io/corekraft/undercurrent";
+const frontendTemplate = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
+const bffTemplate = `ghcr.io/corekraft/kore/kotlin-bff-template@sha256:${"b".repeat(64)}`;
+
+type ReleaseSpec = {
+  commit: string;
+  components: Record<string, { digest: string; attestation: string }>;
+};
+
+const run = promisify(execFile);
+
+async function releaseAt(root: string, ref: string): Promise<ReleaseSpec> {
+  const { stdout } = await run("git", ["show", `${ref}:${releasePath}`], {
+    cwd: root,
+  });
+  return (JSON.parse(stdout) as { spec: ReleaseSpec }).spec;
+}
+
+async function render(root: string, spec: ReleaseSpec): Promise<string> {
+  const { stdout } = await run("helm", [
+    "template",
+    "undercurrent-nonprod",
+    join(root, "infra/charts/golden-path-workload"),
+    "--set",
+    "service=undercurrent",
+    "--set",
+    `releaseRepository=${imageRepository}`,
+    "--set",
+    `frontend.image=${frontendTemplate}`,
+    "--set",
+    `bff.image=${bffTemplate}`,
+    "--set-json",
+    `spec=${JSON.stringify(spec)}`,
+  ]);
+  return stdout;
+}
+
+function releasedValues(spec: ReleaseSpec): string[] {
+  const components = Object.values(spec.components);
+  return [
+    ...components.map((component) => component.attestation),
+    ...components.map((component) => component.digest),
+    spec.commit,
+  ];
+}
+
+function withReleasedValuesMarked(text: string, spec: ReleaseSpec): string {
+  return releasedValues(spec).reduce(
+    (marked, value) => marked.split(value).join("<released>"),
+    text,
+  );
+}
+
+test.skip("request 6776: [Capability request: release Undercurrent to nonprod from the images that Kore builds, with no change in the screen](https://github.com/corekraft/kore/issues/6776) changes only the commit, digest and attestation of the nonprod render, and nothing under infra/environments/prod", async () => {
+  const root = await findRoot();
+  const before = await releaseAt(root, baseRef);
+  const after = (
+    JSON.parse(await readFile(join(root, releasePath), "utf8")) as {
+      spec: ReleaseSpec;
+    }
+  ).spec;
+
+  const beforeRender = withReleasedValuesMarked(
+    await render(root, before),
+    before,
+  );
+  const afterRender = withReleasedValuesMarked(await render(root, after), after);
+  expect(afterRender).toBe(beforeRender);
+
+  const { stdout: prodChanges } = await run(
+    "git",
+    ["diff", "--name-only", `${baseRef}...HEAD`, "--", prodPath],
+    { cwd: root },
+  );
+  expect(prodChanges).toBe("");
+});
 
 test("the nonprod release file of undercurrent exists and carries a digest and an attestation for the frontend and the bff", async () => {
   const release = JSON.parse(

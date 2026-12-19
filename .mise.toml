@@ -117,6 +117,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ag
 description = "Run the config spec of the kore-drill-identity tag in check mode on kore-agents: the copy of the age tools and every other copy into the drill directory skip in check mode and keep the drill-setup gate on a real run, and \"drill-setup\" stays off in nonprod and prod. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-drill-check-mode.spec.ts"
 
+[tasks.test-integration-undercurrent-release-nonprod]
+description = "Run the config spec of the nonprod release of Undercurrent: its release file carries a digest and an attestation for each component, and the nonprod release files pass the ServiceRelease schema. The request 6776 test stays skipped until its release lands, then it renders the golden-path workload with helm before and after the release and checks that only the commit, digest and attestation values differ, and that nothing under infra/environments/prod changes. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/undercurrent-release-nonprod.spec.ts"
+
 [tasks.test-integration-overlay-feature-keys]
 description = "Run the config spec that keeps each overlay's features map free of a flag name that appears twice: both readers keep the last value, so the earlier entry has no effect. Reads the overlay files, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/overlay-feature-keys.spec.ts"
