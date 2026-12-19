@@ -56,7 +56,7 @@ function wildcardCertificate(output: string): string {
   return certificate;
 }
 
-test.skip("Capability request: platform-config orders the wildcard Certificate after its other resources, behind argocd-core-sync-waves (https://github.com/corekraft/kore/issues/6381). With argocd-core-sync-waves on in nonprod, the platform wildcard Certificate carries sync wave 1. Every other resource of platform-config stays at wave 0.", async () => {
+test("Capability request: platform-config orders the wildcard Certificate after its other resources, behind argocd-core-sync-waves (https://github.com/corekraft/kore/issues/6381). With argocd-core-sync-waves on in nonprod, the platform wildcard Certificate carries sync wave 1. Every other resource of platform-config stays at wave 0.", async () => {
   const output = renderPlatformConfig(
     withFlag(await loadRepository("nonprod"), true),
   );
