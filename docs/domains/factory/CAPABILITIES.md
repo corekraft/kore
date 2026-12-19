@@ -156,6 +156,16 @@ capabilities:
       decided-by: [315],
       environments: {},
     },
+    {
+      id: runtime-proof-checks,
+      title: "Ticket review and the judge check the runtime proof of a change, behind a flag that is off",
+      status: decided,
+      flag: runtime-proof-checks,
+      products: [factory],
+      items: [],
+      decided-by: [319],
+      environments: {},
+    },
   ]
 ---
 
@@ -172,7 +182,7 @@ Every capability here serves one product, this domain's own, so no row of the
 None is a single ranked cross-domain product, so none needs a pre-fill entry in
 [`ranking.yaml`](../ranking.yaml).
 
-None of the twelve has a `shape:impl` item yet, so the status command counts
+None of the fifteen has a `shape:impl` item yet, so the status command counts
 each as `decided` by its accepted ADR, not `built`.
 
 ## role-sessions
@@ -379,6 +389,20 @@ behind a flag that is off.
   (accepted).
 - **Flag:** `verdict-carry`, off in local. It turns on only after a recorded
   live outcome shows one carry and one refusal.
+- **Products:** Factory delivery loop.
+- **Items:** none filed.
+- **Environments:** none.
+
+## runtime-proof-checks
+
+Ticket review and the judge check the runtime proof of a change, behind a flag
+that is off.
+
+- **Decided by**
+  [A runtime proof from an agent sandbox proves each change and each activation stage, and a stage advances on it with no wait and no comparison](../../decisions/0319-a-runtime-proof-from-an-agent-sandbox-proves-each-change-and-each-activation-stage-and-a-stage-advances-on-it-with-no-wait-and-no-comparison.md#decision)
+  (accepted).
+- **Flag:** `runtime-proof-checks`, off in local. It turns on when the agent
+  runtime can make a runtime proof.
 - **Products:** Factory delivery loop.
 - **Items:** none filed.
 - **Environments:** none.
