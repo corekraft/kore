@@ -161,6 +161,7 @@
       "database-backups": false,
       "backup-request-hook": false,
       "ledger-offsite-copy": false,
+      "kore-api-restore-gate": false,
       "drill-setup": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,
