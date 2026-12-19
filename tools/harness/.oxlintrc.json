@@ -441,6 +441,7 @@
     },
     {
       "files": [
+        "src/cli/flag-app-command.ts",
         "src/cli/flow-constraint-command.ts",
         "src/cli/orchestrate-tick.ts",
         "src/flow/cost-waiting-ceiling-shares.ts",
