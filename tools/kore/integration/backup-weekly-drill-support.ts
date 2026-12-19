@@ -1,5 +1,6 @@
 import { vi } from "vitest";
 import {
+  expectedAudit,
   runBackup,
   runWeeklyRestoreDrill,
   type DrillEvidence,
@@ -131,7 +132,10 @@ export function canaryDeps(
     }),
     serverMajor: vi.fn(async () => 17),
     decrypt: vi.fn(async (armored: string) => decryptWith(DRILL, armored)),
-    restore: vi.fn(async (plaintext: string) => rowsOf(plaintext)),
+    restore: vi.fn(async (plaintext: string) => ({
+      rows: rowsOf(plaintext),
+      audit: expectedAudit,
+    })),
     ...overrides,
   };
 }

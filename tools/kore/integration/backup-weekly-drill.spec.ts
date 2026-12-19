@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest";
 import {
+  expectedAudit,
   restorableBackup,
   runBackup,
   runWeeklyRestoreDrill,
@@ -82,7 +83,10 @@ test("a canary whose restored rows differ from the fixed rows is recorded as a f
   const verdict = await runWeeklyRestoreDrill({
     job: WEEKLY_JOB,
     canary: canaryDeps(objects, {
-      restore: async () => [{ id: 1, label: "alpha" }],
+      restore: async () => ({
+        rows: [{ id: 1, label: "alpha" }],
+        audit: expectedAudit,
+      }),
     }),
     refuseOutsidePrefix: REFUSED_OUTSIDE_PREFIX,
     environment: VPS_ENVIRONMENT,

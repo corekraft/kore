@@ -1,10 +1,14 @@
 import type { Runner } from "../runtime/index.js";
 import type { DrillTarget } from "./backup-drill-target.js";
 import {
+  auditTable,
   DrillCheckError,
   RestoreFailedError,
+  type AuditGrant,
+  type AuditSnapshot,
   type CanaryCheckDeps,
   type CanaryRow,
+  type RestoredDatabase,
 } from "./backup-drill-check.js";
 import { s3ObjectAdmin } from "./backup-s3-admin.js";
 import type { S3Credentials, S3Target } from "./backup-s3.js";
@@ -95,6 +99,48 @@ function parseRows(output: string, table: string): CanaryRow[] {
     });
 }
 
+function parseNames(output: string): string[] {
+  return output.split("\n").filter((line) => line !== "");
+}
+
+function parseGrants(output: string): AuditGrant[] {
+  return parseNames(output).map((line) => {
+    const [grantee, privilege, extra] = line.split("|");
+    if (privilege === undefined || extra !== undefined) {
+      throw new RestoreFailedError(
+        `a grant of ${auditTable} read as "${line}" is not a grantee and a privilege separated by |; check that ${auditTable} keeps its grant, then run the drill again`,
+      );
+    }
+    return { grantee: grantee ?? "", privilege };
+  });
+}
+
+async function readAudit(
+  target: DrillTarget,
+  scratch: string,
+): Promise<AuditSnapshot> {
+  const rows = parseRows(
+    await target.psql(
+      scratch,
+      `SELECT id, label FROM ${auditTable} ORDER BY id`,
+    ),
+    auditTable,
+  );
+  const triggers = parseNames(
+    await target.psql(
+      scratch,
+      `SELECT tgname FROM pg_trigger WHERE tgrelid = '${auditTable}'::regclass AND NOT tgisinternal ORDER BY tgname`,
+    ),
+  );
+  const grants = parseGrants(
+    await target.psql(
+      scratch,
+      `SELECT grantee || '|' || privilege_type FROM information_schema.role_table_grants WHERE table_name = '${auditTable}' ORDER BY 1`,
+    ),
+  );
+  return { rows, triggers, grants };
+}
+
 async function dropScratch(
   target: DrillTarget,
   scratch: string,
@@ -111,7 +157,7 @@ async function dropScratch(
 
 export function scratchRestore(
   options: Pick<CanaryDrillOptions, "server" | "scratch" | "table">,
-): (plaintext: string) => Promise<readonly CanaryRow[]> {
+): (plaintext: string) => Promise<RestoredDatabase> {
   const { target } = options.server;
   const scratch = plainName(options.scratch, "scratch");
   const table = plainName(options.table, "table");
@@ -124,14 +170,17 @@ export function scratchRestore(
         { cause: error },
       );
     }
-    let rows: CanaryRow[] | undefined;
+    let restored: RestoredDatabase | undefined;
     let readFailure: unknown;
     try {
       const output = await target.psql(
         scratch,
         `SELECT id, label FROM ${table} ORDER BY id`,
       );
-      rows = parseRows(output, table);
+      restored = {
+        rows: parseRows(output, table),
+        audit: await readAudit(target, scratch),
+      };
     } catch (error) {
       readFailure = error;
     }
@@ -146,8 +195,8 @@ export function scratchRestore(
         { cause: readFailure },
       );
     }
-    if (rows !== undefined) {
-      return rows;
+    if (restored !== undefined) {
+      return restored;
     }
     if (readFailure instanceof RestoreFailedError) {
       throw readFailure;

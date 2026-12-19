@@ -102,7 +102,7 @@ test("reads the canary objects through the storage target and credential it was 
 test("loads the canary dump into a new scratch database and returns its rows in id order", async () => {
   target.psql.mockResolvedValueOnce("1|alpha\n2|bravo\n3|charlie\n");
 
-  const rows = await scratchRestore(drillOptions())(
+  const restored = await scratchRestore(drillOptions())(
     "CREATE TABLE canary_rows;",
   );
 
@@ -110,11 +110,35 @@ test("loads the canary dump into a new scratch database and returns its rows in 
     SCRATCH,
     "CREATE TABLE canary_rows;",
   );
-  expect(rows).toEqual([
+  expect(restored.rows).toEqual([
     { id: 1, label: "alpha" },
     { id: 2, label: "bravo" },
     { id: 3, label: "charlie" },
   ]);
+});
+
+test("reads the audit rows, the append-only trigger and the grant of the restored database from its scratch copy", async () => {
+  target.psql
+    .mockResolvedValueOnce("1|alpha\n")
+    .mockResolvedValueOnce("1|created\n2|approved\n")
+    .mockResolvedValueOnce("canary_audit_append_only\n")
+    .mockResolvedValueOnce("canary_auditor|SELECT\n");
+
+  const restored = await scratchRestore(drillOptions())(
+    "CREATE TABLE canary_rows;",
+  );
+
+  expect(restored.audit).toEqual({
+    rows: [
+      { id: 1, label: "created" },
+      { id: 2, label: "approved" },
+    ],
+    triggers: ["canary_audit_append_only"],
+    grants: [{ grantee: "canary_auditor", privilege: "SELECT" }],
+  });
+  const sql = target.psql.mock.calls.map((call) => call[1]);
+  expect(sql[2]).toContain("canary_audit");
+  expect(sql[3]).toContain("canary_audit");
 });
 
 test("drops the scratch database after reading the rows", async () => {
