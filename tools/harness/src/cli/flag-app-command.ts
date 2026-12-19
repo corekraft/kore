@@ -197,7 +197,7 @@ export const flagApp: Command = {
   run: (context) => runFlagApp(context),
 };
 
-const SUBCOMMANDS: Record<
+export const SUBCOMMANDS: Record<
   string,
   (context: CommandContext) => Promise<number>
 > = {
@@ -216,11 +216,19 @@ const SUBCOMMANDS: Record<
   "stage-record": runStageRecord,
 };
 
+function commandNames(): string {
+  const names = Object.keys(SUBCOMMANDS).map((name) => `\`${name}\``);
+  return new Intl.ListFormat("en-GB", {
+    style: "long",
+    type: "conjunction",
+  }).format(names);
+}
+
 async function runFlagApp(context: CommandContext): Promise<number> {
   const { deps, operand } = context;
   if (operand === undefined) {
     deps.stderr(
-      "Name the flag app command. `status`, `declare` and `audience` are the commands now. `advance`, `return`, `restore`, `undo` and `retry` are too. `hold` and `resume` are too. `sync-events` and `stage-record` are too. Run `harness flag app --help` to see the commands.\n",
+      `Name the flag app command. The commands are ${commandNames()}. Run \`harness flag app --help\` to see the commands.\n`,
     );
     return FAILED;
   }

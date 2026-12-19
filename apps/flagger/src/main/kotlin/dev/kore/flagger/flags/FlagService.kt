@@ -445,9 +445,11 @@ class FlagService(
         val baseRevision = revision(body)
         val toStage = body.path("to_stage").takeIf { it.isIntegralNumber }?.asInt()
             ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the whole number \"to_stage\".")
+        val recordId = stageRecordIdOf(body)
         return write(app, key, requestHash, changeIdInAnswer = true) { now ->
             val state = existing(app, flag, forUpdate = true)
             requireRevision(state, baseRevision)
+            val proof = recordId?.let { proofNamingRecord(app, flag, it) }
             if (toStage >= state.stage || toStage < 0) {
                 throw ApiException(
                     HttpStatus.UNPROCESSABLE_ENTITY, "RETURN_NOT_BACK",
@@ -459,9 +461,46 @@ class FlagService(
             val response = json.writeValueAsString(readView(existing(app, flag)))
             Written(
                 Outcome(HttpStatus.OK, response),
-                ChangeRow(app, flag, "return", now, caller, reason, null, null, state.stage, toStage, state.revision + 1, key, requestHash, 200, response),
+                ChangeRow(app, flag, "return", now, caller, reason, proof, null, state.stage, toStage, state.revision + 1, key, requestHash, 200, response),
             )
         }
+    }
+
+    private fun stageRecordIdOf(body: JsonNode): Long? {
+        if (!body.has("stage_record_id")) return null
+        val node = body.path("stage_record_id")
+        if (!node.isIntegralNumber) {
+            throw ApiException(
+                HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                "The field \"stage_record_id\" must be a whole number. Send the id of a stage record, or leave the field out.",
+            )
+        }
+        return node.asLong()
+    }
+
+    private fun proofNamingRecord(app: String, flag: String, recordId: Long): String {
+        if (!stageRecords.exists(app, flag, recordId)) {
+            throw ApiException(
+                HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                "The field \"stage_record_id\" names no stage record of the flag $app/$flag. Send the id that POST /api/v1/apps/$app/flags/$flag/stage-records returned, or leave the field out.",
+                detail = mapOf("stage_record_id" to recordId),
+            )
+        }
+        return json.writeValueAsString(linkedMapOf("stage_record_id" to recordId))
+    }
+
+    fun returnNotices(caller: Caller, app: String): String {
+        caller.require(Role.PLATFORM_AGENT, Role.LANE_AGENT, Role.OPERATOR, Role.READER)
+        val notices =
+            stageRecords.openNotices(app).map { notice ->
+                linkedMapOf(
+                    "flag" to notice.flag,
+                    "stage" to notice.stage,
+                    "record_id" to notice.recordId,
+                    "opened_at" to notice.openedAt.toInstant().toString(),
+                )
+            }
+        return json.writeValueAsString(linkedMapOf("app" to app, "notices" to notices))
     }
 
     fun retry(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {

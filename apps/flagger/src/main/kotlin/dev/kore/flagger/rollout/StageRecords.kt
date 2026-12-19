@@ -234,6 +234,8 @@ data class StoredStageRecord(
     val verdict: String,
 )
 
+data class ReturnNotice(val recordId: Long, val flag: String, val stage: Int, val openedAt: OffsetDateTime)
+
 data class StageChange(val id: Long, val fromStage: Int?, val toStage: Int?)
 
 data class StageRecordChange(val id: Long, val response: JsonNode)
@@ -298,6 +300,49 @@ class StageRecordStore(private val jdbi: Jdbi, private val flags: FlagStore, pri
             return ids
         }
     }
+
+    fun exists(app: String, flag: String, recordId: Long): Boolean =
+        jdbi.withHandle<Boolean, Exception> { handle ->
+            handle.createQuery("SELECT EXISTS (SELECT 1 FROM stage_records WHERE app = :app AND flag = :flag AND id = :id)")
+                .bind("app", app)
+                .bind("flag", flag)
+                .bind("id", recordId)
+                .map { rs, _ -> rs.getBoolean(1) }
+                .one()
+        }
+
+    fun openNotices(app: String): List<ReturnNotice> =
+        jdbi.withHandle<List<ReturnNotice>, Exception> { handle ->
+            val closedRecordIds =
+                handle.createQuery("SELECT proof FROM changes WHERE app = :app AND kind = 'return' AND proof IS NOT NULL")
+                    .bind("app", app)
+                    .map { rs, _ -> rs.getString(1) }
+                    .list()
+                    .mapNotNull { proof -> stageRecordIdOf(proof) }
+                    .toSet()
+            handle.createQuery(
+                """
+                SELECT id, flag, stage, recorded_at
+                FROM stage_records
+                WHERE app = :app AND verdict = 'refuted'
+                ORDER BY recorded_at, id
+                """.trimIndent(),
+            )
+                .bind("app", app)
+                .map { rs, _ ->
+                    ReturnNotice(
+                        recordId = rs.getLong("id"),
+                        flag = rs.getString("flag"),
+                        stage = rs.getInt("stage"),
+                        openedAt = rs.getObject("recorded_at", OffsetDateTime::class.java),
+                    )
+                }
+                .list()
+                .filterNot { it.recordId in closedRecordIds }
+        }
+
+    private fun stageRecordIdOf(proof: String): Long? =
+        json.readTree(proof).path("stage_record_id").takeUnless { it.isNull || it.isMissingNode }?.asLong()
 
     fun hasRecord(app: String, flag: String, stage: Int, digest: String, verdict: String): Boolean =
         jdbi.withHandle<Boolean, Exception> { handle ->
