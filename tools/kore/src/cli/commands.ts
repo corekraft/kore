@@ -33,6 +33,7 @@ import {
 import type { CommandContext, CommandSpec } from "./context.js";
 import {
   attachmentEnabled,
+  attachmentFlag,
   memoryStore,
   serviceStatusCommand,
   type RecordStore,
@@ -58,7 +59,7 @@ export async function serviceCommand(
   }
   if (!attachmentEnabled(repository.environment)) {
     process.stdout.write(
-      `Attachment is off in environment ${environmentName}: the feature kore-api-attachment is off, so kore service status reads no rows. Turn the feature on in the environment's overlay to read them.\n`,
+      `Attachment is off in environment ${environmentName}: the feature ${attachmentFlag} is off, so kore service status reads no rows. Turn the feature on in the environment's overlay to read them.\n`,
     );
     return 0;
   }
