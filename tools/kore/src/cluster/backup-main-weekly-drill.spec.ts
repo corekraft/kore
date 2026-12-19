@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { backupProgram, reportBackup } from "./backup-main.js";
-import { lossWindow, type CanaryCheckDeps } from "./backup-drill-check.js";
+import type { CanaryCheckDeps } from "./backup-drill-check.js";
 import { runWeeklyRestoreDrill } from "./backup-drill.js";
 import type { DrillEvidence } from "./backup-evidence.js";
 import { runBackup } from "./backup-run.js";
@@ -44,7 +44,6 @@ const PROBE = vi.fn(async () => {});
 const FLAG_ON = { "database-backups": true };
 const PASSED = {
   verdict: "passed" as const,
-  lossWindow,
   object: "vps/golden-path/pg-main/app/x.sql.age",
   outcome: {
     recorded: true as const,
@@ -137,7 +136,6 @@ test("a failed weekly drill exits 1 and reports its verdict, so its CronJob fail
   const log = vi.fn();
   const failed = {
     verdict: "failed" as const,
-    lossWindow,
     reason: "the newest canary backup has not been written",
     outcome: PASSED.outcome,
   };

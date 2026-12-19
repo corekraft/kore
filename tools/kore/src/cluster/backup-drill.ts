@@ -2,7 +2,6 @@ import { featureEnabled, type Environment } from "../config/index.js";
 import {
   checkNewestCanary,
   DrillCheckError,
-  lossWindow,
   type CanaryCheckDeps,
   type WeeklyDrillJob,
 } from "./backup-drill-check.js";
@@ -24,7 +23,7 @@ export interface WeeklyRestoreDrillInputs {
 
 export type WeeklyRestoreDrillVerdict = (
   { verdict: "passed"; object: string } | { verdict: "failed"; reason: string }
-) & { outcome: DrillRecordOutcome; lossWindow: string };
+) & { outcome: DrillRecordOutcome };
 
 type CanaryJudgement =
   { verdict: "passed"; object: string } | { verdict: "failed"; reason: string };
@@ -64,8 +63,7 @@ export async function runWeeklyRestoreDrill(
 ): Promise<WeeklyRestoreDrillVerdict> {
   const { job, canary, refuseOutsidePrefix, environment, evidence, now } =
     inputs;
-  const databaseBackupsOn = featureEnabled(environment, databaseBackupsFlag);
-  if (!databaseBackupsOn) {
+  if (!featureEnabled(environment, databaseBackupsFlag)) {
     throw new Error(
       `database-backups is off in ${environment.name}, so the weekly canary drill ran nothing and read no canary; the flag turns on only through harness flag activate, after its live-run outcome is recorded`,
     );
@@ -79,5 +77,5 @@ export async function runWeeklyRestoreDrill(
     },
     { environment, now, evidence },
   );
-  return { ...judgement, lossWindow, outcome };
+  return { ...judgement, outcome };
 }

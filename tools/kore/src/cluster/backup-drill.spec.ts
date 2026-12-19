@@ -2,7 +2,6 @@ import { beforeEach, expect, test, vi } from "vitest";
 import {
   checkNewestCanary,
   DrillCheckError,
-  lossWindow,
   type CanaryCheckDeps,
   type WeeklyDrillJob,
 } from "./backup-drill-check.js";
@@ -73,18 +72,9 @@ test("a canary that checks out is recorded as a passed weekly-canary drill of th
   );
 });
 
-test("the drill output says that a restore loses the rows written after the last dump, and that the loss window is the dump interval", async () => {
-  const verdict = await drill();
-
-  expect(verdict.lossWindow).toBe(
-    "A restore loses the rows written after the last dump. The loss window is the dump interval, which is daily.",
-  );
-});
-
 test("a canary that checks out reports the backup it checked and the recorded outcome", async () => {
   await expect(drill()).resolves.toEqual({
     verdict: "passed",
-    lossWindow,
     object: NEWEST,
     outcome: RECORDED,
   });
@@ -109,7 +99,6 @@ test("a canary refusal is recorded as a failed weekly-canary drill, and the refu
   );
   expect(result).toEqual({
     verdict: "failed",
-    lossWindow,
     reason: refusal,
     outcome: RECORDED,
   });
@@ -140,7 +129,6 @@ test("a read outside the canary prefix that succeeds fails the drill, reads no c
 
   await expect(drill()).resolves.toEqual({
     verdict: "failed",
-    lossWindow,
     reason: readable,
     outcome: RECORDED,
   });
@@ -159,7 +147,6 @@ test("a refusal that is not HTTP 403 fails the drill, reads no canary and record
 
   await expect(drill()).resolves.toEqual({
     verdict: "failed",
-    lossWindow,
     reason: failure,
     outcome: RECORDED,
   });
@@ -209,7 +196,6 @@ test("a recording the flag refuses is returned in the outcome, not thrown", asyn
 
   await expect(drill()).resolves.toEqual({
     verdict: "passed",
-    lossWindow,
     object: NEWEST,
     outcome: refused,
   });
