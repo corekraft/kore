@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { EvalReport } from "../../src/delivery/index.js";
@@ -220,12 +220,23 @@ test("a plaintext scan of the app folder apps/x inside its repository reads each
     "-m",
     "Safety-pattern: feature-flagged",
   );
-  const { code, report } = await evalApp(
-    ["--plaintext-scan"],
-    join(app, "apps", "x"),
-  );
-  expect(code).toBe(0);
-  expect(report.failures).toEqual([]);
+  const stubDir = await mkdtemp(join(tmpdir(), "trufflehog-stub-"));
+  await writeFile(join(stubDir, "trufflehog"), "#!/bin/sh\nexit 0\n", {
+    mode: 0o755,
+  });
+  const path = process.env.PATH;
+  process.env.PATH = `${stubDir}${delimiter}${path ?? ""}`;
+  try {
+    const { code, report } = await evalApp(
+      ["--plaintext-scan"],
+      join(app, "apps", "x"),
+    );
+    expect(code).toBe(0);
+    expect(report.failures).toEqual([]);
+  } finally {
+    process.env.PATH = path;
+    await rm(stubDir, { recursive: true, force: true });
+  }
 });
 
 test("a flag whose default is on fails the eval, exits 1 and yields no payload to sign", async () => {
