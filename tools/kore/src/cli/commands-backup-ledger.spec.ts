@@ -203,6 +203,7 @@ test("the ledger folder is listed with the same write credential the copy uses, 
   expect(s3ObjectAdmin).toHaveBeenCalledWith({
     target: declared.target,
     credentials: WRITE,
+    listCredential: "write credential",
   });
   expect(stageLedgerCopy).toHaveBeenCalledWith(
     expect.objectContaining({ list, bucket: "backups" }),

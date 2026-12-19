@@ -75,7 +75,11 @@ export async function ledgerCopy(
     );
   }
   const credentials = await backupWriteCredentials(repository, runner);
-  const admin = s3ObjectAdmin({ target: declared.target, credentials });
+  const admin = s3ObjectAdmin({
+    target: declared.target,
+    credentials,
+    listCredential: "write credential",
+  });
   const port = stageLedgerCopy({
     environment,
     recipients: await exportRecipients(repository),
