@@ -121,6 +121,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/overla
 description = "Run the config spec that proves no install component and no overlay names the app-required-labels rule's template or suite, so no overlay render changes. Reads the catalog and the overlay files, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/apprule-overlay.spec.ts"
 
+[tasks.test-integration-backupwatcherjob-overlay]
+description = "Run the config spec that proves no install component and no overlay names the backup watcher Job rule's template or suite, so no overlay render changes. Reads the catalog and the overlay files, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/backupwatcherjob-overlay.spec.ts"
+
 [tasks.test-kotlin-bff-app-flags]
 description = "Run the app flag specs of the kotlin-bff template: the memory-only request path, the cold start that reads off, the missing entry and the stub OFREP server, under pinned Gradle and Java. No Docker and no network to a real service"
 run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.flags.AppFlags*'"
@@ -184,6 +188,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/platfo
 [tasks.test-integration-backup-request-crd-render]
 description = "Run the integration spec of the BackupRequest CustomResourceDefinition: with database-backups on it renders group backup.kore.dev, version v1alpha1, namespaced scope, a status subresource, a schema that requires spec and spec.clusters with at least one cluster, and the exact status phase enum; with database-backups off it does not render. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-request-crd-render.spec.ts"
+
+[tasks.test-integration-backup-watcher-rbac-render]
+description = "Run the integration spec of the backup watcher's rights: with database-backups and backup-request-hook on, the platform-config chart renders the watcher ServiceAccount, the ClusterRole with get, list and watch on backuprequests and update and patch on backuprequests/status, the Role in kore-backup with create, get, list and delete on jobs and get on the daily CronJob by name, and the Role in kore-backup-freshness with get on the one freshness ConfigMap by name; no rule uses a wildcard or names a Secret, no Role in kore-backup grants configmaps, and with either flag off no watcher object renders. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-watcher-rbac-render.spec.ts"
+
+[tasks.test-integration-backup-watcher-deployment-render]
+description = "Run the integration spec of the backup watcher's Deployment: with database-backups and backup-request-hook on, the platform-config chart renders one Deployment kore-backup-watcher in kore-backup with one replica, strategy Recreate, the watcher ServiceAccount, the token mounted, the same image as the daily CronJob and the watcher program as its command; with either flag off no Deployment renders and the render equals the baseline; and no overlay turns both flags on while the approved kore-backup digest is the v0.26.0 one. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-watcher-deployment-render.spec.ts"
 
 [tasks.test-integration-platform-config-delivery-watcher-kinds]
 description = "Run the integration spec of the AppProject entries for the backup watcher: the AppProject admits the ClusterRole and ClusterRoleBinding kinds only while database-backups and backup-request-hook are both on, and not with the hook off. Renders with helm, no cluster and no Docker"
