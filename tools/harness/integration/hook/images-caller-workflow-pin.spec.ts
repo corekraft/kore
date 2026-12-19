@@ -98,9 +98,9 @@ describe("the caller runs only on a push to main, and grants its called jobs the
 });
 
 describe("the images keep the visibility public line, as main has it", () => {
-  const manifest = JSON.parse(
+  const manifest: Array<Record<string, unknown>> = JSON.parse(
     readFileSync(join(repo, "apps/undercurrent/images.json"), "utf8"),
-  ) as Array<Record<string, unknown>>;
+  );
 
   it("keeps the visibility public line on each image, as main has it", () => {
     expect(manifest.map((image) => image.name)).toEqual(["frontend", "bff"]);
