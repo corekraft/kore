@@ -42,6 +42,7 @@ const settings: Record<
   },
   inClusterCa: { inClusterCa: true },
   backupRequests: { backupRequests: true },
+  backupWatcher: { backupWatcher: true },
   workloadDefaults: { workloadDefaults: true },
   pvcOwnership: { pvcOwnership: true },
   listenerSetHostnameOwnership: { listenerSetHostnameOwnership: true },
@@ -113,6 +114,14 @@ test("kore-config-delivery is handed backupRequests only while the delivery valu
   expect(at).toBeGreaterThan(0);
   expect(args[at - 1]).toBe("--set");
   expect(argsFor({}).join(" ")).not.toContain("backupRequests");
+});
+
+test("kore-config-delivery is handed backupWatcher only while the delivery values carry it", () => {
+  const args = argsFor(settings.backupWatcher!);
+  const at = args.indexOf("backupWatcher=true");
+  expect(at).toBeGreaterThan(0);
+  expect(args[at - 1]).toBe("--set");
+  expect(argsFor({}).join(" ")).not.toContain("backupWatcher");
 });
 
 test("kore-config-delivery is handed the applied commit as appliedCommit only while the delivery values carry one, so the Application's revision parameter is set only behind the flag", () => {
