@@ -271,7 +271,11 @@
       }
     },
     {
-      "files": ["src/platform/bootstrap.ts", "src/platform/status.ts"],
+      "files": [
+        "src/platform/bootstrap.ts",
+        "src/platform/status.ts",
+        "src/cli/commands.ts"
+      ],
       "rules": {
         "import/max-dependencies": ["error", { "max": 9 }]
       }

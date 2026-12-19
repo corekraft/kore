@@ -1372,4 +1372,14 @@
       "home": "platform",
       "why": "Sets what a product, a lane and a capability are for every domain and for the factory.",
     },
+  "0316":
+    {
+      "home": "platform",
+      "why": "Binds the agent runtime, the factory, host and node, secrets, telemetry and identity to one way of running agents.",
+    },
+  "0317":
+    {
+      "home": "host-node",
+      "why": "Decides the role of the kore-agent-runner VM in the host layout of kore-epyc.",
+    },
 }
