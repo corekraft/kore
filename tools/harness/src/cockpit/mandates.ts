@@ -10,7 +10,7 @@ export const MANDATES: readonly Mandate[] = [
   { name: "Undercurrent", label: "tier:now-1", release: true },
   { name: "feature flags", label: "product-app-flags", release: false },
   { name: "attachments", label: null, release: false },
-  { name: "identities", label: null, release: false },
+  { name: "identities", label: "tier:next-6", release: false },
   { name: "names", label: "tier:now-2", release: false },
   { name: "data", label: "tier:now-3", release: false },
   { name: "prod-path", label: "tier:now-4", release: false },
@@ -88,8 +88,7 @@ async function rowOf(
       : await factsOf(mandate.label, input);
   const row: MandateRow = {
     name: mandate.name,
-    label:
-      mandate.label === null || exists === false ? "unknown" : mandate.label,
+    label: labelShownOf(mandate.label, exists),
     ...facts,
   };
   if (mandate.release) {
@@ -97,6 +96,13 @@ async function rowOf(
     row.release = releaseOf(input.releaseCommit, mainHead);
   }
   return row;
+}
+
+function labelShownOf(label: string | null, exists: boolean | null): string {
+  if (label === null) {
+    return "pending";
+  }
+  return exists === false ? "unknown" : label;
 }
 
 function unknownFacts(): Omit<MandateRow, "name" | "label" | "release"> {
