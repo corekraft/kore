@@ -584,6 +584,11 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
+        "name": "kore-api-restore-gate",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "certificate-capture",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
