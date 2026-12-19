@@ -75,6 +75,7 @@
       "kore-ledger-copy-timer": true,
       "kore-cockpit-publish-timer": false,
       "kore-cockpit-mandates": false,
+      "undercurrent-images": false,
       "owner-writer": true,
       "light-path": false,
       "merge-stage-split": false,

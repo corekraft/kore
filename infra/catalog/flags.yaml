@@ -1140,7 +1140,7 @@
       {
         "name": "undercurrent-images",
         "kind": "feature",
-        "applies": ["vps"]
+        "applies": ["local", "vps", "nonprod"]
       }
     ]
 }
