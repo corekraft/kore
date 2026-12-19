@@ -31,7 +31,7 @@ const unprotected = {
   unprotected: ["reports-db"],
 };
 
-test("--json prints each backup row with the same facts the row carries, the interim label included", async () => {
+test("--json prints the backup rows it is given unchanged, so the facts each row carries reach the output", async () => {
   const rows = [freshness, unprotected];
   vi.mocked(platformStatusReport).mockResolvedValue(rows as never);
   const written = vi
@@ -45,8 +45,6 @@ test("--json prints each backup row with the same facts the row carries, the int
 
     const printed = JSON.parse(String(written.mock.calls[0]?.[0]));
     expect(printed).toEqual(rows);
-    expect(printed[0].backup.targetKind).toBe("interim");
-    expect(printed[1].detail).toContain(INTERIM_NOTE);
   } finally {
     written.mockRestore();
   }
