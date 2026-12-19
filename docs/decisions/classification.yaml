@@ -1345,6 +1345,6 @@
   "0307":
     {
       "home": "policy",
-      "why": "Admission policy writes an app's admission rule to a cluster only after owner-main's approval, a live revert round trip and three checks.",
+      "why": "Admission policy writes an app's admission rule to kore-nonprod or kore-prod only after owner-main's approval, and moves it to enforce only after a live revert round trip on local and three checks.",
     },
 }
