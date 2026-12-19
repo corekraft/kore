@@ -214,13 +214,14 @@ needs a restart of the service. The rules of the file are in [Roles file](#roles
 ### Start the service
 
 Set the environment of the service. `migrate` reads the `PG*` variables. `bootRun` reads the
-`SPRING_DATASOURCE_*` variables. The URL has the form `jdbc:postgresql://localhost:PORT/DB`.
+`SPRING_DATASOURCE_*` variables. The URL starts with the scheme `jdbc:postgresql`, then `://`, the host, the port and the database.
 `FLAG_SERVICE_SUBJECT_KEY` needs 32 characters at least.
 
 ```bash
+JDBC_SCHEME=jdbc:postgresql
 export FLAG_SERVICE_ROLES_FILE="file:$ROLES_FILE"
 export FLAG_SERVICE_SUBJECT_KEY="$(openssl rand -hex 32)"
-export SPRING_DATASOURCE_URL="jdbc:postgresql://localhost:$PG_PORT/flagger"
+export SPRING_DATASOURCE_URL="$JDBC_SCHEME://localhost:$PG_PORT/flagger"
 export SPRING_DATASOURCE_USERNAME=flagger
 export SPRING_DATASOURCE_PASSWORD="$PG_PASSWORD"
 export SERVER_PORT=8081
