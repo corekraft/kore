@@ -30,6 +30,7 @@ interface Document {
 }
 
 const watcher = "kore-backup-watcher";
+const hookFlag = "backup-request-hook";
 
 async function watcherPod(extra: string[] = []) {
   const docs = documentsOf<Document>(
@@ -111,4 +112,13 @@ test("with both flags on, the watcher pod has no volume, no volume mount, no Sec
   const text = JSON.stringify(pod);
   expect(text).not.toMatch(/volumeMounts|secretKeyRef|secretRef|"secret"/);
   expect(pod?.containers?.flatMap((c) => c.ports ?? [])).toHaveLength(1);
+});
+
+test("with backup-request-hook on, the render holds the probe port, and with it off the render holds no probe port", async () => {
+  const on = await withWatcherFlags(true, true);
+  expect(on.environment.features?.[hookFlag]).toBe(true);
+  expect(renderWatcherChart(on)).toContain("KORE_WATCH_PROBE_PORT");
+  const off = await withWatcherFlags(true, false);
+  expect(off.environment.features?.[hookFlag]).toBe(false);
+  expect(renderWatcherChart(off)).not.toContain("KORE_WATCH_PROBE_PORT");
 });
