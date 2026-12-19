@@ -127,11 +127,23 @@ async function renderCommon(
   }
 }
 
+const chartsPending = new Map<string, string>([
+  [
+    "undercurrent",
+    "its charts land with the pull request that adds them; remove this entry in that pull request",
+  ],
+]);
+
 async function applicationNames(root: string): Promise<string[]> {
   let applications: string[];
   try {
     applications = (await readdir(join(root, "apps"), { withFileTypes: true }))
-      .filter((entry) => entry.isDirectory() && /^[a-z0-9-]+$/.test(entry.name))
+      .filter(
+        (entry) =>
+          entry.isDirectory() &&
+          /^[a-z0-9-]+$/.test(entry.name) &&
+          !chartsPending.has(entry.name),
+      )
       .map((entry) => entry.name)
       .sort();
   } catch {
