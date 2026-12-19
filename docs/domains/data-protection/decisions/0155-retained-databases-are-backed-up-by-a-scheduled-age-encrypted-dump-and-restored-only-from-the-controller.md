@@ -25,7 +25,7 @@ Refined 2026-12-18 ([Delivery passes migration.backup.command when golden-path-d
 
 Refined 2026-12-18 ([Delivery passes migration.backup.command when golden-path-databases, app-delivery and database-backups are all on](https://github.com/corekraft/kore/issues/6474), [advisor decision](https://github.com/corekraft/kore/issues/6474#issuecomment-7853661045)): The watcher runs as the service account `kore-backup-watcher`. Its rights are the ClusterRole and two Roles. One Role is in `kore-backup` and one Role is in `kore-backup-freshness`. This refines the backup watcher bullet under Decision in this record, which put every watcher right in one Role in `kore-backup`. A Role cannot reach across namespaces, so a second Role in `kore-backup-freshness`, where the freshness ConfigMap lives, gives the get right.
 
-Refined 2026-12-19 ([Name the backup watcher Deployment in the backup ADR](https://github.com/corekraft/kore/issues/6843)): The bullet "The backup watcher" now lists the facts of the watcher Deployment. Each sub-bullet states one fact about the Deployment. The bullet names no CPU or memory number. The [One-node capacity is a declared budget that quotas enforce and memory favours the cluster](../../host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md) decision and the vps measurement set those numbers.
+Refined 2026-12-19 ([Name the backup watcher Deployment in the backup ADR](https://github.com/corekraft/kore/issues/6843)): The bullet "The backup watcher" now lists the facts of the watcher Deployment. Each sub-bullet states one fact about the Deployment. The watcher Deployment has one probe port, which serves `/readyz` and `/livez`. The bullet names no CPU or memory number. The [One-node capacity is a declared budget that quotas enforce and memory favours the cluster](../../host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md) decision and the vps measurement set those numbers.
 
 ## Context
 
@@ -55,9 +55,9 @@ The owner has no off-host storage yet. Decision 4 asks the mechanics to be built
     - Its image is the `kore-backup` image from the same pin as the daily job.
     - Its command is the watcher program, not the image entrypoint.
     - The pod mounts the service account token on purpose, with `automountServiceAccountToken` set to `true`.
-    - The pod has no Secret, no volume, no port, and no `KORE_BACKUP_*` or `AWS_*` setting.
-    - Its readiness probe only starts the program.
-    - A liveness probe on a heartbeat file comes later, when the heartbeat change lands.
+    - The pod has no Secret, no volume, one probe port, and no `KORE_BACKUP_*` or `AWS_*` setting.
+    - The watcher program answers the readiness probe at `/readyz` on that probe port.
+    - The watcher program answers the liveness probe at `/livez` on that same probe port. That endpoint answers only the age of the last beat and reads no Secret.
   - **Every other service account.** The app service account holds no verb on pods, Jobs, `pods/exec` or Secrets in the backup namespace. A render test asserts that no Role or ClusterRole in the chart binds an app service account to any of them there.
   - The request kind is a custom resource, not a ConfigMap. The advisor decided this on [Delivery passes migration.backup.command when golden-path-databases, app-delivery and database-backups are all on](https://github.com/corekraft/kore/issues/6474#issuecomment-7825732070) (decision make), and the owner-main said yes to the new kind and to the cluster-wide watch it gives the watcher. A ConfigMap is not chosen, in either of two ways. A ConfigMap written cluster-wide reaches Argo CD's RBAC ConfigMap and the DNS config in kube-system, because RBAC cannot select by label, and a ConfigMap has no status split, so the app could write a result itself. One named ConfigMap per app namespace needs a Role and a RoleBinding in every app namespace and a list of those namespaces, and a namespace that delivery misses is never served, with nothing to say so.
   - Options considered for the hook, and why option (i) was chosen:
