@@ -1,9 +1,10 @@
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import { featureEnabled } from "../config/index.js";
 import {
   encryptDump,
   exportRecipients,
+  s3ObjectAdmin,
   s3ObjectStore,
   stageLedgerCopy,
 } from "../cluster/index.js";
@@ -13,6 +14,7 @@ import { fakeRepository } from "./cli-support.js";
 
 vi.mock("node:fs/promises", async (importOriginal) => ({
   ...(await importOriginal<typeof import("node:fs/promises")>()),
+  access: vi.fn(),
   readFile: vi.fn(),
 }));
 vi.mock("../config/index.js", () => ({ featureEnabled: vi.fn() }));
@@ -20,6 +22,7 @@ vi.mock("../cluster/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../cluster/index.js")>()),
   encryptDump: vi.fn(),
   exportRecipients: vi.fn(),
+  s3ObjectAdmin: vi.fn(),
   s3ObjectStore: vi.fn(),
   stageLedgerCopy: vi.fn(),
 }));
@@ -68,14 +71,20 @@ beforeEach(() => {
   vi.mocked(featureEnabled).mockImplementation(
     (_environment, flag) => flag === "ledger-offsite-copy",
   );
+  vi.mocked(access).mockResolvedValue(undefined);
   vi.mocked(readFile).mockResolvedValue(Buffer.from("ciphertext"));
   vi.mocked(exportRecipients).mockResolvedValue(["age1vps"]);
   vi.mocked(encryptDump).mockResolvedValue("AGE-CIPHERTEXT");
+  vi.mocked(s3ObjectAdmin).mockReturnValue({
+    list: vi.fn(async () => []),
+    remove: vi.fn(),
+    get: vi.fn(),
+  });
   vi.mocked(s3ObjectStore).mockReturnValue({ put: vi.fn() });
 });
 
 test("with ledger-offsite-copy on and database-backups off, the copy reads its write credential and applies no Secret", async () => {
-  const port = { copy: vi.fn(async () => undefined) };
+  const port = { copy: vi.fn(async () => ({})) };
   vi.mocked(stageLedgerCopy).mockReturnValue(port);
 
   const report = await ledgerCopy(repository, runner, async () => LEDGER);

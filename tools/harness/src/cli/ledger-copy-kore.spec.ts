@@ -11,11 +11,9 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
 const ROOT = "/repo";
 const KORE_CLI = "/repo/tools/kore/dist/src/cli/cli.js";
 
-function scripted(code: number, stderr = "") {
+function scripted(code: number, stderr = "", stdout = "") {
   return {
-    run: vi.fn<Runner["run"]>(() =>
-      Promise.resolve({ stdout: "", stderr, code }),
-    ),
+    run: vi.fn<Runner["run"]>(() => Promise.resolve({ stdout, stderr, code })),
   };
 }
 
@@ -24,14 +22,14 @@ beforeEach(() => {
 });
 
 describe("koreLedgerCopy calls kore's backup ledger-copy through the injected runner", () => {
-  it("passes the environment as a flag and the ledger on stdin, from the root", async () => {
-    const runner = scripted(0);
+  it("passes the environment as a flag, asks for the JSON report, and sends the ledger on stdin, from the root", async () => {
+    const runner = scripted(0, "", '{"status":"copied"}');
 
     await koreLedgerCopy(runner, ROOT, "vps").copy('{"kind":"x"}\n');
 
     expect(runner.run).toHaveBeenCalledWith(
       "node",
-      [KORE_CLI, "backup", "ledger-copy", "--environment", "vps"],
+      [KORE_CLI, "backup", "ledger-copy", "--environment", "vps", "--json"],
       { cwd: ROOT, input: '{"kind":"x"}\n' },
     );
   });
@@ -56,6 +54,53 @@ describe("koreLedgerCopy calls kore's backup ledger-copy through the injected ru
     await expect(failure).rejects.toBeInstanceOf(CommandError);
     await expect(failure).rejects.toThrow(
       "kore backup ledger-copy --environment vps exited 2: backup ledger-copy: no backup target; the stage ledger was not copied. Fix the cause named above, then rerun harness ledger copy",
+    );
+  });
+});
+
+describe("koreLedgerCopy hands back the outcome kore reports, so a skip is not reported as a copy", () => {
+  it("returns the copy with the freshness warning kore reports", async () => {
+    const warning =
+      "the newest verified stage ledger copy was made at 2026-11-20T04:05:06.000Z";
+    const runner = scripted(
+      0,
+      "",
+      JSON.stringify({
+        status: "copied",
+        environment: "vps",
+        bucket: "b",
+        warning,
+      }),
+    );
+
+    expect(await koreLedgerCopy(runner, ROOT, "vps").copy("{}\n")).toEqual({
+      status: "copied",
+      warning,
+    });
+  });
+
+  it("returns the named skip kore reports, and reports no copy", async () => {
+    const message =
+      "no credential document at /repo/infra/environments/vps/secrets/backup-write.enc.yaml for the stage ledger copy of vps";
+    const runner = scripted(
+      0,
+      "",
+      JSON.stringify({ status: "skipped", environment: "vps", message }),
+    );
+
+    expect(await koreLedgerCopy(runner, ROOT, "vps").copy("{}\n")).toEqual({
+      status: "skipped",
+      message,
+    });
+  });
+
+  it("refuses a report it cannot read, saying the copy may have run so the bucket must be checked", async () => {
+    const runner = scripted(0, "", "not json\n");
+
+    await expect(
+      koreLedgerCopy(runner, ROOT, "vps").copy("{}\n"),
+    ).rejects.toThrow(
+      "kore backup ledger-copy --environment vps printed no readable copy report on stdout, so this run cannot tell whether the copy was stored; check the stage ledger objects in the vps backup target, then rerun harness ledger copy",
     );
   });
 });

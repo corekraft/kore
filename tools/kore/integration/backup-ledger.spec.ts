@@ -3,6 +3,7 @@ import { expect, test, vi } from "vitest";
 import {
   encryptDump,
   ObjectExistsError,
+  s3ObjectAdmin,
   s3ObjectStore,
   stageLedgerCopy,
 } from "../src/cluster/index.js";
@@ -48,11 +49,23 @@ function addressOf(url: string | URL | Request): string {
   return url instanceof URL ? url.href : url.url;
 }
 
+function listingOf(keys: readonly string[]): string {
+  const entries = keys
+    .map((key) => `<Contents><Key>${key}</Key></Contents>`)
+    .join("");
+  return `<?xml version="1.0" encoding="UTF-8"?><ListBucketResult><IsTruncated>false</IsTruncated>${entries}</ListBucketResult>`;
+}
+
 function fakeBucket() {
   const objects = new Map<string, string>();
   const sent: Sent[] = [];
   const fetch = vi.fn<typeof globalThis.fetch>(async (url, init) => {
     const address = addressOf(url);
+    if (init?.method === undefined || init.method === "GET") {
+      const prefix = new URL(address).searchParams.get("prefix") ?? "";
+      const keys = [...objects.keys()].filter((key) => key.startsWith(prefix));
+      return new Response(listingOf(keys), { status: 200 });
+    }
     const key = new URL(address).pathname.replace(/^\/backups\//, "");
     const body = init?.body ? await new Response(init.body).text() : "";
     const ifNoneMatch = new Headers(init?.headers).get("if-none-match");
@@ -99,6 +112,12 @@ function ledgerCopy(options: {
       now: () => options.now,
       fetch: options.bucket.fetch,
     }),
+    list: s3ObjectAdmin({
+      target: TARGET,
+      credentials: CREDENTIALS,
+      now: () => options.now,
+      fetch: options.bucket.fetch,
+    }).list,
     encrypt: (recipients, plaintext) =>
       encryptDump(options.age.runner, recipients, plaintext),
     now: () => options.now,
@@ -212,4 +231,21 @@ test("while ledger-offsite-copy is off nothing is encrypted and nothing is sent"
   ).rejects.toThrow("ledger-offsite-copy is off in vps");
   expect(age.calls).toEqual([]);
   expect(bucket.sent).toEqual([]);
+});
+
+test("a copy made more than 48 hours after the newest verified copy reports the gap, and still stores its own copy", async () => {
+  const bucket = fakeBucket();
+  const age = scriptedAge();
+  await ledgerCopy({ bucket, age, now: FIRST }).copy(LEDGER);
+  const LATE = new Date("2026-12-07T04:05:06.000Z");
+  age.state.output = LATER_CIPHERTEXT;
+
+  const result = await ledgerCopy({ bucket, age, now: LATE }).copy(LEDGER);
+
+  expect(result.warning).toBe(
+    "the newest verified stage ledger copy was made at 2026-12-03T04:05:06.000Z, more than 48 hours before this run at 2026-12-07T04:05:06.000Z; a daily copy has been missed, so check the run log of kore-ledger-copy.timer with journalctl -u kore-ledger-copy.service on kore-agents",
+  );
+  expect(
+    bucket.objects.get("vps/stage-ledger/2026-12-07T04-05-06Z.jsonl.age"),
+  ).toBe(LATER_CIPHERTEXT);
 });

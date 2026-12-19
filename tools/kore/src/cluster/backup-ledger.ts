@@ -2,6 +2,11 @@ import { featureEnabled, type Environment } from "../config/index.js";
 import type { BackupTargetKind } from "./backup-manifest.js";
 import { buildLedgerManifest } from "./backup-ledger-manifest.js";
 import { backupStamp, ledgerObject } from "./backup-layout.js";
+import {
+  ledgerCopyWarning,
+  ledgerListPrefix,
+  newestVerifiedLedgerCopy,
+} from "./backup-freshness.js";
 import { backupRecipients } from "./backup-recipients.js";
 import type { ObjectStore } from "./backup-s3.js";
 
@@ -10,6 +15,7 @@ export interface StageLedgerCopyOptions {
   recipients: readonly string[];
   kind: BackupTargetKind;
   store: ObjectStore;
+  list: (prefix: string) => Promise<string[]>;
   encrypt: (
     recipients: readonly string[],
     plaintext: string,
@@ -17,14 +23,18 @@ export interface StageLedgerCopyOptions {
   now: () => Date;
 }
 
+export interface StageLedgerCopyResult {
+  warning?: string;
+}
+
 export interface StageLedgerCopyPort {
-  copy: (ledger: string) => Promise<void>;
+  copy: (ledger: string) => Promise<StageLedgerCopyResult>;
 }
 
 export function stageLedgerCopy(
   options: StageLedgerCopyOptions,
 ): StageLedgerCopyPort {
-  const { environment, recipients, kind, store, encrypt, now } = options;
+  const { environment, recipients, kind, store, list, encrypt, now } = options;
   return {
     async copy(ledger) {
       if (!featureEnabled(environment, "ledger-offsite-copy")) {
@@ -33,6 +43,11 @@ export function stageLedgerCopy(
         );
       }
       const instant = now();
+      const listed = await list(ledgerListPrefix(environment.name));
+      const warning = ledgerCopyWarning(
+        newestVerifiedLedgerCopy(environment.name, listed),
+        instant,
+      );
       const names = ledgerObject(environment.name, backupStamp(instant));
       const checked = backupRecipients({ canary: false, recipients });
       const ciphertext = await encrypt(checked, ledger);
@@ -54,6 +69,7 @@ export function stageLedgerCopy(
         Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`),
         "application/json",
       );
+      return warning === undefined ? {} : { warning };
     },
   };
 }

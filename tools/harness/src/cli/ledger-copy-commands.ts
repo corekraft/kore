@@ -16,7 +16,7 @@ const NO_ROOT =
 
 const ledgerCopyHelp: CommandHelp = {
   purpose:
-    "Copies the stage ledger to the backup target for the vps environment, through kore's backup ledger-copy. It names vps itself and never reads the local overlay. While the vps overlay's ledger-offsite-copy flag is off, or no backup.target is declared there, it prints the named skip and copies nothing: it reads neither the ledger nor the target. Only with ledger-offsite-copy on and a target declared does it read the ledger and hand its text to kore on stdin.",
+    "Copies the stage ledger to the backup target for the vps environment, through kore's backup ledger-copy. It names vps itself and never reads the local overlay. While the vps overlay's ledger-offsite-copy flag is off, or no backup.target is declared there, it prints the named skip and copies nothing: it reads neither the ledger nor the target. Only with ledger-offsite-copy on and a target declared does it read the ledger and hand its text to kore on stdin. Kore skips with a named message while the vps write credential document is absent. It warns on stderr when the newest verified copy was made more than 48 hours before the run.",
   when: "Run it by hand to copy the stage ledger to vps now, or to see the copy's state: while ledger-offsite-copy is off in vps, it prints the named skip.",
   whenNot:
     "To copy the ledger for another environment: this command names vps only. To turn ledger-offsite-copy on: harness flag activate, after its live-run outcome.",
@@ -82,6 +82,9 @@ async function ledgerCopyRun(context: CommandContext): Promise<number> {
       deps.stdout(`stage ledger copy skipped: ${outcome.message}\n`);
     } else {
       deps.stdout(`stage ledger copied to ${ENVIRONMENT}\n`);
+      if (outcome.warning !== undefined) {
+        deps.stderr(`warning: ${outcome.warning}\n`);
+      }
     }
     return 0;
   } catch (error) {

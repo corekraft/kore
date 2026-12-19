@@ -3,11 +3,15 @@ import { featureEnabled } from "../config/index.js";
 import {
   encryptDump,
   exportRecipients,
+  s3ObjectAdmin,
   s3ObjectStore,
   stageLedgerCopy,
   type StageLedgerCopyOptions,
 } from "../cluster/index.js";
-import { backupWriteCredentials } from "../security/index.js";
+import {
+  absentBackupWriteCredential,
+  backupWriteCredentials,
+} from "../security/index.js";
 import { Readable } from "node:stream";
 import { ledgerCopy, readStageLedger } from "./commands-backup-ledger.js";
 import { fakeRepository, sharedRunner } from "./cli-support.js";
@@ -40,8 +44,8 @@ function readStdin() {
   return vi.fn(async () => LEDGER);
 }
 
-function copyPort() {
-  return { copy: vi.fn(async () => undefined) };
+function copyPort(result: { warning?: string } = {}) {
+  return { copy: vi.fn(async () => result) };
 }
 
 function stageLedgerCopyOptions(): StageLedgerCopyOptions {
@@ -53,7 +57,13 @@ beforeEach(() => {
   vi.mocked(featureEnabled).mockReturnValue(true);
   vi.mocked(backupWriteCredentials).mockResolvedValue(WRITE);
   vi.mocked(exportRecipients).mockResolvedValue(RECIPIENTS);
+  vi.mocked(absentBackupWriteCredential).mockResolvedValue(undefined);
   vi.mocked(s3ObjectStore).mockReturnValue({ put: vi.fn() });
+  vi.mocked(s3ObjectAdmin).mockReturnValue({
+    list: vi.fn(async () => []),
+    remove: vi.fn(),
+    get: vi.fn(),
+  });
   vi.mocked(stageLedgerCopy).mockReturnValue(copyPort());
 });
 
@@ -158,6 +168,60 @@ test("a terminal on stdin is refused, naming the pipe to use, and nothing is rea
     "stdin is a terminal, so nothing was read or copied; pipe the ledger in",
   );
   expect(terminal.readableDidRead).toBe(false);
+});
+
+test("with no credential document, the copy prints a named skip, reads no stdin and copies nothing", async () => {
+  const document = "/repo/infra/environments/vps/secrets/backup-write.enc.yaml";
+  vi.mocked(absentBackupWriteCredential).mockResolvedValue(document);
+  const stdin = readStdin();
+
+  const report = await ledgerCopy(repository, sharedRunner, stdin);
+
+  expect(report).toEqual({
+    status: "skipped",
+    environment: "vps",
+    message: `no credential document at ${document} for the stage ledger copy of vps; create it with sops as a Secret named backup-write, with stringData.AWS_ACCESS_KEY_ID and stringData.AWS_SECRET_ACCESS_KEY, then rerun cat <ledger file> | kore backup ledger-copy --environment vps; the copy was skipped, so nothing was copied`,
+  });
+  expect(absentBackupWriteCredential).toHaveBeenCalledWith(repository);
+  expect(stdin).not.toHaveBeenCalled();
+  expect(backupWriteCredentials).not.toHaveBeenCalled();
+  expect(stageLedgerCopy).not.toHaveBeenCalled();
+});
+
+test("the ledger folder is listed with the same write credential the copy uses, before the copy is made", async () => {
+  const list = vi.fn(async () => []);
+  vi.mocked(s3ObjectAdmin).mockReturnValue({
+    list,
+    remove: vi.fn(),
+    get: vi.fn(),
+  });
+
+  await ledgerCopy(repository, sharedRunner, readStdin());
+
+  expect(s3ObjectAdmin).toHaveBeenCalledWith({
+    target: declared.target,
+    credentials: WRITE,
+  });
+  expect(stageLedgerCopy).toHaveBeenCalledWith(
+    expect.objectContaining({ list }),
+  );
+});
+
+test("a freshness warning from the copy is reported with the copy", async () => {
+  vi.mocked(stageLedgerCopy).mockReturnValue(
+    copyPort({
+      warning:
+        "the newest verified stage ledger copy was made at 2026-11-20T04:05:06.000Z",
+    }),
+  );
+
+  expect(await ledgerCopy(repository, sharedRunner, readStdin())).toEqual({
+    status: "copied",
+    environment: "vps",
+    bucket: "backups",
+    warning:
+      "the newest verified stage ledger copy was made at 2026-11-20T04:05:06.000Z",
+  });
 });
 
 test("a repository with no backup.target is refused, naming the declaration to add", async () => {

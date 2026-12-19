@@ -88,6 +88,35 @@ describe("harness ledger copy wires the vps overlay, the main checkout and kore'
     });
   });
 
+  it("prints the freshness warning on stderr beside the copy line, and still exits 0", async () => {
+    vi.mocked(copyStageLedger).mockResolvedValue({
+      status: "copied",
+      warning: "the newest verified stage ledger copy is old",
+    });
+    const h = harness();
+
+    expect(await run(h.deps)).toBe(0);
+    expect(h.out.join("")).toBe("stage ledger copied to vps\n");
+    expect(h.err.join("")).toBe(
+      "warning: the newest verified stage ledger copy is old\n",
+    );
+  });
+
+  it("carries the freshness warning in the JSON object with the copy", async () => {
+    vi.mocked(copyStageLedger).mockResolvedValue({
+      status: "copied",
+      warning: "the newest verified stage ledger copy is old",
+    });
+    const h = harness();
+
+    expect(await run(h.deps, true)).toBe(0);
+    expect(JSON.parse(h.out.join(""))).toEqual({
+      environment: "vps",
+      status: "copied",
+      warning: "the newest verified stage ledger copy is old",
+    });
+  });
+
   it("prints the skip as JSON with its message", async () => {
     vi.mocked(copyStageLedger).mockResolvedValue({
       status: "skipped",

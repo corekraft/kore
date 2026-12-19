@@ -3,18 +3,31 @@ import { text } from "node:stream/consumers";
 import {
   encryptDump,
   exportRecipients,
+  s3ObjectAdmin,
   s3ObjectStore,
   stageLedgerCopy,
 } from "../cluster/index.js";
 import { featureEnabled, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
-import { backupWriteCredentials } from "../security/index.js";
+import {
+  absentBackupWriteCredential,
+  backupWriteCredentials,
+} from "../security/index.js";
 
 export interface LedgerCopyReport {
   status: "copied";
   environment: string;
   bucket: string;
+  warning?: string;
 }
+
+export interface LedgerCopySkip {
+  status: "skipped";
+  environment: string;
+  message: string;
+}
+
+export type LedgerCopyOutcome = LedgerCopyReport | LedgerCopySkip;
 
 export async function readStageLedger(
   stream: Readable & { isTTY?: boolean } = process.stdin,
@@ -31,7 +44,7 @@ export async function ledgerCopy(
   repository: Repository,
   runner: Runner,
   readStdin: () => Promise<string> = () => readStageLedger(),
-): Promise<LedgerCopyReport> {
+): Promise<LedgerCopyOutcome> {
   const { environment } = repository;
   if (!featureEnabled(environment, "ledger-offsite-copy")) {
     throw new Error(
@@ -44,28 +57,37 @@ export async function ledgerCopy(
       `no backup.target is declared for ${environment.name}; declare backup.target in the ${environment.name} overlay before copying the stage ledger`,
     );
   }
+  const absent = await absentBackupWriteCredential(repository);
+  if (absent !== undefined) {
+    return {
+      status: "skipped",
+      environment: environment.name,
+      message: `no credential document at ${absent} for the stage ledger copy of ${environment.name}; create it with sops as a Secret named ${declared.target.credentials.secret}, with stringData.AWS_ACCESS_KEY_ID and stringData.AWS_SECRET_ACCESS_KEY, then rerun cat <ledger file> | kore backup ledger-copy --environment ${environment.name}; the copy was skipped, so nothing was copied`,
+    };
+  }
   const ledger = await readStdin();
   if (ledger.trim() === "") {
     throw new Error(
       `the stage ledger on stdin is empty for ${environment.name}, so nothing was encrypted or stored; pipe the ledger in, as in cat <ledger file> | kore backup ledger-copy --environment ${environment.name}`,
     );
   }
+  const credentials = await backupWriteCredentials(repository, runner);
+  const admin = s3ObjectAdmin({ target: declared.target, credentials });
   const port = stageLedgerCopy({
     environment,
     recipients: await exportRecipients(repository),
     kind: declared.target.kind,
-    store: s3ObjectStore({
-      target: declared.target,
-      credentials: await backupWriteCredentials(repository, runner),
-    }),
+    store: s3ObjectStore({ target: declared.target, credentials }),
+    list: admin.list,
     encrypt: (recipients, plaintext) =>
       encryptDump(runner, recipients, plaintext),
     now: () => new Date(),
   });
-  await port.copy(ledger);
+  const { warning } = await port.copy(ledger);
   return {
     status: "copied",
     environment: environment.name,
     bucket: declared.target.bucket,
+    ...(warning === undefined ? {} : { warning }),
   };
 }

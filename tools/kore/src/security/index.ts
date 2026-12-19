@@ -16,6 +16,7 @@ export {
 export { ensureLocalCaTrust, loadLocalCa } from "./local-ca-trust.js";
 export {
   applyBackupCredential,
+  absentBackupWriteCredential,
   backupWriteCredentials,
 } from "./backup-credentials.js";
 export {
