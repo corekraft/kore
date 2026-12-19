@@ -1,5 +1,5 @@
 import { readFile, realpath, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import {
   decideDeliveryPass,
   readDeliveryPassFacts,
@@ -136,11 +136,14 @@ export async function evalCommand(context: CommandContext): Promise<number> {
   if (!DATE.test(today)) {
     throw new Error(`eval: --today must be a date as YYYY-MM-DD; got ${today}`);
   }
+  const folder = appFolder(stringFlag(parsed, "folder"));
+  const appDir = folder === "." ? dir : join(dir, folder);
   const report = await evaluateApp(
     gitAppSource({
       runner: context.runner,
       dir,
       base,
+      folder,
       readText: readOptionalText,
     }),
     {
@@ -151,11 +154,11 @@ export async function evalCommand(context: CommandContext): Promise<number> {
       carriesPlan: boolFlag(parsed, "carries-plan"),
       identitySource: boolFlag(parsed, "identity-source"),
       plaintextScan: boolFlag(parsed, "plaintext-scan")
-        ? { runner: context.runner, dir }
+        ? { runner: context.runner, dir: appDir }
         : undefined,
       n1: {
         runner: context.runner,
-        dir,
+        dir: appDir,
         baseEnv: process.env,
         apply: stringFlag(parsed, "n1-apply"),
         previousSuite: stringFlag(parsed, "n1-previous-suite"),
@@ -166,6 +169,19 @@ export async function evalCommand(context: CommandContext): Promise<number> {
   );
   print(report, true);
   return report.verdict === "pass" ? 0 : 1;
+}
+
+function appFolder(value: string | undefined): string {
+  if (value === undefined) {
+    return ".";
+  }
+  const folder = posix.normalize(value).replace(/\/+$/, "") || ".";
+  if (value.startsWith("/") || folder === ".." || folder.startsWith("../")) {
+    throw new Error(
+      `eval --folder must be a relative folder inside the repository, such as apps/undercurrent; got "${value}". Give a path under <dir> with no leading "/" and no "..", or leave --folder out when the app is the repository root`,
+    );
+  }
+  return folder;
 }
 
 function requiredFlag(

@@ -42,7 +42,7 @@ Usage:
   kore ops upgrade-check|crd-check [--from <release-tag>] [--environment local] [--json]
   kore policy record <constraint> --environment <name> --audit <file|-> [--json]
   kore policy promote|rollback <constraint> --environment <name> [--json]
-  kore eval <dir> --base <ref> --version <semver>+<sha> --digest sha256:<hex> [--published <file>] [--today <YYYY-MM-DD>] [--carries-plan [--n1-result <success|failure|skipped|cancelled>] [--n1-apply <exe> --n1-previous-suite <exe>]] [--plaintext-scan] [--identity-source]   (runs the deterministic evals on one application repository and prints a JSON report; exits 1 on a failing verdict; see "eval" below)
+  kore eval <dir> [--folder <path>] --base <ref> --version <semver>+<sha> --digest sha256:<hex> [--published <file>] [--today <YYYY-MM-DD>] [--carries-plan [--n1-result <success|failure|skipped|cancelled>] [--n1-apply <exe> --n1-previous-suite <exe>]] [--plaintext-scan] [--identity-source]   (runs the deterministic evals on one application repository and prints a JSON report; exits 1 on a failing verdict; see "eval" below)
   kore app-check <dir> --base <ref> [--plaintext-scan] [--identity-source]   (runs the checks of an application pull request: the plaintext scan of "eval", the same code over every tracked file, and the safety-pattern check of each commit from --base to HEAD against its own parent; prints a JSON report and exits 1 on any finding, naming <path>:<line>: <rule> or the commit; see "app-check" below)
   kore n1 <dir> --base <ref> --apply <exe> --previous-suite <exe>   (runs the N-1 check of one range in its own job: ends at once when the range adds no migration under migrations/, else runs the two executables in the app directory with N1_BASE_COMMIT set to the base and DATABASE_URL set to KORE_EVAL_SCRATCH_DATABASE_URL; prints a JSON verdict; exits 1 on a failure)
   kore images lock --environment <name> --service <name> --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex> --source <folder>   (refuses unless golden-path-app-images and app-image-trust are both on for the environment, and names the flag that is off; --source is the git checkout of the app, and the migrations at the commit in it must be expand-only, so a migration that is not expand-only stops the lock and names its file; reads the Service record's source repository, the trusted app subjects and the two app images at those digests, and writes the lock entry only when the verdict is ready; an absent image, a failed check or a bad digest or commit leaves the lock file as it was and fails; it builds, signs and pushes nothing, takes the environment lock, and prints the entry with --json)
@@ -164,8 +164,12 @@ evidence. Review the resulting diff in a pull request.
 "eval" checks one candidate of an application in its own repository, with git
 and no network. It reads flags.yaml at the app root, the Safety-pattern trailer
 of the head commit, the files changed from --base to HEAD, and --published (a
-JSON object of version to digest). It refuses a flags.yaml that is not
-schema-valid: a service-prefixed flag name, default false, an owner, a safety
+JSON object of version to digest). With --folder <path>, <dir> is the
+repository and the app is that folder inside it, such as apps/undercurrent:
+each read, path and commit is the app's, and the plaintext scan and N-1 steps
+run in the folder. The default is "." (the app is the repository root). It
+refuses a flags.yaml that is not schema-valid: a service-prefixed flag name,
+default false, an owner, a safety
 pattern of no-behaviour-change, feature-flagged, dark-launched or
 expand-contract, an expiry date as YYYY-MM-DD, and a complete rollout (kind flag,
 canary or dark-launch; criteria; soakHours of at least 1). It refuses a pattern
