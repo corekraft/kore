@@ -8,7 +8,8 @@ import {
 import { canaryRecordErrors } from "../cluster/index.js";
 
 vi.mock("../cluster/index.js", () => ({
-  canaryRecordErrors: vi.fn(),
+
+  assertManagedCluster: async () => undefined,  canaryRecordErrors: vi.fn(),
 }));
 
 const DIGEST_A = `sha256:${"a".repeat(64)}`;

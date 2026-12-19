@@ -2,7 +2,10 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   absolute,
+  componentGatedOff,
+  featureEnabled,
   orderedComponents,
+  renderSkipsFlagOffFlag,
   type Component,
   type Repository,
 } from "../config/index.js";
@@ -38,10 +41,12 @@ async function validateManifest(
 
 export interface RenderOptions {
   offline?: boolean;
+  chartCache?: string | undefined;
   throwawayAdminPassword?: string;
 }
 
 const throwawayAdminChart = "grafana";
+const throwawayAdminSecret = "grafana";
 
 function throwawayValues(
   component: Component,
@@ -50,7 +55,7 @@ function throwawayValues(
   if (password === undefined || component.name !== throwawayAdminChart) {
     return undefined;
   }
-  return `adminPassword: ${JSON.stringify(password)}\n`;
+  return `admin:\n  existingSecret: ${throwawayAdminSecret}\n  userKey: admin-user\n  passwordKey: admin-password\n`;
 }
 
 function validateThrowawayPassword(options: RenderOptions): void {
@@ -74,15 +79,17 @@ async function renderChart(
   runner: Runner,
   component: Component,
   target: string | undefined,
-  password: string | undefined,
+  options: RenderOptions,
 ): Promise<string> {
-  const values = throwawayValues(component, password);
+  const values = throwawayValues(component, options.throwawayAdminPassword);
   const result = await runner.run(
     "helm",
     withAbsoluteChart(
       repository,
       component,
-      helmTemplateArgs(repository, component, values !== undefined),
+      helmTemplateArgs(repository, component, values !== undefined, {
+        chartCache: options.chartCache,
+      }),
     ),
     {
       capture: true,
@@ -114,6 +121,29 @@ async function validateRendered(
   );
 }
 
+function skippedByRender(
+  environment: Repository["environment"],
+  component: Component,
+): boolean {
+  return (
+    featureEnabled(environment, renderSkipsFlagOffFlag) &&
+    component.featureFlag !== undefined &&
+    !featureEnabled(environment, component.featureFlag)
+  );
+}
+
+const flagDarkComponents = new Set<string>(["kore-platform-canary"]);
+
+function omittedFromRender(
+  repository: Repository,
+  component: Component,
+): boolean {
+  return (
+    flagDarkComponents.has(component.name) &&
+    componentGatedOff(repository.environment, component)
+  );
+}
+
 export async function platformRender(
   repository: Repository,
   runner: Runner,
@@ -129,6 +159,12 @@ export async function platformRender(
   }
   const composed = await composeSuborgDelivery(repository, runner);
   for (const component of orderedComponents(composed.catalog)) {
+    if (
+      skippedByRender(composed.environment, component) ||
+      omittedFromRender(composed, component)
+    ) {
+      continue;
+    }
     if (component.kind === "manifest") {
       if (!options.offline) {
         await validateManifest(composed, runner, component);
@@ -139,7 +175,7 @@ export async function platformRender(
         runner,
         component,
         target,
-        options.throwawayAdminPassword,
+        options,
       );
       if (!options.offline) {
         await validateRendered(runner, rendered);

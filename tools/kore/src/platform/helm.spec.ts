@@ -13,9 +13,9 @@ import {
   helmTemplateArgs,
   helmUpgradeArgs,
   manifestSource,
-  patchFailure,
   withAbsoluteChart,
 } from "./helm.js";
+import { patchFailure } from "./helm-patch.js";
 import { configAnswers } from "./helm-support.js";
 import { applyProbePatches } from "./patches.js";
 import {
@@ -24,7 +24,8 @@ import {
   fakeRunner,
 } from "./platform-support.js";
 
-vi.mock("../config/index.js", () => ({
+vi.mock("../config/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/index.js")>()),
   absolute: vi.fn(),
   alertEmailHelmArgs: vi.fn(),
   alertForwardingHelmArgs: vi.fn(),

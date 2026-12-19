@@ -35,9 +35,17 @@ spec:
           value: {{ $.Values.platformDomain | quote }}
         - name: "gateway.platformHostname"
           value: {{ $.Values.platformHostname | quote }}
+      {{- if $.Values.argocdCoreSyncWaves }}
+        - name: "argocdCoreSyncWaves"
+          value: "true"
+      {{- end }}
       {{- with $.Values.externalGatewayIssuer }}
         - name: "externalGateway.issuer"
           value: {{ . | quote }}
+      {{- end }}
+      {{- with $.Values.appliedCommit }}
+        - name: appliedRevision
+          value: {{ printf "$ARGOCD_APP_REVISION@%s" . | quote }}
       {{- end }}
       {{- else if eq $name "kore-local-tls" }}
       parameters:

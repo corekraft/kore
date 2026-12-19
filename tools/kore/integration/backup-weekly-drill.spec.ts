@@ -12,6 +12,7 @@ import {
   CANARY_PLAINTEXT,
   CANARY_PREFIX,
   NOW,
+  REFUSED_OUTSIDE_PREFIX,
   VPS_ENVIRONMENT,
   WEEKLY_JOB,
   backupDeps,
@@ -29,6 +30,7 @@ test("a weekly drill restores the newest canary backup, checks its rows and reco
   const verdict = await runWeeklyRestoreDrill({
     job: WEEKLY_JOB,
     canary: canaryDeps(objects),
+    refuseOutsidePrefix: REFUSED_OUTSIDE_PREFIX,
     environment: VPS_ENVIRONMENT,
     evidence,
     now: NOW,
@@ -56,6 +58,7 @@ test("the weekly drill reads only the canary prefix, so a real-data backup is ne
   await runWeeklyRestoreDrill({
     job: WEEKLY_JOB,
     canary: deps,
+    refuseOutsidePrefix: REFUSED_OUTSIDE_PREFIX,
     environment: VPS_ENVIRONMENT,
     evidence: memoryEvidence(),
     now: NOW,
@@ -81,6 +84,7 @@ test("a canary whose restored rows differ from the fixed rows is recorded as a f
     canary: canaryDeps(objects, {
       restore: async () => [{ id: 1, label: "alpha" }],
     }),
+    refuseOutsidePrefix: REFUSED_OUTSIDE_PREFIX,
     environment: VPS_ENVIRONMENT,
     evidence,
     now: NOW,
@@ -113,6 +117,7 @@ test("a canary prefix with no backup is recorded as a failed weekly-canary drill
   const verdict = await runWeeklyRestoreDrill({
     job: WEEKLY_JOB,
     canary: deps,
+    refuseOutsidePrefix: REFUSED_OUTSIDE_PREFIX,
     environment: VPS_ENVIRONMENT,
     evidence,
     now: NOW,
@@ -132,6 +137,7 @@ test("a passed weekly drill makes the canary's newest backup restorable through 
   await runWeeklyRestoreDrill({
     job: WEEKLY_JOB,
     canary: canaryDeps(objects),
+    refuseOutsidePrefix: REFUSED_OUTSIDE_PREFIX,
     environment: VPS_ENVIRONMENT,
     evidence,
     now: NOW,
@@ -169,6 +175,7 @@ test("a weekly run that failed leaves the canary's backup not restorable, and th
   await runWeeklyRestoreDrill({
     job: WEEKLY_JOB,
     canary: canaryDeps(objects, { serverMajor: async () => 16 }),
+    refuseOutsidePrefix: REFUSED_OUTSIDE_PREFIX,
     environment: VPS_ENVIRONMENT,
     evidence,
     now: NOW,

@@ -9,6 +9,7 @@ import {
   clusterUp,
   ClusterUnavailableError,
 } from "./cluster.js";
+import { startBackupRun } from "./backup-request-job.js";
 import { recordRestoreDrill } from "./backup-drill-record.js";
 import { exportRetainedData } from "./export.js";
 import { hasVerifiedExport, newestVerifiedExport } from "./export-manifest.js";
@@ -28,23 +29,34 @@ vi.mock("./retained.js");
 
 test("the cluster barrel exposes exactly the cluster domain's public entry points", () => {
   expect(Object.keys(cluster).sort()).toEqual([
+    "ACCESS_KEY_ID",
+    "ACME_ACCOUNT_KEY_SECRETS",
     "ClusterUnavailableError",
     "ObjectExistsError",
+    "SECRET_ACCESS_KEY",
+    "assertCertificateCaptureEnabled",
     "assertExpectedCluster",
+    "assertManagedCluster",
     "assertRunningK3dMatchesOverlay",
     "backedUpDatabases",
+    "backupJobNamespace",
     "backupJobPolicy",
     "backupObject",
     "backupStamp",
     "buildBackupManifest",
     "buildCanaryRecord",
     "canaryRecordErrors",
+    "captureCertificateSecret",
+    "certificateCaptureFlag",
+    "certificateSecrets",
     "clusterAbsent",
     "clusterDestroy",
     "clusterStatus",
     "clusterStop",
     "clusterUp",
     "credentialFromDocument",
+    "databaseBackupsFlag",
+    "databaseRecoveryPointMinutes",
     "decryptBackup",
     "encryptDump",
     "exportRecipients",
@@ -52,10 +64,13 @@ test("the cluster barrel exposes exactly the cluster domain's public entry point
     "freshnessNamespace",
     "guardDestroy",
     "hasVerifiedExport",
+    "isR2Endpoint",
     "k3dClusterInfo",
     "newestVerifiedExport",
     "pruneBackups",
     "purgeRetainedResources",
+    "r2BackupLock",
+    "readFreshness",
     "recordRestoreDrill",
     "refuseGate",
     "restorable",
@@ -71,6 +86,7 @@ test("the cluster barrel exposes exactly the cluster domain's public entry point
     "s3ObjectStore",
     "serializeCanaryRecord",
     "stageLedgerCopy",
+    "startBackupRun",
   ]);
 });
 
@@ -93,4 +109,5 @@ test("each cluster barrel entry is the function or class its module exports", ()
   expect(cluster.retainedResources).toBe(retainedResources);
   expect(cluster.purgeRetainedResources).toBe(purgeRetainedResources);
   expect(cluster.recordRestoreDrill).toBe(recordRestoreDrill);
+  expect(cluster.startBackupRun).toBe(startBackupRun);
 });

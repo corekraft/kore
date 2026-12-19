@@ -35,13 +35,19 @@ describe("applyFactoryBudget refuses a factory ticket at or over the limit", () 
     });
   });
 
-  it("passes a bug with tier:0 at the limit", () => {
-    const urgent = new Map([[1, [FACTORY, "bug", "tier:0"]]]);
+  it("passes a bug with tier:now-1 at the limit", () => {
+    const urgent = new Map([[1, [FACTORY, "bug", "tier:now-1"]]]);
 
     expect(applyFactoryBudget(ready, urgent, share(1, 1)).refused).toEqual([]);
   });
 
-  it.each([["bug"], ["tier:0"]])(
+  it("passes a bug with any tier:now- label at the limit", () => {
+    const urgent = new Map([[1, [FACTORY, "bug", "tier:now-3"]]]);
+
+    expect(applyFactoryBudget(ready, urgent, share(1, 1)).refused).toEqual([]);
+  });
+
+  it.each([["bug"], ["tier:now-1"], ["tier:next-1"], ["tier:factory-3"]])(
     "refuses a factory ticket labelled only %s",
     (label) => {
       const partial = new Map([[1, [FACTORY, label]]]);
@@ -61,7 +67,7 @@ describe("isFactory and isBudgeted read the product-factory label alone", () => 
   it("names a factory ticket by its label, and a budgeted one unless it is an urgent bug", () => {
     expect(isFactory([FACTORY])).toBe(true);
     expect(isFactory(["product-ship-an-app"])).toBe(false);
-    expect(isBudgeted([FACTORY, "bug", "tier:0"])).toBe(false);
+    expect(isBudgeted([FACTORY, "bug", "tier:now-1"])).toBe(false);
     expect(isBudgeted([FACTORY])).toBe(true);
   });
 });

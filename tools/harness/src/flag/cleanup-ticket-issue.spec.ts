@@ -126,7 +126,7 @@ describe("cleanup ticket creation", () => {
         "ready-for-agent",
         "shape:dev-tooling",
         "product-evidence-activation",
-        "tier:9",
+        "tier:factory-3",
       ]),
     );
     const body = createInput(run);

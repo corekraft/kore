@@ -97,7 +97,9 @@ export {
   RunTimeFileError,
   runTimeFilePath,
   runTimeNeededBy,
+  runTimeValue,
   runTimeValues,
+  runTimeVariables,
 } from "./run-time.js";
 export type { RunTimeFile } from "./run-time.js";
 export { registryByName, registryHostname } from "./registry-name.js";
@@ -159,6 +161,7 @@ export {
   keycloakRealmWaitFlag,
   keycloakWaitFlag,
   localImageReuseFlag,
+  managedEmptyTargetCheckFlag,
   migrationWaitsForReleaseFlag,
   organizationServiceApisFlag,
   platformAlertKeepFlag,
@@ -170,6 +173,7 @@ export {
   platformSyncWindowFlag,
   portalStagedInstallFlag,
   releaseRecoveryArgocdRefusalFlag,
+  renderSkipsFlagOffFlag,
   startsAfterDelivery,
   imageCopyFlag,
   registryPruneFlag,
@@ -179,6 +183,7 @@ export {
   serviceListenerSetsFlag,
   signinAwaitsPortal,
   suborgDeliveryProjectFlag,
+  platformHostnameOwnershipFlag,
   recordOrganizationHostFlag,
   suborgImagePolicyFlag,
   suborgTenancyFlag,
@@ -245,10 +250,12 @@ export {
   type DatabaseEntry,
   type ServiceDatabases,
 } from "./database-backup.js";
+export { loadUnprotectedDatabases } from "./backup-facts-load.js";
 export {
   platformOwnedClaims,
   type PlatformOwnedClaim,
 } from "./backup-claims.js";
+export { canaryClaim, canaryDrillRecipient } from "./canary-claim.js";
 export { serviceNamespace } from "./service-namespace.js";
 export {
   checkCrossFileRules,
@@ -264,3 +271,4 @@ export {
 } from "./organization-records.js";
 
 export { sessionCookieViolations } from "./template-cookie.js";
+export { namedClients } from "./identity-named-clients.js";

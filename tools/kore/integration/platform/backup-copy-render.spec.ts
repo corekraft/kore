@@ -39,16 +39,18 @@ test("with database-backups on and platform-portal off, the render holds the stu
   const expected = backupCopyDocuments(on.environment, [
     { database: "leads-db", claimNamespace: "leads--vps" },
     { database: "shop-db", claimNamespace: "shop--vps" },
+    { database: "canary-db", claimNamespace: "backup-canary" },
   ]);
   assertCopyDocuments(rendered, expected);
 });
 
-test("with database-backups and platform-portal on, the render also holds the stub's document for the platform-owned keycloak-db in its keycloak namespace", async () => {
+test("with database-backups and platform-portal on, the render also holds the stub's documents for the platform-owned keycloak-db in its keycloak namespace and canary-db in backup-canary", async () => {
   const on = await vpsRepository(true, copyFacts, true);
   const expected = backupCopyDocuments(on.environment, [
     { database: "leads-db", claimNamespace: "leads--vps" },
     { database: "shop-db", claimNamespace: "shop--vps" },
     { database: "keycloak-db", claimNamespace: "keycloak" },
+    { database: "canary-db", claimNamespace: "backup-canary" },
   ]);
   assertCopyDocuments(renderPlatformConfig(on), expected);
 });

@@ -314,7 +314,7 @@ export interface Repository {
   goldenPathDelivery?: GoldenPathDeliveryValues | undefined;
   suborgDelivery?: { repoURL: string } | undefined;
   sopsRecipients?: string[] | undefined;
-  serviceRecords?: { name: string; organization: string }[] | undefined;
+  serviceRecords?: import("./service-registrations.js").ServiceRecord[];
   backupFacts?: BackupFacts | undefined;
   suborgs?: readonly string[] | undefined;
   foreignNames?: readonly string[] | undefined;

@@ -1,8 +1,21 @@
 ---
 status: active
-summary: The capabilities the Kore API offers. None is decided yet, because the ADRs that decide the spec's decisions are still to be written, so the list is empty until an accepted ADR decides one.
-last-verified: 2026-12-12
-capabilities: []
+summary: The capabilities the Kore API offers, each decided by an accepted ADR, with its flag or the reason it has none, the products it serves and its items. A service names its domain in its app record, and Kore refuses a domain that is not a slug.
+last-verified: 2026-12-19
+capabilities:
+  [
+    {
+      id: service-domain,
+      title: "A service names its domain in its app record, and Kore refuses a domain that is not a slug",
+      status: decided,
+      flag: none,
+      flag-reason: "spec.domain is an optional property that no record carries yet, so no running service changes; the slug check applies only to a record that sets it",
+      products: [kore-api],
+      items: [],
+      decided-by: [315],
+      environments: {},
+    },
+  ]
 ---
 
 # Kore API capabilities
@@ -10,7 +23,21 @@ capabilities: []
 A capability enters this file once an accepted ADR decides it, with its
 `decided-by`, its flag and its items, as
 [Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)
-requires. Until then the list is empty.
+requires. Each entry below is written in that layout.
+
+## service-domain
+
+A service names its one domain in `spec.domain` of its app record, a slug such
+as `undercurrent`, and Kore refuses a value that is not a slug.
+
+- **Decided by**
+  [A product is long-lived and has one lane, and each ticket names one capability](../../decisions/0315-a-product-is-long-lived-and-has-one-lane-and-each-ticket-names-one-capability.md#decision)
+  (accepted).
+- **Flag:** none. `spec.domain` is optional, so a record without it renders and
+  validates as before.
+- **Products:** Kore API.
+- **Items:** none filed.
+- **Environments:** none.
 
 ## Not yet a capability
 

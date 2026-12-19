@@ -77,6 +77,7 @@ function appRecordTools(repository: Repository) {
     yqVersion: repository.versions.tools.yq ?? "",
     helmVersion: repository.versions.tools.helm ?? "",
     sloFieldOn: featureEnabled(repository.environment, serviceSloFieldFlag),
+    features: repository.environment.features,
     suborgTenancyOn: featureEnabled(repository.environment, suborgTenancyFlag),
   };
 }

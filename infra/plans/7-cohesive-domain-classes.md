@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 summary: Replace loose exported functions with one cohesive class per domain responsibility, constructed with its repository and runner, and enforce the shape with size and class lint rules.
 last-verified: 2026-11-08
 ---

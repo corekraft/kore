@@ -13,6 +13,8 @@ const handedOver = [
   "kore-policy-constraints",
   "kore-local-tls",
   "kore-platform-config",
+  "kore-hostname-ownership-listener-sets-templates",
+  "kore-hostname-ownership-listener-sets",
 ];
 
 const entries = Object.fromEntries(

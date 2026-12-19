@@ -6,7 +6,14 @@ import * as delivery from "./commands-delivery.js";
 import * as read from "./commands-read.js";
 import * as ops from "./commands-ops.js";
 import * as policy from "./commands-policy.js";
-import { COMMANDS, isMutating, usage as commandsUsage } from "./commands.js";
+import {
+  COMMANDS,
+  isMutating,
+  serviceCommand,
+  usage as commandsUsage,
+} from "./commands.js";
+import { memoryAsyncStore, type AttachmentRecord } from "../kore-api/index.js";
+import type { CommandContext } from "./context.js";
 import { usage } from "./usage.js";
 
 function handlerOf(module: object, name: string): unknown {
@@ -43,8 +50,11 @@ test("the command table names every command, in dispatch order", () => {
     "eval",
     "app-check",
     "n1",
+    "delivery-pass",
     "app-images",
     "images",
+    "app-secret",
+    "service",
   ]);
 });
 
@@ -63,19 +73,22 @@ test("each command's mutating actions are exactly the actions that change its en
     cluster: ["up", "stop", "destroy"],
     platform: ["bootstrap", "up", "gate-check", "stop", "destroy", "uninstall"],
     data: ["export", "restore", "backup", "clone", "openbao-restore"],
-    backup: ["prune", "ledger-copy"],
+    backup: ["prune", "ledger-copy", "write-credential"],
     app: ["up", "down"],
     local: ["up", "down"],
     signer: ["swap-key"],
     registry: ["rotate-credentials"],
-    secrets: ["sync", "smtp", "tokens", "backup"],
+    secrets: ["sync", "smtp", "tokens", "backup", "certificate"],
     trust: ["install"],
     dns: ["install", "uninstall"],
     eval: [],
     "app-check": [],
     n1: [],
+    "delivery-pass": [],
     "app-images": [],
     images: ["lock", "copy-app"],
+    "app-secret": [],
+    service: [],
   });
 });
 
@@ -105,8 +118,116 @@ test("each command runs its own handler", () => {
   expect(runOf("eval")).toBe(handlerOf(delivery, "evalCommand"));
   expect(runOf("app-check")).toBe(handlerOf(delivery, "appCheckCommand"));
   expect(runOf("n1")).toBe(handlerOf(delivery, "n1Command"));
+  expect(runOf("delivery-pass")).toBe(
+    handlerOf(delivery, "deliveryPassCommand"),
+  );
   expect(runOf("app-images")).toBe(handlerOf(delivery, "appImagesCommand"));
   expect(runOf("images")).toBe(handlerOf(delivery, "imagesCommand"));
+  expect(runOf("app-secret")).toBe(handlerOf(local, "appSecretCommand"));
+  expect(runOf("service")).toBe(serviceCommand);
+});
+
+const base: AttachmentRecord = {
+  member: "orders",
+  memberKind: "service",
+  environment: "local",
+  product: "flags",
+  state: "attached",
+  withdrawWanted: false,
+};
+
+function serviceContext(
+  features: Record<string, boolean>,
+  positional: string[],
+): CommandContext {
+  return {
+    command: "service",
+    action: "status",
+    parsed: { positional, flags: new Map() },
+    repository: { environment: { name: "local", features } },
+    environmentName: "local",
+  } as unknown as CommandContext;
+}
+
+async function runCapturingStdout(
+  run: () => Promise<number>,
+): Promise<{ code: number; text: string }> {
+  const write = vi
+    .spyOn(process.stdout, "write")
+    .mockImplementation(() => true);
+  try {
+    const code = await run();
+    return {
+      code,
+      text: write.mock.calls.map((call) => String(call[0])).join(""),
+    };
+  } finally {
+    write.mockRestore();
+  }
+}
+
+test("kore service status prints that attachment is off and exits 0 while kore-api-attachment is off", async () => {
+  const { code, text } = await runCapturingStdout(() =>
+    serviceCommand(serviceContext({}, ["orders"]), memoryAsyncStore()),
+  );
+  expect(code).toBe(0);
+  expect(text).toContain("Attachment is off");
+  expect(text).toContain("kore-api-attachment");
+});
+
+test("kore service status prints the attachment rows of the named service as JSON while kore-api-attachment is on", async () => {
+  const store = memoryAsyncStore();
+  await store.put(base);
+  await store.put({ ...base, member: "billing", state: "failed" });
+  const { code, text } = await runCapturingStdout(() =>
+    serviceCommand(
+      serviceContext({ "kore-api-attachment": true }, ["orders"]),
+      store,
+    ),
+  );
+  expect(code).toBe(0);
+  expect(JSON.parse(text)).toEqual([
+    { product: "flags", environment: "local", state: "attached" },
+  ]);
+});
+
+test("kore service status waits for the rows of the async store before it reads them", async () => {
+  const records = [{ ...base, state: "attached" as const }];
+  const store = {
+    get: async () => undefined,
+    put: async () => undefined,
+    list: async () => records,
+  };
+  const { code, text } = await runCapturingStdout(() =>
+    serviceCommand(
+      serviceContext({ "kore-api-attachment": true }, ["orders"]),
+      store,
+    ),
+  );
+  expect(code).toBe(0);
+  expect(JSON.parse(text)).toEqual([
+    { product: "flags", environment: "local", state: "attached" },
+  ]);
+});
+
+test("kore service status says no persistent store is wired and exits 1 with the flag on and an empty store", async () => {
+  const { code, text } = await runCapturingStdout(() =>
+    serviceCommand(
+      serviceContext({ "kore-api-attachment": true }, ["orders"]),
+      memoryAsyncStore(),
+    ),
+  );
+  expect(code).toBe(1);
+  expect(text).toContain("orders");
+  expect(text).toContain("no persistent attachment store is wired");
+});
+
+test("kore service status refuses a call with no service name and names the usage", async () => {
+  const error = await serviceCommand(
+    serviceContext({ "kore-api-attachment": true }, []),
+    memoryAsyncStore(),
+  ).catch((caught: unknown) => caught);
+  expect(String(error)).toContain("kore service status <name>");
 });
 
 test("a read-only command never mutates, whatever action it is given", () => {

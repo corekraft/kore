@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 summary: Accepted 2026-12-01 from the owner's grilling. Code and config carry no comments; a pinned ast-grep check finds them, one mechanical strip removes the existing ones, and the check then enforces at edit, commit and CI.
 last-verified: 2026-12-03
 ---

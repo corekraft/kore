@@ -26,6 +26,26 @@ function backedUpDatabaseNames(manifest: unknown): string[] | undefined {
   );
 }
 
+export function unprotectedDatabaseNames(
+  records: readonly ServiceFactRecord[],
+): string[] {
+  return records.flatMap(({ manifest }) => {
+    if (!isRecord(manifest) || !isRecord(manifest.spec)) {
+      return [];
+    }
+    const databases = manifest.spec.databases;
+    const entries = Array.isArray(databases)
+      ? databases.filter(isDatabaseEntry)
+      : [];
+    const protectedNames = new Set(
+      backedUpDatabases({ databases: entries }).map((entry) => entry.name),
+    );
+    return entries
+      .filter((entry) => !protectedNames.has(entry.name))
+      .map((entry) => entry.name);
+  });
+}
+
 export function backupFacts(
   targetKind: BackupFacts["targetKind"],
   records: readonly ServiceFactRecord[],

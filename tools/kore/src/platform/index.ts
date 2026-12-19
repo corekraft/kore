@@ -6,9 +6,12 @@ export { platformStop, platformDestroy } from "./lifecycle.js";
 export { uninstallGatedRelease } from "./gated-uninstall.js";
 export type { UninstallOptions, UninstallResult } from "./gated-uninstall.js";
 export { platformRender } from "./render.js";
+export { fetchCharts } from "./fetch-charts.js";
 export { helmRenderer, platformRequests } from "./platform-requests.js";
 export { applyProbePatches } from "./patches.js";
 export { platformStatusReport } from "./crd-ownership-status.js";
+export { backupFreshnessStatusName } from "./backup-freshness-status.js";
+export { backupUnprotectedRowName } from "./backup-unprotected-status.js";
 export type { CrdOwnershipStatus } from "./crd-ownership-status.js";
 export { platformStatus } from "./status.js";
 export { chartVersionRowPrefix } from "./chart-version-status.js";
@@ -34,8 +37,14 @@ export { composePlatformDelivery } from "./platform-delivery.js";
 export type { DeliveryLocks } from "./platform-delivery.js";
 export { fetchMainChartLock } from "./chart-lock-fetch.js";
 export type { MainChartLock } from "./chart-lock-fetch.js";
-export { shadowDigestPullRequest } from "./digest-pull-request.js";
+export {
+  shadowDigestPullRequest,
+  writeDigestPullRequestFile,
+} from "./digest-pull-request.js";
 export { platformUp } from "./up.js";
+export { checkVersionFence } from "./version-fence-up.js";
+export { readRunVersion } from "./version-fence-run.js";
+export { writeVersionRecord } from "./version-fence-write.js";
 export { platformPreflight } from "./preflight.js";
 export type { PreflightLocks } from "./preflight.js";
 export { hostAddressProblems } from "./preflight-host-addresses.js";

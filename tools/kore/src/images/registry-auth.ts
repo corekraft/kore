@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { registryPlan, type Repository } from "../config/index.js";
-import type { Runner } from "../runtime/index.js";
+import { withKnownSecrets, type Runner } from "../runtime/index.js";
 
 export const registryNamespace = "kore-registry";
 export const registryCredentialsSecret = "oci-registry-credentials";
@@ -235,7 +235,7 @@ export async function withSecretsRedacted<T>(
   operation: () => Promise<T>,
 ): Promise<T> {
   try {
-    return await operation();
+    return await withKnownSecrets(secrets, operation);
   } catch (error) {
     if (!(error instanceof Error)) {
       throw error;

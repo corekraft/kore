@@ -22,6 +22,7 @@ const ENFORCE: ItemModes = {
   evidence: "enforce",
   "live-run": "enforce",
   "merged-result": "enforce",
+  "service-flag-key": "enforce",
 };
 const CHECKS: Checks = {
   ci: { result: "pass" },

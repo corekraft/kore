@@ -20,8 +20,32 @@ const actionTags = JSON.parse(
   readFileSync(join(root, "infra", "catalog", "versions.yaml"), "utf8"),
 ).actions;
 const check = () => readFileSync(join(workflows, "check.yml"), "utf8");
+const integration = () =>
+  readFileSync(join(workflows, "integration.yml"), "utf8");
 
-test("every third-party action is pinned by full commit SHA, with its release tag in versions.yaml and no comment on the line", () => {
+const FULL_SHA = /^[0-9a-f]{40}$/;
+const OWN_WORKFLOW = /^corekraft\/kore\/\.github\/workflows\/[\w.-]+\.ya?ml$/;
+
+function pinRefusal(line) {
+  const match = line.match(/uses: ([^@\s]+)@(\S+)\s*$/);
+  if (match === null) {
+    return "no pinned reference: write uses: <action>@<40-hex commit SHA>";
+  }
+  const [, action, ref] = match;
+  if (!FULL_SHA.test(ref)) {
+    return `${action}@${ref} is not a full 40-hex commit SHA`;
+  }
+  if (action.startsWith("corekraft/kore/")) {
+    return OWN_WORKFLOW.test(action)
+      ? null
+      : `${action} is not a reusable workflow of corekraft/kore`;
+  }
+  return /^v\d+\.\d+\.\d+$/.test(actionTags[action] ?? "")
+    ? null
+    : `${action} has no release tag in versions.yaml`;
+}
+
+test("every third-party action is pinned by full commit SHA, with its release tag in versions.yaml, and a reusable workflow of corekraft/kore by full commit SHA, with no comment on the line", () => {
   const files = readdirSync(workflows).filter((f) => /\.ya?ml$/.test(f));
   assert.ok(files.length > 0);
   for (const file of files) {
@@ -29,11 +53,28 @@ test("every third-party action is pinned by full commit SHA, with its release ta
       .split("\n")
       .filter((line) => /^\s*-?\s*uses:/.test(line));
     for (const line of uses) {
-      const match = line.match(/uses: ([^@\s]+)@[0-9a-f]{40}\s*$/);
-      assert.ok(match, `${file}: ${line.trim()}`);
-      assert.match(actionTags[match[1]] ?? "", /^v\d+\.\d+\.\d+$/, match[1]);
+      assert.equal(pinRefusal(line), null, `${file}: ${line.trim()}`);
     }
   }
+});
+
+const OWN_SHA = "e2f6bc2ea7688d545e2f39cc6651d06ab6f82710";
+const OWN_CALL = "corekraft/kore/.github/workflows/app-images.yml";
+
+test("a reusable workflow of corekraft/kore passes the pin test at a full commit SHA", () => {
+  assert.equal(pinRefusal(`    uses: ${OWN_CALL}@${OWN_SHA}`), null);
+});
+
+test("a reusable workflow of corekraft/kore fails the pin test on a branch", () => {
+  assert.notEqual(pinRefusal(`    uses: ${OWN_CALL}@main`), null);
+});
+
+test("a reusable workflow of corekraft/kore fails the pin test on a tag", () => {
+  assert.notEqual(pinRefusal(`    uses: ${OWN_CALL}@v1.2.3`), null);
+});
+
+test("a reusable workflow of corekraft/kore fails the pin test on a short ref", () => {
+  assert.notEqual(pinRefusal(`    uses: ${OWN_CALL}@e2f6bc2`), null);
 });
 
 test("the workflow runs on pull requests and pushes to main only", () => {
@@ -41,6 +82,13 @@ test("the workflow runs on pull requests and pushes to main only", () => {
   assert.match(
     text,
     /^on:\n {2}pull_request:\n {2}push:\n {4}branches: \[main\]\n/m,
+  );
+});
+
+test("integration groups each push by its commit so every main commit gets a run, and pull requests keep their ref group, with nothing cancelled in progress", () => {
+  assert.match(
+    integration(),
+    /^concurrency:\n {2}group: integration-\$\{\{ github\.event_name == 'push' && github\.sha \|\| github\.ref \}\}\n {2}cancel-in-progress: false\n/m,
   );
 });
 
@@ -57,6 +105,76 @@ const installSteps = [
   "npm ci --prefix tools/harness",
   "mise run harness-build",
 ];
+const staticCheckSteps = [
+  ["Typecheck", "tools_static", "npm --prefix tools/kore run check"],
+  ["Harness typecheck and lint", "tools_static", "mise run harness-check"],
+  [
+    "Kore unit specs hook",
+    "tools_static",
+    ".claude/hooks/harness.sh hook unit-specs --package tools/kore",
+  ],
+  [
+    "Harness unit specs hook",
+    "tools_static",
+    ".claude/hooks/harness.sh hook unit-specs --package tools/harness",
+  ],
+  [
+    "Skill links",
+    "hooks_static",
+    ".claude/hooks/harness.sh hook skill-links --strict",
+  ],
+  [
+    "Workflow permissions",
+    "hooks_static",
+    ".claude/hooks/harness.sh hook workflow-permissions --strict",
+  ],
+  [
+    "Settings deny list",
+    "hooks_static",
+    ".claude/hooks/harness.sh guardrail deny --check",
+  ],
+  ["Policy tests", "policy_static", "mise run test-opa"],
+  ["Gatekeeper policy tests", "policy_static", "mise run test-gatekeeper"],
+  ["Test Prometheus rules", "policy_static", "mise run test-promtool"],
+  ["Validate OpenTofu stacks", "tofu_static", "mise run validate-tofu"],
+].map(([name, output, run]) => ({ name, output, run }));
+const staticFilters = {
+  tools_static:
+    "^(tools/(kore|harness)/|\\.mise\\.toml$|\\.github/workflows/check\\.yml$)",
+  hooks_static:
+    "^(skills/|\\.claude/|\\.codex/|\\.github/workflows/|tools/harness/src/|\\.mise\\.toml$)",
+  policy_static:
+    "^(infra/policies/|infra/charts/image-policy/|infra/charts/service-observability/|infra/observability/config/|\\.mise\\.toml$|\\.github/workflows/check\\.yml$)",
+  tofu_static: "^(infra/tofu/|\\.github/workflows/check\\.yml$)",
+};
+const checkNeeds = new RegExp(
+  `^ {4}needs:\\n${[
+    "fast",
+    "scan",
+    "changes",
+    "flag-service",
+    "barrel-rule",
+    "validate-catalogs",
+    "undercurrent",
+    "static-checks",
+    "unit-kore",
+    "knowledge-base",
+  ]
+    .map((job) => ` {6}- ${job}\\n`)
+    .join("")} {4}if: always\\(\\)$`,
+  "m",
+);
+const checkJob = (name) =>
+  check()
+    .split(/^ {2}(?=[\w-]+:\n)/m)
+    .find((block) => block.startsWith(`${name}:\n`)) ?? "";
+const filterOf = (output) => {
+  const match = check().match(
+    new RegExp(`${output}=false\\n\\s+if grep -qE '([^']+)'`),
+  );
+  assert.ok(match, `check.yml has no ${output} path filter`);
+  return match[1];
+};
 
 test("full.yml runs every full-suite check the commit and stop hooks run, in order", () => {
   const runs = [...full().matchAll(/^\s+run: ([^|].*)$/gm)].map((m) => m[1]);
@@ -75,7 +193,7 @@ test("full.yml runs every full-suite check the commit and stop hooks run, in ord
     "mise run validate",
     "mise run validate-tofu",
     "mise run kb-check -- --strict",
-    "mise run test-flag-service",
+    "mise run test-flagger",
   ]);
 });
 
@@ -142,7 +260,19 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run lint:comments",
     "mise run lint:yaml-flow",
     "mise run scan",
-    "mise run test-flag-service",
+    "mise run check-undercurrent-bytes",
+    "mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent",
+    "mise run test-flagger",
+    "npm ci --prefix tools/kore",
+    "npm ci --prefix tools/harness",
+    "mise run test-barrel-rule",
+    "npm ci --prefix tools/kore",
+    "mise run validate",
+    ...installSteps,
+    ...staticCheckSteps.map((step) => step.run),
+    ...installSteps,
+    "mise run test-kore",
+    ...installSteps,
   ]);
 });
 
@@ -204,15 +334,419 @@ test("full.yml is dispatch-only, so a pull request or a push never runs the full
 });
 
 test("check needs fast and scan, and check.yml has no dispatch trigger, so a dispatch never posts a check", () => {
-  assert.match(check(), /^ {4}needs: \[fast, scan, changes, flag-service\]$/m);
+  assert.match(check(), checkNeeds);
   assert.doesNotMatch(check(), /workflow_dispatch/);
+});
+
+test("the barrel-rule test runs in the PR check, and check waits for it, when a PR changes a directory under src", () => {
+  assert.match(
+    check(),
+    /^ {6}barrel_rule: \$\{\{ steps\.filter\.outputs\.barrel_rule \}\}$/m,
+  );
+  const job =
+    check()
+      .split(/^ {2}(?=[\w-]+:\n)/m)
+      .find((block) => block.startsWith("barrel-rule:\n")) ?? "";
+  assert.match(job, /^ {4}needs: changes$/m);
+  assert.match(
+    job,
+    /^ {4}if: needs\.changes\.outputs\.barrel_rule == 'true'$/m,
+  );
+  assert.match(job, /^ {8}run: mise run test-barrel-rule$/m);
+  assert.match(check(), checkNeeds);
+});
+
+test("the barrel-rule test runs in the PR check when a PR changes one of its test files, a package.json or a package-lock.json", () => {
+  const match = check().match(/barrel_rule=false\n\s+if grep -qE '([^']+)'/m);
+  assert.ok(match, "check.yml has no barrel_rule path filter");
+  const filter = new RegExp(match[1]);
+  for (const path of [
+    "tools/kore/tests/barrel-rule.test.mjs",
+    "tools/kore/tests/incremental-typecheck.test.mjs",
+    "tools/harness/tests/barrel-rule.test.mjs",
+    "tools/kore/package.json",
+    "tools/harness/package.json",
+    "tools/kore/package-lock.json",
+    "tools/harness/package-lock.json",
+  ]) {
+    assert.match(path, filter, path);
+  }
+  assert.doesNotMatch("tools/kore/README.md", filter);
+});
+
+test("the catalog validation runs in the PR check, and check waits for it, when a PR changes apps/, infra/, tools/kore/src/ or the mise tasks", () => {
+  assert.match(
+    check(),
+    /^ {6}validate_catalogs: \$\{\{ steps\.filter\.outputs\.validate_catalogs \}\}$/m,
+  );
+  const job =
+    check()
+      .split(/^ {2}(?=[\w-]+:\n)/m)
+      .find((block) => block.startsWith("validate-catalogs:\n")) ?? "";
+  assert.match(job, /^ {4}needs: changes$/m);
+  assert.match(
+    job,
+    /^ {4}if: needs\.changes\.outputs\.validate_catalogs == 'true'$/m,
+  );
+  assert.match(job, /^ {8}run: mise run validate$/m);
+  assert.match(check(), checkNeeds);
+  assert.equal(
+    filterOf("validate_catalogs"),
+    "^(apps/|infra/|tools/kore/src/|\\.mise\\.toml$|\\.github/workflows/check\\.yml$)",
+  );
+  const filter = new RegExp(filterOf("validate_catalogs"));
+  for (const path of [
+    "infra/catalog/components.yaml",
+    "infra/environments/prod/environment.yaml",
+    "infra/hosts/vps/port-table.yaml",
+    "tools/kore/src/config/validate.ts",
+    "apps/flagger/build.gradle.kts",
+  ]) {
+    assert.match(path, filter, path);
+  }
+  assert.doesNotMatch("docs/a.md", filter);
+});
+
+test("the static checks of full.yml run in the PR check, each one only when a PR changes a path it reads", () => {
+  const filterBlock = check().slice(check().indexOf("- id: filter"));
+  for (const output of Object.keys(staticFilters)) {
+    assert.match(
+      check(),
+      new RegExp(
+        `^ {6}${output}: \\$\\{\\{ steps\\.filter\\.outputs\\.${output} \\}\\}$`,
+        "m",
+      ),
+    );
+    assert.match(filterBlock, new RegExp(`echo "${output}=true"`));
+    assert.equal(filterOf(output), staticFilters[output]);
+  }
+  const job = checkJob("static-checks");
+  assert.match(job, /^ {4}needs: changes$/m);
+  const outputsOr = Object.keys(staticFilters)
+    .map((output) => `needs\\.changes\\.outputs\\.${output} == 'true'`)
+    .join(" \\|\\| ");
+  assert.match(job, new RegExp(`^ {4}if: ${outputsOr}$`, "m"));
+  assert.match(job, /^ {4}timeout-minutes: 15$/m);
+  assert.match(job, /^ {4}permissions:\n {6}contents: read\n/m);
+  assert.match(job, /^ {6}MISE_TASK_RUN_AUTO_INSTALL: "false"$/m);
+  assert.match(job, /persist-credentials: false\n {10}fetch-depth: 0\n/);
+  assert.doesNotMatch(job, /Merge origin\/main/);
+  assert.match(
+    job,
+    /^ {10}install_args: node npm opa gator helm promtool opentofu$/m,
+  );
+  for (const run of installSteps) {
+    assert.match(job, new RegExp(`^ {8}run: ${run}$`, "m"));
+  }
+  for (const { name, output, run } of staticCheckSteps) {
+    assert.ok(
+      job.includes(
+        `      - name: ${name}\n        if: needs.changes.outputs.${output} == 'true'\n        run: ${run}\n`,
+      ),
+      `static-checks has no step ${name} under the ${output} output`,
+    );
+  }
+  assert.doesNotMatch(job, /test-hooks/);
+});
+
+test("each static check filter matches the paths its tasks read and not a docs path", () => {
+  const matches = {
+    tools_static: [
+      "tools/kore/src/config/validate.ts",
+      "tools/harness/package.json",
+      ".mise.toml",
+      ".github/workflows/check.yml",
+    ],
+    hooks_static: [
+      "skills/harness/SKILL.md",
+      ".claude/hooks/workflow.test.mjs",
+      ".codex/config.toml",
+      ".github/workflows/full.yml",
+      "tools/harness/src/cli/main.ts",
+      ".mise.toml",
+    ],
+    policy_static: [
+      "infra/policies/opa/bundles/v1/a.rego",
+      "infra/charts/image-policy/policies/a.rego",
+      "infra/charts/service-observability/values.yaml",
+      "infra/observability/config/tests/platform.test.yaml",
+      ".mise.toml",
+      ".github/workflows/check.yml",
+    ],
+    tofu_static: ["infra/tofu/stacks/a/main.tf", ".github/workflows/check.yml"],
+  };
+  for (const [output, paths] of Object.entries(matches)) {
+    const filter = new RegExp(filterOf(output));
+    for (const path of paths) {
+      assert.match(path, filter, `${output}: ${path}`);
+    }
+    assert.doesNotMatch("docs/a.md", filter, output);
+  }
+  const policy = new RegExp(filterOf("policy_static"));
+  const tofu = new RegExp(filterOf("tofu_static"));
+  assert.doesNotMatch("infra/tofu/stacks/a/main.tf", policy);
+  assert.doesNotMatch("infra/policies/opa/a.rego", tofu);
+});
+
+test("the kore unit tests run in the PR check, and check waits for them, when a PR changes tools/kore, apps/, infra/, the harness source or the mise tasks", () => {
+  assert.match(
+    check(),
+    /^ {6}kore_unit: \$\{\{ steps\.filter\.outputs\.kore_unit \}\}$/m,
+  );
+  assert.match(
+    check().slice(check().indexOf("- id: filter")),
+    /echo "kore_unit=true"/,
+  );
+  assert.equal(
+    filterOf("kore_unit"),
+    "^(tools/kore/|apps/|infra/|tools/harness/src/|\\.mise\\.toml$|\\.github/workflows/check\\.yml$)",
+  );
+  const filter = new RegExp(filterOf("kore_unit"));
+  for (const path of [
+    "tools/kore/src/cli/commands.ts",
+    "infra/catalog/components.yaml",
+    "apps/reference/package.json",
+  ]) {
+    assert.match(path, filter, path);
+  }
+  assert.doesNotMatch("docs/a.md", filter);
+  const job = checkJob("unit-kore");
+  assert.match(job, /^ {4}needs: changes$/m);
+  assert.match(job, /^ {4}if: needs\.changes\.outputs\.kore_unit == 'true'$/m);
+  assert.match(job, /^ {4}timeout-minutes: 15$/m);
+  assert.match(job, /^ {4}permissions:\n {6}contents: read\n/m);
+  assert.match(job, /^ {6}MISE_TASK_RUN_AUTO_INSTALL: "false"$/m);
+  assert.match(job, /^ {6}KORE_TEST_WORKERS: "4"$/m);
+  assert.match(job, /persist-credentials: false\n {10}fetch-depth: 0\n/);
+  assert.doesNotMatch(job, /Merge origin\/main/);
+  assert.match(job, /^ {10}install_args: node npm age$/m);
+  for (const run of installSteps) {
+    assert.match(job, new RegExp(`^ {8}run: ${run}$`, "m"));
+  }
+  assert.match(job, /^ {8}run: mise run test-kore$/m);
+  assert.match(check(), checkNeeds);
+});
+
+test("the knowledge-base job runs kb-check on every pull request with its own read scopes, a token in one step, and no filter, and check waits for it", () => {
+  const job = checkJob("knowledge-base");
+  assert.notEqual(job, "", "check.yml has no job knowledge-base");
+  assert.doesNotMatch(job, /^ {4}if:/m);
+  assert.doesNotMatch(job, /^ {4}needs:/m);
+  assert.doesNotMatch(check(), /steps\.filter\.outputs\.kb/);
+  assert.doesNotMatch(checkJob("changes"), /^ {6}kb\w*:/m);
+  assert.doesNotMatch(
+    check().slice(check().indexOf("- id: filter")),
+    /\bkb(_\w+)?=/,
+  );
+  assert.match(job, /^ {4}timeout-minutes: 15$/m);
+  assert.match(job, /^ {6}MISE_TASK_RUN_AUTO_INSTALL: "false"$/m);
+  assert.match(
+    job,
+    /^ {4}permissions:\n {6}contents: read\n {6}issues: read\n {6}pull-requests: read\n {4}env:\n/m,
+  );
+  assert.match(check(), /^permissions:\n {2}contents: read\n\njobs:\n/m);
+  assert.match(job, /persist-credentials: false\n {10}fetch-depth: 0\n/);
+  assert.match(job, /^ {10}install_args: node npm$/m);
+  assert.deepEqual(
+    job.match(/^ {6}- uses: .+$/gm),
+    checkJob("unit-kore").match(/^ {6}- uses: .+$/gm),
+  );
+  const runs = [...job.matchAll(/^ {8}run: ([^|].*)$/gm)].map((m) => m[1]);
+  assert.deepEqual(runs, installSteps);
+  assert.match(job, /output="\$\(mise run kb-check -- --strict 2>&1\)"/);
+  assert.equal(check().match(/GH_TOKEN/g)?.length, 1);
+  const step =
+    job
+      .split("      - name: Knowledge base\n")[1]
+      ?.split("\n      - name:")[0] ?? "";
+  assert.match(
+    step,
+    /^ {8}env:\n {10}GH_TOKEN: \$\{\{ github\.token \}\}\n {8}run: \|\n/,
+  );
+  assert.match(check(), checkNeeds);
+});
+
+const kbStep = () => {
+  const step =
+    checkJob("knowledge-base")
+      .split("      - name: Knowledge base\n")[1]
+      ?.split("\n      - name:")[0] ?? "";
+  const body = step.split("        run: |\n")[1] ?? "";
+  return body.replace(/^ {10}/gm, "");
+};
+
+const runKbStep = ({ first, rest = first }) => {
+  const dir = mkdtempSync(join(tmpdir(), "kore-kb-check-"));
+  try {
+    const bin = join(dir, "bin");
+    mkdirSync(bin);
+    const calls = join(dir, "calls.log");
+    const summary = join(dir, "summary.md");
+    writeFileSync(
+      join(bin, "mise"),
+      [
+        "#!/usr/bin/env bash",
+        'printf \'%s\\n\' "$*" >> "$CALLS"',
+        'if [ "$(wc -l < "$CALLS")" -eq 1 ]; then',
+        "  printf '%s\\n' \"$FAKE_FIRST_OUTPUT\"",
+        '  exit "$FAKE_FIRST_CODE"',
+        "fi",
+        "printf '%s\\n' \"$FAKE_REST_OUTPUT\"",
+        'exit "$FAKE_REST_CODE"',
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+    const script = join(dir, "step.sh");
+    writeFileSync(script, kbStep());
+    const run = spawnSync("bash", ["-e", script], {
+      encoding: "utf8",
+      env: {
+        PATH: `${bin}:${process.env.PATH}`,
+        CALLS: calls,
+        GITHUB_STEP_SUMMARY: summary,
+        KB_RETRY_DELAYS: "0 0 0",
+        FAKE_FIRST_OUTPUT: first.output,
+        FAKE_FIRST_CODE: String(first.code),
+        FAKE_REST_OUTPUT: rest.output,
+        FAKE_REST_CODE: String(rest.code),
+      },
+    });
+    return {
+      status: run.status,
+      stdout: run.stdout,
+      runs: existsSync(calls)
+        ? readFileSync(calls, "utf8").trim().split("\n").length
+        : 0,
+      called: existsSync(calls)
+        ? readFileSync(calls, "utf8").trim().split("\n")[0]
+        : "",
+      summary: existsSync(summary) ? readFileSync(summary, "utf8") : "",
+    };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+const unreadable = (reason) =>
+  `capability status could not read its evidence: gh api graphql for the capability items was refused: ${reason}. A rate limit or query limit clears on its own, so wait and rerun. For any other message, check gh auth status, then rerun.`;
+const localFinding =
+  "docs/a.md:3: link target docs/b.md does not exist; point the link at an existing file or remove it";
+const rateLimited = (...lines) => ({
+  code: 1,
+  output: [
+    ...lines,
+    `kb-check: ${lines.length} ${lines.length === 1 ? "finding" : "findings"}`,
+  ].join("\n"),
+});
+const limitReasons = [
+  "API rate limit exceeded",
+  "gh: API rate limit exceeded for user ID 1",
+  "HTTP 403: You have exceeded a secondary rate limit",
+  "HTTP 429: Too Many Requests",
+];
+
+test("the Knowledge base step runs kb-check once on a clean tree and prints no notice", () => {
+  const passed = runKbStep({ first: { code: 0, output: "kb-check: clean" } });
+  assert.equal(passed.status, 0);
+  assert.equal(passed.runs, 1);
+  assert.equal(passed.called, "run kb-check -- --strict");
+  assert.doesNotMatch(passed.stdout, /::notice::/);
+  assert.equal(passed.summary, "");
+});
+
+test("the Knowledge base step skips only the GitHub issue read on a rate limit, after retries, with one notice and a summary line that names the skipped part", () => {
+  for (const reason of limitReasons) {
+    const limited = runKbStep({ first: rateLimited(unreadable(reason)) });
+    assert.equal(limited.status, 0, reason);
+    assert.equal(limited.runs, 4, `${reason}: the first run and three retries`);
+    assert.equal(limited.stdout.match(/^::notice::.+$/gm)?.length, 1, reason);
+    assert.match(limited.stdout, /GitHub rate limit/, reason);
+    assert.match(limited.summary, /capability status/, reason);
+    assert.match(limited.summary, /skipped/, reason);
+  }
+});
+
+test("the Knowledge base step passes without a notice when a retry reads GitHub", () => {
+  const recovered = runKbStep({
+    first: rateLimited(unreadable(limitReasons[0])),
+    rest: { code: 0, output: "kb-check: clean" },
+  });
+  assert.equal(recovered.status, 0);
+  assert.equal(recovered.runs, 2);
+  assert.doesNotMatch(recovered.stdout, /::notice::/);
+  assert.equal(recovered.summary, "");
+});
+
+test("the Knowledge base step fails on a local finding, even when GitHub is rate-limited, and never retries or skips it", () => {
+  for (const lines of [
+    [localFinding],
+    [localFinding, unreadable(limitReasons[0])],
+  ]) {
+    const failed = runKbStep({ first: rateLimited(...lines) });
+    assert.equal(failed.status, 1, lines.join("|"));
+    assert.equal(failed.runs, 1, lines.join("|"));
+    assert.doesNotMatch(failed.stdout, /::notice::/);
+    assert.equal(failed.summary, "");
+    assert.ok(failed.stdout.includes(localFinding));
+  }
+  const audit = runKbStep({
+    first: {
+      code: 1,
+      output: `${unreadable(limitReasons[0])}\nkb-check: 1 finding\nkb-check: skill audit failed`,
+    },
+  });
+  assert.equal(audit.status, 1);
+  assert.equal(audit.runs, 1);
+  assert.doesNotMatch(audit.stdout, /::notice::/);
+});
+
+test("the Knowledge base step keeps the exit code of a GitHub failure that is not a rate-limit answer", () => {
+  for (const output of [
+    unreadable("Resource not accessible by integration (HTTP 403)"),
+    unreadable("Bad credentials (HTTP 401)"),
+    "capability status could not read its evidence: gh api graphql for the capability items failed: HTTP 502. Set GH_TOKEN to the workflow token in CI, or run gh auth login, then rerun.",
+    "docs/a.md: the text rate limit is only a word here.",
+  ]) {
+    const failed = runKbStep({ first: rateLimited(output) });
+    assert.equal(failed.status, 1, output);
+    assert.equal(failed.runs, 1, output);
+    assert.doesNotMatch(failed.stdout, /::notice::/, output);
+    assert.equal(failed.summary, "", output);
+  }
+});
+
+test("the kore integration job runs in the PR integration run when a PR changes any package-lock.json or a path under apps/", () => {
+  const match = integration().match(/kore_paths='([^']+)'/);
+  assert.ok(match, "integration.yml has no kore_paths path filter");
+  const filter = new RegExp(match[1]);
+  for (const path of [
+    "apps/undercurrent/package-lock.json",
+    "apps/flagger/package-lock.json",
+    "package-lock.json",
+    "tools/harness/package-lock.json",
+    "tools/kore/package-lock.json",
+    "apps/undercurrent/README.md",
+    "apps/flagger/build.gradle.kts",
+  ]) {
+    assert.match(path, filter, path);
+  }
+  for (const path of [
+    "docs/README.md",
+    "infra/services/package.json",
+    "tools/harness/README.md",
+    "docs/not-a-package-lock.json",
+    "docs/package-lock.json.md",
+  ]) {
+    assert.doesNotMatch(path, filter, path);
+  }
 });
 
 test("mise installs only the tools the checks need", () => {
   const text = check();
   assert.match(
     text,
-    /install_args: node npm opa gator helm promtool opentofu ast-grep$/m,
+    /install_args: node npm opa gator helm promtool opentofu ast-grep age$/m,
   );
   assert.match(
     text,
@@ -222,13 +756,16 @@ test("mise installs only the tools the checks need", () => {
 
 test("the workflows never call a model", () => {
   for (const text of [check(), full()]) {
-    assert.doesNotMatch(text, /\bclaude\b|eval-harness|ANTHROPIC/i);
+    assert.doesNotMatch(
+      text.replaceAll(/\\?\.claude\//g, ""),
+      /\bclaude\b|eval-harness|ANTHROPIC/i,
+    );
   }
 });
 
 test("mise tasks cannot install tools beyond the ones each job installed", () => {
   for (const [text, count] of [
-    [check(), 3],
+    [check(), 9],
     [full(), 4],
   ]) {
     const jobs = text

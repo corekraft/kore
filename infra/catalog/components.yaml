@@ -848,6 +848,19 @@
           ["statefulset/keycloak", "organization.platform.kore.dev/platform"]
       },
       {
+        "name": "kore-platform-canary",
+        "phase": "configuration",
+        "namespace": "backup-canary",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-canary",
+        "version": "local",
+        "featureFlag": "database-backups",
+        "ownsCRDs": [],
+        "dependencies": ["kore-postgresql-api", "kore-crossplane-functions"],
+        "timeout": "5m",
+        "readiness": ["postgresqlinstance.platform.kore.dev/canary-db"]
+      },
+      {
         "name": "kore-service-observability",
         "phase": "configuration",
         "namespace": "observability",
@@ -1052,6 +1065,45 @@
           ]
       },
       {
+        "name": "kore-hostname-ownership-listener-sets-templates",
+        "phase": "configuration",
+        "owner": "argocd",
+        "namespace": "gatekeeper-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/kore-hostname-ownership-listener-sets-templates",
+        "version": "local",
+        "featureFlag": "service-listener-sets",
+        "ownsCRDs": [],
+        "dependencies": ["gatekeeper"],
+        "timeout": "5m",
+        "readiness":
+          [
+            "constrainttemplate.templates.gatekeeper.sh/korelistenersethostnameownership",
+            "crd/korelistenersethostnameownership.constraints.gatekeeper.sh"
+          ]
+      },
+      {
+        "name": "kore-hostname-ownership-listener-sets",
+        "phase": "configuration",
+        "owner": "argocd",
+        "namespace": "gatekeeper-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/kore-hostname-ownership-listener-sets",
+        "version": "local",
+        "featureFlag": "service-listener-sets",
+        "ownsCRDs": [],
+        "dependencies":
+          [
+            "kore-policy-sync",
+            "kore-hostname-ownership-listener-sets-templates"
+          ],
+        "timeout": "5m",
+        "readiness":
+          [
+            "korelistenersethostnameownership.constraints.gatekeeper.sh/kore-hostname-ownership-listener-sets"
+          ]
+      },
+      {
         "name": "kore-external-gateway-admission-templates",
         "phase": "configuration",
         "owner": "argocd",
@@ -1212,6 +1264,10 @@
         "dependencies": ["kore-storage"],
         "timeout": "10m",
         "values": ["infra/environments/common/values/openbao.yaml"],
+        "valuesFlags":
+          {
+            "infra/environments/common/values/openbao-memory-seal.yaml": "openbao"
+          },
         "readiness": ["statefulset/openbao"]
       },
       {
@@ -1286,7 +1342,7 @@
         "kind": "local-chart",
         "chart": "infra/charts/platform-config",
         "version": "local",
-        "ownsCRDs": [],
+        "ownsCRDs": ["backuprequests.backup.kore.dev"],
         "dependencies":
           [
             "kore-postgresql-api",
@@ -1298,7 +1354,9 @@
             "kore-local-tls"
           ],
         "timeout": "10m",
-        "readiness": ["gateway/kore-gateway"]
+        "readiness": ["gateway/kore-gateway"],
+        "readinessFlags":
+          { "crd/backuprequests.backup.kore.dev": "database-backups" }
       }
     ]
 }

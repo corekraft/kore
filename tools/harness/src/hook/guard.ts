@@ -16,6 +16,7 @@ import {
 import {
   helpExemptOn,
   hostFacts,
+  secretNarrowOn,
   terminalNotice,
   terminalRoleFacts,
 } from "./guard-host-shell.js";
@@ -116,6 +117,7 @@ export async function guard(
       cwd: callDirectory(call, root),
       ...(await hostFacts(deps.env, deps.fs, root)),
       helpExempt: await helpExemptOn(deps.fs, root, call),
+      secretNarrow: await secretNarrowOn(deps.fs, root),
       readFile,
       globMatches: (pattern, directory) =>
         deps.fs.hasGlobMatch(directory ?? callDirectory(call, root), pattern),

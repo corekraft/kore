@@ -65,6 +65,8 @@ export { exitAfterCleanupTicket } from "./cleanup-ticket-activation.js";
 export type { DatedProof } from "./dated-proofs.js";
 export { readManifest, readManifestText } from "./manifest.js";
 export type { FlagKind, ManifestEntry } from "./manifest.js";
+export { flagStatePath } from "./app-flag-state.js";
+export { serviceFlagKeysToRemove } from "./service-flag-release.js";
 export { progressOf } from "./progress.js";
 export type {
   ExcludedFlag,
@@ -102,3 +104,21 @@ export {
   writeActivationRecord,
 } from "./activation-records.js";
 export type { ActivationRecord } from "./activation-records.js";
+export { mirrorReturnNotice } from "./notice-mirror.js";
+export type { ReturnNotice } from "./notice-mirror.js";
+export { rolloutGhOf } from "./rollout-gh.js";
+export { returnOnNotice } from "./notice-return.js";
+export type {
+  ReturnCallOutcome,
+  ReturnOptions,
+  SeriesInput,
+  SeriesResult,
+} from "./notice-return.js";
+export { openStageClockTicket } from "./stage-clock-ticket-open.js";
+export type {
+  StageClockTicket,
+  StageClockTicketGh,
+} from "./stage-clock-ticket-open.js";
+export { FLAG_STAGES } from "./manifest.js";
+export { stageClockGhOf } from "./stage-clock-gh.js";
+export type { FlagStage } from "./manifest.js";

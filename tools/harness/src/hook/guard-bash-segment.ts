@@ -21,6 +21,7 @@ import {
   SECRET_SAFE,
   keychainBlock,
   loadSopsPatterns,
+  namesSecretPath,
   readsKoreKeychain,
   secretBlock,
   sopsBlock,
@@ -58,7 +59,11 @@ export async function checkBashSegment(
   }
   const text = segment.join(" ");
 
-  if (!SECRET_SAFE.has(name) && !isKore(name, args) && SECRET_PATH.test(text)) {
+  const namesSecret =
+    ctx.secretNarrow === true
+      ? namesSecretPath(segment)
+      : SECRET_PATH.test(text);
+  if (!SECRET_SAFE.has(name) && !isKore(name, args) && namesSecret) {
     return [secretBlock()];
   }
 

@@ -16,18 +16,6 @@ capabilities:
       environments: {},
     },
     {
-      id: local-gateway-certificate,
-      title: The platform Gateway's certificate issued in its own release before the Gateway waits,
-      status: decided,
-      flag: none,
-      flag-reason: "Older than flags: the kore-local-tls release has run since “Issue the local TLS certificate before installing the Gateway” (2026-09-30), before “Live proof gates activation, not merge” put changes behind flags; the Gateway cannot be Programmed without it",
-      products:
-        [names-certificates, name-serving, local-environment, catalog-engine],
-      items: [],
-      decided-by: [13],
-      environments: {},
-    },
-    {
       id: in-cluster-ca,
       title: An internal root CA that cert-manager creates inside the vps cluster under local's issuer names,
       status: live,
@@ -190,29 +178,6 @@ ClusterIssuer is Ready; a missing one names `kore trust install`.
 - **Products:** Names and certificates itself; Local environment, whose
   `kore local up` needs the issuer; Name serving, whose listener presents a
   certificate it signs.
-- **Items:** none open.
-- **Environments:** none activated; it has no flag.
-
-## local-gateway-certificate
-
-The `kore-local-tls` release, the `platform-certificate` chart, renders the
-Gateway's `Certificate` for the platform host from `issuer.name`. Its
-readiness waits until the Certificate is Ready and its Secret holds `tls.crt`
-and `tls.key`, and prints neither. `kore-platform-config` depends on
-`kore-local-tls` in the catalog, so the Gateway is created only after its
-certificate exists. The opt-in proof (`npm run test:live:gateway`,
-`gateway-proof.ts`) checks the Gateway, the certificate and the Secret
-together.
-
-- **Decided by**
-  [Issue the local TLS certificate before installing the Gateway](decisions/0013-local-tls-before-gateway.md#decision)
-  (accepted): "The certificate has its own catalog release, `kore-local-tls`"
-  and "`kore-platform-config` depends on `kore-local-tls`".
-- **Flag:** none. The release is older than flags, and the Gateway cannot be
-  Programmed without it.
-- **Products:** Names and certificates itself; Name serving, whose Gateway
-  presents it; Local environment; the catalog engine, which orders the two
-  releases.
 - **Items:** none open.
 - **Environments:** none activated; it has no flag.
 

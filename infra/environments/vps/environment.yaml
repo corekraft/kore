@@ -35,8 +35,6 @@
       "internalDomain": "internal.corekraft.ca",
       "organizationId": "platform"
     },
-  "gateway":
-    { "namespace": "kore-system", "name": "kore-gateway", "port": 443 },
   "gateways":
     {
       "internal":
@@ -56,6 +54,11 @@
     },
   "features":
     {
+      "render-skips-flag-off": false,
+      "config-delivery-composer": false,
+      "keychain-secret-read": false,
+      "platform-up-version-fence": false,
+      "mirror-legacy-signature": false,
       "registry-revert-keep": false,
       "app-repository-plaintext-scan": false,
       "app-eval-identity-source": true,
@@ -78,6 +81,9 @@
       "service-probes": false,
       "platform-organization-service-apis": true,
       "service-slo-field": false,
+      "service-secrets-field": false,
+      "golden-path-service-env-secrets": false,
+      "platform-chart-portability": false,
       "platform-argocd-delivery": true,
       "suborg-tenancy": false,
       "suborg-network-policy": false,
@@ -95,9 +101,11 @@
       "platform-shared-gateway": true,
       "service-listener-sets": false,
       "external-gateway-static-listener": false,
+      "acme-one-certificate": false,
       "external-gateway": false,
       "external-gateway-limits": false,
       "external-gateway-suborg-routes": false,
+      "platform-secrets-namespace-condition": false,
       "external-dns": false,
       "acme-dns01": true,
       "acme-dns01-token-check": false,
@@ -149,19 +157,26 @@
       "workload-defaults-admission": false,
       "pvc-ownership-admission": false,
       "openbao": false,
+      "secrets-api": false,
       "database-backups": false,
+      "backup-request-hook": false,
+      "ledger-offsite-copy": false,
+      "kore-api-restore-gate": false,
+      "kore-api-attachment": false,
+      "drill-setup": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,
       "postgresql-image-mirror": true,
       "canary-prober": false,
       "judge-host": false,
-      "host-update-shadow": true
+      "host-update-shadow": true,
+      "undercurrent-images": false
     },
   "backup":
     {
       "target":
         {
-          "kind": "off-host",
+          "kind": "interim",
           "endpoint": "https://s3.example.com",
           "bucket": "kore-backups",
           "region": "auto",

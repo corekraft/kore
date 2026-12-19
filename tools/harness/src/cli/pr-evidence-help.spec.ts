@@ -47,6 +47,18 @@ describe("pr evidence's help record, for the throwaway admin password", () => {
   });
 });
 
+describe("pr evidence's help record, for the test files it applies at the merge base", () => {
+  it("says that a Kotlin test file under a src/test directory counts as a test file at the merge base", () => {
+    expect(prEvidenceHelp.flags.test).toMatch(/src\/test\//);
+  });
+
+  it("names the Kotlin file names that count as test files at the merge base", () => {
+    expect(prEvidenceHelp.flags.test).toMatch(
+      /\*Test\.kt, \*Tests\.kt or \*Spec\.kt/,
+    );
+  });
+});
+
 describe("pr evidence's help record, for the writer's author line", () => {
   it("says that a refusal of the arguments or of the signer changes nothing on this host", () => {
     expect(prEvidenceHelp.effects.detail).toMatch(

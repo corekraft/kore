@@ -62,7 +62,23 @@ export function goldenPathArgs(
       ? ["--set", "goldenPathExternalFrontend=true"]
       : []),
     ...sessionClaimPruneGuardArgs(repository, golden),
+    ...serviceEnvSecretsArgs(repository, golden),
   ];
+}
+
+type ServiceEnvSecretsValues = GoldenPathDeliveryValues & {
+  goldenPathServiceEnvSecrets?: boolean;
+};
+
+function serviceEnvSecretsArgs(
+  repository: Repository,
+  golden: ServiceEnvSecretsValues,
+): string[] {
+  return repository.environment.features?.[
+    "golden-path-service-env-secrets"
+  ] === true && golden.goldenPathServiceEnvSecrets === true
+    ? ["--set", "goldenPathServiceEnvSecrets=true"]
+    : [];
 }
 
 function sessionClaimPruneGuardArgs(

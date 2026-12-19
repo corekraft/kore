@@ -2,6 +2,10 @@ import type { Run } from "./section.js";
 
 const TEST_FILE = /\.(spec|test)\.[cm]?[jt]sx?$/;
 
+const KOTLIN_TEST_FILE = /(?:Test|Tests|Spec)\.kt$/;
+
+const TEST_DIR = /(?:^|\/)src\/test\//;
+
 const MISSING_IMPORT = [
   /Cannot find (?:module|package)\b/,
   /ERR_MODULE_NOT_FOUND/,
@@ -48,5 +52,10 @@ export function missingCommandOf(run: Run): string {
 }
 
 export function testFilesOf(paths: readonly string[]): string[] {
-  return paths.filter((path) => TEST_FILE.test(path));
+  return paths.filter(
+    (path) =>
+      TEST_FILE.test(path) ||
+      KOTLIN_TEST_FILE.test(path) ||
+      TEST_DIR.test(path),
+  );
 }

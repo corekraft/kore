@@ -12,7 +12,7 @@ vi.mock("node:fs/promises");
 vi.mock("node:path");
 
 const hint =
-  "move provider names into the environment overlay; applications stay provider-neutral";
+  "move provider names into the environment overlay; Applications use open standards";
 const workload = "/repo/apps/example/charts/workload/templates/deployment.yaml";
 
 function application(
@@ -73,6 +73,56 @@ test("portability rejects a repository whose apps directory holds no application
   const { runner } = fakeRunner();
   await expect(validatePortability(repository, runner)).rejects.toThrow(
     /^portability validation found no applications$/,
+  );
+});
+
+test("portability skips the application undercurrent while its charts do not yet exist", async () => {
+  fakeFileTree({
+    ...application("example"),
+    "/repo/apps/undercurrent/SOURCE.md": "source\n",
+  });
+  const { runner } = fakeRunner();
+  expect((await validatePortability(repository, runner)).applications).toEqual([
+    "example",
+  ]);
+});
+
+test("portability refuses the skip once an application on the skip list has its charts", async () => {
+  fakeFileTree({
+    ...application("example"),
+    ...application("undercurrent"),
+  });
+  const { runner } = fakeRunner();
+  await expect(validatePortability(repository, runner)).rejects.toThrow(
+    /^undercurrent: has a resources chart at apps\/undercurrent\/charts\/resources\/Chart\.yaml, so remove it from chartsPending in tools\/kore\/src\/diagnostics\/portability\.ts$/,
+  );
+});
+
+test("portability reports a read error on a skipped app's chart instead of skipping the app quietly", async () => {
+  fakeFileTree({
+    ...application("example"),
+    "/repo/apps/undercurrent/README.md": "# undercurrent\n",
+  });
+  vi.mocked(readFile).mockImplementation(async (path) => {
+    if (typeof path === "string" && path.includes("undercurrent")) {
+      throw Object.assign(new Error("permission denied"), { code: "EACCES" });
+    }
+    return "name: example\n";
+  });
+  const { runner } = fakeRunner();
+  await expect(validatePortability(repository, runner)).rejects.toThrow(
+    /permission denied/,
+  );
+});
+
+test("portability still rejects a chartless application that is not on the skip list", async () => {
+  fakeFileTree({
+    ...application("example"),
+    "/repo/apps/newapp/README.md": "# newapp\n",
+  });
+  const { runner } = fakeRunner();
+  await expect(validatePortability(repository, runner)).rejects.toThrow(
+    /^newapp: missing resources chart$/,
   );
 });
 

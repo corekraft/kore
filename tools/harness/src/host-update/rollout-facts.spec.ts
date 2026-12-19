@@ -10,6 +10,7 @@ import {
 } from "./rollout-facts.js";
 import { CHART_PATHS } from "./rollout-chart-paths.js";
 import {
+  judgeCommit,
   judgeRollout,
   startsRollout,
   type RolloutVerdict,
@@ -18,6 +19,7 @@ import type { PathGetter } from "./github-facts.js";
 
 vi.mock("./history.js", () => ({ readCommitFacts: vi.fn() }));
 vi.mock("./rollout-rule.js", () => ({
+  judgeCommit: vi.fn(),
   judgeRollout: vi.fn(),
   startsRollout: vi.fn(),
 }));
@@ -111,7 +113,7 @@ describe("readRolloutVerdict asks the rollout rule for the verdict", () => {
     ]);
   });
 
-  it("reads the commits through the history module, with the given source and the rollout's starts-rollout test", async () => {
+  it("reads the commits through the history module, with the given source, the rollout's starts-rollout test, and no read cap", async () => {
     const { runner } = gitAnswering([
       [gitDiff(APPLIED, [HOSTS_PATH]), {}],
       [gitDiff("refs/tags/v0.59.0", CHART_PATHS), {}],
@@ -120,10 +122,55 @@ describe("readRolloutVerdict asks the rollout rule for the verdict", () => {
     expect(readCommitFacts).toHaveBeenCalledWith(
       runner,
       ROOT,
-      { main: "origin/main", since: APPLIED },
+      {
+        main: "origin/main",
+        since: APPLIED,
+        cap: undefined,
+        held: expect.any(Function),
+      },
       source,
       startsRollout,
     );
+  });
+});
+
+describe("readRolloutVerdict with a read cap", () => {
+  it("passes the cap to the history read", async () => {
+    const { runner } = gitAnswering([
+      [gitDiff(APPLIED, [HOSTS_PATH]), {}],
+      [gitDiff("refs/tags/v0.59.0", CHART_PATHS), {}],
+    ]);
+    await readRolloutVerdict(runner, ROOT, { ...request, readCap: 2 }, source);
+    expect(readCommitFacts).toHaveBeenCalledWith(
+      runner,
+      ROOT,
+      {
+        main: "origin/main",
+        since: APPLIED,
+        cap: 2,
+        held: expect.any(Function),
+      },
+      source,
+      startsRollout,
+    );
+  });
+});
+
+describe("readRolloutVerdict holds a commit the rule holds on its own", () => {
+  it("gives the history read a held test that asks the rule about the commit alone, with the judge", async () => {
+    vi.mocked(judgeCommit).mockReturnValue({
+      sha: HEAD,
+      verdict: "hold",
+      reasons: ["a file we could not read"],
+    });
+    const { runner } = gitAnswering([
+      [gitDiff(APPLIED, [HOSTS_PATH]), {}],
+      [gitDiff("refs/tags/v0.59.0", CHART_PATHS), {}],
+    ]);
+    await readRolloutVerdict(runner, ROOT, request);
+    const options = vi.mocked(readCommitFacts).mock.calls[0]?.[2];
+    expect(options?.held?.(commit(HEAD))).toBe(true);
+    expect(judgeCommit).toHaveBeenCalledWith(commit(HEAD), JUDGE_APP);
   });
 });
 
@@ -172,6 +219,20 @@ describe("readRolloutVerdict refuses a bad request", () => {
     expect(readCommitFacts).not.toHaveBeenCalled();
     expect(run).not.toHaveBeenCalled();
   });
+
+  it.each([0, 1.5])(
+    "refuses a read cap of %s, which is not a whole number above zero, and reads nothing",
+    async (readCap) => {
+      const { runner, run } = gitAnswering([]);
+      await expect(
+        readRolloutVerdict(runner, ROOT, { ...request, readCap }),
+      ).rejects.toThrow(
+        `the read cap ${readCap} is not a whole number above zero. Pass the most commits to read from GitHub, or leave it out to read them all.`,
+      );
+      expect(readCommitFacts).not.toHaveBeenCalled();
+      expect(run).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("readRolloutVerdict refuses a failed git compare", () => {

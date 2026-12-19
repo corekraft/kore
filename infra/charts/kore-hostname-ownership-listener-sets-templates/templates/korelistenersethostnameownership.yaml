@@ -1,0 +1,106 @@
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata: { name: korelistenersethostnameownership }
+spec:
+  crd:
+    spec:
+      names: { kind: KoreListenerSetHostnameOwnership }
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package kore.listenersethostnameownership
+        import future.keywords.in
+        org_label := "platform.kore.dev/organization"
+        claim := input.review.object
+        claim_ns := claim.metadata.namespace
+        hosts := hostnames_of(claim)
+        hostnames_of(obj) = hs {
+          obj.kind == "ListenerSet"
+          hs := [h | h := obj.spec.listeners[_].hostname]
+        } else = hs {
+          obj.kind == "Certificate"
+          hs := object.get(obj.spec, "dnsNames", [])
+        } else = hs {
+          hs := object.get(obj.spec, "hostnames", [])
+        }
+        owner := org {
+          org := data.inventory.cluster["v1"]["Namespace"][claim_ns].metadata.labels[org_label]
+        }
+        organization := data.inventory.cluster["platform.kore.dev/v1alpha1"]["Organization"][owner]
+        inside_zone(host) {
+          zone := organization.spec.zone
+          endswith(host, concat("", [".", zone]))
+        }
+        inside_zone(host) {
+          zone := organization.spec.internalZone
+          endswith(host, concat("", [".", zone]))
+        }
+        is_apex(host) {
+          host == organization.spec.zone
+        }
+        is_apex(host) {
+          host == organization.spec.internalZone
+        }
+        claimed_by_own(host) {
+          svc := data.inventory.cluster["platform.kore.dev/v1alpha1"]["Service"][_]
+          svc.spec.organization == owner
+          host in object.get(svc.spec, "hostnames", [])
+        }
+        admitted_by_claim(host) {
+          organization
+          claimed_by_own(host)
+          not is_apex(host)
+        }
+        violation[{"msg": msg}] {
+          host := hosts[_]
+          not owner
+          msg := sprintf("%s %s/%s names no owning organization: namespace %s has no %s label, so hostname %s cannot be checked", [claim.kind, claim_ns, claim.metadata.name, claim_ns, org_label, host])
+        }
+        violation[{"msg": msg}] {
+          host := hosts[_]
+          owner
+          not inside_zone(host)
+          not admitted_by_claim(host)
+          msg := sprintf("hostname %s is outside the zones of organization %s: %s %s/%s", [host, owner, claim.kind, claim_ns, claim.metadata.name])
+        }
+        violation[{"msg": msg}] {
+          host := hosts[_]
+          owner
+          svc := data.inventory.cluster["platform.kore.dev/v1alpha1"]["Service"][_]
+          svc.spec.organization != owner
+          host in object.get(svc.spec, "hostnames", [])
+          msg := sprintf("hostname %s is already claimed by Service %s of organization %s, not organization %s: %s %s/%s", [host, svc.metadata.name, svc.spec.organization, owner, claim.kind, claim_ns, claim.metadata.name])
+        }
+        platform_domain := substring(organization.spec.zone, indexof(organization.spec.zone, ".") + 1, -1)
+        reserved_names[name] {
+          cm := data.inventory.namespace["kore-system"]["v1"]["ConfigMap"]["kore-reserved-hostnames"]
+          name := json.unmarshal(cm.data["reserved-hostnames.json"]).names[_]
+        }
+        violation[{"msg": msg}] {
+          host := hosts[_]
+          owner
+          suffix := concat("", [".", platform_domain])
+          endswith(host, suffix)
+          label := trim_suffix(host, suffix)
+          not contains(label, ".")
+          reserved_names[label]
+          msg := sprintf("hostname %s is a reserved name: %s cannot be claimed; the reserved names are in infra/catalog/reserved-hostnames.json; choose another name, for example %s-app.%s", [host, label, label, platform_domain])
+        }
+        reserved_list_present {
+          cm := data.inventory.namespace["kore-system"]["v1"]["ConfigMap"]["kore-reserved-hostnames"]
+          is_array(json.unmarshal(cm.data["reserved-hostnames.json"]).names)
+        }
+        violation[{"msg": msg}] {
+          host := hosts[_]
+          owner
+          admitted_by_claim(host)
+          not reserved_list_present
+          msg := sprintf("hostname %s is claimed by a Service, but its reserved names cannot be checked: ConfigMap kore-reserved-hostnames in kore-system is missing; restore it, rendered from infra/catalog/reserved-hostnames.json", [host])
+        }
+        violation[{"msg": msg}] {
+          host := hosts[_]
+          other := data.inventory.namespace[ns][_][_][_]
+          ns != claim_ns
+          host in hostnames_of(other)
+          msg := sprintf("hostname %s is already claimed by %s %s/%s", [host, other.kind, ns, other.metadata.name])
+        }

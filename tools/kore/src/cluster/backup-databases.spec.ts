@@ -1,4 +1,4 @@
-import { expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { featureEnabled, type Repository } from "../config/index.js";
 import { backedUpDatabases } from "./backup-databases.js";
 import { commandLines, fakeRepository, fakeRunner } from "./cluster-support.js";
@@ -36,6 +36,25 @@ test("the list is the retained databases the facts back up, plus the platform-ow
     retainedClusters("reference-db", "keycloak-db"),
   );
   expect(await backedUpDatabases(repository, runner)).toEqual([
+    "keycloak-db",
+    "reference-db",
+  ]);
+});
+
+afterEach(() => {
+  owned.splice(0, owned.length, "keycloak-db");
+});
+
+test("the canary claim is listed with no service fact, since the platform owns it beside Keycloak's", async () => {
+  owned.splice(0, owned.length, "keycloak-db", "canary-db");
+  const repository = withFacts({
+    reference: { hasData: true, backedUpDatabases: ["reference-db"] },
+  });
+  const { runner } = fakeRunner(() =>
+    retainedClusters("canary-db", "keycloak-db", "reference-db"),
+  );
+  expect(await backedUpDatabases(repository, runner)).toEqual([
+    "canary-db",
     "keycloak-db",
     "reference-db",
   ]);

@@ -196,7 +196,7 @@ flags per bring-up.
 The platform turns an app flag on from an activation window: it reads the
 evidence set the platform produces, decides the window's verdict, writes the
 app flag outcome bound to the signed image digest, and only on `confirmed`
-changes the flag's state. For an overlay flag the state is a git change the judge merges. For a staged app flag the state is a call to the flag service.
+changes the flag's state. For an overlay flag the state is a git change the judge merges. For a staged app flag the state is a call to the flagger.
 
 - **Decided by** [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md)'s refinement of 2026-11-23 (accepted): an app flag's
   proof is a `platform-window` outcome over series the platform produces. The
@@ -223,7 +223,7 @@ changes the flag's state. For an overlay flag the state is a git change the judg
 A staged app flag moves from one activation stage to the next only on a stage
 record. The record holds the counts of treated users and control group users and
 of the bad users in each. The counts come from platform evidence. The record
-holds a verdict, and the flag service stores it in the table `stage_records`.
+holds a verdict, and the flagger stores it in the table `stage_records`.
 An inconclusive comparison waits. A return needs a return record, which is a
 row of the table `changes`, as the return rule of the first ADR below says.
 
@@ -235,7 +235,7 @@ row of the table `changes`, as the return rule of the first ADR below says.
 - **Products:**
   - This domain.
   - App flags, whose staged state it posts to.
-  - App flags, whose flag service refuses an advance without the record.
+  - App flags, whose flagger refuses an advance without the record.
   - Factory, whose judge keeps its other checks.
 - **Items:**
   - [Decide how a feature activates for one user, a group, a percentage and all users, each stage on proof](https://github.com/corekraft/kore/issues/5698) (the decision for the stages)

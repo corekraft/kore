@@ -1,0 +1,6 @@
+apiVersion: platform.kore.dev/v1alpha1
+kind: Service
+metadata: { name: root }
+spec:
+  organization: suborg-y
+  hostnames: [suborg-y.apps.example.com]

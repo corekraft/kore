@@ -21,6 +21,10 @@ export function checkoutDir(
   );
 }
 
+function shellQuoted(text: string): string {
+  return `'${text.replaceAll("'", `'\\''`)}'`;
+}
+
 export async function runCommands(
   runner: Runner,
   dir: string,
@@ -28,9 +32,8 @@ export async function runCommands(
 ): Promise<Run[]> {
   const runs: Run[] = [];
   for (const command of commands) {
-    const done = await runner.run("bash", ["-c", `exec 2>&1\n${command}`], {
-      cwd: dir,
-    });
+    const script = `exec 2>&1\nexport CLAUDE_PROJECT_DIR=${shellQuoted(dir)}\n${command}`;
+    const done = await runner.run("bash", ["-c", script], { cwd: dir });
     runs.push({
       command,
       code: done.code,

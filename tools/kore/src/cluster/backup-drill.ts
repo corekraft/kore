@@ -15,6 +15,7 @@ import { databaseBackupsFlag } from "./backup-records.js";
 export interface WeeklyRestoreDrillInputs {
   job: WeeklyDrillJob;
   canary: CanaryCheckDeps;
+  refuseOutsidePrefix: () => Promise<void>;
   environment: Pick<Environment, "name" | "features">;
   evidence: DrillEvidence;
   now: Date;
@@ -41,16 +42,33 @@ async function judgeNewestCanary(
   }
 }
 
+async function judgeDrill(
+  job: WeeklyDrillJob,
+  canary: CanaryCheckDeps,
+  refuseOutsidePrefix: () => Promise<void>,
+): Promise<CanaryJudgement> {
+  try {
+    await refuseOutsidePrefix();
+  } catch (error) {
+    if (error instanceof DrillCheckError) {
+      return { verdict: "failed", reason: error.message };
+    }
+    throw error;
+  }
+  return await judgeNewestCanary(job, canary);
+}
+
 export async function runWeeklyRestoreDrill(
   inputs: WeeklyRestoreDrillInputs,
 ): Promise<WeeklyRestoreDrillVerdict> {
-  const { job, canary, environment, evidence, now } = inputs;
+  const { job, canary, refuseOutsidePrefix, environment, evidence, now } =
+    inputs;
   if (!featureEnabled(environment, databaseBackupsFlag)) {
     throw new Error(
       `database-backups is off in ${environment.name}, so the weekly canary drill ran nothing and read no canary; the flag turns on only through harness flag activate, after its live-run outcome is recorded`,
     );
   }
-  const judgement = await judgeNewestCanary(job, canary);
+  const judgement = await judgeDrill(job, canary, refuseOutsidePrefix);
   const outcome = await recordRestoreDrill(
     {
       database: job.database,

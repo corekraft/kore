@@ -23,6 +23,8 @@ import {
 } from "./local-chart-lock.js";
 import { print } from "./output.js";
 
+export { appSecretCommand } from "./commands-app-secret.js";
+
 export async function localCommand(context: CommandContext): Promise<number> {
   const { repository } = context;
   if (context.action === "lock-check") {
@@ -50,6 +52,10 @@ export async function localCommand(context: CommandContext): Promise<number> {
 }
 
 export async function secretsCommand(context: CommandContext): Promise<number> {
+  if (context.action === "certificate") {
+    const certificate = await import("./commands-secrets-certificate.js");
+    return await certificate.certificateCommand(context);
+  }
   return await context.mutate(
     `secrets ${context.action ?? ""}`,
     async (runner) => {

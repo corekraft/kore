@@ -8,6 +8,13 @@ import {
   type RunResult,
   type Runner,
 } from "./runner.js";
+import { redactKnownSecrets } from "./known-secrets.js";
+import { secretOutputOn } from "./secret-output-flag.js";
+
+async function redactedWhenFlagOn(root: string, text: string): Promise<string> {
+  const on = await secretOutputOn(root).catch(() => true);
+  return on ? redactKnownSecrets(text) : text;
+}
 
 export type JournalEntry =
   | {
@@ -116,7 +123,11 @@ async function append(
   const path = journalPath(root, environment);
   await mkdir(join(root, ".kore", "state", "journal"), { recursive: true });
   const entry = { ts: new Date().toISOString(), op, ...body };
-  await appendFile(path, `${JSON.stringify(entry)}\n`, "utf8");
+  await appendFile(
+    path,
+    `${await redactedWhenFlagOn(root, JSON.stringify(entry))}\n`,
+    "utf8",
+  );
 }
 
 async function appendOrWarn(
@@ -129,7 +140,10 @@ async function appendOrWarn(
     await append(root, environment, op, body);
   } catch (error) {
     console.warn(
-      `warning: could not write the operations journal: ${describe(error)}`,
+      await redactedWhenFlagOn(
+        root,
+        `warning: could not write the operations journal: ${describe(error)}`,
+      ),
     );
   }
 }

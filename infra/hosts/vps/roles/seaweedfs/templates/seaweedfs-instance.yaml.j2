@@ -1,0 +1,19 @@
+config:
+  limits.cpu: "{{ seaweedfs_cpus }}"
+  limits.memory: {{ seaweedfs_memory }}
+  boot.autostart: "true"
+devices:
+  root:
+    path: /
+    pool: {{ seaweedfs_pool }}
+    type: disk
+  data:
+    path: {{ seaweedfs_data_dir }}
+    pool: {{ seaweedfs_pool }}
+    source: {{ seaweedfs_volume }}
+    type: disk
+  eth0:
+    name: eth0
+    network: {{ seaweedfs_bridge }}
+    type: nic
+    ipv4.address: {{ seaweedfs_address }}

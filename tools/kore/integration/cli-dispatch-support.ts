@@ -40,6 +40,8 @@ export const appModule = () => ({
 
 export const clusterModule = () => ({
   backupJobPolicy: vi.fn(() => ({ Version: "2012-10-17", Statement: [] })),
+  isR2Endpoint: vi.fn(() => false),
+  r2BackupLock: vi.fn((bucket: string) => ({ bucket })),
   pruneBackups: vi.fn(async (_repo, options) => {
     dispatch.push(`pruneBackups:${options.inCluster}`);
     return { status: "nothing-to-prune", bucket: "backups", deleted: [] };

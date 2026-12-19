@@ -5,6 +5,7 @@ export {
   removeLocalTrustArtifacts,
   trustIssuer,
 } from "./trust.js";
+export { writeAppSecret } from "./app-secret.js";
 export { applySmtpCredentials, parseSmtpCredentials } from "./smtp-secret.js";
 export {
   activeTokenConsumers,
@@ -15,9 +16,11 @@ export {
 export { ensureLocalCaTrust, loadLocalCa } from "./local-ca-trust.js";
 export {
   applyBackupCredential,
+  absentBackupWriteCredential,
   backupWriteCredentials,
 } from "./backup-credentials.js";
 export {
   backupCopyDocuments,
   type BackedUpDatabase,
 } from "./secrets-backup-copy.js";
+export { writeBackupWriteCredential } from "./backup-write-credential.js";

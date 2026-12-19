@@ -54,7 +54,10 @@ function pathReasons(paths: readonly string[]): string[] {
   ];
 }
 
-function judgeCommit(commit: CommitFact, judge: string): RolloutCommitVerdict {
+export function judgeCommit(
+  commit: CommitFact,
+  judge: string,
+): RolloutCommitVerdict {
   if (!startsRollout(commit)) {
     return { sha: commit.sha, verdict: "skip", reasons: [] };
   }

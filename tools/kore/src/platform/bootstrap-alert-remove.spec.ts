@@ -1,5 +1,8 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { assertExpectedCluster } from "../cluster/index.js";
+import {
+  assertExpectedCluster,
+  assertManagedCluster,
+} from "../cluster/index.js";
 import {
   enabledComponents,
   featureEnabled,
@@ -21,6 +24,7 @@ import {
 vi.mock("../cluster/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../cluster/index.js")>()),
   assertExpectedCluster: vi.fn(),
+  assertManagedCluster: vi.fn(),
   assertRunningK3dMatchesOverlay: vi.fn(),
   clusterUp: vi.fn(),
   refuseGate: vi.fn(),
@@ -40,6 +44,9 @@ const gate = fakeComponent({ name: "gate", phase: "core" });
 
 beforeEach(() => {
   vi.mocked(assertExpectedCluster).mockResolvedValue(undefined);
+  vi.mocked(assertManagedCluster).mockImplementation((repo, runner) =>
+    assertExpectedCluster(repo, runner),
+  );
   vi.mocked(closeExistingAdmissionGate).mockResolvedValue(undefined);
   vi.mocked(assertNoOrphanedReleases).mockResolvedValue(undefined);
   vi.mocked(ensureLocalSigningPublicKey).mockResolvedValue(undefined);

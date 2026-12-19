@@ -54,6 +54,16 @@
         "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
       }
     },
+    "backupWatcher": {
+      "description": "Only while database-backups and backup-request-hook are both on, kore passes true, and the AppProject admits the ClusterRole and ClusterRoleBinding kinds, so Argo CD syncs the backup watcher's cluster-scoped RBAC. Absent or false, the project is unchanged.",
+      "type": "boolean",
+      "default": false
+    },
+    "backupRequests": {
+      "description": "Only while database-backups is on, kore passes true, and the AppProject admits the CustomResourceDefinition kind, so Argo CD syncs the BackupRequest CRD that the backup hook requests through. Absent or false, the project is unchanged.",
+      "type": "boolean",
+      "default": false
+    },
     "dynamicDdlCredential": {
       "description": "Only while dynamic-ddl-credential is on, kore passes true, and the PostgreSQL API's Application takes it as a Helm parameter, so the composition issues the migration DDL credential on demand from OpenBao (ADR 0218). Absent, the Application carries none.",
       "type": "boolean"
@@ -62,6 +72,11 @@
       "description": "Only while postgresql-image-mirror is on and the environment names a platformMirror, kore passes that mirror, and the PostgreSQL API's Application takes it as the platform.mirror.repository Helm parameter, so the composition takes cnpg-postgresql-16, -17 and -18 from the mirror. Absent, the Application carries none.",
       "type": "string",
       "minLength": 1
+    },
+    "appliedCommit": {
+      "description": "Only while applied-revision-header is on, kore passes the commit that kore platform up runs from, and kore-platform-config takes it in the appliedRevision Helm parameter as $ARGOCD_APP_REVISION@<commit>, which Argo CD substitutes with the applied chart digest (Argo CD v3.6.1, docs/user-guide/helm.md). Absent, the Application carries none.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
     },
     "inClusterCa": {
       "description": "Only while in-cluster-ca is on, kore passes true, and the AppProject admits the cert-manager ClusterIssuer kind and the cert-manager namespace that kore-local-tls renders the CA into (ADR 0142). Absent, the project is unchanged.",
@@ -73,6 +88,10 @@
     },
     "pvcOwnership": {
       "description": "Only while pvc-ownership-admission is on, kore passes true, and the AppProject admits the PVC-ownership constraint kind (issue 1666). Absent, the project is unchanged.",
+      "type": "boolean"
+    },
+    "listenerSetHostnameOwnership": {
+      "description": "Only while service-listener-sets is on, kore passes true, and the AppProject admits the listener-set hostname constraint kind. Absent, the project is unchanged.",
       "type": "boolean"
     },
     "externalGatewayAdmission": {
@@ -132,6 +151,10 @@
       "description": "Only while platform-sync-window is on, kore passes true, and the AppProject may carry the maintenance deny window (ADR 0153, issue 1540). Absent, the project is unchanged.",
       "type": "boolean"
     },
+    "argocdCoreSyncWaves": {
+      "description": "Only while argocd-core-sync-waves is on, kore passes true, and the kore-platform-config Application takes it as the argocdCoreSyncWaves Helm parameter, so the platform wildcard Certificate carries its sync wave. Absent, the Application carries no argocdCoreSyncWaves parameter.",
+      "type": "boolean"
+    },
     "maintenanceHold": {
       "description": "Set true by a maintenance run to hold the configuration project: with syncWindow, the AppProject then denies every sync in it, manual ones too (ADR 0153, issue 1540). Absent or false, the project carries no window.",
       "type": "boolean"
@@ -154,7 +177,7 @@
     "project": { "type": "string", "minLength": 1 },
     "operatorsGroup": { "type": "string", "minLength": 1 },
     "charts": {
-      "description": "One lock entry per handed-over release. The image policy is not one: kore keeps it (ADR 0028). The feature-gated releases (kore-policy-sync, kore-hostname-ownership-templates, kore-hostname-ownership, kore-workload-defaults-templates, kore-workload-defaults, kore-pvc-ownership-templates, kore-pvc-ownership, kore-canary-prober) are allowed but never required: with their flag off kore hands over none of them.",
+      "description": "One lock entry per handed-over release. The image policy is not one: kore keeps it (ADR 0028). The feature-gated releases (kore-policy-sync, kore-hostname-ownership-templates, kore-hostname-ownership, kore-hostname-ownership-listener-sets-templates, kore-hostname-ownership-listener-sets, kore-workload-defaults-templates, kore-workload-defaults, kore-pvc-ownership-templates, kore-pvc-ownership, kore-canary-prober) are allowed but never required: with their flag off kore hands over none of them.",
       "type": "object",
       "required": [
         "opa-authorizer",
@@ -175,6 +198,12 @@
         "kore-policy-sync": { "$ref": "#/definitions/entry" },
         "kore-hostname-ownership-templates": { "$ref": "#/definitions/entry" },
         "kore-hostname-ownership": { "$ref": "#/definitions/entry" },
+        "kore-hostname-ownership-listener-sets-templates": {
+          "$ref": "#/definitions/entry"
+        },
+        "kore-hostname-ownership-listener-sets": {
+          "$ref": "#/definitions/entry"
+        },
         "kore-external-gateway-admission-templates": {
           "$ref": "#/definitions/entry"
         },
@@ -202,6 +231,12 @@
           "$ref": "#/definitions/valuesFiles"
         },
         "kore-hostname-ownership": { "$ref": "#/definitions/valuesFiles" },
+        "kore-hostname-ownership-listener-sets-templates": {
+          "$ref": "#/definitions/valuesFiles"
+        },
+        "kore-hostname-ownership-listener-sets": {
+          "$ref": "#/definitions/valuesFiles"
+        },
         "kore-external-gateway-admission-templates": {
           "$ref": "#/definitions/valuesFiles"
         },
@@ -246,6 +281,12 @@
           "$ref": "#/definitions/namespace"
         },
         "kore-hostname-ownership": { "$ref": "#/definitions/namespace" },
+        "kore-hostname-ownership-listener-sets-templates": {
+          "$ref": "#/definitions/namespace"
+        },
+        "kore-hostname-ownership-listener-sets": {
+          "$ref": "#/definitions/namespace"
+        },
         "kore-external-gateway-admission-templates": {
           "$ref": "#/definitions/namespace"
         },

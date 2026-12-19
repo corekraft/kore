@@ -23,6 +23,7 @@ vi.mock("./cloudflare-token.js");
 
 test("the security barrel exposes exactly the local secret sync, local trust, local CA distribution and local CA read entry points, the SMTP credential entry points, the Cloudflare token entry points, and the backup copy stub", () => {
   expect(Object.keys(security).sort()).toEqual([
+    "absentBackupWriteCredential",
     "activeTokenConsumers",
     "applyBackupCredential",
     "applyCloudflareTokens",
@@ -39,6 +40,8 @@ test("the security barrel exposes exactly the local secret sync, local trust, lo
     "removeLocalTrustArtifacts",
     "syncLocalSecrets",
     "trustIssuer",
+    "writeAppSecret",
+    "writeBackupWriteCredential",
   ]);
   expect(security.activeTokenConsumers).toBe(activeTokenConsumers);
   expect(security.applyCloudflareTokens).toBe(applyCloudflareTokens);

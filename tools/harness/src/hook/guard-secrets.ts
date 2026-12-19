@@ -1,8 +1,80 @@
+import { commandOf } from "./guard-shell.js";
+import type { FileSystem } from "../runtime/index.js";
+import { localFlagOn } from "./guard-local-flag.js";
 import { block, type GuardContext, type Hit } from "./guard-verdict.js";
+
+export const SECRET_OUTPUT_FLAG = "secret-output-check";
+
+export const secretNarrowOn = (
+  fs: FileSystem,
+  root: string,
+): Promise<boolean> => localFlagOn(fs, root, SECRET_OUTPUT_FLAG);
 
 export const SECRET_PATH =
   /(^|[/\s>'"=])\.kore\/(keys\/|state\/[^/\s'"]*token)/;
 export const SECRET_SAFE = new Set(["ls", "stat", "test", "["]);
+const TEXT_FLAGS = ["-m", "--message", "--body", "--title", "--subject"];
+const TEXT_COMMANDS = new Set(["echo", "printf"]);
+const REDIRECT_OPERATOR = /^\d*(>>?|<)$/;
+const SHELL_SYNTAX = /[$`()<>|;&]/;
+const INTERPRETERS = new Set([
+  "bash",
+  "sh",
+  "zsh",
+  "dash",
+  "eval",
+  "env",
+  "xargs",
+  "python",
+  "python3",
+  "perl",
+  "ruby",
+  "node",
+  "ssh",
+]);
+
+const isRedirect = (token: string): boolean => /^\d*(>>?|<)/.test(token);
+
+const isTextFlag = (token: string, previous: string): boolean =>
+  TEXT_FLAGS.some((flag) => previous === flag || token.startsWith(`${flag}=`));
+
+const MESSAGE_ACTIONS = new Set(["create", "comment", "edit"]);
+
+const isMessageCommand = (name: string, args: readonly string[]): boolean => {
+  const subcommand = args.find((arg) => !arg.startsWith("-"));
+  if (name === "git") {
+    return subcommand === "commit" || subcommand === "tag";
+  }
+  return (
+    name === "gh" &&
+    (args[0] === "pr" || args[0] === "issue") &&
+    MESSAGE_ACTIONS.has(args[1] ?? "")
+  );
+};
+
+export function namesSecretPath(segment: readonly string[]): boolean {
+  const { name, args } = commandOf(segment);
+  const interpreted = INTERPRETERS.has(name);
+  const message = isMessageCommand(name, args);
+  return segment.some((token, index) => {
+    if (!SECRET_PATH.test(token)) {
+      return false;
+    }
+    const previous = segment[index - 1] ?? "";
+    if (
+      interpreted ||
+      REDIRECT_OPERATOR.test(previous) ||
+      isRedirect(token) ||
+      SHELL_SYNTAX.test(token)
+    ) {
+      return true;
+    }
+    if (message && isTextFlag(token, previous)) {
+      return false;
+    }
+    return !TEXT_COMMANDS.has(name);
+  });
+}
 
 export const secretBlock = (): Hit =>
   block(

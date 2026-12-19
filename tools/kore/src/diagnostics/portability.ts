@@ -11,9 +11,15 @@ export interface PortabilityReport {
 const providerSpecific =
   /\b(?:minikube|eks|gke|aks|azure|aws|gcp)\b|(?<![a-z0-9])(?:k3d|k3s|local_path)(?![a-z0-9])|rancher\.io\/local-path|\b(?:storageClassName|provisioner)\s*:\s*["']?local-path(?![\w-])/i;
 const providerHint =
-  "move provider names into the environment overlay; applications stay provider-neutral";
+  "move provider names into the environment overlay; Applications use open standards";
 const environmentOverlay =
   /(?:infra\/environments\/|values\/local|local\.ya?ml)/i;
+const platformChartFlag = "platform-chart-portability";
+
+interface PlatformChart {
+  name: string;
+  directory: string;
+}
 
 async function filesIn(directory: string): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -27,6 +33,71 @@ async function filesIn(directory: string): Promise<string[]> {
     }
   }
   return files;
+}
+
+function errorCode(error: unknown): string | undefined {
+  return (error as NodeJS.ErrnoException).code;
+}
+
+async function subdirectoriesOf(directory: string): Promise<string[]> {
+  const entries = await readdir(directory, { withFileTypes: true });
+  return entries
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort();
+}
+
+async function platformCharts(root: string): Promise<PlatformChart[]> {
+  const infra = join(root, "infra");
+  let groups: string[];
+  try {
+    groups = await subdirectoriesOf(infra);
+  } catch (error) {
+    if (errorCode(error) !== "ENOENT") {
+      throw error;
+    }
+    throw new Error(
+      `no infra directory at ${infra}; run from the repository root or turn off ${platformChartFlag}`,
+    );
+  }
+  const charts: PlatformChart[] = [];
+  for (const group of groups) {
+    for (const name of await subdirectoriesOf(join(infra, group))) {
+      const directory = join(infra, group, name);
+      try {
+        await readFile(join(directory, "Chart.yaml"), "utf8");
+      } catch (error) {
+        if (errorCode(error) === "ENOENT") {
+          continue;
+        }
+        throw error;
+      }
+      charts.push({ name, directory });
+    }
+  }
+  return charts;
+}
+
+function withoutDeclaredGroups(contents: string, groups: string[]): string {
+  return groups.reduce((text, group) => text.split(group).join(""), contents);
+}
+
+async function scanPlatformChart(
+  chart: PlatformChart,
+  declaredGroups: string[],
+): Promise<void> {
+  for (const path of await filesIn(chart.directory)) {
+    const contents = withoutDeclaredGroups(
+      await readFile(path, "utf8"),
+      declaredGroups,
+    );
+    const match = contents.match(providerSpecific);
+    if (match) {
+      throw new Error(
+        `${chart.name}: provider-specific reference ${match[0]} in ${path}; ${providerHint}`,
+      );
+    }
+  }
 }
 
 async function renderCommon(
@@ -56,23 +127,58 @@ async function renderCommon(
   }
 }
 
-export async function validatePortability(
-  repository: Repository,
-  runner: Runner,
-): Promise<PortabilityReport> {
-  const appsDirectory = join(repository.root, "apps");
-  let applications: string[];
+const chartsPending = new Map<string, string>([
+  [
+    "undercurrent",
+    "its charts land in the slice of [spec(undercurrent): Steps 12 to 17 make Undercurrent a platform service and a glanceable factory view](https://github.com/corekraft/kore/issues/6771) that adds them",
+  ],
+]);
+
+async function hasResourcesChart(root: string, name: string): Promise<boolean> {
   try {
-    applications = (await readdir(appsDirectory, { withFileTypes: true }))
+    await readFile(
+      join(root, "apps", name, "charts", "resources", "Chart.yaml"),
+      "utf8",
+    );
+    return true;
+  } catch (error) {
+    if (errorCode(error) !== "ENOENT") {
+      throw error;
+    }
+    return false;
+  }
+}
+
+async function applicationNames(root: string): Promise<string[]> {
+  let entries: string[];
+  try {
+    entries = (await readdir(join(root, "apps"), { withFileTypes: true }))
       .filter((entry) => entry.isDirectory() && /^[a-z0-9-]+$/.test(entry.name))
       .map((entry) => entry.name)
       .sort();
   } catch {
     throw new Error("portability validation requires an apps directory");
   }
+  for (const name of entries) {
+    if (chartsPending.has(name) && (await hasResourcesChart(root, name))) {
+      throw new Error(
+        `${name}: has a resources chart at apps/${name}/charts/resources/Chart.yaml, so remove it from chartsPending in tools/kore/src/diagnostics/portability.ts`,
+      );
+    }
+  }
+  const applications = entries.filter((name) => !chartsPending.has(name));
   if (!applications.length) {
     throw new Error("portability validation found no applications");
   }
+  return applications;
+}
+
+export async function validatePortability(
+  repository: Repository,
+  runner: Runner,
+): Promise<PortabilityReport> {
+  const appsDirectory = join(repository.root, "apps");
+  const applications = await applicationNames(repository.root);
 
   for (const application of applications) {
     for (const chart of ["resources", "workload"]) {
@@ -100,5 +206,18 @@ export async function validatePortability(
       await renderCommon(runner, application, chart, chartDirectory);
     }
   }
+
+  if (repository.environment.features?.[platformChartFlag] === true) {
+    await scanPlatformCharts(repository);
+  }
   return { environment: repository.environment.name, applications };
+}
+
+async function scanPlatformCharts(repository: Repository): Promise<void> {
+  const declaredGroups = Object.keys(
+    repository.environment.providerOwnedCRDGroups ?? {},
+  );
+  for (const chart of await platformCharts(repository.root)) {
+    await scanPlatformChart(chart, declaredGroups);
+  }
 }

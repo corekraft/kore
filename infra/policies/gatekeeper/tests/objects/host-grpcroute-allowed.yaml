@@ -1,0 +1,6 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: GRPCRoute
+metadata: {name: rpc, namespace: suborg-app}
+spec:
+  parentRefs: [{name: kore-gateway}]
+  hostnames: [grpc.suborg-y.apps.example.com]

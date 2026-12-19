@@ -1,0 +1,6 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: api, namespace: loose-app}
+spec:
+  secretName: api-tls
+  dnsNames: [api.suborg-y.apps.example.com]

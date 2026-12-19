@@ -73,6 +73,10 @@
             "message": "import from the app barrel (app/index.js), not one of its files"
           },
           {
+            "group": ["**/app-release/**", "!**/app-release/index.js"],
+            "message": "import from the app-release barrel (app-release/index.js), not one of its files"
+          },
+          {
             "group": ["**/cli/**", "!**/cli/index.js"],
             "message": "import from the cli barrel (cli/index.js), not one of its files"
           },
@@ -95,6 +99,10 @@
           {
             "group": ["**/images/**", "!**/images/index.js"],
             "message": "import from the images barrel (images/index.js), not one of its files"
+          },
+          {
+            "group": ["**/kore-api/**", "!**/kore-api/index.js"],
+            "message": "import from the kore-api barrel (kore-api/index.js), not one of its files"
           },
           {
             "group": ["**/local/**", "!**/local/index.js"],
@@ -160,6 +168,10 @@
                 "message": "import from the app barrel (app/index.js), not one of its files"
               },
               {
+                "group": ["**/app-release/**", "!**/app-release/index.js"],
+                "message": "import from the app-release barrel (app-release/index.js), not one of its files"
+              },
+              {
                 "group": ["**/cli/**", "!**/cli/index.js"],
                 "message": "import from the cli barrel (cli/index.js), not one of its files"
               },
@@ -182,6 +194,10 @@
               {
                 "group": ["**/images/**", "!**/images/index.js"],
                 "message": "import from the images barrel (images/index.js), not one of its files"
+              },
+              {
+                "group": ["**/kore-api/**", "!**/kore-api/index.js"],
+                "message": "import from the kore-api barrel (kore-api/index.js), not one of its files"
               },
               {
                 "group": ["**/local/**", "!**/local/index.js"],
@@ -224,6 +240,14 @@
     },
     {
       "files": [
+        "integration/contracts/kore-api/rebuild-hold-suborg-projects.spec.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    },
+    {
+      "files": [
         "integration/config/agentgateway-data-plane-rules.spec.ts",
         "integration/config/openbao-flag.spec.ts",
         "integration/config/service-evidence-rules.spec.ts",
@@ -247,7 +271,11 @@
       }
     },
     {
-      "files": ["src/platform/bootstrap.ts"],
+      "files": [
+        "src/platform/bootstrap.ts",
+        "src/platform/status.ts",
+        "src/cli/commands.ts"
+      ],
       "rules": {
         "import/max-dependencies": ["error", { "max": 9 }]
       }

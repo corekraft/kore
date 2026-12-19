@@ -1,7 +1,7 @@
 ---
 status: active
-summary: Secrets delivers secret values to workloads without plaintext on disk, in git or in output. It runs the External Secrets contract behind the platform-secrets store, the local SOPS-with-age source, the plaintext audit, the one-owner token source and rotation that rolls its consumers; the vps OpenBao capabilities wait on #2588's decision on "Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg", "The OpenBao static seal key is a recorded exception to no plaintext on disk" and "a suborg's secret store reads its own kore-suborg source namespace, and suborg names are capped at 51 characters while it is on".
-last-verified: 2026-11-29
+summary: Secrets delivers secret values to workloads without plaintext on disk, in git or in output. It runs the External Secrets contract behind the platform-secrets store, the local SOPS-with-age source, the plaintext audit, the one-owner token source and rotation that rolls its consumers; the vps OpenBao capabilities are decided by the accepted decisions "Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg", "The OpenBao static seal key is a recorded exception to no plaintext on disk" and "a suborg's secret store reads its own kore-suborg source namespace, and suborg names are capped at 51 characters while it is on".
+last-verified: 2026-12-17
 owns:
   [
     "docs/domains/secrets/**",
@@ -81,15 +81,15 @@ Decided by accepted ADRs and working in local, each with its capability id:
   document rolls the external-dns pod through the same kind of marker, behind
   `external-dns` ([One owner for the token source; rotation rolls consumers](decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md), #1998).
 
-Decided in ADRs that are still `proposed`, so none of these is a capability
-yet: a capability enters `CAPABILITIES.md` only once it is decided ([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
-Refinements of 2026-11-29). #2588 asks for the decision on
+The vps OpenBao capabilities are decided by three accepted ADRs, which the
+owner accepted on 2026-11-30:
 [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md),
 [The OpenBao static seal key is a recorded exception to no plaintext on disk](decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)
 and
 [a suborg's secret store reads its own kore-suborg source namespace, and suborg names are capped at 51 characters while it is on](decisions/0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md).
-Much of it is built behind `openbao` and `suborg-secret-store`, which are off
-everywhere, and
+A capability enters `CAPABILITIES.md` only once it is decided ([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
+Refinements of 2026-11-29). Much of it is built behind `openbao` and
+`suborg-secret-store`, which are off everywhere, and
 [CAPABILITIES.md](CAPABILITIES.md#not-yet-a-capability) lists each with its
 items.
 
@@ -116,7 +116,7 @@ items.
   returns a plaintext value
   ([Deliver secrets through External Secrets from encrypted sources](decisions/0009-encrypted-secrets-through-external-secrets.md#decision),
   plaintext values are never printed;
-  [AGENTS.md](../../principles/platform/README.md), Secrets live only in the secrets store).
+  [Secrets live only in the secrets store](../../principles/platform/secrets-live-in-the-store.md)).
 - **A cloud provider's secret manager.** Not offered today; it would come as a
   filed capability request. [Deliver secrets through External Secrets from encrypted sources](decisions/0009-encrypted-secrets-through-external-secrets.md) says managed environments replace the
   store's implementation with a provider secret manager, and none is wired:
@@ -195,10 +195,19 @@ items.
 
 ## Invariants
 
-- **No plaintext on disk or in git.** Secrets are encrypted at rest, and
-  plaintext moves only through stdin, from `sops` into `kubectl`. The one
-  recorded exception is the vps OpenBao static seal key
-  ([Platform principles](../../principles/platform/README.md), Secrets live only in the secrets store;
+- **No plaintext on disk or in git.** Secrets are encrypted at rest. Two
+  recorded exceptions hold a key in plaintext beside the store: the vps
+  OpenBao static seal key, decided by
+  [The OpenBao static seal key is a recorded exception to no plaintext on disk](decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md),
+  and the k3s on-disk Secrets key, decided by
+  [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md)
+  ([Secrets live only in the secrets store](../../principles/platform/secrets-live-in-the-store.md);
+  [Deliver secrets through External Secrets from encrypted sources](decisions/0009-encrypted-secrets-through-external-secrets.md#decision)).
+- **Plaintext moves only through stdin.** No plaintext passes through a file,
+  an argument or a Helm value. `sops` writes a decrypted document to stdout
+  and `kubectl` reads it from stdin, and the vps seal key is placed through
+  stdin too
+  ([The OpenBao static seal key is a recorded exception to no plaintext on disk](decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md#decision);
   [Deliver secrets through External Secrets from encrypted sources](decisions/0009-encrypted-secrets-through-external-secrets.md#decision)).
 - **No value in Helm values, output or errors.** A plaintext value is never
   passed as a Helm value or printed, and rendered output, dry runs and errors
@@ -290,10 +299,13 @@ Secrets asks:
 
 Filed while drafting this charter:
 
-- #2588 (`shape:decision`): accept [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md), [The OpenBao static seal key is a recorded exception to no plaintext on disk](decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md) and [a suborg's secret store reads its own kore-suborg source namespace, and suborg names are capped at 51 characters while it is on](decisions/0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md), so the vps
-  secrets capabilities are decided.
-- #2589: a plaintext scan of the application repository as a deterministic
-  eval ([Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md)), blocked by #2588.
+- The decision of [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md),
+  [The OpenBao static seal key is a recorded exception to no plaintext on disk](decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)
+  and [a suborg's secret store reads its own kore-suborg source namespace, and suborg names are capped at 51 characters while it is on](decisions/0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md)
+  is accepted, so the vps secrets capabilities are decided.
+- A plaintext scan of the application repository as a deterministic eval
+  ([Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md)),
+  no longer blocked by that decision.
 
 Requests filed against this domain come from Suborg tenancy (the per-suborg
 store, [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md); built behind `suborg-secret-store` in #1555, switched to
@@ -333,13 +345,14 @@ sandbox.
 ## Decisions
 
 This domain's ADRs, from
-[`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[Deliver secrets through External Secrets from encrypted sources](decisions/0009-encrypted-secrets-through-external-secrets.md)
-and
-[One owner for the token source; rotation rolls consumers](decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md)
-(`accepted`), and
-[Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md),
-[The OpenBao static seal key is a recorded exception to no plaintext on disk](decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)
-and
-[a suborg's secret store reads its own kore-suborg source namespace, and suborg names are capped at 51 characters while it is on](decisions/0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md)
-(`proposed`). They move into `decisions/` here with #2432.
+[`docs/decisions/classification.yaml`](../../decisions/classification.yaml).
+Each is listed by its title, with its status:
+
+- [Deliver secrets through External Secrets from encrypted sources](decisions/0009-encrypted-secrets-through-external-secrets.md) (`accepted`).
+- [One owner for the token source; rotation rolls consumers](decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md) (`accepted`).
+- [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md) (`accepted`).
+- [The OpenBao static seal key is a recorded exception to no plaintext on disk](decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md) (`accepted`).
+- [a suborg's secret store reads its own kore-suborg source namespace, and suborg names are capped at 51 characters while it is on](decisions/0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md) (`accepted`).
+- [The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md) (`accepted`).
+- [The migration DDL credential is issued on demand by OpenBao's database engine, behind dynamic-ddl-credential](decisions/0218-the-migration-ddl-credential-is-issued-on-demand-by-openbao-s-database-engine-behind-dynamic-ddl-credential.md) (`proposed`). Its three open choices, the root credential's holder, its rotation and the owner of the engine's configuration, are the owner's and are not decided here.
+- [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md) (`accepted`).

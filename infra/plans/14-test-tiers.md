@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 summary: Split tests into unit, integration and live tiers, rewrite every unit test to one unit with everything mocked, and enforce a speed budget; feature work was paused until it was done, and that pause lifts when Step 4 merges.
 last-verified: 2026-11-14
 ---

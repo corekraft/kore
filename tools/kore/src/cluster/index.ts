@@ -10,6 +10,7 @@ export {
   k3dClusterInfo,
 } from "./k3d-cluster.js";
 export { assertExpectedCluster, ClusterUnavailableError } from "./cluster.js";
+export { assertManagedCluster } from "./empty-target.js";
 export { purgeRetainedResources, retainedResources } from "./retained.js";
 export { exportRetainedData } from "./export.js";
 export { restoreRetainedData } from "./restore.js";
@@ -27,13 +28,22 @@ export { decryptBackup } from "./backup-restore.js";
 export { recordRestoreDrill } from "./backup-drill-record.js";
 export { runWeeklyRestoreDrill } from "./backup-drill.js";
 export { runBackup } from "./backup-run.js";
+export { startBackupRun } from "./backup-request-job.js";
+export type { ApiRequest } from "./backup-freshness-store.js";
 export type {
   DrillRecordOutcome,
   RestoreDrill,
   RestoreDrillInputs,
 } from "./backup-drill-record.js";
 export { backedUpDatabases } from "./backup-databases.js";
-export { freshnessNamespace, restorable } from "./backup-records.js";
+export {
+  backupJobNamespace,
+  databaseBackupsFlag,
+  databaseRecoveryPointMinutes,
+  freshnessNamespace,
+  restorable,
+} from "./backup-records.js";
+export { readFreshness } from "./backup-on-demand-read.js";
 export { restorableBackup } from "./backup-restorable.js";
 export type { FreshnessRecord } from "./backup-records.js";
 export { runOnDemandBackup } from "./backup-on-demand.js";
@@ -51,10 +61,18 @@ export type {
 } from "./backup-evidence.js";
 export type { BackupManifest } from "./backup-manifest.js";
 export type { BackupObject, BackupTarget } from "./backup-layout.js";
-export { credentialFromDocument } from "./backup-credentials.js";
+export {
+  ACCESS_KEY_ID,
+  credentialFromDocument,
+  SECRET_ACCESS_KEY,
+} from "./backup-credentials.js";
 export type { CredentialDocument } from "./backup-credentials.js";
-export { backupJobPolicy } from "./backup-policy.js";
-export type { JobPolicy } from "./backup-policy.js";
+export {
+  backupJobPolicy,
+  isR2Endpoint,
+  r2BackupLock,
+} from "./backup-policy.js";
+export type { JobPolicy, R2BackupLock } from "./backup-policy.js";
 export { pruneBackups } from "./backup-prune.js";
 export type { PruneOptions, PruneReport } from "./backup-prune.js";
 export { s3ObjectAdmin } from "./backup-s3-admin.js";
@@ -63,6 +81,14 @@ export type { S3Credentials, S3Target } from "./backup-s3.js";
 export { ObjectExistsError, s3ObjectStore } from "./backup-s3.js";
 export { encryptDump } from "./backup-tools.js";
 export { exportRecipients } from "./export-recipient.js";
+export {
+  ACME_ACCOUNT_KEY_SECRETS,
+  assertCertificateCaptureEnabled,
+  captureCertificateSecret,
+  certificateCaptureFlag,
+  certificateSecrets,
+} from "./certificate-capture.js";
+export type { CertificateSecretList } from "./certificate-capture.js";
 export { stageLedgerCopy } from "./backup-ledger.js";
 export type {
   StageLedgerCopyOptions,

@@ -100,13 +100,24 @@ describe("the committed inventory", () => {
       "judge-guardrail-activation",
       "judge-live-run",
       "judge-loop-challenge",
+      "judge-service-flag-key",
       "judge-upstream-gate",
       "kubectl-exec",
       "platform-domain-leak",
       "pr-open-flag-names",
       "role-bare-comment",
       "role-hc-raw",
+      "secret-output",
       "writer-token-budget",
     ]);
+  });
+});
+
+describe("the secret-output guardrail row", () => {
+  it("is in audit mode, so the secret scan reports and refuses nothing", () => {
+    const row = committedInventory.guardrails.find(
+      (g) => g.rule === "secret-output",
+    );
+    expect(row?.mode).toBe("audit");
   });
 });

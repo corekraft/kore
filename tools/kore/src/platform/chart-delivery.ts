@@ -5,6 +5,7 @@ import {
   chartDeliveryValues,
   componentValues,
   configDeliveryRelease,
+  featureEnabled,
   helmInstalledComponents,
   type Component,
   type Repository,
@@ -108,6 +109,7 @@ function assertReleaseLock(
 export async function composeChartDelivery(
   repository: Repository,
   lockPath: string | undefined,
+  appliedCommit?: string,
 ): Promise<Repository> {
   const delivered = helmInstalledComponents(repository, false).some(
     (component) => component.name === configDeliveryRelease,
@@ -133,6 +135,10 @@ export async function composeChartDelivery(
     ...repository,
     chartDelivery: {
       ...delivery,
+      ...(appliedCommit !== undefined &&
+      featureEnabled(repository.environment, "applied-revision-header")
+        ? { appliedCommit }
+        : {}),
       releaseValues: await releaseValues(
         repository,
         Object.keys(delivery.charts),

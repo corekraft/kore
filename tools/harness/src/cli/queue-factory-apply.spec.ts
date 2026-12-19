@@ -6,7 +6,10 @@ vi.mock("../queue/index.js", () => ({
   isFactory: (labels: readonly string[]) => labels.includes("product-factory"),
   isBudgeted: (labels: readonly string[]) =>
     labels.includes("product-factory") &&
-    !(labels.includes("bug") && labels.includes("tier:0")),
+    !(
+      labels.includes("bug") &&
+      labels.some((label) => label.startsWith("tier:now-"))
+    ),
 }));
 
 const FACTORY = "product-factory";
@@ -18,7 +21,7 @@ const labels = new Map([
 
 describe("criticalFirst", () => {
   const PRODUCT = "product-ship-an-app";
-  const BUG_TIER0 = [FACTORY, "bug", "tier:0"];
+  const BUG_NOW = [FACTORY, "bug", "tier:now-1"];
 
   it("lists a critical-path product ticket ahead of a factory ticket listed before it", () => {
     const kinds = new Map([
@@ -32,9 +35,9 @@ describe("criticalFirst", () => {
     ).toEqual([2, 1]);
   });
 
-  it("keeps a bug with tier:0 ahead of the critical-path product ticket", () => {
+  it("keeps a bug with a tier:now- label ahead of the critical-path product ticket", () => {
     const kinds = new Map([
-      [1, BUG_TIER0],
+      [1, BUG_NOW],
       [2, [PRODUCT]],
     ]);
     const order = [{ number: 1 }, { number: 2 }];
@@ -72,10 +75,10 @@ describe("criticalFirst", () => {
     ).toEqual([4, 2, 1, 3]);
   });
 
-  it("keeps a bug with tier:0 in place when the factory tickets before the critical one move", () => {
+  it("keeps a bug with a tier:now- label in place when the factory tickets before the critical one move", () => {
     const kinds = new Map([
       [1, [FACTORY]],
-      [2, BUG_TIER0],
+      [2, BUG_NOW],
       [3, [PRODUCT]],
     ]);
     const order = [{ number: 1 }, { number: 2 }, { number: 3 }];

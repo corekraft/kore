@@ -7,7 +7,7 @@ export const CLEANUP_TICKET_LABELS = [
   "ready-for-agent",
   "shape:dev-tooling",
   "product-evidence-activation",
-  "tier:9",
+  "tier:factory-3",
 ];
 
 const ISSUE_URL = /\/issues\/(\d+)\s*$/;

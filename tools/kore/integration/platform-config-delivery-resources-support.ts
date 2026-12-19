@@ -49,6 +49,7 @@ async function yamlFiles(dir: string): Promise<string[]> {
 export type Resource = {
   group: string;
   kind: string;
+  name?: string;
   namespace?: string;
 };
 
@@ -58,12 +59,14 @@ export const resourcesOf = (text: string): Resource[] =>
     .filter((doc) => /^kind: \w+$/m.test(doc))
     .map((doc) => {
       const apiVersion = /^apiVersion: (\S+)$/m.exec(doc)![1]!;
+      const name = /^metadata:\n(?: {2}.*\n)*? {2}name: (\S+)$/m.exec(doc)?.[1];
       const namespace = /^metadata:\n(?: {2}.*\n)*? {2}namespace: (\S+)$/m.exec(
         doc,
       )?.[1];
       return {
         group: apiVersion.includes("/") ? apiVersion.split("/")[0]! : "",
         kind: /^kind: (\w+)$/m.exec(doc)![1]!,
+        ...(name === undefined ? {} : { name: name.replaceAll('"', "") }),
         ...(namespace === undefined
           ? {}
           : { namespace: namespace.replaceAll('"', "") }),

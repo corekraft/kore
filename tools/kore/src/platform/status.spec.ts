@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   componentGatedOff,
+  featureEnabled,
   orderedComponents,
   releaseOwner,
   type Component,
@@ -10,6 +11,8 @@ import { registryTrustProblem } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
 import { admissionGateStatus, type GateStatus } from "./admission-gate.js";
 import { gatedReleaseProblem } from "./gated-release.js";
+import { hostnameChainStatus } from "./hostname-chain.js";
+import type { HostnameChainRow } from "./hostname-chain.js";
 import {
   imageInventoryStatus,
   type ImageInventoryStatus,
@@ -26,6 +29,7 @@ vi.mock("../config/index.js");
 vi.mock("../images/index.js");
 vi.mock("./admission-gate.js");
 vi.mock("./gated-release.js");
+vi.mock("./hostname-chain.js");
 vi.mock("./image-inventory.js");
 vi.mock("./probe.js");
 vi.mock("./readiness.js");
@@ -93,6 +97,21 @@ test("a filtered status reports only the named components, in catalog order, and
   expect(registryTrustProblem).not.toHaveBeenCalled();
   expect(imageInventoryStatus).not.toHaveBeenCalled();
   expect(admissionGateStatus).not.toHaveBeenCalled();
+  expect(hostnameChainStatus).not.toHaveBeenCalled();
+});
+
+test("an unfiltered status appends each hostname's chain rows after the admission gate", async () => {
+  const chainRow = { name: "hostname-chain:shop" } as HostnameChainRow;
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(hostnameChainStatus).mockResolvedValue([chainRow]);
+  const rows = await platformStatus(repository, runner);
+  expect(rows.at(-1)).toBe(chainRow);
+});
+
+test("an unfiltered status reads no hostname chain while service-listener-sets is off", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+  await platformStatus(repository, runner);
+  expect(hostnameChainStatus).not.toHaveBeenCalled();
 });
 
 test("an unfiltered status appends the registry trust, image inventory and admission gate rows after the components", async () => {

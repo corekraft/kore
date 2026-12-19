@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: A staged flag has four stages that each last at least 24 hours. A percentage by user hash is not a traffic split, so the canary refusal stands.
 date: 2026-12-16
-last-verified: 2026-12-16
+last-verified: 2026-12-19
 ---
 
 # ADR 0284: A staged app flag reaches users in four stages and a canary that splits traffic stays refused
@@ -20,6 +20,8 @@ Refines: [An app declares its flags and the platform holds their state](0169-an-
 An app can declare a flag as staged. A staged flag has four stages in this order: one named user, one named group, a percentage of users and all users. The manifest declares the kind `staged`. It lists the stages and names the maximum percentage. The flag service holds the percentage now.
 
 The stage record names the percentage that it proved. Each stage lasts at least 24 hours.
+
+Refined 2026-12-19 ([A runtime proof from an agent sandbox proves each change and each activation stage, and a stage advances on it with no wait and no comparison](../../../decisions/0319-a-runtime-proof-from-an-agent-sandbox-proves-each-change-and-each-activation-stage-and-a-stage-advances-on-it-with-no-wait-and-no-comparison.md)): A stage advances when an agent records its runtime proof. The 24-hour minimum ends.
 
 A flag of the kind `boolean` has one stage, "all users". It uses the same service calls and the same refusals.
 

@@ -38,6 +38,8 @@
             "kore-policy-sync",
             "kore-hostname-ownership-templates",
             "kore-hostname-ownership",
+            "kore-hostname-ownership-listener-sets-templates",
+            "kore-hostname-ownership-listener-sets",
             "kore-external-gateway-admission-templates",
             "kore-external-gateway-admission",
             "kore-workload-defaults-templates",
@@ -185,6 +187,12 @@
         "step": 10,
         "capability": "platform-api",
         "components": ["kore-platform-apis"]
+      },
+      {
+        "name": "platform-canary",
+        "step": 10,
+        "capability": "platform-api",
+        "components": ["kore-platform-canary"]
       },
       {
         "name": "telemetry",

@@ -1,0 +1,27 @@
+{{- if index (.Values.features | default dict) "acme-one-certificate" }}
+{{- $zone := required "set zone, the environment's platform domain, while acme-one-certificate is on" .Values.zone }}
+{{- $issuer := required "set issuer, the ClusterIssuer the Certificate orders from, while acme-one-certificate is on" .Values.issuer }}
+{{- if not (or .Values.suborgs .Values.foreignNames) }}
+{{- fail "set suborgs or foreignNames while acme-one-certificate is on: the Certificate holds the public names, so it needs at least one" }}
+{{- end }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: kore-public-names
+{{- if .Values.foreignNames }}
+  labels:
+    {{ .Values.acmeChallenge.labelKey }}: {{ .Values.acmeChallenge.labelValue | quote }}
+{{- end }}
+spec:
+  secretName: kore-public-names-tls
+  dnsNames:
+{{- range .Values.suborgs }}
+    - {{ printf "*.%s.%s" . $zone | quote }}
+{{- end }}
+{{- range .Values.foreignNames }}
+    - {{ . | quote }}
+{{- end }}
+  issuerRef:
+    kind: ClusterIssuer
+    name: {{ $issuer }}
+{{- end }}

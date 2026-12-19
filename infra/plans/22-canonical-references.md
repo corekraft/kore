@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 summary: Accepted 2026-12-06 from the owner's grill. Prose names each ADR, plan, idea, issue and pull request by its title, with a link, and numbers live only in data. A check warns first, the harness rewrites what it posts, parallel slices change the old text, and then lint enforces the rule.
 last-verified: 2026-12-06
 ---

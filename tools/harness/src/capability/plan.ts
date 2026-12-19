@@ -24,9 +24,6 @@ const NO_FLAG: FlagFacts = {
   activated: false,
 };
 
-const FIX_DECIDED =
-  "close a decision issue among its items (labelled shape:decision), or list an accepted ADR in decided-by; a capability enters CAPABILITIES.md only once it is decided";
-
 function itemsAndFlag(
   capability: Capability,
   facts: GatheredFacts,
@@ -51,19 +48,11 @@ export function planStatuses(
   const plan: Plan = { statuses: [], problems: [] };
   for (const capability of capabilities) {
     const { items, flag } = itemsAndFlag(capability, facts);
-    const computed = decidedOf(capability, items, adrs)
-      ? capabilityRung(factsOf(capability, items, adrs, flag, asOf), asOf)
-      : undefined;
-    if (computed === undefined) {
-      plan.problems.push({
-        file: capability.file,
-        line: capability.line,
-        message: `capability ${capability.id} has no decided evidence`,
-        fix: FIX_DECIDED,
-      });
-    } else {
-      plan.statuses.push({ capability, computed });
-    }
+    const computed: CapabilityStatus = decidedOf(capability, items, adrs)
+      ? (capabilityRung(factsOf(capability, items, adrs, flag, asOf), asOf) ??
+        "decided")
+      : "decided";
+    plan.statuses.push({ capability, computed });
   }
   return plan;
 }

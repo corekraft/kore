@@ -9,6 +9,7 @@ import {
 import { opsCommand } from "./commands-ops.js";
 import { policyCommand } from "./commands-policy.js";
 import {
+  appSecretCommand,
   localCommand,
   registryCommand,
   signerCommand,
@@ -19,6 +20,7 @@ import { dnsCommand } from "./commands-dns.js";
 import {
   appImagesCommand,
   appCheckCommand,
+  deliveryPassCommand,
   evalCommand,
   imagesCommand,
   n1Command,
@@ -28,9 +30,49 @@ import {
   journalCommand,
   validateCommand,
 } from "./commands-read.js";
-import type { CommandSpec } from "./context.js";
+import type { CommandContext, CommandSpec } from "./context.js";
+import {
+  attachmentEnabled,
+  memoryAsyncStore,
+  serviceStatusCommand,
+  type AsyncRecordStore,
+} from "../kore-api/index.js";
 
 export { usage } from "./usage.js";
+
+export async function serviceCommand(
+  context: CommandContext,
+  store: AsyncRecordStore = memoryAsyncStore(),
+): Promise<number> {
+  const { action, parsed, repository, environmentName } = context;
+  if (action !== "status") {
+    throw new Error(
+      `kore service has one action, status, and got ${action ?? "none"}. Usage: kore service status <name>`,
+    );
+  }
+  const name = parsed.positional[0];
+  if (name === undefined) {
+    throw new Error(
+      "kore service status needs a service name. Usage: kore service status <name>",
+    );
+  }
+  if (!attachmentEnabled(repository.environment)) {
+    process.stdout.write(
+      `Attachment is off in environment ${environmentName}: the feature "kore-api-attachment" is off, so kore service status reads no rows. Turn the feature on in the environment's overlay to read them.\n`,
+    );
+    return 0;
+  }
+  const records = await store.list();
+  if (records.length === 0) {
+    process.stdout.write(
+      `No attachment records for service ${name}: no persistent attachment store is wired yet, so kore service status reads none. Records appear once the attachment store is wired.\n`,
+    );
+    return 1;
+  }
+  const result = serviceStatusCommand(name, records);
+  process.stdout.write(result.text);
+  return result.code;
+}
 
 export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
   string,
@@ -64,7 +106,13 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
       run: dataCommand,
     },
   ],
-  ["backup", { mutations: ["prune", "ledger-copy"], run: backupCommand }],
+  [
+    "backup",
+    {
+      mutations: ["prune", "ledger-copy", "write-credential"],
+      run: backupCommand,
+    },
+  ],
   ["app", { mutations: ["up", "down"], run: appCommand }],
   ["local", { mutations: ["up", "down"], run: localCommand }],
   ["signer", { mutations: ["swap-key"], run: signerCommand }],
@@ -72,7 +120,7 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
   [
     "secrets",
     {
-      mutations: ["sync", "smtp", "tokens", "backup"],
+      mutations: ["sync", "smtp", "tokens", "backup", "certificate"],
       alwaysMutates: true,
       run: secretsCommand,
     },
@@ -82,8 +130,14 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
   ["eval", { mutations: [], noAction: true, run: evalCommand }],
   ["app-check", { mutations: [], noAction: true, run: appCheckCommand }],
   ["n1", { mutations: [], noAction: true, run: n1Command }],
+  [
+    "delivery-pass",
+    { mutations: [], noAction: true, run: deliveryPassCommand },
+  ],
   ["app-images", { mutations: [], noAction: true, run: appImagesCommand }],
   ["images", { mutations: ["lock", "copy-app"], run: imagesCommand }],
+  ["app-secret", { mutations: [], noAction: true, run: appSecretCommand }],
+  ["service", { mutations: [], run: serviceCommand }],
 ]);
 
 export function isMutating(

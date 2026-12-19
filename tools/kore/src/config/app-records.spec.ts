@@ -66,7 +66,13 @@ beforeEach(() => {
   vi.mocked(immutabilityReport).mockResolvedValue({ errors: [], warnings: [] });
 });
 
-function check(extra: { recordBase?: string; backupTarget?: boolean } = {}) {
+function check(
+  extra: {
+    recordBase?: string;
+    backupTarget?: boolean;
+    features?: Record<string, boolean>;
+  } = {},
+) {
   return checkAppRecords({
     root,
     environment: "local",
@@ -108,6 +114,18 @@ test("each spec file is checked against the Service schema that service-schema.t
     manifest: JSON.parse(spec),
     xrdSpec,
   });
+});
+
+test("a spec file's envSecrets are checked only when the overlay turns service-secrets-field on", async () => {
+  files = { [`${dir}/leads.json`]: spec };
+  const features = { "service-secrets-field": true };
+  await check({ features });
+  expect(serviceSpecSchema).toHaveBeenCalledWith(
+    expect.objectContaining({ features }),
+  );
+  expect(specFileErrors).toHaveBeenCalledWith(
+    expect.objectContaining({ features }),
+  );
 });
 
 test.each([true, false])(

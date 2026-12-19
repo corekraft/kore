@@ -3,6 +3,7 @@ import {
   backedUpDatabases,
   databaseBackupErrors,
   type DatabaseEntry,
+  platformOwnedDatabases,
 } from "./database-backup.js";
 
 const file = "infra/environments/vps/services/leads.json";
@@ -44,6 +45,12 @@ test("a database that opts in with backup true is backed up, and nothing else of
 test("a platform-owned database is backed up without an opt-in, as Keycloak's is", () => {
   const keycloak = entry({ name: "keycloak-db" });
   expect(backedUpDatabases({ databases: [keycloak] })).toEqual([keycloak]);
+});
+
+test("the canary claim joins the platform-owned databases beside Keycloak's, and is backed up without an opt-in", () => {
+  expect(platformOwnedDatabases).toEqual(["keycloak-db", "canary-db"]);
+  const canary = entry({ name: "canary-db" });
+  expect(backedUpDatabases({ databases: [canary] })).toEqual([canary]);
 });
 
 test("a record with no database entry has no database backed up", () => {

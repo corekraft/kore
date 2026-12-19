@@ -1,0 +1,12 @@
+set -eu
+mkdir -p {{ seaweedfs_data_dir }}
+cat > /etc/systemd/system/seaweedfs.service.new <<'UNIT'
+{{ lookup('ansible.builtin.template', 'seaweedfs.service.j2') }}
+UNIT
+if cmp -s /etc/systemd/system/seaweedfs.service.new /etc/systemd/system/seaweedfs.service; then
+  rm -f /etc/systemd/system/seaweedfs.service.new
+else
+  mv /etc/systemd/system/seaweedfs.service.new /etc/systemd/system/seaweedfs.service
+  systemctl daemon-reload
+  echo seaweedfs-changed
+fi

@@ -9,6 +9,7 @@ const fakes = vi.hoisted(() => ({
   panes: { stop: {}, restart: {} },
   session: { spawn: {} },
   skill: { audit: {} },
+  secret: { scan: {} },
   ste: { check: {} },
   triage: { run: {} },
 }));
@@ -25,6 +26,7 @@ vi.mock("../session/index.js", () => ({
 }));
 vi.mock("../skill/index.js", () => ({ skill: fakes.skill }));
 vi.mock("./ste-commands.js", () => ({ steCommands: fakes.ste }));
+vi.mock("./secret-commands.js", () => ({ secretCommands: fakes.secret }));
 vi.mock("./triage-commands.js", () => ({ triageCommands: fakes.triage }));
 
 describe("host domains", () => {
@@ -35,8 +37,9 @@ describe("host domains", () => {
       "panes",
       "session",
       "skill",
-      "ste",
       "triage",
+      "secret",
+      "ste",
     ]);
     expect(hostDomains["host"]).toBe(fakes.host);
     expect(hostDomains["triage"]).toBe(fakes.triage);

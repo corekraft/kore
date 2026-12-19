@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 summary: Replace Istio ingress with agentgateway on k3d, keep ztunnel for identity and mTLS, re-prove the identity chain, and measure the resource outcome.
 last-verified: 2026-11-12
 ---

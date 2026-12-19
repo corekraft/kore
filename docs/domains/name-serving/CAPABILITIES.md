@@ -16,6 +16,18 @@ capabilities:
       environments: {},
     },
     {
+      id: gateway-certificate-release,
+      title: "The kore-local-tls release waits for the platform Gateway's certificate, and kore-platform-config creates the Gateway only after it",
+      status: decided,
+      flag: none,
+      flag-reason: "Older than flags: the kore-local-tls release has run since “Issue the local TLS certificate before installing the Gateway” (2026-09-30), before “Live proof gates activation, not merge” put changes behind flags; the Gateway cannot be Programmed without it",
+      products:
+        [name-serving, names-certificates, local-environment, catalog-engine],
+      items: [],
+      decided-by: [13, 133],
+      environments: {},
+    },
+    {
       id: agentgateway-ingress,
       title: agentgateway serves the Gateway API for ingress,
       status: decided,
@@ -145,6 +157,32 @@ condition.
 - **Products:** Name serving itself; Golden-path app kit and Operator portal
   and GitOps, whose routes attach to it; Names serve on vps, which proves it
   end to end.
+- **Items:** none open.
+- **Environments:** none activated; it has no flag.
+
+## gateway-certificate-release
+
+The `kore-local-tls` release, the `platform-certificate` chart, renders the
+Gateway's `Certificate` for the platform host from `issuer.name`. Its readiness
+waits until the Certificate is Ready and its Secret holds `tls.crt` and
+`tls.key`, and prints neither. `kore-platform-config` depends on `kore-local-tls`
+in the catalog, so the Gateway is created only after its certificate exists.
+The opt-in proof (`npm run test:live:gateway`, `gateway-proof.ts`) checks the
+Gateway, the certificate and the Secret together.
+
+- **Decided by**
+  [Issue the local TLS certificate before installing the Gateway](../names-certificates/decisions/0013-local-tls-before-gateway.md#decision)
+  (accepted): "The certificate has its own catalog release, `kore-local-tls`"
+  and "`kore-platform-config` depends on `kore-local-tls`".
+  [The platform owns the Gateway, its listeners and its certificate; charts own routes only](decisions/0133-the-platform-owns-the-gateway-its-listeners-and-its-certificate-charts-own-routes-only.md#decision)
+  (accepted) gives the Gateway's listeners and their certificates to the
+  platform.
+- **Flag:** none. The release is older than flags, and the Gateway cannot be
+  Programmed without it.
+- **Products:** Name serving, which owns the release and whose Gateway presents
+  the certificate; Names and certificates, which owns the issuers in the
+  `platform-certificate` chart; Local environment; the catalog engine, which
+  orders the two releases.
 - **Items:** none open.
 - **Environments:** none activated; it has no flag.
 

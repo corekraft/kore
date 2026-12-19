@@ -10,6 +10,7 @@ import { withManifestSides, type Api } from "./precheck-pattern.js";
 import { fakeDeps } from "./precheck-support.js";
 import { apiFor, readDiff } from "./pr-read.js";
 import { integrationGateOn } from "./integration-check.js";
+import { serviceFlagBumpCheck } from "./service-flag-bump.js";
 
 vi.mock("./carry-option.js", () => ({ carryOf: vi.fn() }));
 vi.mock("./checks.js");
@@ -18,6 +19,7 @@ vi.mock("./light-review.js");
 vi.mock("./precheck-light.js");
 vi.mock("./precheck-pattern.js");
 vi.mock("./pr-read.js");
+vi.mock("./service-flag-bump.js");
 vi.mock("./integration-check.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./integration-check.js")>()),
   integrationGateOn: vi.fn(),
@@ -276,5 +278,61 @@ describe("gatheredOf gives the checks the PR's verdict carry", () => {
     const gathered = await gatheredOf(READ);
     expect(gathered.carry).toEqual(CARRY_OFF);
     expect(gathered.base).toEqual(NO_REVIEW_COMMENT);
+  });
+});
+
+const RELEASE = "infra/environments/nonprod/services/kore-web.release.json";
+const SECOND = "infra/environments/prod/services/kore-api.release.json";
+const changed = (path: string, deleted = false) =>
+  ({ path, previousPath: path, deleted }) as ChangedFile;
+const fail = (detail: string) => ({ result: "fail", detail });
+const PASS = { result: "pass" } as const;
+const BUMP = { api: API, repo: "corekraft/kore", headSha: PR.headSha };
+
+describe("gatheredOf fills serviceFlagKey from each bump pull request's release file", () => {
+  it("puts a fail with the refusal text when a changed release file is refused", async () => {
+    vi.mocked(withManifestSides).mockResolvedValue([changed(RELEASE)]);
+    vi.mocked(serviceFlagBumpCheck).mockResolvedValue("state keeps key a");
+    const { base } = await gatheredOf(READ);
+    expect(base.serviceFlagKey).toEqual(fail("state keeps key a"));
+    expect(serviceFlagBumpCheck).toHaveBeenCalledExactlyOnceWith(BUMP, RELEASE);
+  });
+
+  it("puts a pass on the checks withLightReview returns when a changed release file is not refused", async () => {
+    vi.mocked(withManifestSides).mockResolvedValue([changed(RELEASE)]);
+    const reviewed: Checks = { ...NO_REVIEW_COMMENT, principlesReview: PASS };
+    vi.mocked(withLightReview).mockReturnValue(reviewed);
+    const { base } = await gatheredOf(READ);
+    expect(base).toEqual({ ...reviewed, serviceFlagKey: PASS });
+  });
+
+  it("leaves serviceFlagKey absent, and reads no bump, when no release file changed", async () => {
+    vi.mocked(withManifestSides).mockResolvedValue([changed("tools/a.ts")]);
+    const { base } = await gatheredOf(READ);
+    expect(base).not.toHaveProperty("serviceFlagKey");
+    expect(serviceFlagBumpCheck).not.toHaveBeenCalled();
+  });
+
+  it("joins two refusals with a semicolon in one fail", async () => {
+    const files = [changed(RELEASE), changed(SECOND)];
+    vi.mocked(withManifestSides).mockResolvedValue(files);
+    vi.mocked(serviceFlagBumpCheck)
+      .mockResolvedValueOnce("keeps a")
+      .mockResolvedValueOnce("keeps b");
+    const { base } = await gatheredOf(READ);
+    expect(base.serviceFlagKey).toEqual(fail("keeps a; keeps b"));
+  });
+
+  it("puts a fail with the error message when the bump check throws, and still returns", async () => {
+    vi.mocked(withManifestSides).mockResolvedValue([changed(RELEASE)]);
+    vi.mocked(serviceFlagBumpCheck).mockRejectedValue(new Error("gh failed"));
+    const { base } = await gatheredOf(READ);
+    expect(base.serviceFlagKey).toEqual(fail("gh failed"));
+  });
+
+  it("calls no bump check for a deleted release file", async () => {
+    vi.mocked(withManifestSides).mockResolvedValue([changed(RELEASE, true)]);
+    await gatheredOf(READ);
+    expect(serviceFlagBumpCheck).not.toHaveBeenCalled();
   });
 });

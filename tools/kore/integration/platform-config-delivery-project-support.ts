@@ -138,13 +138,27 @@ export async function composed(repository: Repository): Promise<Repository> {
       ),
     }),
   );
-  return composeChartDelivery(repository, lockPath);
+  return composeChartDelivery(
+    repository,
+    lockPath,
+    "0123456789abcdef0123456789abcdef01234567",
+  );
 }
 
 export const argocdOwned = (repository: Repository): string[] =>
   enabledComponents(repository)
     .filter((c) => c.owner === "argocd")
     .map((c) => c.name);
+
+const syncWaveAndCaArgs = (delivery: {
+  argocdCoreSyncWaves?: true;
+  inClusterCa?: boolean;
+}): string[] => [
+  ...(delivery.argocdCoreSyncWaves === true
+    ? ["--set", "argocdCoreSyncWaves=true"]
+    : []),
+  ...(delivery.inClusterCa === true ? ["--set", "inClusterCa=true"] : []),
+];
 
 export async function renderDelivery(
   repository: Repository,
@@ -173,14 +187,17 @@ export async function renderDelivery(
     "--set-json",
     `releaseValues=${JSON.stringify(chartDelivery.releaseValues)}`,
     ...databaseRoutesDeliveryArgs(chartDelivery),
-    ...(chartDelivery.inClusterCa === true
-      ? ["--set", "inClusterCa=true"]
-      : []),
+    ...syncWaveAndCaArgs(chartDelivery),
+    ...(chartDelivery.backupRequests ? ["--set", "backupRequests=true"] : []),
+    ...(chartDelivery.backupWatcher ? ["--set", "backupWatcher=true"] : []),
     ...(chartDelivery.workloadDefaults === true
       ? ["--set", "workloadDefaults=true"]
       : []),
     ...(chartDelivery.pvcOwnership === true
       ? ["--set", "pvcOwnership=true"]
+      : []),
+    ...(chartDelivery.listenerSetHostnameOwnership === true
+      ? ["--set", "listenerSetHostnameOwnership=true"]
       : []),
     ...(chartDelivery.externalGatewayAdmission === true
       ? ["--set", "externalGatewayAdmission=true"]
@@ -197,6 +214,9 @@ export async function renderDelivery(
     ...(chartDelivery.dynamicDdlCredential === true
       ? ["--set", "dynamicDdlCredential=true"]
       : []),
+    ...(chartDelivery.appliedCommit === undefined
+      ? []
+      : ["--set-string", `appliedCommit=${chartDelivery.appliedCommit}`]),
     ...extra,
   ]);
   return {

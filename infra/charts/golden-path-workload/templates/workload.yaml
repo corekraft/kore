@@ -74,6 +74,7 @@
 {{- $singleBff := and $signin.enabled (eq $name "bff") (not $.Values.bffSharedSession) }}
 {{- $datasource := and (eq $name "bff") (or $primary (and $signin.enabled $.Values.bffSharedSession)) }}
 {{- $flagsMount := and (kindIs "map" $.Values.flags) (eq $name "bff") }}
+{{- $envSecrets := and (eq $name "bff") $.Values.envSecrets }}
 {{- $readinessPath := $path }}
 {{- $livenessPath := $path }}
 {{- if and $safety (eq $name "bff") }}
@@ -163,7 +164,7 @@ spec:
           ports:
             - name: http
               containerPort: 8080
-          {{- if or (and $signin.enabled (eq $name "bff")) $datasource $digestEnv }}
+          {{- if or (and $signin.enabled (eq $name "bff")) $datasource $digestEnv $envSecrets }}
           env:
           {{- if and $signin.enabled (eq $name "bff") }}
             - name: GOLDEN_PATH_SIGNIN
@@ -223,6 +224,15 @@ spec:
                 secretKeyRef:
                   name: {{ printf "%s-db-app" $.Values.service }}
                   key: password
+          {{- end }}
+          {{- if $envSecrets }}
+          {{- range $.Values.envSecrets }}
+            - name: {{ .env }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ printf "%s-env-%s" $.Values.service (replace "_" "-" (lower .env)) }}
+                  key: value
+          {{- end }}
           {{- end }}
           {{- if $digestEnv }}
             - name: KORE_IMAGE_DIGEST

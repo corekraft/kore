@@ -1,0 +1,63 @@
+import { describe, expect, it, vi } from "vitest";
+import type { Runner } from "../runtime/index.js";
+import { secretLineMessage, secretLines } from "./secret-lines.js";
+import { FINDINGS_EXIT } from "./scan.js";
+
+const scannerReplying = (code: number, stdout = "", stderr = "") =>
+  ({
+    run: vi.fn(async () => ({ stdout, stderr, code })),
+  }) as unknown as Runner;
+
+const finding = (detector: string, raw: string) =>
+  `${JSON.stringify({ DetectorName: detector, Raw: raw })}\n`;
+
+describe("secretLines", () => {
+  it("names the file and the line of each secret value the scan flags", async () => {
+    const text = 'first line\n{"key":"AKIA-VALUE"}\n';
+    const runner = scannerReplying(FINDINGS_EXIT, finding("AWS", "AKIA-VALUE"));
+    expect(await secretLines("ledger.jsonl", text, runner, "/repo")).toEqual([
+      { file: "ledger.jsonl", line: 2, detector: "AWS" },
+    ]);
+  });
+
+  it("reports a line it cannot place as unplaced, not as line zero", async () => {
+    const runner = scannerReplying(FINDINGS_EXIT, finding("AWS", "missing"));
+    expect(await secretLines("ledger.jsonl", "clean", runner, "/repo")).toEqual(
+      [{ file: "ledger.jsonl", line: null, detector: "AWS" }],
+    );
+  });
+
+  it("reports nothing for a file the scan clears", async () => {
+    const runner = scannerReplying(0);
+    expect(await secretLines("ledger.jsonl", "clean", runner, "/repo")).toEqual(
+      [],
+    );
+  });
+
+  it("refuses to call a file clean when the scanner itself fails, naming the scanner", async () => {
+    const runner = scannerReplying(2, "", "not installed");
+    await expect(
+      secretLines("ledger.jsonl", "text", runner, "/repo"),
+    ).rejects.toThrow(/could not scan ledger\.jsonl \(exit 2\).*mise install/);
+  });
+});
+
+describe("secretLineMessage", () => {
+  it("names the file and the line, and never the value", () => {
+    const message = secretLineMessage({
+      file: "ledger.jsonl",
+      line: 2,
+      detector: "AWS",
+    });
+    expect(message).toContain(
+      "ledger.jsonl holds a secret the scan flags (AWS) at line 2",
+    );
+    expect(message).toContain("The value is not shown");
+  });
+
+  it("says a line the scan could not place is unplaced", () => {
+    expect(
+      secretLineMessage({ file: "ledger.jsonl", line: null, detector: "AWS" }),
+    ).toContain("at a line the scan could not place");
+  });
+});

@@ -24,13 +24,13 @@ const LEDGER = `${MAIN}/.kore/state/ledger.jsonl`;
 const LEDGER_TEXT = '{"kind":"platform.rolled-out"}\n';
 const KORE_CLI = `${MAIN}/tools/kore/dist/src/cli/cli.js`;
 const REASON_OFF =
-  "database-backups is off in vps; the stage ledger copy runs only where that flag is on, so nothing was read or copied";
+  "ledger-offsite-copy is off in vps; the stage ledger copy runs only where that flag is on, so nothing was read or copied";
 const TARGET = JSON.stringify({
-  features: { "database-backups": true },
+  features: { "ledger-offsite-copy": true },
   backup: { target: { kind: "interim" } },
 });
 const OFF = JSON.stringify({
-  features: { "database-backups": false },
+  features: { "ledger-offsite-copy": false },
   backup: { target: { kind: "interim" } },
 });
 
@@ -47,7 +47,10 @@ function scripted(
       command === "git"
         ? { stdout: `${options.git ?? `${MAIN}/.git`}\n`, stderr: "", code: 0 }
         : {
-            stdout: "",
+            stdout:
+              command === "node"
+                ? '{"status":"copied","environment":"vps","bucket":"backups"}\n'
+                : "",
             stderr: options.stderr ?? "",
             code: options.code ?? 0,
           },
@@ -97,7 +100,7 @@ beforeEach(() => {
   vi.mocked(cliBuilt).mockResolvedValue(true);
 });
 
-describe("the daily run skips with the named reason while database-backups is off in vps", () => {
+describe("the daily run skips with the named reason while ledger-offsite-copy is off in vps", () => {
   it("prints the skip, exits 0, and runs no kore command and reads no ledger", async () => {
     const h = harness(OFF);
     const readFile = vi.spyOn(h.fs, "readFile");
@@ -122,7 +125,7 @@ describe("the daily run skips with the named reason while database-backups is of
   });
 });
 
-describe("the daily run copies through kore's backup ledger-copy while database-backups is on in vps", () => {
+describe("the daily run copies through kore's backup ledger-copy while ledger-offsite-copy is on in vps", () => {
   it("hands the ledger to the kore CLI on stdin, names vps, and prints the copy", async () => {
     const h = harness(TARGET);
 
@@ -132,7 +135,7 @@ describe("the daily run copies through kore's backup ledger-copy while database-
     expect(h.runner.kore()).toEqual([
       [
         "node",
-        [KORE_CLI, "backup", "ledger-copy", "--environment", "vps"],
+        [KORE_CLI, "backup", "ledger-copy", "--environment", "vps", "--json"],
         { cwd: MAIN, input: LEDGER_TEXT },
       ],
     ]);
@@ -141,7 +144,7 @@ describe("the daily run copies through kore's backup ledger-copy while database-
 
   it("names a missing backup target as the skip, and copies nothing", async () => {
     const h = harness(
-      JSON.stringify({ features: { "database-backups": true } }),
+      JSON.stringify({ features: { "ledger-offsite-copy": true } }),
     );
 
     expect(await ledgerCopyCommand.run(contextOf(h.deps))).toBe(0);
@@ -161,7 +164,7 @@ describe("the daily run reads the shared ledger from the main checkout, even fro
     expect(h.runner.kore()).toEqual([
       [
         "node",
-        [KORE_CLI, "backup", "ledger-copy", "--environment", "vps"],
+        [KORE_CLI, "backup", "ledger-copy", "--environment", "vps", "--json"],
         { cwd: MAIN, input: LEDGER_TEXT },
       ],
     ]);

@@ -111,6 +111,16 @@ function sessionClaimPruneGuardValues(repository: Repository): {
     : {};
 }
 
+function serviceEnvSecretsValues(repository: Repository): {
+  goldenPathServiceEnvSecrets?: true;
+} {
+  return repository.environment.features?.[
+    "golden-path-service-env-secrets"
+  ] === true
+    ? { goldenPathServiceEnvSecrets: true }
+    : {};
+}
+
 function bffNoTokensValues(repository: Repository): {
   bffNoTokens?: true;
 } {
@@ -188,6 +198,7 @@ function workloadFlagValues(repository: Repository) {
     ...serviceIdentityValues(repository),
     ...bffSharedSessionValues(repository),
     ...sessionClaimPruneGuardValues(repository),
+    ...serviceEnvSecretsValues(repository),
     ...bffNoTokensValues(repository),
     ...(repository.environment.features?.["golden-path-external-frontend"] ===
     true

@@ -53,6 +53,16 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
+        "name": "managed-empty-target-check",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
+        "name": "render-skips-flag-off",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "agentgateway-data-plane-metrics",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -100,6 +110,11 @@
         "applies": ["local", "vps"]
       },
       {
+        "name": "keychain-secret-read",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "service-probes",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
@@ -114,6 +129,23 @@
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
         "requires": ["platform-organization-service-apis"]
+      },
+      {
+        "name": "service-secrets-field",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["platform-organization-service-apis"]
+      },
+      {
+        "name": "golden-path-service-env-secrets",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["service-secrets-field"]
+      },
+      {
+        "name": "platform-chart-portability",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "platform-argocd-delivery",
@@ -235,6 +267,11 @@
         "requires": ["service-listener-sets", "external-gateway"]
       },
       {
+        "name": "platform-secrets-namespace-condition",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "acme-dns01",
         "kind": "feature",
         "applies": ["vps", "nonprod", "prod"]
@@ -251,6 +288,14 @@
         "kind": "feature",
         "applies": ["vps", "nonprod", "prod"],
         "requires": ["acme-dns01"]
+      },
+      {
+        "name": "acme-one-certificate",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "requires": ["acme-dns01", "acme-issuers"],
+        "notApplicable": ["local", "vps", "managed-example"],
+        "reason": "acme-one-certificate acts only on nonprod and prod; local, vps and managed-example keep the key false."
       },
       {
         "name": "database-routes",
@@ -437,7 +482,23 @@
         "name": "flag-service",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
-        "requires": ["app-delivery"]
+        "requires": ["app-delivery"],
+        "gates": ["apps/flagger/**"]
+      },
+      {
+        "name": "app-delivery-bump-checklist",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
+        "name": "app-delivery-revert",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
+        "name": "app-delivery-queue",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
       },
       {
         "name": "app-sizing",
@@ -495,11 +556,49 @@
         "reason": "OpenBao holds application secrets on vps only until nonprod and prod run it; local keeps sops with age and managed-example has no host role to place the seal key ([Application secrets come from OpenBao behind the platform secrets contract, one path per suborg](docs/domains/secrets/decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md))."
       },
       {
+        "name": "secrets-api",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["local", "managed-example"],
+        "reason": "The secrets API takes application secret values in a request body, behind a least-role token, and writes them to the OpenBao that holds application secrets on vps; it stays off until its live proof is recorded ([Application secrets never enter git, not even encrypted](docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md))."
+      },
+      {
         "name": "database-backups",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "notApplicable": ["local", "managed-example"],
         "reason": "The scheduled backup job is a vps job; local backs up with kore data export (ADR 0155)."
+      },
+      { "name": "drill-setup", "kind": "feature", "applies": ["local", "vps"] },
+      {
+        "name": "backup-request-hook",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "requires": ["database-backups"],
+        "notApplicable": ["local", "managed-example"],
+        "reason": "The backup hook asks the daily backup job for a backup on the vps; local and managed-example have no daily backup job ([Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md))."
+      },
+      {
+        "name": "ledger-offsite-copy",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "kore-api-restore-gate",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "kore-api-attachment",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "certificate-capture",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["vps"],
+        "reason": "The certificate capture stores the encrypted copy of a certificate Secret in the backup target; it stays off until its live-run outcome is recorded ([The captured certificate Secret is a recorded exception to secrets living only in the store](docs/domains/data-protection/decisions/0303-the-captured-certificate-secret-is-a-recorded-exception-to-secrets-living-only-in-the-store.md))."
       },
       {
         "name": "openbao-snapshots",
@@ -614,6 +713,11 @@
         "name": "platform-rollout-remove",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "platform-up-version-fence",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "registry-tailnet-forward",
@@ -897,9 +1001,24 @@
         "kind": "harness",
         "applies": ["local"]
       },
+      {
+        "name": "kore-cockpit-publish-timer",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "kore-cockpit-mandates",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
       { "name": "ledger-archive", "kind": "harness", "applies": ["local"] },
       { "name": "gh-reader-wrapper", "kind": "harness", "applies": ["local"] },
       { "name": "github-read-cache", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "secret-output-check",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       {
         "name": "judge-evidence-valid",
         "kind": "harness",
@@ -923,6 +1042,11 @@
       },
       {
         "name": "pr-declaration-blocks",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "capability-line-blocks",
         "kind": "harness",
         "applies": ["local"]
       },
@@ -962,6 +1086,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "mirror-legacy-signature",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "sealed-secrets",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
@@ -992,6 +1121,17 @@
         "applies": ["nonprod", "prod"]
       },
       {
+        "name": "observability-record-filter",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": ["app-env-record-filter"]
+      },
+      {
+        "name": "applied-revision-header",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
         "name": "app-host-platform-organization",
         "kind": "feature",
         "applies": ["nonprod", "prod"]
@@ -1000,6 +1140,17 @@
         "name": "migration-waits-for-release",
         "kind": "feature",
         "applies": ["nonprod", "prod"]
+      },
+      {
+        "name": "config-delivery-composer",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "requires": ["render-skips-flag-off"]
+      },
+      {
+        "name": "undercurrent-images",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       }
     ]
 }

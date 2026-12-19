@@ -1,0 +1,10 @@
+[Unit]
+Description=Dispatch the cockpit publish workflow every 10 minutes from kore-agents
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=10min
+Unit=kore-cockpit-publish.service
+
+[Install]
+WantedBy=timers.target

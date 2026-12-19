@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 summary: Run delivery on autopilot from idea to outcome with role agents in Herdr panes, idea and outcome records, feature flags, a safety-pattern judge, and a protected main.
 last-verified: 2026-11-12
 ---
