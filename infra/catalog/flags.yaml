@@ -1046,6 +1046,11 @@
         "applies": ["local"]
       },
       {
+        "name": "capability-line-blocks",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "proof-run-gate",
         "kind": "harness",
         "applies": ["local"],
@@ -1141,6 +1146,11 @@
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["render-skips-flag-off"]
+      },
+      {
+        "name": "undercurrent-images",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       }
     ]
 }

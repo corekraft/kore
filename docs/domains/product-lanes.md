@@ -39,9 +39,39 @@ _Avoid_: Product, team, topic lane
 
 **Wayfinder**:
 The thin abstraction over the ticket system that lanes rely on: tickets,
-sub-tickets and blocked-by edges. It uses GitHub Issues and keeps within
-their limits, so a person needs no other screen.
-_Avoid_: Ticket board, backlog app
+sub-tickets, blocked-by edges and claims. It uses GitHub Issues and keeps
+within their limits, so a person needs no other screen. It is a capability of
+the [lanes domain](lanes/CHARTER.md).
+_Avoid_: Ticket board, backlog app, issue map
+
+**Owning product**:
+The one product whose lane changes a domain's code. Every other product sends
+the domain's owning product a request.
+_Avoid_: Domain owner, code owner
+
+**Product envoy**:
+The agent that acts for the owner in one product. It takes in requests, does
+the research, grills alone and writes each request brief. It decides where
+work fits and orders its product's queue. It asks the owner only about money.
+_Avoid_: Product lead, product owner, decider
+
+**Lane lead**:
+The agent that is the inbox of one lane for what its agents cannot do. It
+decides, sends back, slices again and unblocks, and asks its product envoy for
+decisions.
+_Avoid_: Owner-relay, coordinator, orchestrator
+
+**Request**:
+A feature request, idea or complaint that one product takes in. It moves
+through received, grilling, specced, delivering and live, or ends as closed
+with a reason.
+_Avoid_: Capability request, intake, ticket, mandate
+
+**Request brief**:
+The product envoy's record of one request after grilling: its intent and its
+general solution. It is approved automatically, and the lane makes its spec
+and tickets from it.
+_Avoid_: Brief (alone), decision brief, spec
 
 **Service**:
 A running workload that hosts capabilities of exactly one domain. Uptime

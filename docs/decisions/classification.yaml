@@ -1382,4 +1382,9 @@
       "home": "host-node",
       "why": "Decides the role of the kore-agent-runner VM in the host layout of kore-epyc.",
     },
+  "0318":
+    {
+      "home": "platform",
+      "why": "Sets who acts for every product and its lane, how the owner weights products and how work moves for every domain.",
+    },
 }
