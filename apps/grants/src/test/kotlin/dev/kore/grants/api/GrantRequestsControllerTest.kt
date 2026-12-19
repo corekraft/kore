@@ -99,6 +99,9 @@ class GrantRequestsControllerTest {
 
         mockMvc.perform(delete("$GRANT_REQUESTS/$id").header("If-Match", "\"1\""))
             .andExpect(status().isNoContent())
+
+        mockMvc.perform(get("$GRANT_REQUESTS/$id"))
+            .andExpect(jsonPath("$.state").value("removed"))
     }
 
     @Test
@@ -120,6 +123,9 @@ class GrantRequestsControllerTest {
             .andExpect(status().isPreconditionFailed())
             .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
             .andExpect(jsonPath("$.status").value(412))
+
+        mockMvc.perform(get("$GRANT_REQUESTS/$id"))
+            .andExpect(jsonPath("$.state").value("waiting"))
     }
 
     private fun createWaiting(provider: String): String = idOf(create(newKey(), requestBody(provider = provider)))
