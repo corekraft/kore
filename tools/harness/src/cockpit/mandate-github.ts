@@ -93,7 +93,7 @@ export function githubMandateSourceOf(
       const latest = latestOf(merges);
       if (merged.hasNextPage && !reachesBack(latest, merged.pulls)) {
         warn(
-          `The last merge of ${label} is unknown: the merged pull requests of the last 30 days run past the first page of 100, and that page does not reach back to a merge of ${label}.`,
+          `The last merge of ${label} is unknown: the first page of 100 merged pull requests of the last 30 days does not reach back to a merge of ${label}. Make the reader in tools/harness/src/cockpit/mandate-github.ts read more pages, then run the command again.`,
         );
         return null;
       }
@@ -191,7 +191,7 @@ async function snapshotOf(
   );
   if (open?.hasNextPage === true) {
     warn(
-      `The open pull requests of ${repo} run past the first page of 100, so their counts are unknown. The reader reads one page only.`,
+      `The open pull requests of ${repo} run past the first page of 100, so their counts are unknown. Close open pull requests until fewer than 100 are open, or make the reader in tools/harness/src/cockpit/mandate-github.ts read more pages, then run the command again.`,
     );
   }
   const numbers = [
