@@ -9,6 +9,7 @@ import dev.kore.grants.service.GrantStore
 import dev.kore.grants.service.InMemoryGrantStore
 import dev.kore.grants.service.NoticeSink
 import dev.kore.grants.service.RecordingNoticeSink
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.scheduling.annotation.EnableScheduling
@@ -18,6 +19,7 @@ import java.time.Clock
 @EnableScheduling
 class GrantsConfig {
     @Bean
+    @ConditionalOnProperty(name = ["grants.expiry.enabled"], havingValue = "true")
     fun expiryScheduler(grantService: GrantService): ExpiryScheduler = ExpiryScheduler(grantService)
 
     @Bean

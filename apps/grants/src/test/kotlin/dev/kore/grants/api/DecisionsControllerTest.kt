@@ -169,6 +169,36 @@ class DecisionsControllerTest {
             .andExpect(jsonPath("$[0].caller").value("client-a"))
     }
 
+    @Test
+    fun `a decision without decidedBy answers 400 and changes nothing`() {
+        val id = waitingRequest(newName())
+        val before = service.read(id)
+
+        mockMvc.perform(
+            post("$GRANT_REQUESTS/$id/decision")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"decision":"approve"}"""),
+        )
+            .andExpect(status().isBadRequest())
+            .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+            .andExpect(jsonPath("$.status").value(400))
+
+        assertEquals(before, service.read(id))
+    }
+
+    @Test
+    fun `a decision with a malformed If-Match answers 400 and changes nothing`() {
+        val id = waitingRequest(newName())
+        val before = service.read(id)
+
+        decide(id, "approve", ifMatch = "\"abc\"")
+            .andExpect(status().isBadRequest())
+            .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+            .andExpect(jsonPath("$.status").value(400))
+
+        assertEquals(before, service.read(id))
+    }
+
     private fun waitingRequest(provider: String, caller: String = CALLER): String =
         service.create(newKey(), caller, provider, "billing", setOf("read")).id
 
