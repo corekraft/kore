@@ -3,6 +3,7 @@ import {
   stageClockGhOf,
   type ReturnNotice,
   type SeriesInput,
+  type StageClockTicketGh,
 } from "../flag/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { flagAppClient } from "./flag-app-client.js";
@@ -32,6 +33,8 @@ import {
 } from "./flag-app-support.js";
 
 const REPO = "corekraft/kore";
+
+class GhFailure extends Error {}
 
 export async function runFollow(context: CommandContext): Promise<number> {
   const { deps } = context;
@@ -99,8 +102,8 @@ async function followAll(
     rolloutTicket: options.rolloutTicket,
     now: deps.clock.now().toISOString(),
     runReturn: returnRunnerOf(context),
-    returnGh: rolloutGhOf(deps.runner, REPO),
-    ticketGh: stageClockGhOf(deps.runner, REPO),
+    returnGh: guardedReturnGh(rolloutGhOf(deps.runner, REPO)),
+    ticketGh: guardedTicketGh(stageClockGhOf(deps.runner, REPO)),
   };
   let code = 0;
   for (const state of states) {
@@ -133,6 +136,33 @@ async function actionsOf(
   try {
     return await followFlag(state, notice, item, deps);
   } catch (error) {
-    return error instanceof Error ? error.message : String(error);
+    if (error instanceof GhFailure) {
+      return error.message;
+    }
+    throw error;
   }
+}
+
+async function viaGh<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (error) {
+    throw new GhFailure(error instanceof Error ? error.message : String(error));
+  }
+}
+
+function guardedReturnGh(gh: FollowDeps["returnGh"]): FollowDeps["returnGh"] {
+  return {
+    listComments: (ticket) => viaGh(() => gh.listComments(ticket)),
+    createComment: (ticket, body) =>
+      viaGh(() => gh.createComment(ticket, body)),
+  };
+}
+
+function guardedTicketGh(gh: StageClockTicketGh): StageClockTicketGh {
+  return {
+    listOpenTickets: (flag, stage) =>
+      viaGh(() => gh.listOpenTickets(flag, stage)),
+    createTicket: (request) => viaGh(() => gh.createTicket(request)),
+  };
 }

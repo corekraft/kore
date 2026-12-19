@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { fakeContext, NOW } from "./command-support.js";
 import { runFollow } from "./flag-app-follow.js";
+import { recordStageEvent } from "./flag-app-stage-event.js";
 
 vi.mock("./flag-app-stage-event.js", () => ({
   recordStageEvent: vi.fn(async () => 0),
@@ -204,6 +205,19 @@ describe("harness flag app follow stops at a gh failure", () => {
     expect(found.out()).toBe(SEARCH_CLOCK);
     expect(postsOf(fetch)).toHaveLength(1);
     expect(gh).toHaveBeenCalledTimes(2);
+  });
+
+  it("rethrows an error that does not come from a gh adapter and prints no gh failed line", async () => {
+    service({
+      [NOTICES]: [200, { app: "checkout", notices: [CART] }],
+      "GET /apps/checkout/flags/cart": [200, flagBody(2)],
+      [CART_RETURN]: [200, { app: "checkout", flag: "cart", stage: 1 }],
+    });
+    const failure = new Error("disk full");
+    vi.mocked(recordStageEvent).mockRejectedValueOnce(failure);
+    const { found, exit } = drive();
+    await expect(exit()).rejects.toBe(failure);
+    expect([found.out(), found.err()]).toEqual(["", ""]);
   });
 });
 
