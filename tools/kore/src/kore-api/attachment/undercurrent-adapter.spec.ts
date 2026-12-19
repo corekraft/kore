@@ -121,6 +121,16 @@ describe("withdraw", () => {
     ).resolves.toBeUndefined();
   });
 
+  test("refuses a 409 whose reason is another conflict, instead of resolving it", async () => {
+    const { transport } = stubTransport({
+      status: 409,
+      body: { reason: "The card has a pending deploy." },
+    });
+    await expect(
+      undercurrentAdapter(transport, "/api/cards").withdraw(request),
+    ).rejects.toThrow(/The card has a pending deploy\./);
+  });
+
   test("throws an error that names the member, the environment and the reason for a 4xx refusal", async () => {
     const { transport } = stubTransport({
       status: 422,

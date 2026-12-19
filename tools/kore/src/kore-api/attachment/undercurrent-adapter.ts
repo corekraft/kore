@@ -25,7 +25,7 @@ export function undercurrentAdapter(
         keyOf(request),
         bodyOf("withdraw", request),
       );
-      if (reply.status === 409) {
+      if (reply.status === 409 && saysAlreadyWithdrawn(reply.body)) {
         return;
       }
       const answer = answerFromStatus(reply.status, reply.body);
@@ -43,6 +43,16 @@ export function undercurrentAdapter(
       );
     },
   };
+}
+
+function saysAlreadyWithdrawn(body: unknown): boolean {
+  return (
+    typeof body === "object" &&
+    body !== null &&
+    "reason" in body &&
+    typeof body.reason === "string" &&
+    /already withdrawn/i.test(body.reason)
+  );
 }
 
 function keyOf(request: AttachmentRequest): string {
