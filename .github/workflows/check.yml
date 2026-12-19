@@ -107,6 +107,7 @@ jobs:
       hooks_static: ${{ steps.filter.outputs.hooks_static }}
       policy_static: ${{ steps.filter.outputs.policy_static }}
       tofu_static: ${{ steps.filter.outputs.tofu_static }}
+      kore_unit: ${{ steps.filter.outputs.kore_unit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -127,6 +128,7 @@ jobs:
               echo "hooks_static=true"
               echo "policy_static=true"
               echo "tofu_static=true"
+              echo "kore_unit=true"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -166,6 +168,11 @@ jobs:
             tofu_static=true
           fi
           echo "tofu_static=$tofu_static" >> "$GITHUB_OUTPUT"
+          kore_unit=false
+          if grep -qE '^(tools/kore/|apps/|infra/|tools/harness/src/|\.mise\.toml$|\.github/workflows/check\.yml$)' <<<"$changed"; then
+            kore_unit=true
+          fi
+          echo "kore_unit=$kore_unit" >> "$GITHUB_OUTPUT"
 
   flag-service:
     needs: changes
@@ -323,6 +330,35 @@ jobs:
         if: needs.changes.outputs.tofu_static == 'true'
         run: mise run validate-tofu
 
+  unit-kore:
+    needs: changes
+    if: needs.changes.outputs.kore_unit == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      KORE_TEST_WORKERS: "4"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: node npm age
+          cache: true
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Install harness dependencies
+        run: npm ci --prefix tools/harness
+      - name: Build harness bundle
+        run: mise run harness-build
+      - name: Kore and reference app unit tests
+        run: mise run test-kore
+
   check:
     needs:
       - fast
@@ -332,6 +368,7 @@ jobs:
       - barrel-rule
       - validate-catalogs
       - static-checks
+      - unit-kore
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
