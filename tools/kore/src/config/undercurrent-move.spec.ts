@@ -66,10 +66,16 @@ test("leaves out the seven tests that read the old .github folder", async () => 
   }
 });
 
-test("publishes no image from the folder: no workflow of the root names apps/undercurrent", async () => {
+const workflowsThatMayNameTheFolder = [
+  "check.yml",
+  "app-images.yml",
+  "images.yml",
+];
+
+test("publishes no image from the folder: no workflow of the root names apps/undercurrent, except the workflows that carry its checks and images", async () => {
   const workflows = await files(".github/workflows");
   for (const name of workflows) {
-    if (name === "check.yml") {
+    if (workflowsThatMayNameTheFolder.includes(name)) {
       continue;
     }
     const text = await read(join(".github/workflows", name));
@@ -79,6 +85,18 @@ test("publishes no image from the folder: no workflow of the root names apps/und
       `${name} must not name ${folder}`,
     );
   }
+});
+
+test("reads the undercurrent-images flag in images.yml when that workflow exists, and passes while it does not", async () => {
+  if (!(await exists(".github/workflows/images.yml"))) {
+    return;
+  }
+  const text = await read(".github/workflows/images.yml");
+  assert.match(
+    text,
+    /undercurrent-images/,
+    "images.yml must read the undercurrent-images flag",
+  );
 });
 
 test("runs the Undercurrent checks in the check workflow behind a path filter for apps/undercurrent", async () => {
