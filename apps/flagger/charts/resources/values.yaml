@@ -1,0 +1,3 @@
+environment: ""
+platform:
+  secretStore: platform-secrets
