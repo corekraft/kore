@@ -13,6 +13,7 @@ import type { CliDeps } from "../runtime/index.js";
 
 const RULE = "factory-budget";
 const PULLS_PATH = "repos/{owner}/{repo}/pulls?state=open&per_page=100";
+const PULLS_COMMAND = `api ${PULLS_PATH} --paginate --slurp`;
 const ISSUE_CAP = 1000;
 const TICKET = /^#([1-9]\d{0,8})$/;
 
@@ -140,12 +141,12 @@ function pagesOf(stdout: string): unknown[][] {
     pages = JSON.parse(stdout);
   } catch (error) {
     if (error instanceof SyntaxError) {
-      throw unlistable("api pulls", "open pull requests");
+      throw unlistable(PULLS_COMMAND, "open pull requests");
     }
     throw error;
   }
   if (!Array.isArray(pages) || !pages.every(Array.isArray)) {
-    throw unlistable("api pulls", "open pull requests");
+    throw unlistable(PULLS_COMMAND, "open pull requests");
   }
   return pages;
 }
@@ -158,7 +159,7 @@ async function openPullBodies(deps: Deps, main: string): Promise<string[]> {
   );
   if (done.code !== 0) {
     throw new FactoryReadError(
-      `gh api pulls failed: ${done.stderr.trim() || "no output"}`,
+      `gh ${PULLS_COMMAND} failed: ${done.stderr.trim() || "no output"}`,
       `Check gh auth status and the network. ${UNRESOLVED}`,
     );
   }

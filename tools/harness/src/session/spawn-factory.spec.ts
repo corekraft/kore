@@ -288,12 +288,14 @@ describe("recordFactoryTicket names a fix that fits the cause, never a rerun of 
   });
 
   it("points output that is not JSON at the gh command to run by hand, never at gh auth status", async () => {
-    gh("[]", "not json");
+    gh("not json");
 
     await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
 
     expect(warnings(deps)).toContain("not a JSON list");
-    expect(warnings(deps)).toContain("by hand");
+    expect(warnings(deps)).toContain(
+      "`gh api repos/{owner}/{repo}/pulls?state=open&per_page=100 --paginate --slurp` by hand",
+    );
     expect(warnings(deps)).not.toContain("gh auth status");
     expect(warnings(deps)).not.toContain("session spawn");
   });
