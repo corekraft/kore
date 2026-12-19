@@ -5,7 +5,7 @@ import {
   type AttachmentState,
 } from "./record.js";
 import type { AttachmentRequest } from "./request-reader.js";
-import type { AsyncRecordStore } from "./store.js";
+import type { RecordStore } from "./store.js";
 
 export type Answer =
   | { kind: "accepted" }
@@ -30,7 +30,7 @@ export interface ProductAdapter {
 export async function attach(
   request: AttachmentRequest,
   adapter: ProductAdapter,
-  store: AsyncRecordStore,
+  store: RecordStore,
 ): Promise<Answer> {
   const fresh: AttachmentRecord = {
     member: request.member,
