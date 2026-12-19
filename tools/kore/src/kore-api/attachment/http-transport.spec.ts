@@ -13,7 +13,10 @@ function recordingSend(answer: () => Response): {
 } {
   const calls: Array<{ url: string; init: RequestInit }> = [];
   const send: typeof fetch = async (input, init) => {
-    calls.push({ url: String(input), init: init ?? {} });
+    if (typeof input !== "string") {
+      throw new Error("The transport must pass the url to send as a string.");
+    }
+    calls.push({ url: input, init: init ?? {} });
     return answer();
   };
   return { send, calls };
@@ -28,6 +31,13 @@ function onlyCall(calls: Array<{ url: string; init: RequestInit }>): {
     throw new Error("The transport never called send. Check that post sends.");
   }
   return call;
+}
+
+function jsonBodyOf(init: RequestInit): string {
+  if (typeof init.body !== "string") {
+    throw new Error("The transport must send the body as a JSON string.");
+  }
+  return init.body;
 }
 
 afterEach(() => {
@@ -52,7 +62,7 @@ test("posts the JSON body to the path with the idempotency key and the bearer to
     "Idempotency-Key": "orders/prod",
     Authorization: `Bearer ${token}`,
   });
-  expect(JSON.parse(String(init.body))).toEqual({ member: "orders" });
+  expect(JSON.parse(jsonBodyOf(init))).toEqual({ member: "orders" });
 });
 
 test("reads the token at each call, so a rotated token is used on the next post", async () => {
@@ -68,9 +78,7 @@ test("reads the token at each call, so a rotated token is used on the next post"
   await transport.post("/v1/attachments", "orders/prod", {});
 
   expect(
-    calls.map(
-      ({ init }) => (init.headers as Record<string, string>).Authorization,
-    ),
+    calls.map(({ init }) => new Headers(init.headers).get("Authorization")),
   ).toEqual([`Bearer ${first}`, `Bearer ${second}`]);
 });
 
