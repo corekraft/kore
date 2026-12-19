@@ -53,33 +53,33 @@ test("stops with the reason and next step when a product refuses the attach", as
 });
 
 test("reads nothing and proceeds when the attachment flag is off", async () => {
-  const reader = stubReader([prodFlags]);
+  const read = vi.fn(async () => [prodFlags]);
   const adapterFor = vi.fn(() => stubAdapter(refusal));
 
   const decision = await runAttachmentDeployStep("orders", "prod", {
-    reader,
+    reader: { read },
     adapterFor,
     store: memoryStore(),
     enabled: false,
   });
 
-  expect(reader.read).not.toHaveBeenCalled();
+  expect(read).not.toHaveBeenCalled();
   expect(adapterFor).not.toHaveBeenCalled();
   expect(decision).toEqual({ kind: "proceed" });
 });
 
 test("asks only the requests of the named environment", async () => {
-  const adapter = stubAdapter({ kind: "accepted" });
+  const attach = vi.fn(async () => ({ kind: "accepted" }) as const);
 
   await runAttachmentDeployStep("orders", "prod", {
     reader: stubReader([prodFlags, stagingFlags]),
-    adapterFor: () => adapter,
+    adapterFor: () => ({ attach, withdraw: vi.fn(async () => {}) }),
     store: memoryStore(),
     enabled: true,
   });
 
-  expect(adapter.attach).toHaveBeenCalledTimes(1);
-  expect(adapter.attach).toHaveBeenCalledWith(prodFlags);
+  expect(attach).toHaveBeenCalledTimes(1);
+  expect(attach).toHaveBeenCalledWith(prodFlags);
 });
 
 test("answers unreachable with the product's cause and a next step when no transport exists", async () => {
