@@ -16,7 +16,7 @@ import {
   waitForSecretSource,
 } from "./readiness.js";
 import { verifyImage } from "./verify.js";
-import { attachmentGate } from "../kore-api/index.js";
+import { attachmentEnabled, attachmentGate } from "../kore-api/index.js";
 import { converge } from "./converge.js";
 import { fakeImage, fakeRepository, fakeRunner } from "./app-support.js";
 
@@ -35,6 +35,7 @@ beforeEach(() => {
   vi.mocked(assertAppAdmissible).mockResolvedValue("g-abc");
   vi.mocked(resolveCharts).mockResolvedValue(charts);
   vi.mocked(waitForSecretSource).mockResolvedValue("");
+  vi.mocked(attachmentEnabled).mockReturnValue(true);
   vi.mocked(attachmentGate).mockResolvedValue(undefined);
 });
 
@@ -86,16 +87,22 @@ test("converge runs the attachment gate once, before admission, and runs the sam
   expect(installResources).toHaveBeenCalledTimes(1);
 });
 
-test("with the attachment flag off, the real gate makes no runner call, and converge runs the same installs as before", async () => {
-  const actual = await vi.importActual<typeof import("../kore-api/index.js")>(
-    "../kore-api/index.js",
-  );
-  vi.mocked(attachmentGate).mockImplementation(actual.attachmentGate);
+test("with the attachment flag off, converge makes no gate call and runs the same installs as before", async () => {
+  vi.mocked(attachmentEnabled).mockReturnValue(false);
   const { runner, run } = fakeRunner();
   await converge(repository, runner, name, image, {});
+  expect(attachmentGate).not.toHaveBeenCalled();
   expect(run).not.toHaveBeenCalled();
   expect(installResources).toHaveBeenCalledTimes(1);
   expect(installWorkload).toHaveBeenCalledTimes(1);
+});
+
+test("with the attachment flag on, converge calls the gate, and reads the flag from the target environment", async () => {
+  vi.mocked(attachmentEnabled).mockReturnValue(true);
+  const { runner } = fakeRunner();
+  await converge(repository, runner, name, image, {});
+  expect(attachmentEnabled).toHaveBeenCalledWith(repository.environment);
+  expect(attachmentGate).toHaveBeenCalledTimes(1);
 });
 
 test("converge stops before admission and installs nothing when the attachment gate refuses, and the running version stays", async () => {
