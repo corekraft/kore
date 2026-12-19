@@ -39,7 +39,9 @@ function blockProblems(file: string, body: string[]): string[] {
   return [];
 }
 
-export function triggers(on: unknown): string[] {
+export function triggers(
+  on: string | Record<string, unknown> | undefined,
+): string[] {
   if (isObject(on)) {
     return Object.keys(on);
   }
