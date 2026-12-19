@@ -58,6 +58,12 @@ export function checkExchangedToken({
     }
   }
 
+  if (sub === undefined || sub === "") {
+    faults.push(
+      "The claim `sub` is missing or is not a non-empty string. Mint the token with the person id in `sub`.",
+    );
+  }
+
   const person = faults.length === 0 ? sub : undefined;
   return { faults, person, agent: agentId };
 }

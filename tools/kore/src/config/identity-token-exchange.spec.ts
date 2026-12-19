@@ -74,6 +74,13 @@ test("a nested act gives a fault", () => {
   expect(result.faults).toEqual([expect.stringContaining("`act`")]);
 });
 
+test("an act with no person in sub gives a fault and no person", () => {
+  const result = check({ ...goodClaims, act: { sub: agentId } });
+
+  expect(result.faults).toEqual([expect.stringContaining("`sub`")]);
+  expect(result.person).toBeUndefined();
+});
+
 test("a sub that is not the agent id gives a fault when act is absent", () => {
   const result = check({ ...goodClaims, sub: "person-ada" });
 
