@@ -5,7 +5,7 @@ expected-outcome: The nonprod cockpit shows the mandates rows, with no secret, t
 measurement: A screenshot of the nonprod cockpit after sync, attached to issue 6994
 safety-pattern: feature-flagged
 date: 2026-12-19
-issue: 6994
+issue: 7074
 outcome: confirmed
 ---
 
