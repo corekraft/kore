@@ -7,9 +7,14 @@ test("exports attachmentEnabled, serviceStatusCommand and memoryStore as functio
   expect(typeof kore.memoryStore).toBe("function");
 });
 
-test("exports no value beyond those three functions", () => {
+test("exports attachmentFlag as the text kore-api-attachment", () => {
+  expect(kore.attachmentFlag).toBe("kore-api-attachment");
+});
+
+test("exports no value beyond attachmentEnabled, attachmentFlag, memoryStore and serviceStatusCommand", () => {
   expect(Object.keys(kore).sort()).toEqual([
     "attachmentEnabled",
+    "attachmentFlag",
     "memoryStore",
     "serviceStatusCommand",
   ]);

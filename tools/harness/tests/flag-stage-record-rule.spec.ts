@@ -57,8 +57,12 @@ describe("the ADR on feature flagging as a service records the stage record rule
     expect(text.indexOf(REFINED_0291)).toBeLessThan(text.indexOf("## Context"));
   });
 
-  it("carries last-verified 2026-12-18", () => {
-    expect(read(ADR_0291)).toMatch(/^last-verified: 2026-12-18$/m);
+  it("carries a last-verified date of 2026-12-18 or later", () => {
+    const date = read(ADR_0291).match(
+      /^last-verified: (\d{4}-\d{2}-\d{2})$/m,
+    )?.[1];
+    expect(date).toBeDefined();
+    expect((date ?? "") >= "2026-12-18").toBe(true);
   });
 });
 

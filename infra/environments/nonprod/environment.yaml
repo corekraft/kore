@@ -112,7 +112,7 @@
       "sealed-secret-delivery": false,
       "undercurrent-delivery": true,
       "kore-cockpit-mandates": true,
-      "undercurrent-images": false,
+      "undercurrent-images": true,
       "signin-test-user-proof": false,
       "golden-path-databases": true,
       "in-cluster-ca": true,

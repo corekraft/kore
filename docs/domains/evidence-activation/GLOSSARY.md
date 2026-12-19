@@ -1,7 +1,7 @@
 ---
 status: active
 summary: The terms Evidence and activation uses in its own sense, from proof, waivers and clearances to the activation window, its evidence set and the app flag outcome, the flag soak, the proof rehearsal and the stage record, treated users and control group of a staged flag; shared terms link to the context map.
-last-verified: 2026-12-16
+last-verified: 2026-12-19
 ---
 
 # Evidence and activation glossary
@@ -18,7 +18,8 @@ _outcome_, for an app flag, the **App flag outcome**.
 **Proof**:
 A confirmed verification outcome recorded for one flag in one environment,
 which `harness flag activate` reads before it turns that flag on. Its source is
-a live run, an **Owner waiver**, or, for an app flag, a platform window. A test
+a live run that records a runtime proof, an **Owner waiver**, or, for an app
+flag, a platform window. A test
 pass, a merge or CI status is not proof.
 _Avoid_: Test result, green build, change evidence
 
@@ -117,8 +118,10 @@ the stage, the verdict, and the counts of **Treated users** and **Control group*
 users and of the bad users in each. The verdict has one of three values:
 confirmed, refuted or inconclusive.
 
-It holds counts and never the identity of a user. The next stage starts only
-after it. It is not an **App flag outcome**.
+It holds counts and never the identity of a user. Its verdict comes from the
+runtime proof of the stage. The counts are information and do not hold the next
+stage. The next stage starts only after it
+([A runtime proof from an agent sandbox proves each change and each activation stage, and a stage advances on it with no wait and no comparison](../../decisions/0319-a-runtime-proof-from-an-agent-sandbox-proves-each-change-and-each-activation-stage-and-a-stage-advances-on-it-with-no-wait-and-no-comparison.md)). It is not an **App flag outcome**.
 _Avoid_: Stage log, rollout report
 
 **Treated users**:
@@ -129,6 +132,7 @@ _Avoid_: Test group, exposed users
 
 **Control group**:
 The users of the same app in the same period for whom the staged flag stayed
-off. At the all-users stage the control group is the stage 0 record. The
-platform compares the **Treated users** with them before it records a verdict.
+off. At the all-users stage the control group is the stage 0 record. The stage
+record holds the counts of both groups as information. The comparison does not
+hold the next stage.
 _Avoid_: Baseline, holdout, A/B group
