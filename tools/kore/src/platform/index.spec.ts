@@ -76,6 +76,7 @@ test("the platform barrel exposes exactly the runtime names its callers use", ()
       "guardRollout",
       "openbaoSnapshotSubject",
       "readReleaseFiles",
+      "readRunVersion",
       "routeHostErrors",
       "shadowDigestPullRequest",
       "throwawayEnvironment",
@@ -84,6 +85,7 @@ test("the platform barrel exposes exactly the runtime names its callers use", ()
       "waitForHTTPRoute",
       "withAbsoluteChart",
       "writeDigestPullRequestFile",
+      "writeVersionRecord",
     ].sort(),
   );
 });

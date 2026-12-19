@@ -26,6 +26,13 @@ const RECORD_FIX =
   "Ask the release owner for the record-reset step, then rerun platform up.";
 const missingRecordLine = `configmaps "${versionRecordName}" not found`;
 const losingWriteLine = /AlreadyExists|Conflict|the object has been modified/;
+const timeoutLine = /Timeout|timed out|deadline exceeded/;
+
+function timedOut(error: unknown): boolean {
+  const detail =
+    error instanceof CommandError ? error.result.stderr : errorMessage(error);
+  return timeoutLine.test(detail);
+}
 
 export async function writeVersionRecord(
   repository: Repository,
@@ -159,6 +166,11 @@ async function sendWrite(
     ) {
       throw new Error(
         `the record ${versionRecordName} in ${versionRecordNamespace} on ${repository.environment.name} is not written: another run wrote first. This run refuses to overwrite it. Rerun platform up to read the record that the other run wrote.`,
+      );
+    }
+    if (timedOut(error)) {
+      throw new Error(
+        `the write of the record ${versionRecordName} in ${versionRecordNamespace} on ${repository.environment.name} timed out. The cluster may still apply the write, so the record may exist with the new values. Check it with kubectl --context ${repository.environment.kubeContext} --namespace ${versionRecordNamespace} get configmap ${versionRecordName} --output yaml, then rerun platform up.`,
       );
     }
     throw new Error(
