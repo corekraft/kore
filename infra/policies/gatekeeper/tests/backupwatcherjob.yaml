@@ -1,0 +1,19 @@
+kind: Suite
+apiVersion: test.gatekeeper.sh/v1alpha1
+tests:
+  - name: backup-watcher-job-daily-template
+    template: templates/korebackupwatcherjob.yaml
+    constraint: constraints/backupwatcherjob-deny.yaml
+    cases:
+      - name: admits-job-copying-daily-cronjob-template
+        object: objects/bw-job-daily-copy.yaml
+        assertions: [{ violations: 0 }]
+      - name: refuses-job-with-other-image
+        object: objects/bw-job-other-image.yaml
+        assertions: [{ violations: 1, message: image }]
+      - name: refuses-job-with-other-serviceaccount
+        object: objects/bw-job-other-serviceaccount.yaml
+        assertions: [{ violations: 1, message: serviceAccountName }]
+      - name: passes-job-without-watcher-labels
+        object: objects/bw-job-unlabelled.yaml
+        assertions: [{ violations: 0 }]

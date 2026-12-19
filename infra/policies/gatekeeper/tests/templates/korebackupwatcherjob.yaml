@@ -1,0 +1,49 @@
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata: {name: korebackupwatcherjob}
+spec:
+  crd:
+    spec:
+      names: {kind: KoreBackupWatcherJob}
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            serviceAccountName: {type: string}
+            images: {type: array, items: {type: string}}
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package kore.backupwatcherjob
+        import future.keywords.in
+        # A Job that the backup watcher creates in kore-backup carries both watcher
+        # labels. A Job without them is out of scope and passes. Scope is checked
+        # here too, so the rule does not depend on how a constraint matches objects.
+        backup_namespace := "kore-backup"
+        run_label := "kore.dev/backup-namespace"
+        request_label := "kore.dev/backup-request"
+        meta := object.get(input.review.object, "metadata", {})
+        labels := object.get(meta, "labels", {})
+        in_scope {
+          meta.namespace == backup_namespace
+          object.get(labels, run_label, null) != null
+          object.get(labels, request_label, null) != null
+        }
+        pod_template := object.get(object.get(input.review.object, "spec", {}), "template", {})
+        pod_spec := object.get(pod_template, "spec", {})
+        # A missing serviceAccountName runs as default, which the rule refuses.
+        violation[{"msg": msg}] {
+          in_scope
+          account := object.get(pod_spec, "serviceAccountName", "default")
+          account != object.get(input.parameters, "serviceAccountName", "")
+          msg := sprintf("Job %s/%s runs as ServiceAccount %s, but the backup watcher Job must run as %s, the ServiceAccount of the daily backup CronJob. Set spec.template.spec.serviceAccountName to %s.", [meta.namespace, meta.name, account, object.get(input.parameters, "serviceAccountName", ""), object.get(input.parameters, "serviceAccountName", "")])
+        }
+        # Every container and init container must run an image pinned in parameters.images.
+        # A missing image counts as unpinned (fail closed).
+        containers := array.concat(object.get(pod_spec, "containers", []), object.get(pod_spec, "initContainers", []))
+        violation[{"msg": msg}] {
+          in_scope
+          image := object.get(containers[_], "image", "")
+          not image in object.get(input.parameters, "images", [])
+          msg := sprintf("Job %s/%s runs image %s, which is not pinned for the backup watcher. Use the image that infra/catalog/approved-images.yaml pins for kore-backup, the image of the daily backup CronJob.", [meta.namespace, meta.name, image])
+        }
