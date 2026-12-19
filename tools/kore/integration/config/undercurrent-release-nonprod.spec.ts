@@ -1,12 +1,91 @@
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
-import { checkAppRecords } from "../../src/config/index.js";
+import { checkAppRecords, findRoot } from "../../src/config/index.js";
 import { ProcessRunner } from "../../src/runtime/index.js";
 
 const repository = new URL("../../../../", import.meta.url);
 const releasePath =
   "infra/environments/nonprod/services/undercurrent.release.json";
+const beforeReleasePath =
+  "tools/kore/integration/config/fixtures/undercurrent-nonprod-release-before-release.json";
+const fixtureDirectory = "tools/kore/integration/config/fixtures";
+
+type ReleaseSpec = {
+  commit: string;
+  components: Record<string, { digest: string; attestation: string }>;
+};
+
+async function releaseFrom(path: string): Promise<ReleaseSpec> {
+  return (JSON.parse(await readFile(path, "utf8")) as { spec: ReleaseSpec })
+    .spec;
+}
+
+const contractFields = ["commit", "digest", "attestation"];
+
+function fieldsOf(spec: ReleaseSpec): Record<string, string> {
+  const fields: Record<string, string> = { commit: spec.commit };
+  for (const [name, component] of Object.entries(spec.components)) {
+    fields[`${name}.digest`] = component.digest;
+    fields[`${name}.attestation`] = component.attestation;
+    fields[`${name}.repository`] = component.attestation.slice(
+      0,
+      component.attestation.lastIndexOf(`/${name}@`),
+    );
+  }
+  return fields;
+}
+
+function changedFields(before: ReleaseSpec, after: ReleaseSpec): string[] {
+  const from = fieldsOf(before);
+  const to = fieldsOf(after);
+  return Object.keys({ ...from, ...to })
+    .filter((field) => from[field] !== to[field])
+    .sort();
+}
+
+function outsideContract(changed: string[]): string[] {
+  return changed.filter(
+    (field) =>
+      !contractFields.some(
+        (allowed) => field === allowed || field.endsWith(`.${allowed}`),
+      ),
+  );
+}
+
+test("a release that changes only the commit, digest and attestation is inside the contract", async () => {
+  const root = await findRoot();
+  const before = await releaseFrom(join(root, beforeReleasePath));
+  const after = await releaseFrom(
+    join(root, fixtureDirectory, "undercurrent-nonprod-release-new-build.json"),
+  );
+  const changed = changedFields(before, after);
+  expect(changed).toEqual([
+    "bff.attestation",
+    "bff.digest",
+    "commit",
+    "frontend.attestation",
+    "frontend.digest",
+  ]);
+  expect(outsideContract(changed)).toEqual([]);
+});
+
+test("a release that changes the image repository is outside the contract, so the contract rejects it", async () => {
+  const root = await findRoot();
+  const before = await releaseFrom(join(root, beforeReleasePath));
+  const after = await releaseFrom(
+    join(root, fixtureDirectory, "undercurrent-nonprod-release-new-repository.json"),
+  );
+  const changed = changedFields(before, after);
+  expect(changed).toEqual([
+    "bff.attestation",
+    "bff.repository",
+    "frontend.attestation",
+    "frontend.repository",
+  ]);
+  expect(outsideContract(changed)).toEqual(["bff.repository", "frontend.repository"]);
+});
 
 test("the nonprod release file of undercurrent exists and carries a digest and an attestation for the frontend and the bff", async () => {
   const release = JSON.parse(

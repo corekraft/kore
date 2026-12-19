@@ -116,6 +116,7 @@ const checkNeeds = new RegExp(
     "flag-service",
     "barrel-rule",
     "validate-catalogs",
+    "undercurrent",
     "static-checks",
     "unit-kore",
     "knowledge-base",
@@ -220,6 +221,8 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run lint:comments",
     "mise run lint:yaml-flow",
     "mise run scan",
+    "mise run check-undercurrent-bytes",
+    "mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent",
     "mise run test-flagger",
     "npm ci --prefix tools/kore",
     "npm ci --prefix tools/harness",
@@ -723,7 +726,7 @@ test("the workflows never call a model", () => {
 
 test("mise tasks cannot install tools beyond the ones each job installed", () => {
   for (const [text, count] of [
-    [check(), 8],
+    [check(), 9],
     [full(), 4],
   ]) {
     const jobs = text

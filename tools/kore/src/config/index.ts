@@ -271,3 +271,4 @@ export {
 } from "./organization-records.js";
 
 export { sessionCookieViolations } from "./template-cookie.js";
+export { namedClients } from "./identity-named-clients.js";

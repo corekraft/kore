@@ -69,6 +69,15 @@ run = "node --test templates/static-frontend/test/flags.spec.js"
 description = "Run the flag specs of the kotlin-bff template that the static frontend flag endpoint touches: the reader, the controller unit spec and the route spec, under pinned Gradle and Java"
 run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.flags.FlagReaderTest' --tests 'dev.kore.bff.flags.FlagsControllerTest' --tests 'dev.kore.bff.flags.FlagsRouteTest'"
 
+[tasks.test-undercurrent]
+description = "Run the checks of Undercurrent in apps/undercurrent: its node tests, its schema and migrations, its Gradle wrapper build with tests, and its frontend typecheck, lint, tests and build. Testcontainers starts PostgreSQL, so it needs Docker. Run it under pinned Java: mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent"
+dir = "apps/undercurrent"
+run = "scripts/check.sh"
+
+[tasks.check-undercurrent-bytes]
+description = "Compare apps/undercurrent with the pinned commit 359addff85e2600ab9e718042532229929c76eeb of corekraft/undercurrent. It exits 0 only when each difference is an approved kind: a left-out test or workflow, a runtime literal, or a stripped comment line. It fetches the commit from GitHub and starts no cluster"
+run = "node tools/undercurrent-byte-check/check.mjs"
+
 [tasks.test-flagger]
 description = "Run the tests of the flag service under pinned Gradle and Java. Testcontainers starts a PostgreSQL pinned by digest, so it needs Docker"
 run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/flagger test"
@@ -116,6 +125,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ag
 [tasks.test-integration-vps-agents-drill-check-mode]
 description = "Run the config spec of the kore-drill-identity tag in check mode on kore-agents: the copy of the age tools and every other copy into the drill directory skip in check mode and keep the drill-setup gate on a real run, and \"drill-setup\" stays off in nonprod and prod. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-drill-check-mode.spec.ts"
+
+[tasks.test-integration-undercurrent-release-nonprod]
+description = "Run the config spec of the nonprod release of Undercurrent: the release contract helper lists the release fields that change between two records, a release that changes only the commit, digest and attestation is inside the contract, a release that changes the image repository is outside it, the release file carries a digest and an attestation for each component, and the nonprod release files pass the ServiceRelease schema. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/undercurrent-release-nonprod.spec.ts"
 
 [tasks.test-integration-overlay-feature-keys]
 description = "Run the config spec that keeps each overlay's features map free of a flag name that appears twice: both readers keep the last value, so the earlier entry has no effect. Reads the overlay files, no cluster and no Docker"

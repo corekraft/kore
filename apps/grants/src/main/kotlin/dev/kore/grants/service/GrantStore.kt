@@ -3,6 +3,8 @@ package dev.kore.grants.service
 interface GrantStore {
     fun saveRequest(request: GrantRequest)
 
+    fun saveRequestIfVersion(request: GrantRequest, expectedVersion: Int): Boolean
+
     fun findRequest(id: String): GrantRequest?
 
     fun listRequests(): List<GrantRequest>
@@ -25,6 +27,14 @@ class InMemoryGrantStore : GrantStore {
 
     override fun saveRequest(request: GrantRequest) {
         requests[request.id] = request
+    }
+
+    @Synchronized
+    override fun saveRequestIfVersion(request: GrantRequest, expectedVersion: Int): Boolean {
+        val stored = requests[request.id] ?: return false
+        if (stored.version != expectedVersion) return false
+        requests[request.id] = request
+        return true
     }
 
     override fun findRequest(id: String): GrantRequest? = requests[id]

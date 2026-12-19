@@ -3,6 +3,7 @@ import { text } from "node:stream/consumers";
 import {
   encryptDump,
   exportRecipients,
+  s3ObjectAdmin,
   s3ObjectStore,
   stageLedgerCopy,
 } from "../cluster/index.js";
@@ -17,6 +18,7 @@ export interface LedgerCopyReport {
   status: "copied";
   environment: string;
   bucket: string;
+  warning?: string;
 }
 
 export interface LedgerCopySkip {
@@ -72,22 +74,28 @@ export async function ledgerCopy(
       `the stage ledger on stdin is empty for ${environment.name}, so nothing was encrypted or stored; pipe the ledger in, as in cat <ledger file> | kore backup ledger-copy --environment ${environment.name}`,
     );
   }
+  const credentials = await backupWriteCredentials(repository, runner);
+  const admin = s3ObjectAdmin({
+    target: declared.target,
+    credentials,
+    listCredential: "write credential",
+  });
   const port = stageLedgerCopy({
     environment,
     recipients: await exportRecipients(repository),
     kind: declared.target.kind,
-    store: s3ObjectStore({
-      target: declared.target,
-      credentials: await backupWriteCredentials(repository, runner),
-    }),
+    bucket: declared.target.bucket,
+    store: s3ObjectStore({ target: declared.target, credentials }),
+    list: admin.list,
     encrypt: (recipients, plaintext) =>
       encryptDump(runner, recipients, plaintext),
     now: () => new Date(),
   });
-  await port.copy(ledger);
+  const { warning } = await port.copy(ledger);
   return {
     status: "copied",
     environment: environment.name,
     bucket: declared.target.bucket,
+    ...(warning === undefined ? {} : { warning }),
   };
 }

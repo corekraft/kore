@@ -5,9 +5,13 @@ import {
   drillEvidenceOf,
   drillStatusOf,
   freshnessRecordOf,
+  ledgerCopyWarning,
+  ledgerListPrefix,
+  newestListedLedgerCopy,
 } from "./backup-freshness.js";
 
 vi.mock("./export-manifest.js", () => ({
+  MANIFEST_SUFFIX: ".manifest.json",
   sha256: vi.fn((contents: string | Buffer) => `sha256:${String(contents)}`),
 }));
 
@@ -152,4 +156,61 @@ test("the upload pair describes the bytes the job sent, so a short upload shows 
     uploadDigest: "sha256:ABC",
     uploadSizeBytes: 3,
   });
+});
+
+const LEDGER_DAY = "vps/stage-ledger/2026-11-22T04-05-06Z.jsonl.age";
+const LEDGER_DAY_MANIFEST = `${LEDGER_DAY}.manifest.json`;
+const LEDGER_NEXT_DAY = "vps/stage-ledger/2026-11-23T04-05-06Z.jsonl.age";
+
+test("the ledger listing reads only the environment's stage ledger folder", () => {
+  expect(ledgerListPrefix("vps")).toBe("vps/stage-ledger/");
+});
+
+test("the newest listed ledger copy is the latest stamp whose object and manifest are both listed", () => {
+  const keys = [LEDGER_DAY, LEDGER_DAY_MANIFEST, LEDGER_NEXT_DAY];
+
+  expect(newestListedLedgerCopy("vps", keys)).toEqual(
+    new Date("2026-11-22T04:05:06.000Z"),
+  );
+});
+
+test("a ledger object with no manifest beside it is not a listed copy", () => {
+  expect(newestListedLedgerCopy("vps", [LEDGER_DAY])).toBeUndefined();
+});
+
+test("a ledger copy of another environment does not count toward this one", () => {
+  const keys = [
+    "staging/stage-ledger/2026-11-23T04-05-06Z.jsonl.age",
+    "staging/stage-ledger/2026-11-23T04-05-06Z.jsonl.age.manifest.json",
+  ];
+
+  expect(newestListedLedgerCopy("vps", keys)).toBeUndefined();
+});
+
+test("a database backup object does not count as a ledger copy", () => {
+  const keys = [
+    "vps/kore-backup/pg-main/app/2026-11-23T04-05-06Z.sql.age",
+    "vps/kore-backup/pg-main/app/2026-11-23T04-05-06Z.sql.age.manifest.json",
+  ];
+
+  expect(newestListedLedgerCopy("vps", keys)).toBeUndefined();
+});
+
+test("with no ledger copy listed there is no newest listed copy to warn about", () => {
+  expect(newestListedLedgerCopy("vps", [])).toBeUndefined();
+  expect(ledgerCopyWarning(undefined, NOW)).toBeUndefined();
+});
+
+test("a newest listed copy exactly 48 hours old is not warned about", () => {
+  const newest = new Date(NOW.getTime() - 2 * DAY);
+
+  expect(ledgerCopyWarning(newest, NOW)).toBeUndefined();
+});
+
+test("a newest listed copy more than 48 hours old warns, naming its time, this run's time and the timer to check", () => {
+  const newest = new Date(NOW.getTime() - 2 * DAY - 1000);
+
+  expect(ledgerCopyWarning(newest, NOW)).toBe(
+    "the newest listed stage ledger copy was made at 2026-11-21T04:05:05.000Z, more than 48 hours before this run at 2026-11-23T04:05:06.000Z; a daily copy has been missed, so check the run log of kore-ledger-copy.timer with journalctl -u kore-ledger-copy.service on kore-agents",
+  );
 });
