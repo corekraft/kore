@@ -6,7 +6,7 @@ capabilities:
   [
     {
       id: service-domain,
-      title: "A service names its domain in its app record, and Kore refuses an unknown domain",
+      title: "A service names its domain in its app record, and Kore refuses a domain that is not a slug",
       status: decided,
       flag: none,
       flag-reason: "spec.domain is an optional property that no record carries yet, so no running service changes; the slug check applies only to a record that sets it",
