@@ -71,6 +71,25 @@ describe("koreLedgerCopy hands back the outcome kore reports, so a skip is not r
     });
   });
 
+  it("returns the copy kore reports with its freshness warning", async () => {
+    const warning = "freshness unknown: the target denied the listing";
+    const runner = scripted(
+      0,
+      "",
+      JSON.stringify({
+        status: "copied",
+        environment: "vps",
+        bucket: "backups",
+        warning,
+      }),
+    );
+
+    expect(await koreLedgerCopy(runner, ROOT, "vps").copy("{}\n")).toEqual({
+      status: "copied",
+      warning,
+    });
+  });
+
   it("returns the named skip kore reports, and reports no copy", async () => {
     const message =
       "no credential document at /repo/infra/environments/vps/secrets/backup-write.enc.yaml for the stage ledger copy of vps";
