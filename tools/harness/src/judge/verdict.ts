@@ -107,6 +107,9 @@ const isClosedIssues = (value: unknown): value is ClosedIssue[] =>
   );
 
 function closesFailures(hints: Hints): string[] {
+  if (hints["toolingOnly"] === true) {
+    return [];
+  }
   const issues = hints["closedIssues"];
   if (!isClosedIssues(issues)) {
     return [`the issues it closes could not be read. ${RERUN}`];

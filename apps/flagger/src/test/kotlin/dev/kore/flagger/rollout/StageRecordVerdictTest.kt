@@ -89,8 +89,20 @@ class StageRecordEvaluationErrorsTest {
     }
 
     @Test
-    fun `reads an absent evaluation_errors field as no evaluation errors`() {
-        assertEquals(emptyList<EvaluationError>(), parse(null).evaluationErrors)
+    fun `refuses an absent evaluation_errors field with FIELD_INVALID and names the empty list`() {
+        val error = assertThrows(ApiException::class.java) { parse(null) }
+
+        assertEquals("FIELD_INVALID", error.code)
+        assertEquals(HttpStatus.BAD_REQUEST, error.status)
+        assertEquals(
+            "The field \"evaluation_errors\" is required. Send [] when the caller reports no evaluation errors.",
+            error.message,
+        )
+    }
+
+    @Test
+    fun `reads an empty evaluation_errors list as no evaluation errors`() {
+        assertEquals(emptyList<EvaluationError>(), parse("[]").evaluationErrors)
     }
 
     @Test
@@ -110,6 +122,7 @@ class StageRecordEvaluationErrorsTest {
     fun `refuses a malformed evaluation_errors field with FIELD_INVALID`() {
         listOf(
             "\"treated\"",
+            "null",
             "{\"group\":\"treated\",\"kind\":\"parse_error\"}",
             "[\"treated\"]",
             "[{\"kind\":\"parse_error\"}]",
@@ -142,6 +155,10 @@ class StageRecordVerdictApiTest : ApiTest() {
 
     private fun storedCount(flag: String): Int =
         jdbc.sql("SELECT count(*) FROM stage_records WHERE app = :app AND flag = :flag")
+            .param("app", app).param("flag", flag).query(Int::class.java).single()
+
+    private fun storedStageRecordChangeCount(flag: String): Int =
+        jdbc.sql("SELECT count(*) FROM changes WHERE app = :app AND flag = :flag AND kind = 'stage-record'")
             .param("app", app).param("flag", flag).query(Int::class.java).single()
 
     @Test
@@ -197,14 +214,23 @@ class StageRecordVerdictApiTest : ApiTest() {
     }
 
     @Test
-    fun `a record with no evaluation_errors field is stored and answers without an evaluation_errors field`() {
+    fun `a record with an empty evaluation_errors list is stored and answers 201`() {
+        declareFlag("screen")
+
+        assertEquals(201, post("screen", record("confirmed", errors = "[]")).status())
+        assertEquals(1, storedCount("screen"))
+    }
+
+    @Test
+    fun `a record with no evaluation_errors field gives 400 FIELD_INVALID and stores no record and no change`() {
         declareFlag("screen")
 
         val result = post("screen", record("confirmed", errors = null))
 
-        assertEquals(201, result.status(), result.text())
-        assertEquals(false, result.json().has("evaluation_errors"))
-        assertEquals(1, storedCount("screen"))
+        assertEquals(400, result.status(), result.text())
+        assertEquals("FIELD_INVALID", result.code())
+        assertEquals(0, storedCount("screen"))
+        assertEquals(0, storedStageRecordChangeCount("screen"))
     }
 
     @Test
@@ -213,6 +239,7 @@ class StageRecordVerdictApiTest : ApiTest() {
 
         listOf(
             "\"treated\"",
+            "null",
             "{\"group\":\"treated\",\"kind\":\"parse_error\"}",
             "[\"treated\"]",
             "[{\"group\":\"both\",\"kind\":\"parse_error\"}]",

@@ -42,7 +42,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **A canary that splits traffic.** App flags does not offer it today; it would come as a filed capability request. A manifest may name the `canary` rollout kind, and the platform refuses it until then.
 - **A decision about a flag.** The service refuses and records. The platform agent decides from evidence, and the owner decides money and the charter.
 - **A flag for the platform's own features.** A `features:` entry in an overlay is a platform flag, and the service holds none. The service has no flag of its own.
-- **A per-user evaluation log.** The service keeps no record of who read which flag. The comparison takes the treated set from the read call.
+- **A per-user evaluation log.** The service keeps no record of who read which flag. The read call lists no audience and no percentage. The service recomputes only the ceiling. Stage 4 stays closed until [Capability request: a per-user platform source of measures for the treated and control comparison of staged app flags](https://github.com/corekraft/kore/issues/6155) is met.
 - **A browser provider, a stream of changes or a bulk read.** The service answers OFREP for one flag and one user, inside the cluster.
 
 ## Next to other domains
