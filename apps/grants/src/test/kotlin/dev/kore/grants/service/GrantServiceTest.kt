@@ -6,6 +6,7 @@ import dev.kore.grants.lifecycle.Channel
 import dev.kore.grants.provider.ProviderCall
 import dev.kore.grants.provider.RecordingIdentityProvider
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import java.time.Clock
@@ -18,9 +19,10 @@ class GrantServiceTest {
     private val policies = InMemoryPolicyStore()
     private val provider = RecordingIdentityProvider()
     private val notices = RecordingNoticeSink()
+    private val store = InMemoryGrantStore()
     private val service =
         GrantService(
-            store = InMemoryGrantStore(),
+            store = store,
             policies = policies,
             provider = provider,
             notices = notices,
@@ -60,6 +62,7 @@ class GrantServiceTest {
         assertEquals(RequestState.REFUSED, request.state)
         assertEquals(emptyList<ProviderCall>(), provider.calls)
         assertEquals(emptyList<NoticeCall>(), notices.calls)
+        assertNull(store.findGrant(request.id))
     }
 
     @Test
@@ -103,6 +106,7 @@ class GrantServiceTest {
             ),
             provider.calls,
         )
+        assertNull(store.findGrant(request.id))
     }
 
     @Test
