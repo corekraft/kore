@@ -1,6 +1,6 @@
 ---
 status: active
-summary: Admission policy holds the application admission gate, which stays closed until bootstrap opens it for the current generation after every component is ready, the Gatekeeper engine that ships every constraint in dryrun, the one procedure that promotes a constraint to deny from recorded zero-violation evidence, the shared workload defaults, and the admission rules that a hosted app asks for. It is dormant: it has no lane until owner-main starts one. It never owns another domain's constraint, its rule or its ADR, and gate-check only closes the gate.
+summary: Admission policy holds the application admission gate, which stays closed until bootstrap opens it for the current generation after every component is ready, the Gatekeeper engine that ships every constraint in dryrun, the one procedure that promotes a constraint to deny from recorded zero-violation evidence, the shared workload defaults, and the admission rules that a hosted app or another product asks for by a recorded request. Admission policy owns the constraint and the rule of such a request. The asking domain keeps its decision and its ADR. Without a recorded request, Admission policy never owns another domain's constraint, rule or ADR. The gate-check command only closes the gate.
 last-verified: 2026-12-19
 owns:
   [
