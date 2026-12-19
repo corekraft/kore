@@ -194,7 +194,7 @@ description = "Run the integration spec of the backup watcher's rights: with dat
 run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-watcher-rbac-render.spec.ts"
 
 [tasks.test-integration-backup-watcher-deployment-render]
-description = "Run the integration spec of the backup watcher's Deployment: with database-backups and backup-request-hook on, the platform-config chart renders one Deployment kore-backup-watcher in kore-backup with one replica, strategy Recreate, the watcher ServiceAccount, the token mounted, the same image as the daily CronJob and the watcher program as its command; with either flag off no Deployment renders and the render equals the baseline; and no overlay turns both flags on while the approved kore-backup digest is the v0.26.0 one. Renders with helm, no cluster and no Docker"
+description = "Run the integration spec of the backup watcher's Deployment: with database-backups and backup-request-hook on, the platform-config chart renders one Deployment kore-backup-watcher in kore-backup with one replica, strategy Recreate, the watcher ServiceAccount, the token mounted, the same image as the daily CronJob, the watcher program as its command, 10m CPU and 96Mi memory requested, and 100m CPU and 96Mi memory limited; a blank watcher value refuses the render naming it; with either flag off no Deployment renders and the render equals the baseline; and no overlay turns both flags on while the approved kore-backup digest is the v0.26.0 one. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-watcher-deployment-render.spec.ts"
 
 [tasks.test-integration-platform-config-delivery-watcher-kinds]
@@ -250,7 +250,7 @@ description = "Run the chart render spec of the daily backup job's write-only Se
 run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-job-secret-render.spec.ts"
 
 [tasks.test-integration-backup-pod-security-render]
-description = "Render platform-config with real helm and check that each Job and CronJob in kore-backup or the freshness namespace passes the pod security restricted rules: runAsNonRoot, allowPrivilegeEscalation false, capabilities drop ALL, seccompProfile RuntimeDefault, and no hostPath, hostNetwork or privileged container. Renders with helm, no cluster and no Docker"
+description = "Render platform-config with real helm and check that each Job and CronJob in kore-backup or the freshness namespace passes the pod security restricted rules: runAsNonRoot, allowPrivilegeEscalation false, capabilities drop ALL, seccompProfile RuntimeDefault, and no hostPath, hostNetwork or privileged container; and that the backup watcher Deployment, with both flags on, runs as user 65532 with a read-only root filesystem and passes the same rules. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-pod-security-render.spec.ts"
 
 [tasks.test-integration-postgresql-dump-service]

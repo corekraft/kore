@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { test } from "vitest";
 import { freshnessNamespace } from "../../src/cluster/index.js";
 import {
@@ -7,15 +6,22 @@ import {
   renderPlatformConfig,
   vpsRepository,
 } from "../contracts/secrets/backup-copy-support.js";
+import {
+  documentsOf,
+  renderWatcherChart,
+  withWatcherFlags,
+} from "./backup-watcher-render-support.js";
 
 interface PodSecurity {
   runAsNonRoot?: boolean;
+  runAsUser?: number;
   seccompProfile?: { type?: string };
 }
 
 interface ContainerSecurity extends PodSecurity {
   allowPrivilegeEscalation?: boolean;
   privileged?: boolean;
+  readOnlyRootFilesystem?: boolean;
   capabilities?: { drop?: string[] };
 }
 
@@ -43,19 +49,8 @@ interface Workload {
 
 const jobNamespaces = ["kore-backup", freshnessNamespace];
 
-function renderedDocuments(text: string): Workload[] {
-  const json = execFileSync("yq", ["-o=json", "-I=0", "."], {
-    input: text,
-    encoding: "utf8",
-  });
-  return json
-    .split("\n")
-    .filter((line) => line !== "" && line !== "null")
-    .map((line): Workload => JSON.parse(line));
-}
-
 function jobsIn(text: string): Workload[] {
-  return renderedDocuments(text).filter(
+  return documentsOf<Workload>(text).filter(
     (document) =>
       (document.kind === "CronJob" || document.kind === "Job") &&
       jobNamespaces.includes(document.metadata.namespace),
@@ -183,4 +178,52 @@ test("the restricted check accepts a pod-level runAsNonRoot and seccompProfile w
     ],
   };
   assert.deepEqual(restrictedViolations(pod), []);
+});
+
+const watcher = "kore-backup-watcher";
+
+async function watcherPod(): Promise<PodSpec> {
+  const text = renderWatcherChart(await withWatcherFlags(true, true));
+  const deployment = documentsOf<Workload>(text).find(
+    (document) =>
+      document.kind === "Deployment" && document.metadata.name === watcher,
+  );
+  assert.ok(deployment, `Deployment ${watcher} renders`);
+  return podSpecOf(deployment);
+}
+
+function watcherSecurity(pod: PodSpec): ContainerSecurity {
+  const [container] = pod.containers;
+  assert.ok(container, "the watcher pod holds its container");
+  return { ...pod.securityContext, ...container.securityContext };
+}
+
+test("with both watcher flags on, the watcher Deployment's pod passes the restricted rules", async () => {
+  assert.deepEqual(restrictedViolations(await watcherPod()), []);
+});
+
+test("with both watcher flags on, the watcher runs as user 65532 and sets runAsNonRoot true", async () => {
+  const security = watcherSecurity(await watcherPod());
+  assert.equal(security.runAsUser, 65532);
+  assert.equal(security.runAsNonRoot, true);
+});
+
+test("with both watcher flags on, the watcher seccomp profile is RuntimeDefault", async () => {
+  const security = watcherSecurity(await watcherPod());
+  assert.equal(security.seccompProfile?.type, "RuntimeDefault");
+});
+
+test("with both watcher flags on, the watcher forbids privilege escalation", async () => {
+  const security = watcherSecurity(await watcherPod());
+  assert.equal(security.allowPrivilegeEscalation, false);
+});
+
+test("with both watcher flags on, the watcher root filesystem is read-only", async () => {
+  const security = watcherSecurity(await watcherPod());
+  assert.equal(security.readOnlyRootFilesystem, true);
+});
+
+test("with both watcher flags on, the watcher drops every capability", async () => {
+  const security = watcherSecurity(await watcherPod());
+  assert.deepEqual(security.capabilities?.drop, ["ALL"]);
 });
