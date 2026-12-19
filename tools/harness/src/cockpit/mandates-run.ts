@@ -46,13 +46,18 @@ async function flagIsOn(input: MandatesRunInput): Promise<boolean> {
     }
     throw error;
   }
-  return featureOf(text, MANDATES_FLAG) === true;
+  return featureOf(text, MANDATES_FLAG, path) === true;
 }
 
-function featureOf(text: string, name: string): unknown {
-  const parsed = JSON.parse(text) as {
-    features?: Record<string, unknown>;
-  } | null;
+function featureOf(text: string, name: string, path: string): unknown {
+  let parsed: { features?: Record<string, unknown> } | null;
+  try {
+    parsed = JSON.parse(text) as { features?: Record<string, unknown> } | null;
+  } catch {
+    throw new Error(
+      `${path} is not valid JSON, so the flag ${name} cannot be read. Repair the JSON in ${path}, then run the command again.`,
+    );
+  }
   return parsed?.features?.[name];
 }
 

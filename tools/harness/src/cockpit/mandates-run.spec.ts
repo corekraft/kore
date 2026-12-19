@@ -115,3 +115,22 @@ describe("the run of the mandates section", () => {
     expect(calls).toEqual([]);
   });
 });
+
+describe("a malformed overlay", () => {
+  it("names the overlay and the fix when its JSON is malformed", async () => {
+    const { fetch } = fetchThatAnswersNothing();
+
+    const run = mandatesRunOf({
+      fs: filesOf({ [OVERLAY_PATH]: "{ features: " }),
+      root: ROOT,
+      environment: "kore-nonprod",
+      observedAt: OBSERVED,
+      env: {},
+      fetch,
+    });
+
+    await expect(run).rejects.toThrow(
+      `${OVERLAY_PATH} is not valid JSON, so the flag ${MANDATES_FLAG} cannot be read. Repair the JSON in ${OVERLAY_PATH}, then run the command again.`,
+    );
+  });
+});
