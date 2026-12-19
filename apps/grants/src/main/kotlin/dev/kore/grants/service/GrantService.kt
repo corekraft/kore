@@ -137,12 +137,12 @@ class GrantService(
             val request = store.findRequest(snapshot.id) ?: continue
             if (request.state != RequestState.WAITING || request.version != snapshot.version) continue
             if (isExpired(request.createdAt, now)) {
-                store.saveRequest(request.copy(state = RequestState.EXPIRED, version = request.version + 1))
-                expired++
+                val expiredRequest = request.copy(state = RequestState.EXPIRED, version = request.version + 1)
+                if (store.saveRequestIfVersion(expiredRequest, request.version)) expired++
             } else if (Channel.EMAIL in noticesDue(request.createdAt, now, request.sentChannels)) {
                 val noticed = request.copy(sentChannels = request.sentChannels + Channel.EMAIL, version = request.version + 1)
-                store.saveRequest(noticed)
                 notices.send(Channel.EMAIL, noticed)
+                store.saveRequestIfVersion(noticed, request.version)
             }
         }
         return expired
@@ -163,13 +163,13 @@ class GrantService(
 
     private fun approve(request: GrantRequest, decidedBy: String, reason: String): GrantRequest {
         val pending = request.copy(state = RequestState.PENDING, version = request.version + 1)
-        store.saveRequest(pending)
+        if (!store.saveRequestIfVersion(pending, request.version)) throw StaleVersionException("decide")
         return grant(pending, decidedBy, reason)
     }
 
     private fun refuse(request: GrantRequest): GrantRequest {
         val refused = request.copy(state = RequestState.REFUSED, version = request.version + 1)
-        store.saveRequest(refused)
+        if (!store.saveRequestIfVersion(refused, request.version)) throw StaleVersionException("decide")
         return refused
     }
 
