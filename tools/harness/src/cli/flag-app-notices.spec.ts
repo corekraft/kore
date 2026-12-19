@@ -152,6 +152,28 @@ describe("harness flag app notices stops at a failure and exits 1", () => {
     );
   });
 
+  it("names the notice when the gh runner rejects", async () => {
+    answer(FIRST, SECOND);
+    const { gh, found, exit } = drive();
+    gh.mockRejectedValue(new Error("spawn gh ENOENT"));
+    expect(await exit()).toBe(1);
+    expect(gh).toHaveBeenCalledTimes(1);
+    expect(found.out() + found.err()).toBe(
+      "gh failed for notice cart 2 12: spawn gh ENOENT\n",
+    );
+  });
+
+  it("rethrows an error that did not come from gh", async () => {
+    answer(FIRST);
+    const { found, exit } = drive();
+    const broken = new Error("stdout closed");
+    found.deps.stdout = () => {
+      throw broken;
+    };
+    await expect(exit()).rejects.toBe(broken);
+    expect(found.err()).toBe("");
+  });
+
   it("keeps the earlier line when a later notice fails", async () => {
     answer(FIRST, SECOND);
     const { found, exit } = drive(
