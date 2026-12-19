@@ -4,12 +4,22 @@ import {
   gitAppSource,
   type EvalReport,
 } from "../delivery/index.js";
+import { CommandError, type Runner } from "../runtime/index.js";
 import { evalCommand } from "./commands-delivery.js";
 import { fakeContext, parsedArgs } from "./cli-support.js";
 
 vi.mock("node:fs/promises");
 vi.mock("../delivery/index.js");
 vi.mock("./output.js");
+
+function gitAnswering(stdout: string) {
+  const run = vi.fn<Runner["run"]>(async () => ({
+    stdout,
+    stderr: "",
+    code: 0,
+  }));
+  return { run, runner: { run } satisfies Runner };
+}
 
 const digest = `sha256:${"a".repeat(64)}`;
 const flags = {
@@ -42,13 +52,89 @@ beforeEach(() => {
   });
 });
 
-test("without --folder the app is the repository, so the git source reads the folder '.'", async () => {
+test("without --folder, a <dir> at the repository root makes the app the repository, so the git source reads the folder '.'", async () => {
   await evalCommand(
-    fakeContext({ parsed: parsedArgs(flags, ["/work/leads"]) }),
+    fakeContext({
+      parsed: parsedArgs(flags, ["/work/leads"]),
+      runner: gitAnswering("/work/leads\n\n").runner,
+    }),
   );
   expect(gitAppSource).toHaveBeenCalledWith(
     expect.objectContaining({ dir: "/work/leads", folder: "." }),
   );
+});
+
+test("without --folder, the app folder is the prefix git reports for <dir>, and the scans and N-1 steps run in <dir>", async () => {
+  const git = gitAnswering("/work/leads\napps/undercurrent/\n");
+  const context = fakeContext({
+    parsed: parsedArgs({ ...flags, "plaintext-scan": true }, [
+      "/work/leads/apps/undercurrent",
+    ]),
+    runner: git.runner,
+  });
+  await evalCommand(context);
+  expect(git.run).toHaveBeenCalledWith("git", [
+    "-C",
+    "/work/leads/apps/undercurrent",
+    "rev-parse",
+    "--show-toplevel",
+    "--show-prefix",
+  ]);
+  expect(gitAppSource).toHaveBeenCalledWith(
+    expect.objectContaining({
+      dir: "/work/leads",
+      folder: "apps/undercurrent",
+    }),
+  );
+  expect(evaluateApp).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({
+      plaintextScan: {
+        runner: context.runner,
+        dir: "/work/leads/apps/undercurrent",
+      },
+      n1: expect.objectContaining({
+        dir: "/work/leads/apps/undercurrent",
+      }),
+    }),
+  );
+});
+
+test("without --folder, a <dir> outside any git repository is refused with git's reason and the --folder way out, and nothing is evaluated", async () => {
+  const notARepository = new CommandError(
+    "git",
+    ["-C", "/work/leads", "rev-parse", "--show-toplevel", "--show-prefix"],
+    {
+      stdout: "",
+      stderr: "fatal: not a git repository (or any parent up to mount point /)",
+      code: 128,
+    },
+  );
+  const run = vi.fn<Runner["run"]>().mockRejectedValue(notARepository);
+  const runner = { run } satisfies Runner;
+  await expect(
+    evalCommand(
+      fakeContext({ parsed: parsedArgs(flags, ["/work/leads"]), runner }),
+    ),
+  ).rejects.toThrow(
+    "eval could not find the app folder of /work/leads with git: fatal: not a git repository (or any parent up to mount point /). Check that git is installed and that <dir> is inside a git repository, or pass --folder <path> with the repository as <dir>",
+  );
+  expect(evaluateApp).not.toHaveBeenCalled();
+});
+
+test("without --folder, a missing git is refused with the git error, not a stack trace", async () => {
+  const run = vi
+    .fn<Runner["run"]>()
+    .mockRejectedValue(new Error("spawn git ENOENT"));
+  const runner = { run } satisfies Runner;
+  await expect(
+    evalCommand(
+      fakeContext({ parsed: parsedArgs(flags, ["/work/leads"]), runner }),
+    ),
+  ).rejects.toThrow(
+    "eval could not find the app folder of /work/leads with git: spawn git ENOENT. Check that git is installed",
+  );
+  expect(evaluateApp).not.toHaveBeenCalled();
 });
 
 test("--folder names the app folder inside the repository, and the git source reads that folder", async () => {

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -86,10 +86,10 @@ async function headCommit(flags: string): Promise<void> {
   );
 }
 
-async function evalApp(extra: string[] = []) {
+async function evalApp(extra: string[] = [], dir = app) {
   const code = await main([
     "eval",
-    app,
+    dir,
     "--base",
     base,
     "--version",
@@ -171,6 +171,37 @@ test("a passing eval of the fixture app prints the verdict and both payloads, an
       },
     },
   });
+});
+
+test("eval of the app folder inside its repository, with no --folder, reads only that folder's flags and changes, not the repository root's", async () => {
+  const flagsOn = (await fixtureText("flags.json")).replace(
+    '"default": false',
+    '"default": true',
+  );
+  await writeFile(join(app, "flags.yaml"), flagsOn);
+  await mkdir(join(app, "migrations"), { recursive: true });
+  await writeFile(
+    join(app, "migrations", "0001_add_checkout.sql"),
+    "ALTER TABLE leads ADD COLUMN checkout text;\n",
+  );
+  await mkdir(join(app, "apps", "undercurrent"), { recursive: true });
+  await writeFile(
+    join(app, "apps", "undercurrent", "flags.yaml"),
+    await fixtureText("flags.json"),
+  );
+  git("add", "-A");
+  git(
+    "commit",
+    "--quiet",
+    "-m",
+    "feat: add the new checkout",
+    "-m",
+    "Safety-pattern: feature-flagged",
+  );
+  const { code, report } = await evalApp([], join(app, "apps", "undercurrent"));
+  expect(code).toBe(0);
+  expect(report.verdict).toBe("pass");
+  expect(report.failures).toEqual([]);
 });
 
 test("a flag whose default is on fails the eval, exits 1 and yields no payload to sign", async () => {

@@ -10,6 +10,7 @@ import {
   planAppImages,
   type PathKind,
 } from "../delivery/index.js";
+import { CommandError, type Runner } from "../runtime/index.js";
 import type { CommandContext } from "./context.js";
 import { boolFlag, stringFlag, type ParsedArgs } from "./flags.js";
 import { print } from "./output.js";
@@ -136,14 +137,17 @@ export async function evalCommand(context: CommandContext): Promise<number> {
   if (!DATE.test(today)) {
     throw new Error(`eval: --today must be a date as YYYY-MM-DD; got ${today}`);
   }
-  const folder = appFolder(stringFlag(parsed, "folder"));
-  const appDir = folder === "." ? dir : join(dir, folder);
+  const app = await appLocation(
+    context.runner,
+    dir,
+    stringFlag(parsed, "folder"),
+  );
   const report = await evaluateApp(
     gitAppSource({
       runner: context.runner,
-      dir,
+      dir: app.repository,
       base,
-      folder,
+      folder: app.folder,
       readText: readOptionalText,
     }),
     {
@@ -154,11 +158,11 @@ export async function evalCommand(context: CommandContext): Promise<number> {
       carriesPlan: boolFlag(parsed, "carries-plan"),
       identitySource: boolFlag(parsed, "identity-source"),
       plaintextScan: boolFlag(parsed, "plaintext-scan")
-        ? { runner: context.runner, dir: appDir }
+        ? { runner: context.runner, dir: app.appDir }
         : undefined,
       n1: {
         runner: context.runner,
-        dir: appDir,
+        dir: app.appDir,
         baseEnv: process.env,
         apply: stringFlag(parsed, "n1-apply"),
         previousSuite: stringFlag(parsed, "n1-previous-suite"),
@@ -171,14 +175,59 @@ export async function evalCommand(context: CommandContext): Promise<number> {
   return report.verdict === "pass" ? 0 : 1;
 }
 
-function appFolder(value: string | undefined): string {
-  if (value === undefined) {
-    return ".";
+type AppLocation = { repository: string; folder: string; appDir: string };
+
+async function appLocation(
+  runner: Runner,
+  dir: string,
+  folderFlag: string | undefined,
+): Promise<AppLocation> {
+  if (folderFlag !== undefined) {
+    const folder = appFolder(folderFlag);
+    return {
+      repository: dir,
+      folder,
+      appDir: folder === "." ? dir : join(dir, folder),
+    };
   }
+  const { repository, prefix } = await gitLocation(runner, dir);
+  return { repository, folder: appFolder(prefix), appDir: dir };
+}
+
+async function gitLocation(
+  runner: Runner,
+  dir: string,
+): Promise<{ repository: string; prefix: string }> {
+  let stdout: string;
+  try {
+    ({ stdout } = await runner.run("git", [
+      "-C",
+      dir,
+      "rev-parse",
+      "--show-toplevel",
+      "--show-prefix",
+    ]));
+  } catch (error) {
+    throw new Error(
+      `eval could not find the app folder of ${dir} with git: ${gitReason(error)}. Check that git is installed and that <dir> is inside a git repository, or pass --folder <path> with the repository as <dir>`,
+    );
+  }
+  const [repository = "", prefix = ""] = stdout.split("\n");
+  return { repository, prefix };
+}
+
+function gitReason(error: unknown): string {
+  if (error instanceof CommandError) {
+    return error.result.stderr.trim();
+  }
+  return error instanceof Error ? error.message : String(error);
+}
+
+function appFolder(value: string): string {
   const folder = posix.normalize(value).replace(/\/+$/, "") || ".";
   if (value.startsWith("/") || folder === ".." || folder.startsWith("../")) {
     throw new Error(
-      `eval --folder must be a relative folder inside the repository, such as apps/undercurrent; got "${value}". Give a path under <dir> with no leading "/" and no "..", or leave --folder out when the app is the repository root`,
+      `eval --folder must be a relative folder inside the repository, such as apps/undercurrent; got "${value}". Give a path under <dir> with no leading "/" and no "..", or leave --folder out and give <dir> as the app's folder inside its git repository`,
     );
   }
   return folder;

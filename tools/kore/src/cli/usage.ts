@@ -164,11 +164,13 @@ evidence. Review the resulting diff in a pull request.
 "eval" checks one candidate of an application in its own repository, with git
 and no network. It reads flags.yaml at the app root, the Safety-pattern trailer
 of the head commit, the files changed from --base to HEAD, and --published (a
-JSON object of version to digest). With --folder <path>, <dir> is the
+JSON object of version to digest). Without --folder, <dir> is the app: eval
+takes the app's folder from git rev-parse --show-prefix of <dir>, so an app
+checkout such as <repo>/apps/undercurrent works as <dir>, and a <dir> at the
+repository root is the whole repository. With --folder <path>, <dir> is the
 repository and the app is that folder inside it, such as apps/undercurrent:
 each read, path and commit is the app's, and the plaintext scan and N-1 steps
-run in the folder. The default is "." (the app is the repository root). It
-refuses a flags.yaml that is not schema-valid: a service-prefixed flag name,
+run in the folder. It refuses a flags.yaml that is not schema-valid: a service-prefixed flag name,
 default false, an owner, a safety
 pattern of no-behaviour-change, feature-flagged, dark-launched or
 expand-contract, an expiry date as YYYY-MM-DD, and a complete rollout (kind flag,
