@@ -51,6 +51,8 @@ The hard rules and a manual check of "0 bad of n" on platform traces decide stag
 
 The statistical test has these starting values. They are not final decisions. Alpha is 0.05. From 30 treated and 30 control users, use a one-sided sequential test. From 30 treated users with fewer than 30 control users, and from 5 to 29 treated users, use a Fisher exact test. Below 5 treated users, use the manual check.
 
+Refined 2026-12-19 ([A runtime proof from an agent sandbox proves each change and each activation stage, and a stage advances on it with no wait and no comparison](../../../decisions/0319-a-runtime-proof-from-an-agent-sandbox-proves-each-change-and-each-activation-stage-and-a-stage-advances-on-it-with-no-wait-and-no-comparison.md)): The verdict of a stage comes from its runtime proof. The 24-hour minimum ends, and the comparison of the treated users with the control group no longer holds an advance. Stage 4 does not wait for a per-user platform source. A hard rule that refutes a stage still returns the flag. The 7-day maximum stays.
+
 A stage lasts at least 24 hours and at most 7 days. An inconclusive result waits. At 7 days with no decision, the stage does not advance, and the platform agent opens a ticket for the flag owner role. The service refuses an `advance` with no confirmed record of the stage before, for the same run and the same digest. A new digest makes the earlier stage records invalid.
 
 ## The return rule

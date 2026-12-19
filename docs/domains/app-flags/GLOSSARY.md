@@ -1,7 +1,7 @@
 ---
 status: active
 summary: The terms App flags uses in its own sense, from the app flag, the flagger and its state to the rollout and soak window an app declares and the activation stages, audiences, holds and changes of a staged flag; shared terms link to the context map.
-last-verified: 2026-12-16
+last-verified: 2026-12-19
 ---
 
 # App flags glossary
@@ -99,7 +99,7 @@ _Avoid_: Beta user
 **Named group**:
 A set of **Named users** that an **Audience** names together. The app never
 builds the set. Each member has an end time of 30 days at most.
-_Avoid_: Cohort, segment, team
+_Avoid_: Cohort, segment, team, demograph
 
 **Percentage bucket**:
 The share of users an **Audience** turns the flag on for. A user stays in the

@@ -1,7 +1,7 @@
 ---
 status: active
 summary: Redrafted 2026-12-16 after the owner asked for an API and database tables. Kore builds a flag service, one app in each environment, that holds app flag state, stages, holds and history and answers through an API and OFREP. Fourteen steps, Step 0 to Step 13, build it, prove it in local and on kore-nonprod, and move the present flag files over by expand then contract. Items that need an owner answer stay off.
-last-verified: 2026-12-16
+last-verified: 2026-12-19
 ---
 
 # Flag Service Plan
@@ -317,7 +317,7 @@ After this step the service supports all four stages, and each stage records cou
   - A one-sided sequential test from 30 treated and 30 control users.
   - A Fisher exact test from 5 treated users.
   - The manual check below 5 treated users.
-- [ ] A stage lasts at least 24 hours and at most 7 days. At 7 days or more of counted time, advance refuses with `STAGE_TOO_LONG`, and the platform agent opens a ticket for the flag owner role.
+- [ ] A stage lasts at most 7 days ([A runtime proof from an agent sandbox proves each change and each activation stage, and a stage advances on it with no wait and no comparison](../../docs/decisions/0319-a-runtime-proof-from-an-agent-sandbox-proves-each-change-and-each-activation-stage-and-a-stage-advances-on-it-with-no-wait-and-no-comparison.md) ends the 24-hour minimum). At 7 days or more of counted time, advance refuses with `STAGE_TOO_LONG`, and the platform agent opens a ticket for the flag owner role.
 - [ ] The platform agent comments the verdict and the record id on the rollout ticket. A ledger event `flag.stage-changed` points to the change row and holds nothing else.
   - The harness command writes this event, and the service does not. No code reads the event to decide anything. The changes table is the one record of a stage.
   - The event id derives from the change row id. `return`, `undo` and `restore` write the event the same way.
