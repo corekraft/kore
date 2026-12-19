@@ -23,7 +23,7 @@ test("portability validation accepts the reference application and managed envir
 
   const result = await validatePortability(repository, fakeRunner().runner);
 
-  assert.deepEqual(result.applications, ["flagger", "reference"]);
+  assert.deepEqual(result.applications, ["flagger", "grants", "reference"]);
   assert.equal(result.environment, "managed-example");
 });
 
@@ -89,6 +89,8 @@ test("portability validation renders every application chart with common values 
   assert.deepEqual(charts, [
     join(repository.root, "apps/flagger/charts/resources"),
     join(repository.root, "apps/flagger/charts/workload"),
+    join(repository.root, "apps/grants/charts/resources"),
+    join(repository.root, "apps/grants/charts/workload"),
     join(repository.root, "apps/reference/charts/resources"),
     join(repository.root, "apps/reference/charts/workload"),
   ]);
