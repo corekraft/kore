@@ -51,6 +51,7 @@ vi.mock("./context.js");
 vi.mock("./flags.js");
 vi.mock("./image-lock-flag.js");
 vi.mock("./output.js");
+vi.mock("./commands-platform-charts.js");
 
 const repository = fakeRepository();
 const runner = sharedRunner;

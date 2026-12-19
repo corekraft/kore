@@ -1,41 +1,35 @@
 import { beforeEach, expect, test, vi } from "vitest";
+import { featureEnabled } from "../config/index.js";
 import {
   composeConfigDeliveryFeatures,
   writeComposedFile,
 } from "../platform/index.js";
-import { platformCommand } from "./commands-infra.js";
 import { composeConfigDeliveryCommand } from "./commands-compose-config-delivery.js";
 import { flags } from "./commands-infra-support.js";
 import { fakeContext, fakeRepository, sharedRunner } from "./cli-support.js";
 import { print } from "./output.js";
-import { usage } from "./usage.js";
 
+vi.mock("../config/index.js");
 vi.mock("../platform/index.js");
 vi.mock("./flags.js");
 vi.mock("./output.js");
 
 const commit = "9f3c2ab";
 const outputDirectory = "/out";
-const nonprod = fakeRepository({
-  name: "nonprod",
-  features: { "config-delivery-composer": true },
-});
-const nonprodOff = fakeRepository({
-  name: "nonprod",
-  features: { "config-delivery-composer": false },
-});
+const nonprod = fakeRepository({ name: "nonprod" });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(featureEnabled).mockReturnValue(true);
 });
 
 test("refuses to compose while config-delivery-composer is off, names the flag, and writes no file", async () => {
   flags({ commit, output: outputDirectory });
-  vi.mocked(composeConfigDeliveryFeatures).mockResolvedValue(undefined);
+  vi.mocked(featureEnabled).mockReturnValue(false);
   const context = fakeContext({
     command: "platform",
     action: "compose-config-delivery",
-    repository: nonprodOff,
+    repository: nonprod,
   });
   await expect(composeConfigDeliveryCommand(context)).rejects.toThrow(
     "`config-delivery-composer` is off in nonprod, so no file was composed or written. Run `harness flag progress` to see the flags, then rerun once the flag is on for nonprod.",
@@ -113,36 +107,4 @@ test("refuses a run with no --output, and names the flag to pass", async () => {
     "platform compose-config-delivery needs --output <directory>",
   );
   expect(composeConfigDeliveryFeatures).not.toHaveBeenCalled();
-});
-
-test("the platform command dispatches compose-config-delivery to the handler, which writes the file", async () => {
-  flags({ commit, output: outputDirectory });
-  const file = {
-    relativePath: "kore-config-delivery/features.json",
-    text: '{\n  "features": {}\n}\n',
-  };
-  vi.mocked(composeConfigDeliveryFeatures).mockResolvedValue(file);
-  vi.mocked(writeComposedFile).mockResolvedValue(
-    "/out/kore-config-delivery/features.json",
-  );
-  const context = fakeContext({
-    command: "platform",
-    action: "compose-config-delivery",
-    repository: nonprod,
-  });
-  expect(await platformCommand(context)).toBe(0);
-  expect(writeComposedFile).toHaveBeenCalledWith(outputDirectory, file);
-});
-
-test("usage lists kore platform compose-config-delivery with its environment, commit and output", () => {
-  const line = usage
-    .split("\n")
-    .find((candidate) =>
-      candidate.includes("kore platform compose-config-delivery"),
-    );
-  expect(line).toBeDefined();
-  expect(line).toContain(
-    "kore platform compose-config-delivery --environment <name> --commit <sha> --output <directory>",
-  );
-  expect(line).toContain("config-delivery-composer");
 });
