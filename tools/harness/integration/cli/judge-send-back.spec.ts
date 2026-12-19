@@ -71,6 +71,7 @@ describe("judge send-back names its category", () => {
       await run(["judge", "send-back", "42", "--reason", "no pattern"], h.deps),
     ).toBe(1);
     expect(h.err()).toContain(SEND_BACK_CATEGORIES.join(", "));
+    expect(h.err()).toContain("missing-proof");
     expect(h.runner.calls).toHaveLength(0);
     expect(h.files.has(LEDGER)).toBe(false);
   });
