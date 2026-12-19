@@ -70,13 +70,11 @@ class GrantService(
 
     fun remove(id: String, expectedVersion: Int): GrantRequest {
         val request = read(id)
+        if (request.state == RequestState.REMOVED) return request
         if (request.version != expectedVersion) throw StaleVersionException("remove")
         when (request.state) {
             RequestState.REMOVED, RequestState.REFUSED, RequestState.EXPIRED -> return request
-            RequestState.PENDING ->
-                throw IllegalStateException(
-                    "The grant request is still being granted. Send create with the same Idempotency-Key to finish it, then remove it.",
-                )
+            RequestState.PENDING -> throw RequestStillPendingException()
             RequestState.WAITING, RequestState.GRANTED -> Unit
         }
         if (store.findGrant(id) != null) {
@@ -152,9 +150,7 @@ class GrantService(
         scopes: Set<String>,
     ): GrantRequest {
         if (stored.caller != caller || stored.provider != provider || stored.component != component || stored.scopes != scopes) {
-            throw IllegalStateException(
-                "The Idempotency-Key was used for another grant request. Send a new key for a new request.",
-            )
+            throw IdempotencyKeyReusedException()
         }
         return if (stored.state == RequestState.PENDING) grant(stored, null, null) else stored
     }
