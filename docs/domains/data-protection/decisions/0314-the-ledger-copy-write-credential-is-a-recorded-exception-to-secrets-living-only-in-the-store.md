@@ -32,8 +32,8 @@ The bucket follows [The off-host backup target is a Cloudflare R2 bucket locked 
 - **Who creates it.** The owner creates and seals the token. No agent does. The steps are in the section [Owner steps](#owner-steps).
 - **Who owns it.** The owner owns this credential alone. The owner creates, seals, rotates and revokes it.
 - **Rotation.** The owner rotates the token every year. The owner also rotates it at once after a suspected exposure. The steps are in the section [Rotation and revocation](#rotation-and-revocation).
-- **Read credentials.** The owner keeps every read credential for this bucket off kore-agents. Only the write credential sits on the box.
-- **Freshness check.** The freshness check lists the ledger folder with this token. The token has no list right, so the target refuses the list. The copy then prints a freshness-unknown warning on stderr and goes on. This follows [Offsite copy of the stage ledger](../../../operations/ledger-offsite-copy.md).
+- **Other credentials.** No other credential for this bucket sits on kore-agents. The write token also reads and lists the bucket, as the Scope bullet says.
+- **Freshness check.** The freshness check lists the ledger folder with this token. The owner confirms on screen whether the token has the list right. If the target refuses the list, the copy prints a freshness-unknown warning on stderr and goes on. If the target allows the list, the copy lists the folder and no warning prints. This follows [Offsite copy of the stage ledger](../../../operations/ledger-offsite-copy.md).
 - **End.** The exception ends when the secrets API can serve kore-agents. Then the owner moves the token into the store, and the unit reads it from there. The ticket that builds the API has this title and link:
 
 [Build the secrets API in front of OpenBao: a value in the body and a least-role token for each caller, behind a dark flag](https://github.com/corekraft/kore/issues/6369)
