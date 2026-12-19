@@ -13,7 +13,8 @@ import {
   settingProblem,
 } from "./flag-app-support.js";
 
-const USAGE = "Run `harness flag app notices --app <app>`.";
+const USAGE =
+  "Usage: harness flag app notices, with the app name and the rollout ticket number.";
 const REPO = "corekraft/kore";
 const NOT_MIRRORED =
   "so nothing is mirrored. Check the return-notices answer of the flag service, then run the command again.";

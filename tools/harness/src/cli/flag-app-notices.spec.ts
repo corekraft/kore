@@ -20,7 +20,8 @@ const TOKEN = ["notice", "mirror", "token"].join("-");
 const ENV = { KORE_FLAG_SERVICE_URL: SERVICE, KORE_FLAG_SERVICE_TOKEN: TOKEN };
 const ISSUE = "https://github.com/corekraft/kore/issues/7";
 const OPTIONS: Options = { app: "checkout", "rollout-ticket": "7" };
-const USAGE = "Run `harness flag app notices --app <app>`.";
+const USAGE =
+  "Usage: harness flag app notices, with the app name and the rollout ticket number.";
 const NOT_MIRRORED =
   "so nothing is mirrored. Check the return-notices answer of the flag service, then run the command again.";
 const FIRST: Notice = { flag: "cart", stage: 2, record_id: 12, opened_at: "" };
