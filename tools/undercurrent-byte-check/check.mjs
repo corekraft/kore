@@ -102,9 +102,16 @@ function git(args, options = {}) {
 }
 
 function pinnedFiles(repository) {
-  git(["fetch", "--no-tags", "--quiet", source.repository, source.commit], {
-    cwd: repository,
-  });
+  try {
+    git(["fetch", "--no-tags", "--quiet", source.repository, source.commit], {
+      cwd: repository,
+    });
+  } catch {
+    process.stdout.write(
+      `Cannot fetch the pinned commit ${source.commit} from ${source.repository}. Check the network access of this machine, then run mise run check-undercurrent-bytes again.\n`,
+    );
+    process.exit(1);
+  }
   return git(["ls-tree", "-r", "--name-only", source.commit], {
     cwd: repository,
   })
@@ -185,7 +192,7 @@ function main() {
     for (const path of kind.paths ?? []) {
       if (!pinnedSet.has(path))
         failures.push(
-          `${path}: not in the pinned commit, so it cannot be left out`,
+          `${path}: not in the pinned commit, so it cannot be left out. Remove the path from the approved list in tools/undercurrent-byte-check/check.mjs, or move the pinned commit to one that has it.`,
         );
     }
   }
@@ -197,7 +204,9 @@ function main() {
   ]);
   for (const path of leftOut) {
     if (!approvedLeftOut.has(path))
-      failures.push(`${path}: left out and not approved`);
+      failures.push(
+        `${path}: left out and not approved. Copy the file back into apps/undercurrent, or add it to the approved lists in tools/undercurrent-byte-check/check.mjs.`,
+      );
     else
       counts[
         testFiles.includes(path) ? "left-out-test" : "left-out-workflow"
@@ -205,7 +214,9 @@ function main() {
   }
   for (const path of copy) {
     if (!pinnedSet.has(path))
-      failures.push(`${path}: added in the copy and not in the pinned commit`);
+      failures.push(
+        `${path}: added in the copy and not in the pinned commit. Remove the file from apps/undercurrent, or move the pinned commit to one that has it.`,
+      );
   }
 
   for (const path of copy.filter((entry) => pinnedSet.has(entry))) {
@@ -234,14 +245,14 @@ function main() {
         continue;
       }
       failures.push(
-        `${path}: differs by more than line breaks and spaces, so it is not the reformat kind`,
+        `${path}: differs by more than line breaks and spaces, so it is not the reformat kind. Restore the pinned code in apps/undercurrent; only blank lines, spaces and comments may differ.`,
       );
       continue;
     }
     const result = classify(path, removed, added);
     if (result.kind === null) {
       failures.push(
-        `${path}: differs by a line that is not an approved kind: ${result.unknown.join(" | ")}`,
+        `${path}: differs by a line that is not an approved kind: ${result.unknown.join(" | ")}. Restore the pinned line in apps/undercurrent, or add the line to the approved kinds in tools/undercurrent-byte-check/check.mjs.`,
       );
     } else {
       counts[result.kind] += result.count;
