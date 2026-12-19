@@ -111,6 +111,7 @@
       "sealed-secrets": true,
       "sealed-secret-delivery": false,
       "undercurrent-delivery": true,
+      "undercurrent-images": false,
       "golden-path-databases": true,
       "in-cluster-ca": true,
       "platform-shared-gateway": true,

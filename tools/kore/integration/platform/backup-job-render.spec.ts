@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { expect, test } from "vitest";
 import type { Repository } from "../../src/config/index.js";
+import { canaryDrillRecipient } from "../../src/config/index.js";
 import { helmTemplateArgs } from "../../src/platform/index.js";
 import { withAbsoluteChart } from "../../src/testing/index.js";
 import {
@@ -309,7 +310,10 @@ test("with database-backups off, no job renders, and a render handed a backupJob
   expect(render(off, contractJob)).toBe(without);
 });
 
-const owned = [claim("keycloak", "keycloak"), claim("canary", "backup-canary")];
+const owned = [
+  claim("keycloak", "keycloak"),
+  { ...claim("canary", "backup-canary"), drillRecipient: canaryDrillRecipient },
+];
 
 test("through the values kore itself hands, with platform-portal on the job takes the overlay's target, each service's claim databases and the platform-owned keycloak-db and canary-db with their password copies", async () => {
   const repository = await vpsRepository(true, copyFacts, true);
@@ -319,7 +323,7 @@ test("through the values kore itself hands, with platform-portal on the job take
   const args = programOf(job).args;
   const at = args.indexOf("--databases");
   assert.ok(at > 0, "kore hands the job its databases");
-  expect(JSON.parse(args[at + 1]!)).toEqual([...databases, ...owned]);
+  expect(JSON.parse(args[at + 1]!)).toStrictEqual([...databases, ...owned]);
   expect(programOf(job).env).toContainEqual({
     name: "KORE_BACKUP_KIND",
     value: "interim",

@@ -110,7 +110,7 @@
       "sealed-secrets": true,
       "sealed-secret-delivery": false,
       "undercurrent-delivery": true,
-      "kore-cockpit-mandates": false,
+      "kore-cockpit-mandates": true,
       "undercurrent-images": false,
       "signin-test-user-proof": false,
       "golden-path-databases": true,

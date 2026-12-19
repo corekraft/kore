@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import { featureEnabled } from "../config/index.js";
 import {
@@ -13,6 +13,7 @@ import { fakeRepository } from "./cli-support.js";
 
 vi.mock("node:fs/promises", async (importOriginal) => ({
   ...(await importOriginal<typeof import("node:fs/promises")>()),
+  access: vi.fn(),
   readFile: vi.fn(),
 }));
 vi.mock("../config/index.js", () => ({ featureEnabled: vi.fn() }));
@@ -68,6 +69,7 @@ beforeEach(() => {
   vi.mocked(featureEnabled).mockImplementation(
     (_environment, flag) => flag === "ledger-offsite-copy",
   );
+  vi.mocked(access).mockResolvedValue(undefined);
   vi.mocked(readFile).mockResolvedValue(Buffer.from("ciphertext"));
   vi.mocked(exportRecipients).mockResolvedValue(["age1vps"]);
   vi.mocked(encryptDump).mockResolvedValue("AGE-CIPHERTEXT");

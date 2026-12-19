@@ -65,6 +65,13 @@ describe("the caller runs only on a push to main, and grants its called jobs the
     expect(body).not.toMatch(/^ {2}(pull_request|workflow_dispatch):/m);
   });
 
+  it("watches the nonprod overlay the flag is read from, and not the vps overlay", async () => {
+    const body = await callerText();
+
+    expect(body).toContain('      - "infra/environments/nonprod/environment.yaml"');
+    expect(body).not.toContain("infra/environments/vps/environment.yaml");
+  });
+
   it("grants the calling job the scopes app-images.yml needs and no others", async () => {
     const body = await callerText();
     const images = callerJobText(body, "images");

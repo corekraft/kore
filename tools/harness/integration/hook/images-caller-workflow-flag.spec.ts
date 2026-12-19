@@ -6,8 +6,8 @@ import { callerJobText, callerText } from "./images-caller-workflow-support.js";
 
 afterEach(removeStepRoots);
 
-const READ = "Read the undercurrent-images flag from the vps overlay";
-const OVERLAY = "infra/environments/vps/environment.yaml";
+const READ = "Read the undercurrent-images flag from the nonprod overlay";
+const OVERLAY = "infra/environments/nonprod/environment.yaml";
 
 function overlayWith(value: string): (root: string) => void {
   return (root) => {
@@ -45,14 +45,14 @@ describe("the images job is gated by the undercurrent-images flag, off", () => {
     );
   });
 
-  it("reads false from the vps overlay with the flag off, so the call is skipped and publishes nothing", async () => {
+  it("reads false from the nonprod overlay with the flag off, so the call is skipped and publishes nothing", async () => {
     const result = readFlag(await callerText(), overlayWith("false"));
 
     expect(result.status, result.stderr).toBe(0);
     expect(result.output).toBe("enabled=false\n");
   });
 
-  it("reads true from the vps overlay once the flag is turned on", async () => {
+  it("reads true from the nonprod overlay once the flag is turned on", async () => {
     const result = readFlag(await callerText(), overlayWith("true"));
 
     expect(result.status, result.stderr).toBe(0);

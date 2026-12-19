@@ -48,7 +48,7 @@ test("usage lists the stage-ledger copy under backup, with its environment flag"
   expect(usage).toContain("kore backup ledger-copy --environment <name>");
 });
 
-test("usage says the stage-ledger copy refuses while ledger-offsite-copy is off, not database-backups", () => {
+test("usage says the stage-ledger copy skips while ledger-offsite-copy is off, not database-backups", () => {
   const line = usage
     .split("\n")
     .find((candidate) =>
@@ -56,7 +56,7 @@ test("usage says the stage-ledger copy refuses while ledger-offsite-copy is off,
     );
   expect(line).toBeDefined();
   expect(line).toContain(
-    "it refuses while ledger-offsite-copy is off, before it reads stdin",
+    "while ledger-offsite-copy is off, or while no credential document exists, it prints a skipped result with a message and reads no stdin",
   );
   expect(line).not.toContain("database-backups");
 });
