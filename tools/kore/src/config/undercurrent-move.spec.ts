@@ -47,9 +47,9 @@ test("names the new folder apps/undercurrent with its BFF, frontend, migrations 
   }
 });
 
-test("pins the source commit of corekraft/undercurrent in apps/undercurrent/SOURCE.md as one full commit id", async () => {
-  const source = await read(`${folder}/SOURCE.md`);
-  assert.match(source, new RegExp(`\\b${pinnedCommit}\\b`));
+test("pins the source commit of corekraft/undercurrent in the byte check script as one full commit id", async () => {
+  const check = await read("tools/undercurrent-byte-check/check.mjs");
+  assert.match(check, new RegExp(`\\b${pinnedCommit}\\b`));
 });
 
 test("leaves the .github folder of the old repository out of the folder", async () => {
@@ -69,7 +69,9 @@ test("leaves out the seven tests that read the old .github folder", async () => 
 test("publishes no image from the folder: no workflow of the root names apps/undercurrent", async () => {
   const workflows = await files(".github/workflows");
   for (const name of workflows) {
-    if (name === "check.yml") continue;
+    if (name === "check.yml") {
+      continue;
+    }
     const text = await read(join(".github/workflows", name));
     assert.equal(
       text.includes(folder),
@@ -97,8 +99,9 @@ test("holds no token-shaped text in any text file of the folder", async () => {
   for (const name of await files(folder)) {
     if (
       !/\.(kt|kts|ts|tsx|mjs|js|json|md|sql|sh|yaml|yml|css|html)$/.test(name)
-    )
+    ) {
       continue;
+    }
     const text = await read(join(folder, name));
     assert.equal(
       tokenShape.test(text),
