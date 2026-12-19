@@ -151,6 +151,10 @@ const namedBackendAddresses = new Map<string, string>([
     "apps/undercurrent/bff/src/main/kotlin/dev/kore/bff/cockpit/CockpitAvailability.kt",
     "feat(undercurrent): move CockpitAvailability off a named Prometheus address to the metrics interface of the platform (https://github.com/corekraft/kore/issues/7024)",
   ],
+  [
+    "apps/undercurrent/bff/src/test/kotlin/dev/kore/bff/cockpit/CockpitAvailabilityTest.kt",
+    "feat(undercurrent): move CockpitAvailability off a named Prometheus address to the metrics interface of the platform (https://github.com/corekraft/kore/issues/7024)",
+  ],
 ]);
 
 function addressesUnnamedBackend(name: string, text: string): boolean {
