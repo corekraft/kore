@@ -184,8 +184,8 @@ describe("problems and JSON", () => {
           {
             file: FILE,
             line: 6,
-            message: "capability kb-check has no decided evidence",
-            fix: "close its decision issue",
+            message: "capability kb-check decided-by names no single ADR",
+            fix: "list one accepted ADR number in decided-by",
           },
         ],
       }),
@@ -194,7 +194,7 @@ describe("problems and JSON", () => {
     expect(await status.run(context)).toBe(1);
     expect(out()).toBe("");
     expect(err()).toContain(
-      `${FILE}:6: capability kb-check has no decided evidence; close its decision issue`,
+      `${FILE}:6: capability kb-check decided-by names no single ADR; list one accepted ADR number in decided-by`,
     );
     expect(err()).toContain(
       "capability status: refused, 1 problem(s); nothing written",
