@@ -76,6 +76,28 @@ test("portability rejects a repository whose apps directory holds no application
   );
 });
 
+test("portability skips the application undercurrent while its charts do not yet exist", async () => {
+  fakeFileTree({
+    ...application("example"),
+    "/repo/apps/undercurrent/SOURCE.md": "source\n",
+  });
+  const { runner } = fakeRunner();
+  expect((await validatePortability(repository, runner)).applications).toEqual([
+    "example",
+  ]);
+});
+
+test("portability still rejects a chartless application that is not on the skip list", async () => {
+  fakeFileTree({
+    ...application("example"),
+    "/repo/apps/newapp/README.md": "# newapp\n",
+  });
+  const { runner } = fakeRunner();
+  await expect(validatePortability(repository, runner)).rejects.toThrow(
+    /^newapp: missing resources chart$/,
+  );
+});
+
 test("portability reports an application chart that has no Chart.yaml", async () => {
   const files = application("example");
   delete files["/repo/apps/example/charts/resources/Chart.yaml"];
