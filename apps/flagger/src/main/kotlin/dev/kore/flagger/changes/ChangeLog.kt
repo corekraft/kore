@@ -33,6 +33,7 @@ data class ChangeRow(
 data class StoredResult(val id: Long, val requestHash: String, val status: Int, val body: String)
 
 data class HistoryRow(
+    val changeId: Long,
     val kind: String,
     val at: OffsetDateTime,
     val actor: String,
@@ -181,12 +182,12 @@ class ChangeLog(private val jdbi: Jdbi, private val json: JsonMapper) {
 
     fun historyOf(app: String, flag: String): List<HistoryRow> =
         jdbi.withHandle<List<HistoryRow>, Exception> { handle ->
-            handle.createQuery("SELECT kind, at, actor, role, reason, proof, from_stage, to_stage FROM changes WHERE app = :app AND flag = :flag ORDER BY id")
+            handle.createQuery("SELECT id, kind, at, actor, role, reason, proof, from_stage, to_stage FROM changes WHERE app = :app AND flag = :flag ORDER BY id")
                 .bind("app", app)
                 .bind("flag", flag)
                 .map { rs, _ ->
                     HistoryRow(
-                        rs.getString("kind"), rs.getObject("at", OffsetDateTime::class.java), rs.getString("actor"), rs.getString("role"),
+                        rs.getLong("id"), rs.getString("kind"), rs.getObject("at", OffsetDateTime::class.java), rs.getString("actor"), rs.getString("role"),
                         rs.getString("reason"), rs.getString("proof"),
                         rs.getInt("from_stage").takeUnless { rs.wasNull() },
                         rs.getInt("to_stage").takeUnless { rs.wasNull() },

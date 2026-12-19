@@ -1,0 +1,31 @@
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata: {name: fixturedenyotherimage}
+spec:
+  crd:
+    spec:
+      names: {kind: FixtureDenyOtherImage}
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties: {pinnedImage: {type: string}}
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package fixture.denyotherimage
+        violation[{"msg": msg}] {
+          container := input.review.object.spec.template.spec.containers[_]
+          container.image != input.parameters.pinnedImage
+          msg := sprintf("image %s is not the pinned image of the daily backup CronJob", [container.image])
+        }
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: FixtureDenyOtherImage
+metadata: {name: fixture-deny-other-image}
+spec:
+  enforcementAction: deny
+  match:
+    kinds:
+      - {apiGroups: [batch], kinds: [Job]}
+  parameters:
+    pinnedImage: registry.example/kore-backup@sha256:0000000000000000000000000000000000000000000000000000000000000000

@@ -116,7 +116,7 @@ abstract class ApiTest {
         app: String = this.app,
     ) = request(
         "POST", "/api/v1/apps/$app/flags/$flag/stage-records", PLATFORM,
-        """{"stage":$stage,"digest":"sha256:aaa","verdict":"$verdict","treated_users":40,"treated_bad_users":0,"control_users":38,"control_bad_users":1,"source":"$source","reference":"run-0001","reason":"stage $stage record for the advance"}""",
+        """{"stage":$stage,"digest":"sha256:aaa","verdict":"$verdict","treated_users":40,"treated_bad_users":0,"control_users":38,"control_bad_users":1,"source":"$source","reference":"run-0001","reason":"stage $stage record for the advance","evaluation_errors":[]}""",
         "stage-record-$app-$flag-$revision-$stage-$source-$verdict",
     )
 

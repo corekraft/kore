@@ -189,6 +189,7 @@ export async function renderDelivery(
     ...databaseRoutesDeliveryArgs(chartDelivery),
     ...syncWaveAndCaArgs(chartDelivery),
     ...(chartDelivery.backupRequests ? ["--set", "backupRequests=true"] : []),
+    ...(chartDelivery.backupWatcher ? ["--set", "backupWatcher=true"] : []),
     ...(chartDelivery.workloadDefaults === true
       ? ["--set", "workloadDefaults=true"]
       : []),

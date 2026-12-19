@@ -12,6 +12,7 @@ export interface ChartDeliveryValues {
   databaseBackups?: true;
   backupNamespaces?: string[];
   backupRequests?: true;
+  backupWatcher?: true;
   dynamicDdlCredential?: true;
   platformMirror?: string;
   appliedCommit?: string;
