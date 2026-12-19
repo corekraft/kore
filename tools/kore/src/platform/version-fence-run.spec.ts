@@ -12,6 +12,7 @@ vi.mock("./probe.js", () => ({
     error instanceof Error ? error.message : String(error),
 }));
 
+const GIT = "git";
 const RUN_COMMIT = "2222222222222222222222222222222222222222";
 const CHART_LOCK = "/checkout/platform-charts.lock.json";
 const TEMPLATE_LOCK = "/checkout/template-images.lock.json";
@@ -109,7 +110,7 @@ test("takes the release tag from the checkout when no loaded lock names one", as
   });
   expect(input?.tag).toBe("v0.73.0");
   expect(run).toHaveBeenCalledWith(
-    "git",
+    GIT,
     ["describe", "--tags", "--exact-match", "HEAD"],
     expect.anything(),
   );
@@ -118,7 +119,7 @@ test("takes the release tag from the checkout when no loaded lock names one", as
 test("refuses when no loaded lock names a tag and the checkout is at no tag, and names the checkout fix", async () => {
   readLocks({ [CHART_LOCK]: lockText(MAIN_SIGNER) });
   const { runner } = gitRunner({
-    describe: new CommandError("git", ["describe"], {
+    describe: new CommandError(GIT, ["describe"], {
       stdout: "",
       stderr: "fatal: no tag exactly matches 'abc'",
       code: 128,
