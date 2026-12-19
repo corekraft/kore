@@ -1136,6 +1136,11 @@
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["render-skips-flag-off"]
+      },
+      {
+        "name": "undercurrent-images",
+        "kind": "feature",
+        "applies": ["vps"]
       }
     ]
 }

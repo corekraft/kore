@@ -112,6 +112,7 @@ export const vpsAppliedFlags = [
   "image-scan-report",
   "mirror-legacy-signature",
   "config-delivery-composer",
+  "undercurrent-images",
 ];
 
 export async function withFeatures(
