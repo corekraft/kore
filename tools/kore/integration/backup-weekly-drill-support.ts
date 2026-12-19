@@ -1,11 +1,20 @@
 import { vi } from "vitest";
 import {
-  expectedAudit,
   runBackup,
   runWeeklyRestoreDrill,
   type DrillEvidence,
   type DrillEvidenceRecord,
 } from "../src/cluster/index.js";
+
+export const healthyAudit = {
+  rows: [
+    { id: 1, label: "created" },
+    { id: 2, label: "approved" },
+    { id: 3, label: "closed" },
+  ],
+  triggers: ["canary_audit_append_only"],
+  grants: [{ grantee: "canary_auditor", privilege: "SELECT" }],
+};
 
 type CanaryDeps = Parameters<typeof runWeeklyRestoreDrill>[0]["canary"];
 
@@ -134,7 +143,7 @@ export function canaryDeps(
     decrypt: vi.fn(async (armored: string) => decryptWith(DRILL, armored)),
     restore: vi.fn(async (plaintext: string) => ({
       rows: rowsOf(plaintext),
-      audit: expectedAudit,
+      audit: healthyAudit,
     })),
     ...overrides,
   };
