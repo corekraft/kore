@@ -38,6 +38,7 @@ class GrantServiceTest {
             ),
             notices.calls,
         )
+        assertEquals(emptyList<ProviderCall>(), provider.calls)
     }
 
     @Test
@@ -49,6 +50,7 @@ class GrantServiceTest {
             listOf(ProviderCall("grant", "client-a", "provider-a", "billing", setOf("read"))),
             provider.calls,
         )
+        assertEquals(emptyList<NoticeCall>(), notices.calls)
     }
 
     @Test
@@ -57,6 +59,7 @@ class GrantServiceTest {
         val request = create()
         assertEquals(RequestState.REFUSED, request.state)
         assertEquals(emptyList<ProviderCall>(), provider.calls)
+        assertEquals(emptyList<NoticeCall>(), notices.calls)
     }
 
     @Test
@@ -73,7 +76,11 @@ class GrantServiceTest {
 
     @Test
     fun `read of an unknown id fails`() {
-        assertThrows(NoSuchElementException::class.java) { service.read("no-such-id") }
+        val error = assertThrows(NoSuchElementException::class.java) { service.read("no-such-id") }
+        assertEquals(
+            "No grant request has the id `no-such-id`. List the grant requests of a provider to find an id.",
+            error.message,
+        )
     }
 
     @Test
