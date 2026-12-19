@@ -22,3 +22,14 @@ outcome: confirmed
 - Recorded: 2026-12-19
 
 Owner-main waives the live run of kore-cockpit-mandates in kore-nonprod only. Nobody made a live run.
+
+## Proof plan
+
+1. After the flag is on in nonprod and the cockpit has synced, open the nonprod cockpit.
+2. Take a screenshot of the mandates rows. Check that it shows no secret, token or email.
+3. Attach the screenshot to the ticket named in the measurement line.
+4. Compare the cockpit with the flag on against the cockpit with the flag off. Record any difference in the ticket.
+
+## Way back
+
+Set `kore-cockpit-mandates` back to `false` in `infra/environments/nonprod/environment.yaml`. The publisher then writes no mandates section.
