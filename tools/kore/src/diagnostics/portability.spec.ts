@@ -104,7 +104,7 @@ test("portability reports a read error on a skipped app's chart instead of skipp
     "/repo/apps/undercurrent/README.md": "# undercurrent\n",
   });
   vi.mocked(readFile).mockImplementation(async (path) => {
-    if ((path as string).includes("undercurrent")) {
+    if (typeof path === "string" && path.includes("undercurrent")) {
       throw Object.assign(new Error("permission denied"), { code: "EACCES" });
     }
     return "name: example\n";
