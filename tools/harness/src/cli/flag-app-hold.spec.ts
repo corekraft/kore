@@ -284,3 +284,9 @@ describe("harness flag app hold and resume refuse before any request when an opt
     expect(found.err()).toContain("KORE_FLAG_SERVICE_URL is not set.");
   });
 });
+
+describe("harness flag app help names hold and resume as commands that exist", () => {
+  it("does not say that no flag app command holds or resumes a flag", () => {
+    expect(flagApp.help.whenNot).not.toMatch(/no flag app command does that/);
+  });
+});
