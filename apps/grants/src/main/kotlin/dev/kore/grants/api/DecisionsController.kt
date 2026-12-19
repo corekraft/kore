@@ -31,7 +31,15 @@ class DecisionsController(private val service: GrantService) {
                     "No decidedBy came with the decision. The decision names the person who decides.",
                     "Send decidedBy with the name of the person who decides, such as \"reviewer-b\".",
                 )
-        val expectedVersion = ifMatch?.let { versionOf(it) } ?: service.read(id).version
+        val current = service.read(id)
+        if (current.caller == decidedBy) {
+            throw ApiException(
+                HttpStatus.FORBIDDEN,
+                "The decidedBy is the caller of this grant request, so the caller may not decide it.",
+                "Send decidedBy as the provider that decides this grant request, not as its caller.",
+            )
+        }
+        val expectedVersion = ifMatch?.let { versionOf(it) } ?: current.version
         val request =
             try {
                 service.decide(id, decision, body.reason.orEmpty(), decidedBy, expectedVersion)
@@ -41,12 +49,6 @@ class DecisionsController(private val service: GrantService) {
                     "The grant request changed after it was read, so its version is no longer the one the decision names.",
                     "Read the grant request, then send the decision again with If-Match set to the ETag that the read returns, such as \"2\".",
                     retryable = true,
-                )
-            } catch (error: IllegalArgumentException) {
-                throw ApiException(
-                    HttpStatus.FORBIDDEN,
-                    "The decidedBy is the caller of this grant request, so the caller may not decide it.",
-                    "Send decidedBy as the provider that decides this grant request, not as its caller.",
                 )
             } catch (error: IllegalStateException) {
                 throw ApiException(
