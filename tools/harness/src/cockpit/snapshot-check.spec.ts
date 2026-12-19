@@ -241,3 +241,71 @@ describe("checkSnapshot applies the uptime and reference rules of the contract",
     ]);
   });
 });
+
+describe("checkSnapshot applies the products and the service domain of the contract", () => {
+  it("accepts the products of a snapshot and the domain of a service", () => {
+    const text = snapshotWith((snapshot) => {
+      first(snapshot["services"])["domain"] = "demo";
+      snapshot["products"] = [
+        { slug: "demo", name: "Demo product", domains: ["demo"], lane: null },
+        {
+          slug: "other",
+          name: "Other",
+          domains: ["demo"],
+          lane: {
+            working: 4,
+            blocked: 1,
+            spendTodayUsd: 12.4,
+            asOf: "2026-12-16T08:55:00Z",
+          },
+        },
+      ];
+    });
+
+    expect(checkSnapshot(text)).toEqual([]);
+  });
+
+  it("refuses a product name that holds a path and names its path", () => {
+    const text = snapshotWith((snapshot) => {
+      snapshot["products"] = [
+        { slug: "demo", name: "/home/agent", domains: ["demo"], lane: null },
+      ];
+    });
+
+    expect(checkSnapshot(text)).toEqual([
+      "$.products[0].name does not match ^[^/]+$.",
+    ]);
+  });
+
+  it("refuses a service domain that is not a slug and names its path", () => {
+    const text = snapshotWith((snapshot) => {
+      first(snapshot["services"])["domain"] = "Not A Slug";
+    });
+
+    expect(checkSnapshot(text)).toEqual([
+      "$.services[0].domain does not match ^[a-z][a-z0-9-]{0,39}$.",
+    ]);
+  });
+
+  it("refuses a negative spend in a product lane and names its path", () => {
+    const text = snapshotWith((snapshot) => {
+      snapshot["products"] = [
+        {
+          slug: "demo",
+          name: "Demo product",
+          domains: ["demo"],
+          lane: {
+            working: 4,
+            blocked: 1,
+            spendTodayUsd: -1,
+            asOf: "2026-12-16T08:55:00Z",
+          },
+        },
+      ];
+    });
+
+    expect(checkSnapshot(text)).toEqual([
+      "$.products[0].lane.spendTodayUsd is -1, under the minimum 0.",
+    ]);
+  });
+});
