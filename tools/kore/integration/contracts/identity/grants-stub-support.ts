@@ -174,14 +174,14 @@ function putApprovalPolicy(state: StubState, { provider, service, ifMatch, body 
 export function createGrantsStub(options: GrantsStubOptions) {
   const state: StubState = { now: options.now, sequence: 0, requests: new Map(), grants: new Map(), policies: new Map(), keys: new Map() };
   return {
-    createGrantRequest: (input: { idempotencyKey?: string; body: GrantRequestInput }) => createGrantRequest(state, input),
-    listGrantRequests: (query: GrantRequestQuery) => listGrantRequests(state, query),
-    readGrantRequest: (input: { id: string }) => readGrantRequest(state, input.id),
-    removeGrantRequest: (input: { id: string }) => removeGrantRequest(state, input.id),
-    decideGrantRequest: (input: { id: string; body: Decision }) => decideGrantRequest(state, input.id, input.body),
-    listGrants: (query: ScopeQuery) => ok(200, [...state.grants.values()].filter((grant) => matches(grant, query))),
-    revokeGrant: (input: { id: string; body?: { reason?: string } }) => revokeGrant(state, input.id),
-    putApprovalPolicy: (input: PutPolicyInput) => putApprovalPolicy(state, input),
-    readApprovalPolicy: ({ provider, service }: { provider: string; service: string }) => ok(200, state.policies.get(policyKey(provider, service)) ?? unsetPolicy),
+    createGrantRequest: async (input: { idempotencyKey?: string; body: GrantRequestInput }) => createGrantRequest(state, input),
+    listGrantRequests: async (query: GrantRequestQuery) => listGrantRequests(state, query),
+    readGrantRequest: async (input: { id: string }) => readGrantRequest(state, input.id),
+    removeGrantRequest: async (input: { id: string }) => removeGrantRequest(state, input.id),
+    decideGrantRequest: async (input: { id: string; body: Decision }) => decideGrantRequest(state, input.id, input.body),
+    listGrants: async (query: ScopeQuery) => ok(200, [...state.grants.values()].filter((grant) => matches(grant, query))),
+    revokeGrant: async (input: { id: string; body?: { reason?: string } }) => revokeGrant(state, input.id),
+    putApprovalPolicy: async (input: PutPolicyInput) => putApprovalPolicy(state, input),
+    readApprovalPolicy: async ({ provider, service }: { provider: string; service: string }) => ok(200, state.policies.get(policyKey(provider, service)) ?? unsetPolicy),
   };
 }
