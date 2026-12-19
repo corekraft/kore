@@ -42,8 +42,8 @@ test("pins the source commit of corekraft/undercurrent in apps/undercurrent/SOUR
   assert.match(source, new RegExp(`\\b${pinnedCommit}\\b`));
 });
 
-test("keeps the workflows and the repository rulesets of the old repository out of the folder", async () => {
-  assert.equal(await exists(`${folder}/.github`), false);
+test("keeps the workflows of the old repository in the folder, where GitHub reads none of them", async () => {
+  assert.equal(await exists(`${folder}/.github/workflows/check.yml`), true);
 });
 
 test("publishes no image from the folder: only the check workflow names apps/undercurrent", async () => {
