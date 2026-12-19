@@ -40,6 +40,10 @@ export function checkToken({
     faults.push(
       "The claim `iat` is missing or is not a number. Mint the token with `iat` set to the issue time in seconds.",
     );
+  } else if (claims.iat > nowSeconds) {
+    faults.push(
+      "The claim `iat` is after the current time. Mint the token with `iat` set to the current time in seconds.",
+    );
   }
 
   if (typeof claims.exp !== "number") {

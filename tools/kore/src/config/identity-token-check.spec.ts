@@ -92,6 +92,16 @@ test("the code refuses a missing issued-at", () => {
   ]);
 });
 
+test("the code refuses an issued-at in the future", () => {
+  expect(
+    check({
+      ...goodClaims,
+      iat: nowSeconds + 1,
+      exp: nowSeconds + 120,
+    }),
+  ).toEqual([expect.stringContaining("`iat`")]);
+});
+
 test("the code refuses a missing scope claim", () => {
   expect(check(without(goodClaims, "scope"))).toEqual([
     expect.stringContaining("`scope`"),
