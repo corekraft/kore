@@ -9,12 +9,12 @@ import {
 const ROLLOUT_TICKET = 7001;
 const NOTICE: ReturnNotice = {
   flag: "app-delivery",
-  stage: "percentage",
+  stage: 2,
   record_id: 42,
   opened_at: "2026-12-18T21:44:20-07:00",
 };
 const OTHER_RECORD_NOTICE: ReturnNotice = { ...NOTICE, record_id: 43 };
-const NOTICE_MARKER = "return-notice: app-delivery percentage 42";
+const NOTICE_MARKER = "return-notice: app-delivery 2 42";
 
 function statefulGh(existing: RolloutComment[] = []) {
   const comments = [...existing];
@@ -60,7 +60,7 @@ describe("mirrorReturnNotice writes the comment", () => {
 
     const body = createComment.mock.calls[0]?.[1] ?? "";
     expect(body).toContain("app-delivery");
-    expect(body).toContain("percentage");
+    expect(body).toContain("2");
     expect(body).toContain("42");
   });
 
@@ -113,14 +113,12 @@ describe("mirrorReturnNotice repeats and other notices", () => {
     );
 
     expect(createComment).toHaveBeenCalledTimes(1);
-    expect(written?.body).toContain(
-      "return-notice: app-delivery percentage 43",
-    );
+    expect(written?.body).toContain("return-notice: app-delivery 2 43");
   });
 
   it("does not take a marker of a longer record id for the same notice", async () => {
     const { gh, createComment } = statefulGh([
-      commentWith("return-notice: app-delivery percentage 420"),
+      commentWith("return-notice: app-delivery 2 420"),
     ]);
 
     await mirrorReturnNotice(NOTICE, ROLLOUT_TICKET, gh);
