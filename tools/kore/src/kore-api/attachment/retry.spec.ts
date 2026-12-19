@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { AdapterUnreachable, type ProductAdapter } from "./attach.js";
 import { attachmentKey, type AttachmentRecord } from "./record.js";
 import { retryPending } from "./retry.js";
-import { memoryAsyncStore } from "./store.js";
+import { memoryStore } from "./store.js";
 
 const pending: AttachmentRecord = {
   member: "orders",
@@ -52,7 +52,7 @@ function flagsStub(): {
 }
 
 test("keeps a pending record pending while the product is down, attaches it once the product is up, and makes no call on the third run", async () => {
-  const store = memoryAsyncStore();
+  const store = memoryStore();
   await store.put(pending);
   const flags = flagsStub();
   const adapterFor = () => flags.adapter;
@@ -70,7 +70,7 @@ test("keeps a pending record pending while the product is down, attaches it once
 });
 
 test("withdraws a record whose withdraw is wanted once the product is up, and keeps it wanted while the product is down", async () => {
-  const store = memoryAsyncStore();
+  const store = memoryStore();
   const wanted: AttachmentRecord = { ...pending, withdrawWanted: true };
   await store.put(wanted);
   const flags = flagsStub();
@@ -91,7 +91,7 @@ test("withdraws a record whose withdraw is wanted once the product is up, and ke
 });
 
 test("makes no call for a failed or withdrawn record and leaves its state as it is", async () => {
-  const store = memoryAsyncStore();
+  const store = memoryStore();
   const failed: AttachmentRecord = {
     ...pending,
     environment: "nonprod",

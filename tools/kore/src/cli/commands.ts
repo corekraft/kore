@@ -33,16 +33,16 @@ import {
 import type { CommandContext, CommandSpec } from "./context.js";
 import {
   attachmentEnabled,
-  memoryAsyncStore,
+  memoryStore,
   serviceStatusCommand,
-  type AsyncRecordStore,
+  type RecordStore,
 } from "../kore-api/index.js";
 
 export { usage } from "./usage.js";
 
 export async function serviceCommand(
   context: CommandContext,
-  store: AsyncRecordStore = memoryAsyncStore(),
+  store: RecordStore = memoryStore(),
 ): Promise<number> {
   const { action, parsed, repository, environmentName } = context;
   if (action !== "status") {
