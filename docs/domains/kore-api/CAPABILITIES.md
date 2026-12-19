@@ -112,3 +112,11 @@ as `undercurrent`, and Kore refuses a value that is not a slug.
 - **Products:** Kore API.
 - **Items:** none filed.
 - **Environments:** none.
+
+## tenant-state-in-postgresql
+
+The decision record [The Kore API keeps tenant state in PostgreSQL](decisions/0271-the-kore-api-keeps-tenant-state-in-postgresql.md) also changes the rule in [AGENTS.md](../../../AGENTS.md) on desired state.
+
+## namespace-per-service
+
+The decision record [Each service gets its own namespace, named by service, suborg and environment](decisions/0273-each-service-gets-its-own-namespace-named-by-service-suborg-and-environment.md) refines an older decision record, [Scope the Organization and Service platform APIs to the cluster](../suborgs/decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md).
