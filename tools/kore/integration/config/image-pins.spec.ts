@@ -17,8 +17,6 @@ const DIGEST = /@sha256:[0-9a-f]{64}$/;
 const NOT_YET_DIGEST_PINNED = new Set(["reference"]);
 
 const UNUSED_UNTIL_DEPLOYED: Record<string, string> = {
-  "kore-backup":
-    "nothing deploys the backup image until the scheduled backup job is built (ADR 0155)",
   "canary-prober": "no file hands the digest to the chart yet",
 };
 
