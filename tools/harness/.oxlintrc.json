@@ -457,6 +457,19 @@
       "rules": {
         "import/max-dependencies": "off"
       }
+    },
+    {
+      "files": ["src/cli/flag-app-command.ts"],
+      "rules": {
+        "max-lines": [
+          "error",
+          {
+            "max": 340,
+            "skipBlankLines": true,
+            "skipComments": true
+          }
+        ]
+      }
     }
   ]
 }
