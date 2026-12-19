@@ -6,11 +6,7 @@ import type {
   StageClockTicketRequest,
 } from "./stage-clock-ticket-open.js";
 
-interface ListedTicket {
-  number: number;
-  url: string;
-  body: string;
-}
+type ListedTicket = StageClockTicket & { body: string };
 
 function failedList(flag: string, stage: FlagStage, stderr: string): Error {
   return new Error(
@@ -54,10 +50,6 @@ function parseJson(stdout: string): unknown {
 
 function markerLine(flag: string, stage: FlagStage): string {
   return `stage-clock-ticket: ${flag} ${stage}`;
-}
-
-function holdsMarker(body: string, marker: string): boolean {
-  return body.split(/\r?\n/).includes(marker);
 }
 
 function listedTicketOf(row: unknown): ListedTicket | undefined {
@@ -151,7 +143,7 @@ export function stageClockGhOf(
       }
       const marker = markerLine(flag, stage);
       return listedTicketsOf(done.stdout, flag, stage)
-        .filter((ticket) => holdsMarker(ticket.body, marker))
+        .filter((ticket) => ticket.body.split(/\r?\n/).includes(marker))
         .map(({ number, url }) => ({ number, url }));
     },
     async createTicket(request) {
