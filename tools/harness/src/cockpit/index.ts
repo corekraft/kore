@@ -17,6 +17,7 @@ export { dryRunUptimeOf, postUptimeOf } from "./uptime-publish.js";
 export { tilesCheckOf, type UptimeCheck } from "./uptime-tiles.js";
 export { gitLogAt, sinceDate, type GitLog } from "./since.js";
 export { findSecrets } from "./redaction.js";
+export { mandatesRunOf } from "./mandates-run.js";
 export {
   readPlan,
   type PlanReading,
