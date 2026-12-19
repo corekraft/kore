@@ -1342,4 +1342,9 @@
       "home": "platform",
       "why": "Undercurrent becomes a platform service that keeps the records of every subject Kore runs; it moves to the undercurrent domain once that charter is on main.",
     },
+  "0308":
+    {
+      "home": "policy",
+      "why": "A rule in observe refuses nothing, and the whole-namespace outage refusal belongs to the gate that Admission policy owns.",
+    },
 }

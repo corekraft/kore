@@ -43,6 +43,8 @@ Owner-main decided this on 2026-12-17 (issue 6301); the owner approved this char
 
 ## Related issues
 
+Refined by [A rule in observe refuses nothing, and a gate's outage refusal of a whole namespace belongs to the gate](0308-a-rule-in-observe-refuses-nothing-and-a-gate-s-outage-refusal-of-a-whole-namespace-belongs-to-the-gate.md).
+
 | Role | Issue |
 |---|---|
 | Decision: the owner chose option B | [Decision: How does the application admission gate move to deny, and what does it do when Gatekeeper is down on one node and on more than one node?](https://github.com/corekraft/kore/issues/6301) |
