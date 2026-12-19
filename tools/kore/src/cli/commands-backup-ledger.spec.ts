@@ -3,6 +3,7 @@ import { featureEnabled } from "../config/index.js";
 import {
   encryptDump,
   exportRecipients,
+  s3ObjectAdmin,
   s3ObjectStore,
   stageLedgerCopy,
   type StageLedgerCopyOptions,
@@ -43,8 +44,8 @@ function readStdin() {
   return vi.fn(async () => LEDGER);
 }
 
-function copyPort() {
-  return { copy: vi.fn(async () => undefined) };
+function copyPort(result: { warning?: string } = {}) {
+  return { copy: vi.fn(async () => result) };
 }
 
 function stageLedgerCopyOptions(): StageLedgerCopyOptions {
@@ -58,6 +59,11 @@ beforeEach(() => {
   vi.mocked(backupWriteCredentials).mockResolvedValue(WRITE);
   vi.mocked(exportRecipients).mockResolvedValue(RECIPIENTS);
   vi.mocked(s3ObjectStore).mockReturnValue({ put: vi.fn() });
+  vi.mocked(s3ObjectAdmin).mockReturnValue({
+    list: vi.fn(async () => []),
+    remove: vi.fn(),
+    get: vi.fn(),
+  });
   vi.mocked(stageLedgerCopy).mockReturnValue(copyPort());
 });
 
@@ -182,6 +188,38 @@ test("a terminal on stdin is refused, naming the pipe to use, and nothing is rea
     "stdin is a terminal, so nothing was read or copied; pipe the ledger in",
   );
   expect(terminal.readableDidRead).toBe(false);
+});
+
+test("the ledger folder is listed with the same write credential the copy uses, and the copy is told the bucket it names", async () => {
+  const list = vi.fn(async () => []);
+  vi.mocked(s3ObjectAdmin).mockReturnValue({
+    list,
+    remove: vi.fn(),
+    get: vi.fn(),
+  });
+
+  await ledgerCopy(repository, sharedRunner, readStdin());
+
+  expect(s3ObjectAdmin).toHaveBeenCalledWith({
+    target: declared.target,
+    credentials: WRITE,
+  });
+  expect(stageLedgerCopy).toHaveBeenCalledWith(
+    expect.objectContaining({ list, bucket: "backups" }),
+  );
+});
+
+test("a freshness warning from the copy is reported with the copy", async () => {
+  vi.mocked(stageLedgerCopy).mockReturnValue(
+    copyPort({ warning: "freshness unknown: the target denied the listing" }),
+  );
+
+  expect(await ledgerCopy(repository, sharedRunner, readStdin())).toEqual({
+    status: "copied",
+    environment: "vps",
+    bucket: "backups",
+    warning: "freshness unknown: the target denied the listing",
+  });
 });
 
 test("a repository with no backup.target is refused, naming the declaration to add", async () => {

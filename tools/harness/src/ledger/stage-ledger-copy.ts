@@ -10,7 +10,8 @@ import { DEFAULT_LEDGER } from "./ledger.js";
 export const LEDGER_OFFSITE_FLAG = "ledger-offsite-copy";
 
 export type StageLedgerCopy =
-  { status: "copied" } | { status: "skipped"; message: string };
+  | { status: "copied"; warning?: string }
+  | { status: "skipped"; message: string };
 
 export interface LedgerCopy {
   copy(ledger: string): Promise<StageLedgerCopy>;

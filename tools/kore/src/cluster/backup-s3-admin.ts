@@ -78,6 +78,15 @@ function readFix(bucket: string, prefix: string): string {
   return `check that the read credential may read objects under ${bucket}/${prefix} and the endpoint is right`;
 }
 
+export class ObjectDeniedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ObjectDeniedError";
+  }
+}
+
+const DENIED_STATUSES = [401, 403];
+
 async function failure(
   response: Response,
   bucket: string,
@@ -86,9 +95,10 @@ async function failure(
 ): Promise<Error> {
   const detail = (await response.text()).slice(0, DETAIL_CHARS).trim();
   const suffix = fix === undefined ? "" : `; ${fix}`;
-  return new Error(
-    `${operation} from ${bucket} failed with HTTP ${response.status}: ${detail}${suffix}`,
-  );
+  const message = `${operation} from ${bucket} failed with HTTP ${response.status}: ${detail}${suffix}`;
+  return DENIED_STATUSES.includes(response.status)
+    ? new ObjectDeniedError(message)
+    : new Error(message);
 }
 
 function signedCall(

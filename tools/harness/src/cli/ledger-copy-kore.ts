@@ -21,7 +21,10 @@ function outcomeOf(
     report = undefined;
   }
   if (isRecord(report) && report["status"] === "copied") {
-    return { status: "copied" };
+    const warning = report["warning"];
+    return typeof warning === "string"
+      ? { status: "copied", warning }
+      : { status: "copied" };
   }
   if (
     isRecord(report) &&

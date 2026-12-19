@@ -2,6 +2,13 @@ import { featureEnabled, type Environment } from "../config/index.js";
 import type { BackupTargetKind } from "./backup-manifest.js";
 import { buildLedgerManifest } from "./backup-ledger-manifest.js";
 import { backupStamp, ledgerObject } from "./backup-layout.js";
+import {
+  freshnessUnknownWarning,
+  ledgerCopyWarning,
+  ledgerListPrefix,
+  newestListedLedgerCopy,
+} from "./backup-freshness.js";
+import { ObjectDeniedError } from "./backup-s3-admin.js";
 import { backupRecipients } from "./backup-recipients.js";
 import type { ObjectStore } from "./backup-s3.js";
 
@@ -9,7 +16,9 @@ export interface StageLedgerCopyOptions {
   environment: Pick<Environment, "name" | "features">;
   recipients: readonly string[];
   kind: BackupTargetKind;
+  bucket: string;
   store: ObjectStore;
+  list: (prefix: string) => Promise<string[]>;
   encrypt: (
     recipients: readonly string[],
     plaintext: string,
@@ -17,14 +26,19 @@ export interface StageLedgerCopyOptions {
   now: () => Date;
 }
 
+export interface StageLedgerCopyResult {
+  warning?: string;
+}
+
 export interface StageLedgerCopyPort {
-  copy: (ledger: string) => Promise<void>;
+  copy: (ledger: string) => Promise<StageLedgerCopyResult>;
 }
 
 export function stageLedgerCopy(
   options: StageLedgerCopyOptions,
 ): StageLedgerCopyPort {
-  const { environment, recipients, kind, store, encrypt, now } = options;
+  const { environment, recipients, kind, bucket, store, list, encrypt, now } =
+    options;
   return {
     async copy(ledger) {
       if (!featureEnabled(environment, "ledger-offsite-copy")) {
@@ -33,6 +47,20 @@ export function stageLedgerCopy(
         );
       }
       const instant = now();
+      const prefix = ledgerListPrefix(environment.name);
+      let warning: string | undefined;
+      try {
+        const listed = await list(prefix);
+        warning = ledgerCopyWarning(
+          newestListedLedgerCopy(environment.name, listed),
+          instant,
+        );
+      } catch (error) {
+        if (!(error instanceof ObjectDeniedError)) {
+          throw error;
+        }
+        warning = freshnessUnknownWarning(prefix, bucket);
+      }
       const names = ledgerObject(environment.name, backupStamp(instant));
       const checked = backupRecipients({ canary: false, recipients });
       const ciphertext = await encrypt(checked, ledger);
@@ -54,6 +82,7 @@ export function stageLedgerCopy(
         Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`),
         "application/json",
       );
+      return warning === undefined ? {} : { warning };
     },
   };
 }

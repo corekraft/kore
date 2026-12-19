@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { amzDate, authorization } from "./backup-sigv4.js";
-import { s3ObjectAdmin } from "./backup-s3-admin.js";
+import { ObjectDeniedError, s3ObjectAdmin } from "./backup-s3-admin.js";
 import { sha256 } from "./export-manifest.js";
 
 vi.mock("./backup-sigv4.js");
@@ -135,6 +135,17 @@ test("a refused listing names the status and how to fix it: the read credential'
     "listing vps/ from backups failed with HTTP 403: AccessDenied; check that the read credential may list backups/vps/ and the endpoint is right",
   );
   expect((failure as Error).message).not.toContain(READ.secretAccessKey);
+});
+
+test("a listing the target denies is an ObjectDeniedError, so a caller can tell a denial from any other failure", async () => {
+  const admin = s3ObjectAdmin({
+    target: pathStyle,
+    credentials: READ,
+    now: () => NOW,
+    fetch: vi.fn<typeof fetch>(async () => reply(403, "AccessDenied")),
+  });
+  const failure = await admin.list("vps/").catch((error: unknown) => error);
+  expect(failure).toBeInstanceOf(ObjectDeniedError);
 });
 
 test("a removal sends one signed DELETE to the object's key and reports nothing", async () => {
