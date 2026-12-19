@@ -5,6 +5,9 @@ const READABLE_VALUE = new RegExp(
 );
 const TRIGGER_KEY = new RegExp(`^["']?${BARE_NAME}["']?:(\\s|$)`);
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
 export const unreadableOn = (file: string, line: string): string =>
   `${file}: on: value cannot be read whole: "${line}"; write the triggers on one line as a flow list of bare names, such as \`on: [workflow_call]\`, or as a block mapping with one trigger per key`;
 
@@ -34,6 +37,41 @@ function blockProblems(file: string, body: string[]): string[] {
     }
   }
   return [];
+}
+
+export function triggers(
+  on: string | Record<string, unknown> | undefined,
+): string[] {
+  if (isObject(on)) {
+    return Object.keys(on);
+  }
+  return String(on ?? "")
+    .replace(/[[\]]/g, "")
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
+}
+
+export function imagesTriggerProblems(
+  file: string,
+  on: string[] | null,
+  raw: unknown,
+): string[] {
+  if (on === null) {
+    return [];
+  }
+  if (on.length !== 1 || on[0] !== "push") {
+    return [
+      `${file}: must run only on a push to main, so no pull request, fork or workflow_run can reach its signing job; it runs on ${on.join(", ") || "no trigger"}; keep only \`on:\` with \`push:\` and \`branches: [main]\``,
+    ];
+  }
+  const push = isObject(raw) ? raw["push"] : undefined;
+  const branches = isObject(push) ? push["branches"] : undefined;
+  return branches === "[main]"
+    ? []
+    : [
+        `${file}: push must name only main; write \`branches: [main]\` on one line under push`,
+      ];
 }
 
 export function onValueProblems(file: string, text: string): string[] {
