@@ -35,6 +35,13 @@ data class StageRecord(
         }
     }
 
+    fun hardRule(percentage: Int?): String? =
+        when {
+            recomputeHardRuleVerdict(HardRuleInput(treatedUsers, evaluationErrors)) == HardRuleVerdict.REFUTED -> "treated_evaluation_error"
+            sampleRatio(percentage) == SampleRatio.FAILED -> "sample_ratio"
+            else -> null
+        }
+
     private fun sampleRatio(percentage: Int?): SampleRatio = sampleRatioOf(stage, percentage, treatedUsers, controlUsers)
 
     fun refuseMalformed() {
@@ -236,7 +243,7 @@ data class StoredStageRecord(
     val verdict: String,
 )
 
-data class ReturnNotice(val recordId: Long, val flag: String, val stage: Int, val openedAt: OffsetDateTime)
+data class ReturnNotice(val recordId: Long, val flag: String, val stage: Int, val openedAt: OffsetDateTime, val rule: String? = null)
 
 private data class ProofRow(val id: Long, val kind: String, val proof: String)
 
@@ -331,7 +338,7 @@ class StageRecordStore(private val jdbi: Jdbi, private val flags: FlagStore, pri
                     .toSet()
             handle.createQuery(
                 """
-                SELECT id, flag, stage, recorded_at
+                SELECT id, flag, stage, recorded_at, rule
                 FROM stage_records
                 WHERE app = :app AND verdict = 'refuted'
                 ORDER BY recorded_at, id
@@ -344,6 +351,7 @@ class StageRecordStore(private val jdbi: Jdbi, private val flags: FlagStore, pri
                         flag = rs.getString("flag"),
                         stage = rs.getInt("stage"),
                         openedAt = rs.getObject("recorded_at", OffsetDateTime::class.java),
+                        rule = rs.getString("rule"),
                     )
                 }
                 .list()
@@ -381,8 +389,8 @@ class StageRecordStore(private val jdbi: Jdbi, private val flags: FlagStore, pri
         return jdbi.withHandle<Long, Exception> { handle ->
             handle.createQuery(
                 """
-                INSERT INTO stage_records (app, flag, stage, digest, verdict, source, reference, treated_users, treated_bad_users, control_users, control_bad_users, recorded_at)
-                VALUES (:app, :flag, :stage, :digest, :verdict, :source, :reference, :treatedUsers, :treatedBadUsers, :controlUsers, :controlBadUsers, :recordedAt)
+                INSERT INTO stage_records (app, flag, stage, digest, verdict, source, reference, treated_users, treated_bad_users, control_users, control_bad_users, recorded_at, rule)
+                VALUES (:app, :flag, :stage, :digest, :verdict, :source, :reference, :treatedUsers, :treatedBadUsers, :controlUsers, :controlBadUsers, :recordedAt, :rule)
                 RETURNING id
                 """.trimIndent(),
             )
@@ -398,6 +406,7 @@ class StageRecordStore(private val jdbi: Jdbi, private val flags: FlagStore, pri
                 .bind("controlUsers", record.controlUsers)
                 .bind("controlBadUsers", record.controlBadUsers)
                 .bind("recordedAt", recordedAt)
+                .bind("rule", record.hardRule(flag.percentage))
                 .mapTo(Long::class.javaObjectType)
                 .one()
         }
