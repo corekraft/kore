@@ -7,10 +7,10 @@ import { dir, fixture, record, type Fixture } from "./app-records-support.js";
 const run = promisify(execFile);
 
 const serviceRequest =
-  "[Capability request: the Service record takes access on frontend and bff behind service-access-field](https://github.com/corekraft/kore/issues/6907)";
+  "request 6907: [Capability request: the Service record takes access on frontend and bff behind service-access-field](https://github.com/corekraft/kore/issues/6907)";
 
 const recordRulesRequest =
-  "[Capability request: the record rules check access behind service-access-field](https://github.com/corekraft/kore/issues/6908)";
+  "request 6908: [Capability request: the record rules check access behind service-access-field](https://github.com/corekraft/kore/issues/6908)";
 
 const accessKey = /^\s+access:\s*$/gm;
 
