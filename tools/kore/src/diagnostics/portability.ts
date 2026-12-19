@@ -130,25 +130,40 @@ async function renderCommon(
 const chartsPending = new Map<string, string>([
   [
     "undercurrent",
-    "its charts land with the pull request that adds them; remove this entry in that pull request",
+    "its charts land in the slice of spec(undercurrent): Steps 12 to 17 make Undercurrent a platform service (https://github.com/corekraft/kore/issues/6771) that adds them",
   ],
 ]);
 
-async function applicationNames(root: string): Promise<string[]> {
-  let applications: string[];
+async function hasResourcesChart(root: string, name: string): Promise<boolean> {
   try {
-    applications = (await readdir(join(root, "apps"), { withFileTypes: true }))
-      .filter(
-        (entry) =>
-          entry.isDirectory() &&
-          /^[a-z0-9-]+$/.test(entry.name) &&
-          !chartsPending.has(entry.name),
-      )
+    await readFile(
+      join(root, "apps", name, "charts", "resources", "Chart.yaml"),
+      "utf8",
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function applicationNames(root: string): Promise<string[]> {
+  let entries: string[];
+  try {
+    entries = (await readdir(join(root, "apps"), { withFileTypes: true }))
+      .filter((entry) => entry.isDirectory() && /^[a-z0-9-]+$/.test(entry.name))
       .map((entry) => entry.name)
       .sort();
   } catch {
     throw new Error("portability validation requires an apps directory");
   }
+  for (const name of entries) {
+    if (chartsPending.has(name) && (await hasResourcesChart(root, name))) {
+      throw new Error(
+        `${name}: has a resources chart, so remove it from the skip list`,
+      );
+    }
+  }
+  const applications = entries.filter((name) => !chartsPending.has(name));
   if (!applications.length) {
     throw new Error("portability validation found no applications");
   }

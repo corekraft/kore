@@ -87,6 +87,17 @@ test("portability skips the application undercurrent while its charts do not yet
   ]);
 });
 
+test("portability refuses the skip once an application on the skip list has its charts", async () => {
+  fakeFileTree({
+    ...application("example"),
+    ...application("undercurrent"),
+  });
+  const { runner } = fakeRunner();
+  await expect(validatePortability(repository, runner)).rejects.toThrow(
+    /^undercurrent: has a resources chart, so remove it from the skip list$/,
+  );
+});
+
 test("portability still rejects a chartless application that is not on the skip list", async () => {
   fakeFileTree({
     ...application("example"),
