@@ -73,6 +73,10 @@ run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daem
 description = "Run the tests of the flag service under pinned Gradle and Java. Testcontainers starts a PostgreSQL pinned by digest, so it needs Docker"
 run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/flagger test"
 
+[tasks.test-grants]
+description = "Run the tests of the empty Grants app under pinned Gradle and Java. It starts no database and needs no Docker"
+run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/grants test"
+
 [tasks.build-flag-service-image]
 description = "Build the flag service image with Jib under pinned Gradle and Java, as the tar file apps/flagger/build/jib-image.tar. It pulls the base image from ghcr.io and never pushes the image or signs it"
 run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/flagger jibBuildTar"
@@ -200,6 +204,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/platform/back
 [tasks.test-integration-backup-watcher-rbac-render]
 description = "Run the integration spec of the backup watcher's rights: with database-backups and backup-request-hook on, the platform-config chart renders the watcher ServiceAccount, the ClusterRole with get, list and watch on backuprequests and update and patch on backuprequests/status, the Role in kore-backup with create, get, list and delete on jobs and get on the daily CronJob by name, and the Role in kore-backup-freshness with get on the one freshness ConfigMap by name; no rule uses a wildcard or names a Secret, no Role in kore-backup grants configmaps, and with either flag off no watcher object renders. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-watcher-rbac-render.spec.ts"
+
+[tasks.test-integration-backup-watcher-probes-render]
+description = "Run the integration spec of the probes of the backup watcher's Deployment: HTTP readiness on /readyz and liveness on /livez with their periods, timeouts and thresholds, one port named probe and the variable KORE_WATCH_PROBE_PORT from backupJobs.watcherProbePort, a blank port refuses the render naming it, and no volume, no Secret and no second port. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-watcher-probes-render.spec.ts"
 
 [tasks.test-integration-backup-watcher-deployment-render]
 description = "Run the integration spec of the backup watcher's Deployment: with database-backups and backup-request-hook on, the platform-config chart renders one Deployment kore-backup-watcher in kore-backup with one replica, strategy Recreate, the watcher ServiceAccount, the token mounted, the same image as the daily CronJob, the watcher program as its command, 10m CPU and 96Mi memory requested, and 100m CPU and 96Mi memory limited; a blank watcher value refuses the render naming it; with either flag off no Deployment renders and the render equals the baseline; and no overlay turns both flags on while the approved kore-backup digest is the v0.26.0 one. Renders with helm, no cluster and no Docker"
@@ -514,7 +522,7 @@ run = [
 
 [tasks.scan-vulns]
 description = "Scan npm lockfiles for known vulnerabilities with OSV-Scanner (queries the OSV API); add each new lockfile here"
-run = "osv-scanner scan source --config tools/harness/osv-scanner.toml -L tools/kore/package-lock.json -L tools/harness/package-lock.json -L images/backstage/package-lock.json"
+run = "osv-scanner scan source --config tools/harness/osv-scanner.toml -L tools/kore/package-lock.json -L tools/harness/package-lock.json -L images/backstage/package-lock.json -L apps/undercurrent/frontend/package-lock.json"
 
 [tasks.scan-sast]
 description = "Run the committed Semgrep rules (infra/policies/semgrep) over source; offline, no telemetry; tests are not scanned"

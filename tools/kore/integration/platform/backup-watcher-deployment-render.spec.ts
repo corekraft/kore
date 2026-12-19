@@ -292,7 +292,7 @@ test("with backup-request-hook on and database-backups off, the render equals th
   expectBaseline([false, true], [false, false]));
 
 const overlays = ["local", "vps", "managed-example", "nonprod", "prod"];
-const digestsOfImagesWithoutWatcherCommandOnly = [
+const digestsOfImagesWithoutHeartbeat = [
   "sha256:f14a740bf3c4a4e461bd8fcbf73ecb7c6cd6318c55497a02d0522fbfe17fe448",
 ];
 
@@ -308,13 +308,13 @@ async function approvedBackupImage(): Promise<string> {
 
 test("the approved kore-backup digest is still the v0.26.0 digest", async () => {
   expect(await approvedBackupImage()).toMatch(
-    new RegExp(`@${digestsOfImagesWithoutWatcherCommandOnly[0]}$`),
+    new RegExp(`@${digestsOfImagesWithoutHeartbeat[0]}$`),
   );
 });
 
-test("no overlay turns database-backups and backup-request-hook both on while the approved kore-backup digest holds no watcher command", async () => {
+test("no overlay turns database-backups and backup-request-hook both on while the approved kore-backup digest has no heartbeat", async () => {
   const image = await approvedBackupImage();
-  const without = digestsOfImagesWithoutWatcherCommandOnly.some((d) =>
+  const without = digestsOfImagesWithoutHeartbeat.some((d) =>
     image.endsWith(`@${d}`),
   );
   for (const name of overlays) {
@@ -324,7 +324,7 @@ test("no overlay turns database-backups and backup-request-hook both on while th
       features?.["backup-request-hook"] === true;
     expect(
       without && both,
-      `${name} turns both flags on. Add a digest to this list only if its image has no watcher command.`,
+      `${name} turns both flags on. Add a digest to this list only if its image has no heartbeat.`,
     ).toBe(false);
   }
 });

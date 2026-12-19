@@ -209,3 +209,46 @@ test("runs the result pass before the serve pass, so a finished run is recorded 
   expect(resultWrite).toBeGreaterThan(-1);
   expect(resultWrite).toBeLessThan(newRun);
 });
+
+test("beats once at the top of each pass, before the first request of that pass", async () => {
+  const controller = new AbortController();
+  const pause = vi
+    .fn<(milliseconds: number, signal: AbortSignal) => Promise<void>>()
+    .mockImplementationOnce(async () => {})
+    .mockImplementationOnce(async () => controller.abort());
+  const { request, calls } = fakeApi({
+    [`GET ${jobsPath}`]: json(200, { items: [] }),
+    [`GET ${listPath}`]: listing(),
+  });
+  const requestsAtBeat: number[] = [];
+
+  await watchBackupRequests({
+    request,
+    start: startBackupRun,
+    signal: controller.signal,
+    pause,
+    beat: () => {
+      requestsAtBeat.push(calls.length);
+    },
+  });
+
+  expect(requestsAtBeat).toHaveLength(2);
+  expect(requestsAtBeat[0]).toBe(0);
+  expect(requestsAtBeat[1]).toBeGreaterThan(0);
+});
+
+test("beats nothing when the signal has already fired", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  const beat = vi.fn();
+
+  await watchBackupRequests({
+    request: fakeApi({}).request,
+    start: startBackupRun,
+    signal: controller.signal,
+    pause: vi.fn(async () => {}),
+    beat,
+  });
+
+  expect(beat).not.toHaveBeenCalled();
+});
