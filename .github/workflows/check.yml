@@ -109,6 +109,7 @@ jobs:
       flag_service: ${{ steps.filter.outputs.flag_service }}
       barrel_rule: ${{ steps.filter.outputs.barrel_rule }}
       validate_catalogs: ${{ steps.filter.outputs.validate_catalogs }}
+      undercurrent: ${{ steps.filter.outputs.undercurrent }}
       tools_static: ${{ steps.filter.outputs.tools_static }}
       hooks_static: ${{ steps.filter.outputs.hooks_static }}
       policy_static: ${{ steps.filter.outputs.policy_static }}
@@ -130,6 +131,7 @@ jobs:
               echo "flag_service=true"
               echo "barrel_rule=true"
               echo "validate_catalogs=true"
+              echo "undercurrent=true"
               echo "tools_static=true"
               echo "hooks_static=true"
               echo "policy_static=true"
@@ -144,6 +146,10 @@ jobs:
             flag_service=true
           fi
           echo "flag_service=$flag_service" >> "$GITHUB_OUTPUT"
+          undercurrent=false
+          if grep -qE '^(apps/undercurrent/|\.github/workflows/check\.yml$)' <<<"$changed"; then
+            undercurrent=true
+          fi
           barrel_rule=false
           if grep -qE '^(tools/(kore|harness)/src/|tools/(kore|harness)/\.oxlintrc\.json$|tools/(kore|harness)/(tests/barrel-rule\.test\.mjs|package(-lock)?\.json)$|tools/kore/tests/incremental-typecheck\.test\.mjs$|\.github/workflows/check\.yml$)' <<<"$changed"; then
             barrel_rule=true
@@ -154,6 +160,7 @@ jobs:
             validate_catalogs=true
           fi
           echo "validate_catalogs=$validate_catalogs" >> "$GITHUB_OUTPUT"
+          echo "undercurrent=$undercurrent" >> "$GITHUB_OUTPUT"
           tools_static=false
           if grep -qE '^(tools/(kore|harness)/|\.mise\.toml$|\.github/workflows/check\.yml$)' <<<"$changed"; then
             tools_static=true
@@ -179,6 +186,29 @@ jobs:
             kore_unit=true
           fi
           echo "kore_unit=$kore_unit" >> "$GITHUB_OUTPUT"
+
+  undercurrent:
+    needs: changes
+    if: needs.changes.outputs.undercurrent == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: java@temurin-25.0.2+10.0.LTS
+          cache: true
+      - name: Compare the copy with the pinned commit; only the approved kinds of difference pass
+        run: mise run check-undercurrent-bytes
+      - name: Run the Undercurrent checks under pinned Java (Testcontainers starts PostgreSQL on this runner's Docker)
+        run: mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent
 
   flag-service:
     needs: changes
@@ -443,6 +473,7 @@ jobs:
       - flag-service
       - barrel-rule
       - validate-catalogs
+      - undercurrent
       - static-checks
       - unit-kore
       - knowledge-base
