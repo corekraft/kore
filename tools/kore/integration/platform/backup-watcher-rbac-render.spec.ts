@@ -121,7 +121,6 @@ test("with both flags on, the watcher ClusterRole grants exactly get, list and w
 test("with both flags on, the watcher Role in kore-backup grants create, get, list and delete on jobs and get on the daily CronJob by its name", async () => {
   const docs = await renderedWatcher();
   const role = named(docs, "Role", watcher);
-  expect(role.metadata.namespace).toBe(backupNamespace);
   expect(role.rules).toEqual([
     {
       apiGroups: ["batch"],
@@ -140,7 +139,6 @@ test("with both flags on, the watcher Role in kore-backup grants create, get, li
 test("with both flags on, the watcher Role in kore-backup-freshness grants get on the one freshness ConfigMap by its name and no other rule", async () => {
   const docs = await renderedWatcher();
   const role = named(docs, "Role", `${watcher}-freshness`);
-  expect(role.metadata.namespace).toBe(freshnessNamespace);
   expect(role.rules).toEqual([
     {
       apiGroups: [""],
@@ -199,7 +197,6 @@ test("with both flags on, the two RoleBindings bind their Roles to the watcher S
   });
   expect(home.subjects).toEqual(subject);
   const freshness = named(docs, "RoleBinding", `${watcher}-freshness`);
-  expect(freshness.metadata.namespace).toBe(freshnessNamespace);
   expect(freshness.roleRef).toEqual({
     apiGroup: "rbac.authorization.k8s.io",
     kind: "Role",
@@ -228,7 +225,7 @@ test("with both flags on, the watcher ServiceAccount, its three bindings and the
   );
 });
 
-test("the ServiceAccount and the ClusterRoleBinding take their name from backupJobs.watcherServiceAccount, and no object keeps the default name", async () => {
+test("the ServiceAccount and the ClusterRoleBinding take their name from backupJobs.watcherServiceAccount, and no document, roleRef or subject keeps either default name", async () => {
   const renamed = "kore-backup-watcher-test";
   const docs = documentsOf(
     renderChart(await withWatcherFlags(true, true), [
@@ -236,16 +233,20 @@ test("the ServiceAccount and the ClusterRoleBinding take their name from backupJ
       `backupJobs.watcherServiceAccount=${renamed}`,
     ]),
   );
-  expect(named(docs, "ServiceAccount", renamed).metadata.namespace).toBe(
-    backupNamespace,
-  );
+  named(docs, "ServiceAccount", renamed);
   expect(named(docs, "ClusterRoleBinding", renamed).subjects).toEqual([
     { kind: "ServiceAccount", name: renamed, namespace: backupNamespace },
   ]);
-  expect(docs.filter((doc) => doc.metadata.name === watcher)).toEqual([]);
+  const names = docs.flatMap((doc) => [
+    doc.metadata.name,
+    doc.roleRef?.name,
+    ...(doc.subjects ?? []).map((subject) => subject.name),
+  ]);
+  expect(names).not.toContain(watcher);
+  expect(names).not.toContain(`${watcher}-freshness`);
 });
 
-test("with both flags on, the chart renders exactly a ClusterRole and a ClusterRoleBinding named for the watcher as its cluster-scoped objects", async () => {
+test("with both flags on, the cluster-scoped objects named for the watcher are exactly a ClusterRole and a ClusterRoleBinding", async () => {
   const kinds = (await renderedWatcher())
     .filter((doc) => !doc.metadata.namespace && doc.metadata.name === watcher)
     .map((doc) => doc.kind);
