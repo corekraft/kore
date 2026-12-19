@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { access, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "vitest";
-import { findRoot } from "../../src/config/index.js";
+import { findRoot } from "./index.js";
 
 const folder = "apps/undercurrent";
 const pinnedCommit = "359addff85e2600ab9e718042532229929c76eeb";
