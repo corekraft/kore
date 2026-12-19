@@ -36,7 +36,7 @@ The source links point to tag 26.8.2 of Keycloak. I read each file at that tag.
 - [Keycloak image Dockerfile at tag 26.8.2](https://github.com/keycloak/keycloak/blob/26.8.2/quarkus/container/Dockerfile): the image layout that holds `/opt/keycloak`.
 - [Operator custom image Dockerfile at tag 26.8.2](https://github.com/keycloak/keycloak/blob/26.8.2/operator/scripts/Dockerfile-custom-image): the build step that runs `kc.sh build`.
 - Keycloak 26.8.2 artifacts on Maven Central: [keycloak-core](https://repo1.maven.org/maven2/org/keycloak/keycloak-core/26.8.2/keycloak-core-26.8.2.pom), [keycloak-server-spi](https://repo1.maven.org/maven2/org/keycloak/keycloak-server-spi/26.8.2/keycloak-server-spi-26.8.2.pom), [keycloak-server-spi-private](https://repo1.maven.org/maven2/org/keycloak/keycloak-server-spi-private/26.8.2/keycloak-server-spi-private-26.8.2.pom) and [keycloak-services](https://repo1.maven.org/maven2/org/keycloak/keycloak-services/26.8.2/keycloak-services-26.8.2.pom). Each POM exists at 26.8.2.
-- Kore's Keycloak operator chart: [crd-keycloaks.yaml](../../../infra/charts/keycloak-operator/templates/crd-keycloaks.yaml), which sets `spec.image` to the custom image.
+- Kore's Keycloak operator chart: [crd-keycloaks.yaml](../../../infra/charts/keycloak-operator/templates/crd-keycloaks.yaml), which defines the field `spec.image`. The common values that set the server image by digest are in [keycloak-operator.yaml](../../../infra/environments/common/values/keycloak-operator.yaml).
 
 The 26.8.2 source tree has no Gradle build for a provider. The Gradle setup in question 4 is a proposal. It is not from a source.
 
@@ -86,7 +86,7 @@ The build option is `kc.sh build`. The Keycloak image runs it to augment the ser
 
 The jar goes in `/opt/keycloak/providers/`. The providers README says to add the jar to the `providers` directory and then run `kc.sh build`. The image copies `/opt/keycloak` into place (source: the image Dockerfile).
 
-Kore sets the image through the Keycloak resource field `spec.image`, which names the custom image. Kore's operator chart sets its images by value and pins them by digest. So the team builds the custom image once, then pins it by digest.
+The Keycloak resource defines the field `spec.image`, which names the custom image. Kore's common values set the operator's Keycloak server image by value, pinned by digest, in [keycloak-operator.yaml](../../../infra/environments/common/values/keycloak-operator.yaml). So the team builds the custom image once, then pins it by digest the same way.
 
 Gradle setup, a proposal: a Java project with `compileOnly` dependencies on `keycloak-core`, `keycloak-server-spi`, `keycloak-server-spi-private` and `keycloak-services`, each at 26.8.2. Build one jar. Lock the versions with Gradle dependency locking, so the build is repeatable. Pin the jar version and the image digest together. The 26.8.2 tree has no Gradle file to cite, so this is not verified.
 
