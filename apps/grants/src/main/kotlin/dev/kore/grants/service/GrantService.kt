@@ -68,6 +68,11 @@ class GrantService(
 
     fun list(provider: String): List<GrantRequest> = store.listRequests().filter { it.provider == provider }
 
+    fun listGrants(provider: String, caller: String?): List<Grant> =
+        store.listRequests()
+            .mapNotNull { store.findGrant(it.id) }
+            .filter { it.provider == provider && (caller == null || it.caller == caller) }
+
     fun remove(id: String, expectedVersion: Int): GrantRequest {
         val request = read(id)
         if (request.state == RequestState.REMOVED) return request
@@ -102,11 +107,11 @@ class GrantService(
             request.state == RequestState.WAITING -> refuse(request)
             request.state == RequestState.PENDING && decision == Decision.APPROVE -> grant(request, decidedBy, reason)
             request.state == RequestState.PENDING ->
-                throw IllegalStateException(
+                throw OutcomeConflictException(
                     "The grant request is still being granted, so it cannot be refused. Send decide with APPROVE to finish it.",
                 )
             else ->
-                throw IllegalStateException(
+                throw OutcomeConflictException(
                     "The grant request is `${request.state}`, so a `$decision` decision cannot change it. Read the grant request to see its state; only a waiting request takes a decision.",
                 )
         }
@@ -128,15 +133,16 @@ class GrantService(
     fun expireDue(): Int {
         val now = clock.instant()
         var expired = 0
-        for (request in store.listRequests().filter { it.state == RequestState.WAITING }) {
+        for (snapshot in store.listRequests().filter { it.state == RequestState.WAITING }) {
+            val request = store.findRequest(snapshot.id) ?: continue
+            if (request.state != RequestState.WAITING || request.version != snapshot.version) continue
             if (isExpired(request.createdAt, now)) {
-                store.saveRequest(request.copy(state = RequestState.EXPIRED, version = request.version + 1))
-                expired++
+                val expiredRequest = request.copy(state = RequestState.EXPIRED, version = request.version + 1)
+                if (store.saveRequestIfVersion(expiredRequest, request.version)) expired++
             } else if (Channel.EMAIL in noticesDue(request.createdAt, now, request.sentChannels)) {
-                notices.send(Channel.EMAIL, request)
-                store.saveRequest(
-                    request.copy(sentChannels = request.sentChannels + Channel.EMAIL, version = request.version + 1),
-                )
+                val noticed = request.copy(sentChannels = request.sentChannels + Channel.EMAIL, version = request.version + 1)
+                notices.send(Channel.EMAIL, noticed)
+                store.saveRequestIfVersion(noticed, request.version)
             }
         }
         return expired
@@ -157,13 +163,13 @@ class GrantService(
 
     private fun approve(request: GrantRequest, decidedBy: String, reason: String): GrantRequest {
         val pending = request.copy(state = RequestState.PENDING, version = request.version + 1)
-        store.saveRequest(pending)
+        if (!store.saveRequestIfVersion(pending, request.version)) throw StaleVersionException("decide")
         return grant(pending, decidedBy, reason)
     }
 
     private fun refuse(request: GrantRequest): GrantRequest {
         val refused = request.copy(state = RequestState.REFUSED, version = request.version + 1)
-        store.saveRequest(refused)
+        if (!store.saveRequestIfVersion(refused, request.version)) throw StaleVersionException("decide")
         return refused
     }
 
@@ -176,6 +182,7 @@ class GrantService(
                 provider = request.provider,
                 component = request.component,
                 scopes = request.scopes,
+                grantedAt = clock.instant(),
                 decidedBy = decidedBy,
                 reason = reason,
             ),
@@ -199,3 +206,5 @@ class GrantService(
             Outcome.REFUSED -> RequestState.REFUSED
         }
 }
+
+class OutcomeConflictException(message: String) : IllegalStateException(message)
