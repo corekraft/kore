@@ -187,9 +187,10 @@ or it would come as a filed capability request.
   Images'). [Evidence for identity and policy enforcement](decisions/0059-identity-policy-evidence.md)'s OPA part is Identity and access'.
 - **Name serving** owns the hostname constraint (#1642), its
   `kore-hostname-ownership*` charts and its tests. The `kore-policy-sync` chart
-  here replicates only what that constraint reads (HTTPRoutes, Namespaces and
-  Organizations, [Bring organization domains by delegation, with one platform default zone each](../names-certificates/decisions/0042-organization-domains-by-delegation.md#decision)),
-  and it is gated by `platform-hostname-ownership`, which is Name serving's flag.
+  here replicates five kinds. HTTPRoutes, Namespaces and Organizations are what
+  that constraint reads ([Bring organization domains by delegation, with one platform default zone each](../names-certificates/decisions/0042-organization-domains-by-delegation.md#decision)).
+  PodDisruptionBudgets and HorizontalPodAutoscalers are what the workload-defaults
+  constraint reads. The chart is gated by `policy-inventory`.
 - **Mesh and network security** owns the `KoreMeshEnrollment` constraint, and
   **Secrets** owns `KoreSecrets`, with their `mesh-*` and `sec-*` test objects.
 - **Evidence and activation** owns clearances and outcomes, including the
@@ -324,10 +325,11 @@ must build here. Its one open item, #2004, is its own work and needs no request.
   ownership check summarises them) until the domain whose rule each one checks
   settles it. The lanes settle it when that charter is drafted; no owner
   decision is asked.
-- **Does `kore-policy-sync` keep its `platform-hostname-ownership` gate?** #2004
-  asks that the PodDisruptionBudget rule not be gated on that flag, and that one
-  `Config` carry both needs. The flag stays Name serving's; the chart's shape
-  follows #2004.
+- **Does `kore-policy-sync` keep its `policy-inventory` gate?** [Gatekeeper: the workload-defaults constraint audits the PodDisruptionBudget and the autoscaled replica count](https://github.com/corekraft/kore/issues/2004)
+  asks that the PodDisruptionBudget rule not be gated on
+  `platform-hostname-ownership`, and that one `Config` carry both needs.
+  `platform-hostname-ownership` stays Name serving's; the chart's shape follows
+  that issue.
 
 ## Decisions
 
