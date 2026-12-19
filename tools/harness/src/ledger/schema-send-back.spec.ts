@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { parseEvent, SCHEMA_VERSION } from "./schema.js";
 import { SEND_BACK_CATEGORIES } from "./schema-send-back.js";
 
+const CATEGORY_LIST = SEND_BACK_CATEGORIES.join(", ");
+
 const sendBack = {
   source: "github",
   kind: "send-back",
@@ -22,8 +24,7 @@ describe("a stored send-back line with a category this build does not know", () 
     expect(parseEvent(stored, "stored")).toEqual({
       ok: false,
       field: "category",
-      message:
-        'Invalid event: field "category" must be one of declaration, pattern-mismatch, failed-check, conflict, missing-proof, rule-break, scope, wrong-statement, other.',
+      message: `Invalid event: field "category" must be one of ${CATEGORY_LIST}.`,
     });
   });
 });
@@ -71,8 +72,7 @@ describe("the send-back category on a ledger event", () => {
     expect(result).toEqual({
       ok: false,
       field: "category",
-      message:
-        'Invalid event: field "category" must be one of declaration, pattern-mismatch, failed-check, conflict, missing-proof, rule-break, scope, wrong-statement, other.',
+      message: `Invalid event: field "category" must be one of ${CATEGORY_LIST}.`,
     });
   });
 
