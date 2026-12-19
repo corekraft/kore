@@ -1,10 +1,12 @@
 ---
 status: active
-summary: Identity and access gives each workload a dedicated ServiceAccount that the mesh names by its SPIFFE principal, decides requests on their context in one fail-closed OPA authorizer with a tested policy bundle, and runs the platform Keycloak that operators sign in to. It is dormant: it has no lane until the owner ranks it or one of its items, OpenFGA (#1138 to #1143), which is paused.
+summary: Identity and access gives each workload a dedicated ServiceAccount that the mesh names by its SPIFFE principal, decides requests on their context in one fail-closed OPA authorizer with a tested policy bundle, and runs the platform Keycloak that operators sign in to. It also decides who may call a component, through the grants, the token checks and the identity of each workload and agent. OpenFGA stays paused until the owner ranks it.
 last-verified: 2026-11-30
 owns:
   [
+    "apps/grants/**",
     "docs/domains/identity/**",
+    "infra/charts/grants/**",
     "infra/charts/keycloak-operator/**",
     "infra/charts/keycloak-provider/**",
     "infra/charts/platform-keycloak/**",
@@ -38,10 +40,11 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 [glossary](GLOSSARY.md) and [capabilities](CAPABILITIES.md)
 ([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
 
-This domain is dormant. It has accepted ADRs but no lane: the owner has not
-ranked it or one of its items, so its six open items, OpenFGA (#1138 to #1143),
-are paused and wait like any unranked item
-([Dormant domains](../dormant-domains.md)).
+The Access and Grants work has a lane under the
+[Access and Grants Plan](../../../infra/plans/26-access-and-grants.md). Identity
+owns the Grants service, the token checks and the identity of each workload and
+agent in that plan. OpenFGA, with its six open items, stays paused until the
+owner ranks it.
 
 ## What it offers
 
@@ -84,6 +87,25 @@ Each line below is decided by an accepted ADR and names its capability id in
   and Grafana sign users in through OIDC against this one issuer and scope
   access by the groups claim
   ([Run a Keycloak for the platform organization's operators](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision)).
+
+- **Each component states its access as a reach and a caller**
+  (`access-field`). A component states whether it is reached internally or
+  publicly, and which caller may reach it: a user, a system, an agent or none.
+  Kore derives the listeners, identity clients, token checks and scopes from that
+  statement
+  ([Each component states its access as a reach and a caller](../../decisions/0307-each-component-states-its-access-as-a-reach-and-a-caller.md#decision)).
+- **The Grants service keeps grant requests, grants and approval policies behind
+  one API** (`grants-service`). A caller states its grant request in its own
+  record, and a provider states its approval policy in its own record. Each grant
+  decision lives in the Grants service, not in git
+  ([Grant decisions live in the Grants service and the record holds only the request and the policy](decisions/0308-grant-decisions-live-in-the-grants-service-and-the-record-holds-only-the-request-and-the-policy.md#decision)).
+- **Workloads and agents prove who they are with short-lived tokens**
+  (`workload-and-agent-tokens`). A workload named by a SPIFFE ID exchanges its
+  platform identity for a short-lived access token, with no stored client secret.
+  Each agent role has its own identity, and an agent acts for a person only by
+  token exchange
+  ([Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md#decision);
+  [Agents have their own identity for each role and act for a person only by token exchange](decisions/0310-agents-have-their-own-identity-for-each-role-and-act-for-a-person-only-by-token-exchange.md#decision)).
 
 ### Not yet a capability
 
@@ -182,6 +204,14 @@ it, or it would come as a filed capability request.
   reads it.
 - **Images** owns the digests these charts run, by signed digest, never by tag
   ([Platform principles](../../principles/platform/README.md), Deploy often from one trusted release).
+- **Access and Grants requests to four domains.** Identity files requests to
+  [Suborg tenancy](../suborgs/CHARTER.md), [Name serving](../name-serving/CHARTER.md),
+  [Mesh and network security](../mesh-security/CHARTER.md) and the
+  [Golden-path app kit](../golden-path/CHARTER.md), and Identity writes the
+  contract test for each request. Suborg tenancy gets the record field and its
+  rules. Name serving gets the reach and the token check at the ingress Gateways.
+  Mesh and network security gets the token check at the waypoint. The Golden-path
+  app kit gets the projected ServiceAccount token.
 
 ## Invariants
 
@@ -280,7 +310,7 @@ line at all. Each is listed below with its reason.
 
 ## Capability requests
 
-Identity and access files no request that is open. The map's row for it files
+Identity files these requests: [Capability request: the Undercurrent record on vps states public-user](https://github.com/corekraft/kore/issues/6912); [Capability request: the record rules check access behind service-access-field](https://github.com/corekraft/kore/issues/6908); [Capability request: the record rules check scopes and grants behind service-token-checks](https://github.com/corekraft/kore/issues/6921); [Capability request: the Service record takes scopes and grants behind service-token-checks](https://github.com/corekraft/kore/issues/6918); [Capability request: a route states the scopes that a token needs behind service-token-checks](https://github.com/corekraft/kore/issues/6926); [Capability request: the Service record takes access on frontend and bff behind service-access-field](https://github.com/corekraft/kore/issues/6907); [Capability request: the workload projects a ServiceAccount token for the token exchange behind service-token-checks](https://github.com/corekraft/kore/issues/6930); [Capability request: a service with the reach public needs the external Gateway behind service-access-field](https://github.com/corekraft/kore/issues/6910); [Capability request: give Admission policy a read-only list of the namespaces that one app owns](https://github.com/corekraft/kore/issues/6756); [Capability request: the Kotlin BFF template uses Flyway, squawk, Hikari settings, Kotest and Kotlin linters](https://github.com/corekraft/kore/issues/3765); [Capability request: rename registration to attachment in the service record reader where the code makes an attachment](https://github.com/corekraft/kore/issues/6983); [Capability request: the catalog ships a KEDA release behind autoscaling-keda for golden-path BFF scaling](https://github.com/corekraft/kore/issues/4966); [Capability request: the external gateway serves the applied revision as one response header, behind applied-revision-header](https://github.com/corekraft/kore/issues/6249); [Capability request: name the live check and the idea record that prove suborg-tenancy in one local run](https://github.com/corekraft/kore/issues/6720); [Capability request (Mesh security): a per-namespace mesh default-deny AuthorizationPolicy for suborg namespaces (from #1246)](https://github.com/corekraft/kore/issues/2944); [Capability request: both ingress Gateways check the issuer, the audience and the expiry of a token behind service-token-checks](https://github.com/corekraft/kore/issues/6925); [Capability request: the static frontend template uses React, TypeScript, TanStack Query and ESLint with SonarJS and De Morgan rules](https://github.com/corekraft/kore/issues/3859); [Capability request: a golden-path service hosts its static frontend outside the cluster, its BFF at api.&lt;service host&gt;](https://github.com/corekraft/kore/issues/2621); [Capability request: the waypoint of a suborg checks the issuer, the audience and the scope of a token behind service-token-checks](https://github.com/corekraft/kore/issues/6928). The map's row for it files
 one against Mesh and network security ([Peer identity reaches OPA through XFCC; platform namespaces are exempt from container security](decisions/0066-opa-receives-peer-identity-via-xfcc.md)), which offers
 `ambient-mesh-mtls`, so the request is already met. Drafting found no capability
 another domain must build for this one. The filed items, OpenFGA (#1138 to
@@ -354,3 +384,9 @@ until it is accepted. [Evidence for identity and policy enforcement](../policy/d
 is classified to Admission policy, and its OPA bundle part is this domain's, as
 the [policy charter](../policy/CHARTER.md#next-to-other-domains) records. They
 move into `decisions/` here with #2440.
+
+Access and Grants adds four accepted ADRs:
+[Each component states its access as a reach and a caller](../../decisions/0307-each-component-states-its-access-as-a-reach-and-a-caller.md),
+[Grant decisions live in the Grants service and the record holds only the request and the policy](decisions/0308-grant-decisions-live-in-the-grants-service-and-the-record-holds-only-the-request-and-the-policy.md),
+[Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md), and
+[Agents have their own identity for each role and act for a person only by token exchange](decisions/0310-agents-have-their-own-identity-for-each-role-and-act-for-a-person-only-by-token-exchange.md).
