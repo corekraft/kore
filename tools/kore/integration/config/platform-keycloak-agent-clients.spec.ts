@@ -79,7 +79,9 @@ const objectNameOf = (document: string): string | undefined =>
 test("with agentClients enabled and two test roles the render holds one Client for each role, by clientId as its SPIFFE id", async () => {
   const documents = clientDocuments(await renderWith(twoRoles));
   assert.deepEqual(
-    documents.map((document) => fieldOf(document, "clientId")).sort(),
+    documents
+      .map((document) => fieldOf(document, "clientId"))
+      .sort((a, b) => String(a).localeCompare(String(b))),
     [
       "spiffe://kore.test/ns/agents--nonprod/sa/billing",
       "spiffe://kore.test/ns/agents--nonprod/sa/reports",
@@ -89,10 +91,12 @@ test("with agentClients enabled and two test roles the render holds one Client f
 
 test("each Client takes its object name from the DNS label of its item, never from the SPIFFE id", async () => {
   const documents = await twoClientDocuments();
-  assert.deepEqual(documents.map(objectNameOf).sort(), [
-    "agent-nonprod-billing",
-    "agent-nonprod-reports",
-  ]);
+  assert.deepEqual(
+    documents
+      .map(objectNameOf)
+      .sort((a, b) => String(a).localeCompare(String(b))),
+    ["agent-nonprod-billing", "agent-nonprod-reports"],
+  );
 });
 
 test("each Client orphans on delete and is never pruned by a sync", async () => {
