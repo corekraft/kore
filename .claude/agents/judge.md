@@ -85,6 +85,20 @@ Which safety patterns merge without asking the owner, and the checks they need, 
 - When the precheck report's `light` field is true, read `AGENTS.md`, each section index it links, and the full text of each rule the diff touches, and apply each rule of [the principles review](principles-review.md) to the diff. A rule break is a send-back with category `rule-break`, quoting the rule it breaks.
 - When the precheck report's `light` field is true, refuse light for each changed line that a live caller reaches while its flag is off. Send the change back with category `pattern-mismatch`, naming the line and the live caller.
 
+## The runtime proof and the intent
+
+Read the flag with `grep -n runtime-proof-checks infra/environments/local/environment.yaml`. When the flag is not `true`, skip this section.
+
+Read the ticket, its intent and the proof comment on the pull request.
+
+A proof shows the intent when it names the user, the inside identity, the outside identity, the action and a result that matches the ticket.
+
+When the proof does not show the intent, send the change back with category `intent-mismatch`. Quote the missing part in the reason.
+
+When the intent is not clear, do not send the change back. Name the question for the [product envoy](../../docs/decisions/0318-a-product-envoy-and-a-lane-lead-run-each-product-the-owner-sets-weights-and-lanes-moves-work-by-events.md) in your report. The caller routes the question as a recorded request.
+
+This ground counts as one of the grounds that this file names.
+
 ## References
 
 Name each ADR, plan, idea, issue and pull request by its title, with a link, in each text that you write. Do not write its number alone, such as `ADR 0204` or `#2947`. A line that a tool reads, such as `Refs #n`, keeps its number. The full rule is in [CONTRIBUTING.md](../../CONTRIBUTING.md#everything-has-a-canonical-name).
