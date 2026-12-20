@@ -1354,7 +1354,9 @@
             "kore-local-tls"
           ],
         "timeout": "10m",
-        "readiness": ["gateway/kore-gateway"]
+        "readiness": ["gateway/kore-gateway"],
+        "readinessFlags":
+          { "crd/backuprequests.backup.kore.dev": "database-backups" }
       }
     ]
 }

@@ -1,0 +1,411 @@
+openapi: 3.1.0
+info:
+  title: Lanes claims API
+  version: 0.1.0
+  description: The claims API of Lanes. A claim holds one leaf ticket for one agent sandbox.
+paths:
+  /claims:
+    get:
+      operationId: listClaims
+      summary: List the claims, filtered by open, product and leaf.
+      security:
+        - oauth2:
+            - read
+      parameters:
+        - name: open
+          in: query
+          required: false
+          description: When true, the list holds only the claims that are still open.
+          schema:
+            type: boolean
+        - name: product
+          in: query
+          required: false
+          description: The product of the claimed leaf.
+          schema:
+            type: string
+        - name: leaf
+          in: query
+          required: false
+          description: The number of the leaf issue.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: The claims that match the query. The field claims holds the list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimList'
+        '400':
+          description: The query is not valid. The code is bad-request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: The caller sent no valid token. The server returns the code unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The token lacks the read scope. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: makeClaim
+      summary: Make a claim on one ready leaf for one agent sandbox.
+      security:
+        - oauth2:
+            - make-claim
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MakeClaimRequest'
+      responses:
+        '200':
+          description: The same sandbox already holds the open claim on this leaf, so the server returns that claim unchanged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+        '201':
+          description: The server created the claim.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+        '400':
+          description: The body is not a valid request. The code is bad-request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: The caller sent no valid token. The server returns the code unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The token lacks the make-claim scope. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Another claim holds this leaf. The code is leaf-already-claimed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: The leaf is not eligible. The reason field names the rule it breaks. The code is leaf-not-eligible.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeafNotEligibleError'
+  /claims/{key}:
+    get:
+      operationId: getClaim
+      summary: Read one claim by its key.
+      security:
+        - oauth2:
+            - read
+      parameters:
+        - name: key
+          in: path
+          required: true
+          description: The key of the claim.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The claim with this key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+        '401':
+          description: The caller sent no valid token. The server returns the code unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The token lacks the read scope. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No claim has this key. The code is claim-not-found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /claims/{key}/give-back:
+    post:
+      operationId: giveBackClaim
+      summary: Give back an open claim. The claim ends with the reason given-back.
+      security:
+        - oauth2:
+            - make-claim
+      parameters:
+        - name: key
+          in: path
+          required: true
+          description: The key of the claim.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GiveBackRequest'
+      responses:
+        '200':
+          description: The claim ended. Its endReason is given-back.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+        '400':
+          description: The body is not a valid request. The code is bad-request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: The caller sent no valid token. The server returns the code unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The token lacks the make-claim scope. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No claim has this key. The code is claim-not-found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The claim has already ended. The code is claim-already-ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /claims/{key}/end:
+    post:
+      operationId: endClaim
+      summary: End an open claim with the reason merged or sandbox-gone.
+      security:
+        - oauth2:
+            - write-request-state
+      parameters:
+        - name: key
+          in: path
+          required: true
+          description: The key of the claim.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EndRequest'
+      responses:
+        '200':
+          description: The claim ended with the reason in the request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+        '400':
+          description: The body is not a valid request. The code is bad-request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: The caller sent no valid token. The server returns the code unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The token lacks the write-request-state scope. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No claim has this key. The code is claim-not-found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The claim has already ended. The code is claim-already-ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://keycloak.platform.kore.internal/realms/master/protocol/openid-connect/token
+          scopes:
+            read: Read the claims, weights, queues and requests.
+            set-weight: Set the weight of a product.
+            order-queue: Order the queue of a product.
+            write-request-state: Move a request to its next state.
+            make-claim: Make a claim on a leaf.
+            record-spend: Record the spend of a request.
+  schemas:
+    Role:
+      type: string
+      enum:
+        - worker
+        - envoy
+        - lane-lead
+    EndReason:
+      type:
+        - string
+        - 'null'
+      enum:
+        - merged
+        - given-back
+        - sandbox-gone
+        - null
+    Claim:
+      type: object
+      required:
+        - key
+        - leaf
+        - sandbox
+        - role
+        - startedAt
+        - endedAt
+        - endReason
+      properties:
+        key:
+          type: string
+        leaf:
+          type: integer
+          description: The number of the leaf issue.
+        sandbox:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: The time the claim ended. Null while the claim is open.
+        endReason:
+          $ref: '#/components/schemas/EndReason'
+    MakeClaimRequest:
+      type: object
+      required:
+        - leaf
+        - sandbox
+        - role
+      properties:
+        leaf:
+          type: integer
+          minimum: 1
+          description: The number of the leaf issue.
+        sandbox:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+    ClaimList:
+      type: object
+      required:
+        - claims
+      properties:
+        claims:
+          type: array
+          items:
+            $ref: '#/components/schemas/Claim'
+    GiveBackRequest:
+      type: object
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          description: Why the claim is given back.
+    EndRequest:
+      type: object
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          enum:
+            - merged
+            - sandbox-gone
+    Error:
+      type: object
+      required:
+        - code
+        - message
+        - next
+      properties:
+        code:
+          type: string
+          enum:
+            - unauthorized
+            - forbidden
+            - bad-request
+            - claim-not-found
+            - leaf-already-claimed
+            - claim-already-ended
+            - leaf-not-eligible
+        message:
+          type: string
+          description: What went wrong.
+        next:
+          type: string
+          description: What the caller does next.
+    EligibilityReason:
+      type: string
+      enum:
+        - issue-closed
+        - has-sub-issues
+        - has-open-blocker
+        - not-ready-for-agent
+        - pull-request-open
+        - request-closed
+        - request-steered
+    LeafNotEligibleError:
+      allOf:
+        - $ref: '#/components/schemas/Error'
+        - type: object
+          required:
+            - reason
+          properties:
+            reason:
+              $ref: '#/components/schemas/EligibilityReason'

@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The Kore API keeps tenant state as data in PostgreSQL, offers it through a resource layer and a task layer, and lets an app repository register its own services, databases, names, grants and secret references without a change to the Kore repository. The Kore API spec sets the direction; no ADR accepts a decision yet, so it offers no capability.
+summary: The Kore API keeps tenant state as data in PostgreSQL, offers it through a resource layer and a task layer, and lets an app repository register its own services, databases, names, grants and secret references without a change to the Kore repository. The Kore API spec sets the direction; no ADR accepts a decision yet, so each capability waits at state decided.
 last-verified: 2026-12-12
 owns:
   [
@@ -23,7 +23,7 @@ keeps tenant state as data and offers it the same way to a person, an agent and
 a pipeline. It is the only writer of the tenant objects that reach a cluster.
 
 The direction is set by [Spec: the Kore API keeps tenant state as data, and app repositories register their own services](https://github.com/corekraft/kore/issues/5190).
-It is not yet decided by an ADR, so the capabilities list is empty.
+No ADR accepts these decisions yet. Each capability is at state decided, which is not shipped.
 
 Read [`AGENTS.md`](../../../AGENTS.md), then the
 [context map](../context-map.md), then this charter, then this domain's
@@ -32,9 +32,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 
 ## What it offers
 
-Each item below is an offer of the spec. None is a capability until an accepted
-ADR decides it, so none is listed in [CAPABILITIES.md](CAPABILITIES.md)
-([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+Each item below is an offer of the spec. Each is an entry of [CAPABILITIES.md](CAPABILITIES.md) at state decided until an accepted ADR decides it ([A product is long-lived and has one lane, and each ticket names one capability](../../decisions/0315-a-product-is-long-lived-and-has-one-lane-and-each-ticket-names-one-capability.md)).
 
 - **Tenant state as data.** The Kore API is the only source of truth for the
   tenant objects: services, databases, names, grants and secret references. It
@@ -189,6 +187,6 @@ one is filed when the ticket that needs it is written:
 ## Decisions
 
 No ADR of this domain is accepted yet. The spec asks for one ADR for each of its
-decisions, and each decision becomes a capability only once its ADR is accepted.
+decisions, and each decision is a capability at state decided until its ADR is accepted.
 Each ADR lands in this folder, or in
 [`docs/decisions/`](../../decisions/) when it binds three or more domains.

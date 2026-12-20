@@ -64,7 +64,7 @@ class PrivacyTest : ApiTest() {
     }
 
     @Test
-    fun `the rollout tables hold text in exactly twelve columns and no column of another type`() {
+    fun `the rollout tables hold text in exactly thirteen columns and no column of another type`() {
         val text =
             jdbc.sql(
                 "SELECT table_name || '.' || column_name FROM information_schema.columns " +
@@ -89,6 +89,7 @@ class PrivacyTest : ApiTest() {
                 "stage_records.digest",
                 "stage_records.flag",
                 "stage_records.reference",
+                "stage_records.rule",
                 "stage_records.source",
                 "stage_records.verdict",
             ),

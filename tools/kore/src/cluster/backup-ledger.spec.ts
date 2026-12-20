@@ -10,6 +10,7 @@ import {
 } from "./backup-ledger-manifest.js";
 import { backupStamp, ledgerObject } from "./backup-layout.js";
 import { backupRecipients } from "./backup-recipients.js";
+import { ObjectDeniedError } from "./backup-s3-admin.js";
 import { ObjectExistsError, type ObjectStore } from "./backup-s3.js";
 
 vi.mock("../config/index.js", () => ({ featureEnabled: vi.fn() }));
@@ -35,7 +36,10 @@ const MANIFEST_RECORD: LedgerManifest = {
   recipients: RECIPIENTS,
 };
 
-function copyFor(log: string[]) {
+function copyFor(
+  log: string[],
+  list: StageLedgerCopyOptions["list"] = vi.fn(async () => []),
+) {
   const store = {
     put: vi.fn<ObjectStore["put"]>(async (key) => {
       log.push(`put:${key}`);
@@ -49,11 +53,18 @@ function copyFor(log: string[]) {
     environment: { name: "vps", features: { "ledger-offsite-copy": true } },
     recipients: RECIPIENTS,
     kind: "interim",
+    bucket: "backups",
     store,
+    list,
     encrypt,
     now: () => NOW,
   });
   return { copy, store, encrypt };
+}
+
+function listedCopy(stamp: string): string[] {
+  const object = `vps/stage-ledger/${stamp}.jsonl.age`;
+  return [object, `${object}.manifest.json`];
 }
 
 beforeEach(() => {
@@ -170,4 +181,96 @@ test("the object name and the manifest's creation time come from the same instan
   expect(buildLedgerManifest).toHaveBeenCalledWith(
     expect.objectContaining({ createdAt: NOW.toISOString() }),
   );
+});
+
+test("the copy lists the environment's stage ledger folder before anything is encrypted", async () => {
+  const log: string[] = [];
+  const list = vi.fn(async (prefix: string) => {
+    log.push(`list:${prefix}`);
+    return [];
+  });
+  const { copy } = copyFor(log, list);
+
+  await copy.copy(LEDGER);
+
+  expect(list).toHaveBeenCalledExactlyOnceWith("vps/stage-ledger/");
+  expect(log.slice(0, 2)).toEqual(["list:vps/stage-ledger/", "encrypt"]);
+});
+
+test("a newest listed copy more than 48 hours old comes back as a warning, and the new copy is still stored", async () => {
+  const { copy, store } = copyFor(
+    [],
+    vi.fn(async () => listedCopy("2026-11-20T04-05-06Z")),
+  );
+
+  const result = await copy.copy(LEDGER);
+
+  expect(result.warning).toContain(
+    "the newest listed stage ledger copy was made at 2026-11-20T04:05:06.000Z",
+  );
+  expect(store.put).toHaveBeenCalledTimes(2);
+});
+
+test("a newest listed copy within 48 hours comes back with no warning", async () => {
+  const { copy } = copyFor(
+    [],
+    vi.fn(async () => listedCopy("2026-11-22T04-05-06Z")),
+  );
+
+  expect((await copy.copy(LEDGER)).warning).toBeUndefined();
+});
+
+test("a listing that fails stops the copy before anything is encrypted or stored", async () => {
+  const { copy, store, encrypt } = copyFor(
+    [],
+    vi.fn(async () => {
+      throw new Error(
+        "listing vps/stage-ledger/ in backups failed with HTTP 403",
+      );
+    }),
+  );
+
+  await expect(copy.copy(LEDGER)).rejects.toThrow("HTTP 403");
+  expect(encrypt).not.toHaveBeenCalled();
+  expect(store.put).not.toHaveBeenCalled();
+});
+
+test("a listing the target denies comes back as a freshness-unknown warning, and the copy still goes on", async () => {
+  const { copy, store } = copyFor(
+    [],
+    vi.fn(async () => {
+      throw new ObjectDeniedError(
+        "listing vps/stage-ledger/ from backups failed with HTTP 403: AccessDenied",
+      );
+    }),
+  );
+
+  const result = await copy.copy(LEDGER);
+
+  expect(result.warning).toBe(
+    "freshness unknown: the target denied the listing of vps/stage-ledger/ in backups, so this run cannot tell how old the newest listed stage ledger copy is; the copy goes on; check that the write credential may list backups",
+  );
+  expect(store.put).toHaveBeenCalledTimes(2);
+});
+
+test("with the literal flag ledger-offsite-copy set off in the environment, nothing is listed and nothing is stored", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+  const list = vi.fn(async () => []);
+  const store = { put: vi.fn<ObjectStore["put"]>(async () => undefined) };
+  const copy = stageLedgerCopy({
+    environment: { name: "vps", features: { "ledger-offsite-copy": false } },
+    recipients: RECIPIENTS,
+    kind: "interim",
+    bucket: "backups",
+    store,
+    list,
+    encrypt: vi.fn(async () => CIPHERTEXT),
+    now: () => NOW,
+  });
+
+  await expect(copy.copy(LEDGER)).rejects.toThrow(
+    "ledger-offsite-copy is off in vps",
+  );
+  expect(list).not.toHaveBeenCalled();
+  expect(store.put).not.toHaveBeenCalled();
 });

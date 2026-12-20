@@ -1,21 +1,27 @@
 import { readFile } from "node:fs/promises";
-import type { Repository } from "../config/index.js";
+import { parseRecord, type Repository } from "../config/index.js";
 
 const undercurrentRecord = "infra/services/undercurrent.yaml";
 
 async function undercurrentRecordEnvironments(
   root: string,
 ): Promise<unknown[]> {
-  let manifest: { spec?: { environments?: unknown } };
+  let text: string;
   try {
-    manifest = JSON.parse(
-      await readFile(`${root}/${undercurrentRecord}`, "utf8"),
-    );
+    text = await readFile(`${root}/${undercurrentRecord}`, "utf8");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       return [];
     }
     throw error;
+  }
+  const manifest = (await parseRecord(undercurrentRecord, text)) as {
+    spec?: { environments?: unknown };
+  } | null;
+  if (manifest === null) {
+    throw new Error(
+      `${undercurrentRecord} is empty, so it has no spec. Write its metadata and spec fields, then run the command again.`,
+    );
   }
   const environments = manifest.spec?.environments;
   return Array.isArray(environments) ? environments : [];

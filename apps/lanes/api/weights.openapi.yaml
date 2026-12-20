@@ -1,0 +1,218 @@
+openapi: 3.1.0
+info:
+  title: Lanes weights and slots API
+  version: 0.1.0
+  description: The weights API of Lanes. The owner sets the weight of each product and the total of worker slots. Each change writes an audit entry.
+paths:
+  /weights/{product}:
+    put:
+      operationId: setWeight
+      summary: Set the weight of one product.
+      security:
+        - oauth2:
+            - set-weight
+      parameters:
+        - name: product
+          in: path
+          required: true
+          description: The slug of the product.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetWeightRequest'
+      responses:
+        '204':
+          description: The server sets the weight and writes an audit entry. It returns no body.
+        '400':
+          description: The weight is not a whole number of zero or more. The code is weight-invalid. Any other invalid body has the code bad-request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: The caller sent no valid token. The code is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The token lacks the set-weight scope. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /weights:
+    get:
+      operationId: listWeights
+      summary: List each product with its weight and its shares.
+      security:
+        - oauth2:
+            - read
+      responses:
+        '200':
+          description: Each product, in the order of its slug.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProductWeight'
+        '401':
+          description: The caller sent no valid token. The code is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The token lacks the read scope. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /slots:
+    put:
+      operationId: setSlots
+      summary: Set the total number of worker slots that the shares divide.
+      security:
+        - oauth2:
+            - set-weight
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetSlotsRequest'
+      responses:
+        '204':
+          description: The server sets the total and writes an audit entry. It returns no body.
+        '400':
+          description: The body is not a valid request. The code is bad-request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: The caller sent no valid token. The code is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The token lacks the set-weight scope. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://keycloak.platform.kore.internal/realms/master/protocol/openid-connect/token
+          scopes:
+            read: Read the claims, weights, queues and requests.
+            set-weight: Set the weight of a product.
+            order-queue: Order the queue of a product.
+            write-request-state: Move a request to its next state.
+            make-claim: Make a claim on a leaf.
+            record-spend: Record the spend of a request.
+  schemas:
+    SetWeightRequest:
+      type: object
+      required:
+        - weight
+        - reason
+      properties:
+        weight:
+          type: integer
+          minimum: 0
+          description: The weight of the product. Zero means the product takes no free slot.
+        reason:
+          type: string
+          description: Why the owner changes the weight. The audit entry keeps it.
+    SetSlotsRequest:
+      type: object
+      required:
+        - total
+        - reason
+      properties:
+        total:
+          type: integer
+          minimum: 0
+          description: The total number of worker slots that the shares divide.
+        reason:
+          type: string
+          description: Why the owner changes the total. The audit entry keeps it.
+    ProductWeight:
+      type: object
+      required:
+        - product
+        - weight
+        - share
+        - realShare
+      properties:
+        product:
+          type: string
+          description: The slug of the product.
+        weight:
+          type: integer
+          minimum: 0
+        share:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: The share that the weight gives the product, which is its weight over the total of all weights. Zero when the total is zero.
+        realShare:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: The share of the open worker claims that the product holds now.
+    AuditEntry:
+      type: object
+      description: The entry that a change of a weight, a slot or a queue writes.
+      required:
+        - caller
+        - at
+        - before
+        - after
+        - reason
+      properties:
+        caller:
+          type: string
+          description: The identity that made the change.
+        at:
+          type: string
+          format: date-time
+          description: The time of the change.
+        before:
+          description: The value before the change, as JSON.
+        after:
+          description: The value after the change, as JSON.
+        reason:
+          type: string
+          description: Why the change was made.
+    Error:
+      type: object
+      required:
+        - code
+        - message
+        - next
+      properties:
+        code:
+          type: string
+          enum:
+            - unauthorized
+            - forbidden
+            - bad-request
+            - weight-invalid
+        message:
+          type: string
+          description: What went wrong.
+        next:
+          type: string
+          description: What the caller does next.

@@ -2,7 +2,7 @@
 status: accepted
 summary: Each stage records counts from platform evidence in the flag service. The service refuses an advance without a confirmed record. An inconclusive comparison waits. A refuted verdict opens a return notice, and a return needs a return record. Production repeats the stages on its own records.
 date: 2026-12-16
-last-verified: 2026-12-18
+last-verified: 2026-12-19
 ---
 
 # ADR 0288: A staged flag advances only on a stage record and a return needs a return record
@@ -35,6 +35,10 @@ The service checks the stage record before it stores it. It checks the poster, t
 
 The platform takes the treated set from the read call of the flag service, which lists the audience and the percentage. It does not take the set from what the app reports. The service keeps no per-user evaluation log. An app event is diagnostic and never evidence.
 
+Refined 2026-12-19 ([Capability request: a per-user platform source of measures for the treated and control comparison of staged app flags](https://github.com/corekraft/kore/issues/6155)). The read call of the flag service lists no audience and no percentage. The four counts of a stage record are the gap. The platform agent gives the four counts from its own platform evidence. The ticket [Add the harness command flag app stage-record](https://github.com/corekraft/kore/issues/6108) builds the command that posts them.
+
+Refined 2026-12-19 ([Require evaluation_errors in the stage-records call of the flag service](https://github.com/corekraft/kore/issues/6561)): The field `evaluation_errors` of a stage record is now required. An absent `evaluation_errors` field gives the refusal FIELD_INVALID. An empty list `[]` means that the caller reports no errors. This line replaces three parts of the line of 2026-12-18: first, the phrase "an optional list", which becomes "a list". The second is "The field is optional and additive, so a caller that does not yet send it keeps the answer it had before." The third is "An absent evaluation_errors field means no errors reported, so the check is only as strong as the report of the caller."
+
 A user is bad on a 5xx answer in the gateway logs. That count needs a per-user platform source. A flag evaluation error that the app reports can stop a stage and never advances one. A front-end error counts later, when the platform collects it. The control group entry of the glossary says what the stage 0 record is for.
 
 The comparison uses rules by size. The hard rules apply at any size. There are three hard rules.
@@ -46,6 +50,8 @@ The comparison uses rules by size. The hard rules apply at any size. There are t
 The hard rules and a manual check of "0 bad of n" on platform traces decide stages 1 and 2. The statistical test decides only at the percentage stage, and only after a per-user platform source exists. The build writes its code after that source exists. Until that source exists, no flag advances from stage 3 to stage 4.
 
 The statistical test has these starting values. They are not final decisions. Alpha is 0.05. From 30 treated and 30 control users, use a one-sided sequential test. From 30 treated users with fewer than 30 control users, and from 5 to 29 treated users, use a Fisher exact test. Below 5 treated users, use the manual check.
+
+Refined 2026-12-19 ([A runtime proof from an agent sandbox proves each change and each activation stage, and a stage advances on it with no wait and no comparison](../../../decisions/0319-a-runtime-proof-from-an-agent-sandbox-proves-each-change-and-each-activation-stage-and-a-stage-advances-on-it-with-no-wait-and-no-comparison.md)): The verdict of a stage comes from its runtime proof. The 24-hour minimum ends, and the comparison of the treated users with the control group no longer holds an advance. Stage 4 does not wait for a per-user platform source. The hard rules, the sample ratio check and the statistical test no longer decide the verdict. The least time of 8 days for one flag ends. The 7-day maximum stays.
 
 A stage lasts at least 24 hours and at most 7 days. An inconclusive result waits. At 7 days with no decision, the stage does not advance, and the platform agent opens a ticket for the flag owner role. The service refuses an `advance` with no confirmed record of the stage before, for the same run and the same digest. A new digest makes the earlier stage records invalid.
 

@@ -90,6 +90,13 @@ class FlagsController(
     ): ResponseEntity<String> =
         ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(service.list(callers.resolve(authorization), app))
 
+    @GetMapping("/apps/{app}/return-notices")
+    fun returnNotices(
+        @RequestHeader("Authorization", required = false) authorization: String?,
+        @PathVariable app: String,
+    ): ResponseEntity<String> =
+        ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(service.returnNotices(callers.resolve(authorization), app))
+
     @GetMapping("/apps/{app}/flags/{flag}/history")
     fun history(
         @RequestHeader("Authorization", required = false) authorization: String?,

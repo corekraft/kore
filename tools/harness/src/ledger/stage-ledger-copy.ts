@@ -9,8 +9,12 @@ import { DEFAULT_LEDGER } from "./ledger.js";
 
 export const LEDGER_OFFSITE_FLAG = "ledger-offsite-copy";
 
+export type StageLedgerCopy =
+  | { status: "copied"; warning?: string }
+  | { status: "skipped"; message: string };
+
 export interface LedgerCopy {
-  copy(ledger: string): Promise<void>;
+  copy(ledger: string): Promise<StageLedgerCopy>;
 }
 
 export interface OverlayView {
@@ -18,9 +22,6 @@ export interface OverlayView {
   readonly text: string;
   readonly features: Readonly<Record<string, boolean>>;
 }
-
-export type StageLedgerCopy =
-  { status: "copied" } | { status: "skipped"; message: string };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -70,6 +71,5 @@ export async function copyStageLedger(
       message: `backup.target is not declared in ${environment}; declare it in the overlay, or turn ${LEDGER_OFFSITE_FLAG} off, so the stage ledger copy has nowhere to write and nothing was read or copied`,
     };
   }
-  await copy.copy(await readLedger(fs, files, root));
-  return { status: "copied" };
+  return await copy.copy(await readLedger(fs, files, root));
 }

@@ -22,7 +22,7 @@ class StageRecordTest : ApiTest() {
         reason: String = "stage 0 baseline of the control group",
         source: String? = "live-run",
         reference: String? = "run-0001",
-    ) = """{"stage":$stage,"digest":"sha256:aaa","verdict":"$verdict","treated_users":$treatedUsers,"treated_bad_users":$treatedBadUsers,"control_users":$controlUsers,"control_bad_users":$controlBadUsers${field("source", source)}${field("reference", reference)},"reason":"$reason"}"""
+    ) = """{"stage":$stage,"digest":"sha256:aaa","verdict":"$verdict","treated_users":$treatedUsers,"treated_bad_users":$treatedBadUsers,"control_users":$controlUsers,"control_bad_users":$controlBadUsers${field("source", source)}${field("reference", reference)},"reason":"$reason","evaluation_errors":[]}"""
 
     private fun field(name: String, value: String?) = if (value == null) "" else ""","$name":"$value""""
 

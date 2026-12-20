@@ -35,6 +35,13 @@ data class StageRecord(
         }
     }
 
+    fun hardRule(percentage: Int?): String? =
+        when {
+            recomputeHardRuleVerdict(HardRuleInput(treatedUsers, evaluationErrors)) == HardRuleVerdict.REFUTED -> "treated_evaluation_error"
+            sampleRatio(percentage) == SampleRatio.FAILED -> "sample_ratio"
+            else -> null
+        }
+
     private fun sampleRatio(percentage: Int?): SampleRatio = sampleRatioOf(stage, percentage, treatedUsers, controlUsers)
 
     fun refuseMalformed() {
@@ -164,7 +171,9 @@ data class StageRecord(
 
         private fun evaluationErrors(body: JsonNode): List<EvaluationError> {
             val node = body.path("evaluation_errors")
-            if (node.isMissingNode) return emptyList()
+            if (node.isMissingNode) {
+                throw invalidEvaluationErrors("The field \"evaluation_errors\" is required. Send [] when the caller reports no evaluation errors.")
+            }
             if (!node.isArray) {
                 throw invalidEvaluationErrors("The field \"evaluation_errors\" must be an array of objects with \"group\" and \"kind\". Send [] when the caller reports no evaluation errors.")
             }
@@ -234,6 +243,10 @@ data class StoredStageRecord(
     val verdict: String,
 )
 
+data class ReturnNotice(val recordId: Long, val flag: String, val stage: Int, val openedAt: OffsetDateTime, val rule: String? = null)
+
+private data class ProofRow(val id: Long, val kind: String, val proof: String)
+
 data class StageChange(val id: Long, val fromStage: Int?, val toStage: Int?)
 
 data class StageRecordChange(val id: Long, val response: JsonNode)
@@ -299,6 +312,55 @@ class StageRecordStore(private val jdbi: Jdbi, private val flags: FlagStore, pri
         }
     }
 
+    fun exists(app: String, flag: String, recordId: Long): Boolean =
+        jdbi.withHandle<Boolean, Exception> { handle ->
+            handle.createQuery("SELECT EXISTS (SELECT 1 FROM stage_records WHERE app = :app AND flag = :flag AND id = :id)")
+                .bind("app", app)
+                .bind("flag", flag)
+                .bind("id", recordId)
+                .map { rs, _ -> rs.getBoolean(1) }
+                .one()
+        }
+
+    fun openNotices(app: String): List<ReturnNotice> =
+        jdbi.withHandle<List<ReturnNotice>, Exception> { handle ->
+            val proofRows =
+                handle.createQuery("SELECT id, kind, proof FROM changes WHERE app = :app AND kind IN ('retry', 'return', 'undo') AND proof IS NOT NULL")
+                    .bind("app", app)
+                    .map { rs, _ -> ProofRow(rs.getLong("id"), rs.getString("kind"), rs.getString("proof")) }
+                    .list()
+            val undoneChangeIds =
+                proofRows.filter { it.kind == "undo" }.mapNotNull { proofField(it.proof, "undone_change_id") }.toSet()
+            val closedRecordIds =
+                proofRows
+                    .filterNot { it.id in undoneChangeIds }
+                    .mapNotNull { row -> if (row.kind == "retry") proofField(row.proof, "record_id") else proofField(row.proof, "stage_record_id") }
+                    .toSet()
+            handle.createQuery(
+                """
+                SELECT id, flag, stage, recorded_at, rule
+                FROM stage_records
+                WHERE app = :app AND verdict = 'refuted'
+                ORDER BY recorded_at, id
+                """.trimIndent(),
+            )
+                .bind("app", app)
+                .map { rs, _ ->
+                    ReturnNotice(
+                        recordId = rs.getLong("id"),
+                        flag = rs.getString("flag"),
+                        stage = rs.getInt("stage"),
+                        openedAt = rs.getObject("recorded_at", OffsetDateTime::class.java),
+                        rule = rs.getString("rule"),
+                    )
+                }
+                .list()
+                .filterNot { it.recordId in closedRecordIds }
+        }
+
+    private fun proofField(proof: String, field: String): Long? =
+        json.readTree(proof).path(field).takeUnless { it.isNull || it.isMissingNode }?.asLong()
+
     fun hasRecord(app: String, flag: String, stage: Int, digest: String, verdict: String): Boolean =
         jdbi.withHandle<Boolean, Exception> { handle ->
             handle.createQuery(
@@ -327,8 +389,8 @@ class StageRecordStore(private val jdbi: Jdbi, private val flags: FlagStore, pri
         return jdbi.withHandle<Long, Exception> { handle ->
             handle.createQuery(
                 """
-                INSERT INTO stage_records (app, flag, stage, digest, verdict, source, reference, treated_users, treated_bad_users, control_users, control_bad_users, recorded_at)
-                VALUES (:app, :flag, :stage, :digest, :verdict, :source, :reference, :treatedUsers, :treatedBadUsers, :controlUsers, :controlBadUsers, :recordedAt)
+                INSERT INTO stage_records (app, flag, stage, digest, verdict, source, reference, treated_users, treated_bad_users, control_users, control_bad_users, recorded_at, rule)
+                VALUES (:app, :flag, :stage, :digest, :verdict, :source, :reference, :treatedUsers, :treatedBadUsers, :controlUsers, :controlBadUsers, :recordedAt, :rule)
                 RETURNING id
                 """.trimIndent(),
             )
@@ -344,6 +406,7 @@ class StageRecordStore(private val jdbi: Jdbi, private val flags: FlagStore, pri
                 .bind("controlUsers", record.controlUsers)
                 .bind("controlBadUsers", record.controlBadUsers)
                 .bind("recordedAt", recordedAt)
+                .bind("rule", record.hardRule(flag.percentage))
                 .mapTo(Long::class.javaObjectType)
                 .one()
         }

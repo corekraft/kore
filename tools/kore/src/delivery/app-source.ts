@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { CommandError, type Runner } from "../runtime/index.js";
 
 export interface AppChange {
@@ -29,25 +29,38 @@ export interface GitAppSourceOptions {
   runner: Runner;
   dir: string;
   base: string;
+  folder?: string | undefined;
   readText: (path: string) => Promise<string | undefined>;
 }
 
 export function gitAppSource(options: GitAppSourceOptions): AppSource {
   const { runner, dir, base } = options;
+  const folder = options.folder ?? ".";
+  const scope = folderScope(folder);
   return {
-    flagsText: () => options.readText(join(dir, "flags.yaml")),
-    baseFlagsText: () => showOrUndefined(runner, dir, `${base}:flags.yaml`),
+    flagsText: () => options.readText(join(dir, folder, "flags.yaml")),
+    baseFlagsText: () =>
+      showOrUndefined(
+        runner,
+        dir,
+        `${base}:${appRevision(folder, "flags.yaml")}`,
+      ),
     trackedPaths: async () =>
-      nulFields(await git(runner, dir, base, ["ls-files", "-z"])),
+      appFields(
+        await git(runner, dir, base, ["ls-files", "-z", ...scope]),
+        folder,
+      ),
     changedPaths: async () =>
-      nulFields(
+      appFields(
         await git(runner, dir, base, [
           "diff",
           "--name-only",
           "-z",
           base,
           "HEAD",
+          ...scope,
         ]),
+        folder,
       ),
     changes: async () =>
       statusPairs(
@@ -58,9 +71,11 @@ export function gitAppSource(options: GitAppSourceOptions): AppSource {
           "--no-renames",
           base,
           "HEAD",
+          ...scope,
         ]),
+        folder,
       ),
-    headText: (path) => headText(runner, dir, path),
+    headText: (path) => headText(runner, dir, appRevision(folder, path)),
     headMessage: () =>
       git(runner, dir, base, ["log", "-1", "--format=%B", "HEAD"]),
     commits: async () => {
@@ -70,9 +85,12 @@ export function gitAppSource(options: GitAppSourceOptions): AppSource {
           "--reverse",
           "--first-parent",
           `${base}..HEAD`,
+          ...scope,
         ]),
       );
-      return Promise.all(shas.map((sha) => commitRead(runner, dir, base, sha)));
+      return Promise.all(
+        shas.map((sha) => commitRead(runner, dir, base, folder, sha)),
+      );
     },
   };
 }
@@ -81,21 +99,55 @@ async function commitRead(
   runner: Runner,
   dir: string,
   base: string,
+  folder: string,
   sha: string,
 ): Promise<AppCommit> {
   const [message, changed, flagsText, parentFlagsText] = await Promise.all([
     git(runner, dir, base, ["log", "-1", "--format=%B", sha]),
-    git(runner, dir, base, ["diff", "--name-only", "-z", `${sha}^`, sha]),
-    showOrUndefined(runner, dir, `${sha}:flags.yaml`),
-    showOrUndefined(runner, dir, `${sha}^:flags.yaml`),
+    git(runner, dir, base, [
+      "diff",
+      "--name-only",
+      "-z",
+      `${sha}^`,
+      sha,
+      ...folderScope(folder),
+    ]),
+    showOrUndefined(runner, dir, `${sha}:${appRevision(folder, "flags.yaml")}`),
+    showOrUndefined(
+      runner,
+      dir,
+      `${sha}^:${appRevision(folder, "flags.yaml")}`,
+    ),
   ]);
   return {
     sha,
     message,
-    changedPaths: nulFields(changed),
+    changedPaths: appFields(changed, folder),
     flagsText,
     parentFlagsText,
   };
+}
+
+function folderScope(folder: string): string[] {
+  return folder === "." ? [] : ["--", folder];
+}
+
+function appRevision(folder: string, path: string): string {
+  return posix.join(folder, path);
+}
+
+function appPath(folder: string, repositoryPath: string): string | undefined {
+  if (folder === ".") {
+    return repositoryPath;
+  }
+  const prefix = `${folder}/`;
+  return repositoryPath.startsWith(prefix)
+    ? repositoryPath.slice(prefix.length)
+    : undefined;
+}
+
+function appFields(text: string, folder: string): string[] {
+  return nulFields(text).flatMap((path) => appPath(folder, path) ?? []);
 }
 
 function lines(text: string): string[] {
@@ -124,17 +176,22 @@ async function git(
 async function headText(
   runner: Runner,
   dir: string,
-  path: string,
+  repositoryPath: string,
 ): Promise<string> {
   try {
-    const result = await runner.run("git", ["-C", dir, "show", `HEAD:${path}`]);
+    const result = await runner.run("git", [
+      "-C",
+      dir,
+      "show",
+      `HEAD:${repositoryPath}`,
+    ]);
     return result.stdout;
   } catch (error) {
     if (!(error instanceof CommandError)) {
       throw error;
     }
     throw new Error(
-      `eval could not read ${path} at HEAD with git: ${error.result.stderr.trim()}`,
+      `eval could not read ${repositoryPath} at HEAD with git: ${error.result.stderr.trim()}`,
     );
   }
 }
@@ -159,14 +216,14 @@ function nulFields(text: string): string[] {
   return text.split("\0").filter((field) => field !== "");
 }
 
-function statusPairs(text: string): AppChange[] {
+function statusPairs(text: string, folder: string): AppChange[] {
   const fields = nulFields(text);
   const changes: AppChange[] = [];
   for (let index = 0; index + 1 < fields.length; index += 2) {
-    changes.push({
-      status: fields[index] ?? "",
-      path: fields[index + 1] ?? "",
-    });
+    const path = appPath(folder, fields[index + 1] ?? "");
+    if (path !== undefined) {
+      changes.push({ status: fields[index] ?? "", path });
+    }
   }
   return changes;
 }

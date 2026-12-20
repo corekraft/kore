@@ -26,7 +26,7 @@ The state of one agent now: working, waiting, blocked, silent, done or failed. W
 _Avoid_: Agent health, agent status
 
 **Subject**:
-Anything about which Undercurrent keeps records: a service, an agent, a lane, a feature, an idea, a plan, a step, a database, a backup or a drill. Each subject has one subject kind, one subject key and its aliases. A subject joins Undercurrent when its owner registers it; Undercurrent does not search for subjects.
+Anything about which Undercurrent keeps records: a product, a domain, a capability, a service, an agent, a lane, a feature, an idea, a plan, a step, a database, a backup or a drill. Each subject has one subject kind, one subject key and its aliases. A subject joins Undercurrent when its owner registers it; Undercurrent does not search for subjects.
 _Avoid_: Entity, asset, resource (alone)
 
 **Subject kind**:

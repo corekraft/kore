@@ -23,27 +23,12 @@ class StageClockTest : ApiTest() {
     }
 
     @Test
-    fun `an advance 23 hours after the stage clock starts is refused with STAGE_TOO_SHORT`() {
+    fun `an advance right after declare passes with a confirmed stage record`() {
         declareFlag("screen")
-        moveClock(Duration.ofHours(23))
         nameUser("screen", "user-a", 1)
 
-        val result = advance("screen", 2)
-
-        assertEquals(422, result.status())
-        assertEquals("STAGE_TOO_SHORT", result.code())
-        assertEquals(0, stage())
-    }
-
-    @Test
-    fun `the refusal names the time the stage may advance`() {
-        declareFlag("screen")
-        moveClock(Duration.ofHours(23))
-        nameUser("screen", "user-a", 1)
-
-        val result = advance("screen", 2)
-
-        assertEquals(clockStart().plus(Duration.ofHours(24)), OffsetDateTime.parse(result.json().path("detail").path("earliest_advance_at").stringValue()).toInstant())
+        assertEquals(200, advance("screen", 2).status())
+        assertEquals(1, stage())
     }
 
     @Test
@@ -57,31 +42,11 @@ class StageClockTest : ApiTest() {
     }
 
     @Test
-    fun `24 hours after declare is still refused, since the 24 hours count from the stage clock`() {
-        declareFlag("screen")
-        moveClock(Duration.ofHours(24))
-        nameUser("screen", "user-a", 1)
-
-        assertEquals("STAGE_TOO_SHORT", advance("screen", 2).code())
-    }
-
-    @Test
-    fun `STAGE_TOO_SHORT comes after SOURCE_REFUSED and before AUDIENCE_INCOMPLETE`() {
+    fun `SOURCE_REFUSED comes before AUDIENCE_INCOMPLETE`() {
         declareFlag("screen")
 
         assertEquals("SOURCE_REFUSED", advance("screen", 1, source = "platform-window").code())
-        assertEquals("STAGE_TOO_SHORT", advance("screen", 1).code())
         passTheStageMinimum()
         assertEquals("AUDIENCE_INCOMPLETE", advance("screen", 1).code())
-    }
-
-    @Test
-    fun `a stage whose clock never started is refused with STAGE_TOO_SHORT`() {
-        declareFlag("screen")
-        jdbc.sql("UPDATE flags SET stage_clock_starts_at = NULL WHERE app = :app AND flag = 'screen'").param("app", app).update()
-        passTheStageMinimum()
-        nameUser("screen", "user-a", 1)
-
-        assertEquals("STAGE_TOO_SHORT", advance("screen", 2).code())
     }
 }
