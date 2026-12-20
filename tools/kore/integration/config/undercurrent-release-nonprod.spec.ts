@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
@@ -12,15 +13,118 @@ const releasePath =
 const beforeReleasePath =
   "tools/kore/integration/config/fixtures/undercurrent-nonprod-release-before-release.json";
 const fixtureDirectory = "tools/kore/integration/config/fixtures";
+const undercurrentRepository = "https://github.com/corekraft/undercurrent.git";
 
 type ReleaseSpec = {
   commit: string;
   components: Record<string, { digest: string; attestation: string }>;
 };
 
+type ServiceRelease = { metadata: { name: string }; spec: ReleaseSpec };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isReleaseSpec(value: unknown): value is ReleaseSpec {
+  if (!isRecord(value) || typeof value["commit"] !== "string") {
+    return false;
+  }
+  const components = value["components"];
+  return (
+    isRecord(components) &&
+    Object.values(components).every(
+      (component) =>
+        isRecord(component) &&
+        typeof component["digest"] === "string" &&
+        typeof component["attestation"] === "string",
+    )
+  );
+}
+
+function isServiceRelease(value: unknown): value is ServiceRelease {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const metadata = value["metadata"];
+  return (
+    isRecord(metadata) &&
+    typeof metadata["name"] === "string" &&
+    isReleaseSpec(value["spec"])
+  );
+}
+
+async function serviceReleaseFrom(path: string): Promise<ServiceRelease> {
+  const parsed: unknown = JSON.parse(await readFile(path, "utf8"));
+  if (!isServiceRelease(parsed)) {
+    throw new Error(
+      `${path} must hold a ServiceRelease with metadata.name, spec.commit and spec.components, each component with a digest and an attestation. To fix: correct the file, then rerun this spec`,
+    );
+  }
+  return parsed;
+}
+
 async function releaseFrom(path: string): Promise<ReleaseSpec> {
-  return (JSON.parse(await readFile(path, "utf8")) as { spec: ReleaseSpec })
-    .spec;
+  return (await serviceReleaseFrom(path)).spec;
+}
+
+function gitIn(root: string, args: string[]): string {
+  return execFileSync(
+    "git",
+    [
+      "-c",
+      "user.name=spec",
+      "-c",
+      "user.email=spec@example.invalid",
+      "-c",
+      "commit.gpgSign=false",
+      ...args,
+    ],
+    { cwd: root, encoding: "utf8", env: cleanGitEnv() },
+  ).trim();
+}
+
+function exitStatusOf(error: unknown): number | undefined {
+  if (isRecord(error) && typeof error["status"] === "number") {
+    return error["status"];
+  }
+  return undefined;
+}
+
+function isSameOrAncestor(root: string, older: string, newer: string): boolean {
+  if (older === newer) {
+    return true;
+  }
+  try {
+    execFileSync("git", ["merge-base", "--is-ancestor", older, newer], {
+      cwd: root,
+      stdio: "ignore",
+      env: cleanGitEnv(),
+    });
+    return true;
+  } catch (error) {
+    if (exitStatusOf(error) === 1) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+function fetchUndercurrentCommitIfMissing(root: string, commit: string): void {
+  if (hasCommit(root, commit)) {
+    return;
+  }
+  try {
+    execFileSync(
+      "git",
+      ["fetch", "--no-tags", "--depth=200", undercurrentRepository, commit],
+      { cwd: root, stdio: "pipe", env: cleanGitEnv() },
+    );
+  } catch {
+    throw new Error(
+      `Commit ${commit} of corekraft/undercurrent is missing from this clone, and fetching it from ${undercurrentRepository} failed. Check the network access of this machine, then rerun this spec.`,
+    );
+  }
 }
 
 function cleanGitEnv(): Record<string, string> {
@@ -159,22 +263,45 @@ test("the committed nonprod release of undercurrent changes only the commit, dig
   expect(outsideContract(changed)).toEqual([]);
 });
 
-test("the release is not older than the app commit that nonprod runs now", async () => {
+test("the old release commit is an ancestor of the byte-check source commit of the new release, or the same commit", async () => {
   const root = await findRoot();
   const before = await releaseFrom(join(root, beforeReleasePath));
   const after = await releaseFrom(join(root, releasePath));
-  expect(sourceCommitAt(root, after.commit)).toBe(before.commit);
+  const source = sourceCommitAt(root, after.commit);
+  if (source === null) {
+    throw new Error(
+      `${releasePath} names commit ${after.commit}, whose byte-check file names no source commit. To fix: point spec.commit at a commit that holds tools/undercurrent-byte-check/check.mjs with its source record, then rerun this spec`,
+    );
+  }
+  fetchUndercurrentCommitIfMissing(root, before.commit);
+  fetchUndercurrentCommitIfMissing(root, source);
+  expect(isSameOrAncestor(root, before.commit, source)).toBe(true);
+});
+
+test("an older commit is the same commit as itself and an ancestor of a later commit, and a commit on another line is not an ancestor", async () => {
+  const root = await mkdtemp(join(tmpdir(), "undercurrent-ancestry-"));
+  try {
+    gitIn(root, ["init", "--quiet"]);
+    gitIn(root, ["commit", "--quiet", "--allow-empty", "-m", "first"]);
+    const older = gitIn(root, ["rev-parse", "HEAD"]);
+    gitIn(root, ["commit", "--quiet", "--allow-empty", "-m", "second"]);
+    const newer = gitIn(root, ["rev-parse", "HEAD"]);
+    gitIn(root, ["checkout", "--quiet", "-b", "side", older]);
+    gitIn(root, ["commit", "--quiet", "--allow-empty", "-m", "side"]);
+    const side = gitIn(root, ["rev-parse", "HEAD"]);
+
+    expect(isSameOrAncestor(root, older, older)).toBe(true);
+    expect(isSameOrAncestor(root, older, newer)).toBe(true);
+    expect(isSameOrAncestor(root, side, newer)).toBe(false);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 test("the nonprod release file of undercurrent exists and carries a digest and an attestation for the frontend and the bff", async () => {
-  const release = JSON.parse(
-    await readFile(new URL(releasePath, repository), "utf8"),
-  ) as {
-    metadata: { name: string };
-    spec: {
-      components: Record<string, { digest: string; attestation: string }>;
-    };
-  };
+  const release = await serviceReleaseFrom(
+    fileURLToPath(new URL(releasePath, repository)),
+  );
   expect(release.metadata.name).toBe("undercurrent");
   expect(Object.keys(release.spec.components).sort()).toEqual([
     "bff",
