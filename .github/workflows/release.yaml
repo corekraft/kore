@@ -482,11 +482,20 @@ jobs:
             # linked to the repository, so seed the link first. The copy itself
             # stays bit-identical.
             CRANE="mise exec -- crane" .github/scripts/link-mirror-package.sh "$MIRROR/$name"
-            mise exec -- crane copy "$ref" "$MIRROR/$name:$TAG"
-            copied="$(mise exec -- crane digest "$MIRROR/$name:$TAG")"
-            if [ "$copied" != "$digest" ]; then
-              echo "$name: mirror digest $copied differs from upstream $digest" >&2
-              exit 1
+            if mise exec -- crane manifest "$MIRROR/$name@$digest" > /dev/null 2>&1; then
+              mise exec -- crane tag "$MIRROR/$name@$digest" "$TAG"
+              tagged="$(mise exec -- crane digest "$MIRROR/$name:$TAG")"
+              if [ "$tagged" != "$digest" ]; then
+                echo "$name: mirror digest $tagged differs from upstream $digest" >&2
+                exit 1
+              fi
+            else
+              mise exec -- crane copy "$ref" "$MIRROR/$name:$TAG"
+              copied="$(mise exec -- crane digest "$MIRROR/$name:$TAG")"
+              if [ "$copied" != "$digest" ]; then
+                echo "$name: mirror digest $copied differs from upstream $digest" >&2
+                exit 1
+              fi
             fi
             mise exec -- cosign sign --yes "$MIRROR/$name@$digest"
             if [ "$MIRROR_LEGACY_SIGNATURE" = "true" ]; then

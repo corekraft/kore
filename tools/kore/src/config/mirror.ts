@@ -113,6 +113,8 @@ export const unmirroredImages: Record<string, string> = {
     "nothing deploys the backup image until the scheduled backup job is built (ADR 0155); the release's mirror job copies it, and an overlay rewrites it when the job lands",
   "canary-prober":
     "nothing deploys the prober image on a mirror environment yet; the release's mirror job copies it, and an overlay rewrites it when such an environment deploys it",
+  keycloak:
+    "nothing deploys the image until the Identity chart takes it behind a flag; the release's mirror job copies it, and an overlay rewrites it when the chart deploys it",
 };
 
 function manifestText(
