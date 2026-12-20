@@ -371,7 +371,6 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run lint:yaml-flow",
     "mise run lint:yaml-scalars",
     "mise run scan",
-    "mise run check-undercurrent-bytes",
     "mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent",
     "mise run test-flagger",
     "mise run test-session-mapper",
