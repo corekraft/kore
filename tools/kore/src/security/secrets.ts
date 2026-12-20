@@ -1,6 +1,5 @@
-import { access, readdir } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { randomBytes } from "node:crypto";
 import {
@@ -11,6 +10,12 @@ import {
 } from "../config/index.js";
 import { assertExpectedCluster } from "../cluster/index.js";
 import { environmentStatePath, type Runner } from "../runtime/index.js";
+import {
+  ageIdentitySources,
+  defaultSopsKeyFile,
+  identityRecipients,
+  sopsFileRecipients,
+} from "./sops-age-identity.js";
 
 export const rotationAnnotation = "platform.kore.dev/rotation-id";
 export const rotatedAtAnnotation = "platform.kore.dev/rotated-at";
@@ -152,36 +157,19 @@ async function ensureSourceNamespace(
   });
 }
 
-function defaultSopsKeyFile(): string {
-  const configHome =
-    process.platform === "darwin"
-      ? join(homedir(), "Library", "Application Support")
-      : process.env.XDG_CONFIG_HOME || join(homedir(), ".config");
-  return join(configHome, "sops", "age", "keys.txt");
+function skippedWithoutIdentity(file: string): string {
+  return `skipped: no matching age identity. ${file} was not decrypted or applied. Set SOPS_AGE_KEY or SOPS_AGE_KEY_FILE to an age identity that is a recipient of ${file}, or put that identity at ${defaultSopsKeyFile()}, then rerun kore local up.\n`;
 }
 
-async function keyFileExists(path: string): Promise<boolean> {
-  try {
-    await access(path);
-    return true;
-  } catch {
+async function isRecipientOf(
+  path: string,
+  identities: ReadonlySet<string>,
+): Promise<boolean> {
+  if (identities.size === 0) {
     return false;
   }
-}
-
-async function hasAgeIdentity(): Promise<boolean> {
-  if (process.env.SOPS_AGE_KEY) {
-    return true;
-  }
-  const keyFile = process.env.SOPS_AGE_KEY_FILE;
-  if (keyFile && (await keyFileExists(keyFile))) {
-    return true;
-  }
-  return await keyFileExists(defaultSopsKeyFile());
-}
-
-function skippedWithoutIdentity(file: string): string {
-  return `skipped: no age identity. ${file} was not decrypted or applied. Set SOPS_AGE_KEY or SOPS_AGE_KEY_FILE to this host's age key file, or put the key at ${defaultSopsKeyFile()}, then rerun kore local up.\n`;
+  const recipients = await sopsFileRecipients(path);
+  return recipients.some((recipient) => identities.has(recipient));
 }
 
 async function applyEncryptedSecrets(
@@ -198,22 +186,24 @@ async function applyEncryptedSecrets(
   const files = (await readdir(directory))
     .filter((file) => file.endsWith(".enc.yaml"))
     .sort();
-  const identity =
-    !featureEnabled(repository.environment, localUpSkipWithoutIdentityFlag) ||
-    (await hasAgeIdentity());
+  const identities = featureEnabled(
+    repository.environment,
+    localUpSkipWithoutIdentityFlag,
+  )
+    ? await identityRecipients(runner, await ageIdentitySources())
+    : undefined;
   let applied = 0;
   for (const file of files) {
-    if (!identity) {
+    const path = join(directory, file);
+    if (identities !== undefined && !(await isRecipientOf(path, identities))) {
       process.stderr.write(
         skippedWithoutIdentity(join(relativeDirectory, file)),
       );
       continue;
     }
-    const decrypted = await runner.run(
-      "sops",
-      ["--decrypt", join(directory, file)],
-      { capture: true },
-    );
+    const decrypted = await runner.run("sops", ["--decrypt", path], {
+      capture: true,
+    });
     await runner.run(
       "kubectl",
       applyArgs(repository.environment.kubeContext, namespace),
