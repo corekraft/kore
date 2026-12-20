@@ -13,7 +13,7 @@ const PLAY_NAME = "Converge the agent runner VM";
 const K3S_DEFAULTS = "roles/k3s/defaults/main.yaml";
 const FLAG = "agent_runner_spike_k3s";
 const FLAG_GUARD = "agent_runner_spike_k3s | bool";
-const ROLE_VARIABLE = /\bagent_runner_spike_(access|snapshot|k3s)\b/;
+const SNAPSHOT_GUARD = "agent_runner_spike_snapshot | bool";
 const CLUSTER_CIDR = "agent_runner_spike_cluster_cidr";
 const SERVICE_CIDR = "agent_runner_spike_service_cidr";
 const INSTALLER_URL =
@@ -181,8 +181,8 @@ test("with every variable at its default, the role has no task that runs", async
   assert.ok(tasks.length > 0, `${TASKS_FILE} needs at least one task`);
   for (const task of tasks) {
     assert.ok(
-      typeof task.when === "string" && ROLE_VARIABLE.test(task.when),
-      `task "${task.name}" needs the guard of one of the role's variables, agent_runner_spike_access, agent_runner_spike_snapshot or agent_runner_spike_k3s, so the default false skips it`,
+      task.when === FLAG_GUARD || task.when === SNAPSHOT_GUARD,
+      `task "${task.name}" needs the guard of one of the role's variables, ${FLAG_GUARD} or ${SNAPSHOT_GUARD}, so the default false skips it`,
     );
   }
 });
