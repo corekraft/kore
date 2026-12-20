@@ -24,4 +24,13 @@ class HealthTest {
         assertThat(response.statusCode()).isEqualTo(200)
         assertThat(response.body()).isEqualTo("""{"status":"ok"}""")
     }
+
+    @Test
+    fun `denies every route other than health`() {
+        val request = HttpRequest.newBuilder(URI.create("http://localhost:$port/other")).GET().build()
+
+        val response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString())
+
+        assertThat(response.statusCode()).isIn(401, 403)
+    }
 }
