@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { loadRepository } from "../src/config/index.js";
+import { ProcessRunner } from "../src/runtime/index.js";
 
 test("reference resources template evaluates database values with Helm delimiters", async () => {
   const repository = await loadRepository("local");
@@ -106,4 +107,128 @@ test("reference migrate hook ServiceAccount is removed after the hook succeeds",
 
   expect(account).toContain("kind: ServiceAccount");
   expect(account).toContain("before-hook-creation,hook-succeeded");
+});
+
+async function grantsWorkload(...extraArgs: string[]): Promise<string> {
+  const repository = await loadRepository("local");
+  const { stdout } = await new ProcessRunner().run(
+    "helm",
+    [
+      "template",
+      "grants",
+      join(repository.root, "apps/grants/charts/workload"),
+      ...extraArgs,
+    ],
+    { capture: true },
+  );
+  return stdout;
+}
+
+function documents(rendered: string, kind: string): string[] {
+  return rendered
+    .split(/^---$/m)
+    .filter((part) => new RegExp(`^kind: ${kind}$`, "m").test(part));
+}
+
+function singleDocument(rendered: string, kind: string): string {
+  const [document] = documents(rendered, kind);
+  expect(document).toBeDefined();
+  return document ?? "";
+}
+
+function environmentVariableNames(deployment: string): string[] {
+  const environment = deployment.split(/^\s+env:$/m)[1] ?? "";
+  return [...environment.matchAll(/^\s+- name: (\w+)$/gm)].map(
+    (match) => match[1] ?? "",
+  );
+}
+
+function secretEnvVariable(variable: string, secret: string, key: string): RegExp {
+  return new RegExp(
+    `- name: ${variable}\\n\\s+valueFrom:\\n\\s+secretKeyRef:\\n\\s+name: ${secret}\\n\\s+key: ${key}\\n`,
+  );
+}
+
+test("the grants app container reads the database host, port, name and SSL mode only from the connection secret", async () => {
+  const deployment = singleDocument(await grantsWorkload(), "Deployment");
+
+  for (const [variable, key] of [
+    ["PGHOST", "host"],
+    ["PGPORT", "port"],
+    ["PGDATABASE", "database"],
+    ["PGSSLMODE", "sslmode"],
+  ] as const) {
+    expect(deployment).toMatch(secretEnvVariable(variable, "grants-db-connection", key));
+  }
+});
+
+test("the grants app container lists the connection fields before the datasource variables that use them", async () => {
+  const deployment = singleDocument(await grantsWorkload(), "Deployment");
+
+  const names = environmentVariableNames(deployment);
+  expect(names).toEqual([
+    "PGHOST",
+    "PGPORT",
+    "PGDATABASE",
+    "PGSSLMODE",
+    "SPRING_DATASOURCE_URL",
+    "SPRING_DATASOURCE_USERNAME",
+    "SPRING_DATASOURCE_PASSWORD",
+  ]);
+});
+
+test("the grants app container builds the JDBC URL from the connection fields", async () => {
+  const deployment = singleDocument(await grantsWorkload(), "Deployment");
+
+  expect(deployment).toContain(
+    '- name: SPRING_DATASOURCE_URL\n              value: "jdbc:postgresql://$(PGHOST):$(PGPORT)/$(PGDATABASE)?sslmode=$(PGSSLMODE)"',
+  );
+});
+
+test("the grants app container reads the datasource user only from the connection secret", async () => {
+  const deployment = singleDocument(await grantsWorkload(), "Deployment");
+
+  expect(deployment).toMatch(
+    secretEnvVariable("SPRING_DATASOURCE_USERNAME", "grants-db-connection", "username"),
+  );
+});
+
+test("the grants app container reads the datasource password only through the password secret", async () => {
+  const deployment = singleDocument(await grantsWorkload(), "Deployment");
+
+  expect(deployment).toMatch(
+    secretEnvVariable("SPRING_DATASOURCE_PASSWORD", "grants-db-app", "password"),
+  );
+});
+
+test("the grants app container holds no password value in any environment entry", async () => {
+  const rendered = await grantsWorkload();
+  const deployment = singleDocument(rendered, "Deployment");
+
+  const passwordVariables = environmentVariableNames(deployment).filter((name) =>
+    name.endsWith("PASSWORD"),
+  );
+  expect(passwordVariables).toEqual(["SPRING_DATASOURCE_PASSWORD"]);
+  expect(deployment).not.toMatch(/- name: \w*PASSWORD\n\s+value:/);
+  expect(rendered).not.toMatch(/^\s+value: .*password/im);
+});
+
+test("the grants app container names the connection secret and the password secret that its values give", async () => {
+  const deployment = singleDocument(
+    await grantsWorkload(
+      "--set-string",
+      "database.connectionSecretName=grants-db-other",
+      "--set-string",
+      "database.passwordSecret.name=grants-db-other-app",
+    ),
+    "Deployment",
+  );
+
+  expect(deployment).toMatch(secretEnvVariable("PGHOST", "grants-db-other", "host"));
+  expect(deployment).toMatch(
+    secretEnvVariable("SPRING_DATASOURCE_USERNAME", "grants-db-other", "username"),
+  );
+  expect(deployment).toMatch(
+    secretEnvVariable("SPRING_DATASOURCE_PASSWORD", "grants-db-other-app", "password"),
+  );
 });
