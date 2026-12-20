@@ -1,73 +1,47 @@
-import type { FileSystem, Runner } from "../runtime/index.js";
-import { ghJson, repositoryGraphql } from "../ledger/index.js";
+import type { Runner } from "../runtime/index.js";
+import { ghJson } from "../ledger/index.js";
 import {
-  byJob,
   field,
-  groupsOf,
-  instant,
-  jobLabel,
-  MINUTE_MS,
-  pullOf,
   records,
-  rowsOf,
-  stamp,
-  text,
-  withoutCancel,
-  type Changed,
-  type Got,
+  workflowsOf,
   type Raw,
-  type Row,
-  type Total,
+  type WorkflowTotal,
 } from "./run-measure-support.js";
 
-const WINDOW_MS = 24 * 60 * MINUTE_MS;
+const DAY_MS = 86_400_000;
+const MIN_SPAN_MS = 60_000;
 const REPO = /^[\w.-]+\/[\w.-]+$/;
 const CORE_RESERVE = 1500;
-const PULL_PAGE = 50;
-const MAX_PULL_PAGES = 20;
+const LIST_CAP = 50;
+const PAGE = 100;
+const NEAR_CAP = 900;
+const LISTING_CAP = 1000;
 
 export interface RunMeasureDeps {
   runner: Runner;
-  files: Pick<FileSystem, "readdir" | "readFile">;
 }
 
 export interface RunMeasureInput {
   repo: string;
-  root: string;
   now: Date;
 }
 
 export interface RunMeasure {
   window: { since: string; until: string };
   ghCalls: number;
-  pullRequestRuns: number;
-  pullRequests: (Total & { pull: number })[];
-  workflows: (Total & { workflow: string })[];
-  jobs: (Total & { workflow: string; job: string })[];
-  docsOnly: (Total & { workflow: string; job: string })[];
-  withoutCancel: string[];
+  listCalls: number;
+  runs: number;
+  workflows: WorkflowTotal[];
 }
 
-interface Listed {
-  runs: { run: Raw; pull: number }[];
-  pulls: Map<number, Changed>;
-  missing: string[];
+type Got<T> = { ok: true; value: T } | { ok: false; message: string };
+
+interface Budget {
+  lists: number;
 }
 
-function counted(runner: Runner): { runner: Runner; calls: () => number } {
-  let calls = 0;
-  return {
-    runner: {
-      run: (command, args, options) => {
-        if (command === "gh") {
-          calls += 1;
-        }
-        return runner.run(command, args, options);
-      },
-    },
-    calls: () => calls,
-  };
-}
+const iso = (ms: number): string =>
+  new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 
 async function read(
   runner: Runner,
@@ -85,8 +59,10 @@ async function coreRemaining(runner: Runner): Promise<Got<number>> {
   if (!got.ok) {
     return got;
   }
-  const core = field(field(got.value, "resources"), "core");
-  const remaining = field(core, "remaining");
+  const remaining = field(
+    field(field(got.value, "resources"), "core"),
+    "remaining",
+  );
   return typeof remaining === "number"
     ? { ok: true, value: remaining }
     : {
@@ -96,179 +72,97 @@ async function coreRemaining(runner: Runner): Promise<Got<number>> {
       };
 }
 
-async function listRuns(
+async function listPage(
   runner: Runner,
   repo: string,
-  since: string,
-): Promise<Got<Raw[]>> {
+  window: { start: number; end: number; page: number },
+  budget: Budget,
+): Promise<Got<{ total: number; runs: Raw[] }>> {
+  if (budget.lists >= LIST_CAP) {
+    return {
+      ok: false,
+      message: `This read needs more than ${LIST_CAP} list calls: the runs of the last 24 hours fill more windows than the cap allows. Rerun later, or raise LIST_CAP in run-measure.ts.`,
+    };
+  }
+  budget.lists += 1;
   const query = new URLSearchParams({
     event: "pull_request",
     status: "completed",
-    created: `>=${since}`,
-    per_page: "100",
+    created: `${iso(window.start)}..${iso(window.end)}`,
+    per_page: String(PAGE),
+    page: String(window.page),
   });
   const got = await read(runner, "api actions runs", [
     "api",
     `repos/${repo}/actions/runs?${query}`,
-    "--paginate",
-    "--slurp",
   ]);
   if (!got.ok) {
     return got;
   }
-  const pages = records(got.value);
-  const listed = pages.flatMap((page) => records(page["workflow_runs"]));
-  const total = Number(field(pages[0], "total_count"));
-  if (Number.isFinite(total) && listed.length < total) {
+  return {
+    ok: true,
+    value: {
+      total: Number(field(got.value, "total_count")) || 0,
+      runs: records(field(got.value, "workflow_runs")),
+    },
+  };
+}
+
+async function windowRuns(
+  runner: Runner,
+  repo: string,
+  window: { start: number; end: number },
+  budget: Budget,
+): Promise<Got<Raw[]>> {
+  const first = await listPage(runner, repo, { ...window, page: 1 }, budget);
+  if (!first.ok) {
+    return first;
+  }
+  const { total } = first.value;
+  if (total >= NEAR_CAP && window.end - window.start > MIN_SPAN_MS) {
+    const mid =
+      window.start + Math.floor((window.end - window.start) / 2000) * 1000;
+    const left = await windowRuns(
+      runner,
+      repo,
+      { start: window.start, end: mid },
+      budget,
+    );
+    if (!left.ok) {
+      return left;
+    }
+    const right = await windowRuns(
+      runner,
+      repo,
+      { start: mid, end: window.end },
+      budget,
+    );
+    if (!right.ok) {
+      return right;
+    }
+    return { ok: true, value: [...left.value, ...right.value] };
+  }
+  if (total > LISTING_CAP) {
     return {
       ok: false,
-      message: `gh api actions runs reports ${total} runs in this window but its pages hold ${listed.length}, so some may be missing. Rerun the measure once the listing settles.`,
+      message: `A window of one minute still lists ${total} runs, more than the ${LISTING_CAP} GitHub lists. Rerun later, when fewer runs fall in the last 24 hours.`,
+    };
+  }
+  const listed = [...first.value.runs];
+  for (let page = 2; page <= Math.ceil(total / PAGE); page++) {
+    const next = await listPage(runner, repo, { ...window, page }, budget);
+    if (!next.ok) {
+      return next;
+    }
+    listed.push(...next.value.runs);
+  }
+  if (listed.length < total) {
+    return {
+      ok: false,
+      message: `gh api actions runs reports ${total} runs in a window but its pages hold ${listed.length}, so some may be missing. Rerun the measure once the listing settles.`,
     };
   }
   return { ok: true, value: listed };
-}
-
-function pullsSelection(cursor: string | undefined): string {
-  const after = cursor === undefined ? "null" : JSON.stringify(cursor);
-  return `pullRequests(first: ${PULL_PAGE}, after: ${after}, orderBy: {field: UPDATED_AT, direction: DESC}) { pageInfo { hasNextPage endCursor } nodes { number updatedAt files(first: 100) { totalCount nodes { path } } } }`;
-}
-
-async function listPulls(
-  runner: Runner,
-  repo: string,
-  since: string,
-): Promise<Got<Map<number, Changed>>> {
-  const pulls = new Map<number, Changed>();
-  let cursor: string | undefined;
-  for (let page = 1; page <= MAX_PULL_PAGES; page++) {
-    const got = await repositoryGraphql(
-      runner,
-      "api graphql pulls",
-      repo,
-      pullsSelection(cursor),
-    );
-    if (typeof got === "string") {
-      return { ok: false, message: got };
-    }
-    const connection = field(got, "pullRequests");
-    const nodes = records(field(connection, "nodes"));
-    for (const node of nodes) {
-      const files = field(node, "files");
-      const listed = records(field(files, "nodes"));
-      pulls.set(Number(node["number"]), {
-        paths: listed.map((file) => text(file["path"])),
-        complete: Number(field(files, "totalCount")) === listed.length,
-      });
-    }
-    const info = field(connection, "pageInfo");
-    const oldest = instant(field(nodes.at(-1), "updatedAt"));
-    if (field(info, "hasNextPage") !== true || oldest < Date.parse(since)) {
-      return { ok: true, value: pulls };
-    }
-    cursor = text(field(info, "endCursor"));
-  }
-  return {
-    ok: false,
-    message: `The pull requests updated since ${since} run past ${MAX_PULL_PAGES * PULL_PAGE} of them, the most this read reads (MAX_PULL_PAGES in run-measure.ts). Raise MAX_PULL_PAGES in run-measure.ts, then rerun the measure.`,
-  };
-}
-
-async function listJobs(
-  runner: Runner,
-  repo: string,
-  id: number,
-): Promise<Got<Raw[]>> {
-  const got = await read(runner, `api run ${id} jobs`, [
-    "api",
-    `repos/${repo}/actions/runs/${id}/jobs?per_page=100`,
-    "--paginate",
-    "--slurp",
-  ]);
-  if (!got.ok) {
-    return got;
-  }
-  return {
-    ok: true,
-    value: records(got.value).flatMap((page) => records(page["jobs"])),
-  };
-}
-
-async function listAll(
-  deps: RunMeasureDeps,
-  input: RunMeasureInput,
-  since: string,
-): Promise<Got<Listed>> {
-  const remaining = await coreRemaining(deps.runner);
-  if (!remaining.ok) {
-    return remaining;
-  }
-  const listed = await listRuns(deps.runner, input.repo, since);
-  if (!listed.ok) {
-    return listed;
-  }
-  const runs = listed.value.flatMap((run) => {
-    const pull = pullOf(run);
-    return pull === undefined ? [] : [{ run, pull }];
-  });
-  if (remaining.value - runs.length < CORE_RESERVE) {
-    return {
-      ok: false,
-      message: `This read makes one call for each of the ${runs.length} pull request runs, but GitHub has ${remaining.value} core requests left, and that would leave fewer than the ${CORE_RESERVE} kept for the other sessions on this login. Rerun after the limit resets (gh api rate_limit shows the reset time).`,
-    };
-  }
-  const pulls = await listPulls(deps.runner, input.repo, since);
-  if (!pulls.ok) {
-    return pulls;
-  }
-  const missing = await withoutCancel(deps.files, input.root);
-  if (!missing.ok) {
-    return missing;
-  }
-  return {
-    ok: true,
-    value: { runs, pulls: pulls.value, missing: missing.value },
-  };
-}
-
-async function jobRows(
-  runner: Runner,
-  repo: string,
-  listed: Listed,
-): Promise<Got<Row[]>> {
-  const rows: Row[] = [];
-  for (const { run, pull } of listed.runs) {
-    const jobs = await listJobs(runner, repo, Number(run["id"]));
-    if (!jobs.ok) {
-      return jobs;
-    }
-    rows.push(...rowsOf(run, pull, jobs.value, listed.pulls));
-  }
-  return { ok: true, value: rows };
-}
-
-function reportOf(
-  rows: Row[],
-  listed: Listed,
-  window: { since: string; until: string },
-  ghCalls: number,
-): RunMeasure {
-  return {
-    window,
-    ghCalls,
-    pullRequestRuns: listed.runs.length,
-    pullRequests: groupsOf(rows, (row) => ({ pull: row.pull })).sort(
-      (a, b) => a.pull - b.pull,
-    ),
-    workflows: groupsOf(rows, (row) => ({ workflow: row.workflow })).sort(
-      (a, b) => a.workflow.localeCompare(b.workflow),
-    ),
-    jobs: groupsOf(rows, jobLabel).sort(byJob),
-    docsOnly: groupsOf(
-      rows.filter((row) => row.docs),
-      jobLabel,
-    ).sort(byJob),
-    withoutCancel: listed.missing,
-  };
 }
 
 export async function measureRuns(
@@ -278,20 +172,33 @@ export async function measureRuns(
   if (!REPO.test(input.repo)) {
     return `No repository named "${input.repo}". Pass owner/name, for example corekraft/kore.`;
   }
-  const gh = counted(deps.runner);
-  const since = stamp(new Date(input.now.getTime() - WINDOW_MS));
-  const listed = await listAll({ ...deps, runner: gh.runner }, input, since);
+  const remaining = await coreRemaining(deps.runner);
+  if (!remaining.ok) {
+    return remaining.message;
+  }
+  if (remaining.value - LIST_CAP < CORE_RESERVE) {
+    return `This read makes at most ${LIST_CAP} list calls, but GitHub has ${remaining.value} core requests left, and that would leave fewer than the ${CORE_RESERVE} kept for the other sessions on this login. Rerun after the limit resets (gh api rate_limit shows the reset time).`;
+  }
+  const budget: Budget = { lists: 0 };
+  const end = input.now.getTime();
+  const start = end - DAY_MS;
+  const listed = await windowRuns(
+    deps.runner,
+    input.repo,
+    { start, end },
+    budget,
+  );
   if (!listed.ok) {
     return listed.message;
   }
-  const rows = await jobRows(gh.runner, input.repo, listed.value);
-  if (!rows.ok) {
-    return rows.message;
-  }
-  return reportOf(
-    rows.value,
-    listed.value,
-    { since, until: stamp(input.now) },
-    gh.calls(),
-  );
+  const runs = [
+    ...new Map(listed.value.map((run) => [Number(run["id"]), run])).values(),
+  ];
+  return {
+    window: { since: iso(start), until: iso(end) },
+    ghCalls: 1 + budget.lists,
+    listCalls: budget.lists,
+    runs: runs.length,
+    workflows: workflowsOf(runs),
+  };
 }
