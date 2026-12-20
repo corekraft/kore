@@ -124,7 +124,7 @@ async function appFlagsOf(
       '.[] | select(.type == "dir" and .name == "flags") | .path',
     ])
   ).trim();
-  if (folder === "") {
+  if (folder !== `infra/environments/${environment}/flags`) {
     return undefined;
   }
   const listed = await ghApi([
