@@ -455,13 +455,32 @@ jobs:
           repeated="$(jq -r .name approved.ndjson | sort | uniq -d)"
           [ -z "$repeated" ] || { echo "duplicate mirror name: $repeated" >&2; exit 1; }
           mkdir entries
+          warm_tuf="$(mktemp -d)"
+          trap 'rm -rf "$warm_tuf"' EXIT
+          TUF_ROOT="$warm_tuf" mise exec -- cosign initialize
+          verify_with_retry() {
+            local name="$1" tuf_root="$2" err_file="$3" first_error
+            shift 3
+            if TUF_ROOT="$tuf_root" mise exec -- cosign verify "$@" > /dev/null 2> "$err_file"; then
+              return 0
+            fi
+            first_error="$(grep -m1 . "$err_file" || true)"
+            echo "$name: cosign verify failed, retrying once in ${COSIGN_VERIFY_RETRY_SECONDS:-10} seconds. First error: $first_error"
+            sleep "${COSIGN_VERIFY_RETRY_SECONDS:-10}"
+            TUF_ROOT="$tuf_root" mise exec -- cosign verify "$@" > /dev/null
+          }
           mirror_one() {
             local index="$1" seed="$2"
-            local ref name digest upstream pulled upstream_issuer upstream_identity provenance copied tagged
+            local ref name digest upstream pulled upstream_issuer upstream_identity provenance copied tagged job_dir tuf_root verify_err
             ref="$(jq -r .ref <<< "$seed")"
             name="$(jq -r .name <<< "$seed")"
             digest="${ref##*@}"
             upstream="${ref%@*}"
+            job_dir="$(mktemp -d)"
+            trap "rm -rf '$job_dir'" EXIT
+            tuf_root="$job_dir/tuf"
+            verify_err="$job_dir/verify.err"
+            cp -a "$warm_tuf" "$tuf_root"
             # Pull by the recorded digest; a different digest is a hard failure.
             pulled="$(mise exec -- crane digest "$ref")"
             if [ "$pulled" != "$digest" ]; then
@@ -471,10 +490,10 @@ jobs:
             if [ "$(jq -r .provenance.signed <<< "$seed")" = "true" ]; then
               upstream_issuer="$(jq -r .provenance.issuer <<< "$seed")"
               upstream_identity="$(jq -r .provenance.identity <<< "$seed")"
-              mise exec -- cosign verify \
+              verify_with_retry "$name" "$tuf_root" "$verify_err" \
                 --certificate-identity "$upstream_identity" \
                 --certificate-oidc-issuer "$upstream_issuer" \
-                "$ref" > /dev/null
+                "$ref"
               provenance="$(jq -nc --arg i "$upstream_issuer" --arg d "$upstream_identity" '{result: "verified", issuer: $i, identity: $d}')"
             else
               echo "$name: upstream publishes no signature (unsigned-upstream)"
@@ -500,17 +519,17 @@ jobs:
               fi
             fi
             echo "$name: before cosign sign $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            mise exec -- cosign sign --yes "$MIRROR/$name@$digest"
+            TUF_ROOT="$tuf_root" mise exec -- cosign sign --yes "$MIRROR/$name@$digest"
             if [ "$MIRROR_LEGACY_SIGNATURE" = "true" ]; then
-              mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "$MIRROR/$name@$digest"
+              TUF_ROOT="$tuf_root" mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "$MIRROR/$name@$digest"
               mise exec -- crane manifest "$MIRROR/$name:sha256-${digest#sha256:}.sig" > /dev/null
             fi
             echo "$name: after cosign sign $(date -u +%Y-%m-%dT%H:%M:%SZ)"
             echo "$name: before cosign verify $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            mise exec -- cosign verify \
+            verify_with_retry "$name" "$tuf_root" "$verify_err" \
               --certificate-identity "$IDENTITY" \
               --certificate-oidc-issuer "$ISSUER" \
-              "$MIRROR/$name@$digest" > /dev/null
+              "$MIRROR/$name@$digest"
             echo "$name: after cosign verify $(date -u +%Y-%m-%dT%H:%M:%SZ)"
             jq -nc --arg name "$name" --arg upstream "$upstream" --arg digest "$digest" \
               --arg mirror "$MIRROR/$name@$digest" --argjson provenance "$provenance" --arg signer "$IDENTITY" \

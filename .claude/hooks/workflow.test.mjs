@@ -1280,11 +1280,11 @@ test("the mirror job verifies the pulled digest, upstream provenance, and the co
   const job = jobText("mirror");
   const order = [
     /crane digest "\$ref"/,
-    /cosign verify \\\n\s+--certificate-identity "\$upstream_identity"/,
+    /verify_with_retry "\$name" "\$tuf_root" "\$verify_err" \\\n\s+--certificate-identity "\$upstream_identity"/,
     /link-mirror-package\.sh "\$MIRROR\/\$name"/,
     /crane copy "\$ref" "\$MIRROR\/\$name:\$TAG"/,
     /cosign sign --yes "\$MIRROR\/\$name@\$digest"/,
-    /cosign verify \\\n\s+--certificate-identity "\$IDENTITY"/,
+    /verify_with_retry "\$name" "\$tuf_root" "\$verify_err" \\\n\s+--certificate-identity "\$IDENTITY"/,
   ];
   let at = -1;
   for (const step of order) {
@@ -1378,9 +1378,23 @@ const cosignStub = [
   'printf \'%s\\n\' "cosign $*" >> "$CALLS"',
   'ref="${*: -1}"',
   '[ "$1" = sign ] && printf \'start %s\\n\' "$ref" >> "$EVENTS"',
-  'while read -r verb needle seconds code; do',
+  'root="${TUF_ROOT:-$HOME/.sigstore}"',
+  'mkdir -p "$root"',
+  'trusted=no',
+  '[ -f "$root/trusted_root.json" ] && trusted=yes',
+  'printf \'%s|%s|%s|%s|%s\\n\' "$1" "$ref" "${TUF_ROOT:-unset}" "$HOME" "$trusted" >> "$TUFLOG"',
+  '[ "$1" = initialize ] && : > "$root/trusted_root.json"',
+  'mkdir "$root/lock" 2>/dev/null || { echo "failed to persist metadata: $root is in use by another cosign" >&2; exit 1; }',
+  "sleep 0.2",
+  'rmdir "$root/lock"',
+  "n=0",
+  'while read -r verb needle seconds code once; do',
+  "  n=$((n + 1))",
   '  [ "$verb" = "$1" ] || continue',
-  '  case "$ref" in *"$needle"*) sleep "$seconds"; [ "$code" = 0 ] || exit "$code" ;; esac',
+  '  case "$ref" in *"$needle"*) ;; *) continue ;; esac',
+  '  if [ "$once" = once ]; then mkdir "$RULES.$n" 2>/dev/null || continue; fi',
+  '  sleep "$seconds"',
+  '  [ "$code" = 0 ] || { echo "Error: stub $1 refused $ref" >&2; exit "$code"; }',
   'done < "$RULES"',
   '[ "$1" = sign ] && printf \'end %s\\n\' "$ref" >> "$EVENTS"',
   "exit 0",
@@ -1401,10 +1415,15 @@ function runMirrorSteps({
     const work = join(dir, "work");
     const calls = join(dir, "calls.log");
     const events = join(dir, "events.log");
+    const tufLog = join(dir, "tuf.log");
     const rulesFile = join(dir, "rules.txt");
     const holds = join(dir, "holds");
     const tags = join(dir, "tags");
+    const home = join(dir, "home");
+    const tmpDir = join(dir, "tmp");
     mkdirSync(bin);
+    mkdirSync(home);
+    mkdirSync(tmpDir);
     mkdirSync(join(work, "infra", "catalog"), { recursive: true });
     mkdirSync(join(work, ".github", "scripts"), { recursive: true });
     writeFileSync(
@@ -1468,6 +1487,7 @@ function runMirrorSteps({
       PATH: `${bin}:${process.env.PATH}`,
       CALLS: calls,
       EVENTS: events,
+      TUFLOG: tufLog,
       RULES: rulesFile,
       HOLDS: holds,
       TAGS: tags,
@@ -1477,10 +1497,17 @@ function runMirrorSteps({
       IDENTITY: stubIdentity,
       ISSUER: stubIssuer,
       MIRROR_LEGACY_SIGNATURE: legacy,
+      HOME: home,
+      TMPDIR: tmpDir,
+      COSIGN_VERIFY_RETRY_SECONDS: "0",
     };
     const mirror = spawnSync(
       "bash",
       [
+        "--noprofile",
+        "--norc",
+        "-eo",
+        "pipefail",
         "-c",
         releaseStepScript(
           "Mirror, verify, and sign each approved platform image",
@@ -1511,6 +1538,12 @@ function runMirrorSteps({
       stderr: mirror.stderr,
       calls: linesOf(calls),
       events: linesOf(events),
+      tuf: linesOf(tufLog).map((line) => {
+        const [verb, ref, root, seenHome, trusted] = line.split("|");
+        return { verb, ref, root, home: seenHome, trusted };
+      }),
+      home,
+      leftovers: readdirSync(tmpDir),
       lockStatus: lock?.status,
       lock: existsSync(lockFile) ? readFileSync(lockFile, "utf8") : null,
       entriesWritten: existsSync(join(work, "entries.ndjson")),
@@ -1757,6 +1790,106 @@ test("each image keeps its steps in order, link, copy, sign, then verify, while 
       ],
     );
   }
+});
+
+const describeTuf = (run) =>
+  run.tuf
+    .map((call) => `${call.verb} ${call.ref} root=${call.root}`)
+    .join("\n");
+
+const countCalls = (run, verb, image) =>
+  run.calls.filter(
+    (call) => call.startsWith(`cosign ${verb} `) && call.includes(image),
+  ).length;
+
+const retryLines = (run) =>
+  run.stdout
+    .split("\n")
+    .filter((line) => line.includes("cosign verify failed"));
+
+test("the step runs cosign initialize once, before the first image, and no cosign call changes HOME", () => {
+  const run = runMirrorSteps({
+    held: false,
+    extra: ["kore-stub-1", "kore-stub-2"],
+  });
+  assert.equal(run.status, 0, run.stderr);
+  const initializes = run.tuf.filter((call) => call.verb === "initialize");
+  assert.equal(initializes.length, 1, describeTuf(run));
+  assert.equal(run.tuf[0].verb, "initialize", describeTuf(run));
+  assert.notEqual(
+    initializes[0].root,
+    "unset",
+    "cosign initialize ran without TUF_ROOT",
+  );
+  for (const call of run.tuf) {
+    assert.equal(call.home, run.home, `cosign ${call.verb} changed HOME`);
+  }
+});
+
+test("each image copies the warm TUF folder, runs its cosign calls in its own copy, and removes the copy when it ends", () => {
+  const extra = ["kore-stub-1", "kore-stub-2"];
+  const run = runMirrorSteps({ held: false, extra });
+  assert.equal(run.status, 0, run.stderr);
+  const folders = new Set();
+  for (const name of ["kore-stub", ...extra]) {
+    const calls = run.tuf.filter((call) => call.ref.includes(`/${name}@`));
+    assert.deepEqual(
+      calls.map((call) => call.verb),
+      ["verify", "sign", "verify"],
+      describeTuf(run),
+    );
+    const own = [...new Set(calls.map((call) => call.root))];
+    assert.deepEqual(own.length, 1, `${name} used ${own.join(", ")}`);
+    assert.notEqual(own[0], "unset", `${name} ran cosign without TUF_ROOT`);
+    assert.ok(
+      calls.every((call) => call.trusted === "yes"),
+      `${name} did not start from the warm copy`,
+    );
+    folders.add(own[0]);
+  }
+  assert.equal(folders.size, extra.length + 1, "two images shared a TUF folder");
+  assert.deepEqual(run.leftovers, [], "a job left its TUF folder behind");
+});
+
+test("the verify retry waits COSIGN_VERIFY_RETRY_SECONDS, which defaults to 10 seconds", () => {
+  assert.match(release(), /COSIGN_VERIFY_RETRY_SECONDS:-10\}/);
+});
+
+test("a cosign verify that fails once passes on its second run, and prints one retry line with the image name and the first error", () => {
+  const run = runMirrorSteps({
+    held: false,
+    rules: "verify mirror/kore-stub@ 0 1 once\n",
+  });
+  assert.equal(run.status, 0, run.stderr);
+  const retries = retryLines(run);
+  assert.equal(retries.length, 1, run.stdout);
+  assert.match(
+    retries[0],
+    /^kore-stub: .*Error: stub verify refused .*\/kore-stub@sha256:/,
+  );
+  assert.equal(countCalls(run, "verify", "mirror/kore-stub@"), 2);
+});
+
+test("a cosign verify that fails on its retry too fails the image with the exit code of that retry, and the step fails", () => {
+  const run = runMirrorSteps({
+    held: false,
+    rules: "verify mirror/kore-stub@ 0 7\n",
+  });
+  assert.equal(run.status, 7, run.stderr);
+  assert.equal(retryLines(run).length, 1, run.stdout);
+  assert.match(run.stderr, /kore-stub: mirror failed with exit 7/);
+  assert.equal(run.lock, null, "the failed step wrote a platform image lock");
+});
+
+test("a cosign sign that fails fails the image at once, with one sign call and no retry", () => {
+  const run = runMirrorSteps({
+    held: false,
+    rules: "sign mirror/kore-stub@ 0 5 once\n",
+  });
+  assert.equal(run.status, 5, run.stderr);
+  assert.equal(countCalls(run, "sign", "mirror/kore-stub@"), 1, run.calls.join("\n"));
+  assert.equal(retryLines(run).length, 0, run.stdout);
+  assert.match(run.stderr, /kore-stub: mirror failed with exit 5/);
 });
 
 test("the mirror job emits a versioned platform image lock artifact beside the app lock", () => {
