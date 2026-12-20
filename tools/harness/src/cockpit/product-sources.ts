@@ -1,11 +1,20 @@
 import { join } from "node:path";
 import type { FileSystem } from "../runtime/index.js";
 
+function isMissing(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "ENOENT"
+  );
+}
+
 async function namesIn(fs: FileSystem, directory: string): Promise<string[]> {
   try {
     return await fs.readdir(directory);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+    if (isMissing(error)) {
       return [];
     }
     throw error;
