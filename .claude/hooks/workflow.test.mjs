@@ -1489,16 +1489,15 @@ function assertCallsInOrder(calls, expected) {
   }
 }
 
-test("a mirror with the digest adds the tag and signs it, copying no layer", () => {
+test("a mirror with the digest links, adds the tag, then signs, copying no layer", () => {
   const run = runMirrorSteps({ held: true });
   assert.equal(run.status, 0, run.stderr);
   assert.deepEqual(
-    run.calls.filter(
-      (call) => call.startsWith("crane copy") || call.startsWith("link "),
-    ),
+    run.calls.filter((call) => call.startsWith("crane copy")),
     [],
   );
   assertCallsInOrder(run.calls, [
+    `link ${stubMirror}/kore-stub`,
     `crane tag ${stubMirrorRef} ${stubTag}`,
     `cosign sign --yes ${stubMirrorRef}`,
     `cosign verify --certificate-identity ${stubIdentity} --certificate-oidc-issuer ${stubIssuer} ${stubMirrorRef}`,
