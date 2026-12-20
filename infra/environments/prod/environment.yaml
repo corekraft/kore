@@ -114,6 +114,7 @@
       "sealed-secrets": true,
       "sealed-secret-delivery": false,
       "undercurrent-delivery": true,
+      "local-up-skip-without-identity": false,
       "undercurrent-images": false,
       "golden-path-databases": true,
       "in-cluster-ca": true,

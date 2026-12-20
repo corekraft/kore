@@ -172,6 +172,7 @@
       "canary-prober": false,
       "judge-host": false,
       "host-update-shadow": true,
+      "local-up-skip-without-identity": false,
       "undercurrent-images": false
     },
   "backup":

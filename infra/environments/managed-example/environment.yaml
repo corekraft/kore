@@ -37,6 +37,7 @@
   "features":
     {
       "render-skips-flag-off": false,
+      "local-up-skip-without-identity": false,
       "undercurrent-images": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,

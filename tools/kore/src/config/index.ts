@@ -162,6 +162,7 @@ export {
   keycloakRealmWaitFlag,
   keycloakWaitFlag,
   localImageReuseFlag,
+  localUpSkipWithoutIdentityFlag,
   managedEmptyTargetCheckFlag,
   migrationWaitsForReleaseFlag,
   organizationServiceApisFlag,

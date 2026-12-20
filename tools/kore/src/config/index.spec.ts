@@ -96,6 +96,7 @@ const entryPoints = [
   "localCaConfigMap",
   "localImageReuseFlag",
   "localSigner",
+  "localUpSkipWithoutIdentityFlag",
   "managedCluster",
   "managedEmptyTargetCheckFlag",
   "memoryMiB",
