@@ -159,7 +159,7 @@ capabilities:
       title: "The canary of the spike that checks the lanes before and after the k3s install. It uninstalls k3s and restores the saved rules when a check fails.",
       status: decided,
       flag: none,
-      flag-reason: "The canary only checks the lanes and rolls back a change, so it needs no flag of its own.",
+      flag-reason: "The canary only checks the lanes and rolls back a change, so it needs no flag of its own. Its Ansible variables are agent_runner_spike_snapshot and agent_runner_spike_k3s; each defaults to false, so no task runs by default.",
       products: [host-node, agent-runtime],
       items: [],
       decided-by: [317],

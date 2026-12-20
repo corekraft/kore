@@ -10,6 +10,7 @@ const PLAY_FILE = "infra/hosts/vps/epyc.yaml";
 const PLAY_NAME = "Converge the agent runner VM";
 const ROLE_NAME = "agent-runner-spike";
 const SNAPSHOT_DIR_VARIABLE = "{{ agent_runner_spike_snapshot_dir }}";
+const GUARD = "agent_runner_spike_snapshot | bool";
 
 interface Task {
   readonly name?: string;
@@ -91,6 +92,22 @@ test("the snapshot directory task has the guard when: agent_runner_spike_snapsho
     `${file} needs one task that runs ansible.builtin.file on path "${SNAPSHOT_DIR_VARIABLE}"`,
   );
   assert.equal(snapshot.when, "agent_runner_spike_snapshot | bool");
+});
+
+test("with every variable at its default, the role has no task that runs", async () => {
+  const defaultsFile = `${ROLE}/defaults/main.yaml`;
+  const defaults = mapping(await readYaml(defaultsFile), defaultsFile);
+  assert.equal(defaults["agent_runner_spike_snapshot"], false);
+  const file = `${ROLE}/tasks/main.yaml`;
+  const tasks = listOf<Task>(await readYaml(file), file);
+  assert.ok(tasks.length > 0, `${file} needs at least one task`);
+  for (const task of tasks) {
+    assert.equal(
+      task.when,
+      GUARD,
+      `task "${task.name}" needs the guard when: ${GUARD}, so the default false skips it`,
+    );
+  }
 });
 
 test("the role is in the play Converge the agent runner VM and in no other play", async () => {
