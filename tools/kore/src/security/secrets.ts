@@ -1,8 +1,14 @@
-import { readdir } from "node:fs/promises";
+import { access, readdir } from "node:fs/promises";
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { randomBytes } from "node:crypto";
-import { isLocalProvider, type Repository } from "../config/index.js";
+import {
+  featureEnabled,
+  isLocalProvider,
+  localUpSkipWithoutIdentityFlag,
+  type Repository,
+} from "../config/index.js";
 import { assertExpectedCluster } from "../cluster/index.js";
 import { environmentStatePath, type Runner } from "../runtime/index.js";
 
@@ -146,21 +152,63 @@ async function ensureSourceNamespace(
   });
 }
 
+function defaultSopsKeyFile(): string {
+  const configHome =
+    process.platform === "darwin"
+      ? join(homedir(), "Library", "Application Support")
+      : process.env.XDG_CONFIG_HOME || join(homedir(), ".config");
+  return join(configHome, "sops", "age", "keys.txt");
+}
+
+async function keyFileExists(path: string): Promise<boolean> {
+  try {
+    await access(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function hasAgeIdentity(): Promise<boolean> {
+  if (process.env.SOPS_AGE_KEY) {
+    return true;
+  }
+  const keyFile = process.env.SOPS_AGE_KEY_FILE;
+  if (keyFile && (await keyFileExists(keyFile))) {
+    return true;
+  }
+  return await keyFileExists(defaultSopsKeyFile());
+}
+
+function skippedWithoutIdentity(file: string): string {
+  return `skipped: no age identity. ${file} was not decrypted or applied. Set SOPS_AGE_KEY or SOPS_AGE_KEY_FILE to this host's age key file, or put the key at ${defaultSopsKeyFile()}, then rerun kore local up.\n`;
+}
+
 async function applyEncryptedSecrets(
   repository: Repository,
   runner: Runner,
   namespace: string,
 ): Promise<number> {
-  const directory = join(
-    repository.root,
+  const relativeDirectory = join(
     "infra/environments",
     repository.environment.name,
     "secrets",
   );
+  const directory = join(repository.root, relativeDirectory);
   const files = (await readdir(directory))
     .filter((file) => file.endsWith(".enc.yaml"))
     .sort();
+  const identity =
+    !featureEnabled(repository.environment, localUpSkipWithoutIdentityFlag) ||
+    (await hasAgeIdentity());
+  let applied = 0;
   for (const file of files) {
+    if (!identity) {
+      process.stderr.write(
+        skippedWithoutIdentity(join(relativeDirectory, file)),
+      );
+      continue;
+    }
     const decrypted = await runner.run(
       "sops",
       ["--decrypt", join(directory, file)],
@@ -171,8 +219,9 @@ async function applyEncryptedSecrets(
       applyArgs(repository.environment.kubeContext, namespace),
       { capture: true, input: decrypted.stdout },
     );
+    applied += 1;
   }
-  return files.length;
+  return applied;
 }
 
 async function forceReferenceResync(
