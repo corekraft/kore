@@ -11,6 +11,7 @@ class ExpirySchedulerGateTest {
     private val runner =
         ApplicationContextRunner()
             .withUserConfiguration(GrantsConfig::class.java)
+            .withBean(DataSourceUrlCheck::class.java, { DataSourceUrlCheck("jdbc:postgresql://localhost:5432/grants") })
             .withBean(DataSource::class.java, { PGSimpleDataSource() })
 
     @Test

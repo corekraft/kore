@@ -25,7 +25,7 @@ class GrantsConfig {
     fun expiryScheduler(grantService: GrantService): ExpiryScheduler = ExpiryScheduler(grantService)
 
     @Bean
-    fun grantStore(dataSource: DataSource): JdbiGrantStore = JdbiGrantStore(Jdbi.create(dataSource))
+    fun grantStore(urlCheck: DataSourceUrlCheck, dataSource: DataSource): JdbiGrantStore = JdbiGrantStore(Jdbi.create(dataSource))
 
     @Bean
     fun policyStore(): PolicyStore = InMemoryPolicyStore()
