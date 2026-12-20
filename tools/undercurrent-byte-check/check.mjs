@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 const source = {
   repository: "https://github.com/corekraft/undercurrent.git",
-  commit: "fc8ee104c73fc48a199f701a17ebf485a2a46c1a",
+  commit: "c582156043165bbaeda48986d29faf18860fc16b",
   folder: "apps/undercurrent",
 };
 
