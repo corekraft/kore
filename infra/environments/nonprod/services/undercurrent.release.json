@@ -7,11 +7,11 @@
     "components": {
       "frontend": {
         "digest": "sha256:85980152395d598208eed23a6996ccc33a0f9db24d5e7bea7857021b7a3a671c",
-        "attestation": "ghcr.io/corekraft/undercurrent/frontend@sha256:102b5b687c5bd4f17cb38ad937172ccabf7104d0fa814e7a0e971b03634406da"
+        "attestation": "ghcr.io/corekraft/undercurrent/frontend@sha256:bd4d0e8b6bf1813b52585ac29b1d97d22108b1aef5fbc5042eb8bb9e260102bd"
       },
       "bff": {
         "digest": "sha256:2ead48005ec48cc4154332447cd45e23866a8c42328ee706ec4c216614755402",
-        "attestation": "ghcr.io/corekraft/undercurrent/bff@sha256:b4916669f1dda32e5b3f6a0e1f4c197f9f8461d4cb23565c3699f2fb90393b54"
+        "attestation": "ghcr.io/corekraft/undercurrent/bff@sha256:755d487d7ba0311588a8a6c69d499448baf6fb18b2633122729264a059937e6e"
       }
     }
   }
