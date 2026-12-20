@@ -42,14 +42,18 @@ interface Registration {
   relative: string;
 }
 
+export async function registrationManifest(
+  root: string,
+  relative: string,
+): Promise<unknown> {
+  return parseRecord(relative, await readFile(`${root}/${relative}`, "utf8"));
+}
+
 async function registrationRecord(
   root: string,
   relative: string,
 ): Promise<ServiceRecord> {
-  const manifest = await parseRecord(
-    relative,
-    await readFile(`${root}/${relative}`, "utf8"),
-  );
+  const manifest = await registrationManifest(root, relative);
   const record = (
     typeof manifest === "object" && manifest !== null ? manifest : {}
   ) as {
