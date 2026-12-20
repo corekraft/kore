@@ -95,7 +95,7 @@ A proof shows the intent when it names the user, the inside identity, the outsid
 
 When the proof does not show the intent, send the change back with category `intent-mismatch`. Quote the missing part in the reason.
 
-When the intent is not clear, do not send the change back. Name the question for the [product envoy](../../docs/decisions/0318-a-product-envoy-and-a-lane-lead-run-each-product-the-owner-sets-weights-and-lanes-moves-work-by-events.md) in your report. The caller routes the question as a recorded request.
+When the intent is not clear, do not send the change back. Name the question for the product envoy in your report. The envoy is in [A product envoy and a lane lead run each product, the owner sets weights, and Lanes moves work by events](../../docs/decisions/0318-a-product-envoy-and-a-lane-lead-run-each-product-the-owner-sets-weights-and-lanes-moves-work-by-events.md). The caller routes the question as a recorded request.
 
 This ground counts as one of the grounds that this file names.
 
