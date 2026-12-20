@@ -109,7 +109,7 @@ The spike has these steps, in this order.
 8. Run the canary in check mode once on the host, before the install. It must pass.
 9. Run the install in check mode with `--diff`, and post its diff on the ticket of this plan. Then run the install from git through Ansible. The install uses `--disable traefik,servicelb`. The cluster and service CIDRs must overlap neither the Docker bridges nor the VM network.
 10. Run the canary again after the install. The canary first checks that its uninstall script exists and can run. If the script is missing, the canary fails before anything else. If a check fails, the canary runs the uninstall and restores the saved rules.
-11. Answer the six questions with numbers. Write the answers in one decision record.
+11. Answer the seven questions with numbers. Write the answers in one decision record. owner-main 2026-12-20.
 12. Post the measured time of the install and of the canary on the ticket of this plan. owner-main 2026-12-20.
 13. At the end of the spike, owner-relay runs the play without the flag `agent_runner_spike_access`. Ansible deletes the token file `/home/agent/.kube/spike.yaml` and the cluster objects of the spike. This happens before owner-main closes the spike ticket. owner-main 2026-12-20.
 
