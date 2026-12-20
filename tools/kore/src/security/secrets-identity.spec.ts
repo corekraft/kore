@@ -9,12 +9,7 @@ import {
 } from "../config/index.js";
 import { environmentStatePath } from "../runtime/index.js";
 import { syncLocalSecrets } from "./secrets.js";
-import {
-  errno,
-  fakeRepository,
-  fakeRunner,
-  readsFrom,
-} from "./security-support.js";
+import { errno, fakeRepository, fakeRunner } from "./security-support.js";
 import {
   SECRETS_DIR,
   STATE_DIR,
@@ -42,6 +37,18 @@ const decrypt = (file: string) => [
   ["--decrypt", `${SECRETS_DIR}/${file}`],
   { capture: true },
 ];
+
+function readsFrom(files: Record<string, string>): void {
+  vi.mocked(readFile).mockImplementation(async (path) => {
+    const name = Object.keys(files).find((suffix) =>
+      (path as string).endsWith(suffix),
+    );
+    if (name === undefined) {
+      throw errno("ENOENT");
+    }
+    return files[name] as string;
+  });
+}
 
 const skippedFile = (file: string) =>
   `infra/environments/local/secrets/${file}`;

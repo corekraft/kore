@@ -1,10 +1,11 @@
+import { readFile } from "node:fs/promises";
 import { afterEach, expect, test, vi } from "vitest";
 import {
   ageIdentitySources,
   identityRecipients,
   sopsFileRecipients,
 } from "./sops-age-identity.js";
-import { fakeRunner, readsFrom } from "./security-support.js";
+import { errno, fakeRunner } from "./security-support.js";
 
 vi.mock("node:fs/promises");
 vi.mock("../config/index.js", () => ({
@@ -21,9 +22,9 @@ afterEach(() => {
 });
 
 test("the recipients of an encrypted file are the age recipients in its sops metadata", async () => {
-  readsFrom({
-    "alpha.enc.yaml": `a: ENC[AES256_GCM,data:x]\nsops:\n  age:\n    - recipient: ${PUBLIC}\n    - recipient: ${OTHER}\n`,
-  });
+  vi.mocked(readFile).mockResolvedValue(
+    `sops:\n  age:\n    - recipient: ${PUBLIC}\n    - recipient: ${OTHER}\n`,
+  );
   await expect(sopsFileRecipients("/repo/alpha.enc.yaml")).resolves.toEqual([
     PUBLIC,
     OTHER,
@@ -31,16 +32,19 @@ test("the recipients of an encrypted file are the age recipients in its sops met
 });
 
 test("a file whose sops metadata lists no age recipient has none, so no age identity matches it", async () => {
-  readsFrom({
-    "kms.enc.yaml": "a: ENC[AES256_GCM,data:x]\nsops:\n  kms: []\n",
-  });
+  vi.mocked(readFile).mockResolvedValue("sops:\n  kms: []\n");
   await expect(sopsFileRecipients("/repo/kms.enc.yaml")).resolves.toEqual([]);
 });
 
 test("the identity sources are the SOPS_AGE_KEY variable and each key file that exists", async () => {
   vi.stubEnv("SOPS_AGE_KEY", IDENTITY);
   vi.stubEnv("SOPS_AGE_KEY_FILE", KEY_FILE);
-  readsFrom({ [KEY_FILE]: IDENTITY });
+  vi.mocked(readFile).mockImplementation(async (path) => {
+    if (path !== KEY_FILE) {
+      throw errno("ENOENT");
+    }
+    return IDENTITY;
+  });
   await expect(ageIdentitySources()).resolves.toEqual([
     { name: "SOPS_AGE_KEY", text: IDENTITY },
     { name: KEY_FILE, text: IDENTITY },

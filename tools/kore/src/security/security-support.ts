@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import { vi } from "vitest";
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
@@ -7,18 +6,6 @@ export type Run = Runner["run"];
 
 export function errno(code: string): NodeJS.ErrnoException {
   return Object.assign(new Error(code), { code });
-}
-
-export function readsFrom(files: Record<string, string>): void {
-  vi.mocked(readFile).mockImplementation(async (path) => {
-    const name = Object.keys(files).find((suffix) =>
-      (path as string).endsWith(suffix),
-    );
-    if (name === undefined) {
-      throw errno("ENOENT");
-    }
-    return files[name] as string;
-  });
 }
 
 export function fakeRunner(
