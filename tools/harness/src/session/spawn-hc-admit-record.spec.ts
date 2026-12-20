@@ -10,7 +10,12 @@ import { admit, type Admitted } from "./spawn-hc-admit.js";
 vi.mock("./spawn-factory.js", () => ({ recordFactoryTicket: vi.fn() }));
 vi.mock("./spawn-hc-admit.js", () => ({ admit: vi.fn() }));
 
-const deps = { stderr: vi.fn(), root: vi.fn(), runner: { run: vi.fn() } };
+const deps = {
+  stderr: vi.fn(),
+  root: vi.fn(),
+  runner: { run: vi.fn() },
+  env: {},
+};
 const context = { deps } as unknown as CommandContext;
 
 const ADMITTED: Admitted = {

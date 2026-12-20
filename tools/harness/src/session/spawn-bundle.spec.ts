@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { cleanGitEnv } from "../testing/index.js";
 import { fakeDeps, type FakeDeps } from "./deps-support.js";
 import { FAILED } from "./output.js";
 import { bundleGate } from "./spawn-bundle.js";
@@ -37,6 +38,7 @@ describe("bundleGate refuses a spawn from a bundle older than the worktree's sou
     });
     expect(deps.runner.run).toHaveBeenCalledWith("git", GIT_DIFF, {
       cwd: ROOT,
+      env: cleanGitEnv(deps.env),
     });
     expect(deps.runner.run).not.toHaveBeenCalledWith(
       "gh",
@@ -44,6 +46,18 @@ describe("bundleGate refuses a spawn from a bundle older than the worktree's sou
       expect.anything(),
     );
     expect(deps.stderr).not.toHaveBeenCalled();
+  });
+
+  it("runs git without an inherited GIT_DIR, so the diff reads this worktree", async () => {
+    deps.env = { PATH: "/usr/bin", GIT_DIR: "/elsewhere/.git" };
+    answer(GIT_ANSWER("tools/harness/src/a.ts\n"));
+
+    await bundleGate(deps, STAMP_OF);
+
+    expect(deps.runner.run).toHaveBeenCalledWith("git", GIT_DIFF, {
+      cwd: ROOT,
+      env: { PATH: "/usr/bin" },
+    });
   });
 });
 

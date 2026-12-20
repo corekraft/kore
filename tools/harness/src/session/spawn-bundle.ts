@@ -1,5 +1,9 @@
 import { harnessFreshness, type Freshness } from "../judge/index.js";
-import { DEFAULT_REPOSITORY, type CliDeps } from "../runtime/index.js";
+import {
+  DEFAULT_REPOSITORY,
+  withoutGitEnv,
+  type CliDeps,
+} from "../runtime/index.js";
 import { FAILED } from "./output.js";
 
 type BundleStampOf = () => string | undefined;
@@ -9,7 +13,7 @@ export interface BundleRefusal {
   code: number;
 }
 
-type Deps = Pick<CliDeps, "runner" | "root" | "stderr">;
+type Deps = Pick<CliDeps, "runner" | "root" | "stderr" | "env">;
 
 const FIX = "Update this worktree, then run `mise run harness-build`.";
 
@@ -26,14 +30,14 @@ function refusal(error: string): BundleRefusal {
 }
 
 async function sourcesFreshness(
-  runner: CliDeps["runner"],
+  deps: Pick<Deps, "runner" | "env">,
   root: string,
   stamp: string,
 ): Promise<Freshness> {
-  const done = await runner.run(
+  const done = await deps.runner.run(
     "git",
     ["diff", "--name-only", stamp, "HEAD", "--", "tools/harness"],
-    { cwd: root },
+    { cwd: root, env: withoutGitEnv(deps.env) },
   );
   if (done.code !== 0) {
     return {
@@ -81,7 +85,7 @@ export async function bundleGate(
   if (stamp === undefined) {
     return refusal(NO_STAMP);
   }
-  const local = await sourcesFreshness(deps.runner, root, stamp);
+  const local = await sourcesFreshness(deps, root, stamp);
   if (local.state !== "current") {
     return refusal(local.message);
   }
