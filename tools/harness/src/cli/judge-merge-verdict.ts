@@ -93,11 +93,36 @@ function bodyOf(stdout: string, pr: number): string {
   return body;
 }
 
+const DECLARATION_LINE = /^\s*Safety pattern:/im;
+
+async function patternOf(
+  body: string,
+  pr: number,
+  releaseFallback: (() => Promise<string>) | undefined,
+): Promise<string> {
+  const visible = body.replace(/<!--[\s\S]*?-->/g, "");
+  if (!DECLARATION_LINE.test(visible) && releaseFallback !== undefined) {
+    try {
+      return await releaseFallback();
+    } catch (error) {
+      throw new JudgeError(
+        `PR #${pr} was not merged: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+  const declaration = parseDeclaration(body);
+  if (!declaration.ok) {
+    throw new JudgeError(`PR #${pr} was not merged: ${declaration.reason}`);
+  }
+  return declaration.pattern;
+}
+
 export async function squashBodyOf(
   context: CommandContext,
   root: string,
   repo: string,
   pr: number,
+  releaseFallback?: () => Promise<string>,
 ): Promise<string> {
   const done = await context.deps.runner.run(
     "gh",
@@ -110,9 +135,6 @@ export async function squashBodyOf(
     );
   }
   const body = bodyOf(done.stdout, pr);
-  const declaration = parseDeclaration(body);
-  if (!declaration.ok) {
-    throw new JudgeError(`PR #${pr} was not merged: ${declaration.reason}`);
-  }
-  return `${body.trimEnd()}\n\nSafety-pattern: ${declaration.pattern}`;
+  const pattern = await patternOf(body, pr, releaseFallback);
+  return `${body.trimEnd()}\n\nSafety-pattern: ${pattern}`;
 }

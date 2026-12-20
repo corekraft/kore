@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { contextOf, REPO, ROOT } from "./judge-command-support.js";
 import { squashBodyOf } from "./judge-merge-verdict.js";
 
@@ -35,6 +35,37 @@ describe("squashBodyOf writes the Safety-pattern trailer of a squash commit", ()
       /^PR #42 was not merged: The PR declares no safety pattern\./,
     );
     expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes the release footer pattern when the body declares none, on the release path", async () => {
+    const { context } = viewing("Adds the trailer.");
+    const footer = vi.fn().mockResolvedValue("no-behaviour-change");
+
+    expect(await squashBodyOf(context, ROOT, REPO, 42, footer)).toBe(
+      "Adds the trailer.\n\nSafety-pattern: no-behaviour-change",
+    );
+    expect(footer).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the declared pattern over the release footer pattern", async () => {
+    const { context } = viewing(DECLARED);
+    const footer = vi.fn().mockResolvedValue("no-behaviour-change");
+
+    expect(await squashBodyOf(context, ROOT, REPO, 42, footer)).toBe(
+      `${DECLARED}\n\nSafety-pattern: feature-flagged`,
+    );
+    expect(footer).not.toHaveBeenCalled();
+  });
+
+  it("names the pull request when the release footer cannot supply a pattern", async () => {
+    const { context } = viewing("Adds the trailer.");
+    const footer = vi
+      .fn()
+      .mockRejectedValue(new Error("The pull-request-footer has no pattern."));
+
+    await expect(squashBodyOf(context, ROOT, REPO, 42, footer)).rejects.toThrow(
+      /^PR #42 was not merged: The pull-request-footer/,
+    );
   });
 
   it("refuses when gh cannot read the body, and names the pull request", async () => {

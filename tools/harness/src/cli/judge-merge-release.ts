@@ -10,6 +10,7 @@ import {
   type ReleaseProof,
 } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
+import { releaseFooterPattern } from "./judge-merge-footer.js";
 import { squashBodyOf } from "./judge-merge-verdict.js";
 
 export interface ReleaseMerge {
@@ -204,6 +205,7 @@ export async function mergeRelease(merge: ReleaseMerge): Promise<void> {
     merge.root,
     merge.repo,
     merge.pr,
+    () => releaseFooterPattern(merge.context.deps.fs, merge.root),
   );
   await refuseUnready(merge);
   await takeLabel(merge);

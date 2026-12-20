@@ -221,20 +221,6 @@ describe("judge merge names the command when a label write fails", () => {
 });
 
 describe("judge merge writes nothing for a release pull request it refuses", () => {
-  it("refuses before it takes the label off when the body declares no safety pattern, and names the pull request", async () => {
-    const release = releaseMerge();
-    release.run.mockResolvedValueOnce({
-      code: 0,
-      stdout: JSON.stringify({ body: "Adds the change." }),
-      stderr: "",
-    });
-
-    expect(await merge(release)).toBe("refused");
-    expect(release.log).toEqual([]);
-    expect(release.github.labels).toEqual([LABEL]);
-    expect(errorOf(release)).toMatch(/^PR #42 was not merged: /);
-  });
-
   it.each<[string, string, () => void]>([
     [
       "a check did not succeed on the head",
