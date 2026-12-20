@@ -1324,6 +1324,239 @@ test("each mirror package is created linked to this repository before the bit-id
   assert.match(job, /\$copied" != "\$digest"/);
 });
 
+function releaseStepScript(name) {
+  const text = release();
+  const header = `      - name: ${name}\n        run: |\n`;
+  const start = text.indexOf(header);
+  assert.ok(start >= 0, `release.yaml has no step named "${name}"`);
+  const lines = [];
+  for (const line of text.slice(start + header.length).split("\n")) {
+    if (line !== "" && !line.startsWith("          ")) break;
+    lines.push(line.slice(10));
+  }
+  return lines.join("\n");
+}
+
+const stubDigest = `sha256:${"a".repeat(64)}`;
+const stubMirror = "ghcr.io/corekraft/kore/mirror";
+const stubUpstreamRef = `ghcr.io/example/kore-stub@${stubDigest}`;
+const stubMirrorRef = `${stubMirror}/kore-stub@${stubDigest}`;
+const stubIssuer = "https://token.actions.githubusercontent.com";
+const stubIdentity =
+  "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v9.9.9";
+const stubTag = "v9.9.9";
+
+const craneStub = [
+  "#!/usr/bin/env bash",
+  'printf \'%s\\n\' "crane $*" >> "$CALLS"',
+  'case "$1" in',
+  "  manifest)",
+  '    case "$2" in *.sig) exit 0 ;; esac',
+  '    grep -qxF "$2" "$HOLDS" ;;',
+  "  digest)",
+  '    case "$2" in',
+  "      *@*) printf '%s\\n' \"${2##*@}\" ;;",
+  '      *) awk -v ref="$2" \'$1 == ref { print $2 }\' "$TAGS" | grep . ;;',
+  "    esac ;;",
+  "  copy)",
+  '    printf \'%s %s\\n\' "$3" "${2##*@}" >> "$TAGS"',
+  '    printf \'%s\\n\' "${3%:*}@${2##*@}" >> "$HOLDS" ;;',
+  "  tag)",
+  '    digest="${2##*@}"',
+  '    [ -n "$FAKE_TAG_DIGEST" ] && digest="$FAKE_TAG_DIGEST"',
+  '    printf \'%s %s\\n\' "${2%@*}:$3" "$digest" >> "$TAGS" ;;',
+  "esac",
+  "",
+].join("\n");
+
+const quietStub = (name) =>
+  ["#!/usr/bin/env bash", `printf '%s\\n' "${name} $*" >> "$CALLS"`, ""].join(
+    "\n",
+  );
+
+function runMirrorSteps({ held, legacy = "false", tagDigest = "" }) {
+  const dir = mkdtempSync(join(tmpdir(), "kore-mirror-step-"));
+  try {
+    const bin = join(dir, "bin");
+    const work = join(dir, "work");
+    const calls = join(dir, "calls.log");
+    const holds = join(dir, "holds");
+    const tags = join(dir, "tags");
+    mkdirSync(bin);
+    mkdirSync(join(work, "infra", "catalog"), { recursive: true });
+    mkdirSync(join(work, ".github", "scripts"), { recursive: true });
+    writeFileSync(
+      join(work, "infra", "catalog", "seeds.yaml"),
+      JSON.stringify({
+        seeds: [
+          {
+            image: stubUpstreamRef,
+            catalogImage: "kore-stub",
+            evidence: {
+              provenance: {
+                signed: true,
+                issuer: stubIssuer,
+                identity:
+                  "https://github.com/example/kore-stub/release.yaml@refs/tags/v1.0.0",
+              },
+            },
+          },
+        ],
+      }),
+    );
+    writeFileSync(
+      join(work, "infra", "catalog", "approved-images.yaml"),
+      JSON.stringify({ images: [] }),
+    );
+    writeFileSync(holds, held ? `${stubMirrorRef}\n` : "");
+    writeFileSync(tags, "");
+    writeFileSync(
+      join(work, ".github", "scripts", "link-mirror-package.sh"),
+      quietStub("link"),
+      { mode: 0o755 },
+    );
+    writeFileSync(
+      join(bin, "mise"),
+      [
+        "#!/usr/bin/env bash",
+        '[ "$1" = exec ] && [ "$2" = -- ] || exit 2',
+        "shift 2",
+        'exec "$@"',
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+    writeFileSync(join(bin, "crane"), craneStub, { mode: 0o755 });
+    writeFileSync(join(bin, "cosign"), quietStub("cosign"), { mode: 0o755 });
+    const env = {
+      PATH: `${bin}:${process.env.PATH}`,
+      CALLS: calls,
+      HOLDS: holds,
+      TAGS: tags,
+      FAKE_TAG_DIGEST: tagDigest,
+      MIRROR: stubMirror,
+      TAG: stubTag,
+      IDENTITY: stubIdentity,
+      ISSUER: stubIssuer,
+      MIRROR_LEGACY_SIGNATURE: legacy,
+    };
+    const mirror = spawnSync(
+      "bash",
+      [
+        "-c",
+        releaseStepScript(
+          "Mirror, verify, and sign each approved platform image",
+        ),
+      ],
+      { cwd: work, encoding: "utf8", env },
+    );
+    const lockScript = releaseStepScript("Write the platform image lock");
+    const lock =
+      mirror.status === 0
+        ? spawnSync("bash", ["-c", lockScript], {
+            cwd: work,
+            encoding: "utf8",
+            env,
+          })
+        : null;
+    const lockFile = join(work, "platform-images.lock.json");
+    return {
+      status: mirror.status,
+      stderr: mirror.stderr,
+      calls: existsSync(calls)
+        ? readFileSync(calls, "utf8")
+            .split("\n")
+            .filter((line) => line !== "")
+        : [],
+      lockStatus: lock?.status,
+      lock: existsSync(lockFile) ? readFileSync(lockFile, "utf8") : null,
+    };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function assertCallsInOrder(calls, expected) {
+  let at = -1;
+  for (const call of expected) {
+    const found = calls.indexOf(call);
+    assert.ok(found >= 0, `missing call: ${call}\ncalls:\n${calls.join("\n")}`);
+    assert.ok(
+      found > at,
+      `${call} ran before the step before it\ncalls:\n${calls.join("\n")}`,
+    );
+    at = found;
+  }
+}
+
+test("a mirror with the digest adds the tag and signs it, copying no layer", () => {
+  const run = runMirrorSteps({ held: true });
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(
+    run.calls.filter(
+      (call) => call.startsWith("crane copy") || call.startsWith("link "),
+    ),
+    [],
+  );
+  assertCallsInOrder(run.calls, [
+    `crane tag ${stubMirrorRef} ${stubTag}`,
+    `cosign sign --yes ${stubMirrorRef}`,
+    `cosign verify --certificate-identity ${stubIdentity} --certificate-oidc-issuer ${stubIssuer} ${stubMirrorRef}`,
+  ]);
+});
+
+test("a mirror without the digest links, copies, then signs and verifies", () => {
+  const run = runMirrorSteps({ held: false });
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(
+    run.calls.filter((call) => call.startsWith("crane tag")),
+    [],
+  );
+  assertCallsInOrder(run.calls, [
+    `link ${stubMirror}/kore-stub`,
+    `crane copy ${stubUpstreamRef} ${stubMirror}/kore-stub:${stubTag}`,
+    `cosign sign --yes ${stubMirrorRef}`,
+    `cosign verify --certificate-identity ${stubIdentity} --certificate-oidc-issuer ${stubIssuer} ${stubMirrorRef}`,
+  ]);
+});
+
+test("a held and a copied digest write one platform image lock", () => {
+  const held = runMirrorSteps({ held: true });
+  const copied = runMirrorSteps({ held: false });
+  assert.equal(held.status, 0, held.stderr);
+  assert.equal(copied.status, 0, copied.stderr);
+  assert.equal(held.lockStatus, 0);
+  assert.equal(held.lock, copied.lock);
+  assert.equal(
+    JSON.parse(held.lock).entries["kore-stub"].mirror,
+    stubMirrorRef,
+  );
+});
+
+test("a held digest keeps the legacy .sig form when the flag is true", () => {
+  const run = runMirrorSteps({ held: true, legacy: "true" });
+  assert.equal(run.status, 0, run.stderr);
+  assertCallsInOrder(run.calls, [
+    `crane tag ${stubMirrorRef} ${stubTag}`,
+    `cosign sign --yes ${stubMirrorRef}`,
+    `cosign sign --yes --new-bundle-format=false --use-signing-config=false ${stubMirrorRef}`,
+    `crane manifest ${stubMirror}/kore-stub:sha256-${"a".repeat(64)}.sig`,
+  ]);
+});
+
+test("a held digest whose tag resolves elsewhere fails before signing", () => {
+  const run = runMirrorSteps({
+    held: true,
+    tagDigest: `sha256:${"b".repeat(64)}`,
+  });
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr, /differs from upstream/);
+  assert.deepEqual(
+    run.calls.filter((call) => call.startsWith("cosign sign")),
+    [],
+  );
+});
+
 test("the mirror job emits a versioned platform image lock artifact beside the app lock", () => {
   const job = jobText("mirror");
   assert.match(job, /platform-images\.lock\.json/);
