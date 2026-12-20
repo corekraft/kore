@@ -486,6 +486,13 @@
         "gates": ["apps/flagger/**"]
       },
       {
+        "name": "grants-service",
+        "kind": "feature",
+        "applies": ["local", "vps", "nonprod", "prod"],
+        "requires": ["app-delivery", "golden-path-databases"],
+        "gates": ["apps/grants/**"]
+      },
+      {
         "name": "app-delivery-bump-checklist",
         "kind": "feature",
         "applies": ["nonprod", "prod"]
