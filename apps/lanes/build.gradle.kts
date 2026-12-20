@@ -49,6 +49,10 @@ tasks.test {
     useJUnitPlatform()
 }
 
+tasks.processResources {
+    from("flags.yaml")
+}
+
 val graalvmBase =
     "ghcr.io/graalvm/jdk-community:25.0.2-ol9@sha256:3a9d4b5ef050893a6bfd683ecff0b0de3da3b89d40fda513c9acf9932dec0d9d"
 val otelAgentVersion = "2.33.1"

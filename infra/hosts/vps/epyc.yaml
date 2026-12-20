@@ -64,3 +64,4 @@
     - role: epyc-guest-keys
       vars:
         epyc_guest_keys_users: [debian, agent]
+    - agent-runner-spike
