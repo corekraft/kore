@@ -31,6 +31,7 @@ class RequestsContractTest {
     @Test
     fun `answers 404 for an unknown request, and 409 for a move that is not allowed`() {
         assertThat(responsesOf("get /requests/{key}")).contains("404")
+        assertThat(responsesOf("get /requests/{key}/timeline")).contains("404")
         MOVES.forEach { move ->
             assertThat(responsesOf(move)).describedAs("responses of $move").contains("404", "409")
         }
@@ -44,6 +45,48 @@ class RequestsContractTest {
         READ_CALLS.forEach { call ->
             assertThat(scopesOf(call)).describedAs("scopes of $call").containsExactly("read")
         }
+    }
+
+    @Test
+    fun `gives the spend call the record-spend scope, and answers 409 for an entry id with another body`() {
+        assertThat(scopesOf("post /spend")).describedAs("scopes of post /spend").containsExactly("record-spend")
+        assertThat(responsesOf("post /spend")).contains("400", "409")
+        assertThat(dig("paths", "/spend", "post", "responses", "201", "description").toString())
+            .contains("repeat with the same entryId and body returns the stored result")
+        assertThat(dig("components", "responses", "EntryConflict", "description").toString())
+            .contains("entry-conflict")
+    }
+
+    @Test
+    fun `returns a list of timeline lines, each with its six fields, the eight events and the three results`() {
+        val schema = dig("paths", "/requests/{key}/timeline", "get", "responses", "200", "content", "application/json", "schema")
+            .asMap()
+        assertThat(schema["type"]).isEqualTo("array")
+        assertThat(schema["items"].asMap()["\$ref"]).isEqualTo("#/components/schemas/TimelineLine")
+        assertThat(dig("components", "schemas", "TimelineLine", "required").asList())
+            .containsExactlyInAnyOrderElementsOf(TIMELINE_FIELDS)
+        assertThat(dig("components", "schemas", "TimelineLine", "properties").asMap().keys)
+            .containsExactlyInAnyOrderElementsOf(TIMELINE_FIELDS)
+        assertThat(dig("components", "schemas", "TimelineEvent", "enum").asList())
+            .containsExactlyInAnyOrderElementsOf(TIMELINE_EVENTS)
+        assertThat(dig("components", "schemas", "TimelineResult", "enum").asList())
+            .containsExactlyInAnyOrderElementsOf(TIMELINE_RESULTS)
+    }
+
+    @Test
+    fun `takes the spend fields, requires each one, and limits each one`() {
+        assertRequired("post /spend", "RecordSpend", "request", "leaf", "kind", "amountCents", "currency", "source", "entryId")
+        val properties = dig("components", "schemas", "RecordSpend", "properties").asMap()
+        assertThat(properties.keys).containsExactlyInAnyOrderElementsOf(SPEND_FIELDS)
+        assertThat(dig("components", "schemas", "SpendKind", "enum").asList())
+            .containsExactlyInAnyOrder("sandbox", "grilling")
+        assertThat(properties["amountCents"].asMap()["minimum"]).isEqualTo(0)
+        assertThat(properties["source"].asMap()["maxLength"]).isEqualTo(100)
+        assertThat(properties["entryId"].asMap()["maxLength"]).isEqualTo(64)
+        val currency = Regex(properties["currency"].asMap()["pattern"].toString())
+        assertThat(currency.matches("USD")).isTrue()
+        assertThat(currency.matches("usd")).isFalse()
+        assertThat(currency.matches("US")).isFalse()
     }
 
     @Test
@@ -161,20 +204,31 @@ class RequestsContractTest {
             "post /requests/{key}/grilling",
             "post /requests/{key}/specced",
             "post /requests/{key}/close",
+            "get /requests/{key}/timeline",
+            "post /spend",
         )
         val MOVES = listOf("post /requests/{key}/grilling", "post /requests/{key}/specced", "post /requests/{key}/close")
         val WRITE_CALLS = listOf(
             "post /requests", "post /requests/{key}/grilling",
             "post /requests/{key}/specced", "post /requests/{key}/close",
         )
-        val READ_CALLS = listOf("get /requests", "get /requests/{key}")
+        val READ_CALLS = listOf("get /requests", "get /requests/{key}", "get /requests/{key}/timeline")
         val RECORD_FIELDS = listOf(
             "key", "title", "product", "sourceLink", "state", "stopTheLine",
             "steer", "endReason", "briefLink", "specIssue",
         )
         val STATES = listOf("received", "grilling", "specced", "delivering", "live", "closed")
         val END_REASONS = listOf("duplicate", "does-not-fit", "vetoed", "superseded")
-        val ERROR_CODES = listOf("unauthorized", "forbidden", "bad-request", "request-not-found", "state-move-invalid")
+        val ERROR_CODES = listOf(
+            "unauthorized", "forbidden", "bad-request", "request-not-found", "state-move-invalid", "entry-conflict",
+        )
+        val TIMELINE_FIELDS = listOf("at", "rule", "event", "before", "after", "result")
+        val TIMELINE_EVENTS = listOf(
+            "ci-finished", "pull-request-merged", "sandbox-gone", "claim-given-back",
+            "state-too-old", "digest-reply", "slot-free", "daily-digest-time",
+        )
+        val TIMELINE_RESULTS = listOf("fired", "refused", "dry-run")
+        val SPEND_FIELDS = listOf("request", "leaf", "kind", "amountCents", "currency", "source", "entryId")
 
         fun loadContract(): Map<String, Any?> {
             val file = File(CONTRACT_PATH)

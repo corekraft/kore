@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Lanes queues API
   version: 0.1.0
-  description: The queues API of Lanes. A queue orders the leaf tickets of one product.
+  description: The queues API of Lanes. A queue orders the leaf tickets of one product. Next claim grants the next leaf to one agent sandbox, and the event stream tells a sandbox when its product's slot is free.
 paths:
   /queues/{product}:
     get:
@@ -83,6 +83,95 @@ paths:
                 $ref: '#/components/schemas/Error'
         '422':
           description: A leaf in the list is not on the queue of this product. The code is queue-foreign-leaf.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /next-claim:
+    post:
+      operationId: makeNextClaim
+      summary: Make a claim on the next leaf of a product, for one agent sandbox, when it is the product's turn.
+      security:
+        - oauth2:
+            - make-claim
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NextClaimRequest'
+      responses:
+        '201':
+          description: The server granted the next leaf. The response is the claim record.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+        '400':
+          description: The body is not a valid request. The code is bad-request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: The caller sent no valid token. The server returns the code unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The token lacks the make-claim scope. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: It is not this product's turn. The code is not-your-turn. The field nextProduct names the product whose turn it is, and waitFor is slot-free.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotYourTurnError'
+  /events/stream:
+    get:
+      operationId: streamEvents
+      summary: Stream the events of one product. The kinds are slot-free, wake and state-too-old.
+      security:
+        - oauth2:
+            - read
+      parameters:
+        - name: product
+          in: query
+          required: true
+          description: The slug of the product whose events the stream sends.
+          schema:
+            type: string
+        - name: Last-Event-ID
+          in: header
+          required: false
+          description: The id of the last event the caller received. The stream sends the events after that id.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A stream of events. Each event is one message whose data field holds the event as JSON.
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/Event'
+        '400':
+          description: The product is missing or is not a slug. The code is bad-request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: The caller sent no valid token. The server returns the code unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The token lacks the read scope. The code is forbidden.
           content:
             application/json:
               schema:
@@ -178,6 +267,46 @@ components:
         reason:
           type: string
           description: Why the queue is ordered this way.
+    NextClaimRequest:
+      type: object
+      required:
+        - product
+        - sandbox
+      properties:
+        product:
+          type: string
+          description: The slug of the product whose next leaf the caller asks for.
+        sandbox:
+          type: string
+          description: The agent sandbox that takes the claim.
+    Event:
+      type: object
+      required:
+        - id
+        - kind
+        - product
+        - at
+        - detail
+      properties:
+        id:
+          type: string
+          description: The id of the event. Last-Event-ID takes this id to resume after the event.
+        kind:
+          type: string
+          enum:
+            - slot-free
+            - wake
+            - state-too-old
+        product:
+          type: string
+          description: The slug of the product the event concerns.
+        at:
+          type: string
+          format: date-time
+          description: The time the event happened.
+        detail:
+          type: object
+          description: The facts of the event that the kind needs.
     Error:
       type: object
       required:
@@ -192,9 +321,25 @@ components:
             - forbidden
             - bad-request
             - queue-foreign-leaf
+            - not-your-turn
         message:
           type: string
           description: What went wrong.
         next:
           type: string
           description: What the caller does next.
+    NotYourTurnError:
+      allOf:
+        - $ref: '#/components/schemas/Error'
+        - type: object
+          required:
+            - nextProduct
+            - waitFor
+          properties:
+            nextProduct:
+              type: string
+              description: The slug of the product whose turn it is.
+            waitFor:
+              type: string
+              enum:
+                - slot-free
