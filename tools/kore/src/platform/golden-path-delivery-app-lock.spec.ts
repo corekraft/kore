@@ -58,6 +58,7 @@ beforeEach(() => {
   vi.mocked(readServiceSourceRepository).mockResolvedValue({
     file: `/repo/${undercurrentFile}`,
     repository: "github.com/corekraft/undercurrent",
+    signingRepository: "github.com/corekraft/kore",
   });
   vi.mocked(mergeApplicationImages).mockReturnValue(merged);
 });

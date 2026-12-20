@@ -12,6 +12,7 @@ const environment = "vps";
 const environmentRecord = `${root}/infra/environments/vps/services/undercurrent.json`;
 const sharedRecord = `${root}/infra/services/undercurrent.yaml`;
 const repository = "github.com/corekraft/undercurrent";
+const signingRepository = "github.com/corekraft/kore";
 
 function missing(): Error {
   return Object.assign(new Error("ENOENT: no such file"), { code: "ENOENT" });
@@ -49,7 +50,11 @@ test("reads the repository from the environment's record first and returns that 
 
   await expect(
     readServiceSourceRepository(root, environment, service),
-  ).resolves.toEqual({ file: environmentRecord, repository });
+  ).resolves.toEqual({
+    file: environmentRecord,
+    repository,
+    signingRepository: repository,
+  });
 
   expect(readFile).toHaveBeenCalledWith(environmentRecord, "utf8");
   expect(readFile).not.toHaveBeenCalledWith(sharedRecord, "utf8");
@@ -60,7 +65,49 @@ test("reads the record in infra/services when the environment has no record", as
 
   await expect(
     readServiceSourceRepository(root, environment, service),
-  ).resolves.toEqual({ file: sharedRecord, repository });
+  ).resolves.toEqual({
+    file: sharedRecord,
+    repository,
+    signingRepository: repository,
+  });
+
+  expect(readFile).toHaveBeenCalledWith(sharedRecord, "utf8");
+});
+
+test("returns the signingRepository a record names beside its repository, so the two facts stay apart", async () => {
+  filesOn({ [sharedRecord]: record({ repository, signingRepository }) });
+
+  await expect(
+    readServiceSourceRepository(root, environment, service),
+  ).resolves.toEqual({ file: sharedRecord, repository, signingRepository });
+});
+
+test.each([
+  ["an empty signingRepository", { signingRepository: "" }],
+  ["a signingRepository that is not a string", { signingRepository: 42 }],
+  ["an https URL", { signingRepository: `https://${signingRepository}` }],
+  ["an owner with no name", { signingRepository: "github.com/corekraft" }],
+])(
+  "refuses a record with %s and names spec.signingRepository as the field to correct",
+  async (_label, extra) => {
+    filesOn({ [environmentRecord]: record({ repository, ...extra }) });
+
+    await expect(
+      readServiceSourceRepository(root, environment, service),
+    ).rejects.toThrow(
+      `${environmentRecord} has no spec.signingRepository of the form github.com/<owner>/<name>; set spec.signingRepository to the repository that signs the app's images in that form, or remove the field so the signing repository is spec.repository`,
+    );
+  },
+);
+
+test("refuses a signingRepository that the shared record names, and names that record's path", async () => {
+  filesOn({
+    [sharedRecord]: record({ repository, signingRepository: "gitlab.com/a/b" }),
+  });
+
+  await expect(
+    readServiceSourceRepository(root, environment, service),
+  ).rejects.toThrow(`${sharedRecord} has no spec.signingRepository`);
 
   expect(readFile).toHaveBeenCalledWith(sharedRecord, "utf8");
 });
@@ -128,7 +175,11 @@ spec:
 
   await expect(
     readServiceSourceRepository(root, environment, service),
-  ).resolves.toEqual({ file: sharedRecord, repository });
+  ).resolves.toEqual({
+    file: sharedRecord,
+    repository,
+    signingRepository: repository,
+  });
 });
 
 test("names both record paths when neither record exists", async () => {
