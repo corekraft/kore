@@ -409,7 +409,6 @@ class FlagService(
                     detail = mapOf("source" to record.source),
                 )
             }
-            requireStageRun(state, now)
             requireStageNotTooLong(state, now)
             val audience = if (state.kind == Evaluator.BOOLEAN_KIND) null else requireAudienceFor(state, now)
             val clockStart = now.plusSeconds(READ_LAG_SECONDS)
@@ -977,29 +976,6 @@ class FlagService(
         }
     }
 
-    private fun requireStageRun(state: FlagState, now: OffsetDateTime) {
-        val startedAt = state.stageClockStartsAt
-        if (startedAt == null) {
-            throw ApiException(
-                HttpStatus.UNPROCESSABLE_ENTITY, "STAGE_TOO_SHORT",
-                "The stage clock of the flag ${state.app}/${state.flag} never started, so the service cannot show that stage ${state.stage} lasted $MIN_STAGE_HOURS hours. Ask the platform owner to start the stage clock of this flag.",
-                detail = mapOf("stage" to state.stage, "clock_starts_at" to null),
-            )
-        }
-        val earliest = startedAt.plusHours(MIN_STAGE_HOURS)
-        if (now.isBefore(earliest)) {
-            throw ApiException(
-                HttpStatus.UNPROCESSABLE_ENTITY, "STAGE_TOO_SHORT",
-                "Stage ${state.stage} of the flag ${state.app}/${state.flag} lasts at least $MIN_STAGE_HOURS hours. Its clock started at ${startedAt.toInstant()}, so it may advance at ${earliest.toInstant()}. Send the call again after that time.",
-                detail = mapOf(
-                    "stage" to state.stage,
-                    "clock_starts_at" to startedAt.toInstant().toString(),
-                    "earliest_advance_at" to earliest.toInstant().toString(),
-                ),
-            )
-        }
-    }
-
     private fun requireStageNotTooLong(state: FlagState, now: OffsetDateTime) {
         val clockStart = state.stageClockStartsAt ?: return
         val paused = pausedSeconds(store.holdPeriods(clockStart, now), clockStart, now)
@@ -1118,7 +1094,6 @@ class FlagService(
         const val MAX_TEST_USER_MINUTES = 60L
         val TEST_USER_ENVIRONMENTS = setOf("local", "kore-nonprod")
         private val SUBJECT_REF = Regex("[0-9a-f]{64}")
-        const val MIN_STAGE_HOURS = 24L
         const val MAX_STAGE_SECONDS = 604800L
         const val MAX_STAGE = 3
     }
