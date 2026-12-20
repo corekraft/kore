@@ -641,6 +641,194 @@ test("the kore unit tests run in the PR check, and check waits for them, when a 
   assert.match(check(), checkNeeds);
 });
 
+const jobBlock = (text, name) =>
+  text
+    .split(/^ {2}(?=[\w-]+:\n)/m)
+    .find((block) => block.startsWith(`${name}:\n`)) ?? "";
+
+const filterScript = (text, job) => {
+  const block = jobBlock(text, job);
+  const body =
+    block.split("      - id: filter\n")[1]?.split("        run: |\n")[1] ?? "";
+  return body.split(/^      - /m)[0].replace(/^ {10}/gm, "");
+};
+
+const gitEnvironment = Object.fromEntries(
+  Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
+);
+
+function gitIn(cwd, ...args) {
+  const result = spawnSync(
+    "git",
+    [
+      "-c",
+      "core.hooksPath=/dev/null",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "user.name=kore-test",
+      "-c",
+      "user.email=kore-test@example.invalid",
+      ...args,
+    ],
+    { cwd, env: gitEnvironment, encoding: "utf8" },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  return result.stdout.trim();
+}
+
+function changeOutputs(file, job, paths) {
+  const dir = mkdtempSync(join(tmpdir(), "kore-workflow-filter-"));
+  try {
+    gitIn(dir, "init", "-q");
+    writeFileSync(join(dir, "base.txt"), "base\n");
+    gitIn(dir, "add", "-A");
+    gitIn(dir, "commit", "-q", "-m", "base");
+    const base = gitIn(dir, "rev-parse", "HEAD");
+    for (const path of paths) {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), "changed\n");
+    }
+    if (paths.length > 0) {
+      gitIn(dir, "add", "-A");
+      gitIn(dir, "commit", "-q", "-m", "change");
+    }
+    const head = gitIn(dir, "rev-parse", "HEAD");
+    const output = join(dir, "github-output");
+    writeFileSync(output, "");
+    const run = spawnSync(
+      "bash",
+      [
+        "--noprofile",
+        "--norc",
+        "-eo",
+        "pipefail",
+        "-c",
+        filterScript(readFileSync(join(workflows, file), "utf8"), job),
+      ],
+      {
+        cwd: dir,
+        env: {
+          ...gitEnvironment,
+          EVENT_NAME: "pull_request",
+          BASE_SHA: base,
+          HEAD_SHA: head,
+          GITHUB_OUTPUT: output,
+        },
+        encoding: "utf8",
+      },
+    );
+    assert.equal(run.status, 0, run.stderr);
+    return Object.fromEntries(
+      readFileSync(output, "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => {
+          const [key, value] = line.split("=");
+          return [key, value === "true"];
+        }),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const checkOutputs = (on = []) =>
+  Object.fromEntries(
+    [
+      "flag_service",
+      "barrel_rule",
+      "validate_catalogs",
+      "undercurrent",
+      "tools_static",
+      "hooks_static",
+      "policy_static",
+      "tofu_static",
+      "kore_unit",
+    ].map((name) => [name, on.includes(name)]),
+  );
+
+const checkChanges = (paths) => changeOutputs("check.yml", "changes", paths);
+const integrationChanges = (paths) =>
+  changeOutputs("integration.yml", "changes", paths);
+
+test("a docs-only pull request skips flag-service, undercurrent and validate-catalogs, and still runs the unit tier", () => {
+  assert.deepEqual(
+    checkChanges([
+      "docs/an-example.md",
+      "docs/images/diagram.png",
+      "README.md",
+    ]),
+    checkOutputs(["barrel_rule", "tools_static", "kore_unit"]),
+  );
+});
+
+test("a docs-only pull request starts neither integration tier, even for a file named like a tier path", () => {
+  for (const paths of [["docs/package-lock.json"], ["docs/an-example.md"]]) {
+    assert.deepEqual(
+      integrationChanges(paths),
+      { harness: false, kore: false },
+      paths.join(", "),
+    );
+  }
+});
+
+test("a pull request with no changed file is not docs-only, so no unit job is forced", () => {
+  assert.deepEqual(checkChanges([]), checkOutputs());
+});
+
+test("a Markdown file outside the docs paths is not docs-only, so the path filters decide the unit jobs", () => {
+  const expected = {
+    "skills/handoff/SKILL.md": checkOutputs(["hooks_static"]),
+    "tools/kore/README.md": checkOutputs(["tools_static", "kore_unit"]),
+    "AGENTS.md": checkOutputs(),
+    "infra/plans/an-example.md": checkOutputs([
+      "validate_catalogs",
+      "kore_unit",
+    ]),
+  };
+  for (const [path, outputs] of Object.entries(expected)) {
+    assert.deepEqual(checkChanges([path]), outputs, path);
+  }
+});
+
+test("a Markdown file under infra/ is not docs-only, so the validation and kore unit jobs run on its path", () => {
+  assert.deepEqual(
+    checkChanges(["infra/catalog/compatibility.md"]),
+    checkOutputs(["validate_catalogs", "kore_unit"]),
+  );
+});
+
+test("a Markdown file under .codex/ is not docs-only, so the hook checks run on its path", () => {
+  assert.deepEqual(
+    checkChanges([".codex/an-example.md"]),
+    checkOutputs(["hooks_static"]),
+  );
+});
+
+test("a Markdown file under tools/ still starts the tier of its package, so it is not docs-only for the integration run", () => {
+  assert.deepEqual(integrationChanges(["tools/harness/index.md"]), {
+    harness: true,
+    kore: false,
+  });
+  assert.deepEqual(integrationChanges(["tools/kore/README.md"]), {
+    harness: false,
+    kore: true,
+  });
+});
+
+test("a pull request that mixes a document with a tools source file is not docs-only", () => {
+  assert.deepEqual(
+    checkChanges(["docs/an-example.md", "tools/kore/src/an-example.ts"]),
+    checkOutputs([
+      "barrel_rule",
+      "validate_catalogs",
+      "tools_static",
+      "kore_unit",
+    ]),
+  );
+});
+
 test("the knowledge-base job runs kb-check on every pull request with its own read scopes, a token in one step, and no filter, and check waits for it", () => {
   const job = checkJob("knowledge-base");
   assert.notEqual(job, "", "check.yml has no job knowledge-base");

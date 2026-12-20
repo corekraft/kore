@@ -141,9 +141,24 @@ jobs:
             exit 0
           fi
           changed="$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA")"
+          docs_only=false
+          if [ -n "$changed" ]; then
+            docs_only=true
+            while IFS= read -r path; do
+              case "$path" in
+                docs/*) ;;
+                AGENTS.md|.claude/*|.github/*|skills/*|tools/*|apps/*|infra/*|.codex/*) docs_only=false ;;
+                *.md) ;;
+                *) docs_only=false ;;
+              esac
+            done <<<"$changed"
+          fi
           flag_service=false
           if grep -qE '^(apps/flagger/|apps/grants/|apps/lanes/|images/keycloak/session-mapper/|\.github/workflows/check\.yml$)' <<<"$changed"; then
             flag_service=true
+          fi
+          if [ "$docs_only" = true ]; then
+            flag_service=false
           fi
           echo "flag_service=$flag_service" >> "$GITHUB_OUTPUT"
           undercurrent=false
@@ -154,15 +169,27 @@ jobs:
           if grep -qE '^(tools/(kore|harness)/src/|tools/(kore|harness)/\.oxlintrc\.json$|tools/(kore|harness)/(tests/barrel-rule\.test\.mjs|package(-lock)?\.json)$|tools/kore/tests/incremental-typecheck\.test\.mjs$|\.github/workflows/check\.yml$)' <<<"$changed"; then
             barrel_rule=true
           fi
+          if [ "$docs_only" = true ]; then
+            barrel_rule=true
+          fi
           echo "barrel_rule=$barrel_rule" >> "$GITHUB_OUTPUT"
           validate_catalogs=false
           if grep -qE '^(apps/|infra/|tools/kore/src/|\.mise\.toml$|\.github/workflows/check\.yml$)' <<<"$changed"; then
             validate_catalogs=true
           fi
+          if [ "$docs_only" = true ]; then
+            validate_catalogs=false
+          fi
           echo "validate_catalogs=$validate_catalogs" >> "$GITHUB_OUTPUT"
+          if [ "$docs_only" = true ]; then
+            undercurrent=false
+          fi
           echo "undercurrent=$undercurrent" >> "$GITHUB_OUTPUT"
           tools_static=false
           if grep -qE '^(tools/(kore|harness)/|\.mise\.toml$|\.github/workflows/check\.yml$)' <<<"$changed"; then
+            tools_static=true
+          fi
+          if [ "$docs_only" = true ]; then
             tools_static=true
           fi
           echo "tools_static=$tools_static" >> "$GITHUB_OUTPUT"
@@ -183,6 +210,9 @@ jobs:
           echo "tofu_static=$tofu_static" >> "$GITHUB_OUTPUT"
           kore_unit=false
           if grep -qE '^(tools/kore/|apps/|infra/|tools/harness/src/|\.mise\.toml$|\.github/workflows/check\.yml$)' <<<"$changed"; then
+            kore_unit=true
+          fi
+          if [ "$docs_only" = true ]; then
             kore_unit=true
           fi
           echo "kore_unit=$kore_unit" >> "$GITHUB_OUTPUT"
