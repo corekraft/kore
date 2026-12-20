@@ -83,7 +83,7 @@ class PrivacyCalls(
         return listOf(
             PrivacyCall(
                 "stage record of the flag", "POST", "/api/v1/apps/$app/flags/$flag/stage-records", ApiTest.PLATFORM,
-                """{"stage":0,"digest":"sha256:aaa","verdict":"confirmed","source":"live-run","reference":"run-$flag","treated_users":40,"treated_bad_users":0,"control_users":38,"control_bad_users":1,"reason":"record the stage 0 proof of the privacy run"}""",
+                """{"stage":0,"digest":"sha256:aaa","verdict":"confirmed","source":"live-run","reference":"run-$flag","treated_users":40,"treated_bad_users":0,"control_users":38,"control_bad_users":1,"reason":"record the stage 0 proof of the privacy run","evaluation_errors":[]}""",
                 "stage-record-$flag",
                 status = 201,
             ),

@@ -221,7 +221,7 @@ class SampleRatioStoredRecordTest : ApiTest() {
             "POST", "/api/v1/apps/$app/flags/$flag/stage-records", PLATFORM,
             """{"stage":3,"digest":"sha256:aaa","verdict":"$verdict","treated_users":$treatedUsers,"treated_bad_users":0,""" +
                 """"control_users":$controlUsers,"control_bad_users":0,"source":"live-run","reference":"run-0001",""" +
-                """"reason":"stage 3 record of the sample ratio"}""",
+                """"reason":"stage 3 record of the sample ratio","evaluation_errors":[]}""",
             "sample-ratio-$app-$flag-$verdict-$treatedUsers-$controlUsers",
         )
 

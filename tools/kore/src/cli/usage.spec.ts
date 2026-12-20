@@ -48,7 +48,7 @@ test("usage lists the stage-ledger copy under backup, with its environment flag"
   expect(usage).toContain("kore backup ledger-copy --environment <name>");
 });
 
-test("usage says the stage-ledger copy refuses while ledger-offsite-copy is off, not database-backups", () => {
+test("usage says the stage-ledger copy skips while ledger-offsite-copy is off, not database-backups", () => {
   const line = usage
     .split("\n")
     .find((candidate) =>
@@ -56,7 +56,7 @@ test("usage says the stage-ledger copy refuses while ledger-offsite-copy is off,
     );
   expect(line).toBeDefined();
   expect(line).toContain(
-    "it refuses while ledger-offsite-copy is off, before it reads stdin",
+    "while ledger-offsite-copy is off, or while no credential document exists, it prints a skipped result with a message and reads no stdin",
   );
   expect(line).not.toContain("database-backups");
 });
@@ -213,4 +213,17 @@ test("usage names app-secret, its four flags, and that its value comes on stdin 
     "kore app-secret --environment <name> --service <name> --entry <org>/<service>/<key> --name <file name>",
   );
   expect(usage).toContain("the value comes on stdin, never in argv");
+});
+
+test("usage lists kore platform compose-config-delivery with its environment, commit and output", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) =>
+      candidate.includes("kore platform compose-config-delivery"),
+    );
+  expect(line).toBeDefined();
+  expect(line).toContain(
+    "kore platform compose-config-delivery --environment <name> --commit <sha> --output <directory>",
+  );
+  expect(line).toContain("config-delivery-composer");
 });

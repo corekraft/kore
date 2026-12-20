@@ -102,6 +102,11 @@ async function backupDatabases(
       "--databases cannot be mixed with --namespace, --cluster or --database: the list names every database the run backs up",
     );
   }
+  if (values.canary !== undefined || values["drill-recipient"] !== undefined) {
+    throw new Error(
+      "--canary and --drill-recipient cannot be given with --databases: each entry in the list names its own drillRecipient",
+    );
+  }
   const environment = requiredFlag(values.environment, "environment");
   const passwordDir = requiredFlag(values["password-dir"], "password-dir");
   const list = parseBatchDatabases(databases);
@@ -133,9 +138,9 @@ async function backupDatabases(
         cluster: database.cluster,
         database: database.postgresDatabase,
         kind: config.kind,
-        canary: values.canary ?? false,
+        canary: database.drillRecipient !== undefined,
         recipients: values.recipient ?? [],
-        drillRecipient: values["drill-recipient"],
+        drillRecipient: database.drillRecipient,
         now: clock(),
       },
     );

@@ -140,6 +140,36 @@ ${over.permissions ?? "      contents: read\n      id-token: write\n      packag
       - run: echo sign
 ${over.extra ?? ""}`;
 
+export const CALLED_APP_IMAGES =
+  "corekraft/kore/.github/workflows/app-images.yml";
+export const PINNED_SHA = "35f131b583f2e56a8e4cadf513b914981a5ff696";
+
+export const imagesCaller = (
+  over: { on?: string; uses?: string; extra?: string } = {},
+) => `name: images
+on:
+${over.on ?? "  push:\n    branches: [main]"}
+permissions: {}
+jobs:
+  read-flag:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - run: echo flag
+  images:
+    needs: read-flag
+    if: needs.read-flag.outputs.enabled == 'true'
+    uses: ${over.uses ?? `${CALLED_APP_IMAGES}@${PINNED_SHA}`}
+    with:
+      images-folder: apps/undercurrent
+      image-namespace: corekraft/undercurrent
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+${over.extra ?? ""}`;
+
 export const CI_ID_TOKEN = `on:
   pull_request:
 permissions: {}

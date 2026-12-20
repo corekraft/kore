@@ -2,9 +2,10 @@ import type { CliDeps } from "../runtime/index.js";
 import { mainRoot } from "../runtime/index.js";
 import { terminalsFor } from "./backend.js";
 import { SessionRegistry } from "./registry.js";
+import { judgeKoreSetup } from "./judge-kore-setup.js";
 import { isSessionClosed } from "./session-closed.js";
 import { sessionStuckStartFreesFor } from "./stuck-start-flag.js";
-import { place, type Worktree } from "./worktree.js";
+import { place, removeHint, type Worktree } from "./worktree.js";
 
 export interface Reserved {
   registry: SessionRegistry;
@@ -42,6 +43,7 @@ export async function reserve(
   deps: CliDeps,
   options: Record<string, string | boolean>,
   name: string,
+  role?: string,
 ): Promise<Reserved | { error: string }> {
   const registry = await SessionRegistry.open(deps);
   await settleClosedTerminal(
@@ -64,6 +66,12 @@ export async function reserve(
       error:
         "Cannot find the main checkout to keep session state in. Run inside the repository or set KORE_ROOT to its root.",
     };
+  }
+  const setup = await judgeKoreSetup(deps, role, placed.cwd);
+  if (setup !== undefined) {
+    const hint =
+      placed.worktree === undefined ? "" : ` ${removeHint(placed.worktree)}`;
+    return { error: `${setup}${hint}` };
   }
   return {
     registry,

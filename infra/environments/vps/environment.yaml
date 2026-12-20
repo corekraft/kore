@@ -151,6 +151,7 @@
       "app-image-trust": false,
       "shadow-migration": false,
       "flag-service": false,
+      "grants-service": false,
       "app-sizing": false,
       "policy-inventory": false,
       "platform-release-failure-logs": false,
@@ -161,13 +162,16 @@
       "database-backups": false,
       "backup-request-hook": false,
       "ledger-offsite-copy": false,
+      "kore-api-restore-gate": false,
+      "kore-api-attachment": false,
       "drill-setup": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,
       "postgresql-image-mirror": true,
       "canary-prober": false,
       "judge-host": false,
-      "host-update-shadow": true
+      "host-update-shadow": true,
+      "undercurrent-images": false
     },
   "backup":
     {

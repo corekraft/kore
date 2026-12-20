@@ -1,0 +1,57 @@
+import type {
+  Caller,
+  SecretStore,
+  SecretsDependencies,
+  SecretSummary,
+  TokenVerifier,
+} from "../../../src/security/index.js";
+
+export interface SecretsStub {
+  store: SecretStore;
+  verifier: TokenVerifier;
+  lines: string[];
+  dependencies: SecretsDependencies;
+}
+
+export function createSecretsStub(
+  callers: Readonly<Record<string, Caller>> = {},
+): SecretsStub {
+  const knownCallers = new Map(Object.entries(callers));
+  const valuesByPath = new Map<string, string[]>();
+  const lines: string[] = [];
+  const store: SecretStore = {
+    async write(path, value) {
+      const values = valuesByPath.get(path) ?? [];
+      values.push(value);
+      valuesByPath.set(path, values);
+      return { version: values.length };
+    },
+    async list(suborg) {
+      const prefix = `${suborg}/`;
+      const summaries: SecretSummary[] = [];
+      for (const [path, values] of valuesByPath) {
+        if (path.startsWith(prefix)) {
+          summaries.push({
+            name: path.slice(prefix.length),
+            versions: values.map((_, index) => index + 1),
+          });
+        }
+      }
+      return summaries;
+    },
+  };
+  const verifier: TokenVerifier = {
+    async verify(token) {
+      return knownCallers.get(token);
+    },
+  };
+  const log = (line: string) => {
+    lines.push(line);
+  };
+  return {
+    store,
+    verifier,
+    lines,
+    dependencies: { verifier, store, log },
+  };
+}

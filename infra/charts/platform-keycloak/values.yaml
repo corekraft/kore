@@ -3,6 +3,29 @@ database:
   compatibilityVersion: 17
 flagServiceClients:
   enabled: false
+  clients:
+    - name: flags-platform-agent
+      credential: client-secret
+      roles: []
+      displayName: Flags platform agent
+    - name: flags-lane-agent
+      credential: client-secret
+      roles: []
+      displayName: Flags lane agent
+    - name: flags-hold-mirror
+      credential: client-secret
+      roles: []
+      displayName: Flags hold mirror
+    - name: flags-cli
+      credential: device-code
+      roles: []
+      displayName: Flags CLI
+agentClients:
+  enabled: false
+  clients: []
+cliClient:
+  enabled: false
+  clientId: kore-cli
 publicGateway:
   name: kore-gateway-external
   namespace: kore-system

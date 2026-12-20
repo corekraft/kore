@@ -409,7 +409,6 @@ class FlagService(
                     detail = mapOf("source" to record.source),
                 )
             }
-            requireStageRun(state, now)
             requireStageNotTooLong(state, now)
             val audience = if (state.kind == Evaluator.BOOLEAN_KIND) null else requireAudienceFor(state, now)
             val clockStart = now.plusSeconds(READ_LAG_SECONDS)
@@ -445,9 +444,11 @@ class FlagService(
         val baseRevision = revision(body)
         val toStage = body.path("to_stage").takeIf { it.isIntegralNumber }?.asInt()
             ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the whole number \"to_stage\".")
+        val recordId = stageRecordIdOf(body)
         return write(app, key, requestHash, changeIdInAnswer = true) { now ->
             val state = existing(app, flag, forUpdate = true)
             requireRevision(state, baseRevision)
+            val proof = recordId?.let { proofNamingRecord(app, flag, it) }
             if (toStage >= state.stage || toStage < 0) {
                 throw ApiException(
                     HttpStatus.UNPROCESSABLE_ENTITY, "RETURN_NOT_BACK",
@@ -459,9 +460,59 @@ class FlagService(
             val response = json.writeValueAsString(readView(existing(app, flag)))
             Written(
                 Outcome(HttpStatus.OK, response),
-                ChangeRow(app, flag, "return", now, caller, reason, null, null, state.stage, toStage, state.revision + 1, key, requestHash, 200, response),
+                ChangeRow(app, flag, "return", now, caller, reason, proof, null, state.stage, toStage, state.revision + 1, key, requestHash, 200, response),
             )
         }
+    }
+
+    private fun stageRecordIdOf(body: JsonNode): Long? {
+        if (!body.has("stage_record_id")) return null
+        val node = body.path("stage_record_id")
+        if (!node.isIntegralNumber) {
+            throw ApiException(
+                HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                "The field \"stage_record_id\" must be a whole number. Send the id of a stage record, or leave the field out.",
+            )
+        }
+        return node.asLong()
+    }
+
+    private fun proofNamingRecord(app: String, flag: String, recordId: Long): String {
+        requireStageRecord(app, flag, recordId)
+        return json.writeValueAsString(linkedMapOf("stage_record_id" to recordId))
+    }
+
+    private fun requireStageRecord(app: String, flag: String, recordId: Long) {
+        if (!stageRecords.exists(app, flag, recordId)) {
+            throw ApiException(
+                HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                "The field \"stage_record_id\" names no stage record of the flag $app/$flag. Send the id that POST /api/v1/apps/$app/flags/$flag/stage-records returned, or leave the field out.",
+                detail = mapOf("stage_record_id" to recordId),
+            )
+        }
+    }
+
+    private fun undoProof(app: String, flag: String, undoneChangeId: Long?, recordId: Long?): String? {
+        recordId?.let { requireStageRecord(app, flag, it) }
+        val proof = linkedMapOf<String, Any?>()
+        undoneChangeId?.let { proof["undone_change_id"] = it }
+        recordId?.let { proof["stage_record_id"] = it }
+        return if (proof.isEmpty()) null else json.writeValueAsString(proof)
+    }
+
+    fun returnNotices(caller: Caller, app: String): String {
+        caller.require(Role.PLATFORM_AGENT, Role.LANE_AGENT, Role.OPERATOR, Role.READER)
+        val notices =
+            stageRecords.openNotices(app).map { notice ->
+                linkedMapOf(
+                    "flag" to notice.flag,
+                    "stage" to notice.stage,
+                    "record_id" to notice.recordId,
+                    "opened_at" to notice.openedAt.toInstant().toString(),
+                    "rule" to notice.rule,
+                )
+            }
+        return json.writeValueAsString(linkedMapOf("app" to app, "notices" to notices))
     }
 
     fun retry(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
@@ -570,6 +621,7 @@ class FlagService(
         val baseRevision = revision(body)
         val changeId = body.path("change_id").takeIf { it.isIntegralNumber }?.asLong()
             ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the whole number \"change_id\". Send the change_id of the change to undo, which the history lists.")
+        val recordId = stageRecordIdOf(body)
         return write(app, key, requestHash, changeIdInAnswer = true) { now ->
             val state = existing(app, flag, forUpdate = true)
             requireServing(state)
@@ -589,9 +641,9 @@ class FlagService(
                     detail = mapOf("change_id" to changeId, "kind" to latest.kind),
                 )
             }
-            if (latest.kind == "return") return@write undoReturn(app, flag, state, changeId, caller, reason, key, requestHash, now)
-            if (latest.kind == "audience") return@write undoAudience(app, flag, state, changeId, caller, reason, key, requestHash, now)
-            if (latest.kind == "retry") return@write undoRetry(app, flag, state, changeId, caller, reason, key, requestHash, now)
+            if (latest.kind == "return") return@write undoReturn(app, flag, state, changeId, recordId, caller, reason, key, requestHash, now)
+            if (latest.kind == "audience") return@write undoAudience(app, flag, state, changeId, recordId, caller, reason, key, requestHash, now)
+            if (latest.kind == "retry") return@write undoRetry(app, flag, state, changeId, recordId, caller, reason, key, requestHash, now)
             if (latest.kind != "advance") {
                 throw ApiException(
                     HttpStatus.UNPROCESSABLE_ENTITY, "UNDO_KIND_REFUSED",
@@ -607,9 +659,9 @@ class FlagService(
                     detail = mapOf("stage" to fromStage, "problem" to "refuted_record"),
                 )
             }
+            val proof = undoProof(app, flag, changeId, recordId)
             store.setStage(app, flag, fromStage, null, state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)))
-            val proof = json.writeValueAsString(linkedMapOf("undone_change_id" to changeId))
             Written(
                 Outcome(HttpStatus.OK, response),
                 ChangeRow(
@@ -625,12 +677,14 @@ class FlagService(
         flag: String,
         state: FlagState,
         changeId: Long,
+        recordId: Long?,
         caller: Caller,
         reason: String,
         key: String,
         requestHash: String,
         now: OffsetDateTime,
     ): Written {
+        val proof = undoProof(app, flag, null, recordId)
         if (store.endAudienceRows(app, flag, changeId, now) == 0) {
             throw ApiException(
                 HttpStatus.UNPROCESSABLE_ENTITY, "UNDO_KIND_REFUSED",
@@ -643,7 +697,7 @@ class FlagService(
         return Written(
             Outcome(HttpStatus.OK, response),
             ChangeRow(
-                app, flag, "undo", now, caller, reason, null, null,
+                app, flag, "undo", now, caller, reason, proof, null,
                 state.stage, state.stage, state.revision + 1, key, requestHash, 200, response,
             ),
         )
@@ -654,15 +708,16 @@ class FlagService(
         flag: String,
         state: FlagState,
         changeId: Long,
+        recordId: Long?,
         caller: Caller,
         reason: String,
         key: String,
         requestHash: String,
         now: OffsetDateTime,
     ): Written {
+        val proof = undoProof(app, flag, changeId, recordId)
         store.setStage(app, flag, state.stage, null, state.revision + 1)
         val response = json.writeValueAsString(readView(existing(app, flag)))
-        val proof = json.writeValueAsString(linkedMapOf("undone_change_id" to changeId))
         return Written(
             Outcome(HttpStatus.OK, response),
             ChangeRow(
@@ -677,6 +732,7 @@ class FlagService(
         flag: String,
         state: FlagState,
         changeId: Long,
+        recordId: Long?,
         caller: Caller,
         reason: String,
         key: String,
@@ -684,6 +740,13 @@ class FlagService(
         now: OffsetDateTime,
     ): Written {
         caller.require(Role.LANE_AGENT, Role.OPERATOR)
+        if (recordId != null) {
+            throw ApiException(
+                HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                "An undo of a return does not take the field \"stage_record_id\", because that undo raises exposure again and closes no notice. Send the undo without the field, or send an advance with POST /api/v1/apps/$app/flags/$flag/advance, or a retry with POST /api/v1/apps/$app/flags/$flag/retry, which carry the proof.",
+                detail = mapOf("change_id" to changeId, "kind" to "return", "stage_record_id" to recordId),
+            )
+        }
         if (holds.holdAllForRestore()?.standing != true) {
             throw ApiException(
                 HttpStatus.UNPROCESSABLE_ENTITY, "UNDO_RAISES_EXPOSURE",
@@ -913,29 +976,6 @@ class FlagService(
         }
     }
 
-    private fun requireStageRun(state: FlagState, now: OffsetDateTime) {
-        val startedAt = state.stageClockStartsAt
-        if (startedAt == null) {
-            throw ApiException(
-                HttpStatus.UNPROCESSABLE_ENTITY, "STAGE_TOO_SHORT",
-                "The stage clock of the flag ${state.app}/${state.flag} never started, so the service cannot show that stage ${state.stage} lasted $MIN_STAGE_HOURS hours. Ask the platform owner to start the stage clock of this flag.",
-                detail = mapOf("stage" to state.stage, "clock_starts_at" to null),
-            )
-        }
-        val earliest = startedAt.plusHours(MIN_STAGE_HOURS)
-        if (now.isBefore(earliest)) {
-            throw ApiException(
-                HttpStatus.UNPROCESSABLE_ENTITY, "STAGE_TOO_SHORT",
-                "Stage ${state.stage} of the flag ${state.app}/${state.flag} lasts at least $MIN_STAGE_HOURS hours. Its clock started at ${startedAt.toInstant()}, so it may advance at ${earliest.toInstant()}. Send the call again after that time.",
-                detail = mapOf(
-                    "stage" to state.stage,
-                    "clock_starts_at" to startedAt.toInstant().toString(),
-                    "earliest_advance_at" to earliest.toInstant().toString(),
-                ),
-            )
-        }
-    }
-
     private fun requireStageNotTooLong(state: FlagState, now: OffsetDateTime) {
         val clockStart = state.stageClockStartsAt ?: return
         val paused = pausedSeconds(store.holdPeriods(clockStart, now), clockStart, now)
@@ -959,13 +999,6 @@ class FlagService(
         val app = state.app
         val flag = state.flag
         val path = "PUT /api/v1/apps/$app/flags/$flag/audience"
-        if (state.stage >= MAX_STAGE) {
-            throw ApiException(
-                HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_INCOMPLETE",
-                "The flag is at stage ${state.stage}, the last stage of this service version. Stage ${state.stage + 1} needs a statistical comparison with the control group, which this service does not run yet. Keep the flag at stage ${state.stage}. Read the flag with GET /api/v1/apps/${state.app}/flags/${state.flag} to see its stage.",
-                detail = mapOf("stage" to state.stage, "problem" to "needs_statistical_check"),
-            )
-        }
         return when (state.stage) {
             0 -> store.liveAudienceCount(app, flag, now).also {
                 if (it == 0) {
@@ -1054,7 +1087,6 @@ class FlagService(
         const val MAX_TEST_USER_MINUTES = 60L
         val TEST_USER_ENVIRONMENTS = setOf("local", "kore-nonprod")
         private val SUBJECT_REF = Regex("[0-9a-f]{64}")
-        const val MIN_STAGE_HOURS = 24L
         const val MAX_STAGE_SECONDS = 604800L
         const val MAX_STAGE = 3
     }

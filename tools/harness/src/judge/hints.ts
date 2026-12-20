@@ -8,19 +8,16 @@ import {
   touchesCharter,
   unreadable,
 } from "./none-files.js";
-import { prereqSplit } from "./hints-prereq.js";
 import { readsFlag, type FlagConstant } from "./hints-reads.js";
 import {
-  editsOverlay,
   featureFlaggedGates,
   NO_GATE_TEXTS,
   OVERLAY,
   overlayEditOf,
-  overlaysReadable,
   type FeatureGates,
-  type OverlayEditReading,
 } from "./hints-feature.js";
 import { allQuiet, NOT_BEHAVIOUR } from "./source-kind.js";
+import { appFlagChanges, existingFlags, flipEntered } from "./feature-flags.js";
 export { NOT_BEHAVIOUR };
 export type { FlagConstant };
 
@@ -183,35 +180,6 @@ function flagsOutsideLocal(
   return [...new Set([...added, ...read])];
 }
 
-function existingFlags(
-  files: readonly ChangedFile[],
-  overlays: readonly BaseOverlay[],
-  constants: readonly FlagConstant[],
-  edit: OverlayEditReading,
-  gated: boolean,
-): string[] {
-  if (!overlaysReadable(files, overlays, edit)) {
-    return [];
-  }
-  const values = new Map<string, unknown[]>();
-  for (const { features } of overlays) {
-    for (const [name, value] of Object.entries(features ?? {})) {
-      values.set(name, [...(values.get(name) ?? []), value]);
-    }
-  }
-  const { kept, owners } = prereqSplit(files);
-  const reads = readsFlag(
-    gated ? kept.filter((f) => !editsOverlay(f)) : kept,
-    constants,
-    true,
-  );
-  const read = [...values.keys()].filter((n) => reads(n) || owners.includes(n));
-  return read.length > 0 &&
-    read.every((name) => values.get(name)?.every((v) => v === false))
-    ? read
-    : [];
-}
-
 type Builder = (
   files: readonly ChangedFile[],
   overlays: readonly BaseOverlay[],
@@ -233,9 +201,13 @@ const BUILDERS: Record<Pattern, Builder> = {
     };
   },
   "feature-flagged": (files, overlays, constants, gates) => {
-    const flags = flagChanges(files);
+    const flags = [...flagChanges(files), ...appFlagChanges(files)];
     if (flags.length > 0) {
-      return { flags, flagPresentAndOff: flags.every((f) => !f.value) };
+      return {
+        flags,
+        flagPresentAndOff:
+          flags.every((f) => !f.value) || flipEntered(files, flags, overlays),
+      };
     }
     const edit = overlayEditOf(files, overlays, constants, gates.overlayEdit);
     const read = existingFlags(

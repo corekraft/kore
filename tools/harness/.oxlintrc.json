@@ -234,6 +234,12 @@
   },
   "overrides": [
     {
+      "files": ["**/triage/plan.ts"],
+      "rules": {
+        "max-params": ["error", { "max": 6 }]
+      }
+    },
+    {
       "files": ["**/*.spec.ts"],
       "rules": {
         "complexity": [
@@ -459,16 +465,9 @@
       }
     },
     {
-      "files": ["src/cli/flag-app-command.ts"],
+      "files": ["src/cli/judge-send-back-commands-support.ts"],
       "rules": {
-        "max-lines": [
-          "error",
-          {
-            "max": 340,
-            "skipBlankLines": true,
-            "skipComments": true
-          }
-        ]
+        "import/max-dependencies": ["error", { "max": 9 }]
       }
     }
   ]

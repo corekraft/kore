@@ -4,6 +4,8 @@ import {
   composePlatformDelivery,
   platformUp,
   platformUpGated,
+  readRunVersion,
+  writeVersionRecord,
 } from "../platform/index.js";
 import type { CommandContext } from "./context.js";
 import { boolFlag, stringFlag } from "./flags.js";
@@ -20,6 +22,12 @@ export async function platformUpAction(
   if (note !== undefined) {
     console.log(note);
   }
+  const runVersion = featureEnabled(
+    context.repository.environment,
+    "platform-up-version-fence",
+  )
+    ? await readRunVersion(context.repository, mutationRunner, locks)
+    : undefined;
   await platformUpGated({
     repository: context.repository,
     runner: mutationRunner,
@@ -44,4 +52,7 @@ export async function platformUpAction(
         },
       ),
   });
+  if (runVersion !== undefined) {
+    await writeVersionRecord(context.repository, mutationRunner, runVersion);
+  }
 }

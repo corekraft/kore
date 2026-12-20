@@ -47,7 +47,10 @@ function scripted(
       command === "git"
         ? { stdout: `${options.git ?? `${MAIN}/.git`}\n`, stderr: "", code: 0 }
         : {
-            stdout: "",
+            stdout:
+              command === "node"
+                ? '{"status":"copied","environment":"vps","bucket":"backups"}\n'
+                : "",
             stderr: options.stderr ?? "",
             code: options.code ?? 0,
           },
@@ -132,7 +135,7 @@ describe("the daily run copies through kore's backup ledger-copy while ledger-of
     expect(h.runner.kore()).toEqual([
       [
         "node",
-        [KORE_CLI, "backup", "ledger-copy", "--environment", "vps"],
+        [KORE_CLI, "backup", "ledger-copy", "--environment", "vps", "--json"],
         { cwd: MAIN, input: LEDGER_TEXT },
       ],
     ]);
@@ -161,7 +164,7 @@ describe("the daily run reads the shared ledger from the main checkout, even fro
     expect(h.runner.kore()).toEqual([
       [
         "node",
-        [KORE_CLI, "backup", "ledger-copy", "--environment", "vps"],
+        [KORE_CLI, "backup", "ledger-copy", "--environment", "vps", "--json"],
         { cwd: MAIN, input: LEDGER_TEXT },
       ],
     ]);

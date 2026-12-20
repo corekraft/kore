@@ -53,7 +53,7 @@ export async function hintsOf(
   }
   const { overlays, constants, unreadable } =
     pattern === "feature-flagged" || pattern === NONE
-      ? await flagSources(api, repo, view.baseSha, view.headSha, files)
+      ? await flagSources(api, repo, view, files, pattern === "feature-flagged")
       : { overlays: [], constants: [], unreadable: [] };
   const gates =
     pattern === "feature-flagged"
@@ -98,6 +98,29 @@ export function withMode(
   return pattern === "feature-flagged"
     ? { ...hints, upstreamMode: mode ?? "audit" }
     : hints;
+}
+
+export async function declaredHints(
+  declaration: Extract<Declaration, { ok: true }>,
+  read: {
+    api: Api;
+    repo: string;
+    view: Parameters<typeof hintsOf>[3];
+    files: readonly ChangedFile[];
+    mode: Mode | undefined;
+  },
+): Promise<Hints> {
+  return withMode(
+    await hintsOf(
+      declaration.pattern,
+      read.api,
+      read.repo,
+      read.view,
+      read.files,
+    ),
+    read.mode,
+    declaration.pattern,
+  );
 }
 export function verdictReport<
   T extends {

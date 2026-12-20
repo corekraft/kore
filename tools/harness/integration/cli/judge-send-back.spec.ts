@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { reviewsPath } from "./judge-approval-support.js";
 import { commentsPath } from "./judge-comments-support.js";
 import { run } from "../../src/cli/index.js";
+import { SEND_BACK_CATEGORIES } from "../../src/ledger/index.js";
 import { sendBackBody } from "../../src/judge/index.js";
 import { LEDGER, REPO, scenario, type Harness } from "./judge-support.js";
 
@@ -69,9 +70,8 @@ describe("judge send-back names its category", () => {
     expect(
       await run(["judge", "send-back", "42", "--reason", "no pattern"], h.deps),
     ).toBe(1);
-    expect(h.err()).toContain(
-      "declaration, pattern-mismatch, failed-check, conflict, missing-proof, rule-break, scope, wrong-statement, other",
-    );
+    expect(h.err()).toContain(SEND_BACK_CATEGORIES.join(", "));
+    expect(h.err()).toContain("missing-proof");
     expect(h.runner.calls).toHaveLength(0);
     expect(h.files.has(LEDGER)).toBe(false);
   });
