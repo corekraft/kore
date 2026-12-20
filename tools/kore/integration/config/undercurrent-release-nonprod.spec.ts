@@ -87,6 +87,21 @@ test("a release that changes the image repository is outside the contract, so th
   expect(outsideContract(changed)).toEqual(["bff.repository", "frontend.repository"]);
 });
 
+test("the committed nonprod release of undercurrent changes only the commit, digest and attestation of each image", async () => {
+  const root = await findRoot();
+  const before = await releaseFrom(join(root, beforeReleasePath));
+  const after = await releaseFrom(join(root, releasePath));
+  const changed = changedFields(before, after);
+  expect(changed).toEqual([
+    "bff.attestation",
+    "bff.digest",
+    "commit",
+    "frontend.attestation",
+    "frontend.digest",
+  ]);
+  expect(outsideContract(changed)).toEqual([]);
+});
+
 test("the nonprod release file of undercurrent exists and carries a digest and an attestation for the frontend and the bff", async () => {
   const release = JSON.parse(
     await readFile(new URL(releasePath, repository), "utf8"),
