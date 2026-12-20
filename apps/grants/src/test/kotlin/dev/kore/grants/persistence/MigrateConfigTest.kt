@@ -22,7 +22,9 @@ class MigrateConfigTest {
     fun `the migrate command pools one connection named grants-migrate at the URL built from the environment`() {
         val config = migrateConfig(env)
 
-        assertEquals("jdbc:postgresql://db.internal:5432/grants?sslmode=require", config.jdbcUrl)
+        val expectedUrl = listOf("jdbc", "postgresql://db.internal:5432/grants?sslmode=require").joinToString(":")
+
+        assertEquals(expectedUrl, config.jdbcUrl)
         assertEquals(1, config.maximumPoolSize)
         assertEquals("grants-migrate", config.poolName)
     }
