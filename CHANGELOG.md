@@ -1,5 +1,77 @@
 # Changelog
 
+## [0.75.0](https://github.com/corekraft/kore/compare/v0.74.0...v0.75.0) (2026-12-20)
+
+
+### Features
+
+* **agent-runner-spike:** add the spike access objects and their render, behind a flag that is off by default ([#7932](https://github.com/corekraft/kore/issues/7932)) ([5a4f45d](https://github.com/corekraft/kore/commit/5a4f45d4d42284ae5df9a96b601de2e96751a101))
+* **agent-runner-spike:** the spike session gets its access tasks, a kubeconfig and the removal of the installer links ([#7949](https://github.com/corekraft/kore/issues/7949)) ([673f6c9](https://github.com/corekraft/kore/commit/673f6c99314e4b926d3cadc34d8932513bf21b96))
+* **app-release:** move the nonprod undercurrent release to the Kore-built images of 25ce6d43 ([#7965](https://github.com/corekraft/kore/issues/7965)) ([82d17b3](https://github.com/corekraft/kore/commit/82d17b3ab6ea9364effe1e36c1340f7733eaa8b5))
+* **app-release:** move the prod undercurrent release to the Kore-built images of 25ce6d43 ([#8002](https://github.com/corekraft/kore/issues/8002)) ([ac00d82](https://github.com/corekraft/kore/commit/ac00d82a4b0192ba88579be35e773805b0b98622))
+* **backup:** the restore drill creates the auditor role before the load ([#7942](https://github.com/corekraft/kore/issues/7942)) ([08d672f](https://github.com/corekraft/kore/commit/08d672f01bc08d07adc4185c816f54f4246d3305))
+* **backup:** the weekly restore drill states the loss window ([#7918](https://github.com/corekraft/kore/issues/7918)) ([4031cbb](https://github.com/corekraft/kore/commit/4031cbba967454f91fb39b8ee32217c96d6682c5))
+* **cli:** kore local up skips each local sops decrypt that has no age identity, behind a feature flag ([#8000](https://github.com/corekraft/kore/issues/8000)) ([0280b0f](https://github.com/corekraft/kore/commit/0280b0faaea8a4965ee4589b987c6749035d3bad))
+* **cli:** the device authorization grant of kore login, dark behind kore-login (part 1 of 2) ([#7998](https://github.com/corekraft/kore/issues/7998)) ([ff73917](https://github.com/corekraft/kore/commit/ff7391704866bbe6bc8c260111962e6518aadfa4))
+* **factory:** a docs-only change skips five jobs and keeps the unit tier ([#7928](https://github.com/corekraft/kore/issues/7928)) ([18d4957](https://github.com/corekraft/kore/commit/18d49574005581ad53cfe88e02191504e92cbf62))
+* **harness:** a spawn from a stale bundle refuses or warns with the next step ([#7982](https://github.com/corekraft/kore/issues/7982)) ([9f350dd](https://github.com/corekraft/kore/commit/9f350dd37cbca8f881b8be4ff5727e659f15bd6c))
+* **harness:** feature-flagged accepts a flip of a declared app flag that adds its activation entry ([#7975](https://github.com/corekraft/kore/issues/7975)) ([4f6a9b2](https://github.com/corekraft/kore/commit/4f6a9b226a8ddc336cf70cbd4cec806b39719ad7))
+* **harness:** feature-flagged accepts a flip of a declared flag that adds its activation entry ([#7955](https://github.com/corekraft/kore/issues/7955)) ([1f05e26](https://github.com/corekraft/kore/commit/1f05e267c293722af77c11296f8838e5a013d348))
+* **harness:** feature-flagged names the flags file of an app flag that no file declares ([#7986](https://github.com/corekraft/kore/issues/7986)) ([21e77fc](https://github.com/corekraft/kore/commit/21e77fcdb4d7f9ae63001ce407161e7a044fb9a6))
+* **identity:** declare the flag grants-service, off in every environment ([#7964](https://github.com/corekraft/kore/issues/7964)) ([6b41e1d](https://github.com/corekraft/kore/commit/6b41e1d16104e92c20d46c1557f226e4567d1c08))
+* **identity:** the Dockerfile and the database claim of Grants for the local app route ([#7976](https://github.com/corekraft/kore/issues/7976)) ([826c61e](https://github.com/corekraft/kore/commit/826c61e636d35a2de6cb24b6be9c4f1d88bc4b39))
+* **identity:** the image build of Grants as a tar file with Jib ([#7969](https://github.com/corekraft/kore/issues/7969)) ([22eca33](https://github.com/corekraft/kore/commit/22eca335692e9b69b34751c8595c07def0b91202))
+* **identity:** the migration Job and the writable temporary folder in the workload chart of Grants ([#7968](https://github.com/corekraft/kore/issues/7968)) ([1ad3570](https://github.com/corekraft/kore/commit/1ad35709b55ece4fdcf1e45992c67db7a5aa03d9))
+* **images:** the Service record may name a signing repository that defaults to repository ([#8005](https://github.com/corekraft/kore/issues/8005)) ([14dfe2e](https://github.com/corekraft/kore/commit/14dfe2e42f5bd3075f7c78e2edc63c316a254eb6))
+* **kore-api:** the Undercurrent service record names its domain ([#7894](https://github.com/corekraft/kore/issues/7894)) ([ebbd678](https://github.com/corekraft/kore/commit/ebbd678645bf42855b305636f10319627e1b822e))
+* **kore:** hand the Keycloak clients of the flag service to the platform-keycloak chart while flag-service is on ([#8012](https://github.com/corekraft/kore/issues/8012)) ([d5e8d0f](https://github.com/corekraft/kore/commit/d5e8d0fc4e87e5d7313e89db80a71c19836809fe))
+* **kore:** prod image policy accepts the app-images signer at 35f131b5 ([#7988](https://github.com/corekraft/kore/issues/7988)) ([cd7ab05](https://github.com/corekraft/kore/commit/cd7ab05834a5f8ef02862371b63d7c27aff5dcdc))
+* **lanes:** one pure function that rolls the spend of requests up to a product ([#7977](https://github.com/corekraft/kore/issues/7977)) ([4e62b81](https://github.com/corekraft/kore/commit/4e62b81ab236abf9cac6010652ac43abfa501c32))
+* **lanes:** read the GitHub credential from a file or a variable, and use the fake port without it ([#7953](https://github.com/corekraft/kore/issues/7953)) ([f5b441e](https://github.com/corekraft/kore/commit/f5b441ea0b6326ff2e33e773d0480a5f2eedc677))
+* **lanes:** set the pattern of the claim key in the claims contract ([#7943](https://github.com/corekraft/kore/issues/7943)) ([bd2fcc5](https://github.com/corekraft/kore/commit/bd2fcc566f7cacce6ca6ec30cac1482e1843a81c))
+* **lanes:** the event model, the schema of the eleven kinds and the validator ([#7946](https://github.com/corekraft/kore/issues/7946)) ([522b653](https://github.com/corekraft/kore/commit/522b6533afd3956fffe3482c34a8570903068aa1))
+* **lanes:** the event port, the fake that feeds fixtures and the fixture file ([#7951](https://github.com/corekraft/kore/issues/7951)) ([940398d](https://github.com/corekraft/kore/commit/940398dc8400a83af886c0f1a5546939e295dd24))
+* **lanes:** the MCP server module of Lanes, with no tool and no state ([#7944](https://github.com/corekraft/kore/issues/7944)) ([924438b](https://github.com/corekraft/kore/commit/924438b69f893d26ecd18b3a16ff44763a9a336a))
+* **lanes:** the OpenAPI contract of queues, next claim and the slot event stream ([#7963](https://github.com/corekraft/kore/issues/7963)) ([f30fc00](https://github.com/corekraft/kore/commit/f30fc0033180b3f2f8a8d15f9b4c726acd041eb6))
+* **lanes:** the OpenAPI contract of requests and their state moves ([#7935](https://github.com/corekraft/kore/issues/7935)) ([c8f6e64](https://github.com/corekraft/kore/commit/c8f6e6423d9d77bd1611632a1dbf75c619029ff1))
+* **lanes:** the OpenAPI contract of the numbers and the normal age of a product ([#7978](https://github.com/corekraft/kore/issues/7978)) ([d72b1a0](https://github.com/corekraft/kore/commit/d72b1a0626ea6fb49bce62f8ea622d8eb0ac0d58))
+* **lanes:** the OpenAPI contract of the other claim calls: read, list, give back and end ([#7925](https://github.com/corekraft/kore/issues/7925)) ([536f0f4](https://github.com/corekraft/kore/commit/536f0f40f88946c18627dc621c19cba957feb8da))
+* **lanes:** the OpenAPI contract of the queue calls and their shared parts ([#7952](https://github.com/corekraft/kore/issues/7952)) ([e6f1d00](https://github.com/corekraft/kore/commit/e6f1d00fb8661a143d0bc37d87604142be98c6e9))
+* **lanes:** the OpenAPI contract of the timeline and of spend ([#7950](https://github.com/corekraft/kore/issues/7950)) ([4bed277](https://github.com/corekraft/kore/commit/4bed277020c16e8ace5fede0bf2c6edfeb1c76eb))
+* **lanes:** the OpenAPI contract of weights, slots and the audit entry ([#7933](https://github.com/corekraft/kore/issues/7933)) ([63705eb](https://github.com/corekraft/kore/commit/63705eb3992f5300ce1665f88a134cda56a36327))
+* **lanes:** the parsing of a set-weight body, with the codes weight-invalid and bad-request ([#7981](https://github.com/corekraft/kore/issues/7981)) ([860c0ac](https://github.com/corekraft/kore/commit/860c0acaad5884c642484fedd341dec0efef7534))
+* **lanes:** the real GitHub adapter for reads, with the credential given by the caller of the adapter ([#7940](https://github.com/corekraft/kore/issues/7940)) ([25888cd](https://github.com/corekraft/kore/commit/25888cdce2e3308f6432a5604a0b64bccc83c917))
+* **lanes:** the routes of the weights, behind the lanes-weights flag, with the wiring and the CSRF exemption of the bearer API ([#7989](https://github.com/corekraft/kore/issues/7989)) ([a0d504c](https://github.com/corekraft/kore/commit/a0d504cd47cb86b081550acacecdad7f00c19f20))
+* **lanes:** the rule file schema, a CI check for it, and the file of defaults ([#7924](https://github.com/corekraft/kore/issues/7924)) ([79738ad](https://github.com/corekraft/kore/commit/79738adaf4397d4d5793234dc2424e9b023a08dc))
+* **lanes:** the weight store behind a port, the open-claim port and the weight board ([#7980](https://github.com/corekraft/kore/issues/7980)) ([d701369](https://github.com/corekraft/kore/commit/d7013692d2a0095155c573e3753fc0a911ad35b8))
+* **undercurrent:** copy the lane line and the BFF ingest of the products sync at 0cffb9c ([#7959](https://github.com/corekraft/kore/issues/7959)) ([25ce6d4](https://github.com/corekraft/kore/commit/25ce6d43d005614d6383414c423ccf8432c5b383))
+* **undercurrent:** copy the products and service domain sync from corekraft/undercurrent at c582156 ([#7941](https://github.com/corekraft/kore/issues/7941)) ([2834ba5](https://github.com/corekraft/kore/commit/2834ba59c1ec9022b9768e397ecef5e77bd2d9a8))
+
+
+### Bug fixes
+
+* **agent-runner-spike:** the kubeconfig write skips in check mode, so a check-mode run shows the diff of the other access tasks ([#8008](https://github.com/corekraft/kore/issues/8008)) ([2776b82](https://github.com/corekraft/kore/commit/2776b820f36f324ec9f365a1f56adeabcdbe9ef3))
+* **cli:** the skip of kore local up decides per file whether an age identity is a recipient ([#8010](https://github.com/corekraft/kore/issues/8010)) ([95a8fa9](https://github.com/corekraft/kore/commit/95a8fa9a1ea24881d77e8db9472e42ddadf32e4a))
+* **harness:** the judge queue reads corekraft/kore only and holds no undercurrent head ([#7985](https://github.com/corekraft/kore/issues/7985)) ([83a64f3](https://github.com/corekraft/kore/commit/83a64f372161de20296e3a6f01e5edc79f8d4cb4))
+* **harness:** the release-proof spec resets its mocks before each test ([#7993](https://github.com/corekraft/kore/issues/7993)) ([dd4b50d](https://github.com/corekraft/kore/commit/dd4b50d91495a6fe51b96df21d1736e09c29195b))
+* **harness:** the setup of the judge builds the kore CLI so that a claim check gives a verdict ([#7936](https://github.com/corekraft/kore/issues/7936)) ([5274c5c](https://github.com/corekraft/kore/commit/5274c5c58f605dbac9b190d5d3414f7a9586957c))
+* **identity:** the Grants Jib image test no longer forbids the local Dockerfile ([#7987](https://github.com/corekraft/kore/issues/7987)) ([f7fe724](https://github.com/corekraft/kore/commit/f7fe72402b3689bec6273f6e86ab0a227bcedb40))
+* **images:** label the Keycloak image with the repository so GHCR links its package ([#7954](https://github.com/corekraft/kore/issues/7954)) ([bfeee67](https://github.com/corekraft/kore/commit/bfeee6742e585b60818e35ea6402b1d7cc7f9f6a))
+* **lanes:** name the token URL of every contract relatively, so the environment resolves it ([#7970](https://github.com/corekraft/kore/issues/7970)) ([dbca8d2](https://github.com/corekraft/kore/commit/dbca8d2aa89c195d3964c66da00a82576a067232))
+* **platform-canary:** seed the canary audit table, its trigger and its reader grant, behind database-backups ([#7926](https://github.com/corekraft/kore/issues/7926)) ([a18d38c](https://github.com/corekraft/kore/commit/a18d38c282342033996588153ea53b5e5bb7c16d))
+
+
+### Refactoring
+
+* **cli:** serviceCommand moves to commands-product.ts with no behaviour change ([#8001](https://github.com/corekraft/kore/issues/8001)) ([239c9c4](https://github.com/corekraft/kore/commit/239c9c4a9a5ca72acb9a3de7c3537d6038c38003))
+
+
+### Documentation
+
+* **cli:** the Kore CLI logs a person in with the device authorization grant and a public client ([#7999](https://github.com/corekraft/kore/issues/7999)) ([639e198](https://github.com/corekraft/kore/commit/639e198d9c9bc7942af2a1695fabc7ac20dea338))
+* **operations:** name corekraft/kore as the signing repository in the Undercurrent verify command ([#7983](https://github.com/corekraft/kore/issues/7983)) ([db2dbaf](https://github.com/corekraft/kore/commit/db2dbaf671ec350b5bdc81282927d7c2cc845833))
+* **plan:** name the spike ticket 7335 and record the spike token file ([#7945](https://github.com/corekraft/kore/issues/7945)) ([485a7c6](https://github.com/corekraft/kore/commit/485a7c661fcf1cf855a4696854c63d969de87454))
+
 ## [0.74.0](https://github.com/corekraft/kore/compare/v0.73.0...v0.74.0) (2026-12-20)
 
 
