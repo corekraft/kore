@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.76.0](https://github.com/corekraft/kore/compare/v0.75.0...v0.76.0) (2026-12-20)
+
+
+### Features
+
+* **host-node:** apply the pinned KVM device plugin behind the spike access flag ([#8027](https://github.com/corekraft/kore/issues/8027)) ([08fe1a9](https://github.com/corekraft/kore/commit/08fe1a9ff7daa21f1997fb1a593642b31ba9dd8a))
+* **images:** the approved entry of the Keycloak image with the session mapper ([#8019](https://github.com/corekraft/kore/issues/8019)) ([59df378](https://github.com/corekraft/kore/commit/59df37889eb175c4b02e7c640167205022c3fa44))
+
+
+### Bug fixes
+
+* **host-node:** the removal of the k3s installer links tests the stat key islnk, not islink ([#8023](https://github.com/corekraft/kore/issues/8023)) ([dd0632d](https://github.com/corekraft/kore/commit/dd0632d9734d093d4ab73f2d6536e32d8108545a))
+
+
+### Performance
+
+* **release:** the mirror job copies only the digests that the mirror lacks ([#8020](https://github.com/corekraft/kore/issues/8020)) ([bd08524](https://github.com/corekraft/kore/commit/bd08524e7f69a9bfe1b27b75c423db0fcf86e131))
+
+
+### Refactoring
+
+* **kore:** move two flag argument helpers behind platformFlagArgs so platform-domain.ts leaves the import override ([#8014](https://github.com/corekraft/kore/issues/8014)) ([f4528ba](https://github.com/corekraft/kore/commit/f4528baa17b7f23ffebc30ed9ab7a0f3aaf89265))
+
 ## [0.75.0](https://github.com/corekraft/kore/compare/v0.74.0...v0.75.0) (2026-12-20)
 
 
