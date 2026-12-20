@@ -26,3 +26,90 @@
     INSTALL_K3S_SYMLINK: skip
     INSTALL_K3S_EXEC: "server --disable traefik --disable servicelb --cluster-cidr {{ agent_runner_spike_cluster_cidr }} --service-cidr {{ agent_runner_spike_service_cidr }} --write-kubeconfig-mode 0600"
   when: agent_runner_spike_k3s | bool
+
+- name: Read the links of the k3s installer without following them
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    follow: false
+  loop:
+    - /usr/local/bin/kubectl
+    - /usr/local/bin/crictl
+    - /usr/local/bin/ctr
+  register: agent_runner_spike_links
+  when: agent_runner_spike_k3s | bool
+
+- name: Remove each link of the k3s installer that points to k3s
+  ansible.builtin.file:
+    path: "{{ item.item }}"
+    state: absent
+  loop: "{{ agent_runner_spike_links.results }}"
+  when: "agent_runner_spike_k3s | bool and item.stat.islnk | default(false) and (item.stat.lnk_source | default('')) in ['k3s', '/usr/local/bin/k3s']"
+
+- name: Render the spike access objects of the agent runner spike
+  ansible.builtin.template:
+    src: spike-access.yaml.j2
+    dest: /usr/local/lib/agent-runner-spike-access.yaml
+    owner: root
+    group: root
+    mode: "0600"
+  when: agent_runner_spike_access | bool
+
+- name: Apply the spike access objects with k3s kubectl
+  ansible.builtin.command:
+    cmd: "k3s kubectl apply -f /usr/local/lib/agent-runner-spike-access.yaml"
+  when: agent_runner_spike_access | bool
+
+- name: Read the certificate authority of the spike cluster
+  ansible.builtin.slurp:
+    src: /var/lib/rancher/k3s/server/tls/server-ca.crt
+  register: agent_runner_spike_ca
+  when: agent_runner_spike_access | bool
+
+- name: Create the token of the spike ServiceAccount
+  ansible.builtin.command:
+    cmd: "k3s kubectl create token spike --namespace {{ agent_runner_spike_namespace }} --duration {{ agent_runner_spike_token_duration }}"
+  register: agent_runner_spike_token
+  no_log: true
+  when: agent_runner_spike_access | bool
+
+- name: Create the folder of the kubeconfig of the spike session
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_kubeconfig | dirname }}"
+    state: directory
+    owner: agent
+    group: agent
+    mode: "0700"
+  when: agent_runner_spike_access | bool
+
+- name: Write the kubeconfig of the spike session
+  ansible.builtin.template:
+    src: spike.kubeconfig.j2
+    dest: "{{ agent_runner_spike_kubeconfig }}"
+    owner: agent
+    group: agent
+    mode: "0600"
+  no_log: true
+  when: agent_runner_spike_access | bool
+
+- name: Remove the kubeconfig of the spike session
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_kubeconfig }}"
+    state: absent
+  when: not (agent_runner_spike_access | bool)
+
+- name: Check that the k3s binary exists
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+  register: agent_runner_spike_k3s_binary
+  when: not (agent_runner_spike_access | bool)
+
+- name: Check that the rendered spike access objects exist
+  ansible.builtin.stat:
+    path: /usr/local/lib/agent-runner-spike-access.yaml
+  register: agent_runner_spike_objects
+  when: not (agent_runner_spike_access | bool)
+
+- name: Delete the spike access objects with k3s kubectl
+  ansible.builtin.command:
+    cmd: "k3s kubectl delete -f /usr/local/lib/agent-runner-spike-access.yaml --ignore-not-found"
+  when: not (agent_runner_spike_access | bool) and agent_runner_spike_k3s_binary.stat.exists and agent_runner_spike_objects.stat.exists

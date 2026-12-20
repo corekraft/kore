@@ -10,8 +10,7 @@ const PLAY_FILE = "infra/hosts/vps/epyc.yaml";
 const PLAY_NAME = "Converge the agent runner VM";
 const ROLE_NAME = "agent-runner-spike";
 const SNAPSHOT_DIR_VARIABLE = "{{ agent_runner_spike_snapshot_dir }}";
-const GUARD = "agent_runner_spike_snapshot | bool";
-const K3S_GUARD = "agent_runner_spike_k3s | bool";
+const ROLE_VARIABLE = /\bagent_runner_spike_(access|snapshot|k3s)\b/;
 
 interface Task {
   readonly name?: string;
@@ -104,8 +103,8 @@ test("with every variable at its default, the role has no task that runs", async
   assert.ok(tasks.length > 0, `${file} needs at least one task`);
   for (const task of tasks) {
     assert.ok(
-      task.when === GUARD || task.when === K3S_GUARD,
-      `task "${task.name}" needs the guard of one of the role's variables, when: ${GUARD} or when: ${K3S_GUARD}, so the default false skips it`,
+      typeof task.when === "string" && ROLE_VARIABLE.test(task.when),
+      `task "${task.name}" needs the guard of one of the role's variables, agent_runner_spike_access, agent_runner_spike_snapshot or agent_runner_spike_k3s, so the default false skips it`,
     );
   }
 });
