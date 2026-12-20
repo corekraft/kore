@@ -138,7 +138,7 @@ capabilities:
     },
     {
       id: login,
-      title: "kore login starts the device authorization grant with the client kore-cli and no secret, behind the dark flag kore-login",
+      title: "the device authorization grant of kore login, with the client kore-cli and no secret, is built dark behind the flag kore-login",
       status: decided,
       flag: kore-login,
       products: [cli],
@@ -356,16 +356,17 @@ migrations still parse Service records as JSON.
 
 ## login
 
-`kore login` starts the device authorization grant with the client `kore-cli`
-at the realm that `--issuer` names. It prints the code and the address, waits
-for the person to approve, and keeps the token in memory only. The client holds
-no secret, and the command writes no file.
+The device authorization grant that `kore login` will run, with the client
+`kore-cli` and no secret, is in `tools/kore/src/cli/login-device-grant.ts`. It
+asks the issuer for a device code, polls until the person approves, and refuses
+on denial or expiry. No command calls it yet: the command, and its refusal while
+the flag is off, come in a later part.
 
 - **Decided by** the owner's decision on
   [Capability request: kore login starts the device authorization grant and gives the deploy gate a short-lived token](https://github.com/corekraft/kore/issues/7804),
   which no accepted record holds yet.
-- **Flag:** `kore-login`, dark. It is off in every environment overlay, and the
-  command refuses while it is off.
+- **Flag:** `kore-login`, dark. It is off in every environment overlay, and no
+  code reads it yet.
 - **Products:** the Kore CLI itself.
 - **Items:** [Capability request: kore login starts the device authorization grant and gives the deploy gate a short-lived token](https://github.com/corekraft/kore/issues/7804).
 - **Environments:** none activated.
