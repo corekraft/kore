@@ -1397,4 +1397,9 @@
       "home": "cli",
       "why": "The registration readers read each Service record as block-style YAML through one pinned yaml module, and refine the Kore CLI's JSON-compatible subset rule.",
     },
+  "0324":
+    {
+      "home": "secrets",
+      "why": "The spike token file of kore-agent-runner is a recorded exception to the store rule, for the spike only.",
+    },
 }
