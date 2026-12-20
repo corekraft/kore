@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { cleanGitEnv } from "../testing/index.js";
 import { fakeDeps, type FakeDeps } from "./deps-support.js";
 import { FAILED } from "./output.js";
 import { bundleGate } from "./spawn-bundle.js";
@@ -38,7 +37,7 @@ describe("bundleGate refuses a spawn from a bundle older than the worktree's sou
     });
     expect(deps.runner.run).toHaveBeenCalledWith("git", GIT_DIFF, {
       cwd: ROOT,
-      env: cleanGitEnv(deps.env),
+      env: {},
     });
     expect(deps.runner.run).not.toHaveBeenCalledWith(
       "gh",
