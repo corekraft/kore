@@ -49,6 +49,8 @@ const lines = (run: { mock: { calls: unknown[][] } }) =>
 
 const ADD = "git worktree add -b x /main/.claude/worktrees/x HEAD";
 const BUILD = "npm run build --silent";
+const KORE_CLI = "tools/kore/dist/src/cli/cli.js";
+const FIND = `find tools/kore/src tools/kore/package.json tools/kore/tsconfig.json -newer ${KORE_CLI} -print -quit`;
 
 const exists = vi.fn<(path: string) => Promise<boolean>>();
 const read = vi.fn<(name: string) => Promise<SessionRecord | undefined>>();
@@ -97,11 +99,12 @@ describe("place with --worktree", () => {
       cwd: CREATED.path,
       left: ` ${removeHint(CREATED)}`,
     });
-    expect(lines(fake.run)).toEqual([ADD, "npm ci", "npm ci", BUILD]);
+    expect(lines(fake.run)).toEqual([ADD, "npm ci", "npm ci", FIND, BUILD]);
     expect(fake.run.mock.calls.map((call) => call[2])).toEqual([
       { cwd: "/main/caller" },
       { cwd: KORE },
       { cwd: HARNESS },
+      { cwd: CREATED.path },
       { cwd: HARNESS },
     ]);
   });
@@ -157,7 +160,7 @@ describe("place with --worktree", () => {
     expect(result).toEqual({
       error: `Building the harness bundle failed in the new worktree: npm said no. The pane's guard hook would block every tool call. ${removeHint(CREATED)}`,
     });
-    expect(lines(fake.run)).toEqual([ADD, "npm ci", "npm ci", BUILD]);
+    expect(lines(fake.run)).toEqual([ADD, "npm ci", "npm ci", FIND, BUILD]);
   });
 });
 
@@ -201,7 +204,7 @@ describe("place with --worktree over an existing path", () => {
       left: ` ${removeHint(CREATED)}`,
     });
     expect(read).toHaveBeenCalledWith("x");
-    expect(lines(fake.run)).toEqual([HEAD, "npm ci", "npm ci", BUILD]);
+    expect(lines(fake.run)).toEqual([HEAD, "npm ci", "npm ci", FIND, BUILD]);
     expect(fake.run.mock.calls[0]?.[2]).toEqual({ cwd: CREATED.path });
   });
 

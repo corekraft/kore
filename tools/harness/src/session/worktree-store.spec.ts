@@ -26,6 +26,8 @@ const ADD = "git worktree add -b x /main/.claude/worktrees/x HEAD";
 const ADD_WITHOUT_CHECKOUT_HOOK =
   "git -c core.hooksPath=/dev/null worktree add -b x /main/.claude/worktrees/x HEAD";
 const BUILD = "npm run build --silent";
+const FIND =
+  "find tools/kore/src tools/kore/package.json tools/kore/tsconfig.json -newer tools/kore/dist/src/cli/cli.js -print -quit";
 
 const runnerFailing = () => fakeRunner(() => ok());
 const lines = (run: { mock: { calls: unknown[][] } }) =>
@@ -82,7 +84,7 @@ describe("place with --worktree and the worktree-dependency-store flag on", () =
         { main: "/main", dir: HARNESS, name: "harness" },
       ],
     ]);
-    expect(lines(fake.run)).toEqual([ADD_WITHOUT_CHECKOUT_HOOK, BUILD]);
+    expect(lines(fake.run)).toEqual([ADD_WITHOUT_CHECKOUT_HOOK, FIND, BUILD]);
   });
 
   it("stops at a failed install, leaving the worktree behind with a removal hint and no build", async () => {
@@ -104,7 +106,7 @@ describe("place with --worktree and the worktree-dependency-store flag off", () 
     const fake = runnerFailing();
     await place(deps(fake), { worktree: true }, "x");
     expect(installDependencies).not.toHaveBeenCalled();
-    expect(lines(fake.run)).toEqual([ADD, "npm ci", "npm ci", BUILD]);
+    expect(lines(fake.run)).toEqual([ADD, "npm ci", "npm ci", FIND, BUILD]);
   });
 
   it("never reads the flag without --worktree", async () => {
