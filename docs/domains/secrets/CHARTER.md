@@ -195,7 +195,7 @@ items.
 
 ## Invariants
 
-- **No plaintext on disk or in git.** Secrets are encrypted at rest. Two
+- **No plaintext on disk or in git.** Secrets are encrypted at rest. Three
   recorded exceptions hold a key in plaintext beside the store: the vps
   OpenBao static seal key, decided by
   [The OpenBao static seal key is a recorded exception to no plaintext on disk](decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md),
