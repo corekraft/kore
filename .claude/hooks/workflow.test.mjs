@@ -792,6 +792,20 @@ test("a Markdown file outside the docs paths is not docs-only, so the path filte
   }
 });
 
+test("a Markdown file under infra/ is not docs-only, so the validation and kore unit jobs run on its path", () => {
+  assert.deepEqual(
+    checkChanges(["infra/catalog/compatibility.md"]),
+    checkOutputs(["validate_catalogs", "kore_unit"]),
+  );
+});
+
+test("a Markdown file under .codex/ is not docs-only, so the hook checks run on its path", () => {
+  assert.deepEqual(
+    checkChanges([".codex/an-example.md"]),
+    checkOutputs(["hooks_static"]),
+  );
+});
+
 test("a Markdown file under tools/ still starts the tier of its package, so it is not docs-only for the integration run", () => {
   assert.deepEqual(integrationChanges(["tools/harness/index.md"]), {
     harness: true,
