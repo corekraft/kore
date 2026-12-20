@@ -1,7 +1,7 @@
 ---
 status: active
 summary: Redrafted 2026-12-16 after the owner asked for an API and database tables. Kore builds a flag service, one app in each environment, that holds app flag state, stages, holds and history and answers through an API and OFREP. Fourteen steps, Step 0 to Step 13, build it, prove it in local and on kore-nonprod, and move the present flag files over by expand then contract. Items that need an owner answer stay off.
-last-verified: 2026-12-16
+last-verified: 2026-12-19
 ---
 
 # Flag Service Plan
@@ -22,7 +22,7 @@ The grilling ran twice. The first round used six domain answerers, three researc
 
 The plan delivers less than the target in four places. The owner sees them here.
 
-- In version 1 the hard rules and a manual check of platform traces decide stages 1 and 2. These stages have no comparison with the control group. The statistical comparison waits for a per-user platform source, which does not exist today. No step builds it, and What Stays Open lists it. Until that source exists, no flag advances from stage 3 to stage 4.
+- In version 1 the runtime proof decides stages 1 and 2. The hard rules and a manual check of platform traces record information. These stages have no comparison with the control group. The statistical comparison waits for a per-user platform source, which does not exist today. No step builds it, and What Stays Open lists it. Each stage advances on its runtime proof ([A runtime proof from an agent sandbox proves each change and each activation stage, and a stage advances on it with no wait and no comparison](../../docs/decisions/0319-a-runtime-proof-from-an-agent-sandbox-proves-each-change-and-each-activation-stage-and-a-stage-advances-on-it-with-no-wait-and-no-comparison.md)).
 - Kore's own platform flags keep their overlay booleans and `harness flag activate`. No step moves them. The target names Kore itself, so the owner decides whether this deferral stands.
 - No real flag lives on kore-nonprod before a restorable backup of the flag database exists. `database-backups` is off today.
 - The service has no standby. One Postgres instance holds the tables, as the golden path gives it.
@@ -62,14 +62,14 @@ These terms have one place each. Other text points to that place and does not co
 
 One brief compared building the service with running an open-source flag server. The proof gate is a build in every path. No server holds stage order, a proof gate, history and a hold ceiling in one place.
 
-| Choice                | What it gives                                          | Why it does not fit                                                                    |
-| --------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| Unleash               | API, tables, change requests                           | The approval gate and role-based access sit in a paid tier. That is money.             |
-| Flagsmith, GrowthBook | API, tables                                            | The audit log, roles and single sign-on sit in a paid tier. That is money.             |
-| Flipt v2              | An API over a git store                                | The state is a git store again. It has no proof gate.                                  |
-| Flipt v1              | API, tables                                            | It has no stage, no hold and no history of why.                                        |
-| flagd, Go Feature Flag | OFREP or flagd evaluation                             | They only read. They have no write API.                                                |
-| Build                 | One Kotlin app with its own CloudNativePG Postgres     | It costs engineering time. It serves OFREP, so a later swap of the evaluator needs no app change. |
+| Choice                 | What it gives                                      | Why it does not fit                                                                               |
+| ---------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Unleash                | API, tables, change requests                       | The approval gate and role-based access sit in a paid tier. That is money.                        |
+| Flagsmith, GrowthBook  | API, tables                                        | The audit log, roles and single sign-on sit in a paid tier. That is money.                        |
+| Flipt v2               | An API over a git store                            | The state is a git store again. It has no proof gate.                                             |
+| Flipt v1               | API, tables                                        | It has no stage, no hold and no history of why.                                                   |
+| flagd, Go Feature Flag | OFREP or flagd evaluation                          | They only read. They have no write API.                                                           |
+| Build                  | One Kotlin app with its own CloudNativePG Postgres | It costs engineering time. It serves OFREP, so a later swap of the evaluator needs no app change. |
 
 A plug-in, a fork or a proxy counts as a build. A choice that costs money or opens an account is money, and the owner decides it. The brief found none that costs nothing and holds the gate. The challenger tested the difference between build and run, and [How The Decisions Settled](#how-the-decisions-settled) records the route.
 
@@ -83,7 +83,7 @@ The build exception is a sentence of [Feature flagging is a service with an API 
 - No app holds a git credential or a cluster credential for flag state. A call to the service changes state.
 - Each write takes an `Idempotency-Key` and a `reason`. A write with no reason gives `REASON_REQUIRED`. A stage change takes a `base_revision`. Each refusal has a code and never gives status 200.
 - Proof comes from platform evidence. A series that an app reports about itself is diagnostic. It can stop a stage. It never advances one.
-- An inconclusive comparison means wait. It never means advance.
+- A comparison never makes a stage wait. It records information.
 - No code that turns an app flag on ships before the decision package of Step 0 merges.
 - The service ships behind the platform flag `flag-service`, which requires `app-delivery`. The flag stays off until a live run proves the step. The service evaluates no flag for itself.
 - No step creates a standing account. No step copies the keycloak-admin Secret, hands an agent a kubeconfig or changes a cluster by hand. The test user rules in [The Test User](#the-test-user) apply.
@@ -191,7 +191,7 @@ After this step the service declares, reads, changes and refuses, and it writes 
 - [ ] Add the `advance` refusals in the order of the ADR, with the codes of the ADR.
 - [ ] Add `RETURN_NOT_BACK` for a `return` whose `to_stage` or percentage is not lower.
 - [ ] Add the role table of the ADR to `roles.yaml`. It is the only role list.
-- [ ] Recompute the verdict of a stage record and refuse a record whose verdict differs. Add the shared vectors file for the three hard rules. The service and the harness both run it.
+- [ ] Refuse a record whose verdict differs from its cited runtime proof. Add the shared vectors file that tests the recorded information of the three hard rules. The vectors decide no verdict. The service and the harness both run it.
 - [ ] Return `clock_starts_at` and `read_lag_seconds` (30) on each read.
 - [ ] Store a flag with `source: file` as a copy that does not serve and answers no OFREP call.
 - [ ] Keep two app keys valid during a rotation. Remove an app key and an agent client when the app or the role retires. A test shows the removal.
@@ -302,22 +302,24 @@ Done when:
 
 ### Step 9: Group And Percentage Stages, Stage Records And The Comparison
 
-After this step the service supports all four stages, and each stage records counts that prove it.
+After this step the service supports all four stages, and each stage advances on its runtime proof.
+
+[A runtime proof from an agent sandbox proves each change and each activation stage, and a stage advances on it with no wait and no comparison](../../docs/decisions/0319-a-runtime-proof-from-an-agent-sandbox-proves-each-change-and-each-activation-stage-and-a-stage-advances-on-it-with-no-wait-and-no-comparison.md) refines this step. The verdict of a stage comes from its runtime proof. The hard rules, the sample ratio check, the manual check and the statistical test record information and do not decide the verdict. The 24-hour minimum ends, and stage 4 does not wait for a per-user platform source. A ticket rewrites the open items of this step.
 
 - [ ] Add the audience kinds group and percentage. A named group member lasts 30 days at most.
 - [ ] Hash the bucket from the flag key and the raw targeting key in memory only. Add the shared vectors file for the bucket hash. A change of the hash runs the old and the new hash on the vectors. A moved bucket fails the change unless an ADR accepts it.
 - [ ] Add the list of stages and the maximum percentage to the flags manifest and its parser. A test refuses a manifest with fewer than four stages for a staged flag.
-- [ ] Write the stage record as in the stage-record ADR. It holds the stage, the digest, the verdict, the source, the reference and the counts. The counts are of treated and control users, and of bad users in each. The reference names the evidence, for example a run name or an issue. It holds counts and no identity. A new digest makes the earlier records of the flag invalid.
+- [ ] Write the stage record as in the stage-record ADR. It holds the stage, the digest, the verdict, the source, the reference and the counts. The source of the verdict is the runtime proof, and the counts are information only. The counts are of treated and control users, and of bad users in each. The reference names the evidence, for example a run name or an issue, and it holds counts and no identity. A new digest makes the earlier records of the flag invalid.
 - [ ] Write the stage 0 record in the same form. Step 7 posts the first one by hand.
 - [ ] The read call lists no audience and no percentage. The platform agent gives the four counts of a stage record from its own platform evidence. The service keeps no per-user evaluation log.
-- [ ] Apply the three hard rules at any size. A failed first or third rule gives the verdict refuted. The second rule, no data, waits and never gives refuted.
-- [ ] From the percentage stage on, check the sample ratio with an exact binomial test at alpha 0.001. The test is two-sided, and a p value at or below alpha gives refuted. It needs at least 8 expected users in each group.
-- [ ] Decide stages 1 and 2 by the hard rules and a manual check. An agent reads the platform traces of every treated user and writes "0 bad of n" in the record.
-- [ ] Decide the percentage stage with a statistical test only after a per-user platform source exists. Until then, no flag advances from stage 3 to stage 4. The starting values are alpha 0.05 and these tests:
+- [ ] Apply the three hard rules at any size. Each rule records its result as information. A failed first or third rule records the failure. The second rule, no data, records no data. It does not wait.
+- [ ] From the percentage stage on, check the sample ratio with an exact binomial test at alpha 0.001. The test is two-sided. It records a p value at or below alpha as information and decides no verdict. It needs at least 8 expected users in each group.
+- [ ] Record the manual check of stages 1 and 2 as information. The verdict of these stages comes from their runtime proof. An agent reads the platform traces of every treated user and writes "0 bad of n" in the record.
+- [ ] The statistical test for the percentage stage records information only. It runs once a per-user platform source exists. It decides no verdict and holds no stage. The starting values are alpha 0.05 and these tests:
   - A one-sided sequential test from 30 treated and 30 control users.
   - A Fisher exact test from 5 treated users.
   - The manual check below 5 treated users.
-- [ ] A stage lasts at least 24 hours and at most 7 days. At 7 days or more of counted time, advance refuses with `STAGE_TOO_LONG`, and the platform agent opens a ticket for the flag owner role.
+- [ ] A stage lasts at most 7 days ([A runtime proof from an agent sandbox proves each change and each activation stage, and a stage advances on it with no wait and no comparison](../../docs/decisions/0319-a-runtime-proof-from-an-agent-sandbox-proves-each-change-and-each-activation-stage-and-a-stage-advances-on-it-with-no-wait-and-no-comparison.md) ends the 24-hour minimum). At 7 days or more of counted time, advance refuses with `STAGE_TOO_LONG`, and the platform agent opens a ticket for the flag owner role.
 - [ ] The platform agent comments the verdict and the record id on the rollout ticket. A ledger event `flag.stage-changed` points to the change row and holds nothing else.
   - The harness command writes this event, and the service does not. No code reads the event to decide anything. The changes table is the one record of a stage.
   - The event id derives from the change row id. `return`, `undo` and `restore` write the event the same way.
@@ -330,12 +332,12 @@ Done when:
 
 - A test runs the vectors for each stage.
 - A test shows that raising the percentage from 1 to 10, 50 and 100 drops no user.
-- A test shows that a stage with no treated user waits.
-- A test shows that a stage with no confirmed record does not advance.
-- A test shows that an inconclusive comparison waits.
-- A test shows that a refuted verdict opens one open notice and writes no return record.
+- A test shows that a stage with one runtime proof record advances at once.
+- A test shows that a stage with no runtime proof record does not advance.
+- A test shows that a stage advances on its runtime proof, and that no comparison holds it.
+- A test shows that a refuted runtime proof opens one open notice and writes no return record.
 - Step 9 holds a link to the capability request against Telemetry. The link text is the title of the request.
-- The tests of the sequential rule and the Fisher rule wait for the per-user platform source.
+- A test shows that the sequential rule and the Fisher rule record information and hold no stage.
 
 ### Step 10: The Service On kore-nonprod, With Backup And A Restore Proof
 
@@ -428,19 +430,19 @@ Each item below says what version 1 does until someone answers it, or which step
 - **The live check on kore-nonprod.** Step 11 stays off until the owner answers, as Rules For Every Step says.
 - **The production named user.** A production sign-in account is money or an account. The owner decides. This item holds back Step 11 for production and nothing else.
 - **Kore itself.** Does the deferral of Kore's own flags satisfy the target? The owner decides.
-- **The return time.** What follows when the platform agent does not return a refuted stage within the time that the return rule sets? Version 1 raises a notify-only alert. The owner decides whether a stronger action follows. This item holds back no step.
-- **The comparison anomaly.** Does an anomaly of the statistical test open a return notice? Version 1 gives it no path. The owner decides. This item holds back no step.
+- **The return time.** What follows when the platform agent does not return a refuted stage within the time that the return rule sets? A refuted runtime proof opens one open notice and writes no return record. The owner decides whether a stronger action follows. This item holds back no step.
+- **The comparison anomaly.** A comparison anomaly records information, decides no verdict and holds no stage. Does an anomaly of the statistical test open a return notice? Version 1 gives it no path. The owner decides. This item holds back no step.
 - **The ticket for the answers.** Which ticket holds the answers to the questions of the second issue: that issue or the rollout ticket of the flag? Version 1 comments each verdict on the rollout ticket. The owner decides. This item holds back no step.
 - **The per-user platform source.** The lane proposes Telemetry as the build domain, because its charter owns the log and trace pipeline. The Telemetry request stays dormant, as a separate pull request through the principles review.
   - An agent of Evidence and activation files one capability request against Telemetry in Step 9. That request blocks the statistical test of Step 9.
   - Telemetry is dormant, so the request has no lane until the owner ranks Telemetry or the request. The owner also decides any cost or paid service.
-  - Version 1 default: no step builds the source. Stages 1 and 2 rest on the hard rules and the manual check. No flag advances from stage 3 to stage 4.
+  - Version 1 default: no step builds the source. Each stage rests on its runtime proof.
 - **The hold mirror limit.** The mirror could clear the `hold all` row. Version 1 accepts the limit and the service answers `HOLD_UNKNOWN` when the mirror is silent.
 - **A stage that nobody advances.** A stage that nobody tries to advance gives no refusal, so it opens no ticket.
 - **The trigger until the role split.** Until `database-role-split` is on, the owner role can drop the trigger on `changes`. The hash chain shows it.
 - **The lane proof.** The service proves the client and its role, from the token. The caller only states the lane or session name, and the service stores it as stated.
 - **The flag owner role of a hosted app.** The brief of the app names it.
-- **Cost.** The least time for one flag is 8 days: four stages of 24 hours on kore-nonprod, then four on kore-prod.
+- **Cost.** A stage takes the time of its runtime proof. No minimum time applies.
 - **Subject identifiers.** Anyone with realm access can map a subject identifier to a person. A named user leaves the service at the end time or at once by an explicit purge.
 - **Versions.** OFREP is before 1.0. The Java provider is 0.0.2. The pins and the contract tests in Step 6 limit the risk.
 
@@ -471,22 +473,22 @@ Statements on the pull request, relayed by owner-relay on 2026-12-16 after the f
 
 No session answered another question for the owner. The advisor decisions are not decisions of the owner.
 
-| Question                                                  | Settled                                                                                                                                                                                      |
-| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Who uses the service                                      | The app owner, the platform agent, the lane agent, the operator, the app, the signed-in user and the owner. See Who Uses It.                                                                |
-| New app or part of App flags                              | A new app, `flag-service`, in the Kore repository. App flags owns it, Data services its claim, Database change safety its migrations, Data protection its backup and Golden-path app kit the shape. |
-| Build or run                                              | Build. See Build Or Run.                                                                                                                                                                     |
-| Where the state lives and who writes it                   | In six tables of the service. The platform agent advances. The roles are in the ADR.                                                                                                        |
-| How an app knows the user, group and bucket               | The sign-in subject is the targeting key. The service keeps a keyed hash and uses the raw key in memory only.                                                                               |
-| How an app reads a flag                                   | OpenFeature with OFREP and a wrapper that keeps the last good answer for 15 minutes.                                                                                                        |
-| What each stage records and who reads it                  | The stage record holds counts and sits in a table. The service reads it and refuses an advance without it.                                                                                  |
-| How treated users compare with the control group          | By user, on platform evidence, once a per-user source exists. Until then the hard rules and a manual check decide stages 1 and 2, and no flag advances from stage 3 to stage 4.           |
-| How an app owner stops a rollout                          | Anyone may place a hold. A lane agent releases only a hold that a lane agent placed. Only an operator releases the hold of an operator. Only the owner's comment ends `hold all`. See Step 8. |
-| What `hold all` allows                                    | No advance. An agent may turn a feature off and back on up to its start stage. See the hold ADR.                                                                                            |
-| What a flag answers when the service is down              | The last good answer for 15 minutes, then off. Off before the first good answer.                                                                                                            |
-| How an agent undoes a change                              | One `undo` call. It adds a row and deletes nothing.                                                                                                                                          |
-| Migration of the present files                            | Expand then contract, one flag at a time. See Step 12.                                                                                                                                       |
-| The smallest first version                                | Step 7.                                                                                                                                                                                      |
+| Question                                         | Settled                                                                                                                                                                                             |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Who uses the service                             | The app owner, the platform agent, the lane agent, the operator, the app, the signed-in user and the owner. See Who Uses It.                                                                        |
+| New app or part of App flags                     | A new app, `flag-service`, in the Kore repository. App flags owns it, Data services its claim, Database change safety its migrations, Data protection its backup and Golden-path app kit the shape. |
+| Build or run                                     | Build. See Build Or Run.                                                                                                                                                                            |
+| Where the state lives and who writes it          | In six tables of the service. The platform agent advances. The roles are in the ADR.                                                                                                                |
+| How an app knows the user, group and bucket      | The sign-in subject is the targeting key. The service keeps a keyed hash and uses the raw key in memory only.                                                                                       |
+| How an app reads a flag                          | OpenFeature with OFREP and a wrapper that keeps the last good answer for 15 minutes.                                                                                                                |
+| What each stage records and who reads it         | The stage record holds counts and sits in a table. The service reads it and refuses an advance without it.                                                                                          |
+| How treated users compare with the control group | By user, on platform evidence, once a per-user source exists. The comparison records information. Each stage advances on its runtime proof.                                                         |
+| How an app owner stops a rollout                 | Anyone may place a hold. A lane agent releases only a hold that a lane agent placed. Only an operator releases the hold of an operator. Only the owner's comment ends `hold all`. See Step 8.       |
+| What `hold all` allows                           | No advance. An agent may turn a feature off and back on up to its start stage. See the hold ADR.                                                                                                    |
+| What a flag answers when the service is down     | The last good answer for 15 minutes, then off. Off before the first good answer.                                                                                                                    |
+| How an agent undoes a change                     | One `undo` call. It adds a row and deletes nothing.                                                                                                                                                 |
+| Migration of the present files                   | Expand then contract, one flag at a time. See Step 12.                                                                                                                                              |
+| The smallest first version                       | Step 7.                                                                                                                                                                                             |
 
 The proof of concept found these facts:
 

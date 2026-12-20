@@ -23,7 +23,29 @@ const check = () => readFileSync(join(workflows, "check.yml"), "utf8");
 const integration = () =>
   readFileSync(join(workflows, "integration.yml"), "utf8");
 
-test("every third-party action is pinned by full commit SHA, with its release tag in versions.yaml and no comment on the line", () => {
+const FULL_SHA = /^[0-9a-f]{40}$/;
+const OWN_WORKFLOW = /^corekraft\/kore\/\.github\/workflows\/[\w.-]+\.ya?ml$/;
+
+function pinRefusal(line) {
+  const match = line.match(/uses: ([^@\s]+)@(\S+)\s*$/);
+  if (match === null) {
+    return "no pinned reference: write uses: <action>@<40-hex commit SHA>";
+  }
+  const [, action, ref] = match;
+  if (!FULL_SHA.test(ref)) {
+    return `${action}@${ref} is not a full 40-hex commit SHA`;
+  }
+  if (action.startsWith("corekraft/kore/")) {
+    return OWN_WORKFLOW.test(action)
+      ? null
+      : `${action} is not a reusable workflow of corekraft/kore`;
+  }
+  return /^v\d+\.\d+\.\d+$/.test(actionTags[action] ?? "")
+    ? null
+    : `${action} has no release tag in versions.yaml`;
+}
+
+test("every third-party action is pinned by full commit SHA, with its release tag in versions.yaml, and a reusable workflow of corekraft/kore by full commit SHA, with no comment on the line", () => {
   const files = readdirSync(workflows).filter((f) => /\.ya?ml$/.test(f));
   assert.ok(files.length > 0);
   for (const file of files) {
@@ -31,11 +53,28 @@ test("every third-party action is pinned by full commit SHA, with its release ta
       .split("\n")
       .filter((line) => /^\s*-?\s*uses:/.test(line));
     for (const line of uses) {
-      const match = line.match(/uses: ([^@\s]+)@[0-9a-f]{40}\s*$/);
-      assert.ok(match, `${file}: ${line.trim()}`);
-      assert.match(actionTags[match[1]] ?? "", /^v\d+\.\d+\.\d+$/, match[1]);
+      assert.equal(pinRefusal(line), null, `${file}: ${line.trim()}`);
     }
   }
+});
+
+const OWN_SHA = "e2f6bc2ea7688d545e2f39cc6651d06ab6f82710";
+const OWN_CALL = "corekraft/kore/.github/workflows/app-images.yml";
+
+test("a reusable workflow of corekraft/kore passes the pin test at a full commit SHA", () => {
+  assert.equal(pinRefusal(`    uses: ${OWN_CALL}@${OWN_SHA}`), null);
+});
+
+test("a reusable workflow of corekraft/kore fails the pin test on a branch", () => {
+  assert.notEqual(pinRefusal(`    uses: ${OWN_CALL}@main`), null);
+});
+
+test("a reusable workflow of corekraft/kore fails the pin test on a tag", () => {
+  assert.notEqual(pinRefusal(`    uses: ${OWN_CALL}@v1.2.3`), null);
+});
+
+test("a reusable workflow of corekraft/kore fails the pin test on a short ref", () => {
+  assert.notEqual(pinRefusal(`    uses: ${OWN_CALL}@e2f6bc2`), null);
 });
 
 test("the workflow runs on pull requests and pushes to main only", () => {
@@ -46,10 +85,104 @@ test("the workflow runs on pull requests and pushes to main only", () => {
   );
 });
 
-test("integration groups each push by its commit so every main commit gets a run, and pull requests keep their ref group, with nothing cancelled in progress", () => {
-  assert.match(
-    integration(),
-    /^concurrency:\n {2}group: integration-\$\{\{ github\.event_name == 'push' && github\.sha \|\| github\.ref \}\}\n {2}cancel-in-progress: false\n/m,
+const pullRequestWorkflows = [
+  "check.yml",
+  "integration.yml",
+  "pr-declaration.yml",
+];
+
+function concurrencyOf(file) {
+  const text = readFileSync(join(workflows, file), "utf8");
+  const match = text.match(
+    /^concurrency:\n {2}group: (.+)\n {2}cancel-in-progress: (.+)\n/m,
+  );
+  assert.ok(match, `${file} has a concurrency group`);
+  const [, group, cancel] = match;
+  assert.match(group, /^\$\{\{ .+ \}\}-\$\{\{ .+ \}\}$/, file);
+  const expression = cancel.match(/^\$\{\{ (.+) \}\}$/)?.[1];
+  assert.ok(expression, `${file} cancels in progress by an expression`);
+  return {
+    workflow: text.match(/^name: (.+)$/m)[1],
+    group,
+    cancel: expression,
+  };
+}
+
+function runOf(file, event) {
+  const { workflow, group, cancel } = concurrencyOf(file);
+  const github = {
+    workflow,
+    run_id: event.runId,
+    event_name: event.name,
+    event: { pull_request: { number: event.pullRequest ?? null } },
+  };
+  const evaluate = (expression) =>
+    new Function("github", `return (${expression.replaceAll("'", '"')});`)(
+      github,
+    );
+  return {
+    group: group.replace(/\$\{\{ (.+?) \}\}/g, (_, expression) =>
+      String(evaluate(expression)),
+    ),
+    cancelInProgress: evaluate(cancel),
+  };
+}
+
+test("each pull request workflow groups its runs by workflow name and pull request number, with the documented expressions", () => {
+  for (const file of pullRequestWorkflows) {
+    assert.match(
+      readFileSync(join(workflows, file), "utf8"),
+      /^concurrency:\n {2}group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.event\.pull_request\.number \|\| github\.run_id \}\}\n {2}cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}\n/m,
+      file,
+    );
+  }
+});
+
+test("a newer head of a pull request cancels the older runs of that pull request, in each pull request workflow", () => {
+  for (const file of pullRequestWorkflows) {
+    const older = runOf(file, {
+      name: "pull_request",
+      pullRequest: 7,
+      runId: 1,
+    });
+    const newer = runOf(file, {
+      name: "pull_request",
+      pullRequest: 7,
+      runId: 2,
+    });
+    assert.equal(older.group, newer.group, file);
+    assert.equal(older.cancelInProgress, true, file);
+  }
+});
+
+test("a run of one pull request never cancels a run of another pull request", () => {
+  for (const file of pullRequestWorkflows) {
+    const one = runOf(file, { name: "pull_request", pullRequest: 7, runId: 1 });
+    const other = runOf(file, {
+      name: "pull_request",
+      pullRequest: 8,
+      runId: 2,
+    });
+    assert.notEqual(one.group, other.group, file);
+  }
+});
+
+test("a push to main and a manual run are never cancelled, and each run gets a group of its own, so no later run supersedes it", () => {
+  for (const file of ["check.yml", "integration.yml"]) {
+    const first = runOf(file, { name: "push", runId: 10 });
+    const second = runOf(file, { name: "push", runId: 11 });
+    assert.equal(first.cancelInProgress, false, file);
+    assert.equal(second.cancelInProgress, false, file);
+    assert.notEqual(first.group, second.group, file);
+  }
+  const manual = runOf("integration.yml", {
+    name: "workflow_dispatch",
+    runId: 12,
+  });
+  assert.equal(manual.cancelInProgress, false);
+  assert.notEqual(
+    manual.group,
+    runOf("integration.yml", { name: "workflow_dispatch", runId: 13 }).group,
   );
 });
 
@@ -155,7 +288,23 @@ test("full.yml runs every full-suite check the commit and stop hooks run, in ord
     "mise run validate-tofu",
     "mise run kb-check -- --strict",
     "mise run test-flagger",
+    "mise run test-session-mapper",
+    "mise run test-grants",
+    "mise run test-lanes",
   ]);
+});
+
+test("check.yml and full.yml each run the Lanes tests through mise run test-lanes, so dropping that step fails this test", () => {
+  for (const [name, text] of [
+    ["check.yml", check()],
+    ["full.yml", full()],
+  ]) {
+    const runs = [...text.matchAll(/^\s+run: ([^|].*)$/gm)].map((m) => m[1]);
+    assert.ok(
+      runs.includes("mise run test-lanes"),
+      `${name} runs no mise run test-lanes, so the Lanes tests never run there. Add a step with run: mise run test-lanes`,
+    );
+  }
 });
 
 const mergeStep = "      - name: Merge origin/main into the branch\n";
@@ -220,10 +369,14 @@ test("check.yml runs the fast set and the scans only", () => {
     'mise run lint:unit-spec-mocks -- --base "$BASE_SHA" --head "$HEAD_SHA"',
     "mise run lint:comments",
     "mise run lint:yaml-flow",
+    "mise run lint:yaml-scalars",
     "mise run scan",
     "mise run check-undercurrent-bytes",
     "mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent",
     "mise run test-flagger",
+    "mise run test-session-mapper",
+    "mise run test-grants",
+    "mise run test-lanes",
     "npm ci --prefix tools/kore",
     "npm ci --prefix tools/harness",
     "mise run test-barrel-rule",

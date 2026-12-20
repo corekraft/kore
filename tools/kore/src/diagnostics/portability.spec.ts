@@ -115,6 +115,28 @@ test("portability reports a read error on a skipped app's chart instead of skipp
   );
 });
 
+test("portability skips the application lanes while its charts do not yet exist", async () => {
+  fakeFileTree({
+    ...application("example"),
+    "/repo/apps/lanes/Dockerfile": "FROM node:22\n",
+  });
+  const { runner } = fakeRunner();
+  expect((await validatePortability(repository, runner)).applications).toEqual([
+    "example",
+  ]);
+});
+
+test("portability refuses the skip of lanes once it has its resources chart", async () => {
+  fakeFileTree({
+    ...application("example"),
+    ...application("lanes"),
+  });
+  const { runner } = fakeRunner();
+  await expect(validatePortability(repository, runner)).rejects.toThrow(
+    /^lanes: has a resources chart at apps\/lanes\/charts\/resources\/Chart\.yaml, so remove it from chartsPending in tools\/kore\/src\/diagnostics\/portability\.ts$/,
+  );
+});
+
 test("portability still rejects a chartless application that is not on the skip list", async () => {
   fakeFileTree({
     ...application("example"),

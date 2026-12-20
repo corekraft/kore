@@ -11,7 +11,8 @@ import {
   fakeRunner,
 } from "./platform-support.js";
 
-vi.mock("../config/index.js", () => ({
+vi.mock("../config/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/index.js")>()),
   serviceRegistrationsDirectory: "infra/services",
 }));
 vi.mock("./kore-repository.js");
@@ -138,8 +139,8 @@ test("a failure that is not helm refusing the values is rethrown as it is", asyn
   ).rejects.toThrow(/^spawn helm ENOENT$/);
 });
 
-test("a committed record that is not strict JSON is named", async () => {
-  committed({ auth: "kind: Service" });
+test("a committed record with a YAML syntax fault is named", async () => {
+  committed({ auth: "kind: Service\n  metadata: [\n" });
   const { runner } = fakeRunner();
   await expect(
     refuseUnacceptedDatabases(repository, runner, revision, images),

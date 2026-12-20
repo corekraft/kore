@@ -1,0 +1,38 @@
+{{- if .Values.agentClients.enabled }}
+{{- range .Values.agentClients.clients }}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" .name) }}
+{{- fail (printf "The agent client %q is not a DNS label, so Kubernetes refuses it as an object name. Use up to 63 lowercase letters, digits and hyphens, starting and ending with a letter or digit. Kore builds this name in agentClientRequests in tools/kore/src/config/identity-agent-clients.ts." .name) }}
+{{- end }}
+{{- if ne .credential "client-secret" }}
+{{- fail (printf "The agent client %q asks for the credential mode %q, which the chart does not map for agents. Give the client the credential mode client-secret, the only mode that an agent uses." .name .credential) }}
+{{- end }}
+---
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: Client
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  deletionPolicy: Orphan
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientId: {{ .clientId }}
+    name: {{ .displayName }}
+    enabled: true
+    accessType: CONFIDENTIAL
+    standardFlowEnabled: false
+    implicitFlowEnabled: false
+    directAccessGrantsEnabled: false
+    serviceAccountsEnabled: true
+    oauth2DeviceAuthorizationGrantEnabled: false
+    standardTokenExchangeEnabled: true
+    clientSecretSecretRef:
+      name: {{ .name }}-oidc
+      key: client-secret
+{{- end }}
+{{- end }}

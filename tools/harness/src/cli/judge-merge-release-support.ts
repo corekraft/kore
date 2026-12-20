@@ -6,7 +6,7 @@ import {
   releaseContentProof,
   type ReleaseProof,
 } from "../judge/index.js";
-import { contextOf, OK } from "./judge-command-support.js";
+import { contextOf, DECLARED_BODY, OK } from "./judge-command-support.js";
 
 export const LABEL = "autorelease: pending";
 export const TITLE = "chore(main): release 0.52.0";
@@ -15,6 +15,11 @@ export const RECORD =
   "docs/domains/factory/decisions/0235-a-release-pull-request-lands-through-the-judge-on-a-release-content-proof.md";
 
 const FAILURE = { code: 1, stdout: "", stderr: "GitHub said no\n" };
+const BODY_READ = {
+  code: 0,
+  stdout: JSON.stringify({ body: DECLARED_BODY }),
+  stderr: "",
+};
 
 const openRelease = () => ({
   title: TITLE,
@@ -74,6 +79,9 @@ export function releaseMerge() {
   };
   const { context, run, stdout, stderr } = contextOf("42");
   run.mockImplementation((_command: string, args: readonly string[]) => {
+    if (args[1] === "view") {
+      return Promise.resolve(BODY_READ);
+    }
     const step = (args[1] === "edit" ? args[5] : args[1]) ?? "";
     log.push(step);
     if (failing.has(step)) {

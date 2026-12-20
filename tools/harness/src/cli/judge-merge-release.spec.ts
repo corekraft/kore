@@ -6,7 +6,7 @@ import {
   releaseContentProof,
 } from "../judge/index.js";
 import { mergeRelease, refuseMerged } from "./judge-merge-release.js";
-import { REPO, ROOT } from "./judge-command-support.js";
+import { DECLARED_BODY, REPO, ROOT } from "./judge-command-support.js";
 import { LABEL, RECORD, releaseMerge } from "./judge-merge-release-support.js";
 
 vi.mock("../judge/index.js", async (importOriginal) => ({
@@ -68,6 +68,7 @@ describe("judge merge holds the pending label across a release merge", () => {
       "--add-label",
     ]);
     expect(release.run.mock.calls.map(([, args]) => args)).toEqual([
+      ["pr", "view", "42", "--repo", REPO, "--json", "body"],
       ["pr", "edit", "42", "--repo", REPO, "--remove-label", LABEL],
       [
         "pr",
@@ -76,6 +77,8 @@ describe("judge merge holds the pending label across a release merge", () => {
         "--repo",
         REPO,
         "--squash",
+        "--body",
+        `${DECLARED_BODY}\n\nSafety-pattern: feature-flagged`,
         "--match-head-commit",
         "abc1234",
       ],

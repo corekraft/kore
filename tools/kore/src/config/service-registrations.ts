@@ -8,6 +8,7 @@ import {
 } from "./features.js";
 import { platformPlan } from "./platform-domain.js";
 import type { Environment } from "./types.js";
+import { parseRecord } from "./yaml-record.js";
 
 export const serviceRegistrationsDirectory = "infra/services";
 
@@ -41,18 +42,18 @@ interface Registration {
   relative: string;
 }
 
+export async function registrationManifest(
+  root: string,
+  relative: string,
+): Promise<unknown> {
+  return parseRecord(relative, await readFile(`${root}/${relative}`, "utf8"));
+}
+
 async function registrationRecord(
   root: string,
   relative: string,
 ): Promise<ServiceRecord> {
-  let manifest: unknown;
-  try {
-    manifest = JSON.parse(await readFile(`${root}/${relative}`, "utf8"));
-  } catch (error) {
-    throw new Error(
-      `${relative}: registrations must use JSON-compatible YAML: ${String(error)}`,
-    );
-  }
+  const manifest = await registrationManifest(root, relative);
   const record = (
     typeof manifest === "object" && manifest !== null ? manifest : {}
   ) as {

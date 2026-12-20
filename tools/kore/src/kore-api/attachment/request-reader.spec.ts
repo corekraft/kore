@@ -33,6 +33,16 @@ const leadsRecord = JSON.stringify({
   spec: { environments: ["nonprod", "prod"] },
 });
 
+const leadsBlockRecord = `apiVersion: platform.kore.dev/v1alpha1
+kind: Service
+metadata:
+  name: leads
+spec:
+  environments:
+    - nonprod
+    - prod
+`;
+
 function serviceFiles(record: string | undefined, hasFlags: boolean) {
   return {
     read: vi.fn<ServiceFiles["read"]>(async () => record),
@@ -151,13 +161,25 @@ test("refuses a name with no service record, and the error says where to write i
   );
 });
 
-test("refuses a record that is not JSON, and the error says to write JSON", async () => {
+test("gives a record in block style the same requests as the same record in JSON", async () => {
+  const fromBlock = await new ServiceRecordRequestReader(
+    [undercurrent, telemetry],
+    serviceFiles(leadsBlockRecord, false),
+  ).read("leads");
+  const fromJson = await new ServiceRecordRequestReader(
+    [undercurrent, telemetry],
+    serviceFiles(leadsRecord, false),
+  ).read("leads");
+  expect(fromBlock).toStrictEqual(fromJson);
+});
+
+test("refuses a record with a syntax fault, and the error names the file and the fault", async () => {
   const reader = new ServiceRecordRequestReader(
     [undercurrent],
-    serviceFiles("service: leads\n", false),
+    serviceFiles("metadata: [\n", false),
   );
   await expect(reader.read("leads")).rejects.toThrow(
-    "The service record at infra/services/leads.yaml is not JSON. Write it in JSON syntax, as the other records in infra/services do.",
+    /^infra\/services\/leads\.yaml: a registration must be valid YAML, in block or flow style: .*line \d+/,
   );
 });
 
@@ -169,5 +191,74 @@ test("refuses a record with no metadata.name, and the error says which field to 
   );
   await expect(reader.read("leads")).rejects.toThrow(
     "The service record at infra/services/leads.yaml has no metadata.name. Set metadata.name to the service name.",
+  );
+});
+
+test("gives each request the domain that the record names", async () => {
+  const record = JSON.stringify({
+    metadata: { name: "leads" },
+    spec: { environments: ["prod"], domain: "undercurrent" },
+  });
+  const reader = new ServiceRecordRequestReader(
+    [undercurrent],
+    serviceFiles(record, false),
+  );
+  expect(await reader.read("leads")).toStrictEqual([
+    {
+      member: "leads",
+      memberKind: "service",
+      environment: "prod",
+      product: "undercurrent",
+      domain: "undercurrent",
+    },
+  ]);
+});
+
+test("leaves the domain off each request when the record names no domain", async () => {
+  const reader = new ServiceRecordRequestReader(
+    [undercurrent],
+    serviceFiles(leadsRecord, false),
+  );
+  expect(await reader.read("leads")).toStrictEqual([
+    {
+      member: "leads",
+      memberKind: "service",
+      environment: "nonprod",
+      product: "undercurrent",
+    },
+    {
+      member: "leads",
+      memberKind: "service",
+      environment: "prod",
+      product: "undercurrent",
+    },
+  ]);
+});
+
+test("refuses a spec.domain that is not text, and the error shows a domain slug", async () => {
+  const record = JSON.stringify({
+    metadata: { name: "leads" },
+    spec: { environments: ["prod"], domain: 3 },
+  });
+  const reader = new ServiceRecordRequestReader(
+    [undercurrent],
+    serviceFiles(record, false),
+  );
+  await expect(reader.read("leads")).rejects.toThrow(
+    "The service record at infra/services/leads.yaml has a spec.domain that is not text. Set spec.domain to one domain slug, such as undercurrent.",
+  );
+});
+
+test("refuses a spec.domain that is null, because null is not text", async () => {
+  const record = JSON.stringify({
+    metadata: { name: "leads" },
+    spec: { environments: ["prod"], domain: null },
+  });
+  const reader = new ServiceRecordRequestReader(
+    [undercurrent],
+    serviceFiles(record, false),
+  );
+  await expect(reader.read("leads")).rejects.toThrow(
+    "The service record at infra/services/leads.yaml has a spec.domain that is not text.",
   );
 });

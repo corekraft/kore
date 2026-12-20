@@ -1,3 +1,4 @@
+import { parseRecord } from "../../config/index.js";
 import {
   acceptsKind,
   type MemberKind,
@@ -9,6 +10,7 @@ export interface AttachmentRequest {
   memberKind: MemberKind;
   environment: string;
   product: string;
+  domain?: string;
 }
 
 export interface RequestReader {
@@ -31,14 +33,16 @@ const fieldOf = (value: unknown, key: string): unknown =>
 const isNameList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((entry) => typeof entry === "string");
 
-function parseRecord(text: string, path: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
+function domainOf(value: unknown, path: string): string | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== "string") {
     throw new Error(
-      `The service record at ${path} is not JSON. Write it in JSON syntax, as the other records in infra/services do.`,
+      `The service record at ${path} has a spec.domain that is not text. Set spec.domain to one domain slug, such as undercurrent.`,
     );
   }
+  return value;
 }
 
 export class ServiceRecordRequestReader implements RequestReader {
@@ -55,7 +59,7 @@ export class ServiceRecordRequestReader implements RequestReader {
         `No service record at ${path}. Write the record at that path, or check the name you passed to read.`,
       );
     }
-    const record = parseRecord(text, path);
+    const record = await parseRecord(path, text);
     const member = fieldOf(fieldOf(record, "metadata"), "name");
     if (typeof member !== "string") {
       throw new Error(
@@ -68,6 +72,7 @@ export class ServiceRecordRequestReader implements RequestReader {
         `spec.environments in ${path} must be a list of environment names, such as ["nonprod", "prod"].`,
       );
     }
+    const domain = domainOf(fieldOf(fieldOf(record, "spec"), "domain"), path);
     const hasFlags = await this.files.hasFlagsFile(name);
     const requests: AttachmentRequest[] = [];
     for (const declaration of this.products) {
@@ -83,6 +88,7 @@ export class ServiceRecordRequestReader implements RequestReader {
           memberKind: "service",
           environment,
           product: declaration.product,
+          ...(domain === undefined ? {} : { domain }),
         });
       }
     }

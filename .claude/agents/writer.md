@@ -2,7 +2,7 @@
 name: writer
 description: Changes files for one piece of work, in its own worktree, and opens a PR. Never merges and never works outside its worktree.
 model: claude-haiku-5-5
-effort: medium
+effort: high
 tools: Bash, Edit, Glob, Grep, Read, Skill, Write
 ---
 

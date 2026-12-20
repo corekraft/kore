@@ -589,6 +589,11 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
+        "name": "kore-api-attachment",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "certificate-capture",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
@@ -1041,6 +1046,11 @@
         "applies": ["local"]
       },
       {
+        "name": "capability-line-blocks",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "proof-run-gate",
         "kind": "harness",
         "applies": ["local"],
@@ -1052,6 +1062,7 @@
         "applies": ["local"]
       },
       { "name": "verdict-carry", "kind": "harness", "applies": ["local"] },
+      { "name": "runtime-proof-checks", "kind": "harness", "applies": ["local"] },
       { "name": "flag-retire-local", "kind": "harness", "applies": ["local"] },
       {
         "name": "nonprod-clears-prod",
@@ -1136,6 +1147,11 @@
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["render-skips-flag-off"]
+      },
+      {
+        "name": "undercurrent-images",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       }
     ]
 }
