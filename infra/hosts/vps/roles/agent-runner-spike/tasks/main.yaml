@@ -1,0 +1,8 @@
+- name: Create the snapshot folder of the agent runner canary
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_snapshot_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  when: agent_runner_spike_snapshot | bool
