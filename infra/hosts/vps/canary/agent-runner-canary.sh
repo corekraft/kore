@@ -152,7 +152,7 @@ case "$mode" in
     snapshot_rules
     ;;
   *)
-    echo "canary: unknown mode \"$mode\". The only mode is check. Run: agent-runner-canary.sh check"
+    echo "canary: unknown mode \"$mode\". The modes are check, rules-equal and snapshot. Run: agent-runner-canary.sh check"
     exit 2
     ;;
 esac
