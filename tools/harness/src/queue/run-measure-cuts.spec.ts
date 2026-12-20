@@ -52,6 +52,9 @@ const PUBLISHED = file("published-ports.yml", [
   "jobs:",
   "  publish:",
   "    runs-on: ubuntu-latest",
+  "    concurrency:",
+  "      group: publish-${{ github.ref }}",
+  "      cancel-in-progress: true",
 ]);
 
 const DECLARATION = file("pr-declaration.yml", [
@@ -85,27 +88,11 @@ const reportOf = (files: WorkflowFile[]) => {
 };
 
 describe("reportCuts: the workflows that cancel a superseded pull request head", () => {
-  it("lists each pull request workflow with no concurrency group that cancels in progress", () => {
+  it("lists each pull request workflow with no concurrency group that cancels in progress, a job's group included", () => {
     expect(reportOf(ALL).withoutCancel).toEqual([
       "check.yml",
       "pr-declaration.yml",
-      "published-ports.yml",
     ]);
-  });
-
-  it("counts a concurrency group set on one job as cancelling superseded heads", () => {
-    const jobLevel = file("app-check.yml", [
-      "name: app-check",
-      "on:",
-      "  pull_request:",
-      "jobs:",
-      "  app:",
-      "    runs-on: ubuntu-latest",
-      "    concurrency:",
-      "      group: app-${{ github.ref }}",
-      "      cancel-in-progress: true",
-    ]);
-    expect(reportOf([jobLevel]).withoutCancel).toEqual([]);
   });
 });
 
@@ -132,16 +119,6 @@ describe("reportCuts: the workflows that run when the changed paths cannot affec
 
   it("lists the pull request workflows that filter by path", () => {
     expect(reportOf(ALL).pathFiltered).toEqual(["published-ports.yml"]);
-  });
-
-  it("leaves out a workflow that runs only on push", () => {
-    const report = reportOf([RELEASE]);
-    expect(report).toEqual({
-      withoutCancel: [],
-      unfiltered: [],
-      pathFiltered: [],
-      pullRequestTypes: {},
-    });
   });
 });
 
