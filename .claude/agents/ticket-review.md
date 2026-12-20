@@ -17,6 +17,13 @@ Size limit: return a ticket for re-slicing when its expected diff is more than a
 
 Each ticket body needs one line that reads `Safety pattern: <pattern>`. When that line is missing, return the ticket and name the pattern that fits the change, with one sentence of reason. When the named pattern cannot fit the described change, return the ticket too. For example, `feature-flagged` needs a flag in scope.
 
+Read the flag `runtime-proof-checks` in the `features` map of `infra/environments/local/environment.yaml`, and skip this check when it is not `true`.
+A ticket has a runtime effect when it changes what a running application, a command or an agent does.
+Docs, tests and comments have none.
+A Runtime proof section names six parts: kind of user, inside identity, outside identity, environment, action and expected result.
+When the ticket has a runtime effect and no `Runtime proof` section, return the ticket and name the six missing parts in the reason.
+A section that names fewer than six parts is also a return.
+
 Return suitable with reasons, or return for re-slicing with the blocker and a smaller independently verifiable slice. Flag shared boundaries to the caller. Do not implement the ticket, authorize dispatch, or apply a readiness label.
 
 ## In Kore
