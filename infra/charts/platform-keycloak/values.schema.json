@@ -152,6 +152,21 @@
           }
         }
       }
+    },
+    "cliClient": {
+      "description": "The public Keycloak client of the Kore CLI in the platform realm. The chart renders it while enabled is true. The default is false, and the render holds no kore-cli client while it is false.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "clientId": {
+          "description": "The client id and the object name of the Keycloak client. The chart refuses a value that is not a DNS label, because Kubernetes refuses it as an object name.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
     }
   }
 }
