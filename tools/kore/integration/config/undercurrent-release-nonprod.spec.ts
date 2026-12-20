@@ -33,7 +33,38 @@ function cleanGitEnv(): Record<string, string> {
   return env;
 }
 
+function hasCommit(root: string, commit: string): boolean {
+  try {
+    execFileSync("git", ["cat-file", "-e", commit], {
+      cwd: root,
+      stdio: "ignore",
+      env: cleanGitEnv(),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function fetchCommitIfMissing(root: string, commit: string): void {
+  if (hasCommit(root, commit)) {
+    return;
+  }
+  try {
+    execFileSync("git", ["fetch", "--depth=1", "origin", commit], {
+      cwd: root,
+      stdio: "pipe",
+      env: cleanGitEnv(),
+    });
+  } catch {
+    throw new Error(
+      `Commit ${commit} is missing from this clone, and fetching it from origin failed. Run \`git fetch --unshallow origin\` in ${root}, then rerun this spec.`,
+    );
+  }
+}
+
 function sourceCommitAt(root: string, commit: string): string | null {
+  fetchCommitIfMissing(root, commit);
   let text: string;
   try {
     text = execFileSync(
