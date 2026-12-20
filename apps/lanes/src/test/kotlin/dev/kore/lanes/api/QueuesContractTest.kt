@@ -23,10 +23,12 @@ class QueuesContractTest {
     }
 
     @Test
-    fun `offers each queue call with its scope and its 401 and 403 responses`() {
+    fun `offers each queue and claim call with its scope and its 401 and 403 responses`() {
         val calls = listOf(
             Call("put", "/queues/{product}", "order-queue"),
             Call("get", "/queues/{product}", "read"),
+            Call("post", "/next-claim", "make-claim"),
+            Call("get", "/events/stream", "read"),
         )
         calls.forEach { call ->
             val operation = operation(call.method, call.path)
@@ -44,15 +46,11 @@ class QueuesContractTest {
     }
 
     @Test
-    fun `gives every refusal the one error body with code, message and next`() {
+    fun `names the two new error codes in the one error body`() {
         assertThat(dig("components", "schemas", "Error", "required").asList())
             .containsExactlyInAnyOrder("code", "message", "next")
-    }
-
-    @Test
-    fun `names the queue-foreign-leaf error code`() {
         assertThat(dig("components", "schemas", "Error", "properties", "code", "enum").asList())
-            .contains("queue-foreign-leaf")
+            .contains("queue-foreign-leaf", "not-your-turn")
     }
 
     @Test
@@ -83,15 +81,55 @@ class QueuesContractTest {
     }
 
     @Test
-    fun `names the six scopes in the security part`() {
-        val scopes = dig("components", "securitySchemes", "oauth2", "flows", "clientCredentials", "scopes").asMap()
-        assertThat(scopes.keys).containsExactlyInAnyOrderElementsOf(SCOPES)
+    fun `refuses a next claim that is not this product's turn with 409 not-your-turn`() {
+        assertThat(responseRef("post", "/next-claim", "409")).isEqualTo("#/components/schemas/NotYourTurnError")
+        val refusal = dig("components", "schemas", "NotYourTurnError", "allOf").asList()
+        assertThat(refusal[0].asMap()["\$ref"]).isEqualTo("#/components/schemas/Error")
+        val fields = refusal[1].asMap()
+        assertThat(fields["required"].asList()).containsExactlyInAnyOrder("nextProduct", "waitFor")
+        assertThat(fields["properties"].asMap()["waitFor"].asMap()["enum"].asList()).containsExactly("slot-free")
     }
 
     @Test
-    fun `keeps the claim record that the claims API returns`() {
+    fun `grants a next claim with the claim record`() {
+        assertThat(responseRef("post", "/next-claim", "201")).isEqualTo("#/components/schemas/Claim")
         assertThat(dig("components", "schemas", "Claim", "required").asList())
             .containsExactlyInAnyOrder("key", "leaf", "sandbox", "role", "startedAt", "endedAt", "endReason")
+    }
+
+    @Test
+    fun `takes the product and the sandbox on POST next-claim`() {
+        assertThat(dig("components", "schemas", "NextClaimRequest", "required").asList())
+            .containsExactlyInAnyOrder("product", "sandbox")
+    }
+
+    @Test
+    fun `streams the slot-free, wake and state-too-old events for one product`() {
+        val parameters = operation("get", "/events/stream")["parameters"].asList().map { it.asMap() }
+        val product = parameters.single { it["name"] == "product" }
+        assertThat(product["in"]).isEqualTo("query")
+        assertThat(product["required"]).isEqualTo(true)
+        assertThat(dig("components", "schemas", "Event", "properties", "kind", "enum").asList())
+            .containsExactlyInAnyOrder("slot-free", "wake", "state-too-old")
+    }
+
+    @Test
+    fun `resumes the stream after the Last-Event-ID header`() {
+        val parameters = operation("get", "/events/stream")["parameters"].asList().map { it.asMap() }
+        val header = parameters.single { it["name"] == "Last-Event-ID" }
+        assertThat(header["in"]).isEqualTo("header")
+    }
+
+    @Test
+    fun `gives each event the id, kind, product, at and detail fields`() {
+        assertThat(dig("components", "schemas", "Event", "required").asList())
+            .containsExactlyInAnyOrder("id", "kind", "product", "at", "detail")
+    }
+
+    @Test
+    fun `names the six scopes in the security part`() {
+        val scopes = dig("components", "securitySchemes", "oauth2", "flows", "clientCredentials", "scopes").asMap()
+        assertThat(scopes.keys).containsExactlyInAnyOrderElementsOf(SCOPES)
     }
 
     private data class Call(val method: String, val path: String, val scope: String)
