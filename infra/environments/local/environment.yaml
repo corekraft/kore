@@ -235,6 +235,7 @@
       "judge-close-tickets": false,
       "judge-expand-proof": false,
       "flag-cleanup-tickets": false,
+      "runtime-proof-checks": false,
       "flag-retire-local": true,
       "nonprod-clears-prod": true,
       "decision-advisor": true
