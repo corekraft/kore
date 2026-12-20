@@ -1380,13 +1380,11 @@ const cosignStub = [
   '[ "$1" = sign ] && printf \'start %s\\n\' "$ref" >> "$EVENTS"',
   'root="${TUF_ROOT:-$HOME/.sigstore}"',
   'mkdir -p "$root"',
-  'trusted=no',
-  '[ -f "$root/trusted_root.json" ] && trusted=yes',
+  'trusted=$([ -f "$root/trusted_root.json" ] && echo yes || echo no)',
   'printf \'%s|%s|%s|%s|%s\\n\' "$1" "$ref" "${TUF_ROOT:-unset}" "$HOME" "$trusted" >> "$TUFLOG"',
   '[ "$1" = initialize ] && : > "$root/trusted_root.json"',
   'mkdir "$root/lock" 2>/dev/null || { echo "failed to persist metadata: $root is in use by another cosign" >&2; exit 1; }',
-  "sleep 0.2",
-  'rmdir "$root/lock"',
+  'sleep 0.2; rmdir "$root/lock"',
   "n=0",
   'while read -r verb needle seconds code once; do',
   "  n=$((n + 1))",
@@ -1504,11 +1502,7 @@ function runMirrorSteps({
     const mirror = spawnSync(
       "bash",
       [
-        "--noprofile",
-        "--norc",
-        "-eo",
-        "pipefail",
-        "-c",
+        "--noprofile", "--norc", "-eo", "pipefail", "-c",
         releaseStepScript(
           "Mirror, verify, and sign each approved platform image",
           workflowText,
@@ -1792,20 +1786,9 @@ test("each image keeps its steps in order, link, copy, sign, then verify, while 
   }
 });
 
-const describeTuf = (run) =>
-  run.tuf
-    .map((call) => `${call.verb} ${call.ref} root=${call.root}`)
-    .join("\n");
-
-const countCalls = (run, verb, image) =>
-  run.calls.filter(
-    (call) => call.startsWith(`cosign ${verb} `) && call.includes(image),
-  ).length;
-
-const retryLines = (run) =>
-  run.stdout
-    .split("\n")
-    .filter((line) => line.includes("cosign verify failed"));
+const describeTuf = (run) => run.tuf.map((call) => `${call.verb} ${call.ref} root=${call.root}`).join("\n");
+const countCalls = (run, verb, image) => run.calls.filter((call) => call.startsWith(`cosign ${verb} `) && call.includes(image)).length;
+const retryLines = (run) => run.stdout.split("\n").filter((line) => line.includes("cosign verify failed"));
 
 test("the step runs cosign initialize once, before the first image, and no cosign call changes HOME", () => {
   const run = runMirrorSteps({
@@ -1813,14 +1796,9 @@ test("the step runs cosign initialize once, before the first image, and no cosig
     extra: ["kore-stub-1", "kore-stub-2"],
   });
   assert.equal(run.status, 0, run.stderr);
-  const initializes = run.tuf.filter((call) => call.verb === "initialize");
-  assert.equal(initializes.length, 1, describeTuf(run));
+  assert.equal(run.tuf.filter((call) => call.verb === "initialize").length, 1, describeTuf(run));
   assert.equal(run.tuf[0].verb, "initialize", describeTuf(run));
-  assert.notEqual(
-    initializes[0].root,
-    "unset",
-    "cosign initialize ran without TUF_ROOT",
-  );
+  assert.notEqual(run.tuf[0].root, "unset", "cosign initialize ran without TUF_ROOT");
   for (const call of run.tuf) {
     assert.equal(call.home, run.home, `cosign ${call.verb} changed HOME`);
   }
@@ -1839,23 +1817,17 @@ test("each image copies the warm TUF folder, runs its cosign calls in its own co
       describeTuf(run),
     );
     const own = [...new Set(calls.map((call) => call.root))];
-    assert.deepEqual(own.length, 1, `${name} used ${own.join(", ")}`);
+    assert.equal(own.length, 1, `${name} used ${own.join(", ")}`);
     assert.notEqual(own[0], "unset", `${name} ran cosign without TUF_ROOT`);
-    assert.ok(
-      calls.every((call) => call.trusted === "yes"),
-      `${name} did not start from the warm copy`,
-    );
+    assert.ok(calls.every((call) => call.trusted === "yes"), `${name} did not start from the warm copy`);
     folders.add(own[0]);
   }
   assert.equal(folders.size, extra.length + 1, "two images shared a TUF folder");
   assert.deepEqual(run.leftovers, [], "a job left its TUF folder behind");
 });
 
-test("the verify retry waits COSIGN_VERIFY_RETRY_SECONDS, which defaults to 10 seconds", () => {
+test("a cosign verify that fails once passes on its second run, prints one retry line with the image name and the first error, and waits COSIGN_VERIFY_RETRY_SECONDS, which defaults to 10", () => {
   assert.match(release(), /COSIGN_VERIFY_RETRY_SECONDS:-10\}/);
-});
-
-test("a cosign verify that fails once passes on its second run, and prints one retry line with the image name and the first error", () => {
   const run = runMirrorSteps({
     held: false,
     rules: "verify mirror/kore-stub@ 0 1 once\n",
