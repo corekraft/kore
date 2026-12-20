@@ -75,7 +75,7 @@ dir = "apps/undercurrent"
 run = "scripts/check.sh"
 
 [tasks.check-undercurrent-bytes]
-description = "Compare apps/undercurrent with the pinned commit 359addff85e2600ab9e718042532229929c76eeb of corekraft/undercurrent. It exits 0 only when each difference is an approved kind: a left-out test or workflow, a runtime literal, or a stripped comment line. It fetches the commit from GitHub and starts no cluster"
+description = "Compare apps/undercurrent with the pinned commit 3125d1e0cb7003aa7054247730b14d96412db766 of corekraft/undercurrent. It exits 0 only when each difference is an approved kind: a left-out test or workflow, a runtime literal, or a stripped comment line. It fetches the commit from GitHub and starts no cluster"
 run = "node tools/undercurrent-byte-check/check.mjs"
 
 [tasks.test-flagger]

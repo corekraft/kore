@@ -106,7 +106,11 @@ object SnapshotBuilder {
             )
             set("plans", plans(records))
             putArray("changes")
+            mandates(records)?.let { set("mandates", it) }
         }
+
+    private fun mandates(records: List<LatestRecord>): JsonNode? =
+        records.firstOrNull { it.kind == SubjectKind.MANDATES.wire }?.body?.get("mandates")
 
     private fun services(
         records: List<LatestRecord>,
@@ -241,7 +245,9 @@ class SnapshotController(
     fun read(): ResponseEntity<JsonNode> =
         when {
             SNAPSHOT_FLAG !in states.onNames() -> ResponseEntity.notFound().build()
+
             view == null -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build()
+
             else -> answerOf(view.read())
         }
 
