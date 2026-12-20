@@ -1,0 +1,145 @@
+import { readFile } from "node:fs/promises";
+import { expect, test } from "vitest";
+
+interface Schema {
+  $ref?: string;
+  type?: string;
+  properties?: Record<string, Schema>;
+}
+
+interface Response {
+  description: string;
+  content?: { "application/json": { schema: Schema } };
+}
+
+interface Operation {
+  operationId?: string;
+  security?: Array<Record<string, string[]>>;
+  parameters?: Array<{ name: string; in: string }>;
+  requestBody?: unknown;
+  responses: Record<string, Response>;
+}
+
+interface Document {
+  paths: Record<string, Partial<Record<"get" | "put", Operation>>>;
+  components: {
+    securitySchemes: Record<string, { type: string; scheme: string }>;
+    schemas: Record<string, Schema>;
+  };
+}
+
+type Method = "get" | "put";
+
+const writePath = "/v1/suborgs/{suborg}/secrets/{service}/{name}";
+const listPath = "/v1/suborgs/{suborg}/secrets";
+
+async function loadDocument(): Promise<Document> {
+  const text = await readFile(
+    new URL("./secrets-api.openapi.json", import.meta.url),
+    "utf8",
+  );
+  return JSON.parse(text) as Document;
+}
+
+function operationOf(
+  document: Document,
+  path: string,
+  method: Method,
+): Operation {
+  const operation = document.paths[path]?.[method];
+  if (operation === undefined) {
+    throw new Error(
+      `The document has no ${method} operation at ${path}. Add it to secrets-api.openapi.json.`,
+    );
+  }
+  return operation;
+}
+
+function listOperations(document: Document): Operation[] {
+  return Object.values(document.paths).flatMap((methods) =>
+    Object.values(methods),
+  );
+}
+
+function schemaNamed(document: Document, ref: string): Schema {
+  const name = ref.slice("#/components/schemas/".length);
+  const schema = document.components.schemas[name];
+  if (schema === undefined) {
+    throw new Error(
+      `The reference ${ref} names no schema. Add ${name} under components.schemas in secrets-api.openapi.json.`,
+    );
+  }
+  return schema;
+}
+
+function fieldNamesOf(
+  node: unknown,
+  document: Document,
+  seen = new Set<string>(),
+): string[] {
+  if (Array.isArray(node)) {
+    return node.flatMap((item) => fieldNamesOf(item, document, seen));
+  }
+  if (typeof node !== "object" || node === null) {
+    return [];
+  }
+  return Object.entries(node).flatMap(([key, child]) => {
+    if (key === "$ref" && typeof child === "string") {
+      if (seen.has(child)) {
+        return [];
+      }
+      seen.add(child);
+      return fieldNamesOf(schemaNamed(document, child), document, seen);
+    }
+    const nested = fieldNamesOf(child, document, seen);
+    return key === "properties" && typeof child === "object" && child !== null
+      ? [...Object.keys(child), ...nested]
+      : nested;
+  });
+}
+
+test("declares exactly the write route and the list route of the secrets API", async () => {
+  const document = await loadDocument();
+  expect(Object.keys(document.paths).sort()).toEqual(
+    [listPath, writePath].sort(),
+  );
+  expect(Object.keys(document.paths[writePath] ?? {})).toEqual(["put"]);
+  expect(Object.keys(document.paths[listPath] ?? {})).toEqual(["get"]);
+});
+
+test("takes the PUT value only in a JSON request body, with no query parameter", async () => {
+  const document = await loadDocument();
+  const put = operationOf(document, writePath, "put");
+  expect(put.requestBody).toMatchObject({
+    required: true,
+    content: {
+      "application/json": {
+        schema: { $ref: "#/components/schemas/PutSecretBody" },
+      },
+    },
+  });
+  expect(
+    (put.parameters ?? []).filter((parameter) => parameter.in !== "path"),
+  ).toEqual([]);
+});
+
+test("no response schema of the secrets API has a field named value", async () => {
+  const document = await loadDocument();
+  const responses = listOperations(document).flatMap((operation) =>
+    Object.values(operation.responses),
+  );
+  const fields = fieldNamesOf(responses, document);
+  expect(fields).toContain("version");
+  expect(fields).not.toContain("value");
+});
+
+test("gives each operation an operationId and states the bearer security", async () => {
+  const document = await loadDocument();
+  expect(document.components.securitySchemes).toEqual({
+    bearer: expect.objectContaining({ type: "http", scheme: "bearer" }),
+  });
+  for (const operation of listOperations(document)) {
+    expect(operation.operationId).toMatch(/^[a-z][A-Za-z]*$/);
+    expect(operation.security).toEqual([{ bearer: [] }]);
+  }
+});

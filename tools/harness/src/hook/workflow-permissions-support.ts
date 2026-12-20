@@ -142,7 +142,7 @@ ${over.extra ?? ""}`;
 
 export const CALLED_APP_IMAGES =
   "corekraft/kore/.github/workflows/app-images.yml";
-export const PINNED_SHA = "e2f6bc2ea7688d545e2f39cc6651d06ab6f82710";
+export const PINNED_SHA = "35f131b583f2e56a8e4cadf513b914981a5ff696";
 
 export const imagesCaller = (
   over: { on?: string; uses?: string; extra?: string } = {},
