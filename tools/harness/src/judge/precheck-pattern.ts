@@ -9,7 +9,12 @@ import { activationOf, type ActivationSource } from "./activation-run.js";
 import type { ChangedFile } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
 import { closedIssues, type PrClosing } from "./none-evidence.js";
-import { flagSources, gateTextsOf, type Api } from "./manifest-source.js";
+import {
+  flagSources,
+  gateTextsOf,
+  withDeclaredAppFlags,
+  type Api,
+} from "./manifest-source.js";
 import { overlayEditGatesOf } from "./overlay-edit-sources.js";
 import { provesAtBase } from "./proof-at-base.js";
 export { declarationOf } from "./declaration-gate.js";
@@ -51,10 +56,21 @@ export async function hintsOf(
     });
     return { activation };
   }
-  const { overlays, constants, unreadable } =
+  const found =
     pattern === "feature-flagged" || pattern === NONE
       ? await flagSources(api, repo, view.baseSha, view.headSha, files)
       : { overlays: [], constants: [], unreadable: [] };
+  const { constants, unreadable } = found;
+  const overlays =
+    pattern === "feature-flagged"
+      ? await withDeclaredAppFlags(
+          api,
+          repo,
+          view.baseSha,
+          view.headSha,
+          found.overlays,
+        )
+      : found.overlays;
   const gates =
     pattern === "feature-flagged"
       ? {

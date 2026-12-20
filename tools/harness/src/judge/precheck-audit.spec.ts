@@ -13,7 +13,11 @@ import {
 import { parseDeclaration, type Declaration } from "./declaration.js";
 import type { ChangedFile } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
-import { flagSources, type Api } from "./manifest-source.js";
+import {
+  flagSources,
+  withDeclaredAppFlags,
+  type Api,
+} from "./manifest-source.js";
 import { gatheredOf } from "./precheck-checks.js";
 import { precheck } from "./precheck.js";
 import { fakeDeps, ghAnswering, NO_CLAIMS } from "./precheck-support.js";
@@ -95,6 +99,9 @@ function ready(): void {
     light: false,
   });
   vi.mocked(flagSources).mockResolvedValue({ overlays: [], constants: [] });
+  vi.mocked(withDeclaredAppFlags).mockImplementation(async (...args) => [
+    ...args[4],
+  ]);
   vi.mocked(hintsFor).mockReturnValue(HINTS);
   vi.mocked(lengthAudit).mockResolvedValue([]);
   vi.mocked(castAudit).mockReturnValue([]);

@@ -2,6 +2,7 @@ import type { ChangedFile } from "./diff.js";
 import type { Pattern } from "./declaration.js";
 import { NONE_PROVEN, type ProvenPaths } from "./identity.js";
 import { clusterFacing, type FlagChange, type Hints } from "./hints.js";
+import { appFlagSuffix, type UndeclaredAppFlag } from "./feature-flags.js";
 import type { ClosedIssue } from "./none-evidence.js";
 import {
   addedFailures,
@@ -206,7 +207,7 @@ const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
   "feature-flagged": (h) =>
     h["flagPresentAndOff"] === true
       ? undefined
-      : `feature-flagged, but the diff adds no flag that is off in an environment overlay, and reads no declared flag that is off in every overlay${overlayEditSuffix(h)}`,
+      : `feature-flagged, but the diff adds no flag that is off in an environment overlay, and reads no declared flag that is off in every overlay${overlayEditSuffix(h)}${appFlagSuffix(h["undeclaredAppFlags"] as UndeclaredAppFlag[] | undefined)}`,
   "dark-launched": (h) => {
     if (h["flagOnlyInLocal"] === true) {
       return undefined;

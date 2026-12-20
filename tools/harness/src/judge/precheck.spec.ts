@@ -14,7 +14,7 @@ import { parseDeclaration, type Declaration } from "./declaration.js";
 import type { ChangedFile } from "./diff.js";
 import { JudgeError } from "./errors.js";
 import { hintsFor, type Hints } from "./hints.js";
-import { flagSources } from "./manifest-source.js";
+import { flagSources, withDeclaredAppFlags } from "./manifest-source.js";
 import { precheck } from "./precheck.js";
 import { gatheredOf } from "./precheck-checks.js";
 import { invalidReport } from "./precheck-report.js";
@@ -90,6 +90,9 @@ function ready(): void {
   vi.mocked(readPr).mockResolvedValue(PR_VIEW);
   vi.mocked(parseDeclaration).mockReturnValue(DECLARED);
   vi.mocked(flagSources).mockResolvedValue({ overlays: [], constants: [] });
+  vi.mocked(withDeclaredAppFlags).mockImplementation(async (...args) => [
+    ...args[4],
+  ]);
   vi.mocked(hintsFor).mockReturnValue(HINTS);
   vi.mocked(gatheredOf).mockResolvedValue(gathered());
   vi.mocked(lengthAudit).mockResolvedValue([]);

@@ -16,7 +16,12 @@ import {
   type FlagConstant,
   type Hints,
 } from "./hints.js";
-import { flagSources, gateTextsOf, type Api } from "./manifest-source.js";
+import {
+  flagSources,
+  gateTextsOf,
+  withDeclaredAppFlags,
+  type Api,
+} from "./manifest-source.js";
 import { gatheredOf } from "./precheck-checks.js";
 import { precheck } from "./precheck.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
@@ -88,6 +93,9 @@ const run = () => precheck(context(), ROOT, REPO, 42, ["reviewer-bot"]);
 
 function ready(declared: Declaration = DECLARED): void {
   vi.mocked(readPr).mockResolvedValue(PR_VIEW);
+  vi.mocked(withDeclaredAppFlags).mockImplementation(async (...args) => [
+    ...args[4],
+  ]);
   vi.mocked(parseDeclaration).mockReturnValue(declared);
   vi.mocked(gatheredOf).mockResolvedValue({
     api: API,

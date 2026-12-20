@@ -11,7 +11,7 @@ import {
 } from "./checks.js";
 import { parseDeclaration, type Declaration } from "./declaration.js";
 import { hintsFor, type Hints } from "./hints.js";
-import { flagSources } from "./manifest-source.js";
+import { flagSources, withDeclaredAppFlags } from "./manifest-source.js";
 import { summary } from "./precheck-summary.js";
 import { gatheredOf } from "./precheck-checks.js";
 import { precheck } from "./precheck.js";
@@ -72,6 +72,9 @@ function ready(): void {
     light: false,
   });
   vi.mocked(flagSources).mockResolvedValue({ overlays: [], constants: [] });
+  vi.mocked(withDeclaredAppFlags).mockImplementation(async (...args) => [
+    ...args[4],
+  ]);
   vi.mocked(hintsFor).mockReturnValue({} as Hints);
   vi.mocked(lengthAudit).mockResolvedValue([]);
   vi.mocked(castAudit).mockReturnValue([]);

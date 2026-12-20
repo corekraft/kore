@@ -3,7 +3,7 @@ import type { BaseOverlay, FlagConstant } from "./hints.js";
 import { nonTestSources } from "./source-kind.js";
 import type { GateTexts } from "./upstream-gate.js";
 import { fileAt } from "./hostname-claims-tree.js";
-import { featuresOf } from "./overlay-features.js";
+import { appFlagsOf, featuresOf, withAppFlags } from "./overlay-features.js";
 import { flagConstants, harnessFlagConstantsOf } from "./flag-constants.js";
 import { MANIFEST, VERSIONS } from "./tooling.js";
 
@@ -176,6 +176,25 @@ export async function flagSources(
     constants: [...found.constants, ...harness],
     unreadable: found.unreadable,
   };
+}
+
+export async function withDeclaredAppFlags(
+  api: Api,
+  repo: string,
+  baseSha: string,
+  headSha: string,
+  overlays: readonly BaseOverlay[],
+): Promise<BaseOverlay[]> {
+  const mergeBase = await mergeBaseOf(api, repo, baseSha, headSha);
+  return withAppFlags(
+    overlays,
+    await appFlagsOf(
+      api,
+      repo,
+      mergeBase,
+      overlays.map((o) => o.environment),
+    ),
+  );
 }
 
 export async function withManifestSides(

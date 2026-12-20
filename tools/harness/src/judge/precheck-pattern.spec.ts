@@ -2,7 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { bundleMainRoot, type CliDeps } from "../runtime/index.js";
 import { gateNone, parseDeclaration, type Declaration } from "./declaration.js";
 import { hintsFor } from "./hints.js";
-import { flagSources, type Api } from "./manifest-source.js";
+import {
+  flagSources,
+  withDeclaredAppFlags,
+  type Api,
+} from "./manifest-source.js";
 import { overlayEditGatesOf } from "./overlay-edit-sources.js";
 import { patternNoneOn } from "./pattern-none-flag.js";
 import { provesAtBase } from "./proof-at-base.js";
@@ -19,6 +23,7 @@ vi.mock("./hints.js", () => ({ hintsFor: vi.fn() }));
 vi.mock("./manifest-source.js", () => ({
   flagSources: vi.fn(),
   gateTextsOf: vi.fn(),
+  withDeclaredAppFlags: vi.fn(),
 }));
 vi.mock("./overlay-edit-sources.js", () => ({ overlayEditGatesOf: vi.fn() }));
 vi.mock("./pattern-none-flag.js", () => ({ patternNoneOn: vi.fn() }));
@@ -47,6 +52,9 @@ beforeEach(() => {
   vi.mocked(bundleMainRoot).mockResolvedValue("/main");
   vi.mocked(patternNoneOn).mockResolvedValue(false);
   vi.mocked(flagSources).mockResolvedValue(SOURCES);
+  vi.mocked(withDeclaredAppFlags).mockImplementation(
+    (_api, _repo, _base, _head, overlays) => Promise.resolve([...overlays]),
+  );
   vi.mocked(hintsFor).mockReturnValue({ flags: [] });
   vi.mocked(provesAtBase).mockReturnValue(true);
 });
@@ -173,6 +181,20 @@ describe("hintsOf adds the merge-base proof for none", () => {
       [],
       expect.anything(),
     );
+  });
+
+  it("declares the app flags into the overlays for feature-flagged only", async () => {
+    vi.mocked(withDeclaredAppFlags).mockClear();
+    await hintsOf("feature-flagged", {} as never, "repo", VIEW, []);
+    expect(withDeclaredAppFlags).toHaveBeenCalledWith(
+      {},
+      "repo",
+      "base0",
+      "head1",
+      SOURCES.overlays,
+    );
+    await hintsOf("none", {} as never, "repo", VIEW, []);
+    expect(withDeclaredAppFlags).toHaveBeenCalledTimes(1);
   });
 
   it("leaves another pattern's hints alone, with no proof and no flag sources for expand-contract", async () => {
