@@ -272,3 +272,7 @@ export {
 
 export { sessionCookieViolations } from "./template-cookie.js";
 export { namedClients } from "./identity-named-clients.js";
+export {
+  agentClientId,
+  agentClientRequests,
+} from "./identity-agent-clients.js";
