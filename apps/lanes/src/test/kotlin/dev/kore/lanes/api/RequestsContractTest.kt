@@ -133,6 +133,76 @@ class RequestsContractTest {
     }
 
     @Test
+    fun `answers the numbers of a product with the spend, the requests, the currencies and the idea-to-live`() {
+        assertThat(responseSchemaRef("get /products/{product}/numbers", "200"))
+            .isEqualTo("#/components/schemas/ProductNumbers")
+        assertThat(dig("components", "schemas", "ProductNumbers", "required").asList())
+            .containsExactlyInAnyOrderElementsOf(NUMBERS_FIELDS)
+        assertThat(dig("components", "schemas", "ProductNumbers", "properties").asMap().keys)
+            .containsExactlyInAnyOrderElementsOf(NUMBERS_FIELDS)
+    }
+
+    @Test
+    fun `gives the spend in whole cents and the currency in capital letters, each one null when there is no single currency`() {
+        val properties = dig("components", "schemas", "ProductNumbers", "properties").asMap()
+        assertThat(properties["spendCents"].asMap()["type"]).isEqualTo(listOf("integer", "null"))
+        assertThat(properties["spendCents"].asMap()["minimum"]).isEqualTo(0)
+        assertThat(properties["currency"].asMap()["type"]).isEqualTo(listOf("string", "null"))
+        val currency = Regex(properties["currency"].asMap()["pattern"].toString())
+        assertThat(currency.matches("USD")).isTrue()
+        assertThat(currency.matches("usd")).isFalse()
+        assertThat(currency.matches("US")).isFalse()
+    }
+
+    @Test
+    fun `gives each request of the numbers its key, its title and its spend in whole cents`() {
+        val byRequest = dig("components", "schemas", "ProductNumbers", "properties", "byRequest").asMap()
+        assertThat(byRequest["type"]).isEqualTo("array")
+        assertThat(byRequest["items"].asMap()["\$ref"]).isEqualTo("#/components/schemas/RequestSpend")
+        assertThat(dig("components", "schemas", "RequestSpend", "required").asList())
+            .containsExactlyInAnyOrder("key", "title", "spendCents")
+        assertThat(dig("components", "schemas", "RequestSpend", "properties", "key", "\$ref").toString())
+            .isEqualTo("#/components/schemas/RequestKey")
+        assertThat(dig("components", "schemas", "RequestSpend", "properties", "spendCents", "type").toString())
+            .isEqualTo("integer")
+    }
+
+    @Test
+    fun `maps each currency code of three capital letters to its whole cents`() {
+        val currencies = dig("components", "schemas", "ProductNumbers", "properties", "currencies").asMap()
+        assertThat(currencies["type"]).isEqualTo("object")
+        assertThat(currencies["additionalProperties"].asMap()["type"]).isEqualTo("integer")
+        assertThat(currencies["additionalProperties"].asMap()["minimum"]).isEqualTo(0)
+        val code = Regex(currencies["propertyNames"].asMap()["pattern"].toString())
+        assertThat(code.matches("USD")).isTrue()
+        assertThat(code.matches("usd")).isFalse()
+    }
+
+    @Test
+    fun `gives the idea-to-live as null, or as the total minutes, the minutes of each working state and the count`() {
+        val ideaToLive = dig("components", "schemas", "ProductNumbers", "properties", "ideaToLive").asMap()
+        assertThat(ideaToLive["anyOf"].asList())
+            .containsExactly(mapOf("\$ref" to "#/components/schemas/IdeaToLive"), mapOf("type" to "null"))
+        assertThat(dig("components", "schemas", "IdeaToLive", "required").asList())
+            .containsExactlyInAnyOrder("totalMinutes", "byState", "count")
+        assertThat(dig("components", "schemas", "IdeaToLive", "properties", "totalMinutes", "type").toString())
+            .isEqualTo("integer")
+        assertThat(dig("components", "schemas", "IdeaToLive", "properties", "count", "type").toString())
+            .isEqualTo("integer")
+        assertWholeMinutesForEachWorkingState(
+            dig("components", "schemas", "IdeaToLive", "properties", "byState").asMap(),
+            "the byState of IdeaToLive",
+        )
+    }
+
+    @Test
+    fun `answers the normal age of a product with a whole number of minutes for each working state`() {
+        assertThat(responseSchemaRef("get /products/{product}/normal-age", "200"))
+            .isEqualTo("#/components/schemas/NormalAge")
+        assertWholeMinutesForEachWorkingState(dig("components", "schemas", "NormalAge").asMap(), "NormalAge")
+    }
+
+    @Test
     fun `has no path or operation id with the text merge`() {
         val texts = operations().flatMap { listOf(it.path, it.body["operationId"].toString()) }
         assertThat(texts.filter { it.contains("merge", ignoreCase = true) }).isEmpty()
@@ -155,6 +225,24 @@ class RequestsContractTest {
 
     private fun scopesOf(call: String): List<Any?> =
         operationFor(call).body["security"].asList()[0].asMap()["oauth2"].asList()
+
+    private fun responseSchemaRef(call: String, status: String): String =
+        operationFor(call).body["responses"].asMap()[status].asMap()["content"].asMap()["application/json"]
+            .asMap()["schema"].asMap()["\$ref"].toString()
+
+    private fun assertWholeMinutesForEachWorkingState(schema: Map<String, Any?>, where: String) {
+        assertThat(schema["required"].asList())
+            .describedAs("required states of $where")
+            .containsExactlyInAnyOrderElementsOf(WORKING_STATES)
+        assertThat(schema["properties"].asMap().keys)
+            .describedAs("states of $where")
+            .containsExactlyInAnyOrderElementsOf(WORKING_STATES)
+        WORKING_STATES.forEach { state ->
+            assertThat(schema["properties"].asMap()[state].asMap()["type"])
+                .describedAs("type of $state in $where")
+                .isEqualTo("integer")
+        }
+    }
 
     private fun assertRequired(call: String, schema: String, vararg fields: String) {
         assertThat(dig("components", "schemas", schema, "required").asList())
@@ -206,13 +294,20 @@ class RequestsContractTest {
             "post /requests/{key}/close",
             "get /requests/{key}/timeline",
             "post /spend",
+            "get /products/{product}/numbers",
+            "get /products/{product}/normal-age",
         )
         val MOVES = listOf("post /requests/{key}/grilling", "post /requests/{key}/specced", "post /requests/{key}/close")
         val WRITE_CALLS = listOf(
             "post /requests", "post /requests/{key}/grilling",
             "post /requests/{key}/specced", "post /requests/{key}/close",
         )
-        val READ_CALLS = listOf("get /requests", "get /requests/{key}", "get /requests/{key}/timeline")
+        val READ_CALLS = listOf(
+            "get /requests", "get /requests/{key}", "get /requests/{key}/timeline",
+            "get /products/{product}/numbers", "get /products/{product}/normal-age",
+        )
+        val WORKING_STATES = listOf("received", "grilling", "specced", "delivering")
+        val NUMBERS_FIELDS = listOf("spendCents", "currency", "byRequest", "currencies", "ideaToLive")
         val RECORD_FIELDS = listOf(
             "key", "title", "product", "sourceLink", "state", "stopTheLine",
             "steer", "endReason", "briefLink", "specIssue",
