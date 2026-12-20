@@ -144,7 +144,7 @@ it("runs the integration tier in the nightly workflow, so its result shows in th
   expect(nightly).toMatch(/^\s+run: mise run test-integration$/m);
 });
 
-it("runs on push to main, each pull request and each manual dispatch, one run per ref, and the aggregate after both tier jobs", () => {
+it("runs on push to main, each pull request and each manual dispatch, one run per pull request with the older heads cancelled, a run of its own for each other run, and the aggregate after both tier jobs", () => {
   expect(workflow()).toMatchObject({
     on: {
       pull_request: null,
@@ -152,8 +152,8 @@ it("runs on push to main, each pull request and each manual dispatch, one run pe
       workflow_dispatch: null,
     },
     concurrency: {
-      group: expect.stringContaining("github.ref"),
-      "cancel-in-progress": false,
+      group: expect.stringContaining("github.event.pull_request.number"),
+      "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
     },
     jobs: {
       integration: {

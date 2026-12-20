@@ -6,12 +6,12 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
-
-concurrency:
-  group: integration-${{ github.event_name == 'push' && github.sha || github.ref }}
-  cancel-in-progress: false
 
 jobs:
   changes:
