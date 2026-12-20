@@ -62,6 +62,20 @@ test("the keycloak source text names the release that built, pushed and signed t
   assert.match(source, /mirror job of the next release tag copies it/);
 });
 
+test("the keycloak source text does not claim a crane or cosign check, because this pull request holds no output of either", async () => {
+  const root = await findRoot();
+  const approved: {
+    images: { name: string; evidence: { source: string } }[];
+  } = JSON.parse(
+    await readFile(join(root, "infra/catalog/approved-images.yaml"), "utf8"),
+  );
+  const source = approved.images.find(
+    (entry) => entry.name === "keycloak",
+  )!.evidence.source;
+  assert.doesNotMatch(source, /crane/);
+  assert.doesNotMatch(source, /cosign verify/);
+});
+
 test("the mirror exempts the keycloak image, because nothing deploys the image until the Identity chart takes it behind a flag", () => {
   assert.match(
     unmirroredImages["keycloak"] ?? "",
