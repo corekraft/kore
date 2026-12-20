@@ -471,13 +471,13 @@ jobs:
           }
           mirror_one() {
             local index="$1" seed="$2"
-            local ref name digest upstream pulled upstream_issuer upstream_identity provenance copied tagged job_dir tuf_root verify_err
+            local ref name digest upstream pulled upstream_issuer upstream_identity provenance copied tagged tuf_root verify_err
             ref="$(jq -r .ref <<< "$seed")"
             name="$(jq -r .name <<< "$seed")"
             digest="${ref##*@}"
             upstream="${ref%@*}"
             job_dir="$(mktemp -d)"
-            trap "rm -rf '$job_dir'" EXIT
+            trap 'rm -rf "$job_dir"' EXIT
             tuf_root="$job_dir/tuf"
             verify_err="$job_dir/verify.err"
             cp -a "$warm_tuf" "$tuf_root"
