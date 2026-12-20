@@ -1374,12 +1374,34 @@ const quietStub = (name) =>
     "\n",
   );
 
-function runMirrorSteps({ held, legacy = "false", tagDigest = "" }) {
+const cosignStub = [
+  "#!/usr/bin/env bash",
+  'printf \'%s\\n\' "cosign $*" >> "$CALLS"',
+  'ref="${*: -1}"',
+  '[ "$1" = sign ] && printf \'start %s\\n\' "$ref" >> "$EVENTS"',
+  'while read -r verb needle seconds code; do',
+  '  [ "$verb" = "$1" ] || continue',
+  '  case "$ref" in *"$needle"*) sleep "$seconds"; [ "$code" = 0 ] || exit "$code" ;; esac',
+  'done < "$RULES"',
+  '[ "$1" = sign ] && printf \'end %s\\n\' "$ref" >> "$EVENTS"',
+  "exit 0",
+  "",
+].join("\n");
+
+function runMirrorSteps({
+  held,
+  legacy = "false",
+  tagDigest = "",
+  extra = [],
+  rules = "",
+}) {
   const dir = mkdtempSync(join(tmpdir(), "kore-mirror-step-"));
   try {
     const bin = join(dir, "bin");
     const work = join(dir, "work");
     const calls = join(dir, "calls.log");
+    const events = join(dir, "events.log");
+    const rulesFile = join(dir, "rules.txt");
     const holds = join(dir, "holds");
     const tags = join(dir, "tags");
     mkdirSync(bin);
@@ -1406,10 +1428,24 @@ function runMirrorSteps({ held, legacy = "false", tagDigest = "" }) {
     );
     writeFileSync(
       join(work, "infra", "catalog", "approved-images.yaml"),
-      JSON.stringify({ images: [] }),
+      JSON.stringify({
+        images: extra.map((name) => ({
+          image: `ghcr.io/example/${name}@${stubDigest}`,
+          name,
+          evidence: {
+            provenance: {
+              signed: true,
+              issuer: stubIssuer,
+              identity:
+                "https://github.com/example/kore-stub/release.yaml@refs/tags/v1.0.0",
+            },
+          },
+        })),
+      }),
     );
     writeFileSync(holds, held ? `${stubMirrorRef}\n` : "");
     writeFileSync(tags, "");
+    writeFileSync(rulesFile, rules);
     writeFileSync(
       join(work, ".github", "scripts", "link-mirror-package.sh"),
       quietStub("link"),
@@ -1427,10 +1463,12 @@ function runMirrorSteps({ held, legacy = "false", tagDigest = "" }) {
       { mode: 0o755 },
     );
     writeFileSync(join(bin, "crane"), craneStub, { mode: 0o755 });
-    writeFileSync(join(bin, "cosign"), quietStub("cosign"), { mode: 0o755 });
+    writeFileSync(join(bin, "cosign"), cosignStub, { mode: 0o755 });
     const env = {
       PATH: `${bin}:${process.env.PATH}`,
       CALLS: calls,
+      EVENTS: events,
+      RULES: rulesFile,
       HOLDS: holds,
       TAGS: tags,
       FAKE_TAG_DIGEST: tagDigest,
@@ -1460,14 +1498,18 @@ function runMirrorSteps({ held, legacy = "false", tagDigest = "" }) {
           })
         : null;
     const lockFile = join(work, "platform-images.lock.json");
-    return {
-      status: mirror.status,
-      stderr: mirror.stderr,
-      calls: existsSync(calls)
-        ? readFileSync(calls, "utf8")
+    const linesOf = (file) =>
+      existsSync(file)
+        ? readFileSync(file, "utf8")
             .split("\n")
             .filter((line) => line !== "")
-        : [],
+        : [];
+    return {
+      status: mirror.status,
+      stdout: mirror.stdout,
+      stderr: mirror.stderr,
+      calls: linesOf(calls),
+      events: linesOf(events),
       lockStatus: lock?.status,
       lock: existsSync(lockFile) ? readFileSync(lockFile, "utf8") : null,
     };
@@ -1554,6 +1596,102 @@ test("a held digest whose tag resolves elsewhere fails before signing", () => {
     run.calls.filter((call) => call.startsWith("cosign sign")),
     [],
   );
+});
+
+const utcStamp = "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z";
+
+function assertLinesInOrder(text, patterns) {
+  let at = -1;
+  for (const pattern of patterns) {
+    const found = text.search(pattern);
+    assert.ok(found >= 0, `no line matches ${pattern}\noutput:\n${text}`);
+    assert.ok(
+      found > at,
+      `${pattern} printed before the line before it\noutput:\n${text}`,
+    );
+    at = found;
+  }
+}
+
+test("each image prints the UTC time before and after cosign sign, and before and after cosign verify", () => {
+  const run = runMirrorSteps({ held: false });
+  assert.equal(run.status, 0, run.stderr);
+  assertLinesInOrder(run.stdout, [
+    new RegExp(`^kore-stub: before cosign sign ${utcStamp}$`, "m"),
+    new RegExp(`^kore-stub: after cosign sign ${utcStamp}$`, "m"),
+    new RegExp(`^kore-stub: before cosign verify ${utcStamp}$`, "m"),
+    new RegExp(`^kore-stub: after cosign verify ${utcStamp}$`, "m"),
+  ]);
+});
+
+test("the mirror step signs at most eight images at a time, and runs more than one at once", () => {
+  const extra = Array.from({ length: 11 }, (_, i) => `kore-stub-${i + 1}`);
+  const run = runMirrorSteps({ held: false, extra, rules: "sign / 0.3 0\n" });
+  assert.equal(run.status, 0, run.stderr);
+  const starts = run.events.filter((event) => event.startsWith("start "));
+  assert.equal(starts.length, 12, run.events.join("\n"));
+  let running = 0;
+  let peak = 0;
+  for (const event of run.events) {
+    running += event.startsWith("start ") ? 1 : -1;
+    peak = Math.max(peak, running);
+  }
+  assert.ok(peak <= 8, `${peak} images were signed at the same time`);
+  assert.ok(peak > 1, "images were signed one at a time, not in parallel");
+});
+
+test("one failed image fails the step, and the step names the exit code of each failed image", () => {
+  const run = runMirrorSteps({
+    held: false,
+    extra: ["kore-stub-1", "kore-stub-2", "kore-stub-3"],
+    rules: "sign /kore-stub-1@ 0 7\nsign /kore-stub-2@ 0 9\n",
+  });
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr, /kore-stub-1: .*exit 7/);
+  assert.match(run.stderr, /kore-stub-2: .*exit 9/);
+});
+
+test("the lock lists the images in catalog order, byte-identical, when a later image finishes first", () => {
+  const extra = ["kore-stub-1", "kore-stub-2"];
+  const slow = runMirrorSteps({
+    held: false,
+    extra,
+    rules: "sign /kore-stub-1@ 1 0\n",
+  });
+  const fast = runMirrorSteps({ held: false, extra });
+  assert.equal(slow.status, 0, slow.stderr);
+  assert.equal(fast.status, 0, fast.stderr);
+  assert.ok(
+    slow.events.indexOf(`end ${stubMirror}/kore-stub-2@${stubDigest}`) <
+      slow.events.indexOf(`end ${stubMirror}/kore-stub-1@${stubDigest}`),
+    `kore-stub-2 did not finish before kore-stub-1\nevents:\n${slow.events.join("\n")}`,
+  );
+  assert.equal(slow.lock, fast.lock);
+  assert.deepEqual(Object.keys(JSON.parse(slow.lock).entries), [
+    "kore-stub",
+    "kore-stub-1",
+    "kore-stub-2",
+  ]);
+});
+
+test("each image keeps its steps in order, link, copy, sign, then verify, while the images run side by side", () => {
+  const run = runMirrorSteps({
+    held: false,
+    extra: ["kore-stub-1", "kore-stub-2"],
+  });
+  assert.equal(run.status, 0, run.stderr);
+  for (const name of ["kore-stub-1", "kore-stub-2"]) {
+    const ref = `${stubMirror}/${name}@${stubDigest}`;
+    assertCallsInOrder(
+      run.calls.filter((call) => call.includes(`${stubMirror}/${name}`)),
+      [
+        `link ${stubMirror}/${name}`,
+        `crane copy ghcr.io/example/${name}@${stubDigest} ${stubMirror}/${name}:${stubTag}`,
+        `cosign sign --yes ${ref}`,
+        `cosign verify --certificate-identity ${stubIdentity} --certificate-oidc-issuer ${stubIssuer} ${ref}`,
+      ],
+    );
+  }
 });
 
 test("the mirror job emits a versioned platform image lock artifact beside the app lock", () => {
