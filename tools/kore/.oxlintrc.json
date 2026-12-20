@@ -274,7 +274,8 @@
       "files": [
         "src/platform/bootstrap.ts",
         "src/platform/status.ts",
-        "src/cli/commands.ts"
+        "src/cli/commands.ts",
+        "src/config/platform-domain.ts"
       ],
       "rules": {
         "import/max-dependencies": ["error", { "max": 9 }]
