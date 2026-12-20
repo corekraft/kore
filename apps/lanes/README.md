@@ -27,6 +27,15 @@ The service follows the decision [Run the BFF on the JVM with the Java agent and
 | GET | `/health` | none | 200 with the body `{"status":"ok"}` |
 | GET | `/probe/read` | bearer token with the scope `read` | 200 with the body `{"status":"ok"}`; 401 with the code `unauthorized` when the token is missing or unknown; 403 with the code `forbidden` when the token lacks `read`; 404 while the flag `lanes-claims` is off |
 
+## GitHub credential
+
+The service reads the credential `lanes-github` at start-up. The chart injects it in one of two ways:
+
+- `LANES_GITHUB`, an environment variable, when `lanes.github.credential-file` is unset.
+- The file at `lanes.github.credential-file`, when that property is set. The file takes the place of the variable.
+
+While the flag `lanes-claims` is on and the credential is present, the service uses the real GitHub adapter. With the flag off, or with no credential, it uses the fake GitHub port. A missing credential writes one log line that names the reference and the variable, and holds no value. A configured file that cannot be read stops the start-up.
+
 Every other route is denied until a later ticket permits it. The route `/probe/read` is a placeholder that the claims routes replace.
 
 ## Layout
