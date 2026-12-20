@@ -12,6 +12,8 @@ const sendBack = {
   label: "too slow @abcdef1",
 };
 
+const intent = { ...sendBack, category: "intent-mismatch" };
+
 describe("a stored send-back line with a category this build does not know", () => {
   it("is refused naming the field, so the report counts the line as skipped", () => {
     const stored = {
@@ -30,7 +32,7 @@ describe("a stored send-back line with a category this build does not know", () 
 });
 
 describe("the send-back category on a ledger event", () => {
-  it("lists the nine categories, in the order the judge is told them", () => {
+  it("lists the ten categories, in the order the judge is told them", () => {
     expect(SEND_BACK_CATEGORIES).toEqual([
       "declaration",
       "pattern-mismatch",
@@ -40,6 +42,7 @@ describe("the send-back category on a ledger event", () => {
       "rule-break",
       "scope",
       "wrong-statement",
+      "intent-mismatch",
       "other",
     ]);
   });
@@ -51,6 +54,10 @@ describe("the send-back category on a ledger event", () => {
       ok: true,
       event: { ...sendBack, category: "wrong-statement" },
     });
+  });
+
+  it("accepts intent-mismatch on a send-back event and keeps it as recorded", () => {
+    expect(parseEvent(intent, "input")).toEqual({ ok: true, event: intent });
   });
 
   it("is accepted on a send-back event when it names a listed category", () => {

@@ -168,6 +168,7 @@ const KORE_BUILT_DOCKERFILES = [
   "apps/reference/Dockerfile",
   "images/backstage/Dockerfile",
   "templates/static-frontend/Dockerfile",
+  "images/keycloak/Dockerfile",
 ];
 
 test("every base image a Kore-built Dockerfile pulls is pinned by digest", async () => {
