@@ -1,0 +1,200 @@
+openapi: 3.1.0
+info:
+  title: Lanes queues API
+  version: 0.1.0
+  description: The queues API of Lanes. A queue orders the leaf tickets of one product.
+paths:
+  /queues/{product}:
+    get:
+      operationId: getQueue
+      summary: Read the ordered queue of one product.
+      security:
+        - oauth2:
+            - read
+      parameters:
+        - name: product
+          in: path
+          required: true
+          description: The slug of the product.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The queue of this product. The field leaves holds the order, first to last.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Queue'
+        '401':
+          description: The caller sent no valid token. The server returns the code unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The token lacks the read scope. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: orderQueue
+      summary: Order the queue of one product. The leaves run in the order given.
+      security:
+        - oauth2:
+            - order-queue
+      parameters:
+        - name: product
+          in: path
+          required: true
+          description: The slug of the product.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderQueueRequest'
+      responses:
+        '200':
+          description: The queue now holds the leaves in the order given.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Queue'
+        '400':
+          description: The body is not a valid request. The code is bad-request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: The caller sent no valid token. The server returns the code unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The token lacks the order-queue scope. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: A leaf in the list is not on the queue of this product. The code is queue-foreign-leaf.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://keycloak.platform.kore.internal/realms/master/protocol/openid-connect/token
+          scopes:
+            read: Read the claims, weights, queues and requests.
+            set-weight: Set the weight of a product.
+            order-queue: Order the queue of a product.
+            write-request-state: Move a request to its next state.
+            make-claim: Make a claim on a leaf.
+            record-spend: Record the spend of a request.
+  schemas:
+    Role:
+      type: string
+      enum:
+        - worker
+        - envoy
+        - lane-lead
+    EndReason:
+      type:
+        - string
+        - 'null'
+      enum:
+        - merged
+        - given-back
+        - sandbox-gone
+        - null
+    Claim:
+      type: object
+      required:
+        - key
+        - leaf
+        - sandbox
+        - role
+        - startedAt
+        - endedAt
+        - endReason
+      properties:
+        key:
+          type: string
+        leaf:
+          type: integer
+          description: The number of the leaf issue.
+        sandbox:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: The time the claim ended. Null while the claim is open.
+        endReason:
+          $ref: '#/components/schemas/EndReason'
+    Queue:
+      type: object
+      required:
+        - product
+        - leaves
+      properties:
+        product:
+          type: string
+          description: The slug of the product.
+        leaves:
+          type: array
+          description: The numbers of the leaf issues, first to last.
+          items:
+            type: integer
+            minimum: 1
+    OrderQueueRequest:
+      type: object
+      required:
+        - leaves
+        - reason
+      properties:
+        leaves:
+          type: array
+          description: The numbers of the leaf issues, in the order the queue should run them.
+          items:
+            type: integer
+            minimum: 1
+        reason:
+          type: string
+          description: Why the queue is ordered this way.
+    Error:
+      type: object
+      required:
+        - code
+        - message
+        - next
+      properties:
+        code:
+          type: string
+          enum:
+            - unauthorized
+            - forbidden
+            - bad-request
+            - queue-foreign-leaf
+        message:
+          type: string
+          description: What went wrong.
+        next:
+          type: string
+          description: What the caller does next.
