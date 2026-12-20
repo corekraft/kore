@@ -1,0 +1,50 @@
+package dev.kore.lanes.security
+
+import dev.kore.lanes.api.ErrorBody
+import org.springframework.http.HttpStatus
+import org.springframework.stereotype.Component
+
+sealed interface GateVerdict {
+    data object Admitted : GateVerdict
+
+    data class Refused(val status: HttpStatus, val error: ErrorBody) : GateVerdict
+}
+
+@Component
+class BearerGate(private val authorizer: Authorizer) {
+    fun check(authorization: String?, requiredScope: String): GateVerdict {
+        val token = bearerTokenOf(authorization) ?: return refusedUnauthorized()
+        val scopes = authorizer.scopesOf(token) ?: return refusedUnauthorized()
+        return if (requiredScope in scopes) {
+            GateVerdict.Admitted
+        } else {
+            GateVerdict.Refused(
+                HttpStatus.FORBIDDEN,
+                ErrorBody(
+                    code = "forbidden",
+                    message = "The token lacks the scope `$requiredScope`, which this route needs.",
+                    next = "Send a token that holds the scope `$requiredScope` in the Authorization header.",
+                ),
+            )
+        }
+    }
+
+    private fun bearerTokenOf(authorization: String?): String? {
+        if (authorization == null || !authorization.startsWith(SCHEME, ignoreCase = true)) return null
+        return authorization.substring(SCHEME.length).trim().takeIf { it.isNotEmpty() }
+    }
+
+    private fun refusedUnauthorized(): GateVerdict.Refused =
+        GateVerdict.Refused(
+            HttpStatus.UNAUTHORIZED,
+            ErrorBody(
+                code = "unauthorized",
+                message = "The call holds no valid token. Lanes accepts a call only when its Authorization header holds a bearer token that Lanes knows.",
+                next = "Send the header `Authorization: Bearer <token>` with a token that Lanes accepts.",
+            ),
+        )
+
+    private companion object {
+        const val SCHEME = "Bearer "
+    }
+}
