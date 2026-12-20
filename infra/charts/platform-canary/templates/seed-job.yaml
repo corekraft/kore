@@ -22,7 +22,7 @@ spec:
       containers:
         - name: seed
           image: {{ .Values.seed.image | quote }}
-          command: ["psql", "--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--command", "CREATE TABLE IF NOT EXISTS seed_rows (name text PRIMARY KEY); INSERT INTO seed_rows (name) VALUES ('alpha'), ('bravo'), ('charlie') ON CONFLICT (name) DO NOTHING"]
+          command: ["psql", "--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--command", "CREATE TABLE IF NOT EXISTS seed_rows (name text PRIMARY KEY); INSERT INTO seed_rows (name) VALUES ('alpha'), ('bravo'), ('charlie') ON CONFLICT (name) DO NOTHING; CREATE TABLE IF NOT EXISTS canary_audit (id integer PRIMARY KEY, label text NOT NULL); INSERT INTO canary_audit (id, label) VALUES (1, 'created'), (2, 'approved'), (3, 'closed') ON CONFLICT (id) DO NOTHING; CREATE OR REPLACE FUNCTION canary_audit_refuse_change() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'canary_audit is append-only: an UPDATE or a DELETE of an audit row is refused, so insert a new audit row instead'; END $$; CREATE OR REPLACE TRIGGER canary_audit_append_only BEFORE UPDATE OR DELETE ON canary_audit FOR EACH ROW EXECUTE FUNCTION canary_audit_refuse_change(); GRANT SELECT ON canary_audit TO canary_auditor"]
           env:
             - {name: PGHOST, valueFrom: {secretKeyRef: {name: "canary-db-connection", key: host}}}
             - {name: PGPORT, valueFrom: {secretKeyRef: {name: "canary-db-connection", key: port}}}
