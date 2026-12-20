@@ -6,12 +6,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 
-@SpringBootTest(
-    properties = [
-        "grants.expiry.enabled=true",
-        "spring.autoconfigure.exclude=org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
-    ],
-)
+@SpringBootTest(properties = ["grants.expiry.enabled=true"])
 class ApplicationContextTest {
     @Autowired
     private lateinit var grantService: GrantService
