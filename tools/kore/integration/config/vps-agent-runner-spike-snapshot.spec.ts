@@ -11,6 +11,7 @@ const PLAY_NAME = "Converge the agent runner VM";
 const ROLE_NAME = "agent-runner-spike";
 const SNAPSHOT_DIR_VARIABLE = "{{ agent_runner_spike_snapshot_dir }}";
 const GUARD = "agent_runner_spike_snapshot | bool";
+const K3S_GUARD = "agent_runner_spike_k3s | bool";
 
 interface Task {
   readonly name?: string;
@@ -102,10 +103,9 @@ test("with every variable at its default, the role has no task that runs", async
   const tasks = listOf<Task>(await readYaml(file), file);
   assert.ok(tasks.length > 0, `${file} needs at least one task`);
   for (const task of tasks) {
-    assert.equal(
-      task.when,
-      GUARD,
-      `task "${task.name}" needs the guard when: ${GUARD}, so the default false skips it`,
+    assert.ok(
+      task.when === GUARD || task.when === K3S_GUARD,
+      `task "${task.name}" needs the guard of one of the role's variables, when: ${GUARD} or when: ${K3S_GUARD}, so the default false skips it`,
     );
   }
 });
