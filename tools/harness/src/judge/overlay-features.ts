@@ -111,13 +111,13 @@ function appFlagsIn(text: string, path: string): OverlayFeatures {
 }
 
 async function appFlagsOf(
-  api: Api,
+  ghApi: Api,
   repo: string,
   mergeBase: string,
   environment: string,
 ): Promise<OverlayFeatures | undefined> {
   const folder = (
-    await api([
+    await ghApi([
       "api",
       `repos/${repo}/contents/infra/environments/${environment}?ref=${mergeBase}`,
       "--jq",
@@ -127,7 +127,7 @@ async function appFlagsOf(
   if (folder === "") {
     return undefined;
   }
-  const listed = await api([
+  const listed = await ghApi([
     "api",
     `repos/${repo}/contents/${folder}?ref=${mergeBase}`,
     "--jq",
@@ -135,7 +135,7 @@ async function appFlagsOf(
   ]);
   const features: OverlayFeatures = {};
   for (const path of listed.split("\n").filter((line) => line !== "")) {
-    const text = await api([
+    const text = await ghApi([
       ...RAW,
       `repos/${repo}/contents/${path}?ref=${mergeBase}`,
     ]);
@@ -146,14 +146,14 @@ async function appFlagsOf(
 
 export async function withAppFlags(
   overlays: readonly BaseOverlay[],
-  api: Api,
+  ghApi: Api,
   repo: string,
   mergeBase: string,
 ): Promise<BaseOverlay[]> {
   return Promise.all(
     overlays.map(async (overlay) => {
       const features = await appFlagsOf(
-        api,
+        ghApi,
         repo,
         mergeBase,
         overlay.environment,
