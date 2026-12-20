@@ -17,7 +17,7 @@ import {
 
 const PREFIX_VAR = "{{ agent_runner_spike_kata_prefix }}";
 
-test("the download waits for its cache folder in a check-mode run, because the folder task creates nothing there", async () => {
+test("the download waits for its cache folder in a check-mode run, because get_url fails on a destination folder that the folder task did not create", async () => {
   const tasks = await readList(KATA_TASKS_FILE);
   const folder = createsFolder(tasks, CACHE_DIR);
   const download = tasks.find(
@@ -31,79 +31,50 @@ test("the download waits for its cache folder in a check-mode run, because the f
   assert.ok(indexOfTask(tasks, folder) < indexOfTask(tasks, download));
 });
 
-test("the containerd drop-in waits for its folder in a check-mode run", async () => {
+test("the version marker and the containerd drop-in carry no check-mode guard, so a check-mode run shows both as a change on a fresh host", async () => {
   const tasks = await readList(KATA_TASKS_FILE);
-  const folder = createsFolder(tasks, DROPIN_DIR);
+  const marker = tasks.find(
+    (task) => task["ansible.builtin.copy"]?.dest === MARKER,
+  );
   const dropin = tasks.find(
     (task) => task["ansible.builtin.template"]?.dest === DROPIN_DEST,
   );
+  assert.ok(marker, `${KATA_TASKS_FILE} needs the copy task of ${MARKER}`);
   assert.ok(
     dropin,
     `${KATA_TASKS_FILE} needs the template task of ${DROPIN_DEST}`,
   );
-  assert.ok(
-    conditionsOf(dropin).includes(folderGuard(folder)),
-    `task "${dropin.name}" needs the condition ${folderGuard(folder)}, so a check-mode run on a fresh host skips it while the folder is absent`,
-  );
-  assert.ok(indexOfTask(tasks, folder) < indexOfTask(tasks, dropin));
-});
-
-test("the version marker waits for the Kata folder in a check-mode run, and a read-only stat tells whether the folder exists", async () => {
-  const tasks = await readList(KATA_TASKS_FILE);
-  const stat = tasks.find(
-    (task) => task["ansible.builtin.stat"]?.path === PREFIX_VAR,
-  );
-  assert.ok(
-    stat,
-    `${KATA_TASKS_FILE} needs one stat task on ${PREFIX_VAR}, because the unpack that creates the folder skips in check mode`,
+  for (const task of [marker, dropin]) {
+    assert.equal(
+      mentionsCheckMode(task),
+      false,
+      `task "${task.name}" must not name ${CHECK_MODE_NAME}: the pinned ansible-core reports it as changed when its folder is absent, so the diff shows it`,
+    );
+  }
+  assert.equal(
+    tasks.some((task) => task["ansible.builtin.stat"]?.path === PREFIX_VAR),
+    false,
+    `${KATA_TASKS_FILE} needs no stat of ${PREFIX_VAR}: nothing waits for that folder`,
   );
   assert.equal(
-    stat.check_mode,
-    false,
-    `task "${stat.name}" only reads; it needs check_mode: false so a check-mode run still reads the folder`,
+    createsFolder(tasks, DROPIN_DIR).register,
+    undefined,
+    "nothing reads the result of the drop-in folder task, so it needs no register key",
   );
-  assert.ok(
-    stat.register !== undefined,
-    `task "${stat.name}" needs a register key`,
-  );
-  const marker = tasks.find(
-    (task) => task["ansible.builtin.copy"]?.dest === MARKER,
-  );
-  assert.ok(marker, `${KATA_TASKS_FILE} needs the copy task of ${MARKER}`);
-  const guard = `not ${CHECK_MODE_NAME} or ${stat.register}.stat.exists`;
-  assert.ok(
-    conditionsOf(marker).includes(guard),
-    `task "${marker.name}" needs the condition ${guard}, so a check-mode run skips it while the folder is absent and a real run always writes`,
-  );
-  assert.ok(indexOfTask(tasks, stat) < indexOfTask(tasks, marker));
 });
 
-test("a guard that names ansible_check_mode always names the folder condition, so a real run never skips", async () => {
+test("a guard that names ansible_check_mode names the cache folder condition, so a real run never skips", async () => {
   const tasks = await readList(KATA_TASKS_FILE);
-  const allowed = new Set<string>();
-  for (const path of [CACHE_DIR, DROPIN_DIR]) {
-    const folder = tasks.find(
-      (task) => task["ansible.builtin.file"]?.path === path,
-    );
-    if (folder?.register !== undefined) {
-      allowed.add(folderGuard(folder));
-    }
-  }
-  const stat = tasks.find(
-    (task) => task["ansible.builtin.stat"]?.path === PREFIX_VAR,
-  );
-  if (stat?.register !== undefined) {
-    allowed.add(`not ${CHECK_MODE_NAME} or ${stat.register}.stat.exists`);
-  }
+  const allowed = folderGuard(createsFolder(tasks, CACHE_DIR));
   for (const task of tasks.filter(mentionsCheckMode)) {
     const afterUnpack = task["ansible.builtin.assert"] !== undefined;
     for (const condition of conditionsOf(task).filter((item) =>
       item.includes(CHECK_MODE_NAME),
     )) {
       assert.ok(
-        allowed.has(condition) ||
+        condition === allowed ||
           (afterUnpack && condition === `not ${CHECK_MODE_NAME}`),
-        `task "${task.name}" has the condition ${condition}; a condition on ${CHECK_MODE_NAME} must also name the folder that the task writes into: ${[...allowed].join(" or ")}`,
+        `task "${task.name}" has the condition ${condition}; a condition on ${CHECK_MODE_NAME} must be ${allowed}`,
       );
     }
   }
@@ -113,11 +84,10 @@ test("the tasks that only read keep check_mode: false", async () => {
   const tasks = await readList(KATA_TASKS_FILE);
   const readers = tasks.filter(
     (task) =>
-      task["ansible.builtin.stat"]?.path === PREFIX_VAR ||
       JSON.stringify(task).includes(`cat ${MARKER}`) ||
       JSON.stringify(task).includes("kubectl diff"),
   );
-  assert.equal(readers.length, 3);
+  assert.equal(readers.length, 2);
   for (const task of readers) {
     assert.equal(
       task.check_mode,

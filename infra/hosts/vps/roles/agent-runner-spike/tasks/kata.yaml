@@ -122,13 +122,6 @@
   failed_when: false
   when: agent_runner_spike_kata | bool
 
-- name: Stat the folder of the installed Kata release
-  ansible.builtin.stat:
-    path: "{{ agent_runner_spike_kata_prefix }}"
-  register: spike_kata_prefix_dir
-  check_mode: false
-  when: agent_runner_spike_kata | bool
-
 - name: Remove the installed Kata release when its marker differs from the pin
   ansible.builtin.file:
     path: "{{ agent_runner_spike_kata_prefix }}"
@@ -150,9 +143,7 @@
     owner: root
     group: root
     mode: "0644"
-  when:
-    - agent_runner_spike_kata | bool
-    - not ansible_check_mode or spike_kata_prefix_dir.stat.exists
+  when: agent_runner_spike_kata | bool
 
 - name: Stat the shim of Kata runtime-rs
   ansible.builtin.stat:
@@ -191,7 +182,6 @@
     owner: root
     group: root
     mode: "0755"
-  register: spike_kata_dropin_dir
   when: agent_runner_spike_kata | bool
 
 - name: Write the containerd drop-in of the Kata runtime
@@ -202,9 +192,7 @@
     group: root
     mode: "0644"
   notify: Restart k3s of the agent runner spike
-  when:
-    - agent_runner_spike_kata | bool
-    - not (ansible_check_mode and spike_kata_dropin_dir.changed)
+  when: agent_runner_spike_kata | bool
 
 - name: Show the diff of the Kata RuntimeClass against the cluster
   ansible.builtin.command:
