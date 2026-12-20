@@ -164,9 +164,10 @@ components:
   securitySchemes:
     oauth2:
       type: oauth2
+      description: The token URL is relative to the API server. The environment resolves it to its identity provider.
       flows:
         clientCredentials:
-          tokenUrl: https://keycloak.platform.kore.internal/realms/master/protocol/openid-connect/token
+          tokenUrl: /oauth2/token
           scopes:
             read: Read the claims, weights, queues and requests.
             set-weight: Set the weight of a product.
