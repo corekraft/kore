@@ -113,6 +113,17 @@ capabilities:
       decided-by: [319],
       environments: {},
     },
+    {
+      id: proof-identities,
+      title: "The agent runtime makes temporary test users and test agents in each environment, prod included, and deletes each one after its proof.",
+      status: decided,
+      flag: none,
+      flag-reason: "This entry records a decision and changes no runtime behaviour, so no flag gates it.",
+      products: [agent-runtime],
+      items: [],
+      decided-by: [319],
+      environments: {},
+    },
   ]
 ---
 
