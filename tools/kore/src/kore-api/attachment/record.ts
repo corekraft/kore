@@ -9,6 +9,7 @@ export interface AttachmentRecord {
   product: string;
   state: AttachmentState;
   withdrawWanted: boolean;
+  domain?: string;
 }
 
 export type MoveResult =
