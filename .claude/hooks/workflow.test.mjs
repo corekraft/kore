@@ -1324,8 +1324,7 @@ test("each mirror package is created linked to this repository before the bit-id
   assert.match(job, /\$copied" != "\$digest"/);
 });
 
-function releaseStepScript(name) {
-  const text = release();
+function releaseStepScript(name, text = release()) {
   const header = `      - name: ${name}\n        run: |\n`;
   const start = text.indexOf(header);
   assert.ok(start >= 0, `release.yaml has no step named "${name}"`);
@@ -1369,17 +1368,39 @@ const craneStub = [
   "",
 ].join("\n");
 
+const cosignStub = [
+  "#!/usr/bin/env bash",
+  'printf \'%s\\n\' "cosign $*" >> "$CALLS"',
+  'ref="${*: -1}"',
+  'printf \'start %s %s\\n\' "$1" "$ref" >> "$EVENTS"',
+  'while read -r verb needle seconds code; do',
+  '  [ "$verb" = "$1" ] || continue',
+  '  case "$ref" in *"$needle"*) sleep "$seconds"; [ "$code" = 0 ] || exit "$code" ;; esac',
+  'done < "$RULES"',
+  'printf \'end %s %s\\n\' "$1" "$ref" >> "$EVENTS"',
+  "exit 0",
+  "",
+].join("\n");
+
 const quietStub = (name) =>
   ["#!/usr/bin/env bash", `printf '%s\\n' "${name} $*" >> "$CALLS"`, ""].join(
     "\n",
   );
 
-function runMirrorSteps({ held, legacy = "false", tagDigest = "" }) {
+function runMirrorSteps({
+  held,
+  legacy = "false",
+  tagDigest = "",
+  extra = [],
+  rules = "",
+}) {
   const dir = mkdtempSync(join(tmpdir(), "kore-mirror-step-"));
   try {
     const bin = join(dir, "bin");
     const work = join(dir, "work");
     const calls = join(dir, "calls.log");
+    const events = join(dir, "events.log");
+    const rulesFile = join(dir, "rules.txt");
     const holds = join(dir, "holds");
     const tags = join(dir, "tags");
     mkdirSync(bin);
@@ -1406,10 +1427,24 @@ function runMirrorSteps({ held, legacy = "false", tagDigest = "" }) {
     );
     writeFileSync(
       join(work, "infra", "catalog", "approved-images.yaml"),
-      JSON.stringify({ images: [] }),
+      JSON.stringify({
+        images: extra.map((name) => ({
+          image: `ghcr.io/example/${name}@${stubDigest}`,
+          name,
+          evidence: {
+            provenance: {
+              signed: true,
+              issuer: stubIssuer,
+              identity:
+                "https://github.com/example/kore-stub/release.yaml@refs/tags/v1.0.0",
+            },
+          },
+        })),
+      }),
     );
     writeFileSync(holds, held ? `${stubMirrorRef}\n` : "");
     writeFileSync(tags, "");
+    writeFileSync(rulesFile, rules);
     writeFileSync(
       join(work, ".github", "scripts", "link-mirror-package.sh"),
       quietStub("link"),
@@ -1427,10 +1462,12 @@ function runMirrorSteps({ held, legacy = "false", tagDigest = "" }) {
       { mode: 0o755 },
     );
     writeFileSync(join(bin, "crane"), craneStub, { mode: 0o755 });
-    writeFileSync(join(bin, "cosign"), quietStub("cosign"), { mode: 0o755 });
+    writeFileSync(join(bin, "cosign"), cosignStub, { mode: 0o755 });
     const env = {
       PATH: `${bin}:${process.env.PATH}`,
       CALLS: calls,
+      EVENTS: events,
+      RULES: rulesFile,
       HOLDS: holds,
       TAGS: tags,
       FAKE_TAG_DIGEST: tagDigest,
@@ -1460,14 +1497,17 @@ function runMirrorSteps({ held, legacy = "false", tagDigest = "" }) {
           })
         : null;
     const lockFile = join(work, "platform-images.lock.json");
+    const linesOf = (file) =>
+      existsSync(file)
+        ? readFileSync(file, "utf8")
+            .split("\n")
+            .filter((line) => line !== "")
+        : [];
     return {
       status: mirror.status,
       stderr: mirror.stderr,
-      calls: existsSync(calls)
-        ? readFileSync(calls, "utf8")
-            .split("\n")
-            .filter((line) => line !== "")
-        : [],
+      calls: linesOf(calls),
+      events: linesOf(events),
       lockStatus: lock?.status,
       lock: existsSync(lockFile) ? readFileSync(lockFile, "utf8") : null,
     };
@@ -1517,6 +1557,50 @@ test("a mirror without the digest links, copies, then signs and verifies", () =>
     `cosign sign --yes ${stubMirrorRef}`,
     `cosign verify --certificate-identity ${stubIdentity} --certificate-oidc-issuer ${stubIssuer} ${stubMirrorRef}`,
   ]);
+});
+
+test("the mirror step runs one image at a time", () => {
+  const extra = Array.from({ length: 11 }, (_, i) => `kore-stub-${i + 1}`);
+  const run = runMirrorSteps({
+    held: false,
+    extra,
+    rules: "sign / 0.2 0\nverify / 0.2 0\n",
+  });
+  assert.equal(run.status, 0, run.stderr);
+  const signed = run.events.filter((event) =>
+    event.startsWith(`start sign ${stubMirror}/`),
+  );
+  assert.equal(signed.length, 12, run.events.join("\n"));
+  const nameOf = (ref) => ref.split("@")[0].split("/").pop();
+  let open = null;
+  for (const event of run.events) {
+    const [kind, verb, ref] = event.split(" ");
+    const name = nameOf(ref);
+    assert.ok(
+      open === null || open === name,
+      `${name} ran while ${open} had not finished cosign verify\nevents:\n${run.events.join("\n")}`,
+    );
+    if (open === null) open = name;
+    if (kind === "end" && verb === "verify" && ref.startsWith(`${stubMirror}/`)) {
+      open = null;
+    }
+  }
+});
+
+const frozenSequentialRelease = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "frozen-release-sequential-mirror.yaml",
+);
+
+test("the mirror step is byte-identical to the frozen sequential step", () => {
+  const name = "Mirror, verify, and sign each approved platform image";
+  const script = releaseStepScript(name);
+  assert.notEqual(script, "", `release.yaml has an empty step "${name}"`);
+  assert.equal(
+    script,
+    releaseStepScript(name, readFileSync(frozenSequentialRelease, "utf8")),
+    `the step "${name}" in release.yaml differs from the same step in ${frozenSequentialRelease}`,
+  );
 });
 
 test("a held and a copied digest write one platform image lock", () => {
