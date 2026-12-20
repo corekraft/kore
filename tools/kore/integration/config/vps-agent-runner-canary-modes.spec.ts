@@ -234,3 +234,13 @@ test("snapshot writes both rule files, then refuses a second run and leaves both
     "a failed iptables-save capture writes no snapshot file, not even nft.rules",
   );
 });
+
+test("an unknown mode names check, rules-equal and snapshot, exits 2 and reads or writes no rule", async () => {
+  const sb = await sandbox();
+  const result = await runCanary(sb, "reset");
+  assert.equal(result.code, 2);
+  assert.deepEqual(result.lines, [
+    'canary: unknown mode "reset". The modes are check, rules-equal and snapshot. Run: agent-runner-canary.sh check',
+  ]);
+  assert.deepEqual(result.calls, [], "an unknown mode runs no live capture");
+});
