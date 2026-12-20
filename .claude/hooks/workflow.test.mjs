@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -1675,12 +1675,10 @@ test("the lock lists the images in catalog order, byte-identical, when a later i
   ]);
 });
 
-const sequentialMirrorWorkflow = () =>
-  execFileSync(
-    "git",
-    ["show", "origin/main:.github/workflows/release.yaml"],
-    { cwd: root, encoding: "utf8" },
-  );
+const frozenSequentialRelease = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "frozen-release-sequential-mirror.yaml",
+);
 
 test("the parallel step writes a lock byte-identical to the lock of the sequential step on origin/main, with images finishing out of catalog order", () => {
   const extra = Array.from({ length: 10 }, (_, i) => `kore-stub-${i + 1}`);
@@ -1695,7 +1693,7 @@ test("the parallel step writes a lock byte-identical to the lock of the sequenti
     held: false,
     extra,
     rules,
-    workflowText: sequentialMirrorWorkflow(),
+    workflowText: readFileSync(frozenSequentialRelease, "utf8"),
   });
   const parallel = runMirrorSteps({ held: false, extra, rules });
   assert.equal(sequential.status, 0, sequential.stderr);
