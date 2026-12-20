@@ -369,6 +369,7 @@ test("check.yml runs the fast set and the scans only", () => {
     'mise run lint:unit-spec-mocks -- --base "$BASE_SHA" --head "$HEAD_SHA"',
     "mise run lint:comments",
     "mise run lint:yaml-flow",
+    "mise run lint:yaml-scalars",
     "mise run scan",
     "mise run check-undercurrent-bytes",
     "mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent",
