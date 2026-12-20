@@ -31,10 +31,8 @@ export async function ageIdentitySources(): Promise<AgeIdentitySource[]> {
   if (process.env.SOPS_AGE_KEY) {
     sources.push({ name: "SOPS_AGE_KEY", text: process.env.SOPS_AGE_KEY });
   }
-  for (const path of new Set([
-    process.env.SOPS_AGE_KEY_FILE,
-    defaultSopsKeyFile(),
-  ])) {
+  const paths = [process.env.SOPS_AGE_KEY_FILE, defaultSopsKeyFile()];
+  for (const path of new Set(paths)) {
     const text = path ? await readKeyFile(path) : undefined;
     if (path && text !== undefined) {
       sources.push({ name: path, text });
@@ -82,7 +80,7 @@ export async function sopsFileRecipients(path: string): Promise<string[]> {
     document = parse(await readFile(path, "utf8"));
   } catch (error) {
     throw new Error(
-      `cannot read the sops metadata of ${path}: ${String(error)}`,
+      `cannot read the sops metadata of ${path}: ${String(error)}. Check that the file is a sops-encrypted YAML file, then rerun kore local up.`,
     );
   }
   return (document?.sops?.age ?? []).flatMap((entry) =>

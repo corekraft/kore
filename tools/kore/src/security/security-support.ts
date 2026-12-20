@@ -11,13 +11,13 @@ export function errno(code: string): NodeJS.ErrnoException {
 
 export function readsFrom(files: Record<string, string>): void {
   vi.mocked(readFile).mockImplementation(async (path) => {
-    const suffix = Object.keys(files).find((name) =>
-      (path as string).endsWith(name),
+    const name = Object.keys(files).find((suffix) =>
+      (path as string).endsWith(suffix),
     );
-    if (suffix === undefined) {
+    if (name === undefined) {
       throw errno("ENOENT");
     }
-    return files[suffix] as string;
+    return files[name] as string;
   });
 }
 

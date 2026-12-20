@@ -46,12 +46,10 @@ const decrypt = (file: string) => [
 const skippedFile = (file: string) =>
   `infra/environments/local/secrets/${file}`;
 
-beforeEach(async () => {
-  const config =
-    await vi.importActual<typeof import("../config/index.js")>(
-      "../config/index.js",
-    );
-  vi.mocked(isAgeRecipient).mockImplementation(config.isAgeRecipient);
+beforeEach(() => {
+  vi.mocked(isAgeRecipient).mockImplementation((value) =>
+    value.startsWith("age1"),
+  );
   vi.mocked(join).mockImplementation((...parts: string[]) => parts.join("/"));
   vi.mocked(dirname).mockReturnValue(STATE_DIR);
   vi.mocked(environmentStatePath).mockReturnValue(TOKEN_PATH);

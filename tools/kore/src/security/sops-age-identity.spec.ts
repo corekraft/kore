@@ -7,6 +7,9 @@ import {
 import { fakeRunner, readsFrom } from "./security-support.js";
 
 vi.mock("node:fs/promises");
+vi.mock("../config/index.js", () => ({
+  isAgeRecipient: (value: string) => value.startsWith("age1"),
+}));
 
 const IDENTITY = ["AGE-SECRET-KEY-1", "Q".repeat(58)].join("");
 const PUBLIC = `age1${"q".repeat(58)}`;
