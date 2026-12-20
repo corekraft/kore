@@ -102,6 +102,17 @@ capabilities:
       decided-by: [319],
       environments: {},
     },
+    {
+      id: proof-grant,
+      title: "Each agent sandbox gets a proof grant that reaches the application address and the sign-in provider of one environment, and nothing else.",
+      status: decided,
+      flag: none,
+      flag-reason: "This entry records a decision and adds no runtime behaviour yet, so no flag gates it.",
+      products: [agent-runtime],
+      items: [],
+      decided-by: [319],
+      environments: {},
+    },
   ]
 ---
 
