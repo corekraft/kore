@@ -10,8 +10,8 @@ import {
 import { featureEnabled, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import {
-  absentBackupWriteCredential,
-  backupWriteCredentials,
+  absentLedgerCopyCredential,
+  ledgerCopyCredentials,
 } from "../security/index.js";
 
 export interface LedgerCopyReport {
@@ -60,12 +60,12 @@ export async function ledgerCopy(
       `no backup.target is declared for ${environment.name}; declare backup.target in the ${environment.name} overlay before copying the stage ledger`,
     );
   }
-  const absent = await absentBackupWriteCredential(repository);
+  const absent = await absentLedgerCopyCredential();
   if (absent !== undefined) {
     return {
       status: "skipped",
       environment: environment.name,
-      message: `no credential document at ${absent} for the stage ledger copy of ${environment.name}; create it with sops as a Secret named ${declared.target.credentials.secret}, with stringData.AWS_ACCESS_KEY_ID and stringData.AWS_SECRET_ACCESS_KEY, then rerun cat <ledger file> | kore backup ledger-copy --environment ${environment.name}; the copy was skipped, so nothing was copied`,
+      message: `${absent}; the stage ledger copy of ${environment.name} was skipped, so nothing was read or copied; follow the section "Owner steps" in the record about the ledger copy write credential, 0314-the-ledger-copy-write-credential-is-a-recorded-exception-to-secrets-living-only-in-the-store.md, to create the credential on kore-agents, then rerun cat <ledger file> | kore backup ledger-copy --environment ${environment.name}`,
     };
   }
   const ledger = await readStdin();
@@ -74,7 +74,7 @@ export async function ledgerCopy(
       `the stage ledger on stdin is empty for ${environment.name}, so nothing was encrypted or stored; pipe the ledger in, as in cat <ledger file> | kore backup ledger-copy --environment ${environment.name}`,
     );
   }
-  const credentials = await backupWriteCredentials(repository, runner);
+  const credentials = await ledgerCopyCredentials(environment);
   const admin = s3ObjectAdmin({
     target: declared.target,
     credentials,

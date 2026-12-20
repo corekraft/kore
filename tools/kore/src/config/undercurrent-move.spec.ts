@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { findRoot } from "./index.js";
 
 const folder = "apps/undercurrent";
-const pinnedCommit = "fc8ee104c73fc48a199f701a17ebf485a2a46c1a";
+const pinnedCommit = "c582156043165bbaeda48986d29faf18860fc16b";
 const tokenShape = new RegExp(["gh[pousr]", "_[A-Za-z0-9]{8,}"].join(""));
 const patShape = new RegExp(["github", "_pat_[A-Za-z0-9_]{8,}"].join(""));
 const excludedTests = [

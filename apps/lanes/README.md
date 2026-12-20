@@ -25,8 +25,9 @@ The service follows the decision [Run the BFF on the JVM with the Java agent and
 | Method | Path | Token | Response |
 |---|---|---|---|
 | GET | `/health` | none | 200 with the body `{"status":"ok"}` |
+| GET | `/probe/read` | bearer token with the scope `read` | 200 with the body `{"status":"ok"}`; 401 with the code `unauthorized` when the token is missing or unknown; 403 with the code `forbidden` when the token lacks `read`; 404 while the flag `lanes-claims` is off |
 
-Every other route is denied until a later ticket permits it.
+Every other route is denied until a later ticket permits it. The route `/probe/read` is a placeholder that the claims routes replace.
 
 ## Layout
 
