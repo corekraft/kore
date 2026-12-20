@@ -15,7 +15,7 @@ repositories {
 }
 
 springBoot {
-    mainClass.set("dev.kore.bff.ApplicationKt")
+    mainClass.set("dev.kore.lanes.ApplicationKt")
 }
 
 dependencies {
@@ -47,12 +47,6 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
-    inputs.dir("openapi")
-}
-
-tasks.register<JavaExec>("migrate") {
-    mainClass.set("dev.kore.bff.migration.MigrateKt")
-    classpath = sourceSets["main"].runtimeClasspath
 }
 
 val graalvmBase =
@@ -131,7 +125,7 @@ val aotTraining by tasks.registering(Exec::class) {
             "-Dspring.context.exit=onRefresh",
             "-Dotel.sdk.disabled=true",
             "-cp", classPath,
-            "dev.kore.bff.ApplicationKt",
+            "dev.kore.lanes.ApplicationKt",
         ),
     )
 }
@@ -148,7 +142,7 @@ val aotVerify by tasks.registering(Exec::class) {
             "-Dspring.context.exit=onRefresh",
             "-Dotel.sdk.disabled=true",
             "-cp", classPath,
-            "dev.kore.bff.ApplicationKt",
+            "dev.kore.lanes.ApplicationKt",
         ),
     )
 }
@@ -168,7 +162,7 @@ jib {
         image = graalvmBase
     }
     container {
-        mainClass = "dev.kore.bff.ApplicationKt"
+        mainClass = "dev.kore.lanes.ApplicationKt"
         user = "65532"
         filesModificationTime = imageFileTime
         ports = listOf("8080")
@@ -178,7 +172,7 @@ jib {
             "-javaagent:/app/otel/opentelemetry-javaagent.jar",
             "-XX:AOTCache=/app/aot/app.aot",
             "-cp", classPath,
-            "dev.kore.bff.ApplicationKt",
+            "dev.kore.lanes.ApplicationKt",
         )
     }
     extraDirectories {
