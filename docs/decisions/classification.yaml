@@ -1402,4 +1402,9 @@
       "home": "secrets",
       "why": "The spike token file of kore-agent-runner is a recorded exception to the store rule, for the spike only.",
     },
+  "0325":
+    {
+      "home": "cli",
+      "why": "kore login signs a person in with the device authorization grant as the public client kore-cli, which holds no secret and writes no token to a file.",
+    },
 }
