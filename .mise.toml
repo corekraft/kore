@@ -103,6 +103,10 @@ run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon
 description = "Build the Grants image with Jib under pinned Gradle and Java, as the tar file apps/grants/build/jib-image.tar. It pulls the base image from ghcr.io and never pushes the image or signs it"
 run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/grants jibBuildTar"
 
+[tasks.test-integration-grants-image]
+description = "Run the config spec of the Grants image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/grants-image.spec.ts"
+
 [tasks.test-integration-flag-service-image]
 description = "Run the config spec of the flag service image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-image.spec.ts"
