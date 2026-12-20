@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { unwiredAdapter } from "./adapter-for.js";
-import { AdapterUnreachable, type ProductAdapter } from "./attach.js";
+import { adapterForDeps, type AdapterFor } from "./adapter-for.js";
+import type { ProductAdapter } from "./attach.js";
 import { attachmentDeps, runAttachmentDeployStep } from "./deploy-hook.js";
 import { runAttachStep } from "./deploy-step.js";
 import type { ReleaseFileReader } from "./release-file.js";
@@ -8,6 +8,7 @@ import type { AttachmentRequest, RequestReader } from "./request-reader.js";
 import { fileServiceFiles } from "./service-files.js";
 import { memoryStore } from "./store.js";
 
+vi.mock("./adapter-for.js");
 vi.mock("./deploy-step.js");
 vi.mock("./request-reader.js");
 vi.mock("./service-files.js");
@@ -25,8 +26,6 @@ const stagingFlags: AttachmentRequest = {
 };
 
 const RELEASE_DIGEST = "sha256:release";
-
-const baseUrl = "https://kore.test";
 
 const knownDomains = ["factory", "kore-api", "undercurrent"];
 
@@ -107,22 +106,6 @@ test("asks the attach step only the requests of the named environment, with the 
   );
 });
 
-test("answers unreachable with the product's cause and a next step when no transport exists", async () => {
-  const answer = await unwiredAdapter.attach(prodFlags);
-
-  expect(answer).toEqual({
-    kind: "unreachable",
-    cause: expect.stringContaining("flags"),
-    nextStep: expect.stringContaining("flags"),
-  });
-});
-
-test("refuses a withdraw as unreachable, because no transport exists", async () => {
-  await expect(unwiredAdapter.withdraw(prodFlags)).rejects.toBeInstanceOf(
-    AdapterUnreachable,
-  );
-});
-
 test("the service files are read from the root, against the release and its digest", () => {
   const releases = releaseReader();
 
@@ -158,8 +141,8 @@ test("the deps carry the store they are given, with no store of their own", () =
   expect(deps.enabled).toBe(true);
 });
 
-test("keeps the unwired adapter for every product when no endpoints are given", () => {
-  const deps = attachmentDeps({
+test("builds the product adapters with no endpoints and no flags.yaml reader when none are given", () => {
+  attachmentDeps({
     root: "/repo",
     enabled: true,
     store: memoryStore(),
@@ -168,11 +151,21 @@ test("keeps the unwired adapter for every product when no endpoints are given", 
     knownDomains,
   });
 
-  expect(deps.adapterFor("undercurrent")).toBe(unwiredAdapter);
-  expect(deps.adapterFor("flags")).toBe(unwiredAdapter);
+  expect(adapterForDeps).toHaveBeenCalledWith(undefined, undefined);
 });
 
-test("builds the product adapters from the endpoints it is given, and leaves a product with no endpoint unwired", () => {
+test("builds the product adapters from the endpoints and the flags.yaml reader it is given", () => {
+  const adapterFor: AdapterFor = () => stubAdapter();
+  const endpoints = {
+    undercurrent: {
+      baseUrl: "https://kore.test",
+      path: "/v1/attachments",
+      token: () => "kore-deploy-fake",
+    },
+  };
+  const readFlagsYaml = vi.fn(async () => "flags: {}\n");
+  vi.mocked(adapterForDeps).mockReturnValue(adapterFor);
+
   const deps = attachmentDeps({
     root: "/repo",
     enabled: true,
@@ -180,17 +173,12 @@ test("builds the product adapters from the endpoints it is given, and leaves a p
     releases: releaseReader(),
     digest: RELEASE_DIGEST,
     knownDomains,
-    endpoints: {
-      undercurrent: {
-        baseUrl,
-        path: "/v1/attachments",
-        token: () => "kore-deploy-fake",
-      },
-    },
+    endpoints,
+    readFlagsYaml,
   });
 
-  expect(deps.adapterFor("undercurrent")).not.toBe(unwiredAdapter);
-  expect(deps.adapterFor("flags")).toBe(unwiredAdapter);
+  expect(adapterForDeps).toHaveBeenCalledWith(endpoints, readFlagsYaml);
+  expect(deps.adapterFor).toBe(adapterFor);
 });
 
 test("the deps carry the known domains they are given, for the attach step to check against", () => {
