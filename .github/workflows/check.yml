@@ -147,7 +147,7 @@ jobs:
             while IFS= read -r path; do
               case "$path" in
                 docs/*) ;;
-                AGENTS.md|.claude/*|.github/*|skills/*|tools/*|apps/*|infra/plans/*) docs_only=false ;;
+                AGENTS.md|.claude/*|.github/*|skills/*|tools/*|apps/*|infra/*|.codex/*) docs_only=false ;;
                 *.md) ;;
                 *) docs_only=false ;;
               esac
