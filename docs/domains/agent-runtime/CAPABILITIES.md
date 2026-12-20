@@ -58,6 +58,17 @@ capabilities:
       decided-by: [317],
       environments: {},
     },
+    {
+      id: sandbox-image,
+      title: "The agent sandbox image has a pinned base and pinned agent tools, and it holds no token.",
+      status: decided,
+      flag: none,
+      flag-reason: "This entry records a decision and this change alters no runtime behaviour, so no flag gates it.",
+      products: [agent-runtime],
+      items: [],
+      decided-by: [316],
+      environments: {},
+    },
   ]
 ---
 
