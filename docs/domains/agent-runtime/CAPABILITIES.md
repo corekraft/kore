@@ -8,8 +8,7 @@ capabilities:
       id: agent-sandboxes,
       title: "Start, get, list and stop an agent sandbox through the API of the agent runtime. Each agent sandbox is a throwaway smolvm microVM on Kubernetes.",
       status: decided,
-      flag: none,
-      flag-reason: "A caller starts and stops an agent sandbox through the API only when it asks, so no feature flag is needed.",
+      flag: agent-runtime.sandbox-api,
       products: [agent-runtime],
       items: [],
       decided-by: [316],
@@ -23,7 +22,7 @@ capabilities:
 A capability enters this file when the first ticket names it, with its slug and
 its state, as
 [A product is long-lived and has one lane, and each ticket names one capability](../../decisions/0315-a-product-is-long-lived-and-has-one-lane-and-each-ticket-names-one-capability.md)
-requires. No ticket names one yet.
+requires. The first ticket named `agent-sandboxes`, listed above.
 
 ## Not yet a capability
 
