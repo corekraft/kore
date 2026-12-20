@@ -55,7 +55,12 @@ export async function recordSpec(
   const text = await git(repository, runner, ["show", `${revision}:${file}`]);
   const manifest = (await parseRecord(file, text)) as {
     spec?: Record<string, unknown>;
-  };
+  } | null;
+  if (manifest === null) {
+    throw new Error(
+      `${file} at ${revision} is empty, so it has no spec. Write its metadata and spec fields, then commit.`,
+    );
+  }
   return manifest.spec ?? {};
 }
 

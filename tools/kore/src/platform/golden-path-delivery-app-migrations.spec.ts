@@ -211,6 +211,13 @@ test("names the record file when it is not valid YAML", async () => {
   ).rejects.toThrow("infra/services/ledger.yaml");
 });
 
+test("names the record file when the record is empty, since it has no spec to read", async () => {
+  tree({ "infra/services/ledger.yaml": "" });
+  await expect(
+    appMigrationValues(repositoryWith(flagsOn), runner, revision),
+  ).rejects.toThrow("infra/services/ledger.yaml");
+});
+
 test("finds the command of a record in block style the same as of the same record in JSON", async () => {
   tree({
     "infra/services/ledger.yaml":
