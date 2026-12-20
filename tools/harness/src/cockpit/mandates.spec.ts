@@ -28,24 +28,28 @@ function everyAnswer(): MandateAnswers {
       "product-app-flags": true,
       "tier:now-2": true,
       "tier:now-3": true,
+      "tier:next-6": true,
     },
     issues: {
       "tier:now-1": { closed: 12, total: 15 },
       "product-app-flags": { closed: 3, total: 4 },
       "tier:now-2": { closed: 7, total: 7 },
       "tier:now-3": { closed: 5, total: 9 },
+      "tier:next-6": { closed: 4, total: 6 },
     },
     pulls: {
       "tier:now-1": { count: 2, oldestCreatedAt: "2026-12-17T10:00:00Z" },
       "product-app-flags": { count: 0, oldestCreatedAt: null },
       "tier:now-2": { count: 0, oldestCreatedAt: null },
       "tier:now-3": { count: 3, oldestCreatedAt: "2026-12-18T10:00:00Z" },
+      "tier:next-6": { count: 1, oldestCreatedAt: "2026-12-18T12:00:00Z" },
     },
     merged: {
       "tier:now-1": "2026-12-18T09:30:00Z",
       "product-app-flags": "none",
       "tier:now-2": "2026-12-10T12:00:00Z",
       "tier:now-3": "2026-12-17T16:45:00Z",
+      "tier:next-6": "2026-12-16T08:00:00Z",
     },
     heads: {
       "corekraft/undercurrent@main": COMMIT_B,
@@ -86,8 +90,15 @@ const EXPECTED_ROWS = [
     oldestOpenPullHours: "none",
     lastMergedAt: "none",
   },
-  { name: "attachments", label: "unknown", ...UNKNOWN_FACTS },
-  { name: "identities", label: "unknown", ...UNKNOWN_FACTS },
+  { name: "attachments", label: "pending", ...UNKNOWN_FACTS },
+  {
+    name: "identities",
+    label: "tier:next-6",
+    tickets: { closed: 4, total: 6 },
+    openPulls: 1,
+    oldestOpenPullHours: 22,
+    lastMergedAt: "2026-12-16T08:00:00Z",
+  },
   {
     name: "names",
     label: "tier:now-2",
@@ -105,6 +116,13 @@ const EXPECTED_ROWS = [
     lastMergedAt: "2026-12-17T16:45:00Z",
   },
   { name: "prod-path", label: "tier:now-4", ...UNKNOWN_FACTS },
+  {
+    name: "agent runtime",
+    label: "product-agent-runtime",
+    ...UNKNOWN_FACTS,
+  },
+  { name: "products", label: "uc-products", ...UNKNOWN_FACTS },
+  { name: "lanes", label: "product-lanes", ...UNKNOWN_FACTS },
 ];
 
 describe("the mandates section", () => {
@@ -169,6 +187,36 @@ describe("the mandates section", () => {
   });
 });
 
+describe("the tier labels of the rows", () => {
+  it("gives the identities row the tier label of the access grants tickets", async () => {
+    const row = rowNamed(
+      await mandatesOf({
+        source: sourceOf(everyAnswer()),
+        observedAt: OBSERVED,
+        releaseCommit: COMMIT_A,
+      }),
+      "identities",
+    );
+
+    expect(row.label).toBe("tier:next-6");
+    expect(row.tickets).toEqual({ closed: 4, total: 6 });
+  });
+
+  it("names the attachments row pending, with no count, until a tier label is set", async () => {
+    const rows = await mandatesOf({
+      source: sourceOf(everyAnswer()),
+      observedAt: OBSERVED,
+      releaseCommit: COMMIT_A,
+    });
+
+    expect(rowNamed(rows, "attachments")).toEqual({
+      name: "attachments",
+      label: "pending",
+      ...UNKNOWN_FACTS,
+    });
+  });
+});
+
 describe("the release facts and the names of the mandates", () => {
   it("marks the release current when the nonprod commit is the main head", async () => {
     const rows = await mandatesOf({
@@ -221,8 +269,10 @@ describe("the release facts and the names of the mandates", () => {
     const withRelease = rows.filter((row) => "release" in row);
     expect(withRelease.map((row) => row.name)).toEqual(["Undercurrent"]);
   });
+});
 
-  it("names the seven mandates in the fixed order", () => {
+describe("the names and labels of the mandate rows", () => {
+  it("names the ten mandates in the fixed order", () => {
     expect(MANDATES.map((mandate) => mandate.name)).toEqual([
       "Undercurrent",
       "feature flags",
@@ -231,6 +281,32 @@ describe("the release facts and the names of the mandates", () => {
       "names",
       "data",
       "prod-path",
+      "agent runtime",
+      "products",
+      "lanes",
     ]);
+  });
+
+  it("labels the lanes row with the product-lanes label", () => {
+    const byName = new Map(MANDATES.map((mandate) => [mandate.name, mandate]));
+    expect(byName.get("lanes")).toEqual({
+      name: "lanes",
+      label: "product-lanes",
+      release: false,
+    });
+  });
+
+  it("labels the agent runtime and products rows with their own labels", () => {
+    const byName = new Map(MANDATES.map((mandate) => [mandate.name, mandate]));
+    expect(byName.get("agent runtime")).toEqual({
+      name: "agent runtime",
+      label: "product-agent-runtime",
+      release: false,
+    });
+    expect(byName.get("products")).toEqual({
+      name: "products",
+      label: "uc-products",
+      release: false,
+    });
   });
 });

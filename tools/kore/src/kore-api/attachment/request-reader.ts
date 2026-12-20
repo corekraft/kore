@@ -9,6 +9,7 @@ export interface AttachmentRequest {
   memberKind: MemberKind;
   environment: string;
   product: string;
+  domain?: string;
 }
 
 export interface RequestReader {
@@ -41,6 +42,18 @@ function parseRecord(text: string, path: string): unknown {
   }
 }
 
+function domainOf(value: unknown, path: string): string | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== "string") {
+    throw new Error(
+      `The service record at ${path} has a spec.domain that is not text. Set spec.domain to one domain slug, such as undercurrent.`,
+    );
+  }
+  return value;
+}
+
 export class ServiceRecordRequestReader implements RequestReader {
   constructor(
     private readonly products: readonly ProductDeclaration[],
@@ -68,6 +81,7 @@ export class ServiceRecordRequestReader implements RequestReader {
         `spec.environments in ${path} must be a list of environment names, such as ["nonprod", "prod"].`,
       );
     }
+    const domain = domainOf(fieldOf(fieldOf(record, "spec"), "domain"), path);
     const hasFlags = await this.files.hasFlagsFile(name);
     const requests: AttachmentRequest[] = [];
     for (const declaration of this.products) {
@@ -83,6 +97,7 @@ export class ServiceRecordRequestReader implements RequestReader {
           memberKind: "service",
           environment,
           product: declaration.product,
+          ...(domain === undefined ? {} : { domain }),
         });
       }
     }

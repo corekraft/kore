@@ -71,8 +71,10 @@ Each offer below that an accepted ADR decides is a capability in
 [CAPABILITIES.md](CAPABILITIES.md), named by its id.
 
 - **One `kore` command that coordinates upstream tools** (`kore-command`). A
-  Node.js executable in TypeScript under `tools/kore`, with no runtime
-  dependency. It reads the repository's catalogs, overlays and records as
+  Node.js executable in TypeScript under `tools/kore`, with one runtime
+  dependency, the pinned `yaml` package, which the registration readers use
+  for Service records. It
+  reads the repository's other catalogs, overlays and records as
   JSON-compatible YAML with Node's own JSON parser, and it composes k3d, Helm,
   kubectl, OpenTofu and the controllers without taking over what any of them
   reconciles
@@ -131,9 +133,11 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
 
 ## What it does not offer
 
-- **YAML outside the JSON-compatible subset.** Not offered today; it needs a
-  parser dependency and a change to the schema contract
+- **YAML outside the JSON-compatible subset, in records other than Service
+  records.** Not offered today; it needs a change to the schema contract
   ([Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md#consequences)).
+  The registration readers already read a Service record as block-style YAML
+  ([The Service records are read as block-style YAML through one pinned module](decisions/0321-the-service-records-are-read-as-block-style-yaml-through-one-pinned-module.md)).
 - **Its own reconciliation.** The CLI does not reconcile what Helm, OpenTofu,
   k3d or a controller owns; it calls them and waits on their readiness
   ([Give each upstream tool one responsibility](../../decisions/0002-tool-responsibility-boundaries.md#decision)).
@@ -202,9 +206,12 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
   takes over their reconciliation
   ([Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md#decision),
   [Give each upstream tool one responsibility](../../decisions/0002-tool-responsibility-boundaries.md#decision)).
-- **Config parses as JSON.** Catalogs, overlays and records are JSON-compatible
-  YAML, read with the built-in parser
-  ([Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md#decision)).
+- **Config parses as JSON, except the Service records the registration readers
+  check.** Catalogs, overlays and other records are JSON-compatible YAML, read
+  with the built-in parser. The registration readers read a Service record as
+  YAML through the pinned `yaml` package
+  ([Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md#decision),
+  [The Service records are read as block-style YAML through one pinned module](decisions/0321-the-service-records-are-read-as-block-style-yaml-through-one-pinned-module.md)).
 - **Config is validated before a command runs.** Every command validates the
   repository's configuration before it runs, so a failure is deterministic and
   comes before any mutation.

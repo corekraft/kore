@@ -62,6 +62,12 @@ describe("the judge send-back help record", () => {
     expect(missing).toEqual([]);
   });
 
+  it("lists the send-back categories in the category flag, in the ledger's order", () => {
+    expect(sendBackHelp.flags["category"]).toBe(
+      `The category the send-back counts under, one of: ${SEND_BACK_CATEGORIES.join(", ")}.`,
+    );
+  });
+
   it("gives exit codes 0, 1 and 2, in order", () => {
     expect(sendBackHelp.exits.map((exit) => exit.code)).toEqual([0, 1, 2]);
   });

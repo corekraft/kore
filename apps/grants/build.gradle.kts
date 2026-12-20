@@ -19,9 +19,16 @@ dependencies {
     implementation(group = "io.micrometer", name = "micrometer-registry-otlp", version = "1.17.2")
     implementation(group = "org.springframework.boot", name = "spring-boot-opentelemetry", version = "4.1.2")
     implementation("org.springframework.security:spring-security-oauth2-jose")
+    implementation("org.springframework.boot:spring-boot-starter-jdbc:4.1.2")
+    implementation(platform("org.jdbi:jdbi3-bom:3.55.0"))
+    implementation("org.jdbi:jdbi3-core")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("tools.jackson.module:jackson-module-kotlin")
+    implementation("org.flywaydb:flyway-core:12.4.0")
+    implementation("org.flywaydb:flyway-database-postgresql:12.4.0")
+    implementation("org.postgresql:postgresql:42.7.14")
     testImplementation("org.springframework.boot:spring-boot-starter-test:4.1.2")
+    testImplementation("org.testcontainers:testcontainers-postgresql:2.0.5")
 }
 
 tasks.test {

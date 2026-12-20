@@ -1367,4 +1367,34 @@
       "home": "kore-api",
       "why": "Attachment of members to platform products is a capability of the Kore API.",
     },
+  "0315":
+    {
+      "home": "platform",
+      "why": "Sets what a product, a lane and a capability are for every domain and for the factory.",
+    },
+  "0316":
+    {
+      "home": "platform",
+      "why": "Binds the agent runtime, the factory, host and node, secrets, telemetry and identity to one way of running agents.",
+    },
+  "0317":
+    {
+      "home": "host-node",
+      "why": "Decides the role of the kore-agent-runner VM in the host layout of kore-epyc.",
+    },
+  "0318":
+    {
+      "home": "platform",
+      "why": "Sets who acts for every product and its lane, how the owner weights products and how work moves for every domain.",
+    },
+  "0319":
+    {
+      "home": "platform",
+      "why": "Sets what proves a change for every domain and binds testing, the agent runtime, app flags and evidence and activation.",
+    },
+  "0321":
+    {
+      "home": "cli",
+      "why": "The registration readers read each Service record as block-style YAML through one pinned yaml module, and refine the Kore CLI's JSON-compatible subset rule.",
+    },
 }

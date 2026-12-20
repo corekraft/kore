@@ -6,6 +6,11 @@ on:
         type: string
         required: false
         default: "."
+      image-namespace:
+        description: "The organisation and repository that hold the images, such as corekraft/example-app, in lower case. The default is empty, which names the repository of the caller."
+        type: string
+        required: false
+        default: ""
 
 permissions: {}
 
@@ -25,6 +30,18 @@ jobs:
         with:
           path: app
           persist-credentials: false
+      - name: Check the image-namespace input
+        env:
+          IMAGE_NAMESPACE: ${{ inputs.image-namespace }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$IMAGE_NAMESPACE" ]]; then
+            exit 0
+          fi
+          if [[ ! "$IMAGE_NAMESPACE" =~ ^corekraft/[a-z0-9][a-z0-9-]*$ ]]; then
+            echo "image-namespace \"$IMAGE_NAMESPACE\" is not corekraft/ followed by one repository name in lower case letters, digits and dashes, so nothing is built. Set image-namespace to a value such as corekraft/example-app, then rerun the workflow." >&2
+            exit 1
+          fi
       - name: Check the images-folder input
         env:
           IMAGES_FOLDER: ${{ inputs.images-folder }}
@@ -118,6 +135,18 @@ jobs:
         with:
           path: app
           persist-credentials: false
+      - name: Check the image-namespace input
+        env:
+          IMAGE_NAMESPACE: ${{ inputs.image-namespace }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$IMAGE_NAMESPACE" ]]; then
+            exit 0
+          fi
+          if [[ ! "$IMAGE_NAMESPACE" =~ ^corekraft/[a-z0-9][a-z0-9-]*$ ]]; then
+            echo "image-namespace \"$IMAGE_NAMESPACE\" is not corekraft/ followed by one repository name in lower case letters, digits and dashes, so nothing is built. Set image-namespace to a value such as corekraft/example-app, then rerun the workflow." >&2
+            exit 1
+          fi
       - name: Check the images-folder input
         env:
           IMAGES_FOLDER: ${{ inputs.images-folder }}
@@ -215,7 +244,7 @@ jobs:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
       APP: ${{ github.workspace }}/app/${{ inputs.images-folder }}
       REGISTRY: ghcr.io
-      REPO: ${{ github.repository }}
+      IMAGE_NAMESPACE: ${{ inputs.image-namespace || github.repository }}
       SHA: ${{ github.sha }}
       BASE: ${{ github.event.before }}
     steps:
@@ -267,6 +296,18 @@ jobs:
           path: app
           fetch-depth: 0
           persist-credentials: false
+      - name: Check the image-namespace input
+        env:
+          IMAGE_NAMESPACE: ${{ inputs.image-namespace }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$IMAGE_NAMESPACE" ]]; then
+            exit 0
+          fi
+          if [[ ! "$IMAGE_NAMESPACE" =~ ^corekraft/[a-z0-9][a-z0-9-]*$ ]]; then
+            echo "image-namespace \"$IMAGE_NAMESPACE\" is not corekraft/ followed by one repository name in lower case letters, digits and dashes, so nothing is built. Set image-namespace to a value such as corekraft/example-app, then rerun the workflow." >&2
+            exit 1
+          fi
       - name: Check the images-folder input
         env:
           IMAGES_FOLDER: ${{ inputs.images-folder }}
@@ -337,7 +378,7 @@ jobs:
               echo "base refuses the image name \"$name\" in images.json: a name is lowercase letters and digits, joined by single dots, dashes or underscores. Rename it, then rerun the workflow." >&2
               exit 1
             fi
-            jq -cn --arg name "$name" --arg ref "$REGISTRY/${REPO,,}/$name" '{name: $name, ref: $ref}' >> "$OUT/candidates.ndjson"
+            jq -cn --arg name "$name" --arg ref "$REGISTRY/${IMAGE_NAMESPACE,,}/$name" '{name: $name, ref: $ref}' >> "$OUT/candidates.ndjson"
           done 3< <(jq -r '.[] | select(type == "object") | .name // ""' "$APP/images.json")
       - name: Find the last published commit of each image
         working-directory: platform
@@ -432,6 +473,18 @@ jobs:
           path: app
           fetch-depth: 0
           persist-credentials: false
+      - name: Check the image-namespace input
+        env:
+          IMAGE_NAMESPACE: ${{ inputs.image-namespace }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$IMAGE_NAMESPACE" ]]; then
+            exit 0
+          fi
+          if [[ ! "$IMAGE_NAMESPACE" =~ ^corekraft/[a-z0-9][a-z0-9-]*$ ]]; then
+            echo "image-namespace \"$IMAGE_NAMESPACE\" is not corekraft/ followed by one repository name in lower case letters, digits and dashes, so nothing is built. Set image-namespace to a value such as corekraft/example-app, then rerun the workflow." >&2
+            exit 1
+          fi
       - name: Check the images-folder input
         env:
           IMAGES_FOLDER: ${{ inputs.images-folder }}
@@ -537,7 +590,7 @@ jobs:
       APP: ${{ github.workspace }}/app/${{ inputs.images-folder }}
       KORE: ${{ github.workspace }}/platform/tools/kore/dist/src/cli/cli.js
       REGISTRY: ghcr.io
-      REPO: ${{ github.repository }}
+      IMAGE_NAMESPACE: ${{ inputs.image-namespace || github.repository }}
       SHA: ${{ github.sha }}
       ISSUER: https://token.actions.githubusercontent.com
     steps:
@@ -554,6 +607,18 @@ jobs:
           path: app
           fetch-depth: 0
           persist-credentials: false
+      - name: Check the image-namespace input
+        env:
+          IMAGE_NAMESPACE: ${{ inputs.image-namespace }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$IMAGE_NAMESPACE" ]]; then
+            exit 0
+          fi
+          if [[ ! "$IMAGE_NAMESPACE" =~ ^corekraft/[a-z0-9][a-z0-9-]*$ ]]; then
+            echo "image-namespace \"$IMAGE_NAMESPACE\" is not corekraft/ followed by one repository name in lower case letters, digits and dashes, so nothing is built. Set image-namespace to a value such as corekraft/example-app, then rerun the workflow." >&2
+            exit 1
+          fi
       - name: Check the images-folder input
         env:
           IMAGES_FOLDER: ${{ inputs.images-folder }}
@@ -680,7 +745,7 @@ jobs:
               continue
             fi
             name="$(jq -r .name <<< "$image")"
-            ref="${REPO,,}/$name"
+            ref="${IMAGE_NAMESPACE,,}/$name"
             if ! token="$(printf 'user = "%s:%s"\n' "$ACTOR" "$GITHUB_TOKEN" | curl -fsS -K - "https://ghcr.io/token?service=ghcr.io&scope=repository:$ref:pull" | jq -er .token)"; then
               echo "$ref: ghcr.io gave no pull token for the caller's GITHUB_TOKEN, so nothing is pushed. Check that the caller can read $ref, then rerun the workflow." >&2
               exit 1
@@ -736,7 +801,7 @@ jobs:
           while read -r -u 3 image; do
             name="$(jq -r .name <<< "$image")"
             carries="$(jq -r .carriesPlan <<< "$image")"
-            ref="$REGISTRY/${REPO,,}/$name"
+            ref="$REGISTRY/${IMAGE_NAMESPACE,,}/$name"
             # An earlier run applies the version tag only after it has signed every image of this commit, so a tag
             # that already resolves names that run's digest. The tag is read here and compared with this build's
             # digest below, so an image is skipped only when both digests are the same.

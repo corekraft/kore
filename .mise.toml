@@ -75,7 +75,7 @@ dir = "apps/undercurrent"
 run = "scripts/check.sh"
 
 [tasks.check-undercurrent-bytes]
-description = "Compare apps/undercurrent with the pinned commit 359addff85e2600ab9e718042532229929c76eeb of corekraft/undercurrent. It exits 0 only when each difference is an approved kind: a left-out test or workflow, a runtime literal, or a stripped comment line. It fetches the commit from GitHub and starts no cluster"
+description = "Compare apps/undercurrent with the pinned commit 3125d1e0cb7003aa7054247730b14d96412db766 of corekraft/undercurrent. It exits 0 only when each difference is an approved kind: a left-out test or workflow, a runtime literal, or a stripped comment line. It fetches the commit from GitHub and starts no cluster"
 run = "node tools/undercurrent-byte-check/check.mjs"
 
 [tasks.test-flagger]
@@ -83,8 +83,12 @@ description = "Run the tests of the flag service under pinned Gradle and Java. T
 run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/flagger test"
 
 [tasks.test-grants]
-description = "Run the tests of the empty Grants app under pinned Gradle and Java. It starts no database and needs no Docker"
+description = "Run the tests of the Grants app under pinned Gradle and Java. The Grants store tests start a pinned PostgreSQL through Testcontainers, so the task needs Docker"
 run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/grants test"
+
+[tasks.test-session-mapper]
+description = "Run the tests of the session mapper under pinned Gradle and Java. It is plain Java and JUnit, with no database and no Docker"
+run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p images/keycloak/session-mapper test"
 
 [tasks.build-flag-service-image]
 description = "Build the flag service image with Jib under pinned Gradle and Java, as the tar file apps/flagger/build/jib-image.tar. It pulls the base image from ghcr.io and never pushes the image or signs it"
@@ -93,6 +97,10 @@ run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon
 [tasks.test-integration-flag-service-image]
 description = "Run the config spec of the flag service image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-image.spec.ts"
+
+[tasks.test-integration-platform-keycloak-flag-service-clients]
+description = "Run the config spec of the flag service clients in the platform Keycloak chart, rendered by helm alone: each Crossplane client orphans on delete and is never pruned, the chart's list of the four clients is the namedClients output, and a credential mode or role the chart does not map fails the render. No cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-flag-service-clients.spec.ts"
 
 [tasks.test-integration-vps-agents-drill-identity]
 description = "Run the config spec of the drill-only identity on kore-agents: its variables default to off, the identity path and the drill account, the one tagged task, the script that makes the identity once with mode 0600 and prints only the public recipient, and that no file in infra holds a private key. No cluster and no host"
@@ -249,6 +257,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/platfo
 [tasks.test-integration-backup-request-hook-flag]
 description = "Run the integration spec of the backup-request-hook feature flag alone: its catalog entry, which requires database-backups, and its off value in each overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/backup-request-hook-flag.spec.ts"
+
+[tasks.test-integration-golden-path-backup-request-hook-contract]
+description = "Run the contract spec of the backup request hook of the golden-path workload chart: with backup-request-hook on, a Role and a RoleBinding that let the hook create and get a BackupRequest, and one hook Job that runs the image kore-backup with an active deadline above 5400 seconds, and no Job that runs the backup command directly (skipped until the Golden-path app kit change merges); with the flag off, the render is byte-identical to the golden fixture the repository holds for main. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/contracts/platform-releases/golden-path-backup-request-hook.spec.ts"
 
 [tasks.test-integration-flag-service]
 description = "Run the integration spec of the flag-service platform flag alone: its manifest entry, its app-delivery prerequisite, and its off value in each overlay. No cluster and no Docker"

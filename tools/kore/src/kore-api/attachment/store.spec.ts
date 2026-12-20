@@ -12,26 +12,39 @@ const orders: AttachmentRecord = {
 };
 const billing: AttachmentRecord = { ...orders, member: "billing" };
 
-test("gets a record back by the key of its member, environment and product", () => {
+test("answers each call with a promise, as a sql store does", async () => {
   const store = memoryStore();
-  store.put(orders);
-  store.put(billing);
-  expect(store.get(attachmentKey(orders))).toEqual(orders);
+  expect(store.put(orders)).toBeInstanceOf(Promise);
+  expect(store.get(attachmentKey(orders))).toBeInstanceOf(Promise);
+  expect(store.list()).toBeInstanceOf(Promise);
 });
 
-test("lists both records after two puts", () => {
+test("put then get returns the record", async () => {
   const store = memoryStore();
-  store.put(orders);
-  store.put(billing);
-  expect(store.list()).toHaveLength(2);
-  expect(store.list()).toEqual(expect.arrayContaining([orders, billing]));
+  await store.put(orders);
+  expect(await store.get(attachmentKey(orders))).toEqual(orders);
 });
 
-test("a put with the same key replaces the record before it", () => {
+test("gets a record back by the key of its member, environment and product", async () => {
   const store = memoryStore();
-  store.put(orders);
+  await store.put(orders);
+  await store.put(billing);
+  expect(await store.get(attachmentKey(orders))).toEqual(orders);
+});
+
+test("lists each record after two puts", async () => {
+  const store = memoryStore();
+  await store.put(orders);
+  await store.put(billing);
+  expect(await store.list()).toHaveLength(2);
+  expect(await store.list()).toEqual(expect.arrayContaining([orders, billing]));
+});
+
+test("a put with the same key replaces the record before it", async () => {
+  const store = memoryStore();
+  await store.put(orders);
   const attached: AttachmentRecord = { ...orders, state: "attached" };
-  store.put(attached);
-  expect(store.list()).toEqual([attached]);
-  expect(store.get(attachmentKey(orders))).toEqual(attached);
+  await store.put(attached);
+  expect(await store.list()).toEqual([attached]);
+  expect(await store.get(attachmentKey(orders))).toEqual(attached);
 });

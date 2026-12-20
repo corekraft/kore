@@ -8,6 +8,7 @@ import {
   recordFactoryVerdicts,
 } from "../queue/index.js";
 import { fakeDeps, type FakeDeps } from "./deps-support.js";
+import { answerGh } from "./spawn-factory-gh-support.js";
 import { recordFactoryTicket, type ShareOf } from "./spawn-factory.js";
 
 vi.mock("../queue/index.js", () => ({
@@ -27,14 +28,8 @@ vi.mock("../ledger/index.js", () => ({
   Ledger: class {},
 }));
 
-const ISSUES = [
-  { number: 4, labels: [{ name: "product-factory" }] },
-  { number: 9, labels: [{ name: "product-other" }] },
-];
 const SHARE = { inFlight: 2, factory: 1, share: 0.5, limit: 0.3 };
 const shareOf = vi.fn<ShareOf>();
-
-const ok = (stdout: string) => ({ code: 0, stdout, stderr: "" });
 
 const errno = (code: string) =>
   Object.assign(new Error(code), { code, errno: -2, syscall: "open" });
@@ -43,12 +38,6 @@ const warnings = (fake: FakeDeps): string =>
   fake.stderr.mock.calls.map(([line]) => line).join("");
 
 let deps: FakeDeps;
-
-function gh(prList: string, issueList = JSON.stringify(ISSUES)): void {
-  deps.runner.run.mockImplementation((_cmd: string, args: readonly string[]) =>
-    Promise.resolve(args[0] === "issue" ? ok(issueList) : ok(prList)),
-  );
-}
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -62,7 +51,7 @@ beforeEach(() => {
   shareOf.mockReturnValue(SHARE);
   vi.mocked(applyFactoryBudget).mockReturnValue({ kept: [], refused: [] });
   vi.mocked(recordFactoryVerdicts).mockResolvedValue(undefined);
-  gh("[]");
+  answerGh(deps);
 });
 
 describe("recordFactoryTicket rethrows what it does not expect, and records an expected read failure as unreadable", () => {

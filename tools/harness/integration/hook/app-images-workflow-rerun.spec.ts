@@ -33,6 +33,7 @@ async function runBuild(imagetools: string): Promise<StepRun> {
       OUT: join(root, "out"),
       REGISTRY: "ghcr.io",
       REPO: "corekraft/kore",
+      IMAGE_NAMESPACE: "corekraft/kore",
       SHA,
       GITHUB_WORKSPACE: root,
     }),

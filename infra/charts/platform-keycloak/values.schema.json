@@ -84,6 +84,72 @@
       "properties": {
         "enabled": {
           "type": "boolean"
+        },
+        "clients": {
+          "description": "The flag service clients as namedClients returns them: the name, the credential mode and the roles of each, and the displayName the Keycloak client shows. The chart renders one Crossplane Client per entry while enabled is true.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "credential", "roles", "displayName"],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "credential": {
+                "type": "string",
+                "enum": ["federated-jwt", "client-secret", "device-code"]
+              },
+              "roles": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "displayName": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "agentClients": {
+      "description": "The agent Keycloak clients of the platform realm. The chart renders none of them yet, so enabled has no effect.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "clients": {
+          "description": "The agent clients, each with its name, clientId, credential mode and displayName. A client has no roles key.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "clientId", "credential", "displayName"],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "clientId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "credential": {
+                "type": "string",
+                "enum": ["federated-jwt", "client-secret", "device-code"]
+              },
+              "displayName": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
         }
       }
     }

@@ -72,48 +72,50 @@ product label check (#2284). Its layout is fixed:
 - `Items` is `none`, or open issue numbers written `#<number>` and separated by
   `, `. An issue number appears in one row only. Pull requests are never listed;
   a pull request's product comes from the label on its linked issue.
-- Rows run in this order: the 19 domain products, the 16 in the order of the
+- Rows run in this order: the 21 domain products, the 16 in the order of the
   map in [Product Lanes Plan](../../infra/plans/18-product-lanes.md), and then
-  kore-api, undercurrent and identity, the dormant domains, the cross-domain products, then `none`.
+  kore-api, undercurrent, identity, agent-runtime and lanes, the dormant domains, the cross-domain products, then `none`.
 
 A change to the layout is a change to this contract and to both scripts at once.
 
 <!-- products:begin -->
 
-| Slug                | Kind         | Name                             | Items                                                                                                                 |
-| ------------------- | ------------ | -------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| images              | domain       | Images: supply and trust         | #1565, #1567, #1568, #1661                                                                                            |
-| app-release         | domain       | App release pipeline             | #1575, #1576, #1577, #1578                                                                                            |
-| app-flags           | domain       | App flags                        | #1571, #1585                                                                                                          |
-| golden-path         | domain       | Golden-path app kit              | #1572, #1573, #1841                                                                                                   |
-| database-change     | domain       | Database change safety           | #1586, #1587, #1579                                                                                                   |
-| suborgs             | domain       | Suborg tenancy                   | #1554, #1557, #1582, #1583                                                                                            |
-| secrets             | domain       | Secrets                          | #1594, #1595, #1599, #1601, #1998, #1605                                                                              |
-| host-node           | domain       | Host and node                    | #1537, #1538, #1500, #1506, #1628, #1632, #1668, #1501                                                                |
-| platform-releases   | domain       | Platform releases                | #1597, #1600, #1602, #1541, #2122                                                                                     |
-| evidence-activation | domain       | Evidence and activation          | #1524, #1530, #1562, #1566, #2022, #1989                                                                              |
-| data-protection     | domain       | Data protection and recovery     | #1644, #1647, #1649, #1650, #1652, #1654, #1655, #1657, #1658, #1659, #1660, #1663, #1664, #1665, #1670, #1671, #2115 |
-| name-serving        | domain       | Name serving                     | #1626, #1634, #1636, #1642, #1653, #1673, #1675                                                                       |
-| names-certificates  | domain       | Names and certificates           | #1622, #1623, #1624, #1625, #1640, #1645, #1678                                                                       |
-| signals-alerts      | domain       | Signals and alerts               | #1516                                                                                                                 |
-| factory             | domain       | Factory delivery loop            | #1988, #2019, #2020, #2021, #2023, #1978, #2100, #2101, #2102, #2103, #2104, #2105, #2106, #2107, #2108               |
-| mesh-security       | domain       | Mesh and network security        | none                                                                                                                  |
-| kore-api            | domain       | Kore API: tenant state as data   | none                                                                                                                  |
-| undercurrent        | domain       | Undercurrent: the factory view   | none                                                                                                                  |
-| identity            | domain       | Identity and access              | #1138, #1139, #1140, #1141, #1142, #1143                                                                              |
-| telemetry           | dormant      | Telemetry                        | #1134, #1135, #1136, #1137, #1179, #1180, #1181, #1182                                                                |
-| policy              | dormant      | Admission policy                 | none                                                                                                                  |
-| portal              | dormant      | Operator portal and GitOps       | #2037, #1358                                                                                                          |
-| data-services       | dormant      | Data services                    | none                                                                                                                  |
-| local-environment   | dormant      | Local environment                | #2052                                                                                                                 |
-| cli                 | dormant      | Kore CLI                         | none                                                                                                                  |
-| catalog-engine      | dormant      | Catalog engine                   | none                                                                                                                  |
-| ship-an-app         | cross-domain | Ship an app from push to flag-on | #1588, #1580, #1581, #1534                                                                                            |
-| suborg-sandbox      | cross-domain | A suborg is a safe sandbox       | #1559, #1603                                                                                                          |
-| host-maintenance    | cross-domain | Host maintenance with no hand    | #1545, #1539                                                                                                          |
-| rebuild-the-box     | cross-domain | Rebuild the box                  | #1662, #1672                                                                                                          |
-| names-on-vps        | cross-domain | Names serve on vps               | #1646, #1648, #1651                                                                                                   |
-| none                | none         | No product yet                   | #1546                                                                                                                 |
+| Slug                | Kind         | Name                               | Items                                                                                                                 |
+| ------------------- | ------------ | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| images              | domain       | Images: supply and trust           | #1565, #1567, #1568, #1661                                                                                            |
+| app-release         | domain       | App release pipeline               | #1575, #1576, #1577, #1578                                                                                            |
+| app-flags           | domain       | App flags                          | #1571, #1585                                                                                                          |
+| golden-path         | domain       | Golden-path app kit                | #1572, #1573, #1841                                                                                                   |
+| database-change     | domain       | Database change safety             | #1586, #1587, #1579                                                                                                   |
+| suborgs             | domain       | Suborg tenancy                     | #1554, #1557, #1582, #1583                                                                                            |
+| secrets             | domain       | Secrets                            | #1594, #1595, #1599, #1601, #1998, #1605                                                                              |
+| host-node           | domain       | Host and node                      | #1537, #1538, #1500, #1506, #1628, #1632, #1668, #1501                                                                |
+| platform-releases   | domain       | Platform releases                  | #1597, #1600, #1602, #1541, #2122                                                                                     |
+| evidence-activation | domain       | Evidence and activation            | #1524, #1530, #1562, #1566, #2022, #1989                                                                              |
+| data-protection     | domain       | Data protection and recovery       | #1644, #1647, #1649, #1650, #1652, #1654, #1655, #1657, #1658, #1659, #1660, #1663, #1664, #1665, #1670, #1671, #2115 |
+| name-serving        | domain       | Name serving                       | #1626, #1634, #1636, #1642, #1653, #1673, #1675                                                                       |
+| names-certificates  | domain       | Names and certificates             | #1622, #1623, #1624, #1625, #1640, #1645, #1678                                                                       |
+| signals-alerts      | domain       | Signals and alerts                 | #1516                                                                                                                 |
+| factory             | domain       | Factory delivery loop              | #1988, #2019, #2020, #2021, #2023, #1978, #2100, #2101, #2102, #2103, #2104, #2105, #2106, #2107, #2108               |
+| mesh-security       | domain       | Mesh and network security          | none                                                                                                                  |
+| kore-api            | domain       | Kore API: tenant state as data     | none                                                                                                                  |
+| undercurrent        | domain       | Undercurrent: the factory view     | none                                                                                                                  |
+| identity            | domain       | Identity and access                | #1138, #1139, #1140, #1141, #1142, #1143                                                                              |
+| agent-runtime       | domain       | Agent runtime: agents in sandboxes | none                                                                                                                  |
+| lanes               | domain       | Lanes: work structured to live     | none                                                                                                                  |
+| telemetry           | dormant      | Telemetry                          | #1134, #1135, #1136, #1137, #1179, #1180, #1181, #1182                                                                |
+| policy              | dormant      | Admission policy                   | none                                                                                                                  |
+| portal              | dormant      | Operator portal and GitOps         | #2037, #1358                                                                                                          |
+| data-services       | dormant      | Data services                      | none                                                                                                                  |
+| local-environment   | dormant      | Local environment                  | #2052                                                                                                                 |
+| cli                 | dormant      | Kore CLI                           | none                                                                                                                  |
+| catalog-engine      | dormant      | Catalog engine                     | none                                                                                                                  |
+| ship-an-app         | cross-domain | Ship an app from push to flag-on   | #1588, #1580, #1581, #1534                                                                                            |
+| suborg-sandbox      | cross-domain | A suborg is a safe sandbox         | #1559, #1603                                                                                                          |
+| host-maintenance    | cross-domain | Host maintenance with no hand      | #1545, #1539                                                                                                          |
+| rebuild-the-box     | cross-domain | Rebuild the box                    | #1662, #1672                                                                                                          |
+| names-on-vps        | cross-domain | Names serve on vps                 | #1646, #1648, #1651                                                                                                   |
+| none                | none         | No product yet                     | #1546                                                                                                                 |
 
 <!-- products:end -->
 
@@ -180,34 +182,40 @@ lacks its label).
 
 ## Domain products
 
-The 19 domains: the 16 the owner settled, kore-api, which
+The 21 domains: the 16 the owner settled, kore-api, which
 [Spec: the Kore API keeps tenant state as data, and app repositories register their own services](https://github.com/corekraft/kore/issues/5190)
 adds, and undercurrent, which
 [Undercurrent is a platform service that keeps the records of every subject Kore runs](../decisions/0306-undercurrent-is-a-platform-service-that-keeps-the-records-of-every-subject-kore-runs.md)
-adds. Identity has its lane under [the Access and Grants Plan](../../infra/plans/26-access-and-grants.md). Each has one lane. Capabilities in short come from the map, and for
-kore-api and identity from their charters, which state them in full.
+adds. Identity has its lane under [the Access and Grants Plan](../../infra/plans/26-access-and-grants.md). Agent runtime, which
+[Agents run in throwaway smolvm agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../decisions/0316-agents-run-in-throwaway-smolvm-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md)
+adds. Lanes, which
+[A product envoy and a lane lead run each product, the owner sets weights, and Lanes moves work by events](../decisions/0318-a-product-envoy-and-a-lane-lead-run-each-product-the-owner-sets-weights-and-lanes-moves-work-by-events.md)
+splits from factory, adds. Each has one lane. Capabilities in short come from the map, and for
+kore-api, identity, agent-runtime and lanes from their charters, which state them in full.
 
-| Slug                | Capabilities, in short                                                                                             |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| images              | Signed, attested candidates; admission by signer at a SHA; vps registry refilled by digest                         |
-| app-release         | Candidate to bump PR with no human; checklist merge; automatic revert; reverts before bumps                        |
-| app-flags           | Per-app flag state mounted into the pod                                                                            |
-| golden-path         | BFF and static frontend read flags; a signed-in BFF scales                                                         |
-| database-change     | Shadow-rehearsed migrations; recorded break-glass; contract only after soak and a fresh backup                     |
-| suborgs             | Services per suborg; no data loss on delete; sandbox teardown; declared egress                                     |
-| secrets             | OpenBao per suborg; scoped, rotated secrets; values off argv and disk; token rotation reaches its users            |
-| host-node           | Eviction before OOM; windowed k3s upgrades; rehearsal k3s; one port table; host backup target; the window          |
-| platform-releases   | Measured memory sizing; one rollback owner per release                                                             |
-| evidence-activation | Clearances with provenance, what a verification outcome proves, activation windows, flag governance and retirement |
-| data-protection     | Daily backup, restore, scratch clone, OpenBao snapshot, ledger copy, restorable proof                              |
-| name-serving        | Gateways and listeners per suborg; served from the record; hostname ownership                                      |
-| names-certificates  | Internal zone on the tailnet; ACME DNS-01 and HTTP-01; public records; registration expiry                         |
-| signals-alerts      | Disk and volume alerts; the single notify-only alert path and its contract                                         |
-| factory             | Spawn with guards; fixed advisor handoff; merge on the principles verdict; writer token limit                      |
-| mesh-security       | Ambient enrollment; inbound capture and its bypass trade-offs                                                      |
-| kore-api            | None decided yet; the spec offers tenant state as data, a resource and task API, and self-service registration     |
-| undercurrent        | The cockpit; registration by each owner; agent state from OpenTelemetry; factory band, agent statistics and spend  |
-| identity            | Who may call a component: workload principals, one OPA authorizer, operator sign-in, Grants, short-lived tokens    |
+| Slug                | Capabilities, in short                                                                                                 |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| images              | Signed, attested candidates; admission by signer at a SHA; vps registry refilled by digest                             |
+| app-release         | Candidate to bump PR with no human; checklist merge; automatic revert; reverts before bumps                            |
+| app-flags           | Per-app flag state mounted into the pod                                                                                |
+| golden-path         | BFF and static frontend read flags; a signed-in BFF scales                                                             |
+| database-change     | Shadow-rehearsed migrations; recorded break-glass; contract only after soak and a fresh backup                         |
+| suborgs             | Services per suborg; no data loss on delete; sandbox teardown; declared egress                                         |
+| secrets             | OpenBao per suborg; scoped, rotated secrets; values off argv and disk; token rotation reaches its users                |
+| host-node           | Eviction before OOM; windowed k3s upgrades; rehearsal k3s; one port table; host backup target; the window              |
+| platform-releases   | Measured memory sizing; one rollback owner per release                                                                 |
+| evidence-activation | Clearances with provenance, what a verification outcome proves, activation windows, flag governance and retirement     |
+| data-protection     | Daily backup, restore, scratch clone, OpenBao snapshot, ledger copy, restorable proof                                  |
+| name-serving        | Gateways and listeners per suborg; served from the record; hostname ownership                                          |
+| names-certificates  | Internal zone on the tailnet; ACME DNS-01 and HTTP-01; public records; registration expiry                             |
+| signals-alerts      | Disk and volume alerts; the single notify-only alert path and its contract                                             |
+| factory             | Spawn with guards; fixed advisor handoff; merge on the principles verdict; writer token limit                          |
+| mesh-security       | Ambient enrollment; inbound capture and its bypass trade-offs                                                          |
+| kore-api            | None decided yet; the spec offers tenant state as data, a resource and task API, and self-service registration         |
+| undercurrent        | The cockpit; registration by each owner; agent state from OpenTelemetry; factory band, agent statistics and spend      |
+| identity            | Who may call a component: workload principals, one OPA authorizer, operator sign-in, Grants, short-lived tokens        |
+| agent-runtime       | Agent sandboxes started, listed and stopped through an API; warm pool; steering through Herdr; archive of each session |
+| lanes               | Wayfinder and claims; owner weights and product queues; request states; rules on events; owner digest; lanes view      |
 
 ## Dormant domains
 
@@ -387,6 +395,8 @@ and each charter corrects them.
 | kore-api            | suborgs, name-serving, secrets, identity, images, policy, app-release, golden-path, data-services, data-protection                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | policy              | evidence-activation, app-release, suborgs, catalog-engine, images                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | undercurrent        | kore-api, factory, telemetry, data-protection, signals-alerts, identity, images, app-release, platform-releases, portal, secrets, evidence-activation, app-flags                                                                                                                                                                                                                                                                                                                                                                                |
+| agent-runtime       | host-node, identity, secrets, telemetry, data-protection, images                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| lanes               | agent-runtime, undercurrent, app-flags, identity, factory                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 Host and node, Factory delivery loop, Mesh and network security, the Kore CLI
 and the catalog engine file no requests yet.
@@ -610,6 +620,16 @@ _Avoid_: Script test, wiring test, bundle test
 **Live test**:
 A test that creates, changes or destroys a cluster. It runs only when asked.
 _Avoid_: Integration test, live spec, e2e test
+
+**Runtime proof**:
+The record that an agent makes in an agent sandbox when it uses a change in the
+running application as its user does. That user is a person or an agent. A
+**Proof run** of a platform flag records one. It uses one test
+identity inside the audience and one outside it. It names the build, the
+environment, the identities, the actions and the result, with a screenshot or
+the output for each identity. A passing test is not a runtime proof
+([Try it, then observe it](../principles/testing/try-it-then-observe-it.md)).
+_Avoid_: Test run, smoke test, e2e, screenshot alone
 
 **Code domain**:
 A group of units with one area of responsibility inside one tool. Units in
