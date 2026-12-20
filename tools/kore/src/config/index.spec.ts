@@ -111,6 +111,7 @@ const entryPoints = [
   "organizationServiceApisFlag",
   "otlpByName",
   "otlpHostname",
+  "parseRecord",
   "patchableKinds",
   "platformAlertKeepFlag",
   "platformArgocdDeliveryFlag",
