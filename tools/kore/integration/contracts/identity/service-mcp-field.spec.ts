@@ -29,7 +29,7 @@ function count(text: string, pattern: RegExp): number {
   return text.match(pattern)?.length ?? 0;
 }
 
-test.skip("Capability request: the Service record takes mcp on bff behind mcp-endpoints. The mcp property renders once under bff only while mcp-endpoints is on, once its request lands", () => {
+test.skip("[Capability request: the Service record takes mcp on bff behind mcp-endpoints](https://github.com/corekraft/kore/issues/7917). The mcp property renders once under bff only while mcp-endpoints is on, once its request lands", () => {
   expect(count(renderServiceXrd(true), mcp)).toBe(1);
   expect(count(renderServiceXrd(false), mcp)).toBe(0);
 });
