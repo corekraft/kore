@@ -8,6 +8,8 @@ import { memoryStore } from "./store.js";
 vi.mock("./attach.js");
 vi.mock("./deploy-decision.js");
 
+const knownDomains = ["factory", "kore-api", "undercurrent"];
+
 const flagsRequest: AttachmentRequest = {
   member: "orders",
   memberKind: "service",
@@ -53,6 +55,7 @@ test("calls no adapter and proceeds when the flag is off", async () => {
     adapterFor,
     store,
     false,
+    knownDomains,
   );
 
   expect(adapterFor).not.toHaveBeenCalled();
@@ -65,7 +68,13 @@ test("asks each request through its own product, in order, when the flag is on",
   vi.mocked(attach).mockResolvedValue(accepted);
   vi.mocked(deployDecision).mockReturnValue({ kind: "proceed" });
 
-  await runAttachStep([flagsRequest, queueRequest], adapterFor, store, true);
+  await runAttachStep(
+    [flagsRequest, queueRequest],
+    adapterFor,
+    store,
+    true,
+    knownDomains,
+  );
 
   expect(attach).toHaveBeenNthCalledWith(
     1,
@@ -88,7 +97,7 @@ test("hands each attach the store it was given, so every attach writes to the sa
   vi.mocked(attach).mockResolvedValue(accepted);
   vi.mocked(deployDecision).mockReturnValue({ kind: "proceed" });
 
-  await runAttachStep([flagsRequest], adapterFor, store, true);
+  await runAttachStep([flagsRequest], adapterFor, store, true, knownDomains);
 
   expect(vi.mocked(attach).mock.calls[0]?.[2]).toBe(store);
 });
@@ -100,7 +109,13 @@ test("decides the deploy from the answers of every request", async () => {
     .mockResolvedValueOnce(refusal);
   vi.mocked(deployDecision).mockReturnValue({ kind: "proceed" });
 
-  await runAttachStep([flagsRequest, queueRequest], adapterFor, store, true);
+  await runAttachStep(
+    [flagsRequest, queueRequest],
+    adapterFor,
+    store,
+    true,
+    knownDomains,
+  );
 
   expect(deployDecision).toHaveBeenCalledWith([accepted, refusal]);
 });
@@ -114,7 +129,13 @@ test("stops with the reason and next step when a product refuses", async () => {
     nextStep: "Add the caller row, then deploy again.",
   });
 
-  const decision = await runAttachStep([flagsRequest], adapterFor, store, true);
+  const decision = await runAttachStep(
+    [flagsRequest],
+    adapterFor,
+    store,
+    true,
+    knownDomains,
+  );
 
   expect(decision).toEqual({
     kind: "stop",
@@ -128,7 +149,13 @@ test("proceeds when a product is down, because the attach keeps its record pendi
   vi.mocked(attach).mockResolvedValue(unreachable);
   vi.mocked(deployDecision).mockReturnValue({ kind: "proceed" });
 
-  const decision = await runAttachStep([flagsRequest], adapterFor, store, true);
+  const decision = await runAttachStep(
+    [flagsRequest],
+    adapterFor,
+    store,
+    true,
+    knownDomains,
+  );
 
   expect(deployDecision).toHaveBeenCalledWith([unreachable]);
   expect(decision).toEqual({ kind: "proceed" });

@@ -48,7 +48,31 @@ describe("rewriteStatuses", () => {
     const once = rewriteStatuses(DOCUMENT, new Map([["kb-check", "proven"]]));
     expect(rewriteStatuses(once, new Map([["kb-check", "proven"]]))).toBe(once);
     expect(rewriteStatuses(DOCUMENT, new Map([["kb-check", "built"]]))).toBe(
-      DOCUMENT,
+      DOCUMENT.replace(
+        'status: "built", flag: "kb.health"',
+        'status: "built-dark", flag: "kb.health"',
+      ),
+    );
+  });
+
+  it.each(["decided", "contract", "proven", "live"] as const)(
+    "writes each token of the ladder: %s",
+    (token) => {
+      expect(rewriteStatuses(DOCUMENT, new Map([["kb-check", token]]))).toBe(
+        DOCUMENT.replace(
+          'status: "built", flag: "kb.health"',
+          `status: "${token}", flag: "kb.health"`,
+        ),
+      );
+      expect(rewriteStatuses(DOCUMENT, new Map([["kb-links", token]]))).toBe(
+        DOCUMENT.replace("status: decided, id", `status: ${token}, id`),
+      );
+    },
+  );
+
+  it("writes the unquoted token built-dark for the built rung", () => {
+    expect(rewriteStatuses(DOCUMENT, new Map([["kb-links", "built"]]))).toBe(
+      DOCUMENT.replace("status: decided, id", "status: built-dark, id"),
     );
   });
 
