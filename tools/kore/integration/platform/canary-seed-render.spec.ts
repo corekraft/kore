@@ -135,17 +135,32 @@ test("the seed Job grants SELECT only after the reader role exists", () => {
   );
 });
 
-test("when the seed cannot create the reader role, it prints a notice and skips the grant", () => {
+test("when the seed cannot create the reader role, it fails with the cause and the fix", () => {
   const job = seedJob(renderCanary(true));
 
   expect(job).toContain("EXCEPTION WHEN insufficient_privilege THEN");
   expect(job).toContain(
-    `RAISE NOTICE 'role ${auditGrant.grantee} is missing and this seed cannot create it`,
+    `RAISE EXCEPTION 'role ${auditGrant.grantee} is missing and this seed cannot create it; create the role, then rerun the seed'`,
   );
-  expect(job).toContain("RETURN;");
+  expect(job).not.toContain("RAISE NOTICE");
+  expect(job).not.toContain("RETURN;");
 });
 
-test("the seed Job creates the audit table and its rows before the role step, so a skipped grant keeps them", () => {
+test("the table, rows and trigger commit in their own psql run, before the role step", () => {
+  const job = seedJob(renderCanary(true));
+  const roleRun = job.indexOf(`"--command", "DO $$`);
+
+  expect(job.match(/"--command", "/g)).toHaveLength(2);
+  expect(roleRun).toBeGreaterThan(-1);
+  expect(job.indexOf(`INSERT INTO ${auditTable} (id, label)`)).toBeLessThan(
+    roleRun,
+  );
+  expect(
+    job.indexOf(`CREATE OR REPLACE TRIGGER ${auditTrigger}`),
+  ).toBeLessThan(roleRun);
+});
+
+test("the seed Job creates the audit table and its rows before the role step, so a failed role step keeps them", () => {
   const job = seedJob(renderCanary(true));
 
   expect(job.indexOf(`INSERT INTO ${auditTable} (id, label)`)).toBeLessThan(
