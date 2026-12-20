@@ -9,8 +9,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.Instant
 
-class JdbcGrantStoreTest {
-    private val store = JdbcGrantStore(TestDatabase.dataSource())
+class JdbiGrantStoreTest {
+    private val store = JdbiGrantStore(TestDatabase.jdbi())
 
     @BeforeEach
     fun emptyTables() {
