@@ -7,6 +7,8 @@ const entryPoints = [
   "absolute",
   "acmeCertificateIssuer",
   "acmeDns01Values",
+  "agentClientId",
+  "agentClientRequests",
   "agentgatewayMeshEnrollmentFlag",
   "alertEmailErrors",
   "alertEmailHelmArgs",
