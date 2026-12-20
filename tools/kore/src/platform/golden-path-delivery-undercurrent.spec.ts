@@ -97,6 +97,15 @@ test("reads a record in block style as the same environments as the same record 
   expect(values).toEqual({ undercurrentDelivery: true });
 });
 
+test("names the record file when the record is empty, since it has no spec to read", async () => {
+  readRecord(async () => "");
+  await expect(
+    undercurrentDeliveryValues(
+      repositoryIn("vps", { "undercurrent-delivery": true }),
+    ),
+  ).rejects.toThrow("infra/services/undercurrent.yaml");
+});
+
 test("refuses a block-style record that does not name the environment, with the refusal the JSON form gets", async () => {
   readRecord(async () => "spec:\n  environments:\n    - local\n");
   await expect(

@@ -17,7 +17,12 @@ async function undercurrentRecordEnvironments(
   }
   const manifest = (await parseRecord(undercurrentRecord, text)) as {
     spec?: { environments?: unknown };
-  };
+  } | null;
+  if (manifest === null) {
+    throw new Error(
+      `${undercurrentRecord} is empty, so it has no spec. Write its metadata and spec fields, then run the command again.`,
+    );
+  }
   const environments = manifest.spec?.environments;
   return Array.isArray(environments) ? environments : [];
 }

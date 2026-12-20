@@ -59,6 +59,13 @@ test("a record in block style gives the same service record as the same record i
   ]);
 });
 
+test("an empty record is refused by its file name, since it has no metadata to read", async () => {
+  committedAs("");
+  await expect(serviceRecords(repository, runner, revision)).rejects.toThrow(
+    "infra/services/auth.yaml",
+  );
+});
+
 test("a record with a YAML syntax fault is refused, and the error names the file and the fault", async () => {
   committedAs("kind: Service\n  metadata: [\n");
   await expect(serviceRecords(repository, runner, revision)).rejects.toThrow(

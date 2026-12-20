@@ -88,7 +88,12 @@ async function serviceRecord(
       databases?: unknown;
       migration?: unknown;
     };
-  };
+  } | null;
+  if (manifest === null) {
+    throw new Error(
+      `${file} at ${revision} is empty, so it has no metadata or spec. Write its metadata and spec fields, then commit.`,
+    );
+  }
   const organization = manifest.spec?.organization;
   return {
     file,
