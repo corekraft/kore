@@ -8,7 +8,10 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   harnessFreshness: vi.fn(),
 }));
-vi.mock("../runtime/bundle-commit.js");
+vi.mock("../runtime/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../runtime/index.js")>()),
+  bundleCommit: vi.fn(),
+}));
 
 describe("requireFreshBundle", () => {
   it("compares the bundle's own commit with main for the named repository", async () => {

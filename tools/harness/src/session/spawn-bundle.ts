@@ -11,24 +11,25 @@ export interface BundleRefusal {
 
 type Deps = Pick<CliDeps, "runner" | "root" | "stderr">;
 
-const NO_CHECKOUT =
-  "Could not find this worktree's checkout, so the harness bundle cannot be compared with its sources. Continuing without the bundle check.";
+const FIX = "Update this worktree, then run `mise run harness-build`.";
 
-const NO_STAMP =
-  "The harness bundle has no commit stamp, so it cannot be compared with this worktree's sources. Rebuild it with `mise run harness-build`. Continuing without the bundle check.";
+const NO_CHECKOUT = `Could not find this worktree's checkout, so the harness bundle cannot be compared with its sources. ${FIX}`;
+
+const NO_STAMP = `The harness bundle has no commit stamp, so it cannot be compared with this worktree's sources. ${FIX}`;
 
 function warn(deps: Pick<CliDeps, "stderr">, message: string): void {
   deps.stderr(`warning: ${message}\n`);
 }
 
+function refusal(error: string): BundleRefusal {
+  return { error, code: FAILED };
+}
+
 async function sourcesFreshness(
   runner: CliDeps["runner"],
   root: string,
-  stamp: string | undefined,
+  stamp: string,
 ): Promise<Freshness> {
-  if (stamp === undefined) {
-    return { state: "unknown", message: NO_STAMP };
-  }
   const done = await runner.run(
     "git",
     ["diff", "--name-only", stamp, "HEAD", "--", "tools/harness"],
@@ -37,7 +38,7 @@ async function sourcesFreshness(
   if (done.code !== 0) {
     return {
       state: "unknown",
-      message: `Could not compare the harness bundle (${stamp}) with this worktree's sources: ${done.stderr.trim()}. Continuing without the bundle check.`,
+      message: `Could not compare the harness bundle (${stamp}) with this worktree's sources: ${done.stderr.trim()}. ${FIX}`,
     };
   }
   const changed = done.stdout
@@ -74,19 +75,15 @@ export async function bundleGate(
 ): Promise<BundleRefusal | undefined> {
   const root = await deps.root().catch(() => undefined);
   if (root === undefined) {
-    warn(deps, NO_CHECKOUT);
-    return undefined;
+    return refusal(NO_CHECKOUT);
   }
   const stamp = stampOf();
-  const local = await sourcesFreshness(deps.runner, root, stamp);
-  if (local.state === "behind") {
-    return { error: local.message, code: FAILED };
-  }
-  if (local.state === "unknown") {
-    warn(deps, local.message);
-  }
   if (stamp === undefined) {
-    return undefined;
+    return refusal(NO_STAMP);
+  }
+  const local = await sourcesFreshness(deps.runner, root, stamp);
+  if (local.state !== "current") {
+    return refusal(local.message);
   }
   const origin = await originFreshness(deps.runner, root, stamp);
   if (origin.state !== "current") {

@@ -47,6 +47,47 @@ describe("bundleGate refuses a spawn from a bundle older than the worktree's sou
   });
 });
 
+describe("bundleGate refuses a spawn it cannot compare with the worktree's sources, and names the cause and the fix", () => {
+  it("refuses when the worktree's checkout cannot be found, and runs no git or gh", async () => {
+    deps.root.mockRejectedValue(new Error("no checkout"));
+
+    await expect(bundleGate(deps, STAMP_OF)).resolves.toEqual({
+      error:
+        "Could not find this worktree's checkout, so the harness bundle cannot be compared with its sources. Update this worktree, then run `mise run harness-build`.",
+      code: FAILED,
+    });
+    expect(deps.runner.run).not.toHaveBeenCalled();
+    expect(deps.stderr).not.toHaveBeenCalled();
+  });
+
+  it("refuses when the bundle carries no commit stamp, and runs no git or gh", async () => {
+    answer(GIT_ANSWER(""));
+
+    await expect(bundleGate(deps, () => undefined)).resolves.toEqual({
+      error:
+        "The harness bundle has no commit stamp, so it cannot be compared with this worktree's sources. Update this worktree, then run `mise run harness-build`.",
+      code: FAILED,
+    });
+    expect(deps.runner.run).not.toHaveBeenCalled();
+    expect(deps.stderr).not.toHaveBeenCalled();
+  });
+
+  it("refuses when git cannot compare the stamp with HEAD, naming git's reason, and asks origin/main nothing", async () => {
+    answer(GIT_ANSWER("", 128, "fatal: bad object abc1234\n"));
+
+    await expect(bundleGate(deps, STAMP_OF)).resolves.toEqual({
+      error: `Could not compare the harness bundle (${STAMP}) with this worktree's sources: fatal: bad object abc1234. Update this worktree, then run \`mise run harness-build\`.`,
+      code: FAILED,
+    });
+    expect(deps.runner.run).not.toHaveBeenCalledWith(
+      "gh",
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(deps.stderr).not.toHaveBeenCalled();
+  });
+});
+
 describe("bundleGate warns and goes on", () => {
   it("warns with the fix when the bundle is behind origin/main, and spawns", async () => {
     answer(GIT_ANSWER(""), GH_ANSWER("3\n"));
@@ -63,39 +104,6 @@ describe("bundleGate warns and goes on", () => {
     expect(deps.stderr).toHaveBeenCalledExactlyOnceWith(
       expect.stringContaining(
         "warning: The harness bundle (built at abc1234) is behind origin/main: 3 files under tools/harness changed since. Update this worktree to origin/main, run `mise run harness-build`",
-      ),
-    );
-  });
-
-  it("warns and goes on when git cannot compare the stamp with HEAD", async () => {
-    answer(GIT_ANSWER("", 128, "fatal: bad object abc1234\n"));
-
-    await expect(bundleGate(deps, STAMP_OF)).resolves.toBeUndefined();
-    expect(deps.stderr).toHaveBeenCalledWith(
-      `warning: Could not compare the harness bundle (${STAMP}) with this worktree's sources: fatal: bad object abc1234. Continuing without the bundle check.\n`,
-    );
-  });
-
-  it("warns once and goes on when the bundle carries no commit stamp, and asks git and origin/main nothing", async () => {
-    answer(GIT_ANSWER(""));
-
-    await expect(bundleGate(deps, () => undefined)).resolves.toBeUndefined();
-    expect(deps.runner.run).not.toHaveBeenCalled();
-    expect(deps.stderr).toHaveBeenCalledExactlyOnceWith(
-      expect.stringContaining(
-        "warning: The harness bundle has no commit stamp",
-      ),
-    );
-  });
-
-  it("warns and goes on when the worktree's checkout cannot be found", async () => {
-    deps.root.mockRejectedValue(new Error("no checkout"));
-
-    await expect(bundleGate(deps, STAMP_OF)).resolves.toBeUndefined();
-    expect(deps.runner.run).not.toHaveBeenCalled();
-    expect(deps.stderr).toHaveBeenCalledWith(
-      expect.stringContaining(
-        "warning: Could not find this worktree's checkout",
       ),
     );
   });
