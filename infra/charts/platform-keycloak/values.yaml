@@ -23,6 +23,9 @@ flagServiceClients:
 agentClients:
   enabled: false
   clients: []
+cliClient:
+  enabled: false
+  clientId: kore-cli
 publicGateway:
   name: kore-gateway-external
   namespace: kore-system

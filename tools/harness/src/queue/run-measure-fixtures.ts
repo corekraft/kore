@@ -41,7 +41,21 @@ interface World {
   remaining?: number;
   runs?: Raw[];
   failRuns?: string;
+  jobs?: Record<number, Raw[]>;
+  failJobs?: string;
 }
+
+export const timedJob = (
+  name: string,
+  created: number,
+  timing: { queue: number; run: number; skipped?: boolean },
+): Raw => ({
+  name,
+  conclusion: timing.skipped === true ? "skipped" : "success",
+  created_at: at(created),
+  started_at: at(created + timing.queue),
+  completed_at: at(created + timing.queue + timing.run),
+});
 
 const ok = (value: unknown): RunResult => ({
   stdout: JSON.stringify(value),
@@ -73,6 +87,16 @@ function answer(world: World, args: readonly string[]): RunResult {
       total_count: inWindow.length,
       workflow_runs: inWindow.slice((page - 1) * 100, page * 100),
     });
+  }
+  const jobs = url.pathname.match(
+    /^\/repos\/[^/]+\/[^/]+\/actions\/runs\/(\d+)\/jobs$/,
+  );
+  if (jobs !== null) {
+    if (world.failJobs !== undefined) {
+      return { stdout: "", stderr: world.failJobs, code: 1 };
+    }
+    const listed = world.jobs?.[Number(jobs[1])] ?? [];
+    return ok({ total_count: listed.length, jobs: listed });
   }
   return { stdout: "", stderr: `unexpected call ${args.join(" ")}`, code: 1 };
 }
