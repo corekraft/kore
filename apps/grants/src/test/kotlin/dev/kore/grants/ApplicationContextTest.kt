@@ -47,6 +47,7 @@ class ApplicationContextTest {
             registry.add("spring.datasource.url") { url }
             registry.add("spring.datasource.username") { user }
             registry.add("spring.datasource.password") { password }
+            registry.add("spring.datasource.hikari.data-source-properties.sslmode") { "disable" }
         }
     }
 }

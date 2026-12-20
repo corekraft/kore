@@ -16,4 +16,9 @@ class GrantsPoolSettingsTest {
         assertEquals("grants", settings.getProperty("spring.datasource.hikari.pool-name"))
         assertEquals("10", settings.getProperty("spring.datasource.hikari.maximum-pool-size"))
     }
+
+    @Test
+    fun `the grants app requires TLS on every database connection through its own sslmode setting`() {
+        assertEquals("require", settings.getProperty("spring.datasource.hikari.data-source-properties.sslmode"))
+    }
 }
