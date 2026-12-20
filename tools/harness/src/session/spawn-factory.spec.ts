@@ -138,7 +138,7 @@ describe("recordFactoryTicket records the launched ticket's verdict before the l
   });
 
   it("counts the open pull requests' linked issues into the share, then applies the budget to the launched ticket alone", async () => {
-    gh('[{"number":30,"body":"Refs #9"}]');
+    gh('[[{"number":30,"body":"Refs #9"}]]');
     vi.mocked(linkedIssuesOf).mockReturnValue([9]);
 
     await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
@@ -178,19 +178,35 @@ describe("recordFactoryTicket records an unreadable verdict when the read fails,
     );
   });
 
-  it("appends an unreadable verdict when the open pull request list is at the read cap", async () => {
-    gh(
-      JSON.stringify(
-        Array.from({ length: 200 }, (_, number) => ({ number, body: "" })),
-      ),
+  it("gives the same verdict for an open pull request list of two pages as for one page", async () => {
+    const firstPage = Array.from({ length: 200 }, (_, number) => ({
+      number,
+      body: "",
+    }));
+    gh(JSON.stringify([firstPage, [{ number: 300, body: "Refs #9" }]]));
+    vi.mocked(linkedIssuesOf).mockImplementation((body) =>
+      body.includes("#9") ? [9] : [],
     );
 
     await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
 
+    expect(deps.runner.run).toHaveBeenCalledWith(
+      "gh",
+      [
+        "api",
+        "repos/{owner}/{repo}/pulls?state=open&per_page=100",
+        "--paginate",
+        "--slurp",
+      ],
+      { cwd: "/repo" },
+    );
+    expect(shareOf).toHaveBeenCalledWith([
+      { number: 9, labels: ["product-other"] },
+    ]);
     expect(recordFactoryVerdicts).toHaveBeenCalledWith(
       expect.anything(),
       expect.any(String),
-      [{ ticket: 4, outcome: "unreadable" }],
+      [{ ticket: 4, outcome: "kept" }],
       "spawn",
     );
   });
@@ -271,29 +287,15 @@ describe("recordFactoryTicket names a fix that fits the cause, never a rerun of 
     expect(warnings(deps)).not.toContain("session spawn");
   });
 
-  it("points a read at the cap at the open work to close, never at gh auth status", async () => {
-    gh(
-      JSON.stringify(
-        Array.from({ length: 200 }, (_, number) => ({ number, body: "" })),
-      ),
-    );
-
-    await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
-
-    expect(warnings(deps)).toContain("open pull requests");
-    expect(warnings(deps)).toContain(UNRESOLVED);
-    expect(warnings(deps)).toContain(NEXT_SPAWN);
-    expect(warnings(deps)).not.toContain("gh auth status");
-    expect(warnings(deps)).not.toContain("session spawn");
-  });
-
   it("points output that is not JSON at the gh command to run by hand, never at gh auth status", async () => {
-    gh("[]", "not json");
+    gh("not json");
 
     await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
 
     expect(warnings(deps)).toContain("not a JSON list");
-    expect(warnings(deps)).toContain("by hand");
+    expect(warnings(deps)).toContain(
+      "`gh api repos/{owner}/{repo}/pulls?state=open&per_page=100 --paginate --slurp` by hand",
+    );
     expect(warnings(deps)).not.toContain("gh auth status");
     expect(warnings(deps)).not.toContain("session spawn");
   });

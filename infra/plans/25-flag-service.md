@@ -302,20 +302,20 @@ Done when:
 
 ### Step 9: Group And Percentage Stages, Stage Records And The Comparison
 
-After this step the service supports all four stages, and each stage records counts that prove it.
+After this step the service supports all four stages, and the runtime proof of each stage proves it.
 
 [A runtime proof from an agent sandbox proves each change and each activation stage, and a stage advances on it with no wait and no comparison](../../docs/decisions/0319-a-runtime-proof-from-an-agent-sandbox-proves-each-change-and-each-activation-stage-and-a-stage-advances-on-it-with-no-wait-and-no-comparison.md) refines this step. The verdict of a stage comes from its runtime proof. The hard rules, the sample ratio check, the manual check and the statistical test record information and do not decide the verdict. The 24-hour minimum ends, and stage 4 does not wait for a per-user platform source. A ticket rewrites the open items of this step.
 
 - [ ] Add the audience kinds group and percentage. A named group member lasts 30 days at most.
 - [ ] Hash the bucket from the flag key and the raw targeting key in memory only. Add the shared vectors file for the bucket hash. A change of the hash runs the old and the new hash on the vectors. A moved bucket fails the change unless an ADR accepts it.
 - [ ] Add the list of stages and the maximum percentage to the flags manifest and its parser. A test refuses a manifest with fewer than four stages for a staged flag.
-- [ ] Write the stage record as in the stage-record ADR. It holds the stage, the digest, the verdict, the source, the reference and the counts. The counts are of treated and control users, and of bad users in each. The reference names the evidence, for example a run name or an issue. It holds counts and no identity. A new digest makes the earlier records of the flag invalid.
+- [ ] Write the stage record as in the stage-record ADR. It holds the stage, the digest, the verdict, the source, the reference and the counts. The source of the verdict is the runtime proof, and the counts are information only. The counts are of treated and control users, and of bad users in each. The reference names the evidence, for example a run name or an issue, and it holds counts and no identity. A new digest makes the earlier records of the flag invalid.
 - [ ] Write the stage 0 record in the same form. Step 7 posts the first one by hand.
 - [ ] The read call lists no audience and no percentage. The platform agent gives the four counts of a stage record from its own platform evidence. The service keeps no per-user evaluation log.
-- [ ] Apply the three hard rules at any size. A failed first or third rule gives the verdict refuted. The second rule, no data, waits and never gives refuted.
-- [ ] From the percentage stage on, check the sample ratio with an exact binomial test at alpha 0.001. The test is two-sided, and a p value at or below alpha gives refuted. It needs at least 8 expected users in each group.
-- [ ] Decide stages 1 and 2 by the hard rules and a manual check. An agent reads the platform traces of every treated user and writes "0 bad of n" in the record.
-- [ ] Decide the percentage stage with a statistical test only after a per-user platform source exists. The test records information and does not hold stage 4. The starting values are alpha 0.05 and these tests:
+- [ ] Apply the three hard rules at any size. Each rule records its result as information. A failed first or third rule records the failure. The second rule, no data, records no data. It does not wait.
+- [ ] From the percentage stage on, check the sample ratio with an exact binomial test at alpha 0.001. The test is two-sided. It records a p value at or below alpha as information and decides no verdict. It needs at least 8 expected users in each group.
+- [ ] Record the manual check of stages 1 and 2 as information. The verdict of these stages comes from their runtime proof. An agent reads the platform traces of every treated user and writes "0 bad of n" in the record.
+- [ ] The statistical test for the percentage stage records information only. It runs once a per-user platform source exists. It decides no verdict and holds no stage. The starting values are alpha 0.05 and these tests:
   - A one-sided sequential test from 30 treated and 30 control users.
   - A Fisher exact test from 5 treated users.
   - The manual check below 5 treated users.
@@ -332,12 +332,12 @@ Done when:
 
 - A test runs the vectors for each stage.
 - A test shows that raising the percentage from 1 to 10, 50 and 100 drops no user.
-- A test shows that a stage with no treated user waits.
-- A test shows that a stage with no confirmed record does not advance.
-- A test shows that an inconclusive comparison waits.
-- A test shows that a refuted verdict opens one open notice and writes no return record.
+- A test shows that a stage with one runtime proof record advances at once.
+- A test shows that a stage with no runtime proof record does not advance.
+- A test shows that a stage advances on its runtime proof, and that no comparison holds it.
+- A test shows that a refuted runtime proof opens one open notice and writes no return record.
 - Step 9 holds a link to the capability request against Telemetry. The link text is the title of the request.
-- The tests of the sequential rule and the Fisher rule wait for the per-user platform source.
+- A test shows that the sequential rule and the Fisher rule record information and hold no stage.
 
 ### Step 10: The Service On kore-nonprod, With Backup And A Restore Proof
 
