@@ -1,16 +1,14 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { AdapterUnreachable, type ProductAdapter } from "./attach.js";
-import {
-  attachmentDeps,
-  runAttachmentDeployStep,
-  unwiredAdapter,
-} from "./deploy-hook.js";
+import { adapterForDeps, type AdapterFor } from "./adapter-for.js";
+import type { ProductAdapter } from "./attach.js";
+import { attachmentDeps, runAttachmentDeployStep } from "./deploy-hook.js";
 import { runAttachStep } from "./deploy-step.js";
 import type { ReleaseFileReader } from "./release-file.js";
 import type { AttachmentRequest, RequestReader } from "./request-reader.js";
 import { fileServiceFiles } from "./service-files.js";
 import { memoryStore } from "./store.js";
 
+vi.mock("./adapter-for.js");
 vi.mock("./deploy-step.js");
 vi.mock("./request-reader.js");
 vi.mock("./service-files.js");
@@ -108,22 +106,6 @@ test("asks the attach step only the requests of the named environment, with the 
   );
 });
 
-test("answers unreachable with the product's cause and a next step when no transport exists", async () => {
-  const answer = await unwiredAdapter.attach(prodFlags);
-
-  expect(answer).toEqual({
-    kind: "unreachable",
-    cause: expect.stringContaining("flags"),
-    nextStep: expect.stringContaining("flags"),
-  });
-});
-
-test("refuses a withdraw as unreachable, because no transport exists", async () => {
-  await expect(unwiredAdapter.withdraw(prodFlags)).rejects.toBeInstanceOf(
-    AdapterUnreachable,
-  );
-});
-
 test("the service files are read from the root, against the release and its digest", () => {
   const releases = releaseReader();
 
@@ -157,6 +139,46 @@ test("the deps carry the store they are given, with no store of their own", () =
 
   expect(deps.store).toBe(store);
   expect(deps.enabled).toBe(true);
+});
+
+test("builds the product adapters with no endpoints and no flags.yaml reader when none are given", () => {
+  attachmentDeps({
+    root: "/repo",
+    enabled: true,
+    store: memoryStore(),
+    releases: releaseReader(),
+    digest: RELEASE_DIGEST,
+    knownDomains,
+  });
+
+  expect(adapterForDeps).toHaveBeenCalledWith(undefined, undefined);
+});
+
+test("builds the product adapters from the endpoints and the flags.yaml reader it is given", () => {
+  const adapterFor: AdapterFor = () => stubAdapter();
+  const endpoints = {
+    undercurrent: {
+      baseUrl: "https://kore.test",
+      path: "/v1/attachments",
+      token: () => "kore-deploy-fake",
+    },
+  };
+  const readFlagsYaml = vi.fn(async () => "flags: {}\n");
+  vi.mocked(adapterForDeps).mockReturnValue(adapterFor);
+
+  const deps = attachmentDeps({
+    root: "/repo",
+    enabled: true,
+    store: memoryStore(),
+    releases: releaseReader(),
+    digest: RELEASE_DIGEST,
+    knownDomains,
+    endpoints,
+    readFlagsYaml,
+  });
+
+  expect(adapterForDeps).toHaveBeenCalledWith(endpoints, readFlagsYaml);
+  expect(deps.adapterFor).toBe(adapterFor);
 });
 
 test("the deps carry the known domains they are given, for the attach step to check against", () => {

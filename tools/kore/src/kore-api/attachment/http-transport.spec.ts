@@ -94,6 +94,19 @@ test("gives the status and the parsed body of a 409 reply", async () => {
   expect(reply).toEqual({ status: 409, body: { reason } });
 });
 
+test("keeps the bearer token out of the reply when the call fails with the token in its message", async () => {
+  const token = fakeToken("secret-bearer");
+  const leaking: typeof fetch = async () => {
+    throw new TypeError(`fetch failed for Bearer ${token}`);
+  };
+  const transport = httpTransport(baseUrl, () => token, leaking);
+
+  const reply = await transport.post("/v1/attachments", "orders/prod", {});
+
+  expect(reply).toEqual({ status: null, body: null });
+  expect(JSON.stringify(reply)).not.toContain(token);
+});
+
 test("gives the status and a null body when the reply is not JSON", async () => {
   const { send } = recordingSend(
     () => new Response("<html>Bad Gateway</html>", { status: 502 }),
