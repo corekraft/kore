@@ -19,6 +19,7 @@ const SERVICE_CIDR = "agent_runner_spike_service_cidr";
 const INSTALLER_URL =
   "https://raw.githubusercontent.com/k3s-io/k3s/{{ k3s_version | urlencode }}/install.sh";
 const INSTALLER_PATH = "/usr/local/lib/k3s-install-{{ k3s_version }}.sh";
+const K3S_BINARY = "/usr/local/bin/k3s";
 const INSTALLER_EXEC =
   "server --disable traefik --disable servicelb --cluster-cidr {{ agent_runner_spike_cluster_cidr }} --service-cidr {{ agent_runner_spike_service_cidr }} --write-kubeconfig-mode 0600";
 const TAKEN_RANGES = ["10.80.0.0/22", "172.16.0.0/12", "192.168.0.0/16"];
@@ -34,7 +35,10 @@ interface Task {
     readonly group?: string;
     readonly mode?: string;
   };
-  readonly "ansible.builtin.command"?: string;
+  readonly "ansible.builtin.command"?: {
+    readonly cmd?: string;
+    readonly creates?: string;
+  };
   readonly environment?: Readonly<Record<string, string>>;
 }
 
@@ -140,7 +144,12 @@ test("the installer is fetched with get_url and the checksum k3s_installer_sha25
     "sha256:{{ k3s_installer_sha256 }}",
   );
   const install = installTask(tasks);
-  assert.equal(install["ansible.builtin.command"], INSTALLER_PATH);
+  assert.equal(install["ansible.builtin.command"]?.cmd, INSTALLER_PATH);
+  assert.equal(
+    install["ansible.builtin.command"]?.creates,
+    K3S_BINARY,
+    `${TASKS_FILE} needs creates: ${K3S_BINARY} on the install task, so a retry does not reinstall k3s`,
+  );
   assert.equal(install.environment?.INSTALL_K3S_VERSION, "{{ k3s_version }}");
   assert.equal(fetch["ansible.builtin.get_url"]?.dest, INSTALLER_PATH);
   const plays = listOf<Play>(await readYaml(PLAY_FILE), PLAY_FILE);
