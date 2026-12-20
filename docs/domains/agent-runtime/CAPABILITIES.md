@@ -6,7 +6,7 @@ capabilities:
   [
     {
       id: agent-sandboxes,
-      title: "Start, get, list and stop an agent sandbox through the API of the agent runtime. Each agent sandbox is a throwaway smolvm microVM on Kubernetes.",
+      title: "Start, get, list and stop an agent sandbox through the API of the agent runtime. Each agent sandbox is a throwaway Kata Containers microVM on Kubernetes.",
       status: decided,
       flag: agent-runtime.sandbox-api,
       products: [agent-runtime],
