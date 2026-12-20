@@ -55,9 +55,7 @@ interface Task {
 
 async function readTasks(): Promise<Task[]> {
   const root = await findRoot();
-  const value: unknown = parse(
-    await readFile(join(root, TASKS_FILE), "utf8"),
-  );
+  const value: unknown = parse(await readFile(join(root, TASKS_FILE), "utf8"));
   assert.ok(
     Array.isArray(value),
     `${TASKS_FILE} must hold a YAML list, with one item per line that starts with a dash`,
@@ -91,7 +89,9 @@ test("the tasks that use the token have no_log true, and the kubeconfig is owned
     `${TASKS_FILE} needs one task that registers ${TOKEN_REGISTER}, the output of k3s kubectl create token`,
   );
   assert.ok(
-    usesToken.some((task) => task["ansible.builtin.template"]?.src === KUBECONFIG_TEMPLATE),
+    usesToken.some(
+      (task) => task["ansible.builtin.template"]?.src === KUBECONFIG_TEMPLATE,
+    ),
     `${TASKS_FILE} needs one task that writes ${KUBECONFIG_TEMPLATE} with ansible.builtin.template`,
   );
   for (const task of usesToken) {
@@ -155,8 +155,8 @@ test("the link removal covers kubectl, crictl and ctr, removes a path only when 
   assert.equal(guardOf(remove), K3S_GUARD);
   const conditions = conditionsOf(remove);
   assert.ok(
-    conditions.some((condition) => condition.includes("item.stat.islink")),
-    `the removal of ${LINK_ITEM_VARIABLE} needs the condition item.stat.islink, so a file is never removed`,
+    conditions.some((condition) => condition.includes("item.stat.islnk")),
+    `the removal of ${LINK_ITEM_VARIABLE} needs the condition item.stat.islnk, the key that ansible.builtin.stat returns for a link, so a file is never removed`,
   );
   assert.ok(
     conditions.some(
@@ -166,6 +166,17 @@ test("the link removal covers kubectl, crictl and ctr, removes a path only when 
         condition.includes("'/usr/local/bin/k3s'"),
     ),
     `the removal of ${LINK_ITEM_VARIABLE} needs the condition that item.stat.lnk_target is k3s or /usr/local/bin/k3s`,
+  );
+});
+
+test("no condition of the role names the stat key islink, which ansible.builtin.stat never returns", async () => {
+  const tasks = await readTasks();
+  const conditions = tasks.flatMap(conditionsOf);
+  const named = conditions.filter((condition) => condition.includes("islink"));
+  assert.deepEqual(
+    named,
+    [],
+    `${TASKS_FILE} must test item.stat.islnk, not item.stat.islink: the stat module returns the key islnk for a link`,
   );
 });
 
