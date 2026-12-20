@@ -1,5 +1,4 @@
 import { join } from "node:path";
-import { KORE_CLI, koreBuildRefusal } from "../judge/index.js";
 import { mainRoot } from "../runtime/index.js";
 import type { CliDeps } from "../runtime/index.js";
 import { describeFailure } from "./describe-failure.js";
@@ -100,22 +99,6 @@ async function installFromStore(
   return undefined;
 }
 
-async function buildKore(
-  deps: CliDeps,
-  path: string,
-): Promise<string | undefined> {
-  const stale = await koreBuildRefusal(deps.runner, path, KORE_CLI);
-  if (stale === undefined) {
-    return undefined;
-  }
-  const build = await deps.runner.run("npm", ["run", "build", "--silent"], {
-    cwd: join(path, "tools", "kore"),
-  });
-  return build.code === 0
-    ? undefined
-    : `Building the kore CLI failed in the new worktree: ${describeFailure(build)}. Run \`npm run build\` in tools/kore to see the compile error. Until the kore CLI is built, the judge's hostname claim check refuses every claim change.`;
-}
-
 async function create(
   deps: CliDeps,
   name: string,
@@ -161,10 +144,6 @@ async function create(
     : await installWithNpm(deps, worktree.path);
   if (installed !== undefined) {
     return { error: `${installed} ${removeHint(worktree)}` };
-  }
-  const kore = await buildKore(deps, worktree.path);
-  if (kore !== undefined) {
-    return { error: `${kore} ${removeHint(worktree)}` };
   }
   const build = await deps.runner.run("npm", ["run", "build", "--silent"], {
     cwd: harness,
