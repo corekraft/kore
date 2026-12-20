@@ -429,6 +429,7 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/domains/identity/decisions/0320-standard-token-exchange-goes-ahead-and-the-session-claim-comes-from-a-custom-mapper-in-nonprod-and-prod.md`](domains/identity/decisions/0320-standard-token-exchange-goes-ahead-and-the-session-claim-comes-from-a-custom-mapper-in-nonprod-and-prod.md) — Standard token exchange goes ahead; the session claim comes from a custom protocol mapper in nonprod and prod, with no preview feature.
 - [`docs/domains/cli/decisions/0321-the-service-records-are-read-as-block-style-yaml-through-one-pinned-module.md`](domains/cli/decisions/0321-the-service-records-are-read-as-block-style-yaml-through-one-pinned-module.md) — The registration readers read each Service record as YAML through one module that loads the pinned yaml package only when a record is parsed; other readers stay JSON-compatible.
 - [`docs/domains/identity/decisions/0322-grants-uses-hikaricp-as-its-pool-and-jdbi-for-its-sql.md`](domains/identity/decisions/0322-grants-uses-hikaricp-as-its-pool-and-jdbi-for-its-sql.md) — Grants uses HikariCP as its explicit pool and JDBI for its SQL, the same stack as the flag service.
+- [`docs/domains/images/decisions/0323-vendor-runtime-bases-keep-their-shell-for-the-keycloak-image.md`](domains/images/decisions/0323-vendor-runtime-bases-keep-their-shell-for-the-keycloak-image.md) — The Keycloak image uses the vendor runtime base, which keeps its shell; our layer adds no shell tooling.
 
 ## Proposed Decisions
 
