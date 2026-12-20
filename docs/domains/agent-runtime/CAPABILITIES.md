@@ -36,6 +36,17 @@ capabilities:
       decided-by: [316],
       environments: {},
     },
+    {
+      id: interim-grants,
+      title: "The interim grants of the factory suborg are one list that the API reads, until Identity decides the grants.",
+      status: decided,
+      flag: none,
+      flag-reason: "This entry records a decision and changes no runtime behaviour, so no flag gates it.",
+      products: [agent-runtime],
+      items: [],
+      decided-by: [316],
+      environments: {},
+    },
   ]
 ---
 
