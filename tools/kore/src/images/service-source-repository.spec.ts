@@ -105,12 +105,30 @@ test.each([
   },
 );
 
-test("refuses a record that is not valid JSON and names the file", async () => {
-  filesOn({ [environmentRecord]: "{ not json" });
+test("refuses a record with a YAML syntax fault and names the file and the fault", async () => {
+  filesOn({ [environmentRecord]: "kind: Service\n  metadata: [\n" });
 
   await expect(
     readServiceSourceRepository(root, environment, service),
-  ).rejects.toThrow(`${environmentRecord} is not valid JSON`);
+  ).rejects.toThrow(
+    `${environmentRecord}: a registration must be valid YAML, in block or flow style`,
+  );
+});
+
+test("reads a record in block style the same as the same record in JSON", async () => {
+  filesOn({
+    [sharedRecord]: `apiVersion: platform.kore.dev/v1alpha1
+kind: Service
+metadata:
+  name: ${service}
+spec:
+  repository: ${repository}
+`,
+  });
+
+  await expect(
+    readServiceSourceRepository(root, environment, service),
+  ).resolves.toEqual({ file: sharedRecord, repository });
 });
 
 test("names both record paths when neither record exists", async () => {
