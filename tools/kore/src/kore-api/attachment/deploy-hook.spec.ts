@@ -1,10 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
+import { unwiredAdapter } from "./adapter-for.js";
 import { AdapterUnreachable, type ProductAdapter } from "./attach.js";
-import {
-  attachmentDeps,
-  runAttachmentDeployStep,
-  unwiredAdapter,
-} from "./deploy-hook.js";
+import { attachmentDeps, runAttachmentDeployStep } from "./deploy-hook.js";
 import { runAttachStep } from "./deploy-step.js";
 import type { ReleaseFileReader } from "./release-file.js";
 import type { AttachmentRequest, RequestReader } from "./request-reader.js";
@@ -28,6 +25,8 @@ const stagingFlags: AttachmentRequest = {
 };
 
 const RELEASE_DIGEST = "sha256:release";
+
+const baseUrl = "https://kore.test";
 
 const knownDomains = ["factory", "kore-api", "undercurrent"];
 
@@ -157,6 +156,41 @@ test("the deps carry the store they are given, with no store of their own", () =
 
   expect(deps.store).toBe(store);
   expect(deps.enabled).toBe(true);
+});
+
+test("keeps the unwired adapter for every product when no endpoints are given", () => {
+  const deps = attachmentDeps({
+    root: "/repo",
+    enabled: true,
+    store: memoryStore(),
+    releases: releaseReader(),
+    digest: RELEASE_DIGEST,
+    knownDomains,
+  });
+
+  expect(deps.adapterFor("undercurrent")).toBe(unwiredAdapter);
+  expect(deps.adapterFor("flags")).toBe(unwiredAdapter);
+});
+
+test("builds the product adapters from the endpoints it is given, and leaves a product with no endpoint unwired", () => {
+  const deps = attachmentDeps({
+    root: "/repo",
+    enabled: true,
+    store: memoryStore(),
+    releases: releaseReader(),
+    digest: RELEASE_DIGEST,
+    knownDomains,
+    endpoints: {
+      undercurrent: {
+        baseUrl,
+        path: "/v1/attachments",
+        token: () => "kore-deploy-fake",
+      },
+    },
+  });
+
+  expect(deps.adapterFor("undercurrent")).not.toBe(unwiredAdapter);
+  expect(deps.adapterFor("flags")).toBe(unwiredAdapter);
 });
 
 test("the deps carry the known domains they are given, for the attach step to check against", () => {
