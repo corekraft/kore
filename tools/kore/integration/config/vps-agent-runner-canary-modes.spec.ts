@@ -4,6 +4,7 @@ import {
   chmod,
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   rm,
   writeFile,
@@ -24,13 +25,23 @@ const IPTABLES_RULES = "*filter\n:INPUT ACCEPT [0:0]\nCOMMIT\n";
 const NFT_STUB = `#!/bin/sh
 printf 'nft %s\\n' "$*" >> "$CANARY_CALLS"
 case "$*" in
-  "list ruleset") cat "$CANARY_LIVE_NFT" ;;
+  "list ruleset")
+    if [ -n "$CANARY_NFT_FAIL" ]; then
+      echo "nft stub: list failed" >&2
+      exit 1
+    fi
+    cat "$CANARY_LIVE_NFT"
+    ;;
   *) echo "nft stub: no such arguments" >&2; exit 1 ;;
 esac
 `;
 
 const IPTABLES_SAVE_STUB = `#!/bin/sh
 printf 'iptables-save\\n' >> "$CANARY_CALLS"
+if [ -n "$CANARY_IPTABLES_FAIL" ]; then
+  echo "iptables-save stub: failed" >&2
+  exit 1
+fi
 cat "$CANARY_LIVE_IPTABLES"
 `;
 
@@ -78,7 +89,11 @@ function lines(text: string): string[] {
   return text.split("\n").filter((line) => line !== "");
 }
 
-async function runCanary(sb: Sandbox, mode: string): Promise<Outcome> {
+async function runCanary(
+  sb: Sandbox,
+  mode: string,
+  overrides: Record<string, string> = {},
+): Promise<Outcome> {
   const script = join(await findRoot(), SCRIPT);
   await rm(sb.calls, { force: true });
   const env = {
@@ -87,6 +102,9 @@ async function runCanary(sb: Sandbox, mode: string): Promise<Outcome> {
     CANARY_SNAPSHOT_DIR: sb.snapshot,
     CANARY_LIVE_NFT: sb.liveNft,
     CANARY_LIVE_IPTABLES: sb.liveIptables,
+    CANARY_NFT_FAIL: "",
+    CANARY_IPTABLES_FAIL: "",
+    ...overrides,
   };
   const result = await run("/bin/sh", [script, mode], { env }).then(
     (done) => ({ code: 0, stdout: done.stdout }),
@@ -137,6 +155,18 @@ test("rules-equal prints rules equal and exits 0 only when both pairs match, and
   }
   assert.equal(await readFile(savedNft, "utf8"), NFT_RULES);
   assert.equal(await readFile(savedIptables, "utf8"), IPTABLES_RULES);
+
+  await rm(savedIptables);
+  const missing = await runCanary(sb, "rules-equal");
+  assert.equal(missing.code, 1);
+  assert.deepEqual(missing.lines, [
+    `canary: FAIL rules-equal on kore-agent-runner. Cause: ${savedIptables} is missing or not readable. Fix: run snapshot first, or copy iptables.rules into ${sb.snapshot}. The live rules were not changed.`,
+  ]);
+  assert.deepEqual(
+    missing.calls,
+    [],
+    "a missing saved file is refused before any live rule is read",
+  );
 });
 
 test("snapshot writes both rule files, then refuses a second run and leaves both files as they were", async () => {
@@ -165,4 +195,42 @@ test("snapshot writes both rule files, then refuses a second run and leaves both
   );
   assert.equal(await readFile(savedNft, "utf8"), NFT_RULES);
   assert.equal(await readFile(savedIptables, "utf8"), IPTABLES_RULES);
+
+  const unset = await sandbox();
+  const unsetResult = await runCanary(unset, "snapshot", {
+    CANARY_SNAPSHOT_DIR: "",
+  });
+  assert.equal(unsetResult.code, 1);
+  assert.deepEqual(unsetResult.lines, [
+    "canary: FAIL snapshot on kore-agent-runner. Cause: CANARY_SNAPSHOT_DIR is not set. Fix: set CANARY_SNAPSHOT_DIR to the directory that holds nft.rules and iptables.rules. The live rules were not changed.",
+  ]);
+  assert.deepEqual(unsetResult.calls, []);
+
+  const nftFails = await sandbox();
+  const nftResult = await runCanary(nftFails, "snapshot", {
+    CANARY_NFT_FAIL: "1",
+  });
+  assert.equal(nftResult.code, 1);
+  assert.deepEqual(nftResult.lines, [
+    "canary: FAIL snapshot on kore-agent-runner. Cause: nft list ruleset exited 1. Fix: run nft list ruleset on kore-agent-runner by hand to see the error. The live rules were not changed.",
+  ]);
+  assert.deepEqual(
+    await readdir(nftFails.snapshot),
+    [],
+    "a failed nft capture writes no snapshot file",
+  );
+
+  const iptablesFails = await sandbox();
+  const iptablesResult = await runCanary(iptablesFails, "snapshot", {
+    CANARY_IPTABLES_FAIL: "1",
+  });
+  assert.equal(iptablesResult.code, 1);
+  assert.deepEqual(iptablesResult.lines, [
+    "canary: FAIL snapshot on kore-agent-runner. Cause: iptables-save exited 1. Fix: run iptables-save on kore-agent-runner by hand to see the error. The live rules were not changed.",
+  ]);
+  assert.deepEqual(
+    await readdir(iptablesFails.snapshot),
+    [],
+    "a failed iptables-save capture writes no snapshot file, not even nft.rules",
+  );
 });
