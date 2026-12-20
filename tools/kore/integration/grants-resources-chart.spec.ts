@@ -23,8 +23,12 @@ async function renderedManifests(): Promise<Manifest[]> {
     { capture: true },
   );
   return parseAllDocuments(stdout)
-    .map((document) => document.toJS() as Manifest | null)
-    .filter((manifest): manifest is Manifest => manifest !== null);
+    .map((document) => document.toJS())
+    .filter(isManifest);
+}
+
+function isManifest(value: unknown): value is Manifest {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 async function postgresqlClaims(): Promise<Manifest[]> {
