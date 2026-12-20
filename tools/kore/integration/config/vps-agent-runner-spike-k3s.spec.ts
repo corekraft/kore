@@ -166,7 +166,11 @@ test("the options disable traefik and servicelb and write the kubeconfig with mo
 
 test("the install task sets INSTALL_K3S_SYMLINK to skip", async () => {
   const tasks = listOf<Task>(await readYaml(TASKS_FILE), TASKS_FILE);
-  assert.equal(installTask(tasks).environment?.INSTALL_K3S_SYMLINK, "skip");
+  assert.equal(
+    installTask(tasks).environment?.INSTALL_K3S_SYMLINK,
+    "skip",
+    `${TASKS_FILE} needs INSTALL_K3S_SYMLINK: skip in the environment of the install task, so a later install makes no symlink to kubectl`,
+  );
 });
 
 test("with every variable at its default, the role has no task that runs", async () => {
