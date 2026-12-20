@@ -1,4 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
+import { JudgeError } from "./errors.js";
+import type { BaseOverlay } from "./hints.js";
+import type { Api } from "./manifest-source.js";
 
 export type OverlayFeatures = Record<string, unknown>;
 
@@ -85,4 +88,79 @@ export function compareOutsideValues(
   return isDeepStrictEqual(outsideValues(base), outsideValues(head))
     ? "same"
     : "different";
+}
+
+export const APP_FLAG_FILE =
+  /^infra\/environments\/([^/]+)\/flags\/[^/]+\.json$/;
+
+const RAW = ["api", "-H", "Accept: application/vnd.github.raw"] as const;
+
+function appFlagsIn(text: string, path: string): OverlayFeatures {
+  const flags: unknown = parseObject(text)?.["flags"];
+  if (
+    typeof flags !== "object" ||
+    flags === null ||
+    Array.isArray(flags) ||
+    !Object.values(flags).every((state) => typeof state === "boolean")
+  ) {
+    throw new JudgeError(
+      `${path} must be a JSON object whose flags key maps each flag name to true or false, so its app flags cannot be read. Fix the file, then rerun \`harness pr open\`.`,
+    );
+  }
+  return flags as OverlayFeatures;
+}
+
+async function appFlagsOf(
+  api: Api,
+  repo: string,
+  mergeBase: string,
+  environment: string,
+): Promise<OverlayFeatures | undefined> {
+  const folder = (
+    await api([
+      "api",
+      `repos/${repo}/contents/infra/environments/${environment}?ref=${mergeBase}`,
+      "--jq",
+      '.[] | select(.type == "dir" and .name == "flags") | .path',
+    ])
+  ).trim();
+  if (folder === "") {
+    return undefined;
+  }
+  const listed = await api([
+    "api",
+    `repos/${repo}/contents/${folder}?ref=${mergeBase}`,
+    "--jq",
+    '.[] | select(.type == "file" and (.name | endswith(".json"))) | .path',
+  ]);
+  const features: OverlayFeatures = {};
+  for (const path of listed.split("\n").filter((line) => line !== "")) {
+    const text = await api([
+      ...RAW,
+      `repos/${repo}/contents/${path}?ref=${mergeBase}`,
+    ]);
+    Object.assign(features, appFlagsIn(text, path));
+  }
+  return features;
+}
+
+export async function withAppFlags(
+  overlays: readonly BaseOverlay[],
+  api: Api,
+  repo: string,
+  mergeBase: string,
+): Promise<BaseOverlay[]> {
+  return Promise.all(
+    overlays.map(async (overlay) => {
+      const features = await appFlagsOf(
+        api,
+        repo,
+        mergeBase,
+        overlay.environment,
+      );
+      return features === undefined || overlay.features === null
+        ? overlay
+        : { ...overlay, features: { ...overlay.features, ...features } };
+    }),
+  );
 }
