@@ -14,6 +14,8 @@ const K3S_DEFAULTS = "roles/k3s/defaults/main.yaml";
 const FLAG = "agent_runner_spike_k3s";
 const FLAG_GUARD = "agent_runner_spike_k3s | bool";
 const SNAPSHOT_GUARD = "agent_runner_spike_snapshot | bool";
+const ACCESS_GUARD = "agent_runner_spike_access | bool";
+const REMOVAL_GUARD = "not (agent_runner_spike_access | bool)";
 const CLUSTER_CIDR = "agent_runner_spike_cluster_cidr";
 const SERVICE_CIDR = "agent_runner_spike_service_cidr";
 const INSTALLER_URL =
@@ -26,7 +28,7 @@ const TAKEN_RANGES = ["10.80.0.0/22", "172.16.0.0/12", "192.168.0.0/16"];
 
 interface Task {
   readonly name?: string;
-  readonly when?: string;
+  readonly when?: string | readonly string[];
   readonly "ansible.builtin.get_url"?: {
     readonly url?: string;
     readonly dest?: string;
@@ -173,16 +175,22 @@ test("the install task sets INSTALL_K3S_SYMLINK to skip", async () => {
   );
 });
 
-test("with every variable at its default, the role has no task that runs", async () => {
+function guardOf(task: Task): string {
+  const when = typeof task.when === "string" ? task.when : task.when?.[0];
+  return when ?? "";
+}
+
+test("with every variable at its default, no task creates anything", async () => {
   const defaults = mapping(await readYaml(DEFAULTS_FILE), DEFAULTS_FILE);
   assert.equal(defaults[FLAG], false);
   assert.equal(defaults["agent_runner_spike_snapshot"], false);
   const tasks = listOf<Task>(await readYaml(TASKS_FILE), TASKS_FILE);
   assert.ok(tasks.length > 0, `${TASKS_FILE} needs at least one task`);
+  const guards = [FLAG_GUARD, SNAPSHOT_GUARD, ACCESS_GUARD];
   for (const task of tasks) {
     assert.ok(
-      task.when === FLAG_GUARD || task.when === SNAPSHOT_GUARD,
-      `task "${task.name}" needs the guard of one of the role's variables, ${FLAG_GUARD} or ${SNAPSHOT_GUARD}, so the default false skips it`,
+      guards.includes(guardOf(task)) || guardOf(task).startsWith(REMOVAL_GUARD),
+      `task "${task.name}" needs the guard of one of the role's variables, ${guards.join(" or ")}, or the removal guard ${REMOVAL_GUARD}, so the default false skips it`,
     );
   }
 });
