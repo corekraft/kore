@@ -70,7 +70,7 @@ A lane keeps its worktree and its checkout on the runner until Stage 6.
 
 No stage stops a running lane. The spec states this rule. Stage 4 moves one lane. The spec does not say how the host sessions of that lane end. See open point O-15.
 
-The lane green-main-lead runs on kore-agents, not on kore-agent-runner. The lane lists in `~/lanes/SPLIT.md` show it. Part 9 has the lane set.
+The lane green-main-lead runs on kore-agents, not on kore-agent-runner. The lane lists in `~/lanes/SPLIT.md` show it. The set of lanes that moves is open point O-19 in part 11.
 
 ## 3. The Six Stages
 
@@ -330,12 +330,12 @@ Each open point has a name and a question for owner-main. Each conflict has a na
 - **O-16 Stage 6 and the worktrees.** What does Stage 6 do with each worktree and each checkout? The ticket keeps them until Stage 6 and does not say more.
 - **O-17 The ledger.** No role writes the ledger on the runner. The copy timer runs on kore-agents. Where does the ledger live after the move?
 - **O-18 The firewall play.** The kore-epyc play that holds the firewall has no mise task in the repo. Owner-relay runs it with `ansible-playbook`. Does owner-main accept that as the run route?
-- **O-22 The spike uninstall script.** The spike installs a standalone server. Its uninstall may be `k3s-uninstall.sh`, not `k3s-agent-uninstall.sh`. Which script does the spike canary use?
-- **O-23 The kubeconfig check.** Who runs the check that no kubeconfig on the runner names a nonprod or prod server, and where is its result posted?
-- **O-24 The canary default.** A separate ticket changes the canary default from `k3s-uninstall.sh` to `k3s-agent-uninstall.sh`. Which ticket is it?
 - **O-19 The lane set.** Which set of lanes does Stage 5 move? [GitHub App per Lane Plan](27-github-app-per-lane.md) names ten lanes. The report counts 21 lane state files. `SPLIT.md` lists seven product lanes. Owner-main names the set.
 - **O-20 The hc state path.** Where is the hc state of the runner? The repo does not name it.
 - **O-21 access-grants-lead.** [GitHub App per Lane Plan](27-github-app-per-lane.md) names this lane. No working-directory group in the report matches it. The groups named grants-pool-libs and grants-7819 might belong to it. Owner-main decides.
+- **O-22 The spike uninstall script.** The spike installs a standalone server. Its uninstall may be `k3s-uninstall.sh`, not `k3s-agent-uninstall.sh`. Which script does the spike canary use?
+- **O-23 The kubeconfig check.** Who runs the check that no kubeconfig on the runner names a nonprod or prod server, and where is its result posted?
+- **O-24 The canary default.** A separate ticket changes the canary default from `k3s-uninstall.sh` to `k3s-agent-uninstall.sh`. Which ticket is it?
 
 ### Conflicts
 
