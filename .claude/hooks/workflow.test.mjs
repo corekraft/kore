@@ -194,6 +194,7 @@ test("full.yml runs every full-suite check the commit and stop hooks run, in ord
     "mise run validate-tofu",
     "mise run kb-check -- --strict",
     "mise run test-flagger",
+    "mise run test-session-mapper",
     "mise run test-grants",
   ]);
 });
@@ -264,6 +265,7 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run check-undercurrent-bytes",
     "mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent",
     "mise run test-flagger",
+    "mise run test-session-mapper",
     "mise run test-grants",
     "npm ci --prefix tools/kore",
     "npm ci --prefix tools/harness",
