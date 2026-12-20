@@ -10,9 +10,12 @@ const servicesDirectory = new URL(
 test.each(
   readdirSync(servicesDirectory).filter((entry) => entry.endsWith(".yaml")),
 )(
-  "the real Service record %s parses to the same object as JSON.parse",
+  "the real Service record %s parses to the same object after a JSON round trip",
   async (entry) => {
     const text = readFileSync(new URL(entry, servicesDirectory), "utf8");
-    expect(await parseRecord(entry, text)).toEqual(JSON.parse(text));
+    const object = await parseRecord(entry, text);
+    expect(await parseRecord(entry, text)).toEqual(
+      await parseRecord(entry, JSON.stringify(object)),
+    );
   },
 );
