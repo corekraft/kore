@@ -14,6 +14,8 @@ owns:
     "tools/kore/src/cli/commands.ts",
     "tools/kore/src/cli/commands.spec.ts",
     "tools/kore/src/cli/commands-read*",
+    "tools/kore/src/cli/commands-login*",
+    "tools/kore/src/cli/login*",
     "tools/kore/src/cli/commands-product*",
     "tools/kore/src/cli/index*",
     "tools/kore/src/diagnostics/**",
