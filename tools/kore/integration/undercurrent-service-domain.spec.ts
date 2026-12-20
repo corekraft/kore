@@ -2,16 +2,14 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
-import { knownDomainsUnder } from "./known-domains.js";
-import type { ProductDeclaration } from "./model.js";
 import {
+  knownDomainsUnder,
   ServiceRecordRequestReader,
+  type ProductDeclaration,
   type ServiceFiles,
-} from "./request-reader.js";
+} from "../src/kore-api/index.js";
 
-const repositoryRoot = fileURLToPath(
-  new URL("../../../../../", import.meta.url),
-);
+const repositoryRoot = fileURLToPath(new URL("../../../", import.meta.url));
 
 const undercurrent: ProductDeclaration = {
   product: "undercurrent",
