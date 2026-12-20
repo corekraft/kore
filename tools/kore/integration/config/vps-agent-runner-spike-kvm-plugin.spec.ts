@@ -25,6 +25,7 @@ const REMOVAL_GUARD =
   "agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool) and spike_k3s_binary.stat.exists";
 const DEVICE_PLUGIN_PATH = "/var/lib/kubelet/device-plugins";
 const DEV_PATH = "/dev";
+const KVM_PATH = "/dev/kvm";
 
 interface Task {
   readonly name?: string;
@@ -216,19 +217,53 @@ test("the pod has no host network, no host PID namespace and no host IPC namespa
   );
 });
 
-test("the pod mounts only the device-plugin directory and /dev as host directories, and /dev is read-only while the plugin directory stays writable", async () => {
+test("the pod mounts no host /dev, so the container keeps its own /dev, where runc creates the termination log", async () => {
   const daemonSet = await renderDaemonSet();
   const spec = daemonSet.spec.template.spec;
-  assert.deepEqual(spec.volumes, [
+  assert.ok(
+    spec.volumes.every((volume) => volume.hostPath?.path !== DEV_PATH),
+    `${TEMPLATE_FILE} must not mount the host ${DEV_PATH} directory`,
+  );
+  assert.ok(
+    containerOf(daemonSet).volumeMounts.every(
+      (mount) => mount.mountPath !== DEV_PATH,
+    ),
+    `${TEMPLATE_FILE} must not mount anything at ${DEV_PATH}`,
+  );
+});
+
+test("the pod mounts exactly one device file, /dev/kvm, as a CharDevice host path, read-only, at /dev/kvm", async () => {
+  const daemonSet = await renderDaemonSet();
+  const spec = daemonSet.spec.template.spec;
+  const devices = spec.volumes.filter(
+    (volume) => volume.hostPath?.type === "CharDevice",
+  );
+  assert.deepEqual(devices, [
+    { name: "kvm", hostPath: { path: KVM_PATH, type: "CharDevice" } },
+  ]);
+  assert.deepEqual(
+    containerOf(daemonSet).volumeMounts.filter(
+      (mount) => mount.mountPath === KVM_PATH,
+    ),
+    [{ name: "kvm", mountPath: KVM_PATH, readOnly: true }],
+  );
+});
+
+test("the device-plugins directory is the only other host path, and it stays writable", async () => {
+  const daemonSet = await renderDaemonSet();
+  const spec = daemonSet.spec.template.spec;
+  const directories = spec.volumes.filter(
+    (volume) => volume.hostPath?.type !== "CharDevice",
+  );
+  assert.deepEqual(directories, [
     {
       name: "device-plugin",
       hostPath: { path: DEVICE_PLUGIN_PATH, type: "Directory" },
     },
-    { name: "dev", hostPath: { path: DEV_PATH, type: "Directory" } },
   ]);
   assert.deepEqual(containerOf(daemonSet).volumeMounts, [
     { name: "device-plugin", mountPath: DEVICE_PLUGIN_PATH },
-    { name: "dev", mountPath: DEV_PATH, readOnly: true },
+    { name: "kvm", mountPath: KVM_PATH, readOnly: true },
   ]);
 });
 
