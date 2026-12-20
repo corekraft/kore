@@ -204,7 +204,7 @@ Every capability here serves one product, this domain's own, so no row of the
 None is a single ranked cross-domain product, so none needs a pre-fill entry in
 [`ranking.yaml`](../ranking.yaml).
 
-None of the sixteen has a `shape:impl` item yet, so the status command counts
+None of the seventeen has a `shape:impl` item yet, so the status command counts
 each as `decided` by its accepted ADR, not `built`.
 
 ## role-sessions
