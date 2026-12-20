@@ -81,16 +81,16 @@
   ansible.builtin.file:
     path: "{{ agent_runner_spike_kubeconfig }}"
     state: absent
-  when: not (agent_runner_spike_access | bool)
+  when: agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)
 
 - name: Check that the k3s binary exists before the objects of the spike access are removed
   ansible.builtin.stat:
     path: /usr/local/bin/k3s
   register: spike_k3s_binary
-  when: not (agent_runner_spike_access | bool)
+  when: agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)
 
 - name: Remove the objects of the spike access when the access is off and k3s exists
   ansible.builtin.command:
     cmd: k3s kubectl delete -f - --ignore-not-found
     stdin: "{{ lookup('ansible.builtin.template', 'spike-access.yaml.j2') }}"
-  when: not (agent_runner_spike_access | bool) and spike_k3s_binary.stat.exists
+  when: agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool) and spike_k3s_binary.stat.exists

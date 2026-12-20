@@ -13,7 +13,7 @@ const SNAPSHOT_DIR_VARIABLE = "{{ agent_runner_spike_snapshot_dir }}";
 const GUARD = "agent_runner_spike_snapshot | bool";
 const K3S_GUARD = "agent_runner_spike_k3s | bool";
 const ACCESS_GUARD = "agent_runner_spike_access | bool";
-const REMOVAL_GUARD = "not (agent_runner_spike_access | bool)";
+const REMOVAL_GUARD = "agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)";
 
 interface Task {
   readonly name?: string;

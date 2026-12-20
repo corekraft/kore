@@ -10,7 +10,9 @@ const TASKS_FILE = `${ROLE}/tasks/main.yaml`;
 const SNAPSHOT_GUARD = "agent_runner_spike_snapshot | bool";
 const K3S_GUARD = "agent_runner_spike_k3s | bool";
 const ACCESS_GUARD = "agent_runner_spike_access | bool";
-const REMOVAL_GUARD = "not (agent_runner_spike_access | bool)";
+const REMOVE_FLAG = "agent_runner_spike_access_remove";
+const DEFAULTS_FILE = `${ROLE}/defaults/main.yaml`;
+const REMOVAL_GUARD = `${REMOVE_FLAG} | bool and not (agent_runner_spike_access | bool)`;
 const GUARDS = [SNAPSHOT_GUARD, K3S_GUARD, ACCESS_GUARD];
 const TOKEN_REGISTER = "spike_token";
 const KUBECONFIG_TEMPLATE = "spike.kubeconfig.j2";
@@ -148,7 +150,7 @@ test("the link removal covers kubectl, crictl and ctr, removes a path only when 
   );
 });
 
-test("the removal tasks run only when the flag is off, the delete runs only when /usr/local/bin/k3s exists, and every other task has the guard of one variable of the role", async () => {
+test("the removal tasks run only when agent_runner_spike_access_remove is true and the access flag is off, the delete runs only when /usr/local/bin/k3s exists, and every other task has the guard of one variable of the role", async () => {
   const tasks = await readTasks();
   const removals = tasks.filter(isRemoval);
 
@@ -199,6 +201,53 @@ test("the removal tasks run only when the flag is off, the delete runs only when
     assert.ok(
       GUARDS.includes(guardOf(task) ?? ""),
       `task "${task.name}" needs the guard of one of the role's variables: ${GUARDS.join(", ")}`,
+    );
+  }
+});
+
+async function readDefaults(): Promise<Record<string, unknown>> {
+  const root = await findRoot();
+  const value: unknown = parse(
+    await readFile(join(root, DEFAULTS_FILE), "utf8"),
+  );
+  assert.ok(
+    value !== null && typeof value === "object" && !Array.isArray(value),
+    `${DEFAULTS_FILE} must hold a YAML mapping of role variables`,
+  );
+  return value as Record<string, unknown>;
+}
+
+function turnedOffByDefaults(
+  condition: string,
+  defaults: Record<string, unknown>,
+): boolean {
+  return condition.split(" and ").some((atom) => {
+    const plain = /^(\w+) \| bool$/.exec(atom.trim());
+    if (plain?.[1] !== undefined) {
+      return defaults[plain[1]] === false;
+    }
+    const negated = /^not \((\w+) \| bool\)$/.exec(atom.trim());
+    if (negated?.[1] !== undefined) {
+      return defaults[negated[1]] === true;
+    }
+    return false;
+  });
+}
+
+test("a run with every variable at its default changes nothing", async () => {
+  const defaults = await readDefaults();
+  assert.equal(
+    defaults[REMOVE_FLAG],
+    false,
+    `${DEFAULTS_FILE} needs ${REMOVE_FLAG}: false, so the removal tasks do nothing by default`,
+  );
+  const tasks = await readTasks();
+  for (const task of tasks) {
+    assert.ok(
+      conditionsOf(task).some((condition) =>
+        turnedOffByDefaults(condition, defaults),
+      ),
+      `task "${task.name}" can run with the defaults; give it a guard that a variable at its default turns off`,
     );
   }
 });
