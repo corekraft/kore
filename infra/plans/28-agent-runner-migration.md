@@ -217,7 +217,7 @@ Each row names one item that must survive. Each column names one stage. "Keep" m
 | Main checkout | `/home/agent/development/corekraft/kore` | Keep | Keep | Keep | Keep | Keep | Keep; Ansible does not restore it |
 | Ledger | `.kore/state/ledger.jsonl` in the main checkout | Keep | Keep | Keep | Keep | Keep | Keep; no role writes it, O-17 |
 | Identity file | `~/.config/kore/identities.sops.json` | Keep | Keep | Keep | Keep | Keep | Keep; Ansible does not restore it |
-| Age key | `~/.config/sops/age/keys.txt` | Keep | Keep | Keep | Keep | Keep | Keep; Ansible does not restore it. Issue 7802 tracks the runner key |
+| Age key | `~/.config/sops/age/keys.txt` | Keep | Keep | Keep | Keep | Keep | Keep; Ansible does not restore it. [decision(secrets): record the age key on kore-agent-runner as an exception, or move the identity store into the secrets store](https://github.com/corekraft/kore/issues/7802) tracks the runner key |
 | Lane state files | `~/lanes` | Keep | Keep | Keep | Keep | Keep | Keep; Ansible does not restore it |
 | hc terminal state | Under `/run/user/1001` | Keep | Keep | Keep | Keep | Keep | State path not named in repo, O-20 |
 | Saved rules of the spike | A file in the snapshot folder | Write before install | Keep | Keep | Keep | Keep | Keep until the spike ends, then owner-main decides |
@@ -265,7 +265,7 @@ Owner-main names the lane of Stage 4 and the order of Stage 5. The plan does not
 
 The memory below is a snapshot. It is the sum of the resident memory of the Claude processes in each working directory, at 2026-12-20 04:21:57Z. Resident memory counts shared pages. So each sum is an upper bound.
 
-| Working-directory group | Memory, GiB (snapshot) | A lane of Plan 27 by name |
+| Working-directory group | Memory, GiB (snapshot) | A lane of [GitHub App per Lane Plan](27-github-app-per-lane.md) by name |
 | --- | --- | --- |
 | agent-runtime-lead | 1.14 | Yes |
 | prod-path-lead | 0.88 | Yes |
@@ -333,9 +333,9 @@ Each open point has a name and a question for owner-main. Each conflict has a na
 - **O-22 The spike uninstall script.** The spike installs a standalone server. Its uninstall may be `k3s-uninstall.sh`, not `k3s-agent-uninstall.sh`. Which script does the spike canary use?
 - **O-23 The kubeconfig check.** Who runs the check that no kubeconfig on the runner names a nonprod or prod server, and where is its result posted?
 - **O-24 The canary default.** A separate ticket changes the canary default from `k3s-uninstall.sh` to `k3s-agent-uninstall.sh`. Which ticket is it?
-- **O-19 The lane set.** Which set of lanes does Stage 5 move? Plan 27 names ten lanes. The report counts 21 lane state files. `SPLIT.md` lists seven product lanes. Owner-main names the set.
+- **O-19 The lane set.** Which set of lanes does Stage 5 move? [GitHub App per Lane Plan](27-github-app-per-lane.md) names ten lanes. The report counts 21 lane state files. `SPLIT.md` lists seven product lanes. Owner-main names the set.
 - **O-20 The hc state path.** Where is the hc state of the runner? The repo does not name it.
-- **O-21 access-grants-lead.** Plan 27 names this lane. No working-directory group in the report matches it. The groups named grants-pool-libs and grants-7819 might belong to it. Owner-main decides.
+- **O-21 access-grants-lead.** [GitHub App per Lane Plan](27-github-app-per-lane.md) names this lane. No working-directory group in the report matches it. The groups named grants-pool-libs and grants-7819 might belong to it. Owner-main decides.
 
 ### Conflicts
 
@@ -346,4 +346,4 @@ Each open point has a name and a question for owner-main. Each conflict has a na
 - **C-5 Kubeconfig on the runner.** `~/.kube/config` exists on the runner. Rule 3 says that no agent has a kubeconfig. Owner-main checked the file and read no credential. The file names only the local test cluster at `https://127.0.0.1:46739`, dated 2026-12-17. Owner-main: confirm that Rule 3 is not broken.
 - **C-6 Reservation.** The spec's reservation of about 30 GiB leaves about 28.84 GiB at the snapshot total. The snapshot used 23.59 GiB. Is 30 GiB the right start value?
 - **C-7 No stop, and a moved lane.** The spec says no stage stops a running lane. Stage 4 moves a lane whose host sessions end. Which rule holds for the moved lane?
-- **C-8 Lane set.** Plan 27 names ten lanes. The report counts 21 lane state files and seven product lanes in `SPLIT.md`. Which set do Stages 4 and 5 use?
+- **C-8 Lane set.** [GitHub App per Lane Plan](27-github-app-per-lane.md) names ten lanes. The report counts 21 lane state files and seven product lanes in `SPLIT.md`. Which set do Stages 4 and 5 use?
