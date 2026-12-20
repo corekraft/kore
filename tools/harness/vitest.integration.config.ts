@@ -8,6 +8,7 @@ export default defineConfig({
       "../../.claude/hooks/*.test.mjs",
       "../../.claude/evals/*.test.mjs",
       "../../ast-grep/tests/lint-yaml-flow.integration.test.mjs",
+      "../../ast-grep/tests/lint-yaml-scalars.integration.test.mjs",
     ],
     exclude: [...configDefaults.exclude, "integration/**/*-support.ts"],
     globalSetup: [
