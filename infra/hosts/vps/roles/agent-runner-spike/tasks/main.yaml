@@ -75,7 +75,9 @@
     group: agent
     mode: "0600"
   no_log: true
-  when: agent_runner_spike_access | bool
+  when:
+    - agent_runner_spike_access | bool
+    - not ansible_check_mode
 
 - name: Remove the kubeconfig of the spike session when the access is off
   ansible.builtin.file:

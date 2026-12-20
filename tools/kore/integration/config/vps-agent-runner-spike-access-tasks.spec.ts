@@ -111,6 +111,25 @@ test("the tasks that use the token have no_log true, and the kubeconfig is owned
   assert.equal(args?.mode, "0600");
 });
 
+test("the kubeconfig write skips in check mode, and keeps the access guard", async () => {
+  const tasks = await readTasks();
+  const kubeconfig = tasks.find(
+    (task) => task["ansible.builtin.template"]?.src === KUBECONFIG_TEMPLATE,
+  );
+  assert.ok(
+    kubeconfig,
+    `${TASKS_FILE} needs one task that writes ${KUBECONFIG_TEMPLATE} with ansible.builtin.template`,
+  );
+  assert.ok(
+    conditionsOf(kubeconfig).includes("not ansible_check_mode"),
+    `task "${kubeconfig.name}" needs when: not ansible_check_mode, so a check-mode run skips the write before the token and the certificate authority exist`,
+  );
+  assert.ok(
+    conditionsOf(kubeconfig).includes(ACCESS_GUARD),
+    `task "${kubeconfig.name}" keeps the guard ${ACCESS_GUARD}`,
+  );
+});
+
 test("the link removal covers kubectl, crictl and ctr, removes a path only when it is a link to k3s, and has the guard agent_runner_spike_k3s", async () => {
   const tasks = await readTasks();
   const stat = tasks.find(
