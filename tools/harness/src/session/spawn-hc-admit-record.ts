@@ -1,4 +1,5 @@
-import type { CommandContext } from "../runtime/index.js";
+import { bundleCommit, type CommandContext } from "../runtime/index.js";
+import { bundleGate } from "./spawn-bundle.js";
 import { recordFactoryTicket, type ShareOf } from "./spawn-factory.js";
 import { admit } from "./spawn-hc-admit.js";
 
@@ -8,6 +9,10 @@ export async function admitAndRecord(
   context: CommandContext,
   shareOf: ShareOf,
 ): Promise<Awaited<ReturnType<typeof admit>>> {
+  const bundle = await bundleGate(context.deps, bundleCommit);
+  if (bundle !== undefined) {
+    return bundle;
+  }
   const admitted = await admit(context);
   if (!("error" in admitted)) {
     await recordFactoryTicket(
