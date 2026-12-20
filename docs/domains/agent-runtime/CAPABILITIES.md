@@ -47,6 +47,17 @@ capabilities:
       decided-by: [316],
       environments: {},
     },
+    {
+      id: lane-move,
+      title: "One lane at a time moves from the host to agent sandboxes, and the kubelet reservation goes down after each move.",
+      status: decided,
+      flag: none,
+      flag-reason: "This entry records a decision and this change alters no runtime behaviour, so no flag gates it.",
+      products: [agent-runtime],
+      items: [],
+      decided-by: [317],
+      environments: {},
+    },
   ]
 ---
 
