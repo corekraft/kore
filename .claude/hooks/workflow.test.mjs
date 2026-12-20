@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -1324,8 +1324,7 @@ test("each mirror package is created linked to this repository before the bit-id
   assert.match(job, /\$copied" != "\$digest"/);
 });
 
-function releaseStepScript(name) {
-  const text = release();
+function releaseStepScript(name, text = release()) {
   const header = `      - name: ${name}\n        run: |\n`;
   const start = text.indexOf(header);
   assert.ok(start >= 0, `release.yaml has no step named "${name}"`);
@@ -1394,6 +1393,7 @@ function runMirrorSteps({
   tagDigest = "",
   extra = [],
   rules = "",
+  workflowText = release(),
 }) {
   const dir = mkdtempSync(join(tmpdir(), "kore-mirror-step-"));
   try {
@@ -1484,6 +1484,7 @@ function runMirrorSteps({
         "-c",
         releaseStepScript(
           "Mirror, verify, and sign each approved platform image",
+          workflowText,
         ),
       ],
       { cwd: work, encoding: "utf8", env },
@@ -1671,6 +1672,47 @@ test("the lock lists the images in catalog order, byte-identical, when a later i
     "kore-stub",
     "kore-stub-1",
     "kore-stub-2",
+  ]);
+});
+
+const sequentialMirrorWorkflow = () =>
+  execFileSync(
+    "git",
+    ["show", "origin/main:.github/workflows/release.yaml"],
+    { cwd: root, encoding: "utf8" },
+  );
+
+test("the parallel step writes a lock byte-identical to the lock of the sequential step on origin/main, with images finishing out of catalog order", () => {
+  const extra = Array.from({ length: 10 }, (_, i) => `kore-stub-${i + 1}`);
+  const rules =
+    [
+      "sign /kore-stub@ 0.6 0",
+      ...extra.map(
+        (name, i) => `sign /${name}@ ${((10 - i) * 0.05).toFixed(2)} 0`,
+      ),
+    ].join("\n") + "\n";
+  const sequential = runMirrorSteps({
+    held: false,
+    extra,
+    rules,
+    workflowText: sequentialMirrorWorkflow(),
+  });
+  const parallel = runMirrorSteps({ held: false, extra, rules });
+  assert.equal(sequential.status, 0, sequential.stderr);
+  assert.equal(parallel.status, 0, parallel.stderr);
+  const finished = parallel.events
+    .filter((event) => event.startsWith("end "))
+    .map((event) => event.split("/").pop().split("@")[0]);
+  assert.notDeepEqual(
+    finished,
+    ["kore-stub", ...extra],
+    "the images finished in catalog order, so the test proves no reordering",
+  );
+  assert.notEqual(sequential.lock, null);
+  assert.equal(parallel.lock, sequential.lock);
+  assert.deepEqual(Object.keys(JSON.parse(parallel.lock).entries), [
+    "kore-stub",
+    ...extra,
   ]);
 });
 
