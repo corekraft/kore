@@ -98,6 +98,43 @@ test("the seed Job grants the reader role SELECT on the audit table, and a retry
   );
 });
 
+test("the seed Job creates the missing reader role as NOLOGIN, so the role holds no credential", () => {
+  const job = seedJob(renderCanary(true));
+
+  expect(job).toContain(
+    `SELECT 1 FROM pg_roles WHERE rolname = '${auditGrant.grantee}'`,
+  );
+  expect(job).toContain(`CREATE ROLE ${auditGrant.grantee} NOLOGIN`);
+});
+
+test("the seed Job grants SELECT only after the reader role exists", () => {
+  const job = seedJob(renderCanary(true));
+  const grant = `GRANT ${auditGrant.privilege} ON ${auditTable} TO ${auditGrant.grantee}`;
+
+  expect(job).toContain(`CREATE ROLE ${auditGrant.grantee} NOLOGIN`);
+  expect(job.indexOf(`CREATE ROLE ${auditGrant.grantee} NOLOGIN`)).toBeLessThan(
+    job.indexOf(grant),
+  );
+});
+
+test("when the seed cannot create the reader role, it prints a notice and skips the grant", () => {
+  const job = seedJob(renderCanary(true));
+
+  expect(job).toContain("EXCEPTION WHEN insufficient_privilege THEN");
+  expect(job).toContain(
+    `RAISE NOTICE 'role ${auditGrant.grantee} is missing and this seed cannot create it`,
+  );
+  expect(job).toContain("RETURN;");
+});
+
+test("the seed Job creates the audit table and its rows before the role step, so a skipped grant keeps them", () => {
+  const job = seedJob(renderCanary(true));
+
+  expect(job.indexOf(`INSERT INTO ${auditTable} (id, label)`)).toBeLessThan(
+    job.indexOf("DO $$"),
+  );
+});
+
 test("the seed Job reads the canary database password only through a secret name and key", () => {
   const job = seedJob(renderCanary(true));
 
