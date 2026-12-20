@@ -15,6 +15,7 @@ const FLAG = "agent_runner_spike_k3s";
 const FLAG_GUARD = "agent_runner_spike_k3s | bool";
 const SNAPSHOT_GUARD = "agent_runner_spike_snapshot | bool";
 const ACCESS_GUARD = "agent_runner_spike_access | bool";
+const KATA_GUARD = "agent_runner_spike_kata | bool";
 const REMOVAL_GUARD = "agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)";
 const CLUSTER_CIDR = "agent_runner_spike_cluster_cidr";
 const SERVICE_CIDR = "agent_runner_spike_service_cidr";
@@ -186,7 +187,7 @@ test("with every variable at its default, no task creates anything", async () =>
   assert.equal(defaults["agent_runner_spike_snapshot"], false);
   const tasks = listOf<Task>(await readYaml(TASKS_FILE), TASKS_FILE);
   assert.ok(tasks.length > 0, `${TASKS_FILE} needs at least one task`);
-  const guards = [FLAG_GUARD, SNAPSHOT_GUARD, ACCESS_GUARD];
+  const guards = [FLAG_GUARD, SNAPSHOT_GUARD, ACCESS_GUARD, KATA_GUARD];
   for (const task of tasks) {
     assert.ok(
       guards.includes(guardOf(task)) || guardOf(task).startsWith(REMOVAL_GUARD),
