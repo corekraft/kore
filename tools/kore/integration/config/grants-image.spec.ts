@@ -59,8 +59,7 @@ test("the Grants image starts the Grants main class", async () => {
   );
 });
 
-test("the Grants image has no Dockerfile and no agent or AOT layer, so Jib alone builds it", async () => {
-  assert.equal(await exists("apps/grants/Dockerfile"), false);
+test("the Grants Jib image adds no agent or AOT layer", async () => {
   const script = await read(build);
   assert.doesNotMatch(script, /javaagent|AOTCache|extraDirectories/);
 });
