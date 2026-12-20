@@ -11,6 +11,14 @@ const request: AttachmentRequest = {
   product: "flags",
 };
 
+const undercurrentRequest: AttachmentRequest = {
+  member: "undercurrent",
+  memberKind: "service",
+  environment: "nonprod",
+  product: "undercurrent",
+  domain: "undercurrent",
+};
+
 async function storeWith(seed?: AttachmentRecord): Promise<RecordStore> {
   const store = memoryStore();
   if (seed) {
@@ -154,6 +162,65 @@ test("an accepted answer for a withdrawn record saves it attached", async () => 
   };
   const store = await storeWith(stored);
   await attach(request, accepting, store);
+  expect(await store.list()).toEqual([
+    { ...request, state: "attached", withdrawWanted: false },
+  ]);
+});
+
+test("saves the record with the domain of the request, attached when the product accepts", async () => {
+  const store = await storeWith();
+  await attach(undercurrentRequest, accepting, store);
+  expect(await store.list()).toStrictEqual([
+    {
+      member: "undercurrent",
+      memberKind: "service",
+      environment: "nonprod",
+      product: "undercurrent",
+      state: "attached",
+      withdrawWanted: false,
+      domain: "undercurrent",
+    },
+  ]);
+});
+
+test("leaves the domain off the saved record when the request names no domain", async () => {
+  const store = await storeWith();
+  await attach(request, accepting, store);
+  const [saved] = await store.list();
+  expect(saved).not.toHaveProperty("domain");
+});
+
+test("replaces the domain of a stored record with the domain of the request", async () => {
+  const stored: AttachmentRecord = {
+    ...undercurrentRequest,
+    domain: "retired-domain",
+    state: "attached",
+    withdrawWanted: false,
+  };
+  const store = await storeWith(stored);
+  await attach(undercurrentRequest, accepting, store);
+  expect(await store.list()).toStrictEqual([
+    {
+      member: "undercurrent",
+      memberKind: "service",
+      environment: "nonprod",
+      product: "undercurrent",
+      state: "attached",
+      withdrawWanted: false,
+      domain: "undercurrent",
+    },
+  ]);
+});
+
+test("attaches a record that was stored before the domain field existed", async () => {
+  const stored: AttachmentRecord = {
+    ...request,
+    state: "pending",
+    withdrawWanted: false,
+  };
+  const store = await storeWith(stored);
+  const answer = await attach(request, accepting, store);
+  expect(answer).toEqual({ kind: "accepted" });
   expect(await store.list()).toEqual([
     { ...request, state: "attached", withdrawWanted: false },
   ]);

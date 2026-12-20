@@ -29,6 +29,8 @@ const stagingFlags: AttachmentRequest = {
 
 const RELEASE_DIGEST = "sha256:release";
 
+const knownDomains = ["factory", "kore-api", "undercurrent"];
+
 function stubReader(requests: AttachmentRequest[]): RequestReader {
   return { read: vi.fn(async () => requests) };
 }
@@ -61,6 +63,7 @@ test("returns the decision of the attach step, with its reason and next step", a
     adapterFor: () => stubAdapter(),
     store: memoryStore(),
     enabled: true,
+    knownDomains,
   });
 
   expect(decision).toEqual(stop);
@@ -74,6 +77,7 @@ test("reads nothing and proceeds when the attachment flag is off", async () => {
     adapterFor: () => stubAdapter(),
     store: memoryStore(),
     enabled: false,
+    knownDomains,
   });
 
   expect(read).not.toHaveBeenCalled();
@@ -81,7 +85,7 @@ test("reads nothing and proceeds when the attachment flag is off", async () => {
   expect(decision).toEqual({ kind: "proceed" });
 });
 
-test("asks the attach step only the requests of the named environment", async () => {
+test("asks the attach step only the requests of the named environment, with the known domains", async () => {
   const adapterFor = () => stubAdapter();
   const store = memoryStore();
   vi.mocked(runAttachStep).mockResolvedValue({ kind: "proceed" });
@@ -91,6 +95,7 @@ test("asks the attach step only the requests of the named environment", async ()
     adapterFor,
     store,
     enabled: true,
+    knownDomains,
   });
 
   expect(runAttachStep).toHaveBeenCalledTimes(1);
@@ -99,6 +104,7 @@ test("asks the attach step only the requests of the named environment", async ()
     adapterFor,
     store,
     true,
+    knownDomains,
   );
 });
 
@@ -121,7 +127,14 @@ test("refuses a withdraw as unreachable, because no transport exists", async () 
 test("the service files are read from the root, against the release and its digest", () => {
   const releases = releaseReader();
 
-  attachmentDeps("/repo", true, memoryStore(), releases, RELEASE_DIGEST);
+  attachmentDeps({
+    root: "/repo",
+    enabled: true,
+    store: memoryStore(),
+    releases,
+    digest: RELEASE_DIGEST,
+    knownDomains,
+  });
 
   expect(fileServiceFiles).toHaveBeenCalledWith(
     "/repo",
@@ -133,14 +146,28 @@ test("the service files are read from the root, against the release and its dige
 test("the deps carry the store they are given, with no store of their own", () => {
   const store = memoryStore();
 
-  const deps = attachmentDeps(
-    "/repo",
-    true,
+  const deps = attachmentDeps({
+    root: "/repo",
+    enabled: true,
     store,
-    releaseReader(),
-    RELEASE_DIGEST,
-  );
+    releases: releaseReader(),
+    digest: RELEASE_DIGEST,
+    knownDomains,
+  });
 
   expect(deps.store).toBe(store);
   expect(deps.enabled).toBe(true);
+});
+
+test("the deps carry the known domains they are given, for the attach step to check against", () => {
+  const deps = attachmentDeps({
+    root: "/repo",
+    enabled: true,
+    store: memoryStore(),
+    releases: releaseReader(),
+    digest: RELEASE_DIGEST,
+    knownDomains,
+  });
+
+  expect(deps.knownDomains).toEqual(knownDomains);
 });

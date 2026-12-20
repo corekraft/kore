@@ -177,6 +177,17 @@ capabilities:
       decided-by: [315],
       environments: {},
     },
+    {
+      id: product-record,
+      title: "Each product has one record in git, and the context map table is generated from the records",
+      status: decided,
+      flag: none,
+      flag-reason: "Developer tooling. It changes nothing that a cluster runs.",
+      products: [factory],
+      items: [],
+      decided-by: [315],
+      environments: {},
+    },
   ]
 ---
 
