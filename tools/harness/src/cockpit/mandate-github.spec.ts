@@ -5,8 +5,12 @@ import { TOKEN, sourceWith } from "./mandate-github-support.js";
 describe("the GitHub reader of the mandates", () => {
   it("counts the closed and the total tickets of a label", async () => {
     const { source } = sourceWith({
-      "is%3Aissue+is%3Aclosed": { status: 200, body: { total_count: 12 } },
-      "is%3Aissue+label": { status: 200, body: { total_count: 15 } },
+      "is:issue is:closed": {
+        status: 200,
+        body: {
+          data: { closed: { issueCount: 12 }, total: { issueCount: 15 } },
+        },
+      },
     });
 
     expect(await source.issueCount("tier:now-1")).toEqual({
@@ -17,7 +21,7 @@ describe("the GitHub reader of the mandates", () => {
 
   it("answers unknown when GitHub refuses the search", async () => {
     const { source } = sourceWith({
-      "is%3Aissue": { status: 403, body: { message: "rate limited" } },
+      "is:issue is:closed": { status: 403, body: { message: "rate limited" } },
     });
 
     expect(await source.issueCount("tier:now-1")).toBeNull();
@@ -68,7 +72,10 @@ describe("the reads of heads and the token", () => {
 
   it("keeps the token out of every address it reads", async () => {
     const { source, requested } = sourceWith({
-      "is%3Aissue": { status: 200, body: { total_count: 1 } },
+      "is:issue is:closed": {
+        status: 200,
+        body: { data: { closed: { issueCount: 1 }, total: { issueCount: 1 } } },
+      },
     });
 
     await source.issueCount("tier:now-1");

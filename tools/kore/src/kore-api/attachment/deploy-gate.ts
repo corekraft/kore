@@ -4,7 +4,7 @@ import type { Runner } from "../../runtime/index.js";
 import { attachmentDeps, runAttachmentDeployStep } from "./deploy-hook.js";
 import { attachmentEnabled } from "./flag.js";
 import { craneReleaseFileReader } from "./release-crane.js";
-import { memoryAsyncStore } from "./store.js";
+import { memoryStore } from "./store.js";
 
 export async function attachmentGate(
   root: string,
@@ -22,7 +22,7 @@ export async function attachmentGate(
     attachmentDeps(
       root,
       true,
-      memoryAsyncStore(),
+      memoryStore(),
       craneReleaseFileReader(runner, repositoryOf(image.reference)),
       image.digest,
     ),
