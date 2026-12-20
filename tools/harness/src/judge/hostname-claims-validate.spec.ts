@@ -91,22 +91,49 @@ const validate = (answers: Answers, files: ChangedFile[] = [change(B)]) =>
     files,
   });
 
-describe("validateRefusals reports what the merge raises and main does not", () => {
-  it("refuses a message only the merge raises, and not one main already raises", async () => {
-    const claim = `${B}: spec.hostnames[0] "login.kore.internal" is already claimed by infra/environments/local/services/a.json (service a in suborg platform)`;
+const YAML_MISSING =
+  "error: Cannot read a Service record: the package yaml is not installed. Elsewhere, run npm ci in tools/kore, then run the command again.";
+
+describe("validateRefusals fails closed when kore cannot give a verdict", () => {
+  it("refuses a merge when the CLI cannot load the yaml package, naming the package", async () => {
     const refusals = await validate({
+      main: { local: failed(YAML_MISSING) },
+      merged: { local: failed(YAML_MISSING) },
+    });
+    expect(refusals).not.toEqual([]);
+    expect(refusals.join("\n")).toMatch(/the package yaml is not installed/);
+  });
+
+  it("refuses a merge when kore validate exits non-zero on main as well as on the merge, naming its message", async () => {
+    const message = "error: a.json: exits without a verdict";
+    const refusals = await validate({
+      main: { local: failed(message, 2) },
+      merged: { local: failed(message, 2) },
+    });
+    expect(refusals).not.toEqual([]);
+    expect(refusals.join("\n")).toContain("a.json: exits without a verdict");
+  });
+});
+
+describe("validateRefusals reports what the merge raises, once main validates", () => {
+  it("refuses a main that fails validate, naming its message, and judges no merge", async () => {
+    const run = runnerFor({
       main: {
         local: failed(
           "error: infra/environments/local/services/old.json: broken\n",
         ),
       },
-      merged: {
-        local: failed(
-          `error: infra/environments/local/services/old.json: broken\nerror: ${claim}\n`,
-        ),
-      },
     });
-    expect(refusals).toEqual([claim]);
+    const refusals = await validateRefusals({
+      runner: { run },
+      root: ROOT,
+      mainSha: MAIN,
+      headSha: HEAD,
+      files: [change(B)],
+    });
+    expect(refusals).toEqual([
+      "main fails kore validate in environment local: infra/environments/local/services/old.json: broken",
+    ]);
   });
 
   it("reads kore's warnings as no refusal", async () => {
