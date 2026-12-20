@@ -44,6 +44,15 @@ describe("the pull request template", () => {
     expect(template).toContain("Safety pattern: <pattern>");
     expect(template).toContain("Idea: <number or slug>");
   });
+
+  it("orders the Capability line above Safety pattern, with Idea after it", () => {
+    const cap = template.indexOf("Capability: <domain>/<slug>");
+    const safety = template.indexOf("Safety pattern: <pattern>");
+    expect(template).toContain("## Capability");
+    expect(cap).toBeGreaterThan(-1);
+    expect(cap).toBeLessThan(safety);
+    expect(safety).toBeLessThan(template.indexOf("Idea: <number or slug>"));
+  });
 });
 
 describe("the writer definition", () => {

@@ -7,6 +7,7 @@ import {
 } from "./hostname-chain-links.js";
 import {
   hostnameChainStatus,
+  type ChainClaim,
   type ChainLinkReaders,
 } from "./hostname-chain.js";
 
@@ -108,4 +109,21 @@ test("a row keeps every link, so the JSON chain matches the text", async () => {
     { link: "certificate", state: "ready", detail: "Certificate Ready" },
     { link: "dns", state: "ready", detail: "DNS answers" },
   ]);
+});
+
+test("each link reader is handed the whole claim, so the Certificate can be named", async () => {
+  const certificate = vi.fn((claim: ChainClaim) =>
+    readyReaders.certificate(claim),
+  );
+  const dns = vi.fn((claim: ChainClaim) => readyReaders.dns(claim));
+
+  await hostnameChainStatus(repository, runner, { certificate, dns });
+
+  expect(certificate).toHaveBeenCalledWith(
+    expect.objectContaining({
+      host: "shop.example.com",
+      service: "shop",
+      namespace: "acme",
+    }),
+  );
 });
