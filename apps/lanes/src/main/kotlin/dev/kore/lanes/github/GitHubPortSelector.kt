@@ -16,9 +16,9 @@ class GitHubPortSelector(
         val credential = credentials.read(REFERENCE)
         if (credential == null) {
             log(
-                "The GitHub credential $REFERENCE is absent, so the service uses the fake GitHub port. Set ${chartVariableName(REFERENCE)} or lanes.github.credential-file to use GitHub."
+                "The GitHub credential $REFERENCE is absent, so every GitHub call is refused. Set ${chartVariableName(REFERENCE)} or lanes.github.credential-file, then restart the service."
             )
-            return FakeGitHubPort()
+            return CredentialAbsentGitHubPort(REFERENCE, chartVariableName(REFERENCE))
         }
         return adapterFor(credential)
     }

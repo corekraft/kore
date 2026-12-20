@@ -46,13 +46,27 @@ class GitHubPortSelectorTest {
     }
 
     @Test
-    fun `uses the fake GitHub port and logs one line when the flag is on and the credential is absent`() {
+    fun `refuses every GitHub call with credential-absent, naming the reference and the variable, when the flag is on and the credential is absent`() {
         val harness = Harness(flagOn, RecordingCredentialSource(null))
 
         val port = harness.selector.select()
 
-        assertThat(port).isInstanceOf(FakeGitHubPort::class.java)
+        val refusal = port.issue(11) as GitHubResult.Refused
+        assertThat(refusal.code).isEqualTo("credential-absent")
+        assertThat(refusal.message)
+            .contains("lanes-github")
+            .contains("LANES_GITHUB")
+            .doesNotContain(credential)
+        assertThat(port.setAssignee(11, "alice")).isInstanceOf(GitHubResult.Refused::class.java)
         assertThat(harness.adaptersBuiltWith).isEmpty()
+    }
+
+    @Test
+    fun `logs one line that names the reference and the variable and holds no value when the credential is absent`() {
+        val harness = Harness(flagOn, RecordingCredentialSource(null))
+
+        harness.selector.select()
+
         assertThat(harness.logLines).hasSize(1)
         assertThat(harness.logLines.single())
             .contains("lanes-github")
