@@ -2,18 +2,20 @@ package dev.kore.grants
 
 import dev.kore.grants.decisions.InMemoryPolicyStore
 import dev.kore.grants.decisions.PolicyStore
+import dev.kore.grants.persistence.JdbiGrantStore
 import dev.kore.grants.provider.IdentityProviderPort
 import dev.kore.grants.provider.RecordingIdentityProvider
 import dev.kore.grants.service.GrantService
 import dev.kore.grants.service.GrantStore
-import dev.kore.grants.service.InMemoryGrantStore
 import dev.kore.grants.service.NoticeSink
 import dev.kore.grants.service.RecordingNoticeSink
+import org.jdbi.v3.core.Jdbi
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.scheduling.annotation.EnableScheduling
 import java.time.Clock
+import javax.sql.DataSource
 
 @Configuration
 @EnableScheduling
@@ -23,7 +25,7 @@ class GrantsConfig {
     fun expiryScheduler(grantService: GrantService): ExpiryScheduler = ExpiryScheduler(grantService)
 
     @Bean
-    fun grantStore(): GrantStore = InMemoryGrantStore()
+    fun grantStore(dataSource: DataSource): JdbiGrantStore = JdbiGrantStore(Jdbi.create(dataSource))
 
     @Bean
     fun policyStore(): PolicyStore = InMemoryPolicyStore()
