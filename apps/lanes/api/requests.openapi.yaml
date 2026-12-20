@@ -9,9 +9,15 @@ paths:
       operationId: createRequest
       summary: Create a request in the state received.
       security: [{oauth2: [write-request-state]}]
-      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CreateRequest'}}}}
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/CreateRequest'}}
       responses:
-        '201': {description: The server created the request in the state received., content: {application/json: {schema: {$ref: '#/components/schemas/Request'}}}}
+        '201':
+          description: The server created the request in the state received.
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/Request'}}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -20,10 +26,20 @@ paths:
       summary: List the requests, filtered by product and by state.
       security: [{oauth2: [read]}]
       parameters:
-        - {name: product, in: query, required: false, schema: {$ref: '#/components/schemas/ProductSlug'}}
-        - {name: state, in: query, required: false, schema: {$ref: '#/components/schemas/RequestState'}}
+        - name: product
+          in: query
+          required: false
+          schema: {$ref: '#/components/schemas/ProductSlug'}
+        - name: state
+          in: query
+          required: false
+          schema: {$ref: '#/components/schemas/RequestState'}
       responses:
-        '200': {description: The requests that match the filters. The list is empty when none match., content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Request'}}}}}
+        '200':
+          description: The requests that match the filters. The list is empty when none match.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Request'}}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -34,7 +50,10 @@ paths:
       security: [{oauth2: [read]}]
       parameters: [{$ref: '#/components/parameters/RequestKeyPath'}]
       responses:
-        '200': {description: The request., content: {application/json: {schema: {$ref: '#/components/schemas/Request'}}}}
+        '200':
+          description: The request.
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/Request'}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/RequestNotFound'}
@@ -45,7 +64,10 @@ paths:
       security: [{oauth2: [write-request-state]}]
       parameters: [{$ref: '#/components/parameters/RequestKeyPath'}]
       responses:
-        '200': {description: The request is in the state grilling., content: {application/json: {schema: {$ref: '#/components/schemas/Request'}}}}
+        '200':
+          description: The request is in the state grilling.
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/Request'}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/RequestNotFound'}
@@ -56,9 +78,15 @@ paths:
       summary: Move a grilling request to the state specced, with its brief and its spec issue.
       security: [{oauth2: [write-request-state]}]
       parameters: [{$ref: '#/components/parameters/RequestKeyPath'}]
-      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SpecRequest'}}}}
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/SpecRequest'}}
       responses:
-        '200': {description: The request is in the state specced., content: {application/json: {schema: {$ref: '#/components/schemas/Request'}}}}
+        '200':
+          description: The request is in the state specced.
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/Request'}}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -70,9 +98,15 @@ paths:
       summary: Close a request that has not ended, with one end reason.
       security: [{oauth2: [write-request-state]}]
       parameters: [{$ref: '#/components/parameters/RequestKeyPath'}]
-      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CloseRequest'}}}}
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/CloseRequest'}}
       responses:
-        '200': {description: The request is closed with the end reason., content: {application/json: {schema: {$ref: '#/components/schemas/Request'}}}}
+        '200':
+          description: The request is closed with the end reason.
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/Request'}}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -93,13 +127,28 @@ components:
             make-claim: Make a claim on a leaf.
             record-spend: Record the spend of a request.
   parameters:
-    RequestKeyPath: {name: key, in: path, required: true, description: The key of the request., schema: {$ref: '#/components/schemas/RequestKey'}}
+    RequestKeyPath:
+      name: key
+      in: path
+      required: true
+      description: The key of the request.
+      schema: {$ref: '#/components/schemas/RequestKey'}
   responses:
-    BadRequest: {description: The body or a query value is not valid. The code is bad-request., content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
-    Unauthorized: {description: The caller sent no valid token. The code is unauthorized., content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
-    Forbidden: {description: The token lacks the scope of the call. The code is forbidden., content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
-    RequestNotFound: {description: No request has this key. The code is request-not-found., content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
-    StateMoveInvalid: {description: The request is not in a state that allows this move. The code is state-move-invalid., content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+    BadRequest:
+      description: The body or a query value is not valid. The code is bad-request.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    Unauthorized:
+      description: The caller sent no valid token. The code is unauthorized.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    Forbidden:
+      description: The token lacks the scope of the call. The code is forbidden.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    RequestNotFound:
+      description: No request has this key. The code is request-not-found.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    StateMoveInvalid:
+      description: The request is not in a state that allows this move. The code is state-move-invalid.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   schemas:
     RequestKey:
       type: string
@@ -117,20 +166,40 @@ components:
       enum: [duplicate, does-not-fit, vetoed, superseded]
     Request:
       type: object
-      required: [key, title, product, sourceLink, state, stopTheLine, steer, endReason, briefLink, specIssue]
+      required:
+        - key
+        - title
+        - product
+        - sourceLink
+        - state
+        - stopTheLine
+        - steer
+        - endReason
+        - briefLink
+        - specIssue
       properties:
         key: {$ref: '#/components/schemas/RequestKey'}
         title: {type: string}
         product: {$ref: '#/components/schemas/ProductSlug'}
         sourceLink: {type: string, format: uri}
         state: {$ref: '#/components/schemas/RequestState'}
-        stopTheLine: {type: boolean, description: True for an outage or a red main. It skips the weights.}
-        steer: {type: boolean, description: True while the owner's steer pauses new claims on the request.}
+        stopTheLine:
+          type: boolean
+          description: True for an outage or a red main. It skips the weights.
+        steer:
+          type: boolean
+          description: True while the owner's steer pauses new claims on the request.
         endReason:
           description: The end reason of a closed request. Null while the request has not ended.
           anyOf: [{$ref: '#/components/schemas/EndReason'}, {type: 'null'}]
-        briefLink: {type: [string, 'null'], format: uri, description: The link to the request brief. Null until the request is specced.}
-        specIssue: {type: [integer, 'null'], minimum: 1, description: The number of the spec issue. Null until the request is specced.}
+        briefLink:
+          type: [string, 'null']
+          format: uri
+          description: The link to the request brief. Null until the request is specced.
+        specIssue:
+          type: [integer, 'null']
+          minimum: 1
+          description: The number of the spec issue. Null until the request is specced.
     CreateRequest:
       type: object
       required: [title, product, sourceLink]
@@ -143,7 +212,10 @@ components:
       required: [briefLink, specIssue]
       properties:
         briefLink: {type: string, format: uri}
-        specIssue: {type: integer, minimum: 1, description: The number of the spec issue.}
+        specIssue:
+          type: integer
+          minimum: 1
+          description: The number of the spec issue.
     CloseRequest:
       type: object
       required: [reason]
@@ -156,6 +228,11 @@ components:
       properties:
         code:
           type: string
-          enum: [unauthorized, forbidden, bad-request, request-not-found, state-move-invalid]
+          enum:
+            - unauthorized
+            - forbidden
+            - bad-request
+            - request-not-found
+            - state-move-invalid
         message: {type: string, description: What went wrong.}
         next: {type: string, description: What the caller does next.}
