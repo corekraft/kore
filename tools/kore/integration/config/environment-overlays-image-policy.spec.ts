@@ -21,7 +21,12 @@ const appSubjectsByEnvironment = {
     nextAppSubject,
     newestAppSubject,
   ],
-  prod: [previousAppSubject, middleAppSubject, currentAppSubject],
+  prod: [
+    previousAppSubject,
+    middleAppSubject,
+    currentAppSubject,
+    newestAppSubject,
+  ],
 };
 
 function withoutAppSubjects(
@@ -46,7 +51,7 @@ function appSubjectsOf(values: Record<string, unknown> | undefined): unknown {
     : undefined;
 }
 
-test("the nonprod and prod overlays read their own image-policy values, a copy of the vps trust plus their app subjects, nonprod one more than prod", async () => {
+test("the nonprod and prod overlays read their own image-policy values, a copy of the vps trust plus their own app subjects", async () => {
   const vps = await loadRepository("vps");
   for (const name of ["nonprod", "prod"] as const) {
     const repository = await loadRepository(name);
