@@ -1513,6 +1513,7 @@ function runMirrorSteps({
       events: linesOf(events),
       lockStatus: lock?.status,
       lock: existsSync(lockFile) ? readFileSync(lockFile, "utf8") : null,
+      entriesWritten: existsSync(join(work, "entries.ndjson")),
     };
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -1641,15 +1642,39 @@ test("the mirror step signs at most eight images at a time, and runs more than o
   assert.ok(peak > 1, "images were signed one at a time, not in parallel");
 });
 
-test("one failed image fails the step, and the step names the exit code of each failed image", () => {
+test("one failed image fails the step with the exit code of the first failed image in catalog order, and names the exit code of each failed image", () => {
   const run = runMirrorSteps({
     held: false,
     extra: ["kore-stub-1", "kore-stub-2", "kore-stub-3"],
     rules: "sign /kore-stub-1@ 0 7\nsign /kore-stub-2@ 0 9\n",
   });
-  assert.notEqual(run.status, 0);
+  assert.equal(run.status, 7, run.stderr);
   assert.match(run.stderr, /kore-stub-1: .*exit 7/);
   assert.match(run.stderr, /kore-stub-2: .*exit 9/);
+});
+
+test("when image 1 fails at once among more than eight images, the step starts at most nine images and writes no lock", () => {
+  const extra = Array.from({ length: 10 }, (_, i) => `kore-stub-${i + 1}`);
+  const slow = extra
+    .slice(1)
+    .map((name) => `sign /${name}@ 0.5 0`);
+  const run = runMirrorSteps({
+    held: false,
+    extra,
+    rules: [
+      "sign /kore-stub@ 0.5 0",
+      "sign /kore-stub-1@ 0 7",
+      ...slow,
+    ].join("\n") + "\n",
+  });
+  assert.equal(run.status, 7, run.stderr);
+  const starts = run.events.filter((event) => event.startsWith("start "));
+  assert.ok(
+    starts.length <= 9,
+    `${starts.length} images started, the step allows at most 9\nevents:\n${run.events.join("\n")}`,
+  );
+  assert.equal(run.lock, null, "the failed step wrote a platform image lock");
+  assert.equal(run.entriesWritten, false, "the failed step wrote entries.ndjson");
 });
 
 test("the lock lists the images in catalog order, byte-identical, when a later image finishes first", () => {
@@ -1680,7 +1705,7 @@ const frozenSequentialRelease = join(
   "frozen-release-sequential-mirror.yaml",
 );
 
-test("the parallel step writes a lock byte-identical to the lock of the sequential step on origin/main, with images finishing out of catalog order", () => {
+test("the parallel step writes a lock byte-identical to the lock of the frozen sequential step from commit 60abc759, with images finishing out of catalog order", () => {
   const extra = Array.from({ length: 10 }, (_, i) => `kore-stub-${i + 1}`);
   const rules =
     [
