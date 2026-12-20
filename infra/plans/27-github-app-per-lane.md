@@ -220,6 +220,8 @@ The pilot runs these steps in order:
 
 The pilot also proves each point marked in Permissions and Installation on corekraft/undercurrent.
 
+The pilot logs the X-Accepted-GitHub-Permissions header of each call for each lane. The pilot then narrows the permission set of each lane from that log.
+
 ## Owner Steps
 
 The org admin registers each App with the GitHub App manifest flow. Each registration is one filled page and one click by the org admin. A manifest holds permissions only and no secret.
