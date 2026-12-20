@@ -306,8 +306,10 @@ The address is valid after the service record of the flag service merges.
 
 Each limit has a ticket.
 
-- A flag has stages 0 to 3. `advance` moves a flag one stage up and refuses a skipped stage
-  with `STAGE_NOT_NEXT`. Stage 4 is not built, so `advance` from stage 3 gives `AUDIENCE_INCOMPLETE`.
+- A flag has stages 0 to 4. Stage 4 is all users. `advance` moves a flag one stage up and
+  refuses a skipped stage with `STAGE_NOT_NEXT`. `advance` from stage 3 reaches stage 4 when a
+  confirmed stage 3 record exists. Stage 4 has no stage record, so `advance` from stage 4 gives
+  `NO_CONFIRMED_RECORD`.
   [#5994](https://github.com/corekraft/kore/issues/5994) tracks the other calls.
 - A boolean flag has stages 0 and 1 only. Stage 0 is off, and stage 1 is on for all users.
   `advance` moves it from stage 0 to stage 1, and a `return` with `to_stage` 0 turns it off.
@@ -339,7 +341,10 @@ Each limit has a ticket.
 The refusal codes of [Feature flagging is a service with an API and database tables](../../docs/domains/app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md)
 keep their names: `ROLE_REFUSED`, `REVISION_MISMATCH`, `FLAG_EXPIRED`, `STAGE_NOT_NEXT`,
 `HOLD_FLAG`, `HOLD_APP`, `HOLD_ALL`, `HOLD_UNKNOWN`, `NO_CONFIRMED_RECORD`, `SOURCE_REFUSED`,
-`STAGE_TOO_SHORT`, `STAGE_TOO_LONG`, `AUDIENCE_INCOMPLETE`, `RETURN_NOT_BACK` and `RETRY_NOT_REFUTED`.
+`STAGE_TOO_LONG`, `AUDIENCE_INCOMPLETE`, `RETURN_NOT_BACK` and `RETRY_NOT_REFUTED`.
+
+The 24-hour minimum of stage time ended, so no code refuses an advance as too short.
+`STAGE_TOO_LONG` stays at 7 days.
 
 The skeleton adds these codes. The ADR has no name for them:
 

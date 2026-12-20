@@ -15,18 +15,31 @@ class MigrateConfigTest {
             "PGDATABASE" to "grants",
             "PGUSER" to "migrator",
             "PGPASSWORD" to password,
-            "PGSSLMODE" to "require",
         )
 
     @Test
     fun `the migrate command pools two connections named grants-migrate at the URL built from the environment`() {
         val config = migrateConfig(env)
 
-        val expectedUrl = listOf("jdbc", "postgresql://db.internal:5432/grants?sslmode=require").joinToString(":")
+        val expectedUrl = "jdbc:postgresql://${env.getValue("PGHOST")}:${env.getValue("PGPORT")}/${env.getValue("PGDATABASE")}"
 
         assertEquals(expectedUrl, config.jdbcUrl)
         assertEquals(2, config.maximumPoolSize)
         assertEquals("grants-migrate", config.poolName)
+    }
+
+    @Test
+    fun `the migrate command requires TLS on every connection by default through the sslmode driver property`() {
+        val config = migrateConfig(env)
+
+        assertEquals("require", config.dataSourceProperties.getProperty("sslmode"))
+    }
+
+    @Test
+    fun `the migrate command connects with the sslmode that its caller passes in place of the default`() {
+        val config = migrateConfig(env, "disable")
+
+        assertEquals("disable", config.dataSourceProperties.getProperty("sslmode"))
     }
 
     @Test
@@ -39,10 +52,9 @@ class MigrateConfigTest {
                 "PGDATABASE" to present(database.databaseName, "database name"),
                 "PGUSER" to present(database.user, "user name"),
                 "PGPASSWORD" to present(database.password, "password"),
-                "PGSSLMODE" to "disable",
             )
 
-        val pool = migrateDataSource(databaseEnv)
+        val pool = migrateDataSource(databaseEnv, "disable")
         try {
             migrate(pool)
 

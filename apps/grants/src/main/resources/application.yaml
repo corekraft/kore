@@ -1,6 +1,4 @@
 spring:
-  autoconfigure:
-    exclude: org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
   datasource:
     type: com.zaxxer.hikari.HikariDataSource
     hikari:
@@ -10,3 +8,5 @@ spring:
       connection-timeout: 3000
       idle-timeout: 600000
       max-lifetime: 1740000
+      data-source-properties:
+        sslmode: require

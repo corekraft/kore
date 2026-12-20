@@ -17,6 +17,26 @@ export const run = (id: number, created: number): Raw => ({
   updated_at: at(created + 600),
 });
 
+export interface Timing {
+  queue: number;
+  wall: number;
+  attempt?: number;
+}
+
+export const timedRun = (
+  id: number,
+  file: string,
+  created: number,
+  timing: Timing,
+): Raw => ({
+  id,
+  path: `.github/workflows/${file}`,
+  run_attempt: timing.attempt ?? 1,
+  created_at: at(created),
+  run_started_at: at(created + timing.queue),
+  updated_at: at(created + timing.queue + timing.wall),
+});
+
 interface World {
   remaining?: number;
   runs?: Raw[];
