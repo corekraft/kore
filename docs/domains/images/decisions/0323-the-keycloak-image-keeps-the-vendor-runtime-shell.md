@@ -26,7 +26,7 @@ The owner decided on 2026-12-20. The Keycloak image is `ghcr.io/corekraft/kore/k
 - The exception ends in one of two cases.
   - Keycloak publishes a runtime image with no shell that runs the provider jar.
   - A distroless launcher for `kc.sh` is proven in CI.
-- Tracking issue: [Capability request: Keycloak image with the Kore session mapper provider, pinned by digest](https://github.com/corekraft/kore/issues/7591). Owner approval: [owner-main's comment](https://github.com/corekraft/kore/issues/7591#issuecomment-7880544667).
+- Tracking issue: [Capability request: Keycloak image with the Kore session mapper provider, pinned by digest](https://github.com/corekraft/kore/issues/7591). Owner approval: [prod-path-lead's comment on the tracking issue that quotes the approval of owner-main of 2026-12-20](https://github.com/corekraft/kore/issues/7591#issuecomment-7880544667).
 
 ## Alternatives
 
