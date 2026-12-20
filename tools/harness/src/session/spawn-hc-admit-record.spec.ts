@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandContext } from "../runtime/index.js";
+import { FAILED } from "./output.js";
 import { admitAndRecord } from "./spawn-hc-admit-record.js";
 import { recordFactoryTicket } from "./spawn-factory.js";
 import { admit } from "./spawn-hc-admit.js";
@@ -7,7 +8,7 @@ import { admit } from "./spawn-hc-admit.js";
 vi.mock("./spawn-factory.js", () => ({ recordFactoryTicket: vi.fn() }));
 vi.mock("./spawn-hc-admit.js", () => ({ admit: vi.fn() }));
 
-const deps = { stderr: vi.fn() };
+const deps = { stderr: vi.fn(), root: vi.fn(), runner: { run: vi.fn() } };
 const context = { deps } as unknown as CommandContext;
 
 const ADMITTED = {
@@ -15,8 +16,24 @@ const ADMITTED = {
   reserved: { main: "/main" },
 };
 
+function answerBundle(git: string, gh = "0\n") {
+  deps.runner.run.mockImplementation((command: string) =>
+    Promise.resolve({
+      code: 0,
+      stdout: command === "git" ? git : gh,
+      stderr: "",
+    }),
+  );
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
+  deps.root.mockResolvedValue("/repo");
+  answerBundle("");
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 const shareOf = vi.fn();
@@ -41,5 +58,36 @@ describe("admitAndRecord records the launched ticket only after every admission 
 
     expect(await admitAndRecord(context, shareOf)).toBe(refusal);
     expect(recordFactoryTicket).not.toHaveBeenCalled();
+  });
+});
+
+describe("admitAndRecord checks the bundle before admission, so a stale bundle launches nothing", () => {
+  beforeEach(() => {
+    vi.stubGlobal("__HARNESS_COMMIT__", "abc1234");
+  });
+
+  it("hands back the refusal with the fix, admits no launch and records no ticket", async () => {
+    answerBundle("tools/harness/src/judge/freshness.ts\n");
+    vi.mocked(admit).mockResolvedValue(ADMITTED as never);
+
+    expect(await admitAndRecord(context, shareOf)).toEqual({
+      error: expect.stringContaining("run `mise run harness-build`"),
+      code: FAILED,
+    });
+    expect(admit).not.toHaveBeenCalled();
+    expect(recordFactoryTicket).not.toHaveBeenCalled();
+  });
+
+  it("admits a launch from a bundle that matches its sources, as before", async () => {
+    vi.mocked(admit).mockResolvedValue(ADMITTED as never);
+
+    expect(await admitAndRecord(context, shareOf)).toBe(ADMITTED);
+    expect(recordFactoryTicket).toHaveBeenCalledWith(
+      deps,
+      "/main",
+      "writer",
+      "#4",
+      shareOf,
+    );
   });
 });

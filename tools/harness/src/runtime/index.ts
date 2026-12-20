@@ -44,3 +44,4 @@ export {
   readRepository,
   type RepositoryFlag,
 } from "./repository.js";
+export { bundleCommit } from "./bundle-commit.js";

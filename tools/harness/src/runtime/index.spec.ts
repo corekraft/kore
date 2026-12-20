@@ -40,6 +40,7 @@ it("exposes exactly the runtime entry points", () => {
     "ProcessLineStream",
     "ProcessRunner",
     "REPOSITORY_OPTIONS",
+    "bundleCommit",
     "bundleMainRoot",
     "foreignCheckout",
     "hostLocksDirectory",
