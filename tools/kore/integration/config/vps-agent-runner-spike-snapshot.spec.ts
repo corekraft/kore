@@ -14,6 +14,7 @@ const GUARD = "agent_runner_spike_snapshot | bool";
 const K3S_GUARD = "agent_runner_spike_k3s | bool";
 const ACCESS_GUARD = "agent_runner_spike_access | bool";
 const KATA_GUARD = "agent_runner_spike_kata | bool";
+const KATA_REMOVE_GUARD = "agent_runner_spike_kata_remove | bool";
 const REMOVAL_GUARD = "agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)";
 
 interface Task {
@@ -110,7 +111,13 @@ test("with every variable at its default, no task creates anything", async () =>
   const file = `${ROLE}/tasks/main.yaml`;
   const tasks = listOf<Task>(await readYaml(file), file);
   assert.ok(tasks.length > 0, `${file} needs at least one task`);
-  const guards = [GUARD, K3S_GUARD, ACCESS_GUARD, KATA_GUARD];
+  const guards = [
+    GUARD,
+    K3S_GUARD,
+    ACCESS_GUARD,
+    KATA_GUARD,
+    KATA_REMOVE_GUARD,
+  ];
   for (const task of tasks) {
     assert.ok(
       guards.includes(guardOf(task)) || guardOf(task).startsWith(REMOVAL_GUARD),
