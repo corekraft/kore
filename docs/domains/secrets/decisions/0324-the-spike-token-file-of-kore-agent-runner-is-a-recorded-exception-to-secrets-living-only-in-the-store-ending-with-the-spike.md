@@ -11,6 +11,8 @@ Owner-main approved this on 2026-12-20 under the delegation for rule exceptions.
 
 Source: [Agent Runner Migration Plan, Stage 1: Spike](../../../../infra/plans/28-agent-runner-migration.md#stage-1-spike). The request is [decision(secrets): record the spike token file of kore-agent-runner as an exception, ending with the spike](https://github.com/corekraft/kore/issues/7931). The ticket [feat(host-node): the tasks of the spike credential and the removal of the k3s links, off by default](https://github.com/corekraft/kore/issues/7929) builds the spike credential tasks. That ticket tests this contract.
 
+The spike ticket is [spike(agent-runtime): answer the seven questions of the spike on standalone k3s on kore-agent-runner](https://github.com/corekraft/kore/issues/7335). Owner-main confirmed it, as the agent-runtime lead states. The [Agent Runner Migration Plan](../../../../infra/plans/28-agent-runner-migration.md) names another ticket as its spike ticket: [feat(agent-runtime): start the apps/agent-runtime Kotlin service dark behind the flag agent-runtime.sandbox-api](https://github.com/corekraft/kore/issues/7336). The Agent runtime product corrects the plan in its own pull request. This record follows the confirmed ticket and does not edit the plan.
+
 Refines: [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md). The principle allows a key only when a recorded exception names it. This record is that exception.
 
 ## Context
@@ -28,8 +30,10 @@ The credential is a ServiceAccount token in a file on disk. The token is not in 
 - **No renewal.** The token has no automatic renewal. It expires 24 hours after `kubectl` creates it.
 - **Who can read it.** The owner `agent` can read the file. Root can read it too.
 - **Who deletes it.** Ansible deletes the file in two cases: when the flag `agent_runner_spike_access` goes off, and when the canary or an operator uninstalls k3s. No other step deletes it.
-- **Rotation.** The token does not rotate under this exception. When it expires, the file holds a token that no longer works, until Ansible deletes the file.
-- **End.** The exception ends on the day that owner-main closes the ticket [spike(agent-runtime): answer the seven questions of the spike on standalone k3s on kore-agent-runner](https://github.com/corekraft/kore/issues/7335).
+- **Rotation.** The token does not rotate by itself. When it expires, the file holds a token that no longer works, until owner-relay runs the renewal step below or Ansible deletes the file.
+- **Renewal.** Nobody renews the token by itself. If the spike runs longer than 24 hours, owner-relay runs the access step of the host again. Owner-main names that host step. The step makes a new token and writes it to the same file.
+- **Removal.** Before owner-main closes the spike ticket, owner-relay runs the play with the flag `agent_runner_spike_access` off. Ansible then deletes the file and the cluster objects. The exception ends when Ansible has deleted the file and owner-main has closed the ticket.
+- **End.** The exception ends when Ansible has deleted the file. Owner-main must also have closed the ticket [spike(agent-runtime): answer the seven questions of the spike on standalone k3s on kore-agent-runner](https://github.com/corekraft/kore/issues/7335).
 
 ## Consequences
 
@@ -39,6 +43,6 @@ The credential is a ServiceAccount token in a file on disk. The token is not in 
 
 ## When this record ends
 
-The exception ends on the day that owner-main closes the ticket named in the Decision section.
+The exception ends when Ansible has deleted the file and owner-main has closed the ticket named in the Decision section.
 
-This record does not make anyone delete the file on that day. Until Ansible deletes the file, it can still hold the token after the exception ends. Owner-main has to decide who deletes the file at that point, and when.
+Before owner-main closes the ticket, owner-relay runs the play with the flag `agent_runner_spike_access` off. Ansible then deletes the file. Until Ansible deletes the file, it can still hold the token.
