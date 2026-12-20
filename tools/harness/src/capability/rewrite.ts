@@ -118,6 +118,14 @@ function listStart(text: string): number {
   return -1;
 }
 
+const TOKEN_BY_RUNG: Readonly<Record<CapabilityStatus, string>> = {
+  decided: "decided",
+  contract: "contract",
+  built: "built-dark",
+  proven: "proven",
+  live: "live",
+};
+
 function replacementFor(
   frame: Frame,
   statuses: ReadonlyMap<string, CapabilityStatus>,
@@ -128,10 +136,11 @@ function replacementFor(
   if (status === undefined || rung === undefined) {
     return undefined;
   }
+  const token = TOKEN_BY_RUNG[rung];
   return {
     start: status.start,
     end: status.end,
-    text: status.quoted ? JSON.stringify(rung) : rung,
+    text: status.quoted ? JSON.stringify(token) : token,
   };
 }
 

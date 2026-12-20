@@ -86,6 +86,10 @@ run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon
 description = "Run the tests of the Grants app under pinned Gradle and Java. The Grants store tests start a pinned PostgreSQL through Testcontainers, so the task needs Docker"
 run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/grants test"
 
+[tasks.test-session-mapper]
+description = "Run the tests of the session mapper under pinned Gradle and Java. It is plain Java and JUnit, with no database and no Docker"
+run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p images/keycloak/session-mapper test"
+
 [tasks.build-flag-service-image]
 description = "Build the flag service image with Jib under pinned Gradle and Java, as the tar file apps/flagger/build/jib-image.tar. It pulls the base image from ghcr.io and never pushes the image or signs it"
 run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/flagger jibBuildTar"
@@ -253,6 +257,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/platfo
 [tasks.test-integration-backup-request-hook-flag]
 description = "Run the integration spec of the backup-request-hook feature flag alone: its catalog entry, which requires database-backups, and its off value in each overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/backup-request-hook-flag.spec.ts"
+
+[tasks.test-integration-golden-path-backup-request-hook-contract]
+description = "Run the contract spec of the backup request hook of the golden-path workload chart: with backup-request-hook on, a Role and a RoleBinding that let the hook create and get a BackupRequest, and one hook Job that runs the image kore-backup with an active deadline above 5400 seconds, and no Job that runs the backup command directly (skipped until the Golden-path app kit change merges); with the flag off, the render is byte-identical to the golden fixture the repository holds for main. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/contracts/platform-releases/golden-path-backup-request-hook.spec.ts"
 
 [tasks.test-integration-flag-service]
 description = "Run the integration spec of the flag-service platform flag alone: its manifest entry, its app-delivery prerequisite, and its off value in each overlay. No cluster and no Docker"

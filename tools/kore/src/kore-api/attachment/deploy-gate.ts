@@ -4,7 +4,7 @@ import type { Runner } from "../../runtime/index.js";
 import { attachmentDeps, runAttachmentDeployStep } from "./deploy-hook.js";
 import { attachmentEnabled } from "./flag.js";
 import { craneReleaseFileReader } from "./release-crane.js";
-import { memoryAsyncStore } from "./store.js";
+import { memoryStore } from "./store.js";
 
 export async function attachmentGate(
   root: string,
@@ -19,13 +19,14 @@ export async function attachmentGate(
   const decision = await runAttachmentDeployStep(
     name,
     environment.name,
-    attachmentDeps(
+    attachmentDeps({
       root,
-      true,
-      memoryAsyncStore(),
-      craneReleaseFileReader(runner, repositoryOf(image.reference)),
-      image.digest,
-    ),
+      enabled: true,
+      store: memoryStore(),
+      releases: craneReleaseFileReader(runner, repositoryOf(image.reference)),
+      digest: image.digest,
+      knownDomains: [],
+    }),
   );
   if (decision.kind === "stop") {
     throw new Error(

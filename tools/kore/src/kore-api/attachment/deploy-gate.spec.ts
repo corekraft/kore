@@ -1,13 +1,23 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import type { LockedImage } from "../../images/index.js";
 import type { Runner } from "../../runtime/index.js";
+import { attach, type ProductAdapter } from "./attach.js";
 import { attachmentGate } from "./deploy-gate.js";
 import { attachmentDeps, runAttachmentDeployStep } from "./deploy-hook.js";
 import { attachmentEnabled } from "./flag.js";
+import type { AttachmentRequest } from "./request-reader.js";
 import { craneReleaseFileReader } from "./release-crane.js";
-import { memoryAsyncStore, type AsyncRecordStore } from "./store.js";
+import { memoryStore, type RecordStore } from "./store.js";
 
-vi.mock("./deploy-hook.js");
+vi.mock("./attach.js");
+vi.mock("./deploy-hook.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./deploy-hook.js")>();
+  return {
+    ...actual,
+    attachmentDeps: vi.fn(),
+    runAttachmentDeployStep: vi.fn(actual.runAttachmentDeployStep),
+  };
+});
 vi.mock("./flag.js");
 vi.mock("./release-crane.js");
 vi.mock("./store.js");
@@ -30,6 +40,23 @@ function stubRunner(): Runner & { run: ReturnType<typeof vi.fn> } {
   return { run: vi.fn() } as unknown as Runner & {
     run: ReturnType<typeof vi.fn>;
   };
+}
+
+function productAdapter(): ProductAdapter {
+  return { attach: vi.fn(), withdraw: vi.fn() };
+}
+
+function givenRequestsAndAdapter(
+  requests: AttachmentRequest[],
+  adapterFor: () => ProductAdapter,
+): void {
+  vi.mocked(attachmentDeps).mockImplementation((input) => ({
+    reader: { read: vi.fn(async () => requests) },
+    adapterFor,
+    store: input.store,
+    enabled: input.enabled,
+    knownDomains: input.knownDomains,
+  }));
 }
 
 beforeEach(() => {
@@ -73,15 +100,21 @@ test("lets the install proceed when the step accepts", async () => {
   ).resolves.toBeUndefined();
 });
 
-test("runs the step for the named service and environment with the image digest", async () => {
-  const store: AsyncRecordStore = {
+test("runs the step for the named service and environment with the image digest and no known domains yet", async () => {
+  const store: RecordStore = {
     get: vi.fn(),
     put: vi.fn(),
     list: vi.fn(),
   };
   const reader = { read: vi.fn() };
-  const deps = { reader, adapterFor: vi.fn(), store, enabled: true };
-  vi.mocked(memoryAsyncStore).mockReturnValue(store);
+  const deps = {
+    reader,
+    adapterFor: vi.fn(),
+    store,
+    enabled: true,
+    knownDomains: [],
+  };
+  vi.mocked(memoryStore).mockReturnValue(store);
   vi.mocked(craneReleaseFileReader).mockReturnValue(reader);
   vi.mocked(attachmentDeps).mockReturnValue(deps);
   const runner = stubRunner();
@@ -92,13 +125,14 @@ test("runs the step for the named service and environment with the image digest"
     runner,
     "registry.kore.local/orders",
   );
-  expect(attachmentDeps).toHaveBeenCalledWith(
-    "/root",
-    true,
+  expect(attachmentDeps).toHaveBeenCalledWith({
+    root: "/root",
+    enabled: true,
     store,
-    reader,
-    "sha256:release",
-  );
+    releases: reader,
+    digest: "sha256:release",
+    knownDomains: [],
+  });
   expect(runAttachmentDeployStep).toHaveBeenCalledWith("orders", "prod", deps);
 });
 
@@ -114,4 +148,34 @@ test("keeps the registry port when it cuts the tag from the reference", async ()
     runner,
     "registry.kore.local:5000/orders",
   );
+});
+
+test("stops the deploy before any product is asked when a request names a domain", async () => {
+  const actual =
+    await vi.importActual<typeof import("./deploy-hook.js")>(
+      "./deploy-hook.js",
+    );
+  vi.mocked(runAttachmentDeployStep).mockImplementation(
+    actual.runAttachmentDeployStep,
+  );
+  const adapter = productAdapter();
+  const adapterFor = vi.fn(() => adapter);
+  givenRequestsAndAdapter(
+    [
+      {
+        member: "orders",
+        memberKind: "service",
+        environment: "prod",
+        product: "flags",
+        domain: "nonsuch",
+      },
+    ],
+    adapterFor,
+  );
+
+  await expect(
+    attachmentGate("/root", "orders", environment, stubRunner(), image),
+  ).rejects.toThrow("Unknown domain nonsuch.");
+  expect(adapterFor).not.toHaveBeenCalled();
+  expect(attach).not.toHaveBeenCalled();
 });

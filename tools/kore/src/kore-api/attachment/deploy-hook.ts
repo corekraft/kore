@@ -9,13 +9,14 @@ import {
 } from "./request-reader.js";
 import type { ReleaseFileReader } from "./release-file.js";
 import { fileServiceFiles } from "./service-files.js";
-import type { AsyncRecordStore } from "./store.js";
+import type { RecordStore } from "./store.js";
 
 export interface AttachmentDeployDeps {
   reader: RequestReader;
   adapterFor: (product: string) => ProductAdapter;
-  store: AsyncRecordStore;
+  store: RecordStore;
   enabled: boolean;
+  knownDomains: readonly string[];
 }
 
 export async function runAttachmentDeployStep(
@@ -35,6 +36,7 @@ export async function runAttachmentDeployStep(
     deps.adapterFor,
     deps.store,
     deps.enabled,
+    deps.knownDomains,
   );
 }
 
@@ -60,20 +62,26 @@ export const productDeclarations: readonly ProductDeclaration[] = [
   { product: "flags", intake: "pushed", kinds: ["service"] },
 ];
 
+export interface AttachmentDepsInput {
+  root: string;
+  enabled: boolean;
+  store: RecordStore;
+  releases: ReleaseFileReader;
+  digest: string;
+  knownDomains: readonly string[];
+}
+
 export function attachmentDeps(
-  root: string,
-  enabled: boolean,
-  store: AsyncRecordStore,
-  releases: ReleaseFileReader,
-  digest: string,
+  input: AttachmentDepsInput,
 ): AttachmentDeployDeps {
   return {
     reader: new ServiceRecordRequestReader(
       productDeclarations,
-      fileServiceFiles(root, releases, digest),
+      fileServiceFiles(input.root, input.releases, input.digest),
     ),
     adapterFor: () => unwiredAdapter,
-    store,
-    enabled,
+    store: input.store,
+    enabled: input.enabled,
+    knownDomains: input.knownDomains,
   };
 }
