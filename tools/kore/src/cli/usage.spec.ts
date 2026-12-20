@@ -214,3 +214,16 @@ test("usage names app-secret, its four flags, and that its value comes on stdin 
   );
   expect(usage).toContain("the value comes on stdin, never in argv");
 });
+
+test("usage lists kore platform compose-config-delivery with its environment, commit and output", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) =>
+      candidate.includes("kore platform compose-config-delivery"),
+    );
+  expect(line).toBeDefined();
+  expect(line).toContain(
+    "kore platform compose-config-delivery --environment <name> --commit <sha> --output <directory>",
+  );
+  expect(line).toContain("config-delivery-composer");
+});

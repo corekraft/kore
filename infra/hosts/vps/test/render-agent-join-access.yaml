@@ -1,0 +1,11 @@
+- name: Render the join access from kore-nonprod to kore-agent-runner
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../roles/epyc-vms/defaults/main.yaml
+  tasks:
+    - name: Render the join access file
+      ansible.builtin.template:
+        src: agent-join-access.nft.j2
+        dest: "{{ out }}"
+        mode: "0600"

@@ -1,3 +1,4 @@
+import { parseRecord } from "../../config/index.js";
 import {
   acceptsKind,
   type MemberKind,
@@ -32,16 +33,6 @@ const fieldOf = (value: unknown, key: string): unknown =>
 const isNameList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((entry) => typeof entry === "string");
 
-function parseRecord(text: string, path: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new Error(
-      `The service record at ${path} is not JSON. Write it in JSON syntax, as the other records in infra/services do.`,
-    );
-  }
-}
-
 function domainOf(value: unknown, path: string): string | undefined {
   if (value === undefined) {
     return undefined;
@@ -68,7 +59,7 @@ export class ServiceRecordRequestReader implements RequestReader {
         `No service record at ${path}. Write the record at that path, or check the name you passed to read.`,
       );
     }
-    const record = parseRecord(text, path);
+    const record = await parseRecord(path, text);
     const member = fieldOf(fieldOf(record, "metadata"), "name");
     if (typeof member !== "string") {
       throw new Error(
