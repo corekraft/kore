@@ -35,6 +35,7 @@
     "platform",
     "platform-configuration",
     "reference",
+    "scratch-claim-proof",
     "sealed-secrets",
     "smtp",
     "www"
