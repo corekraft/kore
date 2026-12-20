@@ -187,7 +187,7 @@ test("kore service status prints the attachment rows of the named service as JSO
   );
   expect(code).toBe(0);
   expect(JSON.parse(text)).toEqual([
-    { product: "flags", environment: "local", state: "attached" },
+    { product: "flags", environment: "local", state: "attached", domain: null },
   ]);
 });
 
@@ -206,7 +206,7 @@ test("kore service status waits for the rows of the async store before it reads 
   );
   expect(code).toBe(0);
   expect(JSON.parse(text)).toEqual([
-    { product: "flags", environment: "local", state: "attached" },
+    { product: "flags", environment: "local", state: "attached", domain: null },
   ]);
 });
 
