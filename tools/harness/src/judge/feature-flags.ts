@@ -1,4 +1,4 @@
-import type { ChangedFile } from "./diff.js";
+import type { ChangedFile, TrailLine } from "./diff.js";
 import type { BaseOverlay, FlagChange } from "./hints.js";
 import { readsFlag, type FlagConstant } from "./hints-reads.js";
 import { prereqSplit } from "./hints-prereq.js";
@@ -8,6 +8,7 @@ import {
   type OverlayEditReading,
 } from "./hints-feature.js";
 import { ACTIVATION_RECORDS } from "../flag/index.js";
+import { APP_FLAG_FILE } from "./overlay-features.js";
 
 export function existingFlags(
   files: readonly ChangedFile[],
@@ -39,6 +40,33 @@ export function existingFlags(
 }
 
 const RECORD = /"flag"\s*:\s*"([^"]+)"\s*,\s*"environment"\s*:\s*"([^"]+)"/g;
+
+const ENTRY = /"?([\w.-]+)"?\s*:\s*(true|false)\b/g;
+
+function valuesOf(
+  trail: readonly TrailLine[],
+  kind: TrailLine["kind"],
+): Map<string, boolean> {
+  return new Map(
+    trail
+      .filter((line) => line.kind === kind)
+      .flatMap((line) => [...line.text.matchAll(ENTRY)])
+      .map((m) => [m[1] ?? "", m[2] === "true"]),
+  );
+}
+
+export function appFlagChanges(files: readonly ChangedFile[]): FlagChange[] {
+  return files.flatMap((file) => {
+    const environment = APP_FLAG_FILE.exec(file.path)?.[1];
+    if (environment === undefined) {
+      return [];
+    }
+    const before = valuesOf(file.trail, "removed");
+    return [...valuesOf(file.trail, "added")]
+      .filter(([flag, value]) => before.get(flag) !== value)
+      .map(([flag, value]) => ({ flag, environment, value }));
+  });
+}
 
 const addedText = (file: ChangedFile | undefined): string =>
   (file?.after ?? [])

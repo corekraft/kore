@@ -1,9 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flagConstants, harnessFlagConstantsOf } from "./flag-constants.js";
 import { flagSources } from "./manifest-source.js";
+import { withAppFlags } from "./overlay-features.js";
 import { add, ctx, file } from "./tooling.fixtures.js";
 
-vi.mock("./overlay-features.js", () => ({ featuresOf: vi.fn(() => ({})) }));
+vi.mock("./overlay-features.js", () => ({
+  featuresOf: vi.fn(() => ({})),
+  withAppFlags: vi.fn(async (overlays: unknown[]) => overlays),
+}));
 vi.mock("./flag-constants.js", () => ({
   flagConstants: vi.fn(),
   harnessFlagConstantsOf: vi.fn(),
@@ -12,6 +16,7 @@ vi.mock("./flag-constants.js", () => ({
 const REPO = "corekraft/kore";
 const BASE = "1111111";
 const HEAD = "2222222";
+const REFS = { baseSha: BASE, headSha: HEAD };
 const MERGE_BASE = "3333333";
 const FEATURES = "tools/kore/src/config/features.ts";
 const FEATURES_TEXT = 'export const JUDGE = "judge-pattern-none";\n';
@@ -59,8 +64,7 @@ describe("flagSources names a flag source it cannot read", () => {
     const sources = await flagSources(
       apiWith(environments, ["vps"]),
       REPO,
-      BASE,
-      HEAD,
+      REFS,
       [],
     );
     expect(sources.constants).toEqual([]);
@@ -73,13 +77,27 @@ describe("flagSources names a flag source it cannot read", () => {
     const sources = await flagSources(
       apiWith({ [FEATURES]: FEATURES_TEXT, ...environments }, ["vps"]),
       REPO,
-      BASE,
-      HEAD,
+      REFS,
       [],
     );
     expect(flagConstants).toHaveBeenCalledWith(FEATURES_TEXT);
     expect(sources.constants).toEqual([JUDGE]);
     expect(sources.unreadable).toEqual([]);
+  });
+});
+
+describe("flagSources merges the app flags of each overlay only when asked", () => {
+  it("merges them at the merge base when asked, and not for another pattern", async () => {
+    const api = apiWith(environments, ["vps"]);
+    await flagSources(api, REPO, REFS, [], true);
+    expect(withAppFlags).toHaveBeenCalledWith(
+      expect.any(Array),
+      api,
+      REPO,
+      MERGE_BASE,
+    );
+    await flagSources(api, REPO, REFS, []);
+    expect(withAppFlags).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -95,7 +113,7 @@ describe("flagSources adds the harness flag constants the collector returns", ()
     const api = apiWith({ [FEATURES]: FEATURES_TEXT, ...environments }, [
       "vps",
     ]);
-    const sources = await flagSources(api, REPO, BASE, HEAD, files);
+    const sources = await flagSources(api, REPO, REFS, files);
     expect(sources.constants).toEqual([JUDGE, LIGHT]);
     expect(harnessFlagConstantsOf).toHaveBeenCalledWith(
       api,
