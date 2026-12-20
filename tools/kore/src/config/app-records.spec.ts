@@ -230,22 +230,6 @@ test("a release's rejected lists are checked against the components of its own r
   });
 });
 
-test("a legacy registration joins the name check only for the environments it names", async () => {
-  files = {
-    [`${dir}/leads.json`]: spec,
-    [`${root}/checkout.yaml`]: '{"spec":{"environments":["local"]}}',
-    [`${root}/lobby.yaml`]: '{"spec":{"environments":["vps"]}}',
-  };
-  vi.mocked(registrationPaths).mockResolvedValue(
-    new Map(Object.entries({ checkout: "checkout.yaml", lobby: "lobby.yaml" })),
-  );
-  await check();
-  expect(duplicateNameErrors).toHaveBeenCalledWith([
-    expect.objectContaining({ name: "leads" }),
-    expect.objectContaining({ name: "checkout" }),
-  ]);
-});
-
 test("the immutability check compares each spec file that declares an organization", async () => {
   files = { [`${dir}/leads.json`]: spec };
   await check();

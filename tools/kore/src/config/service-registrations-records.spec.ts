@@ -32,6 +32,32 @@ beforeEach(() => {
   );
 });
 
+test("a registration in block style gives the same record as the same registration in JSON", async () => {
+  files = {
+    "/repo/infra/services/shop.yaml": [
+      "apiVersion: platform.kore.dev/v1alpha1",
+      "kind: Service",
+      "metadata:",
+      "  name: shop",
+      "spec:",
+      "  organization: platform",
+      "",
+    ].join("\n"),
+  };
+  const fromBlock = await loadServiceRecords("/repo", "local");
+  files = { "/repo/infra/services/shop.yaml": manifest("shop") };
+  expect(fromBlock).toEqual(await loadServiceRecords("/repo", "local"));
+});
+
+test("a registration with a YAML syntax fault fails, naming the file and the fault", async () => {
+  files = {
+    "/repo/infra/services/shop.yaml": "kind: Service\n  metadata: [\n",
+  };
+  await expect(loadServiceRecords("/repo", "local")).rejects.toThrow(
+    /^infra\/services\/shop\.yaml: a registration must be valid YAML, in block or flow style: .*line \d+/,
+  );
+});
+
 test("the records are each registered Service's name and organization, sorted by name, so a probe target can name its host", async () => {
   files = {
     "/repo/infra/services/shop.yaml": manifest("shop"),

@@ -42,7 +42,7 @@ The ADR makes `advance` refuse a flag with no audience, and the audience has its
 
 The body of `POST /api/v1/apps/{app}/flags/{flag}/stage-records` holds `stage`, `digest`, `verdict`, the four counts, `reason`, `source` and `reference`. `source` is `live-run`, `owner-waiver` or `platform-window`. `reference` is a text that names the evidence, for example a run name or an issue. A stored record answers both fields in its view.
 
-The body may also hold `evaluation_errors`, a list of objects with `group` (`treated` or `control`) and `kind` (`provider_fatal`, `parse_error` or `flag_not_found`). It defaults to `[]`, and a malformed list gives `FIELD_INVALID`. The field is optional and additive, so a caller that does not yet send it keeps the answer it had before. An absent evaluation_errors field means no errors reported, so the check is only as strong as the report of the caller. The service does not store the list. A record whose verdict is more favourable than the verdict the hard rules allow is refused with `STAGE_RECORD_REFUSED` and reason `VERDICT_DIFFERS`. Its `detail` holds the posted `verdict`, the `ceiling`, the most favourable verdict the record may carry, and `sample_ratio`. The ceiling is `refuted` with a treated evaluation error or a failed sample ratio, `inconclusive` with no treated user, else `confirmed`. From stage 3 with a percentage, the sample ratio is an exact two-sided binomial test of the treated users at alpha 0.001. Each group must expect at least 8 users, and below that `sample_ratio` is `not testable`. Stage 2 and a flag with no percentage give `not applicable`. The service stores none of these results.
+The body must hold `evaluation_errors`, a list of objects with `group` (`treated` or `control`) and `kind` (`provider_fatal`, `parse_error` or `flag_not_found`). The caller must send the field, and it sends `[]` when it reports no errors. An absent field, a `null` or a malformed list gives the status 400 and the code `FIELD_INVALID`, and the service stores no record. The service does not store the list, so the check trusts the report of the caller. A record whose verdict is more favourable than the verdict the hard rules allow is refused with `STAGE_RECORD_REFUSED` and reason `VERDICT_DIFFERS`. Its `detail` holds the posted `verdict`, the `ceiling`, the most favourable verdict the record may carry, and `sample_ratio`. The ceiling is `refuted` with a treated evaluation error or a failed sample ratio, `inconclusive` with no treated user, else `confirmed`. From stage 3 with a percentage, the sample ratio is an exact two-sided binomial test of the treated users at alpha 0.001. Each group must expect at least 8 users, and below that `sample_ratio` is `not testable`. Stage 2 and a flag with no percentage give `not applicable`. The service stores none of these results.
 
 Every refusal has the shape `{code, message, retry, detail}`.
 
@@ -129,6 +129,140 @@ while a hold already stands writes no ceiling row. Each row also holds the diges
 
 `mise run build-flag-service-image` writes `apps/flagger/build/jib-image.tar`. It never pushes the image.
 
+## Run the flagger locally
+
+This section starts the flagger on a local machine, so that a platform agent can call it.
+Run each command from the repository root, in one shell. The shell keeps the keys in variables, and
+the service runs in the background of that shell. No command prints a key, a password or a token.
+
+The service listens on port 8081 in these commands. Its default port is 8080. Set `SERVER_PORT` to
+another port when 8081 is taken.
+
+### Postgres container
+
+Start a Postgres container from the image that
+[`TestDatabase.kt`](src/test/kotlin/dev/kore/flagger/support/TestDatabase.kt) pins. The command sets a
+user, a password and a database. It generates the password, so no password appears in this file.
+
+The first line removes a container of this name that an earlier run left behind, with its data. The
+database is a throwaway, so a rerun begins from an empty one.
+
+```bash
+PG_PORT=55432
+PG_PASSWORD="$(openssl rand -hex 24)"
+docker rm -f flagger-local-pg >/dev/null 2>&1 || true
+docker run -d --name flagger-local-pg \
+  -e POSTGRES_USER=flagger \
+  -e POSTGRES_PASSWORD="$PG_PASSWORD" \
+  -e POSTGRES_DB=flagger \
+  -p "127.0.0.1:$PG_PORT:5432" \
+  ghcr.io/cloudnative-pg/postgresql:17.4@sha256:3c0ba08ea353c9705a755c113e4ae395be76553e0ed68076e5410cb09b9d17d9
+until docker exec flagger-local-pg pg_isready -h 127.0.0.1 -U flagger -d flagger >/dev/null 2>&1; do
+  sleep 1
+done
+```
+
+### Migrate
+
+The migrate task reads the `PG*` variables. It fails with a message that names the variable when one
+is missing. Set them first, then run the task.
+
+```bash
+export PGHOST=localhost PGPORT="$PG_PORT" PGDATABASE=flagger PGUSER=flagger PGPASSWORD="$PG_PASSWORD" PGSSLMODE=disable
+mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/flagger migrate
+```
+
+### Keys and the roles file
+
+Make one key for each row of the roles file. Keep each key in a shell variable. Hash each key with
+`sha256sum`. The digest is 64 lower-case hex characters, which `key_sha256` needs.
+
+```bash
+KEY_PLATFORM="$(openssl rand -hex 32)"
+KEY_APP="$(openssl rand -hex 32)"
+KEY_HOLD="$(openssl rand -hex 32)"
+DIGEST_PLATFORM="$(printf '%s' "$KEY_PLATFORM" | sha256sum | cut -d' ' -f1)"
+DIGEST_APP="$(printf '%s' "$KEY_APP" | sha256sum | cut -d' ' -f1)"
+DIGEST_HOLD="$(printf '%s' "$KEY_HOLD" | sha256sum | cut -d' ' -f1)"
+```
+
+Write the roles file. It holds only the digests. The directory `apps/flagger/build` is not in git.
+Replace `undercurrent` with the name of the app whose flags the proof reads. The row of the role `app`
+needs that name, and the service stops at start when the name is missing.
+
+```bash
+ROLES_FILE="$PWD/apps/flagger/build/local-roles.yaml"
+mkdir -p "$(dirname "$ROLES_FILE")"
+printf '%s\n' \
+  'rows:' \
+  "  - {actor: local-platform, role: platform-agent, key_sha256: \"$DIGEST_PLATFORM\"}" \
+  "  - {actor: local-app, role: app, app: undercurrent, key_sha256: \"$DIGEST_APP\"}" \
+  "  - {actor: local-hold-mirror, role: hold-mirror, key_sha256: \"$DIGEST_HOLD\"}" \
+  > "$ROLES_FILE"
+```
+
+The rows are these:
+
+- `local-platform` has the role `platform-agent`. It makes every call of the [Calls](#calls) table that
+  names `platform-agent`.
+- `local-app` has the role `app` and the field `app`. The OFREP read needs this row.
+- `local-hold-mirror` has the role `hold-mirror`. It makes the call `PUT /api/v1/hold-all`.
+
+Each `actor` is fixed. Two rows with the same `key_sha256` stop the start. A change of the roles file
+needs a restart of the service. The rules of the file are in [Roles file](#roles-file).
+
+### Start the service
+
+Set the environment of the service. `migrate` reads the `PG*` variables. `bootRun` reads the
+`SPRING_DATASOURCE_*` variables. The URL starts with the scheme `jdbc:postgresql`, then `://`, the host, the port and the database.
+`FLAG_SERVICE_SUBJECT_KEY` needs 32 characters at least.
+
+```bash
+JDBC_SCHEME=jdbc:postgresql
+export FLAG_SERVICE_ROLES_FILE="file:$ROLES_FILE"
+export FLAG_SERVICE_SUBJECT_KEY="$(openssl rand -hex 32)"
+export SPRING_DATASOURCE_URL="$JDBC_SCHEME://localhost:$PG_PORT/flagger"
+export SPRING_DATASOURCE_USERNAME=flagger
+export SPRING_DATASOURCE_PASSWORD="$PG_PASSWORD"
+export SERVER_PORT=8081
+mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/flagger bootRun > apps/flagger/build/local-run.log 2>&1 &
+FLAGGER_PID=$!
+curl -fsS --retry 90 --retry-connrefused --retry-delay 2 "http://localhost:$SERVER_PORT/actuator/health"
+```
+
+The health check answers `UP` when the service runs. Connection refused lines while the service starts
+are expected. The log is `apps/flagger/build/local-run.log`.
+
+There is no local switch for the platform flag `flag-service`. The flagger answers once it runs. The only
+property gate of the module is `flag-service.keycloak-tokens.enabled`, which is a different switch. It is
+`false` by default.
+
+### Write with the hold-mirror key
+
+Every write needs the header `Authorization: Bearer <key>` and the header `Idempotency-Key`. The request
+shapes are the helpers `declareRequest`, `nameUser`, `postStageRecord` and `advance` in
+[`ApiTest.kt`](src/test/kotlin/dev/kore/flagger/api/ApiTest.kt).
+
+This call writes a hold-all row. Send it again when more than 5 minutes pass, because an older row gives
+`HOLD_UNKNOWN`.
+
+```bash
+curl -sS -X PUT "http://localhost:$SERVER_PORT/api/v1/hold-all" \
+  -H "Authorization: Bearer $KEY_HOLD" \
+  -H "Idempotency-Key: hold-$(openssl rand -hex 8)" \
+  -H 'Content-Type: application/json' \
+  -d "{\"standing\":false,\"since\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"reason\":\"local proof\"}"
+```
+
+### Stop
+
+Stop the service and remove the container.
+
+```bash
+kill "$FLAGGER_PID"
+docker rm -f flagger-local-pg
+```
+
 ## Test
 
 `mise run test-flagger`. The tests start a Postgres with Testcontainers, so
@@ -172,8 +306,10 @@ The address is valid after the service record of the flag service merges.
 
 Each limit has a ticket.
 
-- A flag has stages 0 to 3. `advance` moves a flag one stage up and refuses a skipped stage
-  with `STAGE_NOT_NEXT`. Stage 4 is not built, so `advance` from stage 3 gives `AUDIENCE_INCOMPLETE`.
+- A flag has stages 0 to 4. Stage 4 is all users. `advance` moves a flag one stage up and
+  refuses a skipped stage with `STAGE_NOT_NEXT`. `advance` from stage 3 reaches stage 4 when a
+  confirmed stage 3 record exists. Stage 4 has no stage record, so `advance` from stage 4 gives
+  `NO_CONFIRMED_RECORD`.
   [#5994](https://github.com/corekraft/kore/issues/5994) tracks the other calls.
 - A boolean flag has stages 0 and 1 only. Stage 0 is off, and stage 1 is on for all users.
   `advance` moves it from stage 0 to stage 1, and a `return` with `to_stage` 0 turns it off.
@@ -205,7 +341,10 @@ Each limit has a ticket.
 The refusal codes of [Feature flagging is a service with an API and database tables](../../docs/domains/app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md)
 keep their names: `ROLE_REFUSED`, `REVISION_MISMATCH`, `FLAG_EXPIRED`, `STAGE_NOT_NEXT`,
 `HOLD_FLAG`, `HOLD_APP`, `HOLD_ALL`, `HOLD_UNKNOWN`, `NO_CONFIRMED_RECORD`, `SOURCE_REFUSED`,
-`STAGE_TOO_SHORT`, `STAGE_TOO_LONG`, `AUDIENCE_INCOMPLETE`, `RETURN_NOT_BACK` and `RETRY_NOT_REFUTED`.
+`STAGE_TOO_LONG`, `AUDIENCE_INCOMPLETE`, `RETURN_NOT_BACK` and `RETRY_NOT_REFUTED`.
+
+The 24-hour minimum of stage time ended, so no code refuses an advance as too short.
+`STAGE_TOO_LONG` stays at 7 days.
 
 The skeleton adds these codes. The ADR has no name for them:
 

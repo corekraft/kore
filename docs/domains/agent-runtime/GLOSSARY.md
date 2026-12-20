@@ -1,0 +1,34 @@
+---
+status: active
+summary: The terms the Agent runtime uses in its own sense, from the agent runtime itself to the agent sandbox, its holder and the warm pool; it uses the app model's grant with its shared meaning.
+last-verified: 2026-12-19
+---
+
+# Agent runtime glossary
+
+The terms this domain defines. From the [app model](../app-model.md) it uses
+the grant with its shared meaning. An agent sandbox is the caller. It may
+reach only what its grants allow.
+
+**Agent runtime**:
+The Kore product that runs agents in a locked-down place on a Kore cluster,
+where each agent gets only what its grants allow. It is offered to tenants as a
+first-class product, and the factory's own lanes use it the same way, as the
+`factory` suborg.
+_Avoid_: Agent substrate, agent host, runner
+
+**Agent sandbox**:
+One throwaway microVM that runs one agent session, with its own terminals, and
+that no other agent sandbox can see. It belongs to one suborg, and nothing on
+its disk outlives it.
+_Avoid_: Sandbox (alone), session VM, actor, box
+
+**Holder**:
+The session or person that uses an agent sandbox at the moment, and so may
+steer it through a grant. An agent sandbox in the warm pool has no holder.
+_Avoid_: Owner, tenant, user
+
+**Warm pool**:
+The agent sandboxes that are started before any session asks for one, so that
+a session gets one at once.
+_Avoid_: Worker pool, pre-provisioned pool

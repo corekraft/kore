@@ -9,6 +9,7 @@ import {
   clusterUp,
   ClusterUnavailableError,
 } from "./cluster.js";
+import { startBackupRun } from "./backup-request-job.js";
 import { recordRestoreDrill } from "./backup-drill-record.js";
 import { exportRetainedData } from "./export.js";
 import { hasVerifiedExport, newestVerifiedExport } from "./export-manifest.js";
@@ -85,6 +86,7 @@ test("the cluster barrel exposes exactly the cluster domain's public entry point
     "s3ObjectStore",
     "serializeCanaryRecord",
     "stageLedgerCopy",
+    "startBackupRun",
   ]);
 });
 
@@ -107,4 +109,5 @@ test("each cluster barrel entry is the function or class its module exports", ()
   expect(cluster.retainedResources).toBe(retainedResources);
   expect(cluster.purgeRetainedResources).toBe(purgeRetainedResources);
   expect(cluster.recordRestoreDrill).toBe(recordRestoreDrill);
+  expect(cluster.startBackupRun).toBe(startBackupRun);
 });

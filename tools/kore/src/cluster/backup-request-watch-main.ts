@@ -1,7 +1,60 @@
+import { createServer, type Server } from "node:http";
+import { createBeat, type Beat } from "./backup-request-watch-beat.js";
 import { watchRequestsWithin } from "./backup-request-watch.js";
 
 export interface StopSource {
   once: (event: "SIGINT" | "SIGTERM", listener: () => void) => unknown;
+}
+
+const defaultProbePort = 8081;
+const readyLimitMilliseconds = 120_000;
+const liveLimitMilliseconds = 300_000;
+
+export function probeStatus(beat: Beat, path: string | undefined): number {
+  if (path === "/readyz") {
+    return beat.beatWithin(readyLimitMilliseconds) ? 200 : 503;
+  }
+  if (path === "/livez") {
+    return beat.beatWithin(liveLimitMilliseconds) ? 200 : 503;
+  }
+  return 404;
+}
+
+export function probePort(env: NodeJS.ProcessEnv): number {
+  const raw = env["KORE_WATCH_PROBE_PORT"];
+  if (raw === undefined) {
+    return defaultProbePort;
+  }
+  const port = /^\d+$/.test(raw) ? Number(raw) : 0;
+  if (port < 1 || port > 65535) {
+    throw new Error(
+      `KORE_WATCH_PROBE_PORT is "${raw}", which is not a port number from 1 to 65535: set it to a port number, or unset it to use port ${defaultProbePort}`,
+    );
+  }
+  return port;
+}
+
+function listenForProbes(beat: Beat, port: number): Promise<Server> {
+  const server = createServer((request, response) => {
+    response.writeHead(probeStatus(beat, request.url)).end();
+  });
+  return new Promise((listening, failed) => {
+    server.once("error", (error) => {
+      failed(
+        new Error(
+          `cannot serve the probes on port ${port}: ${error.message}. Set KORE_WATCH_PROBE_PORT to a free port, or unset it to use port ${defaultProbePort}`,
+        ),
+      );
+    });
+    server.listen(port, () => listening(server));
+  });
+}
+
+function closeProbes(server: Server): Promise<void> {
+  return new Promise((closed) => {
+    server.close(() => closed());
+    server.closeAllConnections();
+  });
 }
 
 export async function watchRequestsUntilStopped(
@@ -16,7 +69,13 @@ export async function watchRequestsUntilStopped(
       "KUBERNETES_SERVICE_HOST is not set, so the request watcher cannot reach the API server: run the request watcher in a pod of the cluster, because Kubernetes sets that variable in every pod",
     );
   }
-  await watchRequestsWithin(env, stop.signal);
+  const beat = createBeat(() => Date.now());
+  const probes = await listenForProbes(beat, probePort(env));
+  try {
+    await watchRequestsWithin(env, stop.signal, () => beat.beat());
+  } finally {
+    await closeProbes(probes);
+  }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

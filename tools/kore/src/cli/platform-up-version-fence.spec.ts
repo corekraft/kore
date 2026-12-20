@@ -4,6 +4,8 @@ import {
   composePlatformDelivery,
   platformUp,
   platformUpGated,
+  readRunVersion,
+  writeVersionRecord,
 } from "../platform/index.js";
 import { fakeContext, fakeRepository, parsedArgs } from "./cli-support.js";
 import { platformUpAction } from "./platform-up-action.js";
@@ -22,6 +24,8 @@ vi.mock("../platform/index.js", async (importOriginal) => ({
   composePlatformDelivery: vi.fn(),
   platformUp: vi.fn(),
   platformUpGated: vi.fn(),
+  readRunVersion: vi.fn(),
+  writeVersionRecord: vi.fn(),
 }));
 
 const nonprodCatalog = {
@@ -65,6 +69,85 @@ beforeEach(() => {
   vi.mocked(platformUpGated).mockImplementation(async ({ up }) => {
     await up({ onHost: false });
   });
+  vi.mocked(readRunVersion).mockResolvedValue(undefined);
+});
+
+const runVersion = {
+  commit: RUN_COMMIT,
+  tag: "v0.72.0",
+  lockDigests: [],
+};
+
+test("reads the run version before platform up and writes the version record after a good run", async () => {
+  const repository = nonprodRepository();
+  fenceOn(true, repository);
+  vi.mocked(readRunVersion).mockResolvedValue(runVersion);
+  const { runner } = scriptedRunner({ record: RECORDED });
+  await platformUpAction(
+    fakeContext({
+      command: "platform",
+      action: "up",
+      repository,
+      parsed: parsedArgs({}),
+    }),
+    runner,
+  );
+  expect(readRunVersion).toHaveBeenCalledWith(repository, runner, {
+    chartLock: undefined,
+    templateLock: undefined,
+  });
+  expect(writeVersionRecord).toHaveBeenCalledWith(
+    repository,
+    runner,
+    runVersion,
+  );
+  const readOrder = vi.mocked(readRunVersion).mock.invocationCallOrder[0] ?? 0;
+  const runOrder = vi.mocked(platformUpGated).mock.invocationCallOrder[0] ?? 0;
+  const writeOrder =
+    vi.mocked(writeVersionRecord).mock.invocationCallOrder[0] ?? 0;
+  expect(readOrder).toBeLessThan(runOrder);
+  expect(runOrder).toBeLessThan(writeOrder);
+});
+
+test("leaves the version record unwritten when platform up fails", async () => {
+  const repository = nonprodRepository();
+  fenceOn(true, repository);
+  vi.mocked(readRunVersion).mockResolvedValue(runVersion);
+  vi.mocked(platformUpGated).mockRejectedValue(
+    new Error("the rollout was refused"),
+  );
+  const { runner } = scriptedRunner({ record: RECORDED });
+  await expect(
+    platformUpAction(
+      fakeContext({
+        command: "platform",
+        action: "up",
+        repository,
+        parsed: parsedArgs({}),
+      }),
+      runner,
+    ),
+  ).rejects.toThrow("the rollout was refused");
+  expect(writeVersionRecord).not.toHaveBeenCalled();
+});
+
+test("writes no version record while the version fence flag is off", async () => {
+  const repository = nonprodRepository();
+  fenceOn(false, repository);
+  const { runner, run } = scriptedRunner({});
+  await platformUpAction(
+    fakeContext({
+      command: "platform",
+      action: "up",
+      repository,
+      parsed: parsedArgs({}),
+    }),
+    runner,
+  );
+  expect(readRunVersion).not.toHaveBeenCalled();
+  expect(writeVersionRecord).not.toHaveBeenCalled();
+  expect(run).not.toHaveBeenCalled();
+  expect(platformUpGated).toHaveBeenCalledTimes(1);
 });
 
 test("refuses platform up from a checkout without the recorded commit, and names both commits and the fetch fix", async () => {

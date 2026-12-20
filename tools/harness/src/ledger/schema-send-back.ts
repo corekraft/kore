@@ -11,6 +11,7 @@ export const SEND_BACK_CATEGORIES = [
   "rule-break",
   "scope",
   "wrong-statement",
+  "intent-mismatch",
   "other",
 ] as const;
 export type SendBackCategory = (typeof SEND_BACK_CATEGORIES)[number];

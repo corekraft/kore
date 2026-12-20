@@ -93,6 +93,8 @@ function ledgerCopy(options: {
     environment: options.environment ?? ENVIRONMENT,
     recipients: options.recipients ?? [VPS, RECOVERY],
     kind: "interim",
+    bucket: "backups",
+    list: async () => [],
     store: s3ObjectStore({
       target: TARGET,
       credentials: CREDENTIALS,

@@ -1,16 +1,26 @@
 ---
 status: active
-summary: The capabilities Undercurrent offers. None is listed yet, because the platform-service steps are still to be built; each enters once it ships behind its flag.
+summary: The capabilities Undercurrent offers. A capability enters at state decided when the first ticket names it. The bullets under Not yet a capability are not entries yet.
 last-verified: 2026-12-18
-capabilities: []
+capabilities:
+  [
+    {
+      id: product-card,
+      title: "Undercurrent shows one card for each product, with its domains, its lane and the uptime of its services",
+      status: decided,
+      flag: none,
+      flag-reason: "The flag undercurrent.cockpit-product-card is not declared yet. The ticket on the product card declares it.",
+      products: [undercurrent],
+      items: [],
+      decided-by: [315],
+      environments: {},
+    },
+  ]
 ---
 
 # Undercurrent capabilities
 
-A capability enters this file once an accepted ADR decides it and it ships,
-with its `decided-by`, its flag and its items, as
-[Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)
-requires. Until then the list is empty.
+A capability enters this file at state decided when the first ticket names it, as [A product is long-lived and has one lane, and each ticket names one capability](../../decisions/0315-a-product-is-long-lived-and-has-one-lane-and-each-ticket-names-one-capability.md) decides. The entries are in the front matter.
 
 ## Not yet a capability
 

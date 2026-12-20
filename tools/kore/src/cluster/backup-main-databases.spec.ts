@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
+import { canaryClaim, canaryDrillRecipient } from "../config/index.js";
 import { backupProgram } from "./backup-main.js";
 import { backupConfigFromEnv } from "./backup-config.js";
 import {
@@ -248,4 +249,46 @@ test("a password directory without a list is refused, since the single database 
     program([...argv, "--password-dir", "/run/kore/passwords"]),
   ).rejects.toThrow("--password-dir is only used with --databases");
   expect(runBackup).not.toHaveBeenCalled();
+});
+
+test("the canary entry is backed up with the drill-only recipient after the real-data recipients, and a real-data entry is backed up without it", async () => {
+  const CANARY: BatchDatabase = {
+    namespace: canaryClaim.namespace,
+    cluster: canaryClaim.name,
+    postgresDatabase: "app",
+    host: `${canaryClaim.name}-dump.${canaryClaim.namespace}.svc`,
+    user: "app_backup",
+    drillRecipient: canaryDrillRecipient,
+  };
+  vi.mocked(parseBatchDatabases).mockReturnValue([CANARY, ORDERS]);
+  await batch();
+  await backupOne()(CANARY);
+  await backupOne()(ORDERS);
+
+  const [canaryJob, ordersJob] = vi
+    .mocked(runBackup)
+    .mock.calls.map(([, job]) => job);
+  expect(canaryJob).toMatchObject({
+    cluster: canaryClaim.name,
+    canary: true,
+    drillRecipient: canaryDrillRecipient,
+    recipients: RECIPIENTS,
+  });
+  expect(ordersJob).toMatchObject({
+    cluster: "orders-db",
+    canary: false,
+    recipients: RECIPIENTS,
+  });
+  expect(ordersJob?.drillRecipient).toBeUndefined();
+});
+
+test("a list given with --canary or --drill-recipient is refused before anything runs, since each entry names its own drill-only recipient", async () => {
+  const refusal =
+    "--canary and --drill-recipient cannot be given with --databases: each entry in the list names its own drillRecipient";
+  await expect(batch([...batchArgv, "--canary"])).rejects.toThrow(refusal);
+  await expect(
+    batch([...batchArgv, "--drill-recipient", canaryDrillRecipient]),
+  ).rejects.toThrow(refusal);
+  expect(parseBatchDatabases).not.toHaveBeenCalled();
+  expect(runBackupBatch).not.toHaveBeenCalled();
 });

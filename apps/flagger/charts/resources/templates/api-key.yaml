@@ -1,0 +1,17 @@
+{{- if .Values.keycloakClients.enabled }}
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: flag-service-api-key
+  namespace: {{ .Release.Namespace }}
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: {{ .Values.platform.secretStore | quote }}
+  target:
+    name: flag-service-api-key
+  data:
+    - secretKey: FLAG_SERVICE_API_KEY
+      remoteRef: { key: flag-service-api-key, property: FLAG_SERVICE_API_KEY }
+{{- end }}

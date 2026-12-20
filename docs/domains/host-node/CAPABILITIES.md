@@ -143,6 +143,39 @@ capabilities:
       decided-by: [152],
       environments: {},
     },
+    {
+      id: agent-sandbox-node,
+      title: "The node role that joins kore-agent-runner to kore-nonprod with a taint, a kubelet reservation and default-deny networking.",
+      status: decided,
+      flag: none,
+      flag-reason: "The role is decided by one recorded decision and carries no switch of its own, so it needs no flag.",
+      products: [host-node, agent-runtime],
+      items: [],
+      decided-by: [317],
+      environments: {},
+    },
+    {
+      id: agent-runner-canary,
+      title: "The canary of the spike that checks the lanes before and after the k3s install. It uninstalls k3s and restores the saved rules when a check fails.",
+      status: decided,
+      flag: none,
+      flag-reason: "The canary only checks the lanes and rolls back a change, so it needs no flag of its own.",
+      products: [host-node, agent-runtime],
+      items: [],
+      decided-by: [317],
+      environments: {},
+    },
+    {
+      id: agent-runner-cleanup,
+      title: "The removal of the worktrees, the checkouts and the bare agent tooling after the last lane moves.",
+      status: decided,
+      flag: none,
+      flag-reason: "The cleanup runs once, after the last lane moves, and carries no switch of its own, so it needs no flag.",
+      products: [host-node, agent-runtime],
+      items: [],
+      decided-by: [317],
+      environments: {},
+    },
   ]
 ---
 
@@ -154,9 +187,9 @@ from its evidence, never by hand
 Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md).
 
-The thirteen below are decided by accepted ADRs: six host-layer capabilities
+The sixteen below are decided by accepted ADRs: six host-layer capabilities
 by [The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md) and [The vps environment targets the persistent k3s node as a managed cluster](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md), and seven windowed and capacity capabilities by [Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md)
-and 0152, accepted on #2594. The three still waiting rest on neighbours'
+and 0152, accepted on #2594, and three capabilities of the agent sandbox node by [kore-agent-runner becomes the tainted agent sandbox node of kore-nonprod](decisions/0317-kore-agent-runner-becomes-the-tainted-agent-sandbox-node-of-kore-nonprod.md). The three still waiting rest on neighbours'
 proposed ADRs and are listed under
 [Not yet a capability](#not-yet-a-capability).
 

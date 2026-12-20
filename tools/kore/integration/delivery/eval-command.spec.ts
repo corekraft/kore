@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { EvalReport } from "../../src/delivery/index.js";
@@ -86,10 +86,10 @@ async function headCommit(flags: string): Promise<void> {
   );
 }
 
-async function evalApp(extra: string[] = []) {
+async function evalApp(extra: string[] = [], dir = app) {
   const code = await main([
     "eval",
-    app,
+    dir,
     "--base",
     base,
     "--version",
@@ -171,6 +171,72 @@ test("a passing eval of the fixture app prints the verdict and both payloads, an
       },
     },
   });
+});
+
+test("eval of the app folder inside its repository, with no --folder, reads only that folder's flags and changes, not the repository root's", async () => {
+  const flagsOn = (await fixtureText("flags.json")).replace(
+    '"default": false',
+    '"default": true',
+  );
+  await writeFile(join(app, "flags.yaml"), flagsOn);
+  await mkdir(join(app, "migrations"), { recursive: true });
+  await writeFile(
+    join(app, "migrations", "0001_add_checkout.sql"),
+    "ALTER TABLE leads ADD COLUMN checkout text;\n",
+  );
+  await mkdir(join(app, "apps", "undercurrent"), { recursive: true });
+  await writeFile(
+    join(app, "apps", "undercurrent", "flags.yaml"),
+    await fixtureText("flags.json"),
+  );
+  git("add", "-A");
+  git(
+    "commit",
+    "--quiet",
+    "-m",
+    "feat: add the new checkout",
+    "-m",
+    "Safety-pattern: feature-flagged",
+  );
+  const { code, report } = await evalApp([], join(app, "apps", "undercurrent"));
+  expect(code).toBe(0);
+  expect(report.verdict).toBe("pass");
+  expect(report.failures).toEqual([]);
+});
+
+test("a plaintext scan of the app folder apps/x inside its repository reads each file at HEAD from that folder, so its VERSION is found and the eval passes", async () => {
+  await mkdir(join(app, "apps", "x"), { recursive: true });
+  await writeFile(join(app, "apps", "x", "VERSION"), "1.2.3\n");
+  await writeFile(
+    join(app, "apps", "x", "flags.yaml"),
+    await fixtureText("flags.json"),
+  );
+  git("add", "-A");
+  git(
+    "commit",
+    "--quiet",
+    "-m",
+    "feat: add the new checkout",
+    "-m",
+    "Safety-pattern: feature-flagged",
+  );
+  const stubDir = await mkdtemp(join(tmpdir(), "trufflehog-stub-"));
+  await writeFile(join(stubDir, "trufflehog"), "#!/bin/sh\nexit 0\n", {
+    mode: 0o755,
+  });
+  const path = process.env.PATH;
+  process.env.PATH = `${stubDir}${delimiter}${path ?? ""}`;
+  try {
+    const { code, report } = await evalApp(
+      ["--plaintext-scan"],
+      join(app, "apps", "x"),
+    );
+    expect(code).toBe(0);
+    expect(report.failures).toEqual([]);
+  } finally {
+    process.env.PATH = path;
+    await rm(stubDir, { recursive: true, force: true });
+  }
 });
 
 test("a flag whose default is on fails the eval, exits 1 and yields no payload to sign", async () => {
