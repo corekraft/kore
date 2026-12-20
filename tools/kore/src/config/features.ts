@@ -150,6 +150,8 @@ export const keycloakWaitFlag = "platform-keycloak-wait";
 
 export const keycloakRealmWaitFlag = "platform-keycloak-realm-wait";
 
+export const flagServiceFlag = "flag-service";
+
 export const apiserverReadyFlag = "platform-apiserver-ready";
 
 export const goldenPathSigninAfterPortalFlag =

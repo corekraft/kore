@@ -18,6 +18,7 @@ import {
   clusterResolutionArgs,
   suborgNetworkArgs,
 } from "./platform-cluster-resolution.js";
+import { flagServiceClientsArgs } from "./platform-keycloak-flag-service.js";
 import { keycloakWaitArgs } from "./platform-keycloak-wait.js";
 import { platformDomainVariable, runTimeDomain } from "./run-time-domain.js";
 import { postgresqlFlagArgs } from "./postgresql-flag-args.js";
@@ -284,6 +285,7 @@ export function platformHelmArgs(
     ...backstageHostArgs(environment, component, env),
     ...keycloakHostArgs(environment, component, env),
     ...keycloakWaitArgs(environment, component),
+    ...flagServiceClientsArgs(environment, component),
     ...zoneArgs(environment, component, env),
     ...sharedGatewayArgs(environment, component, plan),
     ...gatewayArgs(environment, component),
