@@ -76,6 +76,14 @@ describe("the send-back category on a ledger event", () => {
     });
   });
 
+  it("names the category missing-proof in the refusal, so a refusal still shows a real category", () => {
+    const result = parseEvent({ ...sendBack, category: "misc" }, "input");
+    expect(result).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("missing-proof"),
+    });
+  });
+
   it("is refused on any other kind of event", () => {
     const escalation = {
       source: "claude",
