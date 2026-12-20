@@ -112,6 +112,54 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/RequestNotFound'}
         '409': {$ref: '#/components/responses/StateMoveInvalid'}
+  /requests/{key}/timeline:
+    get:
+      operationId: readRequestTimeline
+      summary: List the lines of the timeline of one request.
+      security:
+        - oauth2:
+            - read
+      parameters:
+        - $ref: '#/components/parameters/RequestKeyPath'
+      responses:
+        '200':
+          description: The lines of the timeline. The list is empty when no rule has looked at the request.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TimelineLine'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/RequestNotFound'
+  /spend:
+    post:
+      operationId: recordSpend
+      summary: Record the spend of a request.
+      security:
+        - oauth2:
+            - record-spend
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordSpend'
+      responses:
+        '201':
+          description: The server recorded the spend. It returns no body.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/EntryConflict'
 components:
   securitySchemes:
     oauth2:
@@ -148,6 +196,9 @@ components:
       content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
     StateMoveInvalid:
       description: The request is not in a state that allows this move. The code is state-move-invalid.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    EntryConflict:
+      description: The entry id was used with another body. The code is entry-conflict.
       content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   schemas:
     RequestKey:
@@ -222,6 +273,86 @@ components:
       properties:
         reason: {$ref: '#/components/schemas/EndReason'}
         note: {type: string, description: Why the request closed. Optional.}
+    TimelineEvent:
+      type: string
+      enum:
+        - ci-finished
+        - pull-request-merged
+        - sandbox-gone
+        - claim-given-back
+        - state-too-old
+        - digest-reply
+        - slot-free
+        - daily-digest-time
+    TimelineResult:
+      type: string
+      enum: [fired, refused, dry-run]
+    TimelineLine:
+      type: object
+      required:
+        - at
+        - rule
+        - event
+        - before
+        - after
+        - result
+      properties:
+        at:
+          type: string
+          format: date-time
+          description: The UTC time of the line, as text.
+        rule:
+          type: string
+          description: The rule that handled the event.
+        event:
+          $ref: '#/components/schemas/TimelineEvent'
+        before:
+          description: The state before the line, or null.
+          anyOf:
+            - $ref: '#/components/schemas/RequestState'
+            - type: 'null'
+        after:
+          description: The state after the line, or null.
+          anyOf:
+            - $ref: '#/components/schemas/RequestState'
+            - type: 'null'
+        result:
+          $ref: '#/components/schemas/TimelineResult'
+    SpendKind:
+      type: string
+      enum: [sandbox, grilling]
+    RecordSpend:
+      type: object
+      required: [request, leaf, kind, amountCents, currency, source]
+      properties:
+        request:
+          $ref: '#/components/schemas/RequestKey'
+        leaf:
+          description: The number of the leaf issue, or null.
+          anyOf:
+            - type: integer
+              minimum: 1
+            - type: 'null'
+        kind:
+          $ref: '#/components/schemas/SpendKind'
+        amountCents:
+          type: integer
+          minimum: 0
+          description: The amount in the smallest unit of the currency, zero or more.
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          description: Three capital letters, such as USD.
+        source:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Where the spend came from.
+        entryId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The id of the entry. The same id with another body is refused with entry-conflict.
     Error:
       type: object
       required: [code, message, next]
@@ -234,5 +365,6 @@ components:
             - bad-request
             - request-not-found
             - state-move-invalid
+            - entry-conflict
         message: {type: string, description: What went wrong.}
         next: {type: string, description: What the caller does next.}
