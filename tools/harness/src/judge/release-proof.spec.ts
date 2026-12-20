@@ -45,6 +45,7 @@ const pullWith = (change: Partial<ReleaseFacts["pull"]>) => ({
 });
 
 beforeEach(() => {
+  vi.resetAllMocks();
   vi.mocked(readReleaseConfig).mockReturnValue({
     patchForFeature: false,
     sections: SECTIONS,
@@ -109,6 +110,10 @@ describe("the release content proof", () => {
 
     expect(proofOf(pullWith({ title: "x" }))).toEqual(fails(2, "first"));
     expect(proveNotes).not.toHaveBeenCalled();
+  });
+
+  it("proves a clean release after a refusal in the test before", () => {
+    expect(proofOf({})).toEqual(PASS);
   });
 });
 
