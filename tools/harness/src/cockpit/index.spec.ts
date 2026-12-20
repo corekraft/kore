@@ -10,11 +10,13 @@ describe("cockpit barrel", () => {
       "dryRunUptimeOf",
       "findSecrets",
       "gitLogAt",
+      "knownDomainsOf",
       "mandatesRunOf",
       "postUptimeOf",
       "publishInputOf",
       "publishOf",
       "readPlan",
+      "readProductFilesOf",
       "sinceDate",
       "tilesCheckOf",
     ]);
