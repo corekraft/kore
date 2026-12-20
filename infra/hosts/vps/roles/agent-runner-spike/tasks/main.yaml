@@ -48,6 +48,10 @@
     - item.stat.islnk | default(false)
     - item.stat.lnk_target | default('') in ['k3s', '/usr/local/bin/k3s']
 
+- name: Install Kata Containers on the spike k3s
+  ansible.builtin.include_tasks: kata.yaml
+  when: agent_runner_spike_kata | bool
+
 - name: Apply the objects of the spike access
   ansible.builtin.command:
     cmd: k3s kubectl apply -f -
