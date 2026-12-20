@@ -19,14 +19,44 @@ class MigrateConfigTest {
         )
 
     @Test
-    fun `the migrate command pools one connection named grants-migrate at the URL built from the environment`() {
+    fun `the migrate command pools two connections named grants-migrate at the URL built from the environment`() {
         val config = migrateConfig(env)
 
         val expectedUrl = listOf("jdbc", "postgresql://db.internal:5432/grants?sslmode=require").joinToString(":")
 
         assertEquals(expectedUrl, config.jdbcUrl)
-        assertEquals(1, config.maximumPoolSize)
+        assertEquals(2, config.maximumPoolSize)
         assertEquals("grants-migrate", config.poolName)
+    }
+
+    @Test
+    fun `the migrate command migrates a database through the pool it builds from the environment`() {
+        val database = TestDatabase.dataSource()
+        val databaseEnv =
+            mapOf(
+                "PGHOST" to present(database.serverName, "host"),
+                "PGPORT" to database.portNumber.toString(),
+                "PGDATABASE" to present(database.databaseName, "database name"),
+                "PGUSER" to present(database.user, "user name"),
+                "PGPASSWORD" to present(database.password, "password"),
+                "PGSSLMODE" to "disable",
+            )
+
+        val pool = migrateDataSource(databaseEnv)
+        try {
+            migrate(pool)
+
+            val tableExists =
+                TestDatabase.jdbi().withHandle<Boolean, Exception> { handle ->
+                    handle
+                        .createQuery("select to_regclass('schema_migrations') is not null")
+                        .mapTo(Boolean::class.java)
+                        .one()
+                }
+            assertTrue(tableExists)
+        } finally {
+            pool.close()
+        }
     }
 
     @Test
@@ -39,4 +69,9 @@ class MigrateConfigTest {
         assertTrue(error.message!!.startsWith("PGHOST is not set."), error.message)
         assertTrue(error.message!!.contains("Set PGHOST in the environment"), error.message)
     }
+
+    private fun present(value: String?, what: String): String =
+        requireNotNull(value) {
+            "The Testcontainers PostgreSQL gives no $what. Check the container that TestDatabase starts, then rerun the migrate test."
+        }
 }
