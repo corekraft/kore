@@ -23,19 +23,29 @@ async function releaseFrom(path: string): Promise<ReleaseSpec> {
     .spec;
 }
 
+function cleanGitEnv(): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [name, value] of Object.entries(process.env)) {
+    if (value !== undefined && !name.startsWith("GIT_")) {
+      env[name] = value;
+    }
+  }
+  return env;
+}
+
 function sourceCommitAt(root: string, commit: string): string | null {
   let text: string;
   try {
     text = execFileSync(
       "git",
       ["show", `${commit}:tools/undercurrent-byte-check/check.mjs`],
-      { cwd: root, encoding: "utf8" },
+      { cwd: root, encoding: "utf8", env: cleanGitEnv() },
     );
   } catch {
     return null;
   }
   const match = /const source = \{[\s\S]*?commit: "([0-9a-f]{40})"/.exec(text);
-  return match ? match[1] : null;
+  return match?.[1] ?? null;
 }
 
 const contractFields = ["commit", "digest", "attestation"];
