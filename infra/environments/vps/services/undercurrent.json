@@ -10,7 +10,7 @@
   "spec":
     {
       "organization": "platform",
-      "repository": "github.com/corekraft/undercurrent",
+      "repository": "github.com/corekraft/kore",
       "environments": ["vps"],
       "gateway": "internal",
       "components": { "frontend": {}, "bff": {} },

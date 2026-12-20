@@ -7,7 +7,7 @@ metadata:
 spec:
   organization: canary
   domain: undercurrent
-  repository: github.com/corekraft/undercurrent
+  repository: github.com/corekraft/kore
   environments: ["local", "nonprod", "prod"]
   gateway: internal
   components:
