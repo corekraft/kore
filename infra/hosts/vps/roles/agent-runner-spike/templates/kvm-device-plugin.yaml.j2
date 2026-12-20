@@ -47,17 +47,17 @@ spec:
           volumeMounts:
             - name: device-plugin
               mountPath: /var/lib/kubelet/device-plugins
-            - name: dev
-              mountPath: /dev
+            - name: kvm
+              mountPath: /dev/kvm
               readOnly: true
       volumes:
         - name: device-plugin
           hostPath:
             path: /var/lib/kubelet/device-plugins
             type: Directory
-        - name: dev
+        - name: kvm
           hostPath:
-            path: /dev
-            type: Directory
+            path: /dev/kvm
+            type: CharDevice
   updateStrategy:
     type: RollingUpdate
