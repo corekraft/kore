@@ -41,7 +41,11 @@ async function read(
     : { ok: true, value };
 }
 
-async function checkRoom(runner: Runner, cap: number): Promise<Got<void>> {
+export async function checkRoom(
+  runner: Runner,
+  cap: number,
+  what = "list calls",
+): Promise<Got<void>> {
   const got = await read(runner, "api rate_limit", ["api", "rate_limit"]);
   if (!got.ok) {
     return got;
@@ -58,7 +62,7 @@ async function checkRoom(runner: Runner, cap: number): Promise<Got<void>> {
   if (remaining - cap < CORE_RESERVE) {
     return {
       ok: false,
-      message: `This read makes at most ${cap} list calls, but GitHub has ${remaining} core requests left, and that would leave fewer than the ${CORE_RESERVE} kept for the other sessions on this login. Rerun after the limit resets (gh api rate_limit shows the reset time).`,
+      message: `This read makes at most ${cap} ${what}, but GitHub has ${remaining} core requests left, and that would leave fewer than the ${CORE_RESERVE} kept for the other sessions on this login. Rerun after the limit resets (gh api rate_limit shows the reset time).`,
     };
   }
   return { ok: true, value: undefined };
