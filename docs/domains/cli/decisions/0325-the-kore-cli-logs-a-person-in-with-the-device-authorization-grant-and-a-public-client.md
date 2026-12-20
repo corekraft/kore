@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: kore login signs a person in with the device authorization grant as the public client kore-cli, which holds no secret and writes no token to a file.
 date: 2026-12-20
 last-verified: 2026-12-20
@@ -11,7 +11,7 @@ Source: [`infra/plans/26-access-and-grants.md` § Decisions](../../../../infra/p
 
 ## Context
 
-The deploy gate of Kore needs a short-lived token that names the scopes of one product. The owner decided on [Capability request: kore login starts the device authorization grant and gives the deploy gate a short-lived token](https://github.com/corekraft/kore/issues/7804) that a person logs in to the Kore CLI with the device authorization grant through Keycloak, and that the decision is final. The open question on how the deploy gate reaches the real APIs is [Decision: How does the deploy gate of Kore reach the real Undercurrent API and the real flag service API? Which part must the owner decide?](https://github.com/corekraft/kore/issues/7792).
+The deploy gate of Kore needs a short-lived token that names the scopes of one product. Under the owner's delegation, owner-main decided on [Decision: How does the deploy gate of Kore reach the real Undercurrent API and the real flag service API? Which part must the owner decide?](https://github.com/corekraft/kore/issues/7792) that a person logs in to the Kore CLI with the device authorization grant through Keycloak, and that this decision is final. The request that carries it is [Capability request: kore login starts the device authorization grant and gives the deploy gate a short-lived token](https://github.com/corekraft/kore/issues/7804).
 
 Identity provides the client that this grant uses, in [feat(identity): the identity client of the Kore CLI with the device authorization grant and no secret](https://github.com/corekraft/kore/issues/7803). That client is named `kore-cli`, with the device-code credential and no roles.
 
