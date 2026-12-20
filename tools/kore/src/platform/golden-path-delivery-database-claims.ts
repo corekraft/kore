@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import {
+  parseRecord,
   serviceRegistrationsDirectory,
   servicesDirectory,
   type Component,
@@ -78,7 +79,7 @@ async function serviceRecord(
   file: string,
 ): Promise<ServiceRecord> {
   const text = await git(repository, runner, ["show", `${revision}:${file}`]);
-  let manifest: {
+  const manifest = (await parseRecord(file, text)) as {
     metadata: { name: string };
     spec?: {
       organization?: unknown;
@@ -88,13 +89,6 @@ async function serviceRecord(
       migration?: unknown;
     };
   };
-  try {
-    manifest = JSON.parse(text) as typeof manifest;
-  } catch (error) {
-    throw new Error(
-      `${file} at ${revision}: registrations must use JSON-compatible YAML; fix it and commit: ${String(error)}`,
-    );
-  }
   const organization = manifest.spec?.organization;
   return {
     file,

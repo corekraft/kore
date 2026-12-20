@@ -6,6 +6,7 @@ import {
   goldenPathDatabasesFlag,
   isLocalProvider,
   migrationWaitsForReleaseFlag,
+  parseRecord,
   serviceRegistrationsDirectory,
   servicesDirectory,
   type GoldenPathDeliveryValues,
@@ -52,14 +53,10 @@ export async function recordSpec(
   file: string,
 ): Promise<Record<string, unknown>> {
   const text = await git(repository, runner, ["show", `${revision}:${file}`]);
-  try {
-    const manifest = JSON.parse(text) as { spec?: Record<string, unknown> };
-    return manifest.spec ?? {};
-  } catch (error) {
-    throw new Error(
-      `${file} at ${revision}: records must use JSON-compatible YAML; fix it and commit: ${String(error)}`,
-    );
-  }
+  const manifest = (await parseRecord(file, text)) as {
+    spec?: Record<string, unknown>;
+  };
+  return manifest.spec ?? {};
 }
 
 export function serviceName(file: string): string {

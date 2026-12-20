@@ -89,6 +89,36 @@ test("does not read the record while suborg-tenancy is on, since the suborg reco
   expect(readFile).not.toHaveBeenCalled();
 });
 
+test("reads a record in block style as the same environments as the same record in JSON", async () => {
+  readRecord(async () => "spec:\n  environments:\n    - local\n    - vps\n");
+  const values = await undercurrentDeliveryValues(
+    repositoryIn("vps", { "undercurrent-delivery": true }),
+  );
+  expect(values).toEqual({ undercurrentDelivery: true });
+});
+
+test("refuses a block-style record that does not name the environment, with the refusal the JSON form gets", async () => {
+  readRecord(async () => "spec:\n  environments:\n    - local\n");
+  await expect(
+    undercurrentDeliveryValues(
+      repositoryIn("vps", { "undercurrent-delivery": true }),
+    ),
+  ).rejects.toThrow(
+    "undercurrent-delivery is on in vps but suborg-tenancy is off, so the sync delivers infra/services/undercurrent.yaml, which does not name vps in spec.environments",
+  );
+});
+
+test("names the record file and the fault when the record has a YAML syntax fault", async () => {
+  readRecord(async () => "spec:\n  environments: [local\n");
+  await expect(
+    undercurrentDeliveryValues(
+      repositoryIn("vps", { "undercurrent-delivery": true }),
+    ),
+  ).rejects.toThrow(
+    /^infra\/services\/undercurrent\.yaml: a registration must be valid YAML, in block or flow style: .*line \d+/,
+  );
+});
+
 test("carries no undercurrentDelivery key and reads no record while undercurrent-delivery is off", async () => {
   const values = await undercurrentDeliveryValues(
     repositoryIn("vps", { "undercurrent-delivery": false }),
