@@ -45,7 +45,7 @@
   loop: "{{ spike_links.results | default([]) }}"
   when:
     - agent_runner_spike_k3s | bool
-    - item.stat.islink | default(false)
+    - item.stat.islnk | default(false)
     - item.stat.lnk_target | default('') in ['k3s', '/usr/local/bin/k3s']
 
 - name: Apply the objects of the spike access
