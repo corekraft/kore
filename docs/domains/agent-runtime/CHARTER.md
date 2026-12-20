@@ -14,7 +14,7 @@ only its grants outside. The agent needs no guards, because no token is in the
 agent sandbox and nothing on its disk outlives it.
 
 The decision is
-[Agents run in throwaway smolvm agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../decisions/0316-agents-run-in-throwaway-smolvm-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md).
+[Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md).
 Where the agent sandboxes run is
 [kore-agent-runner becomes the tainted agent sandbox node of kore-nonprod](../host-node/decisions/0317-kore-agent-runner-becomes-the-tainted-agent-sandbox-node-of-kore-nonprod.md).
 
