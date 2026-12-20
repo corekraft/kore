@@ -27,7 +27,7 @@ The credential is a ServiceAccount token in a file on disk. The token is not in 
 - **No printing.** No task, test or log prints the token. Each Ansible task that holds the token has `no_log: true`.
 - **No renewal.** The token has no automatic renewal. It expires 24 hours after `kubectl` creates it.
 - **Who can read it.** The owner `agent` can read the file. Root can read it too.
-- **Who deletes it.** Ansible deletes the file in two cases: when the flag `agent_runner_spike_access` goes off, and when the canary or an operator uninstalls k3s.
+- **Who deletes it.** Ansible deletes the file in two cases: when the flag `agent_runner_spike_access` goes off, and when the canary or an operator uninstalls k3s. No other step deletes it.
 - **Rotation.** The token does not rotate under this exception. When it expires, the file holds a token that no longer works, until Ansible deletes the file.
 - **End.** The exception ends on the day that owner-main closes the ticket [spike(agent-runtime): answer the seven questions of the spike on standalone k3s on kore-agent-runner](https://github.com/corekraft/kore/issues/7335).
 
@@ -40,3 +40,5 @@ The credential is a ServiceAccount token in a file on disk. The token is not in 
 ## When this record ends
 
 The exception ends on the day that owner-main closes the ticket named in the Decision section.
+
+This record does not make anyone delete the file on that day. Until Ansible deletes the file, it can still hold the token after the exception ends. Owner-main has to decide who deletes the file at that point, and when.
