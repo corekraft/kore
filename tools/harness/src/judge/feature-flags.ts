@@ -68,6 +68,34 @@ export function appFlagChanges(files: readonly ChangedFile[]): FlagChange[] {
   });
 }
 
+export interface UndeclaredAppFlag {
+  flag: string;
+  environment: string;
+  file: string;
+}
+
+export function undeclaredAppFlags(
+  files: readonly ChangedFile[],
+  overlays: readonly BaseOverlay[],
+): UndeclaredAppFlag[] {
+  return files.flatMap((file) => {
+    const environment = APP_FLAG_FILE.exec(file.path)?.[1];
+    const features = overlays.find(
+      (overlay) => overlay.environment === environment,
+    )?.features;
+    if (
+      environment === undefined ||
+      features === null ||
+      features === undefined
+    ) {
+      return [];
+    }
+    return [...valuesOf(file.trail, "added")]
+      .filter(([flag, value]) => value && !Object.hasOwn(features, flag))
+      .map(([flag]) => ({ flag, environment, file: file.path }));
+  });
+}
+
 const addedText = (file: ChangedFile | undefined): string =>
   (file?.after ?? [])
     .filter((line) => line.added)
