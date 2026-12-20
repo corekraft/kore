@@ -43,7 +43,7 @@ Each part of this plan has a fixed place. Part 11 holds every open point. Each o
 ### Taints
 
 - No taint exists in code and none exists on the host.
-- The accepted decision [kore-agent-runner becomes the tainted agent sandbox node of kore-nonprod](https://github.com/corekraft/kore/blob/docs/agent-runtime-domain/docs/domains/host-node/decisions/0317-kore-agent-runner-becomes-the-tainted-agent-sandbox-node-of-kore-nonprod.md) does not yet apply to the host.
+- The accepted decision [kore-agent-runner becomes the tainted agent sandbox node of kore-nonprod](../../docs/domains/host-node/decisions/0317-kore-agent-runner-becomes-the-tainted-agent-sandbox-node-of-kore-nonprod.md) does not yet apply to the host.
 
 ### Kubelet reservation
 
@@ -90,7 +90,7 @@ A stronger session runs the spike. The spike is research with a live risk to the
 8. Run the canary again after the install. If a check fails, the canary runs the uninstall and restores the saved rules.
 9. Answer the six questions with numbers. Write the answers in one decision record.
 
-The decision record refines [Agents run in throwaway smolvm agent sandboxes on Kubernetes, and tokens stay outside the sandbox](https://github.com/corekraft/kore/blob/docs/agent-runtime-domain/docs/decisions/0316-agents-run-in-throwaway-smolvm-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md).
+The decision record refines [Agents run in throwaway smolvm agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../docs/decisions/0316-agents-run-in-throwaway-smolvm-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md).
 
 The canary checks these items in check mode. It tests github.com and api.anthropic.com, with 10 seconds for each. It runs `hc ls`. It checks that the lane terminal named in `CANARY_LANE_TERMINAL` appears in the list. On any failure, it runs the uninstall and restores the saved rules.
 
