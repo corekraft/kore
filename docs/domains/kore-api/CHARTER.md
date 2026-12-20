@@ -23,7 +23,7 @@ keeps tenant state as data and offers it the same way to a person, an agent and
 a pipeline. It is the only writer of the tenant objects that reach a cluster.
 
 The direction is set by [Spec: the Kore API keeps tenant state as data, and app repositories register their own services](https://github.com/corekraft/kore/issues/5190).
-No ADR decides it yet, so each capability in the list is at state decided.
+No ADR accepts these decisions yet. Each capability is at state decided, which is not shipped.
 
 Read [`AGENTS.md`](../../../AGENTS.md), then the
 [context map](../context-map.md), then this charter, then this domain's

@@ -19,7 +19,11 @@ import {
   type ImageInventory,
 } from "./image-inventory.js";
 import { gatedReleaseProblem } from "./gated-release.js";
-import { hostnameChainStatus } from "./hostname-chain.js";
+import {
+  chainLinkReadersFor,
+  hostnameChainStatus,
+  platformChainTarget,
+} from "./hostname-chain.js";
 import {
   readinessFailure,
   retryBudget,
@@ -96,7 +100,17 @@ export async function platformStatus(
     result.push(await imageInventoryStatus(repository, runner));
     result.push(await admissionGateStatus(repository, runner));
     if (featureEnabled(repository.environment, serviceListenerSetsFlag)) {
-      result.push(...(await hostnameChainStatus(repository, runner)));
+      result.push(
+        ...(await hostnameChainStatus(
+          repository,
+          runner,
+          chainLinkReadersFor(
+            repository,
+            platformChainTarget(repository.environment),
+            runner,
+          ),
+        )),
+      );
     }
   }
   return result;
