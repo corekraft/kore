@@ -91,6 +91,17 @@ capabilities:
       decided-by: [316],
       environments: {},
     },
+    {
+      id: runtime-proof-browser,
+      title: "Each agent sandbox has a pinned headless browser that an agent drives to use the application as a person does.",
+      status: decided,
+      flag: none,
+      flag-reason: "This entry records a decision and adds no runtime behaviour yet, so no flag gates it.",
+      products: [agent-runtime],
+      items: [],
+      decided-by: [319],
+      environments: {},
+    },
   ]
 ---
 
