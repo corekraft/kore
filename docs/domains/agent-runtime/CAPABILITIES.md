@@ -1,8 +1,21 @@
 ---
 status: active
-summary: The capabilities the agent runtime offers. None is listed yet. Each enters when the first ticket names it.
+summary: The capabilities the agent runtime offers, each with its status written by harness capability status from its evidence.
 last-verified: 2026-12-19
-capabilities: []
+capabilities:
+  [
+    {
+      id: agent-sandboxes,
+      title: "Start, get, list and stop an agent sandbox through the API of the agent runtime. Each agent sandbox is a throwaway smolvm microVM on Kubernetes.",
+      status: decided,
+      flag: none,
+      flag-reason: "A caller starts and stops an agent sandbox through the API only when it asks, so no feature flag is needed.",
+      products: [agent-runtime],
+      items: [],
+      decided-by: [316],
+      environments: {},
+    },
+  ]
 ---
 
 # Agent runtime capabilities
@@ -17,7 +30,6 @@ requires. No ticket names one yet.
 Each entry is decided by
 [Agents run in throwaway smolvm agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../decisions/0316-agents-run-in-throwaway-smolvm-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md).
 
-- **Agent sandboxes**: start, get, list and stop, through the API.
 - **The warm pool**.
 - **Steering through Herdr**: an hc in each agent sandbox and the sync on the owner's
   Mac.
