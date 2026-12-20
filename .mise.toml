@@ -154,6 +154,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/backup
 description = "Run the config spec of the backup watcher Job dryrun constraint: one template and one constraint in the gatekeeper-backup-watcher folder, the constraint image equal to the kore-backup pin, the ServiceAccount of the daily CronJob, and no install component, chart, overlay or catalog file naming the folder. Reads the repository files, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/backupwatcherjob-install.spec.ts"
 
+[tasks.test-integration-keycloak-image]
+description = "Build the session mapper jar with pinned Gradle and Java, then run the Keycloak image specs: the Dockerfile's pins and copy, the jar's class version against the Java the Keycloak image runs, the image built and started with start-dev, and the provider kore-session-claim listed by the running server. Needs Docker and a registry pull"
+run = """
+set -eu
+mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p images/keycloak/session-mapper jar
+npm --prefix tools/kore run test:keycloak-image
+"""
+
 [tasks.test-kotlin-bff-app-flags]
 description = "Run the app flag specs of the kotlin-bff template: the memory-only request path, the cold start that reads off, the missing entry and the stub OFREP server, under pinned Gradle and Java. No Docker and no network to a real service"
 run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.flags.AppFlags*'"
@@ -571,7 +579,7 @@ run = ["actionlint .github/workflows/check.yml .github/workflows/evidence.yml .g
 
 [tasks.scan-dockerfiles]
 description = "Lint Dockerfiles with hadolint"
-run = "hadolint apps/reference/Dockerfile templates/static-frontend/Dockerfile images/backstage/Dockerfile images/kore-backup/Dockerfile images/canary-prober/Dockerfile images/uptime-publisher/Dockerfile"
+run = "hadolint apps/reference/Dockerfile templates/static-frontend/Dockerfile images/backstage/Dockerfile images/kore-backup/Dockerfile images/canary-prober/Dockerfile images/uptime-publisher/Dockerfile images/keycloak/Dockerfile"
 
 [tasks.scan]
 description = "Run every security and quality scan"
