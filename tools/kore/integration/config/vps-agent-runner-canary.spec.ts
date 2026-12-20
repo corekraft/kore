@@ -181,7 +181,7 @@ test("an unknown mode prints canary: unknown mode and exits 2 without any check"
   const result = await runCanary(sb, "reset");
   assert.equal(result.code, 2);
   assert.deepEqual(result.lines, [
-    'canary: unknown mode "reset". The only mode is check. Run: agent-runner-canary.sh check',
+    'canary: unknown mode "reset". The modes are check, rules-equal and snapshot. Run: agent-runner-canary.sh check',
   ]);
   assert.deepEqual(result.calls, []);
 });
