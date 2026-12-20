@@ -9,6 +9,7 @@ agent_runner_spike_namespace: agent-runner-spike
 agent_runner_spike_token_duration: 24h
 agent_runner_spike_kubeconfig: /home/agent/.kube/spike.yaml
 agent_runner_spike_kata: false
+agent_runner_spike_kata_remove: false
 agent_runner_spike_kata_version: 4.5.0
 agent_runner_spike_kata_url: https://github.com/kata-containers/kata-containers/releases/download/4.5.0/kata-static-4.5.0-amd64.tar.zst
 agent_runner_spike_kata_sha256: 959bbddf993cfb1d6ea2be6f1247f580d0ce6a27e6e1f63a9622b0cb751e10ad
