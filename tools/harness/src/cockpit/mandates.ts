@@ -9,7 +9,7 @@ export interface Mandate {
 export const MANDATES: readonly Mandate[] = [
   { name: "Undercurrent", label: "tier:now-1", release: true },
   { name: "feature flags", label: "product-app-flags", release: false },
-  { name: "attachments", label: null, release: false },
+  { name: "attachments", label: "mandate:attachments", release: false },
   { name: "identities", label: "tier:next-6", release: false },
   { name: "names", label: "tier:now-2", release: false },
   { name: "data", label: "tier:now-3", release: false },
