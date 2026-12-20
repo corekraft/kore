@@ -191,7 +191,7 @@ After this step the service declares, reads, changes and refuses, and it writes 
 - [ ] Add the `advance` refusals in the order of the ADR, with the codes of the ADR.
 - [ ] Add `RETURN_NOT_BACK` for a `return` whose `to_stage` or percentage is not lower.
 - [ ] Add the role table of the ADR to `roles.yaml`. It is the only role list.
-- [ ] Recompute the verdict of a stage record and refuse a record whose verdict differs. Add the shared vectors file that tests the recorded information of the three hard rules. The vectors decide no verdict. The service and the harness both run it.
+- [ ] Refuse a record whose verdict differs from its cited runtime proof. Add the shared vectors file that tests the recorded information of the three hard rules. The vectors decide no verdict. The service and the harness both run it.
 - [ ] Return `clock_starts_at` and `read_lag_seconds` (30) on each read.
 - [ ] Store a flag with `source: file` as a copy that does not serve and answers no OFREP call.
 - [ ] Keep two app keys valid during a rotation. Remove an app key and an agent client when the app or the role retires. A test shows the removal.
