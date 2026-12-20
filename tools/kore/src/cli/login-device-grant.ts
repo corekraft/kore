@@ -45,9 +45,20 @@ function numberOf(body: unknown, name: string, fallback: number): number {
   return typeof value === "number" ? value : fallback;
 }
 
+function numberFieldOf(body: unknown, name: string): number | undefined {
+  const value = (body as Record<string, unknown> | null)?.[name];
+  return typeof value === "number" ? value : undefined;
+}
+
 function expiredError(userCode: string): Error {
   return new Error(
     `The code ${userCode} expired before anyone approved it. Run kore login again to get a new code.`,
+  );
+}
+
+function malformedDeviceError(url: string, field: string): Error {
+  return new Error(
+    `The device code response from ${url} names no ${field}. The identity provider sent a malformed device response. Check the device grant of the client kore-cli in the realm, then run kore login again.`,
   );
 }
 
@@ -55,17 +66,34 @@ export async function discoverEndpoints(
   http: GrantHttp,
   issuer: string,
 ): Promise<GrantEndpoints> {
-  const reply = await http.get(
-    `${issuer.replace(/\/$/, "")}/.well-known/openid-configuration`,
-  );
+  const url = `${issuer.replace(/\/$/, "")}/.well-known/openid-configuration`;
+  let reply: JsonReply;
+  try {
+    reply = await http.get(url);
+  } catch (error) {
+    const cause = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `Could not reach the discovery document at ${url}: ${cause}. Check the --issuer URL and the network, then run kore login again.`,
+    );
+  }
+  if (reply.status !== 200) {
+    throw new Error(
+      `The discovery document at ${url} answered with status ${reply.status}. Give --issuer the realm URL, which ends in /realms/<name>, then run kore login again.`,
+    );
+  }
   const deviceAuthorization = fieldOf(
     reply.body,
     "device_authorization_endpoint",
   );
-  const token = fieldOf(reply.body, "token_endpoint");
-  if (reply.status !== 200 || deviceAuthorization === undefined || !token) {
+  if (deviceAuthorization === undefined) {
     throw new Error(
-      `The identity provider at ${issuer} names no device_authorization_endpoint. Name a realm whose client kore-cli allows the device grant, with --issuer.`,
+      `The discovery document at ${url} names no device_authorization_endpoint. Name a realm whose client kore-cli allows the device grant, with --issuer.`,
+    );
+  }
+  const token = fieldOf(reply.body, "token_endpoint");
+  if (token === undefined) {
+    throw new Error(
+      `The discovery document at ${url} names no token_endpoint. Check the realm at --issuer, then run kore login again.`,
     );
   }
   return { deviceAuthorization, token };
@@ -75,21 +103,30 @@ export async function requestDeviceCode(
   http: GrantHttp,
   endpoints: GrantEndpoints,
 ): Promise<DeviceCode> {
-  const reply = await http.postForm(endpoints.deviceAuthorization, {
-    client_id: clientId,
-  });
-  const deviceCode = fieldOf(reply.body, "device_code");
-  const userCode = fieldOf(reply.body, "user_code");
-  if (reply.status !== 200 || deviceCode === undefined || !userCode) {
+  const url = endpoints.deviceAuthorization;
+  const reply = await http.postForm(url, { client_id: clientId });
+  if (reply.status !== 200) {
     throw new Error(
       `The identity provider refused the device code request with status ${reply.status}. Check that the client kore-cli exists in the realm and allows the device grant.`,
     );
+  }
+  const deviceCode = fieldOf(reply.body, "device_code");
+  if (deviceCode === undefined) {
+    throw malformedDeviceError(url, "device_code");
+  }
+  const userCode = fieldOf(reply.body, "user_code");
+  if (userCode === undefined) {
+    throw malformedDeviceError(url, "user_code");
+  }
+  const expiresIn = numberFieldOf(reply.body, "expires_in");
+  if (expiresIn === undefined) {
+    throw malformedDeviceError(url, "expires_in");
   }
   return {
     deviceCode,
     userCode,
     verificationUri: fieldOf(reply.body, "verification_uri") ?? "",
-    expiresIn: numberOf(reply.body, "expires_in", 0),
+    expiresIn,
     interval: numberOf(reply.body, "interval", 5),
   };
 }

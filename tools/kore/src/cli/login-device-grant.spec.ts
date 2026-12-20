@@ -8,6 +8,7 @@ import {
 } from "./login-device-grant.js";
 
 const issuer = "https://identity.example/realms/kore";
+const discoveryUrl = `${issuer}/.well-known/openid-configuration`;
 const endpoints = {
   deviceAuthorization: `${issuer}/protocol/openid-connect/auth/device`,
   token: `${issuer}/protocol/openid-connect/token`,
@@ -61,10 +62,40 @@ describe("discoverEndpoints", () => {
     );
   });
 
-  test("refuses an issuer whose discovery names no device endpoint, naming the issuer and the fix", async () => {
+  test("refuses an issuer whose discovery names no device endpoint, naming the document and the fix", async () => {
     const provider = http([{ status: 200, body: { token_endpoint: "x" } }]);
     await expect(discoverEndpoints(provider, issuer)).rejects.toThrow(
-      `The identity provider at ${issuer} names no device_authorization_endpoint. Name a realm whose client kore-cli allows the device grant, with --issuer.`,
+      `The discovery document at ${discoveryUrl} names no device_authorization_endpoint. Name a realm whose client kore-cli allows the device grant, with --issuer.`,
+    );
+  });
+
+  test("refuses a discovery document that names no token endpoint, naming the field and the next step", async () => {
+    const provider = http([
+      { status: 200, body: { device_authorization_endpoint: "x" } },
+    ]);
+    await expect(discoverEndpoints(provider, issuer)).rejects.toThrow(
+      `The discovery document at ${discoveryUrl} names no token_endpoint. Check the realm at --issuer, then run kore login again.`,
+    );
+  });
+
+  test("refuses an issuer that cannot be reached, naming the URL it tried and the network check", async () => {
+    const provider: GrantHttp = {
+      get: async () => {
+        throw new Error("connect ECONNREFUSED");
+      },
+      postForm: async () => {
+        throw new Error("not reached");
+      },
+    };
+    await expect(discoverEndpoints(provider, issuer)).rejects.toThrow(
+      `Could not reach the discovery document at ${discoveryUrl}: connect ECONNREFUSED. Check the --issuer URL and the network, then run kore login again.`,
+    );
+  });
+
+  test("refuses a discovery document that answers with a status other than 200, naming the status and the realm URL", async () => {
+    const provider = http([{ status: 404, body: null }]);
+    await expect(discoverEndpoints(provider, issuer)).rejects.toThrow(
+      `The discovery document at ${discoveryUrl} answered with status 404. Give --issuer the realm URL, which ends in /realms/<name>, then run kore login again.`,
     );
   });
 });
@@ -91,6 +122,30 @@ describe("requestDeviceCode", () => {
     const provider = http([{ status: 401, body: { error: "unauthorized" } }]);
     await expect(requestDeviceCode(provider, endpoints)).rejects.toThrow(
       "The identity provider refused the device code request with status 401. Check that the client kore-cli exists in the realm and allows the device grant.",
+    );
+  });
+
+  test("refuses a device response with no expires_in, naming the field and the next step", async () => {
+    const provider = http([
+      {
+        status: 200,
+        body: { device_code: device.deviceCode, user_code: device.userCode },
+      },
+    ]);
+    await expect(requestDeviceCode(provider, endpoints)).rejects.toThrow(
+      `The device code response from ${endpoints.deviceAuthorization} names no expires_in. The identity provider sent a malformed device response. Check the device grant of the client kore-cli in the realm, then run kore login again.`,
+    );
+  });
+
+  test("refuses a device response with no user_code, naming the field and the next step", async () => {
+    const provider = http([
+      {
+        status: 200,
+        body: { device_code: device.deviceCode, expires_in: device.expiresIn },
+      },
+    ]);
+    await expect(requestDeviceCode(provider, endpoints)).rejects.toThrow(
+      `The device code response from ${endpoints.deviceAuthorization} names no user_code. The identity provider sent a malformed device response. Check the device grant of the client kore-cli in the realm, then run kore login again.`,
     );
   });
 });
