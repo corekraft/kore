@@ -103,7 +103,7 @@ async function jobsOf(
   if (listed.length >= PAGE) {
     return {
       ok: false,
-      message: `Run ${id} has ${listed.length} jobs, a full page of ${PAGE}, so some may be missing. Rerun the measure once the run's jobs settle.`,
+      message: `Run ${id} has ${listed.length} jobs, a full page of ${PAGE}, and this read does not page the jobs of a run yet, so it refuses rather than read part of them. Add paging to the jobs call in run-measure-jobs.ts.`,
     };
   }
   return { ok: true, value: listed };
