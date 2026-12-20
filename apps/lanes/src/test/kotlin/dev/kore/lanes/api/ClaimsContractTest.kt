@@ -119,10 +119,36 @@ class ClaimsContractTest {
     }
 
     @Test
-    fun `keeps the key of a claim as plain text with no pattern`() {
-        val key = dig("components", "schemas", "Claim", "properties", "key").asMap()
-        assertThat(key["type"]).isEqualTo("string")
-        assertThat(key).doesNotContainKey("pattern")
+    fun `gives the claim key one shared component with its pattern and maximum length`() {
+        val claimKey = dig("components", "schemas", "ClaimKey").asMap()
+        assertThat(claimKey["type"]).isEqualTo("string")
+        assertThat(claimKey["pattern"]).isEqualTo(CLAIM_KEY_PATTERN)
+        assertThat(claimKey["maxLength"]).isEqualTo(12)
+    }
+
+    @Test
+    fun `writes the claim key pattern once in the contract`() {
+        assertThat(File(CONTRACT_PATH).readText().split(CLAIM_KEY_PATTERN).size - 1).isEqualTo(1)
+    }
+
+    @Test
+    fun `refers the claim record and each claim key path to the shared ClaimKey component`() {
+        assertThat(dig("components", "schemas", "Claim", "properties", "key", "\$ref"))
+            .isEqualTo(CLAIM_KEY_REF)
+        listOf("get" to "/claims/{key}", "post" to "/claims/{key}/give-back", "post" to "/claims/{key}/end")
+            .forEach { (method, path) ->
+                val keyParameter = operation(method, path)["parameters"].asList().map { it.asMap() }
+                    .single { it["name"] == "key" }
+                assertThat(keyParameter["schema"].asMap()["\$ref"])
+                    .describedAs("key of $method $path").isEqualTo(CLAIM_KEY_REF)
+            }
+    }
+
+    @Test
+    fun `accepts the claim keys c-1 and c-4294967295 and refuses c-, x-1 and c-12345678901`() {
+        val pattern = Regex(dig("components", "schemas", "ClaimKey", "pattern").toString())
+        assertThat(listOf("c-1", "c-4294967295").filterNot { pattern.matches(it) }).isEmpty()
+        assertThat(listOf("c-", "x-1", "c-12345678901").filter { pattern.matches(it) }).isEmpty()
     }
 
     @Test
@@ -222,6 +248,8 @@ class ClaimsContractTest {
 
     private companion object {
         const val CONTRACT_PATH = "api/claims.openapi.yaml"
+        const val CLAIM_KEY_PATTERN = "^c-[0-9]{1,10}\$"
+        const val CLAIM_KEY_REF = "#/components/schemas/ClaimKey"
         val HTTP_METHODS = setOf("get", "put", "post", "delete", "patch", "options", "head", "trace")
         val SCOPES = listOf("read", "set-weight", "order-queue", "write-request-state", "make-claim", "record-spend")
         val ERROR_CODES = listOf(

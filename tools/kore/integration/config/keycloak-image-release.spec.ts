@@ -199,3 +199,23 @@ test("every action the release workflow uses is pinned by a full commit digest, 
     );
   }
 });
+
+test("every image the release job builds has the source label that links its GHCR package to corekraft/kore", async () => {
+  const release = job(await workflow(), KEYCLOAK_JOB);
+  const root = await findRoot();
+  const builds = [...release.matchAll(/docker build (.+)$/gm)].map(
+    (match) => match[1]!,
+  );
+  assert.ok(builds.length > 0, "the release job builds at least one image");
+  for (const args of builds) {
+    const file = /--file (\S+)/.exec(args)?.[1];
+    const context = args.trim().split(/\s+/).at(-1)!;
+    const dockerfile = file ?? `${context}/Dockerfile`;
+    const text = await readFile(join(root, dockerfile), "utf8");
+    assert.match(
+      text,
+      /^LABEL org\.opencontainers\.image\.source="https:\/\/github\.com\/corekraft\/kore"$/m,
+      `${dockerfile} has no LABEL org.opencontainers.image.source="https://github.com/corekraft/kore". Add it after the FROM line, so GHCR links the package to the repository`,
+    );
+  }
+});

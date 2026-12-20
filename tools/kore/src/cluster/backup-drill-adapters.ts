@@ -1,3 +1,4 @@
+import { featureEnabled, type Environment } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import type { DrillTarget } from "./backup-drill-target.js";
 import {
@@ -11,6 +12,7 @@ import {
   type CanaryRow,
   type RestoredDatabase,
 } from "./backup-drill-check.js";
+import { databaseBackupsFlag } from "./backup-records.js";
 import { s3ObjectAdmin } from "./backup-s3-admin.js";
 import type { S3Credentials, S3Target } from "./backup-s3.js";
 
@@ -32,7 +34,10 @@ export interface CanaryDrillOptions {
   identity: string;
   scratch: string;
   table: string;
+  environment: Pick<Environment, "name" | "features">;
 }
+
+const auditorRoleSql = `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${auditGrant.grantee}') THEN CREATE ROLE ${auditGrant.grantee} NOLOGIN; END IF; END $$`;
 
 const PLAIN_NAME = /^[a-z_][a-z0-9_]*$/;
 
@@ -170,13 +175,32 @@ async function dropScratch(
   }
 }
 
+async function createAuditorRole(target: DrillTarget): Promise<void> {
+  try {
+    await target.psql("postgres", auditorRoleSql);
+  } catch (error) {
+    throw new RestoreFailedError(
+      `creating the role ${auditGrant.grantee} in ${target.name} failed: ${messageOf(error)}; the dump grants ${auditGrant.privilege} on ${auditTable} to it, so the load would fail; check that the drill may create roles there, then run the drill again; nothing was loaded`,
+      { cause: error },
+    );
+  }
+}
+
 export function scratchRestore(
-  options: Pick<CanaryDrillOptions, "server" | "scratch" | "table">,
+  options: Pick<
+    CanaryDrillOptions,
+    "server" | "scratch" | "table" | "environment"
+  >,
 ): (plaintext: string) => Promise<RestoredDatabase> {
   const { target } = options.server;
+  const { environment } = options;
   const scratch = plainName(options.scratch, "scratch");
   const table = plainName(options.table, "table");
   return async (plaintext) => {
+    const createsAuditorRole = featureEnabled(environment, databaseBackupsFlag);
+    if (createsAuditorRole) {
+      await createAuditorRole(target);
+    }
     try {
       await target.loadDump(scratch, plaintext);
     } catch (error) {
