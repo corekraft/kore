@@ -1,0 +1,2 @@
+agent_runner_spike_snapshot: false
+agent_runner_spike_snapshot_dir: /var/lib/kore/canary-snapshot
