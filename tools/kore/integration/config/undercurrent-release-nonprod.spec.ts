@@ -13,7 +13,6 @@ const releasePath =
 const beforeReleasePath =
   "tools/kore/integration/config/fixtures/undercurrent-nonprod-release-before-release.json";
 const fixtureDirectory = "tools/kore/integration/config/fixtures";
-const undercurrentRepository = "https://github.com/corekraft/undercurrent.git";
 
 type ReleaseSpec = {
   commit: string;
@@ -110,23 +109,6 @@ function isSameOrAncestor(root: string, older: string, newer: string): boolean {
   }
 }
 
-function fetchUndercurrentCommitIfMissing(root: string, commit: string): void {
-  if (hasCommit(root, commit)) {
-    return;
-  }
-  try {
-    execFileSync(
-      "git",
-      ["fetch", "--no-tags", "--depth=200", undercurrentRepository, commit],
-      { cwd: root, stdio: "pipe", env: cleanGitEnv() },
-    );
-  } catch {
-    throw new Error(
-      `Commit ${commit} of corekraft/undercurrent is missing from this clone, and fetching it from ${undercurrentRepository} failed. Check the network access of this machine, then rerun this spec.`,
-    );
-  }
-}
-
 function cleanGitEnv(): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [name, value] of Object.entries(process.env)) {
@@ -135,19 +117,6 @@ function cleanGitEnv(): Record<string, string> {
     }
   }
   return env;
-}
-
-function hasCommit(root: string, commit: string): boolean {
-  try {
-    execFileSync("git", ["cat-file", "-e", commit], {
-      cwd: root,
-      stdio: "ignore",
-      env: cleanGitEnv(),
-    });
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 const contractFields = ["commit", "digest", "attestation"];
