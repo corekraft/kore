@@ -132,7 +132,7 @@ describe("validateRefusals reports what the merge raises, once main validates", 
       files: [change(B)],
     });
     expect(refusals).toEqual([
-      "main fails kore validate in environment local: infra/environments/local/services/old.json: broken",
+      "main fails kore validate in environment local: infra/environments/local/services/old.json: broken. This pull request cannot pass until main validates again: fix it on main, then rerun the precheck.",
     ]);
   });
 

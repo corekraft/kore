@@ -171,7 +171,7 @@ export async function validateRefusals(run: ClaimRun): Promise<string[]> {
     const mainFailures = [...before].flatMap(([environment, messages]) =>
       messages.map(
         (message) =>
-          `main fails kore validate in environment ${environment}: ${message}`,
+          `main fails kore validate in environment ${environment}: ${message}. This pull request cannot pass until main validates again: fix it on main, then rerun the precheck.`,
       ),
     );
     if (mainFailures.length > 0) {
