@@ -35,6 +35,24 @@ class GitHubAdapterTest {
     }
 
     @Test
+    fun `refuses github-unavailable when GitHub hides the blockers of an issue it holds`() {
+        GitHubStub().use { stub ->
+            val result = adapter(stub).issue(13)
+
+            assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+        }
+    }
+
+    @Test
+    fun `refuses too-many-blockers when the blocker list fills one page`() {
+        GitHubStub().use { stub ->
+            val result = adapter(stub).issue(14)
+
+            assertThat((result as GitHubResult.Refused).code).isEqualTo("too-many-blockers")
+        }
+    }
+
+    @Test
     fun `reads the parent that GitHub holds for an issue`() {
         GitHubStub().use { stub ->
             assertThat(adapter(stub).parent(12)).isEqualTo(GitHubResult.Done<Int?>(7447))

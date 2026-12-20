@@ -52,6 +52,13 @@ class GitHubStub(private val mode: StubMode = StubMode.ANSWERS_FROM_ROUTES) : Au
                 "$ISSUES/12/dependencies/blocked_by" to
                     """[{"number":11,"state":"open"},{"number":10,"state":"closed"}]""",
                 "$ISSUES/12/parent" to """{"number":7447,"state":"open"}""",
+                "$ISSUES/13" to openIssue(13),
+                "$ISSUES/14" to openIssue(14),
+                "$ISSUES/14/dependencies/blocked_by" to
+                    (1..100).joinToString(",", "[", "]") { """{"number":$it,"state":"open"}""" },
             )
+
+        fun openIssue(number: Int): String =
+            """{"number":$number,"state":"open","labels":[],"assignees":[],"sub_issues_summary":{"total":0}}"""
     }
 }

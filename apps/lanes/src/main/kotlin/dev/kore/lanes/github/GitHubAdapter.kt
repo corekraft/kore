@@ -22,7 +22,8 @@ class GitHubAdapter(
         if (!isOn(CLAIMS_FLAG, flagSource)) return claimsOff()
         return try {
             val issue = read("issues/$number") ?: return notHeld(number)
-            val blockers = read("issues/$number/dependencies/blocked_by?per_page=100")
+            val blockers = required("issues/$number/dependencies/blocked_by?per_page=$PAGE_SIZE")
+            if (blockers.size() >= PAGE_SIZE) return tooManyBlockers(number)
             GitHubResult.Done(issueView(number, issue, blockers))
         } catch (unavailable: GitHubUnavailable) {
             unavailable.refusal
@@ -84,7 +85,15 @@ class GitHubAdapter(
 
     private fun fullPath(path: String): String = "/repos/$repository/$path"
 
-    private fun issueView(number: Int, issue: JsonNode, blockers: JsonNode?): IssueView =
+    private fun required(path: String): JsonNode = read(path) ?: throw GitHubUnavailable(fullPath(path), 404)
+
+    private fun tooManyBlockers(number: Int): GitHubResult.Refused =
+        GitHubResult.Refused(
+            code = "too-many-blockers",
+            message = "Issue $number has $PAGE_SIZE blockers, the most one page holds, so the list may be cut short. Count the open blockers on GitHub before you trust the list.",
+        )
+
+    private fun issueView(number: Int, issue: JsonNode, blockers: JsonNode): IssueView =
         IssueView(
             number = number,
             state = if (issue.path("state").asText() == "closed") IssueState.CLOSED else IssueState.OPEN,
@@ -92,8 +101,7 @@ class GitHubAdapter(
             assignees = fieldsOf(issue, "assignees", "login"),
             subIssueCount = issue.path("sub_issues_summary").path("total").asInt(0),
             openBlockers =
-                blockers?.filter { it.path("state").asText() == "open" }?.map { it.path("number").asInt() }
-                    ?: emptyList(),
+                blockers.filter { it.path("state").asText() == "open" }.map { it.path("number").asInt() },
         )
 
     private fun fieldsOf(issue: JsonNode, arrayName: String, field: String): List<String> {
@@ -134,6 +142,7 @@ class GitHubAdapter(
 
     private companion object {
         const val CLAIMS_FLAG = "lanes-claims"
+        const val PAGE_SIZE = 100
         val MAPPER: JsonMapper = JsonMapper.builder().build()
     }
 }
