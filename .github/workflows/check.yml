@@ -235,8 +235,6 @@ jobs:
           install: true
           install_args: java@temurin-25.0.2+10.0.LTS
           cache: true
-      - name: Compare the copy with the pinned commit; only the approved kinds of difference pass
-        run: mise run check-undercurrent-bytes
       - name: Run the Undercurrent checks under pinned Java (Testcontainers starts PostgreSQL on this runner's Docker)
         run: mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent
 

@@ -38,7 +38,6 @@ describe("the gh wrapper while the reader is off", () => {
 describe("the gh wrapper while the reader is on", () => {
   it.each([
     ["pr", "view", "1", "-R", "corekraft/kore"],
-    ["pr", "diff", "1", "--repo=corekraft/undercurrent"],
     ["issue", "list", "-R", "corekraft/kore"],
     ["run", "view", "9", "-R", "corekraft/kore"],
     ["api", "repos/corekraft/kore/pulls/1", "--jq", ".state"],
@@ -52,6 +51,7 @@ describe("the gh wrapper while the reader is on", () => {
     ["pr", "create", "--title", "x", "-R", "corekraft/kore"],
     ["pr", "view", "1", "--web", "-R", "corekraft/kore"],
     ["auth", "token"],
+    ["pr", "diff", "1", "--repo=corekraft/undercurrent"],
     ["api", "-X", "POST", "repos/corekraft/kore/issues", "--input", "-"],
     ["api", "user"],
   ])("keeps gh %s on the current login", (...args) => {
@@ -176,7 +176,7 @@ describe("the gh wrapper and graphql reads", () => {
     ["repository variables", graphql(BY_VARIABLE, ...KORE)],
     [
       "a literal allowed repository",
-      graphql('{ repository(owner:"corekraft" name:"undercurrent") { id } }'),
+      graphql('{ repository(owner:"corekraft" name:"kore") { id } }'),
     ],
   ])("routes a query that names %s to the reader token", (_case, args) => {
     expect(gh(fresh(), args).stdout).toContain(ROUTED);

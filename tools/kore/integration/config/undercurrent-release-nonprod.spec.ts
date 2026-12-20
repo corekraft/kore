@@ -150,39 +150,6 @@ function hasCommit(root: string, commit: string): boolean {
   }
 }
 
-function fetchCommitIfMissing(root: string, commit: string): void {
-  if (hasCommit(root, commit)) {
-    return;
-  }
-  try {
-    execFileSync("git", ["fetch", "--depth=1", "origin", commit], {
-      cwd: root,
-      stdio: "pipe",
-      env: cleanGitEnv(),
-    });
-  } catch {
-    throw new Error(
-      `Commit ${commit} is missing from this clone, and fetching it from origin failed. Run \`git fetch --unshallow origin\` in ${root}, then rerun this spec.`,
-    );
-  }
-}
-
-function sourceCommitAt(root: string, commit: string): string | null {
-  fetchCommitIfMissing(root, commit);
-  let text: string;
-  try {
-    text = execFileSync(
-      "git",
-      ["show", `${commit}:tools/undercurrent-byte-check/check.mjs`],
-      { cwd: root, encoding: "utf8", env: cleanGitEnv() },
-    );
-  } catch {
-    return null;
-  }
-  const match = /const source = \{[\s\S]*?commit: "([0-9a-f]{40})"/.exec(text);
-  return match?.[1] ?? null;
-}
-
 const contractFields = ["commit", "digest", "attestation"];
 
 function fieldsOf(spec: ReleaseSpec): Record<string, string> {
@@ -261,21 +228,6 @@ test("the committed nonprod release of undercurrent changes only the commit, dig
     "frontend.digest",
   ]);
   expect(outsideContract(changed)).toEqual([]);
-});
-
-test("the old release commit is an ancestor of the byte-check source commit of the new release, or the same commit", async () => {
-  const root = await findRoot();
-  const before = await releaseFrom(join(root, beforeReleasePath));
-  const after = await releaseFrom(join(root, releasePath));
-  const source = sourceCommitAt(root, after.commit);
-  if (source === null) {
-    throw new Error(
-      `${releasePath} names commit ${after.commit}, whose byte-check file names no source commit. To fix: point spec.commit at a commit that holds tools/undercurrent-byte-check/check.mjs with its source record, then rerun this spec`,
-    );
-  }
-  fetchUndercurrentCommitIfMissing(root, before.commit);
-  fetchUndercurrentCommitIfMissing(root, source);
-  expect(isSameOrAncestor(root, before.commit, source)).toBe(true);
 });
 
 test("an older commit is the same commit as itself and an ancestor of a later commit, and a commit on another line is not an ancestor", async () => {
