@@ -457,6 +457,12 @@
       "rules": {
         "import/max-dependencies": "off"
       }
+    },
+    {
+      "files": ["src/cli/judge-send-back-commands-support.ts"],
+      "rules": {
+        "import/max-dependencies": ["error", { "max": 9 }]
+      }
     }
   ]
 }

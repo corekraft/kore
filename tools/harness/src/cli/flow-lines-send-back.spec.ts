@@ -17,6 +17,9 @@ const NONE = Object.fromEntries(
   SEND_BACK_CATEGORIES.map((c) => [c, 0]),
 ) as Record<SendBackCategory, number>;
 
+const cats = (n: Partial<Record<SendBackCategory, number>>) =>
+  SEND_BACK_CATEGORIES.map((c) => `${c} ${n[c] ?? 0}`).join(", ");
+
 const EMPTY: CategoryCounts = {
   byCategory: NONE,
   legacy: 0,
@@ -60,8 +63,8 @@ describe("sendBackTierLines: send-backs by category per writer tier, with the un
     };
 
     expect(sendBackTierLines(report).slice(0, 2)).toEqual([
-      "Send-backs by category, writer tier claude-haiku-5-5, 3 merged changes: declaration 0, pattern-mismatch 0, failed-check 0, conflict 0, missing-proof 0, rule-break 0, scope 1, wrong-statement 0, other 1; legacy 0 (recorded before 2026-11-16, when a category became required); uncategorised 0; categorised 2; other 50% of categorised, over 10%: the list may need an entry; rework 1 over 3 merged changes, 0.3333 per merged change",
-      "Send-backs by category, writer tier claude-sonnet-5-5, 0 merged changes: declaration 0, pattern-mismatch 0, failed-check 0, conflict 0, missing-proof 0, rule-break 0, scope 0, wrong-statement 0, other 0; legacy 0 (recorded before 2026-11-16, when a category became required); uncategorised 0; categorised 0; no categorised send-backs; rework 0 over 0 merged changes, per merged change not read",
+      `Send-backs by category, writer tier claude-haiku-5-5, 3 merged changes: ${cats({ scope: 1, other: 1 })}; legacy 0 (recorded before 2026-11-16, when a category became required); uncategorised 0; categorised 2; other 50% of categorised, over 10%: the list may need an entry; rework 1 over 3 merged changes, 0.3333 per merged change`,
+      `Send-backs by category, writer tier claude-sonnet-5-5, 0 merged changes: ${cats({})}; legacy 0 (recorded before 2026-11-16, when a category became required); uncategorised 0; categorised 0; no categorised send-backs; rework 0 over 0 merged changes, per merged change not read`,
     ]);
   });
 
@@ -85,7 +88,7 @@ describe("sendBackTierLines: send-backs by category per writer tier, with the un
     };
 
     expect(sendBackTierLines(report)).toEqual([
-      "Send-backs by category, unlinked row (1 merged change with no writer tier): declaration 0, pattern-mismatch 0, failed-check 0, conflict 0, missing-proof 0, rule-break 0, scope 0, wrong-statement 0, other 1; legacy 0 (recorded before 2026-11-16, when a category became required); uncategorised 0; categorised 1; other 100% of categorised, over 10%: the list may need an entry; rework not read, no writer tier",
+      `Send-backs by category, unlinked row (1 merged change with no writer tier): ${cats({ other: 1 })}; legacy 0 (recorded before 2026-11-16, when a category became required); uncategorised 0; categorised 1; other 100% of categorised, over 10%: the list may need an entry; rework not read, no writer tier`,
     ]);
   });
 });
@@ -105,7 +108,7 @@ describe("sendBackTierLines: send-backs counted apart in a row (#1045, #1094)", 
     };
 
     expect(sendBackTierLines(report)[0]).toBe(
-      "Send-backs by category, writer tier claude-haiku-5-5, 1 merged change: declaration 0, pattern-mismatch 0, failed-check 0, conflict 0, missing-proof 0, rule-break 0, scope 0, wrong-statement 0, other 0; legacy 0 (recorded before 2026-11-16, when a category became required); uncategorised 2; categorised 0; no categorised send-backs; rework 0 over 1 merged change, 0 per merged change",
+      `Send-backs by category, writer tier claude-haiku-5-5, 1 merged change: ${cats({})}; legacy 0 (recorded before 2026-11-16, when a category became required); uncategorised 2; categorised 0; no categorised send-backs; rework 0 over 1 merged change, 0 per merged change`,
     );
   });
 });
