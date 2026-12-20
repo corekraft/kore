@@ -3,7 +3,7 @@ import { attach, type Answer, type ProductAdapter } from "./attach.js";
 import { deployDecision } from "./deploy-decision.js";
 import { runAttachStep } from "./deploy-step.js";
 import type { AttachmentRequest } from "./request-reader.js";
-import { memoryAsyncStore } from "./store.js";
+import { memoryStore } from "./store.js";
 
 vi.mock("./attach.js");
 vi.mock("./deploy-decision.js");
@@ -39,7 +39,7 @@ const adapter: ProductAdapter = {
   withdraw: vi.fn(),
 };
 
-const store = memoryAsyncStore();
+const store = memoryStore();
 
 beforeEach(() => {
   vi.resetAllMocks();
