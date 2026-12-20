@@ -23,6 +23,7 @@
     "test:coredns-rewrite": "KORE_CHECK_COREDNS_REWRITE=1 vitest run --config vitest.integration.config.ts integration/platform/cluster-name-resolution.docker.spec.ts",
     "test:container-smoke": "KORE_CHECK_CONTAINER_SMOKE=1 vitest run --config vitest.integration.config.ts integration/platform/container-smoke.docker.spec.ts",
     "test:kore-backup-image": "KORE_CHECK_KORE_BACKUP_IMAGE=1 vitest run --config vitest.integration.config.ts integration/images/kore-backup-image.docker.spec.ts",
+    "test:kore-backup-no-modules": "npm run build --silent && KORE_CHECK_KORE_BACKUP_NO_MODULES=1 vitest run --config vitest.integration.config.ts integration/images/kore-backup-no-modules.spec.ts",
     "test:unit": "vitest run && npm run test:budget && npm run test:specs",
     "test:integration": "vitest run --config vitest.integration.config.ts --passWithNoTests",
     "test:budget": "../../.claude/hooks/harness.sh hook test-budget --package tools/kore --report test-results/unit.json",
@@ -79,5 +80,8 @@
   },
   "engines": {
     "node": ">=26.8.2"
+  },
+  "dependencies": {
+    "yaml": "2.9.1"
   }
 }
