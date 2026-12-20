@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,6 +21,62 @@ type ReleaseSpec = {
 async function releaseFrom(path: string): Promise<ReleaseSpec> {
   return (JSON.parse(await readFile(path, "utf8")) as { spec: ReleaseSpec })
     .spec;
+}
+
+function cleanGitEnv(): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [name, value] of Object.entries(process.env)) {
+    if (value !== undefined && !name.startsWith("GIT_")) {
+      env[name] = value;
+    }
+  }
+  return env;
+}
+
+function hasCommit(root: string, commit: string): boolean {
+  try {
+    execFileSync("git", ["cat-file", "-e", commit], {
+      cwd: root,
+      stdio: "ignore",
+      env: cleanGitEnv(),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function fetchCommitIfMissing(root: string, commit: string): void {
+  if (hasCommit(root, commit)) {
+    return;
+  }
+  try {
+    execFileSync("git", ["fetch", "--depth=1", "origin", commit], {
+      cwd: root,
+      stdio: "pipe",
+      env: cleanGitEnv(),
+    });
+  } catch {
+    throw new Error(
+      `Commit ${commit} is missing from this clone, and fetching it from origin failed. Run \`git fetch --unshallow origin\` in ${root}, then rerun this spec.`,
+    );
+  }
+}
+
+function sourceCommitAt(root: string, commit: string): string | null {
+  fetchCommitIfMissing(root, commit);
+  let text: string;
+  try {
+    text = execFileSync(
+      "git",
+      ["show", `${commit}:tools/undercurrent-byte-check/check.mjs`],
+      { cwd: root, encoding: "utf8", env: cleanGitEnv() },
+    );
+  } catch {
+    return null;
+  }
+  const match = /const source = \{[\s\S]*?commit: "([0-9a-f]{40})"/.exec(text);
+  return match?.[1] ?? null;
 }
 
 const contractFields = ["commit", "digest", "attestation"];
@@ -85,6 +142,28 @@ test("a release that changes the image repository is outside the contract, so th
     "frontend.repository",
   ]);
   expect(outsideContract(changed)).toEqual(["bff.repository", "frontend.repository"]);
+});
+
+test("the committed nonprod release of undercurrent changes only the commit, digest and attestation of each image", async () => {
+  const root = await findRoot();
+  const before = await releaseFrom(join(root, beforeReleasePath));
+  const after = await releaseFrom(join(root, releasePath));
+  const changed = changedFields(before, after);
+  expect(changed).toEqual([
+    "bff.attestation",
+    "bff.digest",
+    "commit",
+    "frontend.attestation",
+    "frontend.digest",
+  ]);
+  expect(outsideContract(changed)).toEqual([]);
+});
+
+test("the release is not older than the app commit that nonprod runs now", async () => {
+  const root = await findRoot();
+  const before = await releaseFrom(join(root, beforeReleasePath));
+  const after = await releaseFrom(join(root, releasePath));
+  expect(sourceCommitAt(root, after.commit)).toBe(before.commit);
 });
 
 test("the nonprod release file of undercurrent exists and carries a digest and an attestation for the frontend and the bff", async () => {
