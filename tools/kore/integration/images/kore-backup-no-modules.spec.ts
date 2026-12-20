@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, test } from "vitest";
 
 const built = join(process.cwd(), "dist/src");
@@ -72,6 +73,25 @@ describe.runIf(process.env["KORE_CHECK_KORE_BACKUP_NO_MODULES"] === "1")(
         /ERR_MODULE_NOT_FOUND|Cannot find package/,
       );
       assert.match(result.stderr, /^error: /m);
+    });
+
+    test("a Service record read where the yaml package is missing fails with an error that names the kore-backup image and the package, and no stack trace", () => {
+      const module = pathToFileURL(
+        join(app, "app/dist/src/config/yaml-record.js"),
+      ).href;
+      const script = `import(${JSON.stringify(module)}).then((m) => m.parseRecord("infra/services/shop.yaml", "a: 1")).catch((error) => { console.error(error.message); process.exit(3); });`;
+      const result = spawnSync(
+        process.execPath,
+        ["--input-type=module", "-e", script],
+        {
+          encoding: "utf8",
+          env: { PATH: process.env["PATH"] ?? "" },
+        },
+      );
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, /package yaml/);
+      assert.match(result.stderr, /kore-backup image/);
+      assert.doesNotMatch(result.stderr, /\n\s+at /);
     });
   },
 );

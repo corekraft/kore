@@ -12,8 +12,11 @@ async function yamlParse(): Promise<
 > {
   try {
     return (await import("yaml")).parse;
-  } catch {
-    throw new Error(missingPackage);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ERR_MODULE_NOT_FOUND") {
+      throw new Error(missingPackage);
+    }
+    throw error;
   }
 }
 

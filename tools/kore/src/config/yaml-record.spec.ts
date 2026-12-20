@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { parseRecord } from "./yaml-record.js";
 
 const file = "infra/services/shop.yaml";
@@ -47,23 +47,6 @@ test("a record with a syntax fault is refused, and the error names the file and 
   ).rejects.toThrow(
     /^infra\/services\/shop\.yaml: a registration must be valid YAML, in block or flow style: .*line \d+/,
   );
-});
-
-test("a missing yaml package fails with an error that names the kore-backup image and the package, and shows no stack trace", async () => {
-  vi.resetModules();
-  vi.doMock("yaml", () => {
-    throw new Error("Cannot find package 'yaml'");
-  });
-  const { parseRecord: parseWithoutPackage } = await import("./yaml-record.js");
-  const failure = await parseWithoutPackage(file, blockRecord).then(
-    () => undefined,
-    (error: unknown) => error as Error,
-  );
-  vi.doUnmock("yaml");
-  expect(failure).toBeInstanceOf(Error);
-  expect(failure?.message).toMatch(/package yaml/);
-  expect(failure?.message).toMatch(/kore-backup image/);
-  expect(failure?.message).not.toMatch(/\n\s+at /);
 });
 
 test("the module loads the yaml package only when a record is parsed, so no import of it runs at start", () => {

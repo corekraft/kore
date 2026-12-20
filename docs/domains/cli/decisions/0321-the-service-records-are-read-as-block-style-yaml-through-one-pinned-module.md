@@ -27,6 +27,6 @@ The owner's style rule puts a YAML collection that spans lines in block style. T
 
 - kore has one runtime dependency. The [CLI charter](../CHARTER.md) says so.
 - A Service record in block style reads to the same object as its JSON form.
-- The readers that still parse a Service record as JSON are the attachment request reader, and the golden-path readers of the database claims and of the undercurrent record. A block-style record is refused by them with a JSON error. No Service record is block style yet, so nothing breaks today. Converting the records waits until those readers go through the one module.
+- The readers that still parse a Service record as JSON are the attachment request reader, and the golden-path readers of the database claims, of the undercurrent record and of the app migrations. A block-style record is refused by them with a JSON error. No Service record is block style yet, so nothing breaks today. Converting the records waits until those readers go through the one module.
 - A new reader of a Service record goes through the one module. The kore-backup entry must still start without `node_modules`, and its proof spec checks that.
 - Duplicate keys and aliases are refused. `JSON.parse` accepted duplicate keys without a message. The records in `infra/services` have neither.
