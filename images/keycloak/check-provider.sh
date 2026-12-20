@@ -19,12 +19,18 @@ docker run -d --name "$name" -p 127.0.0.1::8080 \
 port="$(docker port "$name" 8080 | sed -E 's/.*:([0-9]+)$/\1/' | head -n 1)"
 url="http://127.0.0.1:$port"
 
+ready=0
 for _ in $(seq 1 120); do
   if curl -fsS "$url/realms/master" > /dev/null 2>&1; then
+    ready=1
     break
   fi
   sleep 2
 done
+if [[ "$ready" -ne 1 ]]; then
+  echo "Keycloak at $url did not answer within 240 seconds for $image. Open the container log: docker logs $name" >&2
+  exit 1
+fi
 
 token="$(curl -fsS -X POST "$url/realms/master/protocol/openid-connect/token" \
   -d grant_type=password -d client_id=admin-cli -d username=admin \
