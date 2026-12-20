@@ -36,6 +36,24 @@ test("with database-backups off the chart renders no Job, so the canary seed sta
   expect(renderCanary(false)).not.toMatch(/^kind: Job$/m);
 });
 
+const environments = ["local", "vps", "managed-example", "nonprod", "prod"];
+
+test("every overlay keeps the flag database-backups off, so the seed Job stays dark", async () => {
+  for (const environment of environments) {
+    const overlay = await readFile(
+      join(root, "infra/environments", environment, "environment.yaml"),
+      "utf8",
+    );
+
+    expect(overlay, `the ${environment} overlay`).toMatch(
+      /"database-backups": false/,
+    );
+    expect(overlay, `the ${environment} overlay`).not.toMatch(
+      /"database-backups": true/,
+    );
+  }
+});
+
 function seedJob(rendered: string): string {
   const job = rendered
     .split(/^---$/m)
