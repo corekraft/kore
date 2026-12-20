@@ -51,6 +51,8 @@ class RequestsContractTest {
     fun `gives the spend call the record-spend scope, and answers 409 for an entry id with another body`() {
         assertThat(scopesOf("post /spend")).describedAs("scopes of post /spend").containsExactly("record-spend")
         assertThat(responsesOf("post /spend")).contains("400", "409")
+        assertThat(dig("paths", "/spend", "post", "responses", "201", "description").toString())
+            .contains("repeat with the same entryId and body returns the stored result")
         assertThat(dig("components", "responses", "EntryConflict", "description").toString())
             .contains("entry-conflict")
     }
@@ -72,8 +74,8 @@ class RequestsContractTest {
     }
 
     @Test
-    fun `takes the spend fields, requires all but entryId, and limits each one`() {
-        assertRequired("post /spend", "RecordSpend", "request", "leaf", "kind", "amountCents", "currency", "source")
+    fun `takes the spend fields, requires each one, and limits each one`() {
+        assertRequired("post /spend", "RecordSpend", "request", "leaf", "kind", "amountCents", "currency", "source", "entryId")
         val properties = dig("components", "schemas", "RecordSpend", "properties").asMap()
         assertThat(properties.keys).containsExactlyInAnyOrderElementsOf(SPEND_FIELDS)
         assertThat(dig("components", "schemas", "SpendKind", "enum").asList())
