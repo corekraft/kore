@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.76.1](https://github.com/corekraft/kore/compare/v0.76.0...v0.76.1) (2026-12-20)
+
+
+### Performance
+
+* **release:** sign and verify mirror images eight at a time ([#8028](https://github.com/corekraft/kore/issues/8028)) ([9ded557](https://github.com/corekraft/kore/commit/9ded557f03a6c350a10dc4d84a98ea1c82b24965))
+
 ## [0.76.0](https://github.com/corekraft/kore/compare/v0.75.0...v0.76.0) (2026-12-20)
 
 
