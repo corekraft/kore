@@ -187,7 +187,7 @@ The 21 domains: the 16 the owner settled, kore-api, which
 adds, and undercurrent, which
 [Undercurrent is a platform service that keeps the records of every subject Kore runs](../decisions/0306-undercurrent-is-a-platform-service-that-keeps-the-records-of-every-subject-kore-runs.md)
 adds. Identity has its lane under [the Access and Grants Plan](../../infra/plans/26-access-and-grants.md). Agent runtime, which
-[Agents run in throwaway smolvm agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../decisions/0316-agents-run-in-throwaway-smolvm-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md)
+[Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md)
 adds. Lanes, which
 [A product envoy and a lane lead run each product, the owner sets weights, and Lanes moves work by events](../decisions/0318-a-product-envoy-and-a-lane-lead-run-each-product-the-owner-sets-weights-and-lanes-moves-work-by-events.md)
 splits from factory, adds. Each has one lane. Capabilities in short come from the map, and for

@@ -26,7 +26,7 @@ That source does not exist. The wait and the closed stage are friction, and
 neither shows that the change works for its user.
 
 The agent runtime now gives each agent a throwaway agent sandbox
-([Agents run in throwaway smolvm agent sandboxes on Kubernetes, and tokens stay outside the sandbox](0316-agents-run-in-throwaway-smolvm-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md)).
+([Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md)).
 An agent can run the application there with a browser, as a person or as an
 agent.
 

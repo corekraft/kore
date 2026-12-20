@@ -1,0 +1,153 @@
+---
+status: accepted
+scope: platform
+summary: Each agent session runs in its own throwaway Kata Containers microVM on Kubernetes, built thin in Kore on the Agent Sandbox warm pool instead of adopting Agent Substrate, with its own hc for the owner's Herdr and no token inside it.
+date: 2026-12-19
+last-verified: 2026-12-20
+---
+
+# ADR 0316: Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox
+
+Source: [Agent runtime charter](../domains/agent-runtime/CHARTER.md#what-it-offers)
+
+Refines: [Containment comes from identities and a sandbox, not role guards](../domains/factory/decisions/0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md), [A session's token is made inside its launch wrapper from the identity store](../domains/factory/decisions/0179-a-session-s-token-is-made-inside-its-launch-wrapper-from-the-identity-store.md) and [Grant decisions live in the Grants service and the record holds only the request and the policy](../domains/identity/decisions/0308-grant-decisions-live-in-the-grants-service-and-the-record-holds-only-the-request-and-the-policy.md)
+
+- The microVM of an agent sandbox replaces the OS sandbox and the guards of the
+  containment decision for a session that runs in an agent sandbox. The agent
+  has full permissions inside, and its identity and grants still apply outside.
+- No token enters the microVM. The token that the launch wrapper puts in the
+  agent process stays outside the agent sandbox, and is added to each request
+  on its way out.
+- The grants of the `factory` suborg are one interim list until the Grants
+  service is delivered. Identity owns and approves the list, as the Grants
+  decision gives Identity the grants. The list ends when the Grants service
+  is delivered.
+
+## Context
+
+Agent sessions run as hc terminals on kore-agent-runner. They share one kernel,
+one filesystem and one network. Guards and an OS sandbox keep them apart, and
+each guard is friction. A stray `pkill` once stopped two lanes
+([Guard refuses pkill and killall, which stopped two lanes on kore-agents](https://github.com/corekraft/kore/issues/3795)).
+
+The owner set the target in a grilling on 2026-12-19:
+
+> agent runtime is the safe space to run agents. which means it's a locked-down place to run it, we grant what an agent access so that the agent can safely run their own work without worrying about leaks or anything. or even guards because it's running in a throwaway with all the nexessary permissions that it has.
+
+> what I want is the agent-runtime can run my agents, however I can still connect to it much like I connect to agents right now on herdr-app so that I could still steer and have visibility
+
+> agent-runtime is a first-class product that can be offered and not just a provisioned runtime.
+
+The upstream project [Agent Substrate](https://github.com/agent-substrate/substrate/blob/main/README.md)
+runs agent sandboxes on Kubernetes and adds credentials outside the agent
+sandbox. It runs each agent in a gVisor sandbox or a Cloud Hypervisor microVM.
+It does not use Kata Containers. It has no terminal path, so Herdr cannot show
+its agent sandboxes.
+
+The upstream project [Agent Sandbox](https://github.com/kubernetes-sigs/agent-sandbox/blob/main/README.md)
+(`kubernetes-sigs/agent-sandbox`) is a sandbox orchestrator for Kubernetes. It
+has the resources Sandbox, SandboxTemplate, SandboxClaim and SandboxWarmPool.
+The SandboxWarmPool keeps pre-warmed sandboxes, and a SandboxClaim takes one.
+Agent Sandbox leaves the isolation to a runtime such as gVisor or Kata
+Containers, which a pod selects with a `RuntimeClass`.
+
+## Decision
+
+The agent runtime is a domain with its own app, `apps/agent-runtime`.
+
+| Question                  | Answer                                                                                                                                                                                                                     |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Build or adopt            | Build a thin agent runtime on Kata Containers, as the RuntimeClass `kata-qemu-runtime-rs`. Adopt Agent Sandbox for the warm pool, and build no pool in Kore. Borrow tokens outside the agent sandbox from Agent Substrate. |
+| Unit of isolation         | One agent sandbox for each session. It is never used again.                                                                                                                                                                |
+| Owner of an agent sandbox | A suborg. The factory's lanes are the `factory` suborg. The holder is the session or person that uses the agent sandbox at the moment.                                                                                     |
+| Steering                  | Each agent sandbox runs its own hc. A lead holds a grant to steer the writers it starts. No other agent sees an agent sandbox.                                                                                             |
+| Owner visibility          | A sync on the owner's Mac adds each held agent sandbox as an hc machine and removes it when the agent sandbox ends. Only the owner's Mac gets this sync.                                                                   |
+| How a lane asks           | Through the API: start, get, list and stop. `harness session spawn` calls the API.                                                                                                                                         |
+| Views                     | None. The list of agent sandboxes is a feature. Undercurrent and the Lanes product read it.                                                                                                                                |
+| Tokens                    | Each suborg brings its own model key in the secrets store. No token enters the microVM. A spike chooses how the token reaches the request.                                                                                 |
+| Grants in the slice       | One interim list for the `factory` suborg: Anthropic, git on `corekraft/kore`, and `gh`. Identity owns and approves it. It ends when the Grants service is delivered.                                                      |
+| End of an agent sandbox   | Archive, then destroy. The warm pool starts a new one. A held agent sandbox ends after 2 hours idle or 24 hours alive, and its holder gets `blocked: agent sandbox expired; start a new one with harness session spawn`.   |
+| What survives             | What the agent pushed through its grants, its OpenTelemetry data in the telemetry stack, and its transcript in SeaweedFS. The ledger keeps a pointer.                                                                      |
+| Sizes                     | Standard: 2 vCPU and 2 GiB. Live: 4 vCPU and 6 GiB, lower if the spike shows k3s runs in the agent sandbox with no Docker. Both sizes stay until the spike measures memory under Kata. Warm pool: 2. Factory quota: 8.     |
+| Other suborgs             | Quota 0 until all factory lanes use the agent runtime.                                                                                                                                                                     |
+
+## Consequences
+
+- The agent in an agent sandbox has full permissions and needs no guards inside it.
+- A spike comes first. It finds how Kata runs a pod on kore-agent-runner and
+  how hc in the guest reaches Herdr. It also finds how a token reaches a
+  request, and how much memory an agent sandbox uses.
+- Each size, the warm pool and each quota is one number. A change applies to
+  the next agent sandbox, so each number can go up or down without a stop.
+- The warm pool is a SandboxWarmPool of Agent Sandbox. A start takes an agent
+  sandbox with a SandboxClaim.
+- Two tickets build the warm pool. They use these resources and build no pool:
+  - [the warm pool that refills to 2 and stops at the quota](https://github.com/corekraft/kore/issues/7583)
+  - [start claims a warm agent sandbox first and the pool refills after a claim or an end](https://github.com/corekraft/kore/issues/7342)
+- The ticket [add the capability warm-pool to the capabilities file of the agent runtime](https://github.com/corekraft/kore/issues/7575)
+  recorded the capability. Its entry stays.
+- Agent sandboxes in kore-prod, and for suborgs other than `factory`, stay out
+  of scope. Their capacity and capabilities do not exist yet.
+
+## Still open
+
+These points stay open until a real Kata guest runs on kore-agent-runner. The
+spike [answer the seven questions of the spike on standalone k3s on kore-agent-runner](https://github.com/corekraft/kore/issues/7335)
+answers them.
+
+- Whether a NetworkPolicy covers the traffic of a guest. The Kata documents that
+  this record cites do not state it. A default-deny check from a real guest
+  decides it.
+- The memory and the boot time of an idle and of a working agent sandbox.
+  kore-agent-runner is a VM, and Kata needs nested virtualization on a VM host
+  ([Kata installation guide](https://kata-containers.github.io/kata-containers/installation/)).
+- Whether k3s runs inside a guest.
+
+## Update of 2026-12-20
+
+The owner ordered an update of this record, not only a refinement. The first
+version of 2026-12-19 chose smolvm. This version chooses Kata Containers. The
+rule that tokens stay outside the sandbox does not change. The node decision
+[kore-agent-runner becomes the tainted agent sandbox node of kore-nonprod](../domains/host-node/decisions/0317-kore-agent-runner-becomes-the-tainted-agent-sandbox-node-of-kore-nonprod.md)
+keeps its node, its taint and its default-deny networking.
+
+What changed:
+
+- The runtime is Kata Containers as the RuntimeClass `kata-qemu-runtime-rs`. The
+  first version used smolvm.
+- The warm pool is the SandboxWarmPool of Agent Sandbox. The first version
+  borrowed the idea of a warm pool from Agent Substrate and built it in Kore.
+- The Context no longer says that Agent Substrate uses gVisor or Kata. Its
+  [README](https://github.com/agent-substrate/substrate/blob/main/README.md)
+  names gVisor and Cloud Hypervisor microVMs.
+
+Why Kata and not smolvm, as the sources read on 2026-12-20:
+
+- Kata documents an install on k3s. The 3.x tree of kata-deploy has a
+  [k3s overlay](https://github.com/kata-containers/kata-containers/tree/3.2.0/tools/packaging/kata-deploy/kata-deploy/overlays/k3s).
+  The 4.x chart takes `k8sDistribution: k3s` in its
+  [Helm configuration guide](https://kata-containers.github.io/kata-containers/helm-configuration/).
+  The [Kubernetes guide of smolvm](https://github.com/smol-machines/smolvm/blob/main/docs/kubernetes.md)
+  names no k3s.
+- `kubectl exec` runs in a Kata guest. The
+  [Kata minikube guide](https://github.com/kata-containers/kata-containers/blob/main/docs/install/minikube-installation-guide.md)
+  shows it on a Kata pod. The Kubernetes guide of smolvm documents
+  `kubectl port-forward` and does not document `kubectl exec`.
+- Kata launched in December 2017, and its
+  [home page](https://katacontainers.io/) names Baidu as a production user.
+  Agent Sandbox names Kata Containers as a supported runtime in its
+  [README](https://github.com/kubernetes-sigs/agent-sandbox/blob/main/README.md).
+- smolvm has one main maintainer. One contributor made 2,380 commits, and the
+  next contributor made 72
+  ([contributors of smolvm](https://github.com/smol-machines/smolvm/graphs/contributors)).
+- The releases of smolvm are not signed. The
+  [release v1.43.0](https://github.com/smol-machines/smolvm/releases/tag/v1.43.0)
+  holds the archives and a `checksums.sha256` file, and no signature file.
+- The shim of smolvm 1.40.3 or earlier fails on containerd 2.3 and later. The
+  Kubernetes guide of smolvm names the fix in version 1.40.4. The comparison of
+  the owner reports that kore-agent-runner runs containerd 2.3.7.
+
+smolvm also ships a containerd shim and a RuntimeClass, the same integration
+point as Kata. So the choice does not depend on whether smolvm can run a pod as
+a microVM. It depends on the points above. smolvm stays the tool on the owner's
+Mac.
