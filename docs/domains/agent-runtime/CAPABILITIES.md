@@ -25,6 +25,17 @@ capabilities:
       decided-by: [316],
       environments: {},
     },
+    {
+      id: herdr-steering,
+      title: "An hc runs in each agent sandbox, and the sync on the owner's Mac adds the agent sandbox to Herdr.",
+      status: decided,
+      flag: none,
+      flag-reason: "This entry records a decision and adds no runtime behaviour yet, so no flag gates it.",
+      products: [agent-runtime],
+      items: [],
+      decided-by: [316],
+      environments: {},
+    },
   ]
 ---
 
@@ -41,5 +52,3 @@ Each entry is decided by
 [Agents run in throwaway smolvm agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../decisions/0316-agents-run-in-throwaway-smolvm-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md).
 
 - **The warm pool**.
-- **Steering through Herdr**: an hc in each agent sandbox and the sync on the owner's
-  Mac.
