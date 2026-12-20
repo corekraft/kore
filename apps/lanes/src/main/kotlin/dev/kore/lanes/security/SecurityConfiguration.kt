@@ -1,5 +1,6 @@
 package dev.kore.lanes.security
 
+import dev.kore.lanes.probe.ProbeController
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
@@ -11,7 +12,10 @@ class SecurityConfiguration {
     fun filterChain(http: HttpSecurity): SecurityFilterChain =
         http
             .authorizeHttpRequests {
-                it.requestMatchers("/health").permitAll().anyRequest().denyAll()
+                it.requestMatchers("/health", ProbeController.PATH).permitAll().anyRequest().denyAll()
             }
             .build()
+
+    @Bean
+    fun authorizer(): Authorizer = Authorizer { null }
 }

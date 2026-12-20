@@ -23,5 +23,6 @@
     creates: /usr/local/bin/k3s
   environment:
     INSTALL_K3S_VERSION: "{{ k3s_version }}"
+    INSTALL_K3S_SYMLINK: skip
     INSTALL_K3S_EXEC: "server --disable traefik --disable servicelb --cluster-cidr {{ agent_runner_spike_cluster_cidr }} --service-cidr {{ agent_runner_spike_service_cidr }} --write-kubeconfig-mode 0600"
   when: agent_runner_spike_k3s | bool
