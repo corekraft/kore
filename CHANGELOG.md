@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.77.0](https://github.com/corekraft/kore/compare/v0.76.1...v0.77.0) (2026-12-20)
+
+
+### Features
+
+* **host-node:** remove the KVM device plugin of the spike cluster from the role and delete its DaemonSet ([#8036](https://github.com/corekraft/kore/issues/8036)) ([44f4565](https://github.com/corekraft/kore/commit/44f4565ac42d9402fee7db9bbaeb6cc2cd55173a))
+* **host-node:** the role installs pinned Kata Containers 4.5.0 as the RuntimeClass kata-qemu-runtime-rs on the spike k3s, behind agent_runner_spike_kata ([#8042](https://github.com/corekraft/kore/issues/8042)) ([4b8f512](https://github.com/corekraft/kore/commit/4b8f512967019241524c4bb1fb7b02c36949f975))
+* **host-node:** the role removes the Kata install of the spike k3s behind agent_runner_spike_kata_remove ([#8044](https://github.com/corekraft/kore/issues/8044)) ([38e500f](https://github.com/corekraft/kore/commit/38e500f62d7c0ab57dbc6314d300bc53eec279ab))
+
+
+### Bug fixes
+
+* **host-node:** the KVM device plugin mounts only /dev/kvm, so its container starts ([#8031](https://github.com/corekraft/kore/issues/8031)) ([1cf6d87](https://github.com/corekraft/kore/commit/1cf6d87872390087ffc5959c10729aafffb09fd9))
+
+
+### Documentation
+
+* **agent-runtime:** the agent sandbox runs on Kata Containers and adopts Agent Sandbox for the warm pool ([#8038](https://github.com/corekraft/kore/issues/8038)) ([2cbd835](https://github.com/corekraft/kore/commit/2cbd835d9d7af66e5f6aec28d4c516d1e8438783))
+
 ## [0.76.1](https://github.com/corekraft/kore/compare/v0.76.0...v0.76.1) (2026-12-20)
 
 
