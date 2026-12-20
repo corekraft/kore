@@ -80,6 +80,17 @@ capabilities:
       decided-by: [316],
       environments: {},
     },
+    {
+      id: warm-pool,
+      title: "Two warm agent sandboxes wait in the factory suborg, and the pool refills when one is claimed or ends.",
+      status: decided,
+      flag: none,
+      flag-reason: "This entry records a decision and adds no runtime behaviour yet, so no flag gates it.",
+      products: [agent-runtime],
+      items: [],
+      decided-by: [316],
+      environments: {},
+    },
   ]
 ---
 
@@ -94,5 +105,3 @@ requires. The first ticket named `agent-sandboxes`, listed above.
 
 Each entry is decided by
 [Agents run in throwaway smolvm agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../decisions/0316-agents-run-in-throwaway-smolvm-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md).
-
-- **The warm pool**.
