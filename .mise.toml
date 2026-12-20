@@ -159,7 +159,7 @@ description = "Build the session mapper jar with pinned Gradle and Java, then ru
 run = """
 set -eu
 mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p images/keycloak/session-mapper jar
-npm --prefix tools/kore run test:integration -- integration/config/keycloak-image-dockerfile.spec.ts integration/config/keycloak-image-proof.spec.ts
+npm --prefix tools/kore run test:keycloak-image
 """
 
 [tasks.test-kotlin-bff-app-flags]

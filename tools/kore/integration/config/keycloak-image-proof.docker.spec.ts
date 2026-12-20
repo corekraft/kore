@@ -16,6 +16,12 @@ const MAPPER_SERVICE = "META-INF/services/org.keycloak.protocol.ProtocolMapper";
 const MAPPER_CLASS = "dev.kore.sessionmapper.SessionClaimMapper";
 const PROVIDER_ID = "kore-session-claim";
 const JAVA_TO_CLASS_MAJOR_OFFSET = 44;
+const enabled = process.env["KORE_CHECK_KEYCLOAK_IMAGE"] === "1";
+
+test.skipIf(enabled)(
+  "the Keycloak image proof is opt-in: set KORE_CHECK_KEYCLOAK_IMAGE=1 (needs the built session mapper jar, Gradle, Java and Docker)",
+  () => undefined,
+);
 
 type Started = {
   image: string;
@@ -197,12 +203,12 @@ afterAll(async () => {
   await rm(started.context, { recursive: true, force: true });
 });
 
-test("the jar holds the service entry that names the session claim mapper", async () => {
+test.runIf(enabled)("the jar holds the service entry that names the session claim mapper", async () => {
   const service = (await jarEntry(MAPPER_SERVICE)).toString("utf8");
   assert.ok(service.split("\n").includes(MAPPER_CLASS));
 });
 
-test("the jar needs no newer Java than the Keycloak image runs", async () => {
+test.runIf(enabled)("the jar needs no newer Java than the Keycloak image runs", async () => {
   const image = await keycloakImage();
   const needed = (await jarClassMajor()) - JAVA_TO_CLASS_MAJOR_OFFSET;
   const runs = await imageJavaRelease(image);
@@ -212,7 +218,7 @@ test("the jar needs no newer Java than the Keycloak image runs", async () => {
   );
 });
 
-test("a Keycloak started from the built image lists kore-session-claim among its protocol mappers", async () => {
+test.runIf(enabled)("a Keycloak started from the built image lists kore-session-claim among its protocol mappers", async () => {
   const started = await server();
   const ids = await providerIds(started.url, started.password);
   assert.ok(
@@ -221,12 +227,12 @@ test("a Keycloak started from the built image lists kore-session-claim among its
   );
 }, 900_000);
 
-test("the mise task builds the jar with Gradle before it runs this spec", async () => {
+test.runIf(enabled)("the mise task builds the jar with Gradle before it runs this spec", async () => {
   const mise = await readFile(join(await findRoot(), ".mise.toml"), "utf8");
   const block = /^\[tasks\.test-integration-keycloak-image\]\n([\s\S]*?)(?=^\[|$(?![\s\S]))/m.exec(mise)?.[1] ?? "";
   const gradle = block.indexOf("-p images/keycloak/session-mapper jar");
-  const spec = block.indexOf("keycloak-image-proof.spec.ts");
+  const spec = block.indexOf("test:keycloak-image");
   assert.notEqual(gradle, -1, "the task runs Gradle's jar task on the session mapper");
-  assert.notEqual(spec, -1, "the task runs this spec");
+  assert.notEqual(spec, -1, "the task runs the test:keycloak-image script, which sets the opt-in variable");
   assert.ok(gradle < spec, "the jar build comes before the spec");
 });
