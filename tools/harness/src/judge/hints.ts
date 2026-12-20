@@ -17,7 +17,12 @@ import {
   type FeatureGates,
 } from "./hints-feature.js";
 import { allQuiet, NOT_BEHAVIOUR } from "./source-kind.js";
-import { appFlagChanges, existingFlags, flipEntered } from "./feature-flags.js";
+import {
+  appFlagChanges,
+  existingFlags,
+  flipEntered,
+  undeclaredAppFlags,
+} from "./feature-flags.js";
 export { NOT_BEHAVIOUR };
 export type { FlagConstant };
 
@@ -203,10 +208,12 @@ const BUILDERS: Record<Pattern, Builder> = {
   "feature-flagged": (files, overlays, constants, gates) => {
     const flags = [...flagChanges(files), ...appFlagChanges(files)];
     if (flags.length > 0) {
+      const undeclared = undeclaredAppFlags(files, overlays);
       return {
         flags,
         flagPresentAndOff:
           flags.every((f) => !f.value) || flipEntered(files, flags, overlays),
+        ...(undeclared.length > 0 ? { undeclaredAppFlags: undeclared } : {}),
       };
     }
     const edit = overlayEditOf(files, overlays, constants, gates.overlayEdit);
