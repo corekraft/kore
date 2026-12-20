@@ -129,7 +129,7 @@ Owner-main sets these points for Stage 2, in advance of its decision item.
 - The join rule sits behind its own flag in the epyc-network role. The rule is not live until its flag is on. owner-main 2026-12-20.
 - A failed join runs the canary uninstall. Owner-relay runs the kore-epyc play with that flag off. owner-main 2026-12-20.
 - The join is a separate step. That step sets `CANARY_K3S_UNINSTALL` to `k3s-agent-uninstall.sh`, the uninstall script that the k3s installer writes for an agent node. owner-main 2026-12-20.
-- The reservation has no number in this plan. The join decision item sets it from the measured peak use of the lanes over 24 hours. It compares that peak with the measured total of the virtual machine as available memory. No figure from earlier drafts is used without that measurement. owner-main 2026-12-20.
+- The reservation has no number in this plan. The join decision item sets it from the measured peak use of the lanes over 24 hours. It compares that peak with the measured total of the virtual machine as available memory. This plan uses no figure from earlier drafts before that measurement. owner-main 2026-12-20.
 
 **Way back to Stage 1, from the ticket:** the flag turns off. The uninstall of the agent node removes the node. The firewall change only adds a rule, so the rule comes out. The lanes never stop.
 
