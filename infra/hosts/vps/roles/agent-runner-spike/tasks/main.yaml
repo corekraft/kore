@@ -96,6 +96,11 @@
   register: spike_k3s_binary
   when: agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)
 
+- name: Delete the generic-device-plugin DaemonSet when the access is off and k3s exists
+  ansible.builtin.command:
+    cmd: k3s kubectl -n kube-system delete daemonset generic-device-plugin --ignore-not-found
+  when: agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool) and spike_k3s_binary.stat.exists
+
 - name: Remove the objects of the spike access when the access is off and k3s exists
   ansible.builtin.command:
     cmd: k3s kubectl delete -f - --ignore-not-found

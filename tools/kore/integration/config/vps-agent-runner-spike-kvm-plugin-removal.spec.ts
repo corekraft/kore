@@ -10,11 +10,20 @@ const ROLE = "infra/hosts/vps/roles/agent-runner-spike";
 const TASKS_FILE = `${ROLE}/tasks/main.yaml`;
 const DEFAULTS_FILE = `${ROLE}/defaults/main.yaml`;
 const TEMPLATE_FILE = `${ROLE}/templates/kvm-device-plugin.yaml.j2`;
+const TEMPLATE_NAME = "kvm-device-plugin";
 const APPLY_AFTER = "Apply the objects of the spike access";
-const DELETE_NAME =
+const CHECK_K3S =
+  "Check that the k3s binary exists before the objects of the spike access are removed";
+const REMOVE_OBJECTS =
+  "Remove the objects of the spike access when the access is off and k3s exists";
+const ACCESS_DELETE =
   "Delete the generic-device-plugin DaemonSet of the spike cluster";
+const REMOVAL_DELETE =
+  "Delete the generic-device-plugin DaemonSet when the access is off and k3s exists";
 const ACCESS_GUARD = "agent_runner_spike_access | bool";
 const ACCESS_FLAG = "agent_runner_spike_access";
+const REMOVAL_GUARD =
+  "agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool) and spike_k3s_binary.stat.exists";
 const DELETE_CMD =
   "k3s kubectl -n kube-system delete daemonset generic-device-plugin --ignore-not-found";
 const PLUGIN_NAME = "generic-device-plugin";
@@ -58,7 +67,11 @@ async function readTasks(): Promise<Task[]> {
     Array.isArray(value),
     `${TASKS_FILE} must hold a YAML list, with one item per line that starts with a dash`,
   );
-  return value as Task[];
+  return value;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 async function readDefaults(): Promise<Record<string, unknown>> {
@@ -67,14 +80,16 @@ async function readDefaults(): Promise<Record<string, unknown>> {
     await readFile(join(root, DEFAULTS_FILE), "utf8"),
   );
   assert.ok(
-    value !== null && typeof value === "object" && !Array.isArray(value),
+    isRecord(value),
     `${DEFAULTS_FILE} must hold a YAML mapping of role variables`,
   );
-  return value as Record<string, unknown>;
+  return value;
 }
 
-function whenOf(task: Task): string | undefined {
-  return typeof task.when === "string" ? task.when : task.when?.[0];
+function whenOf(
+  task: Task | undefined,
+): string | readonly string[] | undefined {
+  return task?.when;
 }
 
 function indexOfTask(tasks: readonly Task[], name: string): number {
@@ -83,32 +98,51 @@ function indexOfTask(tasks: readonly Task[], name: string): number {
   return index;
 }
 
-test("the delete task comes right after the apply of the spike access, with the same condition", async () => {
+test("the access delete comes right after the apply of the spike access, with the same condition", async () => {
   const tasks = await readTasks();
-  const apply = tasks[indexOfTask(tasks, APPLY_AFTER)];
-  const deleteIndex = indexOfTask(tasks, DELETE_NAME);
+  const applyIndex = indexOfTask(tasks, APPLY_AFTER);
+  const deleteIndex = indexOfTask(tasks, ACCESS_DELETE);
   assert.equal(
     deleteIndex,
-    indexOfTask(tasks, APPLY_AFTER) + 1,
-    `"${DELETE_NAME}" needs to follow "${APPLY_AFTER}" at once`,
+    applyIndex + 1,
+    `"${ACCESS_DELETE}" needs to follow "${APPLY_AFTER}" at once`,
   );
-  assert.equal(whenOf(apply ?? {}), ACCESS_GUARD);
-  assert.equal(whenOf(tasks[deleteIndex] ?? {}), ACCESS_GUARD);
+  assert.equal(whenOf(tasks[applyIndex]), ACCESS_GUARD);
+  assert.equal(whenOf(tasks[deleteIndex]), ACCESS_GUARD);
 });
 
-test("the delete task runs one kubectl command in kube-system, with --ignore-not-found so a repeat is safe", async () => {
+test("the removal delete comes right after the k3s binary check, under the same condition as the removal of the objects", async () => {
   const tasks = await readTasks();
-  const task = tasks[indexOfTask(tasks, DELETE_NAME)];
-  assert.equal(task?.["ansible.builtin.command"]?.cmd, DELETE_CMD);
+  const checkIndex = indexOfTask(tasks, CHECK_K3S);
+  const deleteIndex = indexOfTask(tasks, REMOVAL_DELETE);
+  assert.equal(
+    deleteIndex,
+    checkIndex + 1,
+    `"${REMOVAL_DELETE}" needs to follow "${CHECK_K3S}" at once`,
+  );
+  const removeIndex = indexOfTask(tasks, REMOVE_OBJECTS);
+  assert.equal(whenOf(tasks[removeIndex]), REMOVAL_GUARD);
+  assert.equal(whenOf(tasks[deleteIndex]), REMOVAL_GUARD);
 });
 
-test("the delete task runs only when the access flag is on, and no other condition", async () => {
+test("both delete tasks run the same kubectl command in kube-system, with --ignore-not-found so a repeat is safe", async () => {
   const tasks = await readTasks();
-  const task = tasks[indexOfTask(tasks, DELETE_NAME)];
-  assert.equal(task?.when, ACCESS_GUARD);
+  for (const name of [ACCESS_DELETE, REMOVAL_DELETE]) {
+    const task = tasks[indexOfTask(tasks, name)];
+    assert.equal(task?.["ansible.builtin.command"]?.cmd, DELETE_CMD, name);
+  }
 });
 
-test("no file of the role names generic-device-plugin except the delete task", async () => {
+test("the access delete runs only when the access flag is on, and the removal delete runs only under the removal condition", async () => {
+  const tasks = await readTasks();
+  assert.equal(whenOf(tasks[indexOfTask(tasks, ACCESS_DELETE)]), ACCESS_GUARD);
+  assert.equal(
+    whenOf(tasks[indexOfTask(tasks, REMOVAL_DELETE)]),
+    REMOVAL_GUARD,
+  );
+});
+
+test("no file of the role names generic-device-plugin except the two delete tasks", async () => {
   const files = await readRoleFiles();
   const named = [...files.entries()]
     .filter(([, text]) => text.includes(PLUGIN_NAME))
@@ -116,7 +150,7 @@ test("no file of the role names generic-device-plugin except the delete task", a
   assert.deepEqual(
     named,
     [TASKS_FILE],
-    `only ${TASKS_FILE} may name ${PLUGIN_NAME}, in the delete task`,
+    `only ${TASKS_FILE} may name ${PLUGIN_NAME}, in the two delete tasks`,
   );
   const tasks = await readTasks();
   const namedTasks = tasks.filter((task) =>
@@ -124,7 +158,19 @@ test("no file of the role names generic-device-plugin except the delete task", a
   );
   assert.deepEqual(
     namedTasks.map((task) => task.name),
-    [DELETE_NAME],
+    [ACCESS_DELETE, REMOVAL_DELETE],
+  );
+});
+
+test("no task of the role names the device plugin template, which is deleted", async () => {
+  const tasks = await readTasks();
+  const naming = tasks.filter((task) =>
+    JSON.stringify(task).includes(TEMPLATE_NAME),
+  );
+  assert.deepEqual(
+    naming.map((task) => task.name),
+    [],
+    `no task of ${TASKS_FILE} may name ${TEMPLATE_NAME}`,
   );
 });
 
@@ -151,7 +197,8 @@ test("the role has no template of the device plugin, and its defaults hold no im
   );
 });
 
-test("a run with every variable at its default runs no delete, because the access flag defaults to false", async () => {
+test("a run with every variable at its default runs no delete, because both flags default to false", async () => {
   const defaults = await readDefaults();
   assert.equal(defaults[ACCESS_FLAG], false);
+  assert.equal(defaults.agent_runner_spike_access_remove, false);
 });
