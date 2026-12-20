@@ -58,6 +58,50 @@ capabilities:
       decided-by: [317],
       environments: {},
     },
+    {
+      id: sandbox-image,
+      title: "The agent sandbox image has a pinned base and pinned agent tools, and it holds no token.",
+      status: decided,
+      flag: none,
+      flag-reason: "This entry records a decision and this change alters no runtime behaviour, so no flag gates it.",
+      products: [agent-runtime],
+      items: [],
+      decided-by: [316],
+      environments: {},
+    },
+    {
+      id: token-path,
+      title: "A token is added to an outgoing request outside the microVM, so no token is readable in the guest.",
+      status: decided,
+      flag: none,
+      flag-reason: "This entry records a decision and adds no runtime behaviour yet, so no flag gates it.",
+      products: [agent-runtime],
+      items: [],
+      decided-by: [316],
+      environments: {},
+    },
+    {
+      id: warm-pool,
+      title: "Two warm agent sandboxes wait in the factory suborg, and the pool refills when one is claimed or ends.",
+      status: decided,
+      flag: none,
+      flag-reason: "This entry records a decision and adds no runtime behaviour yet, so no flag gates it.",
+      products: [agent-runtime],
+      items: [],
+      decided-by: [316],
+      environments: {},
+    },
+    {
+      id: runtime-proof-browser,
+      title: "Each agent sandbox has a pinned headless browser that an agent drives to use the application as a person does.",
+      status: decided,
+      flag: none,
+      flag-reason: "This entry records a decision and adds no runtime behaviour yet, so no flag gates it.",
+      products: [agent-runtime],
+      items: [],
+      decided-by: [319],
+      environments: {},
+    },
   ]
 ---
 
@@ -72,5 +116,3 @@ requires. The first ticket named `agent-sandboxes`, listed above.
 
 Each entry is decided by
 [Agents run in throwaway smolvm agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../decisions/0316-agents-run-in-throwaway-smolvm-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md).
-
-- **The warm pool**.
