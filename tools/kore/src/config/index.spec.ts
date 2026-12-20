@@ -87,6 +87,7 @@ const entryPoints = [
   "keycloakOperatorProbeHelmArgs",
   "keycloakRealmWaitFlag",
   "keycloakWaitFlag",
+  "koreCliClientRequests",
   "loadRepository",
   "loadRunTimeFile",
   "loadServiceRecords",
