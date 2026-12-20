@@ -196,7 +196,21 @@ test("full.yml runs every full-suite check the commit and stop hooks run, in ord
     "mise run test-flagger",
     "mise run test-session-mapper",
     "mise run test-grants",
+    "mise run test-lanes",
   ]);
+});
+
+test("check.yml and full.yml each run the Lanes tests through mise run test-lanes, so dropping that step fails this test", () => {
+  for (const [name, text] of [
+    ["check.yml", check()],
+    ["full.yml", full()],
+  ]) {
+    const runs = [...text.matchAll(/^\s+run: ([^|].*)$/gm)].map((m) => m[1]);
+    assert.ok(
+      runs.includes("mise run test-lanes"),
+      `${name} runs no mise run test-lanes, so the Lanes tests never run there. Add a step with run: mise run test-lanes`,
+    );
+  }
 });
 
 const mergeStep = "      - name: Merge origin/main into the branch\n";
@@ -267,6 +281,7 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run test-flagger",
     "mise run test-session-mapper",
     "mise run test-grants",
+    "mise run test-lanes",
     "npm ci --prefix tools/kore",
     "npm ci --prefix tools/harness",
     "mise run test-barrel-rule",
