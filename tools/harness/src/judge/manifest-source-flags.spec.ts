@@ -87,7 +87,7 @@ describe("flagSources names a flag source it cannot read", () => {
 });
 
 describe("flagSources merges the app flags of each overlay only when asked", () => {
-  it("merges them at the merge base when asked", async () => {
+  it("merges them at the merge base when asked, and not for another pattern", async () => {
     const api = apiWith(environments, ["vps"]);
     await flagSources(api, REPO, REFS, [], true);
     expect(withAppFlags).toHaveBeenCalledWith(
@@ -96,6 +96,8 @@ describe("flagSources merges the app flags of each overlay only when asked", () 
       REPO,
       MERGE_BASE,
     );
+    await flagSources(api, REPO, REFS, []);
+    expect(withAppFlags).toHaveBeenCalledTimes(1);
   });
 });
 
