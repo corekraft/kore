@@ -70,6 +70,8 @@ jobs:
         run: mise run lint:comments
       - name: Check YAML collection style
         run: mise run lint:yaml-flow
+      - name: Check YAML scalar style
+        run: mise run lint:yaml-scalars
 
   scan:
     runs-on: ubuntu-latest
