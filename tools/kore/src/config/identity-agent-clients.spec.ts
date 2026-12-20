@@ -32,6 +32,23 @@ test("an empty role, a role that is not a DNS label, or an environment that is n
   expect(errors[0]).toContain('"Non_prod"');
 });
 
+test("each request names its object with a DNS label of the environment and the role, and keeps the SPIFFE id as clientId", () => {
+  const { requests, errors } = agentClientRequests({
+    trustDomain,
+    environment,
+    roles: ["billing"],
+  });
+  expect(errors).toEqual([]);
+  expect(requests).toEqual([
+    {
+      name: "agent-nonprod-billing",
+      clientId: "spiffe://kore.test/ns/agents--nonprod/sa/billing",
+      credential: "client-secret",
+      roles: [],
+    },
+  ]);
+});
+
 test("the function sorts the requests and holds no repeat", () => {
   const { requests, errors } = agentClientRequests({
     trustDomain,
@@ -40,9 +57,22 @@ test("the function sorts the requests and holds no repeat", () => {
   });
   expect(errors).toEqual([]);
   expect(requests.map((request) => request.name)).toEqual([
-    "spiffe://kore.test/ns/agents--nonprod/sa/read",
-    "spiffe://kore.test/ns/agents--nonprod/sa/write",
+    "agent-nonprod-read",
+    "agent-nonprod-write",
   ]);
+});
+
+test("a role that makes the object name longer than 63 characters gives an error that names the role", () => {
+  const role = "a".repeat(60);
+  const { requests, errors } = agentClientRequests({
+    trustDomain,
+    environment,
+    roles: [role],
+  });
+  expect(requests).toEqual([]);
+  expect(errors).toHaveLength(1);
+  expect(errors[0]).toContain(`"${role}"`);
+  expect(errors[0]).toContain("63");
 });
 
 test("every request has the credential client-secret and never federated-jwt", () => {
@@ -68,7 +98,7 @@ test("the requests go through namedClients and give one client for each role and
   expect(result.errors).toEqual([]);
   expect(errors).toEqual([]);
   expect(result.clients.map((client) => client.name)).toEqual([
-    "spiffe://kore.test/ns/agents--nonprod/sa/billing",
-    "spiffe://kore.test/ns/agents--nonprod/sa/reports",
+    "agent-nonprod-billing",
+    "agent-nonprod-reports",
   ]);
 });
