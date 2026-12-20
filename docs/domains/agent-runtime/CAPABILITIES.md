@@ -14,6 +14,17 @@ capabilities:
       decided-by: [316],
       environments: {},
     },
+    {
+      id: archive,
+      title: "The transcript and the OpenTelemetry data of each session are archived before its agent sandbox ends.",
+      status: decided,
+      flag: none,
+      flag-reason: "This entry records a decision and changes no runtime behaviour, so no flag gates it.",
+      products: [agent-runtime],
+      items: [],
+      decided-by: [316],
+      environments: {},
+    },
   ]
 ---
 
@@ -32,4 +43,3 @@ Each entry is decided by
 - **The warm pool**.
 - **Steering through Herdr**: an hc in each agent sandbox and the sync on the owner's
   Mac.
-- **The archive**: the transcript and the OpenTelemetry data of each session.
