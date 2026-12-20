@@ -115,6 +115,7 @@ export const vpsAppliedFlags = [
   "mirror-legacy-signature",
   "config-delivery-composer",
   "undercurrent-images",
+  "local-up-skip-without-identity",
 ];
 
 export async function withFeatures(
