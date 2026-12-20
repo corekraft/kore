@@ -18,7 +18,7 @@ fun migrate(dataSource: DataSource) {
 fun migrateConfig(env: Map<String, String>): HikariConfig =
     HikariConfig().apply {
         poolName = "grants-migrate"
-        maximumPoolSize = 1
+        maximumPoolSize = 2
         jdbcUrl =
             "jdbc:postgresql://${required(env, "PGHOST")}:${required(env, "PGPORT")}" +
                 "/${required(env, "PGDATABASE")}?sslmode=${required(env, "PGSSLMODE")}"
@@ -33,8 +33,10 @@ private fun required(env: Map<String, String>, name: String): String =
                 "which needs PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD and PGSSLMODE.",
         )
 
+fun migrateDataSource(env: Map<String, String>): HikariDataSource = HikariDataSource(migrateConfig(env))
+
 fun main() {
-    val dataSource = HikariDataSource(migrateConfig(System.getenv()))
+    val dataSource = migrateDataSource(System.getenv())
     try {
         migrate(dataSource)
     } finally {

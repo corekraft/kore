@@ -204,7 +204,7 @@ jobs:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/caches/jars-*
-          key: ${{ runner.os }}-gradle-${{ hashFiles('apps/flagger/build.gradle.kts', 'apps/flagger/settings.gradle.kts', 'apps/grants/build.gradle.kts', 'apps/grants/settings.gradle.kts', '.mise.toml') }}
+          key: ${{ runner.os }}-gradle-${{ hashFiles('apps/flagger/build.gradle.kts', 'apps/flagger/settings.gradle.kts', 'apps/grants/build.gradle.kts', 'apps/grants/settings.gradle.kts', 'images/keycloak/session-mapper/build.gradle.kts', 'images/keycloak/session-mapper/settings.gradle.kts', '.mise.toml') }}
           restore-keys: |
             ${{ runner.os }}-gradle-
       - name: Flag service tests (Testcontainers starts PostgreSQL on this runner's Docker)
@@ -228,6 +228,27 @@ jobs:
               END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
           )
           echo "Counted from apps/flagger/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
+      - name: Session mapper tests (plain Java and JUnit, no Docker)
+        run: mise run test-session-mapper
+      - name: Count the session mapper tests from the Gradle results
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(images/keycloak/session-mapper/build/test-results/test/*.xml)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No Gradle result file under images/keycloak/session-mapper/build/test-results/test/, so no test is counted. The test step wrote no results: open it for its cause."
+            exit 1
+          fi
+          read -r tests failures errors skipped < <(
+            grep -ho '<testsuite [^>]*' "${files[@]}" | awk '
+              { for (i = 1; i <= NF; i++)
+                  if ($i ~ /^(tests|failures|errors|skipped)="[0-9]+"$/) {
+                    split($i, kv, "\"")
+                    sum[substr(kv[1], 1, length(kv[1]) - 1)] += kv[2]
+                  } }
+              END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
+          )
+          echo "Counted from images/keycloak/session-mapper/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
       - name: Grants tests (Testcontainers starts PostgreSQL on this runner's Docker)
         run: mise run test-grants
       - name: Count the Grants tests from the Gradle results
