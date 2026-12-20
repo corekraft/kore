@@ -49,6 +49,7 @@ test("the command table names every command, in dispatch order", () => {
     "images",
     "app-secret",
     "service",
+    "login",
   ]);
 });
 
@@ -83,6 +84,7 @@ test("each command's mutating actions are exactly the actions that change its en
     images: ["lock", "copy-app"],
     "app-secret": [],
     service: [],
+    login: [],
   });
 });
 
