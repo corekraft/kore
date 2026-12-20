@@ -97,6 +97,7 @@
     owner: root
     group: root
     mode: "0755"
+  register: spike_kata_cache_dir
   when: agent_runner_spike_kata | bool
 
 - name: Download the pinned Kata release
@@ -108,7 +109,9 @@
     group: root
     mode: "0644"
     timeout: 300
-  when: agent_runner_spike_kata | bool
+  when:
+    - agent_runner_spike_kata | bool
+    - not (ansible_check_mode and spike_kata_cache_dir.changed)
 
 - name: Read the version marker of the installed Kata release
   ansible.builtin.command:
