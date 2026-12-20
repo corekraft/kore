@@ -164,6 +164,7 @@
       "ledger-offsite-copy": false,
       "kore-api-restore-gate": false,
       "kore-api-attachment": false,
+      "kore-login": false,
       "drill-setup": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,

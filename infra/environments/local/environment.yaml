@@ -119,6 +119,7 @@
       "ledger-offsite-copy": false,
       "kore-api-restore-gate": false,
       "kore-api-attachment": false,
+      "kore-login": false,
       "drill-setup": true,
       "certificate-capture": false,
       "openbao-snapshots": false,
