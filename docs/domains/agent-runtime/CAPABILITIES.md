@@ -55,7 +55,7 @@ capabilities:
       flag-reason: "This entry records a decision and this change alters no runtime behaviour, so no flag gates it.",
       products: [agent-runtime],
       items: [],
-      decided-by: [316],
+      decided-by: [317],
       environments: {},
     },
   ]
