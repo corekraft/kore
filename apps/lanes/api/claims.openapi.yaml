@@ -124,7 +124,7 @@ paths:
           required: true
           description: The key of the claim.
           schema:
-            type: string
+            $ref: '#/components/schemas/ClaimKey'
       responses:
         '200':
           description: The claim with this key.
@@ -163,7 +163,7 @@ paths:
           required: true
           description: The key of the claim.
           schema:
-            type: string
+            $ref: '#/components/schemas/ClaimKey'
       requestBody:
         required: true
         content:
@@ -220,7 +220,7 @@ paths:
           required: true
           description: The key of the claim.
           schema:
-            type: string
+            $ref: '#/components/schemas/ClaimKey'
       requestBody:
         required: true
         content:
@@ -279,6 +279,11 @@ components:
             make-claim: Make a claim on a leaf.
             record-spend: Record the spend of a request.
   schemas:
+    ClaimKey:
+      type: string
+      description: The key of a claim. It is c- and a number from one global counter that only grows. The key does not name the leaf.
+      pattern: '^c-[0-9]{1,10}$'
+      maxLength: 12
     Role:
       type: string
       enum:
@@ -306,7 +311,7 @@ components:
         - endReason
       properties:
         key:
-          type: string
+          $ref: '#/components/schemas/ClaimKey'
         leaf:
           type: integer
           description: The number of the leaf issue.
