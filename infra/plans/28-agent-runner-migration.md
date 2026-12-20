@@ -37,7 +37,11 @@ The plan adds no code and changes no host. Its facts come from a read-only repor
 - The file names one cluster, at `https://127.0.0.1:46739`. The file has the date 2026-12-17.
 - That cluster is a local test cluster on the runner. It is not kore-nonprod and it is not kore-prod.
 - Owner-main confirmed that the no-production-cluster rule of the spec holds. No agent holds a kubeconfig of kore-nonprod or kore-prod. owner-main 2026-12-20.
-- The standalone k3s of the spike writes its own kubeconfig as root under `/etc/rancher/k3s`. The agent user does not get a copy. The uninstall removes the file. owner-main 2026-12-20.
+- The standalone k3s of the spike writes its own kubeconfig as root under `/etc/rancher/k3s`. That kubeconfig stays root-only. The agent user does not get a copy. The uninstall removes the file. owner-main 2026-12-20.
+- Owner-main approved a second file for the spike session: a namespace-only token file at `/home/agent/.kube/spike.yaml`. The owner is agent and the mode is 0600. owner-main 2026-12-20.
+- The token in that file lasts 24 hours. Nothing renews it. The flag `agent_runner_spike_access` creates the file. The file goes when that flag is off, and at uninstall. owner-main 2026-12-20.
+- The record of the exception is on main. Its file is [The spike token file of kore-agent-runner is a recorded exception to secrets living only in the store, ending with the spike](https://github.com/corekraft/kore/blob/main/docs/domains/secrets/decisions/0324-the-spike-token-file-of-kore-agent-runner-is-a-recorded-exception-to-secrets-living-only-in-the-store-ending-with-the-spike.md). Its line in `AGENTS.md` is on main too. The exception ends with the spike. Nobody turns on the flag `agent_runner_spike_access` except with `-e`, in a host step that owner-main names. owner-main 2026-12-20.
+- If the spike runs longer than 24 hours, owner-relay runs the access step again as a host step that owner-main names. The step makes a new token and rewrites `/home/agent/.kube/spike.yaml`. Nothing renews the token by itself. owner-main 2026-12-20.
 - The spike check runs at step 2 of the spike. See [Stage 1: Spike](#stage-1-spike).
 
 ### k3s membership
@@ -89,9 +93,9 @@ Stage 1 has its steps in this plan. Stages 2 to 6 each need their own decision i
 
 ### Stage 1: Spike
 
-A stronger session runs the spike. The spike is research with a live risk to the lanes. The spike ticket is [feat(agent-runtime): start the apps/agent-runtime Kotlin service dark behind the flag agent-runtime.sandbox-api](https://github.com/corekraft/kore/issues/7336). Owner-main names it as the spike ticket. owner-main 2026-12-20.
+A stronger session runs the spike. The spike is research with a live risk to the lanes. The spike ticket is [spike(agent-runtime): answer the seven questions of the spike on standalone k3s on kore-agent-runner](https://github.com/corekraft/kore/issues/7335). Owner-main names it as the spike ticket. owner-main 2026-12-20.
 
-The title of that ticket names the dark build of `apps/agent-runtime`, which is Stage 2 work. Owner-main confirms the number before the spike starts. This is an open point.
+The ticket [feat(agent-runtime): start the apps/agent-runtime Kotlin service dark behind the flag agent-runtime.sandbox-api](https://github.com/corekraft/kore/issues/7336) starts the Kotlin service. It is Stage 2 work and is not part of the spike. owner-main 2026-12-20.
 
 The spike has these steps, in this order.
 
@@ -105,8 +109,9 @@ The spike has these steps, in this order.
 8. Run the canary in check mode once on the host, before the install. It must pass.
 9. Run the install in check mode with `--diff`, and post its diff on the ticket of this plan. Then run the install from git through Ansible. The install uses `--disable traefik,servicelb`. The cluster and service CIDRs must overlap neither the Docker bridges nor the VM network.
 10. Run the canary again after the install. The canary first checks that its uninstall script exists and can run. If the script is missing, the canary fails before anything else. If a check fails, the canary runs the uninstall and restores the saved rules.
-11. Answer the six questions with numbers. Write the answers in one decision record.
+11. Answer the seven questions with numbers. Write the answers in one decision record. owner-main 2026-12-20.
 12. Post the measured time of the install and of the canary on the ticket of this plan. owner-main 2026-12-20.
+13. At the end of the spike, owner-relay runs the play without the flag `agent_runner_spike_access`. Ansible deletes the token file `/home/agent/.kube/spike.yaml` and the cluster objects of the spike. This happens before owner-main closes the spike ticket. owner-main 2026-12-20.
 
 The decision record refines [Agents run in throwaway smolvm agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../docs/decisions/0316-agents-run-in-throwaway-smolvm-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md).
 
@@ -301,7 +306,7 @@ The spike starts only when all of these are true.
 5. The canary passes once on the host before the install.
 6. The spike session has posted the spike check of step 2 on the ticket of this plan.
 
-Owner-main 2026-12-20 named the spike ticket as 7336. Its title names the dark build of `apps/agent-runtime`. Owner-main confirms the number before the start. This is an open point.
+Owner-main 2026-12-20 confirmed the spike ticket as [spike(agent-runtime): answer the seven questions of the spike on standalone k3s on kore-agent-runner](https://github.com/corekraft/kore/issues/7335). The ticket [feat(agent-runtime): start the apps/agent-runtime Kotlin service dark behind the flag agent-runtime.sandbox-api](https://github.com/corekraft/kore/issues/7336) is Stage 2 work and does not start the spike. owner-main 2026-12-20.
 
 ## 11. What Stays Open
 
@@ -317,7 +322,7 @@ Owner-main answered each open point and each conflict on 2026-12-20. Each answer
 - **The uninstall script of the join.** The join sets `CANARY_K3S_UNINSTALL` to `k3s-agent-uninstall.sh` in its own step. No ticket changes the canary default. owner-main 2026-12-20.
 - **The uninstall check.** Right after each install, the canary checks that its uninstall script exists and can run. If the script is missing, the canary fails before anything else. owner-main 2026-12-20.
 - **The snapshot folder.** `/var/lib/kore/canary-snapshot` on the virtual machine. It is root-owned, with mode 0700. Ansible from git creates it in the step before the spike. `CANARY_SNAPSHOT_DIR` points there. owner-main 2026-12-20.
-- **The spike ticket.** Owner-main named the spike ticket as 7336. Its title names the dark build. Owner-main confirms the number before the start. This is an open point.
+- **The spike ticket.** The spike ticket is [spike(agent-runtime): answer the seven questions of the spike on standalone k3s on kore-agent-runner](https://github.com/corekraft/kore/issues/7335). The ticket [feat(agent-runtime): start the apps/agent-runtime Kotlin service dark behind the flag agent-runtime.sandbox-api](https://github.com/corekraft/kore/issues/7336) is Stage 2 work. owner-main 2026-12-20.
 - **The spike runs the canary.** Owner-main 2026-12-20.
 - **Quiet.** Owner-main accepts the definition in [Quiet](#quiet). Owner-relay confirms quiet with `hc ls` before each host step. owner-main 2026-12-20.
 - **The stop time.** Owner-relay runs the check mode of each host step and times it. The spike session posts the measured time of the install and of the canary. The numbers go on the ticket of this plan. owner-main 2026-12-20.
@@ -336,7 +341,6 @@ Owner-main answered each open point and each conflict on 2026-12-20. Each answer
 
 ### Points still open
 
-- **The spike ticket number.** Owner-main named 7336. Its title names the dark build of `apps/agent-runtime`, which is Stage 2 work. Owner-main confirms the number before the spike starts.
 - **The stop time.** No measured number exists yet. The measurement in [The stop time](#the-stop-time) sets it.
 - **The reservation.** No number exists yet. The join decision item sets it.
 - **The mechanism of a failed join.** The Stage 2 decision item names the mechanism.
