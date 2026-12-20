@@ -1,5 +1,5 @@
 ---
-status: draft
+status: active
 summary: The move of kore-agent-runner into the tainted agent sandbox node of kore-nonprod. This plan sets the steps of Stage 1, the spike, with its check and its way back. Stages 2 to 6 each need their own decision item first. The plan becomes active when its pull request merges.
 last-verified: 2026-12-20
 ---
