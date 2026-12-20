@@ -117,7 +117,7 @@
       }
     },
     "agentClients": {
-      "description": "The agent Keycloak clients of the platform realm. The chart renders none of them yet, so enabled has no effect.",
+      "description": "The agent Keycloak clients of the platform realm. The chart renders one client for each entry of clients while enabled is true. The default is false and the list is empty.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
