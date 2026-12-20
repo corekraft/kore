@@ -77,13 +77,29 @@ components:
   schemas:
     Role:
       type: string
-      enum: [worker, envoy, lane-lead]
+      enum:
+        - worker
+        - envoy
+        - lane-lead
     EndReason:
-      type: [string, 'null']
-      enum: [merged, given-back, sandbox-gone, null]
+      type:
+        - string
+        - 'null'
+      enum:
+        - merged
+        - given-back
+        - sandbox-gone
+        - null
     Claim:
       type: object
-      required: [key, leaf, sandbox, role, startedAt, endedAt, endReason]
+      required:
+        - key
+        - leaf
+        - sandbox
+        - role
+        - startedAt
+        - endedAt
+        - endReason
       properties:
         key:
           type: string
@@ -98,14 +114,19 @@ components:
           type: string
           format: date-time
         endedAt:
-          type: [string, 'null']
+          type:
+            - string
+            - 'null'
           format: date-time
           description: The time the claim ended. Null while the claim is open.
         endReason:
           $ref: '#/components/schemas/EndReason'
     MakeClaimRequest:
       type: object
-      required: [leaf, sandbox, role]
+      required:
+        - leaf
+        - sandbox
+        - role
       properties:
         leaf:
           type: integer
@@ -117,11 +138,21 @@ components:
           $ref: '#/components/schemas/Role'
     Error:
       type: object
-      required: [code, message, next]
+      required:
+        - code
+        - message
+        - next
       properties:
         code:
           type: string
-          enum: [unauthorized, forbidden, bad-request, claim-not-found, leaf-already-claimed, claim-already-ended, leaf-not-eligible]
+          enum:
+            - unauthorized
+            - forbidden
+            - bad-request
+            - claim-not-found
+            - leaf-already-claimed
+            - claim-already-ended
+            - leaf-not-eligible
         message:
           type: string
           description: What went wrong.
@@ -130,12 +161,20 @@ components:
           description: What the caller does next.
     EligibilityReason:
       type: string
-      enum: [issue-closed, has-sub-issues, has-open-blocker, not-ready-for-agent, pull-request-open, request-closed, request-steered]
+      enum:
+        - issue-closed
+        - has-sub-issues
+        - has-open-blocker
+        - not-ready-for-agent
+        - pull-request-open
+        - request-closed
+        - request-steered
     LeafNotEligibleError:
       allOf:
         - $ref: '#/components/schemas/Error'
         - type: object
-          required: [reason]
+          required:
+            - reason
           properties:
             reason:
               $ref: '#/components/schemas/EligibilityReason'
