@@ -92,6 +92,82 @@ class ClaimsContractTest {
         assertThat(texts.filter { it.contains("merge", ignoreCase = true) }).isEmpty()
     }
 
+    @Test
+    fun `gives each claim call its scope and its 401 and 403 responses`() {
+        val calls = listOf(
+            Call("post", "/claims", "make-claim"),
+            Call("get", "/claims/{key}", "read"),
+            Call("get", "/claims", "read"),
+            Call("post", "/claims/{key}/give-back", "make-claim"),
+            Call("post", "/claims/{key}/end", "write-request-state"),
+        )
+        calls.forEach { call ->
+            val operation = operation(call.method, call.path)
+            assertThat(operationScopes(operation)).describedAs("scopes of ${call.method} ${call.path}")
+                .containsExactly(call.scope)
+            assertThat(operation["responses"].asMap().keys).describedAs("responses of ${call.method} ${call.path}")
+                .contains("401", "403")
+        }
+    }
+
+    @Test
+    fun `offers GET claims by key, which returns one claim or 404 claim-not-found`() {
+        assertThat(responseRef("get", "/claims/{key}", "200")).isEqualTo("#/components/schemas/Claim")
+        assertThat(responseRef("get", "/claims/{key}", "404")).isEqualTo("#/components/schemas/Error")
+        val parameters = operation("get", "/claims/{key}")["parameters"].asList().map { it.asMap() }
+        assertThat(parameters.map { it["name"] to it["in"] }).containsExactly("key" to "path")
+    }
+
+    @Test
+    fun `keeps the key of a claim as plain text with no pattern`() {
+        val key = dig("components", "schemas", "Claim", "properties", "key").asMap()
+        assertThat(key["type"]).isEqualTo("string")
+        assertThat(key).doesNotContainKey("pattern")
+    }
+
+    @Test
+    fun `offers GET claims with the open, product and leaf query, which answers 400 bad-request`() {
+        val parameters = operation("get", "/claims")["parameters"].asList().map { it.asMap() }
+        assertThat(parameters.map { it["name"] to it["in"] })
+            .containsExactlyInAnyOrder("open" to "query", "product" to "query", "leaf" to "query")
+        assertThat(responseRef("get", "/claims", "400")).isEqualTo("#/components/schemas/Error")
+    }
+
+    @Test
+    fun `returns the claims of GET claims as a list under the field claims`() {
+        assertThat(responseRef("get", "/claims", "200")).isEqualTo("#/components/schemas/ClaimList")
+        assertThat(dig("components", "schemas", "ClaimList", "required").asList()).containsExactly("claims")
+        assertThat(dig("components", "schemas", "ClaimList", "properties", "claims", "items", "\$ref").toString())
+            .isEqualTo("#/components/schemas/Claim")
+    }
+
+    @Test
+    fun `offers POST give-back with a reason, which answers 400, 404 and 409`() {
+        assertThat(dig("components", "schemas", "GiveBackRequest", "required").asList()).containsExactly("reason")
+        listOf("400", "404", "409").forEach { status ->
+            assertThat(responseRef("post", "/claims/{key}/give-back", status))
+                .describedAs("error body of $status").isEqualTo("#/components/schemas/Error")
+        }
+    }
+
+    @Test
+    fun `offers POST end with a reason of merged or sandbox-gone, which answers 400, 404 and 409`() {
+        assertThat(dig("components", "schemas", "EndRequest", "properties", "reason", "enum").asList())
+            .containsExactlyInAnyOrder("merged", "sandbox-gone")
+        listOf("400", "404", "409").forEach { status ->
+            assertThat(responseRef("post", "/claims/{key}/end", status))
+                .describedAs("error body of $status").isEqualTo("#/components/schemas/Error")
+        }
+    }
+
+    @Test
+    fun `answers the new calls with the claim record on success`() {
+        assertThat(responseRef("post", "/claims/{key}/give-back", "200")).isEqualTo("#/components/schemas/Claim")
+        assertThat(responseRef("post", "/claims/{key}/end", "200")).isEqualTo("#/components/schemas/Claim")
+    }
+
+    private data class Call(val method: String, val path: String, val scope: String)
+
     private data class Operation(val method: String, val path: String, val body: Map<String, Any?>)
 
     private fun operations(): List<Operation> =
@@ -101,6 +177,15 @@ class ClaimsContractTest {
         }
 
     private fun claimsPost(): Map<String, Any?> = dig("paths", "/claims", "post").asMap()
+
+    private fun operation(method: String, path: String): Map<String, Any?> = dig("paths", path, method).asMap()
+
+    private fun operationScopes(operation: Map<String, Any?>): List<Any?> =
+        operation["security"].asList()[0].asMap()["oauth2"].asList()
+
+    private fun responseRef(method: String, path: String, status: String): String =
+        operation(method, path)["responses"].asMap()[status].asMap()["content"].asMap()["application/json"]
+            .asMap()["schema"].asMap()["\$ref"].toString()
 
     private fun schemaRef(status: String): String =
         claimsPost()["responses"].asMap()[status].asMap()["content"].asMap()["application/json"]
