@@ -41,7 +41,8 @@ for (const environment of ["nonprod", "prod"]) {
       previousAppSubject,
       middleAppSubject,
       currentAppSubject,
-      ...(environment === "nonprod" ? [nextAppSubject, newestAppSubject] : []),
+      ...(environment === "nonprod" ? [nextAppSubject] : []),
+      newestAppSubject,
     ]);
   });
 }
