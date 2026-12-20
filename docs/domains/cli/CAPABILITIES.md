@@ -143,7 +143,7 @@ capabilities:
       flag: kore-login,
       products: [cli],
       items: [7804],
-      decided-by: [],
+      decided-by: [325],
       environments: {},
     },
   ]
@@ -362,9 +362,8 @@ asks the issuer for a device code, polls until the person approves, and refuses
 on denial or expiry. No command calls it yet: the command, and its refusal while
 the flag is off, come in a later part.
 
-- **Decided by** the owner's decision on
-  [Capability request: kore login starts the device authorization grant and gives the deploy gate a short-lived token](https://github.com/corekraft/kore/issues/7804),
-  which no accepted record holds yet.
+- **Decided by** [The Kore CLI logs a person in with the device authorization grant and a public client](decisions/0325-the-kore-cli-logs-a-person-in-with-the-device-authorization-grant-and-a-public-client.md#decision),
+  which records the owner-main decision on the deploy gate issue.
 - **Flag:** `kore-login`, dark. It is off in every environment overlay, and no
   code reads it yet.
 - **Products:** the Kore CLI itself.
