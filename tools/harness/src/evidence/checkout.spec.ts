@@ -71,7 +71,8 @@ describe("addCheckout and removeCheckout add and remove a detached checkout in t
 describe("runCommands runs each command in order, with its stderr in its output", () => {
   const command = (text: string, result: Partial<FakeResponse["result"]>) => ({
     match: (name: string, args: readonly string[]) =>
-      name === "bash" && args[1] === `exec 2>&1\n${text}`,
+      name === "bash" &&
+      args[1] === `exec 2>&1\nexport CLAUDE_PROJECT_DIR='${DIR}'\n${text}`,
     result,
   });
 
@@ -86,6 +87,14 @@ describe("runCommands runs each command in order, with its stderr in its output"
       { command: "npm run lint", code: 2, output: "bad\n" },
     ]);
     expect(runner.calls.map((call) => call.options?.cwd)).toEqual([DIR, DIR]);
+  });
+
+  it("points CLAUDE_PROJECT_DIR at the checkout before the command, quoted for the shell", async () => {
+    const runner = new FakeRunner();
+    await runCommands(runner, "/repo/it's here", ["npm test"]);
+    expect(runner.calls[0]?.args[1]).toBe(
+      "exec 2>&1\nexport CLAUDE_PROJECT_DIR='/repo/it'\\''s here'\nnpm test",
+    );
   });
 
   it("runs nothing when no command is given", async () => {

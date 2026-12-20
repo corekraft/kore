@@ -53,6 +53,8 @@ vi.mock("./judge-merge-verdict.js", () => ({
   })),
   repoHint: vi.fn(() => ""),
   carryJson: vi.fn(() => ({})),
+  squashBodyOf: async () =>
+    "Adds the change.\n\nSafety-pattern: feature-flagged",
   carryLines: vi.fn(() => ""),
 }));
 vi.mock("./judge-shared.js", () => ({

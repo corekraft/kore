@@ -75,6 +75,7 @@ export const vpsAppliedFlags = [
   "app-image-trust",
   "shadow-migration",
   "flag-service",
+  "grants-service",
   "app-sizing",
   "workload-defaults-admission",
   "policy-inventory",
@@ -88,6 +89,8 @@ export const vpsAppliedFlags = [
   "drill-setup",
   "backup-request-hook",
   "ledger-offsite-copy",
+  "kore-api-restore-gate",
+  "kore-api-attachment",
   "openbao-snapshots",
   "dynamic-ddl-credential",
   "postgresql-image-mirror",
@@ -111,6 +114,7 @@ export const vpsAppliedFlags = [
   "image-scan-report",
   "mirror-legacy-signature",
   "config-delivery-composer",
+  "undercurrent-images",
 ];
 
 export async function withFeatures(

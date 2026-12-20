@@ -1,6 +1,11 @@
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseAllDocuments } from "yaml";
 import { expect, test, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
+import { serviceApiVersion, specFileErrors } from "./app-record-rules.js";
 import {
   serviceReleaseSchema,
   serviceSpecSchema,
@@ -11,6 +16,13 @@ vi.mock("node:fs/promises");
 
 const chartText = "apiVersion: apiextensions.crossplane.io/v2";
 const xrdSpec = { type: "object", required: ["organization"] };
+const goldenRender = readFileSync(
+  join(
+    dirname(fileURLToPath(import.meta.url)),
+    "../platform/fixtures/platform-apis.local.yaml",
+  ),
+  "utf8",
+);
 
 function enoent(): Error {
   return Object.assign(new Error("spawn ENOENT"), { code: "ENOENT" });
@@ -129,4 +141,80 @@ test("a Service XRD with no v1alpha1 spec schema is refused by name", async () =
   await expect(serviceSpecSchema(input(runner))).rejects.toThrow(
     "has no v1alpha1 spec schema",
   );
+});
+
+interface RenderedXrd {
+  metadata?: { name?: string };
+  spec?: {
+    versions?: {
+      name: string;
+      schema: { openAPIV3Schema: { properties: { spec: unknown } } };
+    }[];
+  };
+}
+
+function serviceSpecInRender(render: string): string {
+  const xrd = parseAllDocuments(render)
+    .map((document) => document.toJS() as RenderedXrd | null)
+    .find(
+      (document) => document?.metadata?.name === "services.platform.kore.dev",
+    );
+  const version = xrd?.spec?.versions?.find((v) => v.name === "v1alpha1");
+  return JSON.stringify(
+    version?.schema.openAPIV3Schema.properties.spec ?? null,
+  );
+}
+
+function serviceRecord(domain: unknown) {
+  return {
+    apiVersion: serviceApiVersion,
+    kind: "Service",
+    metadata: { name: "undercurrent" },
+    spec: {
+      organization: "kore",
+      environments: ["nonprod"],
+      components: { frontend: {} },
+      domain,
+    },
+  };
+}
+
+async function recordErrors(
+  domain: unknown,
+  render: string = goldenRender,
+): Promise<string[]> {
+  const { runner } = fakeRunner(undefined, serviceSpecInRender(render));
+  const schema = await serviceSpecSchema(input(runner));
+  return specFileErrors({
+    file: "undercurrent.yaml",
+    stem: "undercurrent",
+    manifest: serviceRecord(domain),
+    xrdSpec: schema,
+  });
+}
+
+test("a Service record with spec.domain undercurrent passes the Service schema", async () => {
+  expect(await recordErrors("undercurrent")).toEqual([]);
+});
+
+test("a Service record with spec.domain 3 is refused: the domain must be a string", async () => {
+  expect(await recordErrors(3)).toEqual([
+    expect.stringContaining("undercurrent.yaml: spec.domain"),
+  ]);
+});
+
+test("a Service record with spec.domain Not A Slug is refused: the domain must match the slug pattern", async () => {
+  expect(await recordErrors("Not A Slug")).toEqual([
+    expect.stringContaining("undercurrent.yaml: spec.domain must match"),
+  ]);
+});
+
+test("a change to the domain pattern in the golden render refuses the valid slug undercurrent", async () => {
+  const narrowed = goldenRender.replace(
+    'pattern: "^[a-z][a-z0-9-]*$"',
+    'pattern: "^[0-9]+$"',
+  );
+  expect(await recordErrors("undercurrent", narrowed)).toEqual([
+    expect.stringContaining("undercurrent.yaml: spec.domain must match"),
+  ]);
 });

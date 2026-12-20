@@ -28,6 +28,8 @@ export { decryptBackup } from "./backup-restore.js";
 export { recordRestoreDrill } from "./backup-drill-record.js";
 export { runWeeklyRestoreDrill } from "./backup-drill.js";
 export { runBackup } from "./backup-run.js";
+export { startBackupRun } from "./backup-request-job.js";
+export type { ApiRequest } from "./backup-freshness-store.js";
 export type {
   DrillRecordOutcome,
   RestoreDrill,

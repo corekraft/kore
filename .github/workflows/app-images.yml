@@ -1,5 +1,16 @@
 on:
   workflow_call:
+    inputs:
+      images-folder:
+        description: "The folder of the caller's checkout that holds images.json. The context and dockerfile paths of images.json are relative to it. The default is the root."
+        type: string
+        required: false
+        default: "."
+      image-namespace:
+        description: "The organisation and repository that hold the images, such as corekraft/example-app, in lower case. The default is empty, which names the repository of the caller."
+        type: string
+        required: false
+        default: ""
 
 permissions: {}
 
@@ -12,19 +23,51 @@ jobs:
     outputs:
       present: ${{ steps.jib.outputs.present }}
     env:
-      APP: ${{ github.workspace }}/app
+      APP: ${{ github.workspace }}/app/${{ inputs.images-folder }}
     steps:
       - name: Check out the application at the caller's commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           path: app
           persist-credentials: false
+      - name: Check the image-namespace input
+        env:
+          IMAGE_NAMESPACE: ${{ inputs.image-namespace }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$IMAGE_NAMESPACE" ]]; then
+            exit 0
+          fi
+          if [[ ! "$IMAGE_NAMESPACE" =~ ^corekraft/[a-z0-9][a-z0-9-]*$ ]]; then
+            echo "image-namespace \"$IMAGE_NAMESPACE\" is not corekraft/ followed by one repository name in lower case letters, digits and dashes, so nothing is built. Set image-namespace to a value such as corekraft/example-app, then rerun the workflow." >&2
+            exit 1
+          fi
+      - name: Check the images-folder input
+        env:
+          IMAGES_FOLDER: ${{ inputs.images-folder }}
+        run: |
+          set -euo pipefail
+          folder="$IMAGES_FOLDER"
+          case "$folder" in
+            /*)
+              echo "images-folder \"$folder\" is an absolute path, so nothing is built. Set images-folder to a path under the checkout, such as apps/undercurrent, then rerun the workflow." >&2
+              exit 1
+              ;;
+            *..*)
+              echo "images-folder \"$folder\" contains \"..\", so nothing is built. Set images-folder to a path under the checkout that has no \"..\", such as apps/undercurrent, then rerun the workflow." >&2
+              exit 1
+              ;;
+          esac
+          if [[ ! -d "$APP" ]]; then
+            echo "images-folder \"$folder\" does not exist in the checkout, so nothing is built. Set images-folder to a folder that exists in the checkout, such as apps/undercurrent, then rerun the workflow." >&2
+            exit 1
+          fi
       - name: Read the Jib entries of images.json and check their names
         id: entries
         run: |
           set -euo pipefail
           if ! jq -e 'type == "array"' "$APP/images.json" > /dev/null 2>&1; then
-            echo "build-jib cannot read images.json at the root of the application as a JSON list, so nothing is built. Fix the file so it is a JSON list of images, then rerun the workflow." >&2
+            echo "build-jib cannot read images.json in the images folder of the application as a JSON list, so nothing is built. Fix the file so it is a JSON list of images, then rerun the workflow." >&2
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/jib"
@@ -51,7 +94,7 @@ jobs:
           java-version: "25.0.2"
       - name: Build each Jib image and save it as a tar file
         id: jib
-        working-directory: app
+        working-directory: app/${{ inputs.images-folder }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/jib"
@@ -85,19 +128,51 @@ jobs:
     outputs:
       present: ${{ steps.images.outputs.present }}
     env:
-      APP: ${{ github.workspace }}/app
+      APP: ${{ github.workspace }}/app/${{ inputs.images-folder }}
     steps:
       - name: Check out the application at the caller's commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           path: app
           persist-credentials: false
+      - name: Check the image-namespace input
+        env:
+          IMAGE_NAMESPACE: ${{ inputs.image-namespace }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$IMAGE_NAMESPACE" ]]; then
+            exit 0
+          fi
+          if [[ ! "$IMAGE_NAMESPACE" =~ ^corekraft/[a-z0-9][a-z0-9-]*$ ]]; then
+            echo "image-namespace \"$IMAGE_NAMESPACE\" is not corekraft/ followed by one repository name in lower case letters, digits and dashes, so nothing is built. Set image-namespace to a value such as corekraft/example-app, then rerun the workflow." >&2
+            exit 1
+          fi
+      - name: Check the images-folder input
+        env:
+          IMAGES_FOLDER: ${{ inputs.images-folder }}
+        run: |
+          set -euo pipefail
+          folder="$IMAGES_FOLDER"
+          case "$folder" in
+            /*)
+              echo "images-folder \"$folder\" is an absolute path, so nothing is built. Set images-folder to a path under the checkout, such as apps/undercurrent, then rerun the workflow." >&2
+              exit 1
+              ;;
+            *..*)
+              echo "images-folder \"$folder\" contains \"..\", so nothing is built. Set images-folder to a path under the checkout that has no \"..\", such as apps/undercurrent, then rerun the workflow." >&2
+              exit 1
+              ;;
+          esac
+          if [[ ! -d "$APP" ]]; then
+            echo "images-folder \"$folder\" does not exist in the checkout, so nothing is built. Set images-folder to a folder that exists in the checkout, such as apps/undercurrent, then rerun the workflow." >&2
+            exit 1
+          fi
       - name: Read the non-Jib entries of images.json and check their names and paths
         id: entries
         run: |
           set -euo pipefail
           if ! jq -e 'type == "array"' "$APP/images.json" > /dev/null 2>&1; then
-            echo "build-image cannot read images.json at the root of the application as a JSON list, so nothing is built. Fix the file so it is a JSON list of images, then rerun the workflow." >&2
+            echo "build-image cannot read images.json in the images folder of the application as a JSON list, so nothing is built. Fix the file so it is a JSON list of images, then rerun the workflow." >&2
             exit 1
           fi
           jq -c '.[] | select(type == "object" and .builder != "jib") | {name, context, dockerfile}' "$APP/images.json" > "$RUNNER_TEMP/image-entries.ndjson"
@@ -120,7 +195,7 @@ jobs:
           echo "count=$(wc -l < "$RUNNER_TEMP/image-entries.ndjson")" >> "$GITHUB_OUTPUT"
       - name: Build each image and save it as an OCI tar file
         id: images
-        working-directory: app
+        working-directory: app/${{ inputs.images-folder }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/images"
@@ -167,9 +242,9 @@ jobs:
       bases: ${{ steps.bases.outputs.bases }}
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
-      APP: ${{ github.workspace }}/app
+      APP: ${{ github.workspace }}/app/${{ inputs.images-folder }}
       REGISTRY: ghcr.io
-      REPO: ${{ github.repository }}
+      IMAGE_NAMESPACE: ${{ inputs.image-namespace || github.repository }}
       SHA: ${{ github.sha }}
       BASE: ${{ github.event.before }}
     steps:
@@ -221,6 +296,38 @@ jobs:
           path: app
           fetch-depth: 0
           persist-credentials: false
+      - name: Check the image-namespace input
+        env:
+          IMAGE_NAMESPACE: ${{ inputs.image-namespace }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$IMAGE_NAMESPACE" ]]; then
+            exit 0
+          fi
+          if [[ ! "$IMAGE_NAMESPACE" =~ ^corekraft/[a-z0-9][a-z0-9-]*$ ]]; then
+            echo "image-namespace \"$IMAGE_NAMESPACE\" is not corekraft/ followed by one repository name in lower case letters, digits and dashes, so nothing is built. Set image-namespace to a value such as corekraft/example-app, then rerun the workflow." >&2
+            exit 1
+          fi
+      - name: Check the images-folder input
+        env:
+          IMAGES_FOLDER: ${{ inputs.images-folder }}
+        run: |
+          set -euo pipefail
+          folder="$IMAGES_FOLDER"
+          case "$folder" in
+            /*)
+              echo "images-folder \"$folder\" is an absolute path, so nothing is built. Set images-folder to a path under the checkout, such as apps/undercurrent, then rerun the workflow." >&2
+              exit 1
+              ;;
+            *..*)
+              echo "images-folder \"$folder\" contains \"..\", so nothing is built. Set images-folder to a path under the checkout that has no \"..\", such as apps/undercurrent, then rerun the workflow." >&2
+              exit 1
+              ;;
+          esac
+          if [[ ! -d "$APP" ]]; then
+            echo "images-folder \"$folder\" does not exist in the checkout, so nothing is built. Set images-folder to a folder that exists in the checkout, such as apps/undercurrent, then rerun the workflow." >&2
+            exit 1
+          fi
       - name: Check that the push has a base commit for the eval
         run: |
           set -euo pipefail
@@ -261,7 +368,7 @@ jobs:
           echo "OUT=$OUT" >> "$GITHUB_ENV"
           mkdir -p "$OUT"
           if ! jq -e 'type == "array"' "$APP/images.json" > /dev/null 2>&1; then
-            echo "base cannot read images.json at the root of the application as a JSON list, so no eval base is found. Fix the file so it is a JSON list of images, then rerun the workflow." >&2
+            echo "base cannot read images.json in the images folder of the application as a JSON list, so no eval base is found. Fix the file so it is a JSON list of images, then rerun the workflow." >&2
             exit 1
           fi
           pattern='^[a-z0-9]+([._-][a-z0-9]+)*$'
@@ -271,7 +378,7 @@ jobs:
               echo "base refuses the image name \"$name\" in images.json: a name is lowercase letters and digits, joined by single dots, dashes or underscores. Rename it, then rerun the workflow." >&2
               exit 1
             fi
-            jq -cn --arg name "$name" --arg ref "$REGISTRY/${REPO,,}/$name" '{name: $name, ref: $ref}' >> "$OUT/candidates.ndjson"
+            jq -cn --arg name "$name" --arg ref "$REGISTRY/${IMAGE_NAMESPACE,,}/$name" '{name: $name, ref: $ref}' >> "$OUT/candidates.ndjson"
           done 3< <(jq -r '.[] | select(type == "object") | .name // ""' "$APP/images.json")
       - name: Find the last published commit of each image
         working-directory: platform
@@ -350,7 +457,7 @@ jobs:
       contents: read
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
-      APP: ${{ github.workspace }}/app
+      APP: ${{ github.workspace }}/app/${{ inputs.images-folder }}
       KORE: ${{ github.workspace }}/platform/tools/kore/dist/src/cli/cli.js
     steps:
       - name: Check out the platform at the commit the caller pinned
@@ -366,6 +473,38 @@ jobs:
           path: app
           fetch-depth: 0
           persist-credentials: false
+      - name: Check the image-namespace input
+        env:
+          IMAGE_NAMESPACE: ${{ inputs.image-namespace }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$IMAGE_NAMESPACE" ]]; then
+            exit 0
+          fi
+          if [[ ! "$IMAGE_NAMESPACE" =~ ^corekraft/[a-z0-9][a-z0-9-]*$ ]]; then
+            echo "image-namespace \"$IMAGE_NAMESPACE\" is not corekraft/ followed by one repository name in lower case letters, digits and dashes, so nothing is built. Set image-namespace to a value such as corekraft/example-app, then rerun the workflow." >&2
+            exit 1
+          fi
+      - name: Check the images-folder input
+        env:
+          IMAGES_FOLDER: ${{ inputs.images-folder }}
+        run: |
+          set -euo pipefail
+          folder="$IMAGES_FOLDER"
+          case "$folder" in
+            /*)
+              echo "images-folder \"$folder\" is an absolute path, so nothing is built. Set images-folder to a path under the checkout, such as apps/undercurrent, then rerun the workflow." >&2
+              exit 1
+              ;;
+            *..*)
+              echo "images-folder \"$folder\" contains \"..\", so nothing is built. Set images-folder to a path under the checkout that has no \"..\", such as apps/undercurrent, then rerun the workflow." >&2
+              exit 1
+              ;;
+          esac
+          if [[ ! -d "$APP" ]]; then
+            echo "images-folder \"$folder\" does not exist in the checkout, so nothing is built. Set images-folder to a folder that exists in the checkout, such as apps/undercurrent, then rerun the workflow." >&2
+            exit 1
+          fi
       - name: Install the platform's pinned tools
         uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
         with:
@@ -414,7 +553,7 @@ jobs:
         run: |
           set -euo pipefail
           if ! jq -e 'type == "array"' "$APP/images.json" > /dev/null 2>&1; then
-            echo "n1 cannot read images.json at the root of the application as a JSON list, so the N-1 check cannot run and nothing is signed. Fix the file so it is a JSON list of images, then rerun the workflow." >&2
+            echo "n1 cannot read images.json in the images folder of the application as a JSON list, so the N-1 check cannot run and nothing is signed. Fix the file so it is a JSON list of images, then rerun the workflow." >&2
             exit 1
           fi
           carrier="$(jq -c '[.[] | select(type == "object" and .carriesPlan == true)] | .[0] // empty' "$APP/images.json")"
@@ -448,10 +587,10 @@ jobs:
       packages: write
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
-      APP: ${{ github.workspace }}/app
+      APP: ${{ github.workspace }}/app/${{ inputs.images-folder }}
       KORE: ${{ github.workspace }}/platform/tools/kore/dist/src/cli/cli.js
       REGISTRY: ghcr.io
-      REPO: ${{ github.repository }}
+      IMAGE_NAMESPACE: ${{ inputs.image-namespace || github.repository }}
       SHA: ${{ github.sha }}
       ISSUER: https://token.actions.githubusercontent.com
     steps:
@@ -468,6 +607,38 @@ jobs:
           path: app
           fetch-depth: 0
           persist-credentials: false
+      - name: Check the image-namespace input
+        env:
+          IMAGE_NAMESPACE: ${{ inputs.image-namespace }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$IMAGE_NAMESPACE" ]]; then
+            exit 0
+          fi
+          if [[ ! "$IMAGE_NAMESPACE" =~ ^corekraft/[a-z0-9][a-z0-9-]*$ ]]; then
+            echo "image-namespace \"$IMAGE_NAMESPACE\" is not corekraft/ followed by one repository name in lower case letters, digits and dashes, so nothing is built. Set image-namespace to a value such as corekraft/example-app, then rerun the workflow." >&2
+            exit 1
+          fi
+      - name: Check the images-folder input
+        env:
+          IMAGES_FOLDER: ${{ inputs.images-folder }}
+        run: |
+          set -euo pipefail
+          folder="$IMAGES_FOLDER"
+          case "$folder" in
+            /*)
+              echo "images-folder \"$folder\" is an absolute path, so nothing is built. Set images-folder to a path under the checkout, such as apps/undercurrent, then rerun the workflow." >&2
+              exit 1
+              ;;
+            *..*)
+              echo "images-folder \"$folder\" contains \"..\", so nothing is built. Set images-folder to a path under the checkout that has no \"..\", such as apps/undercurrent, then rerun the workflow." >&2
+              exit 1
+              ;;
+          esac
+          if [[ ! -d "$APP" ]]; then
+            echo "images-folder \"$folder\" does not exist in the checkout, so nothing is built. Set images-folder to a folder that exists in the checkout, such as apps/undercurrent, then rerun the workflow." >&2
+            exit 1
+          fi
       - name: Install the platform's pinned tools
         uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
         with:
@@ -574,7 +745,7 @@ jobs:
               continue
             fi
             name="$(jq -r .name <<< "$image")"
-            ref="${REPO,,}/$name"
+            ref="${IMAGE_NAMESPACE,,}/$name"
             if ! token="$(printf 'user = "%s:%s"\n' "$ACTOR" "$GITHUB_TOKEN" | curl -fsS -K - "https://ghcr.io/token?service=ghcr.io&scope=repository:$ref:pull" | jq -er .token)"; then
               echo "$ref: ghcr.io gave no pull token for the caller's GITHUB_TOKEN, so nothing is pushed. Check that the caller can read $ref, then rerun the workflow." >&2
               exit 1
@@ -630,7 +801,7 @@ jobs:
           while read -r -u 3 image; do
             name="$(jq -r .name <<< "$image")"
             carries="$(jq -r .carriesPlan <<< "$image")"
-            ref="$REGISTRY/${REPO,,}/$name"
+            ref="$REGISTRY/${IMAGE_NAMESPACE,,}/$name"
             # An earlier run applies the version tag only after it has signed every image of this commit, so a tag
             # that already resolves names that run's digest. The tag is read here and compared with this build's
             # digest below, so an image is skipped only when both digests are the same.

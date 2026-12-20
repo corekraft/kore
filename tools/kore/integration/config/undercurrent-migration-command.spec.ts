@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "vitest";
+import { parseRecord } from "../../src/config/index.js";
 
 const undercurrentRecord = new URL(
   "../../../../infra/services/undercurrent.yaml",
@@ -14,8 +15,9 @@ const migrateArgv = [
 ];
 
 test("the Undercurrent Service record runs its migration as the migrate class of the BFF image, as argv", async () => {
-  const manifest = JSON.parse(await readFile(undercurrentRecord, "utf8")) as {
-    spec: { migration?: unknown };
-  };
+  const manifest = (await parseRecord(
+    "infra/services/undercurrent.yaml",
+    await readFile(undercurrentRecord, "utf8"),
+  )) as { spec: { migration?: unknown } };
   expect(manifest.spec.migration).toEqual({ command: migrateArgv });
 });

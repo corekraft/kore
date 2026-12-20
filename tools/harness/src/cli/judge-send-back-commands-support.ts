@@ -1,5 +1,6 @@
 import { vi } from "vitest";
 import { readPr, sendBackBody } from "../judge/index.js";
+import { SEND_BACK_CATEGORIES } from "../ledger/index.js";
 import { signedBody } from "../sender/index.js";
 import { fakeLedger } from "./command-support.js";
 import { contextOf, prView, REPO } from "./judge-command-support.js";
@@ -7,8 +8,7 @@ import { failed, openJudgeLedger, prNumber, repoOf } from "./judge-shared.js";
 import { appModeOf } from "./judge-target.js";
 import { readTextOption } from "./text-option.js";
 
-export const CATEGORIES =
-  "declaration, pattern-mismatch, failed-check, conflict, missing-proof, rule-break, scope, wrong-statement, other";
+export const CATEGORIES = SEND_BACK_CATEGORIES.join(", ");
 export const USAGE =
   'Run `harness judge send-back <pr> [--json] --reason "<why>" --category <category> [--repo <owner/name>]`.';
 export const UNDERCURRENT = "corekraft/undercurrent";

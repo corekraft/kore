@@ -5,6 +5,7 @@ import { parseBackupManifest, type BackupManifest } from "./backup-manifest.js";
 import { decryptBackup, DecryptRefusedError } from "./backup-restore.js";
 import {
   canaryRows,
+  expectedAudit,
   checkNewestCanary,
   DrillCheckError,
   RestoreFailedError,
@@ -84,7 +85,7 @@ function checkDeps(
     }),
     serverMajor: vi.fn(async () => 16),
     decrypt: vi.fn(async (armored: string) => `plaintext of ${armored}`),
-    restore: vi.fn(async (_plaintext: string) => canaryRows),
+    restore: vi.fn(async () => ({ rows: canaryRows, audit: expectedAudit })),
     ...overrides,
   };
 }
@@ -277,7 +278,10 @@ test("a plain error from the decrypt step rejects with the original error, not a
 
 test("restored rows that differ from the fixed rows are refused as a drill failure that names the rows read", async () => {
   const deps = checkDeps(canaryObjects(NEWEST), {
-    restore: vi.fn(async () => [canaryRows[0]!]),
+    restore: vi.fn(async () => ({
+      rows: [canaryRows[0]!],
+      audit: expectedAudit,
+    })),
   });
 
   const refusal = await refusalOf(checkNewestCanary(JOB, deps));

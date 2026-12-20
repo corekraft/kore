@@ -80,12 +80,14 @@ jobs:
         run: npm ci --prefix tools/harness
       - name: Build harness bundle from main
         run: mise run harness-build
+      - name: Install kore dependencies
+        run: npm ci --prefix tools/kore --ignore-scripts
       - name: Build the kore CLI for a contract profile
         if: steps.pull.outputs.contract == 'true'
-        run: |
-          npm ci --prefix tools/kore
-          npm --prefix tools/kore run build
+        run: npm --prefix tools/kore run build
       - name: Fetch the pull request head
         run: git fetch --no-tags origin "refs/pull/${PR}/head"
       - name: Write the evidence
+        env:
+          KORE_HARNESS_BUNDLE: ${{ github.workspace }}/skills/bin/harness.mjs
         run: node skills/bin/harness.mjs pr evidence "$PR" --args-json "$EVIDENCE_ARGS"

@@ -19,7 +19,21 @@ export {
   backupWriteCredentials,
 } from "./backup-credentials.js";
 export {
+  absentLedgerCopyCredential,
+  ledgerCopyCredentials,
+} from "./ledger-copy-credential.js";
+export {
   backupCopyDocuments,
   type BackedUpDatabase,
 } from "./secrets-backup-copy.js";
 export { writeBackupWriteCredential } from "./backup-write-credential.js";
+export {
+  assertNoValueInLogLine,
+  handleSecretsRequest,
+  type Caller,
+  type SecretStore,
+  type SecretSummary,
+  type SecretsDependencies,
+  type SecretsRequest,
+  type TokenVerifier,
+} from "./secrets-api.js";

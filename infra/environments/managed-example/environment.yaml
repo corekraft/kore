@@ -37,6 +37,7 @@
   "features":
     {
       "render-skips-flag-off": false,
+      "undercurrent-images": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,
       "platform-up-version-fence": false,
@@ -93,6 +94,8 @@
       "database-backups": false,
       "backup-request-hook": false,
       "ledger-offsite-copy": false,
+      "kore-api-restore-gate": false,
+      "kore-api-attachment": false,
       "certificate-capture": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,
