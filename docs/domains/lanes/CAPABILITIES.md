@@ -92,3 +92,5 @@ its state, as
 requires. The seven capabilities above are each decided by
 [A product envoy and a lane lead run each product, the owner sets weights, and Lanes moves work by events](../../decisions/0318-a-product-envoy-and-a-lane-lead-run-each-product-the-owner-sets-weights-and-lanes-moves-work-by-events.md).
 Each one's flag comes with its first implementation ticket.
+
+The ticket that names the seven capabilities, each with its `Capability: lanes/<slug>` line, is [docs(lanes): enter the seven capabilities of Lanes at state decided](https://github.com/corekraft/kore/issues/7448).
