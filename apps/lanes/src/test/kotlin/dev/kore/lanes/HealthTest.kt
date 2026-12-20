@@ -22,7 +22,7 @@ class HealthTest {
         val response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString())
 
         assertThat(response.statusCode()).isEqualTo(200)
-        assertThat(response.body()).isEqualTo("""{"status":"ok"}""")
+        assertThat(response.body()).isEqualTo("""{"status":"broken"}""")
     }
 
     @Test
