@@ -1,5 +1,6 @@
 package dev.kore.grants.persistence
 
+import org.jdbi.v3.core.Jdbi
 import org.postgresql.ds.PGSimpleDataSource
 import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
@@ -23,4 +24,6 @@ object TestDatabase {
             it.user = container.username
             it.password = container.password
         }
+
+    fun jdbi(): Jdbi = Jdbi.create(dataSource())
 }
