@@ -76,6 +76,7 @@
       "kore-cockpit-publish-timer": false,
       "kore-cockpit-mandates": false,
       "undercurrent-images": false,
+      "keycloak-session-image": false,
       "owner-writer": true,
       "light-path": false,
       "merge-stage-split": false,

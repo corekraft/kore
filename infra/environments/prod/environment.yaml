@@ -113,6 +113,7 @@
       "sealed-secret-delivery": false,
       "undercurrent-delivery": true,
       "undercurrent-images": false,
+      "keycloak-session-image": false,
       "golden-path-databases": true,
       "in-cluster-ca": true,
       "platform-shared-gateway": true,
