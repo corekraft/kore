@@ -72,7 +72,7 @@ class RequestsContractTest {
     }
 
     @Test
-    fun `takes the spend fields the ticket names, requires all but entryId, and limits each one`() {
+    fun `takes the spend fields, requires all but entryId, and limits each one`() {
         assertRequired("post /spend", "RecordSpend", "request", "leaf", "kind", "amountCents", "currency", "source")
         val properties = dig("components", "schemas", "RecordSpend", "properties").asMap()
         assertThat(properties.keys).containsExactlyInAnyOrderElementsOf(SPEND_FIELDS)
