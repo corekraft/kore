@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,6 +21,21 @@ type ReleaseSpec = {
 async function releaseFrom(path: string): Promise<ReleaseSpec> {
   return (JSON.parse(await readFile(path, "utf8")) as { spec: ReleaseSpec })
     .spec;
+}
+
+function sourceCommitAt(root: string, commit: string): string | null {
+  let text: string;
+  try {
+    text = execFileSync(
+      "git",
+      ["show", `${commit}:tools/undercurrent-byte-check/check.mjs`],
+      { cwd: root, encoding: "utf8" },
+    );
+  } catch {
+    return null;
+  }
+  const match = /const source = \{[\s\S]*?commit: "([0-9a-f]{40})"/.exec(text);
+  return match ? match[1] : null;
 }
 
 const contractFields = ["commit", "digest", "attestation"];
@@ -100,6 +116,13 @@ test("the committed nonprod release of undercurrent changes only the commit, dig
     "frontend.digest",
   ]);
   expect(outsideContract(changed)).toEqual([]);
+});
+
+test("the release is not older than the app commit that nonprod runs now", async () => {
+  const root = await findRoot();
+  const before = await releaseFrom(join(root, beforeReleasePath));
+  const after = await releaseFrom(join(root, releasePath));
+  expect(sourceCommitAt(root, after.commit)).toBe(before.commit);
 });
 
 test("the nonprod release file of undercurrent exists and carries a digest and an attestation for the frontend and the bff", async () => {
