@@ -17,11 +17,13 @@ class GitHubPortConfiguration {
         @Value("\${lanes.github.repository:corekraft/kore}") repository: String,
     ): GitHubPort {
         val log = LoggerFactory.getLogger("dev.kore.lanes.github")
-        return GitHubPortSelector(
-            flags = flags,
-            credentials = ChartCredentialSource(credentialFile, environment = System::getenv),
-            log = log::info,
-            adapterFor = { credential -> GitHubAdapter(baseUrl, repository, credential, flags) },
-        ).select()
+        val selector =
+            GitHubPortSelector(
+                flags = flags,
+                credentials = ChartCredentialSource(credentialFile, environment = System::getenv),
+                log = log::info,
+                adapterFor = { credential -> GitHubAdapter(baseUrl, repository, credential, flags) },
+            )
+        return FlagGatedGitHubPort(flags, selector::select)
     }
 }

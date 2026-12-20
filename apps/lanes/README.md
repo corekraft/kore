@@ -34,7 +34,7 @@ The service reads the credential `lanes-github` at start-up. The chart injects i
 - `LANES_GITHUB`, an environment variable, when `lanes.github.credential-file` is unset.
 - The file at `lanes.github.credential-file`, when that property is set. The file takes the place of the variable.
 
-While the flag `lanes-claims` is on and the credential is present, the service uses the real GitHub adapter. With the flag off, or with no credential, it uses the fake GitHub port. A missing credential writes one log line that names the reference and the variable, and holds no value. A configured file that cannot be read stops the start-up.
+While the flag `lanes-claims` is off, the service answers from the fake GitHub port and reads no credential. The port is chosen on the first call made while the flag is on: the real GitHub adapter when the credential is present, otherwise the fake GitHub port. The choice holds until the service restarts. A missing credential writes one log line that names the reference and the variable, and holds no value. A configured file that cannot be read stops the start-up.
 
 Every other route is denied until a later ticket permits it. The route `/probe/read` is a placeholder that the claims routes replace.
 
