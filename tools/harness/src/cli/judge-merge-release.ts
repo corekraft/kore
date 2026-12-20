@@ -10,6 +10,7 @@ import {
   type ReleaseProof,
 } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
+import { squashBodyOf } from "./judge-merge-verdict.js";
 
 export interface ReleaseMerge {
   readonly context: CommandContext;
@@ -153,7 +154,7 @@ async function afterFailedCall(
   );
 }
 
-async function squash(merge: ReleaseMerge): Promise<void> {
+async function squash(merge: ReleaseMerge, body: string): Promise<void> {
   const { pr, repo, head } = merge;
   const failure = await failureOf(merge, [
     "pr",
@@ -162,6 +163,8 @@ async function squash(merge: ReleaseMerge): Promise<void> {
     "--repo",
     repo,
     "--squash",
+    "--body",
+    body,
     "--match-head-commit",
     head,
   ]);
@@ -196,9 +199,15 @@ async function returnLabel(merge: ReleaseMerge): Promise<void> {
 }
 
 export async function mergeRelease(merge: ReleaseMerge): Promise<void> {
+  const body = await squashBodyOf(
+    merge.context,
+    merge.root,
+    merge.repo,
+    merge.pr,
+  );
   await refuseUnready(merge);
   await takeLabel(merge);
-  await squash(merge);
+  await squash(merge, body);
   await proveMerged(merge);
   await returnLabel(merge);
 }
