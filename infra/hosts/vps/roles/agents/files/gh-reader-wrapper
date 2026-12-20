@@ -10,7 +10,7 @@ if [ -z "$REAL_GH" ]; then
   exit 127
 fi
 
-ALLOWED_REPOSITORIES=" corekraft/kore "
+ALLOWED_REPOSITORIES=" corekraft/kore corekraft/undercurrent "
 TOKEN_KEY=kore-reader-token
 FAILURE_KEY=kore-reader-token-failed
 TOKEN_KEEP_SECONDS=2700
