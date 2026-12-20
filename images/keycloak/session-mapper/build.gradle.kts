@@ -29,6 +29,12 @@ dependencyLocking {
     lockAllConfigurations()
 }
 
+tasks.compileJava {
+    options.release.set(21)
+}
+
 tasks.test {
     useJUnitPlatform()
+    dependsOn(tasks.jar)
+    systemProperty("session.mapper.jar", tasks.jar.get().archiveFile.get().asFile.absolutePath)
 }
