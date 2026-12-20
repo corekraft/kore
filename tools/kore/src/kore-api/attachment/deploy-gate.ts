@@ -19,13 +19,14 @@ export async function attachmentGate(
   const decision = await runAttachmentDeployStep(
     name,
     environment.name,
-    attachmentDeps(
+    attachmentDeps({
       root,
-      true,
-      memoryStore(),
-      craneReleaseFileReader(runner, repositoryOf(image.reference)),
-      image.digest,
-    ),
+      enabled: true,
+      store: memoryStore(),
+      releases: craneReleaseFileReader(runner, repositoryOf(image.reference)),
+      digest: image.digest,
+      knownDomains: [],
+    }),
   );
   if (decision.kind === "stop") {
     throw new Error(

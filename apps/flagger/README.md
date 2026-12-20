@@ -129,6 +129,140 @@ while a hold already stands writes no ceiling row. Each row also holds the diges
 
 `mise run build-flag-service-image` writes `apps/flagger/build/jib-image.tar`. It never pushes the image.
 
+## Run the flagger locally
+
+This section starts the flagger on a local machine, so that a platform agent can call it.
+Run each command from the repository root, in one shell. The shell keeps the keys in variables, and
+the service runs in the background of that shell. No command prints a key, a password or a token.
+
+The service listens on port 8081 in these commands. Its default port is 8080. Set `SERVER_PORT` to
+another port when 8081 is taken.
+
+### Postgres container
+
+Start a Postgres container from the image that
+[`TestDatabase.kt`](src/test/kotlin/dev/kore/flagger/support/TestDatabase.kt) pins. The command sets a
+user, a password and a database. It generates the password, so no password appears in this file.
+
+The first line removes a container of this name that an earlier run left behind, with its data. The
+database is a throwaway, so a rerun begins from an empty one.
+
+```bash
+PG_PORT=55432
+PG_PASSWORD="$(openssl rand -hex 24)"
+docker rm -f flagger-local-pg >/dev/null 2>&1 || true
+docker run -d --name flagger-local-pg \
+  -e POSTGRES_USER=flagger \
+  -e POSTGRES_PASSWORD="$PG_PASSWORD" \
+  -e POSTGRES_DB=flagger \
+  -p "127.0.0.1:$PG_PORT:5432" \
+  ghcr.io/cloudnative-pg/postgresql:17.4@sha256:3c0ba08ea353c9705a755c113e4ae395be76553e0ed68076e5410cb09b9d17d9
+until docker exec flagger-local-pg pg_isready -h 127.0.0.1 -U flagger -d flagger >/dev/null 2>&1; do
+  sleep 1
+done
+```
+
+### Migrate
+
+The migrate task reads the `PG*` variables. It fails with a message that names the variable when one
+is missing. Set them first, then run the task.
+
+```bash
+export PGHOST=localhost PGPORT="$PG_PORT" PGDATABASE=flagger PGUSER=flagger PGPASSWORD="$PG_PASSWORD" PGSSLMODE=disable
+mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/flagger migrate
+```
+
+### Keys and the roles file
+
+Make one key for each row of the roles file. Keep each key in a shell variable. Hash each key with
+`sha256sum`. The digest is 64 lower-case hex characters, which `key_sha256` needs.
+
+```bash
+KEY_PLATFORM="$(openssl rand -hex 32)"
+KEY_APP="$(openssl rand -hex 32)"
+KEY_HOLD="$(openssl rand -hex 32)"
+DIGEST_PLATFORM="$(printf '%s' "$KEY_PLATFORM" | sha256sum | cut -d' ' -f1)"
+DIGEST_APP="$(printf '%s' "$KEY_APP" | sha256sum | cut -d' ' -f1)"
+DIGEST_HOLD="$(printf '%s' "$KEY_HOLD" | sha256sum | cut -d' ' -f1)"
+```
+
+Write the roles file. It holds only the digests. The directory `apps/flagger/build` is not in git.
+Replace `undercurrent` with the name of the app whose flags the proof reads. The row of the role `app`
+needs that name, and the service stops at start when the name is missing.
+
+```bash
+ROLES_FILE="$PWD/apps/flagger/build/local-roles.yaml"
+mkdir -p "$(dirname "$ROLES_FILE")"
+printf '%s\n' \
+  'rows:' \
+  "  - {actor: local-platform, role: platform-agent, key_sha256: \"$DIGEST_PLATFORM\"}" \
+  "  - {actor: local-app, role: app, app: undercurrent, key_sha256: \"$DIGEST_APP\"}" \
+  "  - {actor: local-hold-mirror, role: hold-mirror, key_sha256: \"$DIGEST_HOLD\"}" \
+  > "$ROLES_FILE"
+```
+
+The rows are these:
+
+- `local-platform` has the role `platform-agent`. It makes every call of the [Calls](#calls) table that
+  names `platform-agent`.
+- `local-app` has the role `app` and the field `app`. The OFREP read needs this row.
+- `local-hold-mirror` has the role `hold-mirror`. It makes the call `PUT /api/v1/hold-all`.
+
+Each `actor` is fixed. Two rows with the same `key_sha256` stop the start. A change of the roles file
+needs a restart of the service. The rules of the file are in [Roles file](#roles-file).
+
+### Start the service
+
+Set the environment of the service. `migrate` reads the `PG*` variables. `bootRun` reads the
+`SPRING_DATASOURCE_*` variables. The URL starts with the scheme `jdbc:postgresql`, then `://`, the host, the port and the database.
+`FLAG_SERVICE_SUBJECT_KEY` needs 32 characters at least.
+
+```bash
+JDBC_SCHEME=jdbc:postgresql
+export FLAG_SERVICE_ROLES_FILE="file:$ROLES_FILE"
+export FLAG_SERVICE_SUBJECT_KEY="$(openssl rand -hex 32)"
+export SPRING_DATASOURCE_URL="$JDBC_SCHEME://localhost:$PG_PORT/flagger"
+export SPRING_DATASOURCE_USERNAME=flagger
+export SPRING_DATASOURCE_PASSWORD="$PG_PASSWORD"
+export SERVER_PORT=8081
+mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/flagger bootRun > apps/flagger/build/local-run.log 2>&1 &
+FLAGGER_PID=$!
+curl -fsS --retry 90 --retry-connrefused --retry-delay 2 "http://localhost:$SERVER_PORT/actuator/health"
+```
+
+The health check answers `UP` when the service runs. Connection refused lines while the service starts
+are expected. The log is `apps/flagger/build/local-run.log`.
+
+There is no local switch for the platform flag `flag-service`. The flagger answers once it runs. The only
+property gate of the module is `flag-service.keycloak-tokens.enabled`, which is a different switch. It is
+`false` by default.
+
+### Write with the hold-mirror key
+
+Every write needs the header `Authorization: Bearer <key>` and the header `Idempotency-Key`. The request
+shapes are the helpers `declareRequest`, `nameUser`, `postStageRecord` and `advance` in
+[`ApiTest.kt`](src/test/kotlin/dev/kore/flagger/api/ApiTest.kt).
+
+This call writes a hold-all row. Send it again when more than 5 minutes pass, because an older row gives
+`HOLD_UNKNOWN`.
+
+```bash
+curl -sS -X PUT "http://localhost:$SERVER_PORT/api/v1/hold-all" \
+  -H "Authorization: Bearer $KEY_HOLD" \
+  -H "Idempotency-Key: hold-$(openssl rand -hex 8)" \
+  -H 'Content-Type: application/json' \
+  -d "{\"standing\":false,\"since\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"reason\":\"local proof\"}"
+```
+
+### Stop
+
+Stop the service and remove the container.
+
+```bash
+kill "$FLAGGER_PID"
+docker rm -f flagger-local-pg
+```
+
 ## Test
 
 `mise run test-flagger`. The tests start a Postgres with Testcontainers, so
