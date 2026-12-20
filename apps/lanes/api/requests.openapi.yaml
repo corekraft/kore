@@ -151,7 +151,7 @@ paths:
               $ref: '#/components/schemas/RecordSpend'
       responses:
         '201':
-          description: The server recorded the spend. It returns no body.
+          description: The server recorded the spend. A repeat with the same entryId and body returns the stored result.
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -323,7 +323,7 @@ components:
       enum: [sandbox, grilling]
     RecordSpend:
       type: object
-      required: [request, leaf, kind, amountCents, currency, source]
+      required: [request, leaf, kind, amountCents, currency, source, entryId]
       properties:
         request:
           $ref: '#/components/schemas/RequestKey'
@@ -352,7 +352,7 @@ components:
           type: string
           minLength: 1
           maxLength: 64
-          description: The id of the entry. The same id with another body is refused with entry-conflict.
+          description: The id of the entry. Required. The same id with another body is refused with entry-conflict.
     Error:
       type: object
       required: [code, message, next]
