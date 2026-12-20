@@ -118,9 +118,17 @@ async function adminToken(url: string, password: string): Promise<string> {
       password,
     }),
   });
-  const body = (await response.json()) as { access_token?: string };
-  assert.ok(body.access_token, "the admin token request returned no access token");
-  return body.access_token;
+  const body: unknown = await response.json();
+  const token = isRecord(body) ? body.access_token : undefined;
+  assert.ok(
+    typeof token === "string" && token.length > 0,
+    "the admin token request returned no access token",
+  );
+  return token;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
 
 async function providerIds(url: string, password: string): Promise<string[]> {
@@ -129,10 +137,11 @@ async function providerIds(url: string, password: string): Promise<string[]> {
     headers: { authorization: `Bearer ${token}` },
   });
   assert.equal(response.status, 200, "GET /admin/serverinfo returns 200");
-  const info = (await response.json()) as {
-    providers: Record<string, { providers: Record<string, unknown> }>;
-  };
-  return Object.keys(info.providers["protocol-mapper"]?.providers ?? {});
+  const info: unknown = await response.json();
+  const spis = isRecord(info) && isRecord(info.providers) ? info.providers : {};
+  const mapperSpi = spis["protocol-mapper"];
+  const mappers = isRecord(mapperSpi) ? mapperSpi.providers : undefined;
+  return isRecord(mappers) ? Object.keys(mappers) : [];
 }
 
 async function startImage(): Promise<Started> {
