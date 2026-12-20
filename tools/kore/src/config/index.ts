@@ -276,3 +276,4 @@ export {
   agentClientId,
   agentClientRequests,
 } from "./identity-agent-clients.js";
+export { koreCliClientRequests } from "./identity-cli-client.js";
