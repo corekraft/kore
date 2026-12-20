@@ -13,7 +13,7 @@ Refines: [Application runtime images are distroless; builder stages can be anyth
 
 ## Context
 
-The owner decided on 2026-12-20. The Keycloak image is `ghcr.io/corekraft/kore/keycloak`. Its base is the vendor runtime of Keycloak 26.8.2, pinned by digest. The start script `kc.sh` is a bash script, so the base must keep its shell.
+Owner-main decided on 2026-12-20 under the delegation of the owner. The Keycloak image is `ghcr.io/corekraft/kore/keycloak`. Its base is the vendor runtime of Keycloak 26.8.2, pinned by digest. The start script `kc.sh` is a bash script, so the base must keep its shell.
 
 ## Decision
 
