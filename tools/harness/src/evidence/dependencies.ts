@@ -9,7 +9,7 @@ const EXTRA_ROOTS_BY_PACKAGE: Readonly<Record<string, readonly string[]>> = {
     "AGENTS.md",
     ".github/pull_request_template.md",
   ],
-  "tools/kore": ["infra/"],
+  "tools/kore": ["infra/", "ast-grep/"],
 };
 
 export function touchedPackages(
