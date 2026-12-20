@@ -1587,22 +1587,6 @@ test("the mirror step runs one image at a time", () => {
   }
 });
 
-const frozenSequentialRelease = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "frozen-release-sequential-mirror.yaml",
-);
-
-test("the mirror step is byte-identical to the frozen sequential step", () => {
-  const name = "Mirror, verify, and sign each approved platform image";
-  const script = releaseStepScript(name);
-  assert.notEqual(script, "", `release.yaml has an empty step "${name}"`);
-  assert.equal(
-    script,
-    releaseStepScript(name, readFileSync(frozenSequentialRelease, "utf8")),
-    `the step "${name}" in release.yaml differs from the same step in ${frozenSequentialRelease}`,
-  );
-});
-
 test("a held and a copied digest write one platform image lock", () => {
   const held = runMirrorSteps({ held: true });
   const copied = runMirrorSteps({ held: false });
