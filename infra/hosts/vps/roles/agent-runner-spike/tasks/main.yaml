@@ -54,6 +54,12 @@
     stdin: "{{ lookup('ansible.builtin.template', 'spike-access.yaml.j2') }}"
   when: agent_runner_spike_access | bool
 
+- name: Apply the KVM device plugin of the spike access
+  ansible.builtin.command:
+    cmd: k3s kubectl apply -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'kvm-device-plugin.yaml.j2') }}"
+  when: agent_runner_spike_access | bool
+
 - name: Read the certificate authority of the spike cluster
   ansible.builtin.slurp:
     src: /var/lib/rancher/k3s/server/tls/server-ca.crt
@@ -95,4 +101,10 @@
   ansible.builtin.command:
     cmd: k3s kubectl delete -f - --ignore-not-found
     stdin: "{{ lookup('ansible.builtin.template', 'spike-access.yaml.j2') }}"
+  when: agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool) and spike_k3s_binary.stat.exists
+
+- name: Remove the KVM device plugin when the access is off and k3s exists
+  ansible.builtin.command:
+    cmd: k3s kubectl delete -f - --ignore-not-found
+    stdin: "{{ lookup('ansible.builtin.template', 'kvm-device-plugin.yaml.j2') }}"
   when: agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool) and spike_k3s_binary.stat.exists
