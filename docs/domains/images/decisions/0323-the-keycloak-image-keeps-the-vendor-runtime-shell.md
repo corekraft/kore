@@ -36,4 +36,4 @@ Owner-main decided on 2026-12-20 under the delegation of the owner. The Keycloak
 
 ## Consequences
 
-- The build file `images/keycloak/Dockerfile` does not exist yet. A review of that file must check that the Kore layer adds no shell tooling and no package manager.
+- The build file `images/keycloak/Dockerfile` exists. A review of that file must check that the Kore layer adds no shell tooling and no package manager.
