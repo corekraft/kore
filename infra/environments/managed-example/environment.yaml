@@ -38,7 +38,6 @@
     {
       "render-skips-flag-off": false,
       "undercurrent-images": false,
-      "keycloak-session-image": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,
       "platform-up-version-fence": false,

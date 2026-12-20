@@ -166,10 +166,6 @@ npm --prefix tools/kore run test:keycloak-image
 description = "Run the config spec of the Keycloak image release job alone: the session mapper jar built under pinned Java and Gradle before the image, the image signed and verified by digest, tag-only, the lock written, verified and attached, and every release action pinned by digest. Reads release.yaml, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/keycloak-image-release.spec.ts"
 
-[tasks.test-integration-keycloak-session-image-flag]
-description = "Run the integration spec of the keycloak-session-image feature flag alone: its catalog entry for every overlay, its off value in each overlay, its vps applied flag, and that no chart reads it yet. No cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/keycloak-session-image-flag.spec.ts"
-
 [tasks.test-kotlin-bff-app-flags]
 description = "Run the app flag specs of the kotlin-bff template: the memory-only request path, the cold start that reads off, the missing entry and the stub OFREP server, under pinned Gradle and Java. No Docker and no network to a real service"
 run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.flags.AppFlags*'"

@@ -170,8 +170,7 @@
       "canary-prober": false,
       "judge-host": false,
       "host-update-shadow": true,
-      "undercurrent-images": false,
-      "keycloak-session-image": false
+      "undercurrent-images": false
     },
   "backup":
     {

@@ -4,11 +4,13 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-const KEYCLOAK_JOB = "keycloak-image";
+const KEYCLOAK_JOB = "release";
 const ATTACH_JOB = "attach-keycloak-image-lock";
 const JAR_INSTALL = "Install Java and Gradle for the session mapper jar";
 const JAR_BUILD = "Build the session mapper jar with pinned Gradle and Java";
-const IMAGE = "Build, push, sign and verify the Keycloak image";
+const BUILD = "Build the Keycloak image";
+const CHECK = "Check that the Keycloak image loads the session mapper";
+const IMAGE = "Push, sign and verify the Keycloak image";
 const LOCK = "Write the Keycloak image lock";
 const VERIFY = "Verify every Keycloak lock entry";
 
@@ -59,8 +61,9 @@ test("the Keycloak image job builds the session mapper jar with pinned Java and 
   );
 });
 
-test("the Keycloak image is built from a context that holds the copied jar, with its own Dockerfile, pushed and recorded by digest", async () => {
-  const build = step(job(await workflow(), KEYCLOAK_JOB), IMAGE);
+test("the Keycloak image is built from a context that holds the copied jar, with its own Dockerfile, then pushed and recorded by digest", async () => {
+  const keycloak = job(await workflow(), KEYCLOAK_JOB);
+  const build = step(keycloak, BUILD);
   assert.match(build, /KEYCLOAK_IMAGE: ghcr\.io\/corekraft\/kore\/keycloak/);
   assert.match(
     build,
@@ -70,11 +73,41 @@ test("the Keycloak image is built from a context that holds the copied jar, with
     build,
     /docker build --file images\/keycloak\/Dockerfile --tag "\$KEYCLOAK_IMAGE:\$TAG" "\$KEYCLOAK_CONTEXT"/,
   );
-  assert.match(build, /docker push "\$KEYCLOAK_IMAGE:\$TAG"/);
+  const push = step(keycloak, IMAGE);
+  assert.match(push, /docker push "\$KEYCLOAK_IMAGE:\$TAG"/);
   assert.match(
-    build,
+    push,
     /echo "KEYCLOAK_DIGEST=\$KEYCLOAK_DIGEST" >> "\$GITHUB_ENV"/,
   );
+});
+
+test("the provider-load check runs on the built image before the Keycloak image is pushed or signed, and a failed check stops the job", async () => {
+  const release = job(await workflow(), KEYCLOAK_JOB);
+  const build = release.indexOf(`- name: ${BUILD}`);
+  const check = release.indexOf(`- name: ${CHECK}`);
+  const sign = release.indexOf(`- name: ${IMAGE}`);
+  assert.ok(build >= 0 && check > build, "the check comes after the build");
+  assert.ok(
+    check < sign,
+    "the check comes before the push, sign and verify step",
+  );
+  assert.match(
+    step(release, CHECK),
+    /run: bash images\/keycloak\/check-provider\.sh "\$KEYCLOAK_IMAGE:\$TAG"/,
+  );
+  assert.doesNotMatch(step(release, BUILD), /cosign|docker push/);
+});
+
+test("the provider-load check finds kore-session-claim among the protocol mappers that GET /admin/serverinfo lists, and exits 1 when it is missing", async () => {
+  const script = await readFile(
+    join(await findRoot(), "images/keycloak/check-provider.sh"),
+    "utf8",
+  );
+  assert.match(script, /provider="kore-session-claim"/);
+  assert.match(script, /\/admin\/serverinfo/);
+  assert.match(script, /\.providers\["protocol-mapper"\]\.providers/);
+  assert.match(script, /grep -qx "\$provider"/);
+  assert.match(script, /exit 1/);
 });
 
 test("the Keycloak image is signed and verified by its digest, never by its tag, against the one release identity", async () => {
@@ -104,19 +137,22 @@ test("the release identity is the release workflow at the tag, and no step that 
   assert.doesNotMatch(signing, /refs\/heads/);
 });
 
-test("the Keycloak image job runs on a release tag only, and so does its attach job, which waits for it", async () => {
+test("the Keycloak image steps run in the release job on a release tag only, and the attach job waits for the release job", async () => {
   const text = await workflow();
   const keycloak = job(text, KEYCLOAK_JOB);
   assert.match(keycloak, /\n {4}if: github\.ref_type == 'tag'\n/);
   const attach = job(text, ATTACH_JOB);
-  assert.match(attach, /needs: keycloak-image/);
+  assert.match(attach, /needs: release/);
   assert.match(attach, /\n {4}if: github\.ref_type == 'tag'\n/);
 });
 
-test("the Keycloak image runs in its own job, so a failure there does not block the lock attachments of the release job", async () => {
-  const text = await workflow();
-  assert.doesNotMatch(job(text, "release"), /keycloak/i);
-  assert.doesNotMatch(job(text, "release"), /session-mapper/);
+test("the Keycloak image steps sit in the release job after the kore-backup image, the one job the permissions hook lets sign", async () => {
+  const release = job(await workflow(), "release");
+  assert.ok(
+    release.indexOf("- name: Build, push, sign and verify the kore-backup image") <
+      release.indexOf(`- name: ${IMAGE}`),
+    "the Keycloak image step comes after the kore-backup image step",
+  );
 });
 
 test("the Keycloak lock is its own file, names one image by digest and the one release signer, and is verified entry by entry before upload", async () => {

@@ -1152,11 +1152,6 @@
         "name": "undercurrent-images",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
-      },
-      {
-        "name": "keycloak-session-image",
-        "kind": "feature",
-        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       }
     ]
 }

@@ -113,7 +113,6 @@
       "undercurrent-delivery": true,
       "kore-cockpit-mandates": true,
       "undercurrent-images": true,
-      "keycloak-session-image": false,
       "signin-test-user-proof": false,
       "golden-path-databases": true,
       "in-cluster-ca": true,

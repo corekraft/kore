@@ -114,7 +114,6 @@ export const vpsAppliedFlags = [
   "mirror-legacy-signature",
   "config-delivery-composer",
   "undercurrent-images",
-  "keycloak-session-image",
 ];
 
 export async function withFeatures(
