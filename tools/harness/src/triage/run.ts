@@ -11,6 +11,7 @@ import {
   missingKinds,
   planTriage,
   type Kind,
+  type TriageCapability,
   type TriageIssue,
   type TriagePlan,
 } from "./plan.js";
@@ -83,6 +84,7 @@ async function planAsked(
   issue: TriageIssue,
   kinds: readonly Kind[],
   answer: Exclude<SessionAnswer, "pending">,
+  options: TriageOptions,
 ): Promise<TriagePlan> {
   if ("failure" in answer) {
     return left(answer.failure);
@@ -99,6 +101,8 @@ async function planAsked(
     undefined,
     false,
     kinds.map((kind) => proposal[kind]),
+    options.charterOn,
+    options.capability,
   );
   return {
     ...plan,
@@ -143,8 +147,8 @@ async function triageOne(
   }
   const planned =
     answer === undefined
-      ? planTriage(issue, reserved, rejected, [], charterOn)
-      : await planAsked(ports, issue, kinds, answer);
+      ? planTriage(issue, reserved, rejected, [], charterOn, options.capability)
+      : await planAsked(ports, issue, kinds, answer, options);
   const plan = planned;
   const page = await pageReadOf(issue, planned, options);
   const message = `${plan.message}${edges}`;
@@ -188,6 +192,7 @@ async function failed(
 export interface TriageOptions {
   readonly charterOn: boolean;
   readonly page?: PageStateOf;
+  readonly capability?: TriageCapability;
 }
 
 export async function runTriage(

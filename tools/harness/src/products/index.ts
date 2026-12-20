@@ -14,6 +14,11 @@ export {
   type LinkedIssue,
   type PrPathsReport,
 } from "./pr-paths.js";
+export {
+  readProductFiles,
+  type ProductFile,
+  type ProductRecord,
+} from "./product-file.js";
 export { readCharters, readIssueLabels, readPullRequest } from "./pr-read.js";
 export {
   applyLabelPlan,

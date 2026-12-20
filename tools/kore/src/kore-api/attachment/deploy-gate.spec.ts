@@ -1,14 +1,26 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import type { LockedImage } from "../../images/index.js";
 import type { Runner } from "../../runtime/index.js";
+import { attach, type ProductAdapter } from "./attach.js";
 import { attachmentGate } from "./deploy-gate.js";
 import { attachmentDeps, runAttachmentDeployStep } from "./deploy-hook.js";
 import { attachmentEnabled } from "./flag.js";
+import { knownDomainsUnder } from "./known-domains.js";
+import type { AttachmentRequest } from "./request-reader.js";
 import { craneReleaseFileReader } from "./release-crane.js";
 import { memoryStore, type RecordStore } from "./store.js";
 
-vi.mock("./deploy-hook.js");
+vi.mock("./attach.js");
+vi.mock("./deploy-hook.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./deploy-hook.js")>();
+  return {
+    ...actual,
+    attachmentDeps: vi.fn(),
+    runAttachmentDeployStep: vi.fn(actual.runAttachmentDeployStep),
+  };
+});
 vi.mock("./flag.js");
+vi.mock("./known-domains.js");
 vi.mock("./release-crane.js");
 vi.mock("./store.js");
 
@@ -32,9 +44,27 @@ function stubRunner(): Runner & { run: ReturnType<typeof vi.fn> } {
   };
 }
 
+function productAdapter(): ProductAdapter {
+  return { attach: vi.fn(), withdraw: vi.fn() };
+}
+
+function givenRequestsAndAdapter(
+  requests: AttachmentRequest[],
+  adapterFor: () => ProductAdapter,
+): void {
+  vi.mocked(attachmentDeps).mockImplementation((input) => ({
+    reader: { read: vi.fn(async () => requests) },
+    adapterFor,
+    store: input.store,
+    enabled: input.enabled,
+    knownDomains: input.knownDomains,
+  }));
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(attachmentEnabled).mockReturnValue(true);
+  vi.mocked(knownDomainsUnder).mockResolvedValue(["identity", "kore-api"]);
   vi.mocked(runAttachmentDeployStep).mockResolvedValue({ kind: "proceed" });
 });
 
@@ -45,6 +75,7 @@ test("reads nothing and runs no step when the attachment flag is off", async () 
   await attachmentGate("/root", "orders", environment, runner, image);
 
   expect(runner.run).not.toHaveBeenCalled();
+  expect(knownDomainsUnder).not.toHaveBeenCalled();
   expect(craneReleaseFileReader).not.toHaveBeenCalled();
   expect(attachmentDeps).not.toHaveBeenCalled();
   expect(runAttachmentDeployStep).not.toHaveBeenCalled();
@@ -73,14 +104,20 @@ test("lets the install proceed when the step accepts", async () => {
   ).resolves.toBeUndefined();
 });
 
-test("runs the step for the named service and environment with the image digest", async () => {
+test("runs the step for the named service and environment with the image digest and the known domains under the root", async () => {
   const store: RecordStore = {
     get: vi.fn(),
     put: vi.fn(),
     list: vi.fn(),
   };
   const reader = { read: vi.fn() };
-  const deps = { reader, adapterFor: vi.fn(), store, enabled: true };
+  const deps = {
+    reader,
+    adapterFor: vi.fn(),
+    store,
+    enabled: true,
+    knownDomains: ["identity", "kore-api"],
+  };
   vi.mocked(memoryStore).mockReturnValue(store);
   vi.mocked(craneReleaseFileReader).mockReturnValue(reader);
   vi.mocked(attachmentDeps).mockReturnValue(deps);
@@ -92,13 +129,15 @@ test("runs the step for the named service and environment with the image digest"
     runner,
     "registry.kore.local/orders",
   );
-  expect(attachmentDeps).toHaveBeenCalledWith(
-    "/root",
-    true,
+  expect(knownDomainsUnder).toHaveBeenCalledWith("/root");
+  expect(attachmentDeps).toHaveBeenCalledWith({
+    root: "/root",
+    enabled: true,
     store,
-    reader,
-    "sha256:release",
-  );
+    releases: reader,
+    digest: "sha256:release",
+    knownDomains: ["identity", "kore-api"],
+  });
   expect(runAttachmentDeployStep).toHaveBeenCalledWith("orders", "prod", deps);
 });
 
@@ -114,4 +153,70 @@ test("keeps the registry port when it cuts the tag from the reference", async ()
     runner,
     "registry.kore.local:5000/orders",
   );
+});
+
+test("stops the deploy before any product is asked when a request names a domain", async () => {
+  const actual =
+    await vi.importActual<typeof import("./deploy-hook.js")>(
+      "./deploy-hook.js",
+    );
+  vi.mocked(runAttachmentDeployStep).mockImplementation(
+    actual.runAttachmentDeployStep,
+  );
+  const adapter = productAdapter();
+  const adapterFor = vi.fn(() => adapter);
+  givenRequestsAndAdapter(
+    [
+      {
+        member: "orders",
+        memberKind: "service",
+        environment: "prod",
+        product: "flags",
+        domain: "nonsuch",
+      },
+    ],
+    adapterFor,
+  );
+
+  const gate = attachmentGate(
+    "/root",
+    "orders",
+    environment,
+    stubRunner(),
+    image,
+  );
+
+  await expect(gate).rejects.toThrow(
+    "Unknown domain nonsuch. The domains are: identity, kore-api.",
+  );
+  await expect(gate).rejects.toThrow("then deploy again");
+  expect(adapterFor).not.toHaveBeenCalled();
+  expect(attach).not.toHaveBeenCalled();
+});
+
+test("lets a request that names a known domain go on to its product", async () => {
+  const actual =
+    await vi.importActual<typeof import("./deploy-hook.js")>(
+      "./deploy-hook.js",
+    );
+  vi.mocked(runAttachmentDeployStep).mockImplementation(
+    actual.runAttachmentDeployStep,
+  );
+  const store: RecordStore = { get: vi.fn(), put: vi.fn(), list: vi.fn() };
+  vi.mocked(memoryStore).mockReturnValue(store);
+  const adapter = productAdapter();
+  const request: AttachmentRequest = {
+    member: "orders",
+    memberKind: "service",
+    environment: "prod",
+    product: "flags",
+    domain: "kore-api",
+  };
+  givenRequestsAndAdapter([request], () => adapter);
+  vi.mocked(attach).mockResolvedValue({ kind: "accepted" });
+
+  await expect(
+    attachmentGate("/root", "orders", environment, stubRunner(), image),
+  ).resolves.toBeUndefined();
+  expect(attach).toHaveBeenCalledWith(request, adapter, store);
 });

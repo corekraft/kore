@@ -22,7 +22,7 @@ const REFINED_0291 =
 const KEYCLOAK_0291 = "Refined 2026-12-17 ([Check Keycloak tokens";
 
 const STEP_9_STAGE_RECORD =
-  "- [ ] Write the stage record as in the stage-record ADR. It holds the stage, the digest, the verdict, the source, the reference and the counts. The counts are of treated and control users, and of bad users in each. The reference names the evidence, for example a run name or an issue. It holds counts and no identity. A new digest makes the earlier records of the flag invalid.";
+  "- [ ] Write the stage record as in the stage-record ADR. It holds the stage, the digest, the verdict, the source, the reference and the counts. The source of the verdict is the runtime proof, and the counts are information only. The counts are of treated and control users, and of bad users in each. The reference names the evidence, for example a run name or an issue, and it holds counts and no identity. A new digest makes the earlier records of the flag invalid.";
 
 const STEP_7_ITEM_4 =
   "  4. Post the live-run record. It is a stage 0 record with the source live-run. Post it after the baseline record, so that it is the newest.";

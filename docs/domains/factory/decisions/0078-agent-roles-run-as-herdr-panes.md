@@ -65,10 +65,15 @@ writer fail. The table stays as accepted; this refinement sets the writer's
 effort. A row here overrides the table's, and a test compares both with the
 definitions.
 
-- Writer: Haiku, medium.
+- Writer: Haiku, high.
 
-Medium matches the judge. A writer that escalates after two judge send-backs
-keeps this effort and changes only its model.
+High is the writer's standing effort, as the product lead's start rule says.
+A writer that escalates after two judge send-backs keeps this effort and
+changes only its model.
+
+Changed on 2026-12-20 from medium to high: the standing rule says the writer
+runs at effort high, so this row and the writer's definition now say high. The
+change is [fix(factory): the writer role runs at effort high in its definition and in the decision of the agent roles](https://github.com/corekraft/kore/issues/7806).
 
 ## Refinement: the challenger is the decision-brief challenger, on Sonnet
 

@@ -5,41 +5,40 @@ import dev.kore.grants.service.Grant
 import dev.kore.grants.service.GrantRequest
 import dev.kore.grants.service.GrantStore
 import dev.kore.grants.service.RequestState
-import java.sql.Connection
-import java.sql.PreparedStatement
+import org.jdbi.v3.core.Handle
+import org.jdbi.v3.core.Jdbi
+import org.jdbi.v3.core.argument.Argument
+import org.jdbi.v3.core.statement.Query
+import org.jdbi.v3.core.statement.Update
 import java.sql.ResultSet
 import java.sql.Timestamp
-import javax.sql.DataSource
 
-class JdbcGrantStore(private val dataSource: DataSource) : GrantStore {
+class JdbiGrantStore(private val jdbi: Jdbi) : GrantStore {
 
     override fun saveRequest(request: GrantRequest) {
-        execute(UPSERT_REQUEST) { conn, ps ->
-            ps.setString(1, request.id)
-            bindRequestFields(conn, ps, request, firstIndex = 2)
-            ps.executeUpdate()
+        update(UPSERT_REQUEST) { handle, ps ->
+            ps.bind(0, request.id)
+            ps.bindRequestFields(handle, request, firstIndex = 1)
         }
     }
 
     override fun saveRequestIfVersion(request: GrantRequest, expectedVersion: Int): Boolean =
-        execute(UPDATE_REQUEST_IF_VERSION) { conn, ps ->
-            bindRequestFields(conn, ps, request, firstIndex = 1)
-            ps.setString(10, request.id)
-            ps.setInt(11, expectedVersion)
-            ps.executeUpdate() == 1
-        }
+        update(UPDATE_REQUEST_IF_VERSION) { handle, ps ->
+            ps.bindRequestFields(handle, request, firstIndex = 0)
+            ps.bind(9, request.id)
+            ps.bind(10, expectedVersion)
+        } == 1
 
     override fun findRequest(id: String): GrantRequest? =
-        query("$SELECT_REQUEST WHERE id = ?", { it.setString(1, id) }, { it.toRequest() }).singleOrNull()
+        select("$SELECT_REQUEST WHERE id = ?", { it.toRequest() }) { bind(0, id) }.singleOrNull()
 
     override fun listRequests(): List<GrantRequest> =
-        query("$SELECT_REQUEST ORDER BY created_at, id", {}, { it.toRequest() })
+        select("$SELECT_REQUEST ORDER BY created_at, id", { it.toRequest() })
 
     override fun bindKey(key: String, requestId: String) {
-        val updated = execute("UPDATE grant_requests SET idempotency_key = ? WHERE id = ?") { _, ps ->
-            ps.setString(1, key)
-            ps.setString(2, requestId)
-            ps.executeUpdate()
+        val updated = update("UPDATE grant_requests SET idempotency_key = ? WHERE id = ?") { _, ps ->
+            ps.bind(0, key)
+            ps.bind(1, requestId)
         }
         check(updated == 1) {
             "No grant request has id $requestId, so its idempotency key cannot be bound. Save the request with saveRequest before you bind its key."
@@ -47,60 +46,56 @@ class JdbcGrantStore(private val dataSource: DataSource) : GrantStore {
     }
 
     override fun findRequestByKey(key: String): GrantRequest? =
-        query("$SELECT_REQUEST WHERE idempotency_key = ?", { it.setString(1, key) }, { it.toRequest() }).singleOrNull()
+        select("$SELECT_REQUEST WHERE idempotency_key = ?", { it.toRequest() }) { bind(0, key) }.singleOrNull()
 
     override fun saveGrant(grant: Grant) {
-        execute(UPSERT_GRANT) { conn, ps ->
-            ps.setString(1, grant.id)
-            ps.setString(2, grant.caller)
-            ps.setString(3, grant.provider)
-            ps.setString(4, grant.component)
-            ps.setArray(5, conn.createArrayOf("text", grant.scopes.toTypedArray()))
-            ps.setTimestamp(6, Timestamp.from(grant.grantedAt))
-            ps.setString(7, grant.decidedBy)
-            ps.setString(8, grant.reason)
-            ps.setTimestamp(9, grant.revokedAt?.let(Timestamp::from))
-            ps.setString(10, grant.revokeReason)
-            ps.executeUpdate()
+        update(UPSERT_GRANT) { handle, ps ->
+            ps.bind(0, grant.id)
+            ps.bind(1, grant.caller)
+            ps.bind(2, grant.provider)
+            ps.bind(3, grant.component)
+            ps.bindTextArray(4, handle, grant.scopes)
+            ps.bind(5, Timestamp.from(grant.grantedAt))
+            ps.bind(6, grant.decidedBy)
+            ps.bind(7, grant.reason)
+            ps.bindByType(8, grant.revokedAt?.let(Timestamp::from), Timestamp::class.java)
+            ps.bind(9, grant.revokeReason)
         }
     }
 
     override fun findGrant(id: String): Grant? =
-        query("$SELECT_GRANT WHERE id = ?", { it.setString(1, id) }, { it.toGrant() }).singleOrNull()
+        select("$SELECT_GRANT WHERE id = ?", { it.toGrant() }) { bind(0, id) }.singleOrNull()
 
     override fun removeGrant(id: String) {
-        execute("DELETE FROM grants WHERE id = ?") { _, ps ->
-            ps.setString(1, id)
-            ps.executeUpdate()
-        }
+        update("DELETE FROM grants WHERE id = ?") { _, ps -> ps.bind(0, id) }
     }
 
-    private fun bindRequestFields(conn: Connection, ps: PreparedStatement, request: GrantRequest, firstIndex: Int) {
+    private fun Update.bindRequestFields(handle: Handle, request: GrantRequest, firstIndex: Int) {
         var index = firstIndex
-        ps.setString(index++, request.caller)
-        ps.setString(index++, request.provider)
-        ps.setString(index++, request.component)
-        ps.setArray(index++, conn.createArrayOf("text", request.scopes.toTypedArray()))
-        ps.setString(index++, request.state.name)
-        ps.setTimestamp(index++, Timestamp.from(request.createdAt))
-        ps.setTimestamp(index++, Timestamp.from(request.expiresAt))
-        ps.setInt(index++, request.version)
-        ps.setArray(index, conn.createArrayOf("text", request.sentChannels.map { it.name }.toTypedArray()))
+        bind(index++, request.caller)
+        bind(index++, request.provider)
+        bind(index++, request.component)
+        bindTextArray(index++, handle, request.scopes)
+        bind(index++, request.state.name)
+        bind(index++, Timestamp.from(request.createdAt))
+        bind(index++, Timestamp.from(request.expiresAt))
+        bind(index++, request.version)
+        bindTextArray(index, handle, request.sentChannels.map { it.name })
     }
 
-    private fun <T> execute(sql: String, statement: (Connection, PreparedStatement) -> T): T =
-        dataSource.connection.use { conn ->
-            conn.prepareStatement(sql).use { ps -> statement(conn, ps) }
+    private fun Update.bindTextArray(index: Int, handle: Handle, values: Collection<String>) {
+        val array = handle.connection.createArrayOf("text", values.toTypedArray())
+        bind(index, Argument { position, statement, _ -> statement.setArray(position, array) })
+    }
+
+    private fun update(sql: String, prepare: (Handle, Update) -> Unit): Int =
+        jdbi.withHandle<Int, Exception> { handle ->
+            handle.createUpdate(sql).also { prepare(handle, it) }.execute()
         }
 
-    private fun <T> query(sql: String, bind: (PreparedStatement) -> Unit, map: (ResultSet) -> T): List<T> =
-        dataSource.connection.use { conn ->
-            conn.prepareStatement(sql).use { ps ->
-                bind(ps)
-                ps.executeQuery().use { rs ->
-                    buildList { while (rs.next()) add(map(rs)) }
-                }
-            }
+    private fun <T> select(sql: String, read: (ResultSet) -> T, prepare: Query.() -> Unit = {}): List<T> =
+        jdbi.withHandle<List<T>, Exception> { handle ->
+            handle.createQuery(sql).apply(prepare).map { rs, _ -> read(rs) }.list()
         }
 
     private fun ResultSet.toRequest(): GrantRequest =

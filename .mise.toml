@@ -75,7 +75,7 @@ dir = "apps/undercurrent"
 run = "scripts/check.sh"
 
 [tasks.check-undercurrent-bytes]
-description = "Compare apps/undercurrent with the pinned commit 359addff85e2600ab9e718042532229929c76eeb of corekraft/undercurrent. It exits 0 only when each difference is an approved kind: a left-out test or workflow, a runtime literal, or a stripped comment line. It fetches the commit from GitHub and starts no cluster"
+description = "Compare apps/undercurrent with the pinned commit 3125d1e0cb7003aa7054247730b14d96412db766 of corekraft/undercurrent. It exits 0 only when each difference is an approved kind: a left-out test or workflow, a runtime literal, or a stripped comment line. It fetches the commit from GitHub and starts no cluster"
 run = "node tools/undercurrent-byte-check/check.mjs"
 
 [tasks.test-flagger]
@@ -85,6 +85,15 @@ run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon
 [tasks.test-grants]
 description = "Run the tests of the Grants app under pinned Gradle and Java. The Grants store tests start a pinned PostgreSQL through Testcontainers, so the task needs Docker"
 run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/grants test"
+
+[tasks.test-session-mapper]
+description = "Run the tests of the session mapper under pinned Gradle and Java. It is plain Java and JUnit, with no database and no Docker"
+run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p images/keycloak/session-mapper test"
+
+[tasks.test-lanes]
+description = "Run the tests of the Lanes app in apps/lanes through its Gradle wrapper, under pinned Java. The wrapper pins the Gradle distribution by SHA-256"
+dir = "apps/lanes"
+run = "mise exec java@temurin-25.0.2+10.0.LTS -- ./gradlew --no-daemon test"
 
 [tasks.build-flag-service-image]
 description = "Build the flag service image with Jib under pinned Gradle and Java, as the tar file apps/flagger/build/jib-image.tar. It pulls the base image from ghcr.io and never pushes the image or signs it"
@@ -149,6 +158,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/backup
 [tasks.test-integration-backupwatcherjob-install]
 description = "Run the config spec of the backup watcher Job dryrun constraint: one template and one constraint in the gatekeeper-backup-watcher folder, the constraint image equal to the kore-backup pin, the ServiceAccount of the daily CronJob, and no install component, chart, overlay or catalog file naming the folder. Reads the repository files, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/backupwatcherjob-install.spec.ts"
+
+[tasks.test-integration-keycloak-image]
+description = "Build the session mapper jar with pinned Gradle and Java, then run the Keycloak image specs: the Dockerfile's pins and copy, the jar's class version against the Java the Keycloak image runs, the image built and started with start-dev, and the provider kore-session-claim listed by the running server. Needs Docker and a registry pull"
+run = """
+set -eu
+mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p images/keycloak/session-mapper jar
+npm --prefix tools/kore run test:keycloak-image
+"""
 
 [tasks.test-kotlin-bff-app-flags]
 description = "Run the app flag specs of the kotlin-bff template: the memory-only request path, the cold start that reads off, the missing entry and the stub OFREP server, under pinned Gradle and Java. No Docker and no network to a real service"
@@ -476,6 +493,10 @@ run = "node skills/bin/harness.mjs hook unit-spec-mocks"
 description = "Report YAML {} and [] that format to more than one line, and exit non-zero on a match: mise run lint:yaml-flow [--fix] [files...]. --fix rewrites them in block style. A document that is JSON from its root and the rendered fixtures of tools/kore are allowed"
 run = "node ast-grep/lint-yaml-flow-main.mjs"
 
+[tasks."lint:yaml-scalars"]
+description = "Report a plain YAML scalar that a YAML 1.1 reader, such as the platform, reads as a boolean or null (yes, no, on, off, y, n, null and ~, in each letter case that YAML 1.1 reads), as a value or a key, in the Service records of infra/services, and exit non-zero on a match: mise run lint:yaml-scalars [files...]. Put the value in quotes. Parses with the yaml module of tools/kore, so run npm ci in tools/kore first"
+run = "node ast-grep/lint-yaml-scalars-main.mjs"
+
 [tasks.test-hooks]
 description = "Check skill links and workflow permissions with the harness hooks, and that the settings deny list is the one the inventory generates. full.yml static-checks runs kb-check --strict, dispatched once per landing by harness queue merge. The hook and eval tests are integration tests (#373), run by test-integration and the integration merge check. Runs the kore barrel-rule test first, so full.yml static-checks covers it until integration tests have their own step (#418)"
 depends = ["test-barrel-rule"]
@@ -567,7 +588,7 @@ run = ["actionlint .github/workflows/check.yml .github/workflows/evidence.yml .g
 
 [tasks.scan-dockerfiles]
 description = "Lint Dockerfiles with hadolint"
-run = "hadolint apps/reference/Dockerfile templates/static-frontend/Dockerfile images/backstage/Dockerfile images/kore-backup/Dockerfile images/canary-prober/Dockerfile images/uptime-publisher/Dockerfile"
+run = "hadolint apps/reference/Dockerfile templates/static-frontend/Dockerfile images/backstage/Dockerfile images/kore-backup/Dockerfile images/canary-prober/Dockerfile images/uptime-publisher/Dockerfile images/keycloak/Dockerfile"
 
 [tasks.scan]
 description = "Run every security and quality scan"
