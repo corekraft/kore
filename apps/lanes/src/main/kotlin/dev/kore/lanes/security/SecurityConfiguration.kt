@@ -11,8 +11,9 @@ class SecurityConfiguration {
     @Bean
     fun filterChain(http: HttpSecurity): SecurityFilterChain =
         http
+            .csrf { it.ignoringRequestMatchers("/weights", "/weights/*") }
             .authorizeHttpRequests {
-                it.requestMatchers("/health", ProbeController.PATH).permitAll().anyRequest().denyAll()
+                it.requestMatchers("/health", ProbeController.PATH, "/weights", "/weights/*").permitAll().anyRequest().denyAll()
             }
             .build()
 
