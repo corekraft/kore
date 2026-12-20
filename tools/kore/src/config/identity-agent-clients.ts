@@ -1,12 +1,17 @@
 import { spiffeId } from "./identity.js";
 import type { NamedClientRequest } from "./identity-named-clients.js";
 
+export interface AgentClientRequest extends NamedClientRequest {
+  clientId: string;
+}
+
 export interface AgentClientRequests {
-  requests: NamedClientRequest[];
+  requests: AgentClientRequest[];
   errors: string[];
 }
 
 const dnsLabel = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/;
+const maxLabelLength = 63;
 
 export function agentClientId({
   trustDomain,
@@ -40,7 +45,7 @@ export function agentClientRequests({
     return { requests: [], errors: [environmentProblem] };
   }
 
-  const requests: NamedClientRequest[] = [];
+  const requests: AgentClientRequest[] = [];
   const errors: string[] = [];
   for (const role of [...new Set(roles)].sort()) {
     const problem = labelProblem("agent role", role);
@@ -48,8 +53,16 @@ export function agentClientRequests({
       errors.push(problem);
       continue;
     }
+    const name = `agent-${environment}-${role}`;
+    if (name.length > maxLabelLength) {
+      errors.push(
+        `The agent role "${role}" gives the client the name "${name}", which is ${name.length} characters. A client name holds at most ${maxLabelLength} characters. Use a shorter agent role name.`,
+      );
+      continue;
+    }
     requests.push({
-      name: idOf(trustDomain, environment, role),
+      name,
+      clientId: idOf(trustDomain, environment, role),
       credential: "client-secret",
       roles: [],
     });
