@@ -160,13 +160,54 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/EntryConflict'
+  /products/{product}/numbers:
+    get:
+      operationId: readProductNumbers
+      summary: Read the numbers of a product, its spend and its idea-to-live.
+      security:
+        - oauth2:
+            - read
+      parameters:
+        - $ref: '#/components/parameters/ProductPath'
+      responses:
+        '200':
+          description: The numbers of the product, rolled up from its requests.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductNumbers'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /products/{product}/normal-age:
+    get:
+      operationId: readProductNormalAge
+      summary: Read the normal age of each working state of a product, in minutes.
+      security:
+        - oauth2:
+            - read
+      parameters:
+        - $ref: '#/components/parameters/ProductPath'
+      responses:
+        '200':
+          description: The normal age of each working state of the product, in whole minutes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NormalAge'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 components:
   securitySchemes:
     oauth2:
       type: oauth2
+      description: The token URL is relative to the API server. The environment resolves it to its identity provider.
       flows:
         clientCredentials:
-          tokenUrl: https://keycloak.platform.kore.internal/realms/master/protocol/openid-connect/token
+          tokenUrl: /oauth2/token
           scopes:
             read: Read the claims, weights, queues and requests.
             set-weight: Set the weight of a product.
@@ -181,6 +222,13 @@ components:
       required: true
       description: The key of the request.
       schema: {$ref: '#/components/schemas/RequestKey'}
+    ProductPath:
+      name: product
+      in: path
+      required: true
+      description: The slug of the product, such as lanes.
+      schema:
+        $ref: '#/components/schemas/ProductSlug'
   responses:
     BadRequest:
       description: The body or a query value is not valid. The code is bad-request.
@@ -353,6 +401,117 @@ components:
           minLength: 1
           maxLength: 64
           description: The id of the entry. Required. The same id with another body is refused with entry-conflict.
+    ProductNumbers:
+      type: object
+      required:
+        - spendCents
+        - currency
+        - byRequest
+        - currencies
+        - ideaToLive
+      properties:
+        spendCents:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+          description: The spend of the product in one currency, in the smallest unit. Null when the spend has no single currency. See currencies.
+        currency:
+          type:
+            - string
+            - 'null'
+          pattern: '^[A-Z]{3}$'
+          description: The currency of spendCents, three capital letters such as USD. Null when spendCents is null.
+        byRequest:
+          type: array
+          description: The spend of each request of the product.
+          items:
+            $ref: '#/components/schemas/RequestSpend'
+        currencies:
+          type: object
+          description: The spend of the product in each currency, in the smallest unit.
+          propertyNames:
+            pattern: '^[A-Z]{3}$'
+          additionalProperties:
+            type: integer
+            minimum: 0
+        ideaToLive:
+          description: The idea-to-live of the product. Null when the product has none to show.
+          anyOf:
+            - $ref: '#/components/schemas/IdeaToLive'
+            - type: 'null'
+    RequestSpend:
+      type: object
+      required:
+        - key
+        - title
+        - spendCents
+      properties:
+        key:
+          $ref: '#/components/schemas/RequestKey'
+        title:
+          type: string
+        spendCents:
+          type: integer
+          minimum: 0
+          description: The spend of the request, in the smallest unit.
+    IdeaToLive:
+      type: object
+      required:
+        - totalMinutes
+        - byState
+        - count
+      properties:
+        totalMinutes:
+          type: integer
+          minimum: 0
+          description: The minutes from received to live, in total.
+        byState:
+          type: object
+          description: The minutes that the requests spent in each working state, in whole minutes.
+          required:
+            - received
+            - grilling
+            - specced
+            - delivering
+          properties:
+            received:
+              type: integer
+              minimum: 0
+            grilling:
+              type: integer
+              minimum: 0
+            specced:
+              type: integer
+              minimum: 0
+            delivering:
+              type: integer
+              minimum: 0
+        count:
+          type: integer
+          minimum: 0
+          description: The number of requests that the idea-to-live counts.
+    NormalAge:
+      type: object
+      description: The normal age of each working state of a product, in whole minutes. A state older than its normal age wakes the lane lead.
+      required:
+        - received
+        - grilling
+        - specced
+        - delivering
+      properties:
+        received:
+          type: integer
+          minimum: 1
+        grilling:
+          type: integer
+          minimum: 1
+        specced:
+          type: integer
+          minimum: 1
+        delivering:
+          type: integer
+          minimum: 1
     Error:
       type: object
       required: [code, message, next]

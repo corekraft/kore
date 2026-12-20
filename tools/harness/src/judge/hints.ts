@@ -17,7 +17,7 @@ import {
   type FeatureGates,
 } from "./hints-feature.js";
 import { allQuiet, NOT_BEHAVIOUR } from "./source-kind.js";
-import { existingFlags, flipEntered } from "./feature-flags.js";
+import { appFlagChanges, existingFlags, flipEntered } from "./feature-flags.js";
 export { NOT_BEHAVIOUR };
 export type { FlagConstant };
 
@@ -201,7 +201,7 @@ const BUILDERS: Record<Pattern, Builder> = {
     };
   },
   "feature-flagged": (files, overlays, constants, gates) => {
-    const flags = flagChanges(files);
+    const flags = [...flagChanges(files), ...appFlagChanges(files)];
     if (flags.length > 0) {
       return {
         flags,
