@@ -9,7 +9,7 @@ import {
 import { dirname, join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
 import { appUp } from "../app/index.js";
-import { isLocalProvider } from "../config/index.js";
+import { featureEnabled, isLocalProvider } from "../config/index.js";
 import {
   buildAndSignLocalImage,
   loadImageLock,
@@ -38,7 +38,10 @@ vi.mock("../runtime/index.js", async (importOriginal) => ({
   environmentStatePath: vi.fn(),
 }));
 
-const repository = fakeRepository();
+const flagged = fakeRepository({
+  features: { "local-up-skip-without-identity": true },
+});
+const unflagged = fakeRepository();
 
 function noFile(): NodeJS.ErrnoException {
   return Object.assign(new Error("ENOENT"), { code: "ENOENT" });
@@ -54,6 +57,9 @@ beforeEach(() => {
       `${root}/.kore/state/environments/${environment}/${file}`,
   );
   vi.mocked(isLocalProvider).mockReturnValue(true);
+  vi.mocked(featureEnabled).mockImplementation(
+    (environment, flag) => environment.features?.[flag] === true,
+  );
   vi.mocked(pruneStaleImageTags).mockResolvedValue(undefined);
   vi.mocked(loadImageLock).mockResolvedValue(imageLock("reference", "catalog"));
   vi.mocked(readdir).mockResolvedValue(["sops-canary.enc.yaml"] as never);
@@ -95,7 +101,7 @@ test("local up with no age identity skips the sops decrypt, then still runs each
     }
     return { stdout: "", stderr: "", code: 0 };
   });
-  await localUp(repository, runner, {
+  await localUp(flagged, runner, {
     syncSecrets: async (target, targetRunner) => {
       calls.push("secrets");
       return await real.syncLocalSecrets(target, targetRunner);
@@ -113,4 +119,42 @@ test("local up with no age identity skips the sops decrypt, then still runs each
   expect(stderr).toHaveBeenCalledWith(
     expect.stringContaining("skipped: no age identity"),
   );
+});
+
+test("local up with the flag off and no age identity stops at the sops decrypt, before any build, as before the flag existed", async () => {
+  vi.stubEnv("SOPS_AGE_KEY", "");
+  vi.stubEnv("SOPS_AGE_KEY_FILE", "");
+  vi.mocked(access).mockRejectedValue(noFile());
+  vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+  const real = await vi.importActual<typeof import("../security/index.js")>(
+    "../security/index.js",
+  );
+  const calls: string[] = [];
+  vi.mocked(platformUp).mockImplementation(async () => {
+    calls.push("platform");
+  });
+  vi.mocked(buildAndSignLocalImage).mockImplementation(
+    async (_repository, _runner, application) => {
+      calls.push(`build:${application}`);
+      return builtImage(application);
+    },
+  );
+  const { runner, run } = fakeRunner();
+  run.mockImplementation(async (command) => {
+    if (command === "sops") {
+      throw new Error(
+        "sops --decrypt failed (128): Failed to get the data key",
+      );
+    }
+    return { stdout: "", stderr: "", code: 0 };
+  });
+  await expect(
+    localUp(unflagged, runner, {
+      syncSecrets: async (target, targetRunner) => {
+        calls.push("secrets");
+        return await real.syncLocalSecrets(target, targetRunner);
+      },
+    }),
+  ).rejects.toThrow("Failed to get the data key");
+  expect(calls).toEqual(["platform", "secrets"]);
 });

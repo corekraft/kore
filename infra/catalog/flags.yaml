@@ -1159,6 +1159,11 @@
         "name": "undercurrent-images",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "local-up-skip-without-identity",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       }
     ]
 }

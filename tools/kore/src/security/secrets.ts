@@ -3,7 +3,12 @@ import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { randomBytes } from "node:crypto";
-import { isLocalProvider, type Repository } from "../config/index.js";
+import {
+  featureEnabled,
+  isLocalProvider,
+  localUpSkipWithoutIdentityFlag,
+  type Repository,
+} from "../config/index.js";
 import { assertExpectedCluster } from "../cluster/index.js";
 import { environmentStatePath, type Runner } from "../runtime/index.js";
 
@@ -193,7 +198,9 @@ async function applyEncryptedSecrets(
   const files = (await readdir(directory))
     .filter((file) => file.endsWith(".enc.yaml"))
     .sort();
-  const identity = await hasAgeIdentity();
+  const identity =
+    !featureEnabled(repository.environment, localUpSkipWithoutIdentityFlag) ||
+    (await hasAgeIdentity());
   let applied = 0;
   for (const file of files) {
     if (!identity) {
