@@ -10,6 +10,8 @@ const currentAppSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@230ed42ce8b417f70d8d05d2c4c294bf8e070ffd";
 const nextAppSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@72647a9e49adff742e94cb42217c07dc15ec9cf8";
+const newAppSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@35f131b583f2e56a8e4cadf513b914981a5ff696";
 
 const appSubjectsByEnvironment = {
   nonprod: [
@@ -18,7 +20,12 @@ const appSubjectsByEnvironment = {
     currentAppSubject,
     nextAppSubject,
   ],
-  prod: [previousAppSubject, middleAppSubject, currentAppSubject],
+  prod: [
+    previousAppSubject,
+    middleAppSubject,
+    currentAppSubject,
+    newAppSubject,
+  ],
 };
 
 function withoutAppSubjects(
@@ -43,7 +50,7 @@ function appSubjectsOf(values: Record<string, unknown> | undefined): unknown {
     : undefined;
 }
 
-test("the nonprod and prod overlays read their own image-policy values, a copy of the vps trust plus their app subjects, nonprod one more than prod", async () => {
+test("the nonprod and prod overlays read their own image-policy values, a copy of the vps trust plus their own app subjects", async () => {
   const vps = await loadRepository("vps");
   for (const name of ["nonprod", "prod"] as const) {
     const repository = await loadRepository(name);
