@@ -13,6 +13,7 @@ import javax.sql.DataSource
 import org.jdbi.v3.core.Jdbi
 import org.jdbi.v3.core.mapper.RowMapper
 import org.jdbi.v3.core.transaction.TransactionIsolationLevel
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Conditional
 import org.springframework.context.annotation.Configuration
@@ -43,6 +44,9 @@ private const val LATEST_RECORDS =
 
 private const val LAST_POST = "SELECT lastPostAt FROM heartbeat WHERE source = :source"
 
+private const val LANE_POSTS =
+    "SELECT source, lastPostAt FROM heartbeat WHERE source LIKE '$LANE_SOURCE_PREFIX%'"
+
 data class LatestRecord(
     val recordId: Long,
     val subjectKey: String,
@@ -54,6 +58,7 @@ data class LatestRecord(
 data class Latest(
     val records: List<LatestRecord>,
     val lastPostAt: Instant?,
+    val laneHeartbeats: Map<String, Instant> = emptyMap(),
 )
 
 interface LatestView {
@@ -78,6 +83,16 @@ class JdbcLatestView(dataSource: DataSource) : LatestView {
                     )
                     .findOne()
                     .orElse(null),
+                handle
+                    .createQuery(LANE_POSTS)
+                    .map(
+                        RowMapper { rs, _ ->
+                            rs.getString(1) to
+                                rs.getObject(2, OffsetDateTime::class.java).toInstant()
+                        }
+                    )
+                    .list()
+                    .toMap(),
             )
         }
 
@@ -240,22 +255,43 @@ object SnapshotBuilder {
 class SnapshotController(
     private val view: LatestView?,
     private val states: FlagStates,
+    private val now: () -> Instant,
 ) {
+    @Autowired
+    constructor(view: LatestView?, states: FlagStates) : this(view, states, { Instant.now() })
+
     @GetMapping(SNAPSHOT_PATH)
     fun read(): ResponseEntity<JsonNode> =
         when {
             SNAPSHOT_FLAG !in states.onNames() -> ResponseEntity.notFound().build()
             view == null -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build()
-            else -> answerOf(view.read())
+            else -> answerOf(view.read(), LANE_FLAG in states.onNames())
         }
 
-    private fun answerOf(latest: Latest): ResponseEntity<JsonNode> {
+    private fun answerOf(
+        latest: Latest,
+        lanesOn: Boolean,
+    ): ResponseEntity<JsonNode> {
+        val (laneRecords, records) = latest.records.partition { it.kind == SubjectKind.LANE.wire }
+        val lanes = if (lanesOn) laneRecords else emptyList()
         val postedAt = latest.lastPostAt
-        val hasPlan = latest.records.any { it.kind == SubjectKind.PLAN.wire }
-        return if (postedAt == null || !hasPlan) {
-            ResponseEntity.notFound().build()
-        } else {
-            ResponseEntity.ok(SnapshotBuilder.build(latest.records, postedAt))
+        val hasPlan = records.any { it.kind == SubjectKind.PLAN.wire }
+        return when {
+            postedAt != null && hasPlan -> {
+                val answer = SnapshotBuilder.build(records, postedAt)
+                if (lanesOn) {
+                    SnapshotLanes.withLanes(answer, lanes, latest.laneHeartbeats, now())
+                }
+                ResponseEntity.ok(answer)
+            }
+
+            lanes.isNotEmpty() -> {
+                ResponseEntity.ok(SnapshotLanes.lanesOnly(lanes, latest.laneHeartbeats, now()))
+            }
+
+            else -> {
+                ResponseEntity.notFound().build()
+            }
         }
     }
 }
