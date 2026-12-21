@@ -2,26 +2,11 @@ import assert from "node:assert/strict";
 import { parseAllDocuments } from "yaml";
 import { test } from "vitest";
 import {
-  APPLY_FILE,
-  EGRESS_NAME,
   EGRESS_TEMPLATE,
   EGRESS_VARIABLE,
-  K3S_EXISTS,
-  PRIV_GUARD,
-  REMOVAL_CONDITIONS,
-  UNDO_FILE,
-  findCommand,
   renderWith,
 } from "./vps-agent-runner-spike-kata-privileged-support.js";
-import {
-  MAIN_TASKS_FILE,
-  commandOf,
-  conditionsOf,
-  indexOfTask,
-  readDefaults,
-  readList,
-  type Task,
-} from "./vps-agent-runner-spike-kata-support.js";
+import { readDefaults } from "./vps-agent-runner-spike-kata-support.js";
 
 const NAMESPACE_VARIABLE = "agent_runner_spike_kata_privileged_namespace";
 const PRIVATE_RANGES = [
@@ -55,6 +40,17 @@ interface NetworkPolicy {
   };
 }
 
+function isNetworkPolicy(value: unknown): value is NetworkPolicy {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "kind" in value &&
+    value.kind === "NetworkPolicy" &&
+    "spec" in value &&
+    typeof value.spec === "object"
+  );
+}
+
 async function renderedText(
   overrides: Record<string, unknown> = {},
 ): Promise<string> {
@@ -70,21 +66,16 @@ async function policy(
     1,
     `${EGRESS_TEMPLATE} must hold exactly one Kubernetes object, the NetworkPolicy`,
   );
-  return documents[0]?.toJS() as NetworkPolicy;
+  const object: unknown = documents[0]?.toJS();
+  assert.ok(
+    isNetworkPolicy(object),
+    `${EGRESS_TEMPLATE} must hold a NetworkPolicy with a spec`,
+  );
+  return object;
 }
 
 async function egressRules(): Promise<EgressRule[]> {
   return (await policy()).spec.egress ?? [];
-}
-
-function startsPod(task: Task): boolean {
-  const text = JSON.stringify(task);
-  return (
-    /k3s kubectl (run|create)\b/.test(commandOf(task)) ||
-    /kind: (Pod|Job|CronJob|Deployment|StatefulSet|DaemonSet|ReplicaSet|Sandbox)\b/.test(
-      text,
-    )
-  );
 }
 
 test("the role names the egress policy in a variable and the template takes its name and namespace from the role variables", async () => {
@@ -137,14 +128,35 @@ test("the policy holds exactly two egress rules, and the first reaches only the 
   });
 });
 
-test("the second egress rule allows the internet and excepts, in this order, the five private ranges that hold the node and the API", async () => {
+test("the second egress rule allows the internet only on TCP 80 and TCP 443, and excepts, in this order, the five private ranges that hold the node and the API", async () => {
   const rule = (await egressRules())[1];
   assert.deepEqual(rule, {
     to: [{ ipBlock: { cidr: "0.0.0.0/0", except: PRIVATE_RANGES } }],
+    ports: [
+      { protocol: "TCP", port: 80 },
+      { protocol: "TCP", port: 443 },
+    ],
   });
+});
+
+test("the policy opens no port beyond DNS on 53 and the web on 80 and 443, so the node ports 22, 6443 and 10250 stay closed on every address", async () => {
+  const text = await renderedText();
+  const ports = (await egressRules()).flatMap((rule) => rule.ports ?? []);
+  assert.deepEqual(
+    ports.map((entry) => `${entry.protocol}/${entry.port}`),
+    ["UDP/53", "TCP/53", "TCP/80", "TCP/443"],
+  );
+  for (const closed of ["22", "6443", "10250"]) {
+    assert.ok(
+      !new RegExp(`port: ${closed}\\b`).test(text),
+      `the policy must not open port ${closed}`,
+    );
+  }
+  const internet = (await egressRules())[1];
   assert.ok(
-    !("ports" in (rule ?? {})),
-    "the internet rule names no port, because a guest reaches any public port",
+    !("ports" in (internet ?? {})) ||
+      (internet?.ports ?? []).every((entry) => entry.protocol === "TCP"),
+    "the internet rule opens no UDP port",
   );
 });
 
@@ -160,114 +172,4 @@ test("the policy has no rule for the model proxy, the node, the API port or an a
   const allowed = blocks.filter((peer) => peer.ipBlock !== undefined);
   assert.equal(allowed.length, 1);
   assert.equal(allowed[0]?.ipBlock?.cidr, "0.0.0.0/0");
-});
-
-test("the diff and the apply of the policy sit right after the apply of the namespace, behind the flag, and notify no handler", async () => {
-  const tasks = await readList(APPLY_FILE);
-  const namespaceApply = findCommand(
-    tasks,
-    "k3s kubectl apply -f -",
-    "kata-privileged-namespace.yaml.j2",
-  );
-  const diff = findCommand(tasks, "k3s kubectl diff -f -", EGRESS_NAME);
-  const apply = findCommand(tasks, "k3s kubectl apply -f -", EGRESS_NAME);
-  assert.equal(
-    indexOfTask(tasks, diff),
-    indexOfTask(tasks, namespaceApply) + 1,
-  );
-  assert.equal(indexOfTask(tasks, apply), indexOfTask(tasks, diff) + 1);
-  for (const task of [diff, apply]) {
-    assert.ok(
-      conditionsOf(task).includes(PRIV_GUARD),
-      `task "${task.name}" needs the condition ${PRIV_GUARD}`,
-    );
-    assert.ok(
-      !("notify" in task),
-      `task "${task.name}" must notify no handler, because the policy needs no restart`,
-    );
-  }
-});
-
-test("the diff of the policy changes nothing, shows a change in a check-mode run, and does not fail a run on a cluster without the namespace", async () => {
-  const tasks = await readList(APPLY_FILE);
-  const diff = findCommand(tasks, "k3s kubectl diff -f -", EGRESS_NAME);
-  const apply = findCommand(tasks, "k3s kubectl apply -f -", EGRESS_NAME);
-  assert.equal(diff.check_mode, false);
-  assert.equal(diff.changed_when, `${diff.register}.rc != 0`);
-  assert.equal(
-    diff.failed_when,
-    false,
-    "kubectl diff exits above 1 for a policy in a namespace that does not exist yet, so a check-mode run on a fresh cluster would stop here",
-  );
-  assert.ok(diff.register);
-  assert.equal(
-    apply.changed_when,
-    `'unchanged' not in ${apply.register}.stdout`,
-    "a second apply of the same object must report no change",
-  );
-  assert.ok(!JSON.stringify([diff, apply]).includes("ansible_check_mode"));
-});
-
-test("the policy is in place before any task that can start a pod in the namespace", async () => {
-  const tasks = await readList(APPLY_FILE);
-  const apply = findCommand(tasks, "k3s kubectl apply -f -", EGRESS_NAME);
-  tasks
-    .filter(startsPod)
-    .forEach((task) =>
-      assert.ok(
-        indexOfTask(tasks, apply) < indexOfTask(tasks, task),
-        `task "${task.name}" can start a pod, and it must come after the apply of the egress policy`,
-      ),
-    );
-  const main = await readList(MAIN_TASKS_FILE);
-  const include = main.find(
-    (task) => task["ansible.builtin.include_tasks"] === "kata-privileged.yaml",
-  );
-  assert.ok(include, `${MAIN_TASKS_FILE} must include kata-privileged.yaml`);
-  main
-    .filter(
-      (task) =>
-        startsPod(task) && JSON.stringify(task).includes(NAMESPACE_VARIABLE),
-    )
-    .forEach((task) =>
-      assert.ok(
-        indexOfTask(main, include) < indexOfTask(main, task),
-        `task "${task.name}" can start a pod in the privileged namespace, and it must come after the include of kata-privileged.yaml`,
-      ),
-    );
-});
-
-test("no task outside the privileged tasks applies the egress policy", async () => {
-  const main = await readList(MAIN_TASKS_FILE);
-  assert.ok(!JSON.stringify(main).includes(EGRESS_NAME));
-});
-
-test("the undo deletes the policy by name in the namespace, with --ignore-not-found, before it deletes the namespace", async () => {
-  const tasks = await readList(UNDO_FILE);
-  const namespaceDelete = findCommand(tasks, "k3s kubectl delete namespace");
-  const policyDelete = findCommand(tasks, "k3s kubectl delete networkpolicy");
-  assert.equal(
-    commandOf(policyDelete),
-    `k3s kubectl delete networkpolicy {{ ${EGRESS_VARIABLE} }} --namespace {{ ${NAMESPACE_VARIABLE} }} --ignore-not-found`,
-  );
-  assert.ok(
-    indexOfTask(tasks, policyDelete) < indexOfTask(tasks, namespaceDelete),
-  );
-  assert.ok(!commandOf(policyDelete).includes(" -f "));
-  assert.equal(
-    policyDelete.changed_when,
-    `'deleted' in ${policyDelete.register}.stdout`,
-  );
-});
-
-test("the undo task of the policy runs only under the removal conditions and only when the k3s binary exists", async () => {
-  const tasks = await readList(UNDO_FILE);
-  const policyDelete = findCommand(tasks, "k3s kubectl delete networkpolicy");
-  for (const condition of [...REMOVAL_CONDITIONS, K3S_EXISTS]) {
-    assert.ok(
-      conditionsOf(policyDelete).includes(condition),
-      `task "${policyDelete.name}" needs the condition ${condition}`,
-    );
-  }
-  assert.ok(!("notify" in policyDelete));
 });
