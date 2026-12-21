@@ -16,6 +16,12 @@ const missing = (name: string): MissingPrerequisite => ({
   problem: `${name} is missing`,
   fix: `supply ${name}`,
 });
+const remoteRefusal: MissingPrerequisite = {
+  name: "host layer",
+  problem:
+    "the vps host layer has no remote check: the Ansible target kore-vps expired",
+  fix: "run kore platform up --on-host on the host, with the flag platform-rollout-apply on",
+};
 
 beforeEach(() => {
   vi.mocked(hostProblems).mockResolvedValue([]);
@@ -23,7 +29,7 @@ beforeEach(() => {
   vi.mocked(hostAppliedProblems).mockResolvedValue([]);
 });
 
-test("without the on-host option, the host check is the whole host layer, and the on-host checks do not run", async () => {
+test("without the on-host option, the host check runs, and the on-host checks do not run", async () => {
   const { runner } = fakeRunner();
   await hostLayerProblems(vps, runner, false);
   expect(hostProblems).toHaveBeenCalledWith(vps, runner);
@@ -31,9 +37,22 @@ test("without the on-host option, the host check is the whole host layer, and th
   expect(hostAppliedProblems).not.toHaveBeenCalled();
 });
 
-test("with the on-host option, the host check does not run, and the on-host cluster and host applied checks run in its place", async () => {
+test("without the on-host option, the host layer always returns a problem, whatever the host check returns", async () => {
   const { runner } = fakeRunner();
-  await hostLayerProblems(vps, runner, true);
+  vi.mocked(hostProblems).mockResolvedValue([]);
+  await expect(hostLayerProblems(vps, runner, false)).resolves.toEqual([
+    remoteRefusal,
+  ]);
+  vi.mocked(hostProblems).mockResolvedValue([missing("host check diff")]);
+  await expect(hostLayerProblems(vps, runner, false)).resolves.toEqual([
+    missing("host check diff"),
+    remoteRefusal,
+  ]);
+});
+
+test("with the on-host option, the host check does not run, the remote refusal is not returned, and the on-host cluster and host applied checks run in its place", async () => {
+  const { runner } = fakeRunner();
+  await expect(hostLayerProblems(vps, runner, true)).resolves.toEqual([]);
   expect(hostProblems).not.toHaveBeenCalled();
   expect(onHostClusterProblems).toHaveBeenCalledWith(vps, runner);
   expect(hostAppliedProblems).toHaveBeenCalledWith(vps, runner);
