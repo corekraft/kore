@@ -37,6 +37,13 @@ export const MODEL_PRICES: Readonly<Record<string, ModelPrice>> = {
     cacheReadPerMTok: 0.2,
     outputPerMTok: 20,
   },
+  "claude-sonnet-5-6": {
+    inputPerMTok: 2,
+    cacheWrite5mPerMTok: 2.5,
+    cacheWrite1hPerMTok: 4,
+    cacheReadPerMTok: 0.1,
+    outputPerMTok: 10,
+  },
   "claude-sonnet-5-5": {
     inputPerMTok: 2,
     cacheWrite5mPerMTok: 2.5,
