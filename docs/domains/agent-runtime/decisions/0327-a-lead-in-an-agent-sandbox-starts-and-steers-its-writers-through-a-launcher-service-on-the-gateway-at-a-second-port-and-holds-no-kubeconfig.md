@@ -146,11 +146,16 @@ shows the form of such a probe.
 The order of the steps puts a gate first, because the service trusts the source
 address:
 
-1. **Gate.** A probe from a pod shows that a guest cannot send a packet from
-   another address. The pod manifest drops `NET_RAW` and `NET_ADMIN` on every
-   sandbox pod, for leads and for writers. The probe runs again after the drop.
+1. **The forged-address gate.** It has two parts:
+   - A probe from a pod shows that a guest cannot send a packet from another
+     address. It also shows that the guest cannot change its ARP entry or its
+     MAC address on the pod bridge.
+   - The pod manifest drops `NET_RAW` and `NET_ADMIN` on every sandbox pod, for
+     leads and for writers. The probe runs again after the drop.
+
    A writer could forge the address of its own lead. So the writers need the
    drop as much as the leads.
+
 2. **Service and policy.** The host owner applies the second NetworkPolicy and
    starts the service, as part 2 says.
 3. **First lead.** The first lead starts and uses the service.
@@ -232,7 +237,7 @@ publisher.
 - **Where the service runs.** The spike runs a process on the host. The product
   could run it as a pod outside the sandbox namespace, in `apps/agent-runtime`.
   A host process is quicker to build. A pod keeps the credential in the cluster.
-- **The forged address.** The probe of step 1 does not exist yet, and the pod
+- **The forged-address gate.** The gate is step 1 of the order of the steps. The probe does not exist yet, and the pod
   manifest still drops no capability. No lead uses the service before step 1 ends. Suppose a guest can forge an address with both capabilities dropped. Then this record needs a second identity check, and the service stays off.
 - **The writers of a lead that ends.** A writer ends by its own limit of 2 hours
   idle or 24 hours alive. This record does not say if the writers of an ended
