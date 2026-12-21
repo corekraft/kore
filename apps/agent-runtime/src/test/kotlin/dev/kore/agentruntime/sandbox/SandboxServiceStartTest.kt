@@ -25,6 +25,7 @@ class SandboxServiceStartTest {
             telemetryBase = "https://telemetry.example",
             transcriptBase = "https://transcripts.example",
         ),
+        kubernetes = AgentRuntimeSettings.Kubernetes(baseUrl = "https://kubernetes.example", tokenFile = "/tmp/token-file"),
         pod = AgentRuntimeSettings.Pod(namespace = "agent-sandboxes", runtimeClassName = "", image = ""),
     )
     private val request = SandboxRequest(
