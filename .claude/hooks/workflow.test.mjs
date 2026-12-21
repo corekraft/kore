@@ -291,6 +291,7 @@ test("full.yml runs every full-suite check the commit and stop hooks run, in ord
     "mise run test-session-mapper",
     "mise run test-grants",
     "mise run test-lanes",
+    "mise run test-agent-runtime",
   ]);
 });
 
@@ -303,6 +304,27 @@ test("check.yml and full.yml each run the Lanes tests through mise run test-lane
     assert.ok(
       runs.includes("mise run test-lanes"),
       `${name} runs no mise run test-lanes, so the Lanes tests never run there. Add a step with run: mise run test-lanes`,
+    );
+  }
+});
+
+test("check.yml and full.yml each run mise run test-agent-runtime and count its Gradle results", () => {
+  for (const [name, text] of [
+    ["check.yml", check()],
+    ["full.yml", full()],
+  ]) {
+    const runs = [...text.matchAll(/^\s+run: ([^|].*)$/gm)].map((m) => m[1]);
+    assert.ok(
+      runs.includes("mise run test-agent-runtime"),
+      `${name} runs no mise run test-agent-runtime, so the Agent runtime tests never run there. Add a step with run: mise run test-agent-runtime`,
+    );
+    const count = text.match(
+      /- name: Count the Agent runtime tests from the Gradle results\n {8}if: always\(\)\n {8}run: \|\n([\s\S]*?)(?=\n {6}- name:|\n\S|\n {2}\S|$)/,
+    );
+    assert.ok(
+      count !== null &&
+        count[1].includes("apps/agent-runtime/build/test-results/test/*.xml"),
+      `${name} has no step named Count the Agent runtime tests from the Gradle results with if: always() that reads apps/agent-runtime/build/test-results/test/*.xml. Add it after the Agent runtime test step`,
     );
   }
 });
@@ -376,6 +398,7 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run test-session-mapper",
     "mise run test-grants",
     "mise run test-lanes",
+    "mise run test-agent-runtime",
     "npm ci --prefix tools/kore",
     "npm ci --prefix tools/harness",
     "mise run test-barrel-rule",
