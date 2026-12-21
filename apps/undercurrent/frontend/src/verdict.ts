@@ -117,6 +117,57 @@ export interface Mandate {
   release?: MandateRelease;
 }
 
+export interface LaneBlocker {
+  text: string;
+  sinceHours: number | null;
+}
+
+export interface LaneAsk {
+  text: string;
+  to: string;
+}
+
+export interface LanePull {
+  title: string;
+  url: string;
+  checks: 'passing' | 'failing' | 'running' | 'none';
+  waitingOn: string | null;
+}
+
+export interface LaneWriter {
+  name: string;
+  runtime: 'host' | 'sandbox';
+  state: 'working' | 'done' | 'failed' | 'stopped';
+  startedAt: string;
+  startMs: number | null;
+  memoryMb: number | null;
+  outcome: 'none' | 'merged' | 'sent-back' | 'failed';
+}
+
+export interface LaneBenchRow {
+  row: string;
+  writers: number;
+  startMs: number | null;
+  memoryMb: number | null;
+  outcome: string;
+}
+
+export interface Lane {
+  schemaVersion: number;
+  observedAt: string;
+  name: string;
+  goal: string;
+  now: string;
+  lastActivityAt: string;
+  blockers: LaneBlocker[];
+  asks: LaneAsk[];
+  pulls: LanePull[];
+  writers: LaneWriter[];
+  bench: LaneBenchRow[];
+  asOf: string;
+  silent: boolean;
+}
+
 export interface Snapshot {
   schemaVersion: number;
   observedAt: string;
@@ -125,6 +176,7 @@ export interface Snapshot {
   plans: Plan[];
   changes: ChangeRecord[];
   mandates?: Mandate[];
+  lanes?: Lane[];
 }
 
 export function planOf(snapshot: Snapshot, service: Service): Plan | undefined {

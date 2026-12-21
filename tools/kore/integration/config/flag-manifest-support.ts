@@ -103,6 +103,7 @@ export const vpsAppliedFlags = [
   "k3s-packaged-addons-off",
   "k3s-upgrade-window",
   "kernel-reboot-in-window",
+  "platform-vps-remote-refusal",
   "platform-rollout-apply",
   "platform-rollout-shadow",
   "platform-rollout-remove",
