@@ -1,0 +1,324 @@
+- name: Read the version marker of the installed Kata release for Firecracker
+  ansible.builtin.command:
+    cmd: cat {{ agent_runner_spike_kata_prefix }}/.kore-version
+  register: spike_firecracker_kata_marker
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  when: agent_runner_spike_firecracker | bool
+
+- name: Fail when the pinned Kata release is not installed
+  ansible.builtin.assert:
+    that: (spike_firecracker_kata_marker.stdout | trim) == agent_runner_spike_kata_marker
+    fail_msg: "{{ agent_runner_spike_kata_prefix }}/.kore-version holds '{{ spike_firecracker_kata_marker.stdout | trim }}', and the Firecracker step needs '{{ agent_runner_spike_kata_marker }}'. Set agent_runner_spike_kata to true and run the role to install this Kata release, then run the step H2-pool (agent_runner_spike_devmapper), then run the role again with agent_runner_spike_firecracker."
+    quiet: true
+  when: agent_runner_spike_firecracker | bool
+
+- name: Read the status of the device mapper pools
+  ansible.builtin.command:
+    cmd: dmsetup status
+  register: spike_firecracker_pool
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  when: agent_runner_spike_firecracker | bool
+
+- name: Fail when the devmapper pool is absent
+  ansible.builtin.assert:
+    that:
+      - spike_firecracker_pool.rc == 0
+      - spike_firecracker_pool.stdout_lines | select('match', agent_runner_spike_devmapper_pool ~ ':') | list | length > 0
+    fail_msg: "dmsetup status shows no pool named {{ agent_runner_spike_devmapper_pool }}, and kata-firecracker needs it for its snapshotter. Run the step H2-pool first: set agent_runner_spike_devmapper to true and run the role, then run the role again with agent_runner_spike_firecracker."
+    quiet: true
+  when: agent_runner_spike_firecracker | bool
+
+- name: Stat the containerd drop-in of the devmapper snapshotter
+  ansible.builtin.stat:
+    path: "{{ agent_runner_spike_dropin_dir }}/20-devmapper.toml"
+  register: spike_firecracker_pool_dropin
+  check_mode: false
+  when: agent_runner_spike_firecracker | bool
+
+- name: Fail when the containerd drop-in of the devmapper snapshotter is absent
+  ansible.builtin.assert:
+    that: spike_firecracker_pool_dropin.stat.exists
+    fail_msg: "{{ agent_runner_spike_dropin_dir }}/20-devmapper.toml is absent, so containerd does not know the devmapper snapshotter. Run the step H2-pool first: set agent_runner_spike_devmapper to true and run the role, then run the role again with agent_runner_spike_firecracker."
+    quiet: true
+  when: agent_runner_spike_firecracker | bool
+
+- name: Stat the default configuration of the Firecracker runtime
+  ansible.builtin.stat:
+    path: "{{ agent_runner_spike_firecracker_source }}"
+  register: spike_firecracker_source_stat
+  check_mode: false
+  when: agent_runner_spike_firecracker | bool
+
+- name: Fail when the default configuration of the Firecracker runtime is absent
+  ansible.builtin.assert:
+    that: spike_firecracker_source_stat.stat.exists
+    fail_msg: "{{ agent_runner_spike_firecracker_source }} (configuration-rs-fc.toml) is absent, so the role cannot copy it. Remove {{ agent_runner_spike_kata_prefix }} and the cache folder {{ agent_runner_spike_kata_cache_dir }}, then run the role with agent_runner_spike_kata set to true to unpack Kata again, run the step H2-pool if the pool is gone, then run the role again with agent_runner_spike_firecracker."
+    quiet: true
+  when: agent_runner_spike_firecracker | bool
+
+- name: Read the default configuration of the Firecracker runtime
+  ansible.builtin.slurp:
+    src: "{{ agent_runner_spike_firecracker_source }}"
+  register: spike_firecracker_default
+  check_mode: false
+  when: agent_runner_spike_firecracker | bool
+
+- name: Fail when the default configuration cannot take the agent dial window
+  ansible.builtin.assert:
+    that:
+      - (spike_firecracker_default.content | b64decode) is search('(?m)^dial_timeout_ms *= *[0-9]+$')
+      - (spike_firecracker_default.content | b64decode) is not search('(?m)^reconnect_timeout_ms *=')
+    fail_msg: "{{ agent_runner_spike_firecracker_source }} must hold one line dial_timeout_ms = <number> and no line reconnect_timeout_ms, because the copy adds reconnect_timeout_ms = {{ agent_runner_spike_kata_reconnect_timeout_ms }} after the dial_timeout_ms line. Set agent_runner_spike_kata_url to a Kata release that ships this file, then run the role again."
+    quiet: true
+  when: agent_runner_spike_firecracker | bool
+
+- name: Create the cache folder of the Firecracker release
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_firecracker_cache_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  register: spike_firecracker_cache
+  when: agent_runner_spike_firecracker | bool
+
+- name: Download the pinned Firecracker release
+  ansible.builtin.get_url:
+    url: "{{ agent_runner_spike_firecracker_url }}"
+    dest: "{{ agent_runner_spike_firecracker_archive }}"
+    checksum: "sha256:{{ agent_runner_spike_firecracker_sha256 }}"
+    owner: root
+    group: root
+    mode: "0644"
+    timeout: 300
+  when:
+    - agent_runner_spike_firecracker | bool
+    - not (ansible_check_mode and spike_firecracker_cache.changed)
+
+- name: Stat the archive of the Firecracker release
+  ansible.builtin.stat:
+    path: "{{ agent_runner_spike_firecracker_archive }}"
+  register: spike_firecracker_archive_stat
+  check_mode: false
+  when: agent_runner_spike_firecracker | bool
+
+- name: List the archive of the Firecracker release without unpacking it
+  ansible.builtin.command:
+    cmd: tar -tzf {{ agent_runner_spike_firecracker_archive }}
+  register: spike_firecracker_list
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  when:
+    - agent_runner_spike_firecracker | bool
+    - spike_firecracker_archive_stat.stat.exists
+
+- name: Fail when the archive of the Firecracker release lacks a binary
+  ansible.builtin.assert:
+    that:
+      - spike_firecracker_list.rc == 0
+      - (agent_runner_spike_firecracker_archive_dir ~ '/' ~ agent_runner_spike_firecracker_archive_firecracker) in spike_firecracker_list.stdout_lines
+      - (agent_runner_spike_firecracker_archive_dir ~ '/' ~ agent_runner_spike_firecracker_archive_jailer) in spike_firecracker_list.stdout_lines
+    fail_msg: "The archive {{ agent_runner_spike_firecracker_archive }} does not list {{ agent_runner_spike_firecracker_archive_dir }}/{{ agent_runner_spike_firecracker_archive_firecracker }} and {{ agent_runner_spike_firecracker_archive_dir }}/{{ agent_runner_spike_firecracker_archive_jailer }} (tar exit code {{ spike_firecracker_list.rc }}). Remove {{ agent_runner_spike_firecracker_cache_dir }}, check agent_runner_spike_firecracker_url and agent_runner_spike_firecracker_sha256, then run the role again."
+    quiet: true
+  when:
+    - agent_runner_spike_firecracker | bool
+    - spike_firecracker_archive_stat.stat.exists
+
+- name: Read the version marker of the installed Firecracker release
+  ansible.builtin.command:
+    cmd: cat {{ agent_runner_spike_firecracker_prefix }}/.kore-version
+  register: spike_firecracker_marker
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  when: agent_runner_spike_firecracker | bool
+
+- name: Stat the two installed binaries of Firecracker
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ agent_runner_spike_firecracker_path }}"
+    - "{{ agent_runner_spike_firecracker_jailer_path }}"
+  register: spike_firecracker_installed
+  check_mode: false
+  when: agent_runner_spike_firecracker | bool
+
+- name: Decide whether the Firecracker release is to be unpacked
+  ansible.builtin.set_fact:
+    spike_firecracker_unpack: "{{ (spike_firecracker_marker.stdout | trim) != agent_runner_spike_firecracker_marker or (spike_firecracker_installed.results | rejectattr('stat.exists') | list | length > 0) }}"
+  when: agent_runner_spike_firecracker | bool
+
+- name: Remove the installed Firecracker release when its marker differs from the pin
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_firecracker_prefix }}"
+    state: absent
+  when:
+    - agent_runner_spike_firecracker | bool
+    - (spike_firecracker_marker.stdout | trim) != agent_runner_spike_firecracker_marker
+
+- name: Create the folder of the installed Firecracker binaries
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_firecracker_bin_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  register: spike_firecracker_bin_dir
+  when: agent_runner_spike_firecracker | bool
+
+- name: Remove an old scratch folder of the Firecracker unpack
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_firecracker_scratch_dir }}"
+    state: absent
+  when:
+    - agent_runner_spike_firecracker | bool
+    - spike_firecracker_unpack | bool
+
+- name: Create the scratch folder of the Firecracker unpack
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_firecracker_scratch_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when:
+    - agent_runner_spike_firecracker | bool
+    - spike_firecracker_unpack | bool
+
+- name: Unpack the two binaries of the Firecracker release into the scratch folder
+  ansible.builtin.command:
+    cmd: tar -xzf {{ agent_runner_spike_firecracker_archive }} -C {{ agent_runner_spike_firecracker_scratch_dir }} --strip-components=1 {{ agent_runner_spike_firecracker_archive_dir }}/{{ agent_runner_spike_firecracker_archive_firecracker }} {{ agent_runner_spike_firecracker_archive_dir }}/{{ agent_runner_spike_firecracker_archive_jailer }}
+  when:
+    - agent_runner_spike_firecracker | bool
+    - spike_firecracker_unpack | bool
+
+- name: Put the Firecracker binary into the versioned folder
+  ansible.builtin.copy:
+    src: "{{ agent_runner_spike_firecracker_scratch_dir }}/{{ agent_runner_spike_firecracker_archive_firecracker }}"
+    dest: "{{ agent_runner_spike_firecracker_path }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0755"
+  when:
+    - agent_runner_spike_firecracker | bool
+    - spike_firecracker_unpack | bool
+    - not ansible_check_mode
+
+- name: Put the jailer binary into the versioned folder
+  ansible.builtin.copy:
+    src: "{{ agent_runner_spike_firecracker_scratch_dir }}/{{ agent_runner_spike_firecracker_archive_jailer }}"
+    dest: "{{ agent_runner_spike_firecracker_jailer_path }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0755"
+  when:
+    - agent_runner_spike_firecracker | bool
+    - spike_firecracker_unpack | bool
+    - not ansible_check_mode
+
+- name: Remove the scratch folder of the Firecracker unpack
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_firecracker_scratch_dir }}"
+    state: absent
+  when:
+    - agent_runner_spike_firecracker | bool
+    - spike_firecracker_unpack | bool
+
+- name: Write the version marker of the Firecracker release
+  ansible.builtin.copy:
+    dest: "{{ agent_runner_spike_firecracker_prefix }}/.kore-version"
+    content: "{{ agent_runner_spike_firecracker_marker }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - agent_runner_spike_firecracker | bool
+    - not (ansible_check_mode and spike_firecracker_bin_dir.changed)
+
+- name: Create the folder of the configuration copies
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_kata_config_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: agent_runner_spike_firecracker | bool
+
+- name: Write the copy of the Firecracker configuration with the installed binaries and the agent dial window
+  ansible.builtin.copy:
+    dest: "{{ agent_runner_spike_firecracker_config }}"
+    content: >-
+      {{ spike_firecracker_default.content | b64decode
+      | regex_replace('(?m)^path *= *"[^"]*"$', spike_firecracker_path_line)
+      | regex_replace('(?m)^jailer_path *= *"[^"]*"$', spike_firecracker_jailer_line)
+      | regex_replace('(?m)^valid_hypervisor_paths *= *.*$', spike_firecracker_valid_path_line)
+      | regex_replace('(?m)^valid_jailer_paths *= *.*$', spike_firecracker_valid_jailer_line)
+      | regex_replace('(?m)^(dial_timeout_ms *= *[0-9]+)$', spike_firecracker_window_line) }}
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    spike_firecracker_path_line: 'path = "{{ agent_runner_spike_firecracker_path }}"'
+    spike_firecracker_jailer_line: 'jailer_path = "{{ agent_runner_spike_firecracker_jailer_path }}"'
+    spike_firecracker_valid_path_line: 'valid_hypervisor_paths = ["{{ agent_runner_spike_firecracker_path }}"]'
+    spike_firecracker_valid_jailer_line: 'valid_jailer_paths = ["{{ agent_runner_spike_firecracker_jailer_path }}"]'
+    spike_firecracker_window_line: "\\1\nreconnect_timeout_ms = {{ agent_runner_spike_kata_reconnect_timeout_ms }}"
+  when: agent_runner_spike_firecracker | bool
+
+- name: Create the drop-in folder of the k3s containerd
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_dropin_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: agent_runner_spike_firecracker | bool
+
+- name: Write the containerd drop-in of the Firecracker runtime
+  ansible.builtin.template:
+    src: firecracker-dropin.toml.j2
+    dest: "{{ agent_runner_spike_dropin_dir }}/{{ agent_runner_spike_firecracker_dropin }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart k3s of the agent runner spike
+  when: agent_runner_spike_firecracker | bool
+
+- name: Show the diff of the Firecracker RuntimeClass against the cluster
+  ansible.builtin.command:
+    cmd: k3s kubectl diff -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'runtime-runtimeclass.yaml.j2') }}"
+  register: spike_firecracker_class_diff
+  check_mode: false
+  changed_when: spike_firecracker_class_diff.rc == 1
+  failed_when: spike_firecracker_class_diff.rc not in [0, 1]
+  loop:
+    - handler: "{{ agent_runner_spike_firecracker_handler }}"
+  loop_control:
+    label: "{{ item.handler }}"
+  vars:
+    spike_runtime:
+      kind: kata
+  when: agent_runner_spike_firecracker | bool
+
+- name: Apply the Firecracker RuntimeClass
+  ansible.builtin.command:
+    cmd: k3s kubectl apply -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'runtime-runtimeclass.yaml.j2') }}"
+  register: spike_firecracker_class_apply
+  changed_when: "'unchanged' not in spike_firecracker_class_apply.stdout"
+  loop:
+    - handler: "{{ agent_runner_spike_firecracker_handler }}"
+  loop_control:
+    label: "{{ item.handler }}"
+  vars:
+    spike_runtime:
+      kind: kata
+  when: agent_runner_spike_firecracker | bool

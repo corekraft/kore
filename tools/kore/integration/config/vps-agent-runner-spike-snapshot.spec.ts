@@ -27,6 +27,8 @@ const AGENT_SANDBOX_REMOVE_GUARD =
   "agent_runner_spike_agent_sandbox_remove | bool";
 const DEVMAPPER_GUARD = "agent_runner_spike_devmapper | bool";
 const DEVMAPPER_REMOVE_GUARD = "agent_runner_spike_devmapper_remove | bool";
+const FIRECRACKER_GUARD = "agent_runner_spike_firecracker | bool";
+const FIRECRACKER_REMOVE_GUARD = "agent_runner_spike_firecracker_remove | bool";
 const REMOVAL_GUARD = "agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)";
 
 interface Task {
@@ -137,6 +139,8 @@ test("with every variable at its default, no task creates anything", async () =>
     AGENT_SANDBOX_REMOVE_GUARD,
     DEVMAPPER_GUARD,
     DEVMAPPER_REMOVE_GUARD,
+    FIRECRACKER_GUARD,
+    FIRECRACKER_REMOVE_GUARD,
   ];
   for (const task of tasks) {
     assert.ok(

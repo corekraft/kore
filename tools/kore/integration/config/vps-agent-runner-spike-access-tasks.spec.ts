@@ -24,6 +24,8 @@ const AGENT_SANDBOX_REMOVE_GUARD =
   "agent_runner_spike_agent_sandbox_remove | bool";
 const DEVMAPPER_GUARD = "agent_runner_spike_devmapper | bool";
 const DEVMAPPER_REMOVE_GUARD = "agent_runner_spike_devmapper_remove | bool";
+const FIRECRACKER_GUARD = "agent_runner_spike_firecracker | bool";
+const FIRECRACKER_REMOVE_GUARD = "agent_runner_spike_firecracker_remove | bool";
 const REMOVE_FLAG = "agent_runner_spike_access_remove";
 const DEFAULTS_FILE = `${ROLE}/defaults/main.yaml`;
 const REMOVAL_GUARD = `${REMOVE_FLAG} | bool and not (agent_runner_spike_access | bool)`;
@@ -41,6 +43,8 @@ const GUARDS = [
   AGENT_SANDBOX_REMOVE_GUARD,
   DEVMAPPER_GUARD,
   DEVMAPPER_REMOVE_GUARD,
+  FIRECRACKER_GUARD,
+  FIRECRACKER_REMOVE_GUARD,
 ];
 const TOKEN_REGISTER = "spike_token";
 const KUBECONFIG_TEMPLATE = "spike.kubeconfig.j2";

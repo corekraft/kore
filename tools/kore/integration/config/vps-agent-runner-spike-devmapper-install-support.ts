@@ -47,7 +47,9 @@ export async function assertEveryTaskIsGuarded(): Promise<void> {
   const defaults = await readDefaults();
   assert.equal(defaults[INSTALL_FLAG], false);
   assert.equal(defaults[REMOVE_FLAG], false);
-  assert.deepEqual(defaults[`${INSTALL_FLAG}_runtime_classes`], []);
+  assert.deepEqual(defaults[`${INSTALL_FLAG}_runtime_classes`], [
+    "kata-firecracker",
+  ]);
   const main = await readMain();
   const [install] = includesOf(main, "devmapper.yaml");
   const [undo] = includesOf(main, "devmapper-undo.yaml");
