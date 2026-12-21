@@ -169,5 +169,5 @@ test('the card list shows the lane block above the cards only when the lane flag
 
 test('the grey lane row and the missing lane words are styled with the muted colour, never the ok colour', () => {
   expect(CSS).toContain(".cockpit-screen .lane-row[data-state='grey'] {\n  --c: var(--muted);\n  color: var(--muted);\n}");
-  expect(CSS).toContain('.lane-missing {\n  color: #6a737d;');
+  expect(CSS).toContain('.cockpit-screen .lane-missing {\n  color: var(--muted);');
 });

@@ -884,17 +884,13 @@ body:has(.cockpit-screen) .cell {
   color: var(--muted);
 }
 
-.lane-section {
+.cockpit-screen .lane-section {
   margin: 1rem 0;
-}
-
-.lane-missing {
-  color: #6a737d;
-  font-style: italic;
 }
 
 .cockpit-screen .lane-missing {
   color: var(--muted);
+  font-style: italic;
 }
 
 .cockpit-screen .lane-list {

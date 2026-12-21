@@ -428,6 +428,7 @@ test('App shows the grey lane block when the first snapshot load fails and the l
   await settle();
   const missing = [...document.querySelectorAll('.lane-section .lane-missing')].map((line) => line.textContent);
   expect(missing).toStrictEqual(['The last load failed', 'no lane data']);
+  expect(document.querySelector('.lane-section')?.closest('.cockpit-screen')).not.toBeNull();
 });
 
 test('App shows no lane block when the snapshot load fails and the lane flag is off', async () => {

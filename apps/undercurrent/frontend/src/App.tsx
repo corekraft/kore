@@ -87,7 +87,11 @@ function Page() {
     <>
       <Ribbon />
       {cockpitOn ? <Refusal reading={reading} /> : null}
-      {lanes?.failed === true ? <LaneRows lanes={undefined} now={new Date()} failed /> : null}
+      {lanes?.failed === true ? (
+        <div className="cockpit-screen">
+          <LaneRows lanes={undefined} now={new Date()} failed />
+        </div>
+      ) : null}
       <BoardView />
     </>
   );
