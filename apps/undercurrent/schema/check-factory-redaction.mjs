@@ -5,8 +5,8 @@ const USAGE = 'Usage: node check-factory-redaction.mjs <record-file>';
 const CLEAN = 'The factory record holds no owner name and no token-shaped string.';
 const REFUSED = 'The factory record holds an owner name or a token-shaped string. Fix these fields:';
 
-const OWNER_NAMES = ['jun jose', 'junners'];
-const TOKEN_SHAPES = [
+export const OWNER_NAMES = ['jun jose', 'junners'];
+export const TOKEN_SHAPES = [
   /\bgh[opsur]_[A-Za-z0-9]{8,}/,
   /\bAKIA[0-9A-Z]{16}\b/,
   /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+/,
