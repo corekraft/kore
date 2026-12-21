@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.80.0](https://github.com/corekraft/kore/compare/v0.79.1...v0.80.0) (2026-12-21)
+
+
+### Features
+
+* **agent-runtime:** a start counts and creates under one lock per suborg, so that parallel starts cannot pass the quota ([#8105](https://github.com/corekraft/kore/issues/8105)) ([963f0f5](https://github.com/corekraft/kore/commit/963f0f5b17c2c30bf429cae66c551cffac69d7a1))
+* **agent-runtime:** the Kubernetes adapter keeps the request key of an agent sandbox as a pod label ([#8106](https://github.com/corekraft/kore/issues/8106)) ([1aa9189](https://github.com/corekraft/kore/commit/1aa9189510b2ff76e19b7a8d4b4e06e1ce46524e))
+* **host-node:** the role gives the Kata shim a 30 second agent dial window by a runtime configuration copy ([#8107](https://github.com/corekraft/kore/issues/8107)) ([59e9d11](https://github.com/corekraft/kore/commit/59e9d11720209c5677296d3d826eeb4f66380e98))
+* **host-node:** the spike role adds a Kata Dragonball RuntimeClass with a lower cpu overhead, so that the scheduler stop of 95 moves ([#8111](https://github.com/corekraft/kore/issues/8111)) ([b6127a5](https://github.com/corekraft/kore/commit/b6127a52db0f5dfa9c9b320015c301423fef9e0c))
+* **host-node:** the spike role installs the pinned Agent Sandbox controller and CRDs behind agent_runner_spike_agent_sandbox, with an undo flag ([#8093](https://github.com/corekraft/kore/issues/8093)) ([1480df4](https://github.com/corekraft/kore/commit/1480df4f165b07185cf2eb97f8e2f1c574d6fb2f))
+
+
+### Documentation
+
+* **agent-runtime:** ADR 0316 chooses the Kata Dragonball runtime, provisional, after the hill-climb of sandbox runtimes ([#8104](https://github.com/corekraft/kore/issues/8104)) ([f953865](https://github.com/corekraft/kore/commit/f953865bad9639b8bd4e0bae6829414249f2e711))
+* **agent-runtime:** ADR 0316 confirms the Kata Dragonball runtime after the proofs of the 30 second dial window ([#8112](https://github.com/corekraft/kore/issues/8112)) ([447ebfc](https://github.com/corekraft/kore/commit/447ebfc73861637cf1a27d03d2cf2eb45e90238d))
+
 ## [0.79.1](https://github.com/corekraft/kore/compare/v0.79.0...v0.79.1) (2026-12-21)
 
 
