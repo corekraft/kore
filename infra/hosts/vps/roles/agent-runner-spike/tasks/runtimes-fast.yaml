@@ -329,7 +329,51 @@
     - spike_runtime.kind == 'kata'
     - agent_runner_spike_lever_overhead_cpu | string | length > 0
 
-- name: Apply each extra RuntimeClass with the lower cpu overhead
+- name: Read the memory overhead of each extra RuntimeClass that exists
+  ansible.builtin.command:
+    cmd: k3s kubectl get runtimeclass {{ item.handler }}-oh --ignore-not-found -o jsonpath={.overhead.podFixed.memory}
+  register: spike_fast_lever_live_memory
+  check_mode: false
+  changed_when: false
+  loop: "{{ spike_runtime.classes | selectattr('handler', 'in', agent_runner_spike_lever_overhead_classes) | list }}"
+  loop_control:
+    label: "{{ item.handler }}-oh"
+  when:
+    - spike_runtime.kind == 'kata'
+    - agent_runner_spike_lever_overhead_memory | string | length > 0
+
+- name: Fail when an extra RuntimeClass holds another memory overhead than the variable
+  ansible.builtin.assert:
+    that: (item.stdout | trim) in ['', agent_runner_spike_lever_overhead_memory]
+    fail_msg: "The RuntimeClass {{ item.item.handler }}-oh holds the memory overhead {{ item.stdout | trim }}, and agent_runner_spike_lever_overhead_memory is {{ agent_runner_spike_lever_overhead_memory }}. The overhead of a RuntimeClass cannot change, and the role never deletes a class. Delete the class with k3s kubectl delete runtimeclass {{ item.item.handler }}-oh, then run the role again."
+    quiet: true
+  loop: "{{ spike_fast_lever_live_memory.results }}"
+  loop_control:
+    label: "{{ item.item.handler }}-oh"
+  when:
+    - spike_runtime.kind == 'kata'
+    - agent_runner_spike_lever_overhead_memory | string | length > 0
+
+- name: Show the diff of each extra RuntimeClass against the cluster
+  ansible.builtin.command:
+    cmd: k3s kubectl diff -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'runtime-runtimeclass.yaml.j2') }}"
+  register: spike_fast_lever_diff
+  check_mode: false
+  changed_when: spike_fast_lever_diff.rc == 1
+  failed_when: spike_fast_lever_diff.rc not in [0, 1]
+  loop: "{{ spike_runtime.classes | selectattr('handler', 'in', agent_runner_spike_lever_overhead_classes) | list }}"
+  loop_control:
+    label: "{{ item.handler }}-oh"
+  vars:
+    spike_class_name: "{{ item.handler }}-oh"
+    spike_class_cpu: "{{ agent_runner_spike_lever_overhead_cpu | default(agent_runner_spike_kata_overhead_cpu, true) }}"
+    spike_class_memory: "{{ agent_runner_spike_lever_overhead_memory | default(agent_runner_spike_kata_overhead_memory, true) }}"
+  when:
+    - spike_runtime.kind == 'kata'
+    - agent_runner_spike_lever_overhead_cpu | string | length > 0 or agent_runner_spike_lever_overhead_memory | string | length > 0
+
+- name: Apply each extra RuntimeClass with the lower overhead
   ansible.builtin.command:
     cmd: k3s kubectl apply -f -
     stdin: "{{ lookup('ansible.builtin.template', 'runtime-runtimeclass.yaml.j2') }}"
@@ -340,7 +384,8 @@
     label: "{{ item.handler }}-oh"
   vars:
     spike_class_name: "{{ item.handler }}-oh"
-    spike_class_cpu: "{{ agent_runner_spike_lever_overhead_cpu }}"
+    spike_class_cpu: "{{ agent_runner_spike_lever_overhead_cpu | default(agent_runner_spike_kata_overhead_cpu, true) }}"
+    spike_class_memory: "{{ agent_runner_spike_lever_overhead_memory | default(agent_runner_spike_kata_overhead_memory, true) }}"
   when:
     - spike_runtime.kind == 'kata'
-    - agent_runner_spike_lever_overhead_cpu | string | length > 0
+    - agent_runner_spike_lever_overhead_cpu | string | length > 0 or agent_runner_spike_lever_overhead_memory | string | length > 0
