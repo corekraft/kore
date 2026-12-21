@@ -189,22 +189,20 @@ The 30 second agent dial window is a precondition of the runtime. The ticket
 [the role gives the Kata shim a 30 second agent dial window by a runtime configuration copy, so that two guests of the live size boot at once](https://github.com/corekraft/kore/issues/8077)
 set `reconnect_timeout_ms = 30000` in a copy of the runtime configuration for
 each Kata runtime-rs runtime
-([the pull request of the window](https://github.com/corekraft/kore/pull/8107)).
+([the role gives the Kata shim a 30 second agent dial window by a runtime configuration copy](https://github.com/corekraft/kore/pull/8107)).
 Without the window, the shim waits 10 s for the Kata agent, and a start in a
 loaded node fails.
 
 Two proofs on the spike confirm Dragonball:
 
-- [The first proof](https://github.com/corekraft/kore/issues/7335#issuecomment-7910122115)
-  ran at the standard size and at the live size.
+- First proof: [Two and five Kata Dragonball guests boot 3 s apart at the standard and live size, and 10 serial boots run under a cpu and disk load, with 0 failed starts](https://github.com/corekraft/kore/issues/7335#issuecomment-7910122115)
   - Two guests 3 s apart at the standard size were Ready after 8.3 to 9.2 s.
   - Five guests 3 s apart at the standard size were Ready after up to 14.1 s.
   - With a cpu and disk load, 10 serial boots took 9.8 s at worst. 3 boots at
     once took up to 12.8 s.
   - Two guests 3 s apart at the live size were Ready after 12.5 to 13.3 s.
   - The proof had 0 failed starts.
-- [The second proof under real setups](https://github.com/corekraft/kore/issues/7335#issuecomment-7910369196)
-  repeated the loaded refill test.
+- Second proof: [The loaded refill test repeated under real setups on Kata Dragonball with the 30 s dial window passes with 0 failed starts](https://github.com/corekraft/kore/issues/7335#issuecomment-7910369196)
   - 5 sandboxes ran apt, mise, npm ci and a Gradle download.
   - 10 serial boots took 9.3 s at the median and 11.2 s at worst. 3 boots at
     once took up to 14.3 s.
