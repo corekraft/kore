@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
+  ALLOWED_VOLUME_TYPES,
   APPLY_FILE,
   APPLY_NAME,
   BINDING_KIND,
@@ -10,6 +11,8 @@ import {
   PRIV_FLAG,
   PRIV_GUARD,
   RUNTIME_CLASS,
+  admitsVolumes,
+  allowedVolumeFields,
   pickObject,
   readObjects,
   validationOf,
@@ -86,12 +89,57 @@ test("the policy refuses a pod without runtimeClassName kata-qemu-runtime-rs, an
   assert.ok((validation.message ?? "").includes(RUNTIME_CLASS));
 });
 
-test("the policy refuses any hostPath volume, and reads the volumes only after has()", async () => {
-  const validation = validationOf(await policy(), "hostPath");
-  assert.ok(validation.expression.includes("has(object.spec.volumes)"));
-  assert.ok(validation.expression.includes("exists("));
-  assert.ok(validation.expression.startsWith("!has(object.spec.volumes) ||"));
-  assert.ok((validation.message ?? "").includes("hostPath"));
+test("the policy admits only the volume types of an allowlist, and names them in its message", async () => {
+  const validation = validationOf(await policy(), "object.spec.volumes");
+  assert.deepEqual(
+    allowedVolumeFields(validation.expression).sort(),
+    [...ALLOWED_VOLUME_TYPES].sort(),
+    "the allowlist is exactly emptyDir, configMap, secret, projected and downwardAPI",
+  );
+  for (const type of ALLOWED_VOLUME_TYPES) {
+    assert.ok((validation.message ?? "").includes(type));
+  }
+});
+
+test("the volume expression admits a pod with no volume and each allowed type, as it is written in the template", async () => {
+  const { expression } = validationOf(await policy(), "object.spec.volumes");
+  assert.equal(admitsVolumes(expression, undefined), true);
+  assert.equal(admitsVolumes(expression, []), true);
+  for (const type of ALLOWED_VOLUME_TYPES) {
+    assert.equal(
+      admitsVolumes(expression, [{ name: "v", [type]: {} }]),
+      true,
+      `a ${type} volume must pass`,
+    );
+  }
+});
+
+test("the volume expression refuses hostPath, persistentVolumeClaim and every other type, also beside an allowed volume", async () => {
+  const { expression } = validationOf(await policy(), "object.spec.volumes");
+  const refused = [
+    { hostPath: { path: "/" } },
+    { persistentVolumeClaim: { claimName: "data" } },
+    { csi: { driver: "driver" } },
+    { nfs: { server: "server", path: "/" } },
+    { iscsi: { targetPortal: "portal" } },
+    { ephemeral: { volumeClaimTemplate: {} } },
+  ];
+  for (const volume of refused) {
+    const type = Object.keys(volume)[0];
+    assert.equal(
+      admitsVolumes(expression, [{ name: "v", ...volume }]),
+      false,
+      `a ${type} volume must be refused`,
+    );
+    assert.equal(
+      admitsVolumes(expression, [
+        { name: "a", emptyDir: {} },
+        { name: "v", ...volume },
+      ]),
+      false,
+      `a ${type} volume must be refused beside an emptyDir volume`,
+    );
+  }
 });
 
 test("the policy refuses hostNetwork, hostPID and hostIPC each in a validation of its own, and reads each field only after has()", async () => {

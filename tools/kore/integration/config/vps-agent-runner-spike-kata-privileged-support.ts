@@ -118,3 +118,38 @@ export function findCommand(
   );
   return found;
 }
+
+export const ALLOWED_VOLUME_TYPES = [
+  "emptyDir",
+  "configMap",
+  "secret",
+  "projected",
+  "downwardAPI",
+];
+
+export type PodVolume = Readonly<Record<string, unknown>>;
+
+const VOLUME_RULE =
+  /^!has\(object\.spec\.volumes\) \|\| object\.spec\.volumes\.all\((\w+), ((?:has\(\1\.\w+\)(?: \|\| )?)+)\)$/;
+
+export function allowedVolumeFields(expression: string): string[] {
+  const match = VOLUME_RULE.exec(expression);
+  assert.ok(
+    match,
+    `the volume expression must have the form !has(object.spec.volumes) || object.spec.volumes.all(volume, has(volume.<type>) || ...), and it is ${expression}`,
+  );
+  return [...(match[2] ?? "").matchAll(/has\(\w+\.(\w+)\)/g)].map(
+    (term) => term[1] ?? "",
+  );
+}
+
+export function admitsVolumes(
+  expression: string,
+  volumes: readonly PodVolume[] | undefined,
+): boolean {
+  const fields = allowedVolumeFields(expression);
+  return (
+    volumes === undefined ||
+    volumes.every((volume) => fields.some((field) => field in volume))
+  );
+}
