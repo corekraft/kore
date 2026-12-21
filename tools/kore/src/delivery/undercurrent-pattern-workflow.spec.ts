@@ -8,11 +8,28 @@ const WORKFLOW = join(
   "../../../../.github/workflows/undercurrent-pattern-check.yml",
 );
 const workflow = readFileSync(WORKFLOW, "utf8");
+const topLevel = workflow.slice(0, workflow.indexOf("\njobs:"));
 
 describe("undercurrent-pattern-check workflow", () => {
   test("runs only for a pull request that changes apps/undercurrent", () => {
     expect(workflow).toContain(
       'on:\n  pull_request:\n    paths:\n      - "apps/undercurrent/**"\n',
+    );
+  });
+
+  test("names its job undercurrent-pattern, so that no required context is named check", () => {
+    expect(workflow).toMatch(/^jobs:\n  undercurrent-pattern:\n/m);
+    expect(workflow).not.toMatch(/^  check:$/m);
+    expect(workflow).not.toMatch(/^\s*name: check$/m);
+  });
+
+  test("sets HUSKY to 0 for the whole workflow, so npm ci runs no husky hook from the pull request", () => {
+    expect(topLevel).toContain('env:\n  HUSKY: "0"\n');
+  });
+
+  test("sets safe.bareRepository to explicit through GIT_CONFIG variables, so a bare repository in the pull request cannot redirect git", () => {
+    expect(topLevel).toContain(
+      '  GIT_CONFIG_COUNT: "1"\n  GIT_CONFIG_KEY_0: safe.bareRepository\n  GIT_CONFIG_VALUE_0: explicit\n',
     );
   });
 
