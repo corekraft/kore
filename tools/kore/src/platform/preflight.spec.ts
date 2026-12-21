@@ -2,7 +2,10 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { featureEnabled } from "../config/index.js";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
 import { hostAddressProblems } from "./preflight-host-addresses.js";
-import { hostLayerProblems } from "./preflight-host-layer.js";
+import {
+  hostLayerProblems,
+  remoteRefusalProblems,
+} from "./preflight-host-layer.js";
 import { kubeProblems } from "./preflight-kube.js";
 import { lockProblems } from "./preflight-locks.js";
 import {
@@ -35,6 +38,7 @@ beforeEach(() => {
   vi.mocked(hostLayerProblems).mockResolvedValue([]);
   vi.mocked(hostAddressProblems).mockResolvedValue([]);
   vi.mocked(featureEnabled).mockReturnValue(false);
+  vi.mocked(remoteRefusalProblems).mockReturnValue(undefined);
   vi.mocked(renderMissing).mockReturnValue("RENDERED");
 });
 
@@ -112,6 +116,30 @@ test("without the on-host option, the host layer is checked without it and the p
   await platformPreflight(vps, runner, locks);
   expect(hostLayerProblems).toHaveBeenCalledWith(vps, runner, false);
   expect(featureEnabled).not.toHaveBeenCalled();
+});
+
+test("a vps run with the remote refusal flag on and no on-host option is refused with the remote refusal, and no cluster probe, host check or runner call happens", async () => {
+  vi.mocked(remoteRefusalProblems).mockReturnValue([missing("host layer")]);
+  const { runner, run } = fakeRunner();
+  await expect(platformPreflight(vps, runner, locks)).rejects.toThrow(
+    "RENDERED",
+  );
+  expect(renderMissing).toHaveBeenCalledWith(
+    "vps",
+    expect.arrayContaining([expect.objectContaining({ name: "host layer" })]),
+  );
+  expect(kubeProblems).not.toHaveBeenCalled();
+  expect(hostLayerProblems).not.toHaveBeenCalled();
+  expect(hostAddressProblems).not.toHaveBeenCalled();
+  expect(run).not.toHaveBeenCalled();
+});
+
+test("a vps run with the remote refusal flag off and no on-host option still runs the cluster probe and the host layer", async () => {
+  vi.mocked(remoteRefusalProblems).mockReturnValue(undefined);
+  const { runner } = fakeRunner();
+  await expect(platformPreflight(vps, runner, locks)).resolves.toBeUndefined();
+  expect(kubeProblems).toHaveBeenCalledWith(vps, runner);
+  expect(hostLayerProblems).toHaveBeenCalledWith(vps, runner, false);
 });
 
 test("an on-host run is refused with the option and the flag named, before any check runs, while the flag is off", async () => {
