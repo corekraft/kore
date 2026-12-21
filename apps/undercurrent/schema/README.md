@@ -83,7 +83,7 @@ The top-level list `lanes` holds the newest lane record of each lane, ordered by
 
 ## Factory record
 
-`factory-record.schema.json` is the body that the factory posts to the ingest API of Undercurrent. It holds one redacted record of the state of main, the environments, the release and the wait on the owner. The checker is the same as for the lane record, and nothing reads the schema yet. Fixtures are in `fixtures/factory/`, so the test that reads each `*.json` of `fixtures/` as a snapshot does not see them.
+`factory-record.schema.json` is the body that the factory posts to the ingest API of Undercurrent. It holds one redacted record of the state of main, the environments, the release and the wait on the owner. The checker is the same as for the lane record. The workflow `.github/workflows/cockpit-factory-post.yml` checks a record with `check-cli.mjs` and then with `check-factory-redaction.mjs` before it posts the record with its OIDC token. Fixtures are in `fixtures/factory/`, so the test that reads each `*.json` of `fixtures/` as a snapshot does not see them.
 
 - A document is at most 16 KiB (`x-maxFileBytes`). A text field holds at most 80 characters.
 - A text field holds none of these strings: `ghp_`, `github_pat_`, `-----BEGIN`, `/home/`, `/Users/`, `~/`, `@`. The pattern of the text definitions refuses them, and the error names the field. The record holds no path, no inbox text, no token, no email address and no owner name.
