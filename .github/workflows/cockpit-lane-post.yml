@@ -1,0 +1,52 @@
+name: cockpit-lane-post
+
+on:
+  workflow_dispatch:
+    inputs:
+      record:
+        description: "The lane record, as JSON. At most 16 KiB. The layout is apps/undercurrent/schema/lane-record.schema.json."
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cockpit-lane-post-${{ fromJSON(inputs.record).name }}
+  cancel-in-progress: false
+
+jobs:
+  post:
+    if: github.ref == 'refs/heads/main' && vars.COCKPIT_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      COCKPIT_LANES_URL: "https://undercurrent.platform.nonprod.corekraft.ca/api/cockpit/lanes"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check the record
+        env:
+          RECORD: ${{ inputs.record }}
+        run: |
+          printf '%s' "$RECORD" > "$RUNNER_TEMP/record.json"
+          node apps/undercurrent/schema/check-cli.mjs apps/undercurrent/schema/lane-record.schema.json "$RUNNER_TEMP/record.json"
+      - name: Request the OIDC token and post the record
+        run: |
+          set -eu
+          answer=$(printf 'header = "Authorization: Bearer %s"\n' "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" | curl -sS --fail -K - "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=undercurrent-cockpit")
+          value=$(printf '%s' "$answer" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{process.stdout.write(String(JSON.parse(s).value??""))})')
+          if [ -z "$value" ]; then
+            echo "The OIDC token request returned no token."
+            exit 1
+          fi
+          echo "::add-mask::$value"
+          status=$(printf 'header = "Authorization: Bearer %s"\n' "$value" | curl -sS -K - -o /dev/null -w '%{http_code}' -X POST -H "Content-Type: application/json" --data-binary "@$RUNNER_TEMP/record.json" "$COCKPIT_LANES_URL") || status="none"
+          echo "The ingest API answered with status $status."
+          if [ "$status" != "202" ]; then
+            exit 1
+          fi
