@@ -175,6 +175,13 @@
     - agent_runner_spike_kata | bool
     - not ansible_check_mode
 
+- name: Copy the qemu runtime-rs configuration with the longer agent dial window
+  ansible.builtin.include_tasks: kata-config-copy.yaml
+  vars:
+    spike_config_source: "{{ agent_runner_spike_kata_qemu_source }}"
+    spike_config_copy: "{{ agent_runner_spike_kata_qemu_config }}"
+  when: agent_runner_spike_kata | bool
+
 - name: Create the drop-in folder of the k3s containerd
   ansible.builtin.file:
     path: /var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.d

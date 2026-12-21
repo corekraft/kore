@@ -1,0 +1,40 @@
+- name: Stat the default configuration that the copy starts from
+  ansible.builtin.stat:
+    path: "{{ spike_config_source }}"
+  register: spike_config_stat
+  check_mode: false
+
+- name: Fail when the default configuration of the runtime is absent
+  ansible.builtin.assert:
+    that: spike_config_stat.stat.exists or ansible_check_mode
+    fail_msg: "{{ spike_config_source }} is absent, so the role cannot copy it. Remove {{ agent_runner_spike_kata_prefix }} and the cache folder {{ agent_runner_spike_kata_cache_dir }}, then run the role with agent_runner_spike_kata set to true to unpack Kata again, then run the role again."
+    quiet: true
+
+- name: Read the default configuration that the copy starts from
+  ansible.builtin.slurp:
+    src: "{{ spike_config_source }}"
+  register: spike_config_default
+  check_mode: false
+  when: spike_config_stat.stat.exists
+
+- name: Fail when the default configuration has no reconnect_timeout_ms line
+  ansible.builtin.assert:
+    that: not spike_config_stat.stat.exists or (spike_config_default.content | b64decode) is search('(?m)^reconnect_timeout_ms *= *[0-9]+')
+    fail_msg: "{{ spike_config_source }} has no line reconnect_timeout_ms = <number>, so the copy cannot raise the agent dial window and the shim keeps its limit of 10000 ms. Check the Kata release in agent_runner_spike_kata_url, then run the role again."
+    quiet: true
+
+- name: Create the folder of the configuration copies
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_kata_config_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write the copy of the configuration with the agent dial window
+  ansible.builtin.copy:
+    dest: "{{ spike_config_copy }}"
+    content: "{{ spike_config_default.content | default('') | b64decode | regex_replace('(?m)^reconnect_timeout_ms *= *[0-9]+', 'reconnect_timeout_ms = ' ~ agent_runner_spike_kata_reconnect_timeout_ms) }}"
+    owner: root
+    group: root
+    mode: "0644"
