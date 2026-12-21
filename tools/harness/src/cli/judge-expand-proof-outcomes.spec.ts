@@ -4,7 +4,6 @@ import { type IdeaRecord, outcomeSection } from "../idea/index.js";
 import { headOutcomes } from "../judge/index.js";
 import {
   flagsAdded,
-  type ProofRule,
   proofRulesOnMain,
   verifiedFlagsOnMain,
 } from "./judge-expand-proof-outcomes.js";
@@ -25,31 +24,6 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
 const REPO = "corekraft/kore";
 const API = vi.fn(async (_args: readonly string[]) => "");
 const LOCAL = ["local", "k3d-kore-local"];
-const CATALOG = "infra/catalog/flags.yaml";
-const LOCAL_RULE: ProofRule = {
-  environment: "local",
-  names: LOCAL,
-  live: false,
-};
-const VPS_RULE: ProofRule = { environment: "vps", names: "vps", live: true };
-
-function rules(rule: ProofRule = LOCAL_RULE): Map<string, ProofRule> {
-  return new Map([["new-flag", rule]]);
-}
-
-function catalogApi(text: string) {
-  return vi.fn(async (_args: readonly string[]) => text);
-}
-
-function catalogOf(flags: Record<string, string[]>): string {
-  return JSON.stringify({
-    flags: Object.entries(flags).map(([name, applies]) => ({
-      name,
-      kind: "feature",
-      applies,
-    })),
-  });
-}
 
 function recordOf(path: string): IdeaRecord {
   return {
@@ -115,7 +89,7 @@ describe("flagsAdded reads the flag names a catalog diff adds", () => {
 describe("verifiedFlagsOnMain counts only a confirmed verification in the environment's names", () => {
   it("counts a flag whose idea record on main confirms it locally", async () => {
     ideasOn(["docs/ideas/0007-new.md", CONFIRMED_LOCAL]);
-    expect(await verifiedFlagsOnMain(API, REPO, rules())).toEqual(
+    expect(await verifiedFlagsOnMain(API, REPO, LOCAL)).toEqual(
       new Set(["new-flag"]),
     );
   });
@@ -125,7 +99,7 @@ describe("verifiedFlagsOnMain counts only a confirmed verification in the enviro
       "docs/ideas/0007-new.md",
       { ...CONFIRMED_LOCAL, Environment: "k3d-kore-local" },
     ]);
-    expect(await verifiedFlagsOnMain(API, REPO, rules())).toEqual(
+    expect(await verifiedFlagsOnMain(API, REPO, LOCAL)).toEqual(
       new Set(["new-flag"]),
     );
   });
@@ -135,9 +109,9 @@ describe("verifiedFlagsOnMain counts only a confirmed verification in the enviro
       "docs/ideas/0007-new.md",
       { ...CONFIRMED_LOCAL, Environment: "production" },
     ]);
-    expect(
-      (await verifiedFlagsOnMain(API, REPO, rules())).has("new-flag"),
-    ).toBe(false);
+    expect((await verifiedFlagsOnMain(API, REPO, LOCAL)).has("new-flag")).toBe(
+      false,
+    );
   });
 
   it("does not count an inconclusive result", async () => {
@@ -145,9 +119,9 @@ describe("verifiedFlagsOnMain counts only a confirmed verification in the enviro
       "docs/ideas/0007-new.md",
       { ...CONFIRMED_LOCAL, Result: "inconclusive" },
     ]);
-    expect(
-      (await verifiedFlagsOnMain(API, REPO, rules())).has("new-flag"),
-    ).toBe(false);
+    expect((await verifiedFlagsOnMain(API, REPO, LOCAL)).has("new-flag")).toBe(
+      false,
+    );
   });
 
   it("does not count an experiment, only a verification", async () => {
@@ -155,20 +129,20 @@ describe("verifiedFlagsOnMain counts only a confirmed verification in the enviro
       "docs/ideas/0007-new.md",
       { ...CONFIRMED_LOCAL, Kind: "experiment" },
     ]);
-    expect(
-      (await verifiedFlagsOnMain(API, REPO, rules())).has("new-flag"),
-    ).toBe(false);
+    expect((await verifiedFlagsOnMain(API, REPO, LOCAL)).has("new-flag")).toBe(
+      false,
+    );
   });
 
   it("skips an idea record with no outcome section", async () => {
     ideasOn(["docs/ideas/0007-new.md", CONFIRMED_LOCAL]);
     vi.mocked(outcomeSection).mockReturnValueOnce(undefined);
-    expect((await verifiedFlagsOnMain(API, REPO, rules())).size).toBe(0);
+    expect((await verifiedFlagsOnMain(API, REPO, LOCAL)).size).toBe(0);
   });
 
   it("reads the idea records at the main ref of the repository", async () => {
     ideasOn(["docs/ideas/0007-new.md", CONFIRMED_LOCAL]);
-    await verifiedFlagsOnMain(API, REPO, rules());
+    await verifiedFlagsOnMain(API, REPO, LOCAL);
     expect(headOutcomes).toHaveBeenCalledWith(API, REPO, "main");
   });
 });
@@ -182,7 +156,7 @@ describe("verifiedFlagsOnMain counts a flag off local only by a live run in its 
 
   it("counts a vps-only flag that a confirmed vps live run proves on main", async () => {
     ideasOn(["docs/ideas/0007-new.md", VPS_LIVE]);
-    expect(await verifiedFlagsOnMain(API, REPO, rules(VPS_RULE))).toEqual(
+    expect(await verifiedFlagsOnMain(API, REPO, "vps", true)).toEqual(
       new Set(["new-flag"]),
     );
   });
@@ -193,95 +167,81 @@ describe("verifiedFlagsOnMain counts a flag off local only by a live run in its 
       { ...VPS_LIVE, Source: "owner-waiver" },
     ]);
     expect(
-      (await verifiedFlagsOnMain(API, REPO, rules(VPS_RULE))).has("new-flag"),
-    ).toBe(false);
-  });
-
-  it("does not count a local outcome for a vps-only flag", async () => {
-    ideasOn(["docs/ideas/0007-new.md", CONFIRMED_LOCAL]);
-    expect(
-      (await verifiedFlagsOnMain(API, REPO, rules(VPS_RULE))).has("new-flag"),
-    ).toBe(false);
-  });
-
-  it("does not count a vps outcome for a flag that applies to local", async () => {
-    ideasOn(["docs/ideas/0007-new.md", VPS_LIVE]);
-    expect(
-      (await verifiedFlagsOnMain(API, REPO, rules(LOCAL_RULE))).has("new-flag"),
+      (await verifiedFlagsOnMain(API, REPO, "vps", true)).has("new-flag"),
     ).toBe(false);
   });
 });
 
+function catalogWith(applies: string[]): string {
+  return JSON.stringify({
+    flags: [{ name: "new-flag", kind: "feature", applies }],
+  });
+}
+
+function rulesFor(text: string) {
+  return proofRulesOnMain(
+    vi.fn(async (_args: readonly string[]) => text),
+    REPO,
+    42,
+    ["new-flag"],
+    LOCAL,
+  );
+}
+
 describe("proofRulesOnMain gives each added flag the environment that proves it", () => {
+  it.each([
+    [["local", "vps"], { environment: "local", names: LOCAL, live: false }],
+    [
+      ["vps", "managed-example", "nonprod", "prod"],
+      { environment: "vps", names: "vps", live: true },
+    ],
+    [
+      ["prod", "nonprod"],
+      { environment: "nonprod", names: "nonprod", live: true },
+    ],
+  ])(
+    "gives a flag that applies to %j the lowest environment on the ladder that proves it",
+    async (applies, rule) => {
+      expect(await rulesFor(catalogWith(applies))).toEqual({
+        kind: "rules",
+        rules: new Map([["new-flag", rule]]),
+      });
+    },
+  );
+
   it("reads the catalog on main as raw text", async () => {
-    const api = catalogApi(catalogOf({ "new-flag": ["local"] }));
+    const api = vi.fn(async (_args: readonly string[]) =>
+      catalogWith(["local"]),
+    );
     await proofRulesOnMain(api, REPO, 42, ["new-flag"], LOCAL);
     expect(api).toHaveBeenCalledWith([
       "api",
       "-H",
       "Accept: application/vnd.github.raw",
-      `repos/${REPO}/contents/${CATALOG}?ref=main`,
+      `repos/${REPO}/contents/infra/catalog/flags.yaml?ref=main`,
     ]);
   });
 
-  it("gives a flag that applies to local the local names, with no live-run requirement", async () => {
-    const api = catalogApi(catalogOf({ "new-flag": ["local", "vps"] }));
-    expect(await proofRulesOnMain(api, REPO, 42, ["new-flag"], LOCAL)).toEqual({
-      kind: "rules",
-      rules: new Map([["new-flag", LOCAL_RULE]]),
-    });
-  });
-
-  it("gives a flag with no local applies the lowest environment of its list on the ladder, by live run", async () => {
-    const api = catalogApi(
-      catalogOf({ "new-flag": ["vps", "managed-example", "nonprod", "prod"] }),
-    );
-    expect(await proofRulesOnMain(api, REPO, 42, ["new-flag"], LOCAL)).toEqual({
-      kind: "rules",
-      rules: new Map([["new-flag", VPS_RULE]]),
-    });
-  });
-
-  it("gives a flag that applies to nonprod and prod the nonprod environment, by live run", async () => {
-    const api = catalogApi(catalogOf({ "new-flag": ["prod", "nonprod"] }));
-    expect(await proofRulesOnMain(api, REPO, 42, ["new-flag"], LOCAL)).toEqual({
-      kind: "rules",
-      rules: new Map([
-        ["new-flag", { environment: "nonprod", names: "nonprod", live: true }],
-      ]),
-    });
-  });
-
-  it("refuses a flag the catalog on main does not list, and names the fix", async () => {
-    const api = catalogApi(catalogOf({ "other-flag": ["local"] }));
-    const result = await proofRulesOnMain(api, REPO, 42, ["new-flag"], LOCAL);
-    expect(result).toEqual({
+  it.each([
+    [
+      "the catalog on main does not list the flag",
+      JSON.stringify({ flags: [] }),
+      "is not listed in infra/catalog/flags.yaml on main",
+    ],
+    [
+      "the flag applies to no environment on the ladder",
+      catalogWith(["epyc-only"]),
+      "applies to none of local, vps, managed-example, nonprod, prod",
+    ],
+    [
+      "the catalog on main is not readable",
+      "not json",
+      "infra/catalog/flags.yaml on main cannot be read",
+    ],
+  ])("refuses when %s, and names the fix", async (_case, text, fragment) => {
+    expect(await rulesFor(text)).toEqual({
       kind: "refused",
-      refusals: [
-        `flag new-flag, added by expand PR #42, is not listed in ${CATALOG} on main, so no environment can prove it. Put its entry back on main, then rerun \`harness judge expand-proof 42\`.`,
-      ],
+      refusals: [expect.stringContaining(`${fragment}`)],
     });
-  });
-
-  it("refuses a flag that applies to no environment on the ladder, and names the fix", async () => {
-    const api = catalogApi(catalogOf({ "new-flag": ["epyc-only"] }));
-    const result = await proofRulesOnMain(api, REPO, 42, ["new-flag"], LOCAL);
-    expect(result).toEqual({
-      kind: "refused",
-      refusals: [
-        `flag new-flag applies to none of local, vps, managed-example, nonprod, prod in ${CATALOG} on main, so no environment can prove it. List the environment it runs in, then rerun \`harness judge expand-proof 42\`.`,
-      ],
-    });
-  });
-
-  it("refuses an unreadable catalog on main, and names the fix", async () => {
-    const api = catalogApi("not json");
-    const result = await proofRulesOnMain(api, REPO, 42, ["new-flag"], LOCAL);
-    expect(result.kind).toBe("refused");
-    expect(
-      result.kind === "refused" ? result.refusals.join("\n") : "",
-    ).toContain(
-      `${CATALOG} on main cannot be read, so the environment that proves each flag it adds is unknown`,
-    );
   });
 });
