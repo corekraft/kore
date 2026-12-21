@@ -7,10 +7,6 @@ object PodManifests {
     private const val TAINT_KEY = "kore.dev/agent-sandbox"
 
     fun forSandbox(spec: SandboxSpec, settings: AgentRuntimeSettings): Map<String, Any> {
-        require(spec.size.vcpu >= 2) {
-            "The size ${spec.size.name} has ${spec.size.vcpu} vCPU. " +
-                "A Kata guest gets the cpu limit plus 1 vCPU, so set agent-runtime.sizes.${spec.size.name}.vcpu to 2 or more."
-        }
         val quantities =
             mapOf(
                 "cpu" to (spec.size.vcpu - 1).toString(),
