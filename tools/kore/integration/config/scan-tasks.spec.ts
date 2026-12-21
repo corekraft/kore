@@ -266,15 +266,13 @@ test("every tracked npm lockfile is scanned for vulnerabilities", async () => {
   }
 });
 
-test("the OSV scan ignores only GHSA-fc5q-39xc-vjpf, with a reason and an expiry date", async () => {
+test("the OSV scan file holds no ignore entry", async () => {
   const config = await read("tools/harness/osv-scanner.toml");
   const ids = [...config.matchAll(/^id = "([^"]+)"$/gm)].map(
     (match) => match[1],
   );
-  assert.deepEqual(ids, ["GHSA-fc5q-39xc-vjpf"]);
-  assert.equal(config.match(/^\[\[IgnoredVulns\]\]$/gm)?.length, 1);
-  assert.match(config, /^ignoreUntil = 2027-01-16$/m);
-  assert.match(config, /^reason = "[^"]{20,}"$/m);
+  assert.deepEqual(ids, []);
+  assert.equal(config.match(/^\[\[IgnoredVulns\]\]$/gm)?.length ?? 0, 0);
 });
 
 test("the OSV scan task reads the narrow ignore file, since the lockfiles sit in subdirectories", async () => {
