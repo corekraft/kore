@@ -143,6 +143,21 @@ port. A pod of a writer gets a refusal on it, and on a third host port.
 [The probe of the closed ports](https://github.com/corekraft/kore/issues/7335#issuecomment-7914695033)
 shows the form of such a probe.
 
+The order of the steps puts a gate first, because the service trusts the source
+address:
+
+1. **Gate.** A probe from a pod shows that a guest cannot send a packet from
+   another address. The pod manifest drops `NET_RAW` and `NET_ADMIN` on every
+   sandbox pod, for leads and for writers. The probe runs again after the drop.
+   A writer could forge the address of its own lead. So the writers need the
+   drop as much as the leads.
+2. **Service and policy.** The host owner applies the second NetworkPolicy and
+   starts the service, as part 2 says.
+3. **First lead.** The first lead starts and uses the service.
+
+Step 2 does not start before step 1 passes. If the probe fails, no lead uses
+the service.
+
 ### 3. How a lead gets its own pull requests opened
 
 **Recommendation: the helper outside, as for writers.**
@@ -197,11 +212,12 @@ publisher.
 - The lead holds no kubeconfig and no GitHub token. The only new way from the
   sandbox to the host is one port that carries named verbs.
 - The identity of a lead is its pod address. A guest that can forge a source
-  address could act as another lead. The spike did not test this. The pod
-  manifest has no security context today, so it does not drop `NET_RAW`.
-- Before a second lead uses the service, a probe must show that a guest cannot
-  send from another address. The pod manifest of a lead must also drop the
-  capabilities that the lead does not need.
+  address could act as its lead. A writer could then steer the writers of its
+  own lead, and start more. The spike did not test this. The pod manifest has
+  no security context today, so it does not drop `NET_RAW` or `NET_ADMIN`.
+- No lead uses the service before step 1 of the order of the steps ends. The
+  first lead is not an exception. A writer could forge the address of its own
+  lead.
 - The service is one point of failure for every lead. When it stops, a lead
   cannot start or reach a writer, and the writers keep running. The lead gets
   the refusal "the launcher service does not answer; wait, then run status
@@ -209,16 +225,15 @@ publisher.
 - The service keeps the limits of the host command. These are a quota, a start
   rule for the live size and a limit on the size of a message. Each limit is one
   setting of the runtime.
-- This record changes no code and no configuration. Each part has its own
-  ticket: the service, the policy step of the host owner, the helper, and the
-  record job.
+- This record changes no code and no configuration. Each part has its own ticket. The tickets are the gate of step 1, the service, the policy step of the host owner, the helper, and the record job.
 
 ## What stays open
 
 - **Where the service runs.** The spike runs a process on the host. The product
   could run it as a pod outside the sandbox namespace, in `apps/agent-runtime`.
   A host process is quicker to build. A pod keeps the credential in the cluster.
-- **The forged address.** The probe in the Consequences does not exist yet.
+- **The forged address.** The probe of step 1 does not exist yet, and the pod
+  manifest still drops no capability. No lead uses the service before step 1 ends. Suppose a guest can forge an address with both capabilities dropped. Then this record needs a second identity check, and the service stays off.
 - **The writers of a lead that ends.** A writer ends by its own limit of 2 hours
   idle or 24 hours alive. This record does not say if the writers of an ended
   lead end with it.
