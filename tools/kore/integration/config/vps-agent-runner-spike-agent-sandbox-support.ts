@@ -5,18 +5,22 @@ import {
   conditionsOf,
   readDefaults,
   readList,
+  readText,
   MAIN_TASKS_FILE,
   type Task as BaseTask,
 } from "./vps-agent-runner-spike-kata-support.js";
 import { resolveVariables } from "./vps-agent-runner-spike-kata-undo-support.js";
 
-export { ROLE, commandOf, conditionsOf, readDefaults, readList };
+export { ROLE, commandOf, conditionsOf, readDefaults, readList, readText };
 
 export type Task = BaseTask & {
   readonly retries?: number;
   readonly delay?: number;
   readonly until?: string;
   readonly "ansible.builtin.slurp"?: { readonly src?: string };
+  readonly "ansible.builtin.copy"?: BaseTask["ansible.builtin.copy"] & {
+    readonly src?: string;
+  };
 };
 
 export const INSTALL_NAME = "agent-sandbox.yaml";
@@ -104,4 +108,99 @@ export async function assertUndoIsOneGuardedFile(): Promise<void> {
       );
     }
   }
+}
+
+export const PATCH_NAME = "agent-sandbox-security-patch.json";
+export const PATCH_FILE = `${ROLE}/files/${PATCH_NAME}`;
+export const PATCH_COPY = `${CACHE_DIR}/${PATCH_NAME}`;
+export const NAMESPACES_VARIABLE =
+  "agent_runner_spike_agent_sandbox_namespaces";
+
+export interface PatchOperation {
+  readonly op: string;
+  readonly path: string;
+  readonly value?: unknown;
+}
+
+export interface Container {
+  readonly name: string;
+  readonly image: string;
+  readonly args?: string[];
+  readonly ports?: unknown[];
+  readonly securityContext?: Record<string, unknown>;
+}
+
+export interface ControllerDeployment {
+  readonly spec: {
+    readonly template: {
+      readonly spec: {
+        readonly securityContext?: Record<string, unknown>;
+        readonly containers: Container[];
+      };
+    };
+  };
+}
+
+export const PINNED_DEPLOYMENT: ControllerDeployment = {
+  spec: {
+    template: {
+      spec: {
+        containers: [
+          {
+            name: DEPLOYMENT,
+            image: IMAGE,
+            args: ["--leader-elect=true", "--extensions"],
+            ports: [
+              { containerPort: 8080, name: "metrics", protocol: "TCP" },
+              { containerPort: 8081, name: "healthz", protocol: "TCP" },
+            ],
+          },
+        ],
+      },
+    },
+  },
+};
+
+export async function readPatch(): Promise<PatchOperation[]> {
+  const text = await readText(PATCH_FILE);
+  return JSON.parse(text) as PatchOperation[];
+}
+
+export function applyJsonPatch<T>(
+  document: T,
+  operations: readonly PatchOperation[],
+): T {
+  const copy = structuredClone(document) as Record<string, unknown>;
+  for (const operation of operations) {
+    assert.ok(
+      operation.op === "add" || operation.op === "replace",
+      `the patch operation ${operation.op} on ${operation.path} must be add or replace, so that a second run changes nothing`,
+    );
+    const keys = operation.path.split("/").slice(1);
+    const last = keys.pop() as string;
+    let target: unknown = copy;
+    for (const key of keys) {
+      target = (target as Record<string, unknown>)[key];
+    }
+    assert.ok(
+      target !== undefined,
+      `the path ${operation.path} of the patch does not exist in the pinned Deployment`,
+    );
+    (target as Record<string, unknown>)[last] = structuredClone(
+      operation.value,
+    );
+  }
+  return copy as T;
+}
+
+export async function sandboxNamespaces(): Promise<string[]> {
+  const defaults = await readDefaults();
+  const value = defaults[NAMESPACES_VARIABLE];
+  assert.ok(
+    Array.isArray(value) && value.length > 0,
+    `${NAMESPACES_VARIABLE} must default to a list with one namespace, so that the controller never watches the whole cluster`,
+  );
+  return Promise.all(
+    value.map(async (item: string) => (await resolved(item)) as string),
+  );
 }
