@@ -103,8 +103,8 @@ flags that are off everywhere, and
 items.
 
 - **Host changes under the cluster's safety patterns.** A no-behaviour-change
-  host change is proven by a check-mode run showing `changed=0`, which the vps
-  preflight of `kore platform up` reads (`preflight-host.ts`). A behaviour
+  host change is proven by a check-mode run showing `changed=0`. The vps
+  preflight that read that run is gone with `kore-vps`. A behaviour
   change reads its flag from the vps overlay ([Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md)).
 - **One maintenance window, and k3s upgrades only inside it.** The window is
   repository data in the vps inventory. A k3s upgrade moves one minor version

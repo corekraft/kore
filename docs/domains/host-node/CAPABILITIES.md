@@ -327,10 +327,9 @@ is not deployed yet. With the flag off it changes nothing.
 
 ## host-check-mode-preflight
 
-The vps preflight of `kore platform up` runs the host playbook in check mode
-and refuses unless it changed, failed and left unreachable zero tasks, without
-echoing the diff (`preflight-host.ts`). The run checks only the host
-`kore-vps`. It is a read-only check before any mutation.
+The vps preflight of `kore platform up` no longer runs a host playbook in check
+mode. The host `kore-vps` expired, so no check against it can pass. The
+preflight still refuses on the tailnet reachability of the kube context.
 
 - **Decided by**
   [Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md#decision)
