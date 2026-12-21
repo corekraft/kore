@@ -18,9 +18,10 @@
 ## Files
 
 - `snapshot.schema.json`: the layout of the snapshot.
+- `lane-record.schema.json`: the layout of the lane record that a lane posts to the ingest API. See [Lane record](#lane-record).
 - `check.mjs`: the checker. It reads the schema with hand-written code and no validator library. It reads only the keywords that the schema uses, and a schema with any other keyword fails the test.
 - `check.test.mjs`: the test. Run it with `node --test schema/check.test.mjs`.
-- `fixtures/`: one snapshot for each case. The test checks each file here. A file named `refused-` must be refused, and every other file must be accepted.
+- `fixtures/`: one document for each case. The test checks each file here. A file named `lane-` or `refused-lane-` is a lane record, checked against `lane-record.schema.json`; every other file is a snapshot, checked against `snapshot.schema.json`. A file named `refused-` must be refused, and every other file must be accepted.
 
 ## Fixtures
 
@@ -36,7 +37,24 @@
 | `fixtures/plan-delivery-probe.json` | accepted | The plan of delivery-probe: add the probe done, run the probe now, prove it on prod next. |
 | `fixtures/products.json` | accepted | Two products and two services. The service undercurrent has the domain undercurrent, and delivery-probe has the domain null. The first product has lane null, and the second has a lane with a spend. |
 | `fixtures/refused-product-path.json` | refused | A product name is /home/agent/undercurrent. It holds a slash, so the pattern ^[^/]+$ refuses it. |
+| `fixtures/lane-agent-runtime.json` | accepted | A lane record with one blocker, one ask, two pulls, two writers and two bench rows. |
+| `fixtures/lane-minimal.json` | accepted | A lane record whose five lists are empty. |
+| `fixtures/refused-lane-path.json` | refused | The field `now` holds a path under /home/. The text pattern refuses it, and the error names `now`. |
+| `fixtures/refused-lane-unknown-field.json` | refused | The lane record carries `colour`. The poster sends states, never colours, and the error names `colour`. |
+| `fixtures/refused-lane-long-text.json` | refused | The field `goal` holds 81 characters, one over the limit, and the error names `goal`. |
 
 `fixtures/plan-undercurrent.json` holds the plan of undercurrent with eleven steps, and `fixtures/plan-delivery-probe.json` holds the plan of delivery-probe with three steps.
 
 The fixtures here cover the all-well snapshot, the refused unknown field, the four states above and the two plans. Later tickets add the other states.
+
+## Lane record
+
+`lane-record.schema.json` is the body that a lane posts to `/api/cockpit/lanes` of Undercurrent. The checker is the same: `check.mjs` reads the schema, and the schema names its own file in `x-schemaFile` for the error of an unknown field. Nothing reads the schema yet.
+
+- A document is at most 16 KiB (`x-maxFileBytes`). A text field holds at most 80 characters.
+- A text field holds none of these strings: `ghp_`, `github_pat_`, `-----BEGIN`, `/home/`, `/Users/`, `~/`. The pattern of the `text` definition refuses them, and the error names the field.
+- An unknown field is refused, at the root and in each list item. Every field is required. `sinceHours`, `startMs`, `memoryMb` and `waitingOn` take `null` when there is no value.
+- `name`, an ask's `to`, a pull's `waitingOn` and a writer's `name` are slugs (pattern `^[a-z0-9-]{1,40}$`).
+- A pull `url` is a pull of `https://github.com/corekraft/kore/pull/` and a number.
+- Each list has a cap: `blockers` 5, `asks` 5, `pulls` 10, `writers` 10 and `bench` 20.
+- `checks` takes `passing`, `failing`, `running` or `none`. A writer's `runtime` takes `host` or `sandbox`, its `state` takes `working`, `done`, `failed` or `stopped`, and its `outcome` takes `none`, `merged`, `sent-back` or `failed`.

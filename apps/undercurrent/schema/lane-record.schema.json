@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Undercurrent lane record",
+  "description": "One redacted record that a lane posts to the ingest API of Undercurrent. Text fields hold at most 80 characters and hold no path and no token. A document is at most 16 KiB. Unknown fields are refused.",
+  "x-maxFileBytes": 16384,
+  "x-schemaFile": "schema/lane-record.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "observedAt", "name", "goal", "now", "lastActivityAt", "blockers", "asks", "pulls", "writers", "bench"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "enum": [1] },
+    "observedAt": { "$ref": "#/$defs/utcDateTime" },
+    "name": { "$ref": "#/$defs/slug" },
+    "goal": { "$ref": "#/$defs/text" },
+    "now": { "$ref": "#/$defs/text" },
+    "lastActivityAt": { "$ref": "#/$defs/utcDateTime" },
+    "blockers": {
+      "type": "array",
+      "maxItems": 5,
+      "items": { "$ref": "#/$defs/blocker" }
+    },
+    "asks": {
+      "type": "array",
+      "maxItems": 5,
+      "items": { "$ref": "#/$defs/ask" }
+    },
+    "pulls": {
+      "type": "array",
+      "maxItems": 10,
+      "items": { "$ref": "#/$defs/pull" }
+    },
+    "writers": {
+      "type": "array",
+      "maxItems": 10,
+      "items": { "$ref": "#/$defs/writer" }
+    },
+    "bench": {
+      "type": "array",
+      "maxItems": 20,
+      "items": { "$ref": "#/$defs/benchRow" }
+    }
+  },
+  "$defs": {
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$"
+    },
+    "nullableSlug": {
+      "type": ["string", "null"],
+      "pattern": "^[a-z0-9-]{1,40}$"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^(?![\\s\\S]*(ghp_|github_pat_|-----BEGIN|/home/|/Users/|~/))"
+    },
+    "utcDateTime": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 80,
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "nullableCount": {
+      "type": ["integer", "null"],
+      "minimum": 0
+    },
+    "pullUrl": {
+      "type": "string",
+      "maxLength": 80,
+      "pattern": "^https://github\\.com/corekraft/kore/pull/[0-9]+$"
+    },
+    "blocker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "sinceHours"],
+      "properties": {
+        "text": { "$ref": "#/$defs/text" },
+        "sinceHours": { "$ref": "#/$defs/nullableCount" }
+      }
+    },
+    "ask": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "to"],
+      "properties": {
+        "text": { "$ref": "#/$defs/text" },
+        "to": { "$ref": "#/$defs/slug" }
+      }
+    },
+    "pull": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "url", "checks", "waitingOn"],
+      "properties": {
+        "title": { "$ref": "#/$defs/text" },
+        "url": { "$ref": "#/$defs/pullUrl" },
+        "checks": { "type": "string", "enum": ["passing", "failing", "running", "none"] },
+        "waitingOn": { "$ref": "#/$defs/nullableSlug" }
+      }
+    },
+    "writer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "runtime", "state", "startedAt", "startMs", "memoryMb", "outcome"],
+      "properties": {
+        "name": { "$ref": "#/$defs/slug" },
+        "runtime": { "type": "string", "enum": ["host", "sandbox"] },
+        "state": { "type": "string", "enum": ["working", "done", "failed", "stopped"] },
+        "startedAt": { "$ref": "#/$defs/utcDateTime" },
+        "startMs": { "$ref": "#/$defs/nullableCount" },
+        "memoryMb": { "$ref": "#/$defs/nullableCount" },
+        "outcome": { "type": "string", "enum": ["none", "merged", "sent-back", "failed"] }
+      }
+    },
+    "benchRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["row", "writers", "startMs", "memoryMb", "outcome"],
+      "properties": {
+        "row": { "$ref": "#/$defs/text" },
+        "writers": { "$ref": "#/$defs/count" },
+        "startMs": { "$ref": "#/$defs/nullableCount" },
+        "memoryMb": { "$ref": "#/$defs/nullableCount" },
+        "outcome": { "$ref": "#/$defs/text" }
+      }
+    }
+  }
+}
