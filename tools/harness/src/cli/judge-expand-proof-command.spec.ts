@@ -21,6 +21,7 @@ import { FAILED, repoOf } from "./judge-shared.js";
 vi.mock("../flow/index.js", () => ({ DEFAULT_COST: 0 }));
 vi.mock("../runtime/index.js", () => ({ bundleMainRoot: vi.fn() }));
 vi.mock("../flag/index.js", () => ({
+  FLAG_MANIFEST: "infra/catalog/flags.yaml",
   LOCAL_ENVIRONMENT: "local",
   proofEnvironments: vi.fn(),
   readOverlay: vi.fn(),
@@ -181,7 +182,10 @@ describe("harness judge expand-proof posts nothing when a fact refuses", () => {
   });
 
   it("prints each flag refusal the flag check gives, and posts no comment", async () => {
-    const check: FlagCheck = { kind: "unverified", names: ["new-flag"] };
+    const check: FlagCheck = {
+      kind: "unverified",
+      flags: [{ name: "new-flag", environment: "local" }],
+    };
     vi.mocked(flagRefusals).mockResolvedValue(check);
     vi.mocked(refusalsOf).mockReturnValue(["the flag refusal text"]);
     const { context, run, stdout } = contextOf("42");
@@ -267,6 +271,26 @@ describe("harness judge expand-proof is refused while its flag is off", () => {
     expect(stderr).toHaveBeenCalledExactlyOnceWith(
       expect.stringContaining("Cannot find the main checkout"),
     );
+  });
+});
+
+describe("harness judge expand-proof refuses a vps-only flag with no live run, and posts nothing", () => {
+  it("names --environment vps in the refusal, and posts no comment", async () => {
+    const actual = await vi.importActual<
+      typeof import("./judge-expand-proof-flags.js")
+    >("./judge-expand-proof-flags.js");
+    vi.mocked(refusalsOf).mockImplementation(actual.refusalsOf);
+    vi.mocked(flagRefusals).mockResolvedValue({
+      kind: "unverified",
+      flags: [{ name: "vps-flag", environment: "vps" }],
+    });
+    const { context, run, stdout } = contextOf("42");
+
+    expect(await command?.run(context)).toBe(FAILED);
+    expect(stdout).toHaveBeenCalledWith(
+      expect.stringContaining("--environment vps"),
+    );
+    expect(run).not.toHaveBeenCalled();
   });
 });
 
