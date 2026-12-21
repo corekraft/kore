@@ -24,7 +24,7 @@ export function CardList({
   readonly availability?: AvailabilityShown | null;
   readonly heartbeat?: HeartbeatView | null;
   readonly activation?: ActivationStage[] | null;
-  readonly lanes?: { readonly failed: boolean } | null;
+  readonly lanes?: { readonly failed: boolean; readonly leftOut?: number } | null;
 }) {
   const shown = availability !== null && heartbeat !== null ? withHeartbeat(availability, heartbeat) : availability;
   const stale = isPageGrey(snapshot.observedAt, now);
@@ -39,7 +39,7 @@ export function CardList({
       </header>
       <SummaryBar snapshot={snapshot} now={now} availability={shown} pods={availability} heartbeat={heartbeat} />
       {snapshot.mandates === undefined ? null : <MandateRows mandates={snapshot.mandates} />}
-      {lanes === null ? null : <LaneRows lanes={snapshot.lanes} leftOut={snapshot.lanesLeftOut} now={now} failed={lanes.failed} />}
+      {lanes === null ? null : <LaneRows lanes={snapshot.lanes} leftOut={lanes.leftOut} now={now} failed={lanes.failed} />}
       <div className="cockpit-grid">
         {rankServices(snapshot, now).map((service, index) => (
           <div key={index} id={cardAnchor(service.name)} className="cockpit-slot">
