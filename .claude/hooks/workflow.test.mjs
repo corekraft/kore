@@ -2363,17 +2363,25 @@ function dispatchedRefs(calls) {
 function releaseGuardSandbox({
   refs = [],
   runs = [],
-  variable = "",
+  flag,
   dispatchFails = false,
+  useRepoOverlay = false,
 }) {
   const dir = mkdtempSync(join(tmpdir(), "kore-release-guard-"));
   const bin = join(dir, "bin");
   const calls = join(dir, "calls.log");
   const tagRuns = join(dir, "tag-runs.txt");
+  const overlay = join(dir, "environment.yaml");
   mkdirSync(bin);
   writeFileSync(
     tagRuns,
     runs.map(({ tag, state = "success" }) => `${tag} ${state}\n`).join(""),
+  );
+  writeFileSync(
+    overlay,
+    JSON.stringify({
+      features: flag === undefined ? {} : { "release-tag-guard": flag },
+    }),
   );
   writeFileSync(join(bin, "gh"), fakeGh, { mode: 0o755 });
   return {
@@ -2381,11 +2389,12 @@ function releaseGuardSandbox({
       const before = dispatchedRefs(calls).length;
       const run = spawnSync("bash", [releaseGuardScript], {
         encoding: "utf8",
+        cwd: root,
         env: {
           PATH: `${bin}:${process.env.PATH}`,
           GH_TOKEN: "token",
           GITHUB_REPOSITORY: "corekraft/kore",
-          RELEASE_TAG_GUARD: variable,
+          ...(useRepoOverlay ? {} : { RELEASE_TAG_GUARD_OVERLAY: overlay }),
           CALLS: calls,
           TAG_RUNS: tagRuns,
           FAKE_REFS: refs.map((tag) => `refs/tags/${tag}`).join("\n"),
@@ -2412,13 +2421,13 @@ function withReleaseGuard(options, use) {
   }
 }
 
-test("the guard prints one line naming the newest tag with no run, dispatches it only when RELEASE_TAG_GUARD is on, and a second guard run prints none", () => {
-  withReleaseGuard({ refs: ["v0.9.0"] }, (guard) => {
+test("the guard always prints one line naming the newest tag with no run, dispatches it only when the flag is true, and a second guard run prints none", () => {
+  withReleaseGuard({ refs: ["v0.9.0"], flag: false }, (guard) => {
     const off = guard.run();
     assert.equal(off.stdout, "would dispatch: v0.9.0\n", off.stderr);
     assert.deepEqual(off.dispatched, []);
   });
-  withReleaseGuard({ refs: ["v0.9.0"], variable: "on" }, (guard) => {
+  withReleaseGuard({ refs: ["v0.9.0"], flag: true }, (guard) => {
     const first = guard.run();
     assert.equal(first.status, 0, first.stderr);
     assert.equal(first.stdout, "would dispatch: v0.9.0\n");
@@ -2429,10 +2438,25 @@ test("the guard prints one line naming the newest tag with no run, dispatches it
   });
 });
 
+test("the repository's vps overlay holds the flag false, and a missing flag reads as off, so the guard dispatches nothing", () => {
+  withReleaseGuard(
+    { refs: ["v0.9.0"], useRepoOverlay: true },
+    (guard) => {
+      const result = guard.run();
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout, "would dispatch: v0.9.0\n");
+      assert.deepEqual(result.dispatched, []);
+    },
+  );
+  withReleaseGuard({ refs: ["v0.9.0"] }, (guard) => {
+    assert.deepEqual(guard.run().dispatched, []);
+  });
+});
+
 test("a release tag with a run in any state gets no dispatch, so the guard never retries a failed run", () => {
   for (const state of ["success", "in_progress", "failure"]) {
     withReleaseGuard(
-      { refs: ["v0.9.0"], runs: [{ tag: "v0.9.0", state }], variable: "on" },
+      { refs: ["v0.9.0"], runs: [{ tag: "v0.9.0", state }], flag: true },
       (guard) => {
         const result = guard.run();
         assert.equal(result.stdout, "would dispatch: none\n", state);
@@ -2458,7 +2482,7 @@ test("the guard names only release tags, the newest five by version, and the new
   ];
   for (const { refs, runs, named } of cases) {
     withReleaseGuard(
-      { refs, runs: runs.map((tag) => ({ tag })), variable: "on" },
+      { refs, runs: runs.map((tag) => ({ tag })), flag: true },
       (guard) => {
         const result = guard.run();
         assert.equal(result.status, 0, result.stderr);
@@ -2474,7 +2498,7 @@ test("the guard names only release tags, the newest five by version, and the new
 
 test("a failed dispatch fails the guard and names the tag and the command that starts its run by hand", () => {
   withReleaseGuard(
-    { refs: ["v0.9.0"], variable: "on", dispatchFails: true },
+    { refs: ["v0.9.0"], flag: true, dispatchFails: true },
     (guard) => {
       const result = guard.run();
       assert.notEqual(result.status, 0);
@@ -2484,6 +2508,23 @@ test("a failed dispatch fails the guard and names the tag and the command that s
       );
     },
   );
+});
+
+test("release-tag-guard is false in the local, vps and managed-example overlays, and no other overlay declares it", () => {
+  for (const environment of ["local", "vps", "managed-example"]) {
+    assert.match(
+      readFileSync(join(root, "infra", "environments", environment, "environment.yaml"), "utf8"),
+      /"release-tag-guard": false,/,
+      environment,
+    );
+  }
+  for (const environment of ["nonprod", "prod"]) {
+    assert.doesNotMatch(
+      readFileSync(join(root, "infra", "environments", environment, "environment.yaml"), "utf8"),
+      /release-tag-guard/,
+      environment,
+    );
+  }
 });
 
 const jobsOf = (text) => {
@@ -2545,7 +2586,7 @@ test("on a schedule, only the guard job runs a step, because every other job is 
   }
 });
 
-test("the guard job runs on a schedule and on a push to main, holds actions write only, runs its one script, and queues in a group that never cancels", () => {
+test("the guard job runs on a schedule and on a push to main, checks out the repository without credentials, holds actions write and contents read only, and queues in a group that never cancels", () => {
   const guard = jobsOf(release()).find((job) => job.name === "guard");
   const gate = guard.text.match(/^ {4}if: (.+)$/m)[1];
   assert.equal(gateOpens(gate, scheduled), true);
@@ -2562,14 +2603,18 @@ test("the guard job runs on a schedule and on a push to main, holds actions writ
     false,
   );
   assert.match(guard.text, /^ {4}permissions:\n {6}actions: write\n {6}contents: read\n/m);
-  assert.doesNotMatch(guard.text, /packages|id-token|contents: write|pull-requests|issues|uses:/);
+  assert.doesNotMatch(guard.text, /packages|id-token|contents: write|pull-requests|issues/);
   assert.match(
     guard.text,
     /^ {4}concurrency:\n {6}group: release-tag-guard\n {6}cancel-in-progress: false\n/m,
   );
   assert.match(
     guard.text,
-    /^ {4}env:\n {6}GH_TOKEN: \$\{\{ github\.token \}\}\n {6}RELEASE_TAG_GUARD: \$\{\{ vars\.RELEASE_TAG_GUARD \}\}\n/m,
+    /^ {4}env:\n {6}GH_TOKEN: \$\{\{ github\.token \}\}\n/m,
+  );
+  assert.match(
+    guard.text,
+    /^ {6}- uses: actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n {8}with:\n {10}persist-credentials: false\n/m,
   );
   assert.match(guard.text, /^ {8}run: \.github\/scripts\/release-tag-guard\.sh\n/m);
 });
