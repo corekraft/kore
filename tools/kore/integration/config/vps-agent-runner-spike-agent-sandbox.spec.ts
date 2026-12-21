@@ -186,10 +186,14 @@ test("the diff is read-only and runs in check mode, and the apply and the wait f
   for (const task of tasks.filter((item) =>
     commandOf(item).includes("kubectl"),
   )) {
+    const removesOldClusterRights = commandOf(task).includes(
+      " delete {{ '--dry-run=server' if ansible_check_mode else '' }} clusterrole/",
+    );
     assert.ok(
       !commandOf(task).includes(MANIFEST) &&
-        !/ delete | --all/.test(commandOf(task)),
-      `task "${task.name}" must read only the pinned copy and must delete nothing`,
+        !/ --all/.test(commandOf(task)) &&
+        (removesOldClusterRights || !/ delete /.test(commandOf(task))),
+      `task "${task.name}" must read only the pinned copy and must delete nothing but the old cluster-wide rights`,
     );
   }
 });

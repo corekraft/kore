@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { parse } from "yaml";
+import { parse, parseAllDocuments } from "yaml";
 import {
   ROLE,
   commandOf,
@@ -116,6 +116,13 @@ export const PATCH_FILE = `${ROLE}/files/${PATCH_NAME}`;
 export const PATCH_COPY = `${CACHE_DIR}/${PATCH_NAME}`;
 export const NAMESPACES_VARIABLE =
   "agent_runner_spike_agent_sandbox_namespaces";
+
+export const OLD_CLUSTER_RIGHTS = [
+  "clusterrole/agent-sandbox-controller",
+  "clusterrole/agent-sandbox-controller-extensions",
+  "clusterrolebinding/agent-sandbox-controller",
+  "clusterrolebinding/agent-sandbox-controller-extensions",
+];
 
 export interface PatchOperation {
   readonly op: string;
@@ -252,4 +259,57 @@ export async function sandboxNamespaces(): Promise<string[]> {
   return Promise.all(
     value.map(async (item: string) => (await resolved(item)) as string),
   );
+}
+
+export function renderWith(
+  text: string,
+  defaults: Record<string, unknown>,
+  extra: Record<string, string>,
+): string {
+  return resolveVariables(text, { ...defaults, ...extra });
+}
+
+export interface Rule {
+  readonly apiGroups: string[];
+  readonly resources: string[];
+  readonly verbs: string[];
+}
+
+export interface RbacObject {
+  readonly kind: string;
+  readonly metadata: { readonly name: string; readonly namespace?: string };
+  readonly rules?: Rule[];
+  readonly roleRef?: { readonly kind: string; readonly name: string };
+  readonly subjects?: {
+    readonly kind: string;
+    readonly name: string;
+    readonly namespace: string;
+  }[];
+}
+
+export function rightsTasks(tasks: readonly Task[]): Task[] {
+  return tasks.filter(
+    (task) =>
+      commandOf(task).includes("kubectl apply") &&
+      (task["ansible.builtin.command"]?.stdin ?? "").includes(
+        "apiVersion: rbac",
+      ),
+  );
+}
+
+export async function readRights(): Promise<RbacObject[]> {
+  const defaults = await readDefaults();
+  const namespaces = await sandboxNamespaces();
+  const found: RbacObject[] = [];
+  for (const task of rightsTasks(await readTasks(INSTALL_FILE))) {
+    const stdin = task["ansible.builtin.command"]?.stdin ?? "";
+    const looped = (task as { loop?: unknown }).loop !== undefined;
+    for (const item of looped ? namespaces : [""]) {
+      const text = renderWith(stdin, defaults, { item });
+      for (const document of parseAllDocuments(text)) {
+        found.push(document.toJS() as RbacObject);
+      }
+    }
+  }
+  return found;
 }
