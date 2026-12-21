@@ -900,14 +900,17 @@ jobs:
       IDENTITY: https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/heads/main
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: github.event_name != 'schedule'
         with:
           persist-credentials: false
       - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        if: github.event_name != 'schedule'
         with:
           install: true
           install_args: cosign crane helm
           cache: false
       - name: Log in to the registry
+        if: github.event_name != 'schedule'
         env:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
@@ -915,6 +918,7 @@ jobs:
           printf '%s' "$REGISTRY_TOKEN" | mise exec -- crane auth login ghcr.io --username "$ACTOR" --password-stdin
           printf '%s' "$REGISTRY_TOKEN" | mise exec -- helm registry login ghcr.io --username "$ACTOR" --password-stdin
       - name: Package, push and sign each configuration chart
+        if: github.event_name != 'schedule'
         run: |
           set -euo pipefail
           mise exec -- .github/scripts/package-platform-charts.sh packaged > packaged.ndjson
@@ -948,12 +952,14 @@ jobs:
               '{key: $name, value: {chart: $chart, version: $version, digest: $digest, signer: $signer}}' >> entries.ndjson
           done < packaged.ndjson
       - name: Write the platform chart lock
+        if: github.event_name != 'schedule'
         run: |
           jq -s --arg signer "$IDENTITY" \
             '{version: 1, authorizedSigners: [$signer], entries: from_entries}' entries.ndjson \
             > platform-charts.lock.json
           cat platform-charts.lock.json
       - name: Verify every chart lock entry
+        if: github.event_name != 'schedule'
         run: |
           set -euo pipefail
           jq -r '.entries[] | "\(.chart)@\(.digest)"' platform-charts.lock.json | while IFS= read -r ref; do
@@ -963,6 +969,7 @@ jobs:
               "$ref" > /dev/null
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name != 'schedule'
         with:
           name: platform-charts.lock.json-${{ github.sha }}
           path: platform-charts.lock.json

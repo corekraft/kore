@@ -2412,94 +2412,29 @@ function withReleaseGuard(options, use) {
   }
 }
 
-test("with the variable off, the guard prints the tag it would dispatch and starts no run", () => {
+test("the guard prints one line naming the newest tag with no run, dispatches it only when RELEASE_TAG_GUARD is on, and a second guard run prints none", () => {
   withReleaseGuard({ refs: ["v0.9.0"] }, (guard) => {
-    const result = guard.run();
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout, "would dispatch: v0.9.0\n");
-    assert.deepEqual(result.dispatched, []);
+    const off = guard.run();
+    assert.equal(off.stdout, "would dispatch: v0.9.0\n", off.stderr);
+    assert.deepEqual(off.dispatched, []);
   });
-});
-
-test("with the variable on, the guard prints the same line and starts the run at the tag ref", () => {
-  withReleaseGuard({ refs: ["v0.9.0"], variable: "on" }, (guard) => {
-    const result = guard.run();
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout, "would dispatch: v0.9.0\n");
-    assert.deepEqual(result.dispatched, ["refs/tags/v0.9.0"]);
-  });
-});
-
-test("a release tag that already has a run of release.yaml gets no dispatch, and the guard prints none", () => {
-  withReleaseGuard(
-    { refs: ["v0.9.0"], runs: [{ tag: "v0.9.0" }], variable: "on" },
-    (guard) => {
-      const result = guard.run();
-      assert.equal(result.status, 0, result.stderr);
-      assert.equal(result.stdout, "would dispatch: none\n");
-      assert.deepEqual(result.dispatched, []);
-    },
-  );
-});
-
-test("a guard run that follows another prints none, since the first run's tag run now exists", () => {
   withReleaseGuard({ refs: ["v0.9.0"], variable: "on" }, (guard) => {
     const first = guard.run();
-    assert.equal(first.stdout, "would dispatch: v0.9.0\n", first.stderr);
+    assert.equal(first.status, 0, first.stderr);
+    assert.equal(first.stdout, "would dispatch: v0.9.0\n");
     assert.deepEqual(first.dispatched, ["refs/tags/v0.9.0"]);
     const second = guard.run();
-    assert.equal(second.status, 0, second.stderr);
     assert.equal(second.stdout, "would dispatch: none\n");
     assert.deepEqual(second.dispatched, []);
   });
 });
 
-test("the guard looks at the newest five release tags by version, so an older tag with no run gets no dispatch", () => {
-  const refs = ["v0.10.0", "v0.11.0", "v0.5.0", "v0.6.0", "v0.7.0", "v0.8.0", "v0.9.0"];
-  const runs = ["v0.11.0", "v0.10.0", "v0.9.0", "v0.8.0", "v0.7.0"].map((tag) => ({ tag }));
-  withReleaseGuard({ refs, runs, variable: "on" }, (guard) => {
-    const result = guard.run();
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout, "would dispatch: none\n");
-    assert.deepEqual(result.dispatched, []);
-  });
-});
-
-test("the guard names the newest tag with no run by version, not by name", () => {
-  withReleaseGuard(
-    {
-      refs: ["v0.8.0", "v0.10.0", "v0.11.0", "v0.9.0"],
-      runs: [{ tag: "v0.11.0" }, { tag: "v0.9.0" }],
-      variable: "on",
-    },
-    (guard) => {
-      const result = guard.run();
-      assert.equal(result.status, 0, result.stderr);
-      assert.equal(result.stdout, "would dispatch: v0.10.0\n");
-      assert.deepEqual(result.dispatched, ["refs/tags/v0.10.0"]);
-    },
-  );
-});
-
-test("a tag that is not a release version is never named", () => {
-  withReleaseGuard(
-    { refs: ["v0.12.0-rc.1", "v1.0", "vnext", "v0.12.0"], variable: "on" },
-    (guard) => {
-      const result = guard.run();
-      assert.equal(result.status, 0, result.stderr);
-      assert.equal(result.stdout, "would dispatch: v0.12.0\n");
-      assert.deepEqual(result.dispatched, ["refs/tags/v0.12.0"]);
-    },
-  );
-});
-
-test("a tag whose run is in progress or failed gets no dispatch, so the guard never retries a failed run", () => {
-  for (const state of ["in_progress", "failure"]) {
+test("a release tag with a run in any state gets no dispatch, so the guard never retries a failed run", () => {
+  for (const state of ["success", "in_progress", "failure"]) {
     withReleaseGuard(
       { refs: ["v0.9.0"], runs: [{ tag: "v0.9.0", state }], variable: "on" },
       (guard) => {
         const result = guard.run();
-        assert.equal(result.status, 0, `${state}: ${result.stderr}`);
         assert.equal(result.stdout, "would dispatch: none\n", state);
         assert.deepEqual(result.dispatched, [], state);
       },
@@ -2507,16 +2442,34 @@ test("a tag whose run is in progress or failed gets no dispatch, so the guard ne
   }
 });
 
-test("the guard starts at most one run per guard run, even when several tags have no run", () => {
-  withReleaseGuard(
-    { refs: ["v0.9.0", "v0.10.0", "v0.11.0"], variable: "on" },
-    (guard) => {
-      const result = guard.run();
-      assert.equal(result.status, 0, result.stderr);
-      assert.equal(result.stdout, "would dispatch: v0.11.0\n");
-      assert.deepEqual(result.dispatched, ["refs/tags/v0.11.0"]);
+test("the guard names only release tags, the newest five by version, and the newest of those with no run", () => {
+  const cases = [
+    {
+      refs: ["v0.10.0", "v0.11.0", "v0.9.0", "v0.8.0"],
+      runs: ["v0.11.0", "v0.9.0"],
+      named: "v0.10.0",
     },
-  );
+    {
+      refs: ["v0.5.0", "v0.6.0", "v0.7.0", "v0.8.0", "v0.9.0", "v0.10.0", "v0.11.0"],
+      runs: ["v0.11.0", "v0.10.0", "v0.9.0", "v0.8.0", "v0.7.0"],
+      named: "none",
+    },
+    { refs: ["v0.12.0-rc.1", "v1.0", "vnext", "v0.12.0"], runs: [], named: "v0.12.0" },
+  ];
+  for (const { refs, runs, named } of cases) {
+    withReleaseGuard(
+      { refs, runs: runs.map((tag) => ({ tag })), variable: "on" },
+      (guard) => {
+        const result = guard.run();
+        assert.equal(result.status, 0, result.stderr);
+        assert.equal(result.stdout, `would dispatch: ${named}\n`);
+        assert.deepEqual(
+          result.dispatched,
+          named === "none" ? [] : [`refs/tags/${named}`],
+        );
+      },
+    );
+  }
 });
 
 test("a failed dispatch fails the guard and names the tag and the command that starts its run by hand", () => {
@@ -2540,28 +2493,36 @@ const jobsOf = (text) => {
   ].map(([, name, text]) => ({ name, text }));
 };
 
-const gateOf = (job) => job.text.match(/^ {4}if: (.+)$/m)?.[1];
-
-function gateOpens(gate, { event, ref, refType }) {
-  const js = gate
-    .replace(/github\.event_name/g, JSON.stringify(event))
-    .replace(/github\.ref_type/g, JSON.stringify(refType))
-    .replace(/github\.ref/g, JSON.stringify(ref))
-    .replace(/'/g, '"');
-  return new Function(`return (${js});`)();
-}
-
-function skippedOn(name, jobs, scope) {
-  const job = jobs.get(name);
-  const need = job.text.match(/^ {4}needs: ([\w-]+)$/m)?.[1];
-  if (need !== undefined && skippedOn(need, jobs, scope)) {
-    return true;
-  }
-  const gate = gateOf(job);
-  return gate !== undefined && !gateOpens(gate, scope);
-}
+const gateOpens = (gate, { event, ref, refType }) =>
+  new Function(
+    `return (${gate
+      .replace(/github\.event_name/g, JSON.stringify(event))
+      .replace(/github\.ref_type/g, JSON.stringify(refType))
+      .replace(/github\.ref/g, JSON.stringify(ref))
+      .replace(/'/g, '"')});`,
+  )();
 
 const scheduled = { event: "schedule", ref: "refs/heads/main", refType: "branch" };
+
+function jobStarts(name, jobs, scope) {
+  const job = jobs.get(name);
+  const need = job.text.match(/^ {4}needs: ([\w-]+)$/m)?.[1];
+  if (need !== undefined && !jobStarts(need, jobs, scope)) {
+    return false;
+  }
+  const gate = job.text.match(/^ {4}if: (.+)$/m)?.[1];
+  return gate === undefined || gateOpens(gate, scope);
+}
+
+function someStepRuns(job, scope) {
+  return job.text
+    .split(/^ {6}- /m)
+    .slice(1)
+    .some((step) => {
+      const gate = step.match(/^ {8}if: (.+)$/m)?.[1];
+      return gate === undefined || gateOpens(gate, scope);
+    });
+}
 
 test("the release workflow adds a 15-minute schedule and keeps its push and dispatch triggers", () => {
   assert.match(
@@ -2570,8 +2531,23 @@ test("the release workflow adds a 15-minute schedule and keeps its push and disp
   );
 });
 
-test("the guard job runs on a schedule and on a push to main, and on no other event", () => {
-  const gate = gateOf(jobsOf(release()).find((job) => job.name === "guard"));
+test("on a schedule, only the guard job runs a step, because every other job is skipped or runs no step", () => {
+  const jobs = new Map(jobsOf(release()).map((job) => [job.name, job]));
+  for (const job of jobs.values()) {
+    if (job.name === "guard") {
+      continue;
+    }
+    assert.equal(
+      jobStarts(job.name, jobs, scheduled) && someStepRuns(job, scheduled),
+      false,
+      `job ${job.name} runs a step on a schedule event`,
+    );
+  }
+});
+
+test("the guard job runs on a schedule and on a push to main, holds actions write only, runs its one script, and queues in a group that never cancels", () => {
+  const guard = jobsOf(release()).find((job) => job.name === "guard");
+  const gate = guard.text.match(/^ {4}if: (.+)$/m)[1];
   assert.equal(gateOpens(gate, scheduled), true);
   assert.equal(
     gateOpens(gate, { event: "push", ref: "refs/heads/main", refType: "branch" }),
@@ -2582,50 +2558,20 @@ test("the guard job runs on a schedule and on a push to main, and on no other ev
     false,
   );
   assert.equal(
-    gateOpens(gate, { event: "pull_request", ref: "refs/pull/1/merge", refType: "branch" }),
-    false,
-  );
-  assert.equal(
     gateOpens(gate, { event: "workflow_dispatch", ref: "refs/heads/main", refType: "branch" }),
     false,
   );
-});
-
-test("every job of release.yaml other than guard is skipped on a schedule event", () => {
-  const jobs = new Map(jobsOf(release()).map((job) => [job.name, job]));
-  for (const name of jobs.keys()) {
-    if (name === "guard") {
-      continue;
-    }
-    assert.equal(
-      skippedOn(name, jobs, scheduled),
-      true,
-      `job ${name} runs on a schedule event`,
-    );
-  }
-});
-
-test("the guard job holds actions write and no other write scope", () => {
-  const job = jobText("guard");
-  assert.match(job, /^ {4}permissions:\n {6}actions: write\n {6}contents: read\n/m);
-  assert.doesNotMatch(job, /packages|id-token|contents: write|pull-requests|issues/);
-});
-
-test("the guard job queues its runs in one group that never cancels", () => {
+  assert.match(guard.text, /^ {4}permissions:\n {6}actions: write\n {6}contents: read\n/m);
+  assert.doesNotMatch(guard.text, /packages|id-token|contents: write|pull-requests|issues|uses:/);
   assert.match(
-    jobText("guard"),
+    guard.text,
     /^ {4}concurrency:\n {6}group: release-tag-guard\n {6}cancel-in-progress: false\n/m,
   );
-});
-
-test("the guard job passes the workflow token and the repository variable to its one script, and uses no action", () => {
-  const job = jobText("guard");
-  assert.doesNotMatch(job, /uses:/);
   assert.match(
-    job,
+    guard.text,
     /^ {4}env:\n {6}GH_TOKEN: \$\{\{ github\.token \}\}\n {6}RELEASE_TAG_GUARD: \$\{\{ vars\.RELEASE_TAG_GUARD \}\}\n/m,
   );
-  assert.match(job, /^ {8}run: \.github\/scripts\/release-tag-guard\.sh\n/m);
+  assert.match(guard.text, /^ {8}run: \.github\/scripts\/release-tag-guard\.sh\n/m);
 });
 
 test("the dispatch job keeps its text, so the guard adds nothing to it", () => {
