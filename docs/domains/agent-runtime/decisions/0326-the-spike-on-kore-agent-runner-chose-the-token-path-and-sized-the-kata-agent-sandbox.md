@@ -224,34 +224,35 @@ and
   owner-relay read it every 10 s. `virtiofsd` maps the guest memory that it
   shares with `qemu-system`, so the sampler adds the three.
 - "MB" is the kB value of `/proc` divided by 1000. "GiB" divides it by 1 048 576.
-- The baseline is the same prompt for ticket A12 on the host, with no guest.
+- The baseline is the same prompt for the grants ticket on the host, with no
+  guest.
 
 **Result.** The guest peak is the highest memory in the session phase. The host
 Pss is the peak for the guest.
 
-| Batch | Session                                                                                                                                                        | Counted as passed | Guest peak | Host Pss |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ---------- | -------- |
-| 1b    | [A2 settings](https://github.com/corekraft/kore/issues/7337)                                                                                                   | yes, 3 of 3       | 1 662 MB   | 3 778 MB |
-| 1b    | [A3 states](https://github.com/corekraft/kore/issues/7338)                                                                                                     | yes, 3 of 3       | 1 521 MB   | 3 756 MB |
-| 1b    | [A4 cluster port](https://github.com/corekraft/kore/issues/7339)                                                                                               | yes, 3 of 3       | 1 679 MB   | 3 014 MB |
-| 1b    | [A12 grants](https://github.com/corekraft/kore/issues/7355)                                                                                                    | yes, 3 of 3       | 1 657 MB   | 3 748 MB |
-| 1b    | [A15 guest scan](https://github.com/corekraft/kore/issues/7358)                                                                                                | yes, 3 of 3       | 1 716 MB   | 3 121 MB |
-| 2     | [A16 pod manifest](https://github.com/corekraft/kore/issues/7359)                                                                                              | yes, 3 of 3       | 1 750 MB   | 4 168 MB |
-| 2     | [A1 dark build](https://github.com/corekraft/kore/issues/7336)                                                                                                 | yes, 3 of 3       | 1 936 MB   | 4 351 MB |
-| 2     | [CI wiring](https://github.com/corekraft/kore/issues/8061)                                                                                                     | no                | 2 121 MB   | 4 322 MB |
-| 2     | [Role pin](https://github.com/corekraft/kore/issues/8054)                                                                                                      | no                | 611 MB     | 2 568 MB |
-| 2     | [the change of the pull request that makes `kore local up` skip each local sops decrypt that has no age identity](https://github.com/corekraft/kore/pull/8000) | yes, 7 tests      | 1 766 MB   | 4 010 MB |
-| base  | A12 on the host, no guest                                                                                                                                      | yes, 3 of 3       | 1 774 MB   | none     |
+| Batch | Session                                                                                                                                                                                   | Counted as passed | Guest peak | Host Pss |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ---------- | -------- |
+| 1b    | [feat(agent-runtime): hold each size, the warm pool, each quota and each expiry as one number](https://github.com/corekraft/kore/issues/7337)                                             | yes, 3 of 3       | 1 662 MB   | 3 778 MB |
+| 1b    | [feat(agent-runtime): the four states of an agent sandbox and the only moves between them](https://github.com/corekraft/kore/issues/7338)                                                 | yes, 3 of 3       | 1 521 MB   | 3 756 MB |
+| 1b    | [feat(agent-runtime): the SandboxCluster port and an in-memory fake, with the model of an agent sandbox](https://github.com/corekraft/kore/issues/7339)                                   | yes, 3 of 3       | 1 679 MB   | 3 014 MB |
+| 1b    | [feat(agent-runtime): the interim grants of the factory suborg as one list that Identity approves](https://github.com/corekraft/kore/issues/7355)                                         | yes, 3 of 3       | 1 657 MB   | 3 748 MB |
+| 1b    | [feat(agent-runtime): a scan that reads the whole guest and finds the needles that the platform holds](https://github.com/corekraft/kore/issues/7358)                                     | yes, 3 of 3       | 1 716 MB   | 3 121 MB |
+| 2     | [feat(agent-runtime): the pod manifest of one agent sandbox, with the toleration, the size and no secret](https://github.com/corekraft/kore/issues/7359)                                  | yes, 3 of 3       | 1 750 MB   | 4 168 MB |
+| 2     | [feat(agent-runtime): start the apps/agent-runtime Kotlin service dark behind the flag agent-runtime.sandbox-api](https://github.com/corekraft/kore/issues/7336)                          | yes, 3 of 3       | 1 936 MB   | 4 351 MB |
+| 2     | [feat(ci): check.yml and full.yml run the tests of apps/agent-runtime and count their Gradle results](https://github.com/corekraft/kore/issues/8061)                                      | no                | 2 121 MB   | 4 322 MB |
+| 2     | [feat(host-node): the role pins the Kata RuntimeClass overhead at 100m and 200Mi and recreates the immutable RuntimeClass when it differs](https://github.com/corekraft/kore/issues/8054) | no                | 611 MB     | 2 568 MB |
+| 2     | [the change of the pull request that makes `kore local up` skip each local sops decrypt that has no age identity](https://github.com/corekraft/kore/pull/8000)                            | yes, 7 tests      | 1 766 MB   | 4 010 MB |
+| base  | the grants ticket on the host, with no guest                                                                                                                                              | yes, 3 of 3       | 1 774 MB   | none     |
 
 All ten sessions did their ticket work. Eight sessions count as passed. The CI
 wiring session and the role pin session do not count as passed:
 
-- **CI wiring.** The first acceptance command, `mise run test-integration`,
+- **The CI wiring session.** The first acceptance command, `mise run test-integration`,
   failed in the guest with exit 1. `mise run` needs the whole toolchain of
   `.mise.toml`, and the setup installed only node, npm and gradle. The `grep` and
   `git status` commands exit 0, but they do not run the tests. The new spec ran
   after the measured phases and 2 of 2 tests passed.
-- **Role pin.** The check, `test-related` on the changed files, exited 0 and ran
+- **The role pin session.** The check, `test-related` on the changed files, exited 0 and ran
   no test. It printed "No affected test files found". The 2 integration specs of
   the session ran after the measured phases and 16 of 16 tests passed. The
   `ansible-playbook --check` part of the ticket is not measured.
@@ -305,7 +306,7 @@ to 1 423 s.
 - The setup differs from a lane. The guests had only node, npm and gradle of
   `.mise.toml`, and no `hc` and no `gh`.
 - The `ansible-playbook --check` part of the role pin ticket is not measured.
-- The token counts of the A2 and A12 sessions are not valid for sizing. Their
+- The token counts of the settings session and the grants session are not valid for sizing. Their
   result JSON shows only the last turns. The memory, cpu and time figures of
   the two sessions are valid.
 
@@ -332,13 +333,13 @@ agent time itself.
 
 The runs of the live size with other guests on the node:
 
-| Run                                               | Create to Ready                        | Failed starts                  |
-| ------------------------------------------------- | -------------------------------------- | ------------------------------ |
-| 5 sleep-only guests, one after the other          | 10.9 to 11.2 s                         | 0 of 5                         |
-| 2 guests, 3 s apart, 3 runs                       | 12.1 to 275.1 s                        | 5 of 6 guests, up to 11 starts |
-| Batch 1, first try, earlier guests in their setup | A2 11.1 s, A3 37.5 s, A4 6 min 55 s    | A3 1, A4 17                    |
-| Batch 1b, pre-boot, earlier guests idle           | 11.0 s, 12.1 s, 38.1 s, 12.3 s, 61.2 s | 2 of 5 guests                  |
-| Batch 2, pre-boot                                 | 11.1 s, 12.3 s, 12.3 s, 12.2 s, 12.1 s | 0 of 5 guests                  |
+| Run                                               | Create to Ready                            | Failed starts                  |
+| ------------------------------------------------- | ------------------------------------------ | ------------------------------ |
+| 5 sleep-only guests, one after the other          | 10.9 to 11.2 s                             | 0 of 5                         |
+| 2 guests, 3 s apart, 3 runs                       | 12.1 to 275.1 s                            | 5 of 6 guests, up to 11 starts |
+| Batch 1, first try, earlier guests in their setup | 11.1 s, 37.5 s, 6 min 55 s (guests 1 to 3) | guest 2: 1, guest 3: 17        |
+| Batch 1b, pre-boot, earlier guests idle           | 11.0 s, 12.1 s, 38.1 s, 12.3 s, 61.2 s     | 2 of 5 guests                  |
+| Batch 2, pre-boot                                 | 11.1 s, 12.3 s, 12.3 s, 12.2 s, 12.1 s     | 0 of 5 guests                  |
 
 Idle guests that already exist can push a new boot over the 10 s budget in
 some cases. A pre-boot of the guests lowers the failures. It does not remove
