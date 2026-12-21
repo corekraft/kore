@@ -329,6 +329,20 @@ test("check.yml and full.yml each run mise run test-agent-runtime and count its 
   }
 });
 
+test("check.yml runs the Gradle job when a change touches only apps/agent-runtime/", () => {
+  const filter = check().match(
+    /^ +if grep -qE '(\^\(apps\/flagger\/[^']*)' <<<"\$changed"; then\n +flag_service=true$/m,
+  );
+  assert.ok(
+    filter !== null,
+    "check.yml has no flag_service path filter that starts at apps/flagger/. Restore the grep -qE line that sets flag_service=true",
+  );
+  assert.ok(
+    filter[1].includes("apps/agent-runtime/"),
+    "The flag_service path filter of check.yml omits apps/agent-runtime/, so a change to that app alone skips the Agent runtime tests. Add apps/agent-runtime/ to the grep -qE alternation",
+  );
+});
+
 const mergeStep = "      - name: Merge origin/main into the branch\n";
 
 const fullJob = (name) =>
