@@ -132,11 +132,11 @@ class SandboxServiceStartTest {
     }
 
     @Test
-    fun `start writes the record through the cluster port and nowhere else`() {
+    fun `start lists the suborg and then writes the record through the cluster port and nowhere else`() {
         val cluster = RecordingCluster(FakeSandboxCluster())
 
         service(cluster).start(request)
 
-        assertEquals(listOf("create"), cluster.calls)
+        assertEquals(listOf("list", "create"), cluster.calls)
     }
 }
