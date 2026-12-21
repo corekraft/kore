@@ -65,6 +65,12 @@
   loop: "{{ agent_runner_spike_gvisor_binaries }}"
   when: spike_runtime.kind == 'gvisor'
 
+- name: Remove the folder of the gVisor sidecar files
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_gvisor_sidecar_dir }}"
+    state: absent
+  when: spike_runtime.kind == 'gvisor'
+
 - name: Remove the cache folder of the gVisor release with its scratch folder
   ansible.builtin.file:
     path: "{{ agent_runner_spike_gvisor_cache_dir }}"

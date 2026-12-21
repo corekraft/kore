@@ -111,9 +111,16 @@
   check_mode: false
   when: spike_runtime.kind == 'gvisor'
 
+- name: Stat the sentry of gVisor in the folder of the sidecar files
+  ansible.builtin.stat:
+    path: "{{ agent_runner_spike_gvisor_sidecar_dir }}/{{ agent_runner_spike_gvisor_sentry }}"
+  register: spike_fast_sentry_installed
+  check_mode: false
+  when: spike_runtime.kind == 'gvisor'
+
 - name: Decide whether the gVisor release is to be unpacked
   ansible.builtin.set_fact:
-    spike_fast_unpack: "{{ (spike_fast_gvisor_marker.stdout | trim) != agent_runner_spike_gvisor_marker or (spike_fast_binaries.results | rejectattr('stat.exists') | list | length > 0) }}"
+    spike_fast_unpack: "{{ (spike_fast_gvisor_marker.stdout | trim) != agent_runner_spike_gvisor_marker or (spike_fast_binaries.results | rejectattr('stat.exists') | list | length > 0) or not spike_fast_sentry_installed.stat.exists }}"
   when: spike_runtime.kind == 'gvisor'
 
 - name: Remove the old gVisor files when the marker differs from the pin
@@ -124,6 +131,7 @@
     - "{{ agent_runner_spike_gvisor_scratch_dir }}"
     - "{{ agent_runner_spike_gvisor_bin_dir }}/runsc"
     - "{{ agent_runner_spike_gvisor_bin_dir }}/containerd-shim-runsc-v1"
+    - "{{ agent_runner_spike_gvisor_sidecar_dir }}"
   when:
     - spike_runtime.kind == 'gvisor'
     - (spike_fast_gvisor_marker.stdout | trim) != agent_runner_spike_gvisor_marker
@@ -182,6 +190,39 @@
   when:
     - spike_runtime.kind == 'gvisor'
     - spike_fast_unpack | bool
+
+- name: Stat the sentry of gVisor in the scratch folder
+  ansible.builtin.stat:
+    path: "{{ agent_runner_spike_gvisor_scratch_dir }}/{{ agent_runner_spike_gvisor_sidecar_dir_name }}/{{ agent_runner_spike_gvisor_sentry }}"
+  register: spike_fast_sentry_unpacked
+  check_mode: false
+  when:
+    - spike_runtime.kind == 'gvisor'
+    - spike_fast_unpack | bool
+
+- name: Fail when the gVisor archive lacks the sentry
+  ansible.builtin.assert:
+    that: spike_fast_sentry_unpacked.stat.exists
+    fail_msg: "The gVisor archive {{ agent_runner_spike_gvisor_release }} holds no {{ agent_runner_spike_gvisor_sidecar_dir_name }}/{{ agent_runner_spike_gvisor_sentry }} in {{ agent_runner_spike_gvisor_scratch_dir }}, and runsc cannot start a pod without it. Remove {{ agent_runner_spike_gvisor_cache_dir }}, check agent_runner_spike_gvisor_url and agent_runner_spike_gvisor_sha512, then run the role again."
+    quiet: true
+  when:
+    - spike_runtime.kind == 'gvisor'
+    - spike_fast_unpack | bool
+    - not ansible_check_mode
+
+- name: Put the folder of the gVisor sidecar files into the binary folder
+  ansible.builtin.copy:
+    src: "{{ agent_runner_spike_gvisor_scratch_dir }}/{{ agent_runner_spike_gvisor_sidecar_dir_name }}/"
+    dest: "{{ agent_runner_spike_gvisor_sidecar_dir }}/"
+    remote_src: true
+    owner: root
+    group: root
+    mode: preserve
+    directory_mode: "0755"
+  when:
+    - spike_runtime.kind == 'gvisor'
+    - spike_fast_unpack | bool
+    - not ansible_check_mode
 
 - name: Write the version marker of the gVisor release
   ansible.builtin.copy:

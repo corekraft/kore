@@ -40,6 +40,9 @@ agent_runner_spike_gvisor_bin_dir: /usr/local/bin
 agent_runner_spike_gvisor_binaries:
   - runsc
   - containerd-shim-runsc-v1
+agent_runner_spike_gvisor_sidecar_dir_name: gvisor-bin
+agent_runner_spike_gvisor_sidecar_dir: "{{ agent_runner_spike_gvisor_bin_dir }}/{{ agent_runner_spike_gvisor_sidecar_dir_name }}"
+agent_runner_spike_gvisor_sentry: gvisor_sentry
 agent_runner_spike_fast_runtimes:
   clh:
     kind: kata
