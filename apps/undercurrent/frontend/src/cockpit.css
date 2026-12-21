@@ -883,3 +883,124 @@ body:has(.cockpit-screen) .cell {
 .cockpit-screen .mandate-fact-name {
   color: var(--muted);
 }
+
+.lane-section {
+  margin: 1rem 0;
+}
+
+.lane-missing {
+  color: #6a737d;
+  font-style: italic;
+}
+
+.cockpit-screen .lane-missing {
+  color: var(--muted);
+}
+
+.cockpit-screen .lane-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cockpit-screen .lane-row {
+  --c: var(--ok);
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--c);
+  border-radius: 0.5rem;
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+
+.cockpit-screen .lane-row[data-state='blocked'] {
+  --c: var(--warn);
+}
+
+.cockpit-screen .lane-row[data-state='grey'] {
+  --c: var(--muted);
+  color: var(--muted);
+}
+
+.cockpit-screen .lane-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.cockpit-screen .lane-name {
+  font: 700 1.05rem var(--mono);
+}
+
+.cockpit-screen .lane-silent {
+  padding: 0 0.55rem;
+  border: 1px solid var(--muted);
+  border-radius: 999px;
+  color: var(--muted);
+  font: 700 0.7rem var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.cockpit-screen .lane-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin-top: 0.4rem;
+}
+
+.cockpit-screen .lane-fact {
+  display: inline-flex;
+  gap: 0.35rem;
+}
+
+.cockpit-screen .lane-fact-name {
+  color: var(--muted);
+}
+
+.cockpit-screen .lane-pulls,
+.cockpit-screen .lane-writers {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.cockpit-screen .lane-pulls li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+
+.cockpit-screen .lane-pulls a {
+  color: var(--info);
+}
+
+.cockpit-screen .lane-row[data-state='grey'] .lane-pulls a {
+  color: var(--muted);
+}
+
+.cockpit-screen .lane-writers {
+  font-family: var(--mono);
+}
+
+.cockpit-screen .lane-bench {
+  margin-top: 0.6rem;
+  border-collapse: collapse;
+  font: 0.8rem var(--mono);
+  text-align: left;
+}
+
+.cockpit-screen .lane-bench caption {
+  color: var(--muted);
+  text-align: left;
+}
+
+.cockpit-screen .lane-bench th,
+.cockpit-screen .lane-bench td {
+  padding: 0.15rem 0.75rem 0.15rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}

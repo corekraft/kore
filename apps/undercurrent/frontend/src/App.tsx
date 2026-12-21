@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { BoardView } from './BoardView';
 import { CardList } from './CardList';
 import { readActivation, readAvailability, readCockpitSnapshot, readOnFlags, type CockpitReading } from './api';
-import { COCKPIT_SCREEN_FLAG, FLAGS_KEY } from './flags';
+import { COCKPIT_LANES_FLAG, COCKPIT_SCREEN_FLAG, FLAGS_KEY } from './flags';
+import { LaneRows } from './LaneRows';
 import { Ribbon } from './Ribbon';
 import { createQueryClient } from './query-client';
 import { HEARTBEAT_FLAG } from './heartbeat';
@@ -29,7 +30,7 @@ function useCockpit() {
   const cockpitOn = onFlags.includes(COCKPIT_SCREEN_FLAG);
   const availabilityOn = onFlags.includes(AVAILABILITY_FLAG);
   const heartbeat = useHeartbeat(cockpitOn && availabilityOn && onFlags.includes(HEARTBEAT_FLAG), currentFetch);
-  const { data: reading } = useQuery({
+  const { data: reading, isError: readingFailed } = useQuery({
     queryKey: COCKPIT_KEY,
     queryFn: async () => {
       const next = await readCockpitSnapshot(globalThis.fetch);
@@ -55,6 +56,7 @@ function useCockpit() {
   return {
     cockpitOn,
     reading,
+    lanes: cockpitOn && onFlags.includes(COCKPIT_LANES_FLAG) ? { failed: readingFailed || reading?.kind === 'refused' } : null,
     heartbeat,
     availability: availabilityOn ? (availability ?? PENDING_AVAILABILITY) : null,
     activation: cockpitOn && activationOn ? (activation ?? []) : null,
@@ -67,7 +69,7 @@ function Refusal({ reading }: { readonly reading: CockpitReading | undefined }) 
 }
 
 function Page() {
-  const { cockpitOn, reading, availability, heartbeat, activation } = useCockpit();
+  const { cockpitOn, reading, availability, heartbeat, activation, lanes } = useCockpit();
   if (cockpitOn && reading?.kind === 'shown') {
     return (
       <CardList
@@ -77,6 +79,7 @@ function Page() {
         availability={availability}
         heartbeat={heartbeat}
         activation={activation}
+        lanes={lanes}
       />
     );
   }
@@ -84,6 +87,7 @@ function Page() {
     <>
       <Ribbon />
       {cockpitOn ? <Refusal reading={reading} /> : null}
+      {lanes?.failed === true ? <LaneRows lanes={undefined} now={new Date()} failed /> : null}
       <BoardView />
     </>
   );
