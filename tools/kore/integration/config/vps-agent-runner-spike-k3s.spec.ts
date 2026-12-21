@@ -27,6 +27,8 @@ const SMOLVM_REMOVE_GUARD = "agent_runner_spike_smolvm_remove | bool";
 const AGENT_SANDBOX_GUARD = "agent_runner_spike_agent_sandbox | bool";
 const AGENT_SANDBOX_REMOVE_GUARD =
   "agent_runner_spike_agent_sandbox_remove | bool";
+const DEVMAPPER_GUARD = "agent_runner_spike_devmapper | bool";
+const DEVMAPPER_REMOVE_GUARD = "agent_runner_spike_devmapper_remove | bool";
 const REMOVAL_GUARD = "agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)";
 const CLUSTER_CIDR = "agent_runner_spike_cluster_cidr";
 const SERVICE_CIDR = "agent_runner_spike_service_cidr";
@@ -210,6 +212,8 @@ test("with every variable at its default, no task creates anything", async () =>
     SMOLVM_REMOVE_GUARD,
     AGENT_SANDBOX_GUARD,
     AGENT_SANDBOX_REMOVE_GUARD,
+    DEVMAPPER_GUARD,
+    DEVMAPPER_REMOVE_GUARD,
   ];
   for (const task of tasks) {
     assert.ok(
