@@ -16,7 +16,7 @@ import { retroHook } from "./orchestrate-retro.js";
 vi.mock("node:crypto", () => ({ createHash: vi.fn() }));
 vi.mock("../flow/index.js", () => ({ flowMetricNames: vi.fn() }));
 vi.mock("../orchestrator/index.js", () => ({
-  RETRO_MODEL: "claude-sonnet-5-5",
+  RETRO_MODEL: "claude-sonnet-5-6",
   RETRO_EFFORT: "high",
   RetroLaunch: vi.fn(),
   RetroFiling: vi.fn(),
@@ -104,7 +104,7 @@ describe("retroHook after a retro pane started", () => {
     expect(harness.close).toHaveBeenCalledWith("retro-20261115-0930");
     expect(filingRun).toHaveBeenCalledWith("retro-20261115-0930", "pane text");
     expect(err.join("")).toBe(
-      "Started retro pane retro-20261115-0930 (count) on claude-sonnet-5-5 at high effort.\nRetro retro-20261115-0930 filed 2 ideas (0 already filed, 1 dropped by the cap).\n",
+      "Started retro pane retro-20261115-0930 (count) on claude-sonnet-5-6 at high effort.\nRetro retro-20261115-0930 filed 2 ideas (0 already filed, 1 dropped by the cap).\n",
     );
   });
 

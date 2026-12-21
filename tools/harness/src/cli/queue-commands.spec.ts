@@ -18,7 +18,7 @@ vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
 vi.mock("../session/index.js", () => ({ resolveTier: vi.fn() }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
 vi.mock("../queue/index.js", () => ({
-  ESCALATION_MODEL: "claude-sonnet-5-5",
+  ESCALATION_MODEL: "claude-sonnet-5-6",
   ESCALATION_THRESHOLD: 2,
   FrontierError: class extends Error {},
   buildFrontier: vi.fn(),
@@ -109,7 +109,7 @@ beforeEach(() => {
   vi.mocked(ticketQueueOn).mockResolvedValue(false);
   vi.mocked(countSendBacks).mockReturnValue(1);
   vi.mocked(writerTier).mockImplementation((count, model) => ({
-    model: count >= 2 ? "claude-sonnet-5-5" : model,
+    model: count >= 2 ? "claude-sonnet-5-6" : model,
     escalate: count >= 2,
   }));
   vi.mocked(resolveTier).mockResolvedValue({
@@ -223,7 +223,7 @@ describe("harness queue escalate --check", () => {
     expect(resolveTier).not.toHaveBeenCalled();
     expect(ledger.write).not.toHaveBeenCalled();
     expect(c.out()).toBe(
-      "PR #50: sent back 2 times; launch the writer on claude-sonnet-5-5\n",
+      "PR #50: sent back 2 times; launch the writer on claude-sonnet-5-6\n",
     );
   });
 
@@ -270,10 +270,10 @@ describe("harness queue escalate", () => {
       kind: "escalation",
       occurredAt: AT,
       number: 50,
-      label: "claude-sonnet-5-5",
+      label: "claude-sonnet-5-6",
     });
     expect(c.out()).toBe(
-      "PR #50: escalation recorded; launch the writer with `session spawn --role writer --model claude-sonnet-5-5 --pr 50`\n",
+      "PR #50: escalation recorded; launch the writer with `session spawn --role writer --model claude-sonnet-5-6 --pr 50`\n",
     );
   });
 
@@ -289,7 +289,7 @@ describe("harness queue escalate", () => {
     expect(await run("escalate", c.context)).toBe(0);
     expect(ledger.write).not.toHaveBeenCalled();
     expect(c.out()).toBe(
-      `${JSON.stringify({ pr: 50, count: 2, model: "claude-sonnet-5-5", escalated: true })}\n`,
+      `${JSON.stringify({ pr: 50, count: 2, model: "claude-sonnet-5-6", escalated: true })}\n`,
     );
   });
 

@@ -278,6 +278,19 @@ describe("a self-change counts an app/<slug> reviewer only through its bot accou
   });
 });
 
+describe("a Sonnet 5.6 challenger is the same family as a Sonnet 5.5 author", () => {
+  it("refuses a Sonnet 5.6 verdict on a change that Sonnet 5.5 wrote", () => {
+    const sonnetAuthor = { ...AUTHOR, model: "claude-sonnet-5-5" };
+    vi.mocked(changeWriters).mockReturnValue({ models: [sonnetAuthor.model] });
+    const body = `sender: writer w1 (pr evidence)\n${authorMarker(sonnetAuthor)}\nSummary.`;
+    const sonnetChallenger = { ...OTHER, model: "claude-sonnet-5-6" };
+    expect(check([comment(sonnetChallenger, "agree")], body)).toMatchObject({
+      result: "fail",
+      detail: expect.stringContaining("another model family"),
+    });
+  });
+});
+
 describe("the author marker names who wrote the change", () => {
   it("reads it whatever command signed the body last", () => {
     const other = `sender: orchestrator o1 (pr evidence)\n${authorMarker(AUTHOR)}\n`;

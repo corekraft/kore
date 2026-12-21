@@ -46,6 +46,7 @@ it("exposes exactly the runtime entry points", () => {
     "hostLocksDirectory",
     "localDate",
     "mainRoot",
+    "modelFamilyOf",
     "nodeArchiveFiles",
     "nodeFileSystem",
     "nodeLinks",

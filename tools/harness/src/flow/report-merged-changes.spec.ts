@@ -83,6 +83,7 @@ const NO_SCAN = {
 
 const ARM_EMPTY = {
   tier: "claude-haiku-5-5",
+  tiers: ["claude-haiku-5-5"],
   mergedChanges: 0,
   allInPerMergedChange: null,
   effort: {},
@@ -139,7 +140,11 @@ const FIGURES: MergedChangeFigures = {
       status: "insufficient merged changes",
       needed: 5,
       haiku: ARM_EMPTY,
-      sonnet: { ...ARM_EMPTY, tier: "claude-sonnet-5-5" },
+      sonnet: {
+        ...ARM_EMPTY,
+        tier: "claude-sonnet-5-5",
+        tiers: ["claude-sonnet-5-5"],
+      },
     },
     strata: [],
   },

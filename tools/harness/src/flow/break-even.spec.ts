@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { breakEvenIn } from "./break-even.js";
 import { reworkByChange } from "./change-rework.js";
 import {
+  tiersDollarsIn,
   tierDollarsIn,
   writerDollarsIn,
   type MergedChangeDollars,
@@ -72,9 +73,8 @@ function read(
 ) {
   vi.mocked(writerDollarsIn).mockReturnValue(dollars(changes, shared));
   vi.mocked(reworkByChange).mockReturnValue(new Map(rework));
-  vi.mocked(tierDollarsIn).mockImplementation((_dollars, tier) =>
-    tier === SONNET ? tierDollars(sonnetMedian) : tierDollars(0),
-  );
+  vi.mocked(tierDollarsIn).mockReturnValue(tierDollars(0));
+  vi.mocked(tiersDollarsIn).mockReturnValue(tierDollars(sonnetMedian));
   return breakEvenIn([], SPAN, MINIMUM);
 }
 
@@ -115,7 +115,12 @@ describe("breakEvenIn: the rework rounds per merged change at which Haiku's medi
         noRework: { changes: 3, median: 0.25 },
         oneRound: { changes: 1, median: 1 },
       },
-      sonnet: { tier: SONNET, mergedChanges: 3, median: 1 },
+      sonnet: {
+        tier: SONNET,
+        tiers: [SONNET, "claude-sonnet-5-6"],
+        mergedChanges: 3,
+        median: 1,
+      },
       costPerReworkRound: 0.75,
       reworkRoundsPerMergedChange: 1,
     });
@@ -226,7 +231,11 @@ describe("breakEvenIn: when a tier has too few merged changes or cannot be price
       status: "insufficient merged changes",
       needed: MINIMUM,
       haiku: { tier: HAIKU, mergedChanges: 2 },
-      sonnet: { tier: SONNET, mergedChanges: 3 },
+      sonnet: {
+        tier: SONNET,
+        tiers: [SONNET, "claude-sonnet-5-6"],
+        mergedChanges: 3,
+      },
     });
   });
 
@@ -256,11 +265,11 @@ describe("breakEvenIn: when a tier has too few merged changes or cannot be price
       dollars([...ENOUGH_HAIKU, ...SONNETS]),
     );
     vi.mocked(reworkByChange).mockReturnValue(new Map([[14, 1]]));
-    vi.mocked(tierDollarsIn).mockImplementation((_d, tier) =>
-      tier === HAIKU
-        ? { status: "insufficient prices", models: ["claude-x"] }
-        : tierDollars(1),
-    );
+    vi.mocked(tierDollarsIn).mockReturnValue({
+      status: "insufficient prices",
+      models: ["claude-x"],
+    });
+    vi.mocked(tiersDollarsIn).mockReturnValue(tierDollars(1));
 
     expect(breakEvenIn([], SPAN, MINIMUM)).toEqual({
       status: "insufficient prices",
