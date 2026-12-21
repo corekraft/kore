@@ -303,11 +303,11 @@ test("a flag a provider refuses is an overlay error, read from the environment",
 
 test("the host port table's errors are overlay errors, reported with the rest", async () => {
   vi.mocked(hostPortTableErrors).mockResolvedValue([
-    "kore-platform-config: externalGateway.service.nodePort 30099 in infra/environments/vps/values/platform-config.yaml is not published for kore-gateway-external in infra/hosts/vps/port-table.yaml; publish it in the table, then run mise run vps-apply to publish the host's facts",
+    "kore-platform-config: externalGateway.service.nodePort 30099 in infra/environments/vps/values/platform-config.yaml is not published for kore-gateway-external in infra/hosts/vps/port-table.yaml; publish it in the table, then rerun the check; no host run publishes the table now, because kore-vps expired",
   ]);
   const repo = repository([]);
   expect(await overlayErrors(repo)).toEqual([
-    "kore-platform-config: externalGateway.service.nodePort 30099 in infra/environments/vps/values/platform-config.yaml is not published for kore-gateway-external in infra/hosts/vps/port-table.yaml; publish it in the table, then run mise run vps-apply to publish the host's facts",
+    "kore-platform-config: externalGateway.service.nodePort 30099 in infra/environments/vps/values/platform-config.yaml is not published for kore-gateway-external in infra/hosts/vps/port-table.yaml; publish it in the table, then rerun the check; no host run publishes the table now, because kore-vps expired",
   ]);
   expect(hostPortTableErrors).toHaveBeenCalledWith(repo);
 });

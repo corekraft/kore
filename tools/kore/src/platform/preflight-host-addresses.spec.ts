@@ -55,8 +55,8 @@ test("with external-gateway on and the host-address ConfigMap absent, the refusa
   expect(problem?.name).toBe("host addresses");
   expect(problem?.problem).toContain("kore-host-addresses");
   expect(problem?.problem).toContain("kore-system");
-  expect(problem?.fix).toContain("mise run vps-apply");
-  expect(problem?.fix).toContain("host-published-ports");
+  expect(problem?.fix).toContain("kore-vps expired");
+  expect(problem?.fix).toContain("external-gateway");
 });
 
 test("with platform-dns-host-address on and the host-address ConfigMap absent, the refusal names the ConfigMap and the host command that publishes it", async () => {
@@ -71,7 +71,7 @@ test("with platform-dns-host-address on and the host-address ConfigMap absent, t
   expect(problem?.problem).toContain("kore-host-addresses");
   expect(problem?.problem).toContain("components that read host addresses");
   expect(problem?.problem).not.toContain("external Gateway");
-  expect(problem?.fix).toContain("mise run vps-apply");
+  expect(problem?.fix).toContain("kore-vps expired");
 });
 
 test("with platform-dns on and platform-dns-host-address off, the host-address ConfigMap is not read", async () => {

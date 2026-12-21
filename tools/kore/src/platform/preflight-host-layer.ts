@@ -1,6 +1,5 @@
 import { featureEnabled, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
-import { hostAppliedProblems } from "./preflight-host-applied.js";
 import { hostProblems } from "./preflight-host.js";
 import {
   REMOTE_REFUSAL_FLAG,
@@ -31,8 +30,5 @@ export async function hostLayerProblems(
     }
     return hostProblems(repository, runner);
   }
-  return [
-    ...(await onHostClusterProblems(repository, runner)),
-    ...(await hostAppliedProblems(repository, runner)),
-  ];
+  return onHostClusterProblems(repository, runner);
 }
