@@ -6,6 +6,12 @@ class GuestScanner(needles: List<String>) {
     private val textNeedles = needles.filter { it.isNotEmpty() }
     private val byteNeedles = textNeedles.map { it.toByteArray(Charsets.UTF_8) }
 
+    init {
+        require(textNeedles.isNotEmpty()) {
+            "GuestScanner got no non-empty needle; give it at least one non-empty needle"
+        }
+    }
+
     fun scan(guest: GuestView): List<Finding> =
         fileFindings(guest) + environmentFindings(guest) + commandLineFindings(guest)
 

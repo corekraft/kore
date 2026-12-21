@@ -2,6 +2,7 @@ package dev.kore.agentruntime.guestscan
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -67,5 +68,15 @@ class GuestScannerTest {
         )
 
         assertTrue(scanner.scan(guest).isEmpty())
+    }
+
+    @Test
+    fun `a scanner with no non-empty needle is refused, so a clean result always has something that it looked for`() {
+        val noNeedles = assertThrows(IllegalArgumentException::class.java) { GuestScanner(emptyList()) }
+        val onlyEmpty = assertThrows(IllegalArgumentException::class.java) { GuestScanner(listOf("", "")) }
+
+        val expected = "GuestScanner got no non-empty needle; give it at least one non-empty needle"
+        assertEquals(expected, noNeedles.message)
+        assertEquals(expected, onlyEmpty.message)
     }
 }
