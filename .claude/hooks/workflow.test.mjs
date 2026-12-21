@@ -2470,7 +2470,7 @@ test("a failed dispatch fails the guard and names the tag and the command that s
 test("the guard runs on each push to main and on a schedule of every 15 minutes, with read-only contents", () => {
   assert.match(
     releaseGuardWorkflow(),
-    /^on:\n {2}push:\n {4}branches: \[main\]\n {2}schedule:\n {4}- cron: "\*\/15 \* \* \* \*"\n\npermissions:\n {2}contents: read\n/,
+    /^on:\n {2}push:\n {4}branches: \[main\]\n {2}schedule:\n {4}- cron: "\*\/15 \* \* \* \*"\n\npermissions:\n {2}contents: read\n/m,
   );
 });
 
