@@ -13,11 +13,13 @@ class OutboundCredentials(private val grants: InterimGrants, private val secrets
     private val log = LoggerFactory.getLogger(OutboundCredentials::class.java)
 
     fun headersFor(suborg: String, kind: String, target: String): Map<String, String> {
-        val secretName = SECRET_NAMES[kind]
-        if (secretName == null || !grants.allows(suborg, kind, target)) {
-            throw refuse("no grant: $suborg $kind $target")
+        val secretName = SECRET_NAMES[kind] ?: throw refuse("unknown kind: $kind; use model, git or gh")
+        if (!grants.allows(suborg, kind, target)) {
+            throw refuse("no grant: $suborg $kind $target; add the grant to interim-grants.yaml, which Identity approves")
         }
-        val credential = secrets.read(suborg, secretName) ?: throw refuse("no secret: $secretName")
+        val credential =
+            secrets.read(suborg, secretName)
+                ?: throw refuse("no secret: $secretName; write $secretName for $suborg through the secrets API")
         return when (kind) {
             "model" -> RedactedHeaders(mapOf("x-api-key" to credential))
             else -> RedactedHeaders(mapOf("Authorization" to "Bearer $credential"))

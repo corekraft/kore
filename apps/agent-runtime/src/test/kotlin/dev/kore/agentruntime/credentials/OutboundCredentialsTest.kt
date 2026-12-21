@@ -72,27 +72,27 @@ class OutboundCredentialsTest {
     }
 
     @Test
-    fun `headersFor a host that no grant names is refused with the message "no grant - suborg kind target"`() {
+    fun `headersFor a host that no grant names is refused with the message "no grant - suborg kind target - add the grant to interim-grants yaml, which Identity approves"`() {
         val outbound = credentials(mapOf(("factory" to "model-key") to fakeToken("model")))
 
         val refusedHost = assertThrows<Refused> { outbound.headersFor("factory", "model", "api.example.com") }
         val refusedSuborg = assertThrows<Refused> { outbound.headersFor("stranger", "model", "api.anthropic.com") }
 
-        assertEquals("no grant: factory model api.example.com", refusedHost.message)
-        assertEquals("no grant: stranger model api.anthropic.com", refusedSuborg.message)
+        assertEquals("no grant: factory model api.example.com; add the grant to interim-grants.yaml, which Identity approves", refusedHost.message)
+        assertEquals("no grant: stranger model api.anthropic.com; add the grant to interim-grants.yaml, which Identity approves", refusedSuborg.message)
     }
 
     @Test
-    fun `a missing secret is refused closed with the message "no secret - name"`() {
+    fun `a missing secret is refused closed with the message "no secret - name - write name for suborg through the secrets API"`() {
         val outbound = credentials(emptyMap())
 
         val refusedModel = assertThrows<Refused> { outbound.headersFor("factory", "model", "api.anthropic.com") }
         val refusedGit = assertThrows<Refused> { outbound.headersFor("factory", "git", "corekraft/kore") }
         val refusedGh = assertThrows<Refused> { outbound.headersFor("factory", "gh", "corekraft/kore") }
 
-        assertEquals("no secret: model-key", refusedModel.message)
-        assertEquals("no secret: git-token", refusedGit.message)
-        assertEquals("no secret: gh-token", refusedGh.message)
+        assertEquals("no secret: model-key; write model-key for factory through the secrets API", refusedModel.message)
+        assertEquals("no secret: git-token; write git-token for factory through the secrets API", refusedGit.message)
+        assertEquals("no secret: gh-token; write gh-token for factory through the secrets API", refusedGh.message)
     }
 
     @Test
@@ -147,5 +147,14 @@ class OutboundCredentialsTest {
 
         assertEquals(mapOf("x-api-key" to firstKey), factoryHeaders.toMap())
         assertEquals(mapOf("x-api-key" to secondKey), partnerHeaders.toMap())
+    }
+
+    @Test
+    fun `an unknown kind is refused with its own message "unknown kind - kind - use model, git or gh", not with the no grant message`() {
+        val outbound = credentials(mapOf(("factory" to "model-key") to fakeToken("model")))
+
+        val refused = assertThrows<Refused> { outbound.headersFor("factory", "ssh", "corekraft/kore") }
+
+        assertEquals("unknown kind: ssh; use model, git or gh", refused.message)
     }
 }
