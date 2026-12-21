@@ -379,7 +379,6 @@ transfer_identities() {
     if [[ ! "$age_pub" =~ ^age1[a-z0-9]+(,age1[a-z0-9]+)*$ ]]; then
       warn "could not read an age public key on $host"
       say "Converge $host with Ansible from infra/hosts/vps, which installs age and sops, then rerun this step:"
-      say "kore-agents: ansible-playbook --diff site.yaml --limit kore-agents"
       say "kore-agent-runner: ansible-playbook --diff epyc.yaml --limit kore-agent-runner"
       say "If the key file is missing on $host, create it there: age-keygen -o ~/.config/sops/age/keys.txt"
       exit 1
@@ -507,7 +506,7 @@ if (( READER_ONLY )); then
     "Commit statuses → Read-only" \
     "Metadata → Read-only"
 
-  say "The reader identity is in place. Next: \`bash tools/harness/wizards/identities.sh --transfer agent@kore-agents\` on the Mac sends it to kore-agents."
+  say "The reader identity is in place. Next: \`bash tools/harness/wizards/identities.sh --transfer agent@kore-agent-runner\` on the Mac sends it to kore-agent-runner."
   finish
   return 0
 fi

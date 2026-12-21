@@ -80,7 +80,7 @@ describe("judgeRange, any other path", () => {
     ["another role's files", `${ROLES}/k3s/files/x`],
     ["a role named like an allowed one", `${ROLES}/base-extra/files/x`],
     ["a file in place of the files folder", `${ROLES}/base/files`],
-    ["the site playbook", "infra/hosts/vps/site.yaml"],
+    ["the host playbook", "infra/hosts/vps/epyc.yaml"],
     ["a playbook input", "infra/environments/vps/environment.yaml"],
     ["the local overlay", "infra/environments/local/environment.yaml"],
     ["the updater", "tools/harness/src/host-update/accept-rule.ts"],
