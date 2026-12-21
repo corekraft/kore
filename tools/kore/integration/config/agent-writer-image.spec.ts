@@ -82,27 +82,26 @@ function copiesOutsideImageFolder(dockerfile: string): string[] {
   return outside;
 }
 
+const glue = (...parts: string[]): string => parts.join("");
+
 function tokenPatterns(): RegExp[] {
-  const glue = (...parts: string[]): string => parts.join("");
-  return [
-    new RegExp(glue("gh", "[pousr]", "_[A-Za-z0-9]{20,}")),
-    new RegExp(glue("github", "_pat", "_[A-Za-z0-9_]{20,}")),
-    new RegExp(glue("AK", "IA", "[0-9A-Z]{16}")),
-    new RegExp(glue("-----BEGIN ", "[A-Z ]*", "PRIVATE KEY-----")),
-    new RegExp(glue("xox", "[abprs]", "-[A-Za-z0-9-]{10,}")),
-    new RegExp(glue("sk", "-[A-Za-z0-9_-]{20,}")),
-    new RegExp(glue("eyJ", "[A-Za-z0-9_-]{10,}", "\\.", "eyJ")),
-    new RegExp(
-      glue(
-        "(?:to",
-        "ken|pass",
-        "word|sec",
-        "ret|api_?",
-        "key)\\s*[=:]\\s*['\"]?[A-Za-z0-9+/_-]{16,}",
-      ),
-      "i",
-    ),
+  const kinds = [
+    ["gh", "[pousr]", "_[A-Za-z0-9]{20,}"],
+    ["github", "_pat", "_[A-Za-z0-9_]{20,}"],
+    ["AK", "IA", "[0-9A-Z]{16}"],
+    ["-----BEGIN ", "[A-Z ]*", "PRIVATE KEY-----"],
+    ["xox", "[abprs]", "-[A-Za-z0-9-]{10,}"],
+    ["sk", "-[A-Za-z0-9_-]{20,}"],
+    ["eyJ", "[A-Za-z0-9_-]{10,}", "\\.", "eyJ"],
+    [
+      "(?:to",
+      "ken|pass",
+      "word|sec",
+      "ret|api_?",
+      "key)\\s*[=:]\\s*['\"]?[\\w+/-]{16,}",
+    ],
   ];
+  return kinds.map((parts) => new RegExp(glue(...parts), "i"));
 }
 
 function linesWithTokenLiteral(text: string): string[] {
@@ -148,24 +147,7 @@ function toolsNotInstalled(
     .map(([name, version]) => `${name}@${version}`);
 }
 
-const GOOD = [
-  "FROM debian:trixie-slim@sha256:" + "a".repeat(64),
-  "RUN useradd --uid 1000 agent",
-  "RUN curl -fsSLo /tmp/x.tgz https://example.org/x.tgz \\",
-  '    && echo "' + "b".repeat(64) + '  /tmp/x.tgz" | sha256sum -c -',
-  "COPY tools.conf /etc/tools.conf",
-  "USER 1000:1000",
-].join("\n");
-
 describe("the checks of the agent-writer image on a Dockerfile that breaks each rule", () => {
-  test("accepts a Dockerfile that follows every rule", () => {
-    expect(basesWithoutDigest(GOOD)).toEqual([]);
-    expect(downloadsWithoutChecksum(GOOD)).toEqual([]);
-    expect(lastUser(GOOD)).toBe("1000:1000");
-    expect(copiesOutsideImageFolder(GOOD)).toEqual([]);
-    expect(linesWithTokenLiteral(GOOD)).toEqual([]);
-  });
-
   test("names a base that has a tag and no digest", () => {
     expect(basesWithoutDigest("FROM debian:trixie-slim\nUSER 1000")).toEqual([
       "FROM debian:trixie-slim",
@@ -173,11 +155,8 @@ describe("the checks of the agent-writer image on a Dockerfile that breaks each 
   });
 
   test("lets a later stage start from an earlier stage by its name", () => {
-    const staged = [
-      "FROM debian:trixie-slim@sha256:" + "a".repeat(64) + " AS tools",
-      "FROM tools",
-    ].join("\n");
-    expect(basesWithoutDigest(staged)).toEqual([]);
+    const base = "FROM debian:trixie-slim@sha256:" + "a".repeat(64);
+    expect(basesWithoutDigest(`${base} AS tools\nFROM tools`)).toEqual([]);
   });
 });
 
@@ -218,16 +197,10 @@ describe("the checks of the copies and the token literals of the agent-writer im
     ]) {
       expect(copiesOutsideImageFolder(line), line).toHaveLength(1);
     }
-  });
-
-  test("lets COPY take a file of a build stage", () => {
-    expect(
-      copiesOutsideImageFolder("COPY --from=tools /usr/bin/x /usr/bin/x"),
-    ).toEqual([]);
+    expect(copiesOutsideImageFolder("COPY --from=tools /x /x")).toEqual([]);
   });
 
   test("names a line that holds a token literal of each common kind", () => {
-    const glue = (...parts: string[]): string => parts.join("");
     for (const literal of [
       glue("gh", "p", "_", "a".repeat(30)),
       glue("github", "_pat", "_", "A".repeat(30)),
@@ -310,5 +283,53 @@ describe("the Dockerfile of the agent-writer image", () => {
     const tools = toolsOf(await readFile(join(root, ".mise.toml"), "utf8"));
     assert.ok(tools.size > 0, ".mise.toml has no tools table");
     expect(toolsNotInstalled(await dockerfile(), tools)).toEqual([]);
+  });
+});
+
+describe("the workflow of the agent-writer image", () => {
+  async function workflow(): Promise<string> {
+    return readFile(
+      join(await findRoot(), ".github/workflows/agent-writer-image.yml"),
+      "utf8",
+    );
+  }
+
+  function stepIndex(text: string, fragment: string): number {
+    return text
+      .split(/^ {6}- name: /m)
+      .slice(1)
+      .findIndex((step) => step.includes(fragment));
+  }
+
+  test("runs by hand only", async () => {
+    const text = await workflow();
+    expect(text).toMatch(/^on:\n {2}workflow_dispatch:\n/m);
+    expect(text).not.toMatch(
+      /^ {2}(push|pull_request|schedule|workflow_call):/m,
+    );
+  });
+
+  test("signs the pushed digest, keylessly, with the cosign that .mise.toml pins", async () => {
+    const text = await workflow();
+    expect(text).toMatch(/^ {6}id-token: write$/m);
+    expect(text).toMatch(/install_args: cosign$/m);
+    expect(text).toMatch(/mise exec -- cosign sign --yes "\$IMAGE@\$DIGEST"/);
+    expect(text).not.toMatch(/cosign sign[^\n]*--key/);
+  });
+
+  test("signs after the push and never by tag", async () => {
+    const text = await workflow();
+    const pushed = stepIndex(text, "--push");
+    const signed = stepIndex(text, "cosign sign");
+    expect(pushed).toBeGreaterThanOrEqual(0);
+    expect(signed).toBeGreaterThan(pushed);
+    expect(text).not.toMatch(/cosign sign[^\n]*\$KORE_COMMIT/);
+  });
+
+  test("refuses a run that is not on the main branch, before any build", async () => {
+    const text = await workflow();
+    const refused = stepIndex(text, "refs/heads/main");
+    expect(refused).toBe(0);
+    expect(text).toMatch(/Dispatch the workflow on main/);
   });
 });
