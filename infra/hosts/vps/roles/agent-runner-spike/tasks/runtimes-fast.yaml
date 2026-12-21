@@ -34,7 +34,7 @@
 
 - name: Read the configuration of the runtime
   ansible.builtin.slurp:
-    src: "{{ spike_runtime.classes[0].config }}"
+    src: "{{ spike_runtime.classes[0].source }}"
   register: spike_fast_config
   check_mode: false
   when: spike_runtime.kind == 'kata'
@@ -51,18 +51,25 @@
 - name: Fail when the configuration does not name its kernel and image
   ansible.builtin.assert:
     that: spike_fast_named.results | length == spike_runtime.config_keys | length
-    fail_msg: "{{ spike_runtime.classes[0].config }} must hold one line for each of these keys: {{ spike_runtime.config_keys | join(', ') }}. Remove {{ agent_runner_spike_kata_prefix }} and the cache folder {{ agent_runner_spike_kata_cache_dir }}, then run the role with agent_runner_spike_kata set to true to unpack Kata again, then run the role again with {{ spike_runtime.flag }}."
+    fail_msg: "{{ spike_runtime.classes[0].source }} must hold one line for each of these keys: {{ spike_runtime.config_keys | join(', ') }}. Remove {{ agent_runner_spike_kata_prefix }} and the cache folder {{ agent_runner_spike_kata_cache_dir }}, then run the role with agent_runner_spike_kata set to true to unpack Kata again, then run the role again with {{ spike_runtime.flag }}."
     quiet: true
   when: spike_runtime.kind == 'kata'
 
 - name: Fail when the kernel or the image that the configuration names is absent
   ansible.builtin.assert:
     that: item.stat.exists
-    fail_msg: "{{ item.item }}, named in {{ spike_runtime.classes[0].config }}, is absent. Remove {{ agent_runner_spike_kata_prefix }} and the cache folder {{ agent_runner_spike_kata_cache_dir }}, then run the role with agent_runner_spike_kata set to true to unpack Kata again, then run the role again with {{ spike_runtime.flag }}."
+    fail_msg: "{{ item.item }}, named in {{ spike_runtime.classes[0].source }}, is absent. Remove {{ agent_runner_spike_kata_prefix }} and the cache folder {{ agent_runner_spike_kata_cache_dir }}, then run the role with agent_runner_spike_kata set to true to unpack Kata again, then run the role again with {{ spike_runtime.flag }}."
     quiet: true
   loop: "{{ spike_fast_named.results }}"
   loop_control:
     label: "{{ item.item }}"
+  when: spike_runtime.kind == 'kata'
+
+- name: Copy the configuration of the runtime with the longer agent dial window
+  ansible.builtin.include_tasks: kata-config-copy.yaml
+  vars:
+    spike_config_source: "{{ spike_runtime.classes[0].source }}"
+    spike_config_copy: "{{ spike_runtime.classes[0].config }}"
   when: spike_runtime.kind == 'kata'
 
 - name: Create the cache folder of the gVisor release

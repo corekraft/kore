@@ -48,6 +48,7 @@ export interface RuntimeClass {
   readonly dropin: string;
   readonly runtime_type: string;
   readonly config: string;
+  readonly source?: string;
   readonly platform?: string;
 }
 

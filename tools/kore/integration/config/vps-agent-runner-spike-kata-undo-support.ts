@@ -61,6 +61,7 @@ const KNOWN_MODULES = [
   "ansible.builtin.copy",
   "ansible.builtin.file",
   "ansible.builtin.get_url",
+  "ansible.builtin.include_tasks",
   "ansible.builtin.stat",
   "ansible.builtin.template",
 ];
@@ -97,6 +98,7 @@ async function objectOf(task: Task): Promise<ApiObject> {
 function pathsOf(task: Task, defaults: Record<string, unknown>): string[] {
   const written = [
     task["ansible.builtin.copy"]?.dest,
+    task.vars?.["spike_config_copy"],
     task["ansible.builtin.template"]?.dest,
     task["ansible.builtin.get_url"]?.dest,
     task["ansible.builtin.command"]?.creates,
