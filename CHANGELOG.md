@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.81.0](https://github.com/corekraft/kore/compare/v0.80.0...v0.81.0) (2026-12-21)
+
+
+### Features
+
+* **host-node:** the Agent Sandbox controller gets a security context by a JSON patch and watches only the sandbox namespaces ([#8116](https://github.com/corekraft/kore/issues/8116)) ([66c9dd8](https://github.com/corekraft/kore/commit/66c9dd8ef2ffb2241866fb7d8524cb9cfb515904))
+* **host-node:** the Agent Sandbox controller gets Roles in the sandbox namespaces in place of its cluster-wide rights ([#8126](https://github.com/corekraft/kore/issues/8126)) ([5ca5798](https://github.com/corekraft/kore/commit/5ca579899126582a86522408c54759fd21771586))
+* **host-node:** the privileged namespace of the spike accepts the RuntimeClass kata-dragonball beside kata-qemu-runtime-rs, and no other class ([#8119](https://github.com/corekraft/kore/issues/8119)) ([e0ae627](https://github.com/corekraft/kore/commit/e0ae627c4b1f4a5fb7edd3ba4b9d9a622312ced7))
+* **host-node:** the spike role creates a devmapper thin pool on sparse loop files and a containerd devmapper snapshotter, behind a flag with an undo flag, for row 2 of the hill-climb ([#8133](https://github.com/corekraft/kore/issues/8133)) ([9ed4036](https://github.com/corekraft/kore/commit/9ed4036ba4ed357fa5e095709893c1f3f76bbec7))
+* **host-node:** the spike role gives the spike service account namespaced rights on the Agent Sandbox resources, behind the Agent Sandbox flag ([#8115](https://github.com/corekraft/kore/issues/8115)) ([d15ff7c](https://github.com/corekraft/kore/commit/d15ff7cebb81c6003506221c113788c153f6b573))
+* **host-node:** the spike role keeps a NetworkPolicy in the privileged namespace that closes the node, the API and the private ranges to its guests ([#8125](https://github.com/corekraft/kore/issues/8125)) ([2037dbc](https://github.com/corekraft/kore/commit/2037dbc7d271c288b6197a8fedd86bc54cea7744))
+
+
+### Bug fixes
+
+* **host-node:** the privileged egress policy template drops the empty ingress list, so that check mode of the role shows changed=0 ([#8132](https://github.com/corekraft/kore/issues/8132)) ([b0b4203](https://github.com/corekraft/kore/commit/b0b4203183ac86da8d24c92e0564e10435462c97))
+
+
+### Documentation
+
+* **agent-runtime:** ADR 0316 records the k3s-in-guest result, the controller namespace rule and the controller NetworkPolicy ([#8130](https://github.com/corekraft/kore/issues/8130)) ([ad79595](https://github.com/corekraft/kore/commit/ad79595c1ecd427e31ad00e3ae7b37ee15663f81))
+* **agent-runtime:** the record 0316 holds the results of pass 2 and keeps open only the status over OSC 7501 and the message path ([#8121](https://github.com/corekraft/kore/issues/8121)) ([8f3f3ac](https://github.com/corekraft/kore/commit/8f3f3acb21ec0c0eafd097ad5eee7d217537e4ea))
+
 ## [0.80.0](https://github.com/corekraft/kore/compare/v0.79.1...v0.80.0) (2026-12-21)
 
 
