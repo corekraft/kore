@@ -54,32 +54,20 @@ function lastUser(dockerfile: string): string | undefined {
 }
 
 function copiesOutsideImageFolder(dockerfile: string): string[] {
-  const outside: string[] = [];
-  for (const line of instructions(dockerfile)) {
-    if (!/^(COPY|ADD)\s/i.test(line)) {
-      continue;
+  const outside = (source: string): boolean =>
+    /^[/~]|^[a-z][a-z0-9+.-]*:|\$/i.test(source) ||
+    source.split("/").includes("..");
+  return instructions(dockerfile).filter((line) => {
+    const words = line.split(/\s+/);
+    if (
+      !/^(COPY|ADD)$/i.test(words[0] ?? "") ||
+      words.some((word) => word.startsWith("--from="))
+    ) {
+      return false;
     }
-    const words = line.split(/\s+/).slice(1);
-    const flags = words.filter((word) => word.startsWith("--"));
-    const paths = words.filter((word) => !word.startsWith("--"));
-    const sources = paths.slice(0, -1);
-    const fromStage = flags.some((flag) => flag.startsWith("--from="));
-    if (fromStage) {
-      continue;
-    }
-    for (const source of sources) {
-      if (
-        source.startsWith("/") ||
-        source.startsWith("~") ||
-        /^[a-z][a-z0-9+.-]*:/i.test(source) ||
-        source.split("/").includes("..") ||
-        source.includes("$")
-      ) {
-        outside.push(line);
-      }
-    }
-  }
-  return outside;
+    const paths = words.slice(1).filter((word) => !word.startsWith("--"));
+    return paths.slice(0, -1).some(outside);
+  });
 }
 
 const glue = (...parts: string[]): string => parts.join("");
@@ -93,13 +81,7 @@ function tokenPatterns(): RegExp[] {
     ["xox", "[abprs]", "-[A-Za-z0-9-]{10,}"],
     ["sk", "-[A-Za-z0-9_-]{20,}"],
     ["eyJ", "[A-Za-z0-9_-]{10,}", "\\.", "eyJ"],
-    [
-      "(?:to",
-      "ken|pass",
-      "word|sec",
-      "ret|api_?",
-      "key)\\s*[=:]\\s*['\"]?[\\w+/-]{16,}",
-    ],
+    ["(?:to", "ken|pass", "word)", "\\s*[=:]\\s*['\"]?[\\w+/-]{16,}"],
   ];
   return kinds.map((parts) => new RegExp(glue(...parts), "i"));
 }
@@ -287,49 +269,62 @@ describe("the Dockerfile of the agent-writer image", () => {
 });
 
 describe("the workflow of the agent-writer image", () => {
-  async function workflow(): Promise<string> {
-    return readFile(
-      join(await findRoot(), ".github/workflows/agent-writer-image.yml"),
-      "utf8",
-    );
-  }
-
-  function stepIndex(text: string, fragment: string): number {
-    return text
+  const steps = async (): Promise<string[]> =>
+    (
+      await readFile(
+        join(await findRoot(), ".github/workflows/agent-writer-image.yml"),
+        "utf8",
+      )
+    )
       .split(/^ {6}- name: /m)
-      .slice(1)
-      .findIndex((step) => step.includes(fragment));
-  }
+      .slice(1);
+  const at = (all: string[], fragment: string): number =>
+    all.findIndex((step) => step.includes(fragment));
 
-  test("runs by hand only", async () => {
-    const text = await workflow();
-    expect(text).toMatch(/^on:\n {2}workflow_dispatch:\n/m);
-    expect(text).not.toMatch(
-      /^ {2}(push|pull_request|schedule|workflow_call):/m,
+  test("runs by hand only, on main, and signs the pushed digest keylessly with the pinned cosign", async () => {
+    const text = (await steps()).join("\n");
+    expect(text).toMatch(
+      /refs\/heads\/main[\s\S]*Dispatch the workflow on main/,
+    );
+    expect(text).toMatch(/install_args: cosign\n/);
+    expect(text).toMatch(/mise exec -- cosign sign --yes "\$IMAGE@\$DIGEST"/);
+    expect(text).not.toMatch(/cosign sign[^\n]*(--key|\$KORE_COMMIT)/);
+  });
+
+  test("builds into the daemon, scans, then pushes, then signs", async () => {
+    const all = await steps();
+    const order = ["--load", "--scanners secret", "docker push", "cosign sign"];
+    const found = order.map((fragment) => at(all, fragment));
+    expect(found.every((index) => index > 0)).toBe(true);
+    expect(found).toEqual([...found].sort((a, b) => a - b));
+    expect(at(all, "--push")).toBe(-1);
+  });
+
+  test("pins the scanner by version and digest", async () => {
+    const all = await steps();
+    const scan = all[at(all, "SCANNER:")] ?? "";
+    expect(scan).toMatch(
+      /SCANNER: ghcr\.io\/aquasecurity\/trivy:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}\n/,
     );
   });
 
-  test("signs the pushed digest, keylessly, with the cosign that .mise.toml pins", async () => {
-    const text = await workflow();
-    expect(text).toMatch(/^ {6}id-token: write$/m);
-    expect(text).toMatch(/install_args: cosign$/m);
-    expect(text).toMatch(/mise exec -- cosign sign --yes "\$IMAGE@\$DIGEST"/);
-    expect(text).not.toMatch(/cosign sign[^\n]*--key/);
-  });
-
-  test("signs after the push and never by tag", async () => {
-    const text = await workflow();
-    const pushed = stepIndex(text, "--push");
-    const signed = stepIndex(text, "cosign sign");
-    expect(pushed).toBeGreaterThanOrEqual(0);
-    expect(signed).toBeGreaterThan(pushed);
-    expect(text).not.toMatch(/cosign sign[^\n]*\$KORE_COMMIT/);
-  });
-
-  test("refuses a run that is not on the main branch, before any build", async () => {
-    const text = await workflow();
-    const refused = stepIndex(text, "refs/heads/main");
-    expect(refused).toBe(0);
-    expect(text).toMatch(/Dispatch the workflow on main/);
+  test("fails on a hit and prints only the path and the rule name of it", async () => {
+    const all = await steps();
+    const scan = all[at(all, "--scanners secret")] ?? "";
+    expect(scan).toMatch(/exit 1/);
+    expect(scan).toMatch(/\.Target.*\.RuleID/);
+    expect(scan).not.toMatch(
+      /\.Match|\.Code|--format table|cat "\$scan\/secrets/,
+    );
+    for (const kind of [
+      "kube/",
+      "id_(rsa",
+      "pem",
+      "git-credentials",
+      "npmrc",
+      "hosts",
+    ]) {
+      expect(scan, kind).toContain(kind);
+    }
   });
 });

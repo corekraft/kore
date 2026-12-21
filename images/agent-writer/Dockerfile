@@ -41,9 +41,9 @@ RUN set -eux; \
     git fetch --quiet --depth 1 https://github.com/corekraft/kore.git "$KORE_COMMIT"; \
     test "$(git rev-parse FETCH_HEAD)" = "$KORE_COMMIT"; \
     git show "FETCH_HEAD:.mise.toml" | awk '/^\[/ { in_tools = ($0 == "[tools]") } in_tools' > "$HOME/.config/mise/config.toml"; \
-    grep --quiet '^\[tools\]$' "$HOME/.config/mise/config.toml"
+    grep --quiet '^\[tools\]$' "$HOME/.config/mise/config.toml"; \
+    rm -rf /tmp/kore-commit
 WORKDIR /home/agent
-RUN rm -rf /tmp/kore-commit
 RUN --mount=type=secret,id=github_token,env=GITHUB_TOKEN,required=false \
     mise install \
     && rm -rf "$HOME/.cache"
