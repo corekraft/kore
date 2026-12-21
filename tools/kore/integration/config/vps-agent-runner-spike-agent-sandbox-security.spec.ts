@@ -107,10 +107,21 @@ test("a check-mode run asks the server for a dry run of the patch and changes no
       commandOf(patch).includes("ansible_check_mode"),
     `task "${patch.name}" must add --dry-run=server when ansible_check_mode is true, so that a check-mode run shows the patch as a change and writes nothing`,
   );
+  const tolerated = whole(patch.failed_when);
   assert.ok(
-    whole(patch.failed_when).includes("ansible_check_mode"),
-    `task "${patch.name}" must tolerate a missing Deployment in a check-mode run on a fresh cluster only`,
+    tolerated.includes("ansible_check_mode") &&
+      tolerated.includes("not found") &&
+      tolerated.includes("no such file"),
+    `task "${patch.name}" must tolerate only a missing Deployment, binary or patch file in a check-mode run on a fresh cluster, and fail on any other kubectl error`,
   );
+  for (const task of tasks.filter((item) =>
+    commandOf(item).includes("patch deployment/"),
+  )) {
+    assert.ok(
+      whole(task.failed_when).includes("not found"),
+      `task "${task.name}" must not ignore each error in a check-mode run`,
+    );
+  }
 });
 
 test("the controller watches only the sandbox namespaces, and the list of namespaces is never empty or the whole cluster", async () => {
