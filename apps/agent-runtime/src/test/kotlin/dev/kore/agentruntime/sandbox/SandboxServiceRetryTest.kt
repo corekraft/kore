@@ -1,0 +1,119 @@
+package dev.kore.agentruntime.sandbox
+
+import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Test
+
+class SandboxServiceRetryTest {
+    private val clock = Clock.fixed(Instant.parse("2026-12-21T08:00:00Z"), ZoneOffset.UTC)
+
+    private val settings = AgentRuntimeSettings(
+        sizes = AgentRuntimeSettings.Sizes(
+            AgentRuntimeSettings.Dimensions(2, 4),
+            AgentRuntimeSettings.Dimensions(4, 8),
+        ),
+        warmPool = 2,
+        quotas = mapOf("factory" to 1, "growth" to 5),
+        quotasDefault = 0,
+        expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 12),
+        links = AgentRuntimeSettings.Links(
+            telemetryBase = "https://telemetry.example",
+            transcriptBase = "https://transcripts.example",
+        ),
+        kubernetes = AgentRuntimeSettings.Kubernetes(baseUrl = "https://kubernetes.example", tokenFile = "/tmp/token-file"),
+        pod = AgentRuntimeSettings.Pod(namespace = "agent-sandboxes", runtimeClassName = "", image = ""),
+    )
+
+    private class CountingIds : SandboxIds {
+        var issued = 0
+            private set
+
+        override fun next(): String = "sbx-${++issued}"
+    }
+
+    private class RecordingCluster(private val inner: SandboxCluster) : SandboxCluster by inner {
+        var creates = 0
+            private set
+
+        override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord {
+            creates++
+            return inner.create(spec, holder, startedAt)
+        }
+    }
+
+    private val cluster = RecordingCluster(FakeSandboxCluster())
+    private val ids = CountingIds()
+    private val service = SandboxService(cluster, settings, clock, ids)
+
+    private fun request(suborg: String = "growth", holder: String = "session-1", requestKey: String? = null) =
+        SandboxRequest(
+            suborg = suborg,
+            lane = "agent-runtime-a6",
+            product = "agent-runtime",
+            idea = "sandboxes",
+            holder = holder,
+            live = false,
+            requestKey = requestKey,
+        )
+
+    @Test
+    fun `start with the same request key twice gives one agent sandbox with the same id`() {
+        val first = service.start(request("factory", requestKey = "key-a"))
+
+        val repeat = service.start(request("factory", requestKey = "key-a"))
+
+        assertEquals(first, repeat)
+        assertEquals(1, cluster.creates)
+        assertEquals(1, ids.issued)
+        assertEquals(1, cluster.list("factory").size)
+    }
+
+    @Test
+    fun `the repeat of a start returns the stored view, not the holder of the repeated request`() {
+        val first = service.start(request(holder = "session-1", requestKey = "key-a"))
+
+        val repeat = service.start(request(holder = "session-2", requestKey = "key-a"))
+
+        assertEquals("session-1", repeat.holder)
+        assertEquals(first, repeat)
+        assertEquals(1, cluster.creates)
+    }
+
+    @Test
+    fun `start with two different request keys gives two agent sandboxes`() {
+        val first = service.start(request(requestKey = "key-a"))
+
+        val second = service.start(request(requestKey = "key-b"))
+
+        assertNotEquals(first.id, second.id)
+        assertEquals(2, cluster.creates)
+        assertEquals(2, cluster.list("growth").size)
+    }
+
+    @Test
+    fun `start with the same request key in two suborgs gives two agent sandboxes`() {
+        val inGrowth = service.start(request("growth", requestKey = "key-a"))
+
+        val inFactory = service.start(request("factory", requestKey = "key-a"))
+
+        assertNotEquals(inGrowth.id, inFactory.id)
+        assertEquals("growth", inGrowth.suborg)
+        assertEquals("factory", inFactory.suborg)
+        assertEquals(2, cluster.creates)
+    }
+
+    @Test
+    fun `start with no request key twice gives two agent sandboxes as before`() {
+        val first = service.start(request())
+
+        val second = service.start(request())
+
+        assertNotEquals(first.id, second.id)
+        assertEquals(2, cluster.creates)
+        assertEquals(2, cluster.list("growth").size)
+    }
+}
