@@ -7,6 +7,7 @@ import { evidenceJobProblems } from "./workflow-permissions-evidence.js";
 import { issueJobProblems } from "./workflow-permissions-issue.js";
 import {
   imagesTriggerProblems,
+  namedSignerProblems,
   onValueProblems,
   triggers,
 } from "./workflow-permissions-on.js";
@@ -31,13 +32,6 @@ const SIGNING_JOBS = new Map<string, { gate: string; runsOn: string }>([
   ["charts-main", { gate: MAIN_GATE, runsOn: "main" }],
 ]);
 const SIGNING_JOB_NAMES = [...SIGNING_JOBS.keys()];
-
-const APP_IMAGES = {
-  file: "app-images.yml",
-  job: "sign",
-  platformJob: "base",
-  trigger: "workflow_call",
-} as const;
 
 type Node = { [key: string]: string | Node };
 
@@ -125,36 +119,6 @@ function writeScopes(permissions: string | Node | undefined): string[] | null {
   );
 }
 
-function appImagesSigningProblems(
-  file: string,
-  name: string,
-  signing: string[],
-  on: string[] | null,
-): string[] {
-  if (signing.length === 0) {
-    return [];
-  }
-  const refused =
-    name === APP_IMAGES.platformJob
-      ? signing.filter((scope) => scope !== "id-token")
-      : signing;
-  if (name !== APP_IMAGES.job && refused.length > 0) {
-    return refused.map(
-      (scope) =>
-        `${file}: job ${name} requests ${scope}: write; only the ${APP_IMAGES.job} job of ${file} may sign or push, so drop it`,
-    );
-  }
-  if (on === null) {
-    return [];
-  }
-  if (on.length === 1 && on[0] === APP_IMAGES.trigger) {
-    return [];
-  }
-  return [
-    `${file}: job ${name} may sign or push only when ${APP_IMAGES.trigger} is the sole trigger, but ${file} runs on ${on.join(", ") || "no trigger"}; keep only \`on: ${APP_IMAGES.trigger}\``,
-  ];
-}
-
 function imagesJobProblems(
   name: string,
   uses: unknown,
@@ -204,8 +168,9 @@ function jobProblems(
   const signing = scopes.filter((s) => SIGNING_SCOPES.includes(s));
   const signer = isRelease ? SIGNING_JOBS.get(name) : undefined;
   const problems: string[] = [];
-  if (file === APP_IMAGES.file) {
-    problems.push(...appImagesSigningProblems(file, name, signing, on));
+  const named = namedSignerProblems(file, name, signing, on);
+  if (named !== undefined) {
+    problems.push(...named);
   } else if (file === IMAGES_FILE) {
     problems.push(...imagesJobProblems(name, job["uses"], scopes));
   } else if (signer === undefined) {
