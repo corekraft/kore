@@ -13,6 +13,7 @@ vi.mock("../delivery/index.js");
 vi.mock("./output.js");
 
 const pass: AppChangeReport = { verdict: "pass", failures: [] };
+const GIT = "git";
 
 function gitRunner(top: string, prefix: string): Runner {
   return {
@@ -32,7 +33,7 @@ function gitRunner(top: string, prefix: string): Runner {
 function notARepository(): Runner {
   return {
     run: vi.fn(async (_command: string, args: string[]) => {
-      throw new CommandError("git", args, {
+      throw new CommandError(GIT, args, {
         stdout: "",
         stderr: "fatal: not a git repository",
         code: 128,
@@ -152,7 +153,7 @@ test("a directory outside any git repository is refused, and the message names t
 test("a git failure that is not a missing repository keeps git's own message, and checks nothing", async () => {
   const ownership: Runner = {
     run: vi.fn(async (_command: string, args: string[]) => {
-      throw new CommandError("git", args, {
+      throw new CommandError(GIT, args, {
         stdout: "",
         stderr:
           "fatal: detected dubious ownership in repository at '/work/kore'",
