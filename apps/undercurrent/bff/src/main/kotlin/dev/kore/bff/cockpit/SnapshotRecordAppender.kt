@@ -2,7 +2,6 @@ package dev.kore.bff.cockpit
 
 import dev.kore.bff.flags.FlagStates
 import dev.kore.bff.records.SubjectKind
-import java.security.MessageDigest
 import java.time.Instant
 import javax.sql.DataSource
 import org.jdbi.v3.core.Handle
@@ -31,23 +30,23 @@ private data class Posted(
     val schemaVersion: Long,
 )
 
-private const val INSERT_SUBJECT =
+internal const val INSERT_SUBJECT =
     "INSERT INTO subject (subjectKey) VALUES (:subjectKey) ON CONFLICT (subjectKey) DO NOTHING"
 
-private const val LOCK_SUBJECT =
+internal const val LOCK_SUBJECT =
     "SELECT subjectKey FROM subject WHERE subjectKey = :subjectKey FOR UPDATE"
 
-private const val NEWEST_RECORD =
+internal const val NEWEST_RECORD =
     "SELECT recordId AS newest_id, CAST(body AS TEXT) AS newest_body FROM record " +
         "WHERE subjectKey = :subjectKey ORDER BY recordId DESC LIMIT 1"
 
-private const val INSERT_RECORD =
+internal const val INSERT_RECORD =
     "INSERT INTO record (subjectKey, kind, body, schemaVersion, observedAt, source, sourceVersion, " +
         "supersedesId) VALUES (:subjectKey, :kind, CAST(:body AS JSONB), :schemaVersion, " +
         "CAST(:observedAt AS TIMESTAMPTZ), :source, :sourceVersion, :supersedesId) " +
         "ON CONFLICT (subjectKey, source, sourceVersion, observedAt) DO NOTHING"
 
-private const val UPSERT_HEARTBEAT =
+internal const val UPSERT_HEARTBEAT =
     "INSERT INTO heartbeat (source, lastPostAt) VALUES (:source, CAST(:postedAt AS TIMESTAMPTZ)) " +
         "ON CONFLICT (source) DO UPDATE SET lastPostAt = EXCLUDED.lastPostAt"
 
@@ -186,35 +185,4 @@ class SnapshotRecordAppender(
             .bindByType("supersedesId", newestId, Long::class.javaObjectType)
             .execute()
     }
-
-    private fun digestOf(body: JsonNode): String {
-        val text = MAPPER.writeValueAsString(sortedKeys(body))
-        return MessageDigest.getInstance("SHA-256")
-            .digest(text.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
-    }
-
-    private fun sortedKeys(node: JsonNode): JsonNode =
-        when {
-            node.isObject -> {
-                MAPPER.createObjectNode().also { sorted ->
-                    node
-                        .properties()
-                        .sortedBy { it.key }
-                        .forEach { (name, value) ->
-                            sorted.set(name, sortedKeys(value))
-                        }
-                }
-            }
-
-            node.isArray -> {
-                MAPPER.createArrayNode().also { sorted ->
-                    node.forEach { sorted.add(sortedKeys(it)) }
-                }
-            }
-
-            else -> {
-                node
-            }
-        }
 }

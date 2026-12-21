@@ -38,6 +38,7 @@ class FlagManifestTest :
                         "undercurrent.cockpit-records",
                         "undercurrent.cockpit-snapshot",
                         "undercurrent.cockpit-activation-source",
+                        "undercurrent.cockpit-lanes",
                     )
             }
 
