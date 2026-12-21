@@ -35,7 +35,7 @@ test("the mirror job reads the mirror-legacy-signature flag from the vps overlay
 test("the mirror job writes the legacy .sig form and checks its tag only when the flag is true", async () => {
   assert.match(
     await mirrorJob(),
-    /if \[ "\$MIRROR_LEGACY_SIGNATURE" = "true" \]; then\n\s+mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "\$MIRROR\/\$name@\$digest"\n\s+mise exec -- crane manifest "\$MIRROR\/\$name:sha256-\$\{digest#sha256:\}\.sig" > \/dev\/null\n\s+fi/,
+    /if \[ "\$MIRROR_LEGACY_SIGNATURE" = "true" \]; then\n\s+TUF_ROOT="\$tuf_root" mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "\$MIRROR\/\$name@\$digest"\n\s+mise exec -- crane manifest "\$MIRROR\/\$name:sha256-\$\{digest#sha256:\}\.sig" > \/dev\/null\n\s+fi/,
   );
 });
 
@@ -45,7 +45,7 @@ test("the mirror job writes the legacy .sig form after the bundle signature of t
     'mise exec -- cosign sign --yes "$MIRROR/$name@$digest"',
   );
   const legacy = job.indexOf(
-    'mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "$MIRROR/$name@$digest"',
+    'TUF_ROOT="$tuf_root" mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "$MIRROR/$name@$digest"',
   );
   assert.ok(
     bundle >= 0,

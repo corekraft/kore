@@ -454,12 +454,33 @@ jobs:
           # A repeated name would overwrite a mirrored copy and collapse a lock entry.
           repeated="$(jq -r .name approved.ndjson | sort | uniq -d)"
           [ -z "$repeated" ] || { echo "duplicate mirror name: $repeated" >&2; exit 1; }
-          : > entries.ndjson
-          while IFS= read -r seed; do
+          mkdir entries
+          warm_tuf="$(mktemp -d)"
+          trap 'rm -rf "$warm_tuf"' EXIT
+          TUF_ROOT="$warm_tuf" mise exec -- cosign initialize
+          verify_with_retry() {
+            local name="$1" tuf_root="$2" err_file="$3" first_error
+            shift 3
+            if TUF_ROOT="$tuf_root" mise exec -- cosign verify "$@" > /dev/null 2> "$err_file"; then
+              return 0
+            fi
+            first_error="$(grep -m1 . "$err_file" || true)"
+            echo "$name: cosign verify failed, retrying once in ${COSIGN_VERIFY_RETRY_SECONDS:-10} seconds. First error: $first_error"
+            sleep "${COSIGN_VERIFY_RETRY_SECONDS:-10}"
+            TUF_ROOT="$tuf_root" mise exec -- cosign verify "$@" > /dev/null
+          }
+          mirror_one() {
+            local index="$1" seed="$2"
+            local ref name digest upstream pulled upstream_issuer upstream_identity provenance copied tagged tuf_root verify_err
             ref="$(jq -r .ref <<< "$seed")"
             name="$(jq -r .name <<< "$seed")"
             digest="${ref##*@}"
             upstream="${ref%@*}"
+            job_dir="$(mktemp -d)"
+            trap 'rm -rf "$job_dir"' EXIT
+            tuf_root="$job_dir/tuf"
+            verify_err="$job_dir/verify.err"
+            cp -a "$warm_tuf" "$tuf_root"
             # Pull by the recorded digest; a different digest is a hard failure.
             pulled="$(mise exec -- crane digest "$ref")"
             if [ "$pulled" != "$digest" ]; then
@@ -469,10 +490,10 @@ jobs:
             if [ "$(jq -r .provenance.signed <<< "$seed")" = "true" ]; then
               upstream_issuer="$(jq -r .provenance.issuer <<< "$seed")"
               upstream_identity="$(jq -r .provenance.identity <<< "$seed")"
-              mise exec -- cosign verify \
+              verify_with_retry "$name" "$tuf_root" "$verify_err" \
                 --certificate-identity "$upstream_identity" \
                 --certificate-oidc-issuer "$upstream_issuer" \
-                "$ref" > /dev/null
+                "$ref"
               provenance="$(jq -nc --arg i "$upstream_issuer" --arg d "$upstream_identity" '{result: "verified", issuer: $i, identity: $d}')"
             else
               echo "$name: upstream publishes no signature (unsigned-upstream)"
@@ -497,19 +518,48 @@ jobs:
                 exit 1
               fi
             fi
-            mise exec -- cosign sign --yes "$MIRROR/$name@$digest"
+            echo "$name: before cosign sign $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            TUF_ROOT="$tuf_root" mise exec -- cosign sign --yes "$MIRROR/$name@$digest"
             if [ "$MIRROR_LEGACY_SIGNATURE" = "true" ]; then
-              mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "$MIRROR/$name@$digest"
+              TUF_ROOT="$tuf_root" mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "$MIRROR/$name@$digest"
               mise exec -- crane manifest "$MIRROR/$name:sha256-${digest#sha256:}.sig" > /dev/null
             fi
-            mise exec -- cosign verify \
+            echo "$name: after cosign sign $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "$name: before cosign verify $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            verify_with_retry "$name" "$tuf_root" "$verify_err" \
               --certificate-identity "$IDENTITY" \
               --certificate-oidc-issuer "$ISSUER" \
-              "$MIRROR/$name@$digest" > /dev/null
+              "$MIRROR/$name@$digest"
+            echo "$name: after cosign verify $(date -u +%Y-%m-%dT%H:%M:%SZ)"
             jq -nc --arg name "$name" --arg upstream "$upstream" --arg digest "$digest" \
               --arg mirror "$MIRROR/$name@$digest" --argjson provenance "$provenance" --arg signer "$IDENTITY" \
-              '{key: $name, value: {upstream: $upstream, upstreamDigest: $digest, mirror: $mirror, provenance: $provenance, signer: $signer}}' >> entries.ndjson
-          done < approved.ndjson
+              '{key: $name, value: {upstream: $upstream, upstreamDigest: $digest, mirror: $mirror, provenance: $provenance, signer: $signer}}' > "entries/$index.ndjson"
+          }
+          mapfile -t seeds < approved.ndjson
+          running_pids=()
+          running_names=()
+          failed_code=0
+          reap_oldest() {
+            local code=0
+            wait "${running_pids[0]}" || code=$?
+            if [ "$code" -ne 0 ]; then
+              echo "${running_names[0]}: mirror failed with exit $code. Fix that image, then rerun the release. Images already started still finish." >&2
+              [ "$failed_code" -ne 0 ] || failed_code="$code"
+            fi
+            running_pids=("${running_pids[@]:1}")
+            running_names=("${running_names[@]:1}")
+          }
+          for index in "${!seeds[@]}"; do
+            while [ "${#running_pids[@]}" -ge 8 ]; do reap_oldest; done
+            [ "$failed_code" -eq 0 ] || break
+            mirror_one "$index" "${seeds[$index]}" &
+            running_pids+=("$!")
+            running_names+=("$(jq -r .name <<< "${seeds[$index]}")")
+          done
+          while [ "${#running_pids[@]}" -gt 0 ]; do reap_oldest; done
+          [ "$failed_code" -eq 0 ] || exit "$failed_code"
+          : > entries.ndjson
+          for index in "${!seeds[@]}"; do cat "entries/$index.ndjson" >> entries.ndjson; done
       - name: Write the platform image lock
         run: |
           jq -s --arg signer "$IDENTITY" \
