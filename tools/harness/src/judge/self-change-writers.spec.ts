@@ -107,7 +107,7 @@ describe("a verdict from the model that wrote the whole change is refused", () =
     const same = { ...SONNET_CHALLENGER, model: HAIKU.model };
     expect(
       check([comment(same, "agree")], { models: [HAIKU.model] }).detail,
-    ).toContain(`a model other than ${HAIKU.model}`);
+    ).toContain(`a model in another model family than ${HAIKU.model}`);
   });
 });
 

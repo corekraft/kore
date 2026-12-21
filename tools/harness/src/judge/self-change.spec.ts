@@ -286,7 +286,7 @@ describe("a Sonnet 5.6 challenger is the same family as a Sonnet 5.5 author", ()
     const sonnetChallenger = { ...OTHER, model: "claude-sonnet-5-6" };
     expect(check([comment(sonnetChallenger, "agree")], body)).toMatchObject({
       result: "fail",
-      detail: expect.stringContaining("claude-sonnet-5-5"),
+      detail: expect.stringContaining("another model family"),
     });
   });
 });
