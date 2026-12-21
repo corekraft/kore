@@ -11,8 +11,8 @@ object LaneRecordCheck {
     }
 }
 
-private const val MAX_BYTES = 16384
-private const val TEXT_MAX = 80
+internal const val MAX_BYTES = 16384
+internal const val TEXT_MAX = 80
 private const val LIST_SMALL = 5
 private const val LIST_PULLS = 10
 private const val LIST_BENCH = 20
@@ -23,7 +23,7 @@ private const val SECOND_MAX = 59
 private const val SHORT_YEAR_LIMIT = 100
 private const val SHORT_YEAR_BASE = 1900
 
-private val slugShape = Regex("[a-z0-9-]{1,40}")
+internal val slugShape = Regex("[a-z0-9-]{1,40}")
 private val pullUrlShape = Regex("""https://github\.com/corekraft/kore/pull/[0-9]+""")
 private val dateTimeShape =
     Regex(
@@ -36,9 +36,9 @@ private val runtimeWords = setOf("host", "sandbox")
 private val stateWords = setOf("working", "done", "failed", "stopped")
 private val outcomeWords = setOf("none", "merged", "sent-back", "failed")
 
-private typealias Rule = (JsonNode, String) -> Unit
+internal typealias Rule = (JsonNode, String) -> Unit
 
-private class Walk {
+internal class Walk(private val hidesName: (String) -> Boolean = ::containsRedaction) {
     val pointers = linkedSetOf<String>()
 
     fun record(
@@ -54,7 +54,7 @@ private class Walk {
         node.properties().forEach { (name, value) ->
             val rule = rules[name]
             if (rule == null) {
-                pointers += if (containsRedaction(name)) pointer else child(pointer, name)
+                pointers += if (hidesName(name)) pointer else child(pointer, name)
             } else {
                 rule(value, child(pointer, name))
             }
@@ -116,7 +116,7 @@ private class Walk {
 
 private fun Walk.text(): Rule = shaped(TEXT_MAX, minLength = 1)
 
-private fun Walk.slug(): Rule = shaped(TEXT_MAX) { slugShape.matches(it) }
+internal fun Walk.slug(): Rule = shaped(TEXT_MAX) { slugShape.matches(it) }
 
 private fun Walk.laneFields(): Map<String, Rule> =
     mapOf(
@@ -133,7 +133,7 @@ private fun Walk.laneFields(): Map<String, Rule> =
         "bench" to list(LIST_BENCH) { node, pointer -> record(node, pointer, benchFields()) },
     )
 
-private fun Walk.utcDateTime(): Rule = shaped(TEXT_MAX) { UtcDateTime.isValid(it) }
+internal fun Walk.utcDateTime(): Rule = shaped(TEXT_MAX) { UtcDateTime.isValid(it) }
 
 private fun Walk.blockerFields(): Map<String, Rule> =
     mapOf("text" to text(), "sinceHours" to nullable(::count))
@@ -168,11 +168,11 @@ private fun Walk.benchFields(): Map<String, Rule> =
         "outcome" to text(),
     )
 
-private fun isInteger(node: JsonNode): Boolean =
+internal fun isInteger(node: JsonNode): Boolean =
     node.isNumber &&
         (node.isIntegralNumber || node.decimalValue().stripTrailingZeros().scale() <= 0)
 
-private object UtcDateTime {
+internal object UtcDateTime {
     private val partNames = listOf("year", "month", "day", "hour", "minute", "second")
 
     fun isValid(value: String): Boolean {

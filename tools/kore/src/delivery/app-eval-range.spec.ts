@@ -36,6 +36,7 @@ const first: AppCommit = {
   sha: "aaaaaaa1111",
   message: "feat: add the column\n\nSafety-pattern: expand-contract\n",
   changedPaths: ["migrations/V4__note.sql"],
+  addedOrChangedPaths: ["migrations/V4__note.sql"],
   flagsText: FIRST_TEXT,
   parentFlagsText: BASE_TEXT,
 };
@@ -43,6 +44,7 @@ const second: AppCommit = {
   sha: "bbbbbbb2222",
   message: "feat: add the flag\n\nSafety-pattern: feature-flagged\n",
   changedPaths: ["flags.yaml", "src/checkout.ts"],
+  addedOrChangedPaths: ["flags.yaml", "src/checkout.ts"],
   flagsText: HEAD_TEXT,
   parentFlagsText: FIRST_TEXT,
 };

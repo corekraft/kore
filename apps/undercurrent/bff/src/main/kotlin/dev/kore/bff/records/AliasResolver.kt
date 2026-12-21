@@ -13,6 +13,7 @@ enum class SubjectKind(val wire: String) {
     ACTIVATION("activation"),
     MANDATES("mandates"),
     LANE("lane"),
+    FACTORY("factory"),
 }
 
 enum class AliasKind(val wire: String) {
