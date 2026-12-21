@@ -112,3 +112,10 @@ agent_runner_spike_smolvm_shim: /usr/local/bin/containerd-shim-smolvm-v2
 agent_runner_spike_smolvm_cache_dir: /var/cache/kore/smolvm
 agent_runner_spike_smolvm_overhead_cpu: 250m
 agent_runner_spike_smolvm_overhead_memory: 160Mi
+agent_runner_spike_agent_sandbox: false
+agent_runner_spike_agent_sandbox_remove: false
+agent_runner_spike_agent_sandbox_url: https://github.com/kubernetes-sigs/agent-sandbox/releases/download/v1.0.15/sandbox-with-extensions.yaml
+agent_runner_spike_agent_sandbox_sha256: 96f2fdcbb84597aebf74dfeff190cb14e1c73ac249f52f01e13d64e99c7ca360
+agent_runner_spike_agent_sandbox_image: registry.k8s.io/agent-sandbox/agent-sandbox-controller:v1.0.15
+agent_runner_spike_agent_sandbox_image_digest: registry.k8s.io/agent-sandbox/agent-sandbox-controller@sha256:31481ec7aaa0f41dfa051be08dd1229c33b2e81eb2c5cc6229ede91bd1f3a6f0
+agent_runner_spike_agent_sandbox_cache_dir: /var/cache/kore/agent-sandbox

@@ -1,0 +1,77 @@
+- name: Check that the k3s binary exists before the Agent Sandbox objects are removed
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+  register: spike_agent_sandbox_k3s_binary
+  when:
+    - agent_runner_spike_agent_sandbox_remove | bool
+    - not (agent_runner_spike_agent_sandbox | bool)
+
+- name: Read the Sandbox, SandboxClaim and SandboxWarmPool objects of the cluster
+  ansible.builtin.command:
+    cmd: k3s kubectl get sandboxes.agents.x-k8s.io,sandboxclaims.extensions.agents.x-k8s.io,sandboxwarmpools.extensions.agents.x-k8s.io -A -o name --ignore-not-found
+  register: spike_agent_sandbox_objects
+  check_mode: false
+  changed_when: false
+  failed_when: spike_agent_sandbox_objects.rc != 0 and 'resource type' not in spike_agent_sandbox_objects.stderr
+  when:
+    - agent_runner_spike_agent_sandbox_remove | bool
+    - not (agent_runner_spike_agent_sandbox | bool)
+    - spike_agent_sandbox_k3s_binary.stat.exists
+
+- name: Fail when a Sandbox, SandboxClaim or SandboxWarmPool exists
+  ansible.builtin.assert:
+    that: (spike_agent_sandbox_objects.stdout | trim) == ''
+    fail_msg: "These objects of the kinds Sandbox, SandboxClaim and SandboxWarmPool exist: {{ spike_agent_sandbox_objects.stdout_lines | join(', ') }}. Deleting the CRDs would delete them with their pods. Delete them with k3s kubectl delete, then run the role again."
+    quiet: true
+  when:
+    - agent_runner_spike_agent_sandbox_remove | bool
+    - not (agent_runner_spike_agent_sandbox | bool)
+    - spike_agent_sandbox_k3s_binary.stat.exists
+
+- name: Stat the copy of the Agent Sandbox manifest
+  ansible.builtin.stat:
+    path: "{{ agent_runner_spike_agent_sandbox_cache_dir }}/sandbox-with-extensions-pinned.yaml"
+  register: spike_agent_sandbox_copy_stat
+  when:
+    - agent_runner_spike_agent_sandbox_remove | bool
+    - not (agent_runner_spike_agent_sandbox | bool)
+
+- name: Read the namespace of the Agent Sandbox controller
+  ansible.builtin.command:
+    cmd: k3s kubectl get namespace agent-sandbox-system --ignore-not-found -o name
+  register: spike_agent_sandbox_namespace
+  check_mode: false
+  changed_when: false
+  when:
+    - agent_runner_spike_agent_sandbox_remove | bool
+    - not (agent_runner_spike_agent_sandbox | bool)
+    - spike_agent_sandbox_k3s_binary.stat.exists
+
+- name: Fail when the namespace exists and the copy of the manifest is gone
+  ansible.builtin.assert:
+    that: spike_agent_sandbox_copy_stat.stat.exists or (spike_agent_sandbox_namespace.stdout | trim) == ''
+    fail_msg: "The namespace agent-sandbox-system exists, and the copy of the manifest in {{ agent_runner_spike_agent_sandbox_cache_dir }} is gone, so the role cannot name the objects to delete. Run the role with agent_runner_spike_agent_sandbox true to write the copy again, then run it with agent_runner_spike_agent_sandbox_remove true and agent_runner_spike_agent_sandbox false."
+    quiet: true
+  when:
+    - agent_runner_spike_agent_sandbox_remove | bool
+    - not (agent_runner_spike_agent_sandbox | bool)
+    - spike_agent_sandbox_k3s_binary.stat.exists
+
+- name: Delete the objects of the Agent Sandbox manifest
+  ansible.builtin.command:
+    cmd: "k3s kubectl delete -f {{ agent_runner_spike_agent_sandbox_cache_dir }}/sandbox-with-extensions-pinned.yaml --ignore-not-found"
+  register: spike_agent_sandbox_delete
+  changed_when: "'deleted' in spike_agent_sandbox_delete.stdout"
+  when:
+    - agent_runner_spike_agent_sandbox_remove | bool
+    - not (agent_runner_spike_agent_sandbox | bool)
+    - spike_agent_sandbox_k3s_binary.stat.exists
+    - spike_agent_sandbox_copy_stat.stat.exists
+
+- name: Remove the cache folder of the Agent Sandbox manifest
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_agent_sandbox_cache_dir }}"
+    state: absent
+  when:
+    - agent_runner_spike_agent_sandbox_remove | bool
+    - not (agent_runner_spike_agent_sandbox | bool)
