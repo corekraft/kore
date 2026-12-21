@@ -49,3 +49,21 @@
   register: spike_kata_privileged_namespace_apply
   changed_when: "'unchanged' not in spike_kata_privileged_namespace_apply.stdout"
   when: agent_runner_spike_kata_privileged | bool
+
+- name: Show the diff of the egress policy of the privileged namespace against the cluster
+  ansible.builtin.command:
+    cmd: k3s kubectl diff -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'kata-privileged-egress.yaml.j2') }}"
+  register: spike_kata_privileged_egress_diff
+  check_mode: false
+  changed_when: spike_kata_privileged_egress_diff.rc != 0
+  failed_when: false
+  when: agent_runner_spike_kata_privileged | bool
+
+- name: Apply the egress policy that closes the node, the API and the private ranges to the guests of the privileged namespace
+  ansible.builtin.command:
+    cmd: k3s kubectl apply -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'kata-privileged-egress.yaml.j2') }}"
+  register: spike_kata_privileged_egress_apply
+  changed_when: "'unchanged' not in spike_kata_privileged_egress_apply.stdout"
+  when: agent_runner_spike_kata_privileged | bool

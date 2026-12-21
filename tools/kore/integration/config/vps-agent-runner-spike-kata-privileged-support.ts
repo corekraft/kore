@@ -16,6 +16,10 @@ export const APPLY_FILE = `${ROLE}/tasks/${APPLY_NAME}`;
 export const UNDO_FILE = `${ROLE}/tasks/${UNDO_NAME}`;
 export const POLICY_TEMPLATE = `${ROLE}/templates/kata-privileged-policy.yaml.j2`;
 export const NAMESPACE_TEMPLATE = `${ROLE}/templates/kata-privileged-namespace.yaml.j2`;
+export const EGRESS_NAME = "kata-privileged-egress.yaml.j2";
+export const EGRESS_TEMPLATE = `${ROLE}/templates/${EGRESS_NAME}`;
+export const EGRESS_VARIABLE =
+  "agent_runner_spike_kata_privileged_egress_policy";
 export const ACCESS_TEMPLATE = `${ROLE}/templates/spike-access.yaml.j2`;
 export const RUNTIME_CLASS = "kata-qemu-runtime-rs";
 export const PRIVILEGED_LABEL = "pod-security.kubernetes.io/enforce";

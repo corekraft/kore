@@ -49,8 +49,8 @@ test("the role applies the policy, then reads that the policy and the binding ar
   );
   assert.equal(
     applies.length,
-    2,
-    "the file applies exactly the policy and the namespace",
+    3,
+    "the file applies exactly the policy, the namespace and the egress policy",
   );
 });
 
