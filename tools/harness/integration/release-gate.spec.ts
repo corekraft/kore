@@ -25,14 +25,14 @@ function jobKey(name: string, key: string): string | undefined {
   return new RegExp(`^    ${key}: (.+)$`, "m").exec(jobBlock(name))?.[1];
 }
 
+const mainGate = "github.ref == 'refs/heads/main' && github.event_name != 'schedule'";
+
 it("makes the release-please job, which creates the tag, wait for the integration job", () => {
   expect(jobKey("release-please", "needs")).toBe("integration");
 });
 
 it("runs the integration job on main pushes only, never on a schedule, so a push to main runs the tier", () => {
-  expect(jobKey("integration", "if")).toBe(
-    "github.ref == 'refs/heads/main' && github.event_name != 'schedule'",
-  );
+  expect(jobKey("integration", "if")).toBe(mainGate);
 });
 
 it("runs the whole integration tier in the integration job with read-only permissions", () => {
@@ -46,9 +46,7 @@ it("runs the whole integration tier in the integration job with read-only permis
 it("keeps release-please from running after a red integration job, never with always()", () => {
   const gate = jobKey("release-please", "if");
 
-  expect(gate).toBe(
-    "github.ref == 'refs/heads/main' && github.event_name != 'schedule'",
-  );
+  expect(gate).toBe(mainGate);
   expect(gate).not.toContain("always()");
 });
 

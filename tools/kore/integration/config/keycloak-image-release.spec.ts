@@ -143,10 +143,7 @@ test("the Keycloak image steps run in the release job on a release tag only, and
   assert.match(keycloak, /\n {4}if: github\.ref_type == 'tag'\n/);
   const attach = job(text, ATTACH_JOB);
   assert.match(attach, /needs: release/);
-  assert.match(
-    attach,
-    /\n {4}if: github\.ref_type == 'tag' && github\.event_name != 'schedule'\n/,
-  );
+  assert.match(attach, /\n {4}if: github\.ref_type == 'tag' && github\.event_name != 'schedule'\n/);
 });
 
 test("the Keycloak image steps sit in the release job after the kore-backup image, the one job the permissions hook lets sign", async () => {
