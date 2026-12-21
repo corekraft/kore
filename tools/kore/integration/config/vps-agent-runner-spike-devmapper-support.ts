@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { parse } from "yaml";
 import {
   MAIN_TASKS_FILE,
   ROLE,
@@ -64,17 +65,29 @@ export type DevTask = Task & {
   readonly loop?: unknown;
 };
 
+export type ModuleKey = Extract<keyof DevTask, `ansible.${string}`>;
+
 export const readInstall = () => readNonEmpty(INSTALL_FILE);
 export const readUndo = () => readNonEmpty(UNDO_FILE);
 export const readMain = () => readNonEmpty(MAIN_TASKS_FILE);
 
 async function readNonEmpty(file: string): Promise<DevTask[]> {
-  const tasks = (await readList(file)) as DevTask[];
+  const tasks: unknown = parse(await readText(file));
   assert.ok(
-    tasks.length > 0,
-    `${file} holds no task. Add the tasks of the devmapper step to it.`,
+    isTaskList(tasks) && tasks.length > 0,
+    `${file} must hold a YAML list with at least one task. Add the tasks of the devmapper step to it.`,
   );
   return tasks;
+}
+
+function isTaskList(value: unknown): value is DevTask[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (item) =>
+        item !== null && typeof item === "object" && !Array.isArray(item),
+    )
+  );
 }
 
 export function commandOf(task: DevTask): string {
@@ -105,12 +118,12 @@ export function isReader(task: DevTask): boolean {
 export function taskMentioning(
   tasks: readonly DevTask[],
   fragment: string,
-  module?: string,
+  module?: ModuleKey,
 ): DevTask {
   const found = tasks.find(
     (task) =>
       JSON.stringify(task).includes(fragment) &&
-      (module === undefined || task[module as keyof DevTask] !== undefined),
+      (module === undefined || task[module] !== undefined),
   );
   assert.ok(found, `needs one task that holds ${fragment}`);
   return found;
