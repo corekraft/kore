@@ -4,18 +4,21 @@ class IllegalTransition(message: String) : RuntimeException(message)
 
 object SandboxTransitions {
     fun next(state: SandboxState, event: SandboxEvent): SandboxState {
-        val target = target(event)
-        val allowed = when (event) {
-            SandboxEvent.CLAIM -> state == SandboxState.WARM
-            SandboxEvent.BEGIN_ARCHIVE ->
-                state == SandboxState.WARM || state == SandboxState.HELD || state == SandboxState.ARCHIVING
-            SandboxEvent.ARCHIVE_CONFIRMED -> state == SandboxState.ARCHIVING
+        if (!accepts(state, event)) {
+            throw IllegalTransition("cannot move from $state to ${target(event)}; $state accepts: ${accepted(state)}")
         }
-        if (!allowed) {
-            throw IllegalTransition("cannot move from $state to $target")
-        }
-        return target
+        return target(event)
     }
+
+    private fun accepts(state: SandboxState, event: SandboxEvent): Boolean = when (event) {
+        SandboxEvent.CLAIM -> state == SandboxState.WARM
+        SandboxEvent.BEGIN_ARCHIVE ->
+            state == SandboxState.WARM || state == SandboxState.HELD || state == SandboxState.ARCHIVING
+        SandboxEvent.ARCHIVE_CONFIRMED -> state == SandboxState.ARCHIVING
+    }
+
+    private fun accepted(state: SandboxState): String =
+        SandboxEvent.entries.filter { accepts(state, it) }.joinToString(", ").ifEmpty { "none" }
 
     private fun target(event: SandboxEvent): SandboxState = when (event) {
         SandboxEvent.CLAIM -> SandboxState.HELD
