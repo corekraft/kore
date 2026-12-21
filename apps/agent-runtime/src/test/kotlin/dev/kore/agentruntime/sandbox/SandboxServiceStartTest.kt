@@ -21,6 +21,7 @@ class SandboxServiceStartTest {
         quotas = emptyMap(),
         quotasDefault = 3,
         expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 12),
+        pod = AgentRuntimeSettings.Pod(namespace = "agent-sandboxes", runtimeClassName = "", image = ""),
     )
     private val request = SandboxRequest(
         suborg = "corekraft",
