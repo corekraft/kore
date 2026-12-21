@@ -102,7 +102,7 @@ issue-N-<word> --brief "Work issue #N: <title>. Read the issue and every
 comment first; later advisor or owner comments override the body. Follow
 .claude/agents/writer.md. Open the PR with harness pr open, Refs #N."`
    - It runs on Haiku (the definition).
-   - Escalate to Sonnet (`--model claude-sonnet-5-5 --reason "<why>"`) only for a
+   - Escalate to Sonnet (`--model claude-sonnet-5-6 --reason "<why>"`) only for a
      design-heavy ticket, or when `H queue escalate --check` says so after
      send-backs.
    - Never use Opus or Fable.
@@ -122,7 +122,7 @@ comment first; later advisor or owner comments override the body. Follow
 <pr> --idea N --brief "Judge PR #<pr> for issue #N. Approve with judge
 approve, then judge merge (the kore-judge App token has contents:write, ADR
 0205)."`, then wait. When the precheck reports `light: true`, add `--model
-claude-sonnet-5-5` to that spawn, because `judge approve` refuses a light pull
+claude-sonnet-5-6` to that spawn, because `judge approve` refuses a light pull
      request from a judge on any other model.
    - **Judge approved and merged:** continue at step 6. If its `judge merge`
      failed, `hc send kore-lanes "<lane>: merge #<pr>"`; the coordinator runs

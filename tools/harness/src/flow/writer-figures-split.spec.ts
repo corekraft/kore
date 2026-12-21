@@ -27,7 +27,7 @@ const VIOLATION_FIGURES: ReviewViolationFigures = {
     status: "insufficient merged changes",
     needed: 5,
     haiku: { tier: "h", mergedChanges: 0 },
-    sonnet: { tier: "s", mergedChanges: 0 },
+    sonnet: { tier: "s", tiers: ["s"], mergedChanges: 0 },
   },
 };
 

@@ -254,7 +254,7 @@ describe("HarnessCli retro", () => {
     await cli.spawnRetro({
       role: "reader",
       name: "retro-20261115-0930",
-      model: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
       effort: "high",
       reason: "why",
       brief: "b",
@@ -270,7 +270,7 @@ describe("HarnessCli retro", () => {
         "--brief",
         "b",
         "--model",
-        "claude-sonnet-5-5",
+        "claude-sonnet-5-6",
         "--effort",
         "high",
         "--reason",

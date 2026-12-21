@@ -318,7 +318,7 @@ test("a light case runs the judge definition on Sonnet at medium effort, with it
     JSON.parse(at("--agents")).judge.prompt,
     "# Judge\n\nRead AGENTS.md for a light pull request.",
   );
-  assert.equal(at("--model"), "claude-sonnet-5-5");
+  assert.equal(at("--model"), "claude-sonnet-5-6");
   assert.equal(at("--effort"), "medium");
   assert.equal(at("--permission-mode"), "bypassPermissions");
   const settings = JSON.parse(at("--settings"));
@@ -576,7 +576,7 @@ test("the light kind's report names Sonnet, the model the judge runs on, not Opu
   });
   assert.match(
     written.join(""),
-    /^claude 2\.1\.319 \(Claude Code\), model claude-sonnet-5-5$/m,
+    /^claude 2\.1\.319 \(Claude Code\), model claude-sonnet-5-6$/m,
   );
 });
 

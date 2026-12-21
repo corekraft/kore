@@ -121,7 +121,7 @@ describe("flow report --split-at, the whole report", () => {
       "Review violations by rule by writer tier, on or after 2026-01-02T00:00:15.000Z:\n",
     );
     expect(plain.h.out()).toContain(
-      "Haiku-Sonnet break-even not read: insufficient merged changes, claude-haiku-5-5 0 merged changes, claude-sonnet-5-5 0 merged changes, 5 needed in each tier; claude-haiku-5-5 rework per merged change not read\n",
+      "Haiku-Sonnet break-even not read: insufficient merged changes, claude-haiku-5-5 0 merged changes, claude-sonnet-5-5 and claude-sonnet-5-6 0 merged changes, 5 needed in each tier; claude-haiku-5-5 rework per merged change not read\n",
     );
     expect(plain.h.out()).not.toContain("break-even by writer tier");
   });

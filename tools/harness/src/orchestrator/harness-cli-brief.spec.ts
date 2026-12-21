@@ -79,7 +79,7 @@ describe("HarnessCli spawnRetro hands the retro brief to session spawn through b
   const pane: Omit<RetroPane, "brief"> = {
     role: "reader",
     name: "w-1",
-    model: "claude-sonnet-5-5",
+    model: "claude-sonnet-5-6",
     effort: "high",
     reason: "why",
   };

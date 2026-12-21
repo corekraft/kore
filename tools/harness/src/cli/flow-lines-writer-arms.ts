@@ -37,7 +37,11 @@ function rowLine(arms: WriterArms, row: ArmRow): string {
   const at = arms.windowEffort.effort;
   const pct = Math.round(arms.confidence * 100);
   const interval = `${pct}% interval ${signed(row.interval.low)} to ${signed(row.interval.high)} (seed ${arms.seed})`;
-  return `${prefix} Haiku at ${at} minus Sonnet at ${at} ${signed(row.difference)} all-in per merged change, ${interval}. ${sideText("Haiku", row.haiku)}. ${sideText("Sonnet", row.sonnet)}.`;
+  return `${prefix} Haiku at ${at} minus Sonnet at ${at} ${signed(row.difference)} all-in per merged change, ${interval}. ${sideText(namedSide("Haiku", row.haiku), row.haiku)}. ${sideText(namedSide("Sonnet", row.sonnet), row.sonnet)}.`;
+}
+
+function namedSide(name: string, side: ArmSide): string {
+  return `${name} (${side.tiers.join(" and ")})`;
 }
 
 const SOURCE = {
