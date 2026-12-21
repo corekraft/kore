@@ -29,8 +29,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.node.ObjectNode
 
-private const val FACTORY_ON = """{"undercurrent.cockpit-lanes":true}"""
-private const val FACTORY_OFF = """{"undercurrent.cockpit-lanes":false}"""
+private const val FACTORY_ON = """{"undercurrent.cockpit-factory":true}"""
+private const val FACTORY_OFF = """{"undercurrent.cockpit-factory":false}"""
+private const val LANES_ONLY = """{"undercurrent.cockpit-lanes":true}"""
 private const val FACTORY_BODY_PATH = "../schema/fixtures/factory/factory-all-well.json"
 private val FACTORY_BODY: String = File(FACTORY_BODY_PATH).readText()
 
@@ -97,7 +98,7 @@ private fun <T> withLogLines(
 
 class FactoryRouteTest :
     DescribeSpec({
-        describe("POST /api/cockpit/factory with the lanes flag on") {
+        describe("POST /api/cockpit/factory with the factory flag on") {
             it("refuses a post that carries no token with 401") {
                 factoryMvc(FACTORY_ON).postFactory(authorization = null).response.status shouldBe
                     401
@@ -296,9 +297,16 @@ class FactoryRouteTest :
             }
         }
 
-        describe("POST /api/cockpit/factory with the lanes flag off") {
+        describe("POST /api/cockpit/factory with the factory flag off") {
             it("answers 404 even when the post carries a valid lane token") {
                 factoryMvc(FACTORY_OFF)
+                    .postFactory("Bearer ${laneToken()}")
+                    .response
+                    .status shouldBe 404
+            }
+
+            it("answers 404 with only the lanes flag on, even with a valid token") {
+                factoryMvc(LANES_ONLY)
                     .postFactory("Bearer ${laneToken()}")
                     .response
                     .status shouldBe 404

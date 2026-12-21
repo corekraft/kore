@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 
+internal const val FACTORY_FLAG = "undercurrent.cockpit-factory"
 internal const val FACTORY_PATH = "/api/cockpit/factory"
 internal const val FACTORY_RATE_BUCKET = "cockpit-factory-post"
 
@@ -90,7 +91,7 @@ class CockpitFactoryController(
         request: HttpServletRequest,
     ): ResponseEntity<String> =
         when {
-            LANE_FLAG !in states.onNames() -> {
+            FACTORY_FLAG !in states.onNames() -> {
                 ResponseEntity.notFound().build()
             }
 

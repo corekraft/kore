@@ -41,6 +41,7 @@ import tools.jackson.databind.node.ObjectNode
 internal val laneKey: RSAKey = RSAKeyGenerator(2048).keyID("lane-test").generate()
 internal val strangerKey: RSAKey = RSAKeyGenerator(2048).keyID("stranger-test").generate()
 private const val LANES_ON = """{"undercurrent.cockpit-lanes":true}"""
+private const val FACTORY_ONLY = """{"undercurrent.cockpit-factory":true}"""
 private const val LANES_OFF = """{"undercurrent.cockpit-lanes":false}"""
 internal const val LANE_WORKFLOW_OTHER_REF =
     "corekraft/kore/.github/workflows/cockpit-lane-post.yml@refs/heads/feature"
@@ -376,6 +377,10 @@ class LaneRouteTest :
         describe("POST /api/cockpit/lanes with the lanes flag off") {
             it("answers 404 even when the post carries a valid lane token") {
                 laneMvc(LANES_OFF).postLane("Bearer ${laneToken()}").response.status shouldBe 404
+            }
+
+            it("answers 404 with only the factory flag on, even with a valid token") {
+                laneMvc(FACTORY_ONLY).postLane("Bearer ${laneToken()}").response.status shouldBe 404
             }
         }
 

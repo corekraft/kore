@@ -15,7 +15,7 @@ import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.node.ObjectNode
 
 private const val STORE_FLAGS =
-    """{"undercurrent.cockpit-lanes":true,"undercurrent.cockpit-records":true}"""
+    """{"undercurrent.cockpit-factory":true,"undercurrent.cockpit-records":true}"""
 
 private fun storedFactory(edit: ObjectNode.() -> Unit = {}): String =
     (JsonMapper.builder().build().readTree(File("../schema/fixtures/factory/factory-all-well.json"))

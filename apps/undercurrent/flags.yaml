@@ -96,6 +96,18 @@
         "criteria": ["a live run on kore-nonprod posts one lane record that the BFF stores"],
         "soakHours": 24
       }
+    },
+    {
+      "name": "undercurrent.cockpit-factory",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod posts one factory record that the BFF stores"],
+        "soakHours": 24
+      }
     }
   ]
 }
