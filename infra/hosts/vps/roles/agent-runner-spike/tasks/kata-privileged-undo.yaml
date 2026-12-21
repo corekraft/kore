@@ -1,0 +1,37 @@
+- name: Check that the k3s binary exists before the privileged namespace is removed
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+  register: spike_kata_privileged_k3s_binary
+  when:
+    - agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)
+    - not (agent_runner_spike_kata_privileged | bool)
+
+- name: Delete the privileged namespace with its pods
+  ansible.builtin.command:
+    cmd: k3s kubectl delete namespace {{ agent_runner_spike_kata_privileged_namespace }} --ignore-not-found
+  register: spike_kata_privileged_namespace_delete
+  changed_when: "'deleted' in spike_kata_privileged_namespace_delete.stdout"
+  when:
+    - agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)
+    - not (agent_runner_spike_kata_privileged | bool)
+    - spike_kata_privileged_k3s_binary.stat.exists
+
+- name: Delete the binding of the admission policy of the privileged namespace
+  ansible.builtin.command:
+    cmd: k3s kubectl delete validatingadmissionpolicybinding {{ agent_runner_spike_kata_privileged_policy }} --ignore-not-found
+  register: spike_kata_privileged_binding_delete
+  changed_when: "'deleted' in spike_kata_privileged_binding_delete.stdout"
+  when:
+    - agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)
+    - not (agent_runner_spike_kata_privileged | bool)
+    - spike_kata_privileged_k3s_binary.stat.exists
+
+- name: Delete the admission policy of the privileged namespace
+  ansible.builtin.command:
+    cmd: k3s kubectl delete validatingadmissionpolicy {{ agent_runner_spike_kata_privileged_policy }} --ignore-not-found
+  register: spike_kata_privileged_policy_delete
+  changed_when: "'deleted' in spike_kata_privileged_policy_delete.stdout"
+  when:
+    - agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)
+    - not (agent_runner_spike_kata_privileged | bool)
+    - spike_kata_privileged_k3s_binary.stat.exists

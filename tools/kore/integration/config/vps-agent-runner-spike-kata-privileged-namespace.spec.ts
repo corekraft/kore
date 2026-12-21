@@ -17,7 +17,11 @@ import {
 
 test("only the privileged namespace of the role carries the label privileged, and the baseline namespace keeps baseline", async () => {
   const defaults = await readDefaults();
-  const namespaces: { file: string; name: string; label?: string }[] = [];
+  const namespaces: {
+    file: string;
+    name: string;
+    label: string | undefined;
+  }[] = [];
   for (const file of await roleFiles()) {
     if (!file.endsWith(".j2") || !file.includes(`${ROLE}/templates/`)) {
       continue;

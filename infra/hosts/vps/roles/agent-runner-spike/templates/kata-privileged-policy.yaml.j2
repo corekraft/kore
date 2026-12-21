@@ -1,0 +1,50 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ agent_runner_spike_kata_privileged_policy }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups:
+          - ""
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - pods
+          - pods/ephemeralcontainers
+  validations:
+    - expression: "has(object.spec.runtimeClassName) && object.spec.runtimeClassName == 'kata-qemu-runtime-rs'"
+      reason: Forbidden
+      message: "A pod in this namespace needs runtimeClassName kata-qemu-runtime-rs. Add it to the pod spec and create the pod again."
+    - expression: "!has(object.spec.volumes) || !object.spec.volumes.exists(volume, has(volume.hostPath))"
+      reason: Forbidden
+      message: "A pod in this namespace may have no hostPath volume, because Kata shares a hostPath into the guest. Remove each hostPath volume from the pod spec."
+    - expression: "!has(object.spec.hostNetwork) || !object.spec.hostNetwork"
+      reason: Forbidden
+      message: "A pod in this namespace may not set hostNetwork. Remove hostNetwork from the pod spec."
+    - expression: "!has(object.spec.hostPID) || !object.spec.hostPID"
+      reason: Forbidden
+      message: "A pod in this namespace may not set hostPID. Remove hostPID from the pod spec."
+    - expression: "!has(object.spec.hostIPC) || !object.spec.hostIPC"
+      reason: Forbidden
+      message: "A pod in this namespace may not set hostIPC. Remove hostIPC from the pod spec."
+    - expression: "!has(object.spec.ephemeralContainers) || size(object.spec.ephemeralContainers) == 0"
+      reason: Forbidden
+      message: "A pod in this namespace may have no ephemeral container. Delete the pod and create it again without one."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ agent_runner_spike_kata_privileged_policy }}
+spec:
+  policyName: {{ agent_runner_spike_kata_privileged_policy }}
+  validationActions:
+    - Deny
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: {{ agent_runner_spike_kata_privileged_namespace }}

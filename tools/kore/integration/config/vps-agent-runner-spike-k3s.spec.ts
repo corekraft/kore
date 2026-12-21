@@ -17,6 +17,7 @@ const SNAPSHOT_GUARD = "agent_runner_spike_snapshot | bool";
 const ACCESS_GUARD = "agent_runner_spike_access | bool";
 const KATA_GUARD = "agent_runner_spike_kata | bool";
 const KATA_REMOVE_GUARD = "agent_runner_spike_kata_remove | bool";
+const KATA_PRIVILEGED_GUARD = "agent_runner_spike_kata_privileged | bool";
 const REMOVAL_GUARD = "agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)";
 const CLUSTER_CIDR = "agent_runner_spike_cluster_cidr";
 const SERVICE_CIDR = "agent_runner_spike_service_cidr";
@@ -194,6 +195,7 @@ test("with every variable at its default, no task creates anything", async () =>
     ACCESS_GUARD,
     KATA_GUARD,
     KATA_REMOVE_GUARD,
+    KATA_PRIVILEGED_GUARD,
   ];
   for (const task of tasks) {
     assert.ok(

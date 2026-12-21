@@ -18,3 +18,6 @@ agent_runner_spike_kata_prefix: /opt/kata
 agent_runner_spike_kata_cache_dir: /var/cache/kore/kata
 agent_runner_spike_kata_overhead_memory: 320Mi
 agent_runner_spike_kata_overhead_cpu: 250m
+agent_runner_spike_kata_privileged: false
+agent_runner_spike_kata_privileged_namespace: agent-runner-spike-priv
+agent_runner_spike_kata_privileged_policy: agent-runner-spike-kata-only
