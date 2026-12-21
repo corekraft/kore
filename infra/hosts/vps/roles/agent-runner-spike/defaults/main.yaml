@@ -22,6 +22,9 @@ agent_runner_spike_kata_qemu_source: "{{ agent_runner_spike_kata_runtime_rs_dir 
 agent_runner_spike_kata_qemu_config: "{{ agent_runner_spike_kata_config_dir }}/configuration-qemu-runtime-rs.toml"
 agent_runner_spike_kata_overhead_memory: 200Mi
 agent_runner_spike_kata_overhead_cpu: 100m
+agent_runner_spike_lever_overhead_cpu: ""
+agent_runner_spike_lever_overhead_classes:
+  - kata-dragonball
 agent_runner_spike_kata_privileged: false
 agent_runner_spike_kata_privileged_namespace: agent-runner-spike-priv
 agent_runner_spike_kata_privileged_policy: agent-runner-spike-kata-only
