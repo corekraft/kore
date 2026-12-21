@@ -36,9 +36,15 @@ const COCKPIT_LANE_POST: CockpitEntry = {
   triggerPhrase: "workflow_dispatch",
 };
 
+const COCKPIT_FACTORY_POST: CockpitEntry = {
+  ...COCKPIT_LANE_POST,
+  file: "cockpit-factory-post.yml",
+};
+
 const COCKPIT_ENTRIES: readonly CockpitEntry[] = [
   COCKPIT_PUBLISH,
   COCKPIT_LANE_POST,
+  COCKPIT_FACTORY_POST,
 ];
 
 const PUSH_BRANCHES = /^\[\s*(main|"main"|'main')\s*\]$/;
