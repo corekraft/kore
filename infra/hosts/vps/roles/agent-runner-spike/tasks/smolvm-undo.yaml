@@ -1,0 +1,79 @@
+- name: Check that the k3s binary exists before the smolvm objects are removed
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+  register: spike_smolvm_k3s_binary
+  when:
+    - agent_runner_spike_smolvm_remove | bool
+    - not (agent_runner_spike_smolvm | bool)
+
+- name: Read the pods that use the RuntimeClass smolvm
+  ansible.builtin.command:
+    cmd: k3s kubectl get pods -A -o 'jsonpath={range .items[?(@.spec.runtimeClassName=="smolvm")]}{.metadata.namespace}/{.metadata.name} {end}'
+  register: spike_smolvm_pods
+  check_mode: false
+  changed_when: false
+  when:
+    - agent_runner_spike_smolvm_remove | bool
+    - not (agent_runner_spike_smolvm | bool)
+    - spike_smolvm_k3s_binary.stat.exists
+
+- name: Fail when a pod uses the RuntimeClass smolvm
+  ansible.builtin.assert:
+    that: (spike_smolvm_pods.stdout | trim) == ''
+    fail_msg: "These pods use the RuntimeClass smolvm: {{ spike_smolvm_pods.stdout | trim }}. Delete them with k3s kubectl delete pod, then run the role again."
+    quiet: true
+  when:
+    - agent_runner_spike_smolvm_remove | bool
+    - not (agent_runner_spike_smolvm | bool)
+    - spike_smolvm_k3s_binary.stat.exists
+
+- name: Delete the RuntimeClass smolvm
+  ansible.builtin.command:
+    cmd: k3s kubectl delete runtimeclass smolvm --ignore-not-found
+  register: spike_smolvm_runtimeclass_delete
+  changed_when: "'deleted' in spike_smolvm_runtimeclass_delete.stdout"
+  when:
+    - agent_runner_spike_smolvm_remove | bool
+    - not (agent_runner_spike_smolvm | bool)
+    - spike_smolvm_k3s_binary.stat.exists
+
+- name: Remove the containerd drop-in of the smolvm runtime
+  ansible.builtin.file:
+    path: /var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.d/10-smolvm.toml
+    state: absent
+  notify: Restart k3s of the agent runner spike
+  when:
+    - agent_runner_spike_smolvm_remove | bool
+    - not (agent_runner_spike_smolvm | bool)
+
+- name: Remove the shim of smolvm
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_smolvm_shim }}"
+    state: absent
+  when:
+    - agent_runner_spike_smolvm_remove | bool
+    - not (agent_runner_spike_smolvm | bool)
+
+- name: Remove the unpacked smolvm release with its version marker
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_smolvm_prefix }}"
+    state: absent
+  when:
+    - agent_runner_spike_smolvm_remove | bool
+    - not (agent_runner_spike_smolvm | bool)
+
+- name: Remove the runtime data folder of smolvm
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_smolvm_data_dir }}"
+    state: absent
+  when:
+    - agent_runner_spike_smolvm_remove | bool
+    - not (agent_runner_spike_smolvm | bool)
+
+- name: Remove the cache folder of the smolvm release with its archive
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_smolvm_cache_dir }}"
+    state: absent
+  when:
+    - agent_runner_spike_smolvm_remove | bool
+    - not (agent_runner_spike_smolvm | bool)
