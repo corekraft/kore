@@ -90,8 +90,18 @@ describe("the cockpit lane post workflow checks the record before it asks for a 
     expect(STEPS.match(/ACTIONS_ID_TOKEN_REQUEST_URL/g)).toHaveLength(1);
   });
 
-  it("passes the record through an environment variable, never into the script text", () => {
-    expect(STEPS).toMatch(/^ {10}RECORD: \$\{\{ inputs\.record \}\}$/m);
+  it("reads the record from the event file, so neither a step env nor the script text carries it", () => {
+    expect(STEPS).toMatch(
+      /^ {10}jq -j '\.inputs\.record' "\$GITHUB_EVENT_PATH" > "\$RUNNER_TEMP\/record\.json"$/m,
+    );
+    expect(TEXT).not.toMatch(/^\s*RECORD:/m);
+    const mentions = TEXT.split("\n")
+      .filter((line) => line.includes("inputs.record"))
+      .map((line) => line.trim());
+    expect(mentions).toEqual([
+      "group: cockpit-lane-post-${{ fromJSON(inputs.record).name }}",
+      `jq -j '.inputs.record' "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/record.json"`,
+    ]);
     const runs =
       STEPS.match(/^ {8}run: [\s\S]*?(?=^ {6}- |(?![\s\S]))/gm) ?? [];
     expect(runs.length).toBeGreaterThan(0);
