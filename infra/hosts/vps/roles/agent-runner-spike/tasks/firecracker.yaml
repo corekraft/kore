@@ -72,7 +72,7 @@
     that:
       - (spike_firecracker_default.content | b64decode) is search('(?m)^dial_timeout_ms *= *[0-9]+$')
       - (spike_firecracker_default.content | b64decode) is not search('(?m)^reconnect_timeout_ms *=')
-    fail_msg: "{{ agent_runner_spike_firecracker_source }} must hold one line dial_timeout_ms = <number> and no line reconnect_timeout_ms, because the copy adds reconnect_timeout_ms = {{ agent_runner_spike_kata_reconnect_timeout_ms }} after the dial_timeout_ms line. Set agent_runner_spike_kata_url to a Kata release that ships this file, then run the role again."
+    fail_msg: "{{ agent_runner_spike_firecracker_source }} must hold one line dial_timeout_ms = <number> and no line reconnect_timeout_ms, because the copy adds reconnect_timeout_ms = {{ agent_runner_spike_firecracker_reconnect_timeout_ms }} after the dial_timeout_ms line. Set agent_runner_spike_kata_url to a Kata release that ships this file, then run the role again."
     quiet: true
   when: agent_runner_spike_firecracker | bool
 
@@ -269,7 +269,7 @@
     spike_firecracker_jailer_line: 'jailer_path = "{{ agent_runner_spike_firecracker_jailer_path }}"'
     spike_firecracker_valid_path_line: 'valid_hypervisor_paths = ["{{ agent_runner_spike_firecracker_path }}"]'
     spike_firecracker_valid_jailer_line: 'valid_jailer_paths = ["{{ agent_runner_spike_firecracker_jailer_path }}"]'
-    spike_firecracker_window_line: "\\1\nreconnect_timeout_ms = {{ agent_runner_spike_kata_reconnect_timeout_ms }}"
+    spike_firecracker_window_line: "\\1\nreconnect_timeout_ms = {{ agent_runner_spike_firecracker_reconnect_timeout_ms }}"
   when: agent_runner_spike_firecracker | bool
 
 - name: Create the drop-in folder of the k3s containerd

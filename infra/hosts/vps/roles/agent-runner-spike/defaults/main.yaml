@@ -154,3 +154,4 @@ agent_runner_spike_firecracker_handler: kata-firecracker
 agent_runner_spike_firecracker_dropin: 15-kata-firecracker.toml
 agent_runner_spike_firecracker_source: "{{ agent_runner_spike_kata_runtime_rs_dir }}/configuration-rs-fc.toml"
 agent_runner_spike_firecracker_config: "{{ agent_runner_spike_kata_config_dir }}/configuration-rs-fc.toml"
+agent_runner_spike_firecracker_reconnect_timeout_ms: 45000

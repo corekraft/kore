@@ -21,7 +21,7 @@ test("the archive downloads with the pinned sha256, the role lists it and never 
   await assertArchiveIsVerifiedListedAndNeverRun();
 });
 
-test("the config copy keeps the 30000 ms dial window, points path and valid paths to the installed binaries and changes nothing else", async () => {
+test("the config copy keeps the dial_timeout_ms of 45000 and sets reconnect_timeout_ms to 45000, points path and valid paths to the installed binaries and changes nothing else", async () => {
   await assertConfigCopyChangesOnlyTheNamedLines();
 });
 

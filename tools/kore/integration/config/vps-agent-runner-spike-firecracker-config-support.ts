@@ -15,7 +15,9 @@ import {
   type DevTask,
 } from "./vps-agent-runner-spike-firecracker-support.js";
 
-const DIAL_WINDOW = 30000;
+const DIAL_TIMEOUT = 45000;
+const RECONNECT_TIMEOUT = 45000;
+const OTHER_RUNTIMES_RECONNECT_TIMEOUT = 30000;
 const DEFAULT_CONFIG =
   "/opt/kata/share/defaults/kata-containers/runtime-rs/configuration-rs-fc.toml";
 const FIXTURE = [
@@ -82,7 +84,7 @@ function expectedLine(line: string): string[] {
     return [hit[1]];
   }
   if (line.startsWith("dial_timeout_ms = ")) {
-    return [line, `reconnect_timeout_ms = ${String(DIAL_WINDOW)}`];
+    return [line, `reconnect_timeout_ms = ${String(RECONNECT_TIMEOUT)}`];
   }
   return [line];
 }
@@ -90,8 +92,17 @@ function expectedLine(line: string): string[] {
 export async function assertConfigCopyChangesOnlyTheNamedLines(): Promise<void> {
   const defaults = await flatDefaults();
   assert.equal(
+    defaults["agent_runner_spike_firecracker_reconnect_timeout_ms"],
+    RECONNECT_TIMEOUT,
+  );
+  assert.equal(
     defaults["agent_runner_spike_kata_reconnect_timeout_ms"],
-    DIAL_WINDOW,
+    OTHER_RUNTIMES_RECONNECT_TIMEOUT,
+    "the other runtimes keep their own dial window",
+  );
+  assert.ok(
+    RECONNECT_TIMEOUT >= DIAL_TIMEOUT,
+    "Kata refuses a configuration whose reconnect_timeout_ms is below its dial_timeout_ms",
   );
   const tasks = await readSteps(INSTALL_FILE);
   const copy = taskMentioning(
@@ -111,7 +122,8 @@ export async function assertConfigCopyChangesOnlyTheNamedLines(): Promise<void> 
   );
   const copied = applyCopy(copy, defaults, FIXTURE.join("\n")).split("\n");
   assert.deepEqual(copied, FIXTURE.flatMap(expectedLine));
-  assert.ok(copied.includes("dial_timeout_ms = 45000"));
+  assert.ok(copied.includes(`dial_timeout_ms = ${String(DIAL_TIMEOUT)}`));
+  assert.ok(!copied.some((line) => line.includes("30000")));
   const withoutJailer = FIXTURE.filter((line) => !line.includes("jailer"));
   assert.ok(
     !applyCopy(copy, defaults, withoutJailer.join("\n")).includes("jailer"),
