@@ -7,7 +7,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { App } from './App';
 import { actedEventSource, fakeFetch, heldReply, reply, settle } from './board-test-support';
 import { COCKPIT_FILE_PATH, COCKPIT_SNAPSHOT_PATH, FLAGS_PATH, TILES_PATH } from './api';
-import { COCKPIT_SCREEN_FLAG } from './flags';
+import { COCKPIT_LANES_FLAG, COCKPIT_SCREEN_FLAG } from './flags';
 
 const TILES_ANSWER = { seq: 1, tiles: [{ x: 0, y: 0, color: 'red' }] };
 const COCKPIT_FILE_TEXT = readFileSync(
@@ -388,4 +388,76 @@ test('App keeps the last good snapshot on screen when the second read fails', as
   expect(document.querySelector('section.cockpit')?.innerHTML).toBe(shownBefore);
   expect(document.querySelector('[role=alert]')).toBeNull();
   expect(document.getElementById('board')).toBeNull();
+});
+
+const LANES_TEXT = readFileSync(join(import.meta.dirname, '..', '..', 'schema', 'fixtures', 'snapshot-with-lanes.json'), 'utf8');
+const BOTH_LANE_FLAGS = { [COCKPIT_SCREEN_FLAG]: true, [COCKPIT_LANES_FLAG]: true };
+const SNAPSHOT_FILE_CALLS = [COCKPIT_FILE_PATH, COCKPIT_SNAPSHOT_PATH, FLAGS_PATH, TILES_PATH].sort((left, right) => left.localeCompare(right));
+
+function urlsOf(calls: { readonly url: string }[]): string[] {
+  return calls.map((call) => call.url).sort((left, right) => left.localeCompare(right));
+}
+
+test('App shows no lane block and sends no further request while the lane flag is off', async () => {
+  const { calls } = fakePlatform(() => reply(200, { [COCKPIT_SCREEN_FLAG]: true, [COCKPIT_LANES_FLAG]: false }), LANES_TEXT);
+  render(<App />);
+  await settle();
+  expect(document.querySelector('.lane-section')).toBeNull();
+  expect(urlsOf(calls)).toStrictEqual(SNAPSHOT_FILE_CALLS);
+});
+
+test('App shows one row for each lane of the snapshot while the lane flag is on', async () => {
+  const { calls } = fakePlatform(() => reply(200, BOTH_LANE_FLAGS), LANES_TEXT);
+  render(<App />);
+  await settle();
+  expect(document.querySelectorAll('li.lane-row')).toHaveLength(2);
+  expect(urlsOf(calls)).toStrictEqual(SNAPSHOT_FILE_CALLS);
+});
+
+test('App shows no lane block and asks no snapshot while the lane flag is on and the cockpit flag is off', async () => {
+  const { calls } = fakePlatform(() => reply(200, { [COCKPIT_LANES_FLAG]: true }), LANES_TEXT);
+  render(<App />);
+  await settle();
+  expect(document.querySelector('.lane-section')).toBeNull();
+  expect(asksFor(calls, COCKPIT_SNAPSHOT_PATH)).toBe(0);
+});
+
+test('App shows the grey lane block when the first snapshot load fails and the lane flag is on', async () => {
+  fakePlatform(() => reply(200, BOTH_LANE_FLAGS), null);
+  render(<App />);
+  await settle();
+  const missing = [...document.querySelectorAll('.lane-section .lane-missing')].map((line) => line.textContent);
+  expect(missing).toStrictEqual(['The last load failed', 'no lane data']);
+  expect(document.querySelector('.lane-section')?.closest('.cockpit-screen')).not.toBeNull();
+});
+
+test('App shows no lane block when the snapshot load fails and the lane flag is off', async () => {
+  fakePlatform(() => reply(200, { [COCKPIT_SCREEN_FLAG]: true }), null);
+  render(<App />);
+  await settle();
+  expect(document.querySelector('.lane-section')).toBeNull();
+});
+
+test('App turns the lane rows grey when a later snapshot load fails', async () => {
+  vi.useFakeTimers();
+  try {
+    let loads = 0;
+    const { fetchFn } = fakeFetch((call) => {
+      if (call.url === FLAGS_PATH) return reply(200, BOTH_LANE_FLAGS);
+      if (call.url !== COCKPIT_SNAPSHOT_PATH) return reply(200, TILES_ANSWER);
+      loads += 1;
+      return loads === 1 ? new Response(LANES_TEXT, { status: 200 }) : reply(500, {});
+    });
+    vi.stubGlobal('fetch', fetchFn);
+    vi.stubGlobal('EventSource', actedEventSource().EventSourceFn);
+    render(<App />);
+    await passTime(0);
+    await passTime(0);
+    await passTime(60_000);
+    const states = [...document.querySelectorAll('li.lane-row')].map((row) => row.getAttribute('data-state'));
+    expect(states).toStrictEqual(['grey', 'grey']);
+    expect(document.querySelector('.lane-section')?.textContent).toContain('The last load failed');
+  } finally {
+    vi.useRealTimers();
+  }
 });
