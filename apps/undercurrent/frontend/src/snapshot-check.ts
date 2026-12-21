@@ -16,6 +16,8 @@ const DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d
 const UTC_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 const ENVIRONMENT_PATTERN = /^[a-z][a-z0-9-]{0,39}$/;
 const SLUG_PATTERN = /^[a-z][a-z0-9-]{0,39}$/;
+const LANE_SLUG_PATTERN = /^[a-z0-9-]{1,40}$/;
+const LANE_PULL_URL_PATTERN = /^https:\/\/github\.com\/corekraft\/kore\/pull\/\d+$/;
 const TICKET_URL_PATTERN = /^https:\/\/github\.com\/[^\s]+\/(issues|pull)\/\d+$/;
 
 export function checkSnapshot(text: string): Refusal[] {
@@ -266,6 +268,47 @@ const productName = guard((value) => {
 const productLane = nullable(record({ working: count, blocked: count, spendTodayUsd: spendUsd, asOf: utcDateTime }));
 const product = record({ slug, name: productName, domains: list(slug), lane: productLane });
 
+const laneSlug = guard(
+  (value) => typeof value === 'string' && LANE_SLUG_PATTERN.test(value),
+  'should be a slug in lower case, such as agent-runtime.',
+);
+const optionalLaneSlug = nullable(laneSlug);
+const optionalCount = nullable(count);
+const pullUrl = guard(
+  (value) => typeof value === 'string' && value.length <= MAX_TEXT_CHARACTERS && LANE_PULL_URL_PATTERN.test(value),
+  'should be a pull request URL of the kore repository, with a number.',
+);
+
+const lane = record({
+  schemaVersion: guard((value) => value === 1, 'should be the integer 1.'),
+  observedAt: utcDateTime,
+  name: laneSlug,
+  goal: text,
+  now: text,
+  lastActivityAt: utcDateTime,
+  blockers: list(record({ text, sinceHours: optionalCount }), 5),
+  asks: list(record({ text, to: laneSlug }), 5),
+  pulls: list(
+    record({ title: text, url: pullUrl, checks: oneOf(['passing', 'failing', 'running', 'none']), waitingOn: optionalLaneSlug }),
+    10,
+  ),
+  writers: list(
+    record({
+      name: laneSlug,
+      runtime: oneOf(['host', 'sandbox']),
+      state: oneOf(['working', 'done', 'failed', 'stopped']),
+      startedAt: utcDateTime,
+      startMs: optionalCount,
+      memoryMb: optionalCount,
+      outcome: oneOf(['none', 'merged', 'sent-back', 'failed']),
+    }),
+    10,
+  ),
+  bench: list(record({ row: text, writers: count, startMs: optionalCount, memoryMb: optionalCount, outcome: text }), 20),
+  asOf: utcDateTime,
+  silent: boolean,
+});
+
 const snapshot = record(
   {
     schemaVersion: guard((value) => value === 1, 'should be the integer 1.'),
@@ -275,7 +318,7 @@ const snapshot = record(
     plans: list(plan),
     changes: list(change),
   },
-  { mandates: list(mandate), products: list(product) },
+  { mandates: list(mandate), products: list(product), lanes: list(lane) },
 );
 
 function secretRefusals(value: unknown): Refusal[] {

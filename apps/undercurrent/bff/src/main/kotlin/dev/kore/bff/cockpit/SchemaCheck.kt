@@ -20,6 +20,28 @@ private val mandateFields =
     )
 private val productFields = listOf("slug", "name", "domains", "lane")
 private val laneFields = listOf("working", "blocked", "spendTodayUsd", "asOf")
+private val snapshotLaneFields =
+    listOf(
+        "schemaVersion",
+        "observedAt",
+        "name",
+        "goal",
+        "now",
+        "lastActivityAt",
+        "blockers",
+        "asks",
+        "pulls",
+        "writers",
+        "bench",
+        "asOf",
+        "silent",
+    )
+private val laneBlockerFields = listOf("text", "sinceHours")
+private val laneAskFields = listOf("text", "to")
+private val lanePullFields = listOf("title", "url", "checks", "waitingOn")
+private val laneWriterFields =
+    listOf("name", "runtime", "state", "startedAt", "startMs", "memoryMb", "outcome")
+private val laneBenchFields = listOf("row", "writers", "startMs", "memoryMb", "outcome")
 private val releaseFields = listOf("nonprodCommit", "mainHead", "behind")
 private val ideaFields =
     listOf(
@@ -47,13 +69,52 @@ private val ideaStates =
     setOf("queued", "building", "merged-unproven", "worked", "did-not-work", "unclear")
 private val cellStates = setOf("blank", "off", "ready", "active", "not-proven")
 private val cellReasons = setOf("test failed", "test unclear")
+private val pullChecks = setOf("passing", "failing", "running", "none")
+private val writerRuntimes = setOf("host", "sandbox")
+private val writerStates = setOf("working", "done", "failed", "stopped")
+private val writerOutcomes = setOf("none", "merged", "sent-back", "failed")
 private val uptimeStates = setOf("up", "down", "unknown", "not-measured")
+
+private fun Layout.lane(
+    node: JsonNode,
+    path: String,
+) {
+    if (!fields(node, path, snapshotLaneFields)) return
+    each(node.get("blockers"), "$path.blockers") { item, itemPath ->
+        fields(item, itemPath, laneBlockerFields)
+    }
+    each(node.get("asks"), "$path.asks") { item, itemPath ->
+        fields(item, itemPath, laneAskFields)
+    }
+    each(node.get("pulls"), "$path.pulls") { item, itemPath ->
+        if (fields(item, itemPath, lanePullFields)) {
+            word(item.get("checks"), "$itemPath.checks", pullChecks)
+        }
+    }
+    each(node.get("writers"), "$path.writers") { item, itemPath ->
+        if (fields(item, itemPath, laneWriterFields)) {
+            word(item.get("runtime"), "$itemPath.runtime", writerRuntimes)
+            word(item.get("state"), "$itemPath.state", writerStates)
+            word(item.get("outcome"), "$itemPath.outcome", writerOutcomes)
+        }
+    }
+    each(node.get("bench"), "$path.bench") { item, itemPath ->
+        fields(item, itemPath, laneBenchFields)
+    }
+}
 
 private class Layout {
     val errors = mutableListOf<String>()
 
     fun snapshot(json: JsonNode) {
-        if (!fields(json, "snapshot", topLevelFields, optional = listOf("mandates", "products"))) {
+        if (
+            !fields(
+                json,
+                "snapshot",
+                topLevelFields,
+                optional = listOf("mandates", "products", "lanes"),
+            )
+        ) {
             return
         }
         json.get("schemaVersion")?.let {
@@ -62,6 +123,7 @@ private class Layout {
             }
         }
         each(json.get("services"), "snapshot.services") { node, path -> service(node, path) }
+        each(json.get("lanes"), "snapshot.lanes") { node, path -> lane(node, path) }
         each(json.get("mandates"), "snapshot.mandates") { node, path -> mandate(node, path) }
         each(json.get("products"), "snapshot.products") { node, path ->
             if (fields(node, path, productFields)) {
@@ -126,7 +188,7 @@ private class Layout {
         word(node.get("state"), "$path.state", uptimeStates)
     }
 
-    private fun fields(
+    fun fields(
         node: JsonNode?,
         path: String,
         known: List<String>,
@@ -154,7 +216,7 @@ private class Layout {
         return true
     }
 
-    private fun each(
+    fun each(
         node: JsonNode?,
         path: String,
         check: (JsonNode, String) -> Unit,
@@ -180,7 +242,7 @@ private class Layout {
         node.properties().forEach { (env, value) -> check(value, "$path.$env") }
     }
 
-    private fun word(
+    fun word(
         node: JsonNode?,
         path: String,
         allowed: Set<String>,
