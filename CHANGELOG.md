@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.79.0](https://github.com/corekraft/kore/compare/v0.78.0...v0.79.0) (2026-12-21)
+
+
+### Features
+
+* **agent-runtime:** a caller sees only the agent sandboxes that its grants name ([#8082](https://github.com/corekraft/kore/issues/8082)) ([00b2616](https://github.com/corekraft/kore/commit/00b26163e05d7f5445dac3c8aa78363b58b2c35b))
+* **agent-runtime:** a scan that reads the whole guest and finds the needles that the platform holds ([#8067](https://github.com/corekraft/kore/issues/8067)) ([aef8608](https://github.com/corekraft/kore/commit/aef8608b38f7da3fce325d1d5100e2ca98fa8c44))
+* **agent-runtime:** add the credential to an outgoing request outside the agent sandbox, from the secrets store ([#8071](https://github.com/corekraft/kore/issues/8071)) ([4666a01](https://github.com/corekraft/kore/commit/4666a015b6c3bce9e63236230e1716118f1da5d9))
+* **agent-runtime:** hold each size, the warm pool, each quota and each expiry as one number ([#8062](https://github.com/corekraft/kore/issues/8062)) ([1bb6610](https://github.com/corekraft/kore/commit/1bb6610602e1ca7a0c763d6b752a42495a7727db))
+* **agent-runtime:** list the agent sandboxes with the fields that Undercurrent and Lanes read ([#8078](https://github.com/corekraft/kore/issues/8078)) ([37c8cdd](https://github.com/corekraft/kore/commit/37c8cdd2e2ed4d3400b1cd9f5d9979e77bd000a3))
+* **agent-runtime:** refuse a start above the quota of the suborg ([#8080](https://github.com/corekraft/kore/issues/8080)) ([bf970fa](https://github.com/corekraft/kore/commit/bf970fafcd2c03846e69221d0c7c1b372e8396dd))
+* **agent-runtime:** start and get an agent sandbox through the cluster port ([#8069](https://github.com/corekraft/kore/issues/8069)) ([790f13b](https://github.com/corekraft/kore/commit/790f13b5104e60a4cf9cda2309c5e5a858503d8e))
+* **agent-runtime:** start of an agent sandbox is safe to retry, a request key returns the stored agent sandbox ([#8090](https://github.com/corekraft/kore/issues/8090)) ([1b7821d](https://github.com/corekraft/kore/commit/1b7821d7384b9e9fef213f84fdc69dcf145376fc))
+* **agent-runtime:** start the apps/agent-runtime Kotlin service dark behind the flag agent-runtime.sandbox-api ([#8060](https://github.com/corekraft/kore/issues/8060)) ([6e5d9e9](https://github.com/corekraft/kore/commit/6e5d9e921682df1a4fda42c887fa87ff5a5e7fbd))
+* **agent-runtime:** the four states of an agent sandbox and the only moves between them ([#8063](https://github.com/corekraft/kore/issues/8063)) ([9282b72](https://github.com/corekraft/kore/commit/9282b72236f9f4a4459eae325330709eacf2fdd6))
+* **agent-runtime:** the HTTP client of the Kubernetes API that reads its service-account token from a file ([#8079](https://github.com/corekraft/kore/issues/8079)) ([13cd83e](https://github.com/corekraft/kore/commit/13cd83e0bb42a7957f8177fbbd3274e38388a188))
+* **agent-runtime:** the interim grants of the factory suborg as one list that Identity approves ([#8068](https://github.com/corekraft/kore/issues/8068)) ([419b4ec](https://github.com/corekraft/kore/commit/419b4ec7a561b518557eb529e72a954db16e14fc))
+* **agent-runtime:** the Kubernetes adapter sets the state of an agent sandbox and lists the agent sandboxes of a suborg ([#8075](https://github.com/corekraft/kore/issues/8075)) ([c9864b0](https://github.com/corekraft/kore/commit/c9864b02038d87f234cbd741df72109065db2492))
+* **agent-runtime:** the Kubernetes API interface, its recording fake, and create, find and delete of an agent sandbox ([#8073](https://github.com/corekraft/kore/issues/8073)) ([ff1acbd](https://github.com/corekraft/kore/commit/ff1acbd7b77957d26a5ae22de72d9f282f4d25fa))
+* **agent-runtime:** the links to the telemetry and the transcript of an agent sandbox ([#8076](https://github.com/corekraft/kore/issues/8076)) ([2289cc5](https://github.com/corekraft/kore/commit/2289cc54c6537c313c9d89ac9fa98fee0b6555bb))
+* **agent-runtime:** the pod manifest of one agent sandbox, with the toleration, the size and no secret ([#8070](https://github.com/corekraft/kore/issues/8070)) ([973f49b](https://github.com/corekraft/kore/commit/973f49ba5276bf15f7ebffbe366e62974012a351))
+* **agent-runtime:** the SandboxCluster port and an in-memory fake, with the model of an agent sandbox ([#8066](https://github.com/corekraft/kore/issues/8066)) ([54cf42b](https://github.com/corekraft/kore/commit/54cf42b998c6e60fef8758314cc1b2256f51c8b0))
+* **agent-runtime:** the scan also finds the three well-known token prefixes ([#8074](https://github.com/corekraft/kore/issues/8074)) ([ee8414c](https://github.com/corekraft/kore/commit/ee8414c2047b0a2f5e537a63b39ba45952ea8277))
+* **agent-runtime:** the warm pool that refills to 2 and stops at the quota ([#8086](https://github.com/corekraft/kore/issues/8086)) ([3f96e80](https://github.com/corekraft/kore/commit/3f96e80607649bcb54910c7160358680f7bdd096))
+* **ci:** check.yml and full.yml run the tests of apps/agent-runtime and count their Gradle results ([#8064](https://github.com/corekraft/kore/issues/8064)) ([ffc0e10](https://github.com/corekraft/kore/commit/ffc0e1007795baf34f4036d2392a0992d6049fe4))
+* **host-node:** the spike role adds the Cloud Hypervisor, Dragonball and gVisor runtimes as RuntimeClasses, each behind a flag with an undo flag ([#8095](https://github.com/corekraft/kore/issues/8095)) ([268fd8f](https://github.com/corekraft/kore/commit/268fd8fe5a60490899b920dfdee9cf20248cdab2))
+* **host-node:** the spike role installs the smolvm containerd shim as the RuntimeClass smolvm, behind agent_runner_spike_smolvm with an undo flag ([#8092](https://github.com/corekraft/kore/issues/8092)) ([3b571e9](https://github.com/corekraft/kore/commit/3b571e93510683b0fcbadfbb73d0c7e662f0ebdb))
+
+
+### Documentation
+
+* **agent-runtime:** the spike record holds the memory of ten real writer sessions and the Kata dial finding ([#8083](https://github.com/corekraft/kore/issues/8083)) ([2f93ac6](https://github.com/corekraft/kore/commit/2f93ac60f8387041159e22a8a1c5dc272b6fb059))
+* **agent-runtime:** the start rate of guests in the record of the spike holds only for the small guests, and the live size starts one guest at a time ([#8087](https://github.com/corekraft/kore/issues/8087)) ([b845929](https://github.com/corekraft/kore/commit/b845929a20ac4c5a96e4e0f49b813a11bbc55666))
+
 ## [0.78.0](https://github.com/corekraft/kore/compare/v0.77.0...v0.78.0) (2026-12-21)
 
 
