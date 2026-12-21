@@ -2,6 +2,12 @@
 set -euo pipefail
 
 repo="$GITHUB_REPOSITORY"
+overlay="${RELEASE_TAG_GUARD_OVERLAY:-infra/environments/vps/environment.yaml}"
+
+enabled=$(jq -r '.features["release-tag-guard"]' "$overlay") || {
+  echo "The guard could not read the flag release-tag-guard from $overlay. Check that the file exists and parses as JSON, then rerun the guard." >&2
+  exit 1
+}
 
 tags=$(gh api --paginate "repos/$repo/git/matching-refs/tags/v" --jq '.[].ref' \
   | sed -n -E 's#^refs/tags/(v[0-9]+\.[0-9]+\.[0-9]+)$#\1#p' \
@@ -15,7 +21,7 @@ for tag in $tags; do
     continue
   fi
   echo "would dispatch: $tag"
-  if [ "${RELEASE_TAG_GUARD:-}" != "on" ]; then
+  if [ "$enabled" != "true" ]; then
     exit 0
   fi
   if ! gh workflow run release.yaml --repo "$repo" --ref "refs/tags/$tag"; then
