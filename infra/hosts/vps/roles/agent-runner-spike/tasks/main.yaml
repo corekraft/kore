@@ -133,3 +133,39 @@
   when:
     - agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)
     - not (agent_runner_spike_kata_privileged | bool)
+
+- name: Remove the Cloud Hypervisor runtime from the spike k3s
+  ansible.builtin.include_tasks: runtimes-fast-undo.yaml
+  vars:
+    spike_runtime: "{{ agent_runner_spike_fast_runtimes.clh }}"
+  when: agent_runner_spike_clh_remove | bool
+
+- name: Install the Cloud Hypervisor runtime on the spike k3s
+  ansible.builtin.include_tasks: runtimes-fast.yaml
+  vars:
+    spike_runtime: "{{ agent_runner_spike_fast_runtimes.clh }}"
+  when: agent_runner_spike_clh | bool
+
+- name: Remove the Dragonball runtime from the spike k3s
+  ansible.builtin.include_tasks: runtimes-fast-undo.yaml
+  vars:
+    spike_runtime: "{{ agent_runner_spike_fast_runtimes.dragonball }}"
+  when: agent_runner_spike_dragonball_remove | bool
+
+- name: Install the Dragonball runtime on the spike k3s
+  ansible.builtin.include_tasks: runtimes-fast.yaml
+  vars:
+    spike_runtime: "{{ agent_runner_spike_fast_runtimes.dragonball }}"
+  when: agent_runner_spike_dragonball | bool
+
+- name: Remove the gVisor runtime from the spike k3s
+  ansible.builtin.include_tasks: runtimes-fast-undo.yaml
+  vars:
+    spike_runtime: "{{ agent_runner_spike_fast_runtimes.runsc }}"
+  when: agent_runner_spike_runsc_remove | bool
+
+- name: Install the gVisor runtime on the spike k3s
+  ansible.builtin.include_tasks: runtimes-fast.yaml
+  vars:
+    spike_runtime: "{{ agent_runner_spike_fast_runtimes.runsc }}"
+  when: agent_runner_spike_runsc | bool

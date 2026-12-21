@@ -13,6 +13,10 @@ const ACCESS_GUARD = "agent_runner_spike_access | bool";
 const KATA_GUARD = "agent_runner_spike_kata | bool";
 const KATA_REMOVE_GUARD = "agent_runner_spike_kata_remove | bool";
 const KATA_PRIVILEGED_GUARD = "agent_runner_spike_kata_privileged | bool";
+const RUNTIME_GUARDS = ["clh", "dragonball", "runsc"].flatMap((name) => [
+  `agent_runner_spike_${name} | bool`,
+  `agent_runner_spike_${name}_remove | bool`,
+]);
 const REMOVE_FLAG = "agent_runner_spike_access_remove";
 const DEFAULTS_FILE = `${ROLE}/defaults/main.yaml`;
 const REMOVAL_GUARD = `${REMOVE_FLAG} | bool and not (agent_runner_spike_access | bool)`;
@@ -23,6 +27,7 @@ const GUARDS = [
   KATA_GUARD,
   KATA_REMOVE_GUARD,
   KATA_PRIVILEGED_GUARD,
+  ...RUNTIME_GUARDS,
 ];
 const TOKEN_REGISTER = "spike_token";
 const KUBECONFIG_TEMPLATE = "spike.kubeconfig.j2";
