@@ -195,3 +195,56 @@ test('refuses a service domain that is not a slug', () => {
   }));
   expect(refusals.map((refusal) => refusal.path)).toStrictEqual(['$.services[0].domain']);
 });
+
+function lanesOf(snapshot: Record<string, unknown>): Record<string, unknown>[] {
+  return snapshot.lanes as Record<string, unknown>[];
+}
+
+function withLanes(mutate: (snapshot: Record<string, unknown>) => void): string {
+  const snapshot = JSON.parse(fixture('snapshot-with-lanes.json')) as Record<string, unknown>;
+  mutate(snapshot);
+  return JSON.stringify(snapshot);
+}
+
+test('accepts the snapshot with lanes, an empty lanes block and a snapshot with no lanes block', () => {
+  expect(checkSnapshot(fixture('snapshot-with-lanes.json'))).toStrictEqual([]);
+  expect(checkSnapshot(withLanes((snapshot) => { snapshot.lanes = []; }))).toStrictEqual([]);
+  expect(checkSnapshot(fixture('all-well.json'))).toStrictEqual([]);
+});
+
+test('refuses a lane that lacks asOf or silent, and names the field', () => {
+  for (const field of ['asOf', 'silent']) {
+    const refusals = checkSnapshot(withLanes((snapshot) => { Reflect.deleteProperty(lanesOf(snapshot)[0], field); }));
+    expect(refusals.map((refusal) => refusal.path)).toStrictEqual([`$.lanes[0].${field}`]);
+  }
+});
+
+test('refuses a lane with an unknown field, a silent that is not a boolean and an asOf with an offset', () => {
+  expect(checkSnapshot(withLanes((snapshot) => { lanesOf(snapshot)[0].colour = 'red'; })).map((refusal) => refusal.path)).toStrictEqual([
+    '$.lanes[0].colour',
+  ]);
+  expect(checkSnapshot(withLanes((snapshot) => { lanesOf(snapshot)[0].silent = 'no'; })).map((refusal) => refusal.path)).toStrictEqual([
+    '$.lanes[0].silent',
+  ]);
+  expect(checkSnapshot(withLanes((snapshot) => { lanesOf(snapshot)[0].asOf = '2026-12-21T16:30:00+01:00'; })).map((refusal) => refusal.path)).toStrictEqual([
+    '$.lanes[0].asOf',
+  ]);
+});
+
+test('refuses the fields of a lane record that the lane record schema refuses', () => {
+  const paths = (mutate: (lane: Record<string, unknown>) => void) =>
+    checkSnapshot(withLanes((snapshot) => { mutate(lanesOf(snapshot)[0]); })).map((refusal) => refusal.path);
+  expect(paths((lane) => { lane.name = 'Not A Slug'; })).toStrictEqual(['$.lanes[0].name']);
+  expect(paths((lane) => { lane.schemaVersion = 2; })).toStrictEqual(['$.lanes[0].schemaVersion']);
+  expect(paths((lane) => { lane.goal = 'x'.repeat(81); })).toStrictEqual(['$.lanes[0].goal']);
+  expect(paths((lane) => { (lane.pulls as Record<string, unknown>[])[0].url = 'https://example.com/pull/1'; })).toStrictEqual(['$.lanes[0].pulls[0].url']);
+  expect(paths((lane) => { (lane.pulls as Record<string, unknown>[])[0].checks = 'green'; })).toStrictEqual(['$.lanes[0].pulls[0].checks']);
+  expect(paths((lane) => { (lane.writers as Record<string, unknown>[])[0].runtime = 'vm'; })).toStrictEqual(['$.lanes[0].writers[0].runtime']);
+  expect(paths((lane) => { (lane.bench as Record<string, unknown>[])[0].writers = null; })).toStrictEqual(['$.lanes[0].bench[0].writers']);
+  expect(paths((lane) => { lane.blockers = Array.from({ length: 6 }, () => ({ text: 'x', sinceHours: null })); })).toStrictEqual(['$.lanes[0].blockers']);
+});
+
+test('refuses a lane text that holds a private path', () => {
+  const refusals = checkSnapshot(withLanes((snapshot) => { lanesOf(snapshot)[0].now = 'edit /home/agent/x now'; }));
+  expect(refusals.map((refusal) => refusal.path)).toStrictEqual(['$.lanes[0].now']);
+});

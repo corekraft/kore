@@ -8,8 +8,10 @@ import dev.kore.bff.signin.FakeIssuer
 import dev.kore.bff.startApp
 import dev.kore.bff.withPool
 import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
+import java.io.File
 import java.sql.DriverManager
 import java.time.Instant
 import java.util.function.Supplier
@@ -30,6 +32,9 @@ private const val FLAG_ON = """{"undercurrent.cockpit-snapshot":true}"""
 private const val OBSERVED = "2026-12-16T10:00:00Z"
 private const val LATER = "2026-12-16T12:00:00Z"
 private const val POSTED = "2026-12-16T12:05:00Z"
+private const val CLOCK_NOW = "2026-12-16T12:30:00Z"
+private const val FLAGS_WITH_LANES =
+    """{"undercurrent.cockpit-snapshot":true,"undercurrent.cockpit-lanes":true}"""
 private const val STEP_TWO = "undercurrent:planstep:01JZ8Q3K5M7N9P2R4T6V8W0X2E"
 private const val STEP_GONE = "undercurrent:planstep:01JZ8Q3K5M7N9P2R4T6V8W0X2F"
 private const val IDEA = "undercurrent:idea:01JZ8Q3K5M7N9P2R4T6V8W0X2A"
@@ -45,12 +50,13 @@ private val MAPPER = ObjectMapper()
 private class FakeLatestView(
     private val records: List<LatestRecord>,
     private val lastPostAt: Instant? = Instant.parse(POSTED),
+    private val laneHeartbeats: Map<String, Instant> = emptyMap(),
 ) : LatestView {
     var reads = 0
 
     override fun read(): Latest {
         reads += 1
-        return Latest(records, lastPostAt)
+        return Latest(records, lastPostAt, laneHeartbeats)
     }
 }
 
@@ -103,14 +109,36 @@ private fun uptimeDay(
             """"downMinutes":$downMinutes,"state":"up","lastRecord":"$LAST_CHECK","deploys":null}""",
     )
 
+private fun laneBody(name: String): String =
+    File("../schema/fixtures/lanes/lane-agent-runtime.json").readText().let {
+        (MAPPER.readTree(it) as ObjectNode).put("name", name).toString()
+    }
+
+private fun laneRecord(
+    id: Long,
+    name: String,
+    at: String = OBSERVED,
+) = latest(id, "lane:$name", "lane", laneBody(name), at)
+
+private fun heartbeats(vararg posts: Pair<String, String>): Map<String, Instant> =
+    posts.associate { (name, at) ->
+        "lane:$name" to Instant.parse(at)
+    }
+
+private fun lanesAnswer(
+    view: FakeLatestView,
+    now: Instant = Instant.parse(CLOCK_NOW),
+): JsonNode = MAPPER.readTree(perform(view, FLAGS_WITH_LANES, now).response.contentAsString)
+
 private fun snapshotOf(records: List<LatestRecord>): JsonNode =
     MAPPER.readTree(perform(FakeLatestView(records)).response.contentAsString)
 
 private fun perform(
     view: LatestView?,
     flagState: String? = FLAG_ON,
+    now: Instant = Instant.parse(CLOCK_NOW),
 ): MvcResult =
-    MockMvcBuilders.standaloneSetup(SnapshotController(view, FlagStates { flagState }))
+    MockMvcBuilders.standaloneSetup(SnapshotController(view, FlagStates { flagState }) { now })
         .build()
         .perform(get(ROUTE))
         .andReturn()
@@ -120,6 +148,176 @@ private fun JsonNode.service(name: String): JsonNode =
 
 class SnapshotRouteTest :
     DescribeSpec({
+        describe("GET /api/cockpit/snapshot with the lanes flag") {
+            it("answers the newest record of each lane, ordered by name, with asOf and silent") {
+                val view =
+                    FakeLatestView(
+                        listOf(
+                            PLAN_RECORD,
+                            laneRecord(7, "undercurrent-lead"),
+                            laneRecord(9, "agent-runtime"),
+                        ),
+                        laneHeartbeats =
+                            heartbeats(
+                                "agent-runtime" to "2026-12-16T12:20:00Z",
+                                "undercurrent-lead" to "2026-12-16T11:45:00Z",
+                            ),
+                    )
+
+                val lanes = lanesAnswer(view).get("lanes")
+
+                lanes.toList().map { it.get("name").asString() } shouldBe
+                    listOf("agent-runtime", "undercurrent-lead")
+                lanes.toList().map { it.get("asOf").asString() } shouldBe
+                    listOf("2026-12-16T12:20:00Z", "2026-12-16T11:45:00Z")
+                lanes.toList().map { it.get("silent").asBoolean() } shouldBe listOf(false, true)
+                (lanes[0] as ObjectNode).deepCopy().apply {
+                    remove("asOf")
+                    remove("silent")
+                } shouldBe MAPPER.readTree(laneBody("agent-runtime"))
+            }
+
+            it("calls a lane silent from 30 minutes after its last post, and not before") {
+                val view =
+                    FakeLatestView(
+                        listOf(laneRecord(1, "just-in-time"), laneRecord(2, "just-late")),
+                        lastPostAt = null,
+                        laneHeartbeats =
+                            heartbeats(
+                                "just-in-time" to "2026-12-16T12:00:01Z",
+                                "just-late" to "2026-12-16T12:00:00Z",
+                            ),
+                    )
+
+                lanesAnswer(view).get("lanes").toList().map {
+                    it.get("silent").asBoolean()
+                } shouldBe listOf(false, true)
+            }
+
+            it("reads the silence of a lane at the injected time") {
+                val view =
+                    FakeLatestView(
+                        listOf(laneRecord(1, "agent-runtime")),
+                        lastPostAt = null,
+                        laneHeartbeats = heartbeats("agent-runtime" to "2026-12-16T12:20:00Z"),
+                    )
+
+                lanesAnswer(view, Instant.parse("2026-12-16T12:49:59Z"))
+                    .get("lanes")
+                    .single()
+                    .get("silent")
+                    .asBoolean() shouldBe false
+                lanesAnswer(view, Instant.parse("2026-12-16T12:50:00Z"))
+                    .get("lanes")
+                    .single()
+                    .get("silent")
+                    .asBoolean() shouldBe true
+            }
+
+            it("answers 200 with lanes and no plan and no snapshot post, with empty plans") {
+                val view =
+                    FakeLatestView(
+                        listOf(laneRecord(1, "agent-runtime", LATER)),
+                        lastPostAt = null,
+                        laneHeartbeats = heartbeats("agent-runtime" to "2026-12-16T12:20:00Z"),
+                    )
+
+                val result = perform(view, FLAGS_WITH_LANES)
+
+                result.response.status shouldBe 200
+                val answer = MAPPER.readTree(result.response.contentAsString)
+                answer.get("observedAt").asString() shouldBe "2026-12-16T12:20:00Z"
+                answer.get("generatedAt").asString() shouldBe LATER
+                answer.get("services").size() shouldBe 0
+                answer.get("plans").size() shouldBe 0
+                answer.get("changes").size() shouldBe 0
+                answer.get("lanes").size() shouldBe 1
+                SchemaCheck.check(answer).shouldBeEmpty()
+            }
+
+            it("answers a lane that has no heartbeat row with the time of its record") {
+                val view =
+                    FakeLatestView(
+                        listOf(laneRecord(1, "agent-runtime", "2026-12-16T12:10:00Z")),
+                        null,
+                    )
+
+                val lane = lanesAnswer(view).get("lanes").single()
+
+                lane.get("asOf").asString() shouldBe "2026-12-16T12:10:00Z"
+                lane.get("silent").asBoolean() shouldBe false
+            }
+
+            it("answers 404 with lanes flag on and neither a plan nor a lane") {
+                perform(FakeLatestView(emptyList(), lastPostAt = null), FLAGS_WITH_LANES)
+                    .response
+                    .status shouldBe 404
+            }
+
+            it("answers the plan answer with an empty lanes list while no lane has posted") {
+                val answer = lanesAnswer(FakeLatestView(listOf(PLAN_RECORD)))
+
+                answer.get("lanes").size() shouldBe 0
+                answer.get("plans").size() shouldBe 1
+            }
+
+            it(
+                "keeps the answer of the plan and the ideas the same, and adds the lanes after them"
+            ) {
+                val records = listOf(PLAN_RECORD, latest(2, IDEA, "idea", FULL_IDEA, LATER))
+                val without =
+                    MAPPER.readTree(perform(FakeLatestView(records)).response.contentAsString)
+                val view =
+                    FakeLatestView(
+                        records + laneRecord(3, "agent-runtime", "2026-12-16T13:00:00Z"),
+                        laneHeartbeats = heartbeats("agent-runtime" to "2026-12-16T12:20:00Z"),
+                    )
+
+                val with = lanesAnswer(view) as ObjectNode
+
+                with.get("lanes").size() shouldBe 1
+                with.deepCopy().apply { remove("lanes") } shouldBe
+                    (without as ObjectNode).deepCopy().apply {
+                        put("generatedAt", "2026-12-16T13:00:00Z")
+                    }
+                SchemaCheck.check(with).shouldBeEmpty()
+            }
+
+            it("answers no lanes key, and the old answer, while the lanes flag is off") {
+                val base = listOf(PLAN_RECORD, latest(2, IDEA, "idea", IDEA_BODY, LATER))
+                val old = MAPPER.readTree(perform(FakeLatestView(base)).response.contentAsString)
+                val view =
+                    FakeLatestView(
+                        base + laneRecord(3, "agent-runtime", "2026-12-16T13:00:00Z"),
+                        laneHeartbeats = heartbeats("agent-runtime" to "2026-12-16T12:20:00Z"),
+                    )
+
+                val answer = MAPPER.readTree(perform(view).response.contentAsString)
+
+                answer.has("lanes") shouldBe false
+                answer shouldBe old
+            }
+
+            it("answers 404 with lane records only, while the lanes flag is off") {
+                val view =
+                    FakeLatestView(
+                        listOf(laneRecord(1, "agent-runtime")),
+                        lastPostAt = null,
+                        laneHeartbeats = heartbeats("agent-runtime" to "2026-12-16T12:20:00Z"),
+                    )
+
+                perform(view).response.status shouldBe 404
+            }
+
+            it("answers 404 while the snapshot flag is off, even with the lanes flag on") {
+                val view = FakeLatestView(listOf(laneRecord(1, "agent-runtime")), null)
+
+                perform(view, """{"undercurrent.cockpit-lanes":true}""").response.status shouldBe
+                    404
+                view.reads shouldBe 0
+            }
+        }
+
         describe("GET /api/cockpit/snapshot") {
             it("answers each idea under the service its subject key names, with no features") {
                 val view =
@@ -515,6 +713,28 @@ class JdbcLatestViewTest :
 
                 withPool(database) { pool ->
                     JdbcLatestView(pool).read().lastPostAt shouldBe Instant.parse(POSTED)
+                }
+            }
+
+            it("returns the heartbeat of each lane by its source, and no other heartbeat") {
+                val database = PostgresForTests.migratedDatabase()
+                DriverManager.getConnection(database.url, database.username, database.password)
+                    .use { connection ->
+                        connection.createStatement().use {
+                            it.execute(
+                                "INSERT INTO heartbeat VALUES ('cockpit', '$POSTED'), " +
+                                    "('lane:agent-runtime', '2026-12-16T12:20:00Z'), " +
+                                    "('lane:delivery-probe', '2026-12-16T11:00:00Z')"
+                            )
+                        }
+                    }
+
+                withPool(database) { pool ->
+                    JdbcLatestView(pool).read().laneHeartbeats shouldBe
+                        heartbeats(
+                            "agent-runtime" to "2026-12-16T12:20:00Z",
+                            "delivery-probe" to "2026-12-16T11:00:00Z",
+                        )
                 }
             }
         }

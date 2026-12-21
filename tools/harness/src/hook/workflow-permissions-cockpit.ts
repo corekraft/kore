@@ -1,7 +1,19 @@
-const COCKPIT_JOB = {
+const GATE =
+  "github.ref == 'refs/heads/main' && vars.COCKPIT_PUBLISH == 'true'";
+
+type CockpitEntry = {
+  readonly file: string;
+  readonly name: string;
+  readonly gate: string;
+  readonly permissions: Readonly<Record<string, string>>;
+  readonly triggers: readonly string[];
+  readonly triggerPhrase: string;
+};
+
+const COCKPIT_PUBLISH: CockpitEntry = {
   file: "cockpit-publish.yml",
   name: "publish",
-  gate: "github.ref == 'refs/heads/main' && vars.COCKPIT_PUBLISH == 'true'",
+  gate: GATE,
   permissions: {
     "id-token": "write",
     contents: "read",
@@ -9,7 +21,31 @@ const COCKPIT_JOB = {
     "pull-requests": "read",
   },
   triggers: ["schedule", "push", "workflow_dispatch"],
-} as const;
+  triggerPhrase: "schedule, push to main and workflow_dispatch",
+};
+
+const COCKPIT_LANE_POST: CockpitEntry = {
+  file: "cockpit-lane-post.yml",
+  name: "post",
+  gate: GATE,
+  permissions: {
+    "id-token": "write",
+    contents: "read",
+  },
+  triggers: ["workflow_dispatch"],
+  triggerPhrase: "workflow_dispatch",
+};
+
+const COCKPIT_FACTORY_POST: CockpitEntry = {
+  ...COCKPIT_LANE_POST,
+  file: "cockpit-factory-post.yml",
+};
+
+const COCKPIT_ENTRIES: readonly CockpitEntry[] = [
+  COCKPIT_PUBLISH,
+  COCKPIT_LANE_POST,
+  COCKPIT_FACTORY_POST,
+];
 
 const PUSH_BRANCHES = /^\[\s*(main|"main"|'main')\s*\]$/;
 
@@ -18,9 +54,9 @@ type Node = { [key: string]: string | Node };
 const isMap = (value: unknown): value is Node =>
   typeof value === "object" && value !== null;
 
-function scopeProblems(job: Node): string[] {
+function scopeProblems(entry: CockpitEntry, job: Node): string[] {
   const requested = isMap(job["permissions"]) ? job["permissions"] : {};
-  const want = Object.entries(COCKPIT_JOB.permissions);
+  const want = Object.entries(entry.permissions);
   const exact =
     Object.keys(requested).length === want.length &&
     want.every(([scope, level]) => requested[scope] === level);
@@ -38,7 +74,7 @@ function scopeProblems(job: Node): string[] {
           .join(", ");
   const expected = want.map(([scope, level]) => `${scope}: ${level}`);
   return [
-    `${COCKPIT_JOB.file}: job ${COCKPIT_JOB.name} requests ${got || "no scope"}; it must request exactly ${expected.join(", ")}, so drop the rest`,
+    `${entry.file}: job ${entry.name} requests ${got || "no scope"}; it must request exactly ${expected.join(", ")}, so drop the rest`,
   ];
 }
 
@@ -47,13 +83,16 @@ export function cockpitJobProblems(
   name: string,
   job: unknown,
 ): string[] | undefined {
-  if (file !== COCKPIT_JOB.file || name !== COCKPIT_JOB.name || !isMap(job)) {
+  const entry = COCKPIT_ENTRIES.find(
+    (candidate) => candidate.file === file && candidate.name === name,
+  );
+  if (entry === undefined || !isMap(job)) {
     return undefined;
   }
-  const problems = scopeProblems(job);
-  if (job["if"] !== COCKPIT_JOB.gate) {
+  const problems = scopeProblems(entry, job);
+  if (job["if"] !== entry.gate) {
     problems.push(
-      `${file}: job ${name} must run only on a main run with the switch on, so a manual run from a branch gets no token; set \`if: ${COCKPIT_JOB.gate}\``,
+      `${file}: job ${name} must run only on a main run with the switch on, so a manual run from a branch gets no token; set \`if: ${entry.gate}\``,
     );
   }
   return problems;
@@ -86,18 +125,22 @@ export function cockpitTriggerProblems(
   file: string,
   on: string | Node | undefined,
 ): string[] {
-  if (file !== COCKPIT_JOB.file) {
+  const entry = COCKPIT_ENTRIES.find((candidate) => candidate.file === file);
+  if (entry === undefined) {
     return [];
   }
   const names = triggerNames(on);
-  const allowed: readonly string[] = COCKPIT_JOB.triggers;
   const problems = names
-    .filter((trigger) => !allowed.includes(trigger))
+    .filter((trigger) => !entry.triggers.includes(trigger))
     .map(
       (trigger) =>
-        `${file}: must not run on ${trigger}; it may run only on schedule, push to main and workflow_dispatch, so remove the trigger`,
+        `${file}: must not run on ${trigger}; it may run only on ${entry.triggerPhrase}, so remove the trigger`,
     );
-  if (names.includes("push") && !pushOnlyOnMain(on)) {
+  if (
+    entry.triggers.includes("push") &&
+    names.includes("push") &&
+    !pushOnlyOnMain(on)
+  ) {
     problems.push(
       `${file}: push must run only on main; write \`push:\` with \`branches: [main]\` and no other key`,
     );

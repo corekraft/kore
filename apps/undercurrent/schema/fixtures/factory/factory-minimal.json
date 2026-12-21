@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "observedAt": "2026-12-21T18:30:00Z",
+  "main": {
+    "state": "unknown",
+    "fullRun": null,
+    "pushRun": null,
+    "headSha": null,
+    "checkedAt": "2026-12-21T18:30:00Z"
+  },
+  "envs": {
+    "nonprod": "unknown",
+    "prod": "unknown"
+  },
+  "release": null,
+  "owner": [],
+  "totals": {
+    "openPulls": 0,
+    "openPullsOver2h": 0,
+    "merged24h": 0,
+    "ticketsByTier": [],
+    "terminals": []
+  }
+}

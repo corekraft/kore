@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "observedAt": "2026-12-21T18:30:00Z",
+  "main": {
+    "state": "red",
+    "fullRun": "27183700001",
+    "pushRun": "27183699990",
+    "headSha": "9f8e7d6c",
+    "checkedAt": "2026-12-21T18:29:45Z"
+  },
+  "envs": {
+    "nonprod": "up",
+    "prod": "down"
+  },
+  "release": "0.82.0 on prod since 2026-12-21",
+  "owner": [
+    {
+      "text": "Main is red: decide to revert or fix forward",
+      "url": "https://github.com/corekraft/kore/issues/8150"
+    },
+    {
+      "text": "Merge the release pull request of 0.83.0",
+      "url": "https://github.com/corekraft/kore/pull/8148"
+    }
+  ],
+  "totals": {
+    "openPulls": 7,
+    "openPullsOver2h": 5,
+    "merged24h": 31,
+    "ticketsByTier": [
+      {
+        "tier": "now-1",
+        "open": 4
+      },
+      {
+        "tier": "next-2",
+        "open": 12
+      },
+      {
+        "tier": "later-3",
+        "open": 40
+      }
+    ],
+    "terminals": [
+      {
+        "host": "kore-agent-runner",
+        "live": 5,
+        "working": 3
+      },
+      {
+        "host": "kore-nonprod",
+        "live": 2,
+        "working": 0
+      }
+    ]
+  }
+}
