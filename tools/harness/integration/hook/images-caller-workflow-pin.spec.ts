@@ -8,7 +8,7 @@ import {
   callerText,
 } from "./images-caller-workflow-support.js";
 
-const PINNED_COMMIT = "35f131b583f2e56a8e4cadf513b914981a5ff696";
+const PINNED_COMMIT = "17c325a7249ac73e60e6964dd2a2e4fd2eef0147";
 const CALLED = `uses: corekraft/kore/.github/workflows/app-images.yml@${PINNED_COMMIT}`;
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 
