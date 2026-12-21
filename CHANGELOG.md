@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.79.1](https://github.com/corekraft/kore/compare/v0.79.0...v0.79.1) (2026-12-21)
+
+
+### Bug fixes
+
+* **host-node:** the spike role gives the smolvm shim its environment through a k3s unit drop-in, so that the shim finds the agent rootfs ([#8097](https://github.com/corekraft/kore/issues/8097)) ([f4f0ad1](https://github.com/corekraft/kore/commit/f4f0ad1dd5b8d62f8833d76c38c940ef6ee8f49e))
+* **host-node:** the spike role installs the gvisor-bin folder of the gVisor archive, so that runsc finds its sentry ([#8099](https://github.com/corekraft/kore/issues/8099)) ([ea6deae](https://github.com/corekraft/kore/commit/ea6deaeb5fd0687cf561aadefc2b9b8562f4d985))
+
 ## [0.79.0](https://github.com/corekraft/kore/compare/v0.78.0...v0.79.0) (2026-12-21)
 
 
