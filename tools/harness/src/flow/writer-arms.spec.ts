@@ -62,7 +62,11 @@ describe("writer arms: the overall comparison", () => {
     );
 
     expect(arms.overall).toMatchObject({
-      sonnet: { mergedChanges: 4 },
+      sonnet: {
+        mergedChanges: 4,
+        tiers: ["claude-sonnet-5-5", "claude-sonnet-5-6"],
+      },
+      haiku: { tiers: ["claude-haiku-5-5"] },
     });
   });
 

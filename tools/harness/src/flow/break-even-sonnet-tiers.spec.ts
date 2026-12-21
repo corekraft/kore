@@ -73,7 +73,10 @@ describe("breakEvenIn: a Sonnet 5.6 writer counts in the Sonnet tier", () => {
     );
 
     expect(breakEvenIn([], SPAN, 3)).toMatchObject({
-      sonnet: { mergedChanges: 3 },
+      sonnet: {
+        mergedChanges: 3,
+        tiers: ["claude-sonnet-5-5", "claude-sonnet-5-6"],
+      },
     });
     expect(tiersDollarsIn).toHaveBeenCalledWith(
       expect.anything(),

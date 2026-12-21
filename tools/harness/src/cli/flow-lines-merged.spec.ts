@@ -3,6 +3,7 @@ import type { FlowReport } from "../flow/index.js";
 
 const EMPTY_ARM = {
   tier: "claude-haiku-5-5",
+  tiers: ["claude-haiku-5-5"],
   mergedChanges: 0,
   allInPerMergedChange: null,
   effort: {},
@@ -23,7 +24,11 @@ const writerArms: FlowReport["writerArms"] = {
     status: "insufficient merged changes",
     needed: 5,
     haiku: EMPTY_ARM,
-    sonnet: { ...EMPTY_ARM, tier: "claude-sonnet-5-5" },
+    sonnet: {
+      ...EMPTY_ARM,
+      tier: "claude-sonnet-5-5",
+      tiers: ["claude-sonnet-5-5"],
+    },
   },
   strata: [],
 };

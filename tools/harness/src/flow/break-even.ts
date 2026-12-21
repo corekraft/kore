@@ -12,7 +12,7 @@ import {
 import { MODEL_PRICES } from "./writer-prices.js";
 
 const HAIKU = "claude-haiku-5-5";
-const SONNET = "claude-sonnet-5-5";
+const SONNET_POOL = { tier: "claude-sonnet-5-5", tiers: SONNET_TIERS };
 
 export interface CostGroup {
   changes: number;
@@ -29,6 +29,7 @@ export interface BreakEvenFigures {
   };
   sonnet: {
     tier: string;
+    tiers: readonly string[];
     mergedChanges: number;
     median: number;
   };
@@ -48,7 +49,7 @@ export type BreakEven =
       status: "insufficient merged changes";
       needed: number;
       haiku: { tier: string; mergedChanges: number };
-      sonnet: { tier: string; mergedChanges: number };
+      sonnet: { tier: string; tiers: readonly string[]; mergedChanges: number };
     }
   | InsufficientPrices;
 
@@ -56,7 +57,7 @@ export const NO_BREAK_EVEN: BreakEven = {
   status: "insufficient merged changes",
   needed: 5,
   haiku: { tier: HAIKU, mergedChanges: 0 },
-  sonnet: { tier: SONNET, mergedChanges: 0 },
+  sonnet: { ...SONNET_POOL, mergedChanges: 0 },
 };
 
 const round = (value: number) => Math.round(value * 10_000) / 10_000;
@@ -92,7 +93,7 @@ export function breakEvenIn(
       status: "insufficient merged changes",
       needed,
       haiku: { tier: HAIKU, mergedChanges: haikus.length },
-      sonnet: { tier: SONNET, mergedChanges: sonnets.length },
+      sonnet: { ...SONNET_POOL, mergedChanges: sonnets.length },
     };
   }
   const unpriced = [haikuDollars, sonnetDollars].flatMap((d) =>
@@ -118,7 +119,7 @@ export function breakEvenIn(
     needed,
     haiku: { tier: HAIKU, mergedChanges: haikus.length, noRework, oneRound },
     sonnet: {
-      tier: SONNET,
+      ...SONNET_POOL,
       mergedChanges: sonnets.length,
       median: sonnetDollars.median,
     },

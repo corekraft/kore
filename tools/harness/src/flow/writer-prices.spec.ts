@@ -18,7 +18,7 @@ const SONNET_5_RATES = {
 
 describe("writer price table", () => {
   it("pins each model's published input, cache and output prices per million tokens, with the date it was read", () => {
-    expect(PRICES_AS_OF).toBe("2026-11-17");
+    expect(PRICES_AS_OF).toBe("2026-12-21");
     expect(MODEL_PRICES).toEqual({
       "claude-fable-5-2": {
         inputPerMTok: 8,

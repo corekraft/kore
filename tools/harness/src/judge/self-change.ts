@@ -1,4 +1,8 @@
-import type { FileSystem, Runner } from "../runtime/index.js";
+import {
+  modelFamilyOf,
+  type FileSystem,
+  type Runner,
+} from "../runtime/index.js";
 import { changeWriters, type ChangeCommit } from "./change-authors.js";
 import { carriedHeads, type CarryOption } from "./checks-review.js";
 import { ACTIVATION, type Pattern } from "./declaration.js";
@@ -202,7 +206,9 @@ export function selfChangeCheck(
         detail: `the challenger ${writer.session} disagrees with head ${head}; read its reason on the PR, push a new head that answers it, then have a challenger run \`harness judge challenge <pr>\` again`,
       };
     }
-    const others = models.filter((model) => model !== writer.model);
+    const others = models.filter(
+      (model) => modelFamilyOf(model) !== modelFamilyOf(writer.model),
+    );
     if (others.length === 0) {
       return {
         result: "fail",

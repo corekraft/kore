@@ -1,11 +1,11 @@
+import { modelFamilyOf } from "../runtime/index.js";
+
 export const CHALLENGER_MODELS = [
   "claude-sonnet-5-6",
   "claude-haiku-5-5",
   "claude-opus-5-5",
 ] as const;
 const CHALLENGERS_NEEDED = 2;
-
-const familyOf = (model: string): string => model.replace(/-\d+-\d+$/, "");
 
 export interface AdvisorCase {
   readonly needsChallengers: boolean;
@@ -24,7 +24,7 @@ export function advisorStep(given: AdvisorCase): AdvisorStep {
   if (
     !given.needsChallengers ||
     given.spent ||
-    new Set(verdictModels.map(familyOf)).size >= CHALLENGERS_NEEDED
+    new Set(verdictModels.map(modelFamilyOf)).size >= CHALLENGERS_NEEDED
   ) {
     return { kind: "advisor" };
   }
@@ -35,11 +35,11 @@ export function advisorStep(given: AdvisorCase): AdvisorStep {
         "the brief does not name the model that wrote it, so no challenger can post a verdict on it",
     };
   }
-  const verdictFamilies = verdictModels.map(familyOf);
+  const verdictFamilies = verdictModels.map(modelFamilyOf);
   const model = CHALLENGER_MODELS.find(
     (candidate) =>
-      familyOf(candidate) !== familyOf(authorModel) &&
-      !verdictFamilies.includes(familyOf(candidate)),
+      modelFamilyOf(candidate) !== modelFamilyOf(authorModel) &&
+      !verdictFamilies.includes(modelFamilyOf(candidate)),
   );
   return model === undefined
     ? { kind: "hand-over", reason: "no other challenger model is left" }

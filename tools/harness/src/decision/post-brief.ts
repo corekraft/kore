@@ -14,6 +14,7 @@ import {
   type DecisionBrief,
   type MissingField,
 } from "./brief.js";
+import { modelFamilyOf } from "../runtime/index.js";
 import { DecisionError } from "./decision.js";
 import {
   closeSuperseded,
@@ -91,6 +92,10 @@ function incomplete(missing: readonly MissingField[]): string {
     return `- ${heading}: ${reason}`;
   });
   return `The brief is incomplete, so nothing is filed. Fix each field, then rerun:\n${lines.join("\n")}`;
+}
+
+export function sameModelFamily(first: string, second: string): boolean {
+  return modelFamilyOf(first) === modelFamilyOf(second);
 }
 
 export function modelOf(env: BriefPorts["env"], what: string): string {

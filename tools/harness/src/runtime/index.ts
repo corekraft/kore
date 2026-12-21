@@ -8,6 +8,7 @@ export {
   type LoadReader,
 } from "./host-load.js";
 export { readPower, type Power } from "./host-power.js";
+export { modelFamilyOf } from "./model-family.js";
 export { nodeFileSystem, type FileSystem } from "./filesystem.js";
 export { nodeArchiveFiles, type ArchiveFiles } from "./archive-files.js";
 export { nodeLinks, type Links } from "./links.js";

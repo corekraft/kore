@@ -1,4 +1,4 @@
-export const PRICES_AS_OF = "2026-11-17";
+export const PRICES_AS_OF = "2026-12-21";
 
 export const PRICE_BASELINE = "claude-haiku-5-5";
 
