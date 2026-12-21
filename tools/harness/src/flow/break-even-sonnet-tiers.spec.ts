@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { breakEvenIn } from "./break-even.js";
 import { reworkByChange } from "./change-rework.js";
+import { SONNET_TIERS } from "./writer-arms.js";
 import {
   tierDollarsIn,
   tiersDollarsIn,
@@ -74,5 +75,9 @@ describe("breakEvenIn: a Sonnet 5.6 writer counts in the Sonnet tier", () => {
     expect(breakEvenIn([], SPAN, 3)).toMatchObject({
       sonnet: { mergedChanges: 3 },
     });
+    expect(tiersDollarsIn).toHaveBeenCalledWith(
+      expect.anything(),
+      SONNET_TIERS,
+    );
   });
 });

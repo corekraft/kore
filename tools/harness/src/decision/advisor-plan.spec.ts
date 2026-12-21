@@ -52,6 +52,23 @@ it("does not count two verdicts from one model as two challengers", () => {
   ).toEqual({ kind: "challenger", model: HAIKU });
 });
 
+it("never starts a Sonnet 5.6 challenger on a brief that Sonnet 5.5 wrote", () => {
+  expect(
+    advisorStep(given({ authorModel: "claude-sonnet-5-5", verdictModels: [] })),
+  ).toEqual({ kind: "challenger", model: HAIKU });
+});
+
+it("counts a Sonnet 5.5 verdict and a Sonnet 5.6 verdict as one challenger family", () => {
+  expect(
+    advisorStep(
+      given({
+        authorModel: HAIKU,
+        verdictModels: ["claude-sonnet-5-5", SONNET],
+      }),
+    ),
+  ).toEqual({ kind: "challenger", model: OPUS });
+});
+
 it("starts the advisor after verdicts from two different models", () => {
   expect(advisorStep(given({ verdictModels: [SONNET, OPUS] }))).toEqual({
     kind: "advisor",
