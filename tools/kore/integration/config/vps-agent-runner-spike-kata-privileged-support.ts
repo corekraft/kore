@@ -3,7 +3,8 @@ import { parseAllDocuments } from "yaml";
 import {
   ROLE,
   commandOf,
-  renderTemplate,
+  readDefaults,
+  readText,
   type Task,
 } from "./vps-agent-runner-spike-kata-support.js";
 
@@ -68,8 +69,52 @@ export interface KubeObject {
   }[];
 }
 
-export async function readObjects(file: string): Promise<KubeObject[]> {
-  const text = await renderTemplate(file);
+export const CLASSES_VARIABLE =
+  "agent_runner_spike_kata_privileged_runtime_classes";
+
+function listOf(value: unknown, name: string): string[] {
+  assert.ok(
+    Array.isArray(value) && value.every((item) => typeof item === "string"),
+    `${name} must be a list of strings`,
+  );
+  return value as string[];
+}
+
+export async function renderWith(
+  file: string,
+  overrides: Record<string, unknown> = {},
+): Promise<string> {
+  const variables = { ...(await readDefaults()), ...overrides };
+  let rendered = await readText(file);
+  rendered = rendered
+    .replace(/\{\{ (\w+) \| to_json \}\}/g, (_match, name: string) =>
+      JSON.stringify(listOf(variables[name], name)).replaceAll('","', '", "'),
+    )
+    .replace(/\{\{ (\w+) \| join\(', '\) \}\}/g, (_match, name: string) =>
+      listOf(variables[name], name).join(", "),
+    );
+  for (let pass = 0; pass < 5; pass += 1) {
+    rendered = rendered.replace(/\{\{ (\w+) \}\}/g, (_match, name: string) => {
+      const value = variables[name];
+      assert.ok(
+        typeof value === "string",
+        `${file} uses {{ ${name} }}, and the role defaults must give ${name} as a string`,
+      );
+      return value;
+    });
+  }
+  assert.ok(
+    !rendered.includes("{{") && !rendered.includes("{%"),
+    `${file} may use only {{ name }}, {{ name | to_json }} and {{ name | join(', ') }} of the role defaults`,
+  );
+  return rendered;
+}
+
+export async function readObjects(
+  file: string,
+  overrides: Record<string, unknown> = {},
+): Promise<KubeObject[]> {
+  const text = await renderWith(file, overrides);
   return parseAllDocuments(text).map((document) => {
     const value: unknown = document.toJS();
     assert.ok(
@@ -78,6 +123,28 @@ export async function readObjects(file: string): Promise<KubeObject[]> {
     );
     return value as KubeObject;
   });
+}
+
+const CLASS_RULE =
+  /^has\(object\.spec\.runtimeClassName\) && object\.spec\.runtimeClassName in (\[.*\])$/;
+
+export function allowedRuntimeClasses(expression: string): string[] {
+  const match = CLASS_RULE.exec(expression);
+  assert.ok(
+    match,
+    `the runtime class expression must have the form has(object.spec.runtimeClassName) && object.spec.runtimeClassName in ["name", ...], and it is ${expression}`,
+  );
+  return listOf(JSON.parse(match[1] ?? "[]"), "the list in the expression");
+}
+
+export function admitsRuntimeClass(
+  expression: string,
+  runtimeClassName: string | undefined,
+): boolean {
+  return (
+    runtimeClassName !== undefined &&
+    allowedRuntimeClasses(expression).includes(runtimeClassName)
+  );
 }
 
 export function pickObject(
