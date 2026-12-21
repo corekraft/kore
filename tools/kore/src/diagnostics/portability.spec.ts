@@ -137,6 +137,28 @@ test("portability refuses the skip of lanes once it has its resources chart", as
   );
 });
 
+test("portability skips the application agent-runtime while its charts do not yet exist", async () => {
+  fakeFileTree({
+    ...application("example"),
+    "/repo/apps/agent-runtime/README.md": "# agent-runtime\n",
+  });
+  const { runner } = fakeRunner();
+  expect((await validatePortability(repository, runner)).applications).toEqual([
+    "example",
+  ]);
+});
+
+test("portability refuses the skip of agent-runtime once it has its resources chart", async () => {
+  fakeFileTree({
+    ...application("example"),
+    ...application("agent-runtime"),
+  });
+  const { runner } = fakeRunner();
+  await expect(validatePortability(repository, runner)).rejects.toThrow(
+    /^agent-runtime: has a resources chart at apps\/agent-runtime\/charts\/resources\/Chart\.yaml, so remove it from chartsPending in tools\/kore\/src\/diagnostics\/portability\.ts$/,
+  );
+});
+
 test("portability still rejects a chartless application that is not on the skip list", async () => {
   fakeFileTree({
     ...application("example"),
