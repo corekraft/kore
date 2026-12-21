@@ -1,0 +1,72 @@
+- name: Check that the k3s binary exists before the Firecracker RuntimeClass is read
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+  register: spike_firecracker_k3s
+  check_mode: false
+  when:
+    - agent_runner_spike_firecracker_remove | bool
+    - not (agent_runner_spike_firecracker | bool)
+
+- name: Read the pods that use the Firecracker RuntimeClass
+  ansible.builtin.command:
+    cmd: 'k3s kubectl get pods -A -o ''jsonpath={range .items[?(@.spec.runtimeClassName=="{{ agent_runner_spike_firecracker_handler }}")]}{.metadata.namespace}/{.metadata.name} {end}'''
+  register: spike_firecracker_pods
+  check_mode: false
+  changed_when: false
+  when:
+    - agent_runner_spike_firecracker_remove | bool
+    - not (agent_runner_spike_firecracker | bool)
+    - spike_firecracker_k3s.stat.exists
+
+- name: Fail when a pod uses the Firecracker RuntimeClass
+  ansible.builtin.assert:
+    that: (spike_firecracker_pods.stdout | trim) == ''
+    fail_msg: "These pods use the RuntimeClass {{ agent_runner_spike_firecracker_handler }}: {{ spike_firecracker_pods.stdout | trim }}. Delete them with k3s kubectl delete pod, then run the role again."
+    quiet: true
+  when:
+    - agent_runner_spike_firecracker_remove | bool
+    - not (agent_runner_spike_firecracker | bool)
+    - spike_firecracker_k3s.stat.exists
+
+- name: Delete the Firecracker RuntimeClass
+  ansible.builtin.command:
+    cmd: k3s kubectl delete runtimeclass {{ agent_runner_spike_firecracker_handler }} --ignore-not-found
+  register: spike_firecracker_class_delete
+  changed_when: "'deleted' in spike_firecracker_class_delete.stdout"
+  when:
+    - agent_runner_spike_firecracker_remove | bool
+    - not (agent_runner_spike_firecracker | bool)
+    - spike_firecracker_k3s.stat.exists
+
+- name: Remove the containerd drop-in of the Firecracker runtime
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_dropin_dir }}/{{ agent_runner_spike_firecracker_dropin }}"
+    state: absent
+  notify: Restart k3s of the agent runner spike
+  when:
+    - agent_runner_spike_firecracker_remove | bool
+    - not (agent_runner_spike_firecracker | bool)
+
+- name: Remove the copy of the Firecracker configuration
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_firecracker_config }}"
+    state: absent
+  when:
+    - agent_runner_spike_firecracker_remove | bool
+    - not (agent_runner_spike_firecracker | bool)
+
+- name: Remove the installed Firecracker release
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_firecracker_prefix }}"
+    state: absent
+  when:
+    - agent_runner_spike_firecracker_remove | bool
+    - not (agent_runner_spike_firecracker | bool)
+
+- name: Remove the cache folder of the Firecracker release with its scratch folder
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_firecracker_cache_dir }}"
+    state: absent
+  when:
+    - agent_runner_spike_firecracker_remove | bool
+    - not (agent_runner_spike_firecracker | bool)

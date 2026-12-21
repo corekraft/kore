@@ -204,6 +204,19 @@
   ansible.builtin.include_tasks: agent-sandbox.yaml
   when: agent_runner_spike_agent_sandbox | bool
 
+- name: Refuse the Firecracker removal while the Firecracker install flag is true
+  ansible.builtin.assert:
+    that: not (agent_runner_spike_firecracker | bool)
+    fail_msg: "agent_runner_spike_firecracker and agent_runner_spike_firecracker_remove are both true, and the role cannot install and remove the Firecracker runtime in one run. Set agent_runner_spike_firecracker to false to remove it, or set agent_runner_spike_firecracker_remove to false to install it."
+    quiet: true
+  when: agent_runner_spike_firecracker_remove | bool
+
+- name: Remove the Firecracker runtime from the spike k3s
+  ansible.builtin.include_tasks: firecracker-undo.yaml
+  when:
+    - agent_runner_spike_firecracker_remove | bool
+    - not (agent_runner_spike_firecracker | bool)
+
 - name: Refuse the devmapper removal while the devmapper install flag is true
   ansible.builtin.assert:
     that: not (agent_runner_spike_devmapper | bool)
@@ -220,3 +233,7 @@
 - name: Create the devmapper pool for the spike k3s
   ansible.builtin.include_tasks: devmapper.yaml
   when: agent_runner_spike_devmapper | bool
+
+- name: Install the Firecracker runtime on the spike k3s
+  ansible.builtin.include_tasks: firecracker.yaml
+  when: agent_runner_spike_firecracker | bool
