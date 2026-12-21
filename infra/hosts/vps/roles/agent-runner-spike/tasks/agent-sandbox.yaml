@@ -88,3 +88,21 @@
   delay: 10
   changed_when: false
   when: agent_runner_spike_agent_sandbox | bool
+
+- name: Show the diff of the Role and the RoleBinding of the Agent Sandbox rights against the cluster
+  ansible.builtin.command:
+    cmd: k3s kubectl diff -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'agent-sandbox-rbac.yaml.j2') }}"
+  register: spike_agent_sandbox_rbac_diff
+  check_mode: false
+  changed_when: spike_agent_sandbox_rbac_diff.rc == 1
+  failed_when: spike_agent_sandbox_rbac_diff.rc not in [0, 1] and 'not found' not in spike_agent_sandbox_rbac_diff.stderr
+  when: agent_runner_spike_agent_sandbox | bool
+
+- name: Apply the Role and the RoleBinding of the Agent Sandbox rights
+  ansible.builtin.command:
+    cmd: k3s kubectl apply -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'agent-sandbox-rbac.yaml.j2') }}"
+  register: spike_agent_sandbox_rbac_apply
+  changed_when: spike_agent_sandbox_rbac_apply.stdout_lines | reject('search', 'unchanged$') | list | length > 0
+  when: agent_runner_spike_agent_sandbox | bool
