@@ -112,8 +112,8 @@ holds the decisions and the numbers. Each point below links to its comment.
   load holds 200 MiB. A guest is Ready after 7.0 s at p50. It answers its first
   `kubectl exec` after 7.5 s
   ([answer to the question of memory and boot time](https://github.com/corekraft/kore/issues/7335#issuecomment-7897034960)).
-- The pod fields of a guest. Only `runtimeClassName: kata-qemu-runtime-rs`
-  differs from a plain pod. The limits size the guest
+- The pod fields of a guest. Only `runtimeClassName` differs from a
+  plain pod. The spike used `kata-qemu-runtime-rs`. The limits size the guest
   ([answer to the question of the pod fields](https://github.com/corekraft/kore/issues/7335#issuecomment-7896865648)).
 - The token path. A proxy pod outside the sandbox pod and an egress-only
   NetworkPolicy carry the token. The base-URL rewrite took 51.2 ms at p50,
