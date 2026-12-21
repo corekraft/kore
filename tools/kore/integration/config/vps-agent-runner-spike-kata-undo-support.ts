@@ -127,7 +127,10 @@ export async function readInstallWrites(): Promise<InstallWrites> {
       unclassified.push(`${task.name}: the module ${moduleOf(task)}`);
     } else if (command === "k3s kubectl apply -f -") {
       objects.push(await objectOf(task));
-    } else if (command.startsWith("modprobe ")) {
+    } else if (
+      command.startsWith("modprobe ") ||
+      command.startsWith("k3s kubectl delete ")
+    ) {
       continue;
     } else if (command !== "" && !isReadOnly(task) && !isUnpack(command)) {
       unclassified.push(`${task.name}: ${command}`);

@@ -36,8 +36,8 @@ test("the defaults pin Kata Containers 4.5.0 by version, URL and sha256, and the
     defaults["agent_runner_spike_kata_cache_dir"],
     "/var/cache/kore/kata",
   );
-  assert.equal(defaults["agent_runner_spike_kata_overhead_memory"], "320Mi");
-  assert.equal(defaults["agent_runner_spike_kata_overhead_cpu"], "250m");
+  assert.equal(defaults["agent_runner_spike_kata_overhead_memory"], "200Mi");
+  assert.equal(defaults["agent_runner_spike_kata_overhead_cpu"], "100m");
 });
 
 test("no file of the role says latest, and none names kata-deploy", async () => {
@@ -108,7 +108,7 @@ test("the RuntimeClass has the same name and handler, the overhead from the defa
     kind: "RuntimeClass",
     metadata: { name: HANDLER_NAME },
     handler: HANDLER_NAME,
-    overhead: { podFixed: { memory: "320Mi", cpu: "250m" } },
+    overhead: { podFixed: { memory: "200Mi", cpu: "100m" } },
   });
 });
 
