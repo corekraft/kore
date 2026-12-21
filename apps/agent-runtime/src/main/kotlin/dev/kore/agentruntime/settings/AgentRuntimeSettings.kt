@@ -1,0 +1,25 @@
+package dev.kore.agentruntime.settings
+
+import org.springframework.boot.context.properties.ConfigurationProperties
+
+data class SandboxSize(val name: String, val vcpu: Int, val memoryGiB: Int)
+
+@ConfigurationProperties("agent-runtime")
+class AgentRuntimeSettings(
+    val sizes: Sizes,
+    val warmPool: Int,
+    val quotas: Map<String, Int>,
+    val quotasDefault: Int,
+    val expiry: Expiry,
+) {
+    class Sizes(standard: Dimensions, live: Dimensions) {
+        val standard: SandboxSize = SandboxSize("standard", standard.vcpu, standard.memoryGiB)
+        val live: SandboxSize = SandboxSize("live", live.vcpu, live.memoryGiB)
+    }
+
+    class Dimensions(val vcpu: Int, val memoryGiB: Int)
+
+    class Expiry(val idleHours: Int, val aliveHours: Int)
+
+    fun quotaOf(suborg: String): Int = quotas[suborg] ?: quotasDefault
+}
