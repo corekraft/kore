@@ -65,6 +65,7 @@ const workflowsThatMayNameTheFolder = [
   "app-images.yml",
   "images.yml",
   "cockpit-lane-post.yml",
+  "cockpit-factory-post.yml",
   "undercurrent-pattern-check.yml",
 ];
 
