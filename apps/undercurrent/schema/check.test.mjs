@@ -137,7 +137,9 @@ test('refuses a document over 64 KiB and accepts one of exactly 64 KiB', () => {
   const cap = 64 * 1024;
   const padded = (bytes) => allWellText + ' '.repeat(bytes - Buffer.byteLength(allWellText));
   assert.deepEqual(checkSnapshot(schema, padded(cap)), []);
-  assert.ok(checkSnapshot(schema, padded(cap + 1)).some((error) => /over the 65536-byte cap/.test(error.message)));
+  assert.deepEqual(checkSnapshot(schema, padded(cap + 1)).map((error) => error.message), [
+    'The document is 65537 bytes, over the 65536-byte cap (64 KiB). Remove what the layout does not need.',
+  ]);
 });
 
 test('refuses a date that the calendar does not have, such as the thirtieth of February', () => {
