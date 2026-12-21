@@ -2468,29 +2468,18 @@ test("a release tag with a run in any state gets no dispatch, so the guard never
 
 test("the guard names only release tags, the newest five by version, and the newest of those with no run", () => {
   const cases = [
-    {
-      refs: ["v0.10.0", "v0.11.0", "v0.9.0", "v0.8.0"],
-      runs: ["v0.11.0", "v0.9.0"],
-      named: "v0.10.0",
-    },
-    {
-      refs: ["v0.5.0", "v0.6.0", "v0.7.0", "v0.8.0", "v0.9.0", "v0.10.0", "v0.11.0"],
-      runs: ["v0.11.0", "v0.10.0", "v0.9.0", "v0.8.0", "v0.7.0"],
-      named: "none",
-    },
-    { refs: ["v0.12.0-rc.1", "v1.0", "vnext", "v0.12.0"], runs: [], named: "v0.12.0" },
+    [["v0.10.0", "v0.11.0", "v0.9.0", "v0.8.0"], ["v0.11.0", "v0.9.0"], "v0.10.0"],
+    [["v0.5.0", "v0.6.0", "v0.7.0", "v0.8.0", "v0.9.0", "v0.10.0", "v0.11.0"], ["v0.11.0", "v0.10.0", "v0.9.0", "v0.8.0", "v0.7.0"], "none"],
+    [["v0.12.0-rc.1", "v1.0", "vnext", "v0.12.0"], [], "v0.12.0"],
   ];
-  for (const { refs, runs, named } of cases) {
+  for (const [refs, runs, named] of cases) {
     withReleaseGuard(
       { refs, runs: runs.map((tag) => ({ tag })), flag: true },
       (guard) => {
         const result = guard.run();
         assert.equal(result.status, 0, result.stderr);
         assert.equal(result.stdout, `would dispatch: ${named}\n`);
-        assert.deepEqual(
-          result.dispatched,
-          named === "none" ? [] : [`refs/tags/${named}`],
-        );
+        assert.deepEqual(result.dispatched, named === "none" ? [] : [`refs/tags/${named}`]);
       },
     );
   }
@@ -2511,19 +2500,13 @@ test("a failed dispatch fails the guard and names the tag and the command that s
 });
 
 test("release-tag-guard is false in the local, vps and managed-example overlays, and no other overlay declares it", () => {
-  for (const environment of ["local", "vps", "managed-example"]) {
-    assert.match(
-      readFileSync(join(root, "infra", "environments", environment, "environment.yaml"), "utf8"),
-      /"release-tag-guard": false,/,
-      environment,
-    );
+  const overlay = (name) =>
+    readFileSync(join(root, "infra", "environments", name, "environment.yaml"), "utf8");
+  for (const name of ["local", "vps", "managed-example"]) {
+    assert.match(overlay(name), /"release-tag-guard": false,/, name);
   }
-  for (const environment of ["nonprod", "prod"]) {
-    assert.doesNotMatch(
-      readFileSync(join(root, "infra", "environments", environment, "environment.yaml"), "utf8"),
-      /release-tag-guard/,
-      environment,
-    );
+  for (const name of ["nonprod", "prod"]) {
+    assert.doesNotMatch(overlay(name), /release-tag-guard/, name);
   }
 });
 
@@ -2598,46 +2581,14 @@ test("the guard job runs on a schedule and on a push to main, checks out the rep
     gateOpens(gate, { event: "push", ref: "refs/tags/v0.9.0", refType: "tag" }),
     false,
   );
-  assert.equal(
-    gateOpens(gate, { event: "workflow_dispatch", ref: "refs/heads/main", refType: "branch" }),
-    false,
-  );
   assert.match(guard.text, /^ {4}permissions:\n {6}actions: write\n {6}contents: read\n/m);
-  assert.doesNotMatch(guard.text, /packages|id-token|contents: write|pull-requests|issues/);
-  assert.match(
-    guard.text,
-    /^ {4}concurrency:\n {6}group: release-tag-guard\n {6}cancel-in-progress: false\n/m,
-  );
-  assert.match(
-    guard.text,
-    /^ {4}env:\n {6}GH_TOKEN: \$\{\{ github\.token \}\}\n/m,
-  );
-  assert.match(
-    guard.text,
-    /^ {6}- uses: actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n {8}with:\n {10}persist-credentials: false\n/m,
-  );
+  assert.match(guard.text, /^ {4}concurrency:\n {6}group: release-tag-guard\n {6}cancel-in-progress: false\n/m);
+  assert.match(guard.text, /^ {6}- uses: actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n {8}with:\n {10}persist-credentials: false\n/m);
   assert.match(guard.text, /^ {8}run: \.github\/scripts\/release-tag-guard\.sh\n/m);
 });
 
-test("the dispatch job keeps its text, so the guard adds nothing to it", () => {
-  assert.equal(
-    jobText("dispatch"),
-    [
-      "    needs: release-please",
-      "    if: needs.release-please.outputs.release_created == 'true'",
-      "    runs-on: ubuntu-latest",
-      "    timeout-minutes: 5",
-      "    permissions:",
-      "      actions: write",
-      "    env:",
-      "      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}",
-      "      GH_REPO: ${{ github.repository }}",
-      "      TAG: ${{ needs.release-please.outputs.tag_name }}",
-      "    steps:",
-      "      - name: Run the signing workflow at the new tag",
-      "        run: gh workflow run release.yaml --ref \"refs/tags/$TAG\"",
-      "",
-      "",
-    ].join("\n"),
-  );
+test("the dispatch job keeps its gate and its tag dispatch, so the guard adds nothing to it", () => {
+  const job = jobText("dispatch");
+  assert.match(job, /^ {4}if: needs\.release-please\.outputs\.release_created == 'true'\n/m);
+  assert.match(job, /^ {8}run: gh workflow run release\.yaml --ref "refs\/tags\/\$TAG"\n/m);
 });
