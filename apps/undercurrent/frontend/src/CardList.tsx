@@ -39,7 +39,7 @@ export function CardList({
       </header>
       <SummaryBar snapshot={snapshot} now={now} availability={shown} pods={availability} heartbeat={heartbeat} />
       {snapshot.mandates === undefined ? null : <MandateRows mandates={snapshot.mandates} />}
-      {lanes === null ? null : <LaneRows lanes={snapshot.lanes} now={now} failed={lanes.failed} />}
+      {lanes === null ? null : <LaneRows lanes={snapshot.lanes} leftOut={snapshot.lanesLeftOut} now={now} failed={lanes.failed} />}
       <div className="cockpit-grid">
         {rankServices(snapshot, now).map((service, index) => (
           <div key={index} id={cardAnchor(service.name)} className="cockpit-slot">

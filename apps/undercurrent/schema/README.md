@@ -9,7 +9,7 @@
 - An unknown field is refused. The refusal names the field.
 - A nullable field is listed with `null` in its type. Every other field is required, except two optional ones: the top-level `mandates` block, which a snapshot may omit, and a mandate's `release`, which a mandate may omit.
 - Two parts are optional and are not in a required list: the top-level list `products` and the field `domain` of a service. A snapshot with neither part is valid.
-- The top-level list `lanes` is optional too. See [Lanes in the snapshot](#lanes-in-the-snapshot).
+- The top-level list `lanes` and the top-level number `lanesLeftOut` are optional too. See [Lanes in the snapshot](#lanes-in-the-snapshot).
 - A product name holds no slash (pattern `^[^/]+$`), so the schema refuses a path in a name.
 - A strip day holds `upMinutes` and `downMinutes`, each a whole number or `null`. A day with both `null` has no canary record: it is not measured, and it is never zero downtime.
 - Each word field takes only the words the schema lists: `stage`, idea `state`, `cell`, uptime `state` and `reason`. A mandate's count, commit and `behind` fields take the word `unknown`, and its `oldestOpenPullHours` and `lastMergedAt` take `unknown` or `none`, for a value that is not known or not there.
@@ -67,6 +67,7 @@ The top-level list `lanes` holds the newest lane record of each lane, ordered by
 - Each item holds every field of the lane record (see [Lane record](#lane-record)) and two more: `asOf` and `silent`. Both are required, and an unknown field is refused.
 - `asOf` is a UTC time: the last post of that lane, which is the heartbeat of the lane.
 - `silent` is `true` when the lane has made no post for 30 minutes, and `false` otherwise.
+- `lanesLeftOut` is a whole number of 1 or more. It is the number of lanes that the cockpit left out of `lanes` to keep its answer at most 64 KiB. The cockpit leaves out the lane with the oldest `asOf` first, so a silent lane goes before a lane that is not silent. The field is there only when the cockpit left out a lane.
 - The definitions of the lane record are copied into the snapshot schema under a name that starts with `lane`, such as `laneText` and `lanePull`. A test compares each copy with the definition in `lane-record.schema.json`, so the two cannot differ.
 
 ## Lane record

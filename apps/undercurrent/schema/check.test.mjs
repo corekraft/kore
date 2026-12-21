@@ -14,7 +14,7 @@ const allWell = JSON.parse(allWellText);
 const LANE_RECORD_FIELDS = ['schemaVersion', 'observedAt', 'name', 'goal', 'now', 'lastActivityAt', 'blockers', 'asks', 'pulls', 'writers', 'bench'];
 
 const LAYOUT = {
-  root: ['changes', 'generatedAt', 'lanes', 'mandates', 'observedAt', 'plans', 'products', 'schemaVersion', 'services'],
+  root: ['changes', 'generatedAt', 'lanes', 'lanesLeftOut', 'mandates', 'observedAt', 'plans', 'products', 'schemaVersion', 'services'],
   mandate: ['name', 'label', 'tickets', 'openPulls', 'oldestOpenPullHours', 'lastMergedAt', 'release'],
   plan: ['service', 'purpose', 'source', 'steps'],
   planSource: ['file', 'version'],
@@ -1295,8 +1295,21 @@ test('refuses a lane of a snapshot that holds a nested field the lane record doe
   assert.equal(errorsAt(errors, '.lanes[0].pulls[0].colour').length, 1);
 });
 
+test('accepts lanesLeftOut as a whole number of 1 or more, and keeps it out of the required list', () => {
+  assert.deepEqual(checkSnapshot(schema, withLanes((snapshot) => { snapshot.lanesLeftOut = 1; })), []);
+  assert.equal(schema.required.includes('lanesLeftOut'), false);
+});
+
+test('refuses a lanesLeftOut of zero, a fraction, a text or null', () => {
+  for (const value of [0, 1.5, '3', null]) {
+    const errors = checkSnapshot(schema, withLanes((snapshot) => { snapshot.lanesLeftOut = value; }));
+    assert.equal(errorsAt(errors, '.lanesLeftOut').length >= 1, true, `${value} was accepted`);
+  }
+});
+
 test('names the snapshot-with-lanes fixture and the lanes block in the README', () => {
   const readme = readFileSync(readmePath, 'utf8');
   assert.ok(readme.includes(`fixtures/${LANES_FIXTURE}`));
   assert.match(readme, /`lanes`/);
+  assert.match(readme, /`lanesLeftOut`/);
 });
