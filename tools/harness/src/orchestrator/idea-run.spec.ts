@@ -63,7 +63,7 @@ describe("IdeaRun escalation", () => {
     expect(writers.map((w) => w.model)).toEqual([
       undefined,
       undefined,
-      "claude-sonnet-5-5",
+      "claude-sonnet-5-6",
     ]);
     expect(harness.calls.filter((c) => c.startsWith("escalate"))).toEqual([
       "escalate 50",
