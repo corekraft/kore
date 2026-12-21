@@ -184,8 +184,7 @@ The choice:
   best margin to the dial floor of the Kata rows (7.6 s, 180.2 MB). It has the
   same gate result.
 - The condition for Dragonball has two parts:
-  - The ticket [8077](https://github.com/corekraft/kore/issues/8077) (the dial
-    window of 30 s) lands on the spike.
+  - The ticket [the role gives the Kata shim a 30 second agent dial window by a runtime configuration copy, so that two guests of the live size boot at once](https://github.com/corekraft/kore/issues/8077) lands on the spike.
   - A loaded refill test boots 10 Dragonball sandboxes while 5 other sandboxes
     run a busy setup. It has 0 failed starts.
 - If the test fails, or if the ticket cannot raise the floor for Dragonball,
@@ -195,8 +194,8 @@ What stays open:
 
 - The worst start of Dragonball in the run of 95 was 9.9 s. The agent dial
   floor is 10 s, so the margin is 0.1 s. The median margin is 0.9 s. The run
-  was on an idle node, and boots fail when other guests work. The ticket 8077
-  covers this.
+  was on an idle node, and boots fail when other guests work. The ticket of the 30
+  second dial window covers this.
 - 95 is the stop of the scheduler, not a memory limit. Under the Kubernetes
   v1.37 double count of the overhead, a Kata sandbox costs 50m of request and 2
   times 100m of overhead, which is 250m. So 95 fit on 24000m, and pod 96 stayed
