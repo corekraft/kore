@@ -9,14 +9,25 @@ import {
 import type { MissingPrerequisite } from "./preflight-message.js";
 import { onHostClusterProblems } from "./preflight-on-host-cluster.js";
 
+export function remoteRefusalProblems(
+  repository: Repository,
+  onHost: boolean,
+): MissingPrerequisite[] | undefined {
+  if (onHost || !featureEnabled(repository.environment, REMOTE_REFUSAL_FLAG)) {
+    return undefined;
+  }
+  return hostRemoteProblems();
+}
+
 export async function hostLayerProblems(
   repository: Repository,
   runner: Runner,
   onHost: boolean,
 ): Promise<MissingPrerequisite[]> {
   if (!onHost) {
-    if (featureEnabled(repository.environment, REMOTE_REFUSAL_FLAG)) {
-      return hostRemoteProblems();
+    const refusal = remoteRefusalProblems(repository, onHost);
+    if (refusal !== undefined) {
+      return refusal;
     }
     return hostProblems(repository, runner);
   }

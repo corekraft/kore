@@ -2,7 +2,10 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
 import { hostAppliedProblems } from "./preflight-host-applied.js";
 import { hostProblems } from "./preflight-host.js";
-import { hostLayerProblems } from "./preflight-host-layer.js";
+import {
+  hostLayerProblems,
+  remoteRefusalProblems,
+} from "./preflight-host-layer.js";
 import { REMOTE_REFUSAL_FLAG } from "./preflight-host-remote.js";
 import type { MissingPrerequisite } from "./preflight-message.js";
 import { onHostClusterProblems } from "./preflight-on-host-cluster.js";
@@ -53,6 +56,13 @@ test("with the flag on and without the on-host option, the host layer returns th
   await expect(hostLayerProblems(vpsFlagOn, runner, false)).resolves.toEqual([
     remoteRefusal,
   ]);
+  expect(hostProblems).not.toHaveBeenCalled();
+});
+
+test("the remote refusal is returned alone with the flag on and without the on-host option, and is not returned otherwise", async () => {
+  expect(remoteRefusalProblems(vpsFlagOn, false)).toEqual([remoteRefusal]);
+  expect(remoteRefusalProblems(vpsFlagOn, true)).toBeUndefined();
+  expect(remoteRefusalProblems(vpsFlagOff, false)).toBeUndefined();
   expect(hostProblems).not.toHaveBeenCalled();
 });
 
