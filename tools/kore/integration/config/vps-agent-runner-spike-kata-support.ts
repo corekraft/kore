@@ -163,3 +163,35 @@ export async function roleFiles(): Promise<string[]> {
   }
   return found;
 }
+
+export const CACHE_DIR = "{{ agent_runner_spike_kata_cache_dir }}";
+export const DROPIN_DIR =
+  "/var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.d";
+export const CHECK_MODE_NAME = "ansible_check_mode";
+
+export function createsFolder(tasks: readonly Task[], path: string): Task {
+  const found = tasks.find(
+    (task) =>
+      task["ansible.builtin.file"]?.state === "directory" &&
+      task["ansible.builtin.file"]?.path === path,
+  );
+  assert.ok(
+    found,
+    `${KATA_TASKS_FILE} needs one task that creates the folder ${path} with ansible.builtin.file and state: directory`,
+  );
+  return found;
+}
+
+export function folderGuard(folder: Task): string {
+  assert.ok(
+    folder.register !== undefined,
+    `task "${folder.name}" needs a register key, so the task that writes into its folder can read whether the folder is still to be created`,
+  );
+  return `not (${CHECK_MODE_NAME} and ${folder.register}.changed)`;
+}
+
+export function mentionsCheckMode(task: Task): boolean {
+  return conditionsOf(task).some((condition) =>
+    condition.includes(CHECK_MODE_NAME),
+  );
+}
