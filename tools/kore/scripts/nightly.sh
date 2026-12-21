@@ -33,6 +33,7 @@ meminfo="${KORE_NIGHTLY_MEMINFO:-/proc/meminfo}"
 read -r -a suite_cmd <<<"${KORE_NIGHTLY_SUITE_CMD:-mise exec -- npm --prefix tools/kore run --silent}"
 read -r -a gh_cmd <<<"${KORE_NIGHTLY_GH:-gh}"
 read -r -a sudo_cmd <<<"${KORE_NIGHTLY_SUDO:-sudo}"
+read -r -a kubectl_cmd <<<"${KORE_NIGHTLY_KUBECTL:-kubectl}"
 read -r -a node_cmd <<<"${KORE_NIGHTLY_NODE:-mise exec -- node}"
 host_os="${KORE_NIGHTLY_HOST_OS:-$(uname -s)}"
 
@@ -282,8 +283,45 @@ if ! run_stage "fetch the newest main chart lock" "${kore_cmd[@]}" local fetch-l
 fi
 locks=(--platform-chart-lock "$chart_lock" --platform-template-lock "$template_lock")
 
+measure_cpu_requests() {
+  local context="$1"
+  shift
+  local dir
+  dir="$(mktemp -d)" || return 0
+  if ! "$@" --context "$context" get nodes --no-headers --request-timeout=20s -o custom-columns=NAME:.metadata.name,CPU:.status.allocatable.cpu >"$dir/nodes" 2>"$dir/error"; then
+    echo "CPU measurement skipped: kubectl could not list the nodes of $context: $(cat "$dir/error")"
+    rm -rf "$dir"
+    return 0
+  fi
+  if ! "$@" --context "$context" get pods --all-namespaces --no-headers --request-timeout=20s "--field-selector=status.phase!=Succeeded,status.phase!=Failed" -o custom-columns=NAMESPACE:.metadata.namespace,POD:.metadata.name,CPU:".spec.containers[*].resources.requests.cpu" >"$dir/pods" 2>"$dir/error"; then
+    echo "CPU measurement skipped: kubectl could not list the pods of $context: $(cat "$dir/error")"
+    rm -rf "$dir"
+    return 0
+  fi
+  local report
+  report="$({
+    echo "nproc: $(nproc 2>/dev/null || echo unknown)"
+    awk '
+      function millis(q) {
+        if (q == "" || q == "<none>") return 0
+        if (q ~ /m$/) return q + 0
+        return q * 1000
+      }
+      FILENAME == ARGV[1] { print "node " $1 " allocatable " millis($2) "m"; allocatable += millis($2); next }
+      { requests = 0; n = split($3, cpus, ","); for (i = 1; i <= n; i++) requests += millis(cpus[i]); total += requests; print requests "m " $1 " " $2 | "sort -rn" }
+      END { fflush(); close("sort -rn"); printf "total requests: %dm\nallocatable: %dm\npercentage: %.1f%%\n", total, allocatable, (allocatable ? total * 100 / allocatable : 0) }
+    ' "$dir/nodes" "$dir/pods"
+  })"
+  rm -rf "$dir"
+  printf '%s\n' "$report"
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    printf '### CPU requests of %s\n```text\n%s\n```\n' "$context" "$report" >>"$GITHUB_STEP_SUMMARY"
+  fi
+}
+
 run_stage "clean start: purge any old profile" "${kore_cmd[@]}" local down --environment "$environment" --prune --purge-data
 if run_stage "clean local up" "${kore_cmd[@]}" local up --environment "$environment" "${locks[@]}" &&
+  run_stage "measure CPU requests" bash -c "$(declare -f measure_cpu_requests)"$'\n''measure_cpu_requests "$@"; exit 0' measure-cpu "$context" "${kubectl_cmd[@]}" &&
   run_stage "platform status: every component ready" "${kore_cmd[@]}" platform status --environment "$environment" &&
   run_stage "second local up converges" "${kore_cmd[@]}" local up --environment "$environment" "${locks[@]}"; then
   while IFS= read -r suite; do
