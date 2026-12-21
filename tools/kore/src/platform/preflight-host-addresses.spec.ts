@@ -44,7 +44,7 @@ test("with external-gateway on and the host-address ConfigMap present, no prereq
   ).toEqual([]);
 });
 
-test("with external-gateway on and the host-address ConfigMap absent, the refusal names the ConfigMap and the host command that publishes it", async () => {
+test("with external-gateway on and the host-address ConfigMap absent, the refusal names the ConfigMap, that no host run can publish it because kore-vps expired, and the flags to turn off", async () => {
   const { runner } = fakeRunner(() => "");
   const problems = await hostAddressProblems(
     vps({ "external-gateway": true }),
@@ -59,7 +59,7 @@ test("with external-gateway on and the host-address ConfigMap absent, the refusa
   expect(problem?.fix).toContain("external-gateway");
 });
 
-test("with platform-dns-host-address on and the host-address ConfigMap absent, the refusal names the ConfigMap and the host command that publishes it", async () => {
+test("with platform-dns-host-address on and the host-address ConfigMap absent, the refusal names the ConfigMap, that no host run can publish it because kore-vps expired, and the flags to turn off", async () => {
   const { runner } = fakeRunner(() => "");
   const problems = await hostAddressProblems(
     vps({ "platform-dns-host-address": true }),
