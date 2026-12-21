@@ -5,6 +5,7 @@ data class ApiCall(val verb: String, val path: String, val body: Map<String, Any
 class RecordingKubernetesApi : KubernetesApi {
     val calls = mutableListOf<ApiCall>()
     val answers = mutableMapOf<String, Map<String, Any?>>()
+    val failures = mutableMapOf<String, KubernetesApiError>()
 
     override fun post(path: String, body: Map<String, Any?>): Map<String, Any?> = record("POST", path, body) ?: body
 
@@ -17,6 +18,7 @@ class RecordingKubernetesApi : KubernetesApi {
 
     private fun record(verb: String, path: String, body: Map<String, Any?>?): Map<String, Any?>? {
         calls += ApiCall(verb, path, body)
+        failures["$verb $path"]?.let { throw it }
         return answers["$verb $path"]
     }
 
