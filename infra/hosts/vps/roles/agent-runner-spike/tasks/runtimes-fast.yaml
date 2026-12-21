@@ -346,9 +346,9 @@
     - agent_runner_spike_lever_overhead_cpu | string | length > 0
     - agent_runner_spike_lever_overhead_memory | string | length == 0
 
-- name: Read the memory overhead of each extra RuntimeClass that exists
+- name: Read the memory and cpu overhead of each extra RuntimeClass that exists
   ansible.builtin.command:
-    cmd: k3s kubectl get runtimeclass {{ item.handler }}-oh --ignore-not-found -o jsonpath={.overhead.podFixed.memory}
+    cmd: k3s kubectl get runtimeclass {{ item.handler }}-oh --ignore-not-found -o jsonpath={.overhead.podFixed.memory}/{.overhead.podFixed.cpu}
   register: spike_fast_lever_live_memory
   check_mode: false
   changed_when: false
@@ -359,14 +359,16 @@
     - spike_runtime.kind == 'kata'
     - agent_runner_spike_lever_overhead_memory | string | length > 0
 
-- name: Fail when an extra RuntimeClass holds another memory overhead than the variable
+- name: Fail when an extra RuntimeClass holds other overhead than the memory lever writes
   ansible.builtin.assert:
-    that: (item.stdout | trim) in ['', agent_runner_spike_lever_overhead_memory]
-    fail_msg: "The RuntimeClass {{ item.item.handler }}-oh holds the memory overhead {{ item.stdout | trim }}, and agent_runner_spike_lever_overhead_memory is {{ agent_runner_spike_lever_overhead_memory }}. The overhead of a RuntimeClass cannot change, and the role never deletes a class. Delete the class with k3s kubectl delete runtimeclass {{ item.item.handler }}-oh, then run the role again."
+    that: (item.stdout | trim) in ['', spike_lever_wanted]
+    fail_msg: "The RuntimeClass {{ item.item.handler }}-oh holds the memory and cpu overhead {{ item.stdout | trim }} (memory/cpu), and the role writes {{ spike_lever_wanted }} from agent_runner_spike_lever_overhead_memory, which is {{ agent_runner_spike_lever_overhead_memory }}, and from agent_runner_spike_lever_overhead_cpu or the Kata cpu overhead. The overhead of a RuntimeClass cannot change, and the role never deletes a class. Delete the class with k3s kubectl delete runtimeclass {{ item.item.handler }}-oh, then run the role again."
     quiet: true
   loop: "{{ spike_fast_lever_live_memory.results }}"
   loop_control:
     label: "{{ item.item.handler }}-oh"
+  vars:
+    spike_lever_wanted: "{{ agent_runner_spike_lever_overhead_memory }}/{{ agent_runner_spike_lever_overhead_cpu | default(agent_runner_spike_kata_overhead_cpu, true) }}"
   when:
     - spike_runtime.kind == 'kata'
     - agent_runner_spike_lever_overhead_memory | string | length > 0

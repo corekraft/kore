@@ -96,23 +96,27 @@ test("the value 50m applies kata-dragonball-oh with the handler of kata-dragonba
   ]);
 });
 
-test("the class of the handler keeps its name and its cpu overhead of 100m, so the overhead that cannot change is never touched", async () => {
+test("the class of the handler keeps its name, its cpu overhead of 100m and its memory overhead of 200Mi, whatever the lever values, so the overhead that cannot change is never touched", async () => {
   const { apply } = await readLeverTasks(INSTALL_FILE);
   const dragonball = (await classesOf())[1] as Runtime;
   const item = leverItems(dragonball, LISTED)[0] as Runtime["classes"][number];
-  const base = await renderLeverClass(
-    { ...apply, vars: {} },
-    dragonball,
-    item,
-    LOWER_CPU,
-  );
-  assert.deepEqual(base, {
-    apiVersion: "node.k8s.io/v1",
-    kind: "RuntimeClass",
-    metadata: { name: "kata-dragonball" },
-    handler: "kata-dragonball",
-    overhead: { podFixed: { memory: "200Mi", cpu: "100m" } },
-  });
+  for (const [cpu, memory] of [
+    [LOWER_CPU, ""],
+    ["", LARGER_MEMORY],
+    [LOWER_CPU, LARGER_MEMORY],
+  ] as const) {
+    const base = await renderLeverClass(
+      { ...apply, vars: {} },
+      dragonball,
+      item,
+      cpu,
+      memory,
+    );
+    assert.deepEqual(base, {
+      ...extraClass(KATA_MEMORY, KATA_CPU),
+      metadata: { name: "kata-dragonball" },
+    });
+  }
 });
 
 test("no extra-class task notifies a handler or writes a file, so k3s does not restart", async () => {
@@ -196,7 +200,7 @@ test("an empty memory variable runs no task that reads, shows or applies an extr
   assert.ok(!JSON.stringify(remove).includes(MEMORY_VARIABLE));
 });
 
-test("a memory value alone, a cpu value alone and both together run the tasks of their own levers, and the memory lever alone shows the class", async () => {
+test("a memory value alone, a cpu value alone and both together run the tasks of their own levers on Kata only, and the memory lever alone shows the class", async () => {
   const cpu = await readLeverTasks(INSTALL_FILE, "cpu");
   const mem = await readLeverTasks(INSTALL_FILE, "memory");
   const kata = (await classesOf())[1] as Runtime;
@@ -214,6 +218,9 @@ test("a memory value alone, a cpu value alone and both together run the tasks of
       expected,
     );
   }
+  const gvisor = (await classesOf())[2] as Runtime;
+  const other = await contextWith(gvisor, LOWER_CPU, LARGER_MEMORY);
+  assert.ok(steps.every((step) => !runs(step, other)));
 });
 
 test("a cpu value with an empty memory variable runs the tasks that main runs and renders the class that main renders", async () => {
@@ -264,30 +271,7 @@ test("the two levers together apply and show kata-dragonball-oh with cpu 50m and
   }
 });
 
-test("the class of the handler keeps its memory overhead of 200Mi and its cpu overhead of 100m, whatever the lever values", async () => {
-  const { apply } = await readLeverTasks(INSTALL_FILE, "memory");
-  const dragonball = (await classesOf())[1] as Runtime;
-  const item = leverItems(dragonball, LISTED)[0] as Runtime["classes"][number];
-  for (const [cpu, memory] of [
-    ["", ""],
-    ["", LARGER_MEMORY],
-    [LOWER_CPU, LARGER_MEMORY],
-  ] as const) {
-    const base = await renderLeverClass(
-      { ...apply, vars: {} },
-      dragonball,
-      item,
-      cpu,
-      memory,
-    );
-    assert.deepEqual(base, {
-      ...extraClass(KATA_MEMORY, KATA_CPU),
-      metadata: { name: "kata-dragonball" },
-    });
-  }
-});
-
-test("a live extra class with another memory overhead stops the run, and the message names the class, both values, the variable and the one command that fixes it", async () => {
+test("a live extra class with another memory or cpu overhead than the memory lever writes stops the run, and the message names the class, both pairs, the variable and the one command that fixes it", async () => {
   const { read, refuse, diff, apply, steps } = await readLeverTasks(
     INSTALL_FILE,
     "memory",
@@ -295,17 +279,28 @@ test("a live extra class with another memory overhead stops the run, and the mes
   assert.ok(readsOnly(read));
   assert.equal(read.loop, LEVER_LOOP);
   assert.match(cmdOf(read), /--ignore-not-found/);
+  assert.match(
+    cmdOf(read),
+    /podFixed\.memory\}\/\{\.overhead\.podFixed\.cpu\}/,
+  );
   assert.ok(inOrder(steps, [read, refuse, diff, apply]));
+  assert.deepEqual(refuse.vars, {
+    spike_lever_wanted: `{{ ${MEMORY_VARIABLE} }}/{{ ${CPU_VARIABLE} | default(agent_runner_spike_kata_overhead_cpu, true) }}`,
+  });
   const { that, fail_msg } = assertOf(refuse);
-  assert.ok(String(that).includes(`in ['', ${MEMORY_VARIABLE}]`));
+  assert.ok(String(that).includes("in ['', spike_lever_wanted]"));
   const message = interpolate(fail_msg ?? "", {
-    item: { item: { handler: "kata-dragonball" }, stdout: KATA_MEMORY },
+    item: {
+      item: { handler: "kata-dragonball" },
+      stdout: `${KATA_MEMORY}/${KATA_CPU}`,
+    },
+    spike_lever_wanted: `${LARGER_MEMORY}/${KATA_CPU}`,
     [MEMORY_VARIABLE]: LARGER_MEMORY,
   });
   for (const part of [
     "kata-dragonball-oh",
-    KATA_MEMORY,
-    LARGER_MEMORY,
+    `${KATA_MEMORY}/${KATA_CPU}`,
+    `${LARGER_MEMORY}/${KATA_CPU}`,
     MEMORY_VARIABLE,
     "k3s kubectl delete runtimeclass kata-dragonball-oh",
     "run the role again",
