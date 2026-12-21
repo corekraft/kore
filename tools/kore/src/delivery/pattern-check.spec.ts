@@ -12,6 +12,7 @@ import { checkPattern } from "./pattern-check.js";
 import { rangePattern } from "./range-pattern.js";
 import {
   identityTrailer,
+  listedIdentityCover,
   patternFailures,
   safetyTrailer,
 } from "./safety-pattern.js";
@@ -128,13 +129,18 @@ test("a range of no commit is checked as a whole against the head commit, as bef
   expect(patternFailures).toHaveBeenCalledOnce();
 });
 
-test("a range of one commit on the closed list is checked as covered by its listed test file", async () => {
+test("a range of one commit on the closed list is checked as covered when the list covers it", async () => {
+  vi.mocked(listedIdentityCover).mockReturnValue(true);
   await checkPattern(
     ranged([listedOnly(LISTED_SHA)]),
     { identitySource: true },
     head,
     base,
   );
+  expect(listedIdentityCover).toHaveBeenCalledWith(LISTED_SHA, [
+    LISTED_SOURCE,
+    LISTED_TEST,
+  ]);
   expect(patternFailures).toHaveBeenCalledWith(
     expect.objectContaining({
       identity: { test: undefined, listedCover: true },
@@ -142,7 +148,8 @@ test("a range of one commit on the closed list is checked as covered by its list
   );
 });
 
-test("a range of one commit off the closed list is checked as not covered, even with the same test file", async () => {
+test("a range of one commit off the closed list is checked as not covered when the list does not cover it", async () => {
+  vi.mocked(listedIdentityCover).mockReturnValue(false);
   await checkPattern(
     ranged([listedOnly("9999999aaaa")]),
     { identitySource: true },

@@ -1,6 +1,6 @@
-import { listedIdentityCover } from "./identity-covers.js";
 import {
   identityTrailer,
+  listedIdentityCover,
   patternFailures,
   safetyTrailer,
   strongestPattern,

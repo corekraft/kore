@@ -1,9 +1,9 @@
 import type { AppCommit, AppSource } from "./app-source.js";
-import { listedIdentityCover } from "./identity-covers.js";
 import { parseFlagsManifest, type FlagsManifest } from "./flags-manifest.js";
 import { rangePattern, type RangeCommit } from "./range-pattern.js";
 import {
   identityTrailer,
+  listedIdentityCover,
   patternFailures,
   safetyTrailer,
   type PatternInput,
