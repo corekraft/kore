@@ -3,7 +3,7 @@ status: accepted
 scope: platform
 summary: Each agent session runs in its own throwaway Kata Containers microVM on Kubernetes, built thin in Kore on the Agent Sandbox warm pool instead of adopting Agent Substrate, with its own hc for the owner's Herdr and no token inside it.
 date: 2026-12-19
-last-verified: 2026-12-20
+last-verified: 2026-12-21
 ---
 
 # ADR 0316: Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox
@@ -55,21 +55,21 @@ Containers, which a pod selects with a `RuntimeClass`.
 
 The agent runtime is a domain with its own app, `apps/agent-runtime`.
 
-| Question                  | Answer                                                                                                                                                                                                                     |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Build or adopt            | Build a thin agent runtime on Kata Containers, as the RuntimeClass `kata-qemu-runtime-rs`. Adopt Agent Sandbox for the warm pool, and build no pool in Kore. Borrow tokens outside the agent sandbox from Agent Substrate. |
-| Unit of isolation         | One agent sandbox for each session. It is never used again.                                                                                                                                                                |
-| Owner of an agent sandbox | A suborg. The factory's lanes are the `factory` suborg. The holder is the session or person that uses the agent sandbox at the moment.                                                                                     |
-| Steering                  | Each agent sandbox runs its own hc. A lead holds a grant to steer the writers it starts. No other agent sees an agent sandbox.                                                                                             |
-| Owner visibility          | A sync on the owner's Mac adds each held agent sandbox as an hc machine and removes it when the agent sandbox ends. Only the owner's Mac gets this sync.                                                                   |
-| How a lane asks           | Through the API: start, get, list and stop. `harness session spawn` calls the API.                                                                                                                                         |
-| Views                     | None. The list of agent sandboxes is a feature. Undercurrent and the Lanes product read it.                                                                                                                                |
-| Tokens                    | Each suborg brings its own model key in the secrets store. No token enters the microVM. A spike chooses how the token reaches the request.                                                                                 |
-| Grants in the slice       | One interim list for the `factory` suborg: Anthropic, git on `corekraft/kore`, and `gh`. Identity owns and approves it. It ends when the Grants service is delivered.                                                      |
-| End of an agent sandbox   | Archive, then destroy. The warm pool starts a new one. A held agent sandbox ends after 2 hours idle or 24 hours alive, and its holder gets `blocked: agent sandbox expired; start a new one with harness session spawn`.   |
-| What survives             | What the agent pushed through its grants, its OpenTelemetry data in the telemetry stack, and its transcript in SeaweedFS. The ledger keeps a pointer.                                                                      |
-| Sizes                     | Standard: 2 vCPU and 2 GiB. Live: 4 vCPU and 6 GiB, lower if the spike shows k3s runs in the agent sandbox with no Docker. Both sizes stay until the spike measures memory under Kata. Warm pool: 2. Factory quota: 8.     |
-| Other suborgs             | Quota 0 until all factory lanes use the agent runtime.                                                                                                                                                                     |
+| Question                  | Answer                                                                                                                                                                                                                                              |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Build or adopt            | Build a thin agent runtime on Kata Containers, as the RuntimeClass `kata-qemu-runtime-rs`. Adopt Agent Sandbox for the warm pool, and build no pool in Kore. Borrow tokens outside the agent sandbox from Agent Substrate.                          |
+| Unit of isolation         | One agent sandbox for each session. It is never used again.                                                                                                                                                                                         |
+| Owner of an agent sandbox | A suborg. The factory's lanes are the `factory` suborg. The holder is the session or person that uses the agent sandbox at the moment.                                                                                                              |
+| Steering                  | Each agent sandbox runs its own hc. A lead holds a grant to steer the writers it starts. No other agent sees an agent sandbox.                                                                                                                      |
+| Owner visibility          | A sync on the owner's Mac adds each held agent sandbox as an hc machine and removes it when the agent sandbox ends. Only the owner's Mac gets this sync.                                                                                            |
+| How a lane asks           | Through the API: start, get, list and stop. `harness session spawn` calls the API.                                                                                                                                                                  |
+| Views                     | None. The list of agent sandboxes is a feature. Undercurrent and the Lanes product read it.                                                                                                                                                         |
+| Tokens                    | Each suborg brings its own model key in the secrets store. No token enters the microVM. A spike chooses how the token reaches the request.                                                                                                          |
+| Grants in the slice       | One interim list for the `factory` suborg: Anthropic, git on `corekraft/kore`, and `gh`. Identity owns and approves it. It ends when the Grants service is delivered.                                                                               |
+| End of an agent sandbox   | Archive, then destroy. The warm pool starts a new one. A held agent sandbox ends after 2 hours idle or 24 hours alive, and its holder gets `blocked: agent sandbox expired; start a new one with harness session spawn`.                            |
+| What survives             | What the agent pushed through its grants, its OpenTelemetry data in the telemetry stack, and its transcript in SeaweedFS. The ledger keeps a pointer.                                                                                               |
+| Sizes                     | Standard: 2 vCPU and 2 GiB. Live: 4 vCPU and 6 GiB, lower if the spike shows k3s runs in the agent sandbox with no Docker. Both sizes stay: the spike measured memory under Kata, and k3s in a guest is still open. Warm pool: 2. Factory quota: 8. |
+| Other suborgs             | Quota 0 until all factory lanes use the agent runtime.                                                                                                                                                                                              |
 
 ## Consequences
 
@@ -89,19 +89,58 @@ The agent runtime is a domain with its own app, `apps/agent-runtime`.
 - Agent sandboxes in kore-prod, and for suborgs other than `factory`, stay out
   of scope. Their capacity and capabilities do not exist yet.
 
+## Results of the spike
+
+The spike [answer the seven questions of the spike on standalone k3s on kore-agent-runner](https://github.com/corekraft/kore/issues/7335)
+ran on a standalone k3s with Kata Containers 4.5.0. The namespace stayed at the
+pod-security level `baseline`. The record
+[The spike on kore-agent-runner chose the token path and sized the Kata agent sandbox](../domains/agent-runtime/decisions/0326-the-spike-on-kore-agent-runner-chose-the-token-path-and-sized-the-kata-agent-sandbox.md)
+holds the decisions and the numbers. Each point below links to its comment.
+
+- A NetworkPolicy covers the traffic of a guest. A default-deny egress policy
+  let a Kata guest reach only the allowed pod and DNS. The guest got an
+  immediate refusal for each of three blocked connects. The REJECT counter of
+  the pod chain rose by 3. The control guest with no policy reached all targets
+  ([answer to the NetworkPolicy check from a real guest](https://github.com/corekraft/kore/issues/7335#issuecomment-7897037916)).
+- Memory and boot time on a nested KVM, which works. An idle guest uses 175 MiB
+  and a working guest 375 MiB (Pss of qemu, shim and virtiofsd). The working
+  load holds 200 MiB. A guest is Ready after 7.0 s at p50. It answers its first
+  `kubectl exec` after 7.5 s
+  ([answer to the question of memory and boot time](https://github.com/corekraft/kore/issues/7335#issuecomment-7897034960)).
+- The pod fields of a guest. Only `runtimeClassName: kata-qemu-runtime-rs`
+  differs from a plain pod. The limits size the guest
+  ([answer to the question of the pod fields](https://github.com/corekraft/kore/issues/7335#issuecomment-7896865648)).
+- The token path. A proxy pod outside the sandbox pod and an egress-only
+  NetworkPolicy carry the token. The base-URL rewrite took 51.2 ms at p50,
+  against 88.1 ms direct. The proxy uses 24 MiB under load
+  ([answer to the question of the token path](https://github.com/corekraft/kore/issues/7335#issuecomment-7892080318)).
+- Start rate: the shim waits 10 s for the guest agent on vsock. A burst of 5 or
+  more guests boots slower than that, so the start fails and the kubelet
+  retries it. 4 guests at once took 10.9 s, 8 guests at once took 83 s, and 8
+  guests started 3 s apart took 7.5 s each. The rule of the pool is one guest
+  every 3 s, or at most 4 at once. The comment has the proof
+  ([answer to the two points of the burst and of k3s in a guest](https://github.com/corekraft/kore/issues/7335#issuecomment-7897194427)).
+- The message path. A persistent `hc connect` stream reads a message in 206 ms
+  at p50. `kubectl exec` for each message takes 605 ms
+  ([answer to the question of the message path](https://github.com/corekraft/kore/issues/7335#issuecomment-7892290261)).
+- k3s next to Docker. They share the iptables backend, and every traffic path
+  worked ([answer to the question of k3s and Docker](https://github.com/corekraft/kore/issues/7335#issuecomment-7892130736)).
+
 ## Still open
 
-These points stay open until a real Kata guest runs on kore-agent-runner. The
-spike [answer the seven questions of the spike on standalone k3s on kore-agent-runner](https://github.com/corekraft/kore/issues/7335)
-answers them.
-
-- Whether a NetworkPolicy covers the traffic of a guest. The Kata documents that
-  this record cites do not state it. A default-deny check from a real guest
-  decides it.
-- The memory and the boot time of an idle and of a working agent sandbox.
-  kore-agent-runner is a VM, and Kata needs nested virtualization on a VM host
-  ([Kata installation guide](https://kata-containers.github.io/kata-containers/installation/)).
-- Whether k3s runs inside a guest.
+- Whether k3s runs inside a guest. Under `baseline` it does not start:
+  `failed to evacuate root cgroup: mkdir /sys/fs/cgroup/init: read-only file system`.
+  The guest has the default capability set and read-only mounts of cgroup and
+  `/proc/sys`. It needs `privileged: true` inside the guest, which nobody has
+  tested. The test needs a namespace at the pod-security level `privileged`,
+  and an admission policy that requires `runtimeClassName: kata-qemu-runtime-rs`
+  there. That namespace is a separate decision.
+- `hc machine add --via` from the owner's Mac. It needs the Mac and the address
+  of a guest.
+- A real Claude Code in a guest. Its memory, its status over OSC 7501 and its
+  message path are not measured. The working guest of the spike is a stand-in.
+- Why a concurrent boot is slower while the host CPU is idle. The Kata setting
+  `reconnect_timeout_ms` is the knob to look at. It is a host change.
 
 ## Update of 2026-12-20
 
