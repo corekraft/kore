@@ -276,7 +276,7 @@ const optionalLaneSlug = nullable(laneSlug);
 const optionalCount = nullable(count);
 const pullUrl = guard(
   (value) => typeof value === 'string' && value.length <= MAX_TEXT_CHARACTERS && LANE_PULL_URL_PATTERN.test(value),
-  'should be a pull request URL of https://github.com/corekraft/kore/pull/ and a number.',
+  'should be a pull request URL of the kore repository, with a number.',
 );
 
 const lane = record({
