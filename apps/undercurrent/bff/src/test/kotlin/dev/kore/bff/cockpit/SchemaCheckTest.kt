@@ -96,6 +96,72 @@ class SchemaCheckTest :
                 errors.single() shouldBe
                     "snapshot.products[0] is missing the required field `lane`."
             }
+
+            it(
+                "accepts a snapshot with a lanes section of two lanes, and one with an empty section"
+            ) {
+                SchemaCheck.check(fixture("snapshot-with-lanes")).shouldBeEmpty()
+                SchemaCheck.check(
+                        fixture("all-well").also {
+                            it.set("lanes", ObjectMapper().createArrayNode())
+                        }
+                    )
+                    .shouldBeEmpty()
+            }
+
+            it("refuses a lane with a field the layout does not name, and names that field") {
+                val snapshot = fixture("snapshot-with-lanes")
+                (snapshot.get("lanes").get(0) as ObjectNode).put("colour", "red")
+
+                SchemaCheck.check(snapshot).single() shouldContain
+                    "snapshot.lanes[0] has an unknown field `colour`."
+            }
+
+            it("refuses a lane that lacks asOf or silent, and names that field") {
+                for (field in listOf("asOf", "silent")) {
+                    val snapshot = fixture("snapshot-with-lanes")
+                    (snapshot.get("lanes").get(1) as ObjectNode).remove(field)
+
+                    SchemaCheck.check(snapshot).single() shouldBe
+                        "snapshot.lanes[1] is missing the required field `$field`."
+                }
+            }
+
+            it("refuses an unknown field in each list of a lane, and names its path") {
+                for (list in listOf("blockers", "asks", "pulls", "writers", "bench")) {
+                    val snapshot = fixture("snapshot-with-lanes")
+                    (snapshot.get("lanes").get(0).get(list).get(0) as ObjectNode).put("colour", "x")
+
+                    SchemaCheck.check(snapshot).single() shouldContain
+                        "snapshot.lanes[0].$list[0] has an unknown field `colour`."
+                }
+            }
+
+            it(
+                "refuses a pull check, a writer runtime, state and outcome that are not words of the layout"
+            ) {
+                val lane = { fixture("snapshot-with-lanes").let { it to it.get("lanes").get(0) } }
+                for ((path, field, list) in
+                    listOf(
+                        Triple("pulls", "checks", "passing, failing, running, none"),
+                        Triple("writers", "runtime", "host, sandbox"),
+                        Triple("writers", "state", "working, done, failed, stopped"),
+                        Triple("writers", "outcome", "none, merged, sent-back, failed"),
+                    )) {
+                    val (snapshot, first) = lane()
+                    (first.get(path).get(0) as ObjectNode).put(field, "green")
+
+                    SchemaCheck.check(snapshot).single() shouldBe
+                        "snapshot.lanes[0].$path[0].$field is \"green\". Use one of: $list."
+                }
+            }
+
+            it("refuses a lanes section that is not a list") {
+                val snapshot =
+                    fixture("all-well").also { it.set("lanes", ObjectMapper().createObjectNode()) }
+
+                SchemaCheck.check(snapshot).single() shouldContain "lanes"
+            }
         }
     })
 

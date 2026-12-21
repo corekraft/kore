@@ -6,6 +6,6 @@ handler: {{ item.handler }}
 {% if spike_runtime.kind == 'kata' %}
 overhead:
   podFixed:
-    memory: {{ agent_runner_spike_kata_overhead_memory }}
+    memory: {{ spike_class_memory | default(agent_runner_spike_kata_overhead_memory) }}
     cpu: {{ spike_class_cpu | default(agent_runner_spike_kata_overhead_cpu) }}
 {% endif %}
