@@ -55,7 +55,7 @@ test("the undo is one included file, and every task in it runs only when the rem
   );
 });
 
-test("the undo deletes the namespace first, then the binding, then the policy, each by name and with --ignore-not-found", async () => {
+test("the undo deletes the egress policy first, then the namespace, then the binding, then the policy, each by name and with --ignore-not-found", async () => {
   const defaults = await readDefaults();
   const policyName = String(
     defaults["agent_runner_spike_kata_privileged_policy"],
@@ -70,6 +70,7 @@ test("the undo deletes the namespace first, then the binding, then the policy, e
   );
   assert.equal(policy.metadata.name, policyName);
   assert.deepEqual(await deletes(), [
+    `k3s kubectl delete networkpolicy {{ agent_runner_spike_kata_privileged_egress_policy }} --namespace {{ agent_runner_spike_kata_privileged_namespace }} --ignore-not-found`,
     `k3s kubectl delete namespace {{ agent_runner_spike_kata_privileged_namespace }} --ignore-not-found`,
     `k3s kubectl delete validatingadmissionpolicybinding {{ agent_runner_spike_kata_privileged_policy }} --ignore-not-found`,
     `k3s kubectl delete validatingadmissionpolicy {{ agent_runner_spike_kata_privileged_policy }} --ignore-not-found`,
@@ -91,7 +92,7 @@ test("the undo reads the k3s binary first, and every kubectl task runs only when
   const kubectl = tasks.filter((task) =>
     commandOf(task).startsWith("k3s kubectl"),
   );
-  assert.equal(kubectl.length, 3);
+  assert.equal(kubectl.length, 4);
   for (const task of kubectl) {
     assert.ok(
       conditionsOf(task).includes(K3S_EXISTS),

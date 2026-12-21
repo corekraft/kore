@@ -6,6 +6,16 @@
     - agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)
     - not (agent_runner_spike_kata_privileged | bool)
 
+- name: Delete the egress policy of the privileged namespace
+  ansible.builtin.command:
+    cmd: k3s kubectl delete networkpolicy {{ agent_runner_spike_kata_privileged_egress_policy }} --namespace {{ agent_runner_spike_kata_privileged_namespace }} --ignore-not-found
+  register: spike_kata_privileged_egress_delete
+  changed_when: "'deleted' in spike_kata_privileged_egress_delete.stdout"
+  when:
+    - agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)
+    - not (agent_runner_spike_kata_privileged | bool)
+    - spike_kata_privileged_k3s_binary.stat.exists
+
 - name: Delete the privileged namespace with its pods
   ansible.builtin.command:
     cmd: k3s kubectl delete namespace {{ agent_runner_spike_kata_privileged_namespace }} --ignore-not-found
