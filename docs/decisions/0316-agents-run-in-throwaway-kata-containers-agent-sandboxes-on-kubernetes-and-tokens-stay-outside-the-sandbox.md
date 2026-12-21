@@ -250,7 +250,7 @@ What stays open:
 
 ### Result of pass 2
 
-Date: 2026-12-21. Pass 2 ran the four steps below on the same spike. Each
+Date: 2026-12-21. Pass 2 ran the seven steps below on the same spike. Each
 statement links to its comment.
 
 - **Overhead lever.** The RuntimeClass `kata-dragonball-oh` has the same
@@ -295,6 +295,50 @@ statement links to its comment.
   - A warm claim to the first read took 1.44 s at the median.
   - Open streams cost about 0.2 MB.
   - Use two streams: one sends and one watches. The sandbox image must hold hc.
+- **k3s inside a Dragonball guest.** k3s runs in a Dragonball guest. The test
+  used the privileged namespace. Its egress policy allows only TCP 80 and 443,
+  and DNS to the cluster DNS
+  ([the k3s result](https://github.com/corekraft/kore/issues/7335#issuecomment-7916009371)).
+  - The guest needs three fixes inside the guest. Make the device node
+    `/dev/kmsg` with `mknod`. Mount emptyDir volumes on the data directories.
+    Set the kubelet configuration field `localStorageCapacityIsolation` to
+    `false`.
+  - The eviction manager of the kubelet does not work. The kubelet cannot map
+    the root filesystem `kataShared`. A pod in the guest can fill the guest disk
+    and memory, and only the limit of the guest stops it.
+  - At the standard size (cpu 1, 2Gi), the API is ready 34.5 s after the pod
+    create. The node is Ready after 36.5 s. One nested pod runs after 4 s. The
+    shim Pss is 189 MB at Running, 725 MB at node Ready and 1527 MB later.
+  - At the live size (cpu 3, 6Gi), the API is ready 26.5 s after the pod create.
+    The node is Ready after 25.6 s. Three nested pods run 12.7 s after the first
+    create. The shim Pss is 568 MB at Running, 896 MB at node Ready and 1747 MB
+    under load.
+  - The guest ports 22, 6443 and 10250 of the node stayed closed. So did the
+    outer API address and the ports 22 and 18080 of the host gateway. The host
+    got no new mount and no new `oom_kill`.
+  - The test ran in a privileged pod. The product does not allow a privileged
+    pod today.
+- **The Agent Sandbox controller after the spike.** The controller of v1.0.15
+  restricts its cache to named namespaces. The flag `--namespace` or the
+  variable `WATCH_NAMESPACE` sets them, through `cache.Options.DefaultNamespaces`
+  ([the source reading](https://github.com/corekraft/kore/issues/7335#issuecomment-7915595246)).
+  - With the security context in place, a warm claim is Ready after 0.61 s
+    ([the security proof](https://github.com/corekraft/kore/issues/7335#issuecomment-7916344892)).
+  - With Roles in the sandbox namespaces in place of the cluster-wide rights, a
+    warm claim is Ready after 0.58 s. The controller log has no `forbidden` line
+    ([the rights proof](https://github.com/corekraft/kore/issues/7335#issuecomment-7916855890)).
+  - The rule for the product: the controller needs no cluster-wide list or
+    watch. Give it Roles in the sandbox namespaces only.
+- **The NetworkPolicy of the controller.** The controller makes one
+  NetworkPolicy for each SandboxTemplate
+  ([the policy reading](https://github.com/corekraft/kore/issues/7335#issuecomment-7916958592)).
+  - The policy has no port limit and no DNS rule. It does not except
+    100.64.0.0/10. It lets a sandbox reach any public address on any port.
+  - The rule for the product: the product keeps its own egress policy for the
+    sandbox namespace. The policy allows only TCP 80 and 443, DNS to the
+    cluster DNS, and the token proxy of the product. The token proxy is the
+    proxy pod outside the sandbox pod that keeps the tokens outside the
+    sandbox. The policy excepts the private ranges.
 
 ## Still open
 
@@ -308,6 +352,9 @@ statement links to its comment.
   reading, and the follow-up
   ([when the k3s stable channel ships Kubernetes v1.38 or later, upgrade the spike k3s, rerun one capacity series to confirm the single overhead count and review the overhead against 175 MiB](https://github.com/corekraft/kore/issues/8058))
   confirms it after the upgrade.
+- Whether the product needs k3s, or any nested container runtime, in a sandbox.
+  The live size (cpu 3, 6Gi, 4 vCPU) leaves 5.4 GB to the guest, and the guest
+  eviction does not work. The decision needs its own record.
 
 ## Update of 2026-12-20
 
