@@ -79,6 +79,46 @@
   changed_when: spike_agent_sandbox_apply.stdout_lines | reject('search', 'unchanged$') | list | length > 0
   when: agent_runner_spike_agent_sandbox | bool
 
+- name: Copy the security patch of the Agent Sandbox controller
+  ansible.builtin.copy:
+    src: agent-sandbox-security-patch.json
+    dest: "{{ agent_runner_spike_agent_sandbox_cache_dir }}/agent-sandbox-security-patch.json"
+    owner: root
+    group: root
+    mode: "0644"
+  when: agent_runner_spike_agent_sandbox | bool
+
+- name: Patch the Deployment of the Agent Sandbox controller with its security context
+  ansible.builtin.command:
+    cmd: "k3s kubectl -n agent-sandbox-system patch deployment/agent-sandbox-controller --type=json --patch-file {{ agent_runner_spike_agent_sandbox_cache_dir }}/agent-sandbox-security-patch.json {{ '--dry-run=server' if ansible_check_mode else '' }}"
+  register: spike_agent_sandbox_security
+  check_mode: false
+  changed_when: spike_agent_sandbox_security.rc != 0 or 'no change' not in spike_agent_sandbox_security.stdout
+  failed_when: spike_agent_sandbox_security.rc != 0 and not (ansible_check_mode and (spike_agent_sandbox_security.stderr | lower) is search('not found|no such file'))
+  when: agent_runner_spike_agent_sandbox | bool
+
+- name: Patch the Deployment of the Agent Sandbox controller to watch only the sandbox namespaces
+  ansible.builtin.command:
+    cmd: >-
+      k3s kubectl -n agent-sandbox-system patch deployment/agent-sandbox-controller --type=strategic
+      {{ '--dry-run=server' if ansible_check_mode else '' }}
+      -p '{"spec":{"template":{"spec":{"containers":[{"name":"agent-sandbox-controller","env":[{"name":"WATCH_NAMESPACE","value":"{{ agent_runner_spike_agent_sandbox_namespaces | join(',') }}"}]}]}}}}'
+  register: spike_agent_sandbox_watch
+  check_mode: false
+  changed_when: spike_agent_sandbox_watch.rc != 0 or 'no change' not in spike_agent_sandbox_watch.stdout
+  failed_when: spike_agent_sandbox_watch.rc != 0 and not (ansible_check_mode and (spike_agent_sandbox_watch.stderr | lower) is search('not found|no such file'))
+  when: agent_runner_spike_agent_sandbox | bool
+
+- name: Wait until the rollout of the Agent Sandbox controller is done
+  ansible.builtin.command:
+    cmd: k3s kubectl -n agent-sandbox-system rollout status deployment/agent-sandbox-controller --timeout=30s
+  register: spike_agent_sandbox_rollout
+  until: spike_agent_sandbox_rollout.rc == 0
+  retries: 12
+  delay: 10
+  changed_when: false
+  when: agent_runner_spike_agent_sandbox | bool
+
 - name: Wait until the Deployment of the Agent Sandbox controller is available
   ansible.builtin.command:
     cmd: k3s kubectl -n agent-sandbox-system wait --for=condition=Available deployment/agent-sandbox-controller --timeout=30s
