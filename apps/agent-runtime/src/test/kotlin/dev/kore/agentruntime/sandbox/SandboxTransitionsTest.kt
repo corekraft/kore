@@ -36,17 +36,17 @@ class SandboxTransitionsTest {
     }
 
     @Test
-    fun `a gone agent sandbox accepts no event, so no agent sandbox runs again`() {
-        val refusals = SandboxEvent.entries.associateWith { event ->
+    fun `a gone agent sandbox stays gone, ARCHIVE_CONFIRMED gives gone again, and every other event is refused, so no agent sandbox runs again`() {
+        assertEquals(SandboxState.GONE, SandboxTransitions.next(SandboxState.GONE, SandboxEvent.ARCHIVE_CONFIRMED))
+        val refusals = listOf(SandboxEvent.CLAIM, SandboxEvent.BEGIN_ARCHIVE).associateWith { event ->
             assertThrows(IllegalTransition::class.java) {
                 SandboxTransitions.next(SandboxState.GONE, event)
             }.message
         }
         assertEquals(
             mapOf(
-                SandboxEvent.CLAIM to "cannot move from GONE to HELD; GONE accepts: none",
-                SandboxEvent.BEGIN_ARCHIVE to "cannot move from GONE to ARCHIVING; GONE accepts: none",
-                SandboxEvent.ARCHIVE_CONFIRMED to "cannot move from GONE to GONE; GONE accepts: none",
+                SandboxEvent.CLAIM to "cannot move from GONE to HELD; GONE accepts: ARCHIVE_CONFIRMED",
+                SandboxEvent.BEGIN_ARCHIVE to "cannot move from GONE to ARCHIVING; GONE accepts: ARCHIVE_CONFIRMED",
             ),
             refusals,
         )
@@ -61,7 +61,7 @@ class SandboxTransitionsTest {
     }
 
     @Test
-    fun `the refusal lists every event that the current state accepts, warm accepts CLAIM and BEGIN_ARCHIVE, a gone agent sandbox accepts none`() {
+    fun `the refusal lists every event that the current state accepts, warm accepts CLAIM and BEGIN_ARCHIVE, a gone agent sandbox accepts ARCHIVE_CONFIRMED`() {
         val warm = assertThrows(IllegalTransition::class.java) {
             SandboxTransitions.next(SandboxState.WARM, SandboxEvent.ARCHIVE_CONFIRMED)
         }
@@ -76,6 +76,6 @@ class SandboxTransitionsTest {
         val gone = assertThrows(IllegalTransition::class.java) {
             SandboxTransitions.next(SandboxState.GONE, SandboxEvent.CLAIM)
         }
-        assertEquals("cannot move from GONE to HELD; GONE accepts: none", gone.message)
+        assertEquals("cannot move from GONE to HELD; GONE accepts: ARCHIVE_CONFIRMED", gone.message)
     }
 }

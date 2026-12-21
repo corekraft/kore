@@ -14,7 +14,7 @@ object SandboxTransitions {
         SandboxEvent.CLAIM -> state == SandboxState.WARM
         SandboxEvent.BEGIN_ARCHIVE ->
             state == SandboxState.WARM || state == SandboxState.HELD || state == SandboxState.ARCHIVING
-        SandboxEvent.ARCHIVE_CONFIRMED -> state == SandboxState.ARCHIVING
+        SandboxEvent.ARCHIVE_CONFIRMED -> state == SandboxState.ARCHIVING || state == SandboxState.GONE
     }
 
     private fun accepted(state: SandboxState): String =
