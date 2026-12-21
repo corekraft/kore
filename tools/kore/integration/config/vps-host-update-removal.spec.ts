@@ -90,7 +90,7 @@ test("a unit is stopped only when its unit file exists, so a host that never had
   assert.match(service, /when: .*stat\.exists/);
 });
 
-test("the task that removes the applied record reports no change, so vps-check and vps-apply count none", async () => {
+test("the task that removes the applied record reports no change, so the host check and the apply count none", async () => {
   const tasks = tasksOf(await readHost("roles/host-update/tasks/main.yaml"));
   const removal = taskNamed(tasks, "Remove the host-update config directory");
   assert.match(removal, /changed_when: false/);
