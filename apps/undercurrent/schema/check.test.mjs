@@ -648,7 +648,7 @@ test('refuses a negative spend', () => {
 
 const lanePath = new URL('./lane-record.schema.json', import.meta.url);
 const laneSchema = JSON.parse(readFileSync(lanePath, 'utf8'));
-const laneText = readFixture('lane-agent-runtime.json');
+const laneText = readFixture('lanes/lane-agent-runtime.json');
 const laneRecord = JSON.parse(laneText);
 
 const LANE_LAYOUT = {
@@ -667,13 +667,13 @@ function laneErrors(mutate) {
 }
 
 test('accepts the lane fixtures, and refuses each fixture named refused-lane-', () => {
-  const names = allFixtureNames().filter(isLaneFixture);
-  for (const name of ['lane-agent-runtime.json', 'lane-minimal.json', 'refused-lane-path.json', 'refused-lane-unknown-field.json', 'refused-lane-long-text.json']) {
+  const names = readdirSync(new URL('lanes/', fixturesDir)).filter((name) => name.endsWith('.json') && isLaneFixture(name)).sort().map((name) => `lanes/${name}`);
+  for (const name of ['lanes/lane-agent-runtime.json', 'lanes/lane-minimal.json', 'lanes/refused-lane-path.json', 'lanes/refused-lane-unknown-field.json', 'lanes/refused-lane-long-text.json']) {
     assert.ok(names.includes(name), `${name} is missing`);
   }
   for (const name of names) {
     const errors = checkSnapshot(laneSchema, readFixture(name));
-    if (name.startsWith('refused-')) {
+    if (name.startsWith('lanes/refused-')) {
       assert.ok(errors.length > 0, `${name} was accepted`);
     } else {
       assert.deepEqual(errors, [], `${name} was refused`);
@@ -690,25 +690,25 @@ test('shows one blocker, one ask, two pulls, two writers and two bench rows in t
 });
 
 test('shows empty lists in the minimal lane fixture', () => {
-  const minimal = JSON.parse(readFixture('lane-minimal.json'));
+  const minimal = JSON.parse(readFixture('lanes/lane-minimal.json'));
   for (const list of ['blockers', 'asks', 'pulls', 'writers', 'bench']) {
     assert.deepEqual(minimal[list], [], `${list} is not empty`);
   }
 });
 
 test('names the field in each refused lane fixture', () => {
-  const path = checkSnapshot(laneSchema, readFixture('refused-lane-path.json'));
+  const path = checkSnapshot(laneSchema, readFixture('lanes/refused-lane-path.json'));
   assert.equal(errorsAt(path, '.now').length, 1, JSON.stringify(path));
   assert.equal(path.length, 1, JSON.stringify(path));
   assert.match(path[0].message, /does not match/);
-  const unknown = checkSnapshot(laneSchema, readFixture('refused-lane-unknown-field.json'));
+  const unknown = checkSnapshot(laneSchema, readFixture('lanes/refused-lane-unknown-field.json'));
   assert.equal(unknown.length, 1, JSON.stringify(unknown));
   assert.match(unknown[0].message, /unknown field/);
   assert.match(unknown[0].message, /schema\/lane-record\.schema\.json/);
-  const long = checkSnapshot(laneSchema, readFixture('refused-lane-long-text.json'));
+  const long = checkSnapshot(laneSchema, readFixture('lanes/refused-lane-long-text.json'));
   assert.equal(long.length, 1, JSON.stringify(long));
   assert.match(long[0].message, /81 characters, over the 80-character limit/);
-  assert.equal(JSON.parse(readFixture('refused-lane-long-text.json')).goal.length, 81);
+  assert.equal(JSON.parse(readFixture('lanes/refused-lane-long-text.json')).goal.length, 81);
   assert.equal(errorsAt(long, '.goal').length, 1);
 });
 

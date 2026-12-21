@@ -21,7 +21,7 @@
 - `lane-record.schema.json`: the layout of the lane record that a lane posts to the ingest API. See [Lane record](#lane-record).
 - `check.mjs`: the checker. It reads the schema with hand-written code and no validator library. It reads only the keywords that the schema uses, and a schema with any other keyword fails the test.
 - `check.test.mjs`: the test. Run it with `node --test schema/check.test.mjs`.
-- `fixtures/`: one document for each case. The test checks each file here. A file named `lane-` or `refused-lane-` is a lane record, checked against `lane-record.schema.json`; every other file is a snapshot, checked against `snapshot.schema.json`. A file named `refused-` must be refused, and every other file must be accepted.
+- `fixtures/`: one document for each case. The test checks each file here. A file in `fixtures/lanes/` named `lane-` or `refused-lane-` is a lane record, checked against `lane-record.schema.json`; every other file is a snapshot, checked against `snapshot.schema.json`. A file named `refused-` must be refused, and every other file must be accepted.
 
 ## Fixtures
 
@@ -37,11 +37,11 @@
 | `fixtures/plan-delivery-probe.json` | accepted | The plan of delivery-probe: add the probe done, run the probe now, prove it on prod next. |
 | `fixtures/products.json` | accepted | Two products and two services. The service undercurrent has the domain undercurrent, and delivery-probe has the domain null. The first product has lane null, and the second has a lane with a spend. |
 | `fixtures/refused-product-path.json` | refused | A product name is /home/agent/undercurrent. It holds a slash, so the pattern ^[^/]+$ refuses it. |
-| `fixtures/lane-agent-runtime.json` | accepted | A lane record with one blocker, one ask, two pulls, two writers and two bench rows. |
-| `fixtures/lane-minimal.json` | accepted | A lane record whose five lists are empty. |
-| `fixtures/refused-lane-path.json` | refused | The field `now` holds a path under /home/. The text pattern refuses it, and the error names `now`. |
-| `fixtures/refused-lane-unknown-field.json` | refused | The lane record carries `colour`. The poster sends states, never colours, and the error names `colour`. |
-| `fixtures/refused-lane-long-text.json` | refused | The field `goal` holds 81 characters, one over the limit, and the error names `goal`. |
+| `fixtures/lanes/lane-agent-runtime.json` | accepted | A lane record with one blocker, one ask, two pulls, two writers and two bench rows. |
+| `fixtures/lanes/lane-minimal.json` | accepted | A lane record whose five lists are empty. |
+| `fixtures/lanes/refused-lane-path.json` | refused | The field `now` holds a path under /home/. The text pattern refuses it, and the error names `now`. |
+| `fixtures/lanes/refused-lane-unknown-field.json` | refused | The lane record carries `colour`. The poster sends states, never colours, and the error names `colour`. |
+| `fixtures/lanes/refused-lane-long-text.json` | refused | The field `goal` holds 81 characters, one over the limit, and the error names `goal`. |
 
 `fixtures/plan-undercurrent.json` holds the plan of undercurrent with eleven steps, and `fixtures/plan-delivery-probe.json` holds the plan of delivery-probe with three steps.
 
