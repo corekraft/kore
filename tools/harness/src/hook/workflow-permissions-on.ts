@@ -109,3 +109,83 @@ export function onValueProblems(file: string, text: string): string[] {
   }
   return blockProblems(file, body);
 }
+
+const APP_IMAGES = {
+  file: "app-images.yml",
+  job: "sign",
+  platformJob: "base",
+  trigger: "workflow_call",
+} as const;
+
+const WRITER_IMAGE = {
+  file: "agent-writer-image.yml",
+  job: "build-agent-writer-image",
+  trigger: "workflow_dispatch",
+} as const;
+
+function appImagesSigningProblems(
+  file: string,
+  name: string,
+  signing: string[],
+  on: string[] | null,
+): string[] {
+  if (signing.length === 0) {
+    return [];
+  }
+  const refused =
+    name === APP_IMAGES.platformJob
+      ? signing.filter((scope) => scope !== "id-token")
+      : signing;
+  if (name !== APP_IMAGES.job && refused.length > 0) {
+    return refused.map(
+      (scope) =>
+        `${file}: job ${name} requests ${scope}: write; only the ${APP_IMAGES.job} job of ${file} may sign or push, so drop it`,
+    );
+  }
+  if (on === null) {
+    return [];
+  }
+  if (on.length === 1 && on[0] === APP_IMAGES.trigger) {
+    return [];
+  }
+  return [
+    `${file}: job ${name} may sign or push only when ${APP_IMAGES.trigger} is the sole trigger, but ${file} runs on ${on.join(", ") || "no trigger"}; keep only \`on: ${APP_IMAGES.trigger}\``,
+  ];
+}
+
+function writerImageSigningProblems(
+  name: string,
+  signing: string[],
+  on: string[] | null,
+): string[] {
+  if (signing.length === 0) {
+    return [];
+  }
+  if (name !== WRITER_IMAGE.job) {
+    return signing.map(
+      (scope) =>
+        `${WRITER_IMAGE.file}: job ${name} requests ${scope}: write; only the ${WRITER_IMAGE.job} job of ${WRITER_IMAGE.file} may sign or push, so drop it`,
+    );
+  }
+  if (on === null || (on.length === 1 && on[0] === WRITER_IMAGE.trigger)) {
+    return [];
+  }
+  return [
+    `${WRITER_IMAGE.file}: job ${name} may sign or push only when ${WRITER_IMAGE.trigger} is the sole trigger, but ${WRITER_IMAGE.file} runs on ${on.join(", ") || "no trigger"}; keep only \`on: ${WRITER_IMAGE.trigger}\``,
+  ];
+}
+
+export function namedSignerProblems(
+  file: string,
+  name: string,
+  signing: string[],
+  on: string[] | null,
+): string[] | undefined {
+  if (file === APP_IMAGES.file) {
+    return appImagesSigningProblems(file, name, signing, on);
+  }
+  if (file === WRITER_IMAGE.file) {
+    return writerImageSigningProblems(name, signing, on);
+  }
+  return undefined;
+}
