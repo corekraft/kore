@@ -75,3 +75,14 @@
   when:
     - agent_runner_spike_agent_sandbox_remove | bool
     - not (agent_runner_spike_agent_sandbox | bool)
+
+- name: Delete the Role and the RoleBinding of the Agent Sandbox rights
+  ansible.builtin.command:
+    cmd: k3s kubectl delete -f - --ignore-not-found
+    stdin: "{{ lookup('ansible.builtin.template', 'agent-sandbox-rbac.yaml.j2') }}"
+  register: spike_agent_sandbox_rbac_delete
+  changed_when: "'deleted' in spike_agent_sandbox_rbac_delete.stdout"
+  when:
+    - agent_runner_spike_agent_sandbox_remove | bool
+    - not (agent_runner_spike_agent_sandbox | bool)
+    - spike_agent_sandbox_k3s_binary.stat.exists
