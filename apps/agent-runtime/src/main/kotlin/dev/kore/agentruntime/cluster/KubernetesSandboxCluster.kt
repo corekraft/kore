@@ -84,6 +84,7 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
                 product = text(labels, "kore.dev/product", id),
                 idea = text(labels, "kore.dev/idea", id),
                 size = sizeNamed(text(annotations, SIZE, id), id),
+                requestKey = labels[PodManifests.REQUEST_KEY_LABEL] as String?,
             )
         return SandboxRecord(
             spec = spec,

@@ -151,6 +151,48 @@ class KubernetesSandboxClusterTest {
     }
 
     @Test
+    fun `a sandbox that the adapter created with a key is listed with the same key in its spec`() {
+        val keyed = spec.copy(requestKey = "start-7f3a")
+        val api = RecordingKubernetesApi()
+        val cluster = KubernetesSandboxCluster(api, settings)
+        val created = cluster.create(keyed, "session-1", startedAt)
+        val pod = api.calls.single().body!!
+        api.answers["GET $podsPath?labelSelector=kore.dev%2Fsuborg%3Dfactory"] = mapOf("items" to listOf(pod))
+        api.answers["GET $podPath"] = pod
+
+        val listed = cluster.list("factory").single()
+
+        assertEquals("start-7f3a", listed.spec.requestKey)
+        assertEquals(keyed, listed.spec)
+        assertEquals(created, listed)
+        assertEquals(created, cluster.find("abc123"))
+    }
+
+    @Test
+    fun `a sandbox that the adapter created without a key is listed with no key`() {
+        val api = RecordingKubernetesApi()
+        val cluster = KubernetesSandboxCluster(api, settings)
+        cluster.create(spec, "session-1", startedAt)
+        val pod = api.calls.single().body!!
+        api.answers["GET $podsPath?labelSelector=kore.dev%2Fsuborg%3Dfactory"] = mapOf("items" to listOf(pod))
+
+        assertNull(cluster.list("factory").single().spec.requestKey)
+    }
+
+    @Test
+    fun `create of a spec with a key that is not a valid label value posts no pod`() {
+        val api = RecordingKubernetesApi()
+
+        val error =
+            assertThrows(IllegalArgumentException::class.java) {
+                KubernetesSandboxCluster(api, settings).create(spec.copy(requestKey = "has space"), "session-1", startedAt)
+            }
+
+        assertTrue(error.message!!.contains("request key"), error.message)
+        assertTrue(api.calls.isEmpty())
+    }
+
+    @Test
     fun `delete deletes the pod named agent-sandbox-id`() {
         val api = RecordingKubernetesApi()
         api.answers["DELETE $podPath"] = emptyMap()

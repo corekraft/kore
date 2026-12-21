@@ -49,6 +49,10 @@ class PodManifestsTest {
             size = size,
         )
 
+    private val requestKeyLabel = "kore.dev/request-key"
+
+    private fun labelsOf(manifest: Map<String, Any?>): Map<String, Any?> = child(child(manifest, "metadata"), "labels")
+
     @Suppress("UNCHECKED_CAST")
     private fun child(map: Map<String, Any?>, key: String): Map<String, Any?> = map.getValue(key) as Map<String, Any?>
 
@@ -149,6 +153,55 @@ class PodManifestsTest {
 
         assertEquals("kata-qemu-runtime-rs", kata["runtimeClassName"])
         assertFalse(none.containsKey("runtimeClassName"))
+    }
+
+    @Test
+    fun `forSandbox writes the label kore dev request-key when the spec has a key, and no label when it has none`() {
+        val settings = settings()
+        val standard = settings.sizes.standard
+
+        val keyed = PodManifests.forSandbox(spec(standard).copy(requestKey = "start-7f3a.run_2-b"), settings)
+        val unkeyed = PodManifests.forSandbox(spec(standard), settings)
+
+        assertEquals("start-7f3a.run_2-b", labelsOf(keyed)[requestKeyLabel])
+        assertEquals(6, labelsOf(keyed).size)
+        assertFalse(labelsOf(unkeyed).containsKey(requestKeyLabel))
+        assertEquals(5, labelsOf(unkeyed).size)
+    }
+
+    @Test
+    fun `forSandbox refuses a key that is not a valid label value, and the message names the rule`() {
+        val settings = settings()
+        val standard = settings.sizes.standard
+        val tooLong = "k".repeat(64)
+        val refused =
+            listOf(
+                "",
+                tooLong,
+                "has space",
+                "slash/key",
+                "colon:key",
+                "-starts-with-dash",
+                "ends-with-dot.",
+                "ünïcode",
+            )
+
+        refused.forEach { key ->
+            val error =
+                assertThrows(IllegalArgumentException::class.java) {
+                    PodManifests.forSandbox(spec(standard).copy(requestKey = key), settings)
+                }
+            val message = error.message!!
+            assertTrue(message.contains("request key"), message)
+            assertTrue(message.contains("at most 63 characters"), message)
+            assertTrue(message.contains("letters, digits, -, _ and ."), message)
+            assertTrue(message.contains("start and end with a letter or a digit"), message)
+            assertTrue(message.contains("Use a key"), message)
+        }
+
+        val longest = "k".repeat(63)
+        assertEquals(longest, labelsOf(PodManifests.forSandbox(spec(standard).copy(requestKey = longest), settings))[requestKeyLabel])
+        assertEquals("a", labelsOf(PodManifests.forSandbox(spec(standard).copy(requestKey = "a"), settings))[requestKeyLabel])
     }
 
     @Test
