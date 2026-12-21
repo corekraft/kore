@@ -26,7 +26,7 @@ export interface PatternInput {
   pattern: string | undefined;
   changedPaths: string[];
   newFlags: string[];
-  identity?: { test: string | undefined } | undefined;
+  identity?: { test: string | undefined; listedCover?: boolean } | undefined;
   owner?: string | undefined;
 }
 
@@ -105,6 +105,9 @@ function noBehaviourChangeFailures(
       `no-behaviour-change allows only tests and docs; these changed files are not: ${others.join(", ")}`,
     ];
   }
+  if (identity.test === undefined && identity.listedCover === true) {
+    return [];
+  }
   const changed = `no-behaviour-change changed ${others.join(", ")}, which ${others.length === 1 ? "is" : "are"} not a test or a doc, and`;
   if (identity.test === undefined) {
     return [
@@ -122,6 +125,10 @@ function noBehaviourChangeFailures(
     ];
   }
   return [];
+}
+
+export function isTestFile(path: string): boolean {
+  return TEST_FILE.some((pattern) => pattern.test(path));
 }
 
 function isTestOrDoc(path: string): boolean {

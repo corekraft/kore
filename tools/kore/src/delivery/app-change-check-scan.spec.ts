@@ -83,6 +83,7 @@ test("a commit that adds a migration and a new flag under a pattern the gate ref
     sha,
     message,
     changedPaths,
+    addedOrChangedPaths: changedPaths,
     flagsText: flags(["leads.new-checkout"]),
     parentFlagsText: flags([]),
   });

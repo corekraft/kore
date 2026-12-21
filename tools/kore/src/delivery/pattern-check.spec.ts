@@ -22,10 +22,15 @@ vi.mock("./safety-pattern.js");
 
 const FIRST_TEXT = "first commit flags.yaml";
 
+const LISTED_SHA = "1481b27754e9de7a252040be6bf73ee9e263689f";
+const LISTED_TEST = "schema/check.test.mjs";
+const LISTED_SOURCE = "schema/factory.schema.json";
+
 const first: AppCommit = {
   sha: "aaaaaaa1111",
   message: "feat: add the column\n\nSafety-pattern: expand-contract\n",
   changedPaths: ["migrations/V4__note.sql"],
+  addedOrChangedPaths: ["migrations/V4__note.sql"],
   flagsText: FIRST_TEXT,
   parentFlagsText: BASE_TEXT,
 };
@@ -33,9 +38,19 @@ const second: AppCommit = {
   sha: "bbbbbbb2222",
   message: "feat: add the flag\n\nSafety-pattern: feature-flagged\n",
   changedPaths: ["flags.yaml", "src/checkout.ts"],
+  addedOrChangedPaths: ["flags.yaml", "src/checkout.ts"],
   flagsText: HEAD_TEXT,
   parentFlagsText: FIRST_TEXT,
 };
+const listedOnly = (sha: string): AppCommit => ({
+  sha,
+  message:
+    "feat: add the factory schema\n\nSafety-pattern: no-behaviour-change\n",
+  changedPaths: [LISTED_SOURCE, LISTED_TEST],
+  addedOrChangedPaths: [LISTED_SOURCE, LISTED_TEST],
+  flagsText: HEAD_TEXT,
+  parentFlagsText: BASE_TEXT,
+});
 const ranged = (commits: AppCommit[]): AppSource => ({
   ...source,
   commits: async () => commits,
@@ -64,12 +79,14 @@ test("a range of more than one commit hands each commit with its own message, pa
         sha: "aaaaaaa1111",
         message: first.message,
         changedPaths: ["migrations/V4__note.sql"],
+        addedOrChangedPaths: ["migrations/V4__note.sql"],
         newFlags: [],
       },
       {
         sha: "bbbbbbb2222",
         message: second.message,
         changedPaths: ["flags.yaml", "src/checkout.ts"],
+        addedOrChangedPaths: ["flags.yaml", "src/checkout.ts"],
         newFlags: ["leads.new-checkout"],
       },
     ],
@@ -109,4 +126,32 @@ test("a range of no commit is checked as a whole against the head commit, as bef
   await checkPattern(ranged([]), {}, head, base);
   expect(rangePattern).not.toHaveBeenCalled();
   expect(patternFailures).toHaveBeenCalledOnce();
+});
+
+test("a range of one commit on the closed list is checked as covered by its listed test file", async () => {
+  await checkPattern(
+    ranged([listedOnly(LISTED_SHA)]),
+    { identitySource: true },
+    head,
+    base,
+  );
+  expect(patternFailures).toHaveBeenCalledWith(
+    expect.objectContaining({
+      identity: { test: undefined, listedCover: true },
+    }),
+  );
+});
+
+test("a range of one commit off the closed list is checked as not covered, even with the same test file", async () => {
+  await checkPattern(
+    ranged([listedOnly("9999999aaaa")]),
+    { identitySource: true },
+    head,
+    base,
+  );
+  expect(patternFailures).toHaveBeenCalledWith(
+    expect.objectContaining({
+      identity: { test: undefined, listedCover: false },
+    }),
+  );
 });
