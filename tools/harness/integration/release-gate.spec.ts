@@ -29,8 +29,10 @@ it("makes the release-please job, which creates the tag, wait for the integratio
   expect(jobKey("release-please", "needs")).toBe("integration");
 });
 
-it("runs the integration job on main only, so a push to main, and a dispatch from main, run the tier", () => {
-  expect(jobKey("integration", "if")).toBe("github.ref == 'refs/heads/main'");
+it("runs the integration job on main pushes only, never on a schedule, so a push to main runs the tier", () => {
+  expect(jobKey("integration", "if")).toBe(
+    "github.ref == 'refs/heads/main' && github.event_name != 'schedule'",
+  );
 });
 
 it("runs the whole integration tier in the integration job with read-only permissions", () => {
@@ -44,7 +46,9 @@ it("runs the whole integration tier in the integration job with read-only permis
 it("keeps release-please from running after a red integration job, never with always()", () => {
   const gate = jobKey("release-please", "if");
 
-  expect(gate).toBe("github.ref == 'refs/heads/main'");
+  expect(gate).toBe(
+    "github.ref == 'refs/heads/main' && github.event_name != 'schedule'",
+  );
   expect(gate).not.toContain("always()");
 });
 
