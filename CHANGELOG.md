@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.82.0](https://github.com/corekraft/kore/compare/v0.81.0...v0.82.0) (2026-12-21)
+
+
+### Features
+
+* **harness:** the workflow-permissions guard allows the signing scopes to the agent-writer-image workflow only ([#8156](https://github.com/corekraft/kore/issues/8156)) ([2978ef1](https://github.com/corekraft/kore/commit/2978ef1590d5039e8ab243ef94afc7697a0fb314))
+* **host-node:** the spike role installs the pinned Firecracker release and the Kata runtime-rs runtime kata-firecracker on the devmapper pool, behind a flag with an undo flag, for row 2 of the hill-climb ([#8140](https://github.com/corekraft/kore/issues/8140)) ([2404a0b](https://github.com/corekraft/kore/commit/2404a0b9f87ac9dcda1be933cfdb7bc92ef26d42))
+* **undercurrent:** define the lane record that a lane posts to the ingest API ([#8142](https://github.com/corekraft/kore/issues/8142)) ([ed24068](https://github.com/corekraft/kore/commit/ed24068d32f8fdd21a6c533050715c2e12b30b33))
+
+
+### Documentation
+
+* **agent-runtime:** a lead in an agent sandbox starts and steers its writers through a launcher service on the gateway at a second port, decided in an ADR ([#8145](https://github.com/corekraft/kore/issues/8145)) ([e45ed8b](https://github.com/corekraft/kore/commit/e45ed8b121e6a3b883102d0879dcc65ccf354a6f))
+
 ## [0.81.0](https://github.com/corekraft/kore/compare/v0.80.0...v0.81.0) (2026-12-21)
 
 

@@ -12,6 +12,7 @@ enum class SubjectKind(val wire: String) {
     UPTIMEDAY("uptimeday"),
     ACTIVATION("activation"),
     MANDATES("mandates"),
+    LANE("lane"),
 }
 
 enum class AliasKind(val wire: String) {
