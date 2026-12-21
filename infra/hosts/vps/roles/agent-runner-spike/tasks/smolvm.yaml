@@ -123,6 +123,12 @@
     creates: "{{ agent_runner_spike_smolvm_data_dir }}/agent-rootfs"
   when: agent_runner_spike_smolvm | bool
 
+- name: Copy smolvm-bin of the smolvm release into the runtime data folder as the boot binary smolvm-vmm
+  ansible.builtin.command:
+    cmd: install -m 0755 -o root -g root {{ agent_runner_spike_smolvm_prefix }}/smolvm-bin {{ agent_runner_spike_smolvm_data_dir }}/smolvm-vmm
+    creates: "{{ agent_runner_spike_smolvm_data_dir }}/smolvm-vmm"
+  when: agent_runner_spike_smolvm | bool
+
 - name: Install the shim of the smolvm release
   ansible.builtin.command:
     cmd: install -D -m 0755 -o root -g root {{ agent_runner_spike_smolvm_prefix }}/containerd-shim-smolvm-v2 {{ agent_runner_spike_smolvm_shim }}
@@ -145,6 +151,12 @@
   ansible.builtin.stat:
     path: "{{ agent_runner_spike_smolvm_data_dir }}/lib/libkrun.so"
   register: spike_smolvm_libkrun
+  when: agent_runner_spike_smolvm | bool
+
+- name: Stat the boot binary of smolvm
+  ansible.builtin.stat:
+    path: "{{ agent_runner_spike_smolvm_data_dir }}/smolvm-vmm"
+  register: spike_smolvm_boot_binary
   when: agent_runner_spike_smolvm | bool
 
 - name: Fail when the shim of smolvm is absent
@@ -174,6 +186,15 @@
     - agent_runner_spike_smolvm | bool
     - not ansible_check_mode
 
+- name: Fail when the boot binary of smolvm is absent
+  ansible.builtin.assert:
+    that: spike_smolvm_boot_binary.stat.exists
+    fail_msg: "The boot binary {{ agent_runner_spike_smolvm_data_dir }}/smolvm-vmm is absent after the unpack. Remove {{ agent_runner_spike_smolvm_prefix }} and {{ agent_runner_spike_smolvm_data_dir }}, then run the role again."
+    quiet: true
+  when:
+    - agent_runner_spike_smolvm | bool
+    - not ansible_check_mode
+
 - name: Write the version marker of the smolvm release
   ansible.builtin.copy:
     dest: "{{ agent_runner_spike_smolvm_prefix }}/.kore-version"
@@ -182,6 +203,33 @@
     group: root
     mode: "0644"
   when: agent_runner_spike_smolvm | bool
+
+- name: Create the drop-in folder of the k3s unit for smolvm
+  ansible.builtin.file:
+    path: /etc/systemd/system/k3s.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: agent_runner_spike_smolvm | bool
+
+- name: Write the k3s unit drop-in that gives the smolvm shim its environment
+  ansible.builtin.template:
+    src: smolvm-k3s-unit.conf.j2
+    dest: /etc/systemd/system/k3s.service.d/smolvm.conf
+    owner: root
+    group: root
+    mode: "0644"
+  register: spike_smolvm_k3s_unit
+  notify: Restart k3s of the agent runner spike
+  when: agent_runner_spike_smolvm | bool
+
+- name: Reload systemd when the k3s unit drop-in of smolvm changed
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when:
+    - agent_runner_spike_smolvm | bool
+    - spike_smolvm_k3s_unit.changed
 
 - name: Create the drop-in folder of the k3s containerd for smolvm
   ansible.builtin.file:

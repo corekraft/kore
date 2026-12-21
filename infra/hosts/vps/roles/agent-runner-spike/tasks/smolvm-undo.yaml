@@ -46,6 +46,24 @@
     - agent_runner_spike_smolvm_remove | bool
     - not (agent_runner_spike_smolvm | bool)
 
+- name: Remove the k3s unit drop-in of smolvm
+  ansible.builtin.file:
+    path: /etc/systemd/system/k3s.service.d/smolvm.conf
+    state: absent
+  register: spike_smolvm_k3s_unit_removed
+  notify: Restart k3s of the agent runner spike
+  when:
+    - agent_runner_spike_smolvm_remove | bool
+    - not (agent_runner_spike_smolvm | bool)
+
+- name: Reload systemd when the k3s unit drop-in of smolvm was removed
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when:
+    - agent_runner_spike_smolvm_remove | bool
+    - not (agent_runner_spike_smolvm | bool)
+    - spike_smolvm_k3s_unit_removed.changed
+
 - name: Remove the shim of smolvm
   ansible.builtin.file:
     path: "{{ agent_runner_spike_smolvm_shim }}"

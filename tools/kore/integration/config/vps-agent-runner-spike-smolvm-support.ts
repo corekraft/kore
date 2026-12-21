@@ -14,6 +14,11 @@ export const SMOLVM_TASKS_FILE = `${ROLE}/tasks/${SMOLVM_TASKS_NAME}`;
 export const UNDO_TASKS_NAME = "smolvm-undo.yaml";
 export const UNDO_TASKS_FILE = `${ROLE}/tasks/${UNDO_TASKS_NAME}`;
 export const DROPIN_TEMPLATE = `${ROLE}/templates/smolvm-containerd-dropin.toml.j2`;
+export const UNIT_TEMPLATE = `${ROLE}/templates/smolvm-k3s-unit.conf.j2`;
+export const UNIT_NAME = "smolvm-k3s-unit.conf.j2";
+export const UNIT_DIR = "/etc/systemd/system/k3s.service.d";
+export const UNIT_DEST = `${UNIT_DIR}/smolvm.conf`;
+export const BOOT_BINARY_VAR = `${"{{ agent_runner_spike_smolvm_data_dir }}"}/smolvm-vmm`;
 export const RUNTIMECLASS_TEMPLATE = `${ROLE}/templates/smolvm-runtimeclass.yaml.j2`;
 export const INSTALL_FLAG = "agent_runner_spike_smolvm";
 export const REMOVE_FLAG = `${INSTALL_FLAG}_remove`;
@@ -119,6 +124,16 @@ export function onlyReads(tasks: readonly Task[], last: Task): void {
   }
 }
 
+export type SystemdTask = Task & {
+  readonly "ansible.builtin.systemd"?: { readonly daemon_reload?: boolean };
+};
+
+export function reloadsSystemd(task: Task): boolean {
+  return (
+    (task as SystemdTask)["ansible.builtin.systemd"]?.daemon_reload === true
+  );
+}
+
 export function resolveVars(
   text: string,
   defaults: Record<string, unknown>,
@@ -162,7 +177,7 @@ export function assertPins(defaults: Record<string, unknown>): void {
 }
 
 const FORBIDDEN_EDITS = [
-  /\/etc\/systemd/,
+  /\/etc\/systemd(?!\/system\/k3s\.service\.d)/,
   /(?<![\w-])\/etc\/containerd/,
   /install-k8s-runtime\.sh/,
   /install-smolvm-k3s/,
@@ -189,7 +204,7 @@ export async function assertRemovesWhatTheInstallWrote(
     .map((task) =>
       resolveVars(task["ansible.builtin.file"]?.path ?? "", defaults),
     );
-  removed.push(DROPIN_DEST);
+  removed.push(DROPIN_DEST, UNIT_DEST);
   for (const written of writtenPaths(await readInstall())) {
     const path = resolveVars(written, defaults);
     assert.ok(
