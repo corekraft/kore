@@ -176,6 +176,10 @@ class LaneRouteTest :
                 laneMvc(LANES_ON).postLane("Bearer $forged").response.status shouldBe 401
             }
 
+            it("refuses a token of the factory workflow with 401") {
+                laneMvc(LANES_ON).postLane("Bearer ${factoryToken()}").response.status shouldBe 401
+            }
+
             it("refuses a header that is not a bearer token, with 401") {
                 laneMvc(LANES_ON).postLane("Basic ${laneToken()}").response.status shouldBe 401
             }

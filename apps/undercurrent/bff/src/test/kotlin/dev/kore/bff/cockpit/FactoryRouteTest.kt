@@ -22,6 +22,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.MvcResult
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
@@ -34,6 +35,29 @@ private const val FACTORY_OFF = """{"undercurrent.cockpit-factory":false}"""
 private const val LANES_ONLY = """{"undercurrent.cockpit-lanes":true}"""
 private const val FACTORY_BODY_PATH = "../schema/fixtures/factory/factory-all-well.json"
 private val FACTORY_BODY: String = File(FACTORY_BODY_PATH).readText()
+
+private const val FACTORY_WORKFLOW_OTHER_REF =
+    "corekraft/kore/.github/workflows/cockpit-factory-post.yml@refs/heads/feature"
+
+internal fun factoryClaims(
+    issuer: String = PUBLISHER_ISSUER,
+    audience: String = PUBLISHER_AUDIENCE,
+    repository: String = PUBLISHER_REPOSITORY,
+    workflowRef: String = FACTORY_JOB_WORKFLOW_REF,
+    jobWorkflowRef: String? = FACTORY_JOB_WORKFLOW_REF,
+    expiresAt: Instant = Instant.now().plusSeconds(300),
+): LaneClaims =
+    LaneClaims(issuer, audience, repository, workflowRef, jobWorkflowRef, expiresAt)
+
+internal fun factoryToken(claims: LaneClaims = factoryClaims()): String =
+    signedBy(laneKey, claims.toJwt())
+
+internal fun localFactoryCredential(): FactoryCredential =
+    FactoryCredential(
+        NimbusJwtDecoder.withPublicKey(laneKey.toRSAPublicKey()).build().apply {
+            setJwtValidator(factoryValidator())
+        }
+    )
 
 private fun factoryText(edit: ObjectNode.() -> Unit = {}): String =
     (JsonMapper.builder().build().readTree(FACTORY_BODY) as ObjectNode).apply(edit).toString()
@@ -53,7 +77,7 @@ private fun factoryMvc(
     route: FactoryRoute? = FactoryRoute(FactoryRecorder(), RateGate()),
 ): MockMvc =
     MockMvcBuilders.standaloneSetup(
-            CockpitFactoryController(localLaneCheck(), FlagStates { stateFile }, route)
+            CockpitFactoryController(localFactoryCredential(), FlagStates { stateFile }, route)
         )
         .build()
 
@@ -105,38 +129,40 @@ class FactoryRouteTest :
             }
 
             it("refuses a token that another key signed, with 401") {
-                val forged = signedBy(strangerKey, LaneClaims().toJwt())
+                val forged = signedBy(strangerKey, factoryClaims().toJwt())
 
                 factoryMvc(FACTORY_ON).postFactory("Bearer $forged").response.status shouldBe 401
             }
 
             it("refuses a header that is not a bearer token, with 401") {
-                factoryMvc(FACTORY_ON).postFactory("Basic ${laneToken()}").response.status shouldBe
+                factoryMvc(FACTORY_ON).postFactory("Basic ${factoryToken()}").response.status shouldBe
                     401
             }
 
             val rejected: List<Pair<String, LaneClaims>> =
                 listOf(
                     "refuses a token from another issuer with 401" to
-                        LaneClaims(issuer = "https://example.com"),
+                        factoryClaims(issuer = "https://example.com"),
                     "refuses a token whose audience is not undercurrent-cockpit with 401" to
-                        LaneClaims(audience = "some-other-audience"),
+                        factoryClaims(audience = "some-other-audience"),
                     "refuses a token from another repository with 401" to
-                        LaneClaims(repository = "corekraft/undercurrent"),
+                        factoryClaims(repository = "corekraft/undercurrent"),
                     "refuses a token whose job_workflow_ref is the snapshot workflow with 401" to
-                        LaneClaims(
+                        factoryClaims(
                             workflowRef = SNAPSHOT_WORKFLOW,
                             jobWorkflowRef = SNAPSHOT_WORKFLOW,
                         ),
-                    "refuses a token whose job_workflow_ref is the lane workflow on another ref with 401" to
-                        LaneClaims(
-                            workflowRef = LANE_WORKFLOW_OTHER_REF,
-                            jobWorkflowRef = LANE_WORKFLOW_OTHER_REF,
+                    "refuses a token whose job_workflow_ref is the factory workflow on another ref with 401" to
+                        factoryClaims(
+                            workflowRef = FACTORY_WORKFLOW_OTHER_REF,
+                            jobWorkflowRef = FACTORY_WORKFLOW_OTHER_REF,
                         ),
-                    "refuses a token with the lane workflow_ref and no job_workflow_ref with 401" to
-                        LaneClaims(jobWorkflowRef = null),
+                    "refuses a token whose job_workflow_ref is the lane workflow with 401" to
+                        LaneClaims(),
+                    "refuses a token with the factory workflow_ref and no job_workflow_ref with 401" to
+                        factoryClaims(jobWorkflowRef = null),
                     "refuses an expired token with 401" to
-                        LaneClaims(expiresAt = Instant.now().minusSeconds(3600)),
+                        factoryClaims(expiresAt = Instant.now().minusSeconds(3600)),
                 )
             rejected.forEach { (name, claims) ->
                 it(name) {
@@ -144,7 +170,7 @@ class FactoryRouteTest :
 
                     val result =
                         factoryMvc(FACTORY_ON, FactoryRoute(recorder, RateGate()))
-                            .postFactory("Bearer ${laneToken(claims)}")
+                            .postFactory("Bearer ${factoryToken(claims)}")
 
                     result.response.status shouldBe 401
                     recorder.posts.isEmpty() shouldBe true
@@ -152,13 +178,13 @@ class FactoryRouteTest :
             }
 
             it(
-                "hands a valid factory record, posted with a valid lane token, to the appender and answers 202"
+                "hands a valid factory record, posted with a valid factory token, to the appender and answers 202"
             ) {
                 val recorder = FactoryRecorder()
 
                 val result =
                     factoryMvc(FACTORY_ON, FactoryRoute(recorder, RateGate()))
-                        .postFactory("Bearer ${laneToken()}")
+                        .postFactory("Bearer ${factoryToken()}")
 
                 result.response.status shouldBe 202
                 recorder.posts.size shouldBe 1
@@ -172,7 +198,7 @@ class FactoryRouteTest :
 
                 val result =
                     factoryMvc(FACTORY_ON, FactoryRoute(recorder, RateGate()))
-                        .postFactory("Bearer ${laneToken()}", factoryText { put("colour", "red") })
+                        .postFactory("Bearer ${factoryToken()}", factoryText { put("colour", "red") })
 
                 result.response.status shouldBe 422
                 result.response.contentAsString shouldBe """{"pointers":["/colour"]}"""
@@ -187,7 +213,7 @@ class FactoryRouteTest :
                 val result =
                     factoryMvc(FACTORY_ON, FactoryRoute(recorder, RateGate()))
                         .postFactory(
-                            "Bearer ${laneToken()}",
+                            "Bearer ${factoryToken()}",
                             factoryText { put("release", "/home/x") },
                         )
 
@@ -202,7 +228,7 @@ class FactoryRouteTest :
 
                 val result =
                     factoryMvc(FACTORY_ON, FactoryRoute(recorder, RateGate()))
-                        .postFactory("Bearer ${laneToken()}", oversized)
+                        .postFactory("Bearer ${factoryToken()}", oversized)
 
                 result.response.status shouldBe 413
                 recorder.posts.isEmpty() shouldBe true
@@ -213,7 +239,7 @@ class FactoryRouteTest :
 
                 val result =
                     factoryMvc(FACTORY_ON, FactoryRoute(recorder, RateGate()))
-                        .postFactory("Bearer ${laneToken()}", "not json")
+                        .postFactory("Bearer ${factoryToken()}", "not json")
 
                 result.response.status shouldBe 400
                 recorder.posts.isEmpty() shouldBe true
@@ -225,7 +251,7 @@ class FactoryRouteTest :
 
                 val result =
                     factoryMvc(FACTORY_ON, FactoryRoute(recorder, gate))
-                        .postFactory("Bearer ${laneToken()}")
+                        .postFactory("Bearer ${factoryToken()}")
 
                 result.response.status shouldBe 429
                 recorder.posts.isEmpty() shouldBe true
@@ -237,8 +263,8 @@ class FactoryRouteTest :
                 val gate = RateGate()
                 val mvc = factoryMvc(FACTORY_ON, FactoryRoute(FactoryRecorder(), gate))
 
-                mvc.postFactory("Bearer ${laneToken()}")
-                mvc.postFactory("Bearer ${laneToken()}")
+                mvc.postFactory("Bearer ${factoryToken()}")
+                mvc.postFactory("Bearer ${factoryToken()}")
                 mvc.postFactory(authorization = null)
 
                 gate.buckets shouldBe listOf(FACTORY_RATE_BUCKET, FACTORY_RATE_BUCKET)
@@ -249,7 +275,7 @@ class FactoryRouteTest :
 
                 val result =
                     factoryMvc(FACTORY_ON, FactoryRoute(recorder, RateGate(fails = true)))
-                        .postFactory("Bearer ${laneToken()}")
+                        .postFactory("Bearer ${factoryToken()}")
 
                 result.response.status shouldBe 503
                 recorder.posts.isEmpty() shouldBe true
@@ -257,7 +283,7 @@ class FactoryRouteTest :
 
             it("answers 503 when no records database is configured") {
                 factoryMvc(FACTORY_ON, route = null)
-                    .postFactory("Bearer ${laneToken()}")
+                    .postFactory("Bearer ${factoryToken()}")
                     .response
                     .status shouldBe 503
             }
@@ -269,27 +295,27 @@ class FactoryRouteTest :
 
                 val result =
                     factoryMvc(FACTORY_ON, FactoryRoute(unavailable, RateGate()))
-                        .postFactory("Bearer ${laneToken()}")
+                        .postFactory("Bearer ${factoryToken()}")
 
                 result.response.status shouldBe 503
                 result.response.contentAsString shouldBe "records are off"
             }
 
             it("never echoes the token or a claim in a response body or header") {
-                val token = laneToken(LaneClaims(repository = "corekraft/undercurrent"))
+                val token = factoryToken(factoryClaims(repository = "corekraft/undercurrent"))
                 val refused = factoryMvc(FACTORY_ON).postFactory("Bearer $token")
-                val accepted = factoryMvc(FACTORY_ON).postFactory("Bearer ${laneToken()}")
+                val accepted = factoryMvc(FACTORY_ON).postFactory("Bearer ${factoryToken()}")
                 val leaked =
                     factoryMvc(FACTORY_ON)
                         .postFactory(
-                            "Bearer ${laneToken()}",
+                            "Bearer ${factoryToken()}",
                             factoryText { put("release", "/home/x") },
                         )
 
                 for (result in listOf(refused, accepted, leaked)) {
                     result.response.contentAsString shouldNotContain token
                     result.response.contentAsString shouldNotContain PUBLISHER_REPOSITORY
-                    result.response.contentAsString shouldNotContain LANE_JOB_WORKFLOW_REF
+                    result.response.contentAsString shouldNotContain FACTORY_JOB_WORKFLOW_REF
                     result.response.headerNames.forEach { name ->
                         result.response.getHeader(name).orEmpty() shouldNotContain token
                     }
@@ -298,29 +324,29 @@ class FactoryRouteTest :
         }
 
         describe("POST /api/cockpit/factory with the factory flag off") {
-            it("answers 404 even when the post carries a valid lane token") {
+            it("answers 404 even when the post carries a valid factory token") {
                 factoryMvc(FACTORY_OFF)
-                    .postFactory("Bearer ${laneToken()}")
+                    .postFactory("Bearer ${factoryToken()}")
                     .response
                     .status shouldBe 404
             }
 
             it("answers 404 with only the lanes flag on, even with a valid token") {
                 factoryMvc(LANES_ONLY)
-                    .postFactory("Bearer ${laneToken()}")
+                    .postFactory("Bearer ${factoryToken()}")
                     .response
                     .status shouldBe 404
             }
 
             it("answers 404 when the flag is absent from the state file") {
-                factoryMvc("{}").postFactory("Bearer ${laneToken()}").response.status shouldBe 404
+                factoryMvc("{}").postFactory("Bearer ${factoryToken()}").response.status shouldBe 404
             }
         }
 
         describe("the log output of POST /api/cockpit/factory") {
-            val good = laneToken()
-            val expired = laneToken(LaneClaims(expiresAt = Instant.now().minusSeconds(3600)))
-            val wrongClaim = laneToken(LaneClaims(repository = "corekraft/undercurrent"))
+            val good = factoryToken()
+            val expired = factoryToken(factoryClaims(expiresAt = Instant.now().minusSeconds(3600)))
+            val wrongClaim = factoryToken(factoryClaims(repository = "corekraft/undercurrent"))
 
             it(
                 "records the server's own log lines for the requests, so the absence checks mean something"
@@ -343,7 +369,7 @@ class FactoryRouteTest :
                         wrongClaim,
                         payloadOfToken(wrongClaim),
                         PUBLISHER_REPOSITORY,
-                        LANE_JOB_WORKFLOW_REF,
+                        FACTORY_JOB_WORKFLOW_REF,
                         "repo:corekraft/kore:ref:refs/heads/main",
                         "corekraft/undercurrent",
                         "Approve the spend for the second sandbox node",

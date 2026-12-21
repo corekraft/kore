@@ -59,6 +59,8 @@ class FactoryRoute(
 
 @Configuration(proxyBeanMethods = false)
 class CockpitFactoryConfiguration {
+    @Bean fun factoryCredential(): FactoryCredential = FactoryCredential(factoryJwtDecoder())
+
     @Bean
     @Conditional(EventDatabaseCondition::class)
     fun factoryRoute(
@@ -81,7 +83,7 @@ class CockpitFactoryConfiguration {
 
 @RestController
 class CockpitFactoryController(
-    private val credential: LaneCredentialCheck,
+    private val credential: FactoryCredential,
     private val states: FlagStates,
     private val route: FactoryRoute?,
 ) {

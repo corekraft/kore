@@ -37,7 +37,7 @@ class FactoryRouteStoreTest :
                         FactoryRoute(FactoryRecordAppender(pool, states), RateLimit(pool)::admit)
                     val mvc =
                         MockMvcBuilders.standaloneSetup(
-                                CockpitFactoryController(localLaneCheck(), states, route)
+                                CockpitFactoryController(localFactoryCredential(), states, route)
                             )
                             .build()
 
@@ -45,7 +45,7 @@ class FactoryRouteStoreTest :
                         mvc.perform(
                                 post("/api/cockpit/factory")
                                     .contentType(MediaType.APPLICATION_JSON)
-                                    .header(HttpHeaders.AUTHORIZATION, "Bearer ${laneToken()}")
+                                    .header(HttpHeaders.AUTHORIZATION, "Bearer ${factoryToken()}")
                                     .content(body)
                             )
                             .andReturn()
