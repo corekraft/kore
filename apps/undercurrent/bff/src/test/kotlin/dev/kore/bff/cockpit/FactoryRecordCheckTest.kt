@@ -144,7 +144,7 @@ class FactoryRecordCheckTest :
 
             it("accepts a text of exactly 80 characters and a null release") {
                 val record = factory("factory-all-well")
-                record.firstOwner().put("text", "x".repeat(80))
+                record.firstOwner().put("text", "xxxxxxxxx ".repeat(8))
                 record.putNull("release")
 
                 FactoryRecordCheck.check(record).shouldBeEmpty()

@@ -28,6 +28,7 @@ import org.springframework.test.web.servlet.MvcResult
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import tools.jackson.databind.json.JsonMapper
+import tools.jackson.databind.node.ArrayNode
 import tools.jackson.databind.node.ObjectNode
 
 private const val FACTORY_ON = """{"undercurrent.cockpit-factory":true}"""
@@ -220,6 +221,44 @@ class FactoryRouteTest :
                 result.response.status shouldBe 422
                 result.response.contentAsString shouldBe """{"pointers":["/release"]}"""
                 recorder.posts.isEmpty() shouldBe true
+            }
+
+            val hostile: List<Pair<String, String>> =
+                listOf(
+                    "an owner name" to "Jun" + " Jose",
+                    "an owner login" to "jun" + "ners",
+                    "an email address" to "someone" + "@" + "example.com",
+                    "a home path" to "/ho" + "me/agent/plan",
+                    "a GitHub token" to listOf("gh", "o_", "0123456789abcdef0123").joinToString(""),
+                    "a long token-shaped string" to "a1b2c3d4".repeat(5),
+                    "a signed token" to listOf("eyJ", "hbGciOiJSUzI1NiJ9", ".", "abc").joinToString(""),
+                )
+            val places: List<Triple<String, String, ObjectNode.(String) -> Unit>> =
+                listOf(
+                    Triple("an owner item", "/owner/0/text") { value ->
+                        ((get("owner") as ArrayNode).get(0) as ObjectNode).put("text", value)
+                    },
+                    Triple("a terminal host", "/totals/terminals/0/host") { value ->
+                        (((get("totals") as ObjectNode).get("terminals") as ArrayNode).get(0)
+                                as ObjectNode)
+                            .put("host", value)
+                    },
+                )
+            places.forEach { (place, pointer, put) ->
+                hostile.forEach { (kind, value) ->
+                    it("refuses $kind in $place with 422, names the pointer only, and stores nothing") {
+                        val recorder = FactoryRecorder()
+
+                        val result =
+                            factoryMvc(FACTORY_ON, FactoryRoute(recorder, RateGate()))
+                                .postFactory("Bearer ${factoryToken()}", factoryText { put(value) })
+
+                        result.response.status shouldBe 422
+                        result.response.contentAsString shouldBe """{"pointers":["$pointer"]}"""
+                        result.response.contentAsString shouldNotContain value
+                        recorder.posts.isEmpty() shouldBe true
+                    }
+                }
             }
 
             it("answers 413 to a body over 16 KiB and stores nothing") {
