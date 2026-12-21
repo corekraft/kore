@@ -1,0 +1,59 @@
+name: agent-writer-image
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build-agent-writer-image:
+    name: Build and push the agent-writer image, for the spike cluster only
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/corekraft/agent-writer
+      REGISTRY: ghcr.io
+    steps:
+      - name: Check out the commit that the image names
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Log in to the registry
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "$REGISTRY_TOKEN" | docker login "$REGISTRY" --username "$ACTOR" --password-stdin
+      - name: Build the image and push it with the commit as its tag
+        env:
+          KORE_COMMIT: ${{ github.sha }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          docker buildx create --name agent-writer --driver docker-container \
+            --driver-opt image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c \
+            --use
+          docker buildx build \
+            --file images/agent-writer/Dockerfile \
+            --build-arg "KORE_COMMIT=$KORE_COMMIT" \
+            --secret id=github_token,env=GITHUB_TOKEN \
+            --provenance=false \
+            --sbom=false \
+            --metadata-file "$RUNNER_TEMP/build-metadata.json" \
+            --tag "$IMAGE:$KORE_COMMIT" \
+            --push \
+            images/agent-writer
+      - name: Print the digest of the pushed image
+        env:
+          KORE_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          digest="$(jq -r '."containerimage.digest" // ""' "$RUNNER_TEMP/build-metadata.json")"
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "The build wrote no image digest to its metadata file, so the digest of $IMAGE:$KORE_COMMIT is not known. Read the log of the build step above, fix the build, then run the workflow again." >&2
+            exit 1
+          fi
+          echo "$IMAGE:$KORE_COMMIT@$digest"
+          echo "$IMAGE:$KORE_COMMIT@$digest" >> "$GITHUB_STEP_SUMMARY"
