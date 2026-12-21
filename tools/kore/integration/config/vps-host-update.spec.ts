@@ -49,6 +49,23 @@ test("host-update-shadow is one of the vps applied flags the flag manifest asser
   assert.ok(vpsAppliedFlags.includes(flag));
 });
 
+test("the host-update role is the last role of the kore-vps play and runs with no when", async () => {
+  const site = await readHost("site.yaml");
+  assert.match(
+    site,
+    /^ {4}- openbao\n {4}- host-update\n\n- name: Converge the agents VM$/m,
+  );
+  assert.doesNotMatch(site, /- host-update\n {6}when:/);
+});
+
+test("the playbook reads host-update-shadow from the vps overlay as kore_host_update_shadow_flag", async () => {
+  const site = await readHost("site.yaml");
+  assert.match(
+    site,
+    /kore_host_update_shadow_flag: >-\n\s+\{\{ \(lookup\('ansible\.builtin\.file', playbook_dir ~ '\/\.\.\/\.\.\/environments\/vps\/environment\.yaml'\)\n\s+\| from_yaml\)\.features\['host-update-shadow'\] \| default\(false\) \}\}/,
+  );
+});
+
 test("the defaults name each path, unit and user the role creates, so the install and the removal read one copy", async () => {
   const defaults = await readHost("roles/host-update/defaults/main.yaml");
   for (const line of [

@@ -16,6 +16,13 @@ function size(text: string, key: string): number {
   return Number(value);
 }
 
+test("the judge role runs after incus, only while judge-host is on", async () => {
+  assert.match(
+    await readHost("site.yaml"),
+    /^ {4}- incus\n {4}- role: judge\n {6}when: kore_judge_host_flag \| bool$/m,
+  );
+});
+
 test("the judge VM has 2 CPUs, 4 GiB of memory, 40 GiB of disk and only the judge bridge", async () => {
   const defaults = await readHost("roles/judge/defaults/main.yaml");
   assert.match(defaults, /^judge_cpus: 2$/m);

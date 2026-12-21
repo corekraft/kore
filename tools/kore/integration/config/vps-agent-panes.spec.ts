@@ -128,6 +128,20 @@ async function invoke(box: Sandbox, args: readonly string[]): Promise<Outcome> {
 const HARNESS_SCRIPT =
   'cd "$HOME/development/corekraft/kore" && exec node skills/bin/harness.mjs panes "$@"';
 
+test("the host configuration converges kore-vps with the agent-panes role, after incus that runs the agents VM", async () => {
+  const site = await readRoot(`${HOST_DIR}/site.yaml`);
+  const kvpsPlay = site.split("\n- name: ")[0] ?? "";
+  const roles = kvpsPlay
+    .split("\n")
+    .filter((line) => /^ {4}- /.test(line))
+    .map((line) => line.trim().slice(2));
+  assert.ok(roles.includes("agent-panes"), "kore-vps applies agent-panes");
+  assert.ok(
+    roles.indexOf("incus") < roles.indexOf("agent-panes"),
+    "agent-panes comes after incus",
+  );
+});
+
 test("the role installs the wrapper, rendered with the flag read from the vps overlay, at the path the reboot playbook calls, root-owned and executable", async () => {
   const tasks = await readRoot(TASKS);
   assert.equal(

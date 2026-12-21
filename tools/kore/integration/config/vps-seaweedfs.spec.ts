@@ -21,6 +21,18 @@ test("database-backups stays off in the vps overlay, so the SeaweedFS role chang
   assert.equal(environment.features?.["database-backups"], false);
 });
 
+test("site.yaml converges the SeaweedFS role only while database-backups is on", async () => {
+  const site = await readRepo("infra/hosts/vps/site.yaml");
+  assert.match(
+    site,
+    /kore_database_backups_flag: >-\n\s+\{\{ \(lookup\('ansible\.builtin\.file', playbook_dir ~ '\/\.\.\/\.\.\/environments\/vps\/environment\.yaml'\)\n\s+\| from_yaml\)\.features\['database-backups'\] \| default\(false\) \}\}/,
+  );
+  assert.match(
+    site,
+    /- role: seaweedfs\n\s+when: kore_database_backups_flag \| bool/,
+  );
+});
+
 test("the role pins SeaweedFS 4.58 by the sha256 of its linux_amd64 archive", async () => {
   const defaults = await readRepo(`${roleDir}/defaults/main.yaml`);
   assert.match(defaults, /^seaweedfs_version: "4\.58"$/m);

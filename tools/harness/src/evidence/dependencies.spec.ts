@@ -46,7 +46,7 @@ describe("touchedPackages names the packages whose files a change touches", () =
   });
 
   it("names tools/kore for a change under infra/, whose validate task needs tools/kore's tsc", () => {
-    expect(touchedPackages(["infra/hosts/vps/epyc.yaml", "docs/x.md"])).toEqual(
+    expect(touchedPackages(["infra/hosts/vps/site.yaml", "docs/x.md"])).toEqual(
       ["tools/kore"],
     );
   });

@@ -56,8 +56,8 @@ same with the flag off. A flag that the overlay does not name is off.
 
 ## The judge host
 
-No playbook in `infra/hosts/vps` makes a judge host now. The judge role ran only
-in the site playbook, and that playbook named kore-vps, which expired. The
+The judge role stays in `infra/hosts/vps/site.yaml`, behind `judge-host`, but
+nothing converges that playbook now: the host it named, kore-vps, expired. The
 `--judge` option of `identities.sh` still exists, but no judge host answers it
 until a playbook makes one.
 
