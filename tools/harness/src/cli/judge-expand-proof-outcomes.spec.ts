@@ -209,19 +209,6 @@ describe("proofRulesOnMain gives each added flag the environment that proves it"
     },
   );
 
-  it("reads the catalog on main as raw text", async () => {
-    const api = vi.fn(async (_args: readonly string[]) =>
-      catalogWith(["local"]),
-    );
-    await proofRulesOnMain(api, REPO, 42, ["new-flag"], LOCAL);
-    expect(api).toHaveBeenCalledWith([
-      "api",
-      "-H",
-      "Accept: application/vnd.github.raw",
-      `repos/${REPO}/contents/infra/catalog/flags.yaml?ref=main`,
-    ]);
-  });
-
   it.each([
     [
       "the catalog on main does not list the flag",

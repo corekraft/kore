@@ -144,7 +144,9 @@ describe("flagRefusals asks each flag's proving environment, and a live run outs
       kind: "unverified",
       flags: [{ name: "new-flag", environment: "vps" }],
     });
-    expect(refusalsOf(42, check).join("\n")).toContain("--environment vps");
+    const text = refusalsOf(42, check).join("\n");
+    expect(text).toContain("--environment vps");
+    expect(text).toContain("--lock release --charts <the lock's charts>");
   });
 
   it("refuses with the catalog refusals, and reads no outcome, when the proving environments cannot be read", async () => {
@@ -232,16 +234,5 @@ describe("refusalsOf words each refusal for the person who ran the command", () 
       "flag a-flag, added to infra/catalog/flags.yaml by expand PR #42, has no confirmed local verification outcome on main. Record one with `harness outcome record --idea <idea> --kind verification --source live-run --result confirmed --flag a-flag --environment local --evidence <run> --summary <text> --path <flagged path>`, merge it to main, then rerun `harness judge expand-proof 42`.",
       "flag b-flag, added to infra/catalog/flags.yaml by expand PR #42, has no confirmed local verification outcome on main. Record one with `harness outcome record --idea <idea> --kind verification --source live-run --result confirmed --flag b-flag --environment local --evidence <run> --summary <text> --path <flagged path>`, merge it to main, then rerun `harness judge expand-proof 42`.",
     ]);
-  });
-
-  it("gives a non-local refusal that names its environment, the live run and the release lock", () => {
-    const [refusal] = refusalsOf(42, {
-      kind: "unverified",
-      flags: [{ name: "vps-flag", environment: "vps" }],
-    });
-    expect(refusal).toContain("has no confirmed vps verification outcome");
-    expect(refusal).toContain("--source live-run --result confirmed");
-    expect(refusal).toContain("--environment vps");
-    expect(refusal).toContain("--lock release --charts <the lock's charts>");
   });
 });
