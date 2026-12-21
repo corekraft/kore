@@ -27,7 +27,7 @@ class FactoryRouteStoreTest :
     DescribeSpec({
         describe("POST /api/cockpit/factory with the real appender") {
             it(
-                "keeps one row for a valid post, none for the same post, and one that supersedes for a changed main.state"
+                "keeps one row, then none for the same post, then one that supersedes for a changed state"
             ) {
                 val database = PostgresForTests.migratedDatabase()
 
