@@ -2310,3 +2310,186 @@ test("static-checks reads issues and pull requests, and only the knowledge-base 
   );
   assert.match(job, /persist-credentials: false/);
 });
+
+const releaseGuardWorkflow = () =>
+  readFileSync(join(workflows, "release-guard.yaml"), "utf8");
+const releaseGuardScript = join(
+  root,
+  ".github",
+  "scripts",
+  "release-tag-guard.sh",
+);
+const fakeGh = [
+  "#!/usr/bin/env bash",
+  'printf \'%s\\n\' "$*" >> "$CALLS"',
+  'case "$1" in',
+  "  api) printf '%s\\n' \"$FAKE_REFS\" ;;",
+  "  run)",
+  '    branch=""',
+  '    prev=""',
+  '    for arg in "$@"; do [ "$prev" = --branch ] && branch="$arg"; prev="$arg"; done',
+  '    if grep -qxF -- "$branch" "$TAG_RUNS"; then echo 1; else echo 0; fi ;;',
+  "  workflow)",
+  '    if [ "$FAKE_DISPATCH_FAILS" = 1 ]; then',
+  '      echo "HTTP 422: Workflow does not have workflow_dispatch trigger" >&2',
+  "      exit 1",
+  "    fi",
+  '    ref=""',
+  '    prev=""',
+  '    for arg in "$@"; do [ "$prev" = --ref ] && ref="$arg"; prev="$arg"; done',
+  "    printf '%s\\n' \"${ref#refs/tags/}\" >> \"$TAG_RUNS\" ;;",
+  "esac",
+  "",
+].join("\n");
+
+function dispatchedRefs(calls) {
+  if (!existsSync(calls)) {
+    return [];
+  }
+  return readFileSync(calls, "utf8")
+    .split("\n")
+    .filter((line) => line.startsWith("workflow run "))
+    .map((line) => line.split(" --ref ")[1]);
+}
+
+function releaseGuardSandbox({
+  refs = [],
+  runTags = [],
+  dispatchFails = false,
+}) {
+  const dir = mkdtempSync(join(tmpdir(), "kore-release-guard-"));
+  const bin = join(dir, "bin");
+  const calls = join(dir, "calls.log");
+  const tagRuns = join(dir, "tag-runs.txt");
+  mkdirSync(bin);
+  writeFileSync(tagRuns, runTags.map((tag) => `${tag}\n`).join(""));
+  writeFileSync(join(bin, "gh"), fakeGh, { mode: 0o755 });
+  return {
+    run() {
+      const run = spawnSync("bash", [releaseGuardScript], {
+        encoding: "utf8",
+        env: {
+          PATH: `${bin}:${process.env.PATH}`,
+          GH_TOKEN: "token",
+          GITHUB_REPOSITORY: "corekraft/kore",
+          CALLS: calls,
+          TAG_RUNS: tagRuns,
+          FAKE_REFS: refs.map((tag) => `refs/tags/${tag}`).join("\n"),
+          FAKE_DISPATCH_FAILS: dispatchFails ? "1" : "",
+        },
+      });
+      return {
+        status: run.status,
+        stderr: run.stderr,
+        dispatched: dispatchedRefs(calls),
+      };
+    },
+    dispose: () => rmSync(dir, { recursive: true, force: true }),
+  };
+}
+
+function withReleaseGuard(options, use) {
+  const guard = releaseGuardSandbox(options);
+  try {
+    return use(guard);
+  } finally {
+    guard.dispose();
+  }
+}
+
+test("a release tag with no run of release.yaml gets one dispatch, at the tag ref", () => {
+  withReleaseGuard({ refs: ["v0.9.0"] }, (guard) => {
+    const result = guard.run();
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.dispatched, ["refs/tags/v0.9.0"]);
+  });
+});
+
+test("a release tag that already has a run of release.yaml gets no dispatch", () => {
+  withReleaseGuard({ refs: ["v0.9.0"], runTags: ["v0.9.0"] }, (guard) => {
+    const result = guard.run();
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.dispatched, []);
+  });
+});
+
+test("a guard run that follows another starts no run for a tag the first one started", () => {
+  withReleaseGuard({ refs: ["v0.9.0"] }, (guard) => {
+    assert.equal(guard.run().status, 0);
+    const second = guard.run();
+    assert.equal(second.status, 0, second.stderr);
+    assert.deepEqual(second.dispatched, ["refs/tags/v0.9.0"]);
+  });
+});
+
+test("the guard looks at the newest five release tags by version, so an older tag with no run gets no dispatch", () => {
+  const refs = [
+    "v0.10.0",
+    "v0.11.0",
+    "v0.5.0",
+    "v0.6.0",
+    "v0.7.0",
+    "v0.8.0",
+    "v0.9.0",
+  ];
+  withReleaseGuard({ refs }, (guard) => {
+    const result = guard.run();
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.dispatched, [
+      "refs/tags/v0.11.0",
+      "refs/tags/v0.10.0",
+      "refs/tags/v0.9.0",
+      "refs/tags/v0.8.0",
+      "refs/tags/v0.7.0",
+    ]);
+  });
+});
+
+test("a tag that is not a release version gets no dispatch", () => {
+  withReleaseGuard(
+    { refs: ["v0.12.0-rc.1", "v1.0", "vnext", "v0.12.0"] },
+    (guard) => {
+      const result = guard.run();
+      assert.equal(result.status, 0, result.stderr);
+      assert.deepEqual(result.dispatched, ["refs/tags/v0.12.0"]);
+    },
+  );
+});
+
+test("a failed dispatch fails the guard and names the tag and the command that starts its run by hand", () => {
+  withReleaseGuard({ refs: ["v0.9.0"], dispatchFails: true }, (guard) => {
+    const result = guard.run();
+    assert.notEqual(result.status, 0);
+    assert.match(
+      result.stderr,
+      /tag v0\.9\.0\. Start it by hand with: gh workflow run release\.yaml --ref refs\/tags\/v0\.9\.0/,
+    );
+  });
+});
+
+test("the guard runs on each push to main and on a schedule of every 15 minutes, with read-only contents", () => {
+  assert.match(
+    releaseGuardWorkflow(),
+    /^on:\n {2}push:\n {4}branches: \[main\]\n {2}schedule:\n {4}- cron: "\*\/15 \* \* \* \*"\n\npermissions:\n {2}contents: read\n/,
+  );
+});
+
+test("the guard job has actions write and no packages write and no id-token write", () => {
+  const text = releaseGuardWorkflow();
+  assert.match(text, /^ {4}permissions:\n {6}actions: write\n {6}contents: read\n/m);
+  assert.doesNotMatch(text, /packages|id-token/);
+});
+
+test("two guard runs at the same time share one group that queues the second, so a run never cancels another", () => {
+  assert.match(
+    releaseGuardWorkflow(),
+    /^concurrency:\n {2}group: release-tag-guard\n {2}cancel-in-progress: false\n/m,
+  );
+});
+
+test("the guard job runs its script with the workflow token and uses no action", () => {
+  const text = releaseGuardWorkflow();
+  assert.doesNotMatch(text, /^\s*-?\s*uses:/m);
+  assert.match(text, /^ {4}env:\n {6}GH_TOKEN: \$\{\{ github\.token \}\}\n/m);
+  assert.match(text, /^ {8}run: \.github\/scripts\/release-tag-guard\.sh\n/m);
+});
