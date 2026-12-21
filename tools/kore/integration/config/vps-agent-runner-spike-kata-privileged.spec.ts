@@ -80,12 +80,12 @@ test("the privileged tasks are one included file, and every task in it runs only
   }
 });
 
-test("the policy refuses a pod without runtimeClassName kata-qemu-runtime-rs, and reads the field only after has()", async () => {
+test("the policy refuses a pod without a listed runtimeClassName, and reads the field only after has()", async () => {
   const validation = validationOf(await policy(), "runtimeClassName");
   assert.ok(
     validation.expression.includes("has(object.spec.runtimeClassName)"),
   );
-  assert.ok(validation.expression.includes(`== '${RUNTIME_CLASS}'`));
+  assert.ok(validation.expression.includes(`"${RUNTIME_CLASS}"`));
   assert.ok((validation.message ?? "").includes(RUNTIME_CLASS));
 });
 

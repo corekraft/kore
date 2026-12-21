@@ -28,6 +28,9 @@ agent_runner_spike_lever_overhead_classes:
 agent_runner_spike_kata_privileged: false
 agent_runner_spike_kata_privileged_namespace: agent-runner-spike-priv
 agent_runner_spike_kata_privileged_policy: agent-runner-spike-kata-only
+agent_runner_spike_kata_privileged_runtime_classes:
+  - kata-qemu-runtime-rs
+  - kata-dragonball
 agent_runner_spike_clh: false
 agent_runner_spike_clh_remove: false
 agent_runner_spike_dragonball: false
