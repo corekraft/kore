@@ -179,7 +179,9 @@ describe("the checks of the agent-writer image on a Dockerfile that breaks each 
     ].join("\n");
     expect(basesWithoutDigest(staged)).toEqual([]);
   });
+});
 
+describe("the checks of the downloads and the user of the agent-writer image", () => {
   test("names a download that no sha256 check follows", () => {
     expect(
       downloadsWithoutChecksum("RUN curl -fsSLo /tmp/x https://example.org/x"),
@@ -203,7 +205,9 @@ describe("the checks of the agent-writer image on a Dockerfile that breaks each 
     expect(lastUser("USER 1000:1000\nRUN true\nUSER root")).toBe("root");
     expect(lastUser("RUN true")).toBeUndefined();
   });
+});
 
+describe("the checks of the copies and the token literals of the agent-writer image", () => {
   test("names a COPY or ADD of a path outside the image folder", () => {
     for (const line of [
       "COPY ../../.mise.toml /etc/",
@@ -236,7 +240,9 @@ describe("the checks of the agent-writer image on a Dockerfile that breaks each 
       );
     }
   });
+});
 
+describe("the checks of the mise tools of the agent-writer image", () => {
   test("names each mise tool that no install line covers", () => {
     const tools = new Map([
       ["node", "26.14.0"],
