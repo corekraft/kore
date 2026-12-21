@@ -40,14 +40,8 @@ private val FACTORY_BODY: String = File(FACTORY_BODY_PATH).readText()
 private const val FACTORY_WORKFLOW_OTHER_REF =
     "corekraft/kore/.github/workflows/cockpit-factory-post.yml@refs/heads/feature"
 
-internal fun factoryClaims(
-    issuer: String = PUBLISHER_ISSUER,
-    audience: String = PUBLISHER_AUDIENCE,
-    repository: String = PUBLISHER_REPOSITORY,
-    workflowRef: String = FACTORY_JOB_WORKFLOW_REF,
-    jobWorkflowRef: String? = FACTORY_JOB_WORKFLOW_REF,
-    expiresAt: Instant = Instant.now().plusSeconds(300),
-): LaneClaims = LaneClaims(issuer, audience, repository, workflowRef, jobWorkflowRef, expiresAt)
+internal fun factoryClaims(): LaneClaims =
+    LaneClaims(workflowRef = FACTORY_JOB_WORKFLOW_REF, jobWorkflowRef = FACTORY_JOB_WORKFLOW_REF)
 
 internal fun factoryToken(claims: LaneClaims = factoryClaims()): String =
     signedBy(laneKey, claims.toJwt())
@@ -144,27 +138,29 @@ class FactoryRouteTest :
             val rejected: List<Pair<String, LaneClaims>> =
                 listOf(
                     "refuses a token from another issuer with 401" to
-                        factoryClaims(issuer = "https://example.com"),
+                        factoryClaims().copy(issuer = "https://example.com"),
                     "refuses a token whose audience is not undercurrent-cockpit with 401" to
-                        factoryClaims(audience = "some-other-audience"),
+                        factoryClaims().copy(audience = "some-other-audience"),
                     "refuses a token from another repository with 401" to
-                        factoryClaims(repository = "corekraft/undercurrent"),
+                        factoryClaims().copy(repository = "corekraft/undercurrent"),
                     "refuses a token whose job_workflow_ref is the snapshot workflow with 401" to
-                        factoryClaims(
-                            workflowRef = SNAPSHOT_WORKFLOW,
-                            jobWorkflowRef = SNAPSHOT_WORKFLOW,
-                        ),
+                        factoryClaims()
+                            .copy(
+                                workflowRef = SNAPSHOT_WORKFLOW,
+                                jobWorkflowRef = SNAPSHOT_WORKFLOW,
+                            ),
                     "refuses a token whose job_workflow_ref is the factory workflow on another ref with 401" to
-                        factoryClaims(
-                            workflowRef = FACTORY_WORKFLOW_OTHER_REF,
-                            jobWorkflowRef = FACTORY_WORKFLOW_OTHER_REF,
-                        ),
+                        factoryClaims()
+                            .copy(
+                                workflowRef = FACTORY_WORKFLOW_OTHER_REF,
+                                jobWorkflowRef = FACTORY_WORKFLOW_OTHER_REF,
+                            ),
                     "refuses a token whose job_workflow_ref is the lane workflow with 401" to
                         LaneClaims(),
                     "refuses a token with the factory workflow_ref and no job_workflow_ref with 401" to
-                        factoryClaims(jobWorkflowRef = null),
+                        factoryClaims().copy(jobWorkflowRef = null),
                     "refuses an expired token with 401" to
-                        factoryClaims(expiresAt = Instant.now().minusSeconds(3600)),
+                        factoryClaims().copy(expiresAt = Instant.now().minusSeconds(3600)),
                 )
             rejected.forEach { (name, claims) ->
                 it(name) {
@@ -348,7 +344,8 @@ class FactoryRouteTest :
             }
 
             it("never echoes the token or a claim in a response body or header") {
-                val token = factoryToken(factoryClaims(repository = "corekraft/undercurrent"))
+                val token =
+                    factoryToken(factoryClaims().copy(repository = "corekraft/undercurrent"))
                 val refused = factoryMvc(FACTORY_ON).postFactory("Bearer $token")
                 val accepted = factoryMvc(FACTORY_ON).postFactory("Bearer ${factoryToken()}")
                 val leaked =
@@ -392,8 +389,10 @@ class FactoryRouteTest :
 
         describe("the log output of POST /api/cockpit/factory") {
             val good = factoryToken()
-            val expired = factoryToken(factoryClaims(expiresAt = Instant.now().minusSeconds(3600)))
-            val wrongClaim = factoryToken(factoryClaims(repository = "corekraft/undercurrent"))
+            val expired =
+                factoryToken(factoryClaims().copy(expiresAt = Instant.now().minusSeconds(3600)))
+            val wrongClaim =
+                factoryToken(factoryClaims().copy(repository = "corekraft/undercurrent"))
 
             it(
                 "records the server's own log lines for the requests, so the absence checks mean something"
