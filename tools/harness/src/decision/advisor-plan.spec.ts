@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { advisorStep, type AdvisorCase } from "./advisor-plan.js";
 
 const HAIKU = "claude-haiku-5-5";
-const SONNET = "claude-sonnet-5-5";
+const SONNET = "claude-sonnet-5-6";
 const OPUS = "claude-opus-5-5";
 
 const given = (overrides: Partial<AdvisorCase> = {}): AdvisorCase => ({

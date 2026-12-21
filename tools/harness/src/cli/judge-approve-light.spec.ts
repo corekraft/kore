@@ -13,7 +13,7 @@ describe("assertLightJudge lets a light pull request through only from a judge o
 
   it("refuses a light pull request from a judge on Haiku, and names the Sonnet spawn that fixes it", () => {
     expect(() => assertLightJudge(LIGHT, HAIKU, 42)).toThrow(
-      "this pane runs on claude-haiku-5-5 (KORE_MODEL). Spawn the judge on Sonnet with `harness session spawn --role judge --name <name> --model claude-sonnet-5-5 --brief-file <file>`, then rerun `harness judge approve 42`",
+      "this pane runs on claude-haiku-5-5 (KORE_MODEL). Spawn the judge on Sonnet with `harness session spawn --role judge --name <name> --model claude-sonnet-5-6 --brief-file <file>`, then rerun `harness judge approve 42`",
     );
   });
 
