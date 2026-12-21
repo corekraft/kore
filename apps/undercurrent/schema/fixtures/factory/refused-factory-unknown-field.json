@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "observedAt": "2026-12-21T18:30:00Z",
+  "main": {
+    "state": "green",
+    "fullRun": "27183645912",
+    "pushRun": "27183640118",
+    "headSha": "1c0bde3f",
+    "checkedAt": "2026-12-21T18:29:30Z"
+  },
+  "envs": {
+    "nonprod": "up",
+    "prod": "up"
+  },
+  "release": "0.82.0 on prod since 2026-12-21",
+  "owner": [
+    {
+      "text": "Approve the spend for the second sandbox node",
+      "url": "https://github.com/corekraft/kore/issues/8149"
+    },
+    {
+      "text": "Merge the release pull request of 0.83.0",
+      "url": "https://github.com/corekraft/kore/pull/8148"
+    },
+    {
+      "text": "Choose the name of the cockpit tab",
+      "url": null
+    }
+  ],
+  "totals": {
+    "openPulls": 7,
+    "openPullsOver2h": 2,
+    "merged24h": 31,
+    "ticketsByTier": [
+      {
+        "tier": "now-1",
+        "open": 4
+      },
+      {
+        "tier": "next-2",
+        "open": 12
+      },
+      {
+        "tier": "later-3",
+        "open": 40
+      }
+    ],
+    "terminals": [
+      {
+        "host": "kore-agent-runner",
+        "live": 5,
+        "working": 3
+      },
+      {
+        "host": "kore-nonprod",
+        "live": 2,
+        "working": 0
+      }
+    ]
+  },
+  "colour": "red"
+}
