@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The spike measured a Kata guest on standalone k3s: one pod field, a proxy pod for the token, 175 MiB idle and 375 MiB working per guest, 7 s boot, and a start rule of one guest every 3 s.
+summary: The spike measured a Kata guest on standalone k3s: one pod field, a proxy pod for the token, 175 MiB idle and 375 MiB working per guest, 7 s boot, and a start rule of one guest every 3 s. Ten real writer sessions peaked at 0.6 to 2.1 GB in the guest and cost 2.6 to 4.4 GB of host memory each, so 6 GiB stays the live size. The 10 s floor of the Kata agent dial stops two live-size guests from booting at once, and a warm pool start waits for its fix.
 date: 2026-12-21
 last-verified: 2026-12-21
 ---
@@ -32,8 +32,10 @@ capabilities, and it mounted the token of the default service account, which
 has no rights. The k3s pod ran as root with the default capabilities and no
 token. The host numbers are root reads that owner-relay ran and sent as lines.
 
-The load of a "working" guest was a stand-in: a busy loop that holds 200 MiB.
-The spike did not run a real Claude Code in a guest.
+The load of a "working" guest in the points of the table was a stand-in: a busy
+loop that holds 200 MiB. A later step ran ten real writer sessions with Claude
+Code in guests. "Ten real writer sessions in Kata guests" below holds that
+result.
 
 ## Decision
 
@@ -74,10 +76,11 @@ These causes did not match:
 - The CPU of the host: it was 58 to 70 % idle during the failures, with 0.2 %
   steal.
 
-The spike did not find why a concurrent boot is slower while the CPU is idle.
-Nested KVM is the likely cause. The setting `reconnect_timeout_ms` of Kata (3000
-in the default file, 10 s in the log) is the knob to look at. It is a host
-change, and this record does not make it.
+The first runs did not find why a concurrent boot is slower while the CPU is
+idle. A later step found the cause of the 10 s. The setting
+`reconnect_timeout_ms` of Kata has a floor of 10 s. "The Kata dial finding"
+below holds the finding. The fix is a host change, and this record does not
+make it.
 
 ### k3s inside a guest
 
@@ -192,6 +195,184 @@ researcher's reading of the source. The spike did not measure it.
   requests 50m and 32Mi that gives 95 guests on this node. A guest that
   requests 1 cpu and 2Gi would give about 19 by cpu (arithmetic, not measured).
 
+### Ten real writer sessions in Kata guests
+
+The spike ran ten real writer sessions with Claude Code in Kata guests. The
+combined result and the sizing are in
+[the combined comment of the writer-memory measurement](https://github.com/corekraft/kore/issues/7335#issuecomment-7904948842).
+The two batches are in
+[the comment of batch 1](https://github.com/corekraft/kore/issues/7335#issuecomment-7904225318)
+and
+[the comment of batch 2](https://github.com/corekraft/kore/issues/7335#issuecomment-7904916071).
+
+**Method.**
+
+- The guests had the live size: cpu 3 and memory 6Gi, so 4 vCPU and 6 GiB in
+  the guest.
+- The ten sessions ran in two batches of five guests that worked together.
+- A guest started only when the guest before it was Ready. Each guest waited
+  idle on a start file. One `kubectl exec` wrote the start file in all five
+  guests of a batch.
+- Each guest did its setup, ran `claude -p` with `claude-sonnet-5-5` at the
+  effort high, and ran the acceptance commands of its ticket. The brief was
+  "tests first, no push, no pull request, stop when the acceptance commands
+  pass".
+- The model key went through a host proxy. Every request was `POST /v1/messages`
+  and every answer was 200.
+- The guest memory is `MemTotal - MemAvailable` every 5 s. The host memory is
+  the Pss of `qemu-system`, `virtiofsd` and the shim. A root sampler of
+  owner-relay read it every 10 s. `virtiofsd` maps the guest memory that it
+  shares with `qemu-system`, so the sampler adds the three.
+- "MB" is the kB value of `/proc` divided by 1000. "GiB" divides it by 1 048 576.
+- The baseline is the same prompt for ticket A12 on the host, with no guest.
+
+**Result.** The guest peak is the highest memory in the session phase. The host
+Pss is the peak for the guest.
+
+| Batch | Session                                                                                                                                                        | Counted as passed | Guest peak | Host Pss |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ---------- | -------- |
+| 1b    | [A2 settings](https://github.com/corekraft/kore/issues/7337)                                                                                                   | yes, 3 of 3       | 1 662 MB   | 3 778 MB |
+| 1b    | [A3 states](https://github.com/corekraft/kore/issues/7338)                                                                                                     | yes, 3 of 3       | 1 521 MB   | 3 756 MB |
+| 1b    | [A4 cluster port](https://github.com/corekraft/kore/issues/7339)                                                                                               | yes, 3 of 3       | 1 679 MB   | 3 014 MB |
+| 1b    | [A12 grants](https://github.com/corekraft/kore/issues/7355)                                                                                                    | yes, 3 of 3       | 1 657 MB   | 3 748 MB |
+| 1b    | [A15 guest scan](https://github.com/corekraft/kore/issues/7358)                                                                                                | yes, 3 of 3       | 1 716 MB   | 3 121 MB |
+| 2     | [A16 pod manifest](https://github.com/corekraft/kore/issues/7359)                                                                                              | yes, 3 of 3       | 1 750 MB   | 4 168 MB |
+| 2     | [A1 dark build](https://github.com/corekraft/kore/issues/7336)                                                                                                 | yes, 3 of 3       | 1 936 MB   | 4 351 MB |
+| 2     | [CI wiring](https://github.com/corekraft/kore/issues/8061)                                                                                                     | no                | 2 121 MB   | 4 322 MB |
+| 2     | [Role pin](https://github.com/corekraft/kore/issues/8054)                                                                                                      | no                | 611 MB     | 2 568 MB |
+| 2     | [the change of the pull request that makes `kore local up` skip each local sops decrypt that has no age identity](https://github.com/corekraft/kore/pull/8000) | yes, 7 tests      | 1 766 MB   | 4 010 MB |
+| base  | A12 on the host, no guest                                                                                                                                      | yes, 3 of 3       | 1 774 MB   | none     |
+
+All ten sessions did their ticket work. Eight sessions count as passed. The CI
+wiring session and the role pin session do not count as passed:
+
+- **CI wiring.** The first acceptance command, `mise run test-integration`,
+  failed in the guest with exit 1. `mise run` needs the whole toolchain of
+  `.mise.toml`, and the setup installed only node, npm and gradle. The `grep` and
+  `git status` commands exit 0, but they do not run the tests. The new spec ran
+  after the measured phases and 2 of 2 tests passed.
+- **Role pin.** The check, `test-related` on the changed files, exited 0 and ran
+  no test. It printed "No affected test files found". The 2 integration specs of
+  the session ran after the measured phases and 16 of 16 tests passed. The
+  `ansible-playbook --check` part of the ticket is not measured.
+
+Setup took 191 to 213 s in every guest, with cold caches. The sessions took 184
+to 1 423 s.
+
+**Sizing.**
+
+- **Guest memory.** The guest peak was 0.6 to 2.1 GB. The highest peak was 2.12
+  GB, which is 35 % of 6 GiB. The Kotlin sessions peaked at 1.5 to 1.9 GB. The
+  Gradle daemon used about 0.7 GB, the Kotlin daemon 0.4 to 0.5 GB and Claude
+  Code 0.14 to 0.19 GB. The TypeScript type check (`tsc`) peaked at 1.1 to 1.5
+  GB.
+- **The live size.** **6 GiB stays the live size.** No session ran at 4 GiB.
+  An idle 4 GiB guest boots as fast as an idle 6 GiB guest (10.9 s against 11.0
+  s). These numbers do not justify a change.
+- **The standard size.** A 2 GiB guest is smaller than the highest peak. This
+  record does not change the standard size.
+- **Host memory for a working guest.** Each working guest took 2.6 to 4.4 GB of
+  Pss. The mean of the ten is 3.7 GB. An idle guest takes about 175 MiB. The same
+  session with no guest takes 1.8 GB. The host figure stays at its high-water
+  mark while the guest runs, because the guest has no balloon.
+- **Host memory for five working guests.** Five working guests took 17 to 20
+  GiB of the 37.6 GiB that were free. This is the measured figure. The node
+  held five working guests at once and no more.
+- **Host memory for more working guests.** The counts below are arithmetic.
+  They are not measured. The node held five working guests at once in the
+  measurement. The figures of 7 to 8, 9 and 10 working guests are not
+  measured. The cases divide 37.6 GiB of free memory by the host cost of a guest:
+  - Largest guest, 4.15 GiB, and no headroom: about 9 working guests.
+  - Mean guest, 3.5 GiB, and no headroom: about 10 working guests.
+  - The node keeps 8 GiB free, which is the floor of the stop rule: 7 to 8
+    working guests.
+  - The node keeps 12 GiB free: about 7 working guests.
+- **CPU.** Five working guests reached a load average of 1 minute of 17.4 to
+  17.8. The stop rule of the measurement was 18, so the measurement did not go
+  beyond five guests. A sixth guest was not tried.
+- **The stop rule.** The 18 is the stop rule of the measurement. It is not a
+  capacity limit of the node, which has 24 cores. The session phase used 21 to
+  49 % of the 4 vCPU on average. It peaked at 48 to 88 %.
+
+**The limits of the measurement.**
+
+- The tickets were small. The sessions took 3 to 24 minutes, with one try for
+  each ticket.
+- The caches were cold in every guest. A run with warm caches was not made.
+- No ticket needed Docker.
+- No more than five guests ran at once.
+- No session ran at 4 GiB.
+- The setup differs from a lane. The guests had only node, npm and gradle of
+  `.mise.toml`, and no `hc` and no `gh`.
+- The `ansible-playbook --check` part of the role pin ticket is not measured.
+- The token counts of the A2 and A12 sessions are not valid for sizing. Their
+  result JSON shows only the last turns. The memory, cpu and time figures of
+  the two sessions are valid.
+
+### The Kata dial finding
+
+The shim of Kata gives up on a guest after 10 s. This is a hard floor of
+`reconnect_timeout_ms` in the source of Kata 4.5.0. The function
+`ConnectConfig::new` in
+[the connect code of the agent socket](https://github.com/kata-containers/kata-containers/blob/4.5.0/src/runtime-rs/crates/agent/src/sock/mod.rs)
+sets `MIN_RECONNECT_TIMEOUT_MS` to 10 000 and takes the larger value. So the
+shim uses 10 000 and never the value 3000 of the default file.
+[The vsock connect loop](https://github.com/kata-containers/kata-containers/blob/4.5.0/src/runtime-rs/crates/agent/src/sock/vsock.rs)
+tries until the budget ends. The causes are in
+[the comment of the cause of the 10 s](https://github.com/corekraft/kore/issues/7335#issuecomment-7903640989).
+
+The boot time rises with the memory of the guest. A guest of 512 MiB to 2 GiB
+boots in about 8.4 s. A guest of 4 GiB or 6 GiB boots in 10.9 s to 11.0 s. A
+guest of 8 GiB fails by itself.
+
+A lone guest of the live size booted in 11 s in 3 runs of 3. So the agent
+answers after an estimated 9 to 10 s of the 10 s budget. The estimate is 11 s
+minus about 1 s for the start of the container. The spike did not measure the
+agent time itself.
+
+The runs of the live size with other guests on the node:
+
+| Run                                               | Create to Ready                        | Failed starts                  |
+| ------------------------------------------------- | -------------------------------------- | ------------------------------ |
+| 5 sleep-only guests, one after the other          | 10.9 to 11.2 s                         | 0 of 5                         |
+| 2 guests, 3 s apart, 3 runs                       | 12.1 to 275.1 s                        | 5 of 6 guests, up to 11 starts |
+| Batch 1, first try, earlier guests in their setup | A2 11.1 s, A3 37.5 s, A4 6 min 55 s    | A3 1, A4 17                    |
+| Batch 1b, pre-boot, earlier guests idle           | 11.0 s, 12.1 s, 38.1 s, 12.3 s, 61.2 s | 2 of 5 guests                  |
+| Batch 2, pre-boot                                 | 11.1 s, 12.3 s, 12.3 s, 12.2 s, 12.1 s | 0 of 5 guests                  |
+
+Idle guests that already exist can push a new boot over the 10 s budget in
+some cases. A pre-boot of the guests lowers the failures. It does not remove
+them.
+
+The root sampler of owner-relay ran during the batches and did not run during
+the probes. So the measurement cannot separate the effect of the sampler from
+the effect of the number of guests.
+
+**The fix.** The ticket
+[feat(host-node): the role gives the Kata shim a 30 second agent dial window by a runtime configuration copy, so that two guests of the live size boot at once](https://github.com/corekraft/kore/issues/8077)
+is the fix. It needs a host step. The proof is a probe with two overlapping
+guests of the live size. The expected result is 0 failed starts and 11 to 20 s
+from create to Ready for both guests.
+
+**The rule.** A start of the warm pool waits for the fix. Until the proof of that
+ticket, one guest of the live size starts at a time. The next guest starts when
+the guest before it is Ready. A batch of five guests then takes about one
+minute to start.
+
+The row "Start rate of guests" gives one guest every 3 s. That rate does not
+hold at the live size. In the probe, 5 of 6 guests had failed starts with 2
+guests 3 s apart.
+
+### The end of the spike
+
+The end steps of the spike run at one of two times. The first is the proof of
+[feat(host-node): the role gives the Kata shim a 30 second agent dial window by a runtime configuration copy, so that two guests of the live size boot at once](https://github.com/corekraft/kore/issues/8077).
+The second is 2026-12-23T00:45Z. The earlier of the two times applies. The spike
+gets one token renewal, only for that proof.
+
+The end steps are the removal steps of
+[The spike token file of kore-agent-runner is a recorded exception to secrets living only in the store, ending with the spike](../../secrets/decisions/0324-the-spike-token-file-of-kore-agent-runner-is-a-recorded-exception-to-secrets-living-only-in-the-store-ending-with-the-spike.md).
+
 ## Consequences
 
 - The runtime of the agent sandbox sets `runtimeClassName`, the limits and
@@ -201,13 +382,19 @@ researcher's reading of the source. The spike did not measure it.
   4 guests at once, or one every 3 s. A burst of starts above this rate costs
   25 s for each failed round. A pool that boots ahead of demand hides the wait
   from a user.
-- Memory planning uses 175 MiB for an idle guest. It uses 375 MiB for a working
-  guest that holds 200 MiB, plus the memory of the real agent. The load of a real
-  Claude Code is not measured. At 375 MiB, 10 working guests use about 3.7 GiB
-  (arithmetic, not measured).
+- At the live size, a start of the warm pool waits for the fix of the Kata dial
+  window. Until the proof of that fix, one guest starts at a time. The next
+  guest starts when the guest before it is Ready.
+- Memory planning uses 175 MiB for an idle guest. For a working guest with a real
+  writer session, it uses the measured figures. The guest peak is 0.6 to 2.1 GB.
+  The host cost is 2.6 to 4.4 GB, with a mean of 3.7 GB. The stand-in figure of
+  375 MiB does not apply to a real session.
+- The node held five working guests at once in the measurement. Any count above
+  five is arithmetic and is not measured.
 - The token path ran with plain pods as the client, because KVM was not on yet.
-  Only the NetworkPolicy was proven from a Kata guest. The path from a guest to
-  the proxy pod, and the path with a real agent, are not measured.
+  Only the NetworkPolicy was proven from a Kata guest. The writer sessions sent
+  their model requests through a host proxy, and every answer was 200. The path
+  from a guest to the proxy pod is not measured.
 - The capacity of the node follows the planning rule in "The decision on the
   overhead". The scheduler counts the overhead twice until k3s ships Kubernetes
   v1.38 or later. A smaller request per guest, or a lower overhead, holds more
@@ -219,6 +406,10 @@ researcher's reading of the source. The spike did not measure it.
   [Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md)
   lists each one:
   - The question of `hc machine add --via` from the owner's Mac (question 2).
-  - A real Claude Code in a guest: its memory, its status and its message path.
+  - A real Claude Code in a guest: its status and its message path. The spike
+    measured its memory. "Ten real writer sessions in Kata guests" holds the
+    result.
+  - The proof of the fix of the Kata dial window, the probe with two overlapping
+    guests of the live size.
   - The proof of the double count in the scheduler, and the result of the
     upgrade of k3s.
