@@ -126,15 +126,22 @@ function lookup(context: Context, path: string): unknown {
     );
 }
 
+const FILTERED = /\{\{ ([\w.]+)(?: \| (trim|default\([\w.]+\)))? \}\}/g;
+
 export function interpolate(text: string, context: Context): string {
   let current = text;
   for (let pass = 0; pass < 6; pass += 1) {
-    current = current.replace(/\{\{ ([\w.]+) \}\}/g, (match, path: string) => {
-      const value = lookup(context, path);
-      return typeof value === "string" || typeof value === "number"
-        ? String(value)
-        : match;
-    });
+    current = current.replace(
+      FILTERED,
+      (match, path: string, filter?: string) => {
+        const fallback = /^default\(([\w.]+)\)$/.exec(filter ?? "")?.[1];
+        const value = lookup(context, path) ?? lookup(context, fallback ?? "");
+        if (typeof value !== "string" && typeof value !== "number") {
+          return match;
+        }
+        return filter === "trim" ? String(value).trim() : String(value);
+      },
+    );
   }
   return current;
 }

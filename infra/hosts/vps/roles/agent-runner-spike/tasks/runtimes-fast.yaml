@@ -303,3 +303,44 @@
   loop: "{{ spike_runtime.classes }}"
   loop_control:
     label: "{{ item.handler }}"
+
+- name: Read the cpu overhead of each extra RuntimeClass that exists
+  ansible.builtin.command:
+    cmd: k3s kubectl get runtimeclass {{ item.handler }}-oh --ignore-not-found -o jsonpath={.overhead.podFixed.cpu}
+  register: spike_fast_lever_live
+  check_mode: false
+  changed_when: false
+  loop: "{{ spike_runtime.classes | selectattr('handler', 'in', agent_runner_spike_lever_overhead_classes) | list }}"
+  loop_control:
+    label: "{{ item.handler }}-oh"
+  when:
+    - spike_runtime.kind == 'kata'
+    - agent_runner_spike_lever_overhead_cpu | string | length > 0
+
+- name: Fail when an extra RuntimeClass holds another cpu overhead than the variable
+  ansible.builtin.assert:
+    that: (item.stdout | trim) in ['', agent_runner_spike_lever_overhead_cpu]
+    fail_msg: "The RuntimeClass {{ item.item.handler }}-oh holds the cpu overhead {{ item.stdout | trim }}, and agent_runner_spike_lever_overhead_cpu is {{ agent_runner_spike_lever_overhead_cpu }}. The overhead of a RuntimeClass cannot change. Set agent_runner_spike_lever_overhead_cpu to {{ item.stdout | trim }}, or delete the class with k3s kubectl delete runtimeclass {{ item.item.handler }}-oh, then run the role again."
+    quiet: true
+  loop: "{{ spike_fast_lever_live.results }}"
+  loop_control:
+    label: "{{ item.item.handler }}-oh"
+  when:
+    - spike_runtime.kind == 'kata'
+    - agent_runner_spike_lever_overhead_cpu | string | length > 0
+
+- name: Apply each extra RuntimeClass with the lower cpu overhead
+  ansible.builtin.command:
+    cmd: k3s kubectl apply -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'runtime-runtimeclass.yaml.j2') }}"
+  register: spike_fast_lever_apply
+  changed_when: "'unchanged' not in spike_fast_lever_apply.stdout"
+  loop: "{{ spike_runtime.classes | selectattr('handler', 'in', agent_runner_spike_lever_overhead_classes) | list }}"
+  loop_control:
+    label: "{{ item.handler }}-oh"
+  vars:
+    spike_class_name: "{{ item.handler }}-oh"
+    spike_class_cpu: "{{ agent_runner_spike_lever_overhead_cpu }}"
+  when:
+    - spike_runtime.kind == 'kata'
+    - agent_runner_spike_lever_overhead_cpu | string | length > 0

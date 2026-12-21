@@ -30,6 +30,31 @@
     label: "{{ item.item.handler }}"
   when: spike_fast_k3s.stat.exists
 
+- name: Read the pods that use each extra RuntimeClass of the runtime
+  ansible.builtin.command:
+    cmd: k3s kubectl get pods -A -o 'jsonpath={range .items[?(@.spec.runtimeClassName=="{{ item.handler }}-oh")]}{.metadata.namespace}/{.metadata.name} {end}'
+  register: spike_fast_lever_pods
+  check_mode: false
+  changed_when: false
+  loop: "{{ spike_runtime.classes | selectattr('handler', 'in', agent_runner_spike_lever_overhead_classes) | list }}"
+  loop_control:
+    label: "{{ item.handler }}-oh"
+  when:
+    - spike_runtime.kind == 'kata'
+    - spike_fast_k3s.stat.exists
+
+- name: Fail when a pod uses an extra RuntimeClass of the runtime
+  ansible.builtin.assert:
+    that: (item.stdout | trim) == ''
+    fail_msg: "These pods use the RuntimeClass {{ item.item.handler }}-oh: {{ item.stdout | trim }}. Delete them with k3s kubectl delete pod, then run the role again."
+    quiet: true
+  loop: "{{ spike_fast_lever_pods.results }}"
+  loop_control:
+    label: "{{ item.item.handler }}-oh"
+  when:
+    - spike_runtime.kind == 'kata'
+    - spike_fast_k3s.stat.exists
+
 - name: Delete each RuntimeClass of the runtime
   ansible.builtin.command:
     cmd: k3s kubectl delete runtimeclass {{ item.handler }} --ignore-not-found
@@ -39,6 +64,18 @@
   loop_control:
     label: "{{ item.handler }}"
   when: spike_fast_k3s.stat.exists
+
+- name: Delete each extra RuntimeClass of the runtime
+  ansible.builtin.command:
+    cmd: k3s kubectl delete runtimeclass {{ item.handler }}-oh --ignore-not-found
+  register: spike_fast_lever_delete
+  changed_when: "'deleted' in spike_fast_lever_delete.stdout"
+  loop: "{{ spike_runtime.classes | selectattr('handler', 'in', agent_runner_spike_lever_overhead_classes) | list }}"
+  loop_control:
+    label: "{{ item.handler }}-oh"
+  when:
+    - spike_runtime.kind == 'kata'
+    - spike_fast_k3s.stat.exists
 
 - name: Remove the containerd drop-in of each runtime
   ansible.builtin.file:
