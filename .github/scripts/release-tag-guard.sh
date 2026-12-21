@@ -14,8 +14,15 @@ for tag in $tags; do
   if [ "$runs" != "0" ]; then
     continue
   fi
+  echo "would dispatch: $tag"
+  if [ "${RELEASE_TAG_GUARD:-}" != "on" ]; then
+    exit 0
+  fi
   if ! gh workflow run release.yaml --repo "$repo" --ref "refs/tags/$tag"; then
     echo "The guard could not start the run of release.yaml at tag $tag. Start it by hand with: gh workflow run release.yaml --ref refs/tags/$tag" >&2
     exit 1
   fi
+  exit 0
 done
+
+echo "would dispatch: none"

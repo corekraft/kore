@@ -2,6 +2,8 @@ on:
   push:
     branches: [main]
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  schedule:
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -9,7 +11,7 @@ permissions:
 
 jobs:
   integration:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -34,7 +36,7 @@ jobs:
 
   release-please:
     needs: integration
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -68,6 +70,23 @@ jobs:
     steps:
       - name: Run the signing workflow at the new tag
         run: gh workflow run release.yaml --ref "refs/tags/$TAG"
+
+  guard:
+    if: github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: release-tag-guard
+      cancel-in-progress: false
+    permissions:
+      actions: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG_GUARD: ${{ vars.RELEASE_TAG_GUARD }}
+    steps:
+      - name: Start the missing tag run of the newest release tag
+        run: .github/scripts/release-tag-guard.sh
 
   release:
     if: github.ref_type == 'tag'
@@ -574,7 +593,7 @@ jobs:
 
   attach-lock:
     needs: mirror
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -603,7 +622,7 @@ jobs:
 
   attach-template-lock:
     needs: release
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -632,7 +651,7 @@ jobs:
 
   attach-backstage-lock:
     needs: release
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -661,7 +680,7 @@ jobs:
 
   attach-kore-backup-lock:
     needs: release
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -690,7 +709,7 @@ jobs:
 
   attach-keycloak-image-lock:
     needs: release
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -719,7 +738,7 @@ jobs:
 
   attach-canary-prober-lock:
     needs: release
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -748,7 +767,7 @@ jobs:
 
   attach-kore-uptime-publisher-lock:
     needs: release
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -952,7 +971,7 @@ jobs:
 
   attach-chart-lock:
     needs: charts
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

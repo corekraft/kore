@@ -1930,7 +1930,10 @@ test("the released image names its public source repository so GHCR links and pu
 test("the platform image lock is attached to the GitHub release by a job that holds no signing permission", () => {
   const job = jobText("attach-lock");
   assert.match(job, /^ {4}needs: mirror$/m);
-  assert.match(job, /^ {4}if: github\.ref_type == 'tag'$/m);
+  assert.match(
+    job,
+    /^ {4}if: github\.ref_type == 'tag' && github\.event_name != 'schedule'$/m,
+  );
   assert.match(job, /^ {6}contents: write$/m);
   assert.doesNotMatch(job, /id-token|packages:|actions: write|pull-requests/);
   assert.match(job, /download-artifact@[0-9a-f]{40}$/m);
@@ -2642,6 +2645,7 @@ test("the dispatch job keeps its text, so the guard adds nothing to it", () => {
       "    steps:",
       "      - name: Run the signing workflow at the new tag",
       "        run: gh workflow run release.yaml --ref \"refs/tags/$TAG\"",
+      "",
       "",
     ].join("\n"),
   );
