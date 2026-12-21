@@ -5,11 +5,15 @@ import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class PodManifestsTest {
-    private fun settings(runtimeClassName: String = ""): AgentRuntimeSettings =
+    private fun settings(
+        runtimeClassName: String = "",
+        image: String = "registry.example/agent-sandbox:1",
+    ): AgentRuntimeSettings =
         AgentRuntimeSettings(
             sizes =
                 AgentRuntimeSettings.Sizes(
@@ -24,7 +28,7 @@ class PodManifestsTest {
                 AgentRuntimeSettings.Pod(
                     namespace = "agent-sandboxes",
                     runtimeClassName = runtimeClassName,
-                    image = "registry.example/agent-sandbox:1",
+                    image = image,
                 ),
         )
 
@@ -69,6 +73,13 @@ class PodManifestsTest {
             metadata["labels"],
         )
         assertEquals("registry.example/agent-sandbox:1", container(manifest)["image"])
+
+        val noImage = settings(image = "")
+        val imageRefusal =
+            assertThrows(IllegalArgumentException::class.java) {
+                PodManifests.forSandbox(spec(noImage.sizes.standard), noImage)
+            }
+        assertTrue(imageRefusal.message!!.contains("agent-runtime.pod.image"))
     }
 
     @Test
@@ -82,6 +93,12 @@ class PodManifestsTest {
         assertEquals(mapOf("cpu" to "1", "memory" to "2Gi"), child(child(standard, "resources"), "requests"))
         assertEquals(mapOf("cpu" to "3", "memory" to "6Gi"), child(child(live, "resources"), "limits"))
         assertEquals(mapOf("cpu" to "3", "memory" to "6Gi"), child(child(live, "resources"), "requests"))
+
+        val sizeRefusal =
+            assertThrows(IllegalArgumentException::class.java) {
+                PodManifests.forSandbox(spec(SandboxSize("tiny", 1, 2)), settings)
+            }
+        assertTrue(sizeRefusal.message!!.contains("agent-runtime.sizes.tiny.vcpu"))
     }
 
     @Test
