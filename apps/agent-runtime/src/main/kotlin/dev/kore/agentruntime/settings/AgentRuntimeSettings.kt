@@ -11,6 +11,7 @@ class AgentRuntimeSettings(
     val quotas: Map<String, Int>,
     val quotasDefault: Int,
     val expiry: Expiry,
+    val links: Links,
     val pod: Pod,
 ) {
     class Sizes(standard: Dimensions, live: Dimensions) {
@@ -21,6 +22,8 @@ class AgentRuntimeSettings(
     class Dimensions(val vcpu: Int, val memoryGiB: Int)
 
     class Expiry(val idleHours: Int, val aliveHours: Int)
+
+    class Links(val telemetryBase: String, val transcriptBase: String)
 
     class Pod(val namespace: String, val runtimeClassName: String, val image: String)
 

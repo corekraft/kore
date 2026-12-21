@@ -29,6 +29,8 @@ data class SandboxRequest(
     val live: Boolean,
 )
 
+data class SandboxLinks(val telemetry: String, val transcript: String)
+
 data class SandboxView(
     val id: String,
     val suborg: String,
@@ -39,4 +41,5 @@ data class SandboxView(
     val state: SandboxState,
     val size: SandboxSize,
     val startedAt: Instant,
+    val links: SandboxLinks,
 )

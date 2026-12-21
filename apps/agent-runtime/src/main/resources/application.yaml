@@ -15,6 +15,9 @@ agent-runtime:
   expiry:
     idle-hours: 2
     alive-hours: 24
+  links:
+    telemetry-base: https://telemetry.invalid
+    transcript-base: https://transcripts.invalid
   pod:
     namespace: agent-sandboxes
     runtime-class-name: ""

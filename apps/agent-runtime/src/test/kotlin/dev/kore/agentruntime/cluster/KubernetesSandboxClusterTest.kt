@@ -22,6 +22,11 @@ class KubernetesSandboxClusterTest {
             quotas = mapOf("factory" to 8),
             quotasDefault = 0,
             expiry = AgentRuntimeSettings.Expiry(2, 24),
+            links =
+                AgentRuntimeSettings.Links(
+                    telemetryBase = "https://telemetry.example",
+                    transcriptBase = "https://transcripts.example",
+                ),
             pod =
                 AgentRuntimeSettings.Pod(
                     namespace = "agent-sandboxes",

@@ -21,6 +21,10 @@ class SandboxServiceStartTest {
         quotas = emptyMap(),
         quotasDefault = 3,
         expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 12),
+        links = AgentRuntimeSettings.Links(
+            telemetryBase = "https://telemetry.example",
+            transcriptBase = "https://transcripts.example",
+        ),
         pod = AgentRuntimeSettings.Pod(namespace = "agent-sandboxes", runtimeClassName = "", image = ""),
     )
     private val request = SandboxRequest(
@@ -83,6 +87,10 @@ class SandboxServiceStartTest {
                 state = SandboxState.HELD,
                 size = SandboxSize("standard", 2, 4),
                 startedAt = now,
+                links = SandboxLinks(
+                    telemetry = "https://telemetry.example/corekraft/sbx-1",
+                    transcript = "https://transcripts.example/corekraft/sbx-1",
+                ),
             ),
             view,
         )
