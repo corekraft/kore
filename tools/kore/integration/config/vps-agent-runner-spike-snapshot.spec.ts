@@ -20,6 +20,8 @@ const RUNTIME_GUARDS = ["clh", "dragonball", "runsc"].flatMap((name) => [
   `agent_runner_spike_${name} | bool`,
   `agent_runner_spike_${name}_remove | bool`,
 ]);
+const SMOLVM_GUARD = "agent_runner_spike_smolvm | bool";
+const SMOLVM_REMOVE_GUARD = "agent_runner_spike_smolvm_remove | bool";
 const REMOVAL_GUARD = "agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)";
 
 interface Task {
@@ -124,6 +126,8 @@ test("with every variable at its default, no task creates anything", async () =>
     KATA_REMOVE_GUARD,
     KATA_PRIVILEGED_GUARD,
     ...RUNTIME_GUARDS,
+    SMOLVM_GUARD,
+    SMOLVM_REMOVE_GUARD,
   ];
   for (const task of tasks) {
     assert.ok(
