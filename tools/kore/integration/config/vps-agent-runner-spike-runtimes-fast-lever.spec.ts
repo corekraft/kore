@@ -214,23 +214,22 @@ test("an empty memory variable runs no task that reads, shows or applies an extr
   assert.ok(!JSON.stringify(remove).includes(MEMORY_VARIABLE));
 });
 
-test("a memory value alone reads and guards only the memory, a cpu value alone only the cpu, and either one shows and applies the class", async () => {
+test("a memory value alone reads and guards only the memory, a cpu value alone only the cpu, either one applies the class, and only the memory shows it", async () => {
   const cpu = await readLeverTasks(INSTALL_FILE, "cpu");
-  const memory = await readLeverTasks(INSTALL_FILE, "memory");
+  const mem = await readLeverTasks(INSTALL_FILE, "memory");
   const kata = (await classesOf())[1] as Runtime;
-  const guards = [memory.read, memory.refuse, cpu.read, cpu.refuse];
-  const cases = [
-    { cpu: "", memory: LARGER_MEMORY, guarded: [true, true, false, false] },
-    { cpu: LOWER_CPU, memory: "", guarded: [false, false, true, true] },
+  const steps = [mem.read, mem.refuse, cpu.read, cpu.refuse, mem.diff];
+  const cases: [string, string, boolean[]][] = [
+    ["", LARGER_MEMORY, [true, true, false, false, true]],
+    [LOWER_CPU, "", [false, false, true, true, false]],
   ];
-  for (const { guarded, ...values } of cases) {
-    const context = await contextWith(kata, values.cpu, values.memory);
+  for (const [cpuValue, memoryValue, expected] of cases) {
+    const context = await contextWith(kata, cpuValue, memoryValue);
     assert.deepEqual(
-      guards.map((step) => runs(step, context)),
-      guarded,
+      steps.map((step) => runs(step, context)),
+      expected,
     );
-    assert.equal(runs(memory.diff, context), true);
-    assert.equal(runs(memory.apply, context), true);
+    assert.equal(runs(mem.apply, context), true);
   }
 });
 

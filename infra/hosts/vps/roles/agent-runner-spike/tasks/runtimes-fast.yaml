@@ -371,7 +371,7 @@
     spike_class_memory: "{{ agent_runner_spike_lever_overhead_memory | default(agent_runner_spike_kata_overhead_memory, true) }}"
   when:
     - spike_runtime.kind == 'kata'
-    - agent_runner_spike_lever_overhead_cpu | string | length > 0 or agent_runner_spike_lever_overhead_memory | string | length > 0
+    - agent_runner_spike_lever_overhead_memory | string | length > 0
 
 - name: Apply each extra RuntimeClass with the lower overhead
   ansible.builtin.command:
