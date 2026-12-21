@@ -55,12 +55,18 @@ async function repositoryLocation(
     const prefix = await gitLine(runner, dir, "--show-prefix");
     return { top, folder: prefix === "" ? "." : prefix.replace(/\/$/, "") };
   } catch (error) {
-    if (error instanceof CommandError) {
+    if (!(error instanceof CommandError)) {
+      throw error;
+    }
+    const stderr = error.result.stderr.trim();
+    if (error.result.code === 128 && stderr.includes("not a git repository")) {
       throw new Error(
         `app-check cannot read ${dir} with git: it is not inside a git repository, so nothing is checked. Pass the app directory inside its repository, such as apps/undercurrent in a kore checkout, then rerun the check.`,
       );
     }
-    throw error;
+    throw new Error(
+      `app-check cannot read ${dir} with git: ${stderr}. Fix that git error, then rerun the check.`,
+    );
   }
 }
 

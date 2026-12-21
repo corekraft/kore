@@ -149,6 +149,28 @@ test("a directory outside any git repository is refused, and the message names t
   expect(checkAppChange).not.toHaveBeenCalled();
 });
 
+test("a git failure that is not a missing repository keeps git's own message, and checks nothing", async () => {
+  const ownership: Runner = {
+    run: vi.fn(async (_command: string, args: string[]) => {
+      throw new CommandError("git", args, {
+        stdout: "",
+        stderr:
+          "fatal: detected dubious ownership in repository at '/work/kore'",
+        code: 128,
+      });
+    }),
+  } as unknown as Runner;
+  await expect(
+    appCheckCommand(
+      fakeContext({
+        runner: ownership,
+        parsed: parsedArgs({ base: "abc" }, ["/work/kore"]),
+      }),
+    ),
+  ).rejects.toThrow("detected dubious ownership");
+  expect(checkAppChange).not.toHaveBeenCalled();
+});
+
 test("--plaintext-scan hands the scan the runner and the app directory, and its absence hands it nothing", async () => {
   const context = fakeContext({
     runner: gitRunner("/work/leads", ""),
