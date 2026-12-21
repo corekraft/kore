@@ -1,0 +1,58 @@
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+const USAGE = 'Usage: node check-factory-redaction.mjs <record-file>';
+const CLEAN = 'The factory record holds no owner name and no token-shaped string.';
+const REFUSED = 'The factory record holds an owner name or a token-shaped string. Fix these fields:';
+
+const OWNER_NAMES = ['jun jose', 'junners'];
+const TOKEN_SHAPES = [
+  /\bgh[opsur]_[A-Za-z0-9]{8,}/,
+  /\bAKIA[0-9A-Z]{16}\b/,
+  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+/,
+  /[A-Za-z0-9+/_=-]{32,}/,
+];
+
+function leaksIdentity(value) {
+  if (typeof value !== 'string') return false;
+  const lower = value.toLowerCase();
+  return OWNER_NAMES.some((name) => lower.includes(name)) || TOKEN_SHAPES.some((shape) => shape.test(value));
+}
+
+function refusedPointers(list, field, path) {
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((item, index) => (leaksIdentity(item?.[field]) ? [`${path}[${index}].${field}`] : []));
+}
+
+function pointersIn(text) {
+  let record;
+  try {
+    record = JSON.parse(text);
+  } catch {
+    return ['$'];
+  }
+  return [
+    ...refusedPointers(record?.owner, 'text', '$.owner'),
+    ...refusedPointers(record?.totals?.terminals, 'host', '$.totals.terminals'),
+  ];
+}
+
+export function run(args, read = (file) => readFileSync(file, 'utf8')) {
+  if (args.length !== 1) return { code: 2, lines: [USAGE] };
+  let text;
+  try {
+    text = read(args[0]);
+  } catch {
+    return { code: 2, lines: ['Cannot read the record file. Pass the path of the file that holds the record.'] };
+  }
+  const pointers = pointersIn(text);
+  if (pointers.length === 0) return { code: 0, lines: [CLEAN] };
+  return { code: 1, lines: [REFUSED, ...pointers] };
+}
+
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const result = run(process.argv.slice(2));
+  const stream = result.code === 0 ? process.stdout : process.stderr;
+  stream.write(`${result.lines.join('\n')}\n`);
+  process.exitCode = result.code;
+}
