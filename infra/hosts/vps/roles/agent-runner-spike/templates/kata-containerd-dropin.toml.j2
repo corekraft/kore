@@ -6,4 +6,4 @@
   container_annotations = ['io.kubernetes.container.terminationMessage*']
 
 [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.'kata-qemu-runtime-rs'.options]
-  ConfigPath = '{{ agent_runner_spike_kata_prefix }}/share/defaults/kata-containers/runtime-rs/configuration-qemu-runtime-rs.toml'
+  ConfigPath = '{{ agent_runner_spike_kata_qemu_config }}'

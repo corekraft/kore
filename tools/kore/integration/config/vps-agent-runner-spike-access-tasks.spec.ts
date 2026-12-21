@@ -13,6 +13,12 @@ const ACCESS_GUARD = "agent_runner_spike_access | bool";
 const KATA_GUARD = "agent_runner_spike_kata | bool";
 const KATA_REMOVE_GUARD = "agent_runner_spike_kata_remove | bool";
 const KATA_PRIVILEGED_GUARD = "agent_runner_spike_kata_privileged | bool";
+const RUNTIME_GUARDS = ["clh", "dragonball", "runsc"].flatMap((name) => [
+  `agent_runner_spike_${name} | bool`,
+  `agent_runner_spike_${name}_remove | bool`,
+]);
+const SMOLVM_GUARD = "agent_runner_spike_smolvm | bool";
+const SMOLVM_REMOVE_GUARD = "agent_runner_spike_smolvm_remove | bool";
 const AGENT_SANDBOX_GUARD = "agent_runner_spike_agent_sandbox | bool";
 const AGENT_SANDBOX_REMOVE_GUARD =
   "agent_runner_spike_agent_sandbox_remove | bool";
@@ -26,6 +32,9 @@ const GUARDS = [
   KATA_GUARD,
   KATA_REMOVE_GUARD,
   KATA_PRIVILEGED_GUARD,
+  ...RUNTIME_GUARDS,
+  SMOLVM_GUARD,
+  SMOLVM_REMOVE_GUARD,
   AGENT_SANDBOX_GUARD,
   AGENT_SANDBOX_REMOVE_GUARD,
 ];

@@ -1,0 +1,78 @@
+- name: Refuse the removal of a runtime while its install flag is true
+  ansible.builtin.assert:
+    that: not (spike_runtime.install | bool)
+    fail_msg: "{{ spike_runtime.flag }} and {{ spike_runtime.flag }}_remove are both true, and the role cannot install and remove a runtime in one run. Set {{ spike_runtime.flag }} to false to remove the runtime, or set {{ spike_runtime.flag }}_remove to false to install it."
+    quiet: true
+
+- name: Check that the k3s binary exists before the RuntimeClasses are removed
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+  register: spike_fast_k3s
+
+- name: Read the pods that use each RuntimeClass of the runtime
+  ansible.builtin.command:
+    cmd: k3s kubectl get pods -A -o 'jsonpath={range .items[?(@.spec.runtimeClassName=="{{ item.handler }}")]}{.metadata.namespace}/{.metadata.name} {end}'
+  register: spike_fast_pods
+  check_mode: false
+  changed_when: false
+  loop: "{{ spike_runtime.classes }}"
+  loop_control:
+    label: "{{ item.handler }}"
+  when: spike_fast_k3s.stat.exists
+
+- name: Fail when a pod uses a RuntimeClass of the runtime
+  ansible.builtin.assert:
+    that: (item.stdout | trim) == ''
+    fail_msg: "These pods use the RuntimeClass {{ item.item.handler }}: {{ item.stdout | trim }}. Delete them with k3s kubectl delete pod, then run the role again."
+    quiet: true
+  loop: "{{ spike_fast_pods.results }}"
+  loop_control:
+    label: "{{ item.item.handler }}"
+  when: spike_fast_k3s.stat.exists
+
+- name: Delete each RuntimeClass of the runtime
+  ansible.builtin.command:
+    cmd: k3s kubectl delete runtimeclass {{ item.handler }} --ignore-not-found
+  register: spike_fast_class_delete
+  changed_when: "'deleted' in spike_fast_class_delete.stdout"
+  loop: "{{ spike_runtime.classes }}"
+  loop_control:
+    label: "{{ item.handler }}"
+  when: spike_fast_k3s.stat.exists
+
+- name: Remove the containerd drop-in of each runtime
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_dropin_dir }}/{{ item.dropin }}"
+    state: absent
+  loop: "{{ spike_runtime.classes }}"
+  loop_control:
+    label: "{{ item.handler }}"
+  notify: Restart k3s of the agent runner spike
+
+- name: Remove the runsc configuration file of each gVisor platform
+  ansible.builtin.file:
+    path: "{{ item.config }}"
+    state: absent
+  loop: "{{ spike_runtime.classes }}"
+  loop_control:
+    label: "{{ item.handler }}"
+  when: spike_runtime.kind == 'gvisor'
+
+- name: Remove the binaries of gVisor
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_gvisor_bin_dir }}/{{ item }}"
+    state: absent
+  loop: "{{ agent_runner_spike_gvisor_binaries }}"
+  when: spike_runtime.kind == 'gvisor'
+
+- name: Remove the folder of the gVisor sidecar files
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_gvisor_sidecar_dir }}"
+    state: absent
+  when: spike_runtime.kind == 'gvisor'
+
+- name: Remove the cache folder of the gVisor release with its scratch folder
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_gvisor_cache_dir }}"
+    state: absent
+  when: spike_runtime.kind == 'gvisor'

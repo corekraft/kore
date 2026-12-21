@@ -2,6 +2,9 @@ package dev.kore.agentruntime.sandbox
 
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.time.Clock
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 interface SandboxIds {
     fun next(): String
@@ -13,14 +16,30 @@ class SandboxService(
     private val clock: Clock,
     private val ids: SandboxIds,
 ) {
-    fun start(request: SandboxRequest): SandboxView {
-        val quota = settings.quotaOf(request.suborg)
-        val counted = cluster.list(request.suborg).count {
-            it.spec.suborg == request.suborg && it.state != SandboxState.GONE
+    private val suborgLocks = ConcurrentHashMap<String, ReentrantLock>()
+
+    fun start(request: SandboxRequest): SandboxView =
+        suborgLocks.computeIfAbsent(request.suborg) { ReentrantLock() }.withLock { startLocked(request) }
+
+    private fun startLocked(request: SandboxRequest): SandboxView {
+        val existing = cluster.list(request.suborg)
+        val repeated = request.requestKey?.let { key ->
+            existing.firstOrNull { it.spec.suborg == request.suborg && it.spec.requestKey == key }
         }
+        if (repeated != null) return view(repeated)
+        val quota = settings.quotaOf(request.suborg)
+        val counted = existing.count { it.spec.suborg == request.suborg && it.state != SandboxState.GONE }
         if (counted >= quota) throw QuotaExceeded(request.suborg, quota)
         val size = if (request.live) settings.sizes.live else settings.sizes.standard
-        val spec = SandboxSpec(ids.next(), request.suborg, request.lane, request.product, request.idea, size)
+        val spec = SandboxSpec(
+            ids.next(),
+            request.suborg,
+            request.lane,
+            request.product,
+            request.idea,
+            size,
+            request.requestKey,
+        )
         return view(cluster.create(spec, request.holder, clock.instant()))
     }
 

@@ -10,6 +10,7 @@ data class SandboxSpec(
     val product: String,
     val idea: String,
     val size: SandboxSize,
+    val requestKey: String? = null,
 )
 
 data class SandboxRecord(
@@ -27,6 +28,7 @@ data class SandboxRequest(
     val idea: String,
     val holder: String,
     val live: Boolean,
+    val requestKey: String? = null,
 )
 
 data class SandboxLinks(val telemetry: String, val transcript: String)
