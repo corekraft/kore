@@ -1,0 +1,35 @@
+package dev.kore.agentruntime.sandbox
+
+import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import java.time.Clock
+
+interface SandboxIds {
+    fun next(): String
+}
+
+class SandboxService(
+    private val cluster: SandboxCluster,
+    private val settings: AgentRuntimeSettings,
+    private val clock: Clock,
+    private val ids: SandboxIds,
+) {
+    fun start(request: SandboxRequest): SandboxView {
+        val size = if (request.live) settings.sizes.live else settings.sizes.standard
+        val spec = SandboxSpec(ids.next(), request.suborg, request.lane, request.product, request.idea, size)
+        return view(cluster.create(spec, request.holder, clock.instant()))
+    }
+
+    fun get(id: String): SandboxView = view(cluster.find(id) ?: throw SandboxNotFound(id))
+
+    private fun view(record: SandboxRecord): SandboxView = SandboxView(
+        id = record.spec.id,
+        suborg = record.spec.suborg,
+        lane = record.spec.lane,
+        product = record.spec.product,
+        idea = record.spec.idea,
+        holder = record.holder,
+        state = record.state,
+        size = record.spec.size,
+        startedAt = record.startedAt,
+    )
+}
