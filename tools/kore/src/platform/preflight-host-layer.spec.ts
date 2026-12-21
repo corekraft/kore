@@ -3,6 +3,7 @@ import { fakeRepository, fakeRunner } from "./platform-support.js";
 import { hostAppliedProblems } from "./preflight-host-applied.js";
 import { hostProblems } from "./preflight-host.js";
 import { hostLayerProblems } from "./preflight-host-layer.js";
+import { REMOTE_REFUSAL_FLAG } from "./preflight-host-remote.js";
 import type { MissingPrerequisite } from "./preflight-message.js";
 import { onHostClusterProblems } from "./preflight-on-host-cluster.js";
 
@@ -11,6 +12,16 @@ vi.mock("./preflight-host-applied.js");
 vi.mock("./preflight-on-host-cluster.js");
 
 const vps = fakeRepository({ name: "vps", provider: "managed" });
+const vpsFlagOn = fakeRepository({
+  name: "vps",
+  provider: "managed",
+  features: { [REMOTE_REFUSAL_FLAG]: true },
+});
+const vpsFlagOff = fakeRepository({
+  name: "vps",
+  provider: "managed",
+  features: { [REMOTE_REFUSAL_FLAG]: false },
+});
 const missing = (name: string): MissingPrerequisite => ({
   name,
   problem: `${name} is missing`,
@@ -37,25 +48,38 @@ test("without the on-host option, the host check runs, and the on-host checks do
   expect(hostAppliedProblems).not.toHaveBeenCalled();
 });
 
-test("without the on-host option, the host layer always returns a problem, whatever the host check returns", async () => {
+test("with the flag on and without the on-host option, the host layer always returns a problem, whatever the host check returns", async () => {
   const { runner } = fakeRunner();
-  vi.mocked(hostProblems).mockResolvedValue([]);
-  await expect(hostLayerProblems(vps, runner, false)).resolves.toEqual([
+  await expect(hostLayerProblems(vpsFlagOn, runner, false)).resolves.toEqual([
     remoteRefusal,
   ]);
   vi.mocked(hostProblems).mockResolvedValue([missing("host check diff")]);
-  await expect(hostLayerProblems(vps, runner, false)).resolves.toEqual([
+  await expect(hostLayerProblems(vpsFlagOn, runner, false)).resolves.toEqual([
     missing("host check diff"),
     remoteRefusal,
   ]);
 });
 
-test("with the on-host option, the host check does not run, the remote refusal is not returned, and the on-host cluster and host applied checks run in its place", async () => {
+test("with the flag off and without the on-host option, the host layer returns only the host check's problems and no remote refusal", async () => {
   const { runner } = fakeRunner();
-  await expect(hostLayerProblems(vps, runner, true)).resolves.toEqual([]);
+  await expect(hostLayerProblems(vpsFlagOff, runner, false)).resolves.toEqual(
+    [],
+  );
+  vi.mocked(hostProblems).mockResolvedValue([missing("host check diff")]);
+  await expect(hostLayerProblems(vpsFlagOff, runner, false)).resolves.toEqual([
+    missing("host check diff"),
+  ]);
+});
+
+test("with the on-host option, the host check does not run, the remote refusal is not returned with the flag on or off, and the on-host cluster and host applied checks run in its place", async () => {
+  const { runner } = fakeRunner();
+  await expect(hostLayerProblems(vpsFlagOn, runner, true)).resolves.toEqual([]);
+  await expect(hostLayerProblems(vpsFlagOff, runner, true)).resolves.toEqual(
+    [],
+  );
   expect(hostProblems).not.toHaveBeenCalled();
-  expect(onHostClusterProblems).toHaveBeenCalledWith(vps, runner);
-  expect(hostAppliedProblems).toHaveBeenCalledWith(vps, runner);
+  expect(onHostClusterProblems).toHaveBeenCalledWith(vpsFlagOff, runner);
+  expect(hostAppliedProblems).toHaveBeenCalledWith(vpsFlagOff, runner);
 });
 
 test("with the on-host option, the problems of both on-host checks are returned together, the cluster first", async () => {

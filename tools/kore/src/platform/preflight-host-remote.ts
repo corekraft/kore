@@ -1,5 +1,7 @@
 import type { MissingPrerequisite } from "./preflight-message.js";
 
+export const REMOTE_REFUSAL_FLAG = "platform-vps-remote-refusal";
+
 export function hostRemoteProblems(): MissingPrerequisite[] {
   return [
     {
