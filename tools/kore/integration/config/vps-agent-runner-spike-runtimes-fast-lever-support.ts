@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   CLASS_TEMPLATE,
+  classesOf,
   type Context,
   type Runtime,
   type RuntimeClass,
@@ -46,10 +47,18 @@ export async function readLeverTasks(file: string, field = "cpu") {
   const named = steps.filter((step) =>
     JSON.stringify(step.vars ?? {}).includes(SUFFIX),
   );
+  const ofLever = named.filter(
+    (step) =>
+      JSON.stringify(step.vars).includes(MEMORY_VARIABLE) ===
+      (field === "memory"),
+  );
   const diff = named.find((step) => cmdOf(step).includes("diff -f -"));
-  const apply = named.find((step) => cmdOf(step).includes("apply -f -"));
+  const apply = ofLever.find((step) => cmdOf(step).includes("apply -f -"));
   assert.ok(diff, `${file} needs one diff task whose vars name the class`);
-  assert.ok(apply, `${file} needs one apply task whose vars name the class`);
+  assert.ok(
+    apply,
+    `${file} needs one ${field} apply task whose vars name the class`,
+  );
   const refuse = refusing(steps, read.register, file);
   return { steps, read, refuse, diff, apply };
 }
@@ -88,13 +97,14 @@ function holds(condition: string, step: Step, context: Context): boolean {
   if (kind !== undefined) {
     return (context["spike_runtime"] as Runtime).kind === kind;
   }
-  const filled = /^(\w+) \| string \| length > 0$/.exec(condition)?.[1];
+  const test = /^(\w+) \| string \| length (>|==) 0$/.exec(condition);
   assert.ok(
-    filled,
-    `task "${step.name}" has the condition ${condition}, and the spec reads only a kind test, a non-empty test and an or of non-empty tests`,
+    test,
+    `task "${step.name}" has the condition ${condition}, and the spec reads only a kind test and a test for a non-empty or an empty variable`,
   );
-  const value = context[filled];
-  return typeof value === "string" && value.length > 0;
+  const value = context[test[1] as string];
+  const filled = typeof value === "string" && value.length > 0;
+  return test[2] === ">" ? filled : !filled;
 }
 
 export function runs(step: Step, context: Context): boolean {
@@ -132,4 +142,26 @@ export async function renderLeverClass(
     ...Object.fromEntries(named),
   });
   return parseObject(rendered);
+}
+
+export const LISTED = ["kata-dragonball"];
+
+export async function contextWith(runtime: Runtime, cpu: string, memory = "") {
+  return {
+    ...(await contextOf(runtime)),
+    [CPU_VARIABLE]: cpu,
+    [MEMORY_VARIABLE]: memory,
+  };
+}
+
+export async function createdBy(step: Step, cpu: string, memory: string) {
+  const created: unknown[] = [];
+  for (const runtime of await classesOf()) {
+    if (runs(step, await contextWith(runtime, cpu, memory))) {
+      for (const item of leverItems(runtime, LISTED)) {
+        created.push(await renderLeverClass(step, runtime, item, cpu, memory));
+      }
+    }
+  }
+  return created;
 }

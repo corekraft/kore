@@ -329,6 +329,23 @@
     - spike_runtime.kind == 'kata'
     - agent_runner_spike_lever_overhead_cpu | string | length > 0
 
+- name: Apply each extra RuntimeClass with the lower cpu overhead
+  ansible.builtin.command:
+    cmd: k3s kubectl apply -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'runtime-runtimeclass.yaml.j2') }}"
+  register: spike_fast_lever_apply
+  changed_when: "'unchanged' not in spike_fast_lever_apply.stdout"
+  loop: "{{ spike_runtime.classes | selectattr('handler', 'in', agent_runner_spike_lever_overhead_classes) | list }}"
+  loop_control:
+    label: "{{ item.handler }}-oh"
+  vars:
+    spike_class_name: "{{ item.handler }}-oh"
+    spike_class_cpu: "{{ agent_runner_spike_lever_overhead_cpu }}"
+  when:
+    - spike_runtime.kind == 'kata'
+    - agent_runner_spike_lever_overhead_cpu | string | length > 0
+    - agent_runner_spike_lever_overhead_memory | string | length == 0
+
 - name: Read the memory overhead of each extra RuntimeClass that exists
   ansible.builtin.command:
     cmd: k3s kubectl get runtimeclass {{ item.handler }}-oh --ignore-not-found -o jsonpath={.overhead.podFixed.memory}
@@ -368,24 +385,24 @@
   vars:
     spike_class_name: "{{ item.handler }}-oh"
     spike_class_cpu: "{{ agent_runner_spike_lever_overhead_cpu | default(agent_runner_spike_kata_overhead_cpu, true) }}"
-    spike_class_memory: "{{ agent_runner_spike_lever_overhead_memory | default(agent_runner_spike_kata_overhead_memory, true) }}"
+    spike_class_memory: "{{ agent_runner_spike_lever_overhead_memory }}"
   when:
     - spike_runtime.kind == 'kata'
     - agent_runner_spike_lever_overhead_memory | string | length > 0
 
-- name: Apply each extra RuntimeClass with the lower overhead
+- name: Apply each extra RuntimeClass with the larger memory overhead
   ansible.builtin.command:
     cmd: k3s kubectl apply -f -
     stdin: "{{ lookup('ansible.builtin.template', 'runtime-runtimeclass.yaml.j2') }}"
-  register: spike_fast_lever_apply
-  changed_when: "'unchanged' not in spike_fast_lever_apply.stdout"
+  register: spike_fast_lever_apply_memory
+  changed_when: "'unchanged' not in spike_fast_lever_apply_memory.stdout"
   loop: "{{ spike_runtime.classes | selectattr('handler', 'in', agent_runner_spike_lever_overhead_classes) | list }}"
   loop_control:
     label: "{{ item.handler }}-oh"
   vars:
     spike_class_name: "{{ item.handler }}-oh"
     spike_class_cpu: "{{ agent_runner_spike_lever_overhead_cpu | default(agent_runner_spike_kata_overhead_cpu, true) }}"
-    spike_class_memory: "{{ agent_runner_spike_lever_overhead_memory | default(agent_runner_spike_kata_overhead_memory, true) }}"
+    spike_class_memory: "{{ agent_runner_spike_lever_overhead_memory }}"
   when:
     - spike_runtime.kind == 'kata'
-    - agent_runner_spike_lever_overhead_cpu | string | length > 0 or agent_runner_spike_lever_overhead_memory | string | length > 0
+    - agent_runner_spike_lever_overhead_memory | string | length > 0

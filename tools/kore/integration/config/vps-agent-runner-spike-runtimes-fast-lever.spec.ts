@@ -8,7 +8,6 @@ import {
   classesOf,
   cmdOf,
   conditionsOf,
-  contextOf,
   interpolate,
   moduleOf,
   type Runtime,
@@ -17,8 +16,11 @@ import {
 import {
   CPU_VARIABLE,
   LEVER_LOOP,
+  LISTED,
   MEMORY_VARIABLE,
   SUFFIX,
+  contextWith,
+  createdBy,
   extraClass,
   leverItems,
   readLeverTasks,
@@ -27,31 +29,10 @@ import {
   runs,
 } from "./vps-agent-runner-spike-runtimes-fast-lever-support.js";
 
-const LISTED = ["kata-dragonball"];
 const LOWER_CPU = "50m";
 const LARGER_MEMORY = "1224Mi";
 const KATA_CPU = "100m";
 const KATA_MEMORY = "200Mi";
-
-async function contextWith(runtime: Runtime, cpu: string, memory = "") {
-  return {
-    ...(await contextOf(runtime)),
-    [CPU_VARIABLE]: cpu,
-    [MEMORY_VARIABLE]: memory,
-  };
-}
-
-async function createdBy(step: Step, cpu: string, memory: string) {
-  const created: unknown[] = [];
-  for (const runtime of await classesOf()) {
-    if (runs(step, await contextWith(runtime, cpu, memory))) {
-      for (const item of leverItems(runtime, LISTED)) {
-        created.push(await renderLeverClass(step, runtime, item, cpu, memory));
-      }
-    }
-  }
-  return created;
-}
 
 function readsOnly(step: Step): boolean {
   return step.check_mode === false && step.changed_when === false;
@@ -76,12 +57,12 @@ test("an empty cpu variable runs no task that reads or applies an extra class, b
   const { steps } = await readLeverTasks(INSTALL_FILE);
   const { remove } = await readLeverUndo(UNDO_FILE);
   const lever = steps.filter((step) =>
-    JSON.stringify(step).includes(CPU_VARIABLE),
+    JSON.stringify(step.when ?? []).includes(CPU_VARIABLE),
   );
   assert.equal(
     lever.length,
-    4,
-    "the install needs a read, a guard, a diff and an apply",
+    3,
+    "the install needs a read, a guard and an apply",
   );
   for (const runtime of await classesOf()) {
     for (const step of lever) {
@@ -143,7 +124,7 @@ test("no extra-class task notifies a handler or writes a file, so k3s does not r
     undo.refuse,
     undo.remove,
   ];
-  assert.equal(lever.length, 9);
+  assert.equal(lever.length, 10);
   for (const step of lever) {
     assert.equal(step.notify, undefined, `task "${step.name}" must not notify`);
     assert.equal(step.listen, undefined);
@@ -200,28 +181,31 @@ test("the undo reads the pods of each extra class, refuses while one runs, then 
 });
 
 test("an empty memory variable runs no task that reads, shows or applies an extra class, but the undo still deletes it", async () => {
-  const { steps } = await readLeverTasks(INSTALL_FILE, "memory");
-  const { remove } = await readLeverUndo(UNDO_FILE);
-  const lever = steps.filter((step) =>
-    JSON.stringify(step).includes(MEMORY_VARIABLE),
+  const { read, refuse, diff, apply } = await readLeverTasks(
+    INSTALL_FILE,
+    "memory",
   );
-  assert.equal(lever.length, 4);
+  const { remove } = await readLeverUndo(UNDO_FILE);
   for (const runtime of await classesOf()) {
-    for (const step of lever) {
-      assert.equal(runs(step, await contextWith(runtime, "")), false);
+    for (const cpu of ["", LOWER_CPU]) {
+      for (const step of [read, refuse, diff, apply]) {
+        assert.equal(runs(step, await contextWith(runtime, cpu)), false);
+      }
     }
   }
   assert.ok(!JSON.stringify(remove).includes(MEMORY_VARIABLE));
 });
 
-test("a memory value alone reads and guards only the memory, a cpu value alone only the cpu, either one applies the class, and only the memory shows it", async () => {
+test("a memory value alone, a cpu value alone and both together run the tasks of their own levers, and the memory lever alone shows the class", async () => {
   const cpu = await readLeverTasks(INSTALL_FILE, "cpu");
   const mem = await readLeverTasks(INSTALL_FILE, "memory");
   const kata = (await classesOf())[1] as Runtime;
-  const steps = [mem.read, mem.refuse, cpu.read, cpu.refuse, mem.diff];
+  const steps = [mem.read, mem.refuse, mem.diff, mem.apply];
+  steps.push(cpu.read, cpu.refuse, cpu.apply);
   const cases: [string, string, boolean[]][] = [
-    ["", LARGER_MEMORY, [true, true, false, false, true]],
-    [LOWER_CPU, "", [false, false, true, true, false]],
+    ["", LARGER_MEMORY, [true, true, true, true, false, false, false]],
+    [LOWER_CPU, "", [false, false, false, false, true, true, true]],
+    [LOWER_CPU, LARGER_MEMORY, [true, true, true, true, true, true, false]],
   ];
   for (const [cpuValue, memoryValue, expected] of cases) {
     const context = await contextWith(kata, cpuValue, memoryValue);
@@ -229,18 +213,31 @@ test("a memory value alone reads and guards only the memory, a cpu value alone o
       steps.map((step) => runs(step, context)),
       expected,
     );
-    assert.equal(runs(mem.apply, context), true);
   }
 });
 
-test("no extra-class task runs for a runtime that is not Kata, whatever the lever values", async () => {
-  const lever = await readLeverTasks(INSTALL_FILE, "memory");
-  const gvisor = (await classesOf())[2] as Runtime;
-  const context = await contextWith(gvisor, LOWER_CPU, LARGER_MEMORY);
-  assert.equal(gvisor.kind, "gvisor");
-  for (const step of [lever.read, lever.refuse, lever.diff, lever.apply]) {
-    assert.equal(runs(step, context), false);
-  }
+test("a cpu value with an empty memory variable runs the tasks that main runs and renders the class that main renders", async () => {
+  const { steps, apply } = await readLeverTasks(INSTALL_FILE, "cpu");
+  const kata = (await classesOf())[1] as Runtime;
+  const context = await contextWith(kata, LOWER_CPU);
+  const running = steps.filter(
+    (step) => JSON.stringify(step).includes(SUFFIX) && runs(step, context),
+  );
+  assert.deepEqual(
+    running.map((step) => step.name),
+    [
+      "Read the cpu overhead of each extra RuntimeClass that exists",
+      "Fail when an extra RuntimeClass holds another cpu overhead than the variable",
+      "Apply each extra RuntimeClass with the lower cpu overhead",
+    ],
+  );
+  assert.deepEqual(apply.vars, {
+    spike_class_name: "{{ item.handler }}-oh",
+    spike_class_cpu: `{{ ${CPU_VARIABLE} }}`,
+  });
+  assert.deepEqual(await createdBy(apply, LOWER_CPU, ""), [
+    extraClass(KATA_MEMORY, LOWER_CPU),
+  ]);
 });
 
 test("the value 1224Mi applies kata-dragonball-oh with the handler of kata-dragonball, memory 1224Mi and the cpu of the kata variable, and no other class", async () => {
@@ -253,6 +250,10 @@ test("the value 1224Mi applies kata-dragonball-oh with the handler of kata-drago
 
 test("the two levers together apply and show kata-dragonball-oh with cpu 50m and memory 1224Mi, and the show is a read that works in check mode", async () => {
   const { apply, diff } = await readLeverTasks(INSTALL_FILE, "memory");
+  assert.equal(
+    apply.name,
+    "Apply each extra RuntimeClass with the larger memory overhead",
+  );
   assert.equal(diff.check_mode, false);
   assert.match(String(diff.changed_when), /rc == 1/);
   assert.match(String(diff.failed_when), /rc not in \[0, 1\]/);
