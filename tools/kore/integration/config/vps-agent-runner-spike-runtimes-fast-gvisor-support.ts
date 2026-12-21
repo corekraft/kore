@@ -179,6 +179,7 @@ export async function checkUndoPaths(
       ...runtime.classes.map((item) => item.config),
       `${BIN_DIR}/runsc`,
       `${BIN_DIR}/containerd-shim-runsc-v1`,
+      `${BIN_DIR}/gvisor-bin`,
       CACHE_DIR,
     );
   }
