@@ -10,6 +10,8 @@ import {
   PATCH_COPY,
   PATCH_FILE,
   PATCH_NAME,
+  URL,
+  DEPLOYMENT_FIXTURE,
   applyContainerPatch,
   readPinnedDeployment,
   readWatchPatch,
@@ -25,8 +27,6 @@ import {
   sandboxNamespaces,
   whole,
 } from "./vps-agent-runner-spike-agent-sandbox-support.js";
-
-const REAL_MANIFEST = { timeout: 60_000 };
 
 async function patchedPod() {
   return applyJsonPatch(await readPinnedDeployment(), await readPatch()).spec
@@ -172,4 +172,15 @@ test("both patches refuse a Deployment whose controller container has another na
   );
   const operations = await readPatch();
   assert.throws(() => applyJsonPatch(renamed, operations), /fails/);
+});
+
+test("the fixture is the Deployment of the pinned manifest, so a bump of the pin fails until the fixture is refreshed", async () => {
+  const defaults = await readDefaults();
+  const container = (await readPinnedDeployment()).spec.template.spec
+    .containers[0];
+  assert.equal(
+    container?.image,
+    defaults["agent_runner_spike_agent_sandbox_image"],
+    `${DEPLOYMENT_FIXTURE} holds the image ${container?.image}, and the role pins ${String(defaults["agent_runner_spike_agent_sandbox_image"])}: refresh the fixture from the new manifest. Copy the Deployment document of ${URL} into the fixture, byte for byte, and name the new version in the file name.`,
+  );
 });

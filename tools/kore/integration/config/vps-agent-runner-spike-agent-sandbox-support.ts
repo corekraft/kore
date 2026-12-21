@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
-import { parseAllDocuments } from "yaml";
+import { parse } from "yaml";
 import {
   ROLE,
   commandOf,
@@ -143,34 +142,11 @@ export interface ControllerDeployment {
   };
 }
 
+export const DEPLOYMENT_FIXTURE =
+  "tools/kore/integration/config/fixtures/agent-sandbox-v1.0.15-deployment.yaml";
+
 export async function readPinnedDeployment(): Promise<ControllerDeployment> {
-  const response = await fetch(URL, { signal: AbortSignal.timeout(60_000) });
-  assert.ok(
-    response.ok,
-    `The pinned manifest ${URL} did not download (status ${response.status}). Check the network of the test host, then run the spec again.`,
-  );
-  const bytes = Buffer.from(await response.arrayBuffer());
-  const digest = createHash("sha256").update(bytes).digest("hex");
-  assert.equal(
-    digest,
-    SHA256,
-    `The manifest at ${URL} has the sha256 ${digest}, and the role pins ${SHA256}. Set agent_runner_spike_agent_sandbox_sha256 and this spec to the digest of the release that you mean.`,
-  );
-  const found = parseAllDocuments(bytes.toString("utf8"))
-    .map(
-      (document) =>
-        document.toJS() as { kind?: string; metadata?: { name?: string } },
-    )
-    .find(
-      (document) =>
-        document.kind === "Deployment" &&
-        document.metadata?.name === DEPLOYMENT,
-    );
-  assert.ok(
-    found,
-    `The manifest at ${URL} holds no Deployment named ${DEPLOYMENT}.`,
-  );
-  return found as unknown as ControllerDeployment;
+  return parse(await readText(DEPLOYMENT_FIXTURE)) as ControllerDeployment;
 }
 
 export interface EnvEntry {
