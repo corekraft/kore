@@ -14,6 +14,11 @@ class SandboxService(
     private val ids: SandboxIds,
 ) {
     fun start(request: SandboxRequest): SandboxView {
+        val quota = settings.quotaOf(request.suborg)
+        val counted = cluster.list(request.suborg).count {
+            it.spec.suborg == request.suborg && it.state != SandboxState.GONE
+        }
+        if (counted >= quota) throw QuotaExceeded(request.suborg, quota)
         val size = if (request.live) settings.sizes.live else settings.sizes.standard
         val spec = SandboxSpec(ids.next(), request.suborg, request.lane, request.product, request.idea, size)
         return view(cluster.create(spec, request.holder, clock.instant()))
