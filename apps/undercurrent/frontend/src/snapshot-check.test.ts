@@ -259,3 +259,10 @@ test('refuses a lanesLeftOut of zero, a fraction or a text, and names the field'
     expect(refusals.map((refusal) => refusal.path)).toStrictEqual(['$.lanesLeftOut']);
   }
 });
+
+test('accepts a snapshot of exactly 65536 bytes with lanes left out, the largest answer of the cockpit, and refuses one byte more', () => {
+  const answer = withLanes((snapshot) => { snapshot.lanesLeftOut = 3; });
+  const full = answer + ' '.repeat(65_536 - new TextEncoder().encode(answer).byteLength);
+  expect(checkSnapshot(full)).toStrictEqual([]);
+  expect(checkSnapshot(`${full} `).map((refusal) => refusal.path)).toStrictEqual(['$']);
+});
