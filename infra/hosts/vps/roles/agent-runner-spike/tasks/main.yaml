@@ -133,3 +133,20 @@
   when:
     - agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)
     - not (agent_runner_spike_kata_privileged | bool)
+
+- name: Refuse the Agent Sandbox removal while the Agent Sandbox install flag is true
+  ansible.builtin.assert:
+    that: not (agent_runner_spike_agent_sandbox | bool)
+    fail_msg: "agent_runner_spike_agent_sandbox and agent_runner_spike_agent_sandbox_remove are both true, and the role cannot install and remove the Agent Sandbox controller in one run. Set agent_runner_spike_agent_sandbox to false to remove it, or set agent_runner_spike_agent_sandbox_remove to false to install it."
+    quiet: true
+  when: agent_runner_spike_agent_sandbox_remove | bool
+
+- name: Remove the Agent Sandbox controller and its CRDs from the spike k3s
+  ansible.builtin.include_tasks: agent-sandbox-undo.yaml
+  when:
+    - agent_runner_spike_agent_sandbox_remove | bool
+    - not (agent_runner_spike_agent_sandbox | bool)
+
+- name: Install the Agent Sandbox controller and its CRDs on the spike k3s
+  ansible.builtin.include_tasks: agent-sandbox.yaml
+  when: agent_runner_spike_agent_sandbox | bool
