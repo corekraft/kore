@@ -21,3 +21,15 @@ agent_runner_spike_kata_overhead_cpu: 100m
 agent_runner_spike_kata_privileged: false
 agent_runner_spike_kata_privileged_namespace: agent-runner-spike-priv
 agent_runner_spike_kata_privileged_policy: agent-runner-spike-kata-only
+agent_runner_spike_smolvm: false
+agent_runner_spike_smolvm_remove: false
+agent_runner_spike_smolvm_version: 1.43.0
+agent_runner_spike_smolvm_url: https://github.com/smol-machines/smolvm/releases/download/v1.43.0/smolvm-1.43.0-linux-x86_64.tar.gz
+agent_runner_spike_smolvm_sha256: fbd414859cc83a9b740114c293dfe9c85d01d9c16bb91eddfaeb813bd3e57b29
+agent_runner_spike_smolvm_marker: "{{ agent_runner_spike_smolvm_version }} {{ agent_runner_spike_smolvm_sha256 }}"
+agent_runner_spike_smolvm_prefix: /opt/smolvm
+agent_runner_spike_smolvm_data_dir: /var/lib/smolvm
+agent_runner_spike_smolvm_shim: /usr/local/bin/containerd-shim-smolvm-v2
+agent_runner_spike_smolvm_cache_dir: /var/cache/kore/smolvm
+agent_runner_spike_smolvm_overhead_cpu: 250m
+agent_runner_spike_smolvm_overhead_memory: 160Mi
