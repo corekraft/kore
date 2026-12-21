@@ -117,6 +117,7 @@ test("the port table's node ports appear in no file of the network or k3s roles 
     "roles/k3s/tasks/main.yaml",
     "roles/k3s/templates/kore-host-addresses.yaml.j2",
     "site.yaml",
+    "epyc.yaml",
   ]) {
     assert.doesNotMatch(await readHost(path), numbers, path);
   }
@@ -244,6 +245,7 @@ test("the public and tailnet addresses come from host facts in the playbook, and
   );
   for (const path of [
     "site.yaml",
+    "epyc.yaml",
     "roles/network/defaults/main.yaml",
     "roles/network/tasks/main.yaml",
     "roles/network/templates/nftables.conf.j2",

@@ -1,0 +1,111 @@
+name: agent-writer-image
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build-agent-writer-image:
+    name: Build, push and sign the agent-writer image, for the spike cluster only
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+    env:
+      IMAGE: ghcr.io/corekraft/agent-writer
+      REGISTRY: ghcr.io
+    steps:
+      - name: Refuse a run that is not on the main branch
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          if [[ "$REF" != "refs/heads/main" ]]; then
+            echo "agent-writer-image signs the image with the identity of this workflow on refs/heads/main, but this run is on \"$REF\", so nothing is built. Dispatch the workflow on main, then run it again." >&2
+            exit 1
+          fi
+      - name: Check out the commit that the image names
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install the pinned cosign
+        uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: cosign
+          cache: false
+      - name: Log in to the registry
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "$REGISTRY_TOKEN" | docker login "$REGISTRY" --username "$ACTOR" --password-stdin
+      - name: Build the image into the local daemon
+        env:
+          KORE_COMMIT: ${{ github.sha }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          docker buildx create --name agent-writer --driver docker-container \
+            --driver-opt image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c \
+            --use
+          docker buildx build \
+            --file images/agent-writer/Dockerfile \
+            --build-arg "KORE_COMMIT=$KORE_COMMIT" \
+            --secret id=github_token,env=GITHUB_TOKEN \
+            --provenance=false \
+            --sbom=false \
+            --load \
+            --tag "$IMAGE:$KORE_COMMIT" \
+            images/agent-writer
+      - name: Scan every layer of the built image for a secret, a key or a kubeconfig
+        env:
+          KORE_COMMIT: ${{ github.sha }}
+          SCANNER: ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+        run: |
+          set -euo pipefail
+          scan="$RUNNER_TEMP/layer-scan"
+          mkdir -p "$scan"
+          docker save "$IMAGE:$KORE_COMMIT" --output "$scan/image.tar"
+          docker run --rm --volume "$scan:/scan" "$SCANNER" image --input /scan/image.tar --scanners secret --format json --output /scan/secrets.json --exit-code 0 --quiet
+          jq -r '[.Results[]? | select((.Secrets // []) | length > 0) | .Target as $t | .Secrets[] | "\($t) \(.RuleID)"] | unique | .[]' "$scan/secrets.json" > "$scan/hits.txt"
+          tar -xf "$scan/image.tar" -C "$scan"
+          layers="$(jq -r '.[0].Layers[]' "$scan/manifest.json")"
+          for layer in $layers; do
+            tar -tf "$scan/$layer" | grep -E '(^|/)\.kube/|(^|/)id_(rsa|dsa|ecdsa|ed25519)(\.pub)?$|\.pem$|(^|/)\.git-credentials$|(^|/)\.config/gh/hosts\.yml$' | grep -v -E '^(etc/ssl/certs/|usr/share/ca-certificates/|usr/lib/ssl/cert\.pem$)|(^|/)cacert\.pem$' | sed 's/$/ file-name/' >> "$scan/hits.txt" || true
+            for npmrc in $(tar -tf "$scan/$layer" | grep -E '(^|/)\.npmrc$' || true); do
+              if tar -xOf "$scan/$layer" "$npmrc" | grep -q -E '_auth|_password'; then
+                echo "$npmrc npmrc-auth" >> "$scan/hits.txt"
+              fi
+            done
+          done
+          if [[ -s "$scan/hits.txt" ]]; then
+            sort -u "$scan/hits.txt" >&2
+            echo "The built image $IMAGE:$KORE_COMMIT holds the paths and rules listed above in one of its layers, so nothing is pushed or signed. Remove each file from the Dockerfile or from the build, build again, then run the workflow again." >&2
+            exit 1
+          fi
+          echo "No layer of $IMAGE:$KORE_COMMIT holds a secret, a key or a kubeconfig."
+      - name: Push the scanned image
+        env:
+          KORE_COMMIT: ${{ github.sha }}
+        run: docker push "$IMAGE:$KORE_COMMIT"
+      - name: Print the digest of the pushed image
+        id: digest
+        env:
+          KORE_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          digest="$(docker buildx imagetools inspect "$IMAGE:$KORE_COMMIT" --format '{{.Manifest.Digest}}')"
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "The registry gave no image digest for $IMAGE:$KORE_COMMIT, so nothing is signed. Read the log of the push step above, fix the push, then run the workflow again." >&2
+            exit 1
+          fi
+          echo "$IMAGE:$KORE_COMMIT@$digest"
+          echo "$IMAGE:$KORE_COMMIT@$digest" >> "$GITHUB_STEP_SUMMARY"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: Sign the pushed digest, keylessly
+        env:
+          DIGEST: ${{ steps.digest.outputs.digest }}
+        run: mise exec -- cosign sign --yes "$IMAGE@$DIGEST"

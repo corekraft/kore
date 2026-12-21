@@ -363,6 +363,14 @@ run = "bash infra/hosts/vps/test/seaweedfs-write-identity.sh"
 description = "Run the integration spec of the SeaweedFS interim backup target alone: its pin, its bridge-only listener, the interim kind and the flag gate. No host and no Incus"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-seaweedfs.spec.ts"
 
+[tasks.test-integration-vps-host-ports]
+description = "Run the integration spec of the host port table alone: the port table's node ports and no address literal appear in no role or playbook, and host-published-ports is on in the vps overlay. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-host-ports.spec.ts"
+
+[tasks.test-integration-vps-host-update-removal]
+description = "Run the integration spec of the host-update removal alone: the task that removes the applied record reports no change, and the removal never removes the git package. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-host-update-removal.spec.ts"
+
 [tasks.test-integration-app-subjects]
 description = "Run the integration specs of the app workflow subjects: the nonprod and prod image-policy lists, and the subjects that verify-release checks. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/environment-overlays-image-policy.spec.ts integration/config/release-verify-subjects.spec.ts"
