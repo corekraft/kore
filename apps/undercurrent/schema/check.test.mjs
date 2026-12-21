@@ -36,8 +36,16 @@ function readFixture(name) {
   return readFileSync(new URL(name, fixturesDir), 'utf8');
 }
 
-function fixtureNames() {
+function allFixtureNames() {
   return readdirSync(fixturesDir).filter((name) => name.endsWith('.json')).sort();
+}
+
+function isLaneFixture(name) {
+  return /^(refused-)?lane-/.test(name);
+}
+
+function fixtureNames() {
+  return allFixtureNames().filter((name) => !isLaneFixture(name));
 }
 
 function changed(mutate) {
@@ -325,7 +333,7 @@ test('shows not measured with no last record and no strip in the not-measured fi
 
 test('documents each fixture by name, and says which are refused', () => {
   const readme = readFileSync(readmePath, 'utf8');
-  for (const name of fixtureNames()) {
+  for (const name of allFixtureNames()) {
     assert.ok(readme.includes(name), `README does not name ${name}`);
   }
   assert.match(readme, /refused/);
@@ -636,4 +644,259 @@ test('refuses a negative spend', () => {
     snapshot.products = [oneProduct({ lane: { working: 4, blocked: 1, spendTodayUsd: -1, asOf: '2026-12-16T08:55:00Z' } })];
   });
   assert.equal(errorsAt(checkSnapshot(schema, text), '.spendTodayUsd').length, 1);
+});
+
+const lanePath = new URL('./lane-record.schema.json', import.meta.url);
+const laneSchema = JSON.parse(readFileSync(lanePath, 'utf8'));
+const laneText = readFixture('lanes/lane-agent-runtime.json');
+const laneRecord = JSON.parse(laneText);
+
+const LANE_LAYOUT = {
+  root: ['schemaVersion', 'observedAt', 'name', 'goal', 'now', 'lastActivityAt', 'blockers', 'asks', 'pulls', 'writers', 'bench'],
+  blocker: ['text', 'sinceHours'],
+  ask: ['text', 'to'],
+  pull: ['title', 'url', 'checks', 'waitingOn'],
+  writer: ['name', 'runtime', 'state', 'startedAt', 'startMs', 'memoryMb', 'outcome'],
+  benchRow: ['row', 'writers', 'startMs', 'memoryMb', 'outcome'],
+};
+
+function laneErrors(mutate) {
+  const copy = structuredClone(laneRecord);
+  mutate(copy);
+  return checkSnapshot(laneSchema, JSON.stringify(copy, null, 2));
+}
+
+test('accepts the lane fixtures, and refuses each fixture named refused-lane-', () => {
+  const names = readdirSync(new URL('lanes/', fixturesDir)).filter((name) => name.endsWith('.json') && isLaneFixture(name)).sort().map((name) => `lanes/${name}`);
+  for (const name of ['lanes/lane-agent-runtime.json', 'lanes/lane-minimal.json', 'lanes/refused-lane-path.json', 'lanes/refused-lane-unknown-field.json', 'lanes/refused-lane-long-text.json']) {
+    assert.ok(names.includes(name), `${name} is missing`);
+  }
+  for (const name of names) {
+    const errors = checkSnapshot(laneSchema, readFixture(name));
+    if (name.startsWith('lanes/refused-')) {
+      assert.ok(errors.length > 0, `${name} was accepted`);
+    } else {
+      assert.deepEqual(errors, [], `${name} was refused`);
+    }
+  }
+});
+
+test('shows one blocker, one ask, two pulls, two writers and two bench rows in the agent-runtime fixture', () => {
+  assert.equal(laneRecord.blockers.length, 1);
+  assert.equal(laneRecord.asks.length, 1);
+  assert.equal(laneRecord.pulls.length, 2);
+  assert.equal(laneRecord.writers.length, 2);
+  assert.equal(laneRecord.bench.length, 2);
+});
+
+test('shows empty lists in the minimal lane fixture', () => {
+  const minimal = JSON.parse(readFixture('lanes/lane-minimal.json'));
+  for (const list of ['blockers', 'asks', 'pulls', 'writers', 'bench']) {
+    assert.deepEqual(minimal[list], [], `${list} is not empty`);
+  }
+});
+
+test('names the field in each refused lane fixture', () => {
+  const path = checkSnapshot(laneSchema, readFixture('lanes/refused-lane-path.json'));
+  assert.equal(errorsAt(path, '.now').length, 1, JSON.stringify(path));
+  assert.equal(path.length, 1, JSON.stringify(path));
+  assert.match(path[0].message, /does not match/);
+  const unknown = checkSnapshot(laneSchema, readFixture('lanes/refused-lane-unknown-field.json'));
+  assert.equal(unknown.length, 1, JSON.stringify(unknown));
+  assert.match(unknown[0].message, /unknown field/);
+  assert.match(unknown[0].message, /schema\/lane-record\.schema\.json/);
+  const long = checkSnapshot(laneSchema, readFixture('lanes/refused-lane-long-text.json'));
+  assert.equal(long.length, 1, JSON.stringify(long));
+  assert.match(long[0].message, /81 characters, over the 80-character limit/);
+  assert.equal(JSON.parse(readFixture('lanes/refused-lane-long-text.json')).goal.length, 81);
+  assert.equal(errorsAt(long, '.goal').length, 1);
+});
+
+test('states each field of the lane layout, and no other field', () => {
+  assert.deepEqual(Object.keys(laneSchema.properties).sort(), [...LANE_LAYOUT.root].sort());
+  assert.deepEqual([...laneSchema.required].sort(), [...LANE_LAYOUT.root].sort());
+  for (const [definition, fields] of Object.entries(LANE_LAYOUT)) {
+    if (definition === 'root') continue;
+    assert.deepEqual(Object.keys(laneSchema.$defs[definition].properties).sort(), [...fields].sort(), `${definition} differs`);
+    assert.deepEqual([...laneSchema.$defs[definition].required].sort(), [...fields].sort(), `${definition} required differs`);
+  }
+});
+
+test('reads the lane schema with only the keywords that the checker reads', () => {
+  assert.deepEqual(unsupportedKeywords(laneSchema), []);
+});
+
+test('caps a lane record at 16 KiB, and names 16 KiB in the refusal', () => {
+  assert.equal(laneSchema['x-maxFileBytes'], 16384);
+  const errors = checkSnapshot(laneSchema, `${laneText}${' '.repeat(16385)}`);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0].message, /16 KiB/);
+  assert.doesNotMatch(errors[0].message, /64 KiB/);
+});
+
+test('refuses a text field of 81 characters and accepts one of 80, in each text field', () => {
+  const places = [
+    ['.goal', (r, v) => { r.goal = v; }],
+    ['.now', (r, v) => { r.now = v; }],
+    ['.blockers[0].text', (r, v) => { r.blockers[0].text = v; }],
+    ['.asks[0].text', (r, v) => { r.asks[0].text = v; }],
+    ['.pulls[0].title', (r, v) => { r.pulls[0].title = v; }],
+    ['.bench[0].row', (r, v) => { r.bench[0].row = v; }],
+    ['.bench[0].outcome', (r, v) => { r.bench[0].outcome = v; }],
+  ];
+  for (const [suffix, set] of places) {
+    assert.deepEqual(laneErrors((r) => set(r, 'x'.repeat(80))), [], `${suffix} of 80 was refused`);
+    const errors = errorsAt(laneErrors((r) => set(r, 'x'.repeat(81))), suffix);
+    assert.equal(errors.length, 1, `${suffix} of 81 was accepted`);
+    assert.match(errors[0].message, /over the 80-character limit/);
+  }
+});
+
+test('refuses a text field that holds a redaction string, in each text field', () => {
+  const strings = ['ghp_', 'github_pat_', '-----BEGIN', '/home/agent/x', '/Users/agent/x', '~/x'];
+  const places = [
+    ['.goal', (r, v) => { r.goal = v; }],
+    ['.now', (r, v) => { r.now = v; }],
+    ['.blockers[0].text', (r, v) => { r.blockers[0].text = v; }],
+    ['.asks[0].text', (r, v) => { r.asks[0].text = v; }],
+    ['.pulls[0].title', (r, v) => { r.pulls[0].title = v; }],
+    ['.bench[0].row', (r, v) => { r.bench[0].row = v; }],
+    ['.bench[0].outcome', (r, v) => { r.bench[0].outcome = v; }],
+  ];
+  for (const text of strings) {
+    for (const [suffix, set] of places) {
+      assert.equal(errorsAt(laneErrors((r) => set(r, `see ${text} here`)), suffix).length, 1, `${suffix} with ${text} was accepted`);
+    }
+  }
+});
+
+test('accepts a text field that holds a slash or a tilde outside the redaction strings', () => {
+  assert.deepEqual(laneErrors((r) => { r.now = 'merge a/b and fix ~3 rows, then /homepage'; }), []);
+});
+
+test('refuses a list over its cap and accepts one at its cap', () => {
+  const caps = { blockers: 5, asks: 5, pulls: 10, writers: 10, bench: 20 };
+  for (const [list, cap] of Object.entries(caps)) {
+    const fill = (count) => (r) => { r[list] = Array.from({ length: count }, () => structuredClone(laneRecord[list][0])); };
+    assert.deepEqual(laneErrors(fill(cap)), [], `${list} at ${cap} was refused`);
+    const errors = errorsAt(laneErrors(fill(cap + 1)), `.${list}`);
+    assert.equal(errors.length, 1, `${list} at ${cap + 1} was accepted`);
+    assert.match(errors[0].message, new RegExp(`over the ${cap}-item limit`));
+  }
+});
+
+test('refuses an unknown field at the root and in each list item, and names it', () => {
+  assert.equal(errorsAt(laneErrors((r) => { r.colour = 'red'; }), '.colour').length, 1);
+  for (const list of ['blockers', 'asks', 'pulls', 'writers', 'bench']) {
+    const errors = laneErrors((r) => { r[list][0].colour = 'red'; });
+    assert.equal(errorsAt(errors, `.${list}[0].colour`).length, 1, `${list} accepted colour`);
+  }
+});
+
+test('refuses a lane record that lacks any field of the layout, and names it', () => {
+  for (const field of LANE_LAYOUT.root) {
+    const errors = laneErrors((r) => { delete r[field]; });
+    assert.ok(errors.some((error) => error.message.startsWith(`${field} is required`)), `${field} may be omitted`);
+  }
+});
+
+test('accepts a pull URL of corekraft/kore and refuses any other pull URL', () => {
+  assert.deepEqual(laneErrors((r) => { r.pulls[0].url = 'https://github.com/corekraft/kore/pull/8133'; }), []);
+  for (const url of [
+    'https://github.com/corekraft/kore/issues/8133',
+    'https://github.com/corekraft/other/pull/8133',
+    'https://github.com/other/kore/pull/8133',
+    'http://github.com/corekraft/kore/pull/8133',
+    'https://github.com/corekraft/kore/pull/8133/files',
+    'https://github.com/corekraft/kore/pull/',
+    'https://example.com/corekraft/kore/pull/8133',
+    'https://github.com/corekraft/kore/pull/8133?x=1',
+  ]) {
+    assert.equal(errorsAt(laneErrors((r) => { r.pulls[0].url = url; }), '.pulls[0].url').length, 1, `${url} was accepted`);
+  }
+});
+
+test('accepts a slug name and refuses a name outside ^[a-z0-9-]{1,40}$', () => {
+  for (const name of ['agent-runtime', 'a', '0', 'x'.repeat(40)]) {
+    assert.deepEqual(laneErrors((r) => { r.name = name; }), [], `${name} was refused`);
+  }
+  for (const name of ['', 'Agent', 'agent_runtime', 'agent runtime', 'x'.repeat(41), '/home/agent/x', 'a/b']) {
+    assert.ok(errorsAt(laneErrors((r) => { r.name = name; }), '.name').length >= 1, `${JSON.stringify(name)} was accepted`);
+  }
+});
+
+test('holds the slug pattern on the ask target, the pull waitingOn and the writer name', () => {
+  for (const [suffix, set] of [
+    ['.asks[0].to', (r, v) => { r.asks[0].to = v; }],
+    ['.pulls[0].waitingOn', (r, v) => { r.pulls[0].waitingOn = v; }],
+    ['.writers[0].name', (r, v) => { r.writers[0].name = v; }],
+  ]) {
+    assert.deepEqual(laneErrors((r) => set(r, 'owner-main')), [], `${suffix} slug was refused`);
+    assert.equal(errorsAt(laneErrors((r) => set(r, 'Owner Main')), suffix).length, 1, `${suffix} accepted a non-slug`);
+  }
+  assert.deepEqual(laneErrors((r) => { r.pulls[0].waitingOn = null; }), []);
+  assert.equal(errorsAt(laneErrors((r) => { r.asks[0].to = null; }), '.asks[0].to').length, 1);
+});
+
+test('takes only the listed words for checks, runtime, writer state and writer outcome', () => {
+  const words = {
+    '.pulls[0].checks': [(r, v) => { r.pulls[0].checks = v; }, ['passing', 'failing', 'running', 'none']],
+    '.writers[0].runtime': [(r, v) => { r.writers[0].runtime = v; }, ['host', 'sandbox']],
+    '.writers[0].state': [(r, v) => { r.writers[0].state = v; }, ['working', 'done', 'failed', 'stopped']],
+    '.writers[0].outcome': [(r, v) => { r.writers[0].outcome = v; }, ['none', 'merged', 'sent-back', 'failed']],
+  };
+  for (const [suffix, [set, allowed]] of Object.entries(words)) {
+    for (const word of allowed) assert.deepEqual(laneErrors((r) => set(r, word)), [], `${suffix} ${word} was refused`);
+    assert.equal(errorsAt(laneErrors((r) => set(r, 'green')), suffix).length, 1, `${suffix} accepted green`);
+  }
+});
+
+test('takes a whole number or null for sinceHours, startMs and memoryMb, and refuses a negative, a fraction or a string', () => {
+  const places = [
+    ['.blockers[0].sinceHours', (r, v) => { r.blockers[0].sinceHours = v; }],
+    ['.writers[0].startMs', (r, v) => { r.writers[0].startMs = v; }],
+    ['.writers[0].memoryMb', (r, v) => { r.writers[0].memoryMb = v; }],
+    ['.bench[0].startMs', (r, v) => { r.bench[0].startMs = v; }],
+    ['.bench[0].memoryMb', (r, v) => { r.bench[0].memoryMb = v; }],
+  ];
+  for (const [suffix, set] of places) {
+    for (const ok of [null, 0, 12]) assert.deepEqual(laneErrors((r) => set(r, ok)), [], `${suffix} ${ok} was refused`);
+    for (const bad of [-1, 1.5, '3']) {
+      assert.equal(errorsAt(laneErrors((r) => set(r, bad)), suffix).length, 1, `${suffix} accepted ${JSON.stringify(bad)}`);
+    }
+  }
+  assert.equal(errorsAt(laneErrors((r) => { r.bench[0].writers = null; }), '.bench[0].writers').length, 1);
+});
+
+test('refuses a schemaVersion other than 1, and a time that is not UTC, in each time field', () => {
+  assert.equal(errorsAt(laneErrors((r) => { r.schemaVersion = 2; }), '.schemaVersion').length, 1);
+  for (const [suffix, set] of [
+    ['.observedAt', (r, v) => { r.observedAt = v; }],
+    ['.lastActivityAt', (r, v) => { r.lastActivityAt = v; }],
+    ['.writers[0].startedAt', (r, v) => { r.writers[0].startedAt = v; }],
+  ]) {
+    assert.deepEqual(laneErrors((r) => set(r, '2026-12-21T16:30:00Z')), []);
+    for (const bad of ['2026-12-21T16:30:00+02:00', '2026-02-30T16:30:00Z', '2026-12-21', null]) {
+      assert.ok(errorsAt(laneErrors((r) => set(r, bad)), suffix).length >= 1, `${suffix} accepted ${bad}`);
+    }
+  }
+});
+
+test('keeps the snapshot file in the unknown-field message of the snapshot schema', () => {
+  const errors = checkSnapshot(schema, changed((snapshot) => { firstIdea(snapshot).colour = 'red'; }));
+  assert.match(errorsAt(errors, '.colour')[0].message, /schema\/snapshot\.schema\.json/);
+});
+
+test('holds no secret-like string in a lane fixture, and no path other than /home/agent/x', () => {
+  for (const name of allFixtureNames().filter(isLaneFixture)) {
+    const text = readFixture(name);
+    assert.doesNotMatch(text, /ghp_[A-Za-z0-9]|github_pat_[A-Za-z0-9]|-----BEGIN [A-Z]|\/Users\/|~\/|@/, `${name} holds a secret-like string`);
+    for (const match of text.matchAll(/\/home\/[^"\s]*/g)) assert.equal(match[0], '/home/agent/x', `${name} holds ${match[0]}`);
+  }
+});
+
+test('documents the lane schema and its 16 KiB cap in the README', () => {
+  const readme = readFileSync(readmePath, 'utf8');
+  assert.ok(readme.includes('lane-record.schema.json'));
+  assert.ok(readme.includes('16 KiB'));
 });
