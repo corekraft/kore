@@ -22,9 +22,15 @@ The spike ran on a standalone k3s v1.37.2+k3s1 on kore-agent-runner (24 CPUs,
 about 60 GiB, AMD EPYC 7451, nested KVM on). The runtime was Kata Containers
 4.5.0 as the RuntimeClass `kata-qemu-runtime-rs`, with the overhead of 320Mi
 and 250m that the Kata chart sets. The namespace `agent-runner-spike` stayed at
-the pod-security level `baseline` for the whole spike. The lanes stayed live.
-Each guest was a pod with limits, a non-root user and no token. The host
-numbers are root reads that owner-relay ran and sent as lines.
+the pod-security level `baseline` for the whole spike.
+
+The pods of the memory,
+boot, start-rate and NetworkPolicy points set limits, a non-root user, no
+capabilities and no service-account token. The first pod of the pod-fields
+point set only the RuntimeClass and limits. It ran as root with the default
+capabilities, and it mounted the token of the default service account, which
+has no rights. The k3s pod ran as root with the default capabilities and no
+token. The host numbers are root reads that owner-relay ran and sent as lines.
 
 The load of a "working" guest was a stand-in: a busy loop that holds 200 MiB.
 The spike did not run a real Claude Code in a guest.
