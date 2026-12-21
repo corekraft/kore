@@ -150,6 +150,9 @@ create_scratch_overlay() {
     -e "s/\"clusterName\": \"kore-local\"/\"clusterName\": \"$cluster\"/" \
     -e "s#infra/environments/local/#$scratch_dir/#g" \
     "$env_file" && rm -f "$env_file.bak"
+  sed -i.bak -e 's/"undercurrent-delivery": true/"undercurrent-delivery": false/' "$env_file" && rm -f "$env_file.bak"
+  grep -qF '"undercurrent-delivery": false' "$env_file" && ! grep -qF '"undercurrent-delivery": true' "$env_file" ||
+    fail_setup "could not turn undercurrent-delivery off in $env_file: the local overlay turns it on while suborg-tenancy is off, a pair the platform up check refuses"
   local want
   ! grep -qF "infra/environments/local/" "$env_file" || fail_setup "could not rewrite $env_file: it still reads values from infra/environments/local"
   for want in "\"name\": \"$environment\"" "\"kubeContext\": \"$context\"" "\"clusterName\": \"$cluster\""; do
@@ -272,7 +275,7 @@ fi
 
 chart_lock="$work/platform-charts.lock.json"
 template_lock="$work/template-images.lock.json"
-if ! run_stage "fetch the main chart lock of the checked-out commit" "${kore_cmd[@]}" local fetch-lock --output "$chart_lock" ||
+if ! run_stage "fetch the newest main chart lock" "${kore_cmd[@]}" local fetch-lock --output "$chart_lock" --newest-on-main ||
   ! run_stage "fetch the released template lock" "${gh_cmd[@]}" release download --pattern template-images.lock.json --dir "$work"; then
   echo "local up needs both locks while platform-argocd-delivery is on: skipping local up and the suites" >&2
   exit 1

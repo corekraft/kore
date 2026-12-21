@@ -204,7 +204,7 @@ test("usage names platform render's throwaway admin password flag, which reads s
 
 test("usage names the read-only fetch-lock action with its output and commit flags", () => {
   expect(usage).toContain(
-    "kore local fetch-lock --output <platform-charts.lock.json> [--commit <sha>] [--json]",
+    "kore local fetch-lock --output <platform-charts.lock.json> [--commit <sha> | --newest-on-main] [--json]",
   );
 });
 
