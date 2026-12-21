@@ -234,8 +234,10 @@ keeps its node, its taint and its default-deny networking.
 
 What changed:
 
-- The runtime is Kata Containers as the RuntimeClass `kata-qemu-runtime-rs`. The
-  first version used smolvm.
+- The runtime is Kata Containers as the RuntimeClass `kata-dragonball`.
+  Dragonball is provisional, and Cloud Hypervisor is the fallback. The update of
+  2026-12-20 named `kata-qemu-runtime-rs`, and the hill-climb of 2026-12-21
+  changed it. The first version used smolvm.
 - The warm pool is the SandboxWarmPool of Agent Sandbox. The first version
   borrowed the idea of a warm pool from Agent Substrate and built it in Kore.
 - The Context no longer says that Agent Substrate uses gVisor or Kata. Its
