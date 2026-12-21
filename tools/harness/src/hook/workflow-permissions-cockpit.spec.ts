@@ -191,3 +191,140 @@ describe("permissionProblems: the cockpit token belongs to the job publish of co
     ]);
   });
 });
+
+const LANE = "cockpit-lane-post.yml";
+const LANE_ON =
+  "on:\n  workflow_dispatch:\n    inputs:\n      record:\n        type: string";
+const LANE_WANT = "id-token: write, contents: read";
+const scopesOf = (...scopes: string[]) =>
+  scopes.map((scope) => `      ${scope}`).join("\n");
+const lanePost = (over: Parameters<typeof cockpit>[0] = {}) =>
+  cockpit({
+    job: "post",
+    permissions: scopesOf("id-token: write", "contents: read"),
+    on: LANE_ON,
+    ...over,
+  });
+const signers = (job: string, scope: string, file = LANE) =>
+  `${file}: job ${job} requests ${scope}; ${SIGNERS}`;
+const second = (name: string, scope: string) =>
+  `  ${name}:\n    runs-on: ubuntu-latest\n    permissions:\n      ${scope}\n    steps:\n      - run: echo ${name}\n`;
+const refused = (trigger: string) =>
+  `${LANE}: must not run on ${trigger}; it may run only on workflow_dispatch, so remove the trigger`;
+
+describe("permissionProblems: the lane post job asks for an OIDC token", () => {
+  it.each(["on: workflow_dispatch", LANE_ON])(
+    "accepts the job post with its two scopes, its gate and workflow_dispatch alone",
+    (on) => {
+      expect(check(lanePost({ on }), LANE)).toEqual([]);
+    },
+  );
+
+  it.each([
+    [
+      "packages write",
+      ["id-token: write", "contents: read", "packages: write"],
+    ],
+    ["contents write in place of read", ["id-token: write", "contents: write"]],
+    [
+      "one more read scope",
+      ["id-token: write", "contents: read", "actions: read"],
+    ],
+    ["no id-token", ["contents: read"]],
+    ["no contents", ["id-token: write"]],
+  ])("refuses the job post with %s", (_case, scopes) => {
+    const permissions = scopesOf(...scopes);
+    expect(check(lanePost({ permissions }), LANE)).toEqual([
+      `${LANE}: job post requests ${scopes.join(", ")}; it must request exactly ${LANE_WANT}, so drop the rest`,
+    ]);
+  });
+
+  it("refuses the job post with a blanket write-all", () => {
+    const text = lanePost().replace(
+      /    permissions:\n.*\n.*\n/,
+      "    permissions: write-all\n",
+    );
+    expect(check(text, LANE)).toEqual([
+      `${LANE}: job post requests write-all; it must request exactly ${LANE_WANT}, so drop the rest`,
+    ]);
+  });
+
+  it.each([
+    ["no if", null],
+    ["only the main gate", "github.ref == 'refs/heads/main'"],
+    ["only the switch", "vars.COCKPIT_PUBLISH == 'true'"],
+    ["a gate for any branch", "github.ref != ''"],
+    ["an always gate", "always()"],
+  ])("refuses the job post with %s", (_case, gate) => {
+    expect(check(lanePost({ gate }), LANE)).toEqual([
+      `${LANE}: job post must run only on a main run with the switch on, so a manual run from a branch gets no token; set \`if: ${GATE}\``,
+    ]);
+  });
+});
+
+describe("permissionProblems: the lane post file runs only on workflow_dispatch", () => {
+  it.each(["schedule", "push", "pull_request", "pull_request_target"])(
+    "refuses the trigger %s beside workflow_dispatch",
+    (trigger) => {
+      const on = `${LANE_ON}\n  ${trigger}:`;
+      expect(check(lanePost({ on }), LANE)).toEqual([refused(trigger)]);
+    },
+  );
+
+  it.each([
+    ["schedule alone", "on:\n  schedule:", "schedule"],
+    ["push to main", `${LANE_ON}\n  push:\n    branches: [main]`, "push"],
+    ["a flow list that holds push", "on: [push, workflow_dispatch]", "push"],
+    ["a bare pull_request", "on: pull_request", "pull_request"],
+  ])("refuses %s", (_case, on, trigger) => {
+    expect(check(lanePost({ on }), LANE)).toEqual([refused(trigger)]);
+  });
+
+  it("refuses a pull_request trigger even on a job that holds no token", () => {
+    const text = lanePost({
+      on: `${LANE_ON}\n  pull_request:`,
+      job: "lint",
+      permissions: scopesOf("contents: read"),
+      gate: null,
+    });
+    expect(check(text, LANE)).toEqual([refused("pull_request")]);
+  });
+});
+
+describe("permissionProblems: the lane post token belongs to the job post of cockpit-lane-post.yml alone", () => {
+  it.each(["report", "publish"])(
+    "refuses id-token write on the job %s of the file",
+    (job) => {
+      expect(check(lanePost({ job }), LANE)).toEqual([
+        signers(job, "id-token: write"),
+      ]);
+    },
+  );
+
+  it.each([
+    ["id-token", SIGNERS],
+    ["packages", SIGNERS],
+    ["contents", "only release.yaml may write, so drop it"],
+  ])("refuses %s write on a second job beside post", (scope, why) => {
+    const extra = second("report", `${scope}: write`);
+    expect(check(lanePost({ extra }), LANE)).toEqual([
+      `${LANE}: job report requests ${scope}: write; ${why}`,
+    ]);
+  });
+
+  it("accepts a read-only job beside post", () => {
+    const extra = second("lint", "contents: read");
+    expect(check(lanePost({ extra }), LANE)).toEqual([]);
+  });
+
+  it.each([
+    "cockpit-lane-post-copy.yml",
+    "lane-post.yml",
+    "cockpit-publish.yml",
+    "release.yaml",
+  ])("refuses the job post with its token in %s", (file) => {
+    expect(check(lanePost(), file)).toEqual([
+      signers("post", "id-token: write", file),
+    ]);
+  });
+});
