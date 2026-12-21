@@ -48,16 +48,12 @@ test("without the on-host option, the host check runs, and the on-host checks do
   expect(hostAppliedProblems).not.toHaveBeenCalled();
 });
 
-test("with the flag on and without the on-host option, the host layer always returns a problem, whatever the host check returns", async () => {
+test("with the flag on and without the on-host option, the host layer returns the remote refusal alone and does not run the host check", async () => {
   const { runner } = fakeRunner();
   await expect(hostLayerProblems(vpsFlagOn, runner, false)).resolves.toEqual([
     remoteRefusal,
   ]);
-  vi.mocked(hostProblems).mockResolvedValue([missing("host check diff")]);
-  await expect(hostLayerProblems(vpsFlagOn, runner, false)).resolves.toEqual([
-    missing("host check diff"),
-    remoteRefusal,
-  ]);
+  expect(hostProblems).not.toHaveBeenCalled();
 });
 
 test("with the flag off and without the on-host option, the host layer returns only the host check's problems and no remote refusal", async () => {

@@ -15,10 +15,10 @@ export async function hostLayerProblems(
   onHost: boolean,
 ): Promise<MissingPrerequisite[]> {
   if (!onHost) {
-    const problems = await hostProblems(repository, runner);
-    return featureEnabled(repository.environment, REMOTE_REFUSAL_FLAG)
-      ? [...problems, ...hostRemoteProblems()]
-      : problems;
+    if (featureEnabled(repository.environment, REMOTE_REFUSAL_FLAG)) {
+      return hostRemoteProblems();
+    }
+    return hostProblems(repository, runner);
   }
   return [
     ...(await onHostClusterProblems(repository, runner)),
