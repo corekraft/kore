@@ -21,13 +21,18 @@ class SandboxService(
 
     fun get(id: String): SandboxView = view(cluster.find(id) ?: throw SandboxNotFound(id))
 
+    fun list(suborg: String): List<SandboxView> = cluster.list(suborg)
+        .filter { it.spec.suborg == suborg }
+        .sortedWith(compareBy<SandboxRecord> { it.startedAt }.thenBy { it.spec.id })
+        .map { view(it) }
+
     private fun view(record: SandboxRecord): SandboxView = SandboxView(
         id = record.spec.id,
         suborg = record.spec.suborg,
         lane = record.spec.lane,
         product = record.spec.product,
         idea = record.spec.idea,
-        holder = record.holder,
+        holder = if (record.state == SandboxState.WARM) null else record.holder,
         state = record.state,
         size = record.spec.size,
         startedAt = record.startedAt,
