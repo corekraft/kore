@@ -56,13 +56,7 @@ function useCockpit() {
   return {
     cockpitOn,
     reading,
-    lanes:
-      cockpitOn && onFlags.includes(COCKPIT_LANES_FLAG)
-        ? {
-            failed: readingFailed || reading?.kind === 'refused',
-            leftOut: reading?.kind === 'shown' ? reading.snapshot.lanesLeftOut : undefined,
-          }
-        : null,
+    lanes: cockpitOn && onFlags.includes(COCKPIT_LANES_FLAG) ? { failed: readingFailed || reading?.kind === 'refused' } : null,
     heartbeat,
     availability: availabilityOn ? (availability ?? PENDING_AVAILABILITY) : null,
     activation: cockpitOn && activationOn ? (activation ?? []) : null,

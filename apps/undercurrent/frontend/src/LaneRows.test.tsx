@@ -172,9 +172,9 @@ test('a block with every lane left out states the number, and does not say no la
   expect(queryByText('no lanes')).toBeNull();
 });
 
-test('the card list shows the number of lanes left out that its lane block is given', () => {
-  const snapshot = { ...ALL_WELL, lanes: LANES };
-  const { getByText } = render(<CardList snapshot={snapshot} source="live" now={NOW} lanes={{ failed: false, leftOut: 4 }} />);
+test('the card list shows the number of lanes left out that the snapshot states', () => {
+  const snapshot = { ...ALL_WELL, lanes: LANES, lanesLeftOut: 4 };
+  const { getByText } = render(<CardList snapshot={snapshot} source="live" now={NOW} lanes={{ failed: false }} />);
   expect(getByText('Lanes left out to stay under the size limit: 4')).toBeTruthy();
 });
 
