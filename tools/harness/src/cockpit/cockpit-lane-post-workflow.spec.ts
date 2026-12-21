@@ -90,8 +90,18 @@ describe("the cockpit lane post workflow checks the record before it asks for a 
     expect(STEPS.match(/ACTIONS_ID_TOKEN_REQUEST_URL/g)).toHaveLength(1);
   });
 
-  it("passes the record through an environment variable, never into the script text", () => {
-    expect(STEPS).toMatch(/^ {10}RECORD: \$\{\{ inputs\.record \}\}$/m);
+  it("reads the record from the event file, so neither a step env nor the script text carries it", () => {
+    expect(STEPS).toMatch(
+      /^ {10}jq -j '\.inputs\.record' "\$GITHUB_EVENT_PATH" > "\$RUNNER_TEMP\/record\.json"$/m,
+    );
+    expect(TEXT).not.toMatch(/^\s*RECORD:/m);
+    const mentions = TEXT.split("\n")
+      .filter((line) => line.includes("inputs.record"))
+      .map((line) => line.trim());
+    expect(mentions).toEqual([
+      "group: cockpit-lane-post-${{ fromJSON(inputs.record).name }}",
+      `jq -j '.inputs.record' "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/record.json"`,
+    ]);
     const runs =
       STEPS.match(/^ {8}run: [\s\S]*?(?=^ {6}- |(?![\s\S]))/gm) ?? [];
     expect(runs.length).toBeGreaterThan(0);
@@ -107,7 +117,18 @@ describe("the cockpit lane post workflow checks the record before it asks for a 
   });
 
   it("never echoes the record or the token", () => {
-    expect(STEPS).not.toMatch(/echo .*\$RECORD/);
+    const touches = STEPS.split("\n")
+      .filter((line) =>
+        /record\.json|RUNNER_TEMP|GITHUB_EVENT_PATH|inputs\.record|github\.event\b/.test(
+          line,
+        ),
+      )
+      .map((line) => line.trim());
+    expect(touches).toEqual([
+      `jq -j '.inputs.record' "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/record.json"`,
+      `node apps/undercurrent/schema/check-cli.mjs apps/undercurrent/schema/lane-record.schema.json "$RUNNER_TEMP/record.json"`,
+      String.raw`status=$(printf 'header = "Authorization: Bearer %s"\n' "$value" | curl -sS -K - -o /dev/null -w '%{http_code}' -X POST -H "Content-Type: application/json" --data-binary "@$RUNNER_TEMP/record.json" "$COCKPIT_LANES_URL") || status="none"`,
+    ]);
     const echoes = STEPS.split("\n").filter(
       (line) => /echo /.test(line) && !/::add-mask::/.test(line),
     );

@@ -38,17 +38,18 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.node.ObjectNode
 
-private val laneKey: RSAKey = RSAKeyGenerator(2048).keyID("lane-test").generate()
-private val strangerKey: RSAKey = RSAKeyGenerator(2048).keyID("stranger-test").generate()
+internal val laneKey: RSAKey = RSAKeyGenerator(2048).keyID("lane-test").generate()
+internal val strangerKey: RSAKey = RSAKeyGenerator(2048).keyID("stranger-test").generate()
 private const val LANES_ON = """{"undercurrent.cockpit-lanes":true}"""
+private const val FACTORY_ONLY = """{"undercurrent.cockpit-factory":true}"""
 private const val LANES_OFF = """{"undercurrent.cockpit-lanes":false}"""
-private const val LANE_WORKFLOW_OTHER_REF =
+internal const val LANE_WORKFLOW_OTHER_REF =
     "corekraft/kore/.github/workflows/cockpit-lane-post.yml@refs/heads/feature"
-private const val SNAPSHOT_WORKFLOW =
+internal const val SNAPSHOT_WORKFLOW =
     "corekraft/kore/.github/workflows/cockpit-publish.yml@refs/heads/main"
 private const val LANE_BODY_PATH = "../schema/fixtures/lanes/lane-agent-runtime.json"
 
-private data class LaneClaims(
+internal data class LaneClaims(
     val issuer: String = PUBLISHER_ISSUER,
     val audience: String = PUBLISHER_AUDIENCE,
     val repository: String = PUBLISHER_REPOSITORY,
@@ -70,7 +71,7 @@ private data class LaneClaims(
             .build()
 }
 
-private fun signedBy(
+internal fun signedBy(
     key: RSAKey,
     claims: JWTClaimsSet,
 ): String {
@@ -78,9 +79,10 @@ private fun signedBy(
     return SignedJWT(header, claims).apply { sign(RSASSASigner(key)) }.serialize()
 }
 
-private fun laneToken(claims: LaneClaims = LaneClaims()): String = signedBy(laneKey, claims.toJwt())
+internal fun laneToken(claims: LaneClaims = LaneClaims()): String =
+    signedBy(laneKey, claims.toJwt())
 
-private fun localLaneCheck(): LaneCredentialCheck =
+internal fun localLaneCheck(): LaneCredentialCheck =
     LaneCredentialCheck(
         NimbusJwtDecoder.withPublicKey(laneKey.toRSAPublicKey()).build().apply {
             setJwtValidator(laneValidator())
@@ -102,7 +104,7 @@ private class LaneRecorder(private val answer: AppendResult = AppendResult.Appen
     }
 }
 
-private class RateGate(
+internal class RateGate(
     private val decision: RateDecision = RateDecision.Admitted,
     private val fails: Boolean = false,
 ) : (String) -> RateDecision {
@@ -151,7 +153,7 @@ private fun laneLogLines(vararg authorizations: String): List<String> {
     }
 }
 
-private fun payloadOfToken(token: String): String = token.split(".")[1]
+internal fun payloadOfToken(token: String): String = token.split(".")[1]
 
 private fun ConfigurableApplicationContext.postLaneWithoutCredential(): HttpResponse<String> {
     val request =
@@ -172,6 +174,10 @@ class LaneRouteTest :
                 val forged = signedBy(strangerKey, LaneClaims().toJwt())
 
                 laneMvc(LANES_ON).postLane("Bearer $forged").response.status shouldBe 401
+            }
+
+            it("refuses a token of the factory workflow with 401") {
+                laneMvc(LANES_ON).postLane("Bearer ${factoryToken()}").response.status shouldBe 401
             }
 
             it("refuses a header that is not a bearer token, with 401") {
@@ -375,6 +381,10 @@ class LaneRouteTest :
         describe("POST /api/cockpit/lanes with the lanes flag off") {
             it("answers 404 even when the post carries a valid lane token") {
                 laneMvc(LANES_OFF).postLane("Bearer ${laneToken()}").response.status shouldBe 404
+            }
+
+            it("answers 404 with only the factory flag on, even with a valid token") {
+                laneMvc(FACTORY_ONLY).postLane("Bearer ${laneToken()}").response.status shouldBe 404
             }
         }
 

@@ -1,5 +1,6 @@
 import {
   identityTrailer,
+  listedIdentityCover,
   patternFailures,
   safetyTrailer,
   strongestPattern,
@@ -12,6 +13,7 @@ export interface RangeCommit {
   sha: string;
   message: string;
   changedPaths: string[];
+  addedOrChangedPaths: string[];
   newFlags: string[];
 }
 
@@ -28,13 +30,21 @@ export function rangePattern(
   const patterns: string[] = [];
   for (const commit of commits) {
     const pattern = safetyTrailer(commit.message);
+    const test = identityTrailer(commit.message);
     const found = patternFailures({
       pattern,
       changedPaths: commit.changedPaths,
       newFlags: commit.newFlags,
       owner: THIS_COMMIT,
       ...(identitySource
-        ? { identity: { test: identityTrailer(commit.message) } }
+        ? {
+            identity: {
+              test,
+              listedCover:
+                test === undefined &&
+                listedIdentityCover(commit.sha, commit.addedOrChangedPaths),
+            },
+          }
         : {}),
     });
     failures.push(...found.map((failure) => `${name(commit)}: ${failure}`));

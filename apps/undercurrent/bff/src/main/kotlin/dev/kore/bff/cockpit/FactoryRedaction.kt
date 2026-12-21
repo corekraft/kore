@@ -1,0 +1,20 @@
+package dev.kore.bff.cockpit
+
+private val ownerNames = listOf("jun jose", "junners")
+private val tokenShapes =
+    listOf(
+        Regex("""\bgh[opsur]_[A-Za-z0-9]{8,}"""),
+        Regex("""\bAKIA[0-9A-Z]{16}\b"""),
+        Regex("""\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+"""),
+        Regex("""[A-Za-z0-9+/_=-]{32,}"""),
+    )
+
+private fun leaksIdentity(value: String): Boolean {
+    val lower = value.lowercase()
+    return ownerNames.any { lower.contains(it) } || tokenShapes.any { it.containsMatchIn(value) }
+}
+
+internal fun Walk.ownerText(): Rule =
+    shaped(TEXT_MAX, minLength = 1) { AT_SIGN !in it && !leaksIdentity(it) }
+
+internal fun Walk.host(): Rule = shaped(TEXT_MAX) { slugShape.matches(it) && !leaksIdentity(it) }

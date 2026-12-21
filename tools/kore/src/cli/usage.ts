@@ -228,8 +228,12 @@ when the head commit carries the trailer Identity-test: <path> and the path name
 test file that the same change adds or changes. A change under .github/ alone also
 passes. The eval checks only the trailer and the path; the application's own CI job
 must run the test, and the test must pass. A missing or wrong trailer fails and
-names the trailer. The rule runs only with the flag, which is off, so an eval
-without --identity-source is unchanged.
+names the trailer. A commit whose full sha is on the closed list of identity covers,
+and which carries no Identity-test trailer, also passes when it adds or changes the
+test file that the list names for that sha. The list is in the code, names one test
+file per sha relative to the application folder, and a listed sha in any other commit
+covers nothing. The rule runs only with the flag, which is off, so an eval without
+--identity-source is unchanged.
 
 The report is JSON: verdict (pass or fail), failures, warnings, and on a pass
 only attestations, three in-toto v1 statements whose subject is the image digest

@@ -30,10 +30,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Check the record
-        env:
-          RECORD: ${{ inputs.record }}
         run: |
-          printf '%s' "$RECORD" > "$RUNNER_TEMP/record.json"
+          jq -j '.inputs.record' "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/record.json"
           node apps/undercurrent/schema/check-cli.mjs apps/undercurrent/schema/lane-record.schema.json "$RUNNER_TEMP/record.json"
       - name: Request the OIDC token and post the record
         run: |

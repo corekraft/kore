@@ -61,6 +61,8 @@ test("with the identity source input, the pattern rule gets the Identity-test tr
   await evaluateApp(source, { ...input, identitySource: true });
   expect(identityTrailer).toHaveBeenCalledWith(await source.headMessage());
   expect(patternFailures).toHaveBeenCalledWith(
-    expect.objectContaining({ identity: { test: "src/scheme.spec.ts" } }),
+    expect.objectContaining({
+      identity: { test: "src/scheme.spec.ts", listedCover: false },
+    }),
   );
 });
