@@ -2,6 +2,9 @@ package dev.kore.agentruntime.sandbox
 
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.time.Clock
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 interface SandboxIds {
     fun next(): String
@@ -13,7 +16,12 @@ class SandboxService(
     private val clock: Clock,
     private val ids: SandboxIds,
 ) {
-    fun start(request: SandboxRequest): SandboxView {
+    private val suborgLocks = ConcurrentHashMap<String, ReentrantLock>()
+
+    fun start(request: SandboxRequest): SandboxView =
+        suborgLocks.computeIfAbsent(request.suborg) { ReentrantLock() }.withLock { startLocked(request) }
+
+    private fun startLocked(request: SandboxRequest): SandboxView {
         val existing = cluster.list(request.suborg)
         val repeated = request.requestKey?.let { key ->
             existing.firstOrNull { it.spec.suborg == request.suborg && it.spec.requestKey == key }

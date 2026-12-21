@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {
-  QEMU_TOML,
+  QEMU_COPY,
   readDefaults,
 } from "./vps-agent-runner-spike-kata-support.js";
 import {
@@ -83,7 +83,7 @@ export async function checkDropin(
       rendered,
       qemu
         .replaceAll("kata-qemu-runtime-rs", item.handler)
-        .replace(QEMU_TOML, item.config),
+        .replace(QEMU_COPY, item.config),
       `the drop-in of ${item.handler} must match the qemu drop-in, with its own handler and configuration`,
     );
     return;

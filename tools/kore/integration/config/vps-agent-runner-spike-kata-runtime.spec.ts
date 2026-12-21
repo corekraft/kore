@@ -14,7 +14,7 @@ import {
   PREFIX,
   HANDLER_NAME,
   SHIM,
-  QEMU_TOML,
+  QEMU_COPY,
   DROPIN_DEST,
   RESTART_HANDLER,
   readList,
@@ -68,7 +68,7 @@ test("the drop-in renders the runtime of brief and lists only the two size annot
   container_annotations = ['io.kubernetes.container.terminationMessage*']
 
 [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.'${HANDLER_NAME}'.options]
-  ConfigPath = '${QEMU_TOML}'
+  ConfigPath = '${QEMU_COPY}'
 `,
   );
   const annotations = /pod_annotations = \[(.*)\]/.exec(rendered)?.[1] ?? "";

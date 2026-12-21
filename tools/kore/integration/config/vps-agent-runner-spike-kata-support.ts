@@ -21,6 +21,7 @@ export const PREFIX = "/opt/kata";
 export const HANDLER_NAME = "kata-qemu-runtime-rs";
 export const SHIM = `${PREFIX}/runtime-rs/bin/containerd-shim-kata-v2`;
 export const QEMU_TOML = `${PREFIX}/share/defaults/kata-containers/runtime-rs/configuration-qemu-runtime-rs.toml`;
+export const QEMU_COPY = `${PREFIX}/share/kore/runtime-rs/configuration-qemu-runtime-rs.toml`;
 export const DROPIN_DEST =
   "/var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.d/10-kata-qemu-runtime-rs.toml";
 export const MODULES_FILE = "/etc/modules-load.d/kata-containers.conf";
@@ -41,6 +42,7 @@ export interface Task {
   readonly failed_when?: boolean | string;
   readonly listen?: string;
   readonly loop?: readonly string[];
+  readonly vars?: Readonly<Record<string, string>>;
   readonly register?: string;
   readonly "ansible.builtin.include_tasks"?: string;
   readonly "ansible.builtin.apt"?: {
@@ -127,14 +129,17 @@ export function indexOfTask(tasks: readonly Task[], task: Task): number {
 export async function renderTemplate(file: string): Promise<string> {
   const defaults = await readDefaults();
   const text = await readText(file);
-  const rendered = text.replace(/\{\{ (\w+) \}\}/g, (_match, name: string) => {
-    const value = defaults[name];
-    assert.ok(
-      typeof value === "string",
-      `${file} uses {{ ${name} }}, and ${DEFAULTS_FILE} must give ${name} as a string`,
-    );
-    return value;
-  });
+  let rendered = text;
+  for (let pass = 0; pass < 5; pass += 1) {
+    rendered = rendered.replace(/\{\{ (\w+) \}\}/g, (_match, name: string) => {
+      const value = defaults[name];
+      assert.ok(
+        typeof value === "string",
+        `${file} uses {{ ${name} }}, and ${DEFAULTS_FILE} must give ${name} as a string`,
+      );
+      return value;
+    });
+  }
   assert.ok(
     !rendered.includes("{{") && !rendered.includes("{%"),
     `${file} may use only the plain variables of ${DEFAULTS_FILE}, in the form {{ name }}`,
