@@ -125,3 +125,11 @@ agent_runner_spike_agent_sandbox_image_digest: registry.k8s.io/agent-sandbox/age
 agent_runner_spike_agent_sandbox_cache_dir: /var/cache/kore/agent-sandbox
 agent_runner_spike_agent_sandbox_namespaces:
   - "{{ agent_runner_spike_namespace }}"
+agent_runner_spike_devmapper: false
+agent_runner_spike_devmapper_remove: false
+agent_runner_spike_devmapper_dir: /var/lib/kore/agent-runner-spike/devmapper
+agent_runner_spike_devmapper_pool: kata-spike-pool
+agent_runner_spike_devmapper_data_size: 60G
+agent_runner_spike_devmapper_metadata_size: 1G
+agent_runner_spike_devmapper_base_image_size: 2GB
+agent_runner_spike_devmapper_runtime_classes: []
