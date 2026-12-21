@@ -47,8 +47,7 @@ internal fun factoryClaims(
     workflowRef: String = FACTORY_JOB_WORKFLOW_REF,
     jobWorkflowRef: String? = FACTORY_JOB_WORKFLOW_REF,
     expiresAt: Instant = Instant.now().plusSeconds(300),
-): LaneClaims =
-    LaneClaims(issuer, audience, repository, workflowRef, jobWorkflowRef, expiresAt)
+): LaneClaims = LaneClaims(issuer, audience, repository, workflowRef, jobWorkflowRef, expiresAt)
 
 internal fun factoryToken(claims: LaneClaims = factoryClaims()): String =
     signedBy(laneKey, claims.toJwt())
@@ -136,8 +135,10 @@ class FactoryRouteTest :
             }
 
             it("refuses a header that is not a bearer token, with 401") {
-                factoryMvc(FACTORY_ON).postFactory("Basic ${factoryToken()}").response.status shouldBe
-                    401
+                factoryMvc(FACTORY_ON)
+                    .postFactory("Basic ${factoryToken()}")
+                    .response
+                    .status shouldBe 401
             }
 
             val rejected: List<Pair<String, LaneClaims>> =
@@ -199,7 +200,10 @@ class FactoryRouteTest :
 
                 val result =
                     factoryMvc(FACTORY_ON, FactoryRoute(recorder, RateGate()))
-                        .postFactory("Bearer ${factoryToken()}", factoryText { put("colour", "red") })
+                        .postFactory(
+                            "Bearer ${factoryToken()}",
+                            factoryText { put("colour", "red") },
+                        )
 
                 result.response.status shouldBe 422
                 result.response.contentAsString shouldBe """{"pointers":["/colour"]}"""
@@ -231,7 +235,8 @@ class FactoryRouteTest :
                     "a home path" to "/ho" + "me/agent/plan",
                     "a GitHub token" to listOf("gh", "o_", "0123456789abcdef0123").joinToString(""),
                     "a long token-shaped string" to "a1b2c3d4".repeat(5),
-                    "a signed token" to listOf("eyJ", "hbGciOiJSUzI1NiJ9", ".", "abc").joinToString(""),
+                    "a signed token" to
+                        listOf("eyJ", "hbGciOiJSUzI1NiJ9", ".", "abc").joinToString(""),
                 )
             val places: List<Triple<String, String, ObjectNode.(String) -> Unit>> =
                 listOf(
@@ -246,7 +251,9 @@ class FactoryRouteTest :
                 )
             places.forEach { (place, pointer, put) ->
                 hostile.forEach { (kind, value) ->
-                    it("refuses $kind in $place with 422, names the pointer only, and stores nothing") {
+                    it(
+                        "refuses $kind in $place with 422, names the pointer only, and stores nothing"
+                    ) {
                         val recorder = FactoryRecorder()
 
                         val result =
@@ -378,7 +385,8 @@ class FactoryRouteTest :
             }
 
             it("answers 404 when the flag is absent from the state file") {
-                factoryMvc("{}").postFactory("Bearer ${factoryToken()}").response.status shouldBe 404
+                factoryMvc("{}").postFactory("Bearer ${factoryToken()}").response.status shouldBe
+                    404
             }
         }
 

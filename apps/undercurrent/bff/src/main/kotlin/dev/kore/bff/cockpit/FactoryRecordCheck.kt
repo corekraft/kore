@@ -16,38 +16,18 @@ private const val LIST_OWNER = 10
 private const val LIST_TIERS = 20
 private const val LIST_TERMINALS = 4
 private const val RUN_ID_MAX = 20
-private const val AT_SIGN = '@'
+internal const val AT_SIGN = '@'
 
 private val runIdShape = Regex("[0-9]+")
 private val headShape = Regex("[0-9a-f]{8}")
 private val ownerUrlShape = Regex("""https://github\.com/corekraft/kore/(issues|pull)/[0-9]+""")
-
-private val ownerNames = listOf("jun jose", "junners")
-private val tokenShapes =
-    listOf(
-        Regex("""\bgh[opsur]_[A-Za-z0-9]{8,}"""),
-        Regex("""\bAKIA[0-9A-Z]{16}\b"""),
-        Regex("""\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+"""),
-        Regex("""[A-Za-z0-9+/_=-]{32,}"""),
-    )
 
 private val mainStateWords = setOf("green", "red", "unknown")
 private val envStateWords = setOf("up", "down", "unknown")
 
 private fun hidesFactoryName(name: String): Boolean = containsRedaction(name) || AT_SIGN in name
 
-private fun leaksIdentity(value: String): Boolean {
-    val lower = value.lowercase()
-    return ownerNames.any { lower.contains(it) } || tokenShapes.any { it.containsMatchIn(value) }
-}
-
 private fun Walk.text(): Rule = shaped(TEXT_MAX, minLength = 1) { AT_SIGN !in it }
-
-private fun Walk.ownerText(): Rule =
-    shaped(TEXT_MAX, minLength = 1) { AT_SIGN !in it && !leaksIdentity(it) }
-
-private fun Walk.host(): Rule =
-    shaped(TEXT_MAX) { slugShape.matches(it) && !leaksIdentity(it) }
 
 private fun Walk.factoryFields(): Map<String, Rule> =
     mapOf(
