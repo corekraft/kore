@@ -54,6 +54,7 @@
     },
   "features":
     {
+      "release-tag-guard": false,
       "render-skips-flag-off": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,
