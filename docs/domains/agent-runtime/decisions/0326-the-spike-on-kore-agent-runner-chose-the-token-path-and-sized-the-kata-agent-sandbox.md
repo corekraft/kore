@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The spike measured a Kata guest on standalone k3s: one pod field, a proxy pod for the token, 175 MiB idle and 375 MiB working per guest, 7 s boot, and a start rule of one guest every 3 s. Ten real writer sessions peaked at 0.6 to 2.1 GB in the guest and cost 2.6 to 4.4 GB of host memory each, so 6 GiB stays the live size. The 10 s floor of the Kata agent dial stops two live-size guests from booting at once, and a warm pool start waits for its fix.
+summary: The spike measured a Kata guest on standalone k3s: one pod field, a proxy pod for the token, 175 MiB idle and 375 MiB working per guest, 7 s boot, and a start rule of one guest every 3 s for the small guests. Ten real writer sessions peaked at 0.6 to 2.1 GB in the guest and cost 2.6 to 4.4 GB of host memory each, so 6 GiB stays the live size. The 10 s floor of the Kata agent dial stops two live-size guests from booting at once, and a warm pool start waits for its fix.
 date: 2026-12-21
 last-verified: 2026-12-21
 ---
@@ -49,7 +49,7 @@ holds the commands and the numbers.
 | NetworkPolicy of a guest | The default-deny egress policy is the second wall for a guest.                                                                                                                                                                                                                                                                                                                                        | k3s enforces it on a Kata guest. The guest reached only the allowed pod and DNS. Three blocked connects to the internet, the node API port and the kubelet port were refused at once (curl code 7, 0.7 to 7 ms), and the REJECT counter of the pod chain rose by exactly 3. The control guest with no policy reached all of them.                                                                   | [answer to the NetworkPolicy check from a real guest](https://github.com/corekraft/kore/issues/7335#issuecomment-7897037916)         |
 | Memory of a guest        | The RuntimeClass overhead is pinned at 100m and 200Mi.                                                                                                                                                                                                                                                                                                                                                | Pss of the processes of a guest: idle 175 MiB (qemu 151 MiB, shim 18 MB, virtiofsd 6 to 7 MB), working 375 MiB (the same plus 200 MiB held). `kubepods.slice` grew by 256 MiB for each guest on average, and went back to its zero-guest value after the delete. `k3s.service` kept 46 MiB more. Ten guests did not cost more each than two.                                                        | [answer to the question of memory and boot time](https://github.com/corekraft/kore/issues/7335#issuecomment-7897034960)              |
 | Boot time                | A guest takes about 7 s from create to Ready.                                                                                                                                                                                                                                                                                                                                                         | One guest at a time, 10 runs: p50 6979 ms to Ready, p50 7459 ms to the first `kubectl exec` (max 7859 ms). Nested KVM works.                                                                                                                                                                                                                                                                        | [answer to the question of memory and boot time](https://github.com/corekraft/kore/issues/7335#issuecomment-7897034960)              |
-| Start rate of guests     | The runtime starts at most 4 guests at once, or one guest every 3 s. The warm pool refills at that rate.                                                                                                                                                                                                                                                                                              | 1 guest 7.7 s, 2 guests 8.5 s, 4 guests 10.9 s with no failure. 5 guests took up to 35 s with 4 failed starts, 6 guests 36 s, 8 guests 83 s. 8 guests started 3 s apart took 7.5 s each, with no failure.                                                                                                                                                                                           | [answer to the two points of the burst and of k3s in a guest](https://github.com/corekraft/kore/issues/7335#issuecomment-7897194427) |
+| Start rate of guests     | The runtime starts one guest of the live size at a time, each when the guest before it is Ready, until [the role gives the Kata shim a 30 second agent dial window](https://github.com/corekraft/kore/issues/8077) is proven. The warm pool refills at that rate. The measured small guests started at most 4 at once, or one guest every 3 s.                                                        | 1 guest 7.7 s, 2 guests 8.5 s, 4 guests 10.9 s with no failure. 5 guests took up to 35 s with 4 failed starts, 6 guests 36 s, 8 guests 83 s. 8 guests started 3 s apart took 7.5 s each, with no failure.                                                                                                                                                                                           | [answer to the two points of the burst and of k3s in a guest](https://github.com/corekraft/kore/issues/7335#issuecomment-7897194427) |
 | k3s next to Docker       | k3s and Docker share the host.                                                                                                                                                                                                                                                                                                                                                                        | Same iptables backend (`nf_tables`), no overlap of ranges, and every traffic path between pods, Docker containers and the host worked. Idle k3s used 754 MiB before Kata.                                                                                                                                                                                                                           | [answer to the question of k3s and Docker](https://github.com/corekraft/kore/issues/7335#issuecomment-7892130736)                    |
 | Message, read and action | The runtime holds one `hc connect` stream for each agent sandbox. It reads `delivered` from the result of `terminal.send` and `read` from the next `working` event. `acted` needs a note of the agent to its parent.                                                                                                                                                                                  | Persistent stream, 20 sends: `read` p50 206 ms, send result p50 211 ms. One `kubectl exec` for each message: `read` p50 605 ms. A send during work is read 1.64 s later, so the result of `terminal.send` proves delivery and not reading.                                                                                                                                                          | [answer to the question of the message path](https://github.com/corekraft/kore/issues/7335#issuecomment-7892290261)                  |
 
@@ -115,11 +115,11 @@ native snapshotter with a `tmpfs` kubelet directory is not measured.
 
 ### The capacity of the node
 
-Three series started one guest every 3 s until the scheduler refused one. Each
-guest requests 50m and 32Mi and has the limits 1 cpu and 512Mi. The node has 24
-cpu and 60246Mi allocatable, and 3 other pods that request 200m and 140Mi. Each
-series changed the RuntimeClass overhead. The comments of the three series hold
-the rows
+Three series started one small guest every 3 s until the scheduler refused one.
+Each guest requests 50m and 32Mi and has the limits 1 cpu and 512Mi. The node
+has 24 cpu and 60246Mi allocatable, and 3 other pods that request 200m and
+140Mi. Each series changed the RuntimeClass overhead. The comments of the three
+series hold the rows
 ([first series](https://github.com/corekraft/kore/issues/7335#issuecomment-7897807928),
 [second series](https://github.com/corekraft/kore/issues/7335#issuecomment-7898542170),
 [third series](https://github.com/corekraft/kore/issues/7335#issuecomment-7899183332)).
@@ -360,9 +360,9 @@ ticket, one guest of the live size starts at a time. The next guest starts when
 the guest before it is Ready. A batch of five guests then takes about one
 minute to start.
 
-The row "Start rate of guests" gives one guest every 3 s. That rate does not
-hold at the live size. In the probe, 5 of 6 guests had failed starts with 2
-guests 3 s apart.
+The small guests keep one guest every 3 s in the row "Start rate of guests".
+That rate does not hold at the live size. In the probe, 5 of 6 guests had failed
+starts with 2 guests 3 s apart.
 
 ### The end of the spike
 
@@ -379,10 +379,12 @@ The end steps are the removal steps of
 - The runtime of the agent sandbox sets `runtimeClassName`, the limits and
   `automountServiceAccountToken: false` in each pod, and a NetworkPolicy of
   egress to the proxy pod. `baseline` needs no security field.
-- The warm pool and the start of an agent sandbox follow the start rate: at most
-  4 guests at once, or one every 3 s. A burst of starts above this rate costs
-  25 s for each failed round. A pool that boots ahead of demand hides the wait
-  from a user.
+- The warm pool and the start of an agent sandbox follow the start rate of the
+  live size. One guest starts at a time, each when the guest before it is Ready,
+  until the fix of the Kata dial window is proven.
+  The small guests started one guest every 3 s, or 4 at once. A burst of starts
+  above the start rate costs 25 s for each failed round. A pool that boots ahead
+  of demand hides the wait from a user.
 - At the live size, a start of the warm pool waits for the fix of the Kata dial
   window. Until the proof of that fix, one guest starts at a time. The next
   guest starts when the guest before it is Ready.
