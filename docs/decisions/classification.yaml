@@ -1407,4 +1407,9 @@
       "home": "cli",
       "why": "kore login signs a person in with the device authorization grant as the public client kore-cli, which holds no secret and writes no token to a file.",
     },
+  "0327":
+    {
+      "home": "agent-runtime",
+      "why": "Decides how a lead session in an agent sandbox starts and steers its writers, which only the agent runtime owns.",
+    },
 }
