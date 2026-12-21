@@ -73,6 +73,7 @@ export const ZERO_TIER = {
 export const ZERO_TIERS = {
   "claude-fable-5-2": ZERO_TIER,
   "claude-opus-5-5": ZERO_TIER,
+  "claude-sonnet-5-6": ZERO_TIER,
   "claude-sonnet-5-5": ZERO_TIER,
   "claude-haiku-5-5": ZERO_TIER,
 };
