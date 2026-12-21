@@ -194,6 +194,45 @@
   notify: Restart k3s of the agent runner spike
   when: agent_runner_spike_kata | bool
 
+- name: Read the overhead of the live Kata RuntimeClass
+  ansible.builtin.command:
+    cmd: k3s kubectl get runtimeclass kata-qemu-runtime-rs --ignore-not-found -o 'jsonpath={.overhead.podFixed.cpu}/{.overhead.podFixed.memory}'
+  register: spike_kata_overhead_live
+  check_mode: false
+  changed_when: false
+  when: agent_runner_spike_kata | bool
+
+- name: List the pods that use the live Kata RuntimeClass
+  ansible.builtin.command:
+    cmd: k3s kubectl get pods --all-namespaces -o 'jsonpath={range .items[?(@.spec.runtimeClassName=="kata-qemu-runtime-rs")]}{.metadata.namespace}/{.metadata.name}{"\n"}{end}'
+  register: spike_kata_overhead_pods
+  check_mode: false
+  changed_when: false
+  when:
+    - agent_runner_spike_kata | bool
+    - spike_kata_overhead_live.stdout | trim | length > 0
+    - (spike_kata_overhead_live.stdout | trim) != (agent_runner_spike_kata_overhead_cpu ~ '/' ~ agent_runner_spike_kata_overhead_memory)
+
+- name: Fail when a pod uses the Kata RuntimeClass that the overhead change needs to delete
+  ansible.builtin.assert:
+    that: spike_kata_overhead_pods.stdout_lines | length == 0
+    fail_msg: "The RuntimeClass kata-qemu-runtime-rs has the overhead {{ spike_kata_overhead_live.stdout | trim }} (cpu/memory), and the role sets {{ agent_runner_spike_kata_overhead_cpu }}/{{ agent_runner_spike_kata_overhead_memory }}. A RuntimeClass cannot change in place, so the role deletes it, and these pods use it: {{ spike_kata_overhead_pods.stdout_lines | join(', ') }}. Delete these pods, then run the role again."
+    quiet: true
+  when:
+    - agent_runner_spike_kata | bool
+    - spike_kata_overhead_live.stdout | trim | length > 0
+    - (spike_kata_overhead_live.stdout | trim) != (agent_runner_spike_kata_overhead_cpu ~ '/' ~ agent_runner_spike_kata_overhead_memory)
+
+- name: Delete the live Kata RuntimeClass whose overhead differs from the pin
+  ansible.builtin.command:
+    cmd: k3s kubectl delete runtimeclass kata-qemu-runtime-rs --ignore-not-found
+  register: spike_kata_overhead_delete
+  changed_when: "'deleted' in spike_kata_overhead_delete.stdout"
+  when:
+    - agent_runner_spike_kata | bool
+    - spike_kata_overhead_live.stdout | trim | length > 0
+    - (spike_kata_overhead_live.stdout | trim) != (agent_runner_spike_kata_overhead_cpu ~ '/' ~ agent_runner_spike_kata_overhead_memory)
+
 - name: Show the diff of the Kata RuntimeClass against the cluster
   ansible.builtin.command:
     cmd: k3s kubectl diff -f -

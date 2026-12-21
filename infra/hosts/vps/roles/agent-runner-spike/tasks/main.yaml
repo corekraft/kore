@@ -76,6 +76,10 @@
     cmd: k3s kubectl -n kube-system delete daemonset generic-device-plugin --ignore-not-found
   when: agent_runner_spike_access | bool
 
+- name: Create the privileged namespace of the spike behind its admission policy
+  ansible.builtin.include_tasks: kata-privileged.yaml
+  when: agent_runner_spike_kata_privileged | bool
+
 - name: Read the certificate authority of the spike cluster
   ansible.builtin.slurp:
     src: /var/lib/rancher/k3s/server/tls/server-ca.crt
@@ -123,3 +127,9 @@
     cmd: k3s kubectl delete -f - --ignore-not-found
     stdin: "{{ lookup('ansible.builtin.template', 'spike-access.yaml.j2') }}"
   when: agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool) and spike_k3s_binary.stat.exists
+
+- name: Remove the privileged namespace of the spike with its admission policy
+  ansible.builtin.include_tasks: kata-privileged-undo.yaml
+  when:
+    - agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)
+    - not (agent_runner_spike_kata_privileged | bool)
