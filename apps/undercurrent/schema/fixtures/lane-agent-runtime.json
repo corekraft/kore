@@ -19,7 +19,7 @@
       "waitingOn": "owner-main"
     },
     {
-      "title": "docs(agent-runtime): ADR 0316 records the k3s-in-guest result",
+      "title": "docs(agent-runtime): the decision record gets the k3s-in-guest result",
       "url": "https://github.com/corekraft/kore/pull/8130",
       "checks": "running",
       "waitingOn": null
