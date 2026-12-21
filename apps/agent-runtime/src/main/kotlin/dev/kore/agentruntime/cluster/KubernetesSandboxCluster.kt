@@ -1,11 +1,14 @@
 package dev.kore.agentruntime.cluster
 
 import dev.kore.agentruntime.sandbox.SandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 import java.time.Instant
 import java.time.format.DateTimeParseException
 
@@ -40,13 +43,43 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
                 if (error.status == NOT_FOUND) return null
                 throw error
             }
+        return recordOf(pod, id)
+    }
+
+    override fun list(suborg: String): List<SandboxRecord> {
+        val selector = URLEncoder.encode("$SUBORG=$suborg", StandardCharsets.UTF_8)
+        val pods = api.get("${podsPath()}?labelSelector=$selector")
+        return list(pods, "items").map { pod -> recordOf(pod, idOf(pod)) }
+    }
+
+    override fun setState(id: String, state: SandboxState, holder: String?): SandboxRecord {
+        val patch = mapOf("metadata" to mapOf("annotations" to mapOf(STATE to state.name, HOLDER to holder)))
+        val pod =
+            try {
+                api.patch(podPath(id), patch)
+            } catch (error: KubernetesApiError) {
+                if (error.status == NOT_FOUND) throw SandboxNotFound(id)
+                throw error
+            }
+        return recordOf(pod, id)
+    }
+
+    override fun delete(id: String) {
+        try {
+            api.delete(podPath(id))
+        } catch (error: KubernetesApiError) {
+            if (error.status != NOT_FOUND) throw error
+        }
+    }
+
+    private fun recordOf(pod: Map<String, Any?>, id: String): SandboxRecord {
         val metadata = map(pod, "metadata")
         val labels = map(metadata, "labels")
         val annotations = map(metadata, "annotations")
         val spec =
             SandboxSpec(
                 id = text(labels, "kore.dev/sandbox", id),
-                suborg = text(labels, "kore.dev/suborg", id),
+                suborg = text(labels, SUBORG, id),
                 lane = text(labels, "kore.dev/lane", id),
                 product = text(labels, "kore.dev/product", id),
                 idea = text(labels, "kore.dev/idea", id),
@@ -61,26 +94,24 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
         )
     }
 
-    override fun list(suborg: String): List<SandboxRecord> = throw NotImplementedError()
-
-    override fun setState(id: String, state: SandboxState, holder: String?): SandboxRecord =
-        throw NotImplementedError()
-
-    override fun delete(id: String) {
-        try {
-            api.delete(podPath(id))
-        } catch (error: KubernetesApiError) {
-            if (error.status != NOT_FOUND) throw error
-        }
-    }
-
     private fun podsPath(): String = "/api/v1/namespaces/${settings.pod.namespace}/pods"
 
-    private fun podPath(id: String): String = "${podsPath()}/agent-sandbox-$id"
+    private fun podPath(id: String): String = "${podsPath()}/$POD_PREFIX$id"
 
     @Suppress("UNCHECKED_CAST")
     private fun map(parent: Map<String, Any?>, key: String): Map<String, Any?> =
         parent[key] as Map<String, Any?>? ?: emptyMap()
+
+    @Suppress("UNCHECKED_CAST")
+    private fun list(parent: Map<String, Any?>, key: String): List<Map<String, Any?>> =
+        parent[key] as List<Map<String, Any?>>? ?: emptyList()
+
+    private fun idOf(pod: Map<String, Any?>): String =
+        (map(pod, "metadata")["name"] as String?)?.removePrefix(POD_PREFIX)
+            ?: error(
+                "A pod in the list of the namespace ${settings.pod.namespace} has no metadata name. " +
+                    "Delete the pod, so the service can list the agent sandboxes.",
+            )
 
     private fun text(source: Map<String, Any?>, key: String, id: String): String =
         source[key] as String?
@@ -110,6 +141,8 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
     private companion object {
         const val NOT_FOUND = 404
         const val CONFLICT = 409
+        const val POD_PREFIX = "agent-sandbox-"
+        const val SUBORG = "kore.dev/suborg"
         const val STATE = "kore.dev/state"
         const val SIZE = "kore.dev/size"
         const val HOLDER = "kore.dev/holder"
