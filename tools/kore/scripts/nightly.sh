@@ -166,6 +166,18 @@ create_scratch_overlay() {
   for want in "\"value\": \"$cluster\"" "\"value\": \"$environment\""; do
     grep -qF "$want" "$collector" || fail_setup "could not rewrite $collector: missing $want"
   done
+  local istiod="$scratch_dir/values/istiod.yaml" ztunnel="$scratch_dir/values/ztunnel.yaml" gatekeeper="$scratch_dir/values/gatekeeper.yaml"
+  printf 'resources:\n  requests:\n    cpu: 100m\n' >"$istiod"
+  printf 'resources:\n  requests:\n    cpu: 50m\n' >"$ztunnel"
+  printf 'controllerManager:\n  resources:\n    requests:\n      cpu: 25m\naudit:\n  resources:\n    requests:\n      cpu: 25m\n' >"$gatekeeper"
+  sed -i.bak -e "s#\"istio-cni\": \[#\"istiod\": [\"$istiod\"], \"ztunnel\": [\"$ztunnel\"], \"gatekeeper\": [\"$gatekeeper\"], \"istio-cni\": [#" "$env_file" && rm -f "$env_file.bak"
+  grep -qF "\"istiod\": [\"$istiod\"], \"ztunnel\": [\"$ztunnel\"], \"gatekeeper\": [\"$gatekeeper\"]" "$env_file" || fail_setup "could not add the istiod values to $env_file: it names no istio-cni values to add them before"
+  local prometheus="$scratch_dir/values/prometheus.yaml" loki="$scratch_dir/values/loki.yaml" tempo="$scratch_dir/values/tempo.yaml"
+  sed -i.bak -e 's/"requests": { "cpu": "100m"/"requests": { "cpu": "50m"/' "$prometheus" && rm -f "$prometheus.bak"
+  sed -i.bak -e 's/requests: { cpu: 100m,/requests: { cpu: 50m,/' "$loki" "$tempo" && rm -f "$loki.bak" "$tempo.bak"
+  grep -qF '"requests": { "cpu": "50m"' "$prometheus" || fail_setup "could not lower the CPU request in $prometheus to 50m: the file names no request of 100m in the form the rewrite matches; update nightly.sh to match the file"
+  grep -qF 'requests: { cpu: 50m,' "$loki" || fail_setup "could not lower the CPU request in $loki to 50m: the file names no request of 100m in the form the rewrite matches; update nightly.sh to match the file"
+  grep -qF 'requests: { cpu: 50m,' "$tempo" || fail_setup "could not lower the CPU request in $tempo to 50m: the file names no request of 100m in the form the rewrite matches; update nightly.sh to match the file"
   rm -f "$scratch_dir"/secrets/*.enc.yaml
 
   local identity recipient
