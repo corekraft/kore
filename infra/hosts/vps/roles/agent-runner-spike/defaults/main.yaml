@@ -21,6 +21,73 @@ agent_runner_spike_kata_overhead_cpu: 100m
 agent_runner_spike_kata_privileged: false
 agent_runner_spike_kata_privileged_namespace: agent-runner-spike-priv
 agent_runner_spike_kata_privileged_policy: agent-runner-spike-kata-only
+agent_runner_spike_clh: false
+agent_runner_spike_clh_remove: false
+agent_runner_spike_dragonball: false
+agent_runner_spike_dragonball_remove: false
+agent_runner_spike_runsc: false
+agent_runner_spike_runsc_remove: false
+agent_runner_spike_dropin_dir: /var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.d
+agent_runner_spike_containerd_dir: /etc/containerd
+agent_runner_spike_kata_runtime_rs_dir: "{{ agent_runner_spike_kata_prefix }}/share/defaults/kata-containers/runtime-rs"
+agent_runner_spike_gvisor_release: "20261214.0"
+agent_runner_spike_gvisor_url: "https://storage.googleapis.com/gvisor/releases/release/{{ agent_runner_spike_gvisor_release }}/x86_64/gvisor.tar.zstd"
+agent_runner_spike_gvisor_sha512: 0017f87e94d855d103158a2d506933ba9ea047010d3edeaba5c8e93a6813a18c5fdb0e9e6c98b9605d8e8377244a121a9937eb0aec4154b4fa6d3c3bef6c51fb
+agent_runner_spike_gvisor_marker: "{{ agent_runner_spike_gvisor_release }} {{ agent_runner_spike_gvisor_sha512 }}"
+agent_runner_spike_gvisor_cache_dir: /var/cache/kore/gvisor
+agent_runner_spike_gvisor_scratch_dir: "{{ agent_runner_spike_gvisor_cache_dir }}/unpack"
+agent_runner_spike_gvisor_bin_dir: /usr/local/bin
+agent_runner_spike_gvisor_binaries:
+  - runsc
+  - containerd-shim-runsc-v1
+agent_runner_spike_fast_runtimes:
+  clh:
+    kind: kata
+    flag: agent_runner_spike_clh
+    install: "{{ agent_runner_spike_clh }}"
+    remove: "{{ agent_runner_spike_clh_remove }}"
+    required_files:
+      - &clh_config "{{ agent_runner_spike_kata_runtime_rs_dir }}/configuration-clh-runtime-rs.toml"
+      - "{{ agent_runner_spike_kata_prefix }}/bin/cloud-hypervisor"
+      - "{{ agent_runner_spike_kata_prefix }}/libexec/virtiofsd"
+    config_keys:
+      - kernel
+      - image
+    classes:
+      - handler: kata-clh-runtime-rs
+        dropin: 11-kata-clh-runtime-rs.toml
+        runtime_type: io.containerd.kata-clh-runtime-rs.v2
+        config: *clh_config
+  dragonball:
+    kind: kata
+    flag: agent_runner_spike_dragonball
+    install: "{{ agent_runner_spike_dragonball }}"
+    remove: "{{ agent_runner_spike_dragonball_remove }}"
+    required_files:
+      - &dragonball_config "{{ agent_runner_spike_kata_runtime_rs_dir }}/configuration-dragonball.toml"
+    config_keys:
+      - kernel
+    classes:
+      - handler: kata-dragonball
+        dropin: 12-kata-dragonball.toml
+        runtime_type: io.containerd.kata-dragonball.v2
+        config: *dragonball_config
+  runsc:
+    kind: gvisor
+    flag: agent_runner_spike_runsc
+    install: "{{ agent_runner_spike_runsc }}"
+    remove: "{{ agent_runner_spike_runsc_remove }}"
+    classes:
+      - handler: runsc
+        dropin: 13-runsc.toml
+        runtime_type: io.containerd.runsc.v1
+        config: "{{ agent_runner_spike_containerd_dir }}/runsc.toml"
+        platform: systrap
+      - handler: runsc-kvm
+        dropin: 14-runsc-kvm.toml
+        runtime_type: io.containerd.runsc.v1
+        config: "{{ agent_runner_spike_containerd_dir }}/runsc-kvm.toml"
+        platform: kvm
 agent_runner_spike_smolvm: false
 agent_runner_spike_smolvm_remove: false
 agent_runner_spike_smolvm_version: 1.43.0
