@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { parseAllDocuments } from "yaml";
 import {
   ROLE,
   commandOf,
@@ -141,25 +143,88 @@ export interface ControllerDeployment {
   };
 }
 
-export const PINNED_DEPLOYMENT: ControllerDeployment = {
-  spec: {
-    template: {
-      spec: {
-        containers: [
-          {
-            name: DEPLOYMENT,
-            image: IMAGE,
-            args: ["--leader-elect=true", "--extensions"],
-            ports: [
-              { containerPort: 8080, name: "metrics", protocol: "TCP" },
-              { containerPort: 8081, name: "healthz", protocol: "TCP" },
-            ],
-          },
-        ],
-      },
-    },
-  },
-};
+export async function readPinnedDeployment(): Promise<ControllerDeployment> {
+  const response = await fetch(URL, { signal: AbortSignal.timeout(60_000) });
+  assert.ok(
+    response.ok,
+    `The pinned manifest ${URL} did not download (status ${response.status}). Check the network of the test host, then run the spec again.`,
+  );
+  const bytes = Buffer.from(await response.arrayBuffer());
+  const digest = createHash("sha256").update(bytes).digest("hex");
+  assert.equal(
+    digest,
+    SHA256,
+    `The manifest at ${URL} has the sha256 ${digest}, and the role pins ${SHA256}. Set agent_runner_spike_agent_sandbox_sha256 and this spec to the digest of the release that you mean.`,
+  );
+  const found = parseAllDocuments(bytes.toString("utf8"))
+    .map(
+      (document) =>
+        document.toJS() as { kind?: string; metadata?: { name?: string } },
+    )
+    .find(
+      (document) =>
+        document.kind === "Deployment" &&
+        document.metadata?.name === DEPLOYMENT,
+    );
+  assert.ok(
+    found,
+    `The manifest at ${URL} holds no Deployment named ${DEPLOYMENT}.`,
+  );
+  return found as unknown as ControllerDeployment;
+}
+
+export interface EnvEntry {
+  readonly name: string;
+  readonly value?: string;
+}
+
+export interface ContainerPatch {
+  readonly name: string;
+  readonly env: EnvEntry[];
+}
+
+export async function readWatchPatch(): Promise<ContainerPatch> {
+  const tasks = await readTasks(INSTALL_FILE);
+  const command = commandOf(findByCommand(tasks, "WATCH_NAMESPACE"));
+  const body = /-p '(.*)'/s.exec(command)?.[1];
+  assert.ok(
+    body,
+    `the WATCH_NAMESPACE task must pass its patch as -p '<json>'`,
+  );
+  const namespaces = (await sandboxNamespaces()).join(",");
+  const json = body.replace(/\{\{ [^}]*join\(','\) \}\}/, namespaces);
+  const patch = JSON.parse(json) as {
+    spec: { template: { spec: { containers: ContainerPatch[] } } };
+  };
+  const [container] = patch.spec.template.spec.containers;
+  assert.ok(container, "the WATCH_NAMESPACE patch names no container");
+  return container;
+}
+
+export function applyContainerPatch<T extends ControllerDeployment>(
+  deployment: T,
+  patch: ContainerPatch,
+): T {
+  const copy = structuredClone(deployment);
+  const target = copy.spec.template.spec.containers.find(
+    (container) => container.name === patch.name,
+  ) as (Container & { env?: EnvEntry[] }) | undefined;
+  assert.ok(
+    target,
+    `the Deployment has no container named ${patch.name}; the patch must name the controller container, so that it adds no other container`,
+  );
+  const env = target.env ?? [];
+  for (const entry of patch.env) {
+    const at = env.findIndex((item) => item.name === entry.name);
+    if (at === -1) {
+      env.push(entry);
+    } else {
+      env[at] = entry;
+    }
+  }
+  target.env = env;
+  return copy;
+}
 
 export async function readPatch(): Promise<PatchOperation[]> {
   const text = await readText(PATCH_FILE);
@@ -173,14 +238,22 @@ export function applyJsonPatch<T>(
   const copy = structuredClone(document) as Record<string, unknown>;
   for (const operation of operations) {
     assert.ok(
-      operation.op === "add" || operation.op === "replace",
-      `the patch operation ${operation.op} on ${operation.path} must be add or replace, so that a second run changes nothing`,
+      ["add", "replace", "test"].includes(operation.op),
+      `the patch operation ${operation.op} on ${operation.path} must be add, replace or test, so that a second run changes nothing`,
     );
     const keys = operation.path.split("/").slice(1);
     const last = keys.pop() as string;
     let target: unknown = copy;
     for (const key of keys) {
       target = (target as Record<string, unknown>)[key];
+    }
+    if (operation.op === "test") {
+      assert.deepEqual(
+        (target as Record<string, unknown>)[last],
+        operation.value,
+        `the test operation on ${operation.path} fails, and kubectl refuses the whole patch`,
+      );
+      continue;
     }
     assert.ok(
       target !== undefined,

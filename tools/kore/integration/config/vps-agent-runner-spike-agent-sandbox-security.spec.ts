@@ -10,7 +10,9 @@ import {
   PATCH_COPY,
   PATCH_FILE,
   PATCH_NAME,
-  PINNED_DEPLOYMENT,
+  applyContainerPatch,
+  readPinnedDeployment,
+  readWatchPatch,
   applyJsonPatch,
   assertInOrder,
   commandOf,
@@ -24,9 +26,11 @@ import {
   whole,
 } from "./vps-agent-runner-spike-agent-sandbox-support.js";
 
+const REAL_MANIFEST = { timeout: 60_000 };
+
 async function patchedPod() {
-  return applyJsonPatch(PINNED_DEPLOYMENT, await readPatch()).spec.template
-    .spec;
+  return applyJsonPatch(await readPinnedDeployment(), await readPatch()).spec
+    .template.spec;
 }
 
 test("no container of the patched controller Deployment runs as root or can raise its privileges", async () => {
@@ -45,10 +49,10 @@ test("no container of the patched controller Deployment runs as root or can rais
     assert.notEqual(context["runAsUser"], 0, `${where} must not name user 0`);
   }
 });
-
 test("the patch leaves the pinned image, the arguments and the ports of the controller as the manifest has them", async () => {
   const pod = await patchedPod();
-  const pinned = PINNED_DEPLOYMENT.spec.template.spec.containers[0];
+  const pinned = (await readPinnedDeployment()).spec.template.spec
+    .containers[0];
   assert.equal(pod.containers[0]?.image, IMAGE);
   assert.deepEqual(pod.containers[0]?.args, pinned?.args);
   assert.deepEqual(pod.containers[0]?.ports, pinned?.ports);
@@ -59,9 +63,8 @@ test("the patch leaves the pinned image, the arguments and the ports of the cont
     );
   }
 });
-
 test("a second run of the patch changes nothing, because it only adds objects by key and appends to no list", async () => {
-  const once = applyJsonPatch(PINNED_DEPLOYMENT, await readPatch());
+  const once = applyJsonPatch(await readPinnedDeployment(), await readPatch());
   const twice = applyJsonPatch(once, await readPatch());
   assert.deepEqual(twice, once);
   for (const operation of await readPatch()) {
@@ -71,7 +74,6 @@ test("a second run of the patch changes nothing, because it only adds objects by
     );
   }
 });
-
 test("the patch task reads the copy of the patch file, patches only the controller Deployment, and runs after the apply and before the wait", async () => {
   const tasks = await readTasks(INSTALL_FILE);
   const copy = tasks.find(
@@ -135,4 +137,39 @@ test("the controller watches only the sandbox namespaces, and the list of namesp
   assert.ok(!namespaces.includes(NAMESPACE));
   const defaults = await readDefaults();
   assert.ok(Array.isArray(defaults[NAMESPACES_VARIABLE]));
+});
+
+test("the watch patch names the controller container, keeps every other env entry of the real manifest, and a second run changes nothing", async () => {
+  const deployment = await readPinnedDeployment();
+  const container = deployment.spec.template.spec.containers[0];
+  assert.equal(container?.name, DEPLOYMENT);
+  const patch = await readWatchPatch();
+  assert.equal(patch.name, DEPLOYMENT);
+  const foreign = { name: "POD_NAMESPACE", value: NAMESPACE };
+  const own = (container as { env?: unknown[] }).env ?? [];
+  const withForeign = structuredClone(deployment);
+  (withForeign.spec.template.spec.containers[0] as { env?: unknown[] }).env = [
+    ...own,
+    foreign,
+  ];
+  const once = applyContainerPatch(withForeign, patch);
+  const env = (once.spec.template.spec.containers[0] as { env?: unknown[] })
+    .env;
+  assert.deepEqual(env, [...own, foreign, ...patch.env]);
+  assert.deepEqual(applyContainerPatch(once, patch), once);
+  const fresh = applyContainerPatch(deployment, patch);
+  assert.deepEqual(
+    (fresh.spec.template.spec.containers[0] as { env?: unknown[] }).env,
+    [...own, ...patch.env],
+  );
+});
+test("both patches refuse a Deployment whose controller container has another name, so that no other container gets the settings", async () => {
+  const renamed = structuredClone(await readPinnedDeployment());
+  (renamed.spec.template.spec.containers[0] as { name: string }).name = "other";
+  assert.throws(
+    () => applyContainerPatch(renamed, { name: DEPLOYMENT, env: [] }),
+    /no container named agent-sandbox-controller/,
+  );
+  const operations = await readPatch();
+  assert.throws(() => applyJsonPatch(renamed, operations), /fails/);
 });
