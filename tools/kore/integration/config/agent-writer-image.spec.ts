@@ -1,4 +1,3 @@
-import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -21,20 +20,9 @@ function stageOpeners(dockerfile: string): string[] {
 }
 
 function basesWithoutDigest(dockerfile: string): string[] {
-  const stages = new Set<string>();
-  const missing: string[] = [];
-  for (const line of stageOpeners(dockerfile)) {
-    const words = line.split(/\s+/).filter((word) => !word.startsWith("--"));
-    const image = words[1] ?? "";
-    const alias = words[3];
-    if (!stages.has(image) && !DIGEST.test(image)) {
-      missing.push(line);
-    }
-    if (alias !== undefined) {
-      stages.add(alias);
-    }
-  }
-  return missing;
+  const image = (line: string): string =>
+    line.split(/\s+/).find((w, i) => i > 0 && !w.startsWith("--")) ?? "";
+  return stageOpeners(dockerfile).filter((line) => !DIGEST.test(image(line)));
 }
 
 function downloadsWithoutChecksum(dockerfile: string): string[] {
@@ -81,7 +69,14 @@ function tokenPatterns(): RegExp[] {
     ["xox", "[abprs]", "-[A-Za-z0-9-]{10,}"],
     ["sk", "-[A-Za-z0-9_-]{20,}"],
     ["eyJ", "[A-Za-z0-9_-]{10,}", "\\.", "eyJ"],
-    ["(?:to", "ken|pass", "word)", "\\s*[=:]\\s*['\"]?[\\w+/-]{16,}"],
+    [
+      "(?:to",
+      "ken|pass",
+      "word|sec",
+      "ret|api_?",
+      "key)",
+      "\\s*[=:]\\s*['\"]?[\\w+/-]{16,}",
+    ],
   ];
   return kinds.map((parts) => new RegExp(glue(...parts), "i"));
 }
@@ -134,11 +129,6 @@ describe("the checks of the agent-writer image on a Dockerfile that breaks each 
     expect(basesWithoutDigest("FROM debian:trixie-slim\nUSER 1000")).toEqual([
       "FROM debian:trixie-slim",
     ]);
-  });
-
-  test("lets a later stage start from an earlier stage by its name", () => {
-    const base = "FROM debian:trixie-slim@sha256:" + "a".repeat(64);
-    expect(basesWithoutDigest(`${base} AS tools\nFROM tools`)).toEqual([]);
   });
 });
 
@@ -236,7 +226,7 @@ describe("the Dockerfile of the agent-writer image", () => {
 
   test("starts every stage from a base pinned by digest", async () => {
     const text = await dockerfile();
-    assert.ok(stageOpeners(text).length > 0, "the Dockerfile has no FROM line");
+    expect(stageOpeners(text).length).toBeGreaterThan(0);
     expect(basesWithoutDigest(text)).toEqual([]);
   });
 
@@ -263,32 +253,49 @@ describe("the Dockerfile of the agent-writer image", () => {
   test("installs every tool of the tools table of .mise.toml", async () => {
     const root = await findRoot();
     const tools = toolsOf(await readFile(join(root, ".mise.toml"), "utf8"));
-    assert.ok(tools.size > 0, ".mise.toml has no tools table");
+    expect(tools.size).toBeGreaterThan(0);
     expect(toolsNotInstalled(await dockerfile(), tools)).toEqual([]);
   });
 });
 
 describe("the workflow of the agent-writer image", () => {
+  const text = async (): Promise<string> =>
+    readFile(
+      join(await findRoot(), ".github/workflows/agent-writer-image.yml"),
+      "utf8",
+    );
   const steps = async (): Promise<string[]> =>
-    (
-      await readFile(
-        join(await findRoot(), ".github/workflows/agent-writer-image.yml"),
-        "utf8",
-      )
-    )
-      .split(/^ {6}- name: /m)
-      .slice(1);
+    (await text()).split(/^ {6}- name: /m).slice(1);
   const at = (all: string[], fragment: string): number =>
     all.findIndex((step) => step.includes(fragment));
 
-  test("runs by hand only, on main, and signs the pushed digest keylessly with the pinned cosign", async () => {
-    const text = (await steps()).join("\n");
-    expect(text).toMatch(
-      /refs\/heads\/main[\s\S]*Dispatch the workflow on main/,
+  test("runs by hand only", async () => {
+    expect(await text()).toMatch(
+      /^on:\n {2}workflow_dispatch:\n\npermissions/m,
     );
-    expect(text).toMatch(/install_args: cosign\n/);
-    expect(text).toMatch(/mise exec -- cosign sign --yes "\$IMAGE@\$DIGEST"/);
-    expect(text).not.toMatch(/cosign sign[^\n]*(--key|\$KORE_COMMIT)/);
+    expect(await text()).not.toMatch(
+      /^ {2}(push|pull_request|pull_request_target|schedule|workflow_call):/m,
+    );
+  });
+
+  test("refuses a run that is not on main as its first step", async () => {
+    const first = (await steps())[0] ?? "";
+    expect(first).toContain('"$REF" != "refs/heads/main"');
+    expect(first).toContain("Dispatch the workflow on main");
+  });
+
+  test("asks for the id-token scope to sign and no other write scope than packages", async () => {
+    const scopes = (await text()).match(/^ {6}[a-z-]+: write$/gm);
+    expect(scopes?.map((line) => line.trim())).toEqual([
+      "id-token: write",
+      "packages: write",
+    ]);
+  });
+
+  test("signs the pushed digest keylessly with the cosign that .mise.toml pins", async () => {
+    expect(await text()).toMatch(/install_args: cosign\n/);
+    expect(await text()).toMatch(/cosign sign --yes "\$IMAGE@\$DIGEST"/);
+    expect(await text()).not.toMatch(/cosign sign[^\n]*(--key|\$KORE_COMMIT)/);
   });
 
   test("builds into the daemon, scans, then pushes, then signs", async () => {
