@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test
 class SandboxQuotaTest {
     private val now = Instant.parse("2026-12-21T08:00:00Z")
     private val clock = Clock.fixed(now, ZoneOffset.UTC)
+    private val remedy = "; archive a sandbox of the suborg or raise the quota in the settings"
 
     private fun settings(quotas: Map<String, Int>, quotasDefault: Int = 0) = AgentRuntimeSettings(
         sizes = AgentRuntimeSettings.Sizes(
@@ -66,7 +67,7 @@ class SandboxQuotaTest {
 
         val refusal = assertThrows(QuotaExceeded::class.java) { service.start(request("unlisted")) }
 
-        assertEquals("blocked: quota of 0 agent sandboxes reached for suborg unlisted", refusal.message)
+        assertEquals("blocked: quota of 0 agent sandboxes reached for suborg unlisted$remedy", refusal.message)
         assertEquals(emptyList<SandboxRecord>(), cluster.list("unlisted"))
     }
 
@@ -87,13 +88,13 @@ class SandboxQuotaTest {
     }
 
     @Test
-    fun `the refusal message reads "blocked quota of 8 agent sandboxes reached for suborg factory"`() {
+    fun `the refusal message reads "blocked quota of 8 agent sandboxes reached for suborg factory archive a sandbox of the suborg or raise the quota in the settings"`() {
         val service = service(FakeSandboxCluster(), settings(mapOf("factory" to 8)))
         repeat(8) { service.start(request("factory")) }
 
         val refusal = assertThrows(QuotaExceeded::class.java) { service.start(request("factory")) }
 
-        assertEquals("blocked: quota of 8 agent sandboxes reached for suborg factory", refusal.message)
+        assertEquals("blocked: quota of 8 agent sandboxes reached for suborg factory$remedy", refusal.message)
     }
 
     @Test
