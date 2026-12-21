@@ -2,6 +2,18 @@ package dev.kore.agentruntime.guestscan
 
 data class Finding(val place: String)
 
+object TokenPrefixes {
+    val modelKey: String = listOf("sk", "ant", "").joinToString("-")
+    val gitHost: String = listOf("ghp", "").joinToString("_")
+    val ghClient: String = listOf("gho", "").joinToString("_")
+    val all: List<String> = listOf(modelKey, gitHost, ghClient)
+
+    private val valueBreak = Regex("""[\s=:;,"'<>(){}\[\]]+""")
+
+    fun startsAValueIn(text: String): Boolean =
+        text.splitToSequence(valueBreak).any { value -> all.any { value.startsWith(it) } }
+}
+
 class GuestScanner(needles: List<String>) {
     private val textNeedles = needles.filter { it.isNotEmpty() }
     private val byteNeedles = textNeedles.map { it.toByteArray(Charsets.UTF_8) }
@@ -17,7 +29,7 @@ class GuestScanner(needles: List<String>) {
 
     private fun fileFindings(guest: GuestView): List<Finding> =
         guest.files()
-            .filter { file -> byteNeedles.any { contains(file.bytes, it) } }
+            .filter { file -> holdsNeedle(file.bytes) || holdsTokenPrefix(file.bytes) }
             .map { Finding("file ${it.path}") }
             .toList()
 
@@ -33,7 +45,13 @@ class GuestScanner(needles: List<String>) {
             .filter { holdsNeedle(it.value) }
             .map { Finding("cmdline ${it.index}") }
 
-    private fun holdsNeedle(text: String): Boolean = textNeedles.any { text.contains(it) }
+    private fun holdsNeedle(text: String): Boolean =
+        textNeedles.any { text.contains(it) } || TokenPrefixes.startsAValueIn(text)
+
+    private fun holdsNeedle(bytes: ByteArray): Boolean = byteNeedles.any { contains(bytes, it) }
+
+    private fun holdsTokenPrefix(bytes: ByteArray): Boolean =
+        TokenPrefixes.startsAValueIn(String(bytes, Charsets.UTF_8))
 
     private fun contains(haystack: ByteArray, needle: ByteArray): Boolean {
         if (needle.size > haystack.size) return false
