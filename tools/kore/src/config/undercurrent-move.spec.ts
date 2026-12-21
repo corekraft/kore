@@ -64,6 +64,7 @@ const workflowsThatMayNameTheFolder = [
   "check.yml",
   "app-images.yml",
   "images.yml",
+  "cockpit-lane-post.yml",
 ];
 
 test("publishes no image from the folder: no workflow of the root names apps/undercurrent, except the workflows that carry its checks and images", async () => {

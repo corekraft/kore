@@ -19,9 +19,12 @@
 
 - `snapshot.schema.json`: the layout of the snapshot.
 - `lane-record.schema.json`: the layout of the lane record that a lane posts to the ingest API. See [Lane record](#lane-record).
+- `factory-record.schema.json`: the layout of the factory record that the factory posts to the ingest API. See [Factory record](#factory-record).
 - `check.mjs`: the checker. It reads the schema with hand-written code and no validator library. It reads only the keywords that the schema uses, and a schema with any other keyword fails the test.
 - `check.test.mjs`: the test. Run it with `node --test schema/check.test.mjs`.
-- `fixtures/`: one document for each case. The test checks each file here. A file in `fixtures/lanes/` named `lane-` or `refused-lane-` is a lane record, checked against `lane-record.schema.json`; every other file is a snapshot, checked against `snapshot.schema.json`. A file named `refused-` must be refused, and every other file must be accepted.
+- `check-cli.mjs`: the command line entry of the checker: `node check-cli.mjs <schema-file> <record-file>`. It exits 0 for a record that matches, 1 for a record that does not, and 2 for a wrong call. On a refusal it prints pointers only (for example `$.now`), never the record and never a value. It shows the name of a field that the schema does not list as `<unknown-field>`, because that name is part of the record. The workflow `cockpit-lane-post.yml` calls it.
+- `check-cli.test.mjs`: the test of the entry. Run it with `node --test schema/check-cli.test.mjs`.
+- `fixtures/`: one document for each case. The test checks each file here. A file in `fixtures/lanes/` named `lane-` or `refused-lane-` is a lane record, checked against `lane-record.schema.json`; every other file is a snapshot, checked against `snapshot.schema.json`. A file in `fixtures/factory/` named `factory-` or `refused-factory-` is a factory record, checked against `factory-record.schema.json`; the test for snapshots does not read that folder. A file named `refused-` must be refused, and every other file must be accepted.
 
 ## Fixtures
 
@@ -42,6 +45,12 @@
 | `fixtures/lanes/refused-lane-path.json` | refused | The field `now` holds a path under /home/. The text pattern refuses it, and the error names `now`. |
 | `fixtures/lanes/refused-lane-unknown-field.json` | refused | The lane record carries `colour`. The poster sends states, never colours, and the error names `colour`. |
 | `fixtures/lanes/refused-lane-long-text.json` | refused | The field `goal` holds 81 characters, one over the limit, and the error names `goal`. |
+| `fixtures/factory/factory-all-well.json` | accepted | A factory record with a green main, both environments up, a release, three owner items (one with no URL), three tiers and two terminal hosts. |
+| `fixtures/factory/factory-main-red.json` | accepted | Main is red with a full run, a push run and a head, prod is down, and the first owner item asks for a decision on the red main. |
+| `fixtures/factory/factory-minimal.json` | accepted | Nothing is known: main and both environments are `unknown`, the run ids, the head and the release are `null`, and the three lists are empty. |
+| `fixtures/factory/refused-factory-path.json` | refused | The text of the first owner item holds a path under /home/. The text pattern refuses it, and the error names `.owner[0].text`. |
+| `fixtures/factory/refused-factory-unknown-field.json` | refused | The factory record carries `colour`. The poster sends states, never colours, and the error names `colour`. |
+| `fixtures/factory/refused-factory-long-text.json` | refused | The field `release` holds 81 characters, one over the limit, and the error names `release`. |
 
 `fixtures/plan-undercurrent.json` holds the plan of undercurrent with eleven steps, and `fixtures/plan-delivery-probe.json` holds the plan of delivery-probe with three steps.
 
@@ -49,7 +58,7 @@ The fixtures here cover the all-well snapshot, the refused unknown field, the fo
 
 ## Lane record
 
-`lane-record.schema.json` is the body that a lane posts to `/api/cockpit/lanes` of Undercurrent. The checker is the same: `check.mjs` reads the schema, and the schema names its own file in `x-schemaFile` for the error of an unknown field. Nothing reads the schema yet.
+`lane-record.schema.json` is the body that a lane posts to `/api/cockpit/lanes` of Undercurrent. The checker is the same: `check.mjs` reads the schema, and the schema names its own file in `x-schemaFile` for the error of an unknown field. The workflow `.github/workflows/cockpit-lane-post.yml` checks a record with `check-cli.mjs` before it posts the record with its OIDC token.
 
 - A document is at most 16 KiB (`x-maxFileBytes`). A text field holds at most 80 characters.
 - A text field holds none of these strings: `ghp_`, `github_pat_`, `-----BEGIN`, `/home/`, `/Users/`, `~/`. The pattern of the `text` definition refuses them, and the error names the field.
@@ -58,3 +67,16 @@ The fixtures here cover the all-well snapshot, the refused unknown field, the fo
 - A pull `url` is a pull of `https://github.com/corekraft/kore/pull/` and a number.
 - Each list has a cap: `blockers` 5, `asks` 5, `pulls` 10, `writers` 10 and `bench` 20.
 - `checks` takes `passing`, `failing`, `running` or `none`. A writer's `runtime` takes `host` or `sandbox`, its `state` takes `working`, `done`, `failed` or `stopped`, and its `outcome` takes `none`, `merged`, `sent-back` or `failed`.
+
+## Factory record
+
+`factory-record.schema.json` is the body that the factory posts to the ingest API of Undercurrent. It holds one redacted record of the state of main, the environments, the release and the wait on the owner. The checker is the same as for the lane record, and nothing reads the schema yet. Fixtures are in `fixtures/factory/`, so the test that reads each `*.json` of `fixtures/` as a snapshot does not see them.
+
+- A document is at most 16 KiB (`x-maxFileBytes`). A text field holds at most 80 characters.
+- A text field holds none of these strings: `ghp_`, `github_pat_`, `-----BEGIN`, `/home/`, `/Users/`, `~/`, `@`. The pattern of the text definitions refuses them, and the error names the field. The record holds no path, no inbox text, no token, no email address and no owner name.
+- An unknown field is refused, at the root, in `main`, `envs` and `totals`, and in each list item. Every field is required. `fullRun`, `pushRun`, `headSha`, `release` and an owner item's `url` take `null` when there is no value.
+- `main.state` takes `green`, `red` or `unknown`. `envs.nonprod` and `envs.prod` take `up`, `down` or `unknown`.
+- `fullRun` and `pushRun` are run ids: digits only (pattern `^[0-9]+$`), at most 20. `headSha` is 8 lowercase hex characters. `observedAt` and `checkedAt` are UTC times that end in `Z`.
+- An owner item `url` is an issue or a pull of `https://github.com/corekraft/kore/` and a number.
+- A `tier` and a terminal `host` are slugs (pattern `^[a-z0-9-]{1,40}$`). The counts are whole numbers of 0 or more.
+- Each list has a cap: `owner` 10, `ticketsByTier` 20 and `terminals` 4.
