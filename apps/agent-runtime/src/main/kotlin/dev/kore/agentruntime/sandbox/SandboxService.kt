@@ -31,5 +31,13 @@ class SandboxService(
         state = record.state,
         size = record.spec.size,
         startedAt = record.startedAt,
+        links = linksOf(record.spec),
     )
+
+    private fun linksOf(spec: SandboxSpec): SandboxLinks = SandboxLinks(
+        telemetry = link(settings.links.telemetryBase, spec),
+        transcript = link(settings.links.transcriptBase, spec),
+    )
+
+    private fun link(base: String, spec: SandboxSpec): String = "${base.trimEnd('/')}/${spec.suborg}/${spec.id}"
 }
