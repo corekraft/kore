@@ -23,6 +23,7 @@ agent_runner_spike_kata_qemu_config: "{{ agent_runner_spike_kata_config_dir }}/c
 agent_runner_spike_kata_overhead_memory: 200Mi
 agent_runner_spike_kata_overhead_cpu: 100m
 agent_runner_spike_lever_overhead_cpu: ""
+agent_runner_spike_lever_overhead_memory: ""
 agent_runner_spike_lever_overhead_classes:
   - kata-dragonball
 agent_runner_spike_kata_privileged: false
