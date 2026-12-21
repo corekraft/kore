@@ -9,6 +9,7 @@
 - An unknown field is refused. The refusal names the field.
 - A nullable field is listed with `null` in its type. Every other field is required, except two optional ones: the top-level `mandates` block, which a snapshot may omit, and a mandate's `release`, which a mandate may omit.
 - Two parts are optional and are not in a required list: the top-level list `products` and the field `domain` of a service. A snapshot with neither part is valid.
+- The top-level list `lanes` is optional too. See [Lanes in the snapshot](#lanes-in-the-snapshot).
 - A product name holds no slash (pattern `^[^/]+$`), so the schema refuses a path in a name.
 - A strip day holds `upMinutes` and `downMinutes`, each a whole number or `null`. A day with both `null` has no canary record: it is not measured, and it is never zero downtime.
 - Each word field takes only the words the schema lists: `stage`, idea `state`, `cell`, uptime `state` and `reason`. A mandate's count, commit and `behind` fields take the word `unknown`, and its `oldestOpenPullHours` and `lastMergedAt` take `unknown` or `none`, for a value that is not known or not there.
@@ -38,6 +39,7 @@
 | `fixtures/plan-delivery-probe.json` | accepted | The plan of delivery-probe: add the probe done, run the probe now, prove it on prod next. |
 | `fixtures/products.json` | accepted | Two products and two services. The service undercurrent has the domain undercurrent, and delivery-probe has the domain null. The first product has lane null, and the second has a lane with a spend. |
 | `fixtures/refused-product-path.json` | refused | A product name is /home/agent/undercurrent. It holds a slash, so the pattern ^[^/]+$ refuses it. |
+| `fixtures/snapshot-with-lanes.json` | accepted | A snapshot with a `lanes` block of two lanes ordered by name: `agent-runtime` posted 15 minutes before `generatedAt` and is not silent, `delivery-probe` posted 40 minutes before and is silent. |
 | `fixtures/lanes/lane-agent-runtime.json` | accepted | A lane record with one blocker, one ask, two pulls, two writers and two bench rows. |
 | `fixtures/lanes/lane-minimal.json` | accepted | A lane record whose five lists are empty. |
 | `fixtures/lanes/refused-lane-path.json` | refused | The field `now` holds a path under /home/. The text pattern refuses it, and the error names `now`. |
@@ -53,6 +55,15 @@
 `fixtures/plan-undercurrent.json` holds the plan of undercurrent with eleven steps, and `fixtures/plan-delivery-probe.json` holds the plan of delivery-probe with three steps.
 
 The fixtures here cover the all-well snapshot, the refused unknown field, the four states above and the two plans. Later tickets add the other states.
+
+## Lanes in the snapshot
+
+The top-level list `lanes` holds the newest lane record of each lane, ordered by name. The cockpit adds it to the answer of `GET /api/cockpit/snapshot` when the flag `undercurrent.cockpit-lanes` is on. A snapshot that a publisher posts does not carry it.
+
+- Each item holds every field of the lane record (see [Lane record](#lane-record)) and two more: `asOf` and `silent`. Both are required, and an unknown field is refused.
+- `asOf` is a UTC time: the last post of that lane, which is the heartbeat of the lane.
+- `silent` is `true` when the lane has made no post for 30 minutes, and `false` otherwise.
+- The definitions of the lane record are copied into the snapshot schema under a name that starts with `lane`, such as `laneText` and `lanePull`. A test compares each copy with the definition in `lane-record.schema.json`, so the two cannot differ.
 
 ## Lane record
 

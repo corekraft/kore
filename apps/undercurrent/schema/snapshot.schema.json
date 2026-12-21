@@ -29,9 +29,156 @@
     "products": {
       "type": "array",
       "items": { "$ref": "#/$defs/product" }
+    },
+    "lanes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/snapshotLane" }
     }
   },
   "$defs": {
+    "laneSlug": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$"
+    },
+    "laneNullableSlug": {
+      "type": ["string", "null"],
+      "pattern": "^[a-z0-9-]{1,40}$"
+    },
+    "laneText": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^(?![\\s\\S]*(ghp_|github_pat_|-----BEGIN|/home/|/Users/|~/))"
+    },
+    "laneUtcDateTime": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 80,
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    },
+    "laneCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "laneNullableCount": {
+      "type": ["integer", "null"],
+      "minimum": 0
+    },
+    "lanePullUrl": {
+      "type": "string",
+      "maxLength": 80,
+      "pattern": "^https://github\\.com/corekraft/kore/pull/[0-9]+$"
+    },
+    "laneBlocker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "sinceHours"],
+      "properties": {
+        "text": { "$ref": "#/$defs/laneText" },
+        "sinceHours": { "$ref": "#/$defs/laneNullableCount" }
+      }
+    },
+    "laneAsk": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "to"],
+      "properties": {
+        "text": { "$ref": "#/$defs/laneText" },
+        "to": { "$ref": "#/$defs/laneSlug" }
+      }
+    },
+    "lanePull": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "url", "checks", "waitingOn"],
+      "properties": {
+        "title": { "$ref": "#/$defs/laneText" },
+        "url": { "$ref": "#/$defs/lanePullUrl" },
+        "checks": {
+          "type": "string",
+          "enum": ["passing", "failing", "running", "none"]
+        },
+        "waitingOn": { "$ref": "#/$defs/laneNullableSlug" }
+      }
+    },
+    "laneWriter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "runtime", "state", "startedAt", "startMs", "memoryMb", "outcome"],
+      "properties": {
+        "name": { "$ref": "#/$defs/laneSlug" },
+        "runtime": {
+          "type": "string",
+          "enum": ["host", "sandbox"]
+        },
+        "state": {
+          "type": "string",
+          "enum": ["working", "done", "failed", "stopped"]
+        },
+        "startedAt": { "$ref": "#/$defs/laneUtcDateTime" },
+        "startMs": { "$ref": "#/$defs/laneNullableCount" },
+        "memoryMb": { "$ref": "#/$defs/laneNullableCount" },
+        "outcome": {
+          "type": "string",
+          "enum": ["none", "merged", "sent-back", "failed"]
+        }
+      }
+    },
+    "laneBenchRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["row", "writers", "startMs", "memoryMb", "outcome"],
+      "properties": {
+        "row": { "$ref": "#/$defs/laneText" },
+        "writers": { "$ref": "#/$defs/laneCount" },
+        "startMs": { "$ref": "#/$defs/laneNullableCount" },
+        "memoryMb": { "$ref": "#/$defs/laneNullableCount" },
+        "outcome": { "$ref": "#/$defs/laneText" }
+      }
+    },
+    "snapshotLane": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "observedAt", "name", "goal", "now", "lastActivityAt", "blockers", "asks", "pulls", "writers", "bench", "asOf", "silent"],
+      "properties": {
+        "schemaVersion": {
+          "type": "integer",
+          "enum": [1]
+        },
+        "observedAt": { "$ref": "#/$defs/laneUtcDateTime" },
+        "name": { "$ref": "#/$defs/laneSlug" },
+        "goal": { "$ref": "#/$defs/laneText" },
+        "now": { "$ref": "#/$defs/laneText" },
+        "lastActivityAt": { "$ref": "#/$defs/laneUtcDateTime" },
+        "blockers": {
+          "type": "array",
+          "maxItems": 5,
+          "items": { "$ref": "#/$defs/laneBlocker" }
+        },
+        "asks": {
+          "type": "array",
+          "maxItems": 5,
+          "items": { "$ref": "#/$defs/laneAsk" }
+        },
+        "pulls": {
+          "type": "array",
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/lanePull" }
+        },
+        "writers": {
+          "type": "array",
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/laneWriter" }
+        },
+        "bench": {
+          "type": "array",
+          "maxItems": 20,
+          "items": { "$ref": "#/$defs/laneBenchRow" }
+        },
+        "asOf": { "$ref": "#/$defs/utcDateTime" },
+        "silent": { "type": "boolean" }
+      }
+    },
     "mandate": {
       "type": "object",
       "additionalProperties": false,

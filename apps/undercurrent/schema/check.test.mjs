@@ -11,8 +11,10 @@ const schema = JSON.parse(readFileSync(schemaPath, 'utf8'));
 const allWellText = readFixture('all-well.json');
 const allWell = JSON.parse(allWellText);
 
+const LANE_RECORD_FIELDS = ['schemaVersion', 'observedAt', 'name', 'goal', 'now', 'lastActivityAt', 'blockers', 'asks', 'pulls', 'writers', 'bench'];
+
 const LAYOUT = {
-  root: ['changes', 'generatedAt', 'mandates', 'observedAt', 'plans', 'products', 'schemaVersion', 'services'],
+  root: ['changes', 'generatedAt', 'lanes', 'mandates', 'observedAt', 'plans', 'products', 'schemaVersion', 'services'],
   mandate: ['name', 'label', 'tickets', 'openPulls', 'oldestOpenPullHours', 'lastMergedAt', 'release'],
   plan: ['service', 'purpose', 'source', 'steps'],
   planSource: ['file', 'version'],
@@ -30,6 +32,7 @@ const LAYOUT = {
   deploys: ['count', 'downNear'],
   product: ['slug', 'name', 'domains', 'lane'],
   productLane: ['working', 'blocked', 'spendTodayUsd', 'asOf'],
+  snapshotLane: [...LANE_RECORD_FIELDS, 'asOf', 'silent'],
 };
 
 function readFixture(name) {
@@ -1215,4 +1218,83 @@ test('documents each factory fixture, the factory schema and its 16 KiB cap in t
   assert.ok(readme.includes('factory-record.schema.json'));
   assert.ok(readme.includes('16 KiB'));
   assert.ok(readme.includes('## Factory record'));
+});
+
+const LANES_FIXTURE = 'snapshot-with-lanes.json';
+
+function withLanes(mutate) {
+  const copy = JSON.parse(readFixture(LANES_FIXTURE));
+  mutate(copy);
+  return JSON.stringify(copy, null, 2);
+}
+
+function renameRefs(node) {
+  if (Array.isArray(node)) return node.map(renameRefs);
+  if (node === null || typeof node !== 'object') return node;
+  return Object.fromEntries(
+    Object.entries(node).map(([key, child]) => [
+      key,
+      key === '$ref' ? child.replace(/^#\/\$defs\/(.)/, (_, first) => `#/$defs/lane${first.toUpperCase()}`) : renameRefs(child),
+    ]),
+  );
+}
+
+test('accepts the snapshot-with-lanes fixture, which holds two lanes ordered by name, the second silent', () => {
+  const text = readFixture(LANES_FIXTURE);
+  assert.deepEqual(checkSnapshot(schema, text), []);
+  const { lanes } = JSON.parse(text);
+  assert.deepEqual(lanes.map((lane) => lane.name), ['agent-runtime', 'delivery-probe']);
+  assert.deepEqual(lanes.map((lane) => lane.silent), [false, true]);
+  for (const lane of lanes) assert.ok(lane.asOf, `${lane.name} has no asOf`);
+});
+
+test('accepts a snapshot with an empty lanes block, and a snapshot with no lanes block', () => {
+  assert.deepEqual(checkSnapshot(schema, withLanes((snapshot) => { snapshot.lanes = []; })), []);
+  assert.equal(Object.hasOwn(allWell, 'lanes'), false);
+  assert.deepEqual(checkSnapshot(schema, allWellText), []);
+});
+
+test('keeps lanes out of the required list of the snapshot', () => {
+  assert.equal(schema.required.includes('lanes'), false);
+});
+
+test('states the lane of a snapshot as the lane record plus asOf and silent, with the lane record definitions', () => {
+  const expected = { ...renameRefs(laneSchema.properties), asOf: { $ref: '#/$defs/utcDateTime' }, silent: { type: 'boolean' } };
+  const stated = schema.$defs.snapshotLane;
+  assert.deepEqual(stated.properties, expected);
+  assert.deepEqual([...stated.required].sort(), [...LANE_RECORD_FIELDS, 'asOf', 'silent'].sort());
+  assert.equal(stated.additionalProperties, false);
+  for (const [name, definition] of Object.entries(laneSchema.$defs)) {
+    const renamed = `lane${name[0].toUpperCase()}${name.slice(1)}`;
+    assert.deepEqual(schema.$defs[renamed], renameRefs(definition), `${renamed} differs from the ${name} of the lane record`);
+  }
+});
+
+test('refuses a lane of a snapshot that lacks asOf or silent, and names the field', () => {
+  for (const field of ['asOf', 'silent']) {
+    const errors = checkSnapshot(schema, withLanes((snapshot) => { delete snapshot.lanes[0][field]; }));
+    assert.ok(errorsAt(errors, '.lanes[0]').some((error) => error.message.includes(`${field} is required`)), `${field} was not required`);
+  }
+});
+
+test('refuses an unknown field of a lane of a snapshot, a silent that is not a boolean, and an asOf that is not UTC', () => {
+  assert.equal(errorsAt(checkSnapshot(schema, withLanes((snapshot) => { snapshot.lanes[0].colour = 'red'; })), '.lanes[0].colour').length, 1);
+  assert.equal(errorsAt(checkSnapshot(schema, withLanes((snapshot) => { snapshot.lanes[0].silent = 'no'; })), '.lanes[0].silent').length, 1);
+  assert.ok(errorsAt(checkSnapshot(schema, withLanes((snapshot) => { snapshot.lanes[0].asOf = '2026-12-21T16:30:00+01:00'; })), '.lanes[0].asOf').length >= 1);
+});
+
+test('refuses a path in the text of a lane of a snapshot, as the lane record does', () => {
+  const errors = checkSnapshot(schema, withLanes((snapshot) => { snapshot.lanes[1].now = 'edit /home/agent/x now'; }));
+  assert.equal(errorsAt(errors, '.lanes[1].now').length, 1);
+});
+
+test('refuses a lane of a snapshot that holds a nested field the lane record does not name', () => {
+  const errors = checkSnapshot(schema, withLanes((snapshot) => { snapshot.lanes[0].pulls[0].colour = 'red'; }));
+  assert.equal(errorsAt(errors, '.lanes[0].pulls[0].colour').length, 1);
+});
+
+test('names the snapshot-with-lanes fixture and the lanes block in the README', () => {
+  const readme = readFileSync(readmePath, 'utf8');
+  assert.ok(readme.includes(`fixtures/${LANES_FIXTURE}`));
+  assert.match(readme, /`lanes`/);
 });
