@@ -2366,6 +2366,7 @@ function releaseGuardSandbox({
   writeFileSync(join(bin, "gh"), fakeGh, { mode: 0o755 });
   return {
     run() {
+      const before = dispatchedRefs(calls).length;
       const run = spawnSync("bash", [releaseGuardScript], {
         encoding: "utf8",
         env: {
@@ -2381,7 +2382,7 @@ function releaseGuardSandbox({
       return {
         status: run.status,
         stderr: run.stderr,
-        dispatched: dispatchedRefs(calls),
+        dispatched: dispatchedRefs(calls).slice(before),
       };
     },
     dispose: () => rmSync(dir, { recursive: true, force: true }),
@@ -2415,10 +2416,12 @@ test("a release tag that already has a run of release.yaml gets no dispatch", ()
 
 test("a guard run that follows another starts no run for a tag the first one started", () => {
   withReleaseGuard({ refs: ["v0.9.0"] }, (guard) => {
-    assert.equal(guard.run().status, 0);
+    const first = guard.run();
+    assert.equal(first.status, 0, first.stderr);
+    assert.deepEqual(first.dispatched, ["refs/tags/v0.9.0"]);
     const second = guard.run();
     assert.equal(second.status, 0, second.stderr);
-    assert.deepEqual(second.dispatched, ["refs/tags/v0.9.0"]);
+    assert.deepEqual(second.dispatched, []);
   });
 });
 
