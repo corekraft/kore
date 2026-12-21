@@ -38,7 +38,7 @@ jobs:
         run: |
           printf '%s' "$RECORD" > "$RUNNER_TEMP/record.json"
           node apps/undercurrent/schema/check-cli.mjs apps/undercurrent/schema/lane-record.schema.json "$RUNNER_TEMP/record.json"
-      - name: Request the OIDC token
+      - name: Request the OIDC token and post the record
         run: |
           set -eu
           answer=$(printf 'header = "Authorization: Bearer %s"\n' "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" | curl -sS --fail -K - "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=undercurrent-cockpit")
@@ -48,11 +48,7 @@ jobs:
             exit 1
           fi
           echo "::add-mask::$value"
-          echo "COCKPIT_LANE_TOKEN=$value" >> "$GITHUB_ENV"
-      - name: Post the record
-        run: |
-          set -eu
-          status=$(printf 'header = "Authorization: Bearer %s"\n' "$COCKPIT_LANE_TOKEN" | curl -sS -K - -o /dev/null -w '%{http_code}' -X POST -H "Content-Type: application/json" --data-binary "@$RUNNER_TEMP/record.json" "$COCKPIT_LANES_URL") || status="none"
+          status=$(printf 'header = "Authorization: Bearer %s"\n' "$value" | curl -sS -K - -o /dev/null -w '%{http_code}' -X POST -H "Content-Type: application/json" --data-binary "@$RUNNER_TEMP/record.json" "$COCKPIT_LANES_URL") || status="none"
           echo "The ingest API answered with status $status."
           if [ "$status" != "202" ]; then
             exit 1

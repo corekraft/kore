@@ -75,15 +75,19 @@ describe("the cockpit lane post workflow queues one run for each lane", () => {
 
 describe("the cockpit lane post workflow checks the record before it asks for a token", () => {
   const checkAt = STEPS.indexOf("Check the record");
-  const tokenAt = STEPS.indexOf("Request the OIDC token");
-  const postAt = STEPS.indexOf("Post the record");
+  const postAt = STEPS.indexOf("Request the OIDC token and post the record");
 
-  it("runs check out, check, token and post in that order", () => {
-    expect(STEPS.match(/^ {6}- (?:name|uses):.*$/gm)).toHaveLength(4);
+  it("runs check out, check, and one step that asks for the token and posts, in that order", () => {
+    expect(STEPS.match(/^ {6}- (?:name|uses):.*$/gm)).toHaveLength(3);
     expect(STEPS.indexOf("actions/checkout@")).toBeLessThan(checkAt);
     expect(checkAt).toBeGreaterThan(-1);
-    expect(checkAt).toBeLessThan(tokenAt);
-    expect(tokenAt).toBeLessThan(postAt);
+    expect(checkAt).toBeLessThan(postAt);
+  });
+
+  it("keeps the token in one step and never writes to GITHUB_ENV or GITHUB_OUTPUT", () => {
+    expect(TEXT).not.toMatch(/GITHUB_ENV|GITHUB_OUTPUT/);
+    expect(STEPS).not.toMatch(/COCKPIT_LANE_TOKEN/);
+    expect(STEPS.match(/ACTIONS_ID_TOKEN_REQUEST_URL/g)).toHaveLength(1);
   });
 
   it("passes the record through an environment variable, never into the script text", () => {
@@ -105,13 +109,10 @@ describe("the cockpit lane post workflow checks the record before it asks for a 
   it("never echoes the record or the token", () => {
     expect(STEPS).not.toMatch(/echo .*\$RECORD/);
     const echoes = STEPS.split("\n").filter(
-      (line) =>
-        /echo /.test(line) &&
-        !/::add-mask::/.test(line) &&
-        !/>> "\$GITHUB_ENV"/.test(line),
+      (line) => /echo /.test(line) && !/::add-mask::/.test(line),
     );
     for (const line of echoes) {
-      expect(line).not.toMatch(/\$(value|COCKPIT_LANE_TOKEN|ACTIONS_ID)/);
+      expect(line).not.toMatch(/\$(value|ACTIONS_ID)/);
     }
     expect(STEPS).not.toMatch(/set -x|xtrace/);
   });
