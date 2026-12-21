@@ -2391,10 +2391,11 @@ function releaseGuardSandbox({
         encoding: "utf8",
         cwd: root,
         env: {
+          ...gitEnvironment,
           PATH: `${bin}:${process.env.PATH}`,
           GH_TOKEN: "token",
           GITHUB_REPOSITORY: "corekraft/kore",
-          ...(useRepoOverlay ? {} : { RELEASE_TAG_GUARD_OVERLAY: overlay }),
+          RELEASE_TAG_GUARD_OVERLAY: useRepoOverlay ? undefined : overlay,
           CALLS: calls,
           TAG_RUNS: tagRuns,
           FAKE_REFS: refs.map((tag) => `refs/tags/${tag}`).join("\n"),
