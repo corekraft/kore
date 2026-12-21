@@ -119,3 +119,5 @@ agent_runner_spike_agent_sandbox_sha256: 96f2fdcbb84597aebf74dfeff190cb14e1c73ac
 agent_runner_spike_agent_sandbox_image: registry.k8s.io/agent-sandbox/agent-sandbox-controller:v1.0.15
 agent_runner_spike_agent_sandbox_image_digest: registry.k8s.io/agent-sandbox/agent-sandbox-controller@sha256:31481ec7aaa0f41dfa051be08dd1229c33b2e81eb2c5cc6229ede91bd1f3a6f0
 agent_runner_spike_agent_sandbox_cache_dir: /var/cache/kore/agent-sandbox
+agent_runner_spike_agent_sandbox_namespaces:
+  - "{{ agent_runner_spike_namespace }}"
