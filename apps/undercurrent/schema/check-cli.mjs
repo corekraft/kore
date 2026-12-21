@@ -2,9 +2,6 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { checkSnapshot } from './check.mjs';
 
-// Checks one document against one schema file. It prints pointers, never the document:
-// a message of the checker may quote a value, and the name of an unlisted field is part of the document.
-
 const USAGE = 'Usage: node check-cli.mjs <schema-file> <record-file>';
 const UNKNOWN_FIELD = '<unknown-field>';
 

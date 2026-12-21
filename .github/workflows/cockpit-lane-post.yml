@@ -1,8 +1,5 @@
 name: cockpit-lane-post
 
-# A lane posts its record with: gh workflow run cockpit-lane-post.yml --ref main -f record=...
-# A lane dispatches at most one run every 10 minutes. The run holds no stored secret:
-# the OIDC token of the run is the credential.
 on:
   workflow_dispatch:
     inputs:
