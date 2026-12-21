@@ -98,15 +98,20 @@ test("the role names the egress policy in a variable and the template takes its 
   );
 });
 
-test("the policy selects every pod of the namespace and closes ingress, so no pod accepts a connection", async () => {
+test("the policy selects every pod of the namespace and lists Ingress in policyTypes, so no pod accepts a connection", async () => {
   const { spec } = await policy();
   assert.deepEqual(spec.podSelector, {});
   assert.deepEqual([...(spec.policyTypes ?? [])].sort(), ["Egress", "Ingress"]);
-  assert.deepEqual(
-    spec.ingress,
-    [],
-    "an ingress list with a rule would open a way into the guest, and an absent list leaves the intent unclear",
+});
+
+test("the template holds no ingress key, so the rendered object matches the live object and check mode shows no change", async () => {
+  const { spec } = await policy();
+  assert.equal(
+    Object.hasOwn(spec, "ingress"),
+    false,
+    "the API server drops an empty ingress list, so a template with the key never reaches changed=0; remove the ingress key from the template and keep Ingress in policyTypes",
   );
+  assert.doesNotMatch(await renderedText(), /^\s*ingress\s*:/m);
 });
 
 test("the policy holds exactly two egress rules, and the first reaches only the cluster DNS on port 53", async () => {
