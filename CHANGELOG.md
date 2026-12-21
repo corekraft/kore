@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.83.0](https://github.com/corekraft/kore/compare/v0.82.0...v0.83.0) (2026-12-21)
+
+
+### Features
+
+* **agent-runtime:** a memory lever in the agent-runner-spike role puts guest RAM below the cgroup ([#8166](https://github.com/corekraft/kore/issues/8166)) ([900556f](https://github.com/corekraft/kore/commit/900556ff31a4fb7d651af11d78c6ec96082f1bfd))
+* **cockpit:** a dispatch workflow posts a lane record to the ingest API with its OIDC token ([#8158](https://github.com/corekraft/kore/issues/8158)) ([738a6bf](https://github.com/corekraft/kore/commit/738a6bfd01e121495f8eea546aaa84df43aea80f))
+* **harness:** the workflow-permissions guard allows id-token write to the cockpit-lane-post workflow, job post only ([#8160](https://github.com/corekraft/kore/issues/8160)) ([5debcb4](https://github.com/corekraft/kore/commit/5debcb47a467e00aaeb11c2088164e81149de771))
+* **undercurrent:** define the factory record that the factory posts to the ingest API ([#8149](https://github.com/corekraft/kore/issues/8149)) ([#8162](https://github.com/corekraft/kore/issues/8162)) ([1481b27](https://github.com/corekraft/kore/commit/1481b27754e9de7a252040be6bf73ee9e263689f))
+* **undercurrent:** the BFF checks a lane record like the schema does ([#8148](https://github.com/corekraft/kore/issues/8148)) ([266a448](https://github.com/corekraft/kore/commit/266a44834316d52bd08e2d4ede25c2f6351d9042))
+* **undercurrent:** the lane post route accepts the lane workflow's OIDC token and stores a lane record ([#8161](https://github.com/corekraft/kore/issues/8161)) ([74bacda](https://github.com/corekraft/kore/commit/74bacdad00840c948f1c3d6137f009bbfc44b60c))
+* **undercurrent:** the snapshot read route returns the lane records ([#8167](https://github.com/corekraft/kore/issues/8167)) ([4821f57](https://github.com/corekraft/kore/commit/4821f574a41b2329f5b3fb2295e778123a46620c))
+
+
+### Bug fixes
+
+* **backstage:** clear the mysql2 advisory and the unused OSV ignore ([#8169](https://github.com/corekraft/kore/issues/8169)) ([b62c124](https://github.com/corekraft/kore/commit/b62c124096c74c313dadbe81c61e8702758bc338))
+
 ## [0.82.0](https://github.com/corekraft/kore/compare/v0.81.0...v0.82.0) (2026-12-21)
 
 
