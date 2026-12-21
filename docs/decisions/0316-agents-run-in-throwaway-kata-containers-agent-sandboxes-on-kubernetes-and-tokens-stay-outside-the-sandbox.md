@@ -316,8 +316,8 @@ statement links to its comment.
   - The guest ports 22, 6443 and 10250 of the node stayed closed. So did the
     outer API address and the ports 22 and 18080 of the host gateway. The host
     got no new mount and no new `oom_kill`.
-  - The privileged namespace is a spike tool only. The product does not need
-    k3s in a guest.
+  - The test ran in a privileged pod. The product does not allow a privileged
+    pod today.
 - **The Agent Sandbox controller after the spike.** The controller of v1.0.15
   restricts its cache to named namespaces. The flag `--namespace` or the
   variable `WATCH_NAMESPACE` sets them, through `cache.Options.DefaultNamespaces`
@@ -335,8 +335,10 @@ statement links to its comment.
   - The policy has no port limit and no DNS rule. It does not except
     100.64.0.0/10. It lets a sandbox reach any public address on any port.
   - The rule for the product: the product keeps its own egress policy for the
-    sandbox namespace. The policy allows only TCP 80 and 443, and DNS to the
-    cluster DNS. It excepts the private ranges.
+    sandbox namespace. The policy allows only TCP 80 and 443, DNS to the
+    cluster DNS, and the token proxy of the product. The token proxy is the
+    proxy pod outside the sandbox pod that keeps the tokens outside the
+    sandbox. The policy excepts the private ranges.
 
 ## Still open
 
@@ -350,6 +352,9 @@ statement links to its comment.
   reading, and the follow-up
   ([when the k3s stable channel ships Kubernetes v1.38 or later, upgrade the spike k3s, rerun one capacity series to confirm the single overhead count and review the overhead against 175 MiB](https://github.com/corekraft/kore/issues/8058))
   confirms it after the upgrade.
+- Whether the product needs k3s, or any nested container runtime, in a sandbox.
+  The live size (cpu 3, 6Gi, 4 vCPU) leaves 5.4 GB to the guest, and the guest
+  eviction does not work. The decision needs its own record.
 
 ## Update of 2026-12-20
 
