@@ -15,3 +15,7 @@ agent-runtime:
   expiry:
     idle-hours: 2
     alive-hours: 24
+  pod:
+    namespace: agent-sandboxes
+    runtime-class-name: ""
+    image: ""
