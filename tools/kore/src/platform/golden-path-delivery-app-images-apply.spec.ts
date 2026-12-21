@@ -81,6 +81,7 @@ beforeEach(() => {
     async (_root, _environment, service) => ({
       file: `/repo/services/${service}.yaml`,
       repository: `github.com/corekraft/${service}`,
+      signingRepository: "github.com/corekraft/kore",
     }),
   );
   vi.mocked(verifyAppImageService).mockResolvedValue("ready");
@@ -171,14 +172,14 @@ test("removes the appImages key when every service is absent, and warns naming e
   expect(stderr).toHaveBeenCalledWith(expect.stringContaining("ledger"));
 });
 
-test("checks each service against its source repository and the subjects from trustedAppSubjects", async () => {
+test("checks each service against its signing repository and the subjects from trustedAppSubjects", async () => {
   await applyGoldenPathAppImages(repositoryWith(flagsOn), runner);
 
   expect(verifyAppImageService).toHaveBeenCalledWith(
     runner,
     "undercurrent",
     lock.services.undercurrent,
-    "github.com/corekraft/undercurrent",
+    "github.com/corekraft/kore",
     [subject],
   );
 });

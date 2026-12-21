@@ -57,18 +57,19 @@ beforeEach(() => {
   vi.mocked(readServiceSourceRepository).mockResolvedValue({
     file: "record.yaml",
     repository: "github.com/corekraft/board",
+    signingRepository: "github.com/corekraft/kore",
   });
   vi.mocked(appImageReference)
     .mockReturnValueOnce("reference/")
     .mockImplementationOnce((_repository, component) => component.repository);
 });
 
-test("returns the entry, the source, the subjects and the two references for a service", async () => {
+test("returns the entry, the signing repository to verify against, the subjects and the two references for a service", async () => {
   const copy = await prepareAppImageCopy(fakeRepository(), service);
 
   expect(copy).toEqual({
     entry,
-    source: "github.com/corekraft/board",
+    source: "github.com/corekraft/kore",
     subjects: ["subject"],
     references: {
       frontend: "reference/",

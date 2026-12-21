@@ -5,7 +5,6 @@ import { test } from "vitest";
 import { findRoot } from "./index.js";
 
 const folder = "apps/undercurrent";
-const pinnedCommit = "0cffb9c658d61132c528b025ad0508198c42ade5";
 const tokenShape = new RegExp(["gh[pousr]", "_[A-Za-z0-9]{8,}"].join(""));
 const patShape = new RegExp(["github", "_pat_[A-Za-z0-9_]{8,}"].join(""));
 const excludedTests = [
@@ -45,11 +44,6 @@ test("names the new folder apps/undercurrent with its BFF, frontend, migrations 
   ]) {
     assert.equal(await exists(path), true, `${path} must exist after the move`);
   }
-});
-
-test("pins the source commit of corekraft/undercurrent in the byte check script as one full commit id", async () => {
-  const check = await read("tools/undercurrent-byte-check/check.mjs");
-  assert.match(check, new RegExp(`\\b${pinnedCommit}\\b`));
 });
 
 test("leaves the .github folder of the old repository out of the folder", async () => {

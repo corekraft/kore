@@ -45,14 +45,57 @@
   loop: "{{ spike_links.results | default([]) }}"
   when:
     - agent_runner_spike_k3s | bool
-    - item.stat.islink | default(false)
+    - item.stat.islnk | default(false)
     - item.stat.lnk_target | default('') in ['k3s', '/usr/local/bin/k3s']
+
+- name: Refuse the Kata removal while the Kata install flag is true
+  ansible.builtin.assert:
+    that: not (agent_runner_spike_kata | bool)
+    fail_msg: "agent_runner_spike_kata and agent_runner_spike_kata_remove are both true, and the role cannot install and remove Kata in one run. Set agent_runner_spike_kata to false to remove Kata, or set agent_runner_spike_kata_remove to false to install it."
+    quiet: true
+  when: agent_runner_spike_kata_remove | bool
+
+- name: Remove Kata Containers from the spike k3s
+  ansible.builtin.include_tasks: kata-undo.yaml
+  when:
+    - agent_runner_spike_kata_remove | bool
+    - not (agent_runner_spike_kata | bool)
+
+- name: Install Kata Containers on the spike k3s
+  ansible.builtin.include_tasks: kata.yaml
+  when: agent_runner_spike_kata | bool
+
+- name: Refuse the smolvm removal while the smolvm install flag is true
+  ansible.builtin.assert:
+    that: not (agent_runner_spike_smolvm | bool)
+    fail_msg: "agent_runner_spike_smolvm and agent_runner_spike_smolvm_remove are both true, and the role cannot install and remove smolvm in one run. Set agent_runner_spike_smolvm to false to remove smolvm, or set agent_runner_spike_smolvm_remove to false to install it."
+    quiet: true
+  when: agent_runner_spike_smolvm_remove | bool
+
+- name: Remove smolvm from the spike k3s
+  ansible.builtin.include_tasks: smolvm-undo.yaml
+  when:
+    - agent_runner_spike_smolvm_remove | bool
+    - not (agent_runner_spike_smolvm | bool)
+
+- name: Install smolvm on the spike k3s
+  ansible.builtin.include_tasks: smolvm.yaml
+  when: agent_runner_spike_smolvm | bool
 
 - name: Apply the objects of the spike access
   ansible.builtin.command:
     cmd: k3s kubectl apply -f -
     stdin: "{{ lookup('ansible.builtin.template', 'spike-access.yaml.j2') }}"
   when: agent_runner_spike_access | bool
+
+- name: Delete the generic-device-plugin DaemonSet of the spike cluster
+  ansible.builtin.command:
+    cmd: k3s kubectl -n kube-system delete daemonset generic-device-plugin --ignore-not-found
+  when: agent_runner_spike_access | bool
+
+- name: Create the privileged namespace of the spike behind its admission policy
+  ansible.builtin.include_tasks: kata-privileged.yaml
+  when: agent_runner_spike_kata_privileged | bool
 
 - name: Read the certificate authority of the spike cluster
   ansible.builtin.slurp:
@@ -75,7 +118,9 @@
     group: agent
     mode: "0600"
   no_log: true
-  when: agent_runner_spike_access | bool
+  when:
+    - agent_runner_spike_access | bool
+    - not ansible_check_mode
 
 - name: Remove the kubeconfig of the spike session when the access is off
   ansible.builtin.file:
@@ -89,8 +134,106 @@
   register: spike_k3s_binary
   when: agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)
 
+- name: Delete the generic-device-plugin DaemonSet when the access is off and k3s exists
+  ansible.builtin.command:
+    cmd: k3s kubectl -n kube-system delete daemonset generic-device-plugin --ignore-not-found
+  when: agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool) and spike_k3s_binary.stat.exists
+
 - name: Remove the objects of the spike access when the access is off and k3s exists
   ansible.builtin.command:
     cmd: k3s kubectl delete -f - --ignore-not-found
     stdin: "{{ lookup('ansible.builtin.template', 'spike-access.yaml.j2') }}"
   when: agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool) and spike_k3s_binary.stat.exists
+
+- name: Remove the privileged namespace of the spike with its admission policy
+  ansible.builtin.include_tasks: kata-privileged-undo.yaml
+  when:
+    - agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)
+    - not (agent_runner_spike_kata_privileged | bool)
+
+- name: Remove the Cloud Hypervisor runtime from the spike k3s
+  ansible.builtin.include_tasks: runtimes-fast-undo.yaml
+  vars:
+    spike_runtime: "{{ agent_runner_spike_fast_runtimes.clh }}"
+  when: agent_runner_spike_clh_remove | bool
+
+- name: Install the Cloud Hypervisor runtime on the spike k3s
+  ansible.builtin.include_tasks: runtimes-fast.yaml
+  vars:
+    spike_runtime: "{{ agent_runner_spike_fast_runtimes.clh }}"
+  when: agent_runner_spike_clh | bool
+
+- name: Remove the Dragonball runtime from the spike k3s
+  ansible.builtin.include_tasks: runtimes-fast-undo.yaml
+  vars:
+    spike_runtime: "{{ agent_runner_spike_fast_runtimes.dragonball }}"
+  when: agent_runner_spike_dragonball_remove | bool
+
+- name: Install the Dragonball runtime on the spike k3s
+  ansible.builtin.include_tasks: runtimes-fast.yaml
+  vars:
+    spike_runtime: "{{ agent_runner_spike_fast_runtimes.dragonball }}"
+  when: agent_runner_spike_dragonball | bool
+
+- name: Remove the gVisor runtime from the spike k3s
+  ansible.builtin.include_tasks: runtimes-fast-undo.yaml
+  vars:
+    spike_runtime: "{{ agent_runner_spike_fast_runtimes.runsc }}"
+  when: agent_runner_spike_runsc_remove | bool
+
+- name: Install the gVisor runtime on the spike k3s
+  ansible.builtin.include_tasks: runtimes-fast.yaml
+  vars:
+    spike_runtime: "{{ agent_runner_spike_fast_runtimes.runsc }}"
+  when: agent_runner_spike_runsc | bool
+
+- name: Refuse the Agent Sandbox removal while the Agent Sandbox install flag is true
+  ansible.builtin.assert:
+    that: not (agent_runner_spike_agent_sandbox | bool)
+    fail_msg: "agent_runner_spike_agent_sandbox and agent_runner_spike_agent_sandbox_remove are both true, and the role cannot install and remove the Agent Sandbox controller in one run. Set agent_runner_spike_agent_sandbox to false to remove it, or set agent_runner_spike_agent_sandbox_remove to false to install it."
+    quiet: true
+  when: agent_runner_spike_agent_sandbox_remove | bool
+
+- name: Remove the Agent Sandbox controller and its CRDs from the spike k3s
+  ansible.builtin.include_tasks: agent-sandbox-undo.yaml
+  when:
+    - agent_runner_spike_agent_sandbox_remove | bool
+    - not (agent_runner_spike_agent_sandbox | bool)
+
+- name: Install the Agent Sandbox controller and its CRDs on the spike k3s
+  ansible.builtin.include_tasks: agent-sandbox.yaml
+  when: agent_runner_spike_agent_sandbox | bool
+
+- name: Refuse the Firecracker removal while the Firecracker install flag is true
+  ansible.builtin.assert:
+    that: not (agent_runner_spike_firecracker | bool)
+    fail_msg: "agent_runner_spike_firecracker and agent_runner_spike_firecracker_remove are both true, and the role cannot install and remove the Firecracker runtime in one run. Set agent_runner_spike_firecracker to false to remove it, or set agent_runner_spike_firecracker_remove to false to install it."
+    quiet: true
+  when: agent_runner_spike_firecracker_remove | bool
+
+- name: Remove the Firecracker runtime from the spike k3s
+  ansible.builtin.include_tasks: firecracker-undo.yaml
+  when:
+    - agent_runner_spike_firecracker_remove | bool
+    - not (agent_runner_spike_firecracker | bool)
+
+- name: Refuse the devmapper removal while the devmapper install flag is true
+  ansible.builtin.assert:
+    that: not (agent_runner_spike_devmapper | bool)
+    fail_msg: "agent_runner_spike_devmapper and agent_runner_spike_devmapper_remove are both true, and the role cannot install and remove the devmapper pool in one run. Set agent_runner_spike_devmapper to false to remove it, or set agent_runner_spike_devmapper_remove to false to install it."
+    quiet: true
+  when: agent_runner_spike_devmapper_remove | bool
+
+- name: Remove the devmapper pool from the spike k3s
+  ansible.builtin.include_tasks: devmapper-undo.yaml
+  when:
+    - agent_runner_spike_devmapper_remove | bool
+    - not (agent_runner_spike_devmapper | bool)
+
+- name: Create the devmapper pool for the spike k3s
+  ansible.builtin.include_tasks: devmapper.yaml
+  when: agent_runner_spike_devmapper | bool
+
+- name: Install the Firecracker runtime on the spike k3s
+  ansible.builtin.include_tasks: firecracker.yaml
+  when: agent_runner_spike_firecracker | bool

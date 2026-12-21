@@ -37,6 +37,7 @@
   "registry": { "address": "10.96.0.50:5000" },
   "features":
     {
+      "release-tag-guard": false,
       "render-skips-flag-off": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,
@@ -120,6 +121,7 @@
       "ledger-offsite-copy": false,
       "kore-api-restore-gate": false,
       "kore-api-attachment": false,
+      "kore-login": false,
       "drill-setup": true,
       "certificate-capture": false,
       "openbao-snapshots": false,

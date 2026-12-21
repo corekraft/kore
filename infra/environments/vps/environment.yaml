@@ -54,6 +54,7 @@
     },
   "features":
     {
+      "release-tag-guard": false,
       "render-skips-flag-off": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,
@@ -164,6 +165,7 @@
       "ledger-offsite-copy": false,
       "kore-api-restore-gate": false,
       "kore-api-attachment": false,
+      "kore-login": false,
       "drill-setup": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,

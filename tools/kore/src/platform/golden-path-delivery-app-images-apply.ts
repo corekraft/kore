@@ -47,7 +47,7 @@ export async function applyGoldenPathAppImages(
       runner,
       service,
       entry,
-      source.repository,
+      source.signingRepository,
       subjects,
     );
     if (verdict === "ready") {

@@ -1,5 +1,232 @@
 # Changelog
 
+## [0.81.0](https://github.com/corekraft/kore/compare/v0.80.0...v0.81.0) (2026-12-21)
+
+
+### Features
+
+* **host-node:** the Agent Sandbox controller gets a security context by a JSON patch and watches only the sandbox namespaces ([#8116](https://github.com/corekraft/kore/issues/8116)) ([66c9dd8](https://github.com/corekraft/kore/commit/66c9dd8ef2ffb2241866fb7d8524cb9cfb515904))
+* **host-node:** the Agent Sandbox controller gets Roles in the sandbox namespaces in place of its cluster-wide rights ([#8126](https://github.com/corekraft/kore/issues/8126)) ([5ca5798](https://github.com/corekraft/kore/commit/5ca579899126582a86522408c54759fd21771586))
+* **host-node:** the privileged namespace of the spike accepts the RuntimeClass kata-dragonball beside kata-qemu-runtime-rs, and no other class ([#8119](https://github.com/corekraft/kore/issues/8119)) ([e0ae627](https://github.com/corekraft/kore/commit/e0ae627c4b1f4a5fb7edd3ba4b9d9a622312ced7))
+* **host-node:** the spike role creates a devmapper thin pool on sparse loop files and a containerd devmapper snapshotter, behind a flag with an undo flag, for row 2 of the hill-climb ([#8133](https://github.com/corekraft/kore/issues/8133)) ([9ed4036](https://github.com/corekraft/kore/commit/9ed4036ba4ed357fa5e095709893c1f3f76bbec7))
+* **host-node:** the spike role gives the spike service account namespaced rights on the Agent Sandbox resources, behind the Agent Sandbox flag ([#8115](https://github.com/corekraft/kore/issues/8115)) ([d15ff7c](https://github.com/corekraft/kore/commit/d15ff7cebb81c6003506221c113788c153f6b573))
+* **host-node:** the spike role keeps a NetworkPolicy in the privileged namespace that closes the node, the API and the private ranges to its guests ([#8125](https://github.com/corekraft/kore/issues/8125)) ([2037dbc](https://github.com/corekraft/kore/commit/2037dbc7d271c288b6197a8fedd86bc54cea7744))
+
+
+### Bug fixes
+
+* **host-node:** the privileged egress policy template drops the empty ingress list, so that check mode of the role shows changed=0 ([#8132](https://github.com/corekraft/kore/issues/8132)) ([b0b4203](https://github.com/corekraft/kore/commit/b0b4203183ac86da8d24c92e0564e10435462c97))
+
+
+### Documentation
+
+* **agent-runtime:** ADR 0316 records the k3s-in-guest result, the controller namespace rule and the controller NetworkPolicy ([#8130](https://github.com/corekraft/kore/issues/8130)) ([ad79595](https://github.com/corekraft/kore/commit/ad79595c1ecd427e31ad00e3ae7b37ee15663f81))
+* **agent-runtime:** the record 0316 holds the results of pass 2 and keeps open only the status over OSC 7501 and the message path ([#8121](https://github.com/corekraft/kore/issues/8121)) ([8f3f3ac](https://github.com/corekraft/kore/commit/8f3f3acb21ec0c0eafd097ad5eee7d217537e4ea))
+
+## [0.80.0](https://github.com/corekraft/kore/compare/v0.79.1...v0.80.0) (2026-12-21)
+
+
+### Features
+
+* **agent-runtime:** a start counts and creates under one lock per suborg, so that parallel starts cannot pass the quota ([#8105](https://github.com/corekraft/kore/issues/8105)) ([963f0f5](https://github.com/corekraft/kore/commit/963f0f5b17c2c30bf429cae66c551cffac69d7a1))
+* **agent-runtime:** the Kubernetes adapter keeps the request key of an agent sandbox as a pod label ([#8106](https://github.com/corekraft/kore/issues/8106)) ([1aa9189](https://github.com/corekraft/kore/commit/1aa9189510b2ff76e19b7a8d4b4e06e1ce46524e))
+* **host-node:** the role gives the Kata shim a 30 second agent dial window by a runtime configuration copy ([#8107](https://github.com/corekraft/kore/issues/8107)) ([59e9d11](https://github.com/corekraft/kore/commit/59e9d11720209c5677296d3d826eeb4f66380e98))
+* **host-node:** the spike role adds a Kata Dragonball RuntimeClass with a lower cpu overhead, so that the scheduler stop of 95 moves ([#8111](https://github.com/corekraft/kore/issues/8111)) ([b6127a5](https://github.com/corekraft/kore/commit/b6127a52db0f5dfa9c9b320015c301423fef9e0c))
+* **host-node:** the spike role installs the pinned Agent Sandbox controller and CRDs behind agent_runner_spike_agent_sandbox, with an undo flag ([#8093](https://github.com/corekraft/kore/issues/8093)) ([1480df4](https://github.com/corekraft/kore/commit/1480df4f165b07185cf2eb97f8e2f1c574d6fb2f))
+
+
+### Documentation
+
+* **agent-runtime:** ADR 0316 chooses the Kata Dragonball runtime, provisional, after the hill-climb of sandbox runtimes ([#8104](https://github.com/corekraft/kore/issues/8104)) ([f953865](https://github.com/corekraft/kore/commit/f953865bad9639b8bd4e0bae6829414249f2e711))
+* **agent-runtime:** ADR 0316 confirms the Kata Dragonball runtime after the proofs of the 30 second dial window ([#8112](https://github.com/corekraft/kore/issues/8112)) ([447ebfc](https://github.com/corekraft/kore/commit/447ebfc73861637cf1a27d03d2cf2eb45e90238d))
+
+## [0.79.1](https://github.com/corekraft/kore/compare/v0.79.0...v0.79.1) (2026-12-21)
+
+
+### Bug fixes
+
+* **host-node:** the spike role gives the smolvm shim its environment through a k3s unit drop-in, so that the shim finds the agent rootfs ([#8097](https://github.com/corekraft/kore/issues/8097)) ([f4f0ad1](https://github.com/corekraft/kore/commit/f4f0ad1dd5b8d62f8833d76c38c940ef6ee8f49e))
+* **host-node:** the spike role installs the gvisor-bin folder of the gVisor archive, so that runsc finds its sentry ([#8099](https://github.com/corekraft/kore/issues/8099)) ([ea6deae](https://github.com/corekraft/kore/commit/ea6deaeb5fd0687cf561aadefc2b9b8562f4d985))
+
+## [0.79.0](https://github.com/corekraft/kore/compare/v0.78.0...v0.79.0) (2026-12-21)
+
+
+### Features
+
+* **agent-runtime:** a caller sees only the agent sandboxes that its grants name ([#8082](https://github.com/corekraft/kore/issues/8082)) ([00b2616](https://github.com/corekraft/kore/commit/00b26163e05d7f5445dac3c8aa78363b58b2c35b))
+* **agent-runtime:** a scan that reads the whole guest and finds the needles that the platform holds ([#8067](https://github.com/corekraft/kore/issues/8067)) ([aef8608](https://github.com/corekraft/kore/commit/aef8608b38f7da3fce325d1d5100e2ca98fa8c44))
+* **agent-runtime:** add the credential to an outgoing request outside the agent sandbox, from the secrets store ([#8071](https://github.com/corekraft/kore/issues/8071)) ([4666a01](https://github.com/corekraft/kore/commit/4666a015b6c3bce9e63236230e1716118f1da5d9))
+* **agent-runtime:** hold each size, the warm pool, each quota and each expiry as one number ([#8062](https://github.com/corekraft/kore/issues/8062)) ([1bb6610](https://github.com/corekraft/kore/commit/1bb6610602e1ca7a0c763d6b752a42495a7727db))
+* **agent-runtime:** list the agent sandboxes with the fields that Undercurrent and Lanes read ([#8078](https://github.com/corekraft/kore/issues/8078)) ([37c8cdd](https://github.com/corekraft/kore/commit/37c8cdd2e2ed4d3400b1cd9f5d9979e77bd000a3))
+* **agent-runtime:** refuse a start above the quota of the suborg ([#8080](https://github.com/corekraft/kore/issues/8080)) ([bf970fa](https://github.com/corekraft/kore/commit/bf970fafcd2c03846e69221d0c7c1b372e8396dd))
+* **agent-runtime:** start and get an agent sandbox through the cluster port ([#8069](https://github.com/corekraft/kore/issues/8069)) ([790f13b](https://github.com/corekraft/kore/commit/790f13b5104e60a4cf9cda2309c5e5a858503d8e))
+* **agent-runtime:** start of an agent sandbox is safe to retry, a request key returns the stored agent sandbox ([#8090](https://github.com/corekraft/kore/issues/8090)) ([1b7821d](https://github.com/corekraft/kore/commit/1b7821d7384b9e9fef213f84fdc69dcf145376fc))
+* **agent-runtime:** start the apps/agent-runtime Kotlin service dark behind the flag agent-runtime.sandbox-api ([#8060](https://github.com/corekraft/kore/issues/8060)) ([6e5d9e9](https://github.com/corekraft/kore/commit/6e5d9e921682df1a4fda42c887fa87ff5a5e7fbd))
+* **agent-runtime:** the four states of an agent sandbox and the only moves between them ([#8063](https://github.com/corekraft/kore/issues/8063)) ([9282b72](https://github.com/corekraft/kore/commit/9282b72236f9f4a4459eae325330709eacf2fdd6))
+* **agent-runtime:** the HTTP client of the Kubernetes API that reads its service-account token from a file ([#8079](https://github.com/corekraft/kore/issues/8079)) ([13cd83e](https://github.com/corekraft/kore/commit/13cd83e0bb42a7957f8177fbbd3274e38388a188))
+* **agent-runtime:** the interim grants of the factory suborg as one list that Identity approves ([#8068](https://github.com/corekraft/kore/issues/8068)) ([419b4ec](https://github.com/corekraft/kore/commit/419b4ec7a561b518557eb529e72a954db16e14fc))
+* **agent-runtime:** the Kubernetes adapter sets the state of an agent sandbox and lists the agent sandboxes of a suborg ([#8075](https://github.com/corekraft/kore/issues/8075)) ([c9864b0](https://github.com/corekraft/kore/commit/c9864b02038d87f234cbd741df72109065db2492))
+* **agent-runtime:** the Kubernetes API interface, its recording fake, and create, find and delete of an agent sandbox ([#8073](https://github.com/corekraft/kore/issues/8073)) ([ff1acbd](https://github.com/corekraft/kore/commit/ff1acbd7b77957d26a5ae22de72d9f282f4d25fa))
+* **agent-runtime:** the links to the telemetry and the transcript of an agent sandbox ([#8076](https://github.com/corekraft/kore/issues/8076)) ([2289cc5](https://github.com/corekraft/kore/commit/2289cc54c6537c313c9d89ac9fa98fee0b6555bb))
+* **agent-runtime:** the pod manifest of one agent sandbox, with the toleration, the size and no secret ([#8070](https://github.com/corekraft/kore/issues/8070)) ([973f49b](https://github.com/corekraft/kore/commit/973f49ba5276bf15f7ebffbe366e62974012a351))
+* **agent-runtime:** the SandboxCluster port and an in-memory fake, with the model of an agent sandbox ([#8066](https://github.com/corekraft/kore/issues/8066)) ([54cf42b](https://github.com/corekraft/kore/commit/54cf42b998c6e60fef8758314cc1b2256f51c8b0))
+* **agent-runtime:** the scan also finds the three well-known token prefixes ([#8074](https://github.com/corekraft/kore/issues/8074)) ([ee8414c](https://github.com/corekraft/kore/commit/ee8414c2047b0a2f5e537a63b39ba45952ea8277))
+* **agent-runtime:** the warm pool that refills to 2 and stops at the quota ([#8086](https://github.com/corekraft/kore/issues/8086)) ([3f96e80](https://github.com/corekraft/kore/commit/3f96e80607649bcb54910c7160358680f7bdd096))
+* **ci:** check.yml and full.yml run the tests of apps/agent-runtime and count their Gradle results ([#8064](https://github.com/corekraft/kore/issues/8064)) ([ffc0e10](https://github.com/corekraft/kore/commit/ffc0e1007795baf34f4036d2392a0992d6049fe4))
+* **host-node:** the spike role adds the Cloud Hypervisor, Dragonball and gVisor runtimes as RuntimeClasses, each behind a flag with an undo flag ([#8095](https://github.com/corekraft/kore/issues/8095)) ([268fd8f](https://github.com/corekraft/kore/commit/268fd8fe5a60490899b920dfdee9cf20248cdab2))
+* **host-node:** the spike role installs the smolvm containerd shim as the RuntimeClass smolvm, behind agent_runner_spike_smolvm with an undo flag ([#8092](https://github.com/corekraft/kore/issues/8092)) ([3b571e9](https://github.com/corekraft/kore/commit/3b571e93510683b0fcbadfbb73d0c7e662f0ebdb))
+
+
+### Documentation
+
+* **agent-runtime:** the spike record holds the memory of ten real writer sessions and the Kata dial finding ([#8083](https://github.com/corekraft/kore/issues/8083)) ([2f93ac6](https://github.com/corekraft/kore/commit/2f93ac60f8387041159e22a8a1c5dc272b6fb059))
+* **agent-runtime:** the start rate of guests in the record of the spike holds only for the small guests, and the live size starts one guest at a time ([#8087](https://github.com/corekraft/kore/issues/8087)) ([b845929](https://github.com/corekraft/kore/commit/b845929a20ac4c5a96e4e0f49b813a11bbc55666))
+
+## [0.78.0](https://github.com/corekraft/kore/compare/v0.77.0...v0.78.0) (2026-12-21)
+
+
+### Features
+
+* **host-node:** the role creates a privileged namespace behind an admission policy for Kata guests, behind agent_runner_spike_kata_privileged ([#8053](https://github.com/corekraft/kore/issues/8053)) ([f132619](https://github.com/corekraft/kore/commit/f1326194b9ed36347a91dae6bdcce45e703e97ac))
+* **host-node:** the role pins the Kata RuntimeClass overhead at 100m and 200Mi and recreates the immutable RuntimeClass when it differs ([#8056](https://github.com/corekraft/kore/issues/8056)) ([4eea655](https://github.com/corekraft/kore/commit/4eea6555a7a4f47c743e98bec4d351dacbd96eb8))
+
+
+### Bug fixes
+
+* **host-node:** the check mode of the Kata install reaches the end of the play on a fresh host ([#8046](https://github.com/corekraft/kore/issues/8046)) ([58c6c39](https://github.com/corekraft/kore/commit/58c6c398292f7c39b597868ba9ee7ab8c9d3193d))
+
+
+### Performance
+
+* **release:** bring back the parallel mirror step with a TUF cache copy per image ([#8045](https://github.com/corekraft/kore/issues/8045)) ([1411e35](https://github.com/corekraft/kore/commit/1411e35cfd469aeeb752558b826e9e8bd4851f9f))
+
+
+### Documentation
+
+* **agent-runtime:** record the answers of the spike on Kata and move its open points to results ([#8052](https://github.com/corekraft/kore/issues/8052)) ([c1d7353](https://github.com/corekraft/kore/commit/c1d73530079f3a284ce4c63cf51deab32d4c8251))
+* **agent-runtime:** record the capacity of the node, the double count of the overhead and k3s in a guest ([#8059](https://github.com/corekraft/kore/issues/8059)) ([872894f](https://github.com/corekraft/kore/commit/872894f153113814294527a299950276b303ec55))
+
+## [0.77.0](https://github.com/corekraft/kore/compare/v0.76.1...v0.77.0) (2026-12-20)
+
+
+### Features
+
+* **host-node:** remove the KVM device plugin of the spike cluster from the role and delete its DaemonSet ([#8036](https://github.com/corekraft/kore/issues/8036)) ([44f4565](https://github.com/corekraft/kore/commit/44f4565ac42d9402fee7db9bbaeb6cc2cd55173a))
+* **host-node:** the role installs pinned Kata Containers 4.5.0 as the RuntimeClass kata-qemu-runtime-rs on the spike k3s, behind agent_runner_spike_kata ([#8042](https://github.com/corekraft/kore/issues/8042)) ([4b8f512](https://github.com/corekraft/kore/commit/4b8f512967019241524c4bb1fb7b02c36949f975))
+* **host-node:** the role removes the Kata install of the spike k3s behind agent_runner_spike_kata_remove ([#8044](https://github.com/corekraft/kore/issues/8044)) ([38e500f](https://github.com/corekraft/kore/commit/38e500f62d7c0ab57dbc6314d300bc53eec279ab))
+
+
+### Bug fixes
+
+* **host-node:** the KVM device plugin mounts only /dev/kvm, so its container starts ([#8031](https://github.com/corekraft/kore/issues/8031)) ([1cf6d87](https://github.com/corekraft/kore/commit/1cf6d87872390087ffc5959c10729aafffb09fd9))
+
+
+### Documentation
+
+* **agent-runtime:** the agent sandbox runs on Kata Containers and adopts Agent Sandbox for the warm pool ([#8038](https://github.com/corekraft/kore/issues/8038)) ([2cbd835](https://github.com/corekraft/kore/commit/2cbd835d9d7af66e5f6aec28d4c516d1e8438783))
+
+## [0.76.1](https://github.com/corekraft/kore/compare/v0.76.0...v0.76.1) (2026-12-20)
+
+
+### Performance
+
+* **release:** sign and verify mirror images eight at a time ([#8028](https://github.com/corekraft/kore/issues/8028)) ([9ded557](https://github.com/corekraft/kore/commit/9ded557f03a6c350a10dc4d84a98ea1c82b24965))
+
+## [0.76.0](https://github.com/corekraft/kore/compare/v0.75.0...v0.76.0) (2026-12-20)
+
+
+### Features
+
+* **host-node:** apply the pinned KVM device plugin behind the spike access flag ([#8027](https://github.com/corekraft/kore/issues/8027)) ([08fe1a9](https://github.com/corekraft/kore/commit/08fe1a9ff7daa21f1997fb1a593642b31ba9dd8a))
+* **images:** the approved entry of the Keycloak image with the session mapper ([#8019](https://github.com/corekraft/kore/issues/8019)) ([59df378](https://github.com/corekraft/kore/commit/59df37889eb175c4b02e7c640167205022c3fa44))
+
+
+### Bug fixes
+
+* **host-node:** the removal of the k3s installer links tests the stat key islnk, not islink ([#8023](https://github.com/corekraft/kore/issues/8023)) ([dd0632d](https://github.com/corekraft/kore/commit/dd0632d9734d093d4ab73f2d6536e32d8108545a))
+
+
+### Performance
+
+* **release:** the mirror job copies only the digests that the mirror lacks ([#8020](https://github.com/corekraft/kore/issues/8020)) ([bd08524](https://github.com/corekraft/kore/commit/bd08524e7f69a9bfe1b27b75c423db0fcf86e131))
+
+
+### Refactoring
+
+* **kore:** move two flag argument helpers behind platformFlagArgs so platform-domain.ts leaves the import override ([#8014](https://github.com/corekraft/kore/issues/8014)) ([f4528ba](https://github.com/corekraft/kore/commit/f4528baa17b7f23ffebc30ed9ab7a0f3aaf89265))
+
+## [0.75.0](https://github.com/corekraft/kore/compare/v0.74.0...v0.75.0) (2026-12-20)
+
+
+### Features
+
+* **agent-runner-spike:** add the spike access objects and their render, behind a flag that is off by default ([#7932](https://github.com/corekraft/kore/issues/7932)) ([5a4f45d](https://github.com/corekraft/kore/commit/5a4f45d4d42284ae5df9a96b601de2e96751a101))
+* **agent-runner-spike:** the spike session gets its access tasks, a kubeconfig and the removal of the installer links ([#7949](https://github.com/corekraft/kore/issues/7949)) ([673f6c9](https://github.com/corekraft/kore/commit/673f6c99314e4b926d3cadc34d8932513bf21b96))
+* **app-release:** move the nonprod undercurrent release to the Kore-built images of 25ce6d43 ([#7965](https://github.com/corekraft/kore/issues/7965)) ([82d17b3](https://github.com/corekraft/kore/commit/82d17b3ab6ea9364effe1e36c1340f7733eaa8b5))
+* **app-release:** move the prod undercurrent release to the Kore-built images of 25ce6d43 ([#8002](https://github.com/corekraft/kore/issues/8002)) ([ac00d82](https://github.com/corekraft/kore/commit/ac00d82a4b0192ba88579be35e773805b0b98622))
+* **backup:** the restore drill creates the auditor role before the load ([#7942](https://github.com/corekraft/kore/issues/7942)) ([08d672f](https://github.com/corekraft/kore/commit/08d672f01bc08d07adc4185c816f54f4246d3305))
+* **backup:** the weekly restore drill states the loss window ([#7918](https://github.com/corekraft/kore/issues/7918)) ([4031cbb](https://github.com/corekraft/kore/commit/4031cbba967454f91fb39b8ee32217c96d6682c5))
+* **cli:** kore local up skips each local sops decrypt that has no age identity, behind a feature flag ([#8000](https://github.com/corekraft/kore/issues/8000)) ([0280b0f](https://github.com/corekraft/kore/commit/0280b0faaea8a4965ee4589b987c6749035d3bad))
+* **cli:** the device authorization grant of kore login, dark behind kore-login (part 1 of 2) ([#7998](https://github.com/corekraft/kore/issues/7998)) ([ff73917](https://github.com/corekraft/kore/commit/ff7391704866bbe6bc8c260111962e6518aadfa4))
+* **factory:** a docs-only change skips five jobs and keeps the unit tier ([#7928](https://github.com/corekraft/kore/issues/7928)) ([18d4957](https://github.com/corekraft/kore/commit/18d49574005581ad53cfe88e02191504e92cbf62))
+* **harness:** a spawn from a stale bundle refuses or warns with the next step ([#7982](https://github.com/corekraft/kore/issues/7982)) ([9f350dd](https://github.com/corekraft/kore/commit/9f350dd37cbca8f881b8be4ff5727e659f15bd6c))
+* **harness:** feature-flagged accepts a flip of a declared app flag that adds its activation entry ([#7975](https://github.com/corekraft/kore/issues/7975)) ([4f6a9b2](https://github.com/corekraft/kore/commit/4f6a9b226a8ddc336cf70cbd4cec806b39719ad7))
+* **harness:** feature-flagged accepts a flip of a declared flag that adds its activation entry ([#7955](https://github.com/corekraft/kore/issues/7955)) ([1f05e26](https://github.com/corekraft/kore/commit/1f05e267c293722af77c11296f8838e5a013d348))
+* **harness:** feature-flagged names the flags file of an app flag that no file declares ([#7986](https://github.com/corekraft/kore/issues/7986)) ([21e77fc](https://github.com/corekraft/kore/commit/21e77fcdb4d7f9ae63001ce407161e7a044fb9a6))
+* **identity:** declare the flag grants-service, off in every environment ([#7964](https://github.com/corekraft/kore/issues/7964)) ([6b41e1d](https://github.com/corekraft/kore/commit/6b41e1d16104e92c20d46c1557f226e4567d1c08))
+* **identity:** the Dockerfile and the database claim of Grants for the local app route ([#7976](https://github.com/corekraft/kore/issues/7976)) ([826c61e](https://github.com/corekraft/kore/commit/826c61e636d35a2de6cb24b6be9c4f1d88bc4b39))
+* **identity:** the image build of Grants as a tar file with Jib ([#7969](https://github.com/corekraft/kore/issues/7969)) ([22eca33](https://github.com/corekraft/kore/commit/22eca335692e9b69b34751c8595c07def0b91202))
+* **identity:** the migration Job and the writable temporary folder in the workload chart of Grants ([#7968](https://github.com/corekraft/kore/issues/7968)) ([1ad3570](https://github.com/corekraft/kore/commit/1ad35709b55ece4fdcf1e45992c67db7a5aa03d9))
+* **images:** the Service record may name a signing repository that defaults to repository ([#8005](https://github.com/corekraft/kore/issues/8005)) ([14dfe2e](https://github.com/corekraft/kore/commit/14dfe2e42f5bd3075f7c78e2edc63c316a254eb6))
+* **kore-api:** the Undercurrent service record names its domain ([#7894](https://github.com/corekraft/kore/issues/7894)) ([ebbd678](https://github.com/corekraft/kore/commit/ebbd678645bf42855b305636f10319627e1b822e))
+* **kore:** hand the Keycloak clients of the flag service to the platform-keycloak chart while flag-service is on ([#8012](https://github.com/corekraft/kore/issues/8012)) ([d5e8d0f](https://github.com/corekraft/kore/commit/d5e8d0fc4e87e5d7313e89db80a71c19836809fe))
+* **kore:** prod image policy accepts the app-images signer at 35f131b5 ([#7988](https://github.com/corekraft/kore/issues/7988)) ([cd7ab05](https://github.com/corekraft/kore/commit/cd7ab05834a5f8ef02862371b63d7c27aff5dcdc))
+* **lanes:** one pure function that rolls the spend of requests up to a product ([#7977](https://github.com/corekraft/kore/issues/7977)) ([4e62b81](https://github.com/corekraft/kore/commit/4e62b81ab236abf9cac6010652ac43abfa501c32))
+* **lanes:** read the GitHub credential from a file or a variable, and use the fake port without it ([#7953](https://github.com/corekraft/kore/issues/7953)) ([f5b441e](https://github.com/corekraft/kore/commit/f5b441ea0b6326ff2e33e773d0480a5f2eedc677))
+* **lanes:** set the pattern of the claim key in the claims contract ([#7943](https://github.com/corekraft/kore/issues/7943)) ([bd2fcc5](https://github.com/corekraft/kore/commit/bd2fcc566f7cacce6ca6ec30cac1482e1843a81c))
+* **lanes:** the event model, the schema of the eleven kinds and the validator ([#7946](https://github.com/corekraft/kore/issues/7946)) ([522b653](https://github.com/corekraft/kore/commit/522b6533afd3956fffe3482c34a8570903068aa1))
+* **lanes:** the event port, the fake that feeds fixtures and the fixture file ([#7951](https://github.com/corekraft/kore/issues/7951)) ([940398d](https://github.com/corekraft/kore/commit/940398dc8400a83af886c0f1a5546939e295dd24))
+* **lanes:** the MCP server module of Lanes, with no tool and no state ([#7944](https://github.com/corekraft/kore/issues/7944)) ([924438b](https://github.com/corekraft/kore/commit/924438b69f893d26ecd18b3a16ff44763a9a336a))
+* **lanes:** the OpenAPI contract of queues, next claim and the slot event stream ([#7963](https://github.com/corekraft/kore/issues/7963)) ([f30fc00](https://github.com/corekraft/kore/commit/f30fc0033180b3f2f8a8d15f9b4c726acd041eb6))
+* **lanes:** the OpenAPI contract of requests and their state moves ([#7935](https://github.com/corekraft/kore/issues/7935)) ([c8f6e64](https://github.com/corekraft/kore/commit/c8f6e6423d9d77bd1611632a1dbf75c619029ff1))
+* **lanes:** the OpenAPI contract of the numbers and the normal age of a product ([#7978](https://github.com/corekraft/kore/issues/7978)) ([d72b1a0](https://github.com/corekraft/kore/commit/d72b1a0626ea6fb49bce62f8ea622d8eb0ac0d58))
+* **lanes:** the OpenAPI contract of the other claim calls: read, list, give back and end ([#7925](https://github.com/corekraft/kore/issues/7925)) ([536f0f4](https://github.com/corekraft/kore/commit/536f0f40f88946c18627dc621c19cba957feb8da))
+* **lanes:** the OpenAPI contract of the queue calls and their shared parts ([#7952](https://github.com/corekraft/kore/issues/7952)) ([e6f1d00](https://github.com/corekraft/kore/commit/e6f1d00fb8661a143d0bc37d87604142be98c6e9))
+* **lanes:** the OpenAPI contract of the timeline and of spend ([#7950](https://github.com/corekraft/kore/issues/7950)) ([4bed277](https://github.com/corekraft/kore/commit/4bed277020c16e8ace5fede0bf2c6edfeb1c76eb))
+* **lanes:** the OpenAPI contract of weights, slots and the audit entry ([#7933](https://github.com/corekraft/kore/issues/7933)) ([63705eb](https://github.com/corekraft/kore/commit/63705eb3992f5300ce1665f88a134cda56a36327))
+* **lanes:** the parsing of a set-weight body, with the codes weight-invalid and bad-request ([#7981](https://github.com/corekraft/kore/issues/7981)) ([860c0ac](https://github.com/corekraft/kore/commit/860c0acaad5884c642484fedd341dec0efef7534))
+* **lanes:** the real GitHub adapter for reads, with the credential given by the caller of the adapter ([#7940](https://github.com/corekraft/kore/issues/7940)) ([25888cd](https://github.com/corekraft/kore/commit/25888cdce2e3308f6432a5604a0b64bccc83c917))
+* **lanes:** the routes of the weights, behind the lanes-weights flag, with the wiring and the CSRF exemption of the bearer API ([#7989](https://github.com/corekraft/kore/issues/7989)) ([a0d504c](https://github.com/corekraft/kore/commit/a0d504cd47cb86b081550acacecdad7f00c19f20))
+* **lanes:** the rule file schema, a CI check for it, and the file of defaults ([#7924](https://github.com/corekraft/kore/issues/7924)) ([79738ad](https://github.com/corekraft/kore/commit/79738adaf4397d4d5793234dc2424e9b023a08dc))
+* **lanes:** the weight store behind a port, the open-claim port and the weight board ([#7980](https://github.com/corekraft/kore/issues/7980)) ([d701369](https://github.com/corekraft/kore/commit/d7013692d2a0095155c573e3753fc0a911ad35b8))
+* **undercurrent:** copy the lane line and the BFF ingest of the products sync at 0cffb9c ([#7959](https://github.com/corekraft/kore/issues/7959)) ([25ce6d4](https://github.com/corekraft/kore/commit/25ce6d43d005614d6383414c423ccf8432c5b383))
+* **undercurrent:** copy the products and service domain sync from corekraft/undercurrent at c582156 ([#7941](https://github.com/corekraft/kore/issues/7941)) ([2834ba5](https://github.com/corekraft/kore/commit/2834ba59c1ec9022b9768e397ecef5e77bd2d9a8))
+
+
+### Bug fixes
+
+* **agent-runner-spike:** the kubeconfig write skips in check mode, so a check-mode run shows the diff of the other access tasks ([#8008](https://github.com/corekraft/kore/issues/8008)) ([2776b82](https://github.com/corekraft/kore/commit/2776b820f36f324ec9f365a1f56adeabcdbe9ef3))
+* **cli:** the skip of kore local up decides per file whether an age identity is a recipient ([#8010](https://github.com/corekraft/kore/issues/8010)) ([95a8fa9](https://github.com/corekraft/kore/commit/95a8fa9a1ea24881d77e8db9472e42ddadf32e4a))
+* **harness:** the judge queue reads corekraft/kore only and holds no undercurrent head ([#7985](https://github.com/corekraft/kore/issues/7985)) ([83a64f3](https://github.com/corekraft/kore/commit/83a64f372161de20296e3a6f01e5edc79f8d4cb4))
+* **harness:** the release-proof spec resets its mocks before each test ([#7993](https://github.com/corekraft/kore/issues/7993)) ([dd4b50d](https://github.com/corekraft/kore/commit/dd4b50d91495a6fe51b96df21d1736e09c29195b))
+* **harness:** the setup of the judge builds the kore CLI so that a claim check gives a verdict ([#7936](https://github.com/corekraft/kore/issues/7936)) ([5274c5c](https://github.com/corekraft/kore/commit/5274c5c58f605dbac9b190d5d3414f7a9586957c))
+* **identity:** the Grants Jib image test no longer forbids the local Dockerfile ([#7987](https://github.com/corekraft/kore/issues/7987)) ([f7fe724](https://github.com/corekraft/kore/commit/f7fe72402b3689bec6273f6e86ab0a227bcedb40))
+* **images:** label the Keycloak image with the repository so GHCR links its package ([#7954](https://github.com/corekraft/kore/issues/7954)) ([bfeee67](https://github.com/corekraft/kore/commit/bfeee6742e585b60818e35ea6402b1d7cc7f9f6a))
+* **lanes:** name the token URL of every contract relatively, so the environment resolves it ([#7970](https://github.com/corekraft/kore/issues/7970)) ([dbca8d2](https://github.com/corekraft/kore/commit/dbca8d2aa89c195d3964c66da00a82576a067232))
+* **platform-canary:** seed the canary audit table, its trigger and its reader grant, behind database-backups ([#7926](https://github.com/corekraft/kore/issues/7926)) ([a18d38c](https://github.com/corekraft/kore/commit/a18d38c282342033996588153ea53b5e5bb7c16d))
+
+
+### Refactoring
+
+* **cli:** serviceCommand moves to commands-product.ts with no behaviour change ([#8001](https://github.com/corekraft/kore/issues/8001)) ([239c9c4](https://github.com/corekraft/kore/commit/239c9c4a9a5ca72acb9a3de7c3537d6038c38003))
+
+
+### Documentation
+
+* **cli:** the Kore CLI logs a person in with the device authorization grant and a public client ([#7999](https://github.com/corekraft/kore/issues/7999)) ([639e198](https://github.com/corekraft/kore/commit/639e198d9c9bc7942af2a1695fabc7ac20dea338))
+* **operations:** name corekraft/kore as the signing repository in the Undercurrent verify command ([#7983](https://github.com/corekraft/kore/issues/7983)) ([db2dbaf](https://github.com/corekraft/kore/commit/db2dbaf671ec350b5bdc81282927d7c2cc845833))
+* **plan:** name the spike ticket 7335 and record the spike token file ([#7945](https://github.com/corekraft/kore/issues/7945)) ([485a7c6](https://github.com/corekraft/kore/commit/485a7c661fcf1cf855a4696854c63d969de87454))
+
 ## [0.74.0](https://github.com/corekraft/kore/compare/v0.73.0...v0.74.0) (2026-12-20)
 
 

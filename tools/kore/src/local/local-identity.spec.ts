@@ -117,7 +117,7 @@ test("local up with no age identity skips the sops decrypt, then still runs each
   ]);
   expect(run.mock.calls.some(([command]) => command === "sops")).toBe(false);
   expect(stderr).toHaveBeenCalledWith(
-    expect.stringContaining("skipped: no age identity"),
+    expect.stringContaining("skipped: no matching age identity"),
   );
 });
 

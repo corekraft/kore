@@ -10,10 +10,42 @@ const TASKS_FILE = `${ROLE}/tasks/main.yaml`;
 const SNAPSHOT_GUARD = "agent_runner_spike_snapshot | bool";
 const K3S_GUARD = "agent_runner_spike_k3s | bool";
 const ACCESS_GUARD = "agent_runner_spike_access | bool";
+const KATA_GUARD = "agent_runner_spike_kata | bool";
+const KATA_REMOVE_GUARD = "agent_runner_spike_kata_remove | bool";
+const KATA_PRIVILEGED_GUARD = "agent_runner_spike_kata_privileged | bool";
+const RUNTIME_GUARDS = ["clh", "dragonball", "runsc"].flatMap((name) => [
+  `agent_runner_spike_${name} | bool`,
+  `agent_runner_spike_${name}_remove | bool`,
+]);
+const SMOLVM_GUARD = "agent_runner_spike_smolvm | bool";
+const SMOLVM_REMOVE_GUARD = "agent_runner_spike_smolvm_remove | bool";
+const AGENT_SANDBOX_GUARD = "agent_runner_spike_agent_sandbox | bool";
+const AGENT_SANDBOX_REMOVE_GUARD =
+  "agent_runner_spike_agent_sandbox_remove | bool";
+const DEVMAPPER_GUARD = "agent_runner_spike_devmapper | bool";
+const DEVMAPPER_REMOVE_GUARD = "agent_runner_spike_devmapper_remove | bool";
+const FIRECRACKER_GUARD = "agent_runner_spike_firecracker | bool";
+const FIRECRACKER_REMOVE_GUARD = "agent_runner_spike_firecracker_remove | bool";
 const REMOVE_FLAG = "agent_runner_spike_access_remove";
 const DEFAULTS_FILE = `${ROLE}/defaults/main.yaml`;
 const REMOVAL_GUARD = `${REMOVE_FLAG} | bool and not (agent_runner_spike_access | bool)`;
-const GUARDS = [SNAPSHOT_GUARD, K3S_GUARD, ACCESS_GUARD];
+const GUARDS = [
+  SNAPSHOT_GUARD,
+  K3S_GUARD,
+  ACCESS_GUARD,
+  KATA_GUARD,
+  KATA_REMOVE_GUARD,
+  KATA_PRIVILEGED_GUARD,
+  ...RUNTIME_GUARDS,
+  SMOLVM_GUARD,
+  SMOLVM_REMOVE_GUARD,
+  AGENT_SANDBOX_GUARD,
+  AGENT_SANDBOX_REMOVE_GUARD,
+  DEVMAPPER_GUARD,
+  DEVMAPPER_REMOVE_GUARD,
+  FIRECRACKER_GUARD,
+  FIRECRACKER_REMOVE_GUARD,
+];
 const TOKEN_REGISTER = "spike_token";
 const KUBECONFIG_TEMPLATE = "spike.kubeconfig.j2";
 const KUBECONFIG_DEST = "{{ agent_runner_spike_kubeconfig }}";
@@ -55,9 +87,7 @@ interface Task {
 
 async function readTasks(): Promise<Task[]> {
   const root = await findRoot();
-  const value: unknown = parse(
-    await readFile(join(root, TASKS_FILE), "utf8"),
-  );
+  const value: unknown = parse(await readFile(join(root, TASKS_FILE), "utf8"));
   assert.ok(
     Array.isArray(value),
     `${TASKS_FILE} must hold a YAML list, with one item per line that starts with a dash`,
@@ -91,7 +121,9 @@ test("the tasks that use the token have no_log true, and the kubeconfig is owned
     `${TASKS_FILE} needs one task that registers ${TOKEN_REGISTER}, the output of k3s kubectl create token`,
   );
   assert.ok(
-    usesToken.some((task) => task["ansible.builtin.template"]?.src === KUBECONFIG_TEMPLATE),
+    usesToken.some(
+      (task) => task["ansible.builtin.template"]?.src === KUBECONFIG_TEMPLATE,
+    ),
     `${TASKS_FILE} needs one task that writes ${KUBECONFIG_TEMPLATE} with ansible.builtin.template`,
   );
   for (const task of usesToken) {
@@ -109,6 +141,25 @@ test("the tasks that use the token have no_log true, and the kubeconfig is owned
   assert.equal(args?.owner, "agent");
   assert.equal(args?.group, "agent");
   assert.equal(args?.mode, "0600");
+});
+
+test("the kubeconfig write skips in check mode, and keeps the access guard", async () => {
+  const tasks = await readTasks();
+  const kubeconfig = tasks.find(
+    (task) => task["ansible.builtin.template"]?.src === KUBECONFIG_TEMPLATE,
+  );
+  assert.ok(
+    kubeconfig,
+    `${TASKS_FILE} needs one task that writes ${KUBECONFIG_TEMPLATE} with ansible.builtin.template`,
+  );
+  assert.ok(
+    conditionsOf(kubeconfig).includes("not ansible_check_mode"),
+    `task "${kubeconfig.name}" needs when: not ansible_check_mode, so a check-mode run skips the write before the token and the certificate authority exist`,
+  );
+  assert.ok(
+    conditionsOf(kubeconfig).includes(ACCESS_GUARD),
+    `task "${kubeconfig.name}" keeps the guard ${ACCESS_GUARD}`,
+  );
 });
 
 test("the link removal covers kubectl, crictl and ctr, removes a path only when it is a link to k3s, and has the guard agent_runner_spike_k3s", async () => {
@@ -136,8 +187,8 @@ test("the link removal covers kubectl, crictl and ctr, removes a path only when 
   assert.equal(guardOf(remove), K3S_GUARD);
   const conditions = conditionsOf(remove);
   assert.ok(
-    conditions.some((condition) => condition.includes("item.stat.islink")),
-    `the removal of ${LINK_ITEM_VARIABLE} needs the condition item.stat.islink, so a file is never removed`,
+    conditions.some((condition) => condition.includes("item.stat.islnk")),
+    `the removal of ${LINK_ITEM_VARIABLE} needs the condition item.stat.islnk, the key that ansible.builtin.stat returns for a link, so a file is never removed`,
   );
   assert.ok(
     conditions.some(
@@ -147,6 +198,17 @@ test("the link removal covers kubectl, crictl and ctr, removes a path only when 
         condition.includes("'/usr/local/bin/k3s'"),
     ),
     `the removal of ${LINK_ITEM_VARIABLE} needs the condition that item.stat.lnk_target is k3s or /usr/local/bin/k3s`,
+  );
+});
+
+test("no condition of the role names the stat key islink, which ansible.builtin.stat never returns", async () => {
+  const tasks = await readTasks();
+  const conditions = tasks.flatMap(conditionsOf);
+  const named = conditions.filter((condition) => condition.includes("islink"));
+  assert.deepEqual(
+    named,
+    [],
+    `${TASKS_FILE} must test item.stat.islnk, not item.stat.islink: the stat module returns the key islnk for a link`,
   );
 });
 

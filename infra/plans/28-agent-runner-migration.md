@@ -113,7 +113,7 @@ The spike has these steps, in this order.
 12. Post the measured time of the install and of the canary on the ticket of this plan. owner-main 2026-12-20.
 13. At the end of the spike, owner-relay runs the play without the flag `agent_runner_spike_access`. Ansible deletes the token file `/home/agent/.kube/spike.yaml` and the cluster objects of the spike. This happens before owner-main closes the spike ticket. owner-main 2026-12-20.
 
-The decision record refines [Agents run in throwaway smolvm agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../docs/decisions/0316-agents-run-in-throwaway-smolvm-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md).
+The decision record refines [Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../docs/decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md).
 
 The canary checks these items in check mode. It tests github.com and api.anthropic.com, with 10 seconds for each. It runs `hc ls`. It checks that the lane terminal named in `CANARY_LANE_TERMINAL` appears in the list.
 

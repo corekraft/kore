@@ -1,0 +1,259 @@
+- name: Read the KVM and tun device nodes that Kata needs
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /dev/kvm
+    - /dev/net/tun
+  register: spike_kata_devices
+  check_mode: false
+  when: agent_runner_spike_kata | bool
+
+- name: Fail when a device node that Kata needs is absent
+  ansible.builtin.assert:
+    that: item.stat.exists
+    fail_msg: "{{ item.item }} does not exist on this host. Enable KVM in the firmware and the hypervisor, and load the tun module, then run the role again."
+    quiet: true
+  loop: "{{ spike_kata_devices.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: agent_runner_spike_kata | bool
+
+- name: Count the CPU cores with the virtualization flag vmx or svm
+  ansible.builtin.command:
+    cmd: grep -c -E -w 'vmx|svm' /proc/cpuinfo
+  register: spike_kata_cpu_flag
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  when: agent_runner_spike_kata | bool
+
+- name: Fail when the CPU has no virtualization flag
+  ansible.builtin.assert:
+    that: spike_kata_cpu_flag.stdout | int > 0
+    fail_msg: "No CPU core shows the flag vmx or svm in /proc/cpuinfo. Kata starts a virtual machine, so the host needs hardware virtualization; enable it in the firmware or the hypervisor."
+    quiet: true
+  when: agent_runner_spike_kata | bool
+
+- name: Read the nested virtualization setting of the KVM module
+  ansible.builtin.command:
+    cmd: grep -s -h -x -E '1|Y' /sys/module/kvm_amd/parameters/nested /sys/module/kvm_intel/parameters/nested
+  register: spike_kata_nested
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  when: agent_runner_spike_kata | bool
+
+- name: Fail when nested virtualization is off
+  ansible.builtin.assert:
+    that: spike_kata_nested.stdout_lines | length > 0
+    fail_msg: "Nested virtualization is off: neither /sys/module/kvm_amd/parameters/nested nor /sys/module/kvm_intel/parameters/nested says 1 or Y. Enable nested virtualization for the KVM module of this host, then run the role again."
+    quiet: true
+  when: agent_runner_spike_kata | bool
+
+- name: Read the free disk space under /opt in bytes
+  ansible.builtin.command:
+    cmd: df --output=avail -B1 /opt
+  register: spike_kata_disk
+  check_mode: false
+  changed_when: false
+  when: agent_runner_spike_kata | bool
+
+- name: Fail when /opt has less than 6 GiB free
+  ansible.builtin.assert:
+    that: (spike_kata_disk.stdout_lines | last | trim | int) >= 6442450944
+    fail_msg: "/opt has less than 6 GiB free, and the unpacked Kata release needs about 2.3 GB. Free disk space on the file system of /opt, then run the role again."
+    quiet: true
+  when: agent_runner_spike_kata | bool
+
+- name: Install zstd to unpack the Kata release
+  ansible.builtin.apt:
+    name: zstd
+    state: present
+  when: agent_runner_spike_kata | bool
+
+- name: Load the modules of Kata at each boot
+  ansible.builtin.copy:
+    dest: /etc/modules-load.d/kata-containers.conf
+    content: "vhost_vsock\nvhost_net\ntun\n"
+    owner: root
+    group: root
+    mode: "0644"
+  when: agent_runner_spike_kata | bool
+
+- name: Load the modules of Kata now
+  ansible.builtin.command:
+    cmd: modprobe {{ item }}
+    creates: "/sys/module/{{ item }}"
+  loop:
+    - vhost_vsock
+    - vhost_net
+    - tun
+  when: agent_runner_spike_kata | bool
+
+- name: Create the cache folder of the Kata release
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_kata_cache_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  register: spike_kata_cache_dir
+  when: agent_runner_spike_kata | bool
+
+- name: Download the pinned Kata release
+  ansible.builtin.get_url:
+    url: "{{ agent_runner_spike_kata_url }}"
+    dest: "{{ agent_runner_spike_kata_cache_dir }}/kata-static-{{ agent_runner_spike_kata_version }}-amd64.tar.zst"
+    checksum: "sha256:{{ agent_runner_spike_kata_sha256 }}"
+    owner: root
+    group: root
+    mode: "0644"
+    timeout: 300
+  when:
+    - agent_runner_spike_kata | bool
+    - not (ansible_check_mode and spike_kata_cache_dir.changed)
+
+- name: Read the version marker of the installed Kata release
+  ansible.builtin.command:
+    cmd: cat {{ agent_runner_spike_kata_prefix }}/.kore-version
+  register: spike_kata_marker
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  when: agent_runner_spike_kata | bool
+
+- name: Remove the installed Kata release when its marker differs from the pin
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_kata_prefix }}"
+    state: absent
+  when:
+    - agent_runner_spike_kata | bool
+    - (spike_kata_marker.stdout | trim) != agent_runner_spike_kata_marker
+
+- name: Unpack the Kata release
+  ansible.builtin.command:
+    cmd: tar --zstd -xf {{ agent_runner_spike_kata_cache_dir }}/kata-static-{{ agent_runner_spike_kata_version }}-amd64.tar.zst -C /
+    creates: "{{ agent_runner_spike_kata_prefix }}/runtime-rs/bin/containerd-shim-kata-v2"
+  when: agent_runner_spike_kata | bool
+
+- name: Write the version marker of the Kata release
+  ansible.builtin.copy:
+    dest: "{{ agent_runner_spike_kata_prefix }}/.kore-version"
+    content: "{{ agent_runner_spike_kata_marker }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  when: agent_runner_spike_kata | bool
+
+- name: Stat the shim of Kata runtime-rs
+  ansible.builtin.stat:
+    path: "{{ agent_runner_spike_kata_prefix }}/runtime-rs/bin/containerd-shim-kata-v2"
+  register: spike_kata_shim
+  when: agent_runner_spike_kata | bool
+
+- name: Stat the qemu runtime-rs configuration of Kata
+  ansible.builtin.stat:
+    path: "{{ agent_runner_spike_kata_prefix }}/share/defaults/kata-containers/runtime-rs/configuration-qemu-runtime-rs.toml"
+  register: spike_kata_qemu_toml
+  when: agent_runner_spike_kata | bool
+
+- name: Fail when the shim of Kata runtime-rs is absent
+  ansible.builtin.assert:
+    that: spike_kata_shim.stat.exists
+    fail_msg: "The shim {{ agent_runner_spike_kata_prefix }}/runtime-rs/bin/containerd-shim-kata-v2 is absent after the unpack. Remove {{ agent_runner_spike_kata_prefix }} and the cached tarball, then run the role again."
+    quiet: true
+  when:
+    - agent_runner_spike_kata | bool
+    - not ansible_check_mode
+
+- name: Fail when the qemu runtime-rs configuration of Kata is absent
+  ansible.builtin.assert:
+    that: spike_kata_qemu_toml.stat.exists
+    fail_msg: "The configuration {{ agent_runner_spike_kata_prefix }}/share/defaults/kata-containers/runtime-rs/configuration-qemu-runtime-rs.toml is absent after the unpack. Remove {{ agent_runner_spike_kata_prefix }} and the cached tarball, then run the role again."
+    quiet: true
+  when:
+    - agent_runner_spike_kata | bool
+    - not ansible_check_mode
+
+- name: Copy the qemu runtime-rs configuration with the longer agent dial window
+  ansible.builtin.include_tasks: kata-config-copy.yaml
+  vars:
+    spike_config_source: "{{ agent_runner_spike_kata_qemu_source }}"
+    spike_config_copy: "{{ agent_runner_spike_kata_qemu_config }}"
+  when: agent_runner_spike_kata | bool
+
+- name: Create the drop-in folder of the k3s containerd
+  ansible.builtin.file:
+    path: /var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: agent_runner_spike_kata | bool
+
+- name: Write the containerd drop-in of the Kata runtime
+  ansible.builtin.template:
+    src: kata-containerd-dropin.toml.j2
+    dest: /var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.d/10-kata-qemu-runtime-rs.toml
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart k3s of the agent runner spike
+  when: agent_runner_spike_kata | bool
+
+- name: Read the overhead of the live Kata RuntimeClass
+  ansible.builtin.command:
+    cmd: k3s kubectl get runtimeclass kata-qemu-runtime-rs --ignore-not-found -o 'jsonpath={.overhead.podFixed.cpu}/{.overhead.podFixed.memory}'
+  register: spike_kata_overhead_live
+  check_mode: false
+  changed_when: false
+  when: agent_runner_spike_kata | bool
+
+- name: List the pods that use the live Kata RuntimeClass
+  ansible.builtin.command:
+    cmd: k3s kubectl get pods --all-namespaces -o 'jsonpath={range .items[?(@.spec.runtimeClassName=="kata-qemu-runtime-rs")]}{.metadata.namespace}/{.metadata.name}{"\n"}{end}'
+  register: spike_kata_overhead_pods
+  check_mode: false
+  changed_when: false
+  when:
+    - agent_runner_spike_kata | bool
+    - spike_kata_overhead_live.stdout | trim | length > 0
+    - (spike_kata_overhead_live.stdout | trim) != (agent_runner_spike_kata_overhead_cpu ~ '/' ~ agent_runner_spike_kata_overhead_memory)
+
+- name: Fail when a pod uses the Kata RuntimeClass that the overhead change needs to delete
+  ansible.builtin.assert:
+    that: spike_kata_overhead_pods.stdout_lines | length == 0
+    fail_msg: "The RuntimeClass kata-qemu-runtime-rs has the overhead {{ spike_kata_overhead_live.stdout | trim }} (cpu/memory), and the role sets {{ agent_runner_spike_kata_overhead_cpu }}/{{ agent_runner_spike_kata_overhead_memory }}. A RuntimeClass cannot change in place, so the role deletes it, and these pods use it: {{ spike_kata_overhead_pods.stdout_lines | join(', ') }}. Delete these pods, then run the role again."
+    quiet: true
+  when:
+    - agent_runner_spike_kata | bool
+    - spike_kata_overhead_live.stdout | trim | length > 0
+    - (spike_kata_overhead_live.stdout | trim) != (agent_runner_spike_kata_overhead_cpu ~ '/' ~ agent_runner_spike_kata_overhead_memory)
+
+- name: Delete the live Kata RuntimeClass whose overhead differs from the pin
+  ansible.builtin.command:
+    cmd: k3s kubectl delete runtimeclass kata-qemu-runtime-rs --ignore-not-found
+  register: spike_kata_overhead_delete
+  changed_when: "'deleted' in spike_kata_overhead_delete.stdout"
+  when:
+    - agent_runner_spike_kata | bool
+    - spike_kata_overhead_live.stdout | trim | length > 0
+    - (spike_kata_overhead_live.stdout | trim) != (agent_runner_spike_kata_overhead_cpu ~ '/' ~ agent_runner_spike_kata_overhead_memory)
+
+- name: Show the diff of the Kata RuntimeClass against the cluster
+  ansible.builtin.command:
+    cmd: k3s kubectl diff -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'kata-runtimeclass.yaml.j2') }}"
+  register: spike_kata_runtimeclass_diff
+  check_mode: false
+  changed_when: spike_kata_runtimeclass_diff.rc == 1
+  failed_when: spike_kata_runtimeclass_diff.rc not in [0, 1]
+  when: agent_runner_spike_kata | bool
+
+- name: Apply the Kata RuntimeClass
+  ansible.builtin.command:
+    cmd: k3s kubectl apply -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'kata-runtimeclass.yaml.j2') }}"
+  register: spike_kata_runtimeclass_apply
+  changed_when: "'unchanged' not in spike_kata_runtimeclass_apply.stdout"
+  when: agent_runner_spike_kata | bool

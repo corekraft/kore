@@ -53,7 +53,7 @@ export async function prepareAppImageCopy(
       `The app image lock of ${name} has no entry for the service ${service}. To fix: run kore images lock for the service, then copy again`,
     );
   }
-  const { repository: source } = await readServiceSourceRepository(
+  const { signingRepository: source } = await readServiceSourceRepository(
     repository.root,
     name,
     service,

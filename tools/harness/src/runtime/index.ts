@@ -34,7 +34,7 @@ export type {
   CommandExit,
   CommandHelp,
 } from "./command.js";
-export { bundleMainRoot, mainRoot } from "./main-root.js";
+export { bundleMainRoot, mainRoot, withoutGitEnv } from "./main-root.js";
 export { foreignCheckout, type ForeignCheckout } from "./foreign-checkout.js";
 export { resolveRoot } from "./root.js";
 export { readStdin, type StdinStream } from "./stdin.js";
@@ -44,3 +44,4 @@ export {
   readRepository,
   type RepositoryFlag,
 } from "./repository.js";
+export { bundleCommit } from "./bundle-commit.js";

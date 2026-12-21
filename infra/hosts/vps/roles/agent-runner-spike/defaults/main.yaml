@@ -8,3 +8,150 @@ agent_runner_spike_access_remove: false
 agent_runner_spike_namespace: agent-runner-spike
 agent_runner_spike_token_duration: 24h
 agent_runner_spike_kubeconfig: /home/agent/.kube/spike.yaml
+agent_runner_spike_kata: false
+agent_runner_spike_kata_remove: false
+agent_runner_spike_kata_version: 4.5.0
+agent_runner_spike_kata_url: https://github.com/kata-containers/kata-containers/releases/download/4.5.0/kata-static-4.5.0-amd64.tar.zst
+agent_runner_spike_kata_sha256: 959bbddf993cfb1d6ea2be6f1247f580d0ce6a27e6e1f63a9622b0cb751e10ad
+agent_runner_spike_kata_marker: "{{ agent_runner_spike_kata_version }} {{ agent_runner_spike_kata_sha256 }}"
+agent_runner_spike_kata_prefix: /opt/kata
+agent_runner_spike_kata_cache_dir: /var/cache/kore/kata
+agent_runner_spike_kata_reconnect_timeout_ms: 30000
+agent_runner_spike_kata_config_dir: "{{ agent_runner_spike_kata_prefix }}/share/kore/runtime-rs"
+agent_runner_spike_kata_qemu_source: "{{ agent_runner_spike_kata_runtime_rs_dir }}/configuration-qemu-runtime-rs.toml"
+agent_runner_spike_kata_qemu_config: "{{ agent_runner_spike_kata_config_dir }}/configuration-qemu-runtime-rs.toml"
+agent_runner_spike_kata_overhead_memory: 200Mi
+agent_runner_spike_kata_overhead_cpu: 100m
+agent_runner_spike_lever_overhead_cpu: ""
+agent_runner_spike_lever_overhead_classes:
+  - kata-dragonball
+agent_runner_spike_kata_privileged: false
+agent_runner_spike_kata_privileged_namespace: agent-runner-spike-priv
+agent_runner_spike_kata_privileged_policy: agent-runner-spike-kata-only
+agent_runner_spike_kata_privileged_egress_policy: agent-runner-spike-priv-egress
+agent_runner_spike_kata_privileged_runtime_classes:
+  - kata-qemu-runtime-rs
+  - kata-dragonball
+agent_runner_spike_clh: false
+agent_runner_spike_clh_remove: false
+agent_runner_spike_dragonball: false
+agent_runner_spike_dragonball_remove: false
+agent_runner_spike_runsc: false
+agent_runner_spike_runsc_remove: false
+agent_runner_spike_dropin_dir: /var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.d
+agent_runner_spike_containerd_dir: /etc/containerd
+agent_runner_spike_kata_runtime_rs_dir: "{{ agent_runner_spike_kata_prefix }}/share/defaults/kata-containers/runtime-rs"
+agent_runner_spike_gvisor_release: "20261214.0"
+agent_runner_spike_gvisor_url: "https://storage.googleapis.com/gvisor/releases/release/{{ agent_runner_spike_gvisor_release }}/x86_64/gvisor.tar.zstd"
+agent_runner_spike_gvisor_sha512: 0017f87e94d855d103158a2d506933ba9ea047010d3edeaba5c8e93a6813a18c5fdb0e9e6c98b9605d8e8377244a121a9937eb0aec4154b4fa6d3c3bef6c51fb
+agent_runner_spike_gvisor_marker: "{{ agent_runner_spike_gvisor_release }} {{ agent_runner_spike_gvisor_sha512 }}"
+agent_runner_spike_gvisor_cache_dir: /var/cache/kore/gvisor
+agent_runner_spike_gvisor_scratch_dir: "{{ agent_runner_spike_gvisor_cache_dir }}/unpack"
+agent_runner_spike_gvisor_bin_dir: /usr/local/bin
+agent_runner_spike_gvisor_binaries:
+  - runsc
+  - containerd-shim-runsc-v1
+agent_runner_spike_gvisor_sidecar_dir_name: gvisor-bin
+agent_runner_spike_gvisor_sidecar_dir: "{{ agent_runner_spike_gvisor_bin_dir }}/{{ agent_runner_spike_gvisor_sidecar_dir_name }}"
+agent_runner_spike_gvisor_sentry: gvisor_sentry
+agent_runner_spike_fast_runtimes:
+  clh:
+    kind: kata
+    flag: agent_runner_spike_clh
+    install: "{{ agent_runner_spike_clh }}"
+    remove: "{{ agent_runner_spike_clh_remove }}"
+    required_files:
+      - &clh_config "{{ agent_runner_spike_kata_runtime_rs_dir }}/configuration-clh-runtime-rs.toml"
+      - "{{ agent_runner_spike_kata_prefix }}/bin/cloud-hypervisor"
+      - "{{ agent_runner_spike_kata_prefix }}/libexec/virtiofsd"
+    config_keys:
+      - kernel
+      - image
+    classes:
+      - handler: kata-clh-runtime-rs
+        dropin: 11-kata-clh-runtime-rs.toml
+        runtime_type: io.containerd.kata-clh-runtime-rs.v2
+        source: *clh_config
+        config: "{{ agent_runner_spike_kata_config_dir }}/configuration-clh-runtime-rs.toml"
+  dragonball:
+    kind: kata
+    flag: agent_runner_spike_dragonball
+    install: "{{ agent_runner_spike_dragonball }}"
+    remove: "{{ agent_runner_spike_dragonball_remove }}"
+    required_files:
+      - &dragonball_config "{{ agent_runner_spike_kata_runtime_rs_dir }}/configuration-dragonball.toml"
+    config_keys:
+      - kernel
+    classes:
+      - handler: kata-dragonball
+        dropin: 12-kata-dragonball.toml
+        runtime_type: io.containerd.kata-dragonball.v2
+        source: *dragonball_config
+        config: "{{ agent_runner_spike_kata_config_dir }}/configuration-dragonball.toml"
+  runsc:
+    kind: gvisor
+    flag: agent_runner_spike_runsc
+    install: "{{ agent_runner_spike_runsc }}"
+    remove: "{{ agent_runner_spike_runsc_remove }}"
+    classes:
+      - handler: runsc
+        dropin: 13-runsc.toml
+        runtime_type: io.containerd.runsc.v1
+        config: "{{ agent_runner_spike_containerd_dir }}/runsc.toml"
+        platform: systrap
+      - handler: runsc-kvm
+        dropin: 14-runsc-kvm.toml
+        runtime_type: io.containerd.runsc.v1
+        config: "{{ agent_runner_spike_containerd_dir }}/runsc-kvm.toml"
+        platform: kvm
+agent_runner_spike_smolvm: false
+agent_runner_spike_smolvm_remove: false
+agent_runner_spike_smolvm_version: 1.43.0
+agent_runner_spike_smolvm_url: https://github.com/smol-machines/smolvm/releases/download/v1.43.0/smolvm-1.43.0-linux-x86_64.tar.gz
+agent_runner_spike_smolvm_sha256: fbd414859cc83a9b740114c293dfe9c85d01d9c16bb91eddfaeb813bd3e57b29
+agent_runner_spike_smolvm_marker: "{{ agent_runner_spike_smolvm_version }} {{ agent_runner_spike_smolvm_sha256 }}"
+agent_runner_spike_smolvm_prefix: /opt/smolvm
+agent_runner_spike_smolvm_data_dir: /var/lib/smolvm
+agent_runner_spike_smolvm_shim: /usr/local/bin/containerd-shim-smolvm-v2
+agent_runner_spike_smolvm_cache_dir: /var/cache/kore/smolvm
+agent_runner_spike_smolvm_overhead_cpu: 250m
+agent_runner_spike_smolvm_overhead_memory: 160Mi
+agent_runner_spike_agent_sandbox: false
+agent_runner_spike_agent_sandbox_remove: false
+agent_runner_spike_agent_sandbox_url: https://github.com/kubernetes-sigs/agent-sandbox/releases/download/v1.0.15/sandbox-with-extensions.yaml
+agent_runner_spike_agent_sandbox_sha256: 96f2fdcbb84597aebf74dfeff190cb14e1c73ac249f52f01e13d64e99c7ca360
+agent_runner_spike_agent_sandbox_image: registry.k8s.io/agent-sandbox/agent-sandbox-controller:v1.0.15
+agent_runner_spike_agent_sandbox_image_digest: registry.k8s.io/agent-sandbox/agent-sandbox-controller@sha256:31481ec7aaa0f41dfa051be08dd1229c33b2e81eb2c5cc6229ede91bd1f3a6f0
+agent_runner_spike_agent_sandbox_cache_dir: /var/cache/kore/agent-sandbox
+agent_runner_spike_agent_sandbox_namespaces:
+  - "{{ agent_runner_spike_namespace }}"
+agent_runner_spike_devmapper: false
+agent_runner_spike_devmapper_remove: false
+agent_runner_spike_devmapper_dir: /var/lib/kore/agent-runner-spike/devmapper
+agent_runner_spike_devmapper_pool: kata-spike-pool
+agent_runner_spike_devmapper_data_size: 60G
+agent_runner_spike_devmapper_metadata_size: 1G
+agent_runner_spike_devmapper_base_image_size: 2GB
+agent_runner_spike_devmapper_runtime_classes:
+  - kata-firecracker
+agent_runner_spike_firecracker: false
+agent_runner_spike_firecracker_remove: false
+agent_runner_spike_firecracker_version: v1.19.0
+agent_runner_spike_firecracker_url: https://github.com/firecracker-microvm/firecracker/releases/download/v1.19.0/firecracker-v1.19.0-x86_64.tgz
+agent_runner_spike_firecracker_sha256: 400ed33374acad0ab938d0462bfcc4b86a972ea0ae36c8caaab2cf9dc9df5d4a
+agent_runner_spike_firecracker_marker: "{{ agent_runner_spike_firecracker_version }} {{ agent_runner_spike_firecracker_sha256 }}"
+agent_runner_spike_firecracker_prefix: /opt/firecracker
+agent_runner_spike_firecracker_bin_dir: "{{ agent_runner_spike_firecracker_prefix }}/{{ agent_runner_spike_firecracker_version }}/bin"
+agent_runner_spike_firecracker_path: "{{ agent_runner_spike_firecracker_bin_dir }}/firecracker"
+agent_runner_spike_firecracker_jailer_path: "{{ agent_runner_spike_firecracker_bin_dir }}/jailer"
+agent_runner_spike_firecracker_cache_dir: /var/cache/kore/firecracker
+agent_runner_spike_firecracker_archive: "{{ agent_runner_spike_firecracker_cache_dir }}/firecracker-{{ agent_runner_spike_firecracker_version }}-x86_64.tgz"
+agent_runner_spike_firecracker_scratch_dir: "{{ agent_runner_spike_firecracker_cache_dir }}/unpack"
+agent_runner_spike_firecracker_archive_dir: "release-{{ agent_runner_spike_firecracker_version }}-x86_64"
+agent_runner_spike_firecracker_archive_firecracker: "firecracker-{{ agent_runner_spike_firecracker_version }}-x86_64"
+agent_runner_spike_firecracker_archive_jailer: "jailer-{{ agent_runner_spike_firecracker_version }}-x86_64"
+agent_runner_spike_firecracker_handler: kata-firecracker
+agent_runner_spike_firecracker_dropin: 15-kata-firecracker.toml
+agent_runner_spike_firecracker_source: "{{ agent_runner_spike_kata_runtime_rs_dir }}/configuration-rs-fc.toml"
+agent_runner_spike_firecracker_config: "{{ agent_runner_spike_kata_config_dir }}/configuration-rs-fc.toml"
+agent_runner_spike_firecracker_reconnect_timeout_ms: 45000

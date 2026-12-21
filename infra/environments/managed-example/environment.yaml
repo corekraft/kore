@@ -36,6 +36,7 @@
     },
   "features":
     {
+      "release-tag-guard": false,
       "render-skips-flag-off": false,
       "local-up-skip-without-identity": false,
       "undercurrent-images": false,
@@ -97,6 +98,7 @@
       "ledger-offsite-copy": false,
       "kore-api-restore-gate": false,
       "kore-api-attachment": false,
+      "kore-login": false,
       "certificate-capture": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,

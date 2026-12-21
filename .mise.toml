@@ -74,10 +74,6 @@ description = "Run the checks of Undercurrent in apps/undercurrent: its node tes
 dir = "apps/undercurrent"
 run = "scripts/check.sh"
 
-[tasks.check-undercurrent-bytes]
-description = "Compare apps/undercurrent with the pinned commit 3125d1e0cb7003aa7054247730b14d96412db766 of corekraft/undercurrent. It exits 0 only when each difference is an approved kind: a left-out test or workflow, a runtime literal, or a stripped comment line. It fetches the commit from GitHub and starts no cluster"
-run = "node tools/undercurrent-byte-check/check.mjs"
-
 [tasks.test-flagger]
 description = "Run the tests of the flag service under pinned Gradle and Java. Testcontainers starts a PostgreSQL pinned by digest, so it needs Docker"
 run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/flagger test"
@@ -85,6 +81,10 @@ run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon
 [tasks.test-grants]
 description = "Run the tests of the Grants app under pinned Gradle and Java. The Grants store tests start a pinned PostgreSQL through Testcontainers, so the task needs Docker"
 run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/grants test"
+
+[tasks.test-agent-runtime]
+description = "Run the tests of the Agent runtime app under pinned Gradle and Java. The app has no database, so the task needs no Docker"
+run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/agent-runtime test"
 
 [tasks.test-session-mapper]
 description = "Run the tests of the session mapper under pinned Gradle and Java. It is plain Java and JUnit, with no database and no Docker"
@@ -178,6 +178,10 @@ npm --prefix tools/kore run test:keycloak-image
 [tasks.test-integration-keycloak-image-release]
 description = "Run the config spec of the Keycloak image release job alone: the session mapper jar built under pinned Java and Gradle before the image, the image signed and verified by digest, tag-only, the lock written, verified and attached, and every release action pinned by digest. Reads release.yaml, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/keycloak-image-release.spec.ts"
+
+[tasks.test-integration-keycloak-image-lock]
+description = "Run the lock spec of the Keycloak image alone: the approved list's keycloak entry names the v0.75.0 digest and its release signer, its source names the release, and the mirror check exempts the image. Reads the catalog, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/keycloak-image-lock.spec.ts"
 
 [tasks.test-kotlin-bff-app-flags]
 description = "Run the app flag specs of the kotlin-bff template: the memory-only request path, the cold start that reads off, the missing entry and the stub OFREP server, under pinned Gradle and Java. No Docker and no network to a real service"

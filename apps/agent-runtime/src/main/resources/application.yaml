@@ -1,0 +1,27 @@
+agent-runtime:
+  api:
+    enabled: false
+  sizes:
+    standard:
+      vcpu: 2
+      memory-gib: 2
+    live:
+      vcpu: 4
+      memory-gib: 6
+  warm-pool: 2
+  quotas:
+    factory: 8
+  quotas-default: 0
+  expiry:
+    idle-hours: 2
+    alive-hours: 24
+  links:
+    telemetry-base: https://telemetry.invalid
+    transcript-base: https://transcripts.invalid
+  kubernetes:
+    base-url: https://kubernetes.default.svc
+    token-file: /var/run/secrets/kubernetes.io/serviceaccount/token
+  pod:
+    namespace: agent-sandboxes
+    runtime-class-name: ""
+    image: ""

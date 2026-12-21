@@ -13,7 +13,7 @@ Refines: [kore-epyc runs prod k3s, non-prod k3s and the agents as Incus VMs on o
 
 ## Context
 
-[Agents run in throwaway smolvm agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../../decisions/0316-agents-run-in-throwaway-smolvm-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md)
+[Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md)
 needs a Kubernetes node with KVM and room for the agent sandboxes. The owner
 said:
 

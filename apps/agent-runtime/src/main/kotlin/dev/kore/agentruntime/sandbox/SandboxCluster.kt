@@ -1,0 +1,18 @@
+package dev.kore.agentruntime.sandbox
+
+import java.time.Instant
+
+class SandboxNotFound(id: String) :
+    RuntimeException("No agent sandbox with id $id. List the agent sandboxes of the suborg with list to see the ids.")
+
+interface SandboxCluster {
+    fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord
+
+    fun find(id: String): SandboxRecord?
+
+    fun list(suborg: String): List<SandboxRecord>
+
+    fun setState(id: String, state: SandboxState, holder: String?): SandboxRecord
+
+    fun delete(id: String)
+}

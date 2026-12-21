@@ -1,0 +1,26 @@
+[
+  {
+    "op": "test",
+    "path": "/spec/template/spec/containers/0/name",
+    "value": "agent-sandbox-controller"
+  },
+  {
+    "op": "add",
+    "path": "/spec/template/spec/securityContext",
+    "value": {
+      "runAsNonRoot": true,
+      "seccompProfile": { "type": "RuntimeDefault" }
+    }
+  },
+  {
+    "op": "add",
+    "path": "/spec/template/spec/containers/0/securityContext",
+    "value": {
+      "runAsNonRoot": true,
+      "allowPrivilegeEscalation": false,
+      "readOnlyRootFilesystem": true,
+      "capabilities": { "drop": ["ALL"] },
+      "seccompProfile": { "type": "RuntimeDefault" }
+    }
+  }
+]

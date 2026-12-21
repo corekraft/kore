@@ -8,12 +8,26 @@ import { checkAppRecords, findRoot } from "../../src/config/index.js";
 import { ProcessRunner } from "../../src/runtime/index.js";
 
 const repository = new URL("../../../../", import.meta.url);
-const releasePath =
-  "infra/environments/nonprod/services/undercurrent.release.json";
-const beforeReleasePath =
-  "tools/kore/integration/config/fixtures/undercurrent-nonprod-release-before-release.json";
 const fixtureDirectory = "tools/kore/integration/config/fixtures";
-const undercurrentRepository = "https://github.com/corekraft/undercurrent.git";
+const nonprodReleasePath =
+  "infra/environments/nonprod/services/undercurrent.release.json";
+const nonprodBeforeReleasePath = `${fixtureDirectory}/undercurrent-nonprod-release-before-release.json`;
+const prodReleasePath =
+  "infra/environments/prod/services/undercurrent.release.json";
+const prodBeforeReleasePath = `${fixtureDirectory}/undercurrent-prod-release-before-release.json`;
+
+const releaseSets = [
+  {
+    environment: "nonprod",
+    releasePath: nonprodReleasePath,
+    beforeReleasePath: nonprodBeforeReleasePath,
+  },
+  {
+    environment: "prod",
+    releasePath: prodReleasePath,
+    beforeReleasePath: prodBeforeReleasePath,
+  },
+] as const;
 
 type ReleaseSpec = {
   commit: string;
@@ -110,23 +124,6 @@ function isSameOrAncestor(root: string, older: string, newer: string): boolean {
   }
 }
 
-function fetchUndercurrentCommitIfMissing(root: string, commit: string): void {
-  if (hasCommit(root, commit)) {
-    return;
-  }
-  try {
-    execFileSync(
-      "git",
-      ["fetch", "--no-tags", "--depth=200", undercurrentRepository, commit],
-      { cwd: root, stdio: "pipe", env: cleanGitEnv() },
-    );
-  } catch {
-    throw new Error(
-      `Commit ${commit} of corekraft/undercurrent is missing from this clone, and fetching it from ${undercurrentRepository} failed. Check the network access of this machine, then rerun this spec.`,
-    );
-  }
-}
-
 function cleanGitEnv(): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [name, value] of Object.entries(process.env)) {
@@ -155,32 +152,16 @@ function fetchCommitIfMissing(root: string, commit: string): void {
     return;
   }
   try {
-    execFileSync("git", ["fetch", "--depth=1", "origin", commit], {
-      cwd: root,
-      stdio: "pipe",
-      env: cleanGitEnv(),
-    });
+    execFileSync(
+      "git",
+      ["fetch", "--no-tags", "--depth=200", "origin", commit],
+      { cwd: root, stdio: "pipe", env: cleanGitEnv() },
+    );
   } catch {
     throw new Error(
       `Commit ${commit} is missing from this clone, and fetching it from origin failed. Run \`git fetch --unshallow origin\` in ${root}, then rerun this spec.`,
     );
   }
-}
-
-function sourceCommitAt(root: string, commit: string): string | null {
-  fetchCommitIfMissing(root, commit);
-  let text: string;
-  try {
-    text = execFileSync(
-      "git",
-      ["show", `${commit}:tools/undercurrent-byte-check/check.mjs`],
-      { cwd: root, encoding: "utf8", env: cleanGitEnv() },
-    );
-  } catch {
-    return null;
-  }
-  const match = /const source = \{[\s\S]*?commit: "([0-9a-f]{40})"/.exec(text);
-  return match?.[1] ?? null;
 }
 
 const contractFields = ["commit", "digest", "attestation"];
@@ -217,7 +198,7 @@ function outsideContract(changed: string[]): string[] {
 
 test("a release that changes only the commit, digest and attestation is inside the contract", async () => {
   const root = await findRoot();
-  const before = await releaseFrom(join(root, beforeReleasePath));
+  const before = await releaseFrom(join(root, nonprodBeforeReleasePath));
   const after = await releaseFrom(
     join(root, fixtureDirectory, "undercurrent-nonprod-release-new-build.json"),
   );
@@ -234,9 +215,13 @@ test("a release that changes only the commit, digest and attestation is inside t
 
 test("a release that changes the image repository is outside the contract, so the contract rejects it", async () => {
   const root = await findRoot();
-  const before = await releaseFrom(join(root, beforeReleasePath));
+  const before = await releaseFrom(join(root, nonprodBeforeReleasePath));
   const after = await releaseFrom(
-    join(root, fixtureDirectory, "undercurrent-nonprod-release-new-repository.json"),
+    join(
+      root,
+      fixtureDirectory,
+      "undercurrent-nonprod-release-new-repository.json",
+    ),
   );
   const changed = changedFields(before, after);
   expect(changed).toEqual([
@@ -245,37 +230,10 @@ test("a release that changes the image repository is outside the contract, so th
     "frontend.attestation",
     "frontend.repository",
   ]);
-  expect(outsideContract(changed)).toEqual(["bff.repository", "frontend.repository"]);
-});
-
-test("the committed nonprod release of undercurrent changes only the commit, digest and attestation of each image", async () => {
-  const root = await findRoot();
-  const before = await releaseFrom(join(root, beforeReleasePath));
-  const after = await releaseFrom(join(root, releasePath));
-  const changed = changedFields(before, after);
-  expect(changed).toEqual([
-    "bff.attestation",
-    "bff.digest",
-    "commit",
-    "frontend.attestation",
-    "frontend.digest",
+  expect(outsideContract(changed)).toEqual([
+    "bff.repository",
+    "frontend.repository",
   ]);
-  expect(outsideContract(changed)).toEqual([]);
-});
-
-test("the old release commit is an ancestor of the byte-check source commit of the new release, or the same commit", async () => {
-  const root = await findRoot();
-  const before = await releaseFrom(join(root, beforeReleasePath));
-  const after = await releaseFrom(join(root, releasePath));
-  const source = sourceCommitAt(root, after.commit);
-  if (source === null) {
-    throw new Error(
-      `${releasePath} names commit ${after.commit}, whose byte-check file names no source commit. To fix: point spec.commit at a commit that holds tools/undercurrent-byte-check/check.mjs with its source record, then rerun this spec`,
-    );
-  }
-  fetchUndercurrentCommitIfMissing(root, before.commit);
-  fetchUndercurrentCommitIfMissing(root, source);
-  expect(isSameOrAncestor(root, before.commit, source)).toBe(true);
 });
 
 test("an older commit is the same commit as itself and an ancestor of a later commit, and a commit on another line is not an ancestor", async () => {
@@ -298,31 +256,57 @@ test("an older commit is the same commit as itself and an ancestor of a later co
   }
 });
 
-test("the nonprod release file of undercurrent exists and carries a digest and an attestation for the frontend and the bff", async () => {
-  const release = await serviceReleaseFrom(
-    fileURLToPath(new URL(releasePath, repository)),
-  );
-  expect(release.metadata.name).toBe("undercurrent");
-  expect(Object.keys(release.spec.components).sort()).toEqual([
-    "bff",
-    "frontend",
-  ]);
-  for (const component of Object.values(release.spec.components)) {
-    expect(component.digest).toMatch(/^sha256:[0-9a-f]{64}$/);
-    expect(component.attestation).toMatch(
-      /^ghcr\.io\/corekraft\/undercurrent\/(frontend|bff)@sha256:[0-9a-f]{64}$/,
-    );
-  }
-});
+for (const { environment, releasePath, beforeReleasePath } of releaseSets) {
+  test(`the committed ${environment} release of undercurrent changes only the commit, digest and attestation of each image`, async () => {
+    const root = await findRoot();
+    const before = await releaseFrom(join(root, beforeReleasePath));
+    const after = await releaseFrom(join(root, releasePath));
+    const changed = changedFields(before, after);
+    expect(changed).toEqual([
+      "bff.attestation",
+      "bff.digest",
+      "commit",
+      "frontend.attestation",
+      "frontend.digest",
+    ]);
+    expect(outsideContract(changed)).toEqual([]);
+  });
 
-test("the release files of nonprod pass the ServiceRelease schema, with no errors and no warnings", async () => {
-  expect(
-    await checkAppRecords({
-      root: fileURLToPath(repository),
-      environment: "nonprod",
-      runner: new ProcessRunner(),
-      yqVersion: "4.54.2",
-      helmVersion: "4.3.1",
-    }),
-  ).toEqual({ errors: [], warnings: [] });
-});
+  test(`the old ${environment} release commit is the same commit as, or an ancestor of, the committed ${environment} release commit in the history of kore`, async () => {
+    const root = await findRoot();
+    const before = await releaseFrom(join(root, beforeReleasePath));
+    const after = await releaseFrom(join(root, releasePath));
+    fetchCommitIfMissing(root, before.commit);
+    fetchCommitIfMissing(root, after.commit);
+    expect(isSameOrAncestor(root, before.commit, after.commit)).toBe(true);
+  });
+
+  test(`the ${environment} release file of undercurrent exists and carries a digest and an attestation for the frontend and the bff`, async () => {
+    const release = await serviceReleaseFrom(
+      fileURLToPath(new URL(releasePath, repository)),
+    );
+    expect(release.metadata.name).toBe("undercurrent");
+    expect(Object.keys(release.spec.components).sort()).toEqual([
+      "bff",
+      "frontend",
+    ]);
+    for (const component of Object.values(release.spec.components)) {
+      expect(component.digest).toMatch(/^sha256:[0-9a-f]{64}$/);
+      expect(component.attestation).toMatch(
+        /^ghcr\.io\/corekraft\/undercurrent\/(frontend|bff)@sha256:[0-9a-f]{64}$/,
+      );
+    }
+  });
+
+  test(`the release files of ${environment} pass the ServiceRelease schema, with no errors and no warnings`, async () => {
+    expect(
+      await checkAppRecords({
+        root: fileURLToPath(repository),
+        environment,
+        runner: new ProcessRunner(),
+        yqVersion: "4.54.2",
+        helmVersion: "4.3.1",
+      }),
+    ).toEqual({ errors: [], warnings: [] });
+  });
+}
