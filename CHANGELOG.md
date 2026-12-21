@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.78.0](https://github.com/corekraft/kore/compare/v0.77.0...v0.78.0) (2026-12-21)
+
+
+### Features
+
+* **host-node:** the role creates a privileged namespace behind an admission policy for Kata guests, behind agent_runner_spike_kata_privileged ([#8053](https://github.com/corekraft/kore/issues/8053)) ([f132619](https://github.com/corekraft/kore/commit/f1326194b9ed36347a91dae6bdcce45e703e97ac))
+* **host-node:** the role pins the Kata RuntimeClass overhead at 100m and 200Mi and recreates the immutable RuntimeClass when it differs ([#8056](https://github.com/corekraft/kore/issues/8056)) ([4eea655](https://github.com/corekraft/kore/commit/4eea6555a7a4f47c743e98bec4d351dacbd96eb8))
+
+
+### Bug fixes
+
+* **host-node:** the check mode of the Kata install reaches the end of the play on a fresh host ([#8046](https://github.com/corekraft/kore/issues/8046)) ([58c6c39](https://github.com/corekraft/kore/commit/58c6c398292f7c39b597868ba9ee7ab8c9d3193d))
+
+
+### Performance
+
+* **release:** bring back the parallel mirror step with a TUF cache copy per image ([#8045](https://github.com/corekraft/kore/issues/8045)) ([1411e35](https://github.com/corekraft/kore/commit/1411e35cfd469aeeb752558b826e9e8bd4851f9f))
+
+
+### Documentation
+
+* **agent-runtime:** record the answers of the spike on Kata and move its open points to results ([#8052](https://github.com/corekraft/kore/issues/8052)) ([c1d7353](https://github.com/corekraft/kore/commit/c1d73530079f3a284ce4c63cf51deab32d4c8251))
+* **agent-runtime:** record the capacity of the node, the double count of the overhead and k3s in a guest ([#8059](https://github.com/corekraft/kore/issues/8059)) ([872894f](https://github.com/corekraft/kore/commit/872894f153113814294527a299950276b303ec55))
+
 ## [0.77.0](https://github.com/corekraft/kore/compare/v0.76.1...v0.77.0) (2026-12-20)
 
 
