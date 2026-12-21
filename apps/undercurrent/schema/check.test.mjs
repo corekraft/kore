@@ -900,3 +900,319 @@ test('documents the lane schema and its 16 KiB cap in the README', () => {
   assert.ok(readme.includes('lane-record.schema.json'));
   assert.ok(readme.includes('16 KiB'));
 });
+
+const factoryPath = new URL('./factory-record.schema.json', import.meta.url);
+const factorySchema = JSON.parse(readFileSync(factoryPath, 'utf8'));
+const factoryText = readFixture('factory/factory-all-well.json');
+const factoryRecord = JSON.parse(factoryText);
+
+const FACTORY_LAYOUT = {
+  root: ['schemaVersion', 'observedAt', 'main', 'envs', 'release', 'owner', 'totals'],
+  main: ['state', 'fullRun', 'pushRun', 'headSha', 'checkedAt'],
+  envs: ['nonprod', 'prod'],
+  ownerItem: ['text', 'url'],
+  totals: ['openPulls', 'openPullsOver2h', 'merged24h', 'ticketsByTier', 'terminals'],
+  tierRow: ['tier', 'open'],
+  terminal: ['host', 'live', 'working'],
+};
+
+function factoryErrors(mutate) {
+  const copy = structuredClone(factoryRecord);
+  mutate(copy);
+  return checkSnapshot(factorySchema, JSON.stringify(copy, null, 2));
+}
+
+function factoryFixtureNames() {
+  return readdirSync(new URL('factory/', fixturesDir)).filter((name) => name.endsWith('.json')).sort().map((name) => `factory/${name}`);
+}
+
+test('accepts the factory fixtures, and refuses each fixture named refused-factory-', () => {
+  const names = factoryFixtureNames();
+  for (const name of ['factory-all-well.json', 'factory-main-red.json', 'factory-minimal.json', 'refused-factory-path.json', 'refused-factory-unknown-field.json', 'refused-factory-long-text.json']) {
+    assert.ok(names.includes(`factory/${name}`), `factory/${name} is missing`);
+  }
+  for (const name of names) {
+    const errors = checkSnapshot(factorySchema, readFixture(name));
+    if (name.startsWith('factory/refused-')) {
+      assert.ok(errors.length > 0, `${name} was accepted`);
+    } else {
+      assert.deepEqual(errors, [], `${name} was refused`);
+    }
+  }
+});
+
+test('shows a green main, three owner items (one with no URL) and two terminals in the all-well factory fixture', () => {
+  assert.equal(factoryRecord.main.state, 'green');
+  assert.equal(factoryRecord.owner.length, 3);
+  assert.equal(factoryRecord.owner.some((item) => item.url === null), true);
+  assert.ok(factoryRecord.totals.ticketsByTier.length >= 2);
+  assert.equal(factoryRecord.totals.terminals.length, 2);
+});
+
+test('shows a red main with a run id and a head in the main-red factory fixture', () => {
+  const red = JSON.parse(readFixture('factory/factory-main-red.json'));
+  assert.equal(red.main.state, 'red');
+  assert.match(red.main.fullRun, /^[0-9]+$/);
+  assert.match(red.main.headSha, /^[0-9a-f]{8}$/);
+});
+
+test('shows null, unknown and empty lists in the minimal factory fixture', () => {
+  const minimal = JSON.parse(readFixture('factory/factory-minimal.json'));
+  assert.equal(minimal.main.state, 'unknown');
+  for (const field of ['fullRun', 'pushRun', 'headSha']) assert.equal(minimal.main[field], null, `${field} is not null`);
+  assert.deepEqual(minimal.envs, { nonprod: 'unknown', prod: 'unknown' });
+  assert.equal(minimal.release, null);
+  assert.deepEqual(minimal.owner, []);
+  assert.deepEqual(minimal.totals.ticketsByTier, []);
+  assert.deepEqual(minimal.totals.terminals, []);
+});
+
+test('names the field in each refused factory fixture', () => {
+  const path = checkSnapshot(factorySchema, readFixture('factory/refused-factory-path.json'));
+  assert.equal(path.length, 1, JSON.stringify(path));
+  assert.equal(path[0].path.startsWith('$.owner[0].text'), true, JSON.stringify(path));
+  assert.match(path[0].message, /\.owner\[0\]\.text does not match/);
+  const unknown = checkSnapshot(factorySchema, readFixture('factory/refused-factory-unknown-field.json'));
+  assert.equal(unknown.length, 1, JSON.stringify(unknown));
+  assert.equal(unknown[0].path, '$.colour');
+  assert.match(unknown[0].message, /unknown field/);
+  assert.match(unknown[0].message, /schema\/factory-record\.schema\.json/);
+  const long = checkSnapshot(factorySchema, readFixture('factory/refused-factory-long-text.json'));
+  assert.equal(long.length, 1, JSON.stringify(long));
+  assert.equal(long[0].path, '$.release');
+  assert.match(long[0].message, /81 characters, over the 80-character limit/);
+  assert.equal(JSON.parse(readFixture('factory/refused-factory-long-text.json')).release.length, 81);
+});
+
+test('states each field of the factory layout, and no other field', () => {
+  const defs = factorySchema.$defs;
+  assert.deepEqual(Object.keys(factorySchema.properties).sort(), [...FACTORY_LAYOUT.root].sort());
+  assert.deepEqual([...factorySchema.required].sort(), [...FACTORY_LAYOUT.root].sort());
+  const nodes = {
+    main: factorySchema.properties.main,
+    envs: factorySchema.properties.envs,
+    ownerItem: defs.ownerItem,
+    totals: factorySchema.properties.totals,
+    tierRow: defs.tierRow,
+    terminal: defs.terminal,
+  };
+  for (const [name, node] of Object.entries(nodes)) {
+    const resolved = node.$ref === undefined ? node : defs[node.$ref.slice('#/$defs/'.length)];
+    assert.deepEqual(Object.keys(resolved.properties).sort(), [...FACTORY_LAYOUT[name]].sort(), `${name} differs`);
+    assert.deepEqual([...resolved.required].sort(), [...FACTORY_LAYOUT[name]].sort(), `${name} required differs`);
+    assert.equal(resolved.additionalProperties, false, `${name} allows unknown fields`);
+  }
+});
+
+test('reads the factory schema with only the keywords that the checker reads', () => {
+  assert.deepEqual(unsupportedKeywords(factorySchema), []);
+});
+
+test('caps a factory record at 16 KiB, and names 16 KiB in the refusal', () => {
+  assert.equal(factorySchema['x-maxFileBytes'], 16384);
+  assert.equal(factorySchema['x-schemaFile'], 'schema/factory-record.schema.json');
+  const errors = checkSnapshot(factorySchema, `${factoryText}${' '.repeat(16385)}`);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0].message, /16 KiB/);
+});
+
+const FACTORY_TEXT_PLACES = [
+  ['.release', (r, v) => { r.release = v; }],
+  ['.owner[0].text', (r, v) => { r.owner[0].text = v; }],
+];
+
+test('refuses a text field of 81 characters and accepts one of 80, in each factory text field', () => {
+  for (const [suffix, set] of FACTORY_TEXT_PLACES) {
+    assert.deepEqual(factoryErrors((r) => set(r, 'x'.repeat(80))), [], `${suffix} of 80 was refused`);
+    const errors = errorsAt(factoryErrors((r) => set(r, 'x'.repeat(81))), suffix);
+    assert.equal(errors.length, 1, `${suffix} of 81 was accepted`);
+    assert.match(errors[0].message, /over the 80-character limit/);
+  }
+});
+
+test('refuses a factory text field that holds a redaction string', () => {
+  for (const text of ['ghp_', 'github_pat_', '-----BEGIN', '/home/agent/x', '/Users/agent/x', '~/x']) {
+    for (const [suffix, set] of FACTORY_TEXT_PLACES) {
+      assert.equal(errorsAt(factoryErrors((r) => set(r, `see ${text} here`)), suffix).length, 1, `${suffix} with ${text} was accepted`);
+    }
+  }
+});
+
+test('refuses a factory text field that holds an email address', () => {
+  for (const [suffix, set] of FACTORY_TEXT_PLACES) {
+    assert.equal(errorsAt(factoryErrors((r) => set(r, 'ask jun@example.com now')), suffix).length, 1, `${suffix} accepted an email`);
+  }
+});
+
+test('accepts a null release and an empty text of no field', () => {
+  assert.deepEqual(factoryErrors((r) => { r.release = null; }), []);
+  assert.equal(errorsAt(factoryErrors((r) => { r.release = ''; }), '.release').length, 1);
+  assert.equal(errorsAt(factoryErrors((r) => { r.owner[0].text = ''; }), '.owner[0].text').length, 1);
+});
+
+test('refuses a factory list over its cap and accepts one at its cap', () => {
+  const places = {
+    owner: [10, (r, items) => { r.owner = items; }, (r) => r.owner[0], '.owner'],
+    ticketsByTier: [20, (r, items) => { r.totals.ticketsByTier = items; }, (r) => r.totals.ticketsByTier[0], '.totals.ticketsByTier'],
+    terminals: [4, (r, items) => { r.totals.terminals = items; }, (r) => r.totals.terminals[0], '.totals.terminals'],
+  };
+  for (const [list, [cap, set, first, suffix]] of Object.entries(places)) {
+    const fill = (count) => (r) => { const item = first(r); set(r, Array.from({ length: count }, () => structuredClone(item))); };
+    assert.deepEqual(factoryErrors(fill(cap)), [], `${list} at ${cap} was refused`);
+    const errors = errorsAt(factoryErrors(fill(cap + 1)), suffix);
+    assert.equal(errors.length, 1, `${list} at ${cap + 1} was accepted`);
+    assert.match(errors[0].message, new RegExp(`over the ${cap}-item limit`));
+  }
+});
+
+test('refuses an unknown factory field at the root, in each block and in each list item, and names it', () => {
+  const places = ['', '.main', '.envs', '.totals', '.owner[0]', '.totals.ticketsByTier[0]', '.totals.terminals[0]'];
+  for (const place of places) {
+    const errors = factoryErrors((r) => {
+      const target = place === '' ? r : place.slice(1).split('.').reduce((node, key) => {
+        const match = /^(\w+)\[(\d+)\]$/.exec(key);
+        return match ? node[match[1]][Number(match[2])] : node[key];
+      }, r);
+      target.colour = 'red';
+    });
+    assert.equal(errorsAt(errors, `${place}.colour`).length, 1, `${place || 'root'} accepted colour`);
+  }
+});
+
+test('refuses a factory record that lacks any field of the layout, and names it', () => {
+  for (const field of FACTORY_LAYOUT.root) {
+    const errors = factoryErrors((r) => { delete r[field]; });
+    assert.ok(errors.some((error) => error.message.startsWith(`${field} is required`)), `${field} may be omitted`);
+  }
+  for (const [block, fields] of [['main', FACTORY_LAYOUT.main], ['envs', FACTORY_LAYOUT.envs], ['totals', FACTORY_LAYOUT.totals]]) {
+    for (const field of fields) {
+      const errors = factoryErrors((r) => { delete r[block][field]; });
+      assert.ok(errors.some((error) => error.message.startsWith(`${field} is required`) && error.path === `$.${block}`), `${block}.${field} may be omitted`);
+    }
+  }
+});
+
+test('takes a run id of digits or null, and refuses a run id with a non-digit', () => {
+  for (const field of ['fullRun', 'pushRun']) {
+    const set = (v) => (r) => { r.main[field] = v; };
+    for (const ok of ['1', '27183645912', null]) assert.deepEqual(factoryErrors(set(ok)), [], `${field} ${ok} was refused`);
+    for (const bad of ['', '12a4', 'abc', '-1', '1.5', ' 12', '12 ', '0x1f', 123, '1'.repeat(21)]) {
+      assert.equal(errorsAt(factoryErrors(set(bad)), `.main.${field}`).length >= 1, true, `${field} accepted ${JSON.stringify(bad)}`);
+    }
+  }
+});
+
+test('takes a head of 8 lowercase hex characters or null, and refuses any other head', () => {
+  const set = (v) => (r) => { r.main.headSha = v; };
+  for (const ok of ['1c0bde3f', '00000000', null]) assert.deepEqual(factoryErrors(set(ok)), [], `${ok} was refused`);
+  for (const bad of ['1c0bde3', '1c0bde3fd', '1C0BDE3F', '1c0bde3g', '', '1c0bde3fd28fd4b3036c55ecb4106fb2f37ba8c0']) {
+    assert.equal(errorsAt(factoryErrors(set(bad)), '.main.headSha').length, 1, `${JSON.stringify(bad)} was accepted`);
+  }
+});
+
+test('takes only the listed words for main state and each env state', () => {
+  const words = {
+    '.main.state': [(r, v) => { r.main.state = v; }, ['green', 'red', 'unknown']],
+    '.envs.nonprod': [(r, v) => { r.envs.nonprod = v; }, ['up', 'down', 'unknown']],
+    '.envs.prod': [(r, v) => { r.envs.prod = v; }, ['up', 'down', 'unknown']],
+  };
+  for (const [suffix, [set, allowed]] of Object.entries(words)) {
+    for (const word of allowed) assert.deepEqual(factoryErrors((r) => set(r, word)), [], `${suffix} ${word} was refused`);
+    for (const bad of ['yellow', '', null]) {
+      assert.equal(errorsAt(factoryErrors((r) => set(r, bad)), suffix).length, 1, `${suffix} accepted ${JSON.stringify(bad)}`);
+    }
+  }
+  assert.equal(errorsAt(factoryErrors((r) => { r.envs.nonprod = 'green'; }), '.envs.nonprod').length, 1);
+  assert.equal(errorsAt(factoryErrors((r) => { r.main.state = 'up'; }), '.main.state').length, 1);
+});
+
+test('accepts an owner URL of an issue or a pull of corekraft/kore or null, and refuses any other URL', () => {
+  const set = (v) => (r) => { r.owner[0].url = v; };
+  for (const ok of [
+    'https://github.com/corekraft/kore/issues/8149',
+    'https://github.com/corekraft/kore/pull/8148',
+    null,
+  ]) {
+    assert.deepEqual(factoryErrors(set(ok)), [], `${ok} was refused`);
+  }
+  for (const url of [
+    'https://github.com/corekraft/kore/actions/runs/1',
+    'https://github.com/corekraft/kore/issues/',
+    'https://github.com/corekraft/kore/issues/8149/files',
+    'https://github.com/corekraft/kore/issues/81a',
+    'https://github.com/corekraft/kore/pulls/8148',
+    'https://github.com/corekraft/other/issues/8149',
+    'https://github.com/other/kore/pull/8148',
+    'http://github.com/corekraft/kore/pull/8148',
+    'https://example.com/corekraft/kore/pull/8148',
+    'https://github.com/corekraft/kore/pull/8148?x=1',
+    'https://github.com/corekraft/kore/pull/8148#top',
+    '',
+  ]) {
+    assert.equal(errorsAt(factoryErrors(set(url)), '.owner[0].url').length >= 1, true, `${url} was accepted`);
+  }
+});
+
+test('takes a whole number of 0 or more for each count, and refuses a negative, a fraction, a string or null', () => {
+  const places = [
+    ['.totals.openPulls', (r, v) => { r.totals.openPulls = v; }],
+    ['.totals.openPullsOver2h', (r, v) => { r.totals.openPullsOver2h = v; }],
+    ['.totals.merged24h', (r, v) => { r.totals.merged24h = v; }],
+    ['.totals.ticketsByTier[0].open', (r, v) => { r.totals.ticketsByTier[0].open = v; }],
+    ['.totals.terminals[0].live', (r, v) => { r.totals.terminals[0].live = v; }],
+    ['.totals.terminals[0].working', (r, v) => { r.totals.terminals[0].working = v; }],
+  ];
+  for (const [suffix, set] of places) {
+    for (const ok of [0, 12]) assert.deepEqual(factoryErrors((r) => set(r, ok)), [], `${suffix} ${ok} was refused`);
+    for (const bad of [-1, 1.5, '3', null]) {
+      assert.equal(errorsAt(factoryErrors((r) => set(r, bad)), suffix).length, 1, `${suffix} accepted ${JSON.stringify(bad)}`);
+    }
+  }
+});
+
+test('takes a slug for a tier and a terminal host, and refuses any other text', () => {
+  for (const [suffix, set] of [
+    ['.totals.ticketsByTier[0].tier', (r, v) => { r.totals.ticketsByTier[0].tier = v; }],
+    ['.totals.terminals[0].host', (r, v) => { r.totals.terminals[0].host = v; }],
+  ]) {
+    for (const ok of ['now-1', 'kore-agent-runner', 'a']) assert.deepEqual(factoryErrors((r) => set(r, ok)), [], `${suffix} ${ok} was refused`);
+    for (const bad of ['', 'Now 1', 'now_1', '/home/agent/x', 'x'.repeat(41), null]) {
+      assert.equal(errorsAt(factoryErrors((r) => set(r, bad)), suffix).length >= 1, true, `${suffix} accepted ${JSON.stringify(bad)}`);
+    }
+  }
+});
+
+test('refuses a schemaVersion other than 1, and a time that is not UTC, in each factory time field', () => {
+  assert.equal(errorsAt(factoryErrors((r) => { r.schemaVersion = 2; }), '.schemaVersion').length, 1);
+  for (const [suffix, set] of [
+    ['.observedAt', (r, v) => { r.observedAt = v; }],
+    ['.main.checkedAt', (r, v) => { r.main.checkedAt = v; }],
+  ]) {
+    assert.deepEqual(factoryErrors((r) => set(r, '2026-12-21T16:30:00Z')), []);
+    for (const bad of ['2026-12-21T16:30:00+02:00', '2026-02-30T16:30:00Z', '2026-12-21', null]) {
+      assert.ok(errorsAt(factoryErrors((r) => set(r, bad)), suffix).length >= 1, `${suffix} accepted ${bad}`);
+    }
+  }
+});
+
+test('refuses a field of the wrong type for each block', () => {
+  assert.equal(errorsAt(factoryErrors((r) => { r.main = []; }), '.main').length, 1);
+  assert.equal(errorsAt(factoryErrors((r) => { r.owner = {}; }), '.owner').length, 1);
+  assert.equal(errorsAt(factoryErrors((r) => { r.totals.terminals = 'none'; }), '.totals.terminals').length, 1);
+});
+
+test('holds no secret-like string in a factory fixture, and no path other than /home/agent/x', () => {
+  for (const name of factoryFixtureNames()) {
+    const text = readFixture(name);
+    assert.doesNotMatch(text, /ghp_[A-Za-z0-9]|github_pat_[A-Za-z0-9]|-----BEGIN [A-Z]|\/Users\/|~\/|@/, `${name} holds a secret-like string`);
+    for (const match of text.matchAll(/\/home\/[^"\s]*/g)) assert.equal(match[0], '/home/agent/x', `${name} holds ${match[0]}`);
+  }
+});
+
+test('documents each factory fixture, the factory schema and its 16 KiB cap in the README', () => {
+  const readme = readFileSync(readmePath, 'utf8');
+  for (const name of factoryFixtureNames()) assert.ok(readme.includes(`fixtures/${name}`), `README does not name ${name}`);
+  assert.ok(readme.includes('factory-record.schema.json'));
+  assert.ok(readme.includes('16 KiB'));
+  assert.ok(readme.includes('## Factory record'));
+});
