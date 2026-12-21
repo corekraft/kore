@@ -11,6 +11,7 @@ class AgentRuntimeSettings(
     val quotas: Map<String, Int>,
     val quotasDefault: Int,
     val expiry: Expiry,
+    val pod: Pod,
 ) {
     class Sizes(standard: Dimensions, live: Dimensions) {
         val standard: SandboxSize = SandboxSize("standard", standard.vcpu, standard.memoryGiB)
@@ -20,6 +21,8 @@ class AgentRuntimeSettings(
     class Dimensions(val vcpu: Int, val memoryGiB: Int)
 
     class Expiry(val idleHours: Int, val aliveHours: Int)
+
+    class Pod(val namespace: String, val runtimeClassName: String, val image: String)
 
     fun quotaOf(suborg: String): Int = quotas[suborg] ?: quotasDefault
 }
