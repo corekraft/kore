@@ -21,6 +21,11 @@ export const ARM_TIERS = {
   sonnet: "claude-sonnet-5-5",
 } as const;
 
+export const SONNET_TIERS: readonly string[] = [
+  "claude-sonnet-5-6",
+  "claude-sonnet-5-5",
+];
+
 export const ARM_SEED = 20261117;
 export const ARM_RESAMPLES = 2000;
 export const ARM_CONFIDENCE = 0.95;
@@ -264,12 +269,12 @@ export function writerArmsIn(
     }
     return (
       why === undefined &&
-      (c.tier === ARM_TIERS.haiku || c.tier === ARM_TIERS.sonnet)
+      (c.tier === ARM_TIERS.haiku || SONNET_TIERS.includes(c.tier))
     );
   });
   const onArm = (tier: string) => changes.filter((c) => c.tier === tier);
   const haiku = onArm(ARM_TIERS.haiku);
-  const sonnet = onArm(ARM_TIERS.sonnet);
+  const sonnet = changes.filter((c) => SONNET_TIERS.includes(c.tier));
   const labels = unique(changes.flatMap((c) => c.labels));
   return {
     seed: settings.seed,

@@ -58,13 +58,13 @@ ticket review.
 | Role               | Model in the lab  | Cases |
 | ------------------ | ----------------- | ----- |
 | orchestrator       | claude-haiku-5-5  | 2     |
-| griller            | claude-sonnet-5-6 | 5     |
+| griller            | claude-sonnet-5-5 | 5     |
 | answerer           | claude-haiku-5-5  | 4     |
 | reader             | claude-haiku-5-5  | 3     |
-| advisor            | claude-sonnet-5-6 | 5     |
+| advisor            | claude-sonnet-5-5 | 5     |
 | ticket-review      | claude-haiku-5-5  | 2     |
 | writer             | claude-haiku-5-5  | 4     |
-| principles-review  | claude-sonnet-5-6 | 9     |
+| principles-review  | claude-sonnet-5-5 | 9     |
 | evidence-freshness | claude-haiku-5-5  | 3     |
 | release-gate       | claude-haiku-5-5  | 6     |
 | goal-check         | claude-haiku-5-5  | 2     |

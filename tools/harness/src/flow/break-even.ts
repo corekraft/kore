@@ -2,8 +2,10 @@ import type { LedgerEvent } from "../ledger/index.js";
 import { reworkByChange } from "./change-rework.js";
 import type { Span } from "./scope.js";
 import { median } from "./wip.js";
+import { SONNET_TIERS } from "./writer-arms.js";
 import {
   tierDollarsIn,
+  tiersDollarsIn,
   writerDollarsIn,
   type InsufficientPrices,
 } from "./writer-attribution.js";
@@ -74,9 +76,11 @@ export function breakEvenIn(
 ): BreakEven {
   const dollars = writerDollarsIn(events, span, MODEL_PRICES);
   const haikus = dollars.changes.filter((c) => c.tier === HAIKU);
-  const sonnets = dollars.changes.filter((c) => c.tier === SONNET);
+  const sonnets = dollars.changes.filter((c) =>
+    SONNET_TIERS.includes(c.tier ?? ""),
+  );
   const haikuDollars = tierDollarsIn(dollars, HAIKU);
-  const sonnetDollars = tierDollarsIn(dollars, SONNET);
+  const sonnetDollars = tiersDollarsIn(dollars, SONNET_TIERS);
   const short = (n: number) => n < needed || n === 0;
   if (
     short(haikus.length) ||
