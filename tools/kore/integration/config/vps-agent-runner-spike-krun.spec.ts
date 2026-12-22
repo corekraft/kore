@@ -198,6 +198,19 @@ test("an apply or an undo that fails late restarts k3s, and the next run ends in
   }
 }, 180_000);
 
+test("an undo on a host with no k3s asks the cluster nothing and removes the install", async () => {
+  const { dir, paths, converge, exists } = await host();
+  await converge(INSTALL);
+  await fs.rm(join(dir, "k3s-installed"));
+  const run = await converge(UNDO);
+  assert.equal(run.code, 0, run.output);
+  const asked = run.calls.filter((call) =>
+    call.startsWith("k3s kubectl get pods"),
+  );
+  assert.deepEqual(asked, []);
+  assert.equal(await exists(paths.prefix), false);
+}, 180_000);
+
 test("the apply and the undo in one run are refused", async () => {
   const run = await (await host()).converge({ ...INSTALL, ...UNDO });
   assert.notEqual(run.code, 0);

@@ -101,17 +101,14 @@ export async function host() {
   const role = join(dir, "roles/agent-runner-spike");
   await fs.cp(join(await findRoot(), ROLE), role, { recursive: true });
   for (const file of await fs.readdir(join(role, "tasks"))) {
-    await rewrite(join(role, "tasks", file), /^ +(owner|group): root\n/gm, "");
+    const tasks = join(role, "tasks", file);
+    await rewrite(tasks, /^ +(owner|group): root\n/gm, "");
+    await rewrite(tasks, /\/usr\/local\/bin\/k3s/g, join(dir, "k3s-installed"));
   }
   await rewrite(
     join(role, "handlers/main.yaml"),
     /ansible\.builtin\.service:\n.*\n.*restarted/,
     "ansible.builtin.command: k3s restart",
-  );
-  await rewrite(
-    join(role, "tasks/main.yaml"),
-    /\/usr\/local\/bin\/k3s/g,
-    join(dir, "bin/k3s"),
   );
   await fs.mkdir(join(dir, "bin"));
   await fs.mkdir(join(dir, "opt"));
@@ -121,6 +118,7 @@ export async function host() {
   }
   await fs.writeFile(join(dir, "play.yaml"), PLAY);
   await fs.writeFile(join(dir, "kvm"), "");
+  await fs.writeFile(join(dir, "k3s-installed"), "");
   const sources = await Promise.all(
     ["crun.tar.gz", "libkrun.tar.gz", "libkrunfw.tgz"].map(async (file) => {
       await fs.writeFile(join(dir, file), file);
