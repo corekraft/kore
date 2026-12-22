@@ -44,6 +44,10 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/WaitingSandbox" } }
             }
           },
+          "401": {
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
           "403": {
             "description": "HOLDER_FORBIDDEN: the holder is not the caller.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }

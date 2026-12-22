@@ -1,0 +1,92 @@
+package dev.kore.agentruntime.config
+
+import dev.kore.agentruntime.admission.AdmissionPort
+import dev.kore.agentruntime.admission.LocalAdmission
+import dev.kore.agentruntime.api.CallerResolver
+import dev.kore.agentruntime.api.CallerUnknown
+import dev.kore.agentruntime.cluster.KubernetesApi
+import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
+import dev.kore.agentruntime.cluster.RestKubernetesApi
+import dev.kore.agentruntime.credentials.OutboundCredentials
+import dev.kore.agentruntime.credentials.SecretsPort
+import dev.kore.agentruntime.grants.InterimGrants
+import dev.kore.agentruntime.sandbox.ArchivePort
+import dev.kore.agentruntime.sandbox.ArchiveResult
+import dev.kore.agentruntime.sandbox.ExpirySweeper
+import dev.kore.agentruntime.sandbox.SandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxIds
+import dev.kore.agentruntime.sandbox.SandboxService
+import dev.kore.agentruntime.sandbox.WarmPool
+import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import java.time.Clock
+import java.util.UUID
+import org.springframework.beans.factory.ObjectProvider
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+
+@Configuration(proxyBeanMethods = false)
+@ConditionalOnProperty(name = ["agent-runtime.api.enabled"], havingValue = "true")
+class AgentRuntimeConfiguration {
+    @Bean
+    fun clock(): Clock = Clock.systemUTC()
+
+    @Bean
+    fun sandboxIds(): SandboxIds = object : SandboxIds {
+        override fun next(): String = UUID.randomUUID().toString()
+    }
+
+    @Bean
+    fun kubernetesApi(settings: AgentRuntimeSettings): KubernetesApi =
+        RestKubernetesApi(settings.kubernetes.baseUrl, settings.kubernetes.tokenFile)
+
+    @Bean
+    fun sandboxCluster(api: KubernetesApi, settings: AgentRuntimeSettings): SandboxCluster =
+        KubernetesSandboxCluster(api, settings)
+
+    @Bean
+    fun admissionPort(): AdmissionPort = LocalAdmission()
+
+    @Bean
+    fun warmPool(
+        cluster: SandboxCluster,
+        settings: AgentRuntimeSettings,
+        clock: Clock,
+        ids: SandboxIds,
+        admission: AdmissionPort,
+    ): WarmPool = WarmPool(cluster, settings, clock, ids, admission)
+
+    @Bean
+    fun sandboxService(
+        cluster: SandboxCluster,
+        settings: AgentRuntimeSettings,
+        clock: Clock,
+        ids: SandboxIds,
+        archive: ObjectProvider<ArchivePort>,
+        pool: WarmPool,
+        admission: AdmissionPort,
+    ): SandboxService = SandboxService(
+        cluster,
+        settings,
+        clock,
+        ids,
+        archive.getIfAvailable { ArchivePort { ArchiveResult.Failed("no archive adapter is set") } },
+        pool,
+        admission,
+    )
+
+    @Bean
+    fun expirySweeper(service: SandboxService, settings: AgentRuntimeSettings, clock: Clock): ExpirySweeper =
+        ExpirySweeper(service, settings, clock)
+
+    @Bean
+    fun outboundCredentials(secrets: ObjectProvider<SecretsPort>): OutboundCredentials =
+        OutboundCredentials(InterimGrants(), secrets.getIfAvailable { NoSecrets })
+
+    @Bean
+    fun callerResolver(): CallerResolver = CallerResolver { throw CallerUnknown() }
+
+    private object NoSecrets : SecretsPort {
+        override fun read(suborg: String, name: String): String? = null
+    }
+}
