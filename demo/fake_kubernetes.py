@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 pods = {}
 lock = threading.Lock()
-certificate, key, expected, posted = (sys.argv[2:6] + [None] * 4)[:4]
+certificate, key, expected, posted, keep = (sys.argv[2:7] + [None] * 5)[:5]
 bearer = "Bearer " + pathlib.Path(expected).read_text() if expected else None
 
 
@@ -115,6 +115,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_DELETE(self):
         if self.refused():
             return
+        from_the_service = self.headers.get("User-Agent", "").startswith("Java")
+        if keep and from_the_service and pathlib.Path(keep).exists():
+            return self.answer(200, {"kind": "Status", "status": "Success"})
         name, _ = self.target()
         with lock:
             if name not in pods:

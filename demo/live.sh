@@ -16,8 +16,14 @@ usage() {
 bash demo/live.sh prepare            apply the RuntimeClass and the default-deny policy in $namespace
 bash demo/live.sh '<shell command>'  start one agent sandbox through the API, run the command in it, stop it
 
-The person who installs k3s labels the node one time:
+The person who installs does these two by hand, one time, after the access step:
+  sudo k3s kubectl -n $namespace create quota two-sandboxes --hard=pods=2
   sudo k3s kubectl label node <node> $node_label
+
+Order (Route B of the live plan): canary check, install, quota, label, canary check, prepare,
+the first sandbox, canary check. A failed check: run the removal at once.
+
+Before it ends, a run deletes the pods that it started and confirms that none is left.
 
 Settings, as environment variables:
   AGENT_RUNTIME_KUBECONFIG     the kubeconfig file (default /home/agent/.kube/spike.yaml)
@@ -98,17 +104,24 @@ call() {
 }
 
 stop_sandbox() {
-  if [ -n "$sandbox" ]; then
-    echo
-    echo "== Stop the sandbox"
-    call DELETE "/api/v1/agent-sandboxes/$sandbox"
-    if [ "$status" = "200" ]; then
-      echo "Stopped. NOTHING IS ARCHIVED: the files of the sandbox are deleted."
-      return 0
-    fi
-    echo "The API did not stop the sandbox. Deleting its pod with kubectl."
+  [ -n "$sandbox" ] || return 0
+  echo
+  echo "== Stop the sandbox"
+  call DELETE "/api/v1/agent-sandboxes/$sandbox"
+  if [ "$status" = "200" ]; then
+    echo "Stopped. NOTHING IS ARCHIVED: the files of the sandbox are deleted."
+  else
+    echo "The API did not stop the sandbox."
   fi
-  kube delete pod -l "kore.dev/request-key=$request_key" --ignore-not-found
+}
+
+delete_own_pods() {
+  local selector="kore.dev/request-key=$request_key" left
+  echo "== Delete the pods of this run and confirm that none is left"
+  kube delete pod -l "$selector" --ignore-not-found --wait=true --timeout=120s || return 1
+  left="$(kube get pods -l "$selector" -o name)" || return 1
+  [ -z "$left" ] || return 1
+  echo "No pod of this run is left."
 }
 
 cleanup() {
@@ -116,15 +129,18 @@ cleanup() {
   trap - EXIT INT TERM
   set +e
   if [ -n "$base" ]; then
-    stop_sandbox || {
-      echo "STOPPED: the sandbox may still run. Run: ${kubectl_command[*]} -n $namespace get pods" >&2
-      result=1
-    }
+    stop_sandbox
   fi
   if [ -n "$service_pid" ]; then
     kill "$service_pid" 2>/dev/null
     wait "$service_pid" 2>/dev/null
     echo "The service is stopped."
+  fi
+  if [ -n "$base" ]; then
+    delete_own_pods || {
+      echo "STOPPED: a pod of this run may still run. Run: ${kubectl_command[*]} -n $namespace delete pod -l kore.dev/request-key=$request_key" >&2
+      result=1
+    }
   fi
   rm -rf "$work"
   exit "$result"

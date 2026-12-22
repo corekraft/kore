@@ -59,7 +59,7 @@ def main(arguments):
             sys.exit(f'Error from server (NotFound): runtimeclasses "{rest[2]}" not found')
         print("runtimeclass.node.k8s.io/" + rest[2])
     elif verb == "get" and rest[1] == "pods":
-        for name in names():
+        for name in names(rest[rest.index("-l") + 1] if "-l" in rest else None):
             print("pod/" + name)
     elif verb in ("create", "apply"):
         source = rest[rest.index("-f") + 1]

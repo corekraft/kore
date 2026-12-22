@@ -47,7 +47,7 @@ kubeconfig fake-ca kubeconfig
 kubeconfig other-ca kubeconfig-wrong-ca
 
 python3 -I "$root/demo/fake_kubernetes.py" "$port" "$work/server.crt" "$work/server.key" \
-  "$work/expected" "$work/posted" &
+  "$work/expected" "$work/posted" "$work/keep-pods" &
 fake_pid=$!
 
 export AGENT_RUNTIME_KUBECONFIG="$work/kubeconfig"
@@ -124,6 +124,36 @@ AGENT_RUNTIME_KUBECONFIG="$work/kubeconfig-wrong-ca" live 'echo never'
 check "stops with a failure" '[ "$status" -ne 0 ]'
 check "creates no sandbox" '[ "$(pods_left)" -eq 0 ]'
 check "never prints the token" 'token_hidden'
+
+echo "== the API reports a stop but the pod stays"
+touch "$work/keep-pods"
+live 'echo run'
+check "succeeds" '[ "$status" -eq 0 ]'
+check "deletes its own pod before it ends" '[ "$(pods_left)" -eq 0 ]'
+
+echo "== the pod cannot be deleted"
+FAKE_KUBECTL_FAIL=delete live 'echo run'
+check "stops with a failure" '[ "$status" -ne 0 ]'
+check "says that the pod may still run" 'said "may still run" && [ "$(pods_left)" -eq 1 ]'
+rm "$work/keep-pods"
+
+echo "== the next run"
+live 'echo run'
+check "succeeds" '[ "$status" -eq 0 ]'
+check "its service finishes the stop that the run before could not" '[ "$(pods_left)" -eq 0 ]'
+
+echo "== a pod that the run did not start is there"
+curl --noproxy '*' -s -o /dev/null --cacert "$work/fake-ca.crt" -H "Authorization: Bearer $(cat "$work/expected")" \
+  -d '{"metadata":{"name":"unrelated","labels":{"kore.dev/request-key":"another-run"}}}' \
+  "https://127.0.0.1:$port/api/v1/namespaces/agent-runner-spike/pods"
+live 'echo run'
+check "succeeds" '[ "$status" -eq 0 ]'
+check "leaves that pod" '[ "$(pods_left)" -eq 1 ]'
+
+echo "== help"
+live --help
+check "names the label and the quota that a person adds" \
+  'said "label node <node> kore.dev/agent-sandbox=true" && said "create quota two-sandboxes --hard=pods=2"'
 
 echo
 if [ "$failures" -ne 0 ]; then
