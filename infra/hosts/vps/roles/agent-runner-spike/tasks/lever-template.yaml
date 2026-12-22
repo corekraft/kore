@@ -17,7 +17,7 @@
   ansible.builtin.set_fact:
     spike_template_on: "{{ agent_runner_spike_lever_template | bool and agent_runner_spike_dragonball | bool }}"
     spike_template_wanted: >-
-      {{ spike_template_config.stat.checksum | default('no-copy') }} {{ agent_runner_spike_kata_marker }} {{
+      {{ spike_template_config.stat.checksum | default('no-copy') }} {{ agent_runner_spike_kata_marker }} {{ agent_runner_spike_kata_tools_sha256 }} {{
       agent_runner_spike_lever_template_sizes | to_json }}
 
 - name: Decide whether the pool is stale
@@ -65,8 +65,10 @@
     cmd: >-
       tar --zstd -xf {{ agent_runner_spike_kata_cache_dir }}/kata-tools-static-{{ agent_runner_spike_kata_version }}-amd64.tar.zst
       -C {{ agent_runner_spike_kata_prefix }} --strip-components=3 ./opt/kata/bin/kata-ctl
-    creates: "{{ agent_runner_spike_kata_prefix }}/bin/kata-ctl"
-  when: spike_template_on | bool
+  changed_when: true
+  when:
+    - spike_template_on | bool
+    - spike_template_stale | bool
 
 - name: Make one VM template for each size
   ansible.builtin.command:

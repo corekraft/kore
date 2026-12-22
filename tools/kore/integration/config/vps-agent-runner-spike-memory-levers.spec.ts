@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -13,6 +12,10 @@ import {
   INSTALL_FILE,
   readSteps,
 } from "./vps-agent-runner-spike-runtimes-fast-support.js";
+import {
+  KATA_CTL,
+  packTools,
+} from "./vps-agent-runner-spike-memory-levers-support.js";
 
 const ROLE = "infra/hosts/vps/roles/agent-runner-spike";
 const RECLAIM = "agent_runner_spike_lever_reclaim_memory";
@@ -27,13 +30,6 @@ const CONFIG = [
   'template_path = "/run/vc/vm/template"',
   "",
 ].join("\n");
-const KATA_CTL = `#!/bin/sh
-echo "kata-ctl $*" >> "$FAKE_LOG"
-[ -z "$FAKE_INIT_FAILS" ] || { echo "Error: new template vm" >&2; exit 1; }
-memory=\${*##*--memory-mib }
-mkdir -p "$FAKE_POOL/vm-$memory" && : > "$FAKE_POOL/vm-$memory/state"
-`;
-
 const scratch: string[] = [];
 
 afterEach(async () => {
@@ -46,19 +42,6 @@ interface Options {
   readonly vars?: Readonly<Record<string, unknown>>;
   readonly env?: Readonly<Record<string, string>>;
   readonly check?: boolean;
-}
-
-async function packTools(dir: string) {
-  await fs.mkdir(join(dir, "pack/opt/kata/bin"), { recursive: true });
-  await fs.writeFile(join(dir, "pack/opt/kata/bin/kata-ctl"), KATA_CTL, {
-    mode: 0o755,
-  });
-  const tarball = join(dir, "tools.tar.zst");
-  const member = "./opt/kata/bin/kata-ctl";
-  const pack = ["--zstd", "-cf", tarball, "-C", join(dir, "pack"), member];
-  await promisify(execFile)("tar", pack);
-  const sha256 = createHash("sha256").update(await fs.readFile(tarball));
-  return { url: `file://${tarball}`, sha256: sha256.digest("hex") };
 }
 
 async function fixture() {
@@ -83,11 +66,13 @@ async function fixture() {
   }
   const umount = `#!/bin/sh\necho "umount $*" >> "$FAKE_LOG"\n`;
   await fs.writeFile(join(dir, "bin/umount"), umount, { mode: 0o755 });
+  await fs.writeFile(join(dir, "bin/k3s"), "#!/bin/sh\n", { mode: 0o755 });
   await fs.writeFile(paths.source, CONFIG);
   await fs.writeFile(paths.copy, CONFIG);
   const tools = await packTools(dir);
   const hostVars = {
     agent_runner_spike_dragonball: true,
+    agent_runner_spike_dropin_dir: join(dir, "dropin"),
     agent_runner_spike_kata_prefix: join(dir, "kata"),
     agent_runner_spike_kata_cache_dir: join(dir, "cache"),
     agent_runner_spike_kata_config_dir: join(dir, "config"),
@@ -142,7 +127,7 @@ async function host() {
     return { ...result, calls: log.split("\n").slice(0, -1), changed };
   }
 
-  return { ...paths, run };
+  return { ...paths, run, pack: (script: string) => packTools(dir, script) };
 }
 
 const ON = { [TEMPLATE]: true };
@@ -262,31 +247,28 @@ test("the template lever makes one template for each size with the Dragonball co
   assert.deepEqual([second.calls, second.changed], [[], 0], second.output);
 });
 
-test("a changed configuration removes the old template and makes it again", async () => {
+test("a changed configuration or Kata tools pin removes the old template and makes it again", async () => {
   const node = await host();
   await node.run(TEMPLATES, { vars: ON });
   await fs.appendFile(node.copy, "default_vcpus = 2\n");
   const run = await node.run(TEMPLATES, { vars: ON });
   assert.equal(run.calls[0], `umount --lazy ${node.pool}/vm-2080`);
   assert.match(run.calls[1] ?? "", /^kata-ctl factory init /);
+  const pin = await node.pack(`${KATA_CTL}echo new-pin >> "$FAKE_LOG"\n`);
+  const vars = { ...ON, agent_runner_spike_kata_tools_url: pin.url };
+  Object.assign(vars, { agent_runner_spike_kata_tools_sha256: pin.sha256 });
+  const repinned = await node.run(TEMPLATES, { vars });
+  assert.ok(repinned.calls.includes("new-pin"), repinned.output);
 });
 
-test("check mode makes no template and reports the change", async () => {
+test("check mode reports each change, and it makes and unmounts no template", async () => {
   const node = await host();
-  const run = await node.run(TEMPLATES, { vars: ON, check: true });
-  assert.equal(run.code, 0, run.output);
-  assert.deepEqual(run.calls, []);
-  assert.ok(run.changed > 0, run.output);
-  assert.equal(existsSync(node.pool), false);
-});
-
-test("check mode of the unset lever keeps each template and unmounts nothing", async () => {
-  const node = await host();
+  const on = await node.run(TEMPLATES, { vars: ON, check: true });
+  assert.deepEqual([on.code, on.calls, existsSync(node.pool)], [0, [], false]);
   await node.run(TEMPLATES, { vars: ON });
-  const run = await node.run(TEMPLATES, { check: true });
-  assert.equal(run.code, 0, run.output);
-  assert.deepEqual(run.calls, []);
-  assert.ok(run.changed > 0, run.output);
+  const off = await node.run(TEMPLATES, { check: true });
+  assert.deepEqual([off.code, off.calls], [0, []], off.output);
+  assert.ok(on.changed > 0 && off.changed > 0, on.output + off.output);
   assert.equal(existsSync(join(node.pool, "vm-2080")), true);
 });
 
@@ -300,19 +282,33 @@ test("a template that fails to start stops the run with the reason and the next 
   assert.match(again.calls.join(), /kata-ctl factory init /, again.output);
 });
 
-test("the lever unset unmounts each template and removes the pool and kata-ctl, and a second run changes nothing", async () => {
-  const node = await host();
-  await node.run(TEMPLATES, { vars: ON });
-  const undo = await node.run(TEMPLATES);
-  assert.equal(undo.code, 0, undo.output);
-  assert.deepEqual(undo.calls, [`umount --lazy ${node.pool}/vm-2080`]);
-  assert.deepEqual(
-    [existsSync(node.pool), existsSync(node.kataCtl)],
-    [false, false],
-  );
-  const second = await node.run(TEMPLATES);
-  assert.deepEqual([second.calls, second.changed], [[], 0], second.output);
-});
+const REMOVED = {
+  agent_runner_spike_dragonball: false,
+  agent_runner_spike_dragonball_remove: true,
+};
+
+test.each([
+  ["the lever unset", TEMPLATES, {}],
+  ["the Dragonball removal", undefined, REMOVED],
+])(
+  "%s unmounts each template and removes the pool and kata-ctl",
+  async (_case, tasks, vars) => {
+    const node = await host();
+    await node.run(TEMPLATES, { vars: ON });
+    const undo = await node.run(tasks, { vars });
+    assert.deepEqual(
+      undo.calls,
+      [`umount --lazy ${node.pool}/vm-2080`],
+      undo.output,
+    );
+    assert.deepEqual(
+      [existsSync(node.pool), existsSync(node.kataCtl)],
+      [false, false],
+    );
+    const second = await node.run(TEMPLATES);
+    assert.deepEqual([second.calls, second.changed], [[], 0], second.output);
+  },
+);
 
 test("an empty size list is refused with the variable to set, before the run changes the templates", async () => {
   const node = await host();
