@@ -46,6 +46,7 @@ function reading(fake: Fake = {}) {
   const calls: string[][] = [];
   const urls: string[] = [];
   const slept: number[] = [];
+  const limits: boolean[] = [];
   const input: FactoryReadInput = {
     runner: {
       run: async (command, args) => {
@@ -70,13 +71,14 @@ function reading(fake: Fake = {}) {
           ? TERMINALS
           : { error: { kind: "unavailable", ...fake.terminalError } },
     },
-    fetch: async (url) => {
+    fetch: async (url, init) => {
+      limits.push(init?.signal instanceof AbortSignal);
       urls.push(String(url));
       return (fake.answer ?? up)();
     },
     localHost: "kore-agent-runner",
   };
-  return { run: () => factoryPartsOf(input), calls, urls, slept };
+  return { run: () => factoryPartsOf(input), calls, urls, slept, limits };
 }
 
 describe("the parts of the factory record", () => {
@@ -100,6 +102,7 @@ describe("the parts of the factory record", () => {
     });
     expect(reader.urls).toEqual([NONPROD, PROD]);
     expect(reader.slept).toEqual([2000, 2000]);
+    expect(reader.limits).toEqual([true, true]);
   });
 
   it("asks only for the labelled items and for the runs of the head of main", async () => {
