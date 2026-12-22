@@ -24,24 +24,35 @@ interface Options {
   readonly check?: boolean;
 }
 
-async function host() {
+interface Host {
+  readonly k3sInstalled?: boolean;
+}
+
+async function host({ k3sInstalled = true }: Host = {}) {
   const dir = await fs.mkdtemp(join(tmpdir(), "max-pods-"));
   scratch.push(dir);
   const role = join(dir, "roles/agent-runner-spike");
+  const bin = join(dir, "bin");
+  const binary = join(bin, k3sInstalled ? "k3s" : "absent");
   await fs.cp(join(await findRoot(), ROLE), role, { recursive: true });
   for (const name of await fs.readdir(join(role, "tasks"))) {
     const file = join(role, "tasks", name);
     const text = await fs.readFile(file, "utf8");
-    await fs.writeFile(file, text.replace(/^ *(owner|group): root\n/gm, ""));
+    await fs.writeFile(
+      file,
+      text
+        .replace(/^ *(owner|group): root\n/gm, "")
+        .replaceAll("/usr/local/bin/k3s", binary),
+    );
   }
   const restarts = join(dir, "restarts");
   const config = join(dir, "config.yaml.d");
   const capacity = join(dir, "capacity");
   const broken = join(dir, "restart-fails");
-  const bin = join(dir, "bin");
   await fs.writeFile(capacity, "110");
   await fs.mkdir(bin);
-  await fs.writeFile(join(bin, "k3s"), `#!/bin/sh\ncat ${capacity}\n`, {
+  const answer = k3sInstalled ? `cat ${capacity}` : "exit 127";
+  await fs.writeFile(join(bin, "k3s"), `#!/bin/sh\n${answer}\n`, {
     mode: 0o755,
   });
   await fs.writeFile(
@@ -215,4 +226,24 @@ test("a rerun of the undo restarts k3s when the restart of the first undo failed
   const again = await node.run({ [REMOVE]: true });
   assert.equal(again.code, 0, again.output);
   assert.equal(await node.podLimit(), "110");
+});
+
+test("the undo on a host without k3s removes the kubelet argument and restarts nothing", async () => {
+  const node = await host({ k3sInstalled: false });
+  const result = await node.run({ [REMOVE]: true });
+  assert.equal(result.code, 0, result.output);
+  assert.deepEqual(await node.dropIns(), {});
+  assert.equal(await node.restartCount(), 0);
+});
+
+test("the option on a host without k3s is refused before any change and names the flag that installs k3s", async () => {
+  const node = await host({ k3sInstalled: false });
+  const result = await node.run({ [FLAG]: true });
+  assert.notEqual(result.code, 0);
+  assert.match(result.output, /Add -e agent_runner_spike_k3s=true/);
+  assert.deepEqual(await node.dropIns(), {});
+  assert.equal(await node.restartCount(), 0);
+
+  const preview = await node.run({ [FLAG]: true }, { check: true });
+  assert.equal(preview.code, 0, preview.output);
 });

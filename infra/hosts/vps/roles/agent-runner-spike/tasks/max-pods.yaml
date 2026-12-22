@@ -1,3 +1,17 @@
+- name: Check that the k3s binary exists before the pod limit changes
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+  register: spike_max_pods_k3s_binary
+
+- name: Refuse the pod limit on a host without k3s
+  ansible.builtin.assert:
+    that: spike_max_pods_k3s_binary.stat.exists
+    fail_msg: >-
+      /usr/local/bin/k3s does not exist, and agent_runner_spike_max_pods sets a limit of the kubelet in k3s. Add -e
+      agent_runner_spike_k3s=true, then run the role again.
+    quiet: true
+  when: not ansible_check_mode
+
 - name: Create the folder of the k3s configuration drop-ins
   ansible.builtin.file:
     path: "{{ agent_runner_spike_max_pods_dir }}"
@@ -24,3 +38,4 @@
   failed_when: false
   changed_when: spike_max_pods_reported.stdout != (agent_runner_spike_max_pods_count | string)
   notify: Restart k3s of the agent runner spike
+  when: spike_max_pods_k3s_binary.stat.exists
