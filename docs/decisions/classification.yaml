@@ -1427,4 +1427,9 @@
       "home": "identity",
       "why": "A worker identity is a Grants record of Identity, which ends with its sandbox.",
     },
+  "0334":
+    {
+      "home": "agent-runtime",
+      "why": "Sets the default shape, the overhead and the node limit of the agent sandbox, which only the agent runtime owns.",
+    },
 }

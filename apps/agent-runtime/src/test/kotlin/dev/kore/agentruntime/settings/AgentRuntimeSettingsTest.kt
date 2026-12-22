@@ -54,6 +54,15 @@ class AgentRuntimeSettingsTest {
     }
 
     @Test
+    fun `the service images come from the cloudnative-pg repository unless a setting names a mirror`() {
+        assertEquals("ghcr.io/cloudnative-pg", bind().serviceImageRepository)
+        assertEquals(
+            "registry.invalid/mirror",
+            bind("agent-runtime.service-image-repository" to "registry.invalid/mirror").serviceImageRepository,
+        )
+    }
+
+    @Test
     fun `a value in the properties replaces a default with no code change`() {
         val settings =
             bind(
