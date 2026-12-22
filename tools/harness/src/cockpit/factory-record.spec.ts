@@ -1,0 +1,162 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import {
+  factoryRecordOf,
+  type FactoryParts,
+  type MainRun,
+} from "./factory-record.js";
+
+const AT = "2026-03-04T10:00:00.000Z";
+const REPO = "https://github.com/corekraft/kore";
+
+const run = (
+  databaseId: number,
+  conclusion: string | null = "success",
+): MainRun => ({
+  databaseId,
+  status: conclusion === null ? "in_progress" : "completed",
+  conclusion,
+});
+
+const item = (url: string) => ({
+  title: "invented item",
+  url,
+  state: "OPEN",
+  labels: { nodes: [{ name: "ready-for-human" }] },
+});
+
+const tier = (name: string, totalCount: number) => ({
+  name,
+  issues: { totalCount },
+});
+
+const PARTS: FactoryParts = {
+  observedAt: AT,
+  main: {
+    headSha: "1c0bde3f".repeat(5),
+    fullRuns: [run(11, "failure"), run(21)],
+    pushRuns: [run(22)],
+  },
+  envs: { nonprod: "unknown", prod: "up" },
+  latestRelease: { tagName: "v9.8.0", publishedAt: "2026-03-03T21:00:00Z" },
+  waiting: [item(`${REPO}/issues/7`)],
+  totals: {
+    openPulls: 7,
+    openPullsOver2h: 2,
+    merged24h: 31,
+    tierLabels: [
+      ...["factory-1", "next-10", "next-2", "now-1"].map((name, i) =>
+        tier(`tier:${name}`, i + 1),
+      ),
+      tier("tier:later-1", 0),
+      tier("tiers-note", 9),
+    ],
+  },
+  terminals: [{ id: "t1", state: "live", labels: {}, cwd: "/" }],
+  localHost: "kore-agent-runner",
+};
+
+const built = (more: Partial<FactoryParts> = {}) => {
+  const draft = factoryRecordOf({ ...PARTS, ...more });
+  if (typeof draft === "string") {
+    throw new Error(draft);
+  }
+  return draft;
+};
+
+const EXPECTED = {
+  schemaVersion: 1,
+  observedAt: AT,
+  main: {
+    state: "green",
+    fullRun: "21",
+    pushRun: "22",
+    fullRunUrl: `${REPO}/actions/runs/21`,
+    pushRunUrl: `${REPO}/actions/runs/22`,
+    headSha: "1c0bde3f",
+    checkedAt: AT,
+  },
+  envs: { nonprod: "unknown", prod: "up" },
+  release: "v9.8.0 released 2026-03-03",
+  owner: [{ text: "invented item", url: `${REPO}/issues/7` }],
+  totals: {
+    openPulls: 7,
+    openPullsOver2h: 2,
+    merged24h: 31,
+    ticketsByTier: [
+      { tier: "now-1", open: 4 },
+      { tier: "next-2", open: 3 },
+      { tier: "next-10", open: 2 },
+      { tier: "factory-1", open: 1 },
+    ],
+    terminals: [{ host: "kore-agent-runner", live: 1, working: 0 }],
+  },
+};
+
+describe("the factory record", () => {
+  it("holds main, the environments, the release, the wait and the totals, and the schema accepts it", async () => {
+    const { checkSnapshot } = await vi.importActual<{
+      checkSnapshot: (schema: unknown, text: string) => unknown[];
+    }>("../../../../apps/undercurrent/schema/check.mjs");
+    const schema = readFileSync(
+      resolve(
+        import.meta.dirname,
+        "../../../../apps/undercurrent/schema/factory-record.schema.json",
+      ),
+      "utf8",
+    );
+
+    const { record, texts } = built();
+
+    expect(record).toEqual(EXPECTED);
+    expect(checkSnapshot(JSON.parse(schema), JSON.stringify(record))).toEqual(
+      [],
+    );
+    expect(texts).toEqual(
+      expect.arrayContaining([
+        ["$.owner[0].text", "invented item"],
+        ["$.release", EXPECTED.release],
+        ["$.totals.ticketsByTier[0].tier", "now-1"],
+        ["$.totals.terminals[0].host", "kore-agent-runner"],
+      ]),
+    );
+  });
+
+  it.each([
+    ["green", [], [run(2)]],
+    ["red", [run(1, "failure")], [run(2)]],
+    ["red", [], [run(2, "cancelled")]],
+    ["unknown", [run(1, null)], [run(2)]],
+    ["unknown", [run(1)], []],
+    ["unknown", [], [run(2, "skipped")]],
+  ])("says main is %s for full %j and push %j", (state, fullRuns, pushRuns) => {
+    const main = { headSha: "a".repeat(40), fullRuns, pushRuns };
+
+    expect(built({ main }).record.main.state).toBe(state);
+  });
+
+  it("sends null for a run, a head and a release that it does not know", () => {
+    const main = { headSha: null, fullRuns: [], pushRuns: [] };
+
+    const { record } = built({ main, latestRelease: null });
+
+    expect(record.release).toBeNull();
+    expect(record.main).toMatchObject({
+      state: "unknown",
+      fullRun: null,
+      pushRun: null,
+      fullRunUrl: null,
+      pushRunUrl: null,
+      headSha: null,
+    });
+  });
+
+  it("builds nothing when a waiting item is from another source", () => {
+    const waiting = [item("https://github.com/invented/other/issues/1")];
+
+    expect(factoryRecordOf({ ...PARTS, waiting })).toMatch(
+      "takes a waiting item from no other source",
+    );
+  });
+});
