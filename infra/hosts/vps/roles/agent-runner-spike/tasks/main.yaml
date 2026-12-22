@@ -1,3 +1,13 @@
+- name: Refuse the memory reclaim lever while the Dragonball install flag is false
+  ansible.builtin.assert:
+    that: agent_runner_spike_dragonball | bool
+    fail_msg: >-
+      agent_runner_spike_lever_reclaim_memory changes the configuration of kata-dragonball, and
+      agent_runner_spike_dragonball is false, so the lever does not apply. Add -e agent_runner_spike_dragonball=true,
+      or leave agent_runner_spike_lever_reclaim_memory unset.
+    quiet: true
+  when: agent_runner_spike_lever_reclaim_memory | bool
+
 - name: Create the snapshot folder of the agent runner canary
   ansible.builtin.file:
     path: "{{ agent_runner_spike_snapshot_dir }}"

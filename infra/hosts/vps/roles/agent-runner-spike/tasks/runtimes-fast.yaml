@@ -70,6 +70,7 @@
   vars:
     spike_config_source: "{{ spike_runtime.classes[0].source }}"
     spike_config_copy: "{{ spike_runtime.classes[0].config }}"
+    spike_config_levers: "{{ spike_runtime.classes[0].handler == 'kata-dragonball' }}"
   when: spike_runtime.kind == 'kata'
 
 - name: Create the cache folder of the gVisor release
