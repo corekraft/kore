@@ -237,3 +237,23 @@
 - name: Install the Firecracker runtime on the spike k3s
   ansible.builtin.include_tasks: firecracker.yaml
   when: agent_runner_spike_firecracker | bool
+
+- name: Refuse the agent-writer image removal while its import flag is true
+  ansible.builtin.assert:
+    that: not (agent_runner_spike_writer_image | bool)
+    fail_msg: >-
+      agent_runner_spike_writer_image and agent_runner_spike_writer_image_remove are both true, and the role cannot
+      import and remove the image in one run. Set agent_runner_spike_writer_image to false to remove it, or set
+      agent_runner_spike_writer_image_remove to false to import it.
+    quiet: true
+  when: agent_runner_spike_writer_image_remove | bool
+
+- name: Remove the agent-writer image from the spike k3s
+  ansible.builtin.include_tasks: writer-image-undo.yaml
+  when:
+    - agent_runner_spike_writer_image_remove | bool
+    - not (agent_runner_spike_writer_image | bool)
+
+- name: Import the signed agent-writer image into the spike k3s
+  ansible.builtin.include_tasks: writer-image.yaml
+  when: agent_runner_spike_writer_image | bool
