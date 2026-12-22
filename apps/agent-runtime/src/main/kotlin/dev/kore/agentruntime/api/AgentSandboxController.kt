@@ -25,7 +25,7 @@ data class StartRequest(
     val idea: String,
     val holder: String,
     val live: Boolean,
-    val services: List<String> = emptyList(),
+    val services: List<String?> = emptyList(),
 )
 
 data class SandboxList(val suborg: String, val sandboxes: List<SandboxView>)
@@ -75,6 +75,14 @@ class AgentSandboxController(private val service: SandboxService, private val ca
         requireLabelValue("product", body.product)
         requireLabelValue("idea", body.idea)
         requireLabelValue(REQUEST_KEY_HEADER, requestKey)
+        val services = body.services.filterNotNull()
+        if (services.size != body.services.size) {
+            throw FieldInvalid(
+                "services",
+                "The list services holds a null. Send only names of services, such as postgresql, " +
+                    "or leave services out.",
+            )
+        }
         val caller = callers.resolve(request)
         if (body.suborg != caller.suborg) {
             throw FieldInvalid(
@@ -92,7 +100,7 @@ class AgentSandboxController(private val service: SandboxService, private val ca
                 body.holder,
                 body.live,
                 requestKey,
-                body.services,
+                services,
             ),
         )
         if (result.replayed && !Visibility.canSee(caller, result.view)) throw RequestKeyHidden()

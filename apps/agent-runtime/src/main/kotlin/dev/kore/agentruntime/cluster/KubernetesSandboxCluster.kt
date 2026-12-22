@@ -21,6 +21,7 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
             buildMap<String, Any?> {
                 put(STATE, state.name)
                 put(SIZE, spec.size.name)
+                if (spec.services.isNotEmpty()) put(SERVICES, spec.services.joinToString(SERVICE_SEPARATOR))
                 put(STARTED_AT, startedAt.toString())
                 put(LAST_ACTIVE_AT, startedAt.toString())
                 if (holder != null) put(HOLDER, holder)
@@ -35,16 +36,21 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
         return SandboxRecord(spec, state, holder, startedAt, startedAt)
     }
 
-    override fun find(id: String): SandboxRecord? {
-        val pod =
-            try {
-                api.get(podPath(id))
-            } catch (error: KubernetesApiError) {
-                if (error.status == NOT_FOUND) return null
-                throw error
-            }
-        return recordOf(pod, id)
+    override fun find(id: String): SandboxRecord? = podOf(id)?.let { recordOf(it, id) }
+
+    override fun runEnded(id: String): Boolean {
+        val status = map(podOf(id) ?: return false, "status")
+        return status["phase"] == "Failed" ||
+            list(status, "containerStatuses").any { it["name"] == AGENT_CONTAINER && "terminated" in map(it, "state") }
     }
+
+    private fun podOf(id: String): Map<String, Any?>? =
+        try {
+            api.get(podPath(id))
+        } catch (error: KubernetesApiError) {
+            if (error.status != NOT_FOUND) throw error
+            null
+        }
 
     override fun list(suborg: String): List<SandboxRecord> {
         val selector = URLEncoder.encode("$SUBORG=$suborg", StandardCharsets.UTF_8)
@@ -85,6 +91,7 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
                 idea = text(labels, "kore.dev/idea", id),
                 size = sizeNamed(text(annotations, SIZE, id), id),
                 requestKey = labels[PodManifests.REQUEST_KEY_LABEL] as String?,
+                services = (annotations[SERVICES] as String?)?.split(SERVICE_SEPARATOR).orEmpty(),
             )
         return SandboxRecord(
             spec = spec,
@@ -143,9 +150,12 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
         const val NOT_FOUND = 404
         const val CONFLICT = 409
         const val POD_PREFIX = "agent-sandbox-"
+        const val AGENT_CONTAINER = "sandbox"
         const val SUBORG = "kore.dev/suborg"
         const val STATE = "kore.dev/state"
         const val SIZE = "kore.dev/size"
+        const val SERVICES = "kore.dev/services"
+        const val SERVICE_SEPARATOR = ","
         const val HOLDER = "kore.dev/holder"
         const val STARTED_AT = "kore.dev/started-at"
         const val LAST_ACTIVE_AT = "kore.dev/last-active-at"
