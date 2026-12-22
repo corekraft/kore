@@ -17,7 +17,7 @@ The owner's promise is that a change never takes an app down, while infrastructu
 
 ## Decision
 
-- **Host changes use the cluster's patterns.** A no-behaviour-change host change is proven by a check-mode run from kore-agents showing `changed=0` (`mise run vps-check`). A behaviour change merges flag-off, reading its flag from the vps overlay as `k3s-registry-trust` does, and activates after a live outcome.
+- **Host changes use the cluster's patterns.** A no-behaviour-change host change was proven by a check-mode run from kore-agents showing `changed=0` (`mise run vps-check`, now removed). A behaviour change merges flag-off, reading its flag from the vps overlay as `k3s-registry-trust` does, and activates after a live outcome.
 - **k3s upgrades have one path.** Only the Ansible `k3s_version` pin, one minor version at a time, inside the maintenance window, restarting k3s in place and never draining. The role takes a datastore snapshot first. `kubernetesVersion` in the overlay moves in the same pull request, and a validate check fails when the two disagree.
 - **A k3s upgrade cannot be flagged,** so it is its own event in the window. Its rollback is restoring the pre-upgrade datastore snapshot and reinstalling the previous pin in the same window.
 - **The window is repository data:** a weekday and an hour in UTC in the vps inventory, recurring every week (refined 2026-12-06, below). The k3s upgrade tasks refuse to run outside it unless the run names an override the playbook prints.

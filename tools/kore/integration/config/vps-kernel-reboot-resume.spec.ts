@@ -74,9 +74,7 @@ const STEP = {
   done: "Report the reboot as done once the node and every release are Ready",
 };
 
-test("the reboot playbook is run by an operator and nothing schedules it: site.yaml does not import it, and no file under infra/hosts/vps other than the playbook and its README reboots the host or names the playbook", async () => {
-  const site = await readRoot(`${HOST_DIR}/site.yaml`);
-  assert.doesNotMatch(site, /reboot/);
+test("the reboot playbook is run by an operator and nothing schedules it: no file under infra/hosts/vps other than the playbook and its README reboots the host or names the playbook", async () => {
   const files = await hostFiles();
   assert.ok(
     files.includes(`${HOST_DIR}/roles/base/tasks/main.yaml`),

@@ -104,9 +104,8 @@ test("usage describes images verify-release: the file, the trust subjects, the t
 });
 
 test("usage says --on-host checks the cluster context, not an applied commit of the host layer", () => {
-  expect(usage).toContain(
-    "which checks the cluster context on 127.0.0.1 in place of the SSH host check",
-  );
+  expect(usage).toContain("which checks the cluster context on 127.0.0.1;");
+  expect(usage).not.toContain("SSH host check");
   expect(usage).not.toContain("the applied commit of the host layer");
 });
 

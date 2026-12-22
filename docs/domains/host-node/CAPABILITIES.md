@@ -6,10 +6,10 @@ capabilities:
   [
     {
       id: vps-host-playbook,
-      title: "One Ansible playbook in the repository converges the vps host, shown as a diff by vps-check and applied by vps-apply",
+      title: "The Ansible playbook in the repository that converged the vps host is removed; no playbook applies to kore-vps",
       status: decided,
       flag: none,
-      flag-reason: "A host playbook, not a cluster change: “The VPS host is converged by an Ansible playbook in the repository” decided the host layer with no flag, and it changes the host only when the owner runs mise run vps-apply; each later host behaviour change reads its own flag from the vps overlay",
+      flag-reason: "A host playbook, not a cluster change: “The VPS host is converged by an Ansible playbook in the repository” decided the host layer with no flag, and it changed the host only when the owner ran its vps-apply task, which is removed; each later host behaviour change reads its own flag from the vps overlay",
       products: [host-node, host-maintenance, rebuild-the-box],
       items: [],
       decided-by: [141],
@@ -195,12 +195,8 @@ proposed ADRs and are listed under
 
 ## vps-host-playbook
 
-`infra/hosts/vps/site.yaml` converges `kore-vps` with the roles `base`,
-`tailscale`, `sshd`, `network`, `neovim`, `incus`, `k3s` and `openbao`, and
-its second play converges the agents VM with `base`, `sshd`, `agents` and
-`tailscale`. `mise run vps-check` runs it in check mode and shows the diff;
-`mise run vps-apply` converges; `mise run vps-lint` runs `ansible-lint
---strict`. `ansible-core` and `ansible-lint` are exact versions in
+`infra/hosts/vps/site.yaml` converged `kore-vps` and the agents VM until it was
+removed. No playbook applies to `kore-vps` now. `ansible-core` and `ansible-lint` are exact versions in
 `.mise.toml`, and the roles use only `ansible.builtin` modules, so no
 collection needs a pin. The provider's OS install and the Tailscale sign-in
 approval stay manual.
@@ -209,7 +205,7 @@ approval stay manual.
   [The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#decision)
   (accepted).
 - **Flag:** none. It is the host layer, and it changes the host only when the
-  owner runs `vps-apply`.
+  owner ran `vps-apply`, which is removed.
 - **Products:** Host and node itself; Host maintenance with no hand, whose
   playbooks run through it; Rebuild the box, which reconverges a new host
   from it (`infra/hosts/vps/README.md`, Rebuilding from nothing).
@@ -244,7 +240,7 @@ The `k3s` role installs k3s at the pinned `k3s_version` on one node, with the
 SQLite datastore, Traefik and servicelb disabled, secrets encryption on, its
 data on its own volume at `/var/lib/rancher`, and CPU and IO weight over the
 agents VM. The API's certificate names only the host's tailnet name and
-address, and the firewall drops its port publicly. `vps-apply` writes the
+address, and the firewall drops its port publicly. The `k3s` role wrote the
 controller's kubeconfig to `~/.kube/kore-vps.yaml` with the context
 `kore-vps`; it never enters the repository.
 
