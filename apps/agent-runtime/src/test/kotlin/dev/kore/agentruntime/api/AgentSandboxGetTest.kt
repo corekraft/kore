@@ -15,6 +15,8 @@ private fun unknown(id: String) =
 class AgentSandboxGetTest {
     @Test
     fun `with agent-runtime api enabled false, GET of one id answers 404`() = withApi(enabled = false) {
+        service.start(SandboxRequest("factory", "a6", "agent-runtime", "sandboxes", "session-1", false))
+
         mvc.perform(get("/api/v1/agent-sandboxes/sbx-1")).andExpect(status().isNotFound)
     }
 
