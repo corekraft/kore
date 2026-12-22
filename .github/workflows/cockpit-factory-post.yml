@@ -26,6 +26,8 @@ jobs:
     env:
       COCKPIT_FACTORY_URL: "https://undercurrent.platform.nonprod.corekraft.ca/api/cockpit/factory"
       COCKPIT_SNAPSHOT_URL: "https://undercurrent.platform.nonprod.corekraft.ca/api/cockpit/snapshot"
+      COCKPIT_NONPROD_TILES_URL: "https://undercurrent.platform.nonprod.corekraft.ca/api/tiles"
+      COCKPIT_PROD_TILES_URL: "https://undercurrent.platform.corekraft.ca/api/tiles"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -35,6 +37,28 @@ jobs:
           jq -j '.inputs.record' "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/record.json"
           node apps/undercurrent/schema/check-cli.mjs apps/undercurrent/schema/factory-record.schema.json "$RUNNER_TEMP/record.json"
           node apps/undercurrent/schema/check-factory-redaction.mjs "$RUNNER_TEMP/record.json"
+      - name: Read the two environments
+        run: |
+          state_of() {
+            rm -f "$RUNNER_TEMP/tiles"
+            status=$(curl -sS -o "$RUNNER_TEMP/tiles" -w '%{http_code}' --max-time 30 "$1") || true
+            case "$status" in
+              5??) echo down ;;
+              200)
+                if jq -es '.[0].seq | type == "number"' "$RUNNER_TEMP/tiles" > /dev/null 2>&1; then
+                  echo up
+                else
+                  echo unknown
+                fi
+                ;;
+              *) echo unknown ;;
+            esac
+          }
+          nonprod=$(state_of "$COCKPIT_NONPROD_TILES_URL")
+          prod=$(state_of "$COCKPIT_PROD_TILES_URL")
+          jq -cj --arg nonprod "$nonprod" --arg prod "$prod" '.envs = {nonprod: $nonprod, prod: $prod}' "$RUNNER_TEMP/record.json" > "$RUNNER_TEMP/read.json"
+          mv "$RUNNER_TEMP/read.json" "$RUNNER_TEMP/record.json"
+          echo "The public names read as nonprod $nonprod and prod $prod."
       - name: Request the OIDC token and post the record
         run: |
           set -eu
