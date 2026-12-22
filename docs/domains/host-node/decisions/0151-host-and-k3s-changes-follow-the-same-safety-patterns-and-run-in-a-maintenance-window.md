@@ -17,7 +17,7 @@ The owner's promise is that a change never takes an app down, while infrastructu
 
 ## Decision
 
-- **Host changes use the cluster's patterns.** A no-behaviour-change host change is proven by a check-mode run from kore-agents showing `changed=0` (`mise run vps-check`). A behaviour change merges flag-off, reading its flag from the vps overlay as `k3s-registry-trust` does, and activates after a live outcome.
+- **Host changes use the cluster's patterns.** A no-behaviour-change host change was proven by a check-mode run from kore-agents showing `changed=0` (`mise run vps-check`, now removed; refined 2026-12-22, below). A behaviour change merges flag-off, reading its flag from the vps overlay as `k3s-registry-trust` does, and activates after a live outcome.
 - **k3s upgrades have one path.** Only the Ansible `k3s_version` pin, one minor version at a time, inside the maintenance window, restarting k3s in place and never draining. The role takes a datastore snapshot first. `kubernetesVersion` in the overlay moves in the same pull request, and a validate check fails when the two disagree.
 - **A k3s upgrade cannot be flagged,** so it is its own event in the window. Its rollback is restoring the pre-upgrade datastore snapshot and reinstalling the previous pin in the same window.
 - **The window is repository data:** a weekday and an hour in UTC in the vps inventory, recurring every week (refined 2026-12-06, below). The k3s upgrade tasks refuse to run outside it unless the run names an override the playbook prints.
@@ -34,6 +34,8 @@ The owner's promise is that a change never takes an app down, while infrastructu
 - **2026-12-06: the window is weekly, every Sunday at 03:00 UTC.** The owner answered the window's day and hour on [#2594](https://github.com/corekraft/kore/issues/2594) (option B, weekly: "one weekly window, every Sunday at 03:00 UTC, serves both the k3s upgrade and the reboot"). The first-Sunday-of-the-month proposal above is replaced. A monthly window would leave a kernel fix waiting up to four weeks; Debian kernel fixes arrive at no fixed cadence, and the reboot runs only when one is required. The inventory holds `weekday` and `hour_utc` with `confirmed: true`, and no `day_of_month`.
 
 - **2026-12-06: the kernel reboot is an Ansible-run playbook, not `Automatic-Reboot`.** The owner accepted option B on [#2594](https://github.com/corekraft/kore/issues/2594) (2026-11-30), and the proposed `Automatic-Reboot` line above is replaced. `unattended-upgrades` never reboots. The playbook reboots only when `/var/run/reboot-required` exists and only inside the window, and the base role's `reboot-notifier` writes that file. This is the mechanism #1480 settled (point 11) and #1539 plans.
+
+- **2026-12-22: the kore-vps playbook is removed.** kore-vps expired, and the owner ordered its Ansible target removed ([Remove the Ansible target kore-vps, which expired](https://github.com/corekraft/kore/issues/8173)). `infra/hosts/vps/site.yaml` is gone, with its `vps-lint`, `vps-check` and `vps-apply` tasks and the `kore-agents` entry. The check-mode proof named above was made before that removal. Which play converges the other roles is open, on [Decide the seven host roles that no playbook applies after the kore-vps removal](https://github.com/corekraft/kore/issues/8175).
 
 ## Open owner decisions
 
