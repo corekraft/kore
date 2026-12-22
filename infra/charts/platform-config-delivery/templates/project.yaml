@@ -84,6 +84,10 @@ spec:
     - group: rbac.authorization.k8s.io
       kind: ClusterRoleBinding
     {{- end }}
+    {{- if hasKey .Values.charts "kore-agent-sandbox-runtime-classes" }}
+    - group: node.k8s.io
+      kind: RuntimeClass
+    {{- end }}
   roles:
     - name: operators
       description: Platform operators change and sync the configuration

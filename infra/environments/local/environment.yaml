@@ -235,6 +235,7 @@
       "gh-reader-wrapper": true,
       "github-read-cache": false,
       "canary-prober": false,
+      "agent-sandbox-runtime-classes": false,
       "proof-run-gate": true,
       "verdict-carry": true,
       "judge-close-tickets": false,

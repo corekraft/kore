@@ -19,6 +19,7 @@ const gatedOffReleases = [
   "kore-event-push-target",
   "kore-service-probes",
   "kore-canary-prober",
+  "kore-agent-sandbox-runtime-classes",
   "external-dns",
   "openbao",
   "metrics-server",

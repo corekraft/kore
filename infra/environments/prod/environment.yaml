@@ -68,6 +68,7 @@
       "argocd-core-sync-waves": false,
       "autoscaling-defaults": false,
       "canary-prober": false,
+      "agent-sandbox-runtime-classes": false,
       "database-backups": false,
       "backup-request-hook": false,
       "ledger-offsite-copy": false,

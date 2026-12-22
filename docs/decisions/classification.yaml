@@ -1422,6 +1422,11 @@
       "home": "agent-runtime",
       "why": "Chooses the runtime of the agent sandbox and the shape that each workload requests, which only the agent runtime owns.",
     },
+  "0333":
+    {
+      "home": "identity",
+      "why": "A worker identity is a Grants record of Identity, which ends with its sandbox.",
+    },
   "0334":
     {
       "home": "agent-runtime",
