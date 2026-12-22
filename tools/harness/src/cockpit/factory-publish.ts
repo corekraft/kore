@@ -7,6 +7,7 @@ import {
   unsafeTextsOf,
   type CheckInput,
 } from "./lane-publish.js";
+import type { Outcome } from "./publish.js";
 
 export type FactoryCheckInput = FactoryReadInput & CheckInput;
 
@@ -76,4 +77,13 @@ export async function checkedFactoryRecordOf(
   return schema.code === 0
     ? { ok: true, record: draft.record }
     : { ok: false, stderr: [schema.stderr] };
+}
+
+export async function factoryDryRunOf(
+  input: FactoryCheckInput,
+): Promise<Outcome> {
+  const checked = await checkedFactoryRecordOf(input);
+  return checked.ok
+    ? { ok: true, stdout: `${JSON.stringify(checked.record, null, 2)}\n` }
+    : checked;
 }
