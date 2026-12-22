@@ -3,6 +3,9 @@ package dev.kore.agentruntime.sandbox
 import dev.kore.agentruntime.admission.Admission
 import dev.kore.agentruntime.admission.AdmissionPort
 import dev.kore.agentruntime.admission.SHAPE_CONFLICT
+import dev.kore.agentruntime.identity.IdentityAnswer
+import dev.kore.agentruntime.identity.IdentityRequest
+import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.services.ServiceCatalog
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
@@ -10,6 +13,7 @@ import dev.kore.agentruntime.shape.ShapeCheck
 import dev.kore.agentruntime.shape.ShapeRefusal
 import dev.kore.agentruntime.shape.WorkloadShape
 import java.time.Clock
+import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
@@ -22,6 +26,7 @@ interface SandboxIds {
 data class StartResult(val view: SandboxView, val replayed: Boolean)
 
 private const val SHAPE_SIZE_NAME = "shape"
+private const val MAX_IDENTITY_HOURS = 24
 
 class SandboxService(
     private val cluster: SandboxCluster,
@@ -31,6 +36,7 @@ class SandboxService(
     private val archive: ArchivePort = ArchivePort { ArchiveResult.Failed("no archive adapter is set") },
     pool: WarmPool? = null,
     private val admission: AdmissionPort? = null,
+    private val identity: WorkerIdentityPort? = null,
 ) {
     private val pool = pool ?: WarmPool(cluster, settings, clock, ids, admission)
     private val suborgLocks = ConcurrentHashMap<String, ReentrantLock>()
@@ -65,8 +71,51 @@ class SandboxService(
             services,
         )
         admit(spec)
-        val created = admission.releasingOnFailure(spec.id, cluster) { cluster.create(spec, request.holder, clock.instant()) }
+        val created = admission.releasingOnFailure(spec.id, cluster) { createIdentified(spec, request.holder) }
         return StartResult(view(created), false)
+    }
+
+    private fun createIdentified(spec: SandboxSpec, holder: String): SandboxRecord {
+        val identified = identify(spec, holder)
+        return try {
+            cluster.create(identified, holder, clock.instant())
+        } catch (failed: RuntimeException) {
+            if (cluster.confirmsNone(identified.id, failed)) {
+                runCatching { revoke(identified) }.onFailure { failed.addSuppressed(it) }
+            }
+            throw failed
+        }
+    }
+
+    private fun identify(spec: SandboxSpec, holder: String): SandboxSpec {
+        val port = identity ?: return spec
+        val hours = minOf(settings.expiry.aliveHours, MAX_IDENTITY_HOURS).toLong()
+        val answer = port.issue(
+            IdentityRequest(
+                sandboxId = spec.id,
+                suborg = spec.suborg,
+                product = spec.product,
+                lane = spec.lane,
+                idea = spec.idea,
+                requestedBy = holder,
+                egress = emptyList(),
+                secrets = emptyList(),
+                expiresAt = clock.instant().plus(Duration.ofHours(hours)),
+            ),
+        )
+        return when (answer) {
+            is IdentityAnswer.Issued -> spec.copy(workerIdentityId = answer.workerIdentityId)
+            is IdentityAnswer.Refused -> throw IdentityRefused(answer.code, answer.message)
+        }
+    }
+
+    private fun revoke(spec: SandboxSpec) {
+        val workerIdentityId = spec.workerIdentityId ?: return
+        try {
+            identity?.revoke(workerIdentityId)
+        } catch (failed: RuntimeException) {
+            throw WorkerNotRevoked(spec.id, failed)
+        }
     }
 
     private fun idFor(request: SandboxRequest): String {
@@ -182,6 +231,7 @@ class SandboxService(
             is ArchiveResult.Confirmed -> result
             is ArchiveResult.Failed -> throw ArchiveNotConfirmed(id, result.reason)
         }
+        revoke(record.spec)
         cluster.delete(id)
         val gone = keep(archiving) {
             it.copy(

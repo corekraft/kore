@@ -3,12 +3,15 @@ package dev.kore.agentruntime.sandbox
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.time.Clock
 import java.time.Duration
+import org.slf4j.LoggerFactory
 
 class ExpirySweeper(
     private val service: SandboxService,
     private val settings: AgentRuntimeSettings,
     private val clock: Clock,
 ) {
+    private val log = LoggerFactory.getLogger(ExpirySweeper::class.java)
+
     fun sweep(): List<ArchiveNotConfirmed> = (settings.quotas.keys + service.startedSuborgs())
         .flatMap { service.records(it) }
         .mapNotNull { sweep(it) }
@@ -30,6 +33,9 @@ class ExpirySweeper(
         null
     } catch (unconfirmed: ArchiveNotConfirmed) {
         unconfirmed
+    } catch (unrevoked: WorkerNotRevoked) {
+        log.warn("{}", unrevoked.message, unrevoked)
+        null
     }
 
     private fun expired(record: SandboxRecord): Boolean {
