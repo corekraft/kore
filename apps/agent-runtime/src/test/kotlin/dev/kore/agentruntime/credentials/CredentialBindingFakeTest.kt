@@ -3,6 +3,7 @@ package dev.kore.agentruntime.credentials
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 
 class CredentialBindingFakeTest {
@@ -27,5 +28,19 @@ class CredentialBindingFakeTest {
 
         assertNull(bindings.bindingOf("worker-1"))
         assertEquals(request("worker-2"), bindings.bindingOf("worker-2"))
+    }
+
+    @Test
+    fun `refuses a late bind after unbind, and another request for a bound worker`() {
+        bindings.bind(request("worker-1"))
+        assertThrows(IllegalStateException::class.java) {
+            bindings.bind(request("worker-1").copy(podAddress = "10.42.0.8"))
+        }
+        assertEquals(request("worker-1"), bindings.bindingOf("worker-1"))
+
+        bindings.unbind("worker-1")
+
+        assertThrows(IllegalStateException::class.java) { bindings.bind(request("worker-1")) }
+        assertNull(bindings.bindingOf("worker-1"))
     }
 }
