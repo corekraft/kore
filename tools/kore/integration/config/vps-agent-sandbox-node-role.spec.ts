@@ -115,7 +115,7 @@ test('with join true and an empty token the role fails with "agent-sandbox-node:
   const output = await runRole(["agent_sandbox_node_join=true"], ["--check"]);
   assert.match(
     output,
-    /"msg": "agent-sandbox-node: set AGENT_NODE_K3S_TOKEN from the secrets store"/,
+    /"msg": "agent-sandbox-node: set AGENT_NODE_K3S_TOKEN from the secrets store\. The variable is empty and agent_sandbox_node_join is true\."/,
   );
   assert.match(output, /failed=1 /);
 });

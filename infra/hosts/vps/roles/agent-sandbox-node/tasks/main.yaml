@@ -19,7 +19,9 @@
   ansible.builtin.assert:
     that:
       - agent_sandbox_node_token_set | bool
-    fail_msg: "agent-sandbox-node: set AGENT_NODE_K3S_TOKEN from the secrets store"
+    fail_msg:
+      "agent-sandbox-node: set AGENT_NODE_K3S_TOKEN from the secrets store. The variable is empty
+      and agent_sandbox_node_join is true."
     quiet: true
   when: agent_sandbox_node_join | bool
 
