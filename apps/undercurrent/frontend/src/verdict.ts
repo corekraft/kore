@@ -187,7 +187,15 @@ export interface FactoryTotals {
 export interface FactoryRecord {
   schemaVersion: number;
   observedAt: string;
-  main: { state: FactoryMainState; fullRun: string | null; pushRun: string | null; headSha: string | null; checkedAt: string };
+  main: {
+    state: FactoryMainState;
+    fullRun: string | null;
+    pushRun: string | null;
+    fullRunUrl: string | null;
+    pushRunUrl: string | null;
+    headSha: string | null;
+    checkedAt: string;
+  };
   envs: { nonprod: FactoryEnvironmentState; prod: FactoryEnvironmentState };
   release: string | null;
   owner: FactoryOwnerItem[];

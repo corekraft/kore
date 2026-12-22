@@ -5,6 +5,8 @@
     "state": "green",
     "fullRun": "27183645912",
     "pushRun": "27183640118",
+    "fullRunUrl": "https://github.com/corekraft/kore/actions/runs/27183645912",
+    "pushRunUrl": "https://github.com/corekraft/kore/actions/runs/27183640118",
     "headSha": "1c0bde3f",
     "checkedAt": "2026-12-21T18:29:30Z"
   },

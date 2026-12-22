@@ -7,9 +7,7 @@ function commit(
   sha: string,
   subject: string,
   pattern: string | undefined,
-  rest: Partial<
-    Pick<RangeCommit, "changedPaths" | "addedOrChangedPaths" | "newFlags">
-  > & {
+  rest: Partial<Pick<RangeCommit, "changedPaths" | "newFlags">> & {
     identity?: string;
   } = {},
 ): RangeCommit {
@@ -17,12 +15,10 @@ function commit(
     ...(pattern === undefined ? [] : [`Safety-pattern: ${pattern}`]),
     ...(rest.identity === undefined ? [] : [`Identity-test: ${rest.identity}`]),
   ];
-  const changedPaths = rest.changedPaths ?? ["src/app.ts"];
   return {
     sha,
     message: `${subject}\n\n${trailers.join("\n")}\n`,
-    changedPaths,
-    addedOrChangedPaths: rest.addedOrChangedPaths ?? changedPaths,
+    changedPaths: rest.changedPaths ?? ["src/app.ts"],
     newFlags: rest.newFlags ?? [],
   };
 }
@@ -153,75 +149,17 @@ test("with the identity source off, a source change under no-behaviour-change fa
 });
 
 const LISTED_SHA = "1481b27754e9de7a252040be6bf73ee9e263689f";
-const LISTED_TEST = "schema/check.test.mjs";
 const LISTED_SOURCE = "schema/factory.schema.json";
-const LISTED_SUBJECT = "feat: add the factory schema";
-const UNLISTED_FAILURE = `no-behaviour-change changed ${LISTED_SOURCE}, which is not a test or a doc, and this commit has no Identity-test trailer; add the trailer Identity-test: <path of a test file this change adds or changes>`;
+const LISTED_TEST = "schema/check.test.mjs";
 
-test("a commit on the closed list passes with no Identity-test trailer when it adds its listed test file", () => {
-  const lane = commit(LISTED_SHA, LISTED_SUBJECT, "no-behaviour-change", {
-    changedPaths: [LISTED_SOURCE, LISTED_TEST],
-  });
-  expect(rangePattern([lane], true)).toEqual({
-    failures: [],
-    pattern: "no-behaviour-change",
-  });
-});
-
-test("a commit off the closed list fails with today's message, even when it adds the same test file", () => {
-  const other = commit("9999999aaaa", LISTED_SUBJECT, "no-behaviour-change", {
-    changedPaths: [LISTED_SOURCE, LISTED_TEST],
-  });
-  expect(rangePattern([other], true).failures).toEqual([
-    `commit 9999999 (${LISTED_SUBJECT}): ${UNLISTED_FAILURE}`,
-  ]);
-});
-
-test("a commit on the closed list fails with today's message when its change leaves out the listed test file", () => {
-  const lane = commit(LISTED_SHA, LISTED_SUBJECT, "no-behaviour-change", {
-    changedPaths: [LISTED_SOURCE],
-  });
+test("refuses a commit with a listed sha and no Identity-test trailer, even when its change adds the listed test file", () => {
+  const lane = commit(
+    LISTED_SHA,
+    "feat: add the factory schema",
+    "no-behaviour-change",
+    { changedPaths: [LISTED_SOURCE, LISTED_TEST] },
+  );
   expect(rangePattern([lane], true).failures).toEqual([
-    `commit 1481b27 (${LISTED_SUBJECT}): ${UNLISTED_FAILURE}`,
-  ]);
-});
-
-test("a commit on the closed list fails with today's message when its change only deletes the listed test file", () => {
-  const lane = commit(LISTED_SHA, LISTED_SUBJECT, "no-behaviour-change", {
-    changedPaths: [LISTED_SOURCE, LISTED_TEST],
-    addedOrChangedPaths: [LISTED_SOURCE],
-  });
-  expect(rangePattern([lane], true).failures).toEqual([
-    `commit 1481b27 (${LISTED_SUBJECT}): ${UNLISTED_FAILURE}`,
-  ]);
-});
-
-test("a commit on the closed list still fails for a migration and a new flag in its change", () => {
-  const lane = commit(LISTED_SHA, LISTED_SUBJECT, "no-behaviour-change", {
-    changedPaths: [MIGRATION, LISTED_SOURCE, LISTED_TEST],
-    newFlags: ["leads.lane"],
-  });
-  expect(rangePattern([lane], true).failures).toEqual([
-    `commit 1481b27 (${LISTED_SUBJECT}): a migration under migrations/ needs the safety pattern expand-contract, not no-behaviour-change`,
-    `commit 1481b27 (${LISTED_SUBJECT}): a new flag (leads.lane) needs the safety pattern feature-flagged, not no-behaviour-change`,
-  ]);
-});
-
-test("a commit on the closed list keeps the Identity-test trailer it names, which the list does not replace", () => {
-  const lane = commit(LISTED_SHA, LISTED_SUBJECT, "no-behaviour-change", {
-    changedPaths: [LISTED_SOURCE, LISTED_TEST],
-    identity: LISTED_SOURCE,
-  });
-  expect(rangePattern([lane], true).failures).toEqual([
-    `commit 1481b27 (${LISTED_SUBJECT}): no-behaviour-change changed ${LISTED_SOURCE}, which is not a test or a doc, and the Identity-test trailer names ${LISTED_SOURCE}, which is not a test file; name a spec or test file`,
-  ]);
-});
-
-test("without the identity source, a commit on the closed list fails as it does today", () => {
-  const lane = commit(LISTED_SHA, LISTED_SUBJECT, "no-behaviour-change", {
-    changedPaths: [LISTED_SOURCE, LISTED_TEST],
-  });
-  expect(rangePattern([lane], false).failures).toEqual([
-    `commit 1481b27 (${LISTED_SUBJECT}): no-behaviour-change allows only tests and docs; these changed files are not: ${LISTED_SOURCE}`,
+    `commit 1481b27 (feat: add the factory schema): no-behaviour-change changed ${LISTED_SOURCE}, which is not a test or a doc, and this commit has no Identity-test trailer; add the trailer Identity-test: <path of a test file this change adds or changes>`,
   ]);
 });

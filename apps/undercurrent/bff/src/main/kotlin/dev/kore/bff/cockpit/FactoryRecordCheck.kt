@@ -22,6 +22,8 @@ private val runIdShape = Regex("[0-9]+")
 private val headShape = Regex("[0-9a-f]{8}")
 private val ownerUrlShape = Regex("""https://github\.com/corekraft/kore/(issues|pull)/[0-9]+""")
 
+private val runUrlShape = Regex("""https://github\.com/corekraft/kore/actions/runs/[0-9]+""")
+
 private val mainStateWords = setOf("green", "red", "unknown")
 private val envStateWords = setOf("up", "down", "unknown")
 
@@ -45,11 +47,15 @@ private fun Walk.mainFields(): Map<String, Rule> =
         "state" to word(mainStateWords),
         "fullRun" to nullable(runId()),
         "pushRun" to nullable(runId()),
+        "fullRunUrl" to nullable(runUrl()),
+        "pushRunUrl" to nullable(runUrl()),
         "headSha" to nullable(shaped(TEXT_MAX) { headShape.matches(it) }),
         "checkedAt" to utcDateTime(),
     )
 
 private fun Walk.runId(): Rule = shaped(RUN_ID_MAX) { runIdShape.matches(it) }
+
+private fun Walk.runUrl(): Rule = shaped(TEXT_MAX) { runUrlShape.matches(it) }
 
 private fun Walk.envFields(): Map<String, Rule> =
     mapOf("nonprod" to word(envStateWords), "prod" to word(envStateWords))
