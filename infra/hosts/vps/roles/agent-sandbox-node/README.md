@@ -28,8 +28,9 @@ plaintext secret on a disk, and no recorded exception covers it yet. Do not join
 the owner decides this.
 
 The role stops an installer that runs longer than
-`agent_sandbox_node_install_timeout_seconds`, and restarts `k3s-agent` when the config
-changes. It does not check that the node is `Ready`. The live proof,
+`agent_sandbox_node_install_timeout_seconds`, and restarts `k3s-agent` after each
+successful install. It refuses a join while the standalone k3s server of the spike is
+installed. It does not check that the node is `Ready`. The live proof,
 [test(host-node): live proof of Stage 2](https://github.com/corekraft/kore/issues/7389),
 checks that.
 

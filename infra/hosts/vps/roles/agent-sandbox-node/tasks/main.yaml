@@ -37,6 +37,23 @@
     quiet: true
   when: agent_sandbox_node_join | bool
 
+- name: Look for a standalone k3s server
+  ansible.builtin.stat:
+    path: "{{ agent_sandbox_node_server_uninstall_script }}"
+  register: agent_sandbox_node_server
+  when: agent_sandbox_node_join | bool
+
+- name: Refuse a join beside a standalone k3s server
+  ansible.builtin.assert:
+    that:
+      - not agent_sandbox_node_server.stat.exists
+    fail_msg:
+      "agent-sandbox-node: a standalone k3s server is installed on kore-agent-runner ({{ agent_sandbox_node_server_uninstall_script }}
+      exists), and an agent cannot share the host with it. Remove that server as
+      infra/plans/28-agent-runner-migration.md says, then run the join again."
+    quiet: true
+  when: agent_sandbox_node_join | bool
+
 - name: Create the k3s config directory
   ansible.builtin.file:
     path: /etc/rancher/k3s
@@ -53,7 +70,6 @@
     owner: root
     group: root
     mode: "0600"
-  register: agent_sandbox_node_config
   when: agent_sandbox_node_join | bool
 
 - name: Download the pinned k3s installer
@@ -97,13 +113,15 @@
     - agent_sandbox_node_join | bool
     - agent_sandbox_node_install is not skipped
 
-- name: Restart the k3s agent after a config change
-  ansible.builtin.systemd_service:
-    name: k3s-agent
-    state: restarted
+- name: Restart the k3s agent
+  ansible.builtin.command:
+    argv:
+      - "{{ agent_sandbox_node_systemctl }}"
+      - restart
+      - k3s-agent
+  changed_when: true
   when:
     - agent_sandbox_node_join | bool
-    - agent_sandbox_node_config is changed
     - agent_sandbox_node_install is not skipped
 
 - name: Look for the k3s agent uninstall script
