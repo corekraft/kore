@@ -21,7 +21,7 @@ This record refines [Agents have their own identity for each role and act for a 
 
 1. A worker identity is a Grants record. It is not a login client.
 2. The record holds the worker id, the sandbox id, the requester, the role, the grant names and the end time.
-3. The grant names are the exact names that the worker asks for. The provider approver approves each name for the suborg under the approval policy of the Grants service. A Grants setting holds the approved names. The requester does not edit that setting. The Grants service refuses the whole request when it finds any name that the setting does not hold.
+3. The grant names are the exact names that the worker asks for. The provider approver approves each name for the suborg under the approval policy of the Grants service. A Grants setting holds the approved names. The requester does not edit that setting. The Grants service refuses the whole request when it finds any name that the setting does not hold. A grant name in the secrets list is the name of the secret, such as model-key.
 4. The identity and its grants end when the sandbox ends for any reason. They also end at the end time, which is at most 24 hours after the request.
 5. Each use of a grant names one worker identity.
 6. The sandbox holds no token. The token proxy tells workers apart by the method in [the record of how the token proxy identifies one worker](https://github.com/corekraft/kore/issues/8319).
