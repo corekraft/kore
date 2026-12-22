@@ -154,6 +154,37 @@ class WorkerIdentityTest {
     }
 
     @Test
+    fun `an end time at or before now is refused and leaves the sandbox id free`() {
+        val service = service()
+
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) {
+            service.issue(request(expiresAt = clock.now))
+        }
+
+        assertEquals(RefusalCode.INVALID_EXPIRY, refusal.code)
+        assertTrue(service.issue(request()).created)
+    }
+
+    @Test
+    fun `each issue, refusal and revoke writes one log line with its sandbox id`() {
+        val service = service()
+        val identity = service.issue(request()).identity.workerIdentityId
+        assertThrows(WorkerIdentityRefused::class.java) {
+            service.issue(request(sandboxId = "sandbox-2", egress = setOf("evil-example")))
+        }
+        service.revoke(identity)
+
+        assertEquals(
+            listOf(
+                "worker identity issued workerIdentityId=wid-1 sandboxId=sandbox-1",
+                "worker identity refused sandboxId=sandbox-2 code=GRANT_NOT_APPROVED",
+                "worker identity revoked workerIdentityId=wid-1 sandboxId=sandbox-1",
+            ),
+            logLines,
+        )
+    }
+
+    @Test
     fun `the worker identity service is absent while the flag is off`() {
         val runner = ApplicationContextRunner()
             .withUserConfiguration(WorkerIdentityConfig::class.java)
