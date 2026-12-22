@@ -31,7 +31,8 @@ The runtimes, on the same node. Each figure is from one series of runs.
 
 The sources are
 [the cold start at the live size](https://github.com/corekraft/kore/issues/7335#issuecomment-7935263156),
-[the table of the runtimes](https://github.com/corekraft/kore/issues/7335#issuecomment-7909108513) and
+[the table of the runtimes](https://github.com/corekraft/kore/issues/7335#issuecomment-7909108513),
+[the Cloud Hypervisor run of held guests](https://github.com/corekraft/kore/issues/7335#issuecomment-7944151092) and
 [the input test](https://github.com/corekraft/kore/issues/7335#issuecomment-7911768782). Dragonball cuts the input with exit code 0 and
 no error. QEMU and Cloud Hypervisor cannot run on one node with the current
 configuration: a Cloud Hypervisor guest holds a lock on the shared guest image,
@@ -40,9 +41,10 @@ and no new QEMU guest starts
 
 The writers. Two writers on Dragonball were killed at the memory limit of their
 pod, one at a limit of 6Gi and one at 5Gi, each with 200Mi of overhead
-([the failure](https://github.com/corekraft/kore/issues/7335#issuecomment-7923970947)). On Dragonball the guest has almost as much memory as the
-container limit, so only the overhead of the RuntimeClass is room for the
-processes of the virtual machine. With a limit of 4Gi and an overhead of 1224Mi,
+([the failure](https://github.com/corekraft/kore/issues/7335#issuecomment-7923970947)). On Dragonball the guest has
+32 MiB more memory than the container limit, so the room for the processes of
+the virtual machine is the overhead of the RuntimeClass less 32 MiB.
+With a limit of 4Gi and an overhead of 1224Mi,
 a real writer passed
 ([the first pass](https://github.com/corekraft/kore/issues/7335#issuecomment-7929210135)). One writer ran on Cloud Hypervisor, at a
 limit of 5Gi. It passed and used at most 4273 MiB of host memory
@@ -61,7 +63,7 @@ limit of 5Gi. It passed and used at most 4273 MiB of host memory
    - The processes of the virtual machine use at most 4620 MiB of host memory
      (Pss) in every sample. That is 700 MiB below the limit of the pod.
    - The commits leave the pod, and their tests pass outside the guest.
-4. The pod fields, the token path, the NetworkPolicy and the standard size of
+4. The pod fields other than `runtimeClassName`, the token path, the NetworkPolicy and the standard size of
    the refined record do not change.
 
 A failed proof does not move the runtime back to QEMU by itself. It returns the
@@ -86,10 +88,10 @@ choice to the owner.
   host, and the start from a VM template.
 - Dragonball is the runtime to measure again if the start time or the memory
   becomes the limit. It starts from a VM template in 2.3 to 3.1 s
-  ([templating](https://github.com/corekraft/kore/issues/7335#issuecomment-7941549909)) and returns freed memory
-  ([the memory test](https://github.com/corekraft/kore/issues/7335#issuecomment-7939180865)). It needs the input rule of
-  [the ticket on the input limit](https://github.com/corekraft/kore/issues/8118)
-  first.
+  ([templating](https://github.com/corekraft/kore/issues/7335#issuecomment-7941549909)), or it returns freed memory
+  ([the memory test](https://github.com/corekraft/kore/issues/7335#issuecomment-7939180865)), but not both: a templated sandbox gives no
+  memory back. It needs the input rule first
+  ([the runtime never sends more than 60000 bytes in one exec stdin, sends larger data in chunks and checks the sha256 of the whole data inside the guest](https://github.com/corekraft/kore/issues/8118)).
 - gVisor starts in 1.4 s and takes about a fifth of the memory. It is not the
   runtime, because it has no virtual machine boundary, and k3s does not run
   fully in it
