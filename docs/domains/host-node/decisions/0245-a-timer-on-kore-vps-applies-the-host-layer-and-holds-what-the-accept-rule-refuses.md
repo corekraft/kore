@@ -120,3 +120,7 @@ The sources are [the host update ruling](https://github.com/corekraft/kore/issue
 ## Open items
 
 - A host apply with no hand step is not decided. If the lead needs it, a new decision is necessary after the shadow record.
+
+## Refinements
+
+- **2026-12-22: the kore-vps playbook is removed.** kore-vps expired, and the owner ordered its Ansible target removed ([Remove the Ansible target kore-vps, which expired](https://github.com/corekraft/kore/issues/8173)). The hand apply that this record names, `mise run vps-apply`, is removed with `infra/hosts/vps/site.yaml`. Which play applies the host layer is open, on [Decide the seven host roles that no playbook applies after the kore-vps removal](https://github.com/corekraft/kore/issues/8175).

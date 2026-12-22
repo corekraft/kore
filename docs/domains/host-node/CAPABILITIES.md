@@ -260,8 +260,8 @@ controller's kubeconfig to `~/.kube/kore-vps.yaml` with the context
 
 The `incus` role initialises Incus from a preseed and runs `kore-agents`, a VM
 on the private bridge `incusbr0`, capped at 40 GiB of memory and started on
-boot. The playbook's second play reaches it through the host and converges
-it: the `agents` role installs herdr-core, bd, Claude Code, gh, mise and tmux
+boot. The playbook's second play reached it through the host and converged
+it, until the playbook was removed: the `agents` role installed herdr-core, bd, Claude Code, gh, mise and tmux
 for the `agent` account, a local mkcert CA trusted in the system store, a
 `kore-dns` link for `platform.kore.internal` names, and the lane tooling
 (#2180). Its sign-ins (`gh auth login`, `claude`) stay manual and are never
