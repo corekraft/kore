@@ -86,8 +86,7 @@ private val ALL_WELL: String = File("../schema/fixtures/all-well.json").readText
 private fun snapshotText(edit: ObjectNode.() -> Unit = {}): String =
     (JsonMapper.builder().build().readTree(ALL_WELL) as ObjectNode).apply(edit).toString()
 
-private val WITH_FACTORY: String =
-    File("../schema/fixtures/snapshot-with-factory.json").readText()
+private val WITH_FACTORY: String = File("../schema/fixtures/snapshot-with-factory.json").readText()
 
 private fun withoutRunAddresses(): String =
     (JsonMapper.builder().build().readTree(WITH_FACTORY) as ObjectNode)
