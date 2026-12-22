@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { checkedLaneRecordOf, type LaneReadInput } from "./lane-publish.js";
 
 const NOW = "2026-03-04T10:00:00.000Z";
@@ -98,14 +97,16 @@ const refusal = (line: string) => ({ ok: false, stderr: [`${line}\n`] });
 
 describe("the lane record from the host", () => {
   it("holds the live handoff file, the state file time, the pulls and the writers, and the schema accepts it", async () => {
-    const dir = resolve(
-      import.meta.dirname,
-      "../../../../apps/undercurrent/schema",
+    const { checkSnapshot } = await vi.importActual<{
+      checkSnapshot: (schema: unknown, text: string) => unknown[];
+    }>("../../../../apps/undercurrent/schema/check.mjs");
+    const schema = readFileSync(
+      resolve(
+        import.meta.dirname,
+        "../../../../apps/undercurrent/schema/lane-record.schema.json",
+      ),
+      "utf8",
     );
-    const { checkSnapshot } = await import(
-      pathToFileURL(`${dir}/check.mjs`).href
-    );
-    const schema = readFileSync(`${dir}/lane-record.schema.json`, "utf8");
 
     const outcome = await reading().run();
 
