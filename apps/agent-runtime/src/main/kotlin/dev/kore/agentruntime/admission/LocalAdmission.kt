@@ -46,14 +46,14 @@ class LocalAdmission : AdmissionPort {
         val running = started.map(held::getValue)
         return when {
             running.size >= MAX_SANDBOXES ->
-                "$MAX_SANDBOXES sandboxes run, which is the limit. Call admit again after a release."
+                "$MAX_SANDBOXES sandboxes run, which is the limit. Send the start again after a sandbox stops."
             isLarge(request) && running.count(::isLarge) >= MAX_LARGE_SANDBOXES ->
                 "$MAX_LARGE_SANDBOXES sandboxes of $LARGE_MEMORY_MIB MiB or more run, which is the limit. " +
-                    "Call admit again after a release."
+                    "Send the start again after a sandbox stops."
             running.sumOf { it.memoryMiB } + request.memoryMiB > NODE_MEMORY_MIB ->
-                "The $NODE_MEMORY_MIB MiB of the node are in use. Call admit again after a release."
+                "The $NODE_MEMORY_MIB MiB of the node are in use. Send the start again after a sandbox stops."
             running.sumOf { it.cpuMillis } + request.cpuMillis > NODE_CPU_MILLIS ->
-                "The $NODE_CPU_MILLIS millicpu of the node are in use. Call admit again after a release."
+                "The $NODE_CPU_MILLIS millicpu of the node are in use. Send the start again after a sandbox stops."
             else -> null
         }
     }
