@@ -1,0 +1,197 @@
+package dev.kore.agentruntime.flags
+
+import com.google.common.collect.ImmutableList
+import com.google.common.collect.ImmutableMap
+import dev.openfeature.contrib.providers.ofrep.OfrepProvider
+import dev.openfeature.contrib.providers.ofrep.OfrepProviderOptions
+import dev.openfeature.sdk.ErrorCode
+import dev.openfeature.sdk.FeatureProvider
+import dev.openfeature.sdk.ImmutableContext
+import java.time.Duration
+import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
+
+data class AppFlagsHealth(
+    val lastGoodAt: Instant?,
+    val failuresInARow: Int,
+    val breakerOpen: Boolean,
+    val entries: Int,
+)
+
+class AppFlags(
+    private val provider: FeatureProvider,
+    private val now: () -> Instant = { Instant.now() },
+) : FlagSource {
+    private val answers = ConcurrentHashMap<Answer, Entry>()
+    private val readCount = AtomicLong()
+    private val breaker = Breaker()
+    private val lastGoodAt = AtomicReference<Instant?>(null)
+
+    internal val entryCount: Int get() = answers.size
+
+    fun health(): AppFlagsHealth {
+        val current = now()
+        val breakerState = breaker.state(current)
+        return AppFlagsHealth(
+            lastGoodAt = lastGoodAt.get(),
+            failuresInARow = breakerState.failuresInARow,
+            breakerOpen = breakerState.open,
+            entries = answers.size,
+        )
+    }
+
+    override fun isOn(flag: String, subject: String): Boolean {
+        val entry = answers.computeIfAbsent(Answer(flag, subject)) { firstRead(it) }
+        entry.readOrder = readCount.incrementAndGet()
+        evictOverCap()
+        val current = now()
+        entry.readAt = current
+        return entry.valueAt(current)
+    }
+
+    fun refresh() {
+        val current = now()
+        for ((answer, entry) in answers) {
+            if (Duration.between(entry.readAt, current) >= READ_WINDOW) continue
+            when (val outcome = evaluate(answer)) {
+                is Outcome.Answered -> entry.good = Good(outcome.value, current)
+                Outcome.KeepsLastGood -> Unit
+                Outcome.Refused -> entry.good = null
+            }
+        }
+    }
+
+    fun startRefresh(scheduler: ScheduledExecutorService) {
+        scheduler.scheduleAtFixedRate(
+            { refresh() },
+            REFRESH_EVERY.seconds,
+            REFRESH_EVERY.seconds,
+            TimeUnit.SECONDS,
+        )
+    }
+
+    private fun evictOverCap() {
+        while (answers.size > MAX_ENTRIES) {
+            val leastRecent = answers.entries.minByOrNull { it.value.readOrder } ?: return
+            answers.remove(leastRecent.key)
+        }
+    }
+
+    private fun firstRead(answer: Answer): Entry {
+        val current = now()
+        val good = (evaluate(answer) as? Outcome.Answered)?.let { Good(it.value, current) }
+        return Entry(readAt = current, good = good)
+    }
+
+    private fun evaluate(answer: Answer): Outcome {
+        if (!breaker.admits(now())) return Outcome.KeepsLastGood
+        val outcome = call(answer)
+        val current = now()
+        breaker.record(outcome, current)
+        if (outcome is Outcome.Answered) lastGoodAt.set(current)
+        return outcome
+    }
+
+    private fun call(answer: Answer): Outcome {
+        val evaluation = provider.getBooleanEvaluation(
+            answer.flag,
+            OFF,
+            ImmutableContext(answer.targetingKey),
+        )
+        val code = evaluation.errorCode ?: return Outcome.Answered(evaluation.value)
+        return if (isTransient(code, evaluation.errorMessage)) Outcome.KeepsLastGood else Outcome.Refused
+    }
+
+    private fun Entry.valueAt(current: Instant): Boolean {
+        val kept = good ?: return OFF
+        return if (Duration.between(kept.at, current) < LAST_GOOD_FOR) kept.value else OFF
+    }
+
+    private data class Answer(val flag: String, val targetingKey: String) {
+        override fun toString(): String = "Answer(flag=$flag)"
+    }
+
+    private class Entry(
+        @Volatile var readAt: Instant,
+        @Volatile var good: Good?,
+        @Volatile var readOrder: Long = 0L,
+    )
+
+    private data class Good(val value: Boolean, val at: Instant)
+
+    private data class BreakerState(val failuresInARow: Int, val open: Boolean)
+
+    private sealed interface Outcome {
+        data class Answered(val value: Boolean) : Outcome
+        data object KeepsLastGood : Outcome
+        data object Refused : Outcome
+    }
+
+    private class Breaker {
+        private var failuresInARow = 0
+        private var openUntil: Instant? = null
+
+        @Synchronized
+        fun state(current: Instant): BreakerState =
+            BreakerState(failuresInARow, openUntil?.let { current < it } ?: false)
+
+        @Synchronized
+        fun admits(current: Instant): Boolean {
+            val until = openUntil ?: return true
+            if (current < until) return false
+            openUntil = current.plus(OPEN_FOR)
+            return true
+        }
+
+        @Synchronized
+        fun record(outcome: Outcome, current: Instant) {
+            when (outcome) {
+                is Outcome.Answered, Outcome.Refused -> {
+                    failuresInARow = 0
+                    openUntil = null
+                }
+                Outcome.KeepsLastGood -> {
+                    failuresInARow++
+                    if (failuresInARow >= FAILURES_TO_OPEN) openUntil = current.plus(OPEN_FOR)
+                }
+            }
+        }
+    }
+
+    companion object {
+        private const val OFF = false
+        private const val MAX_ENTRIES = 10_000
+        private const val FAILURES_TO_OPEN = 3
+        private val OPEN_FOR: Duration = Duration.ofSeconds(10)
+        private const val TRANSPORT_FAILURE = "general error for flag: "
+        private val CONNECT_TIMEOUT: Duration = Duration.ofMillis(300)
+        private val READ_TIMEOUT: Duration = Duration.ofMillis(500)
+        private val REFRESH_EVERY: Duration = Duration.ofSeconds(10)
+        private val READ_WINDOW: Duration = Duration.ofMinutes(15)
+        private val LAST_GOOD_FOR: Duration = Duration.ofMinutes(15)
+        private val UNAVAILABLE_STATUS = Regex("Unknown error while retrieving flag: .*, status code: (\\d+)")
+        private val SERVER_ERRORS = 500..599
+
+        private fun isTransient(code: ErrorCode, message: String?): Boolean {
+            if (code != ErrorCode.GENERAL || message == null) return false
+            if (message.startsWith(TRANSPORT_FAILURE)) return true
+            val status = UNAVAILABLE_STATUS.matchEntire(message)?.groupValues?.get(1)?.toIntOrNull() ?: return false
+            return status in SERVER_ERRORS
+        }
+
+        internal fun ofrepOptions(baseUrl: String, apiKey: String): OfrepProviderOptions =
+            OfrepProviderOptions.builder()
+                .baseUrl(baseUrl)
+                .headers(ImmutableMap.of("Authorization", ImmutableList.of("Bearer $apiKey")))
+                .connectTimeout(CONNECT_TIMEOUT)
+                .requestTimeout(READ_TIMEOUT)
+                .build()
+
+        fun withOfrep(baseUrl: String, apiKey: String, now: () -> Instant = { Instant.now() }): AppFlags =
+            AppFlags(OfrepProvider.constructProvider(ofrepOptions(baseUrl, apiKey)), now)
+    }
+}
