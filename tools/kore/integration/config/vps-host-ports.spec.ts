@@ -231,7 +231,7 @@ test("the firewall still filters the input chain the same way and keeps the roll
   );
 });
 
-test("the public and tailnet addresses come from host facts, and no role or epyc.yaml holds an address literal", async () => {
+test("no role or epyc.yaml holds an address literal", async () => {
   for (const path of [
     "epyc.yaml",
     "roles/network/defaults/main.yaml",

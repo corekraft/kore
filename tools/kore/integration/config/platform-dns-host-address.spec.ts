@@ -82,6 +82,7 @@ test("on vps with platform-dns and platform-dns-host-address both on and no kore
   assert.match(result.stderr, /kore-host-addresses/);
   assert.match(result.stderr, /kore-system/);
   assert.match(result.stderr, /no playbook publishes it/);
+  assert.match(result.stderr, /platform-dns-host-address to false/);
   assert.doesNotMatch(result.stderr, /mise run/);
 });
 

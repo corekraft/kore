@@ -2,6 +2,6 @@
 {{- if and (index $features "platform-dns-host-address") .Values.hostAddress.required }}
 {{- $found := lookup "v1" "ConfigMap" .Values.hostAddress.namespace .Values.hostAddress.configMap | default dict }}
 {{- if not $found.metadata }}
-{{- fail (printf "the platform DNS host address needs the %s ConfigMap in namespace %s, which the host publishes and no playbook publishes it now, so the render stays refused until the ConfigMap exists" .Values.hostAddress.configMap .Values.hostAddress.namespace) }}
+{{- fail (printf "the platform DNS host address needs the %s ConfigMap in namespace %s, which the host publishes and no playbook publishes it now. To render without it, set platform-dns-host-address to false in infra/environments/vps/environment.yaml" .Values.hostAddress.configMap .Values.hostAddress.namespace) }}
 {{- end }}
 {{- end }}
