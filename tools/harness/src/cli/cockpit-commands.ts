@@ -10,7 +10,7 @@ import {
   type Outcome,
   type UptimeCheck,
 } from "../cockpit/index.js";
-import { mainRoot, type CliDeps, type Command } from "../runtime/index.js";
+import type { CliDeps, Command } from "../runtime/index.js";
 import { SessionRegistry, terminalsFor } from "../session/index.js";
 import { lanePublishHelp, publishHelp, uptimeHelp } from "./cockpit-help.js";
 
@@ -148,7 +148,6 @@ const lanePublish: Command = {
       );
       return 1;
     }
-    const root = await deps.root();
     const sessions = await SessionRegistry.open(deps);
     return report(
       deps,
@@ -158,8 +157,8 @@ const lanePublish: Command = {
         clock: deps.clock,
         terminals: terminalsFor(deps),
         sessionOf: (name) => sessions.read(name),
-        root,
-        stateRoot: (await mainRoot(deps)) ?? root,
+        root: await deps.root(),
+        env: deps.env,
         lanesDir: typeof named === "string" ? named : join(home!, "lanes"),
         dryRun: options["dry-run"] === true,
       }),

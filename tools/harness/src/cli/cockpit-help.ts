@@ -104,13 +104,13 @@ export const lanePublishHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "a lane file or its Cockpit section is missing or unreadable, a field holds a path, an address, an owner name or a token, the record fails the schema, the GitHub query, hc or the dispatch fails, or the last post was under 10 minutes ago; the reason is printed to stderr",
+        "a lane file or its Cockpit section is missing or unreadable, a field holds a path, an address, an owner name or a token, the record fails the schema, the GitHub query, hc or the dispatch fails, the flag is not true on main and in this checkout, another lane post holds the lock, or the last post was under 10 minutes ago; the reason is printed to stderr",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "Without --dry-run it dispatches one run of cockpit-lane-post.yml on main and writes the time to .kore/cockpit/lane-posted-at. Both modes read GitHub and write, then remove, scratch files under .kore/cockpit.",
+      "A post without --dry-run needs the flag `undercurrent.cockpit-lane-publish` set to true on main and in this checkout. Then it dispatches one run of cockpit-lane-post.yml on main, and keeps a lock file and the time of the last post in ~/.kore/locks (KORE_HOST_ROOT moves it). The lock and the 10 minute gap hold for one host only: a second host is not stopped, and neither is another user or a run with another HOME or KORE_HOST_ROOT. Both modes read GitHub and write, then remove, scratch files under .kore/cockpit.",
   },
   seeAlso: ["cockpit publish"],
 };

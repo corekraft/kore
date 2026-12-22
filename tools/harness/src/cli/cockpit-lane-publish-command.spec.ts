@@ -19,6 +19,12 @@ const FILES: Record<string, string> = {
   }),
 };
 
+const ON = JSON.stringify({
+  flags: { "undercurrent.cockpit-lane-publish": true },
+});
+const FLAGS = "/repo/infra/environments/nonprod/flags/undercurrent.json";
+const LOCKS = "/home/x/.kore/locks";
+
 vi.mock("../session/index.js", async (original) => ({
   ...(await original<typeof import("../session/index.js")>()),
   terminalsFor: () => ({
@@ -29,33 +35,50 @@ vi.mock("../session/index.js", async (original) => ({
   }),
 }));
 
-function context(env: Record<string, string>) {
-  const found = fakeContext({ options: { "dry-run": true } });
+function context(
+  env: Record<string, string>,
+  options: Record<string, boolean> = { "dry-run": true },
+  flags?: string,
+) {
+  const found = fakeContext({ options });
   found.deps.env = env;
+  const files = new Map(Object.entries(FILES));
+  if (flags !== undefined) {
+    files.set(FLAGS, flags);
+  }
+  const written: string[] = [];
+  const write = async (path: string, text: string) => {
+    written.push(path);
+    files.set(path, text);
+  };
   found.deps.fs = {
-    readFile: async (path: string) => FILES[path]!,
-    writeFile: async () => undefined,
-    remove: async () => undefined,
-    exists: async (path: string) => path in FILES,
+    readFile: async (path: string) => files.get(path)!,
+    writeFile: write,
+    createFile: write,
+    readdir: async (directory: string) =>
+      [...files.keys()]
+        .filter((path) => path.startsWith(`${directory}/`))
+        .map((path) => path.slice(directory.length + 1)),
+    remove: async (path: string) => void files.delete(path),
+    exists: async (path: string) => files.has(path),
     mtimeMs: async () => 0,
   } as unknown as FileSystem;
   const ran: string[] = [];
-  const answers: Record<string, unknown> = {
-    gh: {
-      data: { repository: { open: { nodes: [] }, merged: { nodes: [] } } },
-    },
-  };
   found.deps.runner = {
-    run: async (command) => {
-      ran.push(command);
-      return { code: 0, stdout: JSON.stringify(answers[command]), stderr: "" };
+    run: async (command, args) => {
+      ran.push(`${command} ${args[0]}`);
+      const empty = { nodes: [] };
+      const data = { repository: { open: empty, merged: empty } };
+      const main = args[1]?.startsWith("repos/") === true;
+      const stdout = main ? (flags ?? "{}") : JSON.stringify({ data });
+      return { code: 0, stdout, stderr: "" };
     },
   };
-  return { ...found, ran };
+  return { ...found, ran, files, written };
 }
 
-const run = (found: ReturnType<typeof context>) =>
-  cockpitCommands["lane-publish"]!.run(found.context);
+const command = cockpitCommands["lane-publish"]!;
+const run = (found: ReturnType<typeof context>) => command.run(found.context);
 
 describe("harness cockpit lane-publish", () => {
   it("builds the record from HOME/lanes, the terminals and the session records, with one GitHub query", async () => {
@@ -67,7 +90,8 @@ describe("harness cockpit lane-publish", () => {
       name: "undercurrent",
       writers: [{ name: "writer-one", state: "working" }],
     });
-    expect(found.ran).toEqual(["gh", "node", "node"]);
+    expect(found.ran.filter((each) => each === "gh api")).toHaveLength(1);
+    expect(found.ran).not.toContain("gh workflow");
   });
 
   it("refuses to guess the lane folder when HOME is not set and --lanes-dir is not given", async () => {
@@ -79,5 +103,37 @@ describe("harness cockpit lane-publish", () => {
       "HOME is not set. Pass --lanes-dir with the folder that holds the lane files.\n",
     );
     expect(found.ran).toEqual([]);
+  });
+
+  it("dispatches nothing while the flag is off, and says how to turn it on", async () => {
+    const found = context({ HOME: "/home/x", KORE_ROOT: "/main" }, {});
+
+    expect(await run(found)).toBe(1);
+
+    expect(found.err()).toContain(
+      "does not set undercurrent.cockpit-lane-publish to true",
+    );
+    expect(found.ran).not.toContain("gh workflow");
+  });
+
+  it("dispatches once and keeps the time of the post in the host lock folder", async () => {
+    const found = context({ HOME: "/home/x", KORE_ROOT: "/main" }, {}, ON);
+
+    expect([await run(found), found.err()]).toEqual([0, ""]);
+
+    expect(found.ran.filter((each) => each === "gh workflow")).toHaveLength(1);
+    expect(found.files.has(`${LOCKS}/cockpit-lane-posted-at`)).toBe(true);
+    expect(
+      [...found.files.keys()].filter((path) => path.includes(".lock.")),
+    ).toEqual([]);
+  });
+
+  it("says in its help that a post needs the flag, and that a second host is not stopped", () => {
+    expect(command.help.effects.detail).toContain(
+      "needs the flag `undercurrent.cockpit-lane-publish` set to true on main and in this checkout",
+    );
+    expect(command.help.effects.detail).toContain(
+      "a second host is not stopped",
+    );
   });
 });
