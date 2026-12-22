@@ -24,8 +24,10 @@ The role downloads the k3s installer at `k3s_version`, checks it against
 `k3s_installer_sha256`, and runs it as an agent of `agent_sandbox_node_server_url`. The
 play loads both values from `roles/k3s/defaults/main.yaml`. The k3s installer keeps the
 join token on the node, in `/etc/systemd/system/k3s-agent.service.env`. That is a
-plaintext secret on a disk, and no recorded exception covers it yet. Do not join before
-the owner decides this.
+plaintext secret on a disk, and no recorded exception covers it yet. So the role refuses
+every join for now. The owner decides on the exception. After a decision record under
+`docs/` records it and names that file, set `agent_sandbox_node_token_exception_record` to
+the path of the record from the repository root.
 
 The role stops an installer that runs longer than
 `agent_sandbox_node_install_timeout_seconds`, and restarts `k3s-agent` after each

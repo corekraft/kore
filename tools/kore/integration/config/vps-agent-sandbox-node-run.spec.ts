@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { chmod, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { test } from "vitest";
 import { runRole, withDir } from "./vps-agent-sandbox-node-support.js";
 
@@ -64,6 +64,62 @@ test("every successful install restarts k3s-agent, so a rerun after a stopped ru
   const { output, services } = await installWith("exit 0");
   assert.match(output, /failed=0 /);
   assert.equal(services, "restart k3s-agent\n");
+});
+
+const tokenFile = "/etc/systemd/system/k3s-agent.service.env";
+
+function joinWith(dir: string, vars: string[]): Promise<string> {
+  return runRole(
+    [
+      "agent_sandbox_node_join=true",
+      "agent_sandbox_node_reserved_gib=12",
+      `agent_sandbox_node_server_uninstall_script=${join(dir, "none")}`,
+      ...vars,
+    ],
+    ["--check"],
+    token,
+  );
+}
+
+test("a join refuses before any change until a decision record names the plaintext token file", async () => {
+  await withDir(async (dir) => {
+    for (const record of [
+      [],
+      ["docs/decisions/9999-no-such-record.md"],
+      [
+        "docs/domains/secrets/decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md",
+      ],
+      ["infra/hosts/vps/roles/agent-sandbox-node/README.md"],
+    ]) {
+      const output = await joinWith(
+        dir,
+        record.map(
+          (path) => `agent_sandbox_node_token_exception_record=${path}`,
+        ),
+      );
+      assert.ok(
+        output.includes(
+          `"msg": "agent-sandbox-node: agent_sandbox_node_join is true and no recorded exception covers the join token that the k3s installer writes in plaintext to ${tokenFile} on kore-agent-runner. Secrets live only in the secrets store, so ask the owner. After a decision record under docs/ records the exception and names that file, set agent_sandbox_node_token_exception_record to the path of the record from the repository root."`,
+        ),
+        output,
+      );
+      assert.match(output, /changed=0 .* failed=1 /);
+    }
+  });
+});
+
+test("a join passes the exception check once a decision record names the token file", async () => {
+  await withDir(async (dir) => {
+    const record = "docs/domains/secrets/decisions/9999-token-file.md";
+    await mkdir(dirname(join(dir, record)), { recursive: true });
+    await writeFile(join(dir, record), `The exception names ${tokenFile}.\n`);
+    const output = await joinWith(dir, [
+      `agent_sandbox_node_token_exception_record=${record}`,
+      `agent_sandbox_node_repository_root=${dir}`,
+    ]);
+    assert.doesNotMatch(output, /no recorded exception covers/);
+    assert.match(output, /Download the pinned k3s installer\]/);
+  });
 });
 
 test("a join refuses before any change while a standalone k3s server is installed", async () => {

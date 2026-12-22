@@ -54,6 +54,22 @@
     quiet: true
   when: agent_sandbox_node_join | bool
 
+- name: Refuse a join with no recorded exception for the plaintext token file
+  ansible.builtin.assert:
+    that:
+      - agent_sandbox_node_token_exception_record | default('') is match('^docs/(domains/[a-z-]+/)?decisions/[0-9]+-[a-z0-9-]+\.md$')
+      - (agent_sandbox_node_repository_root ~ '/' ~ agent_sandbox_node_token_exception_record) is file
+      - lookup('ansible.builtin.file', agent_sandbox_node_repository_root ~ '/' ~ agent_sandbox_node_token_exception_record) is search('/etc/systemd/system/k3s-agent.service.env')
+    fail_msg:
+      "agent-sandbox-node: agent_sandbox_node_join is true and no recorded exception covers the
+      join token that the k3s installer writes in plaintext to
+      /etc/systemd/system/k3s-agent.service.env on kore-agent-runner. Secrets live only in the
+      secrets store, so ask the owner. After a decision record under docs/ records the exception
+      and names that file, set agent_sandbox_node_token_exception_record to the path of the
+      record from the repository root."
+    quiet: true
+  when: agent_sandbox_node_join | bool
+
 - name: Create the k3s config directory
   ansible.builtin.file:
     path: /etc/rancher/k3s

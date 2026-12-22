@@ -6,3 +6,4 @@ agent_sandbox_node_installer_path: "/usr/local/lib/k3s-install-{{ k3s_version }}
 agent_sandbox_node_install_timeout_seconds: 600
 agent_sandbox_node_systemctl: systemctl
 agent_sandbox_node_server_uninstall_script: /usr/local/bin/k3s-uninstall.sh
+agent_sandbox_node_repository_root: "{{ role_path }}/../../../../.."
