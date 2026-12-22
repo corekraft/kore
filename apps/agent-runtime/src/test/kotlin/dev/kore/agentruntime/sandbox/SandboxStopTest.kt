@@ -86,6 +86,7 @@ class SandboxStopTest {
         sweeper.sweep()
 
         assertNull(cluster.find("sbx-3"))
+        assertEquals(SandboxState.GONE, service.get("sbx-3").state)
     }
 
     @Test

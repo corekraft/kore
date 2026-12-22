@@ -90,7 +90,9 @@ class SandboxService(
     private fun archiveAndDelete(record: SandboxRecord, cause: SandboxEnd?): SandboxRecord {
         val id = record.spec.id
         val state = SandboxTransitions.next(record.state, SandboxEvent.BEGIN_ARCHIVE)
-        val archiving = keep(record) { it.copy(state = state, endedBy = it.endedBy ?: cause) }
+        val archiving = keep(record) {
+            it.copy(state = state, endedBy = if (record.state == SandboxState.HELD) cause else it.endedBy)
+        }
         cluster.setState(id, state, record.holder)
         val confirmed = when (val result = archive.archive(archiving)) {
             is ArchiveResult.Confirmed -> result
