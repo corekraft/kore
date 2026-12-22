@@ -201,6 +201,20 @@ class SandboxIdentityTest {
     }
 
     @Test
+    fun `a create that fails after it stored the sandbox keeps its identity`() {
+        val storing = object : SandboxCluster by cluster {
+            override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord {
+                cluster.create(spec, holder, startedAt)
+                throw IllegalStateException("the answer of the cluster got lost")
+            }
+        }
+
+        assertThrows(IllegalStateException::class.java) { service(storing).start(request) }
+
+        assertEquals(emptyList<String>(), steps)
+    }
+
+    @Test
     fun `a failed create revokes`() {
         val failing = object : SandboxCluster by cluster {
             override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord =

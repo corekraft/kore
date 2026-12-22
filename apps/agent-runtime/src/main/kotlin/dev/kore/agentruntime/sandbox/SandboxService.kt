@@ -80,7 +80,9 @@ class SandboxService(
         return try {
             cluster.create(identified, holder, clock.instant())
         } catch (failed: RuntimeException) {
-            runCatching { revoke(identified) }.onFailure { failed.addSuppressed(it) }
+            if (cluster.confirmsNone(identified.id, failed)) {
+                runCatching { revoke(identified) }.onFailure { failed.addSuppressed(it) }
+            }
             throw failed
         }
     }

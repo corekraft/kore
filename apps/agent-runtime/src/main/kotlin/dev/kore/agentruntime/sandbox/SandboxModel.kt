@@ -93,7 +93,7 @@ internal fun <T> AdmissionPort?.releasingOnFailure(sandboxId: String, cluster: S
         throw failed
     }
 
-private fun SandboxCluster.confirmsNone(sandboxId: String, failed: RuntimeException): Boolean =
+internal fun SandboxCluster.confirmsNone(sandboxId: String, failed: RuntimeException): Boolean =
     try {
         find(sandboxId) == null
     } catch (unknown: RuntimeException) {
