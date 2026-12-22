@@ -228,4 +228,14 @@ describe("windowRefusal lets the stop run only inside the window the inventory n
     expect(refusal).toContain("the file is missing");
     expect(refusal).toContain("Nothing was notified or stopped");
   });
+
+  it("names the issue that removes --window, and tells no agent to restore the removed host", () => {
+    const refusal = windowRefusal(
+      { unreadable: "the file is missing" },
+      OPEN_AT,
+      GRACE_MS,
+    );
+    expect(refusal).toContain("https://github.com/corekraft/kore/issues/8249");
+    expect(refusal).not.toContain("Fix the window under");
+  });
 });

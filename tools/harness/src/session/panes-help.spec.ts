@@ -39,11 +39,19 @@ describe("the panes stop help examples", () => {
     expect(stopHelp.purpose).toContain("notice");
   });
 
-  it("says --window refuses, sends nothing, outside the window the inventory names or when it cannot be read", () => {
-    expect(stopHelp.purpose).toContain("infra/hosts/vps/inventory.yaml");
+  it("says --window refuses, sends nothing, and names the issue that removes it, since no inventory holds a window now", () => {
     expect(stopHelp.purpose).toContain("sending nothing");
+    expect(stopHelp.purpose).toContain(
+      "https://github.com/corekraft/kore/issues/8249",
+    );
+    expect(stopHelp.purpose).not.toContain(
+      "checks that the clock is inside the window",
+    );
     expect(stopHelp.flags.window).toContain("refuses");
     expect(stopHelp.flags.window).toContain("cannot be read");
+    expect(stopHelp.flags.window).toContain(
+      "https://github.com/corekraft/kore/issues/8249",
+    );
     expect(stopHelp.exits[1]?.meaning).toContain("window");
   });
 
