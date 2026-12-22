@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const USAGE = 'Usage: node check-factory-redaction.mjs <record-file>';
+const USAGE = 'Usage: node check-factory-redaction.mjs [--host-rules] <record-file>';
+const HOST_RULES = '--host-rules';
 const CLEAN = 'The factory record holds no owner name and no token-shaped string.';
 const REFUSED = 'The factory record holds an owner name or a token-shaped string. Fix these fields:';
 
@@ -13,18 +14,45 @@ export const TOKEN_SHAPES = [
   /[A-Za-z0-9+/_=-]{32,}/,
 ];
 
-function leaksIdentity(value) {
+const FULL_NAMES = OWNER_NAMES.filter((name) => name.includes(' '));
+const JOINED_NAMES = FULL_NAMES.map((name) => name.replaceAll(' ', ''));
+const NAME_PARTS = FULL_NAMES.flatMap((name) => name.split(' '));
+const HOST_TOKEN_SHAPES = [
+  /\bhv[sb]\.[A-Za-z0-9_-]{8,}/,
+  /\bxox[a-z]-[A-Za-z0-9-]{8,}/,
+  /\bASIA[0-9A-Z]{16}\b/,
+  /\bbearer\s+[A-Za-z0-9._~+/=-]{8,}/i,
+  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY/,
+  /password\s*=\s*\S/i,
+  /\bsk-[A-Za-z0-9_-]{8,}/,
+];
+
+function leaksHostForm(value) {
+  const lower = value.toLowerCase();
+  const words = lower.split(/[^\p{L}]+/u);
+  return (
+    JOINED_NAMES.some((name) => lower.includes(name)) ||
+    NAME_PARTS.some((part) => words.includes(part)) ||
+    HOST_TOKEN_SHAPES.some((shape) => shape.test(value))
+  );
+}
+
+function leaksIdentity(value, hostRules) {
   if (typeof value !== 'string') return false;
   const lower = value.toLowerCase();
-  return OWNER_NAMES.some((name) => lower.includes(name)) || TOKEN_SHAPES.some((shape) => shape.test(value));
+  return (
+    OWNER_NAMES.some((name) => lower.includes(name)) ||
+    TOKEN_SHAPES.some((shape) => shape.test(value)) ||
+    (hostRules && leaksHostForm(value))
+  );
 }
 
-function refusedPointers(list, field, path) {
+function refusedPointers(list, field, path, hostRules) {
   if (!Array.isArray(list)) return [];
-  return list.flatMap((item, index) => (leaksIdentity(item?.[field]) ? [`${path}[${index}].${field}`] : []));
+  return list.flatMap((item, index) => (leaksIdentity(item?.[field], hostRules) ? [`${path}[${index}].${field}`] : []));
 }
 
-function pointersIn(text) {
+function pointersIn(text, hostRules) {
   let record;
   try {
     record = JSON.parse(text);
@@ -32,20 +60,22 @@ function pointersIn(text) {
     return ['$'];
   }
   return [
-    ...refusedPointers(record?.owner, 'text', '$.owner'),
-    ...refusedPointers(record?.totals?.terminals, 'host', '$.totals.terminals'),
+    ...refusedPointers(record?.owner, 'text', '$.owner', hostRules),
+    ...refusedPointers(record?.totals?.terminals, 'host', '$.totals.terminals', hostRules),
   ];
 }
 
 export function run(args, read = (file) => readFileSync(file, 'utf8')) {
-  if (args.length !== 1) return { code: 2, lines: [USAGE] };
+  const hostRules = args[0] === HOST_RULES;
+  const files = hostRules ? args.slice(1) : args;
+  if (files.length !== 1) return { code: 2, lines: [USAGE] };
   let text;
   try {
-    text = read(args[0]);
+    text = read(files[0]);
   } catch {
     return { code: 2, lines: ['Cannot read the record file. Pass the path of the file that holds the record.'] };
   }
-  const pointers = pointersIn(text);
+  const pointers = pointersIn(text, hostRules);
   if (pointers.length === 0) return { code: 0, lines: [CLEAN] };
   return { code: 1, lines: [REFUSED, ...pointers] };
 }
