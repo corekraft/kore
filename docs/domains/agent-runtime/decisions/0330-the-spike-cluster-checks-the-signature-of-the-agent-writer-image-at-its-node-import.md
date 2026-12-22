@@ -21,7 +21,8 @@ A policy in the chart `infra/charts/image-policy` would widen the trust of nonpr
 The node import of the spike cluster checks the signature, and no cluster policy trusts this image.
 The import checks the image by digest against one exact issuer and the exact identity `agent-writer-image.yml@refs/heads/main`.
 It imports only that digest, and a failed or missing check imports nothing.
-[The decision on the ticket](https://github.com/corekraft/kore/issues/8157#issuecomment-7928944699) came from owner-relay, acting as owner-main.
+The session owner-relay, acting as owner-main, made this decision.
+It is on the ticket [the node import of the agent-writer image verifies its signature by digest and fails closed](https://github.com/corekraft/kore/issues/8157#issuecomment-7928944699).
 
 ## Consequences
 
