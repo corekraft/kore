@@ -3,6 +3,8 @@ package dev.kore.agentruntime.admission
 private const val MAX_SANDBOXES = 8
 private const val MAX_LARGE_SANDBOXES = 4
 private const val LARGE_MEMORY_MIB = 5320
+private const val NODE_CPU_MILLIS = 16000
+private const val NODE_MEMORY_MIB = 21280
 
 class LocalAdmission : AdmissionPort {
     private val held = mutableMapOf<String, AdmissionRequest>()
@@ -11,6 +13,13 @@ class LocalAdmission : AdmissionPort {
     @Synchronized
     override fun admit(request: AdmissionRequest): Admission {
         val id = request.sandboxId
+        if (request.cpuMillis > NODE_CPU_MILLIS || request.memoryMiB > NODE_MEMORY_MIB) {
+            return Admission.Refused(
+                SHAPE_TOO_LARGE,
+                "Sandbox `$id` does not fit a node of $NODE_CPU_MILLIS millicpu and $NODE_MEMORY_MIB MiB. " +
+                    "Ask for a smaller shape.",
+            )
+        }
         if (held.getOrPut(id) { request } != request) {
             return Admission.Refused(
                 SHAPE_CONFLICT,
@@ -31,13 +40,17 @@ class LocalAdmission : AdmissionPort {
     }
 
     private fun fullLimit(request: AdmissionRequest): String? {
-        val largeStarted = started.count { isLarge(held.getValue(it)) }
+        val running = started.map(held::getValue)
         return when {
-            started.size >= MAX_SANDBOXES ->
+            running.size >= MAX_SANDBOXES ->
                 "$MAX_SANDBOXES sandboxes run, which is the limit. Call admit again after a release."
-            isLarge(request) && largeStarted >= MAX_LARGE_SANDBOXES ->
+            isLarge(request) && running.count(::isLarge) >= MAX_LARGE_SANDBOXES ->
                 "$MAX_LARGE_SANDBOXES sandboxes of $LARGE_MEMORY_MIB MiB or more run, which is the limit. " +
                     "Call admit again after a release."
+            running.sumOf { it.memoryMiB } + request.memoryMiB > NODE_MEMORY_MIB ->
+                "The $NODE_MEMORY_MIB MiB of the node are in use. Call admit again after a release."
+            running.sumOf { it.cpuMillis } + request.cpuMillis > NODE_CPU_MILLIS ->
+                "The $NODE_CPU_MILLIS millicpu of the node are in use. Call admit again after a release."
             else -> null
         }
     }
