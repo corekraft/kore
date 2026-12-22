@@ -1,0 +1,151 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { cleanup, render, within } from '@testing-library/react';
+import { afterEach, expect, test } from 'vitest';
+import { TopLine } from './TopLine';
+import type { Factory, FactoryRecord, Snapshot } from './verdict';
+
+const SCHEMA_FIXTURES = join(import.meta.dirname, '..', '..', 'schema', 'fixtures');
+const read = (...path: string[]): unknown => JSON.parse(readFileSync(join(SCHEMA_FIXTURES, ...path), 'utf8'));
+const record = (name: string): Factory => ({
+  ...(read('factory', name) as FactoryRecord),
+  asOf: '2026-12-21T18:30:00Z',
+  stale: false,
+});
+
+const WELL = (read('snapshot-with-factory.json') as Snapshot).factory as Factory;
+const RED = record('factory-main-red.json');
+const MINIMAL = record('factory-minimal.json');
+const NOW = new Date('2026-12-21T18:45:00Z');
+const NAMES = [
+  'main',
+  'nonprod',
+  'prod',
+  'release',
+  'waiting on the owner',
+  'open pulls',
+  'merged in the last 24 hours',
+  'open tickets by tier',
+  'hc terminals',
+];
+
+afterEach(() => {
+  cleanup();
+});
+
+function show(factory: Factory | undefined, failed = false, now = NOW) {
+  return render(<TopLine factory={factory} now={now} failed={failed} />);
+}
+
+function cellsOf(container: HTMLElement): HTMLElement[] {
+  return [...container.querySelectorAll<HTMLElement>('li.top-cell')];
+}
+
+function cell(container: HTMLElement, name: string): HTMLElement {
+  const found = cellsOf(container).find((candidate) => candidate.getAttribute('aria-label') === name);
+  if (found === undefined) throw new Error(`no cell ${name}`);
+  return found;
+}
+
+function partsOf(found: HTMLElement): (string | null)[] {
+  return [...found.querySelectorAll('.top-cell-value, .top-cell-detail, .top-cell-why')].map((part) => part.textContent);
+}
+
+function shownOf(container: HTMLElement) {
+  return cellsOf(container).map((found) => [found.getAttribute('aria-label'), found.getAttribute('data-state'), ...partsOf(found)]);
+}
+
+function greyWith(why: string, container: HTMLElement): void {
+  expect(cellsOf(container).map((found) => found.getAttribute('aria-label'))).toStrictEqual(NAMES);
+  for (const found of cellsOf(container)) {
+    expect(found.getAttribute('data-state')).toBe('grey');
+    expect(found.querySelector('.top-cell-why')?.textContent).toBe(why);
+  }
+}
+
+test('the contract example shows each cell and each total in words', () => {
+  expect(shownOf(show(WELL).container)).toStrictEqual([
+    ['main', 'good', 'green', 'full run 27183645912', 'push run 27183640118'],
+    ['nonprod', 'good', 'up'],
+    ['prod', 'good', 'up'],
+    ['release', 'plain', '0.82.0 on prod since 2026-12-21'],
+    ['waiting on the owner', 'plain', '3'],
+    ['open pulls', 'plain', '7', '2 older than 2 hours'],
+    ['merged in the last 24 hours', 'plain', '31'],
+    ['open tickets by tier', 'plain', 'now-1: 4', 'next-2: 12', 'later-3: 40'],
+    ['hc terminals', 'plain', 'kore-agent-runner: 5 live, 3 working', 'kore-nonprod: 2 live, 0 working'],
+  ]);
+});
+
+test('a red main and a prod that is down show red, in words', () => {
+  const { container } = show(RED);
+  expect(shownOf(container).slice(0, 3)).toStrictEqual([
+    ['main', 'bad', 'red', 'full run 27183700001', 'push run 27183699990'],
+    ['nonprod', 'good', 'up'],
+    ['prod', 'bad', 'down'],
+  ]);
+});
+
+test('an unknown main, unknown environments and a missing release are grey and say so', () => {
+  expect(shownOf(show(MINIMAL).container)).toStrictEqual([
+    ['main', 'grey', 'unknown', 'full run not known', 'push run not known'],
+    ['nonprod', 'grey', 'unknown'],
+    ['prod', 'grey', 'unknown'],
+    ['release', 'grey', 'not known'],
+    ['waiting on the owner', 'plain', '0'],
+    ['open pulls', 'plain', '0', '0 older than 2 hours'],
+    ['merged in the last 24 hours', 'plain', '0'],
+    ['open tickets by tier', 'plain', 'none'],
+    ['hc terminals', 'plain', 'none'],
+  ]);
+});
+
+test('with no factory block every cell is grey, says why and shows no value', () => {
+  const { container } = show(undefined);
+  greyWith('no factory data', container);
+  expect(container.querySelector('.top-cell-value, .top-cell-detail')).toBeNull();
+});
+
+test('a stale record is grey in every cell and says why, even when main is red', () => {
+  const { container } = show({ ...RED, stale: true });
+  greyWith('stale factory record', container);
+  expect(partsOf(cell(container, 'main'))).toContain('red');
+});
+
+test('a record that ages past the freshness limit on an open page turns grey in every cell', () => {
+  greyWith('stale factory record', show(WELL, false, new Date('2026-12-21T19:30:01Z')).container);
+});
+
+test('a record with a time that cannot be read is grey in every cell', () => {
+  greyWith('stale factory record', show({ ...WELL, asOf: 'never' }).container);
+});
+
+test('after a failed load every cell is grey and says why, with or without an earlier record', () => {
+  greyWith('the last load failed', show(WELL, true).container);
+  cleanup();
+  greyWith('the last load failed', show(undefined, true).container);
+});
+
+test('the owner cell shows its count first, then each item', () => {
+  const found = cell(show(WELL).container, 'waiting on the owner');
+  expect([...found.children].map((child) => child.textContent)).toStrictEqual([
+    'waiting on the owner',
+    '3',
+    'Approve the spend for the second sandbox nodeMerge the release pull request of 0.83.0Choose the name of the cockpit tab',
+  ]);
+});
+
+test('an owner item with a URL is a link, and no other text is a link', () => {
+  const { container } = show(WELL);
+  const links = [...container.querySelectorAll('a')].map((link) => [link.textContent, link.getAttribute('href')]);
+  expect(links).toStrictEqual([
+    ['Approve the spend for the second sandbox node', 'https://github.com/corekraft/kore/issues/8149'],
+    ['Merge the release pull request of 0.83.0', 'https://github.com/corekraft/kore/pull/8148'],
+  ]);
+  expect(within(cell(container, 'waiting on the owner')).getByText('Choose the name of the cockpit tab').tagName).toBe('SPAN');
+});
+
+test('the totals sit in their own list under the top line', () => {
+  const { getByRole } = show(WELL);
+  expect(cellsOf(getByRole('list', { name: 'Totals' })).map((found) => found.getAttribute('aria-label'))).toStrictEqual(NAMES.slice(5));
+});
