@@ -22,6 +22,8 @@ data class SandboxRecord(
     val startedAt: Instant,
     val lastActiveAt: Instant,
     val endedBy: SandboxEnd? = null,
+    val transcriptUrl: String? = null,
+    val telemetryUrl: String? = null,
 )
 
 data class SandboxRequest(

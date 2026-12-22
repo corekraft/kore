@@ -9,11 +9,22 @@ class ExpirySweeper(
     private val settings: AgentRuntimeSettings,
     private val clock: Clock,
 ) {
-    fun sweep() {
-        (settings.quotas.keys + service.startedSuborgs())
-            .flatMap { service.records(it) }
-            .filter { it.state == SandboxState.HELD && expired(it) }
-            .forEach { service.expire(it.spec.id) }
+    fun sweep(): List<ArchiveNotConfirmed> = (settings.quotas.keys + service.startedSuborgs())
+        .flatMap { service.records(it) }
+        .filter { due(it) }
+        .mapNotNull { expire(it.spec.id) }
+
+    private fun due(record: SandboxRecord): Boolean = when (record.state) {
+        SandboxState.HELD -> expired(record)
+        SandboxState.ARCHIVING -> record.endedBy == SandboxEnd.EXPIRY
+        SandboxState.WARM, SandboxState.GONE -> false
+    }
+
+    private fun expire(id: String): ArchiveNotConfirmed? = try {
+        service.expire(id)
+        null
+    } catch (unconfirmed: ArchiveNotConfirmed) {
+        unconfirmed
     }
 
     private fun expired(record: SandboxRecord): Boolean {
