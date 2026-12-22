@@ -97,6 +97,11 @@ test("no rule of the policy is empty or allows all", async () => {
     { namespaceSelector: {} },
     { podSelector: {} },
     { namespaceSelector: { matchLabels: {} } },
+    {
+      namespaceSelector: {
+        matchExpressions: [{ key: "x", operator: "DoesNotExist" }],
+      },
+    },
     { ipBlock: { cidr: "0.0.0.0/0" } },
     { ipBlock: { cidr: "::/0" } },
   ];
@@ -107,6 +112,7 @@ test("no rule of the policy is empty or allows all", async () => {
     ...openPeers.map((peer) => ({ to: [...to, peer], ports })),
     { to, ports: [{}] },
     { to, ports: [{ protocol: "TCP" }] },
+    { to, ports: [{ protocol: "TCP", port: 1, endPort: 65535 }] },
   ];
   await Promise.all(
     openEntries.map((entry) =>
@@ -114,7 +120,7 @@ test("no rule of the policy is empty or allows all", async () => {
         policy(...allow(entry)),
         JSON.stringify(entry),
       ).rejects.toThrow(
-        /Name a selector with a label or a CIDR that is not \/0 in each peer of to, and a port in each item of ports/,
+        /Name a selector with matchLabels or a CIDR that is not \/0 in each peer of to, and one port with no endPort in each item of ports/,
       ),
     ),
   );
