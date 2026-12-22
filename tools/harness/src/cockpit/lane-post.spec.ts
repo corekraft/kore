@@ -137,6 +137,21 @@ describe("a lane post that is refused", () => {
     expect(lane.run).not.toHaveBeenCalled();
   });
 
+  it.each(["", "2026-03-"])(
+    "dispatches nothing when the time of the last post reads %j",
+    async (last) => {
+      const lane = posting({ last });
+
+      expect(await lane.publish()).toEqual({
+        ok: false,
+        stderr: [
+          `Nothing is dispatched: ${STAMP} holds no time, so the age of the last lane post is not known. If the last post is more than 10 minutes old, delete the file and run the command again.\n`,
+        ],
+      });
+      expect(lane.run).not.toHaveBeenCalled();
+    },
+  );
+
   it("says why gh did not dispatch, and keeps no time of a post", async () => {
     const lane = posting({ gh: "not signed in\n" });
 

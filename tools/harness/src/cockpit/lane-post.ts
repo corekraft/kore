@@ -54,7 +54,13 @@ async function dispatched(
   const now = input.clock.now();
   if (await input.fs.exists(stamp)) {
     const last = await input.fs.readFile(stamp);
-    const next = Date.parse(last) + POST_GAP_MS;
+    const at = Date.parse(last);
+    if (Number.isNaN(at) || new Date(at).toISOString() !== last) {
+      return refused(
+        `Nothing is dispatched: ${stamp} holds no time, so the age of the last lane post is not known. If the last post is more than 10 minutes old, delete the file and run the command again.`,
+      );
+    }
+    const next = at + POST_GAP_MS;
     if (now.getTime() < next) {
       return refused(
         `The last lane post was at ${last}. A lane posts at most once in 10 minutes. Run the command again after ${new Date(next).toISOString()}.`,
