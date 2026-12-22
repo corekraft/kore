@@ -1420,6 +1420,6 @@
   "0332":
     {
       "home": "agent-runtime",
-      "why": "Chooses the runtime and the live size of the agent sandbox, which only the agent runtime owns.",
+      "why": "Chooses the runtime of the agent sandbox and the shape that each workload requests, which only the agent runtime owns.",
     },
 }
