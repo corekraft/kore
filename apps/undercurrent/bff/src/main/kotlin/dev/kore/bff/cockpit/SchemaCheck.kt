@@ -112,7 +112,7 @@ private class Layout {
                 json,
                 "snapshot",
                 topLevelFields,
-                optional = listOf("mandates", "products", "lanes"),
+                optional = listOf("mandates", "products", "lanes", "lanesLeftOut"),
             )
         ) {
             return
@@ -124,6 +124,11 @@ private class Layout {
         }
         each(json.get("services"), "snapshot.services") { node, path -> service(node, path) }
         each(json.get("lanes"), "snapshot.lanes") { node, path -> lane(node, path) }
+        json.get("lanesLeftOut")?.let {
+            if (!(it.isInt && it.intValue() >= 1)) {
+                errors += "snapshot.lanesLeftOut is $it. It must be a whole number of 1 or more."
+            }
+        }
         each(json.get("mandates"), "snapshot.mandates") { node, path -> mandate(node, path) }
         each(json.get("products"), "snapshot.products") { node, path ->
             if (fields(node, path, productFields)) {

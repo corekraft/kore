@@ -17,8 +17,8 @@ afterEach(() => {
   cleanup();
 });
 
-function show(lanes: readonly Lane[] | undefined, failed = false) {
-  return render(<LaneRows lanes={lanes} now={NOW} failed={failed} />);
+function show(lanes: readonly Lane[] | undefined, failed = false, leftOut?: number) {
+  return render(<LaneRows lanes={lanes} now={NOW} failed={failed} leftOut={leftOut} />);
 }
 
 function rowNames(container: HTMLElement): (string | null)[] {
@@ -154,6 +154,28 @@ test('a snapshot with no lanes block shows no lane data in grey', () => {
 
 test('an empty lanes block says no lanes in grey', () => {
   expect(show([]).getByText('no lanes').className).toBe('lane-missing');
+});
+
+test('the block says how many lanes were left out', () => {
+  const { container, getByText } = show(LANES, false, 7);
+  expect(getByText('Lanes left out to stay under the size limit: 7').className).toBe('lane-missing');
+  expect(container.querySelectorAll('li.lane-row')).toHaveLength(3);
+});
+
+test('a block with no lane left out says nothing about it', () => {
+  expect(show(LANES).queryByText(/left out/)).toBeNull();
+});
+
+test('a block with every lane left out states the number, and does not say no lanes', () => {
+  const { getByText, queryByText } = show([], false, 2);
+  expect(getByText('Lanes left out to stay under the size limit: 2')).toBeTruthy();
+  expect(queryByText('no lanes')).toBeNull();
+});
+
+test('the card list shows the number of lanes left out that the snapshot states', () => {
+  const snapshot = { ...ALL_WELL, lanes: LANES, lanesLeftOut: 4 };
+  const { getByText } = render(<CardList snapshot={snapshot} source="live" now={NOW} lanes={{ failed: false }} />);
+  expect(getByText('Lanes left out to stay under the size limit: 4')).toBeTruthy();
 });
 
 test('the card list shows the lane block above the cards only when the lane flag is on', () => {

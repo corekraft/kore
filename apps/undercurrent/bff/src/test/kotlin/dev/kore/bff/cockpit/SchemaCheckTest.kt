@@ -156,6 +156,20 @@ class SchemaCheckTest :
                 }
             }
 
+            it("accepts a lanesLeftOut of 1 or more, and refuses any other value") {
+                val withCount = { value: String ->
+                    fixture("snapshot-with-lanes").also {
+                        it.set("lanesLeftOut", ObjectMapper().readTree(value))
+                    }
+                }
+
+                SchemaCheck.check(withCount("1")).shouldBeEmpty()
+                for (value in listOf("0", "-1", "1.5", "\"3\"", "null")) {
+                    SchemaCheck.check(withCount(value)).single() shouldBe
+                        "snapshot.lanesLeftOut is $value. It must be a whole number of 1 or more."
+                }
+            }
+
             it("refuses a lanes section that is not a list") {
                 val snapshot =
                     fixture("all-well").also { it.set("lanes", ObjectMapper().createObjectNode()) }

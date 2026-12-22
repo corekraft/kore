@@ -33,7 +33,8 @@
     "lanes": {
       "type": "array",
       "items": { "$ref": "#/$defs/snapshotLane" }
-    }
+    },
+    "lanesLeftOut": { "type": "integer", "minimum": 1 }
   },
   "$defs": {
     "laneSlug": {
