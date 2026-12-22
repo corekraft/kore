@@ -15,10 +15,10 @@ data class CatalogService(
 
 private const val POSTGRESQL_JDBC_SCHEME = "jdbc:postgresql"
 
-object ServiceCatalog {
+class ServiceCatalog(imageRepository: String) {
     private val postgresql = CatalogService(
         name = "postgresql",
-        image = "ghcr.io/cloudnative-pg/postgresql:17.4" +
+        image = "$imageRepository/postgresql:17.4" +
             "@sha256:3c0ba08ea353c9705a755c113e4ae395be76553e0ed68076e5410cb09b9d17d9",
         cpuMillis = 1000,
         memoryMiB = 512,

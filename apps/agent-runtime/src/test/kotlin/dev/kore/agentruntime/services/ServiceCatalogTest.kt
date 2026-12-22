@@ -5,7 +5,9 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 class ServiceCatalogTest {
-    private fun postgresql(): CatalogService = checkNotNull(ServiceCatalog.find("postgresql")) {
+    private val catalog = ServiceCatalog("ghcr.io/cloudnative-pg")
+
+    private fun postgresql(catalog: ServiceCatalog = this.catalog): CatalogService = checkNotNull(catalog.find("postgresql")) {
         "The catalog has no entry `postgresql`. Add it to ServiceCatalog."
     }
 
@@ -54,7 +56,18 @@ class ServiceCatalogTest {
     }
 
     @Test
+    fun `the image comes from the repository that the runtime is given, with the same name, tag and digest`() {
+        val mirrored = postgresql(ServiceCatalog("registry.invalid/mirror"))
+
+        assertEquals(
+            "registry.invalid/mirror/postgresql:17.4" +
+                "@sha256:3c0ba08ea353c9705a755c113e4ae395be76553e0ed68076e5410cb09b9d17d9",
+            mirrored.image,
+        )
+    }
+
+    @Test
     fun `an unknown name has no entry`() {
-        assertNull(ServiceCatalog.find("mysql"))
+        assertNull(catalog.find("mysql"))
     }
 }
