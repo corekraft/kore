@@ -21,6 +21,7 @@ const LANE_PULL_URL_PATTERN = /^https:\/\/github\.com\/corekraft\/kore\/pull\/\d
 const RUN_ID_PATTERN = /^\d{1,20}$/;
 const HEAD_SHA_PATTERN = /^[0-9a-f]{8}$/;
 const FACTORY_URL_PATTERN = /^https:\/\/github\.com\/corekraft\/kore\/(issues|pull)\/\d+$/;
+const RUN_URL_PATTERN = /^https:\/\/github\.com\/corekraft\/kore\/actions\/runs\/\d+$/;
 const TICKET_URL_PATTERN = /^https:\/\/github\.com\/[^\s]+\/(issues|pull)\/\d+$/;
 
 export function checkSnapshot(text: string): Refusal[] {
@@ -320,6 +321,12 @@ const factoryText = guard((value) => {
 const runId = nullable(
   guard((value) => typeof value === 'string' && RUN_ID_PATTERN.test(value), 'should be a run id of at most 20 digits.'),
 );
+const runUrl = nullable(
+  guard(
+    (value) => typeof value === 'string' && value.length <= MAX_TEXT_CHARACTERS && RUN_URL_PATTERN.test(value),
+    'should be a run URL of the kore repository, with a number.',
+  ),
+);
 const headSha = nullable(
   guard((value) => typeof value === 'string' && HEAD_SHA_PATTERN.test(value), 'should be 8 lowercase hex characters.'),
 );
@@ -334,7 +341,15 @@ const environmentState = oneOf(['up', 'down', 'unknown']);
 const factory = record({
   schemaVersion: guard((value) => value === 1, 'should be the integer 1.'),
   observedAt: utcDateTime,
-  main: record({ state: oneOf(['green', 'red', 'unknown']), fullRun: runId, pushRun: runId, headSha, checkedAt: utcDateTime }),
+  main: record({
+    state: oneOf(['green', 'red', 'unknown']),
+    fullRun: runId,
+    pushRun: runId,
+    fullRunUrl: runUrl,
+    pushRunUrl: runUrl,
+    headSha,
+    checkedAt: utcDateTime,
+  }),
   envs: record({ nonprod: environmentState, prod: environmentState }),
   release: nullable(factoryText),
   owner: list(record({ text: factoryText, url: ownerUrl }), 10),
