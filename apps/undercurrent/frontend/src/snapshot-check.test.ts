@@ -248,3 +248,21 @@ test('refuses a lane text that holds a private path', () => {
   const refusals = checkSnapshot(withLanes((snapshot) => { lanesOf(snapshot)[0].now = 'edit /home/agent/x now'; }));
   expect(refusals.map((refusal) => refusal.path)).toStrictEqual(['$.lanes[0].now']);
 });
+
+test('accepts a snapshot that states how many lanes were left out', () => {
+  expect(checkSnapshot(withLanes((snapshot) => { snapshot.lanesLeftOut = 3; }))).toStrictEqual([]);
+});
+
+test('refuses a lanesLeftOut of zero, a fraction or a text, and names the field', () => {
+  for (const value of [0, 1.5, '3']) {
+    const refusals = checkSnapshot(withLanes((snapshot) => { snapshot.lanesLeftOut = value; }));
+    expect(refusals.map((refusal) => refusal.path)).toStrictEqual(['$.lanesLeftOut']);
+  }
+});
+
+test('accepts a snapshot of exactly 65536 bytes with lanes left out, the largest answer of the cockpit, and refuses one byte more', () => {
+  const answer = withLanes((snapshot) => { snapshot.lanesLeftOut = 3; });
+  const full = answer + ' '.repeat(65_536 - new TextEncoder().encode(answer).byteLength);
+  expect(checkSnapshot(full)).toStrictEqual([]);
+  expect(checkSnapshot(`${full} `).map((refusal) => refusal.path)).toStrictEqual(['$']);
+});

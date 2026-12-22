@@ -66,11 +66,15 @@ export const emptyViolationFigures: Pick<
     status: "insufficient merged changes",
     needed: 5,
     haiku: { tier: "claude-haiku-5-5", mergedChanges: 0 },
-    sonnet: { tier: "claude-sonnet-5-5", mergedChanges: 0 },
+    sonnet: {
+      tier: "claude-sonnet-5-5",
+      tiers: ["claude-sonnet-5-5", "claude-sonnet-5-6"],
+      mergedChanges: 0,
+    },
   },
 };
 
 export const EMPTY_VIOLATION_LINES = [
   "Review violations by rule, unlinked row (no writer tier): 0 failing verdicts",
-  "Haiku-Sonnet break-even not read: insufficient merged changes, claude-haiku-5-5 0 merged changes, claude-sonnet-5-5 0 merged changes, 5 needed in each tier; claude-haiku-5-5 rework per merged change not read",
+  "Haiku-Sonnet break-even not read: insufficient merged changes, claude-haiku-5-5 0 merged changes, claude-sonnet-5-5 and claude-sonnet-5-6 0 merged changes, 5 needed in each tier; claude-haiku-5-5 rework per merged change not read",
 ];

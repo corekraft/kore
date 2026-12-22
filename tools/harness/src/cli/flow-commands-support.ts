@@ -163,7 +163,7 @@ export function emptyReport(overrides: Partial<Record<string, unknown>> = {}) {
     tokensPerMergedChange: emptyTokensPerMergedChange,
     sendBacksPerMergedChange: emptyTokensPerMergedChange,
     leadTimePerMergedChange: emptyLeadTimePerMergedChange,
-    writerCost: { pricesAsOf: "2026-11-17", ...emptyTokensPerMergedChange },
+    writerCost: { pricesAsOf: "2026-12-21", ...emptyTokensPerMergedChange },
     writerArms: emptyWriterArms,
     sendBackTiers: EMPTY_SEND_BACK_TIERS,
     reviewRounds: emptyReviewRounds,

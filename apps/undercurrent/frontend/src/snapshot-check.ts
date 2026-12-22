@@ -318,7 +318,7 @@ const snapshot = record(
     plans: list(plan),
     changes: list(change),
   },
-  { mandates: list(mandate), products: list(product), lanes: list(lane) },
+  { mandates: list(mandate), products: list(product), lanes: list(lane), lanesLeftOut: wholeNumber(1, Number.MAX_SAFE_INTEGER) },
 );
 
 function secretRefusals(value: unknown): Refusal[] {

@@ -4,6 +4,7 @@ import { safetyPatternFailures } from "./app-eval.js";
 import {
   checkPullRequestPattern,
   identitySourceFlag,
+  squashCandidates,
   squashMessage,
 } from "./pull-request-pattern.js";
 
@@ -48,6 +49,49 @@ test("squashMessage keeps the title and the body of each commit in order, and dr
       "second\n",
     ]),
   ).toBe("fix: change the greeting\n\nfirst\n\nSafety-pattern: x\n\nsecond\n");
+});
+
+test("squashCandidates judges the commit messages, and the pull request body with the Safety-pattern line the judge appends", () => {
+  expect(
+    squashCandidates({
+      title: "feat: lane record",
+      body: "Refs #8179\n\nSafety pattern: no-behaviour-change\n",
+      commitBodies: ["first\n\nIdentity-test: lane.spec.ts\n", "second\n"],
+    }),
+  ).toEqual([
+    {
+      name: "commit-messages",
+      message:
+        "feat: lane record\n\nfirst\n\nIdentity-test: lane.spec.ts\n\nsecond\n",
+    },
+    {
+      name: "pull-request-body",
+      message:
+        "feat: lane record\n\nRefs #8179\n\nSafety pattern: no-behaviour-change\n\nSafety-pattern: no-behaviour-change\n",
+    },
+  ]);
+});
+
+test("squashCandidates refuses a pull request body with no Safety pattern line, and names the line to add", () => {
+  expect(() =>
+    squashCandidates({
+      title: "fix: x",
+      body: "Refs #8179\n",
+      commitBodies: [],
+    }),
+  ).toThrow(
+    "The pull request body has no line `Safety pattern: <name>`, so the judge would refuse the merge. Add the line to the pull request body, then rerun the check.",
+  );
+});
+
+test("squashCandidates does not read a Safety pattern line inside an HTML comment", () => {
+  expect(() =>
+    squashCandidates({
+      title: "fix: x",
+      body: "<!-- Safety pattern: no-behaviour-change -->\n",
+      commitBodies: [],
+    }),
+  ).toThrow("has no line `Safety pattern: <name>`");
 });
 
 test("identitySourceFlag reads the boolean that features.app-eval-identity-source holds", () => {

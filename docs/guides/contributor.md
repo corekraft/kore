@@ -736,8 +736,9 @@ request falls outside it, is left out. A per-change figure is null with no
 joined change, never zero, and the text reads it as not read.
 
 `writerArms` compares the Haiku and Sonnet arms (#1012, spec #998), from
-`tools/harness/src/flow/writer-arms.ts`. An arm is the merged changes joined to one tier
-(`claude-haiku-5-5` or `claude-sonnet-5-5`) by the join above. For the overall figure and for
+`tools/harness/src/flow/writer-arms.ts`. The Haiku arm is the merged changes joined to `claude-haiku-5-5`. The Sonnet arm pools the
+merged changes joined to `claude-sonnet-5-5` or `claude-sonnet-5-6`, the Sonnet tiers, by
+the join above. For the overall figure and for
 each label a change's writer carried at launch (`session.labelled`, one row per label, so a
 change with two labels counts in both), it gives the difference in all-in dollars per merged
 change, Haiku minus Sonnet, with a 95 percent percentile interval from a seeded bootstrap

@@ -414,6 +414,24 @@ test('App shows one row for each lane of the snapshot while the lane flag is on'
   expect(urlsOf(calls)).toStrictEqual(SNAPSHOT_FILE_CALLS);
 });
 
+const LEFT_OUT_TEXT = JSON.stringify({ ...(JSON.parse(LANES_TEXT) as object), lanesLeftOut: 5 });
+
+test('App shows the number of lanes that the snapshot left out while the lane flag is on', async () => {
+  fakePlatform(() => reply(200, BOTH_LANE_FLAGS), LEFT_OUT_TEXT);
+  render(<App />);
+  await settle();
+  const missing = [...document.querySelectorAll('.lane-section .lane-missing')].map((line) => line.textContent);
+  expect(missing).toStrictEqual(['Lanes left out to stay under the size limit: 5']);
+});
+
+test('App shows no number of lanes left out while the lane flag is off', async () => {
+  fakePlatform(() => reply(200, { [COCKPIT_SCREEN_FLAG]: true, [COCKPIT_LANES_FLAG]: false }), LEFT_OUT_TEXT);
+  render(<App />);
+  await settle();
+  expect(document.querySelector('.cockpit-screen')).not.toBeNull();
+  expect(document.body.textContent).not.toContain('Lanes left out');
+});
+
 test('App shows no lane block and asks no snapshot while the lane flag is on and the cockpit flag is off', async () => {
   const { calls } = fakePlatform(() => reply(200, { [COCKPIT_LANES_FLAG]: true }), LANES_TEXT);
   render(<App />);

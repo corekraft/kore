@@ -2,11 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flagRefusals, refusalsOf } from "./judge-expand-proof-flags.js";
 import {
   flagsAdded,
+  proofRulesOnMain,
+  type ProofRule,
+  type ProofRules,
   verifiedFlagsOnMain,
 } from "./judge-expand-proof-outcomes.js";
 
 vi.mock("./judge-expand-proof-outcomes.js", () => ({
   flagsAdded: vi.fn(),
+  proofRulesOnMain: vi.fn(),
   verifiedFlagsOnMain: vi.fn(),
 }));
 
@@ -14,6 +18,21 @@ const REPO = "corekraft/kore";
 const CATALOG = "infra/catalog/flags.yaml";
 const PATCH = '+      "name": "new-flag",\n';
 const LOCAL = ["local", "k3d-kore-local"];
+const LOCAL_RULE: ProofRule = {
+  environment: "local",
+  names: LOCAL,
+  live: false,
+};
+const VPS_RULE: ProofRule = { environment: "vps", names: "vps", live: true };
+
+function localRules(names: readonly string[]): ProofRules {
+  return {
+    kind: "rules",
+    rules: new Map(
+      names.map((name): [string, ProofRule] => [name, LOCAL_RULE]),
+    ),
+  };
+}
 
 function apiReturning(output: string) {
   return vi.fn(async (_args: readonly string[]) => output);
@@ -27,6 +46,9 @@ const UNREADABLE_PATCH = `GitHub gave no readable patch for ${CATALOG}, so the f
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(proofRulesOnMain).mockImplementation(
+    async (_api, _repo, _pr, names) => localRules(names),
+  );
 });
 
 describe("flagRefusals passes an expand PR that adds no flag", () => {
@@ -65,7 +87,10 @@ describe("flagRefusals names each added flag with no confirmed local verificatio
     vi.mocked(verifiedFlagsOnMain).mockResolvedValue(new Set());
     expect(
       await flagRefusals(apiReturning(catalogRow(PATCH)), REPO, 42, LOCAL),
-    ).toEqual({ kind: "unverified", names: ["new-flag"] });
+    ).toEqual({
+      kind: "unverified",
+      flags: [{ name: "new-flag", environment: "local" }],
+    });
   });
 
   it("names only the added flags without a verification, and passes the verified one", async () => {
@@ -73,15 +98,66 @@ describe("flagRefusals names each added flag with no confirmed local verificatio
     vi.mocked(verifiedFlagsOnMain).mockResolvedValue(new Set(["b-flag"]));
     expect(
       await flagRefusals(apiReturning(catalogRow(PATCH)), REPO, 42, LOCAL),
-    ).toEqual({ kind: "unverified", names: ["a-flag"] });
+    ).toEqual({
+      kind: "unverified",
+      flags: [{ name: "a-flag", environment: "local" }],
+    });
   });
 
-  it("reads the verified flags of main for the repository and the environment names", async () => {
+  it("reads the verified flags of main for the repository and the environment names, with no live run for local", async () => {
     const api = apiReturning(catalogRow(PATCH));
     vi.mocked(flagsAdded).mockReturnValue(["new-flag"]);
     vi.mocked(verifiedFlagsOnMain).mockResolvedValue(new Set(["new-flag"]));
     await flagRefusals(api, REPO, 42, LOCAL);
-    expect(verifiedFlagsOnMain).toHaveBeenCalledWith(api, REPO, LOCAL);
+    expect(verifiedFlagsOnMain).toHaveBeenCalledWith(api, REPO, LOCAL, false);
+  });
+});
+
+describe("flagRefusals asks each flag's proving environment, and a live run outside local", () => {
+  beforeEach(() => {
+    vi.mocked(flagsAdded).mockReturnValue(["new-flag"]);
+    vi.mocked(proofRulesOnMain).mockResolvedValue({
+      kind: "rules",
+      rules: new Map([["new-flag", VPS_RULE]]),
+    });
+  });
+
+  it("passes a vps-only flag that a vps live run confirms on main", async () => {
+    vi.mocked(verifiedFlagsOnMain).mockImplementation(
+      async (_api, _repo, names, live) =>
+        new Set(names === "vps" && live === true ? ["new-flag"] : []),
+    );
+    expect(
+      await flagRefusals(apiReturning(catalogRow(PATCH)), REPO, 42, LOCAL),
+    ).toEqual({ kind: "passed" });
+  });
+
+  it("names a vps-only flag that no vps live run confirms, and the refusal names --environment vps", async () => {
+    vi.mocked(verifiedFlagsOnMain).mockResolvedValue(new Set());
+    const check = await flagRefusals(
+      apiReturning(catalogRow(PATCH)),
+      REPO,
+      42,
+      LOCAL,
+    );
+    expect(check).toEqual({
+      kind: "unverified",
+      flags: [{ name: "new-flag", environment: "vps" }],
+    });
+    const text = refusalsOf(42, check).join("\n");
+    expect(text).toContain("--environment vps");
+    expect(text).toContain("--lock release --charts <the lock's charts>");
+  });
+
+  it("refuses with the catalog refusals, and reads no outcome, when the proving environments cannot be read", async () => {
+    vi.mocked(proofRulesOnMain).mockResolvedValue({
+      kind: "refused",
+      refusals: ["catalog refusal"],
+    });
+    expect(
+      await flagRefusals(apiReturning(catalogRow(PATCH)), REPO, 42, LOCAL),
+    ).toEqual({ kind: "unreadable-catalog", refusals: ["catalog refusal"] });
+    expect(verifiedFlagsOnMain).not.toHaveBeenCalled();
   });
 });
 
@@ -143,9 +219,18 @@ describe("refusalsOf words each refusal for the person who ran the command", () 
     ).toEqual([UNREADABLE_PATCH]);
   });
 
-  it("gives one unverified-flag refusal per flag, each naming the flag and harness judge expand-proof", () => {
-    const names = ["a-flag", "b-flag"];
-    expect(refusalsOf(42, { kind: "unverified", names })).toEqual([
+  it("gives the catalog refusals the check already carries", () => {
+    expect(
+      refusalsOf(42, { kind: "unreadable-catalog", refusals: ["one", "two"] }),
+    ).toEqual(["one", "two"]);
+  });
+
+  it("gives one local refusal per flag, each naming the flag and harness judge expand-proof", () => {
+    const flags = [
+      { name: "a-flag", environment: "local" },
+      { name: "b-flag", environment: "local" },
+    ];
+    expect(refusalsOf(42, { kind: "unverified", flags })).toEqual([
       "flag a-flag, added to infra/catalog/flags.yaml by expand PR #42, has no confirmed local verification outcome on main. Record one with `harness outcome record --idea <idea> --kind verification --source live-run --result confirmed --flag a-flag --environment local --evidence <run> --summary <text> --path <flagged path>`, merge it to main, then rerun `harness judge expand-proof 42`.",
       "flag b-flag, added to infra/catalog/flags.yaml by expand PR #42, has no confirmed local verification outcome on main. Record one with `harness outcome record --idea <idea> --kind verification --source live-run --result confirmed --flag b-flag --environment local --evidence <run> --summary <text> --path <flagged path>`, merge it to main, then rerun `harness judge expand-proof 42`.",
     ]);

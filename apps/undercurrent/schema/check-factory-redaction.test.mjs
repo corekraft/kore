@@ -1,0 +1,104 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const cli = fileURLToPath(new URL('./check-factory-redaction.mjs', import.meta.url));
+const fixture = (name) => readFileSync(new URL(`./fixtures/factory/${name}`, import.meta.url), 'utf8');
+const dir = mkdtempSync(join(tmpdir(), 'check-factory-redaction-'));
+
+function run(text, args = (file) => [file]) {
+  const file = join(dir, `record-${Math.random().toString(36).slice(2)}.json`);
+  writeFileSync(file, text);
+  const done = spawnSync(process.execPath, [cli, ...args(file)], { encoding: 'utf8' });
+  return { status: done.status, lines: `${done.stdout}${done.stderr}`.trim().split('\n') };
+}
+
+const CLEAN = 'The factory record holds no owner name and no token-shaped string.';
+const REFUSED = 'The factory record holds an owner name or a token-shaped string. Fix these fields:';
+
+function recordWith({ text, host } = {}) {
+  const record = JSON.parse(fixture('factory-all-well.json'));
+  if (text !== undefined) record.owner[1].text = text;
+  if (host !== undefined) record.totals.terminals[1].host = host;
+  return JSON.stringify(record);
+}
+
+const tokenShapes = [
+  ...['o', 'p', 's', 'u', 'r'].map((kind) => [`a gh${kind} token prefix`, ['gh', kind, '_'].join('') + 'a1'.repeat(4)]),
+  ['an access key id', ['AK', 'IA'].join('') + 'A1'.repeat(8)],
+  ['a web token', ['ey', 'J'].join('') + 'a'.repeat(8) + '.' + 'b'],
+  ['a run of 32 key characters', 'aB3+/_=-'.repeat(4)],
+];
+
+for (const name of ['factory-all-well.json', 'factory-main-red.json', 'factory-minimal.json']) {
+  test(`accepts the factory record ${name}`, () => {
+    assert.deepEqual(run(fixture(name)), { status: 0, lines: [CLEAN] });
+  });
+}
+
+for (const [shape, value] of tokenShapes) {
+  test(`refuses ${shape} in an owner text and prints the pointer only`, () => {
+    const done = run(recordWith({ text: `Rotate ${value} now` }));
+    assert.deepEqual(done, { status: 1, lines: [REFUSED, '$.owner[1].text'] });
+  });
+}
+
+for (const name of ['jun jose', 'Jun Jose', 'JUNNERS']) {
+  test(`refuses the owner name written as ${name} in an owner text`, () => {
+    const done = run(recordWith({ text: `Ask ${name} to approve` }));
+    assert.deepEqual(done, { status: 1, lines: [REFUSED, '$.owner[1].text'] });
+  });
+}
+
+test('refuses the owner name in a terminal host', () => {
+  const done = run(recordWith({ host: 'junners-laptop' }));
+  assert.deepEqual(done, { status: 1, lines: [REFUSED, '$.totals.terminals[1].host'] });
+});
+
+test('refuses a terminal host that is a run of 32 characters', () => {
+  const done = run(recordWith({ host: 'a1-'.repeat(11) }));
+  assert.deepEqual(done, { status: 1, lines: [REFUSED, '$.totals.terminals[1].host'] });
+});
+
+test('names each refused field, in the order of the record', () => {
+  const done = run(recordWith({ text: 'junners', host: 'junners' }));
+  assert.deepEqual(done, { status: 1, lines: [REFUSED, '$.owner[1].text', '$.totals.terminals[1].host'] });
+});
+
+const nearMisses = [
+  ['a run of 31 key characters', 'a'.repeat(31)],
+  ['a token prefix with 7 characters after it', ['gh', 'o', '_'].join('') + 'a'.repeat(7)],
+  ['an access key id with 15 characters after its prefix', ['AK', 'IA'].join('') + 'A'.repeat(15)],
+  ['a web token start with no dot', ['ey', 'J'].join('') + 'a'.repeat(8)],
+];
+
+for (const [shape, value] of nearMisses) {
+  test(`accepts ${shape}, as the ingest API does`, () => {
+    assert.deepEqual(run(recordWith({ text: `See ${value} now` })), { status: 0, lines: [CLEAN] });
+  });
+}
+
+test('a document that is not JSON names the root and prints none of its text', () => {
+  assert.deepEqual(run('{"owner": "junners", oops'), { status: 1, lines: [REFUSED, '$'] });
+});
+
+test('a record whose lists are not lists is left to the schema check', () => {
+  assert.deepEqual(run('{"owner": 3, "totals": null}'), { status: 0, lines: [CLEAN] });
+});
+
+test('a wrong call exits 2 with the usage', () => {
+  const done = run('{}', () => []);
+  assert.deepEqual(done, { status: 2, lines: ['Usage: node check-factory-redaction.mjs <record-file>'] });
+});
+
+test('a missing record file exits 2 and names no content', () => {
+  const done = run('{}', () => [join(dir, 'absent.json')]);
+  assert.deepEqual(done, {
+    status: 2,
+    lines: ['Cannot read the record file. Pass the path of the file that holds the record.'],
+  });
+});

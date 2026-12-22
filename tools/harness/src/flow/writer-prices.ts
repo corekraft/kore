@@ -1,4 +1,4 @@
-export const PRICES_AS_OF = "2026-11-17";
+export const PRICES_AS_OF = "2026-12-21";
 
 export const PRICE_BASELINE = "claude-haiku-5-5";
 
@@ -36,6 +36,13 @@ export const MODEL_PRICES: Readonly<Record<string, ModelPrice>> = {
     cacheWrite1hPerMTok: 8,
     cacheReadPerMTok: 0.2,
     outputPerMTok: 20,
+  },
+  "claude-sonnet-5-6": {
+    inputPerMTok: 2,
+    cacheWrite5mPerMTok: 2.5,
+    cacheWrite1hPerMTok: 4,
+    cacheReadPerMTok: 0.1,
+    outputPerMTok: 10,
   },
   "claude-sonnet-5-5": {
     inputPerMTok: 2,

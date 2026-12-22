@@ -9,10 +9,13 @@ import dev.kore.bff.startApp
 import dev.kore.bff.withPool
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import java.io.File
 import java.sql.DriverManager
+import java.time.Duration
 import java.time.Instant
 import java.util.function.Supplier
 import org.springframework.beans.factory.config.BeanDefinitionCustomizer
@@ -129,6 +132,57 @@ private fun lanesAnswer(
     view: FakeLatestView,
     now: Instant = Instant.parse(CLOCK_NOW),
 ): JsonNode = MAPPER.readTree(perform(view, FLAGS_WITH_LANES, now).response.contentAsString)
+
+private const val BYTE_CAP = 65_536
+
+private fun crowd(
+    ages: Map<String, Duration>,
+    plan: List<LatestRecord> = listOf(PLAN_RECORD),
+): FakeLatestView =
+    FakeLatestView(
+        plan + ages.keys.mapIndexed { index, name -> laneRecord(index + 10L, name) },
+        laneHeartbeats =
+            ages.entries.associate { (name, age) ->
+                "lane:$name" to Instant.parse(CLOCK_NOW).minus(age)
+            },
+    )
+
+private fun laneNames(count: Int): List<String> = List(count) { "lane-" + "$it".padStart(3, '0') }
+
+private fun mixedAges(age: (Long) -> Duration): Map<String, Duration> =
+    laneNames(100).withIndex().associate { (index, name) -> name to age(index * 7L % 100) }
+
+private fun youngest(
+    ages: Map<String, Duration>,
+    count: Int,
+): List<String> = ages.entries.sortedBy { it.value }.take(count).map { it.key }.sorted()
+
+private fun answerBytes(view: FakeLatestView): ByteArray =
+    perform(view, FLAGS_WITH_LANES).response.contentAsByteArray
+
+private fun JsonNode.shownLanes(): List<String> =
+    get("lanes").toList().map { it.get("name").asString() }
+
+private fun twoLanes(goalOfNewest: String): FakeLatestView =
+    FakeLatestView(
+        listOf(
+            PLAN_RECORD,
+            laneRecord(1, "older"),
+            latest(
+                2,
+                "lane:newer",
+                "lane",
+                (MAPPER.readTree(laneBody("newer")) as ObjectNode)
+                    .put("goal", goalOfNewest)
+                    .toString(),
+            ),
+        ),
+        laneHeartbeats =
+            heartbeats("older" to "2026-12-16T12:10:00Z", "newer" to "2026-12-16T12:20:00Z"),
+    )
+
+private fun goalThatFillsTheCap(): String =
+    "x".repeat(BYTE_CAP - answerBytes(twoLanes("x")).size + 1)
 
 private fun snapshotOf(records: List<LatestRecord>): JsonNode =
     MAPPER.readTree(perform(FakeLatestView(records)).response.contentAsString)
@@ -315,6 +369,87 @@ class SnapshotRouteTest :
                 perform(view, """{"undercurrent.cockpit-lanes":true}""").response.status shouldBe
                     404
                 view.reads shouldBe 0
+            }
+        }
+
+        describe("GET /api/cockpit/snapshot with more lanes than 65536 bytes hold") {
+            it("leaves out silent lanes first, oldest first, and states how many") {
+                val ages = mixedAges(Duration::ofMinutes)
+
+                val bytes = answerBytes(crowd(ages))
+                val answer = MAPPER.readTree(bytes)
+                val shown = answer.shownLanes()
+
+                bytes.size shouldBeLessThanOrEqual BYTE_CAP
+                shown shouldBe youngest(ages, shown.size)
+                answer.get("lanes").count { !it.get("silent").asBoolean() } shouldBe 30
+                answer.get("lanesLeftOut").intValue() shouldBe 100 - shown.size
+                val silentLane = answer.get("lanes").first { it.get("silent").asBoolean() }
+                bytes.size + MAPPER.writeValueAsBytes(silentLane).size shouldBeGreaterThan BYTE_CAP
+                SchemaCheck.check(answer).shouldBeEmpty()
+            }
+
+            it("leaves out the oldest of the lanes that are not silent when no lane is silent") {
+                val ages = mixedAges(Duration::ofSeconds)
+
+                val bytes = answerBytes(crowd(ages))
+                val answer = MAPPER.readTree(bytes)
+                val shown = answer.shownLanes()
+
+                bytes.size shouldBeLessThanOrEqual BYTE_CAP
+                shown shouldBe youngest(ages, shown.size)
+                answer.get("lanesLeftOut").intValue() shouldBe 100 - shown.size
+            }
+
+            it("answers every lane, and no lanesLeftOut, at exactly 65536 bytes") {
+                val bytes = answerBytes(twoLanes(goalThatFillsTheCap()))
+                val answer = MAPPER.readTree(bytes)
+
+                bytes.size shouldBe BYTE_CAP
+                answer.shownLanes() shouldBe listOf("newer", "older")
+                answer.has("lanesLeftOut") shouldBe false
+            }
+
+            it("counts bytes, not characters, and leaves out one lane at 65537 bytes") {
+                val goal = goalThatFillsTheCap().dropLast(1) + "é"
+
+                val bytes = answerBytes(twoLanes(goal))
+                val answer = MAPPER.readTree(bytes)
+
+                bytes.size shouldBeLessThanOrEqual BYTE_CAP
+                answer.shownLanes() shouldBe listOf("newer")
+                answer.get("lanesLeftOut").intValue() shouldBe 1
+            }
+
+            it("keeps the answer under the cap with lanes and no plan") {
+                val ages = mixedAges(Duration::ofMinutes)
+
+                val bytes = answerBytes(crowd(ages, plan = emptyList()))
+                val answer = MAPPER.readTree(bytes)
+                val shown = answer.shownLanes()
+
+                bytes.size shouldBeLessThanOrEqual BYTE_CAP
+                shown shouldBe youngest(ages, shown.size)
+                answer.get("lanesLeftOut").intValue() shouldBe 100 - shown.size
+            }
+
+            it("leaves out every lane when the rest of the answer leaves no room for one") {
+                val wide =
+                    latest(
+                        4,
+                        PLAN,
+                        "plan",
+                        """{"service":"undercurrent","purpose":"${"x".repeat(65_000)}",""" +
+                            """"source":{"file":"plan.md","version":"1"},"stepKeys":[]}""",
+                    )
+                val ages = laneNames(2).associateWith { Duration.ofMinutes(1) }
+
+                val bytes = answerBytes(crowd(ages, plan = listOf(wide)))
+                val answer = MAPPER.readTree(bytes)
+
+                bytes.size shouldBeLessThanOrEqual BYTE_CAP
+                answer.get("lanes").size() shouldBe 0
+                answer.get("lanesLeftOut").intValue() shouldBe 2
             }
         }
 

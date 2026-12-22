@@ -177,6 +177,7 @@ export interface Snapshot {
   changes: ChangeRecord[];
   mandates?: Mandate[];
   lanes?: Lane[];
+  lanesLeftOut?: number;
 }
 
 export function planOf(snapshot: Snapshot, service: Service): Plan | undefined {

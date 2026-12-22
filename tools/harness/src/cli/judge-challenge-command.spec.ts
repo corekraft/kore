@@ -235,6 +235,15 @@ describe("harness judge challenge with several writer models", () => {
     );
   });
 
+  it("refuses a Sonnet 5.6 challenger on a change that Sonnet 5.5 wrote, as the same family, and posts nothing", async () => {
+    vi.mocked(changeWriters).mockReturnValue({ models: [SONNET_AUTHOR.model] });
+    const s56 = { ...ENV, KORE_AGENT: "c2", KORE_MODEL: "claude-sonnet-5-6" };
+    expect(await challenge(s56)).not.toBe(0);
+    expect(run.mock.calls.some(([, args]) => args.includes("--body"))).toBe(
+      false,
+    );
+  });
+
   it("names a writer model that only a commit trailer names in the comment", async () => {
     vi.mocked(readAuthors).mockReturnValue([AUTHOR]);
     vi.mocked(readChangeCommits).mockResolvedValue([

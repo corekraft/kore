@@ -9,7 +9,7 @@
 - An unknown field is refused. The refusal names the field.
 - A nullable field is listed with `null` in its type. Every other field is required, except two optional ones: the top-level `mandates` block, which a snapshot may omit, and a mandate's `release`, which a mandate may omit.
 - Two parts are optional and are not in a required list: the top-level list `products` and the field `domain` of a service. A snapshot with neither part is valid.
-- The top-level list `lanes` is optional too. See [Lanes in the snapshot](#lanes-in-the-snapshot).
+- The top-level list `lanes` and the top-level number `lanesLeftOut` are optional too. See [Lanes in the snapshot](#lanes-in-the-snapshot).
 - A product name holds no slash (pattern `^[^/]+$`), so the schema refuses a path in a name.
 - A strip day holds `upMinutes` and `downMinutes`, each a whole number or `null`. A day with both `null` has no canary record: it is not measured, and it is never zero downtime.
 - Each word field takes only the words the schema lists: `stage`, idea `state`, `cell`, uptime `state` and `reason`. A mandate's count, commit and `behind` fields take the word `unknown`, and its `oldestOpenPullHours` and `lastMergedAt` take `unknown` or `none`, for a value that is not known or not there.
@@ -25,6 +25,8 @@
 - `check.test.mjs`: the test. Run it with `node --test schema/check.test.mjs`.
 - `check-cli.mjs`: the command line entry of the checker: `node check-cli.mjs <schema-file> <record-file>`. It exits 0 for a record that matches, 1 for a record that does not, and 2 for a wrong call. On a refusal it prints pointers only (for example `$.now`), never the record and never a value. It shows the name of a field that the schema does not list as `<unknown-field>`, because that name is part of the record. The workflow `cockpit-lane-post.yml` calls it.
 - `check-cli.test.mjs`: the test of the entry. Run it with `node --test schema/check-cli.test.mjs`.
+- `check-factory-redaction.mjs`: the check of a factory record that the schema cannot make: `node check-factory-redaction.mjs <record-file>`. It refuses an owner name and a token-shaped string in `owner[].text` and `totals.terminals[].host`, with the same rules as `FactoryRedaction.kt` of the BFF. It exits 0 for a record that passes, 1 for a record that does not, and 2 for a wrong call. On a refusal it prints pointers only.
+- `check-factory-redaction.test.mjs`: the test of that check. Run it with `node --test schema/check-factory-redaction.test.mjs`.
 - `fixtures/`: one document for each case. The test checks each file here. A file in `fixtures/lanes/` named `lane-` or `refused-lane-` is a lane record, checked against `lane-record.schema.json`; every other file is a snapshot, checked against `snapshot.schema.json`. A file in `fixtures/factory/` named `factory-` or `refused-factory-` is a factory record, checked against `factory-record.schema.json`; the test for snapshots does not read that folder. A file named `refused-` must be refused, and every other file must be accepted.
 
 ## Fixtures
@@ -65,6 +67,7 @@ The top-level list `lanes` holds the newest lane record of each lane, ordered by
 - Each item holds every field of the lane record (see [Lane record](#lane-record)) and two more: `asOf` and `silent`. Both are required, and an unknown field is refused.
 - `asOf` is a UTC time: the last post of that lane, which is the heartbeat of the lane.
 - `silent` is `true` when the lane has made no post for 30 minutes, and `false` otherwise.
+- `lanesLeftOut` is a whole number of 1 or more. It is the number of lanes that the cockpit left out of `lanes` to keep its answer at most 64 KiB. The cockpit leaves out the lane with the oldest `asOf` first, so a silent lane goes before a lane that is not silent. The field is there only when the cockpit left out a lane.
 - The definitions of the lane record are copied into the snapshot schema under a name that starts with `lane`, such as `laneText` and `lanePull`. A test compares each copy with the definition in `lane-record.schema.json`, so the two cannot differ.
 
 ## Lane record
@@ -81,7 +84,7 @@ The top-level list `lanes` holds the newest lane record of each lane, ordered by
 
 ## Factory record
 
-`factory-record.schema.json` is the body that the factory posts to the ingest API of Undercurrent. It holds one redacted record of the state of main, the environments, the release and the wait on the owner. The checker is the same as for the lane record, and nothing reads the schema yet. Fixtures are in `fixtures/factory/`, so the test that reads each `*.json` of `fixtures/` as a snapshot does not see them.
+`factory-record.schema.json` is the body that the factory posts to the ingest API of Undercurrent. It holds one redacted record of the state of main, the environments, the release and the wait on the owner. The checker is the same as for the lane record. The workflow `.github/workflows/cockpit-factory-post.yml` checks a record with `check-cli.mjs` and then with `check-factory-redaction.mjs` before it posts the record with its OIDC token. Fixtures are in `fixtures/factory/`, so the test that reads each `*.json` of `fixtures/` as a snapshot does not see them.
 
 - A document is at most 16 KiB (`x-maxFileBytes`). A text field holds at most 80 characters.
 - A text field holds none of these strings: `ghp_`, `github_pat_`, `-----BEGIN`, `/home/`, `/Users/`, `~/`, `@`. The pattern of the text definitions refuses them, and the error names the field. The record holds no path, no inbox text, no token, no email address and no owner name.

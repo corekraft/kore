@@ -9,4 +9,4 @@ space="$(cat "$space_file")"
 cd ~/development/corekraft/kore
 env -u HC_TERMINAL_ID hc run --bg --outlive-parent --name "$lane" --label "herdr.space=$space" \
   --cwd /home/agent/development/corekraft/kore \
-  claude --model claude-sonnet-5-5 --effort high "$(cat "$goal")"
+  claude --model claude-sonnet-5-6 --effort high "$(cat "$goal")"

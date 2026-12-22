@@ -29,7 +29,7 @@ const breakEven = (merged: number): BreakEven => ({
   status: "insufficient merged changes",
   needed: MINIMUM,
   haiku: { tier: "h", mergedChanges: merged },
-  sonnet: { tier: "s", mergedChanges: merged },
+  sonnet: { tier: "s", tiers: ["s"], mergedChanges: merged },
 });
 
 const countOf = (side: Span) =>

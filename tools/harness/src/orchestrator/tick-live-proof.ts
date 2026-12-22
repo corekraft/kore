@@ -11,7 +11,7 @@ export const LIVE_PROOFS_FLAG = "tick-live-proofs";
 export const LIVE_PROOF_LABEL = "live-proof";
 
 const NAME_PREFIX = "live-proof-";
-const MODEL = "claude-sonnet-5-5";
+const MODEL = "claude-sonnet-5-6";
 
 export async function liveProofsOn(
   fs: FileSystem,
