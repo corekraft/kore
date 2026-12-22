@@ -55,6 +55,42 @@
     mode: "0600"
   when: agent_sandbox_node_join | bool
 
+- name: Download the pinned k3s installer
+  ansible.builtin.get_url:
+    url: "https://raw.githubusercontent.com/k3s-io/k3s/{{ k3s_version | urlencode }}/install.sh"
+    dest: "/usr/local/lib/k3s-install-{{ k3s_version }}.sh"
+    checksum: "sha256:{{ k3s_installer_sha256 }}"
+    owner: root
+    group: root
+    mode: "0755"
+  when: agent_sandbox_node_join | bool
+
+- name: Install the k3s agent
+  ansible.builtin.command: "/usr/local/lib/k3s-install-{{ k3s_version }}.sh"
+  environment:
+    INSTALL_K3S_VERSION: "{{ k3s_version }}"
+    K3S_URL: "{{ agent_sandbox_node_server_url }}"
+    K3S_TOKEN: "{{ lookup('ansible.builtin.env', 'AGENT_NODE_K3S_TOKEN') }}"
+  register: agent_sandbox_node_install
+  failed_when: false
+  changed_when: true
+  no_log: true
+  when: agent_sandbox_node_join | bool
+
+- name: Refuse a failed k3s agent install
+  ansible.builtin.assert:
+    that:
+      - agent_sandbox_node_install.rc == 0
+    fail_msg:
+      "agent-sandbox-node: the k3s installer exited with code {{ agent_sandbox_node_install.rc }},
+      and its output is hidden because the run holds the join token. Run `journalctl -u k3s-agent`
+      on kore-agent-runner. If that is empty, check that kore-agent-runner can download the k3s
+      release from github.com."
+    quiet: true
+  when:
+    - agent_sandbox_node_join | bool
+    - agent_sandbox_node_install is not skipped
+
 - name: Look for the k3s agent uninstall script
   ansible.builtin.stat:
     path: "{{ agent_sandbox_node_uninstall_script }}"

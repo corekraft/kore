@@ -4,8 +4,8 @@ This role is for the join of kore-agent-runner to kore-nonprod as a k3s agent, a
 its removal. Both switches are `false` in `defaults/main.yaml`, so by default the role
 changes nothing.
 
-This version does not join a node. It checks the token and writes the k3s agent config.
-The installer task is not there yet, and no play runs the role.
+`epyc.yaml` runs the role for kore-agent-runner with `agent_sandbox_node_join: false`.
+The play sets that value, so only `-e` on the command line changes it.
 
 The role needs the decision item of the join,
 [decision(host-node): join kore-agent-runner to kore-nonprod as a tainted node](https://github.com/corekraft/kore/issues/7333),
@@ -19,6 +19,11 @@ Set `agent_sandbox_node_join` to `true` and put the join token from the secrets 
 the environment variable `AGENT_NODE_K3S_TOKEN`. The role never prints the token. With
 join on and no token, the role stops before it changes anything. It also stops if
 `agent_sandbox_node_remove` is `true` in the same run.
+
+The role downloads the k3s installer at `k3s_version`, checks it against
+`k3s_installer_sha256`, and runs it as an agent of `agent_sandbox_node_server_url`. The
+play loads both values from `roles/k3s/defaults/main.yaml`. The k3s installer keeps the
+join token on the node, in `/etc/systemd/system/k3s-agent.service.env`.
 
 The kubelet memory reservation, `agent_sandbox_node_reserved_gib`, has no default. Measure
 the 24 h peak memory use of the lanes on kore-agent-runner first, as the
