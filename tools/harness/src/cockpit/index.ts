@@ -14,6 +14,7 @@ export {
   type PublishInput,
 } from "./publish.js";
 export { dryRunUptimeOf, postUptimeOf } from "./uptime-publish.js";
+export { lanePublishOf } from "./lane-publish.js";
 export { tilesCheckOf, type UptimeCheck } from "./uptime-tiles.js";
 export { gitLogAt, sinceDate, type GitLog } from "./since.js";
 export { findSecrets } from "./redaction.js";
