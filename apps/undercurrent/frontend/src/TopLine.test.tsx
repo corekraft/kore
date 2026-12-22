@@ -164,7 +164,12 @@ test('a grey cell, its links included, is styled with the muted colour', () => {
 });
 
 test('only a good or a bad cell takes the ok or the bad colour', () => {
-  expect(CSS).toContain('.cockpit-screen .top-cell {\n  --c: var(--line);');
-  expect(CSS).toContain(".cockpit-screen .top-cell[data-state='good'] {\n  --c: var(--ok);\n}");
-  expect(CSS).toContain(".cockpit-screen .top-cell[data-state='bad'] {\n  --c: var(--bad);\n}");
+  const coloured = CSS.split('}').flatMap((chunk) => {
+    const [selectors = '', body = ''] = chunk.split('{').slice(-2);
+    return /var\(--(ok|bad)\b/.test(body) ? selectors.split(',').map((selector) => selector.trim()) : [];
+  });
+  expect(coloured.filter((selector) => selector.includes('.top-'))).toEqual([
+    ".cockpit-screen .top-cell[data-state='good']",
+    ".cockpit-screen .top-cell[data-state='bad']",
+  ]);
 });
