@@ -32,10 +32,20 @@ that may still be registered, so no state command is needed.
 
 Before the next apply of the removal:
 
-1. Run `tofu plan`. Expect one in-place change to the access policy that
-   drops the owner of the agents tag, and a forget of each of the two tag
-   resources, with no destroy. Stop on anything else.
+1. Run `tofu plan`. Expect 0 to add, 1 to change, 0 to destroy, and 2 to
+   forget. The one change is the access policy, which drops the owner of the
+   agents tag. The two forgets are the tag resources of the removed machines,
+   with no destroy. Expect nothing on `tailscale_device_tags.epyc`. Stop on
+   anything else.
 2. Check the tailnet admin console for the two machines that this stack no
    longer reads. A forget removes only the tag resource from state. Removing
    a registered machine is a person's act.
 3. Run `tofu apply`.
+
+The way back has a limit. A revert of
+[the removal of the two machines](https://github.com/corekraft/kore/pull/8247)
+restores the reads of the two devices that this stack no longer reads. Each
+read has no fallback, so a plan with the reverted code fails once a machine
+that a read names has left the tailnet. A revert works only while both
+machines are still registered. Removing either machine from the admin console
+closes the way back.
