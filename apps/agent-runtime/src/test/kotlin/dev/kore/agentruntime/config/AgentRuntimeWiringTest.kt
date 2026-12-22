@@ -1,6 +1,10 @@
 package dev.kore.agentruntime.config
 
 import dev.kore.agentruntime.Application
+import dev.kore.agentruntime.sandbox.SandboxRequest
+import dev.kore.agentruntime.sandbox.FakeSandboxCluster
+import dev.kore.agentruntime.identity.WorkerIdentityPort
+import dev.kore.agentruntime.identity.FakeWorkerIdentityPort
 import dev.kore.agentruntime.api.AgentSandboxController
 import dev.kore.agentruntime.api.Api
 import dev.kore.agentruntime.api.refuses
@@ -36,6 +40,16 @@ class FakeClusterConfig {
 }
 
 private const val FACTORY_PODS = "/api/v1/namespaces/agent-sandboxes/pods?labelSelector=kore.dev%2Fsuborg%3Dfactory"
+
+@TestConfiguration(proxyBeanMethods = false)
+class FakeIdentityConfig {
+    @Bean
+    fun workerIdentities(): WorkerIdentityPort = FakeWorkerIdentityPort(emptySet())
+
+    @Bean
+    @Primary
+    fun fakeSandboxCluster(): SandboxCluster = FakeSandboxCluster()
+}
 
 class AgentRuntimeWiringTest {
     private fun started(flag: Boolean, vararg fakes: Class<*>, check: ConfigurableApplicationContext.() -> Unit) {
@@ -92,5 +106,15 @@ class AgentRuntimeWiringTest {
                 "The service cannot tell who calls, because no caller check is set. " +
                     "Ask the owner of agent-runtime to add the caller check before you call this API.",
             )
+        }
+
+    @Test
+    fun `with an identity port, a start through the wired service gives the sandbox an identity`() =
+        started(true, TestArchiveConfig::class.java, FakeIdentityConfig::class.java) {
+            val view = getBean(SandboxService::class.java)
+                .start(SandboxRequest("factory", "a6", "agent-runtime", "sandboxes", "session-1", false))
+
+            val identities = getBean(WorkerIdentityPort::class.java) as FakeWorkerIdentityPort
+            assertTrue(identities.isActive("worker-${view.id}"))
         }
 }

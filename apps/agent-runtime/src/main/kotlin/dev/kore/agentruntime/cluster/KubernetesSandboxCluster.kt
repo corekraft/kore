@@ -27,6 +27,7 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
                 put(STARTED_AT, startedAt.toString())
                 put(LAST_ACTIVE_AT, startedAt.toString())
                 if (holder != null) put(HOLDER, holder)
+                spec.workerIdentityId?.let { put(WORKER_IDENTITY, it) }
             }
         val body = manifest + ("metadata" to (map(manifest, "metadata") + ("annotations" to annotations)))
         try {
@@ -94,6 +95,7 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
                 size = sizeOf(annotations, id),
                 requestKey = labels[PodManifests.REQUEST_KEY_LABEL] as String?,
                 services = (annotations[SERVICES] as String?)?.split(SERVICE_SEPARATOR).orEmpty(),
+                workerIdentityId = annotations[WORKER_IDENTITY] as String?,
             )
         return SandboxRecord(
             spec = spec,
@@ -172,6 +174,7 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
         const val SERVICES = "kore.dev/services"
         const val SERVICE_SEPARATOR = ","
         const val HOLDER = "kore.dev/holder"
+        const val WORKER_IDENTITY = "kore.dev/worker-identity"
         const val STARTED_AT = "kore.dev/started-at"
         const val LAST_ACTIVE_AT = "kore.dev/last-active-at"
     }
