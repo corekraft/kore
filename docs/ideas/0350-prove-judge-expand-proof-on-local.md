@@ -6,6 +6,22 @@ measurement: The line the command prints and the comment URL it posts on that pu
 safety-pattern: feature-flagged
 date: 2026-12-22
 issue: https://github.com/corekraft/kore/issues/8211
+outcome: confirmed
 ---
 
 # Idea 0350: Prove judge-expand-proof on local
+
+## Outcome
+
+- Result: confirmed
+- Kind: verification
+- Source: live-run
+- Flag: judge-expand-proof
+- Environment: local
+- Build: 4ee2f1ff5649478ddc8b6821f3790ce42a3a1cbc
+- Wiring: judge-expand-proof on; features sha256:9b7467f9292fd177910805b22403bc30d906d1d130e4e959d607c4dc7aa0f18d
+- Path: tools/harness/src/cli/judge-expand-proof-command.ts
+- Evidence: https://github.com/corekraft/kore/pull/8188#issuecomment-7932233739
+- Recorded: 2026-12-22
+
+with the flag on in a local commit of a separate clone, harness judge expand-proof 8188 passed and posted the Expand proof line on 8188
