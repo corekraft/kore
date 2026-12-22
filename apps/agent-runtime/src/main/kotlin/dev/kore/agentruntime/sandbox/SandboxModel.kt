@@ -4,6 +4,8 @@ import dev.kore.agentruntime.admission.AdmissionPort
 import dev.kore.agentruntime.admission.AdmissionRequest
 import dev.kore.agentruntime.services.CatalogService
 import dev.kore.agentruntime.settings.SandboxSize
+import dev.kore.agentruntime.shape.ShapeRefusal
+import dev.kore.agentruntime.shape.WorkloadShape
 import java.time.Instant
 
 data class SandboxSpec(
@@ -39,12 +41,15 @@ data class SandboxRequest(
     val live: Boolean,
     val requestKey: String? = null,
     val services: List<String> = emptyList(),
+    val preset: String? = null,
+    val shape: WorkloadShape? = null,
 )
 
 class SandboxWaiting(val reason: String) : RuntimeException(reason)
 
 class AdmissionRefused(val code: String, message: String) : RuntimeException(message)
 
+class ShapeRefused(val refusal: ShapeRefusal) : RuntimeException(refusal.message)
 
 data class SandboxLinks(val telemetry: String, val transcript: String)
 
