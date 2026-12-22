@@ -125,8 +125,9 @@ class SubstrateSandboxClusterTest {
     fun `an actor that cannot be deleted after a failed start stays on record, so it counts and can be stopped`() {
         ate.broken += listOf("resume", "delete")
 
-        assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "session-1", started) }
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "session-1", started) }
 
+        assertTrue("actor sandbox-7 is still there: stop the agent sandbox 7" in failed.message.orEmpty(), failed.message)
         assertEquals(listOf("7"), cluster.list("factory").map { it.spec.id })
         ate.broken.clear()
         cluster.delete("7")
@@ -148,7 +149,10 @@ class SubstrateSandboxClusterTest {
         ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
         ate.broken += listOf("create", "resume")
 
-        assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "session-1", started) }
+        val keyed = spec("7").copy(requestKey = "key-1")
+        assertThrows(SubstrateFailed::class.java) { cluster.create(keyed, "session-1", started) }
+
+        assertNull(cluster.list("factory").single().spec.requestKey, "a repeat of the start must not count as done")
 
         assertEquals("ACTOR_STATE_SUSPENDED", ate.actors["sandbox-7"])
         assertEquals(listOf("7"), cluster.list("factory").map { it.spec.id })

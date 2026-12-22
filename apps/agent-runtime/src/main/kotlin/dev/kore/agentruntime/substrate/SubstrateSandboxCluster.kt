@@ -49,7 +49,8 @@ class SubstrateSandboxCluster(
             val resumed = ask("resume", name)
             if (resumed.exit != 0) throw failed("start the actor", name, resumed)
         } catch (failure: RuntimeException) {
-            if (ours) discard(record)
+            records[spec.id] = record.copy(spec = record.spec.copy(requestKey = null))
+            if (ours) discard(spec.id, failure)
             throw failure
         }
         return record
@@ -62,10 +63,20 @@ class SubstrateSandboxCluster(
         throw failed("create the actor", name, made)
     }
 
-    private fun discard(record: SandboxRecord) {
-        val answer = runCatching { ask("delete", actorOf(record.spec.id)) }.getOrNull()
-        val gone = answer != null && (answer.exit == 0 || NOT_FOUND in answer.stderr)
-        if (gone) records.remove(record.spec.id)
+    private fun discard(id: String, failure: RuntimeException) {
+        val name = actorOf(id)
+        val answer = try {
+            ask("delete", name)
+        } catch (lost: RuntimeException) {
+            failure.addSuppressed(lost)
+            null
+        }
+        if (answer != null && (answer.exit == 0 || NOT_FOUND in answer.stderr)) {
+            records.remove(id)
+            return
+        }
+        val left = "${failure.message} The actor $name is still there: stop the agent sandbox $id to delete it."
+        throw SubstrateFailed(left).apply { addSuppressed(failure) }
     }
 
     override fun find(id: String): SandboxRecord? {
