@@ -1,12 +1,5 @@
 all:
   hosts:
-    kore-vps:
-      ansible_user: debian
-      ansible_become: true
-      k3s_maintenance_window:
-        confirmed: true
-        weekday: sunday
-        hour_utc: 3
     kore-epyc:
       ansible_user: debian
       ansible_become: true

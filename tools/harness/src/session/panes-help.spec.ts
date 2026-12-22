@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { restartHelp, stopHelp } from "./panes-help.js";
 
-describe("the panes help on the reboot playbook", () => {
-  it("names the host playbook and its wrapper in the stop and restart help, and does not say the playbook is unwired", () => {
+describe("the panes help on the removed host playbook", () => {
+  it("says the playbook was removed, that no playbook calls these verbs now, and names the issue that removes --window", () => {
     for (const { when } of [stopHelp, restartHelp]) {
-      expect(when).toContain("infra/hosts/vps/reboot.yaml");
-      expect(when).toContain("kore-agent-panes");
+      expect(when).toContain("was removed with the kore-vps target");
+      expect(when).toContain("no playbook calls these verbs now");
+      expect(when).toContain("https://github.com/corekraft/kore/issues/8249");
+      expect(when).not.toContain("reboot.yaml");
       expect(when).not.toMatch(/not wired|not delivered|not connected/);
     }
   });

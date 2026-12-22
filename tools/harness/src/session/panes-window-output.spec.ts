@@ -121,12 +121,10 @@ describe("runStop says what to do when a window stop fails before any kill", () 
   });
 });
 
-describe("the stop summary and help say what the playbook calls", () => {
-  it("names the window in the summary, and says the playbook has not yet been changed to pass --window", () => {
+describe("the stop summary and help say what calls the window", () => {
+  it("names the window in the summary, and says no playbook calls these verbs now", () => {
     expect(panes.stop.summary).toContain("--window");
-    expect(stopHelp.when).toContain(
-      "has not yet been changed to pass --window",
-    );
+    expect(stopHelp.when).toContain("no playbook calls these verbs now");
   });
 });
 

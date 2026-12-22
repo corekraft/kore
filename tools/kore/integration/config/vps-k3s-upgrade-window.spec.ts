@@ -26,19 +26,6 @@ function code(text: string): string {
     .join("\n");
 }
 
-test("the k3s maintenance window is repository data on kore-vps: every Sunday at 03:00 UTC, confirmed by the owner, with no day of the month", async () => {
-  const inventory = await readRoot("infra/hosts/vps/inventory.yaml");
-  const host = inventory
-    .split("    kore-vps:\n")[1]
-    ?.split("    kore-epyc:")[0];
-  assert.ok(host, "the inventory has a kore-vps host");
-  assert.match(
-    host,
-    /^      k3s_maintenance_window:\n {8}confirmed: true\n {8}weekday: sunday\n {8}hour_utc: 3\n/m,
-  );
-  assert.doesNotMatch(host, /day_of_month/);
-});
-
 test("the role holds no copy of the window: its defaults declare none, and its tasks read the figures from k3s_maintenance_window", async () => {
   const defaults = await readRole("defaults/main.yaml");
   const tasks = await readRole("tasks/main.yaml");

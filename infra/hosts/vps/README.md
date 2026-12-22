@@ -192,9 +192,8 @@ the flag is off until a check-mode run on kore-vps is recorded. With the flag of
 refuses a pin change.
 
 With the flag on, a run that changes the `k3s_version` pin upgrades k3s only inside
-the maintenance window, which is repository data: `k3s_maintenance_window` in
-`infra/hosts/vps/inventory.yaml`, a weekday and an hour in UTC, which recur every week.
-The window is every Sunday at 03:00 UTC, as the owner confirmed on #2594. A k3s that is installed but
+the maintenance window, a weekday and an hour in UTC that recur every week. The window was
+every Sunday at 03:00 UTC, as [the owner's decision on the maintenance window](https://github.com/corekraft/kore/issues/2594) recorded. It was the `k3s_maintenance_window` of the kore-vps entry, which was removed with the kore-vps target. No inventory names the window now, so with the flag on every run stops before any host change until a window is set again. A k3s that is installed but
 prints a version the role cannot read (`vX.Y.Z+k3sN`) stops the run before any host
 change, and says what to check, rather than skipping the window. Outside the window the run
 stops before it changes the host, and names the window and the override. A run
@@ -216,47 +215,19 @@ certificate, before anything is written to the node.
 
 ### Rebooting for a kernel update
 
-`reboot.yaml` is run by an operator and nothing schedules it;
-`unattended-upgrades` installs kernel updates and never reboots. While the
-`kernel-reboot-in-window` flag in `infra/environments/vps/environment.yaml` is off
-(off until its activation is recorded), the playbook refuses, says why, and changes
-nothing. With the flag on, it reboots only when `/var/run/reboot-required` exists
-and the UTC weekday and hour match `k3s_maintenance_window` in
-`infra/hosts/vps/inventory.yaml`. Outside the window it refuses and names the
-override, `-e kernel_reboot_outside_window_override=true`, which is printed when
-used. It never bypasses the flag or the reboot-required check.
+No playbook applies to kore-vps now. The reboot playbook and the kore-vps
+inventory entry were removed with the kore-vps target, which expired
+([Remove the Ansible target kore-vps, which expired](https://github.com/corekraft/kore/issues/8173)).
+`unattended-upgrades` still installs kernel updates and never reboots. The
+`kernel-reboot-in-window` flag stays declared in `infra/environments/vps/environment.yaml`,
+off. Which play applies the other roles is open in
+[Decide the seven host roles that no playbook applies after the kore-vps removal](https://github.com/corekraft/kore/issues/8175).
 
-Before the reboot it stops the agent panes with `kore-agent-panes stop`, and after
-it restarts them with `kore-agent-panes restart`. While `kernel-reboot-in-window` is on, with a live pane another session created, the stop refuses, stops nothing,
-and the run ends before the reboot. While the flag is on, do not add `--yes` by hand: it does not stop another session's
-pane, and the refusal does not suggest it. Let each pane's creator close it, then run the playbook
-again. The consent for stopping panes in the reboot window is recorded in
-[The scheduled reboot window stops other sessions' terminals after a notice and a grace period](../../../docs/domains/factory/decisions/0234-the-scheduled-reboot-window-stops-other-sessions-terminals-after-a-notice-and-a-grace-period.md),
-behind the same flag. While the flag is on and the clock is inside the window, the playbook stops the panes with `kore-agent-panes stop --window`; outside the window it stops them as before, without `--window`.
-The `agent-panes` role installed that
-wrapper on kore-vps before the playbook was removed, and it runs `harness panes` as the agent inside the kore-agents VM
-through incus. No playbook applies to kore-vps now, so no run installs or renders the wrapper again.
-The wrapper is rendered with the value of `kernel-reboot-in-window` at that install, and while the
-flag is off it refuses every verb. After the flag is turned on, a play must install the wrapper again before
-the reboot playbook, so the installed wrapper accepts the calls. No playbook does that now. Success is
-reported only after the node and every release are Ready, by the node read and
-`kore platform status --environment vps --json`. Check mode lists the steps and
-changes nothing. Run it with `ansible-playbook --check --diff reboot.yaml` to see
-the steps, and `ansible-lint --strict reboot.yaml` to lint it.
-
-Before the reboot the run writes an unfinished-run marker, `/var/lib/kore-kernel-reboot.unfinished`,
-holding the boot id of the running kernel, and removes it only once the node and
-every release are Ready. A run that fails or is interrupted after that point leaves
-the marker behind. A rerun reads the host's boot id again: when it differs from the
-one the marker recorded, the host already rebooted, so the rerun skips the
-reboot-required and window refusals, the pane stop, the marker and the reboot, and
-resumes at the pane restart and the readiness waits. The flag-off and
-agent-pane-interface refusals still apply to a resuming rerun. When the boot id is
-the same, the reboot never happened,
-so the rerun runs every step again, reboot included. To discard a marker, remove
-`/var/lib/kore-kernel-reboot.unfinished` on kore-vps by hand, and only once the node
-and every release are Ready on their own: the next run then starts a new reboot,
-which refuses while `/var/run/reboot-required` is absent.
+The `agent-panes` role still installs the wrapper, `kore-agent-panes`, which runs
+`harness panes` as the agent inside the kore-agents VM through incus. While the flag is off, the wrapper
+refuses every verb. No play renders it again now. The verbs `stop` and `restart` stay
+until [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249)
+removes `--window`; no playbook calls them now.
 
 ## The host-update role
 
