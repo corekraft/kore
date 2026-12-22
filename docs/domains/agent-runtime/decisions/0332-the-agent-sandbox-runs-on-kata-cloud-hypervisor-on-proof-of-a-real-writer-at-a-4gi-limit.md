@@ -1,6 +1,6 @@
 ---
 status: proposed
-summary: The agent sandbox runs on Kata Cloud Hypervisor instead of Kata QEMU. It goes live after one real writer passes at a 4Gi limit with 1224Mi of overhead, which then replaces the live size of 6 GiB.
+summary: The agent sandbox runs on Kata Cloud Hypervisor instead of Kata QEMU. The live size becomes a 4Gi limit with 1224Mi of overhead instead of 6 GiB. Two real writers passed at that size.
 date: 2026-12-22
 last-verified: 2026-12-22
 ---
@@ -48,7 +48,8 @@ With a limit of 4Gi and an overhead of 1224Mi,
 a real writer passed
 ([the first pass](https://github.com/corekraft/kore/issues/7335#issuecomment-7929210135)). One writer ran on Cloud Hypervisor, at a
 limit of 5Gi. It passed and used at most 4273 MiB of host memory
-([the run](https://github.com/corekraft/kore/issues/7335#issuecomment-7942805586)). No writer ran on Cloud Hypervisor at 4Gi.
+([the run](https://github.com/corekraft/kore/issues/7335#issuecomment-7942805586)). Before the proof of this record, no writer
+ran on Cloud Hypervisor at 4Gi.
 
 ## Decision
 
@@ -58,7 +59,7 @@ limit of 5Gi. It passed and used at most 4273 MiB of host memory
    1224Mi, with the cpu limit 3. It replaces the limit of 6 GiB.
 3. Neither point is live before this proof passes. One real writer session runs
    on Cloud Hypervisor at the live size of point 2. The proof passes when all
-   of these are true:
+   of these are true (it passed, see Proof):
    - The guest and the host count no `oom_kill`.
    - The processes of the virtual machine use at most 4620 MiB of host memory
      (Pss) in every sample. That is 700 MiB below the limit of the pod.
@@ -69,8 +70,31 @@ limit of 5Gi. It passed and used at most 4273 MiB of host memory
 A failed proof does not move the runtime back to QEMU by itself. It returns the
 choice to the owner.
 
+## Proof
+
+The proof passed on 2026-12-22, two times, with one guest at a time
+([the result](https://github.com/corekraft/kore/issues/7335#issuecomment-7950888668)).
+
+| Condition                                        | Run 1     | Run 2     |
+| ------------------------------------------------ | --------- | --------- |
+| Writer session                                   | 8.5 min   | 31 min    |
+| `oom_kill` of the guest, the pod and the host    | none      | none      |
+| Largest sample of host memory (Pss), of 4620 MiB | 2931 MiB  | 4211 MiB  |
+| Commits out of the pod                           | 2         | 3         |
+| Tests outside the guest, failures                | 0 of 117  | 0 of 984  |
+
+Run 2 repeated the work of a ticket that killed a Dragonball writer. Its pod
+reached the memory limit many times, and the kernel took back file cache each
+time.
+
 ## Consequences
 
+- The proof comes from the split of the pod limit. The killed Dragonball pod of
+  the same work had the same total of 5320 MiB, as 5Gi and 200Mi. The proof does
+  not show that Cloud Hypervisor needs less memory than Dragonball.
+- A writer at the live size can stay at the limit of its pod. The speed cost of
+  that is not measured. Two writers of this size at the same time are not
+  measured.
 - The overhead is a field of the RuntimeClass. The live size and the standard
   size need two RuntimeClasses, because the standard size keeps 200Mi.
 - The scheduler of k3s v1.37.2 counts the overhead twice. Until the upgrade that
@@ -90,8 +114,9 @@ choice to the owner.
   becomes the limit. It starts from a VM template in 2.3 to 3.1 s
   ([templating](https://github.com/corekraft/kore/issues/7335#issuecomment-7941549909)), or it returns freed memory
   ([the memory test](https://github.com/corekraft/kore/issues/7335#issuecomment-7939180865)), but not both: a templated sandbox gives no
-  memory back. It needs the input rule first
-  ([the runtime never sends more than 60000 bytes in one exec stdin, sends larger data in chunks and checks the sha256 of the whole data inside the guest](https://github.com/corekraft/kore/issues/8118)).
+  memory back. It needs the input rule first. The function for that rule is on
+  main, and no adapter uses it yet
+  ([the runtime never sends more than 60000 bytes in one exec stdin](https://github.com/corekraft/kore/pull/8285)).
 - gVisor starts in 1.4 s and takes about a fifth of the memory. It is not the
   runtime, because it has no virtual machine boundary, and k3s does not run
   fully in it
