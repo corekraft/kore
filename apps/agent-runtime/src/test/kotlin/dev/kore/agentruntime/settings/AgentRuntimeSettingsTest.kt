@@ -54,7 +54,7 @@ class AgentRuntimeSettingsTest {
     }
 
     @Test
-    fun `each sandbox gets the RuntimeClass with 1224 MiB of overhead`() {
+    fun `the default RuntimeClass is kata-clh-runtime-rs-writer-4gi`() {
         assertEquals("kata-clh-runtime-rs-writer-4gi", bind().pod.runtimeClassName)
     }
 
