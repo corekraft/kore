@@ -23,6 +23,7 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
                 put(SIZE, spec.size.name)
                 put(VCPU, spec.size.vcpu.toString())
                 put(MEMORY_GIB, spec.size.memoryGiB.toString())
+                if (spec.services.isNotEmpty()) put(SERVICES, spec.services.joinToString(SERVICE_SEPARATOR))
                 put(STARTED_AT, startedAt.toString())
                 put(LAST_ACTIVE_AT, startedAt.toString())
                 if (holder != null) put(HOLDER, holder)
@@ -37,16 +38,21 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
         return SandboxRecord(spec, state, holder, startedAt, startedAt)
     }
 
-    override fun find(id: String): SandboxRecord? {
-        val pod =
-            try {
-                api.get(podPath(id))
-            } catch (error: KubernetesApiError) {
-                if (error.status == NOT_FOUND) return null
-                throw error
-            }
-        return recordOf(pod, id)
+    override fun find(id: String): SandboxRecord? = podOf(id)?.let { recordOf(it, id) }
+
+    override fun runEnded(id: String): Boolean {
+        val status = map(podOf(id) ?: return false, "status")
+        return status["phase"] == "Failed" ||
+            list(status, "containerStatuses").any { it["name"] == AGENT_CONTAINER && "terminated" in map(it, "state") }
     }
+
+    private fun podOf(id: String): Map<String, Any?>? =
+        try {
+            api.get(podPath(id))
+        } catch (error: KubernetesApiError) {
+            if (error.status != NOT_FOUND) throw error
+            null
+        }
 
     override fun list(suborg: String): List<SandboxRecord> {
         val selector = URLEncoder.encode("$SUBORG=$suborg", StandardCharsets.UTF_8)
@@ -87,6 +93,7 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
                 idea = text(labels, "kore.dev/idea", id),
                 size = sizeOf(annotations, id),
                 requestKey = labels[PodManifests.REQUEST_KEY_LABEL] as String?,
+                services = (annotations[SERVICES] as String?)?.split(SERVICE_SEPARATOR).orEmpty(),
             )
         return SandboxRecord(
             spec = spec,
@@ -136,7 +143,8 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
 
     private fun sizeOf(annotations: Map<String, Any?>, id: String): SandboxSize {
         val name = text(annotations, SIZE, id)
-        if (annotations[VCPU] == null || annotations[MEMORY_GIB] == null) return sizeNamed(name, id)
+        val missing = listOf(VCPU, MEMORY_GIB).firstOrNull { annotations[it] == null }
+        if (missing != null) return sizeNamed(name, missing, id)
         return SandboxSize(
             name,
             parsed(VCPU, annotations, id) { it.toInt() },
@@ -144,22 +152,25 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
         )
     }
 
-    private fun sizeNamed(name: String, id: String): SandboxSize =
+    private fun sizeNamed(name: String, missing: String, id: String): SandboxSize =
         listOf(settings.sizes.standard, settings.sizes.live).firstOrNull { it.name == name }
             ?: error(
-                "The pod agent-sandbox-$id names the size $name. " +
-                    "Use standard or live in the annotation $SIZE.",
+                "The pod agent-sandbox-$id names the size $name and has no annotation $missing. " +
+                    "Add $missing to the pod, so the service can read its size.",
             )
 
     private companion object {
         const val NOT_FOUND = 404
         const val CONFLICT = 409
         const val POD_PREFIX = "agent-sandbox-"
+        const val AGENT_CONTAINER = "sandbox"
         const val SUBORG = "kore.dev/suborg"
         const val STATE = "kore.dev/state"
         const val SIZE = "kore.dev/size"
         const val VCPU = "kore.dev/vcpu"
         const val MEMORY_GIB = "kore.dev/memory-gib"
+        const val SERVICES = "kore.dev/services"
+        const val SERVICE_SEPARATOR = ","
         const val HOLDER = "kore.dev/holder"
         const val STARTED_AT = "kore.dev/started-at"
         const val LAST_ACTIVE_AT = "kore.dev/last-active-at"

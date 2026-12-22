@@ -19,14 +19,27 @@ class AdmissionLedger(
     private val maxLargeSandboxes: Int = 4,
     private val largeMemoryMiB: Int = 5320,
 ) {
-    private data class Shape(val product: String, val cpuMillis: Int, val memoryMiB: Int)
+    private data class Shape(
+        val product: String,
+        val cpuMillis: Int,
+        val memoryMiB: Int,
+        val lane: String,
+        val services: List<String>,
+    )
 
     private val running = LinkedHashMap<String, Shape>()
     private val waiting = LinkedHashMap<String, Shape>()
 
     @Synchronized
-    fun admit(sandboxId: String, product: String, cpuMillis: Int, memoryMiB: Int): Admission {
-        val shape = Shape(product, cpuMillis, memoryMiB)
+    fun admit(
+        sandboxId: String,
+        product: String,
+        cpuMillis: Int,
+        memoryMiB: Int,
+        lane: String = "",
+        services: List<String> = emptyList(),
+    ): Admission {
+        val shape = Shape(product, cpuMillis, memoryMiB, lane, services.sorted())
         val held = running[sandboxId] ?: waiting[sandboxId]
         if (held == null) {
             refuseIfNeverFits(sandboxId, shape)
@@ -34,8 +47,9 @@ class AdmissionLedger(
             startWaiters()
         } else if (held != shape) {
             throw ShapeConflict(
-                "Sandbox `$sandboxId` is held with product `${held.product}`, ${held.cpuMillis} millicpu " +
-                    "and ${held.memoryMiB} MiB. Call release(\"$sandboxId\") first, or use another sandbox id.",
+                "Sandbox `$sandboxId` is held with product `${held.product}`, lane `${held.lane}`, " +
+                    "${held.cpuMillis} millicpu, ${held.memoryMiB} MiB and services ${held.services}. " +
+                    "Call release(\"$sandboxId\") first, or use another sandbox id.",
             )
         }
         return answerFor(sandboxId)

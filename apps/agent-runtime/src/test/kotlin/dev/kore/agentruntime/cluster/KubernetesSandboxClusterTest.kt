@@ -6,6 +6,7 @@ import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -145,6 +146,41 @@ class KubernetesSandboxClusterTest {
     }
 
     @Test
+    fun `a sandbox that the adapter created with services is read back with the same services`() {
+        val api = RecordingKubernetesApi()
+        val cluster = KubernetesSandboxCluster(api, settings)
+        cluster.create(spec.copy(services = listOf("postgresql", "valkey")), "session-1", startedAt)
+        api.answers["GET $podPath"] = api.calls.single().body!!
+
+        assertEquals(listOf("postgresql", "valkey"), cluster.find("abc123")!!.spec.services)
+    }
+
+    @Test
+    fun `a sandbox that the adapter created with no service is read back with an empty list`() {
+        val api = RecordingKubernetesApi()
+        val cluster = KubernetesSandboxCluster(api, settings)
+        cluster.create(spec, "session-1", startedAt)
+        api.answers["GET $podPath"] = api.calls.single().body!!
+
+        assertEquals(emptyList<String>(), cluster.find("abc123")!!.spec.services)
+    }
+
+    @Test
+    fun `find of a pod of a shape with no vCPU annotation says to add that annotation`() {
+        val pod = podWithAnnotation("kore.dev/size", "shape")
+        val metadata = child(pod, "metadata")
+        val annotations = child(metadata, "annotations") - "kore.dev/vcpu"
+
+        val message = findFailure(pod + ("metadata" to (metadata + ("annotations" to annotations)))).message!!
+
+        assertEquals(
+            "The pod agent-sandbox-abc123 names the size shape and has no annotation kore.dev/vcpu. " +
+                "Add kore.dev/vcpu to the pod, so the service can read its size.",
+            message,
+        )
+    }
+
+    @Test
     fun `create answers with the existing record when the API answers 409 AlreadyExists`() {
         val api = RecordingKubernetesApi()
         val cluster = KubernetesSandboxCluster(api, settings)
@@ -225,6 +261,42 @@ class KubernetesSandboxClusterTest {
 
         assertTrue(error.message!!.contains("request key"), error.message)
         assertTrue(api.calls.isEmpty())
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun agentContainerName(): String {
+        val containers = child(PodManifests.forSandbox(spec, settings), "spec").getValue("containers")
+        return (containers as List<Map<String, Any?>>).single().getValue("name") as String
+    }
+
+    private fun runEndedWith(phase: String, container: String, state: Map<String, Any?>): Boolean {
+        val api = RecordingKubernetesApi()
+        val status = mapOf("phase" to phase, "containerStatuses" to listOf(mapOf("name" to container, "state" to state)))
+        api.answers["GET $podPath"] = createdPod() + ("status" to status)
+        return KubernetesSandboxCluster(api, settings).runEnded("abc123")
+    }
+
+    @Test
+    fun `the adapter reads a failed pod and an ended agent container`() {
+        val running = mapOf("running" to mapOf("startedAt" to "2026-12-21T08:00:00Z"))
+        val completed = mapOf("terminated" to mapOf("exitCode" to 0, "reason" to "Completed"))
+        val crashed = mapOf("terminated" to mapOf("exitCode" to 137, "reason" to "OOMKilled"))
+
+        assertTrue(runEndedWith("Failed", agentContainerName(), running))
+        assertTrue(runEndedWith("Running", agentContainerName(), completed))
+        assertTrue(runEndedWith("Running", agentContainerName(), crashed))
+        assertFalse(runEndedWith("Running", agentContainerName(), running))
+        assertFalse(runEndedWith("Running", "postgresql", crashed))
+    }
+
+    @Test
+    fun `the adapter reads no ended run for a pod with no status, or for no pod`() {
+        val api = RecordingKubernetesApi()
+        api.answers["GET $podPath"] = createdPod()
+        val cluster = KubernetesSandboxCluster(api, settings)
+
+        assertFalse(cluster.runEnded("abc123"))
+        assertFalse(cluster.runEnded("missing"))
     }
 
     @Test
