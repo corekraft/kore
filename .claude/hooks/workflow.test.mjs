@@ -1955,9 +1955,34 @@ const nightlyFailureJob = () => {
   return match[1] ?? "";
 };
 
-test("the failure-issue job waits for the integration job and runs only on the scheduled main run", () => {
+const nightlyJob = (name) => {
+  const text = readFileSync(join(workflows, "nightly.yml"), "utf8");
+  const match = text.match(
+    new RegExp(`^ {2}${name}:\\n([\\s\\S]*?)(?=^ {2}[\\w-]+:\\n|(?![\\s\\S]))`, "m"),
+  );
+  assert.ok(match, `job ${name} exists in nightly.yml`);
+  return match[1] ?? "";
+};
+
+test("the live and integration jobs run on a dispatch run of any ref, and on the schedule of main only", () => {
+  for (const name of ["live", "integration"]) {
+    assert.match(
+      nightlyJob(name),
+      /^ {4}if: github\.event_name == 'workflow_dispatch' \|\| \(github\.event_name == 'schedule' && github\.ref == 'refs\/heads\/main'\)$/m,
+      name,
+    );
+  }
+});
+
+test("the live job holds exactly contents read and actions read, the second for the lock artifact, and reads no secret but GITHUB_TOKEN", () => {
+  const job = nightlyJob("live");
+  assert.match(job, /^ {4}permissions:\n {6}contents: read\n {6}actions: read\n/m);
+  assert.doesNotMatch(job, /secrets\.(?!GITHUB_TOKEN)/);
+});
+
+test("the failure-issue job waits for the integration and live jobs and runs only on the scheduled main run", () => {
   const job = nightlyFailureJob();
-  assert.match(job, /^ {4}needs: integration$/m);
+  assert.match(job, /^ {4}needs: \[integration, live\]$/m);
   assert.match(
     job,
     /^ {4}if: always\(\) && \(github\.event_name == 'schedule' \|\| github\.event_name == 'workflow_dispatch'\) && github\.ref == 'refs\/heads\/main'$/m,
@@ -1986,12 +2011,13 @@ test("the failure-issue job checks out only main, without credentials, and reads
   assert.match(job, /^ {6}GH_TOKEN: \$\{\{ github\.token \}\}$/m);
 });
 
-test("the failure-issue job runs its script, fed the integration result", () => {
+test("the failure-issue job runs its script, fed the integration and the live results", () => {
   const job = nightlyFailureJob();
   assert.match(
     job,
     /^ {6}INTEGRATION_RESULT: \$\{\{ needs\.integration\.result \}\}$/m,
   );
+  assert.match(job, /^ {6}LIVE_RESULT: \$\{\{ needs\.live\.result \}\}$/m);
   assert.match(job, /^ {8}run: \.github\/scripts\/nightly-failure-issue\.sh$/m);
 });
 
@@ -2001,7 +2027,7 @@ const failureScript = join(
   "scripts",
   "nightly-failure-issue.sh",
 );
-const issueTitle = "Nightly integration tier is red";
+const issueTitle = "Nightly run is red";
 const runUrl = "https://github.com/corekraft/kore/actions/runs/42";
 const failingLog = [
   "integration\tRun the integration tier\t2026-11-13T03:20:00Z \t FAIL  tools/harness/integration/a.spec.ts > suite > first",
@@ -2012,6 +2038,7 @@ const failingLog = [
 
 function runFailureScript({
   result,
+  live = "success",
   open = "",
   log = failingLog,
   jobId = "99",
@@ -2054,6 +2081,7 @@ function runFailureScript({
         GITHUB_RUN_ID: "42",
         GITHUB_SERVER_URL: "https://github.com",
         INTEGRATION_RESULT: result,
+        LIVE_RESULT: live,
         RUNNER_TEMP: temp,
         CALLS: calls,
         FAKE_OPEN: open,
@@ -2087,15 +2115,16 @@ function runFailureScript({
 }
 
 const redBody = [
-  `The nightly integration tier failed in run 42: ${runUrl}`,
+  `The nightly run failed in run 42: ${runUrl}`,
   "",
-  "Failing tests:",
+  "Failing job: integration",
+  "Named failures:",
   "```text",
   "tools/harness/integration/a.spec.ts > suite > first",
   "tools/harness/integration/b.spec.ts > second",
   "```",
   "",
-  "Updated by each red nightly run; closed by the first green one.",
+  "Updated by each red nightly run; closed by the first run where both jobs are green.",
   "",
 ].join("\n");
 
@@ -2109,22 +2138,55 @@ test("a red integration run with no open failure issue opens exactly one, naming
   assert.equal(run.body, redBody);
 });
 
-test("a red run with an open failure issue updates that issue and opens no other", () => {
+test("a red run with an open failure issue updates that issue, under the current title, and opens no other", () => {
   const run = runFailureScript({ result: "failure", open: "7" });
   assert.equal(run.status, 0, run.stderr);
   assert.deepEqual(run.made, [
     "run view --job 99 --repo corekraft/kore --log-failed",
-    `issue edit 7 --repo corekraft/kore --body-file ${run.tempDir}/nightly-failure-body.md`,
+    `issue edit 7 --repo corekraft/kore --title ${issueTitle} --body-file ${run.tempDir}/nightly-failure-body.md`,
   ]);
   assert.equal(run.body, redBody);
 });
 
-test("a green integration run closes the open failure issue and opens nothing", () => {
+test("a green run of both jobs closes the open failure issue and opens nothing", () => {
   const run = runFailureScript({ result: "success", open: "7" });
   assert.equal(run.status, 0, run.stderr);
   assert.deepEqual(run.made, [
-    "issue close 7 --repo corekraft/kore --reason completed --comment The nightly integration tier is green in run 42: https://github.com/corekraft/kore/actions/runs/42",
+    "issue close 7 --repo corekraft/kore --reason completed --comment The nightly run is green in run 42, the integration and the live job both: https://github.com/corekraft/kore/actions/runs/42",
   ]);
+});
+
+test("a red live job alone opens the issue, naming the live job, while the integration job is green", () => {
+  const run = runFailureScript({ result: "success", live: "failure" });
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(run.made, [
+    "run view --job 99 --repo corekraft/kore --log-failed",
+    `issue create --repo corekraft/kore --title ${issueTitle} --label ready-for-agent --body-file ${run.tempDir}/nightly-failure-body.md`,
+  ]);
+  assert.match(run.body ?? "", /^Failing job: live$/m);
+  assert.doesNotMatch(run.body ?? "", /^Failing job: integration$/m);
+});
+
+test("a red live job updates the open failure issue, and a green integration job does not close it", () => {
+  const run = runFailureScript({ result: "success", live: "failure", open: "7" });
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(run.made, [
+    "run view --job 99 --repo corekraft/kore --log-failed",
+    `issue edit 7 --repo corekraft/kore --title ${issueTitle} --body-file ${run.tempDir}/nightly-failure-body.md`,
+  ]);
+});
+
+test("a red run of both jobs names both jobs in the issue body", () => {
+  const run = runFailureScript({ result: "failure", live: "failure" });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.body ?? "", /^Failing job: integration$/m);
+  assert.match(run.body ?? "", /^Failing job: live$/m);
+});
+
+test("a green integration job closes nothing while the live job is cancelled", () => {
+  const run = runFailureScript({ result: "success", live: "cancelled", open: "7" });
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(run.made, []);
 });
 
 test("a green run with no open failure issue does nothing", () => {
@@ -2147,12 +2209,12 @@ test("a red run whose log names no failing test still opens the issue, pointing 
   assert.equal(
     run.body,
     [
-      `The nightly integration tier failed in run 42: ${runUrl}`,
+      `The nightly run failed in run 42: ${runUrl}`,
       "",
-      "Failing tests:",
+      "Failing job: integration",
       "No failing test is named in the log; open the run.",
       "",
-      "Updated by each red nightly run; closed by the first green one.",
+      "Updated by each red nightly run; closed by the first run where both jobs are green.",
       "",
     ].join("\n"),
   );
@@ -2208,12 +2270,13 @@ test("a red run whose job id lookup fails still opens the issue, pointing at the
 
 const namesBody = (names) =>
   [
-    `The nightly integration tier failed in run 42: ${runUrl}`,
+    `The nightly run failed in run 42: ${runUrl}`,
     "",
-    "Failing tests:",
+    "Failing job: integration",
+    "Named failures:",
     ...names,
     "",
-    "Updated by each red nightly run; closed by the first green one.",
+    "Updated by each red nightly run; closed by the first run where both jobs are green.",
     "",
   ].join("\n");
 

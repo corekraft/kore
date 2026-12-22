@@ -39,8 +39,11 @@ export { recordOrganizationHostValues } from "./golden-path-delivery-derived.js"
 export { composeSuborgDelivery } from "./suborg-delivery.js";
 export { composePlatformDelivery } from "./platform-delivery.js";
 export type { DeliveryLocks } from "./platform-delivery.js";
-export { fetchMainChartLock } from "./chart-lock-fetch.js";
-export type { MainChartLock } from "./chart-lock-fetch.js";
+export {
+  fetchMainChartLock,
+  fetchNewestMainChartLock,
+} from "./chart-lock-fetch.js";
+export type { MainChartLock, NewestMainChartLock } from "./chart-lock-fetch.js";
 export {
   shadowDigestPullRequest,
   writeDigestPullRequestFile,
