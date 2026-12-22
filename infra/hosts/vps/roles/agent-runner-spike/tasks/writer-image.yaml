@@ -12,7 +12,10 @@
   block:
     - name: Find the pinned cosign of the repository on the machine that runs the play
       ansible.builtin.command:
-        argv: [mise, which, cosign]
+        argv:
+          - mise
+          - which
+          - cosign
         chdir: "{{ role_path }}"
       register: spike_writer_image_cosign
       delegate_to: localhost
@@ -86,7 +89,11 @@
 
 - name: Import the verified agent-writer image by digest into the k3s containerd
   ansible.builtin.command:
-    argv: [k3s, crictl, pull, "ghcr.io/corekraft/agent-writer@{{ agent_runner_spike_writer_image_digest }}"]
+    argv:
+      - k3s
+      - crictl
+      - pull
+      - "ghcr.io/corekraft/agent-writer@{{ agent_runner_spike_writer_image_digest }}"
   changed_when: true
   when:
     - agent_runner_spike_writer_image | bool

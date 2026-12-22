@@ -39,7 +39,11 @@
 
 - name: Remove the imported agent-writer image from the k3s containerd
   ansible.builtin.command:
-    argv: [k3s, crictl, rmi, "ghcr.io/corekraft/agent-writer@{{ agent_runner_spike_writer_image_digest }}"]
+    argv:
+      - k3s
+      - crictl
+      - rmi
+      - "ghcr.io/corekraft/agent-writer@{{ agent_runner_spike_writer_image_digest }}"
   changed_when: true
   when:
     - agent_runner_spike_writer_image_remove | bool
