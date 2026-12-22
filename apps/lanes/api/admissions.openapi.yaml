@@ -2,19 +2,20 @@ openapi: 3.1.0
 info:
   title: Lanes admissions API
   version: 0.1.0
-  description: The admissions API of Lanes. A caller asks for a sandbox shape before it creates the sandbox. Lanes answers start now or wait.
+  description: The admissions API of Lanes. A caller asks for the shape of an agent sandbox before it creates it. Lanes answers start now or wait.
 paths:
   /admissions/{sandboxId}:
     parameters:
       - name: sandboxId
         in: path
         required: true
-        description: The id of the sandbox. The caller chooses it.
+        description: The id of the agent sandbox. The caller chooses it.
         schema:
           type: string
     put:
       operationId: admitSandbox
       summary: Ask to start a sandbox of one shape. A repeat of the call is safe. The caller repeats it to learn that a wait became a start.
+      description: A repeat for an id that Lanes holds returns its present answer and adds nothing, also when the shape differs. The caller must not send this call after the delete of that id, because Lanes then admits the id as a new one.
       security:
         - oauth2:
             - admit

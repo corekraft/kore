@@ -74,6 +74,12 @@ class AdmissionsContractTest {
     }
 
     @Test
+    fun `says that a repeat adds nothing and that no PUT follows a DELETE`() {
+        assertThat(operation("put")["description"].toString())
+            .contains("adds nothing", "after the delete of that id")
+    }
+
+    @Test
     fun `answers GET of an unknown sandbox with 404`() {
         assertThat(response("get", "404")["description"].toString()).contains("admission-not-found")
     }
