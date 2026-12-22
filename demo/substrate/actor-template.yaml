@@ -7,10 +7,8 @@ workerSelector:
 containers:
 - name: agent
   image: IMAGE
-  command: ["/ko-app/sandbox"]
+  command: ["/bin/sleep", "infinity"]
   env:
-  - name: PORT
-    value: "80"
   - name: HOME
     value: /home/agent
   - name: PATH

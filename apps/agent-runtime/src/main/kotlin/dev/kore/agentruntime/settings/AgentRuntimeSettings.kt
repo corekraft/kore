@@ -50,6 +50,8 @@ class AgentRuntimeSettings(
     class Substrate(
         val enabled: Boolean = false,
         val command: String = "kubectl-ate",
+        val kubectl: String = "kubectl",
+        val container: String = "agent",
         val kubeconfig: String = "",
         val atespace: String = "ate-demo-sandbox",
         val template: String = "sandbox-template",

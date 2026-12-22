@@ -6,6 +6,7 @@ java_tool="java@temurin-25.0.2+10.0.LTS"
 kubeconfig="${AGENT_RUNTIME_SUBSTRATE_KUBECONFIG:-$root/substrate-trial/kubeconfig}"
 kubectl_ate="${AGENT_RUNTIME_KUBECTL_ATE:-$root/substrate-trial/bin/kubectl-ate}"
 atespace="${AGENT_RUNTIME_ATESPACE:-ate-demo-sandbox}"
+kubectl="${AGENT_RUNTIME_KUBECTL_BIN:-$(command -v kubectl || true)}"
 template="${AGENT_RUNTIME_TEMPLATE:-agent-template}"
 
 usage() {
@@ -20,8 +21,9 @@ Before it ends, the run stops the agent sandbox that it started.
 Settings, as environment variables:
   AGENT_RUNTIME_SUBSTRATE_KUBECONFIG  kubeconfig of the local trial cluster (default substrate-trial/kubeconfig)
   AGENT_RUNTIME_KUBECTL_ATE           the kubectl-ate that the service calls (default substrate-trial/bin)
+  AGENT_RUNTIME_KUBECTL_BIN           the kubectl that the service calls (default: the one on PATH)
   AGENT_RUNTIME_ATESPACE              the atespace of the actors (default ate-demo-sandbox)
-  AGENT_RUNTIME_TEMPLATE              the actor template, with the sandbox demo server (default agent-template)
+  AGENT_RUNTIME_TEMPLATE              the actor template, of the agent image (default agent-template)
 EOF
 }
 
@@ -42,6 +44,7 @@ fi
 [ -f "$kubeconfig" ] && [ -r "$kubeconfig" ] ||
   fail "The kubeconfig file $kubeconfig is missing or not readable. Set AGENT_RUNTIME_SUBSTRATE_KUBECONFIG to the kubeconfig of the trial cluster."
 [ -x "$kubectl_ate" ] || fail "No kubectl-ate at $kubectl_ate. The service calls it. Set AGENT_RUNTIME_KUBECTL_ATE."
+[ -x "$kubectl" ] || fail "No kubectl. The service calls it. Set AGENT_RUNTIME_KUBECTL_BIN."
 grep -qE '^[[:space:]]*server: https://127\.0\.0\.1:' "$kubeconfig" &&
   ! grep -E '^[[:space:]]*server:' "$kubeconfig" | grep -qvE 'https://127\.0\.0\.1:' ||
   fail "$kubeconfig names a server that is not on 127.0.0.1. This script drives a local trial cluster only."
@@ -130,6 +133,7 @@ env -i PATH=/usr/bin:/bin HOME="$work" "$java_bin" -jar "$jar" \
   --agent-runtime.substrate.enabled=true \
   --agent-runtime.substrate.command="$kubectl_ate" \
   --agent-runtime.substrate.kubeconfig="$kubeconfig" \
+  --agent-runtime.substrate.kubectl="$kubectl" \
   --agent-runtime.substrate.atespace="$atespace" \
   --agent-runtime.substrate.template="$template" \
   --agent-runtime.quotas.factory=2 \
@@ -159,8 +163,8 @@ fi
 sandbox="$(field id)"
 
 echo
-echo "While a command runs, the service opens a proxy on 127.0.0.1 to the command server in the actor."
-echo "That server has NO AUTHORIZATION: a process on this host that finds the port can run commands too."
+echo "The actor runs no command server and opens no port. The service runs each command with runsc exec"
+echo "in the worker pod. So a caller needs the right pods/exec in the cluster of the actors."
 
 run_command() {
   local body

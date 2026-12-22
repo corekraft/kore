@@ -21,7 +21,7 @@ import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.WarmPool
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.substrate.AteProcess
-import dev.kore.agentruntime.substrate.AteProxyChannel
+import dev.kore.agentruntime.substrate.RunscChannel
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import java.time.Clock
 import java.util.UUID
@@ -56,7 +56,9 @@ class AgentRuntimeConfiguration {
             "agent-runtime.substrate.enabled is on and agent-runtime.substrate.kubeconfig is not set. " +
                 "Set it to the kubeconfig of the trial cluster; the default kubeconfig is never used."
         }
-        return SubstrateSandboxCluster(AteProcess(substrate), substrate, AteProxyChannel(substrate))
+        val ate = AteProcess(substrate)
+        val channel = RunscChannel(ate, AteProcess(substrate, substrate.kubectl), substrate)
+        return SubstrateSandboxCluster(ate, substrate, channel)
     }
 
     @Bean

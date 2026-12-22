@@ -15,7 +15,6 @@ sha="$(pin agents_herdr_core_sha256)"
 . "$trial/env.sh"
 context="$(mktemp -d)"
 trap 'rm -rf "$context"' EXIT
-(cd "$trial/src" && clean env CGO_ENABLED=0 go build -o "$context/sandbox-server" ./demos/sandbox)
 cp "$here/Dockerfile" "$context/Dockerfile"
 clean docker build -q --build-arg HC_VERSION="$version" --build-arg HC_SHA256="$sha" \
   -t "$registry/kore-agent:trial" "$context"
