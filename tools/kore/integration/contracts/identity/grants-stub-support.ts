@@ -172,7 +172,7 @@ function putApprovalPolicy(state: StubState, { provider, service, ifMatch, body 
 }
 
 function notBuilt(operationId: string): never {
-  throw new Error(`The grants stub does not answer ${operationId} yet. The service ticket for worker identities covers its behaviour.`);
+  throw new Error(`The grants stub does not answer ${operationId} yet. Its behaviour is in [feat(identity): Grants issues and revokes a worker identity behind a flag that is off](https://github.com/corekraft/kore/issues/8337). Add that behaviour to grants-stub-support.ts before a test calls ${operationId}.`);
 }
 
 export function createGrantsStub(options: GrantsStubOptions) {
