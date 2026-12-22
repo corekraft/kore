@@ -26,10 +26,15 @@ private fun mismatchCause(expectedBytes: Long, receivedBytes: Long): String =
     }
 
 class GuestWriteFailed(val target: String, val exitCode: Int, val output: String) :
-    RuntimeException(
-        "Write to $target in the guest failed with exit code $exitCode: ${output.trim()}. " +
-            "The target is not changed. Correct the cause in the output before you write again.",
-    )
+    RuntimeException("Write to $target in the guest failed with exit code $exitCode${failureDetail(output)}")
+
+private fun failureDetail(output: String): String =
+    if (output.isBlank()) {
+        " and no output. The target is not changed. Make sure that the guest runs and has `sh`, `cp`, `cat`, " +
+            "`wc`, `sha256sum` and `mv`, then write again."
+    } else {
+        ": ${output.trim()}. The target is not changed. Correct the cause in the output before you write again."
+    }
 
 class GuestWriteCheckUnreadable(val target: String, val output: String) :
     RuntimeException(
@@ -55,7 +60,7 @@ class GuestWriter(private val exec: GuestExec, private val settings: AgentRuntim
             verify(target, staged, bytes.size.toLong(), expectedSha256)
             run(target, NO_STDIN, MOVE, staged, target)
         } catch (failure: Throwable) {
-            runCatching { shell(NO_STDIN, REMOVE, staged) }.onFailure(failure::addSuppressed)
+            runCatching { run(staged, NO_STDIN, REMOVE, staged) }.onFailure(failure::addSuppressed)
             throw failure
         }
     }
@@ -74,13 +79,10 @@ class GuestWriter(private val exec: GuestExec, private val settings: AgentRuntim
     }
 
     private fun run(target: String, stdin: ByteArray, script: String, vararg paths: String): GuestExecResult {
-        val result = shell(stdin, script, *paths)
+        val result = exec.run(listOf("sh", "-c", script, "sh", *paths), stdin)
         if (result.exitCode != 0) throw GuestWriteFailed(target, result.exitCode, result.output)
         return result
     }
-
-    private fun shell(stdin: ByteArray, script: String, vararg paths: String): GuestExecResult =
-        exec.run(listOf("sh", "-c", script, "sh", *paths), stdin)
 
     private companion object {
         const val CREATE = "if [ -e \"\$1\" ]; then cp -p \"\$1\" \"\$2\"; fi && : > \"\$2\""

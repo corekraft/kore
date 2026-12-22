@@ -11,6 +11,7 @@ import kotlin.random.Random
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.springframework.boot.builder.SpringApplicationBuilder
@@ -206,6 +207,34 @@ class GuestWriterTest {
                 "The target is not changed. Correct the cause in the output before you write again.",
             failure.message,
         )
+    }
+
+    private fun silentFailure(): GuestWriteFailed {
+        val guest =
+            object : GuestExec {
+                override fun run(command: List<String>, stdin: ByteArray) = GuestExecResult(1, "")
+            }
+
+        return assertThrows(GuestWriteFailed::class.java) {
+            GuestWriter(guest, settings()).write("/tmp/target", payload(1))
+        }
+    }
+
+    @Test
+    fun `a command that fails with no output says so and what to check`() {
+        assertEquals(
+            "Write to /tmp/target in the guest failed with exit code 1 and no output. The target is not changed. " +
+                "Make sure that the guest runs and has `sh`, `cp`, `cat`, `wc`, `sha256sum` and `mv`, " +
+                "then write again.",
+            silentFailure().message,
+        )
+    }
+
+    @Test
+    fun `a temporary file that cannot be removed is reported with the failure`() {
+        val left = silentFailure().suppressed.single() as GuestWriteFailed
+
+        assertTrue(left.target.startsWith("/tmp/target.") && left.target.endsWith(".part"), left.target)
     }
 
     private fun assertUnreadableCheck(output: String, shown: String) {
