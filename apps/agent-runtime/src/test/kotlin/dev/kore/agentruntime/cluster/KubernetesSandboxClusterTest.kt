@@ -3,6 +3,7 @@ package dev.kore.agentruntime.cluster
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.settings.SandboxSize
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -107,6 +108,40 @@ class KubernetesSandboxClusterTest {
         assertEquals(SandboxState.HELD, record.state)
         assertEquals("session-1", record.holder)
         assertEquals(settings.sizes.live, record.spec.size)
+    }
+
+    @Test
+    fun `the cluster adapter reads back the size of a shape`() {
+        val api = RecordingKubernetesApi()
+        val cluster = KubernetesSandboxCluster(api, settings)
+        cluster.create(spec.copy(size = SandboxSize("shape", 3, 5)), "session-1", startedAt)
+        val pod = api.calls.single().body!!
+        api.answers["GET $podPath"] = pod
+
+        assertEquals(SandboxSize("shape", 3, 5), cluster.find("abc123")!!.spec.size)
+        val annotations = child(child(pod, "metadata"), "annotations")
+        assertEquals("shape", annotations["kore.dev/size"])
+        assertEquals("3", annotations["kore.dev/vcpu"])
+        assertEquals("5", annotations["kore.dev/memory-gib"])
+    }
+
+    @Test
+    fun `a pod with a size name and no numbers is read with the size of that name`() {
+        val pod = createdPod()
+        val metadata = child(pod, "metadata")
+        val annotations = child(metadata, "annotations") - "kore.dev/vcpu" - "kore.dev/memory-gib"
+        val api = RecordingKubernetesApi()
+        api.answers["GET $podPath"] = pod + ("metadata" to (metadata + ("annotations" to annotations)))
+
+        assertEquals(settings.sizes.live, KubernetesSandboxCluster(api, settings).find("abc123")!!.spec.size)
+    }
+
+    @Test
+    fun `find of a pod with a vCPU that is not a number says to fix the annotation`() {
+        val message = findFailure(podWithAnnotation("kore.dev/vcpu", "many")).message!!
+
+        assertTrue(message.contains("kore.dev/vcpu"), message)
+        assertTrue(message.contains("Fix the value"), message)
     }
 
     @Test

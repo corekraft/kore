@@ -21,6 +21,8 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
             buildMap<String, Any?> {
                 put(STATE, state.name)
                 put(SIZE, spec.size.name)
+                put(VCPU, spec.size.vcpu.toString())
+                put(MEMORY_GIB, spec.size.memoryGiB.toString())
                 put(STARTED_AT, startedAt.toString())
                 put(LAST_ACTIVE_AT, startedAt.toString())
                 if (holder != null) put(HOLDER, holder)
@@ -83,7 +85,7 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
                 lane = text(labels, "kore.dev/lane", id),
                 product = text(labels, "kore.dev/product", id),
                 idea = text(labels, "kore.dev/idea", id),
-                size = sizeNamed(text(annotations, SIZE, id), id),
+                size = sizeOf(annotations, id),
                 requestKey = labels[PodManifests.REQUEST_KEY_LABEL] as String?,
             )
         return SandboxRecord(
@@ -132,6 +134,16 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
     private fun invalid(key: String, value: String, id: String): Nothing =
         error("The pod agent-sandbox-$id has the value $value in the annotation $key. Fix the value of $key on the pod.")
 
+    private fun sizeOf(annotations: Map<String, Any?>, id: String): SandboxSize {
+        val name = text(annotations, SIZE, id)
+        if (annotations[VCPU] == null || annotations[MEMORY_GIB] == null) return sizeNamed(name, id)
+        return SandboxSize(
+            name,
+            parsed(VCPU, annotations, id) { it.toInt() },
+            parsed(MEMORY_GIB, annotations, id) { it.toInt() },
+        )
+    }
+
     private fun sizeNamed(name: String, id: String): SandboxSize =
         listOf(settings.sizes.standard, settings.sizes.live).firstOrNull { it.name == name }
             ?: error(
@@ -146,6 +158,8 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
         const val SUBORG = "kore.dev/suborg"
         const val STATE = "kore.dev/state"
         const val SIZE = "kore.dev/size"
+        const val VCPU = "kore.dev/vcpu"
+        const val MEMORY_GIB = "kore.dev/memory-gib"
         const val HOLDER = "kore.dev/holder"
         const val STARTED_AT = "kore.dev/started-at"
         const val LAST_ACTIVE_AT = "kore.dev/last-active-at"
