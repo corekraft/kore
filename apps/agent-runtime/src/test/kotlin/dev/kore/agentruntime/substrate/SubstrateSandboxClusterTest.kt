@@ -81,7 +81,7 @@ class SubstrateSandboxClusterTest {
 
         assertEquals(
             listOf("create actor sandbox-7 -a trial-space --template shell-template", "resume actor sandbox-7 -a trial-space"),
-            ate.calls,
+            ate.calls.drop(1),
         )
         assertEquals(SandboxState.HELD, record.state)
         assertEquals("session-1", record.holder)
@@ -141,6 +141,29 @@ class SubstrateSandboxClusterTest {
 
         assertEquals(SandboxState.HELD, record.state)
         assertEquals("ACTOR_STATE_RUNNING", ate.actors["sandbox-7"])
+    }
+
+    @Test
+    fun `a failed start keeps an actor that it did not make, on record so it counts and can be stopped`() {
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+        ate.broken += listOf("create", "resume")
+
+        assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "session-1", started) }
+
+        assertEquals("ACTOR_STATE_SUSPENDED", ate.actors["sandbox-7"])
+        assertEquals(listOf("7"), cluster.list("factory").map { it.spec.id })
+    }
+
+    @Test
+    fun `a start that cannot see whether the actor is there makes and deletes none, and keeps a record`() {
+        ate.actors["sandbox-7"] = "ACTOR_STATE_RUNNING"
+        ate.broken += "get"
+
+        assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "session-1", started) }
+
+        assertEquals(1, ate.calls.size)
+        ate.broken.clear()
+        assertEquals("7", cluster.find("7")?.spec?.id)
     }
 
     @Test
@@ -229,6 +252,11 @@ class SubstrateSandboxClusterTest {
             cluster.create(spec("8", size = "shape"), "session-1", started)
         }
 
+        val preset = assertThrows(AdmissionRefused::class.java) {
+            cluster.create(spec("9", size = "writer-4gi"), "session-1", started)
+        }
+
+        assertEquals("SHAPE_NOT_AVAILABLE", preset.code)
         assertEquals("SERVICES_NOT_AVAILABLE", services.code)
         assertEquals("SHAPE_NOT_AVAILABLE", shape.code)
         assertTrue(ate.calls.isEmpty())

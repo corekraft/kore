@@ -25,7 +25,7 @@ class SubstrateFailed(message: String) : RuntimeException(message)
 private const val DETAIL_LIMIT = 300
 private const val NOT_FOUND = "code = NotFound"
 private const val ALREADY_EXISTS = "code = AlreadyExists"
-private const val SHAPE_SIZE_NAME = "shape"
+private const val DEFAULT_SIZE_NAME = "standard"
 private const val CRASHED = "ACTOR_STATE_CRASHED"
 
 class SubstrateSandboxCluster(
@@ -41,25 +41,31 @@ class SubstrateSandboxCluster(
         val size = SandboxSize(spec.size.name, settings.vcpu, settings.memoryGiB)
         val state = if (holder == null) SandboxState.WARM else SandboxState.HELD
         val record = SandboxRecord(spec.copy(size = size), state, holder, startedAt, startedAt)
-        val made = ask("create", name, "--template", settings.template)
-        val isNew = made.exit == 0
-        if (!isNew && ALREADY_EXISTS !in made.stderr) {
-            discard(record)
-            throw failed("create the actor", name, made)
-        }
-        val resumed = ask("resume", name)
-        if (resumed.exit != 0) {
-            if (isNew) discard(record)
-            throw failed("start the actor", name, resumed)
-        }
         records[spec.id] = record
+        var ours = false
+        try {
+            ours = actor(spec.id) == null
+            if (ours) ours = make(name)
+            val resumed = ask("resume", name)
+            if (resumed.exit != 0) throw failed("start the actor", name, resumed)
+        } catch (failure: RuntimeException) {
+            if (ours) discard(record)
+            throw failure
+        }
         return record
+    }
+
+    private fun make(name: String): Boolean {
+        val made = ask("create", name, "--template", settings.template)
+        if (made.exit == 0) return true
+        if (ALREADY_EXISTS in made.stderr) return false
+        throw failed("create the actor", name, made)
     }
 
     private fun discard(record: SandboxRecord) {
         val answer = runCatching { ask("delete", actorOf(record.spec.id)) }.getOrNull()
         val gone = answer != null && (answer.exit == 0 || NOT_FOUND in answer.stderr)
-        if (!gone) records[record.spec.id] = record
+        if (gone) records.remove(record.spec.id)
     }
 
     override fun find(id: String): SandboxRecord? {
@@ -100,11 +106,13 @@ class SubstrateSandboxCluster(
                 "blocked: an agent sandbox on Substrate has no services yet; send the start with no services",
             )
         }
-        if (spec.size.name == SHAPE_SIZE_NAME) {
+        val asked = spec.size
+        val template = asked.vcpu == settings.vcpu && asked.memoryGiB == settings.memoryGiB
+        if (asked.name != DEFAULT_SIZE_NAME && !template) {
             throw AdmissionRefused(
                 "SHAPE_NOT_AVAILABLE",
                 "blocked: an agent sandbox on Substrate has the size of its actor template; send the start " +
-                    "with no shape",
+                    "with no preset, no shape and live false",
             )
         }
     }
