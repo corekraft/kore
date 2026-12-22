@@ -85,7 +85,8 @@ test.each([
   const run = await converge({ ...INSTALL, ...extra }, { env });
   assert.notEqual(run.code, 0);
   assert.match(run.output, message);
-  assert.equal(await exists(join(paths.prefix, ".kore-version")), false);
+  assert.equal(await exists(paths.prefix), false);
+  assert.equal(await exists(`${paths.prefix}.new`), false);
 });
 
 test("the undo removes what the apply made, and a second undo changes nothing", async () => {
