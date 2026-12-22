@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, within } from '@testing-library/react';
 import { afterEach, expect, test } from 'vitest';
 import { TopLine } from './TopLine';
 import type { Factory, FactoryRecord, Snapshot } from './verdict';
 
+const CSS = readFileSync(join(import.meta.dirname, 'cockpit.css'), 'utf8');
 const SCHEMA_FIXTURES = join(import.meta.dirname, '..', '..', 'schema', 'fixtures');
 const read = (...path: string[]): unknown => JSON.parse(readFileSync(join(SCHEMA_FIXTURES, ...path), 'utf8'));
 const record = (name: string): Factory => ({
@@ -22,6 +23,11 @@ const NAMES = [
   'nonprod',
   'prod',
   'release',
+  'waiting on the owner',
+  'open pulls',
+  'merged in the last 24 hours',
+  'open tickets by tier',
+  'hc terminals',
 ];
 
 afterEach(() => {
@@ -58,12 +64,17 @@ function greyWith(why: string, container: HTMLElement): void {
   }
 }
 
-test('the contract example shows each cell in words', () => {
+test('the contract example shows each cell and each total in words', () => {
   expect(shownOf(show(WELL).container)).toStrictEqual([
     ['main', 'good', 'green'],
     ['nonprod', 'good', 'up'],
     ['prod', 'good', 'up'],
     ['release', 'plain', '0.82.0 on prod since 2026-12-21'],
+    ['waiting on the owner', 'plain', '3'],
+    ['open pulls', 'plain', '7', '2 older than 2 hours'],
+    ['merged in the last 24 hours', 'plain', '31'],
+    ['open tickets by tier', 'plain', 'now-1: 4', 'next-2: 12', 'later-3: 40'],
+    ['hc terminals', 'plain', 'kore-agent-runner: 5 live, 3 working', 'kore-nonprod: 2 live, 0 working'],
   ]);
 });
 
@@ -82,6 +93,11 @@ test('an unknown main, unknown environments and a missing release are grey and s
     ['nonprod', 'grey', 'unknown'],
     ['prod', 'grey', 'unknown'],
     ['release', 'grey', 'not known'],
+    ['waiting on the owner', 'plain', '0'],
+    ['open pulls', 'plain', '0', '0 older than 2 hours'],
+    ['merged in the last 24 hours', 'plain', '0'],
+    ['open tickets by tier', 'plain', 'none'],
+    ['hc terminals', 'plain', 'none'],
   ]);
 });
 
@@ -97,8 +113,10 @@ test('a stale record is grey in every cell and says why, even when main is red',
   expect(partsOf(cell(container, 'main'))).toContain('red');
 });
 
-test('a record that ages past the freshness limit on an open page turns grey in every cell', () => {
-  greyWith('stale factory record', show(WELL, false, new Date('2026-12-21T19:30:01Z')).container);
+test('a record turns grey in every cell once it is more than 30 minutes old on an open page', () => {
+  expect(cell(show(WELL, false, new Date('2026-12-21T19:00:00Z')).container, 'main').getAttribute('data-state')).toBe('good');
+  cleanup();
+  greyWith('stale factory record', show(WELL, false, new Date('2026-12-21T19:00:01Z')).container);
 });
 
 test('a record with a time that cannot be read is grey in every cell', () => {
@@ -111,7 +129,47 @@ test('after a failed load every cell is grey and says why, with or without an ea
   greyWith('the last load failed', show(undefined, true).container);
 });
 
+test('the owner cell shows its count first, then each item', () => {
+  const found = cell(show(WELL).container, 'waiting on the owner');
+  expect([...found.children].map((child) => child.textContent)).toStrictEqual([
+    'waiting on the owner',
+    '3',
+    'Approve the spend for the second sandbox nodeMerge the release pull request of 0.83.0Choose the name of the cockpit tab',
+  ]);
+});
+
+test('an owner item with a URL is a link, and no other text is a link', () => {
+  const { container } = show(WELL);
+  const links = [...cell(container, 'waiting on the owner').querySelectorAll('a')].map((link) => [link.textContent, link.getAttribute('href')]);
+  expect(links).toStrictEqual([
+    ['Approve the spend for the second sandbox node', 'https://github.com/corekraft/kore/issues/8149'],
+    ['Merge the release pull request of 0.83.0', 'https://github.com/corekraft/kore/pull/8148'],
+  ]);
+  expect(within(cell(container, 'waiting on the owner')).getByText('Choose the name of the cockpit tab').tagName).toBe('SPAN');
+});
+
 test('the main cell names no run, because the record holds no address for a run', () => {
   const found = cell(show(RED).container, 'main');
   expect(found.textContent).toBe('mainred');
+});
+
+test('the totals sit in their own list under the top line', () => {
+  const { getByRole } = show(WELL);
+  expect(cellsOf(getByRole('list', { name: 'Totals' })).map((found) => found.getAttribute('aria-label'))).toStrictEqual(NAMES.slice(5));
+});
+
+test('a grey cell, its links included, is styled with the muted colour', () => {
+  expect(CSS).toContain(".cockpit-screen .top-cell[data-state='grey'] {\n  --c: var(--muted);\n  color: var(--muted);\n}");
+  expect(CSS).toContain(".cockpit-screen .top-cell[data-state='grey'] a {\n  color: var(--muted);\n}");
+});
+
+test('only a good or a bad cell takes the ok or the bad colour', () => {
+  const coloured = CSS.split('}').flatMap((chunk) => {
+    const [selectors = '', body = ''] = chunk.split('{').slice(-2);
+    return /var\(--(ok|bad)\b/.test(body) ? selectors.split(',').map((selector) => selector.trim()) : [];
+  });
+  expect(coloured.filter((selector) => selector.includes('.top-'))).toEqual([
+    ".cockpit-screen .top-cell[data-state='good']",
+    ".cockpit-screen .top-cell[data-state='bad']",
+  ]);
 });

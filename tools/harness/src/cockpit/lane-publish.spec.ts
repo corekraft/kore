@@ -184,7 +184,7 @@ describe("the checks before a lane record leaves the host", () => {
 
     expect(outcome).toEqual(
       refusal(
-        "check-factory-redaction.mjs exited 1 and named no field, so nothing is posted. Run `node apps/undercurrent/schema/check-factory-redaction.mjs <record-file>` in this checkout to see why.",
+        "check-factory-redaction.mjs exited 1 and named no field, so nothing is posted. Run `node apps/undercurrent/schema/check-factory-redaction.mjs --host-rules <record-file>` in this checkout to see why.",
       ),
     );
   });

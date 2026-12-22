@@ -31,7 +31,8 @@ const DEVMAPPER_GUARD = "agent_runner_spike_devmapper | bool";
 const DEVMAPPER_REMOVE_GUARD = "agent_runner_spike_devmapper_remove | bool";
 const FIRECRACKER_GUARD = "agent_runner_spike_firecracker | bool";
 const FIRECRACKER_REMOVE_GUARD = "agent_runner_spike_firecracker_remove | bool";
-const REMOVAL_GUARD = "agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)";
+const REMOVAL_GUARD =
+  "agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)";
 const CLUSTER_CIDR = "agent_runner_spike_cluster_cidr";
 const SERVICE_CIDR = "agent_runner_spike_service_cidr";
 const INSTALLER_URL =
@@ -179,7 +180,10 @@ test("the installer is fetched with get_url and the checksum k3s_installer_sha25
 
 test("the options disable traefik and servicelb and write the kubeconfig with mode 0600", async () => {
   const tasks = listOf<Task>(await readYaml(TASKS_FILE), TASKS_FILE);
-  assert.equal(installTask(tasks).environment?.INSTALL_K3S_EXEC, INSTALLER_EXEC);
+  assert.equal(
+    installTask(tasks).environment?.INSTALL_K3S_EXEC,
+    INSTALLER_EXEC,
+  );
 });
 
 test("the install task sets INSTALL_K3S_SYMLINK to skip", async () => {
@@ -222,6 +226,7 @@ test("with every variable at its default, no task creates anything", async () =>
     "agent_runner_spike_writer_image_remove | bool",
     "agent_runner_spike_krun | bool",
     "agent_runner_spike_krun_remove | bool",
+    "agent_runner_spike_lever_reclaim_memory | bool",
   ];
   for (const task of tasks) {
     assert.ok(
