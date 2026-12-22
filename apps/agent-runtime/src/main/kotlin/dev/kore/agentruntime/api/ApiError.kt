@@ -1,9 +1,11 @@
 package dev.kore.agentruntime.api
 
+import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.QuotaExceeded
 import dev.kore.agentruntime.sandbox.SandboxExpired
 import dev.kore.agentruntime.sandbox.SandboxNotFound
+import dev.kore.agentruntime.sandbox.SandboxWaiting
 import dev.kore.agentruntime.sandbox.ShapeRefused
 import dev.kore.agentruntime.sandbox.UnknownService
 import org.springframework.http.HttpStatus
@@ -13,6 +15,13 @@ import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 
 data class ApiError(val code: String, val message: String?, val retry: Boolean, val detail: Map<String, Any?>)
+
+data class WaitingSandbox(val waitReason: String, val step: String = "waiting")
+
+class CallerUnknown : RuntimeException(
+    "The service cannot tell who calls, because no caller check is set. " +
+        "Ask the owner of agent-runtime to add the caller check before you call this API.",
+)
 
 class FieldInvalid(val field: String, message: String) : RuntimeException(message)
 
@@ -66,6 +75,18 @@ class ApiErrors {
     @ExceptionHandler
     fun archiveNotConfirmed(error: ArchiveNotConfirmed): ResponseEntity<ApiError> =
         refuse(HttpStatus.CONFLICT, "ARCHIVE_NOT_CONFIRMED", error, mapOf("id" to error.id), retry = true)
+
+    @ExceptionHandler
+    fun sandboxWaiting(waiting: SandboxWaiting): ResponseEntity<WaitingSandbox> =
+        ResponseEntity.status(HttpStatus.ACCEPTED).body(WaitingSandbox(waiting.reason))
+
+    @ExceptionHandler
+    fun admissionRefused(error: AdmissionRefused): ResponseEntity<ApiError> =
+        refuse(HttpStatus.UNPROCESSABLE_CONTENT, error.code, error, emptyMap())
+
+    @ExceptionHandler
+    fun callerUnknown(error: CallerUnknown): ResponseEntity<ApiError> =
+        refuse(HttpStatus.UNAUTHORIZED, "CALLER_UNKNOWN", error, emptyMap())
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun unreadableBody(): ResponseEntity<ApiError> = fieldInvalid(

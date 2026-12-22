@@ -1,5 +1,8 @@
 package dev.kore.agentruntime.sandbox
 
+import dev.kore.agentruntime.admission.AdmissionPort
+import dev.kore.agentruntime.admission.AdmissionRequest
+import dev.kore.agentruntime.services.CatalogService
 import dev.kore.agentruntime.settings.SandboxSize
 import dev.kore.agentruntime.shape.ShapeRefusal
 import dev.kore.agentruntime.shape.WorkloadShape
@@ -42,6 +45,10 @@ data class SandboxRequest(
     val shape: WorkloadShape? = null,
 )
 
+class SandboxWaiting(val reason: String) : RuntimeException(reason)
+
+class AdmissionRefused(val code: String, message: String) : RuntimeException(message)
+
 class ShapeRefused(val refusal: ShapeRefusal) : RuntimeException(refusal.message)
 
 data class SandboxLinks(val telemetry: String, val transcript: String)
@@ -58,3 +65,35 @@ data class SandboxView(
     val startedAt: Instant,
     val links: SandboxLinks,
 )
+
+private const val OVERHEAD_MIB = 1224
+private const val MIB_PER_GIB = 1024
+private const val MILLIS_PER_CPU = 1000
+private const val GUEST_VCPU_ABOVE_CPU_LIMIT = 1
+
+internal fun admissionRequestOf(spec: SandboxSpec, services: List<CatalogService>): AdmissionRequest =
+    AdmissionRequest(
+        sandboxId = spec.id,
+        suborg = spec.suborg,
+        product = spec.product,
+        lane = spec.lane,
+        cpuMillis = (spec.size.vcpu - GUEST_VCPU_ABOVE_CPU_LIMIT) * MILLIS_PER_CPU + services.sumOf { it.cpuMillis },
+        memoryMiB = spec.size.memoryGiB * MIB_PER_GIB + services.sumOf { it.memoryMiB } + OVERHEAD_MIB,
+        services = spec.services,
+    )
+
+internal fun <T> AdmissionPort?.releasingOnFailure(sandboxId: String, cluster: SandboxCluster, create: () -> T): T =
+    try {
+        create()
+    } catch (failed: RuntimeException) {
+        if (this != null && cluster.confirmsNone(sandboxId, failed)) release(sandboxId)
+        throw failed
+    }
+
+internal fun SandboxCluster.confirmsNone(sandboxId: String, failed: RuntimeException): Boolean =
+    try {
+        find(sandboxId) == null
+    } catch (unknown: RuntimeException) {
+        failed.addSuppressed(unknown)
+        false
+    }
