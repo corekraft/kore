@@ -113,6 +113,9 @@ describe("harness cockpit lane-publish", () => {
     expect(found.err()).toContain(
       "does not set undercurrent.cockpit-lane-publish to true",
     );
+    expect(found.err()).toContain(
+      "To turn the post on, first record a proof of the post",
+    );
     expect(found.ran).not.toContain("gh workflow");
   });
 
