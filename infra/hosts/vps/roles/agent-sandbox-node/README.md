@@ -23,7 +23,15 @@ join on and no token, the role stops before it changes anything. It also stops i
 The role downloads the k3s installer at `k3s_version`, checks it against
 `k3s_installer_sha256`, and runs it as an agent of `agent_sandbox_node_server_url`. The
 play loads both values from `roles/k3s/defaults/main.yaml`. The k3s installer keeps the
-join token on the node, in `/etc/systemd/system/k3s-agent.service.env`.
+join token on the node, in `/etc/systemd/system/k3s-agent.service.env`. That is a
+plaintext secret on a disk, and no recorded exception covers it yet. Do not join before
+the owner decides this.
+
+The role stops an installer that runs longer than
+`agent_sandbox_node_install_timeout_seconds`, and restarts `k3s-agent` when the config
+changes. It does not check that the node is `Ready`. The live proof,
+[test(host-node): live proof of Stage 2](https://github.com/corekraft/kore/issues/7389),
+checks that.
 
 The kubelet memory reservation, `agent_sandbox_node_reserved_gib`, has no default. Measure
 the 24 h peak memory use of the lanes on kore-agent-runner first, as the
@@ -36,3 +44,7 @@ changes anything.
 Set `agent_sandbox_node_remove` to `true`. The role runs
 `/usr/local/bin/k3s-agent-uninstall.sh` if that file exists, and does nothing if it does
 not. This is the way back.
+
+The removal leaves the Node object `kore-agent-runner` in kore-nonprod. kore-nonprod keeps
+the node password with that object and refuses a new join under the same name. Delete the
+Node object in kore-nonprod before you join again.

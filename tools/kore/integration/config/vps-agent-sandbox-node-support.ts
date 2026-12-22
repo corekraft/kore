@@ -25,6 +25,7 @@ export async function withDir<T>(use: (dir: string) => Promise<T>): Promise<T> {
 export async function runRole(
   vars: string[],
   options: string[] = [],
+  token = "",
 ): Promise<string> {
   return withDir(async (dir) => {
     const playbook = join(dir, "play.yaml");
@@ -50,7 +51,7 @@ export async function runRole(
           playbook,
           ...vars.flatMap((value) => ["-e", value]),
         ],
-        { env: { ...process.env, AGENT_NODE_K3S_TOKEN: "" } },
+        { env: { ...process.env, AGENT_NODE_K3S_TOKEN: token } },
       );
       return stdout;
     } catch (error) {
