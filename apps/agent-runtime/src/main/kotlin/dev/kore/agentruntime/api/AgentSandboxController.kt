@@ -1,0 +1,76 @@
+package dev.kore.agentruntime.api
+
+import dev.kore.agentruntime.access.Visibility
+import dev.kore.agentruntime.sandbox.SandboxRequest
+import dev.kore.agentruntime.sandbox.SandboxService
+import dev.kore.agentruntime.sandbox.SandboxView
+import jakarta.servlet.http.HttpServletRequest
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestHeader
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.bind.annotation.RestController
+
+data class StartRequest(
+    val suborg: String,
+    val lane: String,
+    val product: String,
+    val idea: String,
+    val holder: String,
+    val live: Boolean,
+)
+
+private const val REQUEST_KEY_HEADER = "Idempotency-Key"
+private val LABEL_VALUE = Regex("[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?")
+
+@RestController
+@RequestMapping("/api/v1/agent-sandboxes")
+@ConditionalOnProperty(name = ["agent-runtime.api.enabled"], havingValue = "true")
+class AgentSandboxController(private val service: SandboxService, private val callers: CallerResolver) {
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    fun start(
+        @RequestBody body: StartRequest,
+        @RequestHeader(REQUEST_KEY_HEADER, required = false) requestKey: String?,
+        request: HttpServletRequest,
+    ): SandboxView {
+        if (requestKey == null) {
+            throw FieldInvalid(
+                REQUEST_KEY_HEADER,
+                "The header $REQUEST_KEY_HEADER is missing. Send a new key for each new agent sandbox, " +
+                    "and the same key to repeat a start.",
+            )
+        }
+        requireLabelValue("suborg", body.suborg)
+        requireLabelValue("lane", body.lane)
+        requireLabelValue("product", body.product)
+        requireLabelValue("idea", body.idea)
+        requireLabelValue(REQUEST_KEY_HEADER, requestKey)
+        val caller = callers.resolve(request)
+        if (body.suborg != caller.suborg) {
+            throw FieldInvalid(
+                "suborg",
+                "The caller is in the suborg ${caller.suborg}, not ${body.suborg}. Send ${caller.suborg} as suborg.",
+            )
+        }
+        if (body.holder != caller.id) throw HolderForbidden(body.holder, caller.id)
+        val result = service.startReporting(
+            SandboxRequest(body.suborg, body.lane, body.product, body.idea, body.holder, body.live, requestKey),
+        )
+        if (result.replayed && !Visibility.canSee(caller, result.view)) throw RequestKeyHidden()
+        return result.view
+    }
+
+    private fun requireLabelValue(field: String, value: String) {
+        if (!LABEL_VALUE.matches(value)) {
+            throw FieldInvalid(
+                field,
+                "The value of $field is not valid. Send 1 to 63 characters of letters, digits, -, _ and ., " +
+                    "that start and end with a letter or a digit.",
+            )
+        }
+    }
+}
