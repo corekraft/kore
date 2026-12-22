@@ -272,6 +272,16 @@ test("a Gatekeeper constraint and a ConfigMap are proven by existing, not by a c
   ]);
 });
 
+test("a RuntimeClass is proven by existing, because it has no rollout", async () => {
+  const { run, wait } = waitOn(["runtimeclass/kata-clh-runtime-rs"]);
+
+  await wait();
+
+  expect(tails(run)).toEqual([
+    ["runtimeclass/kata-clh-runtime-rs", "--output", "name"],
+  ]);
+});
+
 test("the first failing resource stops the wait, so no later resource is checked", async () => {
   const { run, wait } = waitOn(
     ["statefulset/db", "statefulset/cache"],

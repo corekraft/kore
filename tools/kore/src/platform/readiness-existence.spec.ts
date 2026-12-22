@@ -2,8 +2,6 @@ import { beforeEach, expect, test, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { pollUntil, timeoutMilliseconds } from "./readiness-poll.js";
 import { existenceCheck } from "./readiness-existence.js";
-import { BASE as COMPONENT_BASE, component, repository } from "./readiness-support.js";
-import { waitFor } from "./readiness.js";
 
 vi.mock("./readiness-poll.js");
 
@@ -126,19 +124,4 @@ test.each([
   expect(
     existenceCheck({ runner: fakeRunner().runner, base: BASE }, resource),
   ).toBeUndefined();
-});
-
-test("a RuntimeClass is only read by name, because it has no rollout", async () => {
-  const { runner, run } = fakeRunner();
-  const resource = "runtimeclass/kata-clh-runtime-rs";
-
-  await waitFor(repository, runner, component({ readiness: [resource] }));
-
-  expect(run.mock.calls).toEqual([
-    [
-      "kubectl",
-      [...COMPONENT_BASE, "get", resource, "--output", "name"],
-      { capture: true },
-    ],
-  ]);
 });
