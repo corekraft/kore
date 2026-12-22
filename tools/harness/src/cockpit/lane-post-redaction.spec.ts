@@ -113,11 +113,12 @@ describe("the name of a writer session under the lead", () => {
   });
 });
 
-describe("the name of a terminal that a Writer line names", () => {
+describe("the name of a terminal that a Writer line names and another lead started", () => {
   const named = (name: string) => {
     const terminal = {
       id: "t2",
       name,
+      parent: "another-lead",
       state: "live" as const,
       labels: {},
       cwd: "/",
