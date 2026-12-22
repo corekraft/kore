@@ -51,7 +51,7 @@ test("with the flag off, the rendered firewall holds no rule for port 10250 or p
   );
 });
 
-test("with the flag on, the forward chain holds exactly the two lines of the render ticket for kore-nonprod to kore-agent-runner, TCP 10250 and UDP 8472", async () => {
+test("with the flag on, the forward chain lets kore-nonprod reach kore-agent-runner on TCP 10250 and UDP 8472 only, by exactly two rules", async () => {
   assert.deepEqual(
     forwardChain(await renderFirewall(flagOn)).filter((rule) =>
       rule.startsWith('iifname "incusbr-nonprod" oifname "incusbr-agents"'),
