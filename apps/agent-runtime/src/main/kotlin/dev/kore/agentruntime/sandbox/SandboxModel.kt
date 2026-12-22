@@ -17,6 +17,7 @@ data class SandboxSpec(
     val size: SandboxSize,
     val requestKey: String? = null,
     val services: List<String> = emptyList(),
+    val workerIdentityId: String? = null,
 )
 
 enum class SandboxEnd { EXPIRY }
@@ -48,6 +49,8 @@ data class SandboxRequest(
 class SandboxWaiting(val reason: String) : RuntimeException(reason)
 
 class AdmissionRefused(val code: String, message: String) : RuntimeException(message)
+
+class IdentityRefused(val code: String, message: String) : RuntimeException(message)
 
 class ShapeRefused(val refusal: ShapeRefusal) : RuntimeException(refusal.message)
 
@@ -97,3 +100,9 @@ internal fun SandboxCluster.confirmsNone(sandboxId: String, failed: RuntimeExcep
         failed.addSuppressed(unknown)
         false
     }
+
+class WorkerNotRevoked(val id: String, cause: RuntimeException) : RuntimeException(
+    "blocked: the worker identity of $id is not revoked; the agent sandbox stays until it is; " +
+        "send the stop again when Identity answers",
+    cause,
+)
