@@ -1,17 +1,14 @@
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { lanePublishOf, type LanePublishInput } from "./lane-post.js";
 
-const check = await import(
-  pathToFileURL(
-    resolve(
-      import.meta.dirname,
-      "../../../../apps/undercurrent/schema/check-factory-redaction.mjs",
-    ),
-  ).href
-);
-const [fullName, handle] = check.OWNER_NAMES as [string, string];
+const check = await vi.importActual<{
+  OWNER_NAMES: [string, string];
+  run: (
+    args: string[],
+    read: (path: string) => string | undefined,
+  ) => { code: number; lines: string[] };
+}>("../../../../apps/undercurrent/schema/check-factory-redaction.mjs");
+const [fullName, handle] = check.OWNER_NAMES;
 
 const NAMES = [
   ["the owner handle", handle],
@@ -53,7 +50,7 @@ function posting(name: string, source: Source) {
       dispatched.push(args.join(" "));
     }
     if (args[0]?.endsWith("check-factory-redaction.mjs")) {
-      const found = check.run([args[1]], (path: string) => files.get(path));
+      const found = check.run([args[1]!], (path: string) => files.get(path));
       return { code: found.code, stdout: "", stderr: found.lines.join("\n") };
     }
     return { code: 0, stdout: "", stderr: "" };
