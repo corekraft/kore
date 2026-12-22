@@ -1,22 +1,23 @@
 ---
 status: proposed
-summary: The agent sandbox runs on Kata Cloud Hypervisor instead of Kata QEMU. The live size becomes a 4Gi limit with 1224Mi of overhead instead of 6 GiB. Two real writers passed at that size.
+summary: The owner chose Kata Cloud Hypervisor as the runtime of the agent sandbox. A live size of a 4Gi limit with 1224Mi of overhead, instead of 6 GiB, is proposed and not decided. Two real writers passed at that size.
 date: 2026-12-22
 last-verified: 2026-12-22
 ---
 
-# ADR 0332: The agent sandbox runs on Kata Cloud Hypervisor, on proof of a real writer at a 4Gi limit
+# ADR 0332: The agent sandbox runs on Kata Cloud Hypervisor, and a live size of a 4Gi limit is proposed
 
 Source: [`infra/plans/28-agent-runner-migration.md` § Stage 1](../../../../infra/plans/28-agent-runner-migration.md#stage-1-spike)
 
-Refines: [The spike on kore-agent-runner chose the token path and sized the Kata agent sandbox](0326-the-spike-on-kore-agent-runner-chose-the-token-path-and-sized-the-kata-agent-sandbox.md)
+Refines: [Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md) and [The spike on kore-agent-runner chose the token path and sized the Kata agent sandbox](0326-the-spike-on-kore-agent-runner-chose-the-token-path-and-sized-the-kata-agent-sandbox.md)
 
 ## Context
 
+[Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md)
+names Kata Dragonball as the runtime.
 [The spike on kore-agent-runner chose the token path and sized the Kata agent sandbox](0326-the-spike-on-kore-agent-runner-chose-the-token-path-and-sized-the-kata-agent-sandbox.md)
-measured Kata QEMU and names it as the runtime. It keeps the live size at
-4 vCPU and 6 GiB. Later runs of the same spike measured the other runtimes and
-more real writers. They change both points.
+measured Kata QEMU and names it. It keeps the live size at 4 vCPU and 6 GiB.
+Later runs of the same spike measured the other runtimes and more real writers.
 [The verdict of the sandbox comparison](https://github.com/corekraft/kore/issues/7335#issuecomment-7948854864) holds the full table.
 
 The runtimes, on the same node. Each figure is from one series of runs.
@@ -53,15 +54,15 @@ ran on Cloud Hypervisor at 4Gi.
 
 ## Decision
 
-1. The runtime of the agent sandbox is Kata Cloud Hypervisor, the RuntimeClass
-   `kata-clh-runtime-rs`. It replaces Kata QEMU.
-2. The live size is a container limit of 4Gi and a RuntimeClass overhead of
-   1224Mi, with the cpu limit 3. It replaces the limit of 6 GiB. This record
-   does not name the RuntimeClass of the live size. Its handler is
-   `kata-clh-runtime-rs`.
-3. Neither point is live before this proof passes. One real writer session runs
-   on Cloud Hypervisor at the live size of point 2. The proof passes when all
-   of these are true (it passed, see Proof):
+1. The runtime of the agent sandbox is Kata Cloud Hypervisor, the handler
+   `kata-clh-runtime-rs`. The owner chose it on 2026-12-22. It replaces Kata
+   Dragonball and Kata QEMU.
+2. Proposed, not decided: the live size is a container limit of 4Gi and a
+   RuntimeClass overhead of 1224Mi, with the cpu limit 3. It replaces the limit
+   of 6 GiB. This record does not name the RuntimeClass of the live size.
+3. The live size is not live before the owner answers on it. Its proof is one
+   real writer session on Cloud Hypervisor at that size. The proof passes when
+   all of these are true (it passed, see Proof):
    - The guest and the host count no `oom_kill`.
    - The processes of the virtual machine use at most 4620 MiB of host memory
      (Pss) in every sample. That is 700 MiB below the limit of the pod.
@@ -69,8 +70,8 @@ ran on Cloud Hypervisor at 4Gi.
 4. The pod fields other than `runtimeClassName`, the token path, the NetworkPolicy and the standard size of
    the refined record do not change.
 
-A failed proof does not move the runtime back to QEMU by itself. It returns the
-choice to the owner.
+The proof does not choose the runtime. It is the condition of the live size.
+The record stays proposed until the owner answers on the live size.
 
 ## Proof
 

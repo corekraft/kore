@@ -1,9 +1,9 @@
 ---
 status: accepted
 scope: platform
-summary: Each agent session runs in its own throwaway Kata Containers microVM (the RuntimeClass kata-dragonball, confirmed after the proofs of the 30 second dial window) on Kubernetes, built thin in Kore on the Agent Sandbox warm pool instead of adopting Agent Substrate, with its own hc for the owner's Herdr and no token inside it.
+summary: Each agent session runs in its own throwaway Kata Containers microVM (with the VMM Cloud Hypervisor, which the owner chose on 2026-12-22) on Kubernetes, built thin in Kore on the Agent Sandbox warm pool instead of adopting Agent Substrate, with its own hc for the owner's Herdr and no token inside it.
 date: 2026-12-19
-last-verified: 2026-12-21
+last-verified: 2026-12-22
 ---
 
 # ADR 0316: Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox
@@ -62,7 +62,7 @@ The agent runtime is a domain with its own app, `apps/agent-runtime`.
 
 | Question                  | Answer                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Build or adopt            | Build a thin agent runtime on Kata Containers 4.5.0, as the RuntimeClass `kata-dragonball` (runtime-rs, with the VMM Dragonball built into the shim). Dragonball is confirmed, and its precondition is the 30 second agent dial window of the shim. Cloud Hypervisor stays the named fallback if a later proof fails. Adopt Agent Sandbox for the warm pool, and build no pool in Kore. Pass 2 of the hill-climb measured the claim time of the warm pool with Agent Sandbox v1.0.15: a warm claim is Ready after 0.56 s at the median, and a cold claim after 15.6 s ([the claim-time comment](https://github.com/corekraft/kore/issues/7335#issuecomment-7911656191)). The install role is a separate pull request. Borrow tokens outside the agent sandbox from Agent Substrate. |
+| Build or adopt            | Build a thin agent runtime on Kata Containers 4.5.0, with runtime-rs and the VMM Cloud Hypervisor (handler `kata-clh-runtime-rs`). The owner chose it on 2026-12-22 ([The agent sandbox runs on Kata Cloud Hypervisor, and a live size of a 4Gi limit is proposed](../domains/agent-runtime/decisions/0332-the-agent-sandbox-runs-on-kata-cloud-hypervisor-and-a-live-size-of-a-4gi-limit-is-proposed.md)). It replaces Dragonball. Its precondition stays the 30 second agent dial window of the shim. Adopt Agent Sandbox for the warm pool, and build no pool in Kore. Pass 2 of the hill-climb measured the claim time of the warm pool with Agent Sandbox v1.0.15: a warm claim is Ready after 0.56 s at the median, and a cold claim after 15.6 s ([the claim-time comment](https://github.com/corekraft/kore/issues/7335#issuecomment-7911656191)). The install role is a separate pull request. Borrow tokens outside the agent sandbox from Agent Substrate. |
 | Unit of isolation         | One agent sandbox for each session. It is never used again.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Owner of an agent sandbox | A suborg. The factory's lanes are the `factory` suborg. The holder is the session or person that uses the agent sandbox at the moment.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Steering                  | Each agent sandbox runs its own hc. A lead holds a grant to steer the writers it starts. No other agent sees an agent sandbox.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -173,7 +173,8 @@ Pass 1 of the hill-climb ran none of these for any row:
 - k3s in the guest
 - the levers (balloon, KSM and templating)
 
-The choice:
+The choice of 2026-12-21, which the owner replaced on 2026-12-22
+(see the update of 2026-12-22):
 
 - The winner is Kata Dragonball, as the RuntimeClass `kata-dragonball`. The
   two proofs below confirm the choice. Dragonball ties with the other Kata rows on the measured warm
@@ -355,6 +356,13 @@ statement links to its comment.
 - Whether the product needs k3s, or any nested container runtime, in a sandbox.
   The live size (cpu 3, 6Gi, 4 vCPU) leaves 5.4 GB to the guest, and the guest
   eviction does not work. The decision needs its own record.
+
+## Update of 2026-12-22
+
+The owner chose Kata Cloud Hypervisor as the runtime
+([The agent sandbox runs on Kata Cloud Hypervisor, and a live size of a 4Gi limit is proposed](../domains/agent-runtime/decisions/0332-the-agent-sandbox-runs-on-kata-cloud-hypervisor-and-a-live-size-of-a-4gi-limit-is-proposed.md)).
+The row "Build or adopt" of the decision says so. The measurements and the
+choice above stay as the record of 2026-12-20 and 2026-12-21.
 
 ## Update of 2026-12-20
 
