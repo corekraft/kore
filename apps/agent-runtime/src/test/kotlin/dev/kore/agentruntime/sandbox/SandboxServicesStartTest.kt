@@ -71,6 +71,8 @@ class SandboxServicesStartTest {
     @Test
     fun `the API stores the services of the start request`() = withApi {
         start(body(""","services":["postgresql"]""")).andExpect(status().isCreated)
+
+        assertEquals(listOf("postgresql"), this.service.records("factory").single().spec.services)
     }
 
     @Test
