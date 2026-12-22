@@ -11,6 +11,7 @@ import dev.kore.agentruntime.flags.FlagManifest
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.WARM_POOL_SUBJECT
+import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.ExpirySweeper
@@ -68,6 +69,7 @@ class AgentRuntimeConfiguration {
         archive: ObjectProvider<ArchivePort>,
         pool: WarmPool,
         admission: AdmissionPort,
+        identity: ObjectProvider<WorkerIdentityPort>,
     ): SandboxService = SandboxService(
         cluster,
         settings,
@@ -76,6 +78,7 @@ class AgentRuntimeConfiguration {
         archive.getIfAvailable { ArchivePort { ArchiveResult.Failed("no archive adapter is set") } },
         pool,
         admission,
+        identity = identity.getIfAvailable(),
     )
 
     @Bean
