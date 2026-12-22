@@ -123,6 +123,25 @@ class WorkerIdentityTest {
     }
 
     @Test
+    fun `an unapproved secret name refuses the whole request, and a name approved for another suborg does too`() {
+        val service = service(approved + ("beta" to SuborgApprovals(secrets = setOf("deploy-key"))))
+
+        val unapproved = assertThrows(WorkerIdentityRefused::class.java) {
+            service.issue(request(secrets = setOf("github-token", "other-token")))
+        }
+        assertEquals(RefusalCode.GRANT_NOT_APPROVED, unapproved.code)
+        assertTrue(unapproved.message!!.contains("other-token"), unapproved.message)
+
+        val otherSuborg = assertThrows(WorkerIdentityRefused::class.java) {
+            service.issue(request(secrets = setOf("deploy-key")))
+        }
+        assertEquals(RefusalCode.GRANT_NOT_APPROVED, otherSuborg.code)
+        assertTrue(otherSuborg.message!!.contains("deploy-key"), otherSuborg.message)
+
+        assertNull(service.read("wid-1"))
+    }
+
+    @Test
     fun `a repeat of the same body after the end time gets the ended sandbox refusal`() {
         val service = service()
         val body = request(expiresAt = START.plus(Duration.ofHours(1)))
