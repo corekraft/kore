@@ -28,8 +28,9 @@ The earlier record did not adopt Substrate for two reasons: Substrate does not u
 Kata Containers, and it has no terminal path for Herdr. The owner now accepts an
 agent sandbox without Kata. The Cloud Hypervisor microVM class of Substrate stays
 a possible choice. The terminal path is still a requirement: hc runs in the agent
-image, and Kore must give the path to it. No test proved that path yet, so it is
-an open risk of this decision.
+image, and Kore must give the path to it. A test sent lines to a shell and read
+them through suspend and resume. No test proved an interactive attach yet, so it
+is an open risk of this decision.
 
 In Substrate, an actor is the resource that is one agent sandbox. An actor
 template is the image and settings that an actor starts from.
@@ -90,7 +91,8 @@ one. The glossary changes with the result of this test.
   this record replaces the row "Build or adopt" and the warm pool of Agent
   Sandbox. These stay: the API, the suborg as owner and the quota. The end of a sandbox,
   what survives it and no token in the sandbox also stay. hc in each sandbox
-  stays a requirement. No test proved it on Substrate yet.
+  stays a requirement. A test proved send and read through hc on Substrate. An
+  interactive attach has no proof yet.
 - [kore-agent-runner becomes the tainted agent sandbox node of kore-nonprod](../../host-node/decisions/0317-kore-agent-runner-becomes-the-tainted-agent-sandbox-node-of-kore-nonprod.md):
   no change by this record. The plan for nonprod decides where the workers run.
   The join of a node stays on the ask-first list.
@@ -119,9 +121,16 @@ one. The glossary changes with the result of this test.
   two machines.
 - Substrate has no idle timeout and no quota for a suborg that we found, so
   agent-runtime keeps both.
-- Substrate gives no route to run a command in an agent sandbox. A server in the
-  agent image does, and only agent-runtime may be able to call it. The trial server had
-  no authorization.
+- Substrate gives no route to run a command in an agent sandbox. The trial runs a
+  command with `pods/exec` into the worker pod. The worker pod runs as root with
+  SYS_ADMIN and holds each agent sandbox of its node. This right is close to
+  root on the node. It is a trial method and not the design for nonprod.
+- Test this first for nonprod: commands and the terminal go to the hc server in
+  the agent sandbox through the router of Substrate. The router admits only the
+  SPIFFE identity of agent-runtime. No test shows yet that the router can do it.
+- A process that a command starts stops at suspend. The main process of the agent
+  image starts the hc server, so a terminal stays. No test shows an interactive
+  attach yet.
 - The trial called Substrate as one shared service account. The authorization of
   the Substrate API needs a design.
 - A shape maps to an actor template and a worker pool. A limit per container does
