@@ -27,7 +27,7 @@ class SandboxService(
     private fun startLocked(request: SandboxRequest): SandboxView {
         val existing = cluster.list(request.suborg)
         val repeated = request.requestKey?.let { key ->
-            existing.firstOrNull { it.spec.suborg == request.suborg && it.spec.requestKey == key }
+            (gone() + existing).firstOrNull { it.spec.suborg == request.suborg && it.spec.requestKey == key }
         }
         if (repeated != null) return view(repeated)
         val quota = settings.quotaOf(request.suborg)
@@ -53,13 +53,13 @@ class SandboxService(
     }
 
     fun touch(id: String) {
-        keep(find(id)) { it.copy(lastActiveAt = clock.instant()) }
+        locked(sandboxLocks, id) { keep(find(id)) { it.copy(lastActiveAt = clock.instant()) } }
     }
 
     fun stop(id: String): SandboxView = view(end(id, null))
 
-    internal fun expire(id: String) {
-        end(id, SandboxEnd.EXPIRY)
+    internal fun expire(id: String, stillDue: (SandboxRecord) -> Boolean) {
+        end(id, SandboxEnd.EXPIRY, stillDue)
     }
 
     internal fun startedSuborgs(): Set<String> = suborgLocks.keys.toSet()
@@ -68,10 +68,24 @@ class SandboxService(
         .filter { it.spec.suborg == suborg }
         .map { merged(it) }
 
-    private fun end(id: String, cause: SandboxEnd?): SandboxRecord = locked(sandboxLocks, id) {
+    private fun end(
+        id: String,
+        cause: SandboxEnd?,
+        stillDue: (SandboxRecord) -> Boolean = { true },
+    ): SandboxRecord = locked(sandboxLocks, id) {
         val record = find(id)
-        if (record.state == SandboxState.GONE) record else archiveAndDelete(record, cause)
+        when {
+            record.state == SandboxState.GONE -> record.also { refill(it.spec.suborg) }
+            stillDue(record) -> archiveAndDelete(record, cause)
+            else -> record
+        }
     }
+
+    private fun refill(suborg: String) {
+        locked(suborgLocks, suborg) { pool.refill(suborg) }
+    }
+
+    private fun gone(): List<SandboxRecord> = kept.values.filter { it.state == SandboxState.GONE }
 
     private fun archiveAndDelete(record: SandboxRecord, cause: SandboxEnd?): SandboxRecord {
         val id = record.spec.id
@@ -90,7 +104,7 @@ class SandboxService(
                 telemetryUrl = confirmed.telemetry,
             )
         }
-        locked(suborgLocks, record.spec.suborg) { pool.refill(record.spec.suborg) }
+        refill(record.spec.suborg)
         return gone
     }
 

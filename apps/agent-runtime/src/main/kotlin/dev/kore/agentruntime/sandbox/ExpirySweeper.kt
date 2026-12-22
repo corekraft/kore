@@ -16,12 +16,12 @@ class ExpirySweeper(
 
     private fun due(record: SandboxRecord): Boolean = when (record.state) {
         SandboxState.HELD -> expired(record)
-        SandboxState.ARCHIVING -> record.endedBy == SandboxEnd.EXPIRY
+        SandboxState.ARCHIVING -> true
         SandboxState.WARM, SandboxState.GONE -> false
     }
 
     private fun expire(id: String): ArchiveNotConfirmed? = try {
-        service.expire(id)
+        service.expire(id) { due(it) }
         null
     } catch (unconfirmed: ArchiveNotConfirmed) {
         unconfirmed

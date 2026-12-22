@@ -40,12 +40,12 @@ class ExpirySweeperTest {
     private val service = SandboxService(cluster, settings, clock, CountingIds())
     private val sweeper = ExpirySweeper(service, settings, clock)
 
-    private fun sandbox(age: Duration, holder: String? = "session-1") {
-        val spec = SandboxSpec("sbx-1", "factory", "lane", "agent-runtime", "sandboxes", SandboxSize("standard", 2, 4))
+    private fun sandbox(age: Duration, holder: String? = "session-1", id: String = "sbx-1") {
+        val spec = SandboxSpec(id, "factory", "lane", "agent-runtime", "sandboxes", SandboxSize("standard", 2, 4))
         cluster.create(spec, holder, now - age)
     }
 
-    private fun state() = cluster.find("sbx-1")?.state
+    private fun state(id: String = "sbx-1") = cluster.find(id)?.state
 
     @Test
     fun `sweep archives a held agent sandbox that was idle for 2 hours`() {
@@ -96,11 +96,18 @@ class ExpirySweeperTest {
 
     @Test
     fun `touch moves the last-active time and so keeps the agent sandbox alive`() {
-        sandbox(Duration.ofHours(3))
+        listOf("sbx-1", "sbx-2", "sbx-3").forEach { sandbox(Duration.ofHours(3), id = it) }
+        lateinit var touched: SandboxService
+        touched = SandboxService(cluster, settings, clock, CountingIds(), {
+            touched.touch("sbx-3")
+            ArchiveResult.Failed("the archive store is down")
+        })
 
-        service.touch("sbx-1")
-        sweeper.sweep()
+        touched.touch("sbx-1")
+        ExpirySweeper(touched, settings, clock).sweep()
 
-        assertEquals(SandboxState.HELD, state())
+        assertEquals(SandboxState.HELD, state("sbx-1"))
+        assertEquals(SandboxState.ARCHIVING, state("sbx-2"))
+        assertEquals(SandboxState.HELD, state("sbx-3"))
     }
 }

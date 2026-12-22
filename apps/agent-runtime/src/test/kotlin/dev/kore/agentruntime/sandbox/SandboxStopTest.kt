@@ -80,6 +80,12 @@ class SandboxStopTest {
 
         assertNull(cluster.find("sbx-1"))
         assertThrows(SandboxExpired::class.java) { service.get("sbx-1") }
+
+        held("sbx-3")
+        cluster.setState("sbx-3", SandboxState.ARCHIVING, "session-1")
+        sweeper.sweep()
+
+        assertNull(cluster.find("sbx-3"))
     }
 
     @Test
@@ -90,7 +96,7 @@ class SandboxStopTest {
         val refusal = assertThrows(ArchiveNotConfirmed::class.java) { service.stop("sbx-1") }
 
         assertEquals(
-            "blocked: archive not confirmed for sbx-1; the agent sandbox stays until it is",
+            "blocked: archive not confirmed for sbx-1; the agent sandbox stays until it is; fix the archive and run stop again",
             refusal.message,
         )
     }
@@ -123,9 +129,20 @@ class SandboxStopTest {
     @Test
     fun `a gone agent sandbox triggers the refill of the warm pool`() {
         held("sbx-1")
+        var down = true
+        val flaky = object : SandboxCluster by cluster {
+            override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord {
+                check(!down) { "the cluster is down" }
+                return cluster.create(spec, holder, startedAt)
+            }
+        }
+        val retried = SandboxService(flaky, settings, clock, ids, archive)
+        assertThrows(IllegalStateException::class.java) { retried.stop("sbx-1") }
+        down = false
 
-        service.stop("sbx-1")
+        retried.stop("sbx-1")
 
         assertEquals(2, warm().size)
+        assertEquals(listOf("sbx-1"), archive.asked)
     }
 }

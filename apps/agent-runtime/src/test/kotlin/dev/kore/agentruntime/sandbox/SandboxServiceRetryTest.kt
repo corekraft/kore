@@ -84,6 +84,20 @@ class SandboxServiceRetryTest {
     }
 
     @Test
+    fun `a repeat of a start whose agent sandbox is gone gives the gone view and creates nothing`() {
+        val stopping = SandboxService(cluster, settings, clock, ids, FakeArchivePort())
+        val first = stopping.start(request(requestKey = "key-a"))
+        stopping.stop(first.id)
+        val created = cluster.creates
+
+        val repeat = stopping.start(request(requestKey = "key-a"))
+
+        assertEquals(first.id, repeat.id)
+        assertEquals(SandboxState.GONE, repeat.state)
+        assertEquals(created, cluster.creates)
+    }
+
+    @Test
     fun `start with two different request keys gives two agent sandboxes`() {
         val first = service.start(request(requestKey = "key-a"))
 
