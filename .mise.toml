@@ -367,6 +367,14 @@ run = "bash infra/hosts/vps/test/seaweedfs-write-identity.sh"
 description = "Run the integration spec of the SeaweedFS interim backup target alone: its pin, its bridge-only listener, the interim kind and the flag gate. No host and no Incus"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-seaweedfs.spec.ts"
 
+[tasks.test-integration-host-address-preflight]
+description = "Run the integration spec of the host-address preflight alone: its refusal names the expired host and the platform-dns-host-address flag, with no cluster. No host and no Incus"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/host-address-preflight.spec.ts"
+
+[tasks.test-integration-host-published-ports]
+description = "Run the integration contract of host-published-ports alone: a Gateway node port the host port table does not publish is refused by name. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/contracts/host-node/host-published-ports.spec.ts"
+
 [tasks.test-integration-vps-host-ports]
 description = "Run the integration spec of the host port table alone: the port table's node ports and no address literal appear in no role or playbook, and host-published-ports is on in the vps overlay. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-host-ports.spec.ts"
