@@ -111,8 +111,12 @@ class SandboxService(
 
     private fun revoke(spec: SandboxSpec) {
         val workerIdentityId = spec.workerIdentityId ?: return
+        val port = identity ?: throw WorkerNotRevoked(
+            spec.id,
+            remedy = "ask the owner of agent-runtime to set the worker identity port, then send the stop again",
+        )
         try {
-            identity?.revoke(workerIdentityId)
+            port.revoke(workerIdentityId)
         } catch (failed: RuntimeException) {
             throw WorkerNotRevoked(spec.id, failed)
         }

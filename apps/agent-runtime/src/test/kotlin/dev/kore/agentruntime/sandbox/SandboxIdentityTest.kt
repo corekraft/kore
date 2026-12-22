@@ -227,4 +227,19 @@ class SandboxIdentityTest {
         assertEquals(listOf("revoke worker-$asked"), steps)
         assertEquals(listOf(asked), places.released)
     }
+
+    @Test
+    fun `a stop with no identity port keeps a sandbox that has an identity`() {
+        val id = service().start(request).id
+        val withoutPort = SandboxService(recording(cluster), settings, clock, ids, FakeArchivePort())
+
+        val kept = assertThrows(WorkerNotRevoked::class.java) { withoutPort.stop(id) }
+
+        assertNotNull(cluster.find(id))
+        assertEquals(
+            "blocked: the worker identity of $id is not revoked; the agent sandbox stays until it is; " +
+                "ask the owner of agent-runtime to set the worker identity port, then send the stop again",
+            kept.message,
+        )
+    }
 }
