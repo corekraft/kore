@@ -61,7 +61,9 @@ val fetchOtelAgent by tasks.registering {
                 .joinToString("") { "%02x".format(it) }
         check(actual == otelAgentSha256) {
             target.delete()
-            "opentelemetry-javaagent.jar $otelAgentVersion has SHA-256 $actual, expected $otelAgentSha256"
+            "opentelemetry-javaagent.jar $otelAgentVersion has SHA-256 $actual, expected $otelAgentSha256. " +
+                "Rerun the build to download the jar again. If you changed otelAgentVersion, set otelAgentSha256 " +
+                "to the digest of that release asset."
         }
     }
 }
@@ -115,7 +117,10 @@ val aotTraining by tasks.registering(Exec::class) {
 val aotVerify by tasks.registering(Exec::class) {
     dependsOn(aotTraining)
     doFirst {
-        check(File(appMount, "aot/app.aot").isFile) { "the training run wrote no AOT cache at build/image/app/aot/app.aot" }
+        check(File(appMount, "aot/app.aot").isFile) {
+            "the training run wrote no AOT cache at build/image/app/aot/app.aot. Read the output of the " +
+                "aotTraining task for its cause, fix it, then rerun the build."
+        }
     }
     commandLine(
         dockerJava(
