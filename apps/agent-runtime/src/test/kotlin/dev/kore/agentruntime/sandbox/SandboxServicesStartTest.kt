@@ -84,6 +84,19 @@ class SandboxServicesStartTest {
         assertEquals(emptyList<SandboxView>(), this.service.list("factory"))
     }
 
+    @Test
+    fun `the API answers 400 FIELD_INVALID for a null in services and creates nothing`() = withApi {
+        start(body(""","services":[null]"""))
+            .refuses(
+                400,
+                "FIELD_INVALID",
+                "The list services holds a null. Send only names of services, such as postgresql, or leave services out.",
+            )
+            .andExpect(jsonPath("$.detail.field").value("services"))
+
+        assertEquals(emptyList<SandboxView>(), this.service.list("factory"))
+    }
+
     private fun body(extra: String) =
         """{"suborg":"factory","lane":"a6","product":"agent-runtime","idea":"sandboxes","holder":"session-1",""" +
             """"live":false$extra}"""
