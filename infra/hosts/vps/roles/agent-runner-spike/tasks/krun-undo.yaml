@@ -31,6 +31,9 @@
     state: absent
   notify: Restart k3s of the agent runner spike
 
+- name: Restart k3s before a later task can fail and lose the restart
+  ansible.builtin.meta: flush_handlers
+
 - name: Remove the krun install and its cache
   ansible.builtin.file:
     path: "{{ item }}"

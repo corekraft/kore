@@ -37,7 +37,7 @@ fi`,
   k3s: `echo "k3s $*" >> "$FAKE/log"
 case "$*" in
   "kubectl diff"*) [ -e "$FAKE/class" ] || exit 1 ;;
-  "kubectl apply"*) [ -e "$FAKE/class" ] && echo unchanged || echo created; cat > "$FAKE/class" ;;
+  "kubectl apply"*) [ -z "$FAKE_APPLY_FAILS" ] || exit 1; [ -e "$FAKE/class" ] && echo unchanged || echo created; cat > "$FAKE/class" ;;
   "kubectl get pods"*) echo "$FAKE_PODS" ;;
   "kubectl delete"*) [ ! -e "$FAKE/class" ] || { rm "$FAKE/class"; echo deleted; } ;;
 esac`,
@@ -299,6 +299,14 @@ test("an undo that cannot remove the build image says why", async () => {
     /Cannot connect to the Docker daemon\. Start Docker/,
   );
 });
+
+test("a failed RuntimeClass apply or image removal still restarts k3s for the drop-in", async () => {
+  const { converge } = await host();
+  const apply = await converge(INSTALL, { env: { FAKE_APPLY_FAILS: "1" } });
+  assert.deepEqual([apply.code === 0, apply.restarts], [false, 1]);
+  const undo = await converge(UNDO, { env: { FAKE_DOCKER_DOWN: "1" } });
+  assert.deepEqual([undo.code === 0, undo.restarts], [false, 1]);
+}, 180_000);
 
 test("the apply and the undo in one run are refused", async () => {
   const run = await (await host()).converge({ ...INSTALL, ...UNDO });
