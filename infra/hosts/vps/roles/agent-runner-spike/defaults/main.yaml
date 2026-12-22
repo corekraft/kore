@@ -163,5 +163,6 @@ agent_runner_spike_writer_image_digest: sha256:56863d1d4c50353add0a682b161837be8
 agent_runner_spike_max_pods: false
 agent_runner_spike_max_pods_remove: false
 agent_runner_spike_max_pods_count: 250
+agent_runner_spike_max_pods_kubelet_default: 110
 agent_runner_spike_max_pods_dir: /etc/rancher/k3s/config.yaml.d
 agent_runner_spike_max_pods_file: "{{ agent_runner_spike_max_pods_dir }}/90-kore-max-pods.yaml"

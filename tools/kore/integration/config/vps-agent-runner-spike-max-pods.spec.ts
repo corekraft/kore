@@ -35,11 +35,29 @@ async function host() {
     await fs.writeFile(file, text.replace(/^ *(owner|group): root\n/gm, ""));
   }
   const restarts = join(dir, "restarts");
+  const config = join(dir, "config.yaml.d");
+  const capacity = join(dir, "capacity");
+  const broken = join(dir, "restart-fails");
+  const bin = join(dir, "bin");
+  await fs.writeFile(capacity, "110");
+  await fs.mkdir(bin);
+  await fs.writeFile(join(bin, "k3s"), `#!/bin/sh\ncat ${capacity}\n`, {
+    mode: 0o755,
+  });
+  await fs.writeFile(
+    join(dir, "restart.sh"),
+    [
+      `[ -e ${broken} ] && exit 1`,
+      `echo restart >> ${restarts}`,
+      `limit=$(cat ${config}/*.yaml 2>/dev/null | sed -n 's/.*max-pods=//p')`,
+      `printf '%s' "\${limit:-110}" > ${capacity}`,
+      "",
+    ].join("\n"),
+  );
   await fs.writeFile(
     join(role, "handlers/main.yaml"),
-    `- name: ${RESTART}\n  ansible.builtin.shell: echo restart >> ${restarts}\n`,
+    `- name: ${RESTART}\n  ansible.builtin.command: sh ${join(dir, "restart.sh")}\n`,
   );
-  const config = join(dir, "config.yaml.d");
   const play = join(dir, "play.yaml");
   await fs.writeFile(
     play,
@@ -55,7 +73,11 @@ async function host() {
       ...vars,
     });
     const args = ["-i", "localhost,", "-c", "local", play, "-e", extra];
-    const env = { ...process.env, ANSIBLE_ROLES_PATH: join(dir, "roles") };
+    const env = {
+      ...process.env,
+      ANSIBLE_ROLES_PATH: join(dir, "roles"),
+      PATH: `${bin}:${process.env["PATH"] ?? ""}`,
+    };
     return promisify(execFile)(
       "ansible-playbook",
       options.check ? [...args, "--check", "--diff"] : args,
@@ -85,7 +107,15 @@ async function host() {
     return text.split("\n").filter(Boolean).length;
   }
 
-  return { run, dropIns, restartCount };
+  async function podLimit(): Promise<string> {
+    return fs.readFile(capacity, "utf8");
+  }
+
+  async function breakRestart(fails: boolean): Promise<void> {
+    await (fails ? fs.writeFile(broken, "") : fs.rm(broken));
+  }
+
+  return { run, dropIns, restartCount, podLimit, breakRestart };
 }
 
 test("a role run with the defaults writes no kubelet argument and does not restart k3s", async () => {
@@ -158,4 +188,31 @@ test("a count that the pod network of the node cannot hold is refused before any
   }
   assert.deepEqual(await node.dropIns(), {});
   assert.equal(await node.restartCount(), 0);
+});
+
+test("a rerun restarts k3s when the restart of the first run failed", async () => {
+  const node = await host();
+  await node.breakRestart(true);
+  const failed = await node.run({ [FLAG]: true });
+  assert.notEqual(failed.code, 0);
+  assert.equal(await node.podLimit(), "110");
+
+  await node.breakRestart(false);
+  const again = await node.run({ [FLAG]: true });
+  assert.equal(again.code, 0, again.output);
+  assert.equal(await node.podLimit(), "250");
+});
+
+test("a rerun of the undo restarts k3s when the restart of the first undo failed", async () => {
+  const node = await host();
+  await node.run({ [FLAG]: true });
+  await node.breakRestart(true);
+  const failed = await node.run({ [REMOVE]: true });
+  assert.notEqual(failed.code, 0);
+  assert.equal(await node.podLimit(), "250");
+
+  await node.breakRestart(false);
+  const again = await node.run({ [REMOVE]: true });
+  assert.equal(again.code, 0, again.output);
+  assert.equal(await node.podLimit(), "110");
 });
