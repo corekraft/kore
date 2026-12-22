@@ -109,3 +109,53 @@ test("the flag gives the kubelet room for 250 pods and restarts k3s only when th
   assert.equal(again.code, 0, again.output);
   assert.equal(await node.restartCount(), 1);
 });
+
+test("check mode reports the change and writes and restarts nothing", async () => {
+  const node = await host();
+  const result = await node.run({ [FLAG]: true }, { check: true });
+  assert.equal(result.code, 0, result.output);
+  assert.match(result.output, /max-pods=250/);
+  assert.deepEqual(await node.dropIns(), {});
+  assert.equal(await node.restartCount(), 0);
+});
+
+test("the undo removes the kubelet argument and restarts k3s only when it was there", async () => {
+  const node = await host();
+  await node.run({ [FLAG]: true });
+
+  const undo = await node.run({ [REMOVE]: true });
+  assert.equal(undo.code, 0, undo.output);
+  assert.deepEqual(await node.dropIns(), {});
+  assert.equal(await node.restartCount(), 2);
+
+  const again = await node.run({ [REMOVE]: true });
+  assert.equal(again.code, 0, again.output);
+  assert.equal(await node.restartCount(), 2);
+});
+
+test("a run with the option and its undo both on is refused before any change", async () => {
+  const node = await host();
+  const result = await node.run({ [FLAG]: true, [REMOVE]: true });
+  assert.notEqual(result.code, 0);
+  assert.match(result.output, new RegExp(`Set ${FLAG} to false to remove`));
+  assert.match(result.output, new RegExp(`set ${REMOVE} to false to set`));
+  assert.deepEqual(await node.dropIns(), {});
+  assert.equal(await node.restartCount(), 0);
+});
+
+test("a count that the pod network of the node cannot hold is refused before any change", async () => {
+  const node = await host();
+  for (const count of [251, 0, "many"]) {
+    const result = await node.run({
+      [FLAG]: true,
+      agent_runner_spike_max_pods_count: count,
+    });
+    assert.notEqual(result.code, 0, `${count} must be refused`);
+    assert.match(
+      result.output,
+      /Set agent_runner_spike_max_pods_count to a whole number from 1 to 250/,
+    );
+  }
+  assert.deepEqual(await node.dropIns(), {});
+  assert.equal(await node.restartCount(), 0);
+});

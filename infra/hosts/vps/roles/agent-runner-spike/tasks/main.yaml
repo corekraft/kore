@@ -8,6 +8,29 @@
     quiet: true
   when: agent_runner_spike_lever_reclaim_memory | bool
 
+- name: Refuse the pod limit undo while the pod limit flag is true
+  ansible.builtin.assert:
+    that: not (agent_runner_spike_max_pods | bool)
+    fail_msg: >-
+      agent_runner_spike_max_pods and agent_runner_spike_max_pods_remove are both true, and the role cannot set and
+      remove the pod limit in one run. Set agent_runner_spike_max_pods to false to remove the limit, or set
+      agent_runner_spike_max_pods_remove to false to set it.
+    quiet: true
+  when: agent_runner_spike_max_pods_remove | bool
+
+- name: Refuse a pod limit that the pod network of the node cannot hold
+  ansible.builtin.assert:
+    that:
+      - agent_runner_spike_max_pods_count | string is match('^[0-9]+$')
+      - agent_runner_spike_max_pods_count | int >= 1
+      - agent_runner_spike_max_pods_count | int <= 250
+    fail_msg: >-
+      agent_runner_spike_max_pods_count is '{{ agent_runner_spike_max_pods_count }}', and the pod network of the node
+      is one /24 with about 253 pod addresses. Set agent_runner_spike_max_pods_count to a whole number from 1 to 250,
+      then run the role again.
+    quiet: true
+  when: agent_runner_spike_max_pods | bool
+
 - name: Create the snapshot folder of the agent runner canary
   ansible.builtin.file:
     path: "{{ agent_runner_spike_snapshot_dir }}"
@@ -271,3 +294,9 @@
 - name: Give the kubelet of the spike k3s room for more pods
   ansible.builtin.include_tasks: max-pods.yaml
   when: agent_runner_spike_max_pods | bool
+
+- name: Return the kubelet of the spike k3s to its default pod limit
+  ansible.builtin.include_tasks: max-pods-undo.yaml
+  when:
+    - agent_runner_spike_max_pods_remove | bool
+    - not (agent_runner_spike_max_pods | bool)
