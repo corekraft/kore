@@ -61,7 +61,7 @@ test("the removal flag removes uidmap, and only while the install flag is false"
   assert.deepEqual(argsOf(remove), { name: "uidmap", state: "absent" });
 });
 
-test("both flags together are refused with the flag to change, before the package is touched", async () => {
+test("both flags together are refused with the flag to change", async () => {
   const role = join(await findRoot(), "infra/hosts/vps/roles");
   const vars = JSON.stringify({ [FLAG]: true, [REMOVE]: true });
   const run = await promisify(execFile)(
@@ -88,5 +88,22 @@ test("both flags together are refused with the flag to change, before the packag
 
   assert.notEqual(run.code, 0, run.output);
   assert.match(run.output, /agent_runner_spike_uidmap_remove to false/);
-  assert.doesNotMatch(run.output, /uidmap from the host|pinned uidmap/);
+});
+
+test("the refusal of both flags comes before both steps that touch the package", async () => {
+  const steps = await readSteps(MAIN_FILE);
+  const refusal = steps.findIndex(
+    (step) =>
+      moduleOf(step) === "ansible.builtin.assert" &&
+      conditionsOf(step).includes(`${REMOVE} | bool`),
+  );
+  const [remove, install] = await uidmapSteps();
+
+  assert.ok(refusal >= 0, `${MAIN_FILE} needs a refusal of both flags`);
+  for (const step of [remove, install]) {
+    assert.ok(
+      steps.findIndex((each) => each.name === step?.name) > refusal,
+      `${MAIN_FILE} must refuse both flags before "${step?.name}"`,
+    );
+  }
 });
