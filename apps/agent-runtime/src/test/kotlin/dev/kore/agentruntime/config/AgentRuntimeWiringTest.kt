@@ -13,8 +13,11 @@ import dev.kore.agentruntime.cluster.RecordingKubernetesApi
 import dev.kore.agentruntime.cluster.RestKubernetesApi
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
+import dev.kore.agentruntime.identity.FakeWorkerIdentityPort
+import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.time.Clock
@@ -52,6 +55,16 @@ private val settings = AgentRuntimeSettings(
     kubernetes = AgentRuntimeSettings.Kubernetes("https://kubernetes.example", "/tmp/token-file"),
     pod = AgentRuntimeSettings.Pod("agent-sandboxes", "", ""),
 )
+
+@TestConfiguration(proxyBeanMethods = false)
+class FakeIdentityConfig {
+    @Bean
+    fun workerIdentities(): WorkerIdentityPort = FakeWorkerIdentityPort(emptySet())
+
+    @Bean
+    @Primary
+    fun fakeSandboxCluster(): SandboxCluster = FakeSandboxCluster()
+}
 
 class AgentRuntimeWiringTest {
     private fun started(vararg fakes: Class<*>, check: ConfigurableApplicationContext.() -> Unit) {
@@ -115,5 +128,15 @@ class AgentRuntimeWiringTest {
                 "The service cannot tell who calls, because no caller check is set. " +
                     "Ask the owner of agent-runtime to add the caller check before you call this API.",
             )
+        }
+
+    @Test
+    fun `with an identity port, a start through the wired service gives the sandbox an identity`() =
+        started(TestArchiveConfig::class.java, FakeIdentityConfig::class.java) {
+            val view = getBean(SandboxService::class.java)
+                .start(SandboxRequest("factory", "a6", "agent-runtime", "sandboxes", "session-1", false))
+
+            val identities = getBean(WorkerIdentityPort::class.java) as FakeWorkerIdentityPort
+            assertTrue(identities.isActive("worker-${view.id}"))
         }
 }
