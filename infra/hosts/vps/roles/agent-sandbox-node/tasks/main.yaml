@@ -12,6 +12,24 @@
     quiet: true
   when: agent_sandbox_node_join | bool
 
+- name: Create the k3s config directory
+  ansible.builtin.file:
+    path: /etc/rancher/k3s
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: agent_sandbox_node_join | bool
+
+- name: Configure the k3s agent
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: /etc/rancher/k3s/config.yaml
+    owner: root
+    group: root
+    mode: "0600"
+  when: agent_sandbox_node_join | bool
+
 - name: Look for the k3s agent uninstall script
   ansible.builtin.stat:
     path: /usr/local/bin/k3s-agent-uninstall.sh
