@@ -44,4 +44,22 @@ class OpenApiFileTest {
             assertEquals(fields, schema.path("properties").propertyNames().toList(), "answer $status")
         }
     }
+
+    @Test
+    fun `the file holds the four routes with their answers`() {
+        val answers = file.path("paths").properties().flatMap { (path, operations) ->
+            operations.properties().map { (verb, operation) ->
+                "$verb $path" to operation.path("responses").propertyNames().toList()
+            }
+        }.toMap()
+
+        val one = "/api/v1/agent-sandboxes/{id}"
+        assertEquals(
+            setOf("get /api/v1/agent-sandboxes", "post /api/v1/agent-sandboxes", "get $one", "delete $one"),
+            answers.keys,
+        )
+        assertEquals(listOf("200", "400"), answers["get /api/v1/agent-sandboxes"])
+        assertEquals(listOf("200", "404", "410"), answers["get $one"])
+        assertEquals(listOf("200", "404", "409", "410"), answers["delete $one"])
+    }
 }
