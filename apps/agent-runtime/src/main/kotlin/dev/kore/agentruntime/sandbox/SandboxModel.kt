@@ -11,6 +11,7 @@ data class SandboxSpec(
     val idea: String,
     val size: SandboxSize,
     val requestKey: String? = null,
+    val services: List<String> = emptyList(),
 )
 
 enum class SandboxEnd { EXPIRY }
@@ -34,6 +35,7 @@ data class SandboxRequest(
     val holder: String,
     val live: Boolean,
     val requestKey: String? = null,
+    val services: List<String> = emptyList(),
 )
 
 data class SandboxLinks(val telemetry: String, val transcript: String)

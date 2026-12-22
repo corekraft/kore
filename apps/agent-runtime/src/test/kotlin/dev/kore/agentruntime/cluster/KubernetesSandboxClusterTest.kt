@@ -111,6 +111,26 @@ class KubernetesSandboxClusterTest {
     }
 
     @Test
+    fun `a sandbox that the adapter created with services is read back with the same services`() {
+        val api = RecordingKubernetesApi()
+        val cluster = KubernetesSandboxCluster(api, settings)
+        cluster.create(spec.copy(services = listOf("postgresql", "valkey")), "session-1", startedAt)
+        api.answers["GET $podPath"] = api.calls.single().body!!
+
+        assertEquals(listOf("postgresql", "valkey"), cluster.find("abc123")!!.spec.services)
+    }
+
+    @Test
+    fun `a sandbox that the adapter created with no service is read back with an empty list`() {
+        val api = RecordingKubernetesApi()
+        val cluster = KubernetesSandboxCluster(api, settings)
+        cluster.create(spec, "session-1", startedAt)
+        api.answers["GET $podPath"] = api.calls.single().body!!
+
+        assertEquals(emptyList<String>(), cluster.find("abc123")!!.spec.services)
+    }
+
+    @Test
     fun `create answers with the existing record when the API answers 409 AlreadyExists`() {
         val api = RecordingKubernetesApi()
         val cluster = KubernetesSandboxCluster(api, settings)

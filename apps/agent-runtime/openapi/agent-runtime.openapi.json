@@ -34,7 +34,10 @@
             "description": "The agent sandbox.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AgentSandbox" } } }
           },
-          "400": { "$ref": "#/components/responses/FieldInvalid" },
+          "400": {
+            "description": "FIELD_INVALID: a field of the request is missing or not valid. UNKNOWN_SERVICE: a name in services is not in the catalog of services.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
           "403": {
             "description": "HOLDER_FORBIDDEN: the holder is not the caller.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
@@ -93,7 +96,13 @@
           "product": { "$ref": "#/components/schemas/LabelValue" },
           "idea": { "$ref": "#/components/schemas/LabelValue" },
           "holder": { "type": "string", "description": "The id of the caller. Another holder is refused with 403." },
-          "live": { "type": "boolean" }
+          "live": { "type": "boolean" },
+          "services": {
+            "type": "array",
+            "items": { "type": "string" },
+            "default": [],
+            "description": "The names of the services that run beside the agent. A name that is not in the catalog of services is refused with 400 UNKNOWN_SERVICE. The pod runs no container for a service yet."
+          }
         }
       },
       "AgentSandbox": {
