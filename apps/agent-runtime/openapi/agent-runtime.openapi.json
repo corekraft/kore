@@ -87,6 +87,28 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }
+      },
+      "delete": {
+        "operationId": "stopAgentSandbox",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": {
+            "description": "The agent sandbox in the state GONE, after its archive is confirmed.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AgentSandbox" } } }
+          },
+          "404": {
+            "description": "SANDBOX_NOT_FOUND: no agent sandbox with this id that the caller can see. With the API off, the answer has no body of this shape.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "409": {
+            "description": "ARCHIVE_NOT_CONFIRMED: the archive failed, and the agent sandbox stays. Fix the archive and send the request again.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "410": {
+            "description": "SANDBOX_EXPIRED: the agent sandbox that the caller can see expired.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          }
+        }
       }
     }
   },

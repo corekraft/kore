@@ -1,0 +1,5 @@
+apiVersion: v2
+name: platform-runtime-classes
+description: The RuntimeClass objects that a pod of an agent sandbox names
+type: application
+version: 0.1.0

@@ -54,6 +54,37 @@ class AgentRuntimeSettingsTest {
     }
 
     @Test
+    fun `the default RuntimeClass is kata-clh-runtime-rs-writer-4gi`() {
+        assertEquals("kata-clh-runtime-rs-writer-4gi", bind().pod.runtimeClassName)
+    }
+
+    @Test
+    fun `a shape has 2 to 7 vCPU, 4 to 6 GiB, 1 to 24 hours and at most 20 names in a list`() {
+        val expected =
+            AgentRuntimeSettings.ShapeLimits(
+                vcpu = AgentRuntimeSettings.Bounds(2, 7),
+                memoryGiB = AgentRuntimeSettings.Bounds(4, 6),
+                timeLimitHours = AgentRuntimeSettings.Bounds(1, 24),
+                maxNames = 20,
+            )
+
+        assertEquals(expected, bind().shapeLimits)
+        assertEquals(expected, AgentRuntimeSettings.ShapeLimits())
+    }
+
+    @Test
+    fun `a shape limit in the properties replaces its default with no code change`() {
+        val limits =
+            bind(
+                "agent-runtime.shape-limits.memory-gib.max" to "8",
+                "agent-runtime.shape-limits.max-names" to "5",
+            ).shapeLimits
+
+        assertEquals(AgentRuntimeSettings.Bounds(4, 8), limits.memoryGiB)
+        assertEquals(5, limits.maxNames)
+    }
+
+    @Test
     fun `the service images come from the cloudnative-pg repository unless a setting names a mirror`() {
         assertEquals("ghcr.io/cloudnative-pg", bind().serviceImageRepository)
         assertEquals(
