@@ -94,7 +94,7 @@ capabilities:
     },
     {
       id: k3s-upgrade-window,
-      title: "A k3s upgrade runs only inside the maintenance window held in the vps inventory, one minor version at a time, after a datastore snapshot, restarting k3s in place and never draining, unless the run names the override the playbook prints",
+      title: "A k3s upgrade runs only inside the maintenance window, one minor version at a time, after a datastore snapshot, restarting k3s in place and never draining, unless the run names the override it prints; no inventory has held the window since the kore-vps entry was removed on 2026-12-22",
       status: decided,
       flag: k3s-upgrade-window,
       products: [host-node, host-maintenance],
@@ -104,7 +104,7 @@ capabilities:
     },
     {
       id: kernel-reboot-in-window,
-      title: "unattended-upgrades keeps installing and never reboots; a playbook run in the window reboots only when a reboot is required, after stopping the agent panes, and waits until every release is Ready",
+      title: "unattended-upgrades keeps installing and never reboots; no playbook runs a reboot now, since the reboot playbook was removed with the kore-vps target on 2026-12-22",
       status: decided,
       flag: kernel-reboot-in-window,
       products: [host-node, host-maintenance],
@@ -351,26 +351,27 @@ check mode. That check is removed, because its host `kore-vps` expired. Without
 
 ## k3s-upgrade-window
 
-A k3s upgrade runs only inside the maintenance window held in the vps
-inventory, one minor version at a time, after a datastore snapshot, restarting
-k3s in place and never draining, unless the run names the override the
-playbook prints. The window is every Sunday at 03:00 UTC, confirmed on
-[#2594](https://github.com/corekraft/kore/issues/2594).
+A k3s upgrade runs only inside the maintenance window, one minor version at a
+time, after a datastore snapshot, restarting k3s in place and never draining,
+unless the run names the override it prints. The window was every Sunday at
+03:00 UTC, confirmed on [#2594](https://github.com/corekraft/kore/issues/2594). It
+was held in the kore-vps inventory entry, which was removed on 2026-12-22, so no
+inventory holds it now.
 
 - **Decided by**
   [Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md#decision)
   (accepted).
 - **Flag:** `k3s-upgrade-window`, off in the vps overlay.
 - **Products:** Host and node itself; Host maintenance with no hand.
-- **Items:** #1500 (built by PR #2136; the kore-vps check-mode run is owed).
+- **Items:** #1500 (built by PR #2136; no kore-vps check-mode run is owed since the kore-vps host was removed on 2026-12-22).
 - **Environments:** none activated.
 
 ## kernel-reboot-in-window
 
-`unattended-upgrades` keeps installing and never reboots. When a kernel update
-leaves `/var/run/reboot-required`, a playbook run in the window stops the
-delivery tick and the agent panes, reboots, and waits until every release is
-Ready. The reboot is Ansible-run, as [Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md) was refined on 2026-12-06.
+`unattended-upgrades` keeps installing and never reboots. No playbook runs a
+reboot now: `reboot.yaml` was removed with the kore-vps target on 2026-12-22.
+The `kernel-reboot-in-window` flag stays declared and off until [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249) removes `--window`. Which play applies the reboot is open in
+[Decide the seven host roles that no playbook applies after the kore-vps removal](https://github.com/corekraft/kore/issues/8175).
 
 - **Decided by**
   [Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md#decision)
@@ -378,8 +379,8 @@ Ready. The reboot is Ansible-run, as [Host and k3s changes follow the same safet
 - **Flag:** `kernel-reboot-in-window`, off in the vps overlay.
 - **Products:** Host and node itself; Host maintenance with no hand.
 - **Items:** #1539 (Host maintenance with no hand's integration ticket, which
-  #2303 splits). The playbook is #2700, built by PR #3218; a run on kore-vps
-  is owed.
+  #2303 splits). The playbook is #2700, built by PR #3218; it was removed with
+  kore-vps on 2026-12-22, so no run on kore-vps is owed.
 - **Environments:** none activated.
 
 ## kubelet-reserves
