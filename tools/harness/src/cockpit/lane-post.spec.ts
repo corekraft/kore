@@ -233,13 +233,13 @@ describe("the flag on main", () => {
 });
 
 describe("one lane post at a time on a host", () => {
-  it("refuses while a lock file is there, keeps the file and says to delete it", async () => {
+  it("refuses while a lock file is there, keeps the file, names it and says when to delete it", async () => {
     const lane = posting({ locked: true });
 
     expect(await lane.publish()).toEqual({
       ok: false,
       stderr: [
-        `Nothing is dispatched: ${LOCK} exists, so another lane post runs or a stopped one left the file. If no post runs on this host and the last post is more than 10 minutes old, delete ${LOCK} and run the command again.\n`,
+        `Nothing is dispatched: the lock file ${LOCK} exists, so a lane post runs or a stopped one left the file. It is safe to delete ${LOCK} when no other lane-publish run is active on this host. A stopped run may have posted and not written its time, so also wait 10 minutes after it. Then run the command again.\n`,
       ],
     });
     expect(lane.dispatches()).toEqual([]);

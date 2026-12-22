@@ -12,7 +12,7 @@ const REPO = "corekraft/kore";
 const WORKFLOW = "cockpit-lane-post.yml";
 const POST_GAP_MS = 600_000;
 const CALL_GAP_MS = 2000;
-const FLAG = "undercurrent.cockpit-lane-publish";
+const PUBLISH_FLAG = "undercurrent.cockpit-lane-publish";
 const FLAG_FILE = "infra/environments/nonprod/flags/undercurrent.json";
 const LOCK_FILE = "cockpit-lane-post.lock";
 const STAMP_FILE = "cockpit-lane-posted-at";
@@ -32,7 +32,7 @@ const refused = (line: string): Outcome => ({
 function setsFlagOn(text: string): boolean {
   try {
     const file = JSON.parse(text) as { flags?: Record<string, unknown> } | null;
-    return file?.flags?.[FLAG] === true;
+    return file?.flags?.[PUBLISH_FLAG] === true;
   } catch (error) {
     if (error instanceof SyntaxError) {
       return false;
@@ -49,7 +49,7 @@ async function offRefusal(
     (await input.fs.exists(path)) && setsFlagOn(await input.fs.readFile(path));
   if (!here) {
     return refused(
-      `Nothing is dispatched: ${path} does not set ${FLAG} to true, or the file is missing or is not JSON. To turn the post on, first record a proof of the post. Then merge one change that sets the flag to true in that file and adds its entry, with that proof, to infra/activations.yaml. A dry run prints the record while the flag is off.`,
+      `Nothing is dispatched: ${path} does not set ${PUBLISH_FLAG} to true, or the file is missing or is not JSON. To turn the post on, first record a proof of the post. Then merge one change that sets the flag to true in that file and adds its entry, with that proof, to infra/activations.yaml. A dry run prints the record while the flag is off.`,
     );
   }
   const main = await input.runner.run("gh", [
@@ -66,7 +66,7 @@ async function offRefusal(
   return setsFlagOn(main.stdout)
     ? undefined
     : refused(
-        `Nothing is dispatched: ${FLAG_FILE} on main does not set ${FLAG} to true, or is not JSON. A post needs true on main and in this checkout. A dry run prints the record.`,
+        `Nothing is dispatched: ${FLAG_FILE} on main does not set ${PUBLISH_FLAG} to true, or is not JSON. A post needs true on main and in this checkout. A dry run prints the record.`,
       );
 }
 
@@ -132,7 +132,7 @@ async function dispatched(
       throw error;
     }
     return refused(
-      `Nothing is dispatched: ${lock} exists, so another lane post runs or a stopped one left the file. If no post runs on this host and the last post is more than 10 minutes old, delete ${lock} and run the command again.`,
+      `Nothing is dispatched: the lock file ${lock} exists, so a lane post runs or a stopped one left the file. It is safe to delete ${lock} when no other lane-publish run is active on this host. A stopped run may have posted and not written its time, so also wait 10 minutes after it. Then run the command again.`,
     );
   }
   try {
