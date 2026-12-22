@@ -114,3 +114,33 @@ export const lanePublishHelp: CommandHelp = {
   },
   seeAlso: ["cockpit publish"],
 };
+
+export const factoryPublishHelp: CommandHelp = {
+  purpose:
+    "Builds the cockpit record of the factory and prints it: the state of main, the two environments, the latest release, the open issues and pull requests of corekraft/kore with the label `ready-for-human`, and the totals. The wait on the owner comes from no other source. Of the host names of hc, only kore-agent-runner is printed. Before it prints, it runs the redaction check and the factory record schema check. It has no post step yet.",
+  when: "To see the record that the factory would post, and whether a title of a waiting item would stop it.",
+  whenNot: "To post the record: this command cannot post yet.",
+  flags: {
+    "dry-run": "Prints the record and dispatches nothing. Required for now.",
+  },
+  examples: [
+    {
+      command: "harness cockpit factory-publish --dry-run",
+      shows: "the factory record as one JSON document, with nothing dispatched",
+    },
+  ],
+  exits: [
+    { code: 0, meaning: "the record is printed" },
+    {
+      code: 1,
+      meaning:
+        "--dry-run is not given, GitHub or hc cannot be read, a free text holds a path, an address, an owner name or a token, or the record fails the schema; the reason is printed to stderr",
+    },
+  ],
+  effects: {
+    kind: "mutates",
+    detail:
+      "Posts and dispatches nothing. Makes one GitHub query and two gh run list calls, asks the two public names of Undercurrent, lists the hc terminals, and writes, then removes, scratch files under .kore/cockpit.",
+  },
+  seeAlso: ["cockpit lane-publish"],
+};

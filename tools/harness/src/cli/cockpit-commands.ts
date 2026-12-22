@@ -1,7 +1,9 @@
+import { hostname } from "node:os";
 import { join } from "node:path";
 import {
   dryRunOf,
   dryRunUptimeOf,
+  factoryDryRunOf,
   lanePublishOf,
   mandatesRunOf,
   postUptimeOf,
@@ -12,7 +14,12 @@ import {
 } from "../cockpit/index.js";
 import type { CliDeps, Command } from "../runtime/index.js";
 import { SessionRegistry, terminalsFor } from "../session/index.js";
-import { lanePublishHelp, publishHelp, uptimeHelp } from "./cockpit-help.js";
+import {
+  factoryPublishHelp,
+  lanePublishHelp,
+  publishHelp,
+  uptimeHelp,
+} from "./cockpit-help.js";
 
 const POST_OFF =
   "The post step is off. Set COCKPIT_PUBLISH=1 to post the snapshot, or run harness cockpit publish --dry-run to print it without posting.\n";
@@ -166,6 +173,32 @@ const lanePublish: Command = {
   },
 };
 
+const factoryPublish: Command = {
+  summary: "print the cockpit record of the factory",
+  options: { "dry-run": "boolean" },
+  help: factoryPublishHelp,
+  async run({ options, deps }) {
+    if (options["dry-run"] !== true) {
+      deps.stderr(
+        "harness cockpit factory-publish cannot post yet, so nothing is read or posted. Run `harness cockpit factory-publish --dry-run` to print the record.\n",
+      );
+      return 1;
+    }
+    return report(
+      deps,
+      await factoryDryRunOf({
+        fs: deps.fs,
+        runner: deps.runner,
+        clock: deps.clock,
+        terminals: terminalsFor(deps),
+        fetch: globalThis.fetch,
+        localHost: hostname(),
+        root: await deps.root(),
+      }),
+    );
+  },
+};
+
 function report(deps: CliDeps, outcome: Outcome): number {
   if (!outcome.ok) {
     for (const line of outcome.stderr) {
@@ -184,4 +217,5 @@ export const cockpitCommands: Record<string, Command> = {
   publish,
   uptime,
   "lane-publish": lanePublish,
+  "factory-publish": factoryPublish,
 };

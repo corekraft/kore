@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   checkedFactoryRecordOf,
+  factoryDryRunOf,
   type FactoryCheckInput,
 } from "./factory-publish.js";
 import { factoryPartsOf } from "./factory-reads.js";
@@ -100,6 +101,23 @@ describe("the checked factory record", () => {
 
     expect(await checkedFactoryRecordOf(INPUT)).toEqual(
       refusal("Fix these:\n$.owner\n"),
+    );
+  });
+});
+
+describe("the dry run of the factory record", () => {
+  it("prints the checked record as one JSON document", async () => {
+    expect(await factoryDryRunOf(INPUT)).toEqual({
+      ok: true,
+      stdout: `${JSON.stringify(RECORD, null, 2)}\n`,
+    });
+  });
+
+  it("prints nothing when a check refuses the record", async () => {
+    vi.mocked(unsafeTextsOf).mockResolvedValue("the check did not run");
+
+    expect(await factoryDryRunOf(INPUT)).toEqual(
+      refusal("the check did not run\n"),
     );
   });
 });
