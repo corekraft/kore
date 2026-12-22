@@ -1,28 +1,15 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
-import { hostProblems } from "./preflight-host.js";
 import {
   hostLayerProblems,
   remoteRefusalProblems,
 } from "./preflight-host-layer.js";
-import { REMOTE_REFUSAL_FLAG } from "./preflight-host-remote.js";
 import type { MissingPrerequisite } from "./preflight-message.js";
 import { onHostClusterProblems } from "./preflight-on-host-cluster.js";
 
-vi.mock("./preflight-host.js");
 vi.mock("./preflight-on-host-cluster.js");
 
 const vps = fakeRepository({ name: "vps", provider: "managed" });
-const vpsFlagOn = fakeRepository({
-  name: "vps",
-  provider: "managed",
-  features: { [REMOTE_REFUSAL_FLAG]: true },
-});
-const vpsFlagOff = fakeRepository({
-  name: "vps",
-  provider: "managed",
-  features: { [REMOTE_REFUSAL_FLAG]: false },
-});
 const missing = (name: string): MissingPrerequisite => ({
   name,
   problem: `${name} is missing`,
@@ -36,59 +23,24 @@ const remoteRefusal: MissingPrerequisite = {
 };
 
 beforeEach(() => {
-  vi.mocked(hostProblems).mockResolvedValue([]);
   vi.mocked(onHostClusterProblems).mockResolvedValue([]);
 });
 
-test("without the on-host option, the host check runs, and the on-host checks do not run", async () => {
-  const { runner } = fakeRunner();
-  await hostLayerProblems(vps, runner, false);
-  expect(hostProblems).toHaveBeenCalledWith(vps, runner);
-  expect(onHostClusterProblems).not.toHaveBeenCalled();
+test("without the on-host option, the remote refusal is returned, whatever the flags say", () => {
+  expect(remoteRefusalProblems(false)).toEqual([remoteRefusal]);
 });
 
-test("with the flag on and without the on-host option, the host layer returns the remote refusal alone and does not run the host check", async () => {
-  const { runner } = fakeRunner();
-  await expect(hostLayerProblems(vpsFlagOn, runner, false)).resolves.toEqual([
-    remoteRefusal,
-  ]);
-  expect(hostProblems).not.toHaveBeenCalled();
+test("with the on-host option, no remote refusal is returned", () => {
+  expect(remoteRefusalProblems(true)).toBeUndefined();
 });
 
-test("the remote refusal is returned alone with the flag on and without the on-host option, and is not returned otherwise", async () => {
-  expect(remoteRefusalProblems(vpsFlagOn, false)).toEqual([remoteRefusal]);
-  expect(remoteRefusalProblems(vpsFlagOn, true)).toBeUndefined();
-  expect(remoteRefusalProblems(vpsFlagOff, false)).toBeUndefined();
-  expect(hostProblems).not.toHaveBeenCalled();
-});
-
-test("with the flag off and without the on-host option, the host layer returns only the host check's problems and no remote refusal", async () => {
-  const { runner } = fakeRunner();
-  await expect(hostLayerProblems(vpsFlagOff, runner, false)).resolves.toEqual(
-    [],
-  );
-  vi.mocked(hostProblems).mockResolvedValue([missing("host check diff")]);
-  await expect(hostLayerProblems(vpsFlagOff, runner, false)).resolves.toEqual([
-    missing("host check diff"),
-  ]);
-});
-
-test("with the on-host option, the host check does not run, the remote refusal is not returned with the flag on or off, and the on-host cluster check runs in its place", async () => {
-  const { runner } = fakeRunner();
-  await expect(hostLayerProblems(vpsFlagOn, runner, true)).resolves.toEqual([]);
-  await expect(hostLayerProblems(vpsFlagOff, runner, true)).resolves.toEqual(
-    [],
-  );
-  expect(hostProblems).not.toHaveBeenCalled();
-  expect(onHostClusterProblems).toHaveBeenCalledWith(vpsFlagOff, runner);
-});
-
-test("with the on-host option, the on-host cluster check's problems are returned as they are", async () => {
+test("with the on-host option, the on-host cluster check runs for this run's repository and runner, and its problems are returned as they are", async () => {
   vi.mocked(onHostClusterProblems).mockResolvedValue([
     missing("on-host cluster"),
   ]);
   const { runner } = fakeRunner();
-  await expect(hostLayerProblems(vps, runner, true)).resolves.toEqual([
+  await expect(hostLayerProblems(vps, runner)).resolves.toEqual([
     missing("on-host cluster"),
   ]);
+  expect(onHostClusterProblems).toHaveBeenCalledWith(vps, runner);
 });
