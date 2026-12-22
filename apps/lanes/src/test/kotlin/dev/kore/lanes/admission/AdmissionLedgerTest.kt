@@ -165,7 +165,24 @@ class AdmissionLedgerTest {
         val noLarge = AdmissionLedger(nodeCpuMillis = 16000, nodeMemoryMiB = 21280, maxLargeSandboxes = 0)
         val noSandbox = AdmissionLedger(nodeCpuMillis = 16000, nodeMemoryMiB = 21280, maxSandboxes = 0)
 
-        assertThatThrownBy { noLarge.large("a") }.isInstanceOf(ShapeTooLarge::class.java)
-        assertThatThrownBy { noSandbox.small("a") }.isInstanceOf(ShapeTooLarge::class.java)
+        assertThatThrownBy { noLarge.large("a") }
+            .isInstanceOf(ShapeTooLarge::class.java)
+            .hasMessageContaining("Raise maxLargeSandboxes above 0")
+        assertThatThrownBy { noSandbox.small("a") }
+            .isInstanceOf(ShapeTooLarge::class.java)
+            .hasMessageContaining("Raise maxSandboxes above 0")
+    }
+
+    @Test
+    fun `refuses a cpu or memory that is not positive and changes no sum`() {
+        listOf(0 to 1024, -8000 to 1024, 1000 to 0, 1000 to -1024).forEach { (cpu, memory) ->
+            assertThatThrownBy { ledger.admit("bad", "lanes", cpu, memory) }
+                .isInstanceOf(IllegalArgumentException::class.java)
+                .hasMessageContaining("above 0")
+        }
+
+        assertThat(ledger.get("bad")).isNull()
+        assertThat(ledger.admit("a", "lanes", 16000, 1024)).isEqualTo(Admission.Start)
+        assertThat(ledger.small("b")).isEqualTo(Admission.Wait(FullLimit.CPU))
     }
 }

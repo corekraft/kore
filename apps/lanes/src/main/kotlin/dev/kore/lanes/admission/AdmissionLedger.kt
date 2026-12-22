@@ -79,13 +79,27 @@ class AdmissionLedger(
     private fun isLarge(shape: Shape): Boolean = shape.memoryMiB >= largeMemoryMiB
 
     private fun refuseIfNeverFits(sandboxId: String, shape: Shape) {
-        val countAllowsIt = maxSandboxes > 0 && (!isLarge(shape) || maxLargeSandboxes > 0)
-        if (shape.cpuMillis <= nodeCpuMillis && shape.memoryMiB <= nodeMemoryMiB && countAllowsIt) return
-        throw ShapeTooLarge(
-            "Sandbox `$sandboxId` asks for ${shape.cpuMillis} millicpu and ${shape.memoryMiB} MiB, which can never " +
-                "start on a node of $nodeCpuMillis millicpu and $nodeMemoryMiB MiB that admits $maxSandboxes " +
-                "sandboxes and $maxLargeSandboxes large sandboxes of $largeMemoryMiB MiB or more. " +
-                "Ask for a smaller shape.",
-        )
+        require(shape.cpuMillis > 0 && shape.memoryMiB > 0) {
+            "Sandbox `$sandboxId` asks for ${shape.cpuMillis} millicpu and ${shape.memoryMiB} MiB. " +
+                "Ask for a cpu and a memory above 0."
+        }
+        if (maxSandboxes <= 0) refuseTooLarge(sandboxId, "maxSandboxes is $maxSandboxes. Raise maxSandboxes above 0.")
+        if (isLarge(shape) && maxLargeSandboxes <= 0) {
+            refuseTooLarge(
+                sandboxId,
+                "maxLargeSandboxes is $maxLargeSandboxes. Raise maxLargeSandboxes above 0, " +
+                    "or ask for less than $largeMemoryMiB MiB.",
+            )
+        }
+        if (shape.cpuMillis > nodeCpuMillis || shape.memoryMiB > nodeMemoryMiB) {
+            refuseTooLarge(
+                sandboxId,
+                "It asks for ${shape.cpuMillis} millicpu and ${shape.memoryMiB} MiB on a node of " +
+                    "$nodeCpuMillis millicpu and $nodeMemoryMiB MiB. Ask for a smaller shape.",
+            )
+        }
     }
+
+    private fun refuseTooLarge(sandboxId: String, cause: String): Nothing =
+        throw ShapeTooLarge("Sandbox `$sandboxId` can never start. $cause")
 }
