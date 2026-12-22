@@ -56,7 +56,7 @@
           }
         },
         "unenrolledCallers": {
-          "description": "With suborg-identity-rule on, the address ranges of the callers with no mesh identity that must keep working: the gateway on vps and managed-example, and Prometheus. An allow rule matches such a caller only by its address, so each range admits every address in it. It is required then, and the chart refuses to render the grant policies without it.",
+          "description": "With suborg-identity-rule on, the address ranges of the callers with no mesh identity that must keep working: the gateway on vps and managed-example, and Prometheus. An allow rule matches such a caller only by its address, so each range admits every address in it that has no mesh identity; an enrolled caller in the range is refused unless the rule lists it. It is required then, and the chart refuses to render the grant policies without it.",
           "type": "array",
           "default": [],
           "items": {
