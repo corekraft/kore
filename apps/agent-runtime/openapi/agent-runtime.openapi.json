@@ -113,7 +113,7 @@
             "type": "boolean",
             "description": "Selects the size only when the request has no preset and no shape."
           },
-          "preset": { "type": "string", "description": "The name of a tested shape. Send preset or shape, not both." },
+          "preset": { "type": "string", "description": "The name of a tested shape: writer-4gi. Send preset or shape, not both." },
           "shape": { "$ref": "#/components/schemas/WorkloadShape", "description": "Send preset or shape, not both." },
           "services": {
             "type": "array",
@@ -127,8 +127,8 @@
         "type": "object",
         "required": ["vcpu", "memoryGiB", "egress", "secrets", "timeLimitHours"],
         "properties": {
-          "vcpu": { "type": "integer" },
-          "memoryGiB": { "type": "integer" },
+          "vcpu": { "type": "integer", "description": "From 2 to 7, unless the settings of the service change the limit." },
+          "memoryGiB": { "type": "integer", "description": "From 4 to 6, unless the settings of the service change the limit." },
           "egress": {
             "type": "array",
             "items": { "type": "string" },
@@ -141,7 +141,7 @@
           },
           "timeLimitHours": {
             "type": "integer",
-            "description": "The start refuses a value that is not the default, until the service applies this field."
+            "description": "From 1 to 24. The start refuses a value that is not the default of 24, until the service applies this field."
           }
         }
       },
