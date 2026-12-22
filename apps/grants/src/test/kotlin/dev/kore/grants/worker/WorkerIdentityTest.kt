@@ -123,6 +123,18 @@ class WorkerIdentityTest {
     }
 
     @Test
+    fun `a repeat of the same body after the end time gets the ended sandbox refusal`() {
+        val service = service()
+        val body = request(expiresAt = START.plus(Duration.ofHours(1)))
+        service.issue(body)
+        clock.now = START.plus(Duration.ofHours(1))
+
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) { service.issue(body) }
+
+        assertEquals(RefusalCode.SANDBOX_ENDED, refusal.code)
+    }
+
+    @Test
     fun `the worker identity service is absent while the flag is off`() {
         val runner = ApplicationContextRunner()
             .withUserConfiguration(WorkerIdentityConfig::class.java)

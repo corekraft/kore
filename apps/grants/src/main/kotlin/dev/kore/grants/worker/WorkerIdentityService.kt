@@ -55,15 +55,6 @@ class WorkerIdentityService(
     @Synchronized
     fun issue(request: WorkerIdentityRequest): IssueOutcome {
         val now = clock.instant()
-        if (!request.expiresAt.isAfter(now) || request.expiresAt.isAfter(now.plus(MAX_LIFETIME))) {
-            refuse(
-                request.sandboxId,
-                RefusalCode.INVALID_EXPIRY,
-                "The end time `${request.expiresAt}` is outside the allowed window. It must be after now (`$now`) " +
-                    "and at most 24 hours after now. Send an `expiresAt` inside that window.",
-            )
-        }
-
         idsBySandbox[request.sandboxId]?.let { id ->
             val existing = identitiesById.getValue(id)
             val state = stateOf(existing, now)
@@ -85,6 +76,15 @@ class WorkerIdentityService(
             }
             log("worker identity repeated workerIdentityId=$id sandboxId=${request.sandboxId}")
             return IssueOutcome(existing, created = false)
+        }
+
+        if (!request.expiresAt.isAfter(now) || request.expiresAt.isAfter(now.plus(MAX_LIFETIME))) {
+            refuse(
+                request.sandboxId,
+                RefusalCode.INVALID_EXPIRY,
+                "The end time `${request.expiresAt}` is outside the allowed window. It must be after now (`$now`) " +
+                    "and at most 24 hours after now. Send an `expiresAt` inside that window.",
+            )
         }
 
         unapprovedName(request)?.let { (kind, name) ->
