@@ -46,7 +46,7 @@ const PARTS: FactoryParts = {
     openPullsOver2h: 2,
     merged24h: 31,
     tierLabels: [
-      ...["factory-1", "next-10", "next-2", "now-1"].map((name, i) =>
+      ...["factory-1", "next-10", "next-2", "now-1", "aside-1"].map((name, i) =>
         tier(`tier:${name}`, i + 1),
       ),
       tier("tier:later-1", 0),
@@ -89,6 +89,7 @@ const EXPECTED = {
       { tier: "next-2", open: 3 },
       { tier: "next-10", open: 2 },
       { tier: "factory-1", open: 1 },
+      { tier: "aside-1", open: 5 },
     ],
     terminals: [{ host: "kore-agent-runner", live: 1, working: 0 }],
   },
@@ -150,6 +151,18 @@ describe("the factory record", () => {
       pushRunUrl: null,
       headSha: null,
     });
+  });
+
+  it("sends the first 20 tiers in the order of the tiers", () => {
+    const tierLabels = Array.from({ length: 21 }, (_, i) =>
+      tier(`tier:now-${21 - i}`, 1),
+    );
+
+    const { record } = built({ totals: { ...PARTS.totals, tierLabels } });
+
+    expect(record.totals.ticketsByTier.map((each) => each.tier)).toEqual(
+      Array.from({ length: 20 }, (_, i) => `now-${i + 1}`),
+    );
   });
 
   it("builds nothing when a waiting item is from another source", () => {
