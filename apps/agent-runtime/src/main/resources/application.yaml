@@ -20,6 +20,7 @@ agent-runtime:
       max: 24
     max-names: 20
   warm-pool: 2
+  service-image-repository: ghcr.io/cloudnative-pg
   quotas:
     factory: 8
   quotas-default: 0
