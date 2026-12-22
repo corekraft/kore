@@ -121,7 +121,7 @@
           infra/hosts/vps was applied by the removed site playbook. See
           [Decide the seven host roles that no playbook applies after the
           kore-vps removal](https://github.com/corekraft/kore/issues/8175), which
-          decides the other roles. Until a play installs it, the agent panes
+          decides what applies to this role and the six others. Until a play installs it, the agent panes
           cannot be stopped before the reboot, so this run changes nothing.
         quiet: true
       when: not ansible_check_mode
