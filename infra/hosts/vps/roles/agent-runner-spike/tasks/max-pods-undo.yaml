@@ -1,0 +1,5 @@
+- name: Remove the kubelet argument that sets the pod limit of the node
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_max_pods_file }}"
+    state: absent
+  notify: Restart k3s of the agent runner spike
