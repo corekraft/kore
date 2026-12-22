@@ -85,7 +85,7 @@ class ApiErrors {
             "body",
             "The body is not a start request. Send a JSON object with the strings suborg, lane, product, " +
                 "idea and holder, and the boolean live. The list services, the string preset and the object " +
-                "shape are optional. A shape has vcpu, memoryGiB, egress, secrets and timeLimitHours.",
+                "shape are optional. A shape has vcpu, memoryGiB, egress, secrets and timeLimitHours. No list holds a null.",
         ),
     )
 
