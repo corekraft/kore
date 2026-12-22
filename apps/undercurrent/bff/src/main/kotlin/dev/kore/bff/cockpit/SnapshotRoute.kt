@@ -44,8 +44,9 @@ private const val LATEST_RECORDS =
 
 private const val LAST_POST = "SELECT lastPostAt FROM heartbeat WHERE source = :source"
 
-private const val LANE_POSTS =
-    "SELECT source, lastPostAt FROM heartbeat WHERE source LIKE '$LANE_SOURCE_PREFIX%'"
+private const val BLOCK_POSTS =
+    "SELECT source, lastPostAt FROM heartbeat " +
+        "WHERE source LIKE '$LANE_SOURCE_PREFIX%' OR source = '$FACTORY_SUBJECT_KEY'"
 
 data class LatestRecord(
     val recordId: Long,
@@ -58,7 +59,7 @@ data class LatestRecord(
 data class Latest(
     val records: List<LatestRecord>,
     val lastPostAt: Instant?,
-    val laneHeartbeats: Map<String, Instant> = emptyMap(),
+    val blockHeartbeats: Map<String, Instant> = emptyMap(),
 )
 
 interface LatestView {
@@ -84,7 +85,7 @@ class JdbcLatestView(dataSource: DataSource) : LatestView {
                     .findOne()
                     .orElse(null),
                 handle
-                    .createQuery(LANE_POSTS)
+                    .createQuery(BLOCK_POSTS)
                     .map(
                         RowMapper { rs, _ ->
                             rs.getString(1) to
@@ -265,28 +266,37 @@ class SnapshotController(
         when {
             SNAPSHOT_FLAG !in states.onNames() -> ResponseEntity.notFound().build()
             view == null -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build()
-            else -> answerOf(view.read(), LANE_FLAG in states.onNames())
+            else -> answerOf(view.read(), states.onNames())
         }
 
     private fun answerOf(
         latest: Latest,
-        lanesOn: Boolean,
+        onFlags: Set<String>,
     ): ResponseEntity<JsonNode> {
-        val (laneRecords, records) = latest.records.partition { it.kind == SubjectKind.LANE.wire }
-        val lanes = if (lanesOn) laneRecords else emptyList()
+        val byKind = latest.records.groupBy { it.kind }
+        val records =
+            latest.records.filterNot {
+                it.kind == SubjectKind.LANE.wire || it.kind == SubjectKind.FACTORY.wire
+            }
+        val extras =
+            SnapshotExtras(
+                lanes = byKind[SubjectKind.LANE.wire].orEmpty().takeIf { LANE_FLAG in onFlags },
+                factory =
+                    byKind[SubjectKind.FACTORY.wire]?.singleOrNull()?.takeIf {
+                        FACTORY_FLAG in onFlags
+                    },
+                heartbeats = latest.blockHeartbeats,
+            )
         val postedAt = latest.lastPostAt
         val hasPlan = records.any { it.kind == SubjectKind.PLAN.wire }
         return when {
             postedAt != null && hasPlan -> {
                 val answer = SnapshotBuilder.build(records, postedAt)
-                if (lanesOn) {
-                    SnapshotLanes.withLanes(answer, lanes, latest.laneHeartbeats, now())
-                }
-                ResponseEntity.ok(answer)
+                ResponseEntity.ok(SnapshotBlocks.withBlocks(answer, extras, now()))
             }
 
-            lanes.isNotEmpty() -> {
-                ResponseEntity.ok(SnapshotLanes.lanesOnly(lanes, latest.laneHeartbeats, now()))
+            extras.records.isNotEmpty() -> {
+                ResponseEntity.ok(SnapshotBlocks.blocksOnly(extras, now()))
             }
 
             else -> {

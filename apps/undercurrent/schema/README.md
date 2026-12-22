@@ -10,6 +10,7 @@
 - A nullable field is listed with `null` in its type. Every other field is required, except two optional ones: the top-level `mandates` block, which a snapshot may omit, and a mandate's `release`, which a mandate may omit.
 - Two parts are optional and are not in a required list: the top-level list `products` and the field `domain` of a service. A snapshot with neither part is valid.
 - The top-level list `lanes` and the top-level number `lanesLeftOut` are optional too. See [Lanes in the snapshot](#lanes-in-the-snapshot).
+- The top-level object `factory` is optional too. See [Factory in the snapshot](#factory-in-the-snapshot).
 - A product name holds no slash (pattern `^[^/]+$`), so the schema refuses a path in a name.
 - A strip day holds `upMinutes` and `downMinutes`, each a whole number or `null`. A day with both `null` has no canary record: it is not measured, and it is never zero downtime.
 - Each word field takes only the words the schema lists: `stage`, idea `state`, `cell`, uptime `state` and `reason`. A mandate's count, commit and `behind` fields take the word `unknown`, and its `oldestOpenPullHours` and `lastMergedAt` take `unknown` or `none`, for a value that is not known or not there.
@@ -44,6 +45,7 @@
 | `fixtures/products.json` | accepted | Two products and two services. The service undercurrent has the domain undercurrent, and delivery-probe has the domain null. The first product has lane null, and the second has a lane with a spend. |
 | `fixtures/refused-product-path.json` | refused | A product name is /home/agent/undercurrent. It holds a slash, so the pattern ^[^/]+$ refuses it. |
 | `fixtures/snapshot-with-lanes.json` | accepted | A snapshot with a `lanes` block of two lanes ordered by name: `agent-runtime` posted 15 minutes before `generatedAt` and is not silent, `delivery-probe` posted 40 minutes before and is silent. |
+| `fixtures/snapshot-with-factory.json` | accepted | A snapshot with a `factory` block: the record of `factory-all-well.json` with `asOf` 15 minutes before `generatedAt`, so it is not stale. |
 | `fixtures/lanes/lane-agent-runtime.json` | accepted | A lane record with one blocker, one ask, two pulls, two writers and two bench rows. |
 | `fixtures/lanes/lane-minimal.json` | accepted | A lane record whose five lists are empty. |
 | `fixtures/lanes/refused-lane-path.json` | refused | The field `now` holds a path under /home/. The text pattern refuses it, and the error names `now`. |
@@ -69,6 +71,16 @@ The top-level list `lanes` holds the newest lane record of each lane, ordered by
 - `silent` is `true` when the lane has made no post for 30 minutes, and `false` otherwise.
 - `lanesLeftOut` is a whole number of 1 or more. It is the number of lanes that the cockpit left out of `lanes` to keep its answer at most 64 KiB. The cockpit leaves out the lane with the oldest `asOf` first, so a silent lane goes before a lane that is not silent. The field is there only when the cockpit left out a lane.
 - The definitions of the lane record are copied into the snapshot schema under a name that starts with `lane`, such as `laneText` and `lanePull`. A test compares each copy with the definition in `lane-record.schema.json`, so the two cannot differ.
+
+## Factory in the snapshot
+
+The top-level object `factory` holds the newest factory record. The cockpit adds it to the answer of `GET /api/cockpit/snapshot` when the flag `undercurrent.cockpit-factory` is on and a factory record is stored. A snapshot that a publisher posts does not carry it.
+
+- The block holds every field of the factory record (see [Factory record](#factory-record)) and two more: `asOf` and `stale`. Both are required, and an unknown field is refused.
+- `asOf` is a UTC time: the last post of the factory, which is its heartbeat. A post of an unchanged record moves `asOf` and stores no new record.
+- `stale` is `true` when `asOf` is older than 30 minutes, and `false` otherwise.
+- The block counts in the 64 KiB of the answer. The cockpit puts it in before the lanes, so it leaves out lanes and never the factory block.
+- The definitions of the factory record are copied into the snapshot schema under a name that starts with `factory`, such as `factoryText` and `factoryTerminal`. A test compares each copy with the definition in `factory-record.schema.json`, so the two cannot differ.
 
 ## Lane record
 
