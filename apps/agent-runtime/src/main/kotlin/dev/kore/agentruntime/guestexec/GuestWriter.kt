@@ -46,8 +46,15 @@ class GuestWriteCheckUnreadable(val target: String, val output: String) :
 class GuestWriteLeftTemporaryFile(val temporaryFile: String, val exitCode: Int, val output: String) :
     RuntimeException(
         "The temporary file $temporaryFile can still be in the guest: `rm` failed with exit code $exitCode. " +
-            "${shownOutput(output)} Remove it with `rm -f`.",
+            "${shownOutput(output)} ${removalFix(output)}, then run `rm -f` on that file in the guest.",
     )
+
+private fun removalFix(output: String): String =
+    if (output.isBlank()) {
+        "Make sure that the guest runs and that the directory of the file is writable"
+    } else {
+        "Correct the cause in the output"
+    }
 
 private fun shownOutput(output: String): String =
     if (output.isBlank()) "The output is empty." else "The output is: ${output.trim()}."

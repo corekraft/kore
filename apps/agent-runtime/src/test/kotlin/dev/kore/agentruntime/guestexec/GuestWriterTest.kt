@@ -238,7 +238,30 @@ class GuestWriterTest {
         assertTrue(file.startsWith("/tmp/target.") && file.endsWith(".part"), file)
         assertEquals(
             "The temporary file $file can still be in the guest: `rm` failed with exit code 1. " +
-                "The output is empty. Remove it with `rm -f`.",
+                "The output is empty. Make sure that the guest runs and that the directory of the file is " +
+                "writable, then run `rm -f` on that file in the guest.",
+            left.message,
+        )
+    }
+
+    @Test
+    fun `a failed removal with output says to correct that cause before the removal`() {
+        val guest =
+            object : GuestExec {
+                override fun run(command: List<String>, stdin: ByteArray) =
+                    GuestExecResult(1, "read-only file system\n")
+            }
+
+        val failure =
+            assertThrows(GuestWriteFailed::class.java) {
+                GuestWriter(guest, settings()).write("/tmp/target", payload(1))
+            }
+
+        val left = failure.suppressed.single() as GuestWriteLeftTemporaryFile
+        assertEquals(
+            "The temporary file ${left.temporaryFile} can still be in the guest: `rm` failed with exit code 1. " +
+                "The output is: read-only file system. Correct the cause in the output, " +
+                "then run `rm -f` on that file in the guest.",
             left.message,
         )
     }
