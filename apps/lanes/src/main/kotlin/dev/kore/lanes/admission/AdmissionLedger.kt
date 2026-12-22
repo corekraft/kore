@@ -1,5 +1,10 @@
 package dev.kore.lanes.admission
 
+import dev.kore.lanes.weights.SlotProduct
+import dev.kore.lanes.weights.choose
+import java.math.BigDecimal
+import java.time.Instant
+
 enum class FullLimit { CPU, MEMORY, SANDBOXES, LARGE_SANDBOXES }
 
 sealed interface Admission {
@@ -18,6 +23,7 @@ class AdmissionLedger(
     private val maxSandboxes: Int = 8,
     private val maxLargeSandboxes: Int = 4,
     private val largeMemoryMiB: Int = 5320,
+    private val weights: () -> Map<String, Long> = { emptyMap() },
 ) {
     private data class Shape(
         val product: String,
@@ -29,6 +35,8 @@ class AdmissionLedger(
 
     private val running = LinkedHashMap<String, Shape>()
     private val waiting = LinkedHashMap<String, Shape>()
+    private val lastGrants = HashMap<String, Instant>()
+    private var grants = 0L
 
     @Synchronized
     fun admit(
@@ -44,7 +52,6 @@ class AdmissionLedger(
         if (held == null) {
             refuseIfNeverFits(sandboxId, shape)
             waiting[sandboxId] = shape
-            startWaiters()
         } else if (held != shape) {
             throw ShapeConflict(
                 "Sandbox `$sandboxId` is held with product `${held.product}`, lane `${held.lane}`, " +
@@ -52,7 +59,7 @@ class AdmissionLedger(
                     "Call release(\"$sandboxId\") first, or use another sandbox id.",
             )
         }
-        return answerFor(sandboxId)
+        return answerFor(sandboxId, startWaiters())
     }
 
     @Synchronized
@@ -64,21 +71,40 @@ class AdmissionLedger(
 
     @Synchronized
     fun get(sandboxId: String): Admission? =
-        if (sandboxId in running || sandboxId in waiting) answerFor(sandboxId) else null
+        if (sandboxId in running || sandboxId in waiting) answerFor(sandboxId, startWaiters()) else null
 
-    private fun answerFor(sandboxId: String): Admission {
-        if (sandboxId in running) return Admission.Start
-        return Admission.Wait(checkNotNull(fullLimitFor(waiting.values.first())))
+    private fun answerFor(sandboxId: String, blocking: FullLimit?): Admission =
+        if (sandboxId in running) Admission.Start else Admission.Wait(checkNotNull(blocking))
+
+    private fun startWaiters(): FullLimit? {
+        val currentWeights = weights()
+        while (waiting.isNotEmpty()) {
+            val sandboxId = nextWaiter(currentWeights)
+            val shape = waiting.getValue(sandboxId)
+            fullLimitFor(shape)?.let { return it }
+            running[sandboxId] = shape
+            waiting.remove(sandboxId)
+            lastGrants[shape.product] = Instant.ofEpochMilli(++grants)
+        }
+        return null
     }
 
-    private fun startWaiters() {
-        val oldestFirst = waiting.entries.iterator()
-        while (oldestFirst.hasNext()) {
-            val (sandboxId, shape) = oldestFirst.next()
-            if (fullLimitFor(shape) != null) return
-            running[sandboxId] = shape
-            oldestFirst.remove()
-        }
+    private fun nextWaiter(currentWeights: Map<String, Long>): String {
+        val runningCounts = running.values.groupingBy { it.product }.eachCount()
+        val waitingProducts = waiting.values.mapTo(HashSet()) { it.product }
+        val chosen = choose(
+            (runningCounts.keys + waitingProducts).map { product ->
+                SlotProduct(
+                    slug = product,
+                    weight = BigDecimal.valueOf(currentWeights[product] ?: 0L),
+                    hasEligibleLeaf = product in waitingProducts,
+                    openWorkerClaims = runningCounts[product] ?: 0,
+                    lastGrantAt = lastGrants[product],
+                    stopTheLine = false,
+                )
+            },
+        )
+        return waiting.entries.first { chosen == null || it.value.product == chosen }.key
     }
 
     private fun fullLimitFor(shape: Shape): FullLimit? =
