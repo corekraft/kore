@@ -7,9 +7,6 @@ import dev.kore.agentruntime.api.CallerUnknown
 import dev.kore.agentruntime.cluster.KubernetesApi
 import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
 import dev.kore.agentruntime.cluster.RestKubernetesApi
-import dev.kore.agentruntime.credentials.OutboundCredentials
-import dev.kore.agentruntime.credentials.SecretsPort
-import dev.kore.agentruntime.grants.InterimGrants
 import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
@@ -83,13 +80,5 @@ class AgentRuntimeConfiguration {
         ExpirySweeper(service, settings, clock)
 
     @Bean
-    fun outboundCredentials(secrets: ObjectProvider<SecretsPort>): OutboundCredentials =
-        OutboundCredentials(InterimGrants(), secrets.getIfAvailable { NoSecrets })
-
-    @Bean
     fun callerResolver(): CallerResolver = CallerResolver { throw CallerUnknown() }
-
-    private object NoSecrets : SecretsPort {
-        override fun read(suborg: String, name: String): String? = null
-    }
 }
