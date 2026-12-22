@@ -3,6 +3,17 @@
   "info": { "title": "Agent runtime API", "version": "1.0.0" },
   "paths": {
     "/api/v1/agent-sandboxes": {
+      "get": {
+        "operationId": "listAgentSandboxes",
+        "parameters": [{ "name": "suborg", "in": "query", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": {
+            "description": "The agent sandboxes of the suborg that the caller can see.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AgentSandboxList" } } }
+          },
+          "400": { "$ref": "#/components/responses/FieldInvalid" }
+        }
+      },
       "post": {
         "operationId": "startAgentSandbox",
         "parameters": [
@@ -38,6 +49,26 @@
           },
           "429": {
             "description": "QUOTA_EXCEEDED: the suborg holds as many agent sandboxes as its quota.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/agent-sandboxes/{id}": {
+      "get": {
+        "operationId": "getAgentSandbox",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": {
+            "description": "The agent sandbox.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AgentSandbox" } } }
+          },
+          "404": {
+            "description": "SANDBOX_NOT_FOUND: no agent sandbox with this id that the caller can see. With the API off, the answer has no body of this shape.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "410": {
+            "description": "SANDBOX_EXPIRED: the agent sandbox that the caller can see expired.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }
@@ -91,6 +122,14 @@
             "required": ["telemetry", "transcript"],
             "properties": { "telemetry": { "type": "string" }, "transcript": { "type": "string" } }
           }
+        }
+      },
+      "AgentSandboxList": {
+        "type": "object",
+        "required": ["suborg", "sandboxes"],
+        "properties": {
+          "suborg": { "type": "string" },
+          "sandboxes": { "type": "array", "items": { "$ref": "#/components/schemas/AgentSandbox" } }
         }
       },
       "Refusal": {
