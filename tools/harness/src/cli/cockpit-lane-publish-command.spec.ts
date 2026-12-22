@@ -7,6 +7,9 @@ const FILES: Record<string, string> = {
   "/home/x/lanes/undercurrent-lead.state": "",
   "/home/x/lanes/handoff/undercurrent-lead.md":
     "## Cockpit\nGoal: An invented goal\nNow: An invented step",
+  "/other/undercurrent-lead.state": "",
+  "/other/handoff/undercurrent-lead.md":
+    "## Cockpit\nGoal: A goal from the named folder\nNow: An invented step",
   "/main/.kore/state/sessions/writer-one.json": JSON.stringify({
     name: "writer-one",
     paneId: "t2",
@@ -37,7 +40,7 @@ vi.mock("../session/index.js", async (original) => ({
 
 function context(
   env: Record<string, string>,
-  options: Record<string, boolean> = { "dry-run": true },
+  options: Record<string, string | boolean> = { "dry-run": true },
   flags?: string,
 ) {
   const found = fakeContext({ options });
@@ -92,6 +95,17 @@ describe("harness cockpit lane-publish", () => {
     });
     expect(found.ran.filter((each) => each === "gh api")).toHaveLength(1);
     expect(found.ran).not.toContain("gh workflow");
+  });
+
+  it("builds the record from the folder that --lanes-dir names, with no HOME", async () => {
+    const found = context(
+      { KORE_ROOT: "/main" },
+      { "dry-run": true, "lanes-dir": "/other" },
+    );
+
+    expect([await run(found), found.err()]).toEqual([0, ""]);
+
+    expect(found.out()).toContain("A goal from the named folder");
   });
 
   it("refuses to guess the lane folder when HOME is not set and --lanes-dir is not given", async () => {
