@@ -17,18 +17,21 @@ class SandboxService(
     private val settings: AgentRuntimeSettings,
     private val clock: Clock,
     private val ids: SandboxIds,
+    private val archive: ArchivePort = ArchivePort { ArchiveResult.Failed("no archive adapter is set") },
+    private val pool: WarmPool = WarmPool(cluster, settings, clock, ids),
 ) {
     private val suborgLocks = ConcurrentHashMap<String, ReentrantLock>()
+    private val sandboxLocks = ConcurrentHashMap<String, ReentrantLock>()
+    private val kept = ConcurrentHashMap<String, SandboxRecord>()
 
     fun start(request: SandboxRequest): SandboxView = startReporting(request).view
 
-    fun startReporting(request: SandboxRequest): StartResult =
-        suborgLocks.computeIfAbsent(request.suborg) { ReentrantLock() }.withLock { startLocked(request) }
+    fun startReporting(request: SandboxRequest): StartResult = locked(suborgLocks, request.suborg) { startLocked(request) }
 
     private fun startLocked(request: SandboxRequest): StartResult {
         val existing = cluster.list(request.suborg)
         val repeated = request.requestKey?.let { key ->
-            existing.firstOrNull { it.spec.suborg == request.suborg && it.spec.requestKey == key }
+            (gone() + existing).firstOrNull { it.spec.suborg == request.suborg && it.spec.requestKey == key }
         }
         if (repeated != null) return StartResult(view(repeated), true)
         val quota = settings.quotaOf(request.suborg)
@@ -47,12 +50,91 @@ class SandboxService(
         return StartResult(view(cluster.create(spec, request.holder, clock.instant())), false)
     }
 
-    fun get(id: String): SandboxView = view(cluster.find(id) ?: throw SandboxNotFound(id))
+    fun get(id: String): SandboxView {
+        val record = find(id)
+        if (record.endedBy == SandboxEnd.EXPIRY && record.state in ENDING) throw SandboxExpired()
+        return view(record)
+    }
+
+    fun touch(id: String) {
+        locked(sandboxLocks, id) { keep(find(id)) { it.copy(lastActiveAt = clock.instant()) } }
+    }
+
+    fun stop(id: String): SandboxView = view(end(id, null))
+
+    internal fun expire(id: String, stillDue: (SandboxRecord) -> Boolean) {
+        end(id, SandboxEnd.EXPIRY, stillDue)
+    }
+
+    internal fun startedSuborgs(): Set<String> = suborgLocks.keys.toSet()
+
+    internal fun records(suborg: String): List<SandboxRecord> = cluster.list(suborg)
+        .filter { it.spec.suborg == suborg }
+        .map { merged(it) }
+
+    private fun end(
+        id: String,
+        cause: SandboxEnd?,
+        stillDue: (SandboxRecord) -> Boolean = { true },
+    ): SandboxRecord = locked(sandboxLocks, id) {
+        val record = find(id)
+        when {
+            record.state == SandboxState.GONE -> record.also { refill(it.spec.suborg) }
+            stillDue(record) -> archiveAndDelete(record, cause)
+            else -> record
+        }
+    }
+
+    private fun refill(suborg: String) {
+        locked(suborgLocks, suborg) { pool.refill(suborg) }
+    }
+
+    private fun gone(): List<SandboxRecord> = kept.values.filter { it.state == SandboxState.GONE }
+
+    private fun archiveAndDelete(record: SandboxRecord, cause: SandboxEnd?): SandboxRecord {
+        val id = record.spec.id
+        val state = SandboxTransitions.next(record.state, SandboxEvent.BEGIN_ARCHIVE)
+        val archiving = keep(record) {
+            it.copy(state = state, endedBy = if (record.state == SandboxState.HELD) cause else it.endedBy)
+        }
+        cluster.setState(id, state, record.holder)
+        val confirmed = when (val result = archive.archive(archiving)) {
+            is ArchiveResult.Confirmed -> result
+            is ArchiveResult.Failed -> throw ArchiveNotConfirmed(id, result.reason)
+        }
+        cluster.delete(id)
+        val gone = keep(archiving) {
+            it.copy(
+                state = SandboxTransitions.next(it.state, SandboxEvent.ARCHIVE_CONFIRMED),
+                transcriptUrl = confirmed.transcript,
+                telemetryUrl = confirmed.telemetry,
+            )
+        }
+        refill(record.spec.suborg)
+        return gone
+    }
 
     fun list(suborg: String): List<SandboxView> = cluster.list(suborg)
         .filter { it.spec.suborg == suborg }
         .sortedWith(compareBy<SandboxRecord> { it.startedAt }.thenBy { it.spec.id })
         .map { view(it) }
+
+    private fun <T> locked(locks: ConcurrentHashMap<String, ReentrantLock>, key: String, block: () -> T): T =
+        locks.computeIfAbsent(key) { ReentrantLock() }.withLock(block)
+
+    private fun find(id: String): SandboxRecord = cluster.find(id)?.let { merged(it) }
+        ?: kept[id]?.takeIf { it.state == SandboxState.GONE }
+        ?: throw SandboxNotFound(id)
+
+    private fun merged(live: SandboxRecord): SandboxRecord = kept[live.spec.id]?.let { over(live, it) } ?: live
+
+    private fun over(live: SandboxRecord, own: SandboxRecord): SandboxRecord =
+        if (own.state == SandboxState.GONE) own else live.copy(lastActiveAt = own.lastActiveAt, endedBy = own.endedBy)
+
+    private fun keep(record: SandboxRecord, change: (SandboxRecord) -> SandboxRecord): SandboxRecord {
+        val changed = kept.compute(record.spec.id) { _, own -> change(own?.let { over(record, it) } ?: record) }
+        return checkNotNull(changed)
+    }
 
     private fun view(record: SandboxRecord): SandboxView = SandboxView(
         id = record.spec.id,
@@ -73,4 +155,8 @@ class SandboxService(
     )
 
     private fun link(base: String, spec: SandboxSpec): String = "${base.trimEnd('/')}/${spec.suborg}/${spec.id}"
+
+    private companion object {
+        val ENDING = setOf(SandboxState.ARCHIVING, SandboxState.GONE)
+    }
 }
