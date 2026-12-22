@@ -5,6 +5,8 @@
     "state": "unknown",
     "fullRun": null,
     "pushRun": null,
+    "fullRunUrl": null,
+    "pushRunUrl": null,
     "headSha": null,
     "checkedAt": "2026-12-21T18:30:00Z"
   },

@@ -26,7 +26,7 @@ export interface PatternInput {
   pattern: string | undefined;
   changedPaths: string[];
   newFlags: string[];
-  identity?: { test: string | undefined; listedCover?: boolean } | undefined;
+  identity?: { test: string | undefined } | undefined;
   owner?: string | undefined;
 }
 
@@ -105,9 +105,6 @@ function noBehaviourChangeFailures(
       `no-behaviour-change allows only tests and docs; these changed files are not: ${others.join(", ")}`,
     ];
   }
-  if (identity.test === undefined && identity.listedCover === true) {
-    return [];
-  }
   const changed = `no-behaviour-change changed ${others.join(", ")}, which ${others.length === 1 ? "is" : "are"} not a test or a doc, and`;
   if (identity.test === undefined) {
     return [
@@ -125,27 +122,6 @@ function noBehaviourChangeFailures(
     ];
   }
   return [];
-}
-
-export function isTestFile(path: string): boolean {
-  return TEST_FILE.some((pattern) => pattern.test(path));
-}
-
-const LISTED_TEST_FILES: ReadonlyMap<string, string> = new Map([
-  ["ed24068d32f8fdd21a6c533050715c2e12b30b33", "schema/check.test.mjs"],
-  ["1481b27754e9de7a252040be6bf73ee9e263689f", "schema/check.test.mjs"],
-  [
-    "266a44834316d52bd08e2d4ede25c2f6351d9042",
-    "bff/src/test/kotlin/dev/kore/bff/cockpit/LaneRecordCheckTest.kt",
-  ],
-]);
-
-export function listedIdentityCover(
-  sha: string,
-  addedOrChangedPaths: string[],
-): boolean {
-  const testPath = LISTED_TEST_FILES.get(sha);
-  return testPath !== undefined && addedOrChangedPaths.includes(testPath);
 }
 
 function isTestOrDoc(path: string): boolean {

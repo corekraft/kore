@@ -54,3 +54,7 @@ agent and usually a server for one host. cloud-init only covers first boot.
   any key stay out of it; the inventory carries the tailnet name only.
 - Losing the tailnet means losing access; the provider's rescue mode is the
   recovery path.
+
+## Refinements
+
+- **2026-12-22: the kore-vps playbook is removed.** kore-vps expired, and the owner ordered its Ansible target removed ([Remove the Ansible target kore-vps, which expired](https://github.com/corekraft/kore/issues/8173)). `infra/hosts/vps/site.yaml` is gone, with its three mise tasks and the `kore-agents` entry. The decision above, that Ansible converges the host from the repository, no longer holds for kore-vps. Which play converges the other roles is open, on [Decide the seven host roles that no playbook applies after the kore-vps removal](https://github.com/corekraft/kore/issues/8175).

@@ -18,6 +18,15 @@ describe("the domain guides", () => {
     );
   });
 
+  it("says the panes window stop refuses until the issue that removes --window, and runs no window stop as current", () => {
+    expect(domainGuides.panes.flow).toContain(
+      "https://github.com/corekraft/kore/issues/8249",
+    );
+    expect(domainGuides.panes.flow).not.toContain(
+      "run panes stop --window in the scheduled reboot window instead",
+    );
+  });
+
   it("holds a guide for every domain of the table: a record with none is a compile error", () => {
     expectTypeOf<Record<never, never>>().not.toExtend<typeof domainGuides>();
   });

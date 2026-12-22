@@ -9,10 +9,13 @@ import dev.kore.bff.startApp
 import dev.kore.bff.withPool
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import java.io.File
 import java.sql.DriverManager
+import java.time.Duration
 import java.time.Instant
 import java.util.function.Supplier
 import org.springframework.beans.factory.config.BeanDefinitionCustomizer
@@ -35,6 +38,11 @@ private const val POSTED = "2026-12-16T12:05:00Z"
 private const val CLOCK_NOW = "2026-12-16T12:30:00Z"
 private const val FLAGS_WITH_LANES =
     """{"undercurrent.cockpit-snapshot":true,"undercurrent.cockpit-lanes":true}"""
+private const val FLAGS_WITH_FACTORY =
+    """{"undercurrent.cockpit-snapshot":true,"undercurrent.cockpit-factory":true}"""
+private const val FLAGS_WITH_BLOCKS =
+    """{"undercurrent.cockpit-snapshot":true,"undercurrent.cockpit-factory":true,""" +
+        """"undercurrent.cockpit-lanes":true}"""
 private const val STEP_TWO = "undercurrent:planstep:01JZ8Q3K5M7N9P2R4T6V8W0X2E"
 private const val STEP_GONE = "undercurrent:planstep:01JZ8Q3K5M7N9P2R4T6V8W0X2F"
 private const val IDEA = "undercurrent:idea:01JZ8Q3K5M7N9P2R4T6V8W0X2A"
@@ -50,13 +58,13 @@ private val MAPPER = ObjectMapper()
 private class FakeLatestView(
     private val records: List<LatestRecord>,
     private val lastPostAt: Instant? = Instant.parse(POSTED),
-    private val laneHeartbeats: Map<String, Instant> = emptyMap(),
+    private val blockHeartbeats: Map<String, Instant> = emptyMap(),
 ) : LatestView {
     var reads = 0
 
     override fun read(): Latest {
         reads += 1
-        return Latest(records, lastPostAt, laneHeartbeats)
+        return Latest(records, lastPostAt, blockHeartbeats)
     }
 }
 
@@ -130,6 +138,112 @@ private fun lanesAnswer(
     now: Instant = Instant.parse(CLOCK_NOW),
 ): JsonNode = MAPPER.readTree(perform(view, FLAGS_WITH_LANES, now).response.contentAsString)
 
+private const val BYTE_CAP = 65_536
+private val LONGEST_OWNER_URL = "https://github.com/corekraft/kore/issues/" + "9".repeat(39)
+
+private fun factoryBody(): String =
+    File("../schema/fixtures/factory/factory-all-well.json").readText()
+
+private fun factoryRecord(at: String = OBSERVED) =
+    latest(20, "factory:main", "factory", factoryBody(), at)
+
+private val LONGEST_TEXT = "é".repeat(80)
+
+private fun fullFactoryRecord(): LatestRecord {
+    val body = MAPPER.readTree(factoryBody()) as ObjectNode
+    body.put("release", LONGEST_TEXT)
+    val owner = body.putArray("owner")
+    repeat(10) { owner.addObject().put("text", LONGEST_TEXT).put("url", LONGEST_OWNER_URL) }
+    val totals = body.get("totals") as ObjectNode
+    val tiers = totals.putArray("ticketsByTier")
+    repeat(20) { tiers.addObject().put("tier", "t".repeat(40)).put("open", Long.MAX_VALUE) }
+    val terminals = totals.putArray("terminals")
+    repeat(4) {
+        terminals
+            .addObject()
+            .put("host", "h".repeat(40))
+            .put("live", Long.MAX_VALUE)
+            .put("working", Long.MAX_VALUE)
+    }
+    return latest(20, "factory:main", "factory", body.toString())
+}
+
+private fun largeLanes(count: Int): List<LatestRecord> =
+    laneNames(count).mapIndexed { index, name ->
+        val body = MAPPER.readTree(laneBody(name)) as ObjectNode
+        val row = body.get("bench")[0] as ObjectNode
+        val bench = body.putArray("bench")
+        repeat(20) { bench.add(row.deepCopy().put("row", LONGEST_TEXT)) }
+        latest(index + 30L, "lane:$name", "lane", body.toString())
+    }
+
+private fun factoryHeartbeat(at: String): Map<String, Instant> =
+    mapOf("factory:main" to Instant.parse(at))
+
+private fun factoryView(
+    postedAt: String,
+    records: List<LatestRecord> = listOf(PLAN_RECORD),
+) =
+    FakeLatestView(
+        records + factoryRecord(),
+        blockHeartbeats = factoryHeartbeat(postedAt),
+    )
+
+private fun factoryAnswer(
+    view: FakeLatestView,
+    flags: String = FLAGS_WITH_FACTORY,
+    now: Instant = Instant.parse(CLOCK_NOW),
+): JsonNode = MAPPER.readTree(perform(view, flags, now).response.contentAsString)
+
+private fun crowd(
+    ages: Map<String, Duration>,
+    plan: List<LatestRecord> = listOf(PLAN_RECORD),
+): FakeLatestView =
+    FakeLatestView(
+        plan + ages.keys.mapIndexed { index, name -> laneRecord(index + 10L, name) },
+        blockHeartbeats =
+            ages.entries.associate { (name, age) ->
+                "lane:$name" to Instant.parse(CLOCK_NOW).minus(age)
+            },
+    )
+
+private fun laneNames(count: Int): List<String> = List(count) { "lane-" + "$it".padStart(3, '0') }
+
+private fun mixedAges(age: (Long) -> Duration): Map<String, Duration> =
+    laneNames(100).withIndex().associate { (index, name) -> name to age(index * 7L % 100) }
+
+private fun youngest(
+    ages: Map<String, Duration>,
+    count: Int,
+): List<String> = ages.entries.sortedBy { it.value }.take(count).map { it.key }.sorted()
+
+private fun answerBytes(view: FakeLatestView): ByteArray =
+    perform(view, FLAGS_WITH_LANES).response.contentAsByteArray
+
+private fun JsonNode.shownLanes(): List<String> =
+    get("lanes").toList().map { it.get("name").asString() }
+
+private fun twoLanes(goalOfNewest: String): FakeLatestView =
+    FakeLatestView(
+        listOf(
+            PLAN_RECORD,
+            laneRecord(1, "older"),
+            latest(
+                2,
+                "lane:newer",
+                "lane",
+                (MAPPER.readTree(laneBody("newer")) as ObjectNode)
+                    .put("goal", goalOfNewest)
+                    .toString(),
+            ),
+        ),
+        blockHeartbeats =
+            heartbeats("older" to "2026-12-16T12:10:00Z", "newer" to "2026-12-16T12:20:00Z"),
+    )
+
+private fun goalThatFillsTheCap(): String =
+    "x".repeat(BYTE_CAP - answerBytes(twoLanes("x")).size + 1)
+
 private fun snapshotOf(records: List<LatestRecord>): JsonNode =
     MAPPER.readTree(perform(FakeLatestView(records)).response.contentAsString)
 
@@ -157,7 +271,7 @@ class SnapshotRouteTest :
                             laneRecord(7, "undercurrent-lead"),
                             laneRecord(9, "agent-runtime"),
                         ),
-                        laneHeartbeats =
+                        blockHeartbeats =
                             heartbeats(
                                 "agent-runtime" to "2026-12-16T12:20:00Z",
                                 "undercurrent-lead" to "2026-12-16T11:45:00Z",
@@ -182,7 +296,7 @@ class SnapshotRouteTest :
                     FakeLatestView(
                         listOf(laneRecord(1, "just-in-time"), laneRecord(2, "just-late")),
                         lastPostAt = null,
-                        laneHeartbeats =
+                        blockHeartbeats =
                             heartbeats(
                                 "just-in-time" to "2026-12-16T12:00:01Z",
                                 "just-late" to "2026-12-16T12:00:00Z",
@@ -199,7 +313,7 @@ class SnapshotRouteTest :
                     FakeLatestView(
                         listOf(laneRecord(1, "agent-runtime")),
                         lastPostAt = null,
-                        laneHeartbeats = heartbeats("agent-runtime" to "2026-12-16T12:20:00Z"),
+                        blockHeartbeats = heartbeats("agent-runtime" to "2026-12-16T12:20:00Z"),
                     )
 
                 lanesAnswer(view, Instant.parse("2026-12-16T12:49:59Z"))
@@ -219,7 +333,7 @@ class SnapshotRouteTest :
                     FakeLatestView(
                         listOf(laneRecord(1, "agent-runtime", LATER)),
                         lastPostAt = null,
-                        laneHeartbeats = heartbeats("agent-runtime" to "2026-12-16T12:20:00Z"),
+                        blockHeartbeats = heartbeats("agent-runtime" to "2026-12-16T12:20:00Z"),
                     )
 
                 val result = perform(view, FLAGS_WITH_LANES)
@@ -270,7 +384,7 @@ class SnapshotRouteTest :
                 val view =
                     FakeLatestView(
                         records + laneRecord(3, "agent-runtime", "2026-12-16T13:00:00Z"),
-                        laneHeartbeats = heartbeats("agent-runtime" to "2026-12-16T12:20:00Z"),
+                        blockHeartbeats = heartbeats("agent-runtime" to "2026-12-16T12:20:00Z"),
                     )
 
                 val with = lanesAnswer(view) as ObjectNode
@@ -289,7 +403,7 @@ class SnapshotRouteTest :
                 val view =
                     FakeLatestView(
                         base + laneRecord(3, "agent-runtime", "2026-12-16T13:00:00Z"),
-                        laneHeartbeats = heartbeats("agent-runtime" to "2026-12-16T12:20:00Z"),
+                        blockHeartbeats = heartbeats("agent-runtime" to "2026-12-16T12:20:00Z"),
                     )
 
                 val answer = MAPPER.readTree(perform(view).response.contentAsString)
@@ -303,7 +417,7 @@ class SnapshotRouteTest :
                     FakeLatestView(
                         listOf(laneRecord(1, "agent-runtime")),
                         lastPostAt = null,
-                        laneHeartbeats = heartbeats("agent-runtime" to "2026-12-16T12:20:00Z"),
+                        blockHeartbeats = heartbeats("agent-runtime" to "2026-12-16T12:20:00Z"),
                     )
 
                 perform(view).response.status shouldBe 404
@@ -315,6 +429,240 @@ class SnapshotRouteTest :
                 perform(view, """{"undercurrent.cockpit-lanes":true}""").response.status shouldBe
                     404
                 view.reads shouldBe 0
+            }
+        }
+
+        describe("GET /api/cockpit/snapshot with the factory flag") {
+            it("answers the newest factory record as factory, with asOf and stale") {
+                val answer = factoryAnswer(factoryView("2026-12-16T12:20:00Z"))
+
+                val factory = answer.get("factory") as ObjectNode
+                factory.get("asOf").asString() shouldBe "2026-12-16T12:20:00Z"
+                factory.get("stale").asBoolean() shouldBe false
+                factory.deepCopy().apply {
+                    remove("asOf")
+                    remove("stale")
+                } shouldBe MAPPER.readTree(factoryBody())
+                answer.has("lanes") shouldBe false
+                SchemaCheck.check(answer).shouldBeEmpty()
+            }
+
+            it("calls the factory stale when its last post is older than 30 minutes") {
+                val view = factoryView("2026-12-16T12:20:00Z")
+                val staleAt = { now: String ->
+                    factoryAnswer(view, now = Instant.parse(now))
+                        .get("factory")
+                        .get("stale")
+                        .asBoolean()
+                }
+
+                staleAt("2026-12-16T12:50:00Z") shouldBe false
+                staleAt("2026-12-16T12:50:01Z") shouldBe true
+            }
+
+            it("answers a factory record that has no heartbeat row with the time of its record") {
+                val view = FakeLatestView(listOf(PLAN_RECORD, factoryRecord()))
+
+                val factory = factoryAnswer(view).get("factory")
+
+                factory.get("asOf").asString() shouldBe OBSERVED
+                factory.get("stale").asBoolean() shouldBe true
+            }
+
+            it("answers 200 with a factory record and no plan and no snapshot post") {
+                val view =
+                    FakeLatestView(
+                        listOf(factoryRecord(LATER)),
+                        lastPostAt = null,
+                        blockHeartbeats = factoryHeartbeat("2026-12-16T12:20:00Z"),
+                    )
+
+                val result = perform(view, FLAGS_WITH_FACTORY)
+
+                result.response.status shouldBe 200
+                val answer = MAPPER.readTree(result.response.contentAsString)
+                answer.get("observedAt").asString() shouldBe "2026-12-16T12:20:00Z"
+                answer.get("generatedAt").asString() shouldBe LATER
+                answer.get("services").size() shouldBe 0
+                answer.get("plans").size() shouldBe 0
+                answer.get("changes").size() shouldBe 0
+                answer.has("lanes") shouldBe false
+                answer.has("factory") shouldBe true
+                SchemaCheck.check(answer).shouldBeEmpty()
+            }
+
+            it("answers the factory and the lanes together, with the newest post as observedAt") {
+                val view =
+                    FakeLatestView(
+                        listOf(factoryRecord(), laneRecord(1, "agent-runtime", LATER)),
+                        lastPostAt = null,
+                        blockHeartbeats =
+                            factoryHeartbeat("2026-12-16T12:25:00Z") +
+                                heartbeats("agent-runtime" to "2026-12-16T12:20:00Z"),
+                    )
+
+                val answer = factoryAnswer(view, FLAGS_WITH_BLOCKS)
+
+                answer.get("observedAt").asString() shouldBe "2026-12-16T12:25:00Z"
+                answer.get("generatedAt").asString() shouldBe LATER
+                answer.get("lanes").size() shouldBe 1
+                answer.has("factory") shouldBe true
+                SchemaCheck.check(answer).shouldBeEmpty()
+            }
+
+            it("answers an empty lanes list beside the factory while no lane has posted") {
+                val view = FakeLatestView(listOf(factoryRecord()), lastPostAt = null)
+
+                val answer = factoryAnswer(view, FLAGS_WITH_BLOCKS)
+
+                answer.get("lanes").size() shouldBe 0
+                answer.has("factory") shouldBe true
+            }
+
+            it("moves generatedAt to the time of a newer factory record") {
+                val view =
+                    FakeLatestView(listOf(PLAN_RECORD, factoryRecord("2026-12-16T13:00:00Z")))
+
+                factoryAnswer(view).get("generatedAt").asString() shouldBe "2026-12-16T13:00:00Z"
+            }
+
+            it("answers no factory key, and the old answer, while the factory flag is off") {
+                val base = listOf(PLAN_RECORD, latest(2, IDEA, "idea", IDEA_BODY, LATER))
+                val old = MAPPER.readTree(perform(FakeLatestView(base)).response.contentAsString)
+                val view =
+                    FakeLatestView(
+                        base + factoryRecord("2026-12-16T13:00:00Z"),
+                        blockHeartbeats = factoryHeartbeat("2026-12-16T12:20:00Z"),
+                    )
+
+                val answer = MAPPER.readTree(perform(view).response.contentAsString)
+
+                answer.has("factory") shouldBe false
+                answer shouldBe old
+                factoryAnswer(view, FLAGS_WITH_LANES).has("factory") shouldBe false
+            }
+
+            it("answers 404 with a factory record only, while the factory flag is off") {
+                val view = FakeLatestView(listOf(factoryRecord()), lastPostAt = null)
+
+                perform(view).response.status shouldBe 404
+                perform(view, FLAGS_WITH_LANES).response.status shouldBe 404
+            }
+
+            it("answers no factory key while no factory record is stored") {
+                factoryAnswer(FakeLatestView(listOf(PLAN_RECORD))).has("factory") shouldBe false
+                perform(FakeLatestView(emptyList(), lastPostAt = null), FLAGS_WITH_FACTORY)
+                    .response
+                    .status shouldBe 404
+            }
+
+            it("keeps large lanes and a full factory record within 65536 bytes") {
+                for (plan in listOf(listOf(PLAN_RECORD), emptyList())) {
+                    val view = FakeLatestView(plan + fullFactoryRecord() + largeLanes(20))
+
+                    val bytes = perform(view, FLAGS_WITH_BLOCKS).response.contentAsByteArray
+
+                    bytes.size shouldBeLessThanOrEqual BYTE_CAP
+                    val answer = MAPPER.readTree(bytes)
+                    answer.get("factory").get("owner").size() shouldBe 10
+                    val shown = answer.get("lanes").size()
+                    shown shouldBeGreaterThan 0
+                    answer.get("lanesLeftOut").intValue() shouldBe 20 - shown
+                    bytes.size +
+                        MAPPER.writeValueAsBytes(answer.get("lanes")[0]).size shouldBeGreaterThan
+                        BYTE_CAP
+                    SchemaCheck.check(answer).shouldBeEmpty()
+                }
+            }
+
+            it("keeps the answer of a full factory record alone within 65536 bytes") {
+                val view = FakeLatestView(listOf(fullFactoryRecord()), lastPostAt = null)
+
+                for (flags in listOf(FLAGS_WITH_FACTORY, FLAGS_WITH_BLOCKS)) {
+                    perform(view, flags).response.contentAsByteArray.size shouldBeLessThanOrEqual
+                        BYTE_CAP
+                }
+            }
+        }
+
+        describe("GET /api/cockpit/snapshot with more lanes than 65536 bytes hold") {
+            it("leaves out silent lanes first, oldest first, and states how many") {
+                val ages = mixedAges(Duration::ofMinutes)
+
+                val bytes = answerBytes(crowd(ages))
+                val answer = MAPPER.readTree(bytes)
+                val shown = answer.shownLanes()
+
+                bytes.size shouldBeLessThanOrEqual BYTE_CAP
+                shown shouldBe youngest(ages, shown.size)
+                answer.get("lanes").count { !it.get("silent").asBoolean() } shouldBe 30
+                answer.get("lanesLeftOut").intValue() shouldBe 100 - shown.size
+                val silentLane = answer.get("lanes").first { it.get("silent").asBoolean() }
+                bytes.size + MAPPER.writeValueAsBytes(silentLane).size shouldBeGreaterThan BYTE_CAP
+                SchemaCheck.check(answer).shouldBeEmpty()
+            }
+
+            it("leaves out the oldest of the lanes that are not silent when no lane is silent") {
+                val ages = mixedAges(Duration::ofSeconds)
+
+                val bytes = answerBytes(crowd(ages))
+                val answer = MAPPER.readTree(bytes)
+                val shown = answer.shownLanes()
+
+                bytes.size shouldBeLessThanOrEqual BYTE_CAP
+                shown shouldBe youngest(ages, shown.size)
+                answer.get("lanesLeftOut").intValue() shouldBe 100 - shown.size
+            }
+
+            it("answers every lane, and no lanesLeftOut, at exactly 65536 bytes") {
+                val bytes = answerBytes(twoLanes(goalThatFillsTheCap()))
+                val answer = MAPPER.readTree(bytes)
+
+                bytes.size shouldBe BYTE_CAP
+                answer.shownLanes() shouldBe listOf("newer", "older")
+                answer.has("lanesLeftOut") shouldBe false
+            }
+
+            it("counts bytes, not characters, and leaves out one lane at 65537 bytes") {
+                val goal = goalThatFillsTheCap().dropLast(1) + "é"
+
+                val bytes = answerBytes(twoLanes(goal))
+                val answer = MAPPER.readTree(bytes)
+
+                bytes.size shouldBeLessThanOrEqual BYTE_CAP
+                answer.shownLanes() shouldBe listOf("newer")
+                answer.get("lanesLeftOut").intValue() shouldBe 1
+            }
+
+            it("keeps the answer under the cap with lanes and no plan") {
+                val ages = mixedAges(Duration::ofMinutes)
+
+                val bytes = answerBytes(crowd(ages, plan = emptyList()))
+                val answer = MAPPER.readTree(bytes)
+                val shown = answer.shownLanes()
+
+                bytes.size shouldBeLessThanOrEqual BYTE_CAP
+                shown shouldBe youngest(ages, shown.size)
+                answer.get("lanesLeftOut").intValue() shouldBe 100 - shown.size
+            }
+
+            it("leaves out every lane when the rest of the answer leaves no room for one") {
+                val wide =
+                    latest(
+                        4,
+                        PLAN,
+                        "plan",
+                        """{"service":"undercurrent","purpose":"${"x".repeat(65_000)}",""" +
+                            """"source":{"file":"plan.md","version":"1"},"stepKeys":[]}""",
+                    )
+                val ages = laneNames(2).associateWith { Duration.ofMinutes(1) }
+
+                val bytes = answerBytes(crowd(ages, plan = listOf(wide)))
+                val answer = MAPPER.readTree(bytes)
+
+                bytes.size shouldBeLessThanOrEqual BYTE_CAP
+                answer.get("lanes").size() shouldBe 0
+                answer.get("lanesLeftOut").intValue() shouldBe 2
             }
         }
 
@@ -716,7 +1064,7 @@ class JdbcLatestViewTest :
                 }
             }
 
-            it("returns the heartbeat of each lane by its source, and no other heartbeat") {
+            it("returns the heartbeat of each lane and of the factory, and no other heartbeat") {
                 val database = PostgresForTests.migratedDatabase()
                 DriverManager.getConnection(database.url, database.username, database.password)
                     .use { connection ->
@@ -724,17 +1072,47 @@ class JdbcLatestViewTest :
                             it.execute(
                                 "INSERT INTO heartbeat VALUES ('cockpit', '$POSTED'), " +
                                     "('lane:agent-runtime', '2026-12-16T12:20:00Z'), " +
-                                    "('lane:delivery-probe', '2026-12-16T11:00:00Z')"
+                                    "('lane:delivery-probe', '2026-12-16T11:00:00Z'), " +
+                                    "('factory:main', '2026-12-16T11:30:00Z'), " +
+                                    "('cockpit-factory', '2026-12-16T11:40:00Z')"
                             )
                         }
                     }
 
                 withPool(database) { pool ->
-                    JdbcLatestView(pool).read().laneHeartbeats shouldBe
+                    JdbcLatestView(pool).read().blockHeartbeats shouldBe
                         heartbeats(
                             "agent-runtime" to "2026-12-16T12:20:00Z",
                             "delivery-probe" to "2026-12-16T11:00:00Z",
-                        )
+                        ) + factoryHeartbeat("2026-12-16T11:30:00Z")
+                }
+            }
+
+            it("gives the snapshot route the factory record that the factory post stored") {
+                val database = PostgresForTests.migratedDatabase()
+                val body = MAPPER.readTree(factoryBody())
+
+                withPool(database) { pool ->
+                    FactoryRecordAppender(
+                            pool,
+                            FlagStates { """{"$RECORDS_FLAG":true}""" },
+                        ) {
+                            Instant.parse(POSTED)
+                        }
+                        .append(FactoryPost(body)) shouldBe AppendResult.Appended
+
+                    val controller =
+                        SnapshotController(
+                            JdbcLatestView(pool),
+                            FlagStates { FLAGS_WITH_FACTORY },
+                        ) {
+                            Instant.parse("2026-12-16T13:00:00Z")
+                        }
+                    val factory = controller.read().body!!.get("factory")
+
+                    factory.get("asOf").asString() shouldBe POSTED
+                    factory.get("stale").asBoolean() shouldBe true
+                    factory.get("main") shouldBe body.get("main")
                 }
             }
         }

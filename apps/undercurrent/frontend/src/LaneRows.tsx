@@ -96,13 +96,23 @@ function Row({ row, now }: { readonly row: LaneRow; readonly now: Date }) {
   );
 }
 
-function missingText(lanes: readonly Lane[] | undefined): string | null {
+function missingText(lanes: readonly Lane[] | undefined, leftOut: number): string | null {
   if (lanes === undefined) return 'no lane data';
-  return lanes.length === 0 ? 'no lanes' : null;
+  return lanes.length === 0 && leftOut === 0 ? 'no lanes' : null;
 }
 
-export function LaneRows({ lanes, now, failed }: { readonly lanes: readonly Lane[] | undefined; readonly now: Date; readonly failed: boolean }) {
-  const missing = missingText(lanes);
+export function LaneRows({
+  lanes,
+  now,
+  failed,
+  leftOut = 0,
+}: {
+  readonly lanes: readonly Lane[] | undefined;
+  readonly now: Date;
+  readonly failed: boolean;
+  readonly leftOut?: number;
+}) {
+  const missing = missingText(lanes, leftOut);
   return (
     <section className="lane-section" aria-label="Lanes">
       {failed ? <p className="lane-missing">The last load failed</p> : null}
@@ -112,6 +122,7 @@ export function LaneRows({ lanes, now, failed }: { readonly lanes: readonly Lane
           <Row key={row.name} row={row} now={now} />
         ))}
       </ul>
+      {leftOut > 0 ? <p className="lane-missing">Lanes left out to stay under the size limit: {leftOut}</p> : null}
     </section>
   );
 }

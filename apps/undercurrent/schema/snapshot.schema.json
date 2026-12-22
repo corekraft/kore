@@ -33,7 +33,9 @@
     "lanes": {
       "type": "array",
       "items": { "$ref": "#/$defs/snapshotLane" }
-    }
+    },
+    "factory": { "$ref": "#/$defs/snapshotFactory" },
+    "lanesLeftOut": { "type": "integer", "minimum": 1 }
   },
   "$defs": {
     "laneSlug": {
@@ -177,6 +179,148 @@
         },
         "asOf": { "$ref": "#/$defs/utcDateTime" },
         "silent": { "type": "boolean" }
+      }
+    },
+    "factorySlug": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$"
+    },
+    "factoryText": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^(?![\\s\\S]*(ghp_|github_pat_|-----BEGIN|/home/|/Users/|~/|@))"
+    },
+    "factoryNullableText": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^(?![\\s\\S]*(ghp_|github_pat_|-----BEGIN|/home/|/Users/|~/|@))"
+    },
+    "factoryUtcDateTime": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 80,
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    },
+    "factoryCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "factoryNullableRunId": {
+      "type": ["string", "null"],
+      "maxLength": 20,
+      "pattern": "^[0-9]+$"
+    },
+    "factoryNullableRunUrl": {
+      "type": ["string", "null"],
+      "maxLength": 80,
+      "pattern": "^https://github\\.com/corekraft/kore/actions/runs/[0-9]+$"
+    },
+    "factoryEnvState": {
+      "type": "string",
+      "enum": ["up", "down", "unknown"]
+    },
+    "factoryOwnerUrl": {
+      "type": ["string", "null"],
+      "maxLength": 80,
+      "pattern": "^https://github\\.com/corekraft/kore/(issues|pull)/[0-9]+$"
+    },
+    "factoryOwnerItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "url"],
+      "properties": {
+        "text": { "$ref": "#/$defs/factoryText" },
+        "url": { "$ref": "#/$defs/factoryOwnerUrl" }
+      }
+    },
+    "factoryTierRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tier", "open"],
+      "properties": {
+        "tier": { "$ref": "#/$defs/factorySlug" },
+        "open": { "$ref": "#/$defs/factoryCount" }
+      }
+    },
+    "factoryTerminal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host", "live", "working"],
+      "properties": {
+        "host": { "$ref": "#/$defs/factorySlug" },
+        "live": { "$ref": "#/$defs/factoryCount" },
+        "working": { "$ref": "#/$defs/factoryCount" }
+      }
+    },
+    "snapshotFactory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "observedAt", "main", "envs", "release", "owner", "totals", "asOf", "stale"],
+      "properties": {
+        "schemaVersion": {
+          "type": "integer",
+          "enum": [1]
+        },
+        "observedAt": { "$ref": "#/$defs/factoryUtcDateTime" },
+        "main": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state", "fullRun", "pushRun", "fullRunUrl", "pushRunUrl", "headSha", "checkedAt"],
+          "properties": {
+            "state": {
+              "type": "string",
+              "enum": ["green", "red", "unknown"]
+            },
+            "fullRun": { "$ref": "#/$defs/factoryNullableRunId" },
+            "pushRun": { "$ref": "#/$defs/factoryNullableRunId" },
+            "fullRunUrl": { "$ref": "#/$defs/factoryNullableRunUrl" },
+            "pushRunUrl": { "$ref": "#/$defs/factoryNullableRunUrl" },
+            "headSha": {
+              "type": ["string", "null"],
+              "pattern": "^[0-9a-f]{8}$"
+            },
+            "checkedAt": { "$ref": "#/$defs/factoryUtcDateTime" }
+          }
+        },
+        "envs": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["nonprod", "prod"],
+          "properties": {
+            "nonprod": { "$ref": "#/$defs/factoryEnvState" },
+            "prod": { "$ref": "#/$defs/factoryEnvState" }
+          }
+        },
+        "release": { "$ref": "#/$defs/factoryNullableText" },
+        "owner": {
+          "type": "array",
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/factoryOwnerItem" }
+        },
+        "totals": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["openPulls", "openPullsOver2h", "merged24h", "ticketsByTier", "terminals"],
+          "properties": {
+            "openPulls": { "$ref": "#/$defs/factoryCount" },
+            "openPullsOver2h": { "$ref": "#/$defs/factoryCount" },
+            "merged24h": { "$ref": "#/$defs/factoryCount" },
+            "ticketsByTier": {
+              "type": "array",
+              "maxItems": 20,
+              "items": { "$ref": "#/$defs/factoryTierRow" }
+            },
+            "terminals": {
+              "type": "array",
+              "maxItems": 4,
+              "items": { "$ref": "#/$defs/factoryTerminal" }
+            }
+          }
+        },
+        "asOf": { "$ref": "#/$defs/utcDateTime" },
+        "stale": { "type": "boolean" }
       }
     },
     "mandate": {

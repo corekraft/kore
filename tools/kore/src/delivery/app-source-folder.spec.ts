@@ -121,8 +121,6 @@ test("with the app folder apps/undercurrent, the flags file is read from the fol
     "log -1 --format=%B aaa111": "feat: add it\n",
     "diff --name-only -z aaa111^ aaa111 -- apps/undercurrent":
       "apps/undercurrent/flags.yaml\0",
-    "diff --name-status -z --no-renames aaa111^ aaa111 -- apps/undercurrent":
-      "M\0apps/undercurrent/flags.yaml\0",
     "show aaa111:apps/undercurrent/flags.yaml": "head flags",
     "show aaa111^:apps/undercurrent/flags.yaml": failedGit(["show"]),
   });
@@ -141,7 +139,6 @@ test("with the app folder apps/undercurrent, the flags file is read from the fol
       sha: "aaa111",
       message: "feat: add it\n",
       changedPaths: ["flags.yaml"],
-      addedOrChangedPaths: ["flags.yaml"],
       flagsText: "head flags",
       parentFlagsText: undefined,
     },

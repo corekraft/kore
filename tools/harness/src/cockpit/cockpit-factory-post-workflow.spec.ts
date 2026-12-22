@@ -82,11 +82,13 @@ describe("the cockpit factory post workflow checks the record before it asks for
   const checkAt = STEPS.indexOf("Check the record");
   const postAt = STEPS.indexOf("Request the OIDC token and post the record");
 
-  it("runs check out, check, and one step that asks for the token and posts, in that order", () => {
-    expect(STEPS.match(/^ {6}- (?:name|uses):.*$/gm)).toHaveLength(3);
+  it("runs check out, check, the read of the environments, the step that asks for the token and posts, then the read with no session", () => {
+    const envsAt = STEPS.indexOf("Read the two environments");
+    expect(STEPS.match(/^ {6}- (?:name|uses):.*$/gm)).toHaveLength(5);
     expect(STEPS.indexOf("actions/checkout@")).toBeLessThan(checkAt);
     expect(checkAt).toBeGreaterThan(-1);
-    expect(checkAt).toBeLessThan(postAt);
+    expect(checkAt).toBeLessThan(envsAt);
+    expect(envsAt).toBeLessThan(postAt);
   });
 
   it("keeps the token in one step and never writes to GITHUB_ENV or GITHUB_OUTPUT", () => {
@@ -121,7 +123,10 @@ describe("the cockpit factory post workflow checks the record before it asks for
   });
 
   it("refuses an owner name and a token-shaped string after the schema check, in the same step", () => {
-    const step = STEPS.slice(checkAt, postAt);
+    const step = STEPS.slice(
+      checkAt,
+      STEPS.indexOf("      - name: Read the two environments\n"),
+    );
     const schemaAt = step.indexOf("schema/check-cli.mjs");
     expect(schemaAt).toBeGreaterThan(-1);
     expect(
@@ -146,6 +151,11 @@ describe("the cockpit factory post workflow keeps the run log clean", () => {
       `jq -j '.inputs.record' "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/record.json"`,
       `node apps/undercurrent/schema/check-cli.mjs apps/undercurrent/schema/factory-record.schema.json "$RUNNER_TEMP/record.json"`,
       `node apps/undercurrent/schema/check-factory-redaction.mjs "$RUNNER_TEMP/record.json"`,
+      `rm -f "$RUNNER_TEMP/tiles"`,
+      `status=$(curl -sS -o "$RUNNER_TEMP/tiles" -w '%{http_code}' --max-time 30 "$1") || true`,
+      `if jq -es '.[0].seq | type == "number"' "$RUNNER_TEMP/tiles" > /dev/null 2>&1; then`,
+      `jq -cj --arg nonprod "$nonprod" --arg prod "$prod" '.envs = {nonprod: $nonprod, prod: $prod}' "$RUNNER_TEMP/record.json" > "$RUNNER_TEMP/read.json"`,
+      `mv "$RUNNER_TEMP/read.json" "$RUNNER_TEMP/record.json"`,
       String.raw`status=$(printf 'header = "Authorization: Bearer %s"\n' "$value" | curl -sS -K - -o /dev/null -w '%{http_code}' -X POST -H "Content-Type: application/json" --data-binary "@$RUNNER_TEMP/record.json" "$COCKPIT_FACTORY_URL") || status="none"`,
     ]);
     const echoes = STEPS.split("\n").filter(
@@ -182,6 +192,49 @@ describe("the cockpit factory post workflow posts with the OIDC token", () => {
   it("keeps the token out of the arguments of curl", () => {
     expect(STEPS).not.toMatch(/-H "Authorization: Bearer \$/);
     expect(STEPS).toMatch(/curl[^\n]* -K -/);
+  });
+});
+
+describe("the cockpit factory post workflow reads the snapshot with no session", () => {
+  const readAt = STEPS.indexOf(
+    "      - name: Read the snapshot with no session\n",
+  );
+  const read = STEPS.slice(readAt);
+
+  it("reads after the post, also when an earlier step failed", () => {
+    expect(readAt).toBeGreaterThan(
+      STEPS.indexOf("Request the OIDC token and post the record"),
+    );
+    expect(read).toMatch(/^ {8}if: always\(\)$/m);
+    expect(read).not.toMatch(/continue-on-error/);
+  });
+
+  it("points the read at the nonprod snapshot route and hands it no token", () => {
+    expect(TEXT).toMatch(
+      /^ {6}COCKPIT_SNAPSHOT_URL: "https:\/\/undercurrent\.platform\.nonprod\.corekraft\.ca\/api\/cockpit\/snapshot"$/m,
+    );
+    expect(read).not.toMatch(/ACTIONS_ID|\$value|\$\{\{/);
+  });
+});
+
+describe("the cockpit factory post workflow reads the two environments", () => {
+  const step = STEPS.slice(
+    STEPS.indexOf("      - name: Read the two environments\n"),
+    STEPS.indexOf("      - name: Request the OIDC token and post the record\n"),
+  );
+
+  it("points the read at the public tiles route of nonprod and of prod", () => {
+    expect(TEXT).toMatch(
+      /^ {6}COCKPIT_NONPROD_TILES_URL: "https:\/\/undercurrent\.platform\.nonprod\.corekraft\.ca\/api\/tiles"$/m,
+    );
+    expect(TEXT).toMatch(
+      /^ {6}COCKPIT_PROD_TILES_URL: "https:\/\/undercurrent\.platform\.corekraft\.ca\/api\/tiles"$/m,
+    );
+  });
+
+  it("reads public names only, with no token and no cluster tool", () => {
+    expect(step).not.toMatch(/ACTIONS_ID|\$value|\$\{\{/);
+    expect(TEXT).not.toMatch(/kubectl|kubeconfig/i);
   });
 });
 

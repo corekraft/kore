@@ -29,13 +29,13 @@ it; its address is never in the repository ([The VPS host is converged by an Ans
 _Avoid_: Server, box (the box is Rebuild the box's whole machine and its data)
 
 **Host playbook**:
-`infra/hosts/vps/site.yaml` and its roles, the source of truth for the
-**Host** and the **Agents VM**. `mise run vps-apply` converges it ([The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md)).
+`infra/hosts/vps/site.yaml` and its roles were the source of truth for the
+**Host** and the **Agents VM**. The file is removed, and no playbook applies to it now ([The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md)).
 _Avoid_: Provisioning script, bootstrap
 
 **Check-mode run**:
-`mise run vps-check`: the **Host playbook** run with `--check --diff`, which
-shows what a converge would change and changes nothing. A clean one reports
+`mise run vps-check` was the **Host playbook** run with `--check --diff`, which
+showed what a converge would change and changed nothing. The task is removed. A clean one reported
 `changed=0` ([The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md)).
 _Avoid_: Dry run (kore's own term for a render), plan
 
@@ -76,8 +76,9 @@ _Avoid_: k3s channel, k3s tag
 
 **Maintenance window** _(proposed, [Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md))_:
 The shared [Maintenance window](../context-map.md#change-safety), defined in
-the context map. This domain's copy differs: it places the window in the vps
-inventory as repository data, and it runs a k3s upgrade inside it as well as
+the context map. This domain's copy differs: it placed the window in the kore-vps
+inventory entry as repository data, which was removed on 2026-12-22, so no
+inventory holds a window now. It runs a k3s upgrade inside the window as well as
 the kernel reboot the shared term names. The status is proposed; the shared
 definition is the accepted one.
 _Avoid_: Downtime, outage window, activation window (Evidence and activation's)

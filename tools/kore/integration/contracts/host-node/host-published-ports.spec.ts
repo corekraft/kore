@@ -62,7 +62,7 @@ test("with host-published-ports on, the committed vps overlay validates against 
   await validateRepository(await vpsRepository(root, true));
 });
 
-test("with host-published-ports on, a Gateway node port the host port table does not publish is refused by name, naming the key, the values file, the service, and mise run vps-apply", async () => {
+test("with host-published-ports on, a Gateway node port the host port table does not publish is refused by name, naming the key, the values file, the service, and that no host run publishes the table now", async () => {
   const root = await copyOfRepository((values) => {
     values.externalGateway.service.nodePort = unpublishedNodePort;
   });
@@ -73,7 +73,7 @@ test("with host-published-ports on, a Gateway node port the host port table does
       assert.match(
         message,
         new RegExp(
-          `kore-platform-config: externalGateway\\.service\\.nodePort ${unpublishedNodePort} in ${valuesPath} is not published for kore-gateway-external in infra/hosts/vps/port-table\\.yaml; publish it in the table, then run mise run vps-apply to publish the host's facts`,
+          `kore-platform-config: externalGateway\\.service\\.nodePort ${unpublishedNodePort} in ${valuesPath} is not published for kore-gateway-external in infra/hosts/vps/port-table\\.yaml; publish it in the table, then rerun the check; no host run publishes the table now, because kore-vps expired`,
         ),
       );
       return true;

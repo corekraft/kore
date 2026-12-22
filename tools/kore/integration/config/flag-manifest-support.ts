@@ -30,6 +30,7 @@ export const vpsAppliedFlags = [
   "platform-argocd-delivery",
   "suborg-tenancy",
   "suborg-network-policy",
+  "suborg-identity-rule",
   "suborg-delivery-project",
   "suborg-secret-store",
   "suborg-image-policy",

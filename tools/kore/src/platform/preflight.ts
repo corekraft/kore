@@ -45,13 +45,13 @@ export async function platformPreflight(
     ...sopsProblems(repository),
     ...(await lockProblems(locks)),
   ];
-  const refusal = remoteRefusalProblems(repository, onHost);
+  const refusal = remoteRefusalProblems(onHost);
   if (refusal !== undefined) {
     missing.push(...refusal);
   } else {
     missing.push(
       ...(await kubeProblems(repository, runner)),
-      ...(await hostLayerProblems(repository, runner, onHost)),
+      ...(await hostLayerProblems(repository, runner)),
       ...(await hostAddressProblems(repository, runner)),
     );
   }

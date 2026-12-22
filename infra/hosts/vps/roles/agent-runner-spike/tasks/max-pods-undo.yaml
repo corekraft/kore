@@ -1,0 +1,19 @@
+- name: Check that the k3s binary exists before the pod limit changes
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+  register: spike_max_pods_k3s_binary
+
+- name: Remove the kubelet argument that sets the pod limit of the node
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_max_pods_file }}"
+    state: absent
+
+- name: Restart k3s when the node does not report the wanted pod limit
+  ansible.builtin.command:
+    cmd: k3s kubectl get nodes -o 'jsonpath={.items[*].status.capacity.pods}'
+  register: spike_max_pods_reported
+  check_mode: false
+  failed_when: false
+  changed_when: spike_max_pods_reported.stdout != (agent_runner_spike_max_pods_kubelet_default | string)
+  notify: Restart k3s of the agent runner spike
+  when: spike_max_pods_k3s_binary.stat.exists

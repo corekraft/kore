@@ -6,10 +6,10 @@ capabilities:
   [
     {
       id: vps-host-playbook,
-      title: "One Ansible playbook in the repository converges the vps host, shown as a diff by vps-check and applied by vps-apply",
+      title: "The Ansible playbook in the repository that converged the vps host is removed; no playbook applies to kore-vps",
       status: decided,
       flag: none,
-      flag-reason: "A host playbook, not a cluster change: “The VPS host is converged by an Ansible playbook in the repository” decided the host layer with no flag, and it changes the host only when the owner runs mise run vps-apply; each later host behaviour change reads its own flag from the vps overlay",
+      flag-reason: "A host playbook, not a cluster change: “The VPS host is converged by an Ansible playbook in the repository” decided the host layer with no flag, and it changed the host only when the owner ran its vps-apply task, which is removed; each later host behaviour change reads its own flag from the vps overlay",
       products: [host-node, host-maintenance, rebuild-the-box],
       items: [],
       decided-by: [141],
@@ -72,10 +72,10 @@ capabilities:
     },
     {
       id: host-check-mode-preflight,
-      title: "The vps preflight of kore platform up runs the host playbook in check mode and refuses unless no task would change, fail or go unreachable",
+      title: "The vps preflight of kore platform up refuses a vps run without --on-host with no network check; its host check-mode run is removed because the host kore-vps expired",
       status: decided,
       flag: none,
-      flag-reason: "A read-only check before any mutation, so it needs no flag (“Host and k3s changes follow the same safety patterns and run in a maintenance window”)",
+      flag-reason: "The refusal reads no flag. The decision that set the host check is “Host and k3s changes follow the same safety patterns and run in a maintenance window”",
       products: [host-node, platform-releases],
       items: [],
       decided-by: [151],
@@ -94,7 +94,7 @@ capabilities:
     },
     {
       id: k3s-upgrade-window,
-      title: "A k3s upgrade runs only inside the maintenance window held in the vps inventory, one minor version at a time, after a datastore snapshot, restarting k3s in place and never draining, unless the run names the override the playbook prints",
+      title: "A k3s upgrade runs only inside the maintenance window, one minor version at a time, after a datastore snapshot, restarting k3s in place and never draining, unless the run names the override it prints; no inventory has held the window since the kore-vps entry was removed on 2026-12-22",
       status: decided,
       flag: k3s-upgrade-window,
       products: [host-node, host-maintenance],
@@ -104,7 +104,7 @@ capabilities:
     },
     {
       id: kernel-reboot-in-window,
-      title: "unattended-upgrades keeps installing and never reboots; a playbook run in the window reboots only when a reboot is required, after stopping the agent panes, and waits until every release is Ready",
+      title: "unattended-upgrades keeps installing and never reboots; no playbook runs a reboot now, since the reboot playbook was removed with the kore-vps target on 2026-12-22",
       status: decided,
       flag: kernel-reboot-in-window,
       products: [host-node, host-maintenance],
@@ -195,12 +195,8 @@ proposed ADRs and are listed under
 
 ## vps-host-playbook
 
-`infra/hosts/vps/site.yaml` converges `kore-vps` with the roles `base`,
-`tailscale`, `sshd`, `network`, `neovim`, `incus`, `k3s` and `openbao`, and
-its second play converges the agents VM with `base`, `sshd`, `agents` and
-`tailscale`. `mise run vps-check` runs it in check mode and shows the diff;
-`mise run vps-apply` converges; `mise run vps-lint` runs `ansible-lint
---strict`. `ansible-core` and `ansible-lint` are exact versions in
+`infra/hosts/vps/site.yaml` converged `kore-vps` and the agents VM until it was
+removed. No playbook applies to `kore-vps` now. `ansible-core` and `ansible-lint` are exact versions in
 `.mise.toml`, and the roles use only `ansible.builtin` modules, so no
 collection needs a pin. The provider's OS install and the Tailscale sign-in
 approval stay manual.
@@ -209,7 +205,7 @@ approval stay manual.
   [The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#decision)
   (accepted).
 - **Flag:** none. It is the host layer, and it changes the host only when the
-  owner runs `vps-apply`.
+  owner ran `vps-apply`, which is removed.
 - **Products:** Host and node itself; Host maintenance with no hand, whose
   playbooks run through it; Rebuild the box, which reconverges a new host
   from it (`infra/hosts/vps/README.md`, Rebuilding from nothing).
@@ -244,7 +240,7 @@ The `k3s` role installs k3s at the pinned `k3s_version` on one node, with the
 SQLite datastore, Traefik and servicelb disabled, secrets encryption on, its
 data on its own volume at `/var/lib/rancher`, and CPU and IO weight over the
 agents VM. The API's certificate names only the host's tailnet name and
-address, and the firewall drops its port publicly. `vps-apply` writes the
+address, and the firewall drops its port publicly. The `k3s` role wrote the
 controller's kubeconfig to `~/.kube/kore-vps.yaml` with the context
 `kore-vps`; it never enters the repository.
 
@@ -264,8 +260,8 @@ controller's kubeconfig to `~/.kube/kore-vps.yaml` with the context
 
 The `incus` role initialises Incus from a preseed and runs `kore-agents`, a VM
 on the private bridge `incusbr0`, capped at 40 GiB of memory and started on
-boot. The playbook's second play reaches it through the host and converges
-it: the `agents` role installs herdr-core, bd, Claude Code, gh, mise and tmux
+boot. The playbook's second play reached it through the host and converged
+it, until the playbook was removed: the `agents` role installed herdr-core, bd, Claude Code, gh, mise and tmux
 for the `agent` account, a local mkcert CA trusted in the system store, a
 `kore-dns` link for `platform.kore.internal` names, and the lane tooling
 (#2180). Its sign-ins (`gh auth login`, `claude`) stay manual and are never
@@ -327,15 +323,14 @@ is not deployed yet. With the flag off it changes nothing.
 
 ## host-check-mode-preflight
 
-The vps preflight of `kore platform up` runs the host playbook in check mode
-and refuses unless it changed, failed and left unreachable zero tasks, without
-echoing the diff (`preflight-host.ts`). The run checks only the host
-`kore-vps`. It is a read-only check before any mutation.
+The vps preflight of `kore platform up` no longer runs the host playbook in
+check mode. That check is removed, because its host `kore-vps` expired. Without
+`--on-host`, a vps run is refused with no network check.
 
 - **Decided by**
   [Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md#decision)
   (accepted). [vps v1 is every applicable flag proven live, one per run, from release locks](../../decisions/0147-vps-v1-is-every-applicable-flag-proven-live-one-per-run-from-release-locks.md), which also names it, is still proposed.
-- **Flag:** none. It is a read-only check before any mutation.
+- **Flag:** none.
 - **Products:** Host and node itself; Platform releases, whose
   `kore platform up` runs it.
 - **Items:** none open.
@@ -356,26 +351,27 @@ echoing the diff (`preflight-host.ts`). The run checks only the host
 
 ## k3s-upgrade-window
 
-A k3s upgrade runs only inside the maintenance window held in the vps
-inventory, one minor version at a time, after a datastore snapshot, restarting
-k3s in place and never draining, unless the run names the override the
-playbook prints. The window is every Sunday at 03:00 UTC, confirmed on
-[#2594](https://github.com/corekraft/kore/issues/2594).
+A k3s upgrade runs only inside the maintenance window, one minor version at a
+time, after a datastore snapshot, restarting k3s in place and never draining,
+unless the run names the override it prints. The window was every Sunday at
+03:00 UTC, confirmed on [#2594](https://github.com/corekraft/kore/issues/2594). It
+was held in the kore-vps inventory entry, which was removed on 2026-12-22, so no
+inventory holds it now.
 
 - **Decided by**
   [Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md#decision)
   (accepted).
 - **Flag:** `k3s-upgrade-window`, off in the vps overlay.
 - **Products:** Host and node itself; Host maintenance with no hand.
-- **Items:** #1500 (built by PR #2136; the kore-vps check-mode run is owed).
+- **Items:** #1500 (built by PR #2136; no kore-vps check-mode run is owed since the kore-vps host was removed on 2026-12-22).
 - **Environments:** none activated.
 
 ## kernel-reboot-in-window
 
-`unattended-upgrades` keeps installing and never reboots. When a kernel update
-leaves `/var/run/reboot-required`, a playbook run in the window stops the
-delivery tick and the agent panes, reboots, and waits until every release is
-Ready. The reboot is Ansible-run, as [Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md) was refined on 2026-12-06.
+`unattended-upgrades` keeps installing and never reboots. No playbook runs a
+reboot now: `reboot.yaml` was removed with the kore-vps target on 2026-12-22.
+The `kernel-reboot-in-window` flag stays declared and off until [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249) removes `--window`. Which play applies the reboot is open in
+[Decide the seven host roles that no playbook applies after the kore-vps removal](https://github.com/corekraft/kore/issues/8175).
 
 - **Decided by**
   [Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md#decision)
@@ -383,8 +379,8 @@ Ready. The reboot is Ansible-run, as [Host and k3s changes follow the same safet
 - **Flag:** `kernel-reboot-in-window`, off in the vps overlay.
 - **Products:** Host and node itself; Host maintenance with no hand.
 - **Items:** #1539 (Host maintenance with no hand's integration ticket, which
-  #2303 splits). The playbook is #2700, built by PR #3218; a run on kore-vps
-  is owed.
+  #2303 splits). The playbook is #2700, built by PR #3218; it was removed with
+  kore-vps on 2026-12-22, so no run on kore-vps is owed.
 - **Environments:** none activated.
 
 ## kubelet-reserves
