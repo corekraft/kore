@@ -252,7 +252,7 @@ again. The consent for stopping panes in the reboot window is recorded in
 behind the same flag. While the flag is on and the clock is inside the window, the playbook stops the panes with `kore-agent-panes stop --window`; outside the window it stops them as before, without `--window`.
 The `agent-panes` role installed that
 wrapper on kore-vps before the playbook was removed, and it runs `harness panes` as the agent inside the kore-agents VM
-through incus. No playbook applies to kore-vps now, so the wrapper is never installed and the run refuses before any change.
+through incus. No playbook applies to kore-vps now, so no run installs or renders the wrapper again.
 The wrapper is rendered with the value of `kernel-reboot-in-window` at that install, and while the
 flag is off it refuses every verb. After the flag is turned on, a play must install the wrapper again before
 the reboot playbook, so the installed wrapper accepts the calls. No playbook does that now. Success is
