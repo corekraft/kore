@@ -6,12 +6,14 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, test } from "vitest";
+import { parse } from "yaml";
 import { findRoot } from "../../src/config/index.js";
 
 const ROLE = "infra/hosts/vps/roles/agent-runner-spike";
 const FLAG = "agent_runner_spike_krun";
 const INSTALL = { [FLAG]: true };
 const UNDO = { [`${FLAG}_remove`]: true };
+const RESTART = "k3s restart";
 const PLAY =
   "- hosts: localhost\n  gather_facts: false\n  roles: [agent-runner-spike]\n";
 
@@ -28,6 +30,13 @@ else
   [ -e "$FAKE/image" ] || exit 1
   rm "$FAKE/image"
 fi`,
+  k3s: `echo "k3s $*" >> "$FAKE/log"
+case "$*" in
+  "kubectl diff"*) [ -e "$FAKE/class" ] || exit 1 ;;
+  "kubectl apply"*) [ -e "$FAKE/class" ] && echo unchanged || echo created; cat > "$FAKE/class" ;;
+  "kubectl get pods"*) echo "$FAKE_PODS" ;;
+  "kubectl delete"*) [ ! -e "$FAKE/class" ] || { rm "$FAKE/class"; echo deleted; } ;;
+esac`,
 };
 
 const scratch: string[] = [];
@@ -78,8 +87,9 @@ async function playbook(
   const log = await fs.readFile(join(dir, "log"), "utf8");
   const calls = log.split("\n").slice(0, -1);
   const builds = calls.filter((call) => call.startsWith("docker run"));
+  const restarts = calls.filter((call) => call === RESTART).length;
   const changed = /changed=(\d+)/.exec(result.output)?.[1];
-  return { ...result, calls, builds, changed };
+  return { ...result, calls, builds, restarts, changed };
 }
 
 async function host() {
@@ -90,6 +100,16 @@ async function host() {
   for (const file of await fs.readdir(join(role, "tasks"))) {
     await rewrite(join(role, "tasks", file), /^ +(owner|group): root\n/gm, "");
   }
+  await rewrite(
+    join(role, "handlers/main.yaml"),
+    /ansible\.builtin\.service:\n.*\n.*restarted/,
+    "ansible.builtin.command: k3s restart",
+  );
+  await rewrite(
+    join(role, "tasks/main.yaml"),
+    /\/usr\/local\/bin\/k3s/g,
+    join(dir, "bin/k3s"),
+  );
   await fs.mkdir(join(dir, "bin"));
   await fs.mkdir(join(dir, "opt"));
   for (const [name, script] of Object.entries(FAKES)) {
@@ -108,12 +128,14 @@ async function host() {
   const paths = {
     prefix: join(dir, "opt/krun"),
     cache: join(dir, "cache"),
+    dropin: join(dir, "containerd/16-krun.toml"),
   };
   const vars = {
     [`${FLAG}_sources`]: sources,
     [`${FLAG}_prefix`]: paths.prefix,
     [`${FLAG}_cache_dir`]: paths.cache,
     [`${FLAG}_kvm_device`]: join(dir, "kvm"),
+    agent_runner_spike_dropin_dir: join(dir, "containerd"),
   };
   const converge = (flags: object, options: Options = {}) =>
     playbook(dir, { ...vars, ...flags }, options);
@@ -130,8 +152,8 @@ test("a converge with the defaults runs nothing of krun", async () => {
   assert.deepEqual([run.code, run.calls, run.changed], [0, [], "0"]);
 });
 
-test("an apply builds in the pinned container on 4 CPUs and installs under one prefix", async () => {
-  const { paths, converge, exists } = await host();
+test("an apply builds in the pinned container on 4 CPUs, installs under one prefix, adds the krun handler and RuntimeClass, and restarts k3s once", async () => {
+  const { dir, paths, converge } = await host();
   const run = await converge(INSTALL);
   assert.equal(run.code, 0, run.output);
   assert.equal(run.builds.length, 1);
@@ -139,8 +161,29 @@ test("an apply builds in the pinned container on 4 CPUs and installs under one p
     run.builds[0]!,
     /^docker run --rm --name kore-krun-build --cpus 4 .* docker\.io\/library\/rust@sha256:[0-9a-f]{64} bash \/tmp\/krun\/build\.sh$/,
   );
-  assert.equal(await exists(join(paths.prefix, "bin/krun")), true);
-  assert.equal(await exists(join(paths.prefix, ".kore-version")), true);
+  assert.equal(run.restarts, 1);
+  assert.equal(
+    await fs.readFile(paths.dropin, "utf8"),
+    [
+      "[plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.'krun']",
+      "  runtime_type = 'io.containerd.runc.v2'",
+      "  privileged_without_host_devices = true",
+      "  pod_annotations = ['krun.cpus', 'krun.ram_mib']",
+      "  sandboxer = 'podsandbox'",
+      "",
+      "[plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.'krun'.options]",
+      `  BinaryName = '${paths.prefix}/bin/krun'`,
+      "  SystemdCgroup = true",
+      "",
+    ].join("\n"),
+  );
+  assert.deepEqual(parse(await fs.readFile(join(dir, "class"), "utf8")), {
+    apiVersion: "node.k8s.io/v1",
+    kind: "RuntimeClass",
+    metadata: { name: "krun" },
+    handler: "krun",
+    overhead: { podFixed: { cpu: "100m", memory: "200Mi" } },
+  });
 });
 
 test("a second apply changes nothing and starts no build, and a changed pin builds again", async () => {
@@ -148,8 +191,8 @@ test("a second apply changes nothing and starts no build, and a changed pin buil
   await converge(INSTALL);
   const again = await converge(INSTALL);
   assert.deepEqual(
-    [again.code, again.changed, again.builds],
-    [0, "0", []],
+    [again.code, again.changed, again.builds, again.restarts],
+    [0, "0", [], 0],
     again.output,
   );
   await fs.writeFile(join(dir, "crun.tar.gz"), "next");
@@ -183,28 +226,42 @@ test.each([
     {},
     /\/none does not exist.*enable KVM/s,
   ],
-])("%s installs nothing and says why", async (_case, extra, env, message) => {
-  const { dir, paths, converge, exists } = await host();
-  if ("corrupt" in extra) {
-    await fs.writeFile(join(dir, "libkrun.tar.gz"), "other");
-  }
-  const run = await converge({ ...INSTALL, ...extra }, { env });
-  assert.notEqual(run.code, 0);
-  assert.match(run.output, message);
-  assert.equal(await exists(join(paths.prefix, ".kore-version")), false);
-});
+])(
+  "%s installs no runtime and says why",
+  async (_case, extra, env, message) => {
+    const { dir, paths, converge, exists } = await host();
+    if ("corrupt" in extra) {
+      await fs.writeFile(join(dir, "libkrun.tar.gz"), "other");
+    }
+    const run = await converge({ ...INSTALL, ...extra }, { env });
+    assert.notEqual(run.code, 0);
+    assert.match(run.output, message);
+    assert.equal(await exists(join(paths.prefix, ".kore-version")), false);
+    assert.equal(await exists(paths.dropin), false);
+  },
+);
 
-test("the undo removes what the apply made, and a second undo changes nothing", async () => {
+test("the undo refuses while a pod uses krun, then removes what the apply made, and a second undo changes nothing", async () => {
   const { dir, paths, converge, exists } = await host();
   await converge(INSTALL);
+  const busy = await converge(UNDO, { env: { FAKE_PODS: "spike/probe" } });
+  assert.notEqual(busy.code, 0);
+  assert.match(busy.output, /spike\/probe.*kubectl delete pod/s);
+  assert.equal(await exists(paths.dropin), true);
   const undone = await converge(UNDO);
   assert.equal(undone.code, 0, undone.output);
-  for (const path of Object.values(paths)) {
+  assert.equal(undone.restarts, 1);
+  for (const path of [paths.prefix, paths.cache, paths.dropin]) {
     assert.equal(await exists(path), false, path);
   }
+  assert.equal(await exists(join(dir, "class")), false);
   assert.equal(await exists(join(dir, "image")), false);
   const again = await converge(UNDO);
-  assert.deepEqual([again.code, again.changed], [0, "0"], again.output);
+  assert.deepEqual(
+    [again.code, again.changed, again.restarts],
+    [0, "0", 0],
+    again.output,
+  );
 }, 180_000);
 
 test("the apply and the undo in one run are refused", async () => {

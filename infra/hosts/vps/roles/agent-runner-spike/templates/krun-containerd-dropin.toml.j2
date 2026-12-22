@@ -1,0 +1,9 @@
+[plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.'krun']
+  runtime_type = 'io.containerd.runc.v2'
+  privileged_without_host_devices = true
+  pod_annotations = ['krun.cpus', 'krun.ram_mib']
+  sandboxer = 'podsandbox'
+
+[plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.'krun'.options]
+  BinaryName = '{{ agent_runner_spike_krun_prefix }}/bin/krun'
+  SystemdCgroup = true

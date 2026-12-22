@@ -1,3 +1,36 @@
+- name: Check that the k3s binary exists before the krun objects are removed
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+  register: spike_krun_k3s_binary
+
+- name: Remove the RuntimeClass krun when k3s exists
+  when: spike_krun_k3s_binary.stat.exists
+  block:
+    - name: Read the pods that use the RuntimeClass krun
+      ansible.builtin.command:
+        cmd: k3s kubectl get pods -A -o 'jsonpath={range .items[?(@.spec.runtimeClassName=="krun")]}{.metadata.namespace}/{.metadata.name} {end}'
+      register: spike_krun_pods
+      check_mode: false
+      changed_when: false
+
+    - name: Fail when a pod uses the RuntimeClass krun
+      ansible.builtin.assert:
+        that: (spike_krun_pods.stdout | trim) == ''
+        fail_msg: "These pods use the RuntimeClass krun: {{ spike_krun_pods.stdout | trim }}. Delete them with k3s kubectl delete pod, then run the role again."
+        quiet: true
+
+    - name: Delete the RuntimeClass krun
+      ansible.builtin.command:
+        cmd: k3s kubectl delete runtimeclass krun --ignore-not-found
+      register: spike_krun_runtimeclass_delete
+      changed_when: "'deleted' in spike_krun_runtimeclass_delete.stdout"
+
+- name: Remove the containerd drop-in of the krun runtime
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_dropin_dir }}/16-krun.toml"
+    state: absent
+  notify: Restart k3s of the agent runner spike
+
 - name: Remove the krun install and its cache
   ansible.builtin.file:
     path: "{{ item }}"

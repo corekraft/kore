@@ -107,4 +107,37 @@
   rescue:
     - name: Say what failed in the krun build
       ansible.builtin.fail:
-        msg: "The task '{{ ansible_failed_task.name }}' failed: {{ (ansible_failed_result.stderr_lines | default([ansible_failed_result.msg]))[-20:] | join(' / ') }}. No marker is written. Fix the cause, then run the role again."
+        msg: "The task '{{ ansible_failed_task.name }}' failed: {{ (ansible_failed_result.stderr_lines | default([ansible_failed_result.msg]))[-20:] | join(' / ') }}. No marker is written and no krun runtime is registered. Fix the cause, then run the role again."
+
+- name: Create the drop-in folder of the k3s containerd for krun
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_dropin_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write the containerd drop-in of the krun runtime
+  ansible.builtin.template:
+    src: krun-containerd-dropin.toml.j2
+    dest: "{{ agent_runner_spike_dropin_dir }}/16-krun.toml"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart k3s of the agent runner spike
+
+- name: Show the diff of the krun RuntimeClass against the cluster
+  ansible.builtin.command:
+    cmd: k3s kubectl diff -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'krun-runtimeclass.yaml.j2') }}"
+  register: spike_krun_runtimeclass_diff
+  check_mode: false
+  changed_when: spike_krun_runtimeclass_diff.rc == 1
+  failed_when: spike_krun_runtimeclass_diff.rc not in [0, 1]
+
+- name: Apply the krun RuntimeClass
+  ansible.builtin.command:
+    cmd: k3s kubectl apply -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'krun-runtimeclass.yaml.j2') }}"
+  register: spike_krun_runtimeclass_apply
+  changed_when: "'unchanged' not in spike_krun_runtimeclass_apply.stdout"

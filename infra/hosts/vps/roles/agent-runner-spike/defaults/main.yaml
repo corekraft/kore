@@ -135,6 +135,8 @@ agent_runner_spike_krun_build_cpus: 4
 agent_runner_spike_krun_prefix: /opt/krun
 agent_runner_spike_krun_cache_dir: /var/cache/kore/krun
 agent_runner_spike_krun_kvm_device: /dev/kvm
+agent_runner_spike_krun_overhead_cpu: 100m
+agent_runner_spike_krun_overhead_memory: 200Mi
 agent_runner_spike_krun_marker: >-
   {{ agent_runner_spike_krun_sources | map(attribute='sha256') | join(' ') }}
   {{ agent_runner_spike_krun_build_image }} {{ agent_runner_spike_krun_apt_snapshot }}
