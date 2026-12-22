@@ -19,6 +19,9 @@ const SNAPSHOT = "https://undercurrent.example/api/cockpit/snapshot";
 const FLAG_OFF =
   "Turn the flag undercurrent.cockpit-factory off in infra/environments/nonprod/flags/undercurrent.json.";
 
+const SIGN_IN =
+  "That hides only the factory block, so also restore sign-in: check golden-path-signin in infra/environments/nonprod/environment.yaml and the sign-in settings of the running BFF.";
+
 const curl = `printf '%s\\n' "$@" > "$(dirname "$0")/../curl-args"
 printf '%s' "$STUB_STATUS"
 exit "$STUB_EXIT"`;
@@ -64,12 +67,12 @@ describe("the factory post reads the snapshot with no session", () => {
   });
 
   it.each([0, 18])(
-    "fails a 200 and says to turn the flag off, when curl exits %i",
+    "fails a 200, says to turn the flag off and to restore sign-in, when curl exits %i",
     (curlExit) => {
       const result = read("200", curlExit);
 
       expect(result.status).toBe(1);
-      expect(result.stdout).toContain(FLAG_OFF);
+      expect(result.stdout).toContain(`${FLAG_OFF} ${SIGN_IN}`);
     },
   );
 

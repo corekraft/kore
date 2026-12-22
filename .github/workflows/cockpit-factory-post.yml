@@ -60,7 +60,7 @@ jobs:
           fi
           echo "The snapshot read with no session answered with status $status."
           if [ "$status" = "200" ]; then
-            echo "The snapshot is readable with no session. Turn the flag undercurrent.cockpit-factory off in infra/environments/nonprod/flags/undercurrent.json."
+            echo "The snapshot is readable with no session. Turn the flag undercurrent.cockpit-factory off in infra/environments/nonprod/flags/undercurrent.json. That hides only the factory block, so also restore sign-in: check golden-path-signin in infra/environments/nonprod/environment.yaml and the sign-in settings of the running BFF."
             exit 1
           fi
           if [ "$status" != "302" ] && [ "$status" != "401" ]; then
