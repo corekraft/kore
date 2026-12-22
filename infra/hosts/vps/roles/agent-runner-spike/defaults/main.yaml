@@ -27,6 +27,13 @@ agent_runner_spike_lever_overhead_memory: ""
 agent_runner_spike_lever_overhead_classes:
   - kata-dragonball
 agent_runner_spike_lever_reclaim_memory: false
+agent_runner_spike_lever_template: false
+agent_runner_spike_lever_template_sizes:
+  - cpus: 2
+    memory_mib: 2080
+agent_runner_spike_lever_template_pool: /run/kore-agent-runner-spike-templates
+agent_runner_spike_kata_tools_url: https://github.com/kata-containers/kata-containers/releases/download/4.5.0/kata-tools-static-4.5.0-amd64.tar.zst
+agent_runner_spike_kata_tools_sha256: 82f36cb797585149cf2c1f248f1aad05836a065ff718e8459baf3301f7b2c62e
 agent_runner_spike_kata_privileged: false
 agent_runner_spike_kata_privileged_namespace: agent-runner-spike-priv
 agent_runner_spike_kata_privileged_policy: agent-runner-spike-kata-only

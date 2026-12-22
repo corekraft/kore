@@ -182,6 +182,23 @@
     quiet: true
   when: agent_runner_spike_lever_reclaim_memory | bool
 
+- name: Refuse the VM template lever while the Dragonball install flag is false
+  ansible.builtin.assert:
+    that: agent_runner_spike_dragonball | bool
+    fail_msg: "agent_runner_spike_lever_template changes the configuration of kata-dragonball, and agent_runner_spike_dragonball is false, so the lever does not apply. Add -e agent_runner_spike_dragonball=true, or leave agent_runner_spike_lever_template unset."
+    quiet: true
+  when: agent_runner_spike_lever_template | bool
+
+- name: Make or remove the VM templates of Dragonball
+  ansible.builtin.include_tasks: lever-template.yaml
+  when: agent_runner_spike_dragonball | bool
+
+- name: Remove the VM templates of Dragonball with the runtime
+  ansible.builtin.include_tasks: lever-template.yaml
+  when:
+    - agent_runner_spike_dragonball_remove | bool
+    - not (agent_runner_spike_dragonball | bool)
+
 - name: Remove the gVisor runtime from the spike k3s
   ansible.builtin.include_tasks: runtimes-fast-undo.yaml
   vars:
