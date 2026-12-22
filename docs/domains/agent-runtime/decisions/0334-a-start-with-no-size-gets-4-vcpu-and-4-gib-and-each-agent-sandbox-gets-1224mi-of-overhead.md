@@ -9,7 +9,11 @@ last-verified: 2026-12-22
 
 Source: [`infra/plans/28-agent-runner-migration.md` § Stage 1](../../../../infra/plans/28-agent-runner-migration.md#stage-1-spike)
 
-Refines: [The agent sandbox runs on Kata Cloud Hypervisor, and each workload requests its shape](0332-the-agent-sandbox-runs-on-kata-cloud-hypervisor-and-each-workload-requests-its-shape.md)
+Refines:
+
+- [The agent sandbox runs on Kata Cloud Hypervisor, and each workload requests its shape](0332-the-agent-sandbox-runs-on-kata-cloud-hypervisor-and-each-workload-requests-its-shape.md)
+- [Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md)
+- [The spike on kore-agent-runner chose the token path and sized the Kata agent sandbox](0326-the-spike-on-kore-agent-runner-chose-the-token-path-and-sized-the-kata-agent-sandbox.md)
 
 ## Context
 
@@ -18,6 +22,10 @@ tests one preset, a 4Gi limit with 1224Mi of overhead. It keeps a standard size
 with 200Mi of overhead, and it leaves open what a start with no size gets. No run
 proved 200Mi for a writer on Cloud Hypervisor, and no real task ran at 2 GiB.
 The kernel killed two writers with 200Mi on another runtime, Dragonball.
+
+The earlier records set a standard size of 2 vCPU and 2 GiB. The spike ran at
+most four workers of the 4 GiB preset at once on this node. It ran no limit
+above 6 GiB, which was the live size before the preset.
 
 The owner answered the open questions on 2026-12-22.
 
@@ -35,6 +43,11 @@ The owner answered the open questions on 2026-12-22.
 
 ## Consequences
 
+- The new default replaces the standard size of 2 vCPU and 2 GiB in the three
+  refined records. It also replaces point 4 of the record of the runtime choice,
+  as far as that point keeps the standard size. No real task ran at 2 GiB.
+- The ceiling is 6 GiB, because the spike ran no larger limit.
+- The count of 4 is the largest count of 4 GiB workers that the spike ran.
 - One RuntimeClass serves all shapes now. The two classes that the refined record
   names are not necessary until a smaller overhead is proven.
 - A sandbox with no named size holds 5320 MiB of the node without services, and
