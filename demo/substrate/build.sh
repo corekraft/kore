@@ -13,6 +13,14 @@ sha="$(pin agents_herdr_core_sha256)"
 [ -n "$version" ] && [ -n "$sha" ] || { echo "STOPPED: no hc pin in $pins" >&2; exit 1; }
 
 . "$trial/env.sh"
+
+only="--ingress-allowed-spiffe-ids=spiffe://cluster.local/ns/agent-runtime/sa/agent-runtime"
+clean kubectl -n ate-system get deploy atenet-router -o jsonpath='{.spec.template.spec.containers[*].args}' |
+  grep -qF "\"$only\"" || {
+  echo "STOPPED: atenet-router admits more than agent-runtime, and the actor image opens a shell." \
+    "Set $only on the deployment atenet-router, then run this again." >&2
+  exit 1
+}
 context="$(mktemp -d)"
 trap 'rm -rf "$context"' EXIT
 cp "$here/Dockerfile" "$context/Dockerfile"

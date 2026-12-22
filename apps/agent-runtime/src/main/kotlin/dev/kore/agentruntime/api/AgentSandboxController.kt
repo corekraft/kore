@@ -8,6 +8,7 @@ import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SandboxView
 import dev.kore.agentruntime.shape.WorkloadShape
 import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -37,6 +38,10 @@ data class SandboxList(val suborg: String, val sandboxes: List<SandboxView>)
 
 private const val REQUEST_KEY_HEADER = "Idempotency-Key"
 private val LABEL_VALUE = Regex("[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?")
+
+private const val SOCKET_KEY_HEADER = "Sec-WebSocket-Key"
+private val SOCKET_KEY = Regex("[A-Za-z0-9+/]{22}==")
+private val TERMINAL_NAME = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,62}")
 
 data class CommandRequest(val command: String)
 
@@ -94,12 +99,44 @@ class AgentSandboxController(private val service: SandboxService, private val ca
         @RequestBody body: CommandRequest,
         request: HttpServletRequest,
     ): CommandResult {
-        val view = get(id, request)
-        if (view.holder != null && view.holder != callers.resolve(request).id) throw NotTheHolder(id)
+        requireHolder(id, request)
         if (body.command.isBlank()) {
             throw FieldInvalid("command", "The field command is empty. Send a shell command, such as uname -a.")
         }
         return service.runCommand(id, body.command)
+    }
+
+    @GetMapping("/{id}/terminal")
+    fun terminal(
+        @PathVariable id: String,
+        @RequestParam(defaultValue = "main") name: String,
+        @RequestParam(defaultValue = "24") rows: Int,
+        @RequestParam(defaultValue = "80") cols: Int,
+        @RequestHeader(SOCKET_KEY_HEADER, required = false) key: String?,
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+    ) {
+        requireHolder(id, request)
+        if (key == null || !SOCKET_KEY.matches(key)) {
+            throw FieldInvalid(
+                SOCKET_KEY_HEADER,
+                "This path opens a terminal over a websocket. Run python3 demo/substrate/terminal/attach.py " +
+                    "with this URL.",
+            )
+        }
+        if (!TERMINAL_NAME.matches(name)) {
+            throw FieldInvalid("name", "Send a name of 1 to 63 letters, digits, - and _ that starts with no -.")
+        }
+        val terminal = service.openTerminal(id, name, key, rows, cols)
+        response.status = HttpServletResponse.SC_SWITCHING_PROTOCOLS
+        response.setHeader("Upgrade", "websocket")
+        response.setHeader("Connection", "Upgrade")
+        response.setHeader("Sec-WebSocket-Accept", terminal.accept)
+        request.upgrade(TerminalUpgrade::class.java).carry(terminal)
+    }
+
+    private fun requireHolder(id: String, request: HttpServletRequest) {
+        if (get(id, request).holder != callers.resolve(request).id) throw NotTheHolder(id)
     }
 
     @PostMapping

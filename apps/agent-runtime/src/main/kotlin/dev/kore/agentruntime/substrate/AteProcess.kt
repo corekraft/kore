@@ -7,13 +7,18 @@ import java.util.concurrent.TimeUnit
 
 class AteProcess(
     private val settings: AgentRuntimeSettings.Substrate,
-    private val program: String = settings.command,
 ) : AteCommand {
+    private val program = settings.command
+    private val connection = listOf("--kubeconfig", settings.kubeconfig) +
+        listOf("--endpoint" to settings.endpoint, "--token-file" to settings.tokenFile)
+            .filter { it.second.isNotBlank() }
+            .flatMap { listOf(it.first, it.second) }
+
     override fun run(arguments: List<String>): AteResult {
         val output = Files.createTempFile("ate-", ".out")
         val errors = Files.createTempFile("ate-", ".err")
         try {
-            val builder = ProcessBuilder(listOf(program, "--kubeconfig", settings.kubeconfig) + arguments)
+            val builder = ProcessBuilder(listOf(program) + connection + arguments)
                 .redirectOutput(output.toFile())
                 .redirectError(errors.toFile())
             builder.environment().clear()
@@ -26,7 +31,7 @@ class AteProcess(
                 } catch (_: IOException) {
                     throw SubstrateFailed(
                         "The command $program cannot run. " +
-                            "Set agent-runtime.substrate.command and agent-runtime.substrate.kubectl to the paths of the tools.",
+                            "Set agent-runtime.substrate.command to the path of kubectl-ate.",
                     )
                 }
             if (!process.waitFor(settings.timeoutSeconds, TimeUnit.SECONDS)) {

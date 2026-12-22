@@ -198,6 +198,12 @@ class SandboxService(
         return actions.run(id, command)
     }
 
+    fun openTerminal(id: String, name: String, key: String, rows: Int, cols: Int): ActorTerminal {
+        val actions = locked(sandboxLocks, id) { acting(id) }
+        touch(id)
+        return actions.terminal(id, name, key, rows, cols)
+    }
+
     private fun acting(id: String): SandboxActions {
         if (find(id).state != SandboxState.HELD) throw SandboxNotHeld(id)
         return cluster as? SandboxActions ?: throw SandboxActionUnavailable()

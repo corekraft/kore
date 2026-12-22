@@ -55,6 +55,13 @@ class RelayTest(unittest.TestCase):
         answer = self.post(json.dumps({"command": "echo out; echo err >&2; exit 3"}).encode())
         self.assertEqual({"stdout": "out\n", "stderr": "err\n", "exitCode": 3}, answer)
 
+    def test_hands_a_command_to_the_hc_server_and_runs_nothing_itself(self):
+        marker = os.path.join(self.state.name, "ran")
+        self.server.RequestHandlerClass.hc = "/bin/echo"
+        answer = self.post(json.dumps({"command": "touch " + marker}).encode())
+        self.assertEqual("exec --timeout 600 -- sh -c touch %s\n" % marker, answer["stdout"])
+        self.assertFalse(os.path.exists(marker))
+
     def test_refuses_a_body_with_no_command_and_says_what_to_send(self):
         with self.assertRaises(urllib.error.HTTPError) as refused:
             self.post(b"{}")

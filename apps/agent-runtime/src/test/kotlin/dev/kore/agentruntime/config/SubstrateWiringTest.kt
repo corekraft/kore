@@ -23,9 +23,22 @@ class SubstrateWiringTest {
 
     @Test
     fun `with Substrate on, the agent sandboxes are actors and not pods`() {
-        started("--agent-runtime.substrate.kubeconfig=/nonexistent/kubeconfig").use {
+        started(
+            "--agent-runtime.substrate.kubeconfig=/nonexistent/kubeconfig",
+            "--agent-runtime.substrate.router=router.invalid:443",
+        ).use {
             assertInstanceOf(SubstrateSandboxCluster::class.java, it.getBean(SandboxCluster::class.java))
         }
+    }
+
+    @Test
+    fun `with Substrate on and no router, the service does not start`() {
+        val refused = assertThrows(Exception::class.java) {
+            started("--agent-runtime.substrate.kubeconfig=/nonexistent/kubeconfig").close()
+        }
+
+        val cause = generateSequence(refused as Throwable) { it.cause }.last()
+        assertTrue("agent-runtime.substrate.router is not set" in cause.message.orEmpty(), cause.message)
     }
 
     @Test

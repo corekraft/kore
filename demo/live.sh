@@ -1,29 +1,18 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-export PATH="$HOME/.local/bin:$PATH"
-java_tool="java@temurin-25.0.2+10.0.LTS"
-kubeconfig="${AGENT_RUNTIME_SUBSTRATE_KUBECONFIG:-$root/substrate-trial/kubeconfig}"
-kubectl_ate="${AGENT_RUNTIME_KUBECTL_ATE:-$root/substrate-trial/bin/kubectl-ate}"
-atespace="${AGENT_RUNTIME_ATESPACE:-ate-demo-sandbox}"
-kubectl="${AGENT_RUNTIME_KUBECTL_BIN:-$(command -v kubectl || true)}"
-template="${AGENT_RUNTIME_TEMPLATE:-agent-template}"
+trial="$root/substrate-trial"
+attach_client="$root/demo/substrate/terminal/attach.py"
 
 usage() {
   cat <<EOF
 bash demo/live.sh '<shell command>' ['<shell command after suspend and resume>']
+bash demo/live.sh --attach
 
-Starts the agent-runtime service on 127.0.0.1, starts one agent sandbox through its API as an
-Agent Substrate actor, runs the command in it, lists, gets and stops it, all through the API.
-With a second command, the agent sandbox is suspended and resumed between the two commands.
-Before it ends, the run stops the agent sandbox that it started.
-
-Settings, as environment variables:
-  AGENT_RUNTIME_SUBSTRATE_KUBECONFIG  kubeconfig of the local trial cluster (default substrate-trial/kubeconfig)
-  AGENT_RUNTIME_KUBECTL_ATE           the kubectl-ate that the service calls (default substrate-trial/bin)
-  AGENT_RUNTIME_KUBECTL_BIN           the kubectl that the service calls (default: the one on PATH)
-  AGENT_RUNTIME_ATESPACE              the atespace of the actors (default ate-demo-sandbox)
-  AGENT_RUNTIME_TEMPLATE              the actor template, of the agent image (default agent-template)
+Calls the agent-runtime service in the local trial cluster through a port-forward on 127.0.0.1.
+It starts one agent sandbox through the API and runs the command in it, or opens its terminal
+with --attach (detach with ctrl+\\). Before it ends, the run stops the agent sandbox.
+The service runs in the cluster after bash demo/substrate/deploy.sh.
 EOF
 }
 
@@ -41,16 +30,10 @@ if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
   exit 2
 fi
 
-[ -f "$kubeconfig" ] && [ -r "$kubeconfig" ] ||
-  fail "The kubeconfig file $kubeconfig is missing or not readable. Set AGENT_RUNTIME_SUBSTRATE_KUBECONFIG to the kubeconfig of the trial cluster."
-[ -x "$kubectl_ate" ] || fail "No kubectl-ate at $kubectl_ate. The service calls it. Set AGENT_RUNTIME_KUBECTL_ATE."
-[ -x "$kubectl" ] || fail "No kubectl. The service calls it. Set AGENT_RUNTIME_KUBECTL_BIN."
-grep -qE '^[[:space:]]*server: https://127\.0\.0\.1:' "$kubeconfig" &&
-  ! grep -E '^[[:space:]]*server:' "$kubeconfig" | grep -qvE 'https://127\.0\.0\.1:' ||
-  fail "$kubeconfig names a server that is not on 127.0.0.1. This script drives a local trial cluster only."
+. "$trial/env.sh"
 
 work="$(mktemp -d)"
-service_pid=""
+forward_pid=""
 base=""
 sandbox=""
 request_key="live-$(date +%s)-$$"
@@ -95,11 +78,7 @@ cleanup() {
   if [ -n "$base" ]; then
     stop_sandbox || result=1
   fi
-  if [ -n "$service_pid" ]; then
-    kill "$service_pid" 2>/dev/null
-    wait "$service_pid" 2>/dev/null
-    echo "The service is stopped."
-  fi
+  [ -z "$forward_pid" ] || kill "$forward_pid" 2>/dev/null
   rm -rf "$work"
   exit "$result"
 }
@@ -109,46 +88,20 @@ trap 'exit 143' TERM
 
 echo "NOTHING IS ARCHIVED in this run: the archive is a local stand-in that only confirms."
 echo "Stand-ins: the caller (one local caller), Lanes admission (in memory). No Identity, no Secrets, no model key."
-echo "The service keeps its record of each agent sandbox in memory only."
-echo "The actor has the size of the template $template, not the size of the standard sandbox."
 echo "Head: $(git -C "$root" rev-parse HEAD)"
-echo
-echo "== Build the service"
-if ! mise exec "$java_tool" gradle@9.9.1 -- gradle --no-daemon -q -p "$root/apps/agent-runtime" bootJar >"$work/build.log" 2>&1; then
-  cat "$work/build.log"
-  exit 1
-fi
-jar="$(find "$root/apps/agent-runtime/build/libs" -name '*.jar' ! -name '*-plain.jar' | head -1)"
-java_bin="$(mise exec "$java_tool" -- sh -c 'command -v java')"
-port="$(free_port)"
 
-echo "== Start the service on 127.0.0.1:$port"
-env -i PATH=/usr/bin:/bin HOME="$work" "$java_bin" -jar "$jar" \
-  --server.address=127.0.0.1 \
-  --server.port="$port" \
-  --agent-runtime.api.enabled=true \
-  --agent-runtime.demo=false \
-  --agent-runtime.local-caller.enabled=true \
-  --agent-runtime.local-archive.enabled=true \
-  --agent-runtime.substrate.enabled=true \
-  --agent-runtime.substrate.command="$kubectl_ate" \
-  --agent-runtime.substrate.kubeconfig="$kubeconfig" \
-  --agent-runtime.substrate.kubectl="$kubectl" \
-  --agent-runtime.substrate.atespace="$atespace" \
-  --agent-runtime.substrate.template="$template" \
-  --agent-runtime.quotas.factory=2 \
-  --agent-runtime.warm-pool=0 \
-  >"$work/service.log" 2>&1 &
-service_pid=$!
-
-for _ in $(seq 1 120); do
-  curl --noproxy '*' -s -o /dev/null "http://127.0.0.1:$port/actuator/health" && break
-  if ! kill -0 "$service_pid" 2>/dev/null; then
-    tail -30 "$work/service.log"
-    fail "The service did not start."
-  fi
+clean kubectl -n agent-runtime port-forward deployment/agent-runtime --address 127.0.0.1 :8080 >"$work/forward.log" 2>&1 &
+forward_pid=$!
+port=""
+for _ in $(seq 1 60); do
+  port="$(sed -n 's/^Forwarding from 127\.0\.0\.1:\([0-9]*\) .*/\1/p' "$work/forward.log" | head -1)"
+  [ -n "$port" ] && curl --noproxy '*' -s -o /dev/null "http://127.0.0.1:$port/actuator/health" && break
   sleep 0.5
 done
+if [ -z "$port" ] || ! curl --noproxy '*' -s -o /dev/null "http://127.0.0.1:$port/actuator/health"; then
+  cat "$work/forward.log"
+  fail "No port-forward to the service. Run bash demo/substrate/deploy.sh."
+fi
 base="http://127.0.0.1:$port"
 
 echo
@@ -157,14 +110,14 @@ call POST /api/v1/agent-sandboxes \
   '{"suborg":"factory","lane":"agent-runtime","product":"agent-runtime","idea":"substrate-trial","holder":"local-caller","live":false}' \
   "$request_key"
 if [ "$status" != "201" ]; then
-  grep -E " (WARN|ERROR) |Exception" "$work/service.log" | cut -c1-500 | head -10 || true
-  fail "The API did not start an agent sandbox."
+  fail "The API did not start an agent sandbox. Run kubectl -n agent-runtime logs deployment/agent-runtime."
 fi
 sandbox="$(field id)"
 
-echo
-echo "The actor runs no command server and opens no port. The service runs each command with runsc exec"
-echo "in the worker pod. So a caller needs the right pods/exec in the cluster of the actors."
+if [ "$1" = "--attach" ]; then
+  python3 -B "$attach_client" "$base/api/v1/agent-sandboxes/$sandbox/terminal?name=main"
+  exit 0
+fi
 
 run_command() {
   local body
