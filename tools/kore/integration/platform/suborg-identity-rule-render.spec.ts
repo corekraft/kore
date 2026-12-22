@@ -17,6 +17,8 @@ const identityRuleOn: string[] = [
   "features.suborg-identity-rule=true",
   "--set-string",
   "suborgNetwork.unenrolledCallers[0]=10.42.0.0/16",
+  "--set-string",
+  "suborgNetwork.unenrolledCallers[1]=10.44.0.0/16",
 ];
 
 function principalsOf(document: string): string[] {
@@ -70,7 +72,7 @@ test("the identity rule admits the owner's suborg, observability, the shared gat
   assert.deepEqual(principalsOf(policy), [
     "cluster.local/ns/kore-system/sa/kore-gateway",
   ]);
-  assert.deepEqual(ipBlocksOf(policy), ["10.42.0.0/16"]);
+  assert.deepEqual(ipBlocksOf(policy), ["10.42.0.0/16", "10.44.0.0/16"]);
   assert.match(policy, /namespaces: \[api, observability\]/);
 });
 
@@ -94,10 +96,12 @@ test("a grant adds its caller beside the platform callers, and removing the gran
 
 test("with suborg-identity-rule on and no no-identity range recorded the Service composition refuses to render, naming the flag and the field", async () => {
   await assert.rejects(
-    grantPolicies("leads", "api", [], [
-      "--set",
-      "features.suborg-identity-rule=true",
-    ]),
+    grantPolicies(
+      "leads",
+      "api",
+      [],
+      ["--set", "features.suborg-identity-rule=true"],
+    ),
     /suborg-identity-rule[\s\S]*suborgNetwork\.unenrolledCallers/,
   );
 });
@@ -124,5 +128,5 @@ test("the grant step with the identity rule on admits each recorded no-identity 
     ),
     "compose-grant-policies",
   );
-  assert.match(step, /ipBlocks/);
+  assert.deepEqual(ipBlocksOf(step), ["10.42.0.0/16", "10.44.0.0/16"]);
 });
