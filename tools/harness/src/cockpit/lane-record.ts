@@ -10,7 +10,7 @@ const SECTION = "## Cockpit";
 const NOTE_LIMIT = 5;
 const LANE_NAME = /^[a-z0-9-]{1,40}$/;
 const LINE_HELP =
-  "is not a Cockpit line. Write `Goal:`, `Now:`, `Blocker:`, `Blocker since <UTC time>:`, `Ask <lane>:` or `Pull #<n> waits on <lane>`.";
+  "is not a Cockpit line. Write `Goal:`, `Now:`, `Blocker:`, `Blocker since <UTC time>:`, `Ask <lane>:`, `Writer <terminal name>` or `Pull #<n> waits on <lane>`.";
 
 const PRIVATE_PATH =
   /(^|[\s"'`(=:])(~|\.{0,2})\/[\w.-]|[\w.-]+\/[\w.-]+\/|[\w-]+\/[\w-]+\.[a-z]{1,5}\b/;
@@ -21,6 +21,7 @@ export interface Cockpit {
   blockers: { text: string; sinceHours: number | null }[];
   asks: { text: string; to: string }[];
   waits: Map<number, string | null>;
+  writers: Set<string>;
 }
 
 function hoursSince(since: number, observedAt: Date): number {
@@ -36,6 +37,11 @@ function addLine(found: Cockpit, line: string, observedAt: Date): boolean {
   const [, to, ask] = /^Ask ([^\s:]+): (.+)$/.exec(line) ?? [];
   if (to !== undefined && ask !== undefined) {
     found.asks.push({ text: ask, to });
+    return true;
+  }
+  const [, writer] = /^Writer (\S+)$/.exec(line) ?? [];
+  if (writer !== undefined) {
+    found.writers.add(writer);
     return true;
   }
   const [, pull, waitingOn] =
@@ -79,6 +85,7 @@ export function cockpitOf(
     blockers: [],
     asks: [],
     waits: new Map(),
+    writers: new Set(),
   };
   let inside = false;
   for (const [index, raw] of handoff.split("\n").entries()) {
@@ -125,10 +132,17 @@ function stateOf(terminal: Terminal) {
   return terminal.exitCode === 0 ? "done" : "failed";
 }
 
+function createdAtOf({ createdMs }: Terminal): string | undefined {
+  return createdMs === undefined
+    ? undefined
+    : new Date(createdMs).toISOString();
+}
+
 export async function writersOf(
   terminals: readonly Terminal[],
   sessionOf: (name: string) => Promise<SessionFact | undefined>,
   merged: ReadonlySet<string>,
+  named: ReadonlySet<string> = new Set(),
 ) {
   const leads = new Set(
     terminals.filter((each) => each.name === LEAD).map((each) => each.id),
@@ -136,11 +150,17 @@ export async function writersOf(
   const writers = [];
   for (const terminal of terminals) {
     const { name, parent } = terminal;
-    if (name === undefined || parent === undefined || !leads.has(parent)) {
+    if (name === undefined) {
+      continue;
+    }
+    const listed = terminal.state === "live" && named.has(name);
+    if (!listed && !(parent !== undefined && leads.has(parent))) {
       continue;
     }
     const session = await sessionOf(name);
-    if (session?.role !== "writer" || session.terminal !== terminal.id) {
+    const own = session?.terminal === terminal.id ? session : undefined;
+    const startedAt = own?.createdAt ?? createdAtOf(terminal);
+    if ((!listed && own?.role !== "writer") || startedAt === undefined) {
       continue;
     }
     const state = stateOf(terminal);
@@ -149,7 +169,7 @@ export async function writersOf(
       name,
       runtime: "host",
       state,
-      startedAt: session.createdAt,
+      startedAt,
       startMs: null,
       memoryMb: null,
       outcome: merged.has(name) ? "merged" : unmerged,

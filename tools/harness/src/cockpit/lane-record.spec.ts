@@ -17,6 +17,7 @@ const PARSED = {
     [12, "lane-b"],
     [13, null],
   ]),
+  writers: new Set(["far"]),
 };
 
 const node = (number: number, headRefName: string, state?: string) => ({
@@ -53,9 +54,9 @@ const terminal = (name: string, more = {}) => ({
   ...more,
 });
 
-const HOURS = ["ok", "broke", "gone", "busy", "stuck", "reviewer", "renamed"];
+const HOURS = "ok broke gone busy stuck reviewer renamed far".split(" ");
 
-const writers = (merged: string[] = []) =>
+const writers = (merged: string[] = [], named: string[] = []) =>
   lane.writersOf(
     [
       terminal(lane.LEAD, { id: "lead", parent: undefined }),
@@ -65,7 +66,8 @@ const writers = (merged: string[] = []) =>
       terminal("busy"),
       terminal("stuck", { status: "blocked" }),
       terminal("renamed", { id: "new-terminal" }),
-      terminal("shell"),
+      terminal("shell", { createdMs: Date.parse("2026-03-04T06:30Z") }),
+      terminal("over", { parent: "elsewhere", state: "finished" }),
       terminal("reviewer"),
       terminal("far", { parent: "elsewhere" }),
     ],
@@ -78,6 +80,7 @@ const writers = (merged: string[] = []) =>
             createdAt: `2026-03-04T0${HOURS.indexOf(name)}:00:00Z`,
           },
     new Set(merged),
+    new Set(named),
   );
 
 describe("the Cockpit section of a handoff file", () => {
@@ -93,6 +96,7 @@ describe("the Cockpit section of a handoff file", () => {
         "Ask lane-b: read the plan",
         "Pull #12 waits on lane-b",
         "Pull #13",
+        "Writer far",
         "## Notes",
         "Now: outside",
       ),
@@ -103,7 +107,7 @@ describe("the Cockpit section of a handoff file", () => {
     "refuses %j by its line number",
     (line) => {
       expect(cockpit("## Cockpit", line)).toBe(
-        "Line 2 of /lanes/handoff.md is not a Cockpit line. Write `Goal:`, `Now:`, `Blocker:`, `Blocker since <UTC time>:`, `Ask <lane>:` or `Pull #<n> waits on <lane>`.",
+        "Line 2 of /lanes/handoff.md is not a Cockpit line. Write `Goal:`, `Now:`, `Blocker:`, `Blocker since <UTC time>:`, `Ask <lane>:`, `Writer <terminal name>` or `Pull #<n> waits on <lane>`.",
       );
     },
   );
@@ -146,6 +150,19 @@ describe("the writers of the lane", () => {
   });
 });
 
+describe("a Writer line", () => {
+  it("gives a row for each live terminal it names, under any parent, and none for another name", async () => {
+    const named = ["far", "shell", "over", "ghost"];
+    const found = await writers([], named);
+
+    expect(
+      found
+        .filter((each) => named.includes(each.name))
+        .map((each) => `${each.name} ${each.startedAt}`),
+    ).toEqual(["far 2026-03-04T07:00:00Z", "shell 2026-03-04T06:30:00.000Z"]);
+  });
+});
+
 describe("the pulls of the lane", () => {
   it("are the pulls a line names, first, then the pulls of a writer branch, never a fork", () => {
     expect(
@@ -172,6 +189,7 @@ describe("the lane record", () => {
         blockers: [{ text: long, sinceHours: null }],
         asks: [{ text: long, to: "lane-b" }],
         waits: new Map(),
+        writers: new Set(),
       },
       pulls: [...PULLS, ...PULLS, ...PULLS, ...PULLS].map((pull) => ({
         ...pull,
