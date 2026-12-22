@@ -1,0 +1,34 @@
+---
+status: accepted
+summary: Each spawned worker gets one Grants record of its identity, with only the grant names that a person approved for its suborg, and the record ends with the sandbox.
+date: 2026-12-22
+last-verified: 2026-12-22
+---
+
+# ADR 0329: A worker identity is a Grants record that ends with its sandbox
+
+Source: [`infra/plans/26-access-and-grants.md` § Step 3](../../../../infra/plans/26-access-and-grants.md#step-3-the-grants-service)
+
+## Context
+
+Each worker that the sandbox runtime starts needs its own identity. It needs only the grants that it uses. The request [each spawned worker gets its own short-lived identity with approved grants only](https://github.com/corekraft/kore/issues/8316) asks for this.
+
+The record [Agents have their own identity for each role and act for a person only by token exchange](./0310-agents-have-their-own-identity-for-each-role-and-act-for-a-person-only-by-token-exchange.md) gives one client to each role. A grant in that model belongs to a role, not to one worker. This record adds a worker identity beside that model. It does not replace it.
+
+The record [Grant decisions live in the Grants service and the record holds only the request and the policy](./0308-grant-decisions-live-in-the-grants-service-and-the-record-holds-only-the-request-and-the-policy.md) still holds. This record decides no new grant.
+
+## Decision
+
+1. A worker identity is a Grants record. It is not a login client.
+2. The record holds the worker id, the sandbox id, the requester, the role, the grant names and the end time.
+3. The grant names are the exact names that the worker asks for. A person approves each name for the suborg. The Grants service refuses the whole request when it finds any other name.
+4. The identity and its grants end when the sandbox ends for any reason. They also end at the end time.
+5. Each use of a grant names one worker identity.
+6. The sandbox holds no token. The token proxy tells workers apart by the method in [the record of how the token proxy identifies one worker](https://github.com/corekraft/kore/issues/8319).
+
+## Consequences
+
+- The Grants service adds three operations: issue, read and revoke a worker identity. No operation of today changes.
+- A refusal of a grant name carries the code `GRANT_NOT_APPROVED` and names the grant. The Problem schema gets the optional field `code`.
+- No code reads the new operations yet. No flag turns them on.
+- Until the token proxy record lands, the proxy cannot tell two workers of one suborg apart.

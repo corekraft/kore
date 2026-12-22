@@ -1412,4 +1412,9 @@
       "home": "agent-runtime",
       "why": "Decides how a lead session in an agent sandbox starts and steers its writers, which only the agent runtime owns.",
     },
+  "0329":
+    {
+      "home": "identity",
+      "why": "A worker identity is a Grants record of Identity, which ends with its sandbox.",
+    },
 }
