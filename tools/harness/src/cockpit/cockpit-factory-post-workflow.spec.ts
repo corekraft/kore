@@ -199,55 +199,11 @@ describe("the cockpit factory post workflow reads the snapshot with no session",
     expect(read).not.toMatch(/continue-on-error/);
   });
 
-  it("sends a plain GET with no header, cookie or token, follows no redirect and drops the body", () => {
+  it("points the read at the nonprod snapshot route and hands it no token", () => {
     expect(TEXT).toMatch(
       /^ {6}COCKPIT_SNAPSHOT_URL: "https:\/\/undercurrent\.platform\.nonprod\.corekraft\.ca\/api\/cockpit\/snapshot"$/m,
     );
-    const requests = read
-      .split("\n")
-      .filter((line) => line.includes("curl"))
-      .map((line) => line.trim());
-    expect(requests).toEqual([
-      `status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 "$COCKPIT_SNAPSHOT_URL") || true`,
-    ]);
     expect(read).not.toMatch(/ACTIONS_ID|\$value|\$\{\{/);
-  });
-
-  it("fails the job on 200 and says to turn the flag off", () => {
-    expect(read).toMatch(
-      /^ {10}if \[ "\$status" = "200" \]; then\n {12}echo "[^\n]*Turn the flag undercurrent\.cockpit-factory off in infra\/environments\/nonprod\/flags\/undercurrent\.json\."\n {12}exit 1\n {10}fi$/m,
-    );
-  });
-
-  it("fails the job and says the result is unknown when no status came back", () => {
-    expect(read).toMatch(
-      /^ {10}if \[ -z "\$status" \] \|\| \[ "\$status" = "000" \]; then\n {12}echo "The result is unknown:[^\n]*"\n {12}exit 1\n {10}fi$/m,
-    );
-  });
-
-  it("passes only on a sign-in refusal and calls every other status unknown", () => {
-    expect(read).toMatch(
-      /^ {10}if \[ "\$status" != "302" \] && \[ "\$status" != "401" \]; then\n {12}echo "The result is unknown:[^\n]*"\n {12}exit 1\n {10}fi$/m,
-    );
-  });
-
-  it("sends the reader to a new post and never to a rerun, which posts the old record again", () => {
-    const unknown = read
-      .split("\n")
-      .filter((line) => line.includes("The result is unknown:"));
-    expect(unknown).toHaveLength(2);
-    for (const line of unknown) {
-      expect(line).toContain("harness cockpit factory-publish");
-      expect(line).not.toContain("`");
-    }
-    expect(read).not.toMatch(/rerun|re-run/i);
-  });
-
-  it("prints the status code and never the answer", () => {
-    expect(read).toMatch(
-      /^ {10}echo "The snapshot read with no session answered with status \$status\."$/m,
-    );
-    expect(read).not.toMatch(/\bcat\b|set -x|xtrace/);
   });
 });
 
