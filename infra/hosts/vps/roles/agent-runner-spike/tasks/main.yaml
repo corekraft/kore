@@ -267,3 +267,26 @@
 - name: Import the signed agent-writer image into the spike k3s
   ansible.builtin.include_tasks: writer-image.yaml
   when: agent_runner_spike_writer_image | bool
+
+- name: Refuse the uidmap removal while the uidmap install flag is true
+  ansible.builtin.assert:
+    that: not (agent_runner_spike_uidmap | bool)
+    fail_msg: "agent_runner_spike_uidmap and agent_runner_spike_uidmap_remove are both true, and the role cannot install and remove uidmap in one run. Set agent_runner_spike_uidmap to false to remove it, or set agent_runner_spike_uidmap_remove to false to install it."
+    quiet: true
+  when: agent_runner_spike_uidmap_remove | bool
+
+- name: Remove uidmap from the host of the agent runner spike
+  ansible.builtin.apt:
+    name: uidmap
+    state: absent
+  when:
+    - agent_runner_spike_uidmap_remove | bool
+    - not (agent_runner_spike_uidmap | bool)
+
+- name: Install the pinned uidmap for a writer under a second unix user
+  ansible.builtin.apt:
+    name: "uidmap={{ agent_runner_spike_uidmap_version }}"
+    state: present
+    install_recommends: false
+    update_cache: true
+  when: agent_runner_spike_uidmap | bool
