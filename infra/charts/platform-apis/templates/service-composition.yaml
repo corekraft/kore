@@ -116,7 +116,7 @@ spec:
             {{- $cross = append $cross $grant }}
             {{- end }}
             {{- end }}
-            {{- if $cross }}
+            {{- if `}}{{ if and .Values.features (index .Values.features "suborg-identity-rule") }}{{`true`}}{{ else }}{{`$cross`}}{{ end }}{{` }}
             ---
             apiVersion: security.istio.io/v1
             kind: AuthorizationPolicy
@@ -137,7 +137,9 @@ spec:
                     - source:
                         principals: ["cluster.local/ns/kore-system/sa/kore-gateway"]`}}{{- if and .Values.features (index .Values.features "external-gateway") }}
                     - source:
-                        principals: ["cluster.local/ns/kore-system/sa/kore-gateway-external"]{{ end }}{{`
+                        principals: ["cluster.local/ns/kore-system/sa/kore-gateway-external"]{{ end }}{{- if and .Values.features (index .Values.features "suborg-identity-rule") }}{{- if not .Values.suborgNetwork.unenrolledCallers }}{{ fail "suborg-identity-rule is on but suborgNetwork.unenrolledCallers records no address range. Record the range of each caller with no mesh identity, the gateway on vps and managed-example and Prometheus, in cluster.unenrolledCallers of the environment overlay, which the chart reads as suborgNetwork.unenrolledCallers, or turn suborg-identity-rule off" }}{{- end }}{{- range $cidr := .Values.suborgNetwork.unenrolledCallers }}
+                    - source:
+                        ipBlocks: ["{{ $cidr }}"]{{- end }}{{- end }}{{`
             {{- range $grant := $cross }}
             {{- $parts := splitList "/" $grant }}
                     - source:
