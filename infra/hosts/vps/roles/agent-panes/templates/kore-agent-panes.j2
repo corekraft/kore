@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 {% if not agent_panes_kernel_reboot_in_window | bool %}
-echo "kore-agent-panes: this wrapper was rendered while kernel-reboot-in-window was off in infra/environments/vps/environment.yaml, so no agent pane is stopped or restarted. No playbook applies to kore-vps now, so no play renders this wrapper again after the flag is on. See https://github.com/corekraft/kore/issues/8175." >&2
+echo "kore-agent-panes: this wrapper was rendered while kernel-reboot-in-window was off in infra/environments/vps/environment.yaml, so no agent pane is stopped or restarted. No playbook applies to kore-vps now, so no play renders this wrapper again after the flag is on. See Decide the seven host roles that no playbook applies after the kore-vps removal (https://github.com/corekraft/kore/issues/8175)." >&2
 exit 1
 {% endif %}
 case "${1-}" in

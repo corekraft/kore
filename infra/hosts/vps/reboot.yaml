@@ -119,8 +119,9 @@
           {{ kore_agent_panes_command }} is not installed. No playbook applies to
           kore-vps now, so no play installs it. The agent-panes role in
           infra/hosts/vps was applied by the removed site playbook. See
-          https://github.com/corekraft/kore/issues/8175, which decides the roles
-          that no playbook applies. Until a play installs it, the agent panes
+          [Decide the seven host roles that no playbook applies after the
+          kore-vps removal](https://github.com/corekraft/kore/issues/8175), which
+          decides the other roles. Until a play installs it, the agent panes
           cannot be stopped before the reboot, so this run changes nothing.
         quiet: true
       when: not ansible_check_mode
