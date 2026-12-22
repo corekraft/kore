@@ -11,16 +11,19 @@ const documentText = await readFile(
   new URL("../../../../../apps/grants/openapi/grants.openapi.json", import.meta.url),
   "utf8",
 );
-const nineOperationIds = [
+const twelveOperationIds = [
   "createGrantRequest",
   "decideGrantRequest",
+  "issueWorkerIdentity",
   "listGrantRequests",
   "listGrants",
   "putApprovalPolicy",
   "readApprovalPolicy",
   "readGrantRequest",
+  "readWorkerIdentity",
   "removeGrantRequest",
   "revokeGrant",
+  "revokeWorkerIdentity",
 ];
 const vendorNames = ["keycloak", "agentgateway", "istio", "spire", "envoy"];
 const fourteenDaysLater = "2026-12-15T09:00:00.000Z";
@@ -73,8 +76,8 @@ async function grantOf(grants: Stub, caller: string): Promise<Grant> {
   return okBody(await grants.listGrants({ caller }))[0] as Grant;
 }
 
-test("the document holds the nine operationIds of the two parts", () => {
-  expect(operationIdsOf(documentText)).toEqual(nineOperationIds);
+test("the document holds the twelve operationIds of the three parts", () => {
+  expect(operationIdsOf(documentText)).toEqual(twelveOperationIds);
 });
 
 test("the stub has one method for each operationId", () => {
