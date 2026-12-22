@@ -76,6 +76,22 @@ test("the identity rule admits the owner's suborg, observability, the shared gat
   assert.match(policy, /namespaces: \[api, observability\]/);
 });
 
+test("each no-identity range admits only a caller with no identity, so an enrolled caller in the range is refused", async () => {
+  const policy = named(
+    await grantPolicies("leads", "api", [], identityRuleOn),
+    "AuthorizationPolicy",
+    "leads--grants",
+  )!;
+  assert.match(
+    policy,
+    /ipBlocks: \["10\.42\.0\.0\/16"\]\n\s+notPrincipals: \["\*"\]/,
+  );
+  assert.match(
+    policy,
+    /ipBlocks: \["10\.44\.0\.0\/16"\]\n\s+notPrincipals: \["\*"\]/,
+  );
+});
+
 test("a grant adds its caller beside the platform callers, and removing the grant removes it", async () => {
   const granted = named(
     await grantPolicies("leads", "api", ["ops/reports"], identityRuleOn),

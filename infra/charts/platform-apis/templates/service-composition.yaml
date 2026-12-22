@@ -139,7 +139,8 @@ spec:
                     - source:
                         principals: ["cluster.local/ns/kore-system/sa/kore-gateway-external"]{{ end }}{{- if and .Values.features (index .Values.features "suborg-identity-rule") }}{{- if not (.Values.suborgNetwork | default dict).unenrolledCallers }}{{ fail "suborg-identity-rule is on but suborgNetwork.unenrolledCallers records no address range. Record the range of each caller with no mesh identity, the gateway on vps and managed-example and Prometheus, in cluster.unenrolledCallers of the environment overlay, which the chart reads as suborgNetwork.unenrolledCallers, or turn suborg-identity-rule off" }}{{- end }}{{- range $cidr := (.Values.suborgNetwork | default dict).unenrolledCallers }}
                     - source:
-                        ipBlocks: ["{{ $cidr }}"]{{- end }}{{- end }}{{`
+                        ipBlocks: ["{{ $cidr }}"]
+                        notPrincipals: ["*"]{{- end }}{{- end }}{{`
             {{- range $grant := $cross }}
             {{- $parts := splitList "/" $grant }}
                     - source:
