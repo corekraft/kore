@@ -56,7 +56,9 @@ ran on Cloud Hypervisor at 4Gi.
 1. The runtime of the agent sandbox is Kata Cloud Hypervisor, the RuntimeClass
    `kata-clh-runtime-rs`. It replaces Kata QEMU.
 2. The live size is a container limit of 4Gi and a RuntimeClass overhead of
-   1224Mi, with the cpu limit 3. It replaces the limit of 6 GiB.
+   1224Mi, with the cpu limit 3. It replaces the limit of 6 GiB. This record
+   does not name the RuntimeClass of the live size. Its handler is
+   `kata-clh-runtime-rs`.
 3. Neither point is live before this proof passes. One real writer session runs
    on Cloud Hypervisor at the live size of point 2. The proof passes when all
    of these are true (it passed, see Proof):
@@ -74,6 +76,7 @@ choice to the owner.
 
 The proof passed on 2026-12-22, two times, with one guest at a time
 ([the result](https://github.com/corekraft/kore/issues/7335#issuecomment-7950888668)).
+The runs used the spike RuntimeClass `kata-clh-runtime-rs-oh`.
 
 | Condition                                        | Run 1     | Run 2     |
 | ------------------------------------------------ | --------- | --------- |
@@ -83,9 +86,10 @@ The proof passed on 2026-12-22, two times, with one guest at a time
 | Commits out of the pod                           | 2         | 3         |
 | Tests outside the guest, failures                | 0 of 117  | 0 of 984  |
 
-Run 2 repeated the work of a ticket that killed a Dragonball writer. Its pod
-reached the memory limit many times, and the kernel took back file cache each
-time.
+Run 2 repeated the work of
+[the snapshot read route](https://github.com/corekraft/kore/issues/8137), which
+killed a Dragonball writer. Its pod reached the memory limit many times, and
+the kernel took back file cache each time.
 
 ## Consequences
 
@@ -100,10 +104,11 @@ time.
 - The scheduler of k3s v1.37.2 counts the overhead twice. Until the upgrade that
   the refined record names, each sandbox of the live size takes 2448Mi of
   overhead in the count of the scheduler. This is arithmetic, not measured.
-- The 30 second dial window of the Kata shim stays. A lone start of 6 GiB takes
-  10.2 s on Cloud Hypervisor, which is over the old floor of 10 s. Two guests of
-  the live size that start at once are not measured on Cloud Hypervisor, so one
-  starts at a time until a test shows 0 failed starts.
+- The 30 second dial window of the Kata shim stays. A lone start on Cloud
+  Hypervisor at 4Gi is not measured. It takes 10.2 s at 6 GiB, which is over the
+  old floor of 10 s, and 7.6 s at 2 GiB. Two guests of the live size that start
+  at once are not measured on Cloud Hypervisor, so one starts at a time until a
+  test shows 0 failed starts.
 - One node runs one of Cloud Hypervisor and QEMU.
 - The Cloud Hypervisor process has a seccomp filter, all capabilities and no
   AppArmor profile
