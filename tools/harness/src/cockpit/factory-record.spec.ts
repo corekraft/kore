@@ -117,7 +117,15 @@ describe("main in the factory record", () => {
   it.each([
     ["green", [], [run(2)]],
     ["red", [run(1, "failure")], [run(2)]],
-    ["red", [], [run(2, "cancelled")]],
+    ["unknown", [], [run(2, "cancelled")]],
+    ["green", [], [run(2), run(3, "cancelled")]],
+    ["green", [], [run(2), run(3, "skipped")]],
+    ["green", [run(1, "cancelled")], [run(2)]],
+    ["red", [], [run(2, "failure"), run(3, "cancelled")]],
+    ["red", [run(1, "failure"), run(4, "cancelled")], [run(2)]],
+    ["red", [run(1, "failure"), run(4, "skipped")], [run(2)]],
+    ["red", [], [run(2, "timed_out"), run(3, "cancelled")]],
+    ["red", [], [run(2, "startup_failure"), run(3, "skipped")]],
     ["green", [run(1, null)], [run(2)]],
     ["green", [], [run(2), run(3, null)]],
     ["red", [], [run(2, "failure"), run(3, null)]],
@@ -143,6 +151,36 @@ describe("main in the factory record", () => {
       pushRun: "52",
       fullRunUrl: `${REPO}/actions/runs/41`,
       pushRunUrl: `${REPO}/actions/runs/52`,
+    });
+  });
+
+  it("links the newest run with a verdict, not a newer cancelled or skipped one", () => {
+    const main = {
+      headSha: "a".repeat(40),
+      fullRuns: [run(41), run(51, "cancelled"), run(61, "skipped")],
+      pushRuns: [run(62, "skipped"), run(52, "failure"), run(72, "cancelled")],
+    };
+
+    expect(built({ main }).record.main).toMatchObject({
+      fullRun: "41",
+      pushRun: "52",
+      fullRunUrl: `${REPO}/actions/runs/41`,
+      pushRunUrl: `${REPO}/actions/runs/52`,
+    });
+  });
+
+  it("links no run when each completed run is cancelled or skipped", () => {
+    const main = {
+      headSha: "a".repeat(40),
+      fullRuns: [run(41, "cancelled")],
+      pushRuns: [run(52, "skipped")],
+    };
+
+    expect(built({ main }).record.main).toMatchObject({
+      fullRun: null,
+      pushRun: null,
+      fullRunUrl: null,
+      pushRunUrl: null,
     });
   });
 });

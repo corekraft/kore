@@ -8,10 +8,10 @@ const TIER_GROUPS = ["now", "next", "then", "later", "someday", "factory"];
 const FAILED = new Set([
   "failure",
   "timed_out",
-  "cancelled",
   "startup_failure",
   "action_required",
 ]);
+const NO_VERDICT = new Set(["cancelled", "skipped"]);
 
 export type EnvState = "up" | "down" | "unknown";
 
@@ -41,9 +41,13 @@ export interface FactoryParts {
   localHost: string;
 }
 
-function newestCompletedOf(runs: readonly MainRun[]): MainRun | undefined {
+export function hasVerdict(run: MainRun): boolean {
+  return run.status === "completed" && !NO_VERDICT.has(run.conclusion ?? "");
+}
+
+function newestWithVerdictOf(runs: readonly MainRun[]): MainRun | undefined {
   return runs
-    .filter((run) => run.status === "completed")
+    .filter(hasVerdict)
     .toSorted((a, b) => b.databaseId - a.databaseId)[0];
 }
 
@@ -61,8 +65,8 @@ function mainStateOf(full: MainRun | undefined, push: MainRun | undefined) {
 }
 
 function mainOf({ main, observedAt }: FactoryParts) {
-  const full = newestCompletedOf(main.fullRuns);
-  const push = newestCompletedOf(main.pushRuns);
+  const full = newestWithVerdictOf(main.fullRuns);
+  const push = newestWithVerdictOf(main.pushRuns);
   const idOf = (run?: MainRun) => (run ? String(run.databaseId) : null);
   const urlOf = (run?: MainRun) => (run ? `${RUN_URL}${run.databaseId}` : null);
   return {

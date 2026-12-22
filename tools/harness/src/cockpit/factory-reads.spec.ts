@@ -1,6 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { factoryPartsOf, type FactoryReadInput } from "./factory-reads.js";
+import { hasVerdict } from "./factory-record.js";
 
+vi.mock("./factory-record.js", () => ({ hasVerdict: vi.fn() }));
 vi.mock("./lane-publish.js", () => ({
   hcFailure: (action: string) => `hc could not ${action}`,
 }));
@@ -50,8 +52,24 @@ function listed(
   args: readonly string[],
 ) {
   const at = args.indexOf("--commit");
-  return runs.filter((run) => at < 0 || (run.headSha ?? HEAD) === args[at + 1]);
+  const limit = Number(args[args.indexOf("--limit") + 1]);
+  return runs
+    .filter((run) => at < 0 || (run.headSha ?? HEAD) === args[at + 1])
+    .slice(0, limit);
 }
+
+const newestCancelled = (count: number) =>
+  Array.from({ length: count }, (_, i) => ({
+    ...FULL_OF_OLDER_COMMIT,
+    databaseId: 100 - i,
+    conclusion: "cancelled",
+  }));
+
+beforeEach(() => {
+  vi.mocked(hasVerdict).mockImplementation(
+    (run) => run.conclusion === "success",
+  );
+});
 
 interface Fake {
   fullRuns?: (typeof FULL_OF_OLDER_COMMIT)[];
@@ -149,6 +167,21 @@ describe("the parts of the factory record", () => {
     expect(await reader.run()).toMatchObject({
       main: { headSha: HEAD, fullRuns: [FULL_OF_OLDER_COMMIT] },
     });
+  });
+
+  it.each([
+    ["an older run with a verdict", 20, ["20", "1000"]],
+    ["the twentieth run", 19, ["20"]],
+  ])("hold %s behind %i cancelled runs", async (_case, count, limits) => {
+    const fullRuns = [...newestCancelled(count), FULL_OF_OLDER_COMMIT];
+    const reader = reading({ fullRuns });
+
+    expect(await reader.run()).toMatchObject({ main: { fullRuns } });
+    expect(
+      reader.calls
+        .filter((call) => call.includes("full.yml"))
+        .map((call) => call[call.indexOf("--limit") + 1]),
+    ).toEqual(limits);
   });
 });
 
