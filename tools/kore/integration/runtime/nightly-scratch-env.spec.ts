@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 import {
   ctx,
+  fakes,
   FAKE_IDENTITY,
   FAKE_RECIPIENT,
   files,
@@ -188,4 +189,80 @@ test("an existing untracked scratch directory is refused, named and left alone",
   expect(stderr).toContain("infra/environments/nightly already exists");
   expect(readFileSync(join(existing, "mine.txt"), "utf8")).toBe("keep");
   expect(calls).toEqual([]);
+});
+
+const tree = (root: string) =>
+  Object.fromEntries(files(root).map((f) => [f, readFileSync(f, "utf8")]));
+
+const scratch = (path: string) =>
+  readFileSync(outside(join("scratch-overlay", path)), "utf8");
+
+function runWithScratchSnapshot() {
+  fakes();
+  const snapshot = join(ctx.dir, "snapshot-scratch-overlay.sh");
+  writeFileSync(
+    snapshot,
+    `case "$*" in "kore local up"*) rm -rf "${outside("scratch-overlay")}"; cp -R "${ctx.repo}/infra/environments/nightly" "${outside("scratch-overlay")}" ;; esac
+exec "${join(ctx.dir, "fake.sh")}" "$@"
+`,
+  );
+  const kore = `bash ${snapshot} kore`;
+  return run(["test:live:a"], [], { KORE_NIGHTLY_KORE: kore });
+}
+
+function refuseSetup(file: string, from: string, to: string, pattern: RegExp) {
+  const path = join(ctx.repo, "infra/environments/local", file);
+  writeFileSync(path, readFileSync(path, "utf8").replace(from, to));
+  const { status, stderr, calls } = runWithScratchSnapshot();
+  expect(status).toBe(1);
+  expect(stderr).toMatch(pattern);
+  expect(calls.some((call) => call.startsWith("kore local up"))).toBe(false);
+  expect(calls.at(-1)).toBe(
+    "kore local down --environment nightly --prune --purge-data",
+  );
+}
+
+test("the scratch overlay gives istiod, ztunnel and gatekeeper a lower CPU request under the key each chart reads, and names their files in its environment", () => {
+  runWithScratchSnapshot();
+  expect(scratch("values/istiod.yaml")).toBe(
+    "resources:\n  requests:\n    cpu: 100m\n",
+  );
+  expect(scratch("values/ztunnel.yaml")).toBe(
+    "resources:\n  requests:\n    cpu: 50m\n",
+  );
+  expect(scratch("values/gatekeeper.yaml")).toBe(
+    "controllerManager:\n  resources:\n    requests:\n      cpu: 25m\naudit:\n  resources:\n    requests:\n      cpu: 25m\n",
+  );
+  expect(scratch("environment.yaml")).toContain(
+    '"istiod": ["infra/environments/nightly/values/istiod.yaml"], "ztunnel": ["infra/environments/nightly/values/ztunnel.yaml"], "gatekeeper": ["infra/environments/nightly/values/gatekeeper.yaml"]',
+  );
+});
+
+test("the scratch overlay lowers the CPU request of prometheus, loki and tempo to 50m, and keeps their CPU limits", () => {
+  runWithScratchSnapshot();
+  expect(scratch("values/prometheus.yaml")).toContain('"cpu": "50m"');
+  expect(scratch("values/prometheus.yaml")).toContain('"cpu": "500m"');
+  for (const file of ["values/loki.yaml", "values/tempo.yaml"]) {
+    expect(scratch(file)).toContain("requests: { cpu: 50m, memory: 256Mi }");
+    expect(scratch(file)).toContain("limits: { cpu: 500m, memory: 1Gi }");
+  }
+});
+
+test("the local overlay keeps every file it had, so the committed night config does not change", () => {
+  const before = tree(join(ctx.repo, "infra/environments/local"));
+  expect(runWithScratchSnapshot().status).toBe(0);
+  expect(tree(join(ctx.repo, "infra/environments/local"))).toEqual(before);
+});
+
+test("a CPU request the scratch overlay cannot lower fails the night before any local up, naming the file, and cleanup still runs", () => {
+  refuseSetup("values/loki.yaml", "cpu: 100m", "cpu: 200m", /loki\.yaml/);
+});
+
+test("a local environment with no istio-cni values fails the night before any local up, naming the file, and cleanup still runs", () => {
+  refuseSetup(
+    "environment.yaml",
+    '"istio-cni": [',
+    '"istio-cni-renamed": [',
+    /add the istiod values to .*environment\.yaml/,
+  );
 });
