@@ -10,6 +10,8 @@ plugins {
     id("com.google.cloud.tools.jib") version "3.5.4"
 }
 
+version = file("VERSION").readText().trim()
+
 repositories {
     mavenCentral()
 }
