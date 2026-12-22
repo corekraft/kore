@@ -82,8 +82,8 @@ describe("the cockpit factory post workflow checks the record before it asks for
   const checkAt = STEPS.indexOf("Check the record");
   const postAt = STEPS.indexOf("Request the OIDC token and post the record");
 
-  it("runs check out, check, and one step that asks for the token and posts, in that order", () => {
-    expect(STEPS.match(/^ {6}- (?:name|uses):.*$/gm)).toHaveLength(3);
+  it("runs check out, check, the step that asks for the token and posts, then the read with no session", () => {
+    expect(STEPS.match(/^ {6}- (?:name|uses):.*$/gm)).toHaveLength(4);
     expect(STEPS.indexOf("actions/checkout@")).toBeLessThan(checkAt);
     expect(checkAt).toBeGreaterThan(-1);
     expect(checkAt).toBeLessThan(postAt);
@@ -182,6 +182,54 @@ describe("the cockpit factory post workflow posts with the OIDC token", () => {
   it("keeps the token out of the arguments of curl", () => {
     expect(STEPS).not.toMatch(/-H "Authorization: Bearer \$/);
     expect(STEPS).toMatch(/curl[^\n]* -K -/);
+  });
+});
+
+describe("the cockpit factory post workflow reads the snapshot with no session", () => {
+  const readAt = STEPS.indexOf(
+    "      - name: Read the snapshot with no session\n",
+  );
+  const read = STEPS.slice(readAt);
+
+  it("reads after the post, also when an earlier step failed", () => {
+    expect(readAt).toBeGreaterThan(
+      STEPS.indexOf("Request the OIDC token and post the record"),
+    );
+    expect(read).toMatch(/^ {8}if: always\(\)$/m);
+    expect(read).not.toMatch(/continue-on-error/);
+  });
+
+  it("sends a plain GET with no header, cookie or token, follows no redirect and drops the body", () => {
+    expect(TEXT).toMatch(
+      /^ {6}COCKPIT_SNAPSHOT_URL: "https:\/\/undercurrent\.platform\.nonprod\.corekraft\.ca\/api\/cockpit\/snapshot"$/m,
+    );
+    const requests = read
+      .split("\n")
+      .filter((line) => line.includes("curl"))
+      .map((line) => line.trim());
+    expect(requests).toEqual([
+      `status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 "$COCKPIT_SNAPSHOT_URL") || true`,
+    ]);
+    expect(read).not.toMatch(/ACTIONS_ID|\$value|\$\{\{/);
+  });
+
+  it("fails the job on 200 and says to turn the flag off", () => {
+    expect(read).toMatch(
+      /^ {10}if \[ "\$status" = "200" \]; then\n {12}echo "[^\n]*Turn the flag undercurrent\.cockpit-factory off in infra\/environments\/nonprod\/flags\/undercurrent\.json\."\n {12}exit 1\n {10}fi$/m,
+    );
+  });
+
+  it("fails the job and says the result is unknown when no status came back", () => {
+    expect(read).toMatch(
+      /^ {10}if \[ -z "\$status" \] \|\| \[ "\$status" = "000" \]; then\n {12}echo "The result is unknown:[^\n]*"\n {12}exit 1\n {10}fi$/m,
+    );
+  });
+
+  it("prints the status code and never the answer", () => {
+    expect(read).toMatch(
+      /^ {10}echo "The snapshot read with no session answered with status \$status\."$/m,
+    );
+    expect(read).not.toMatch(/\bcat\b|set -x|xtrace/);
   });
 });
 
