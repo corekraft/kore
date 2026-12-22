@@ -82,8 +82,8 @@ describe("the cockpit factory post workflow checks the record before it asks for
   const checkAt = STEPS.indexOf("Check the record");
   const postAt = STEPS.indexOf("Request the OIDC token and post the record");
 
-  it("runs check out, check, and one step that asks for the token and posts, in that order", () => {
-    expect(STEPS.match(/^ {6}- (?:name|uses):.*$/gm)).toHaveLength(3);
+  it("runs check out, check, the step that asks for the token and posts, then the read with no session", () => {
+    expect(STEPS.match(/^ {6}- (?:name|uses):.*$/gm)).toHaveLength(4);
     expect(STEPS.indexOf("actions/checkout@")).toBeLessThan(checkAt);
     expect(checkAt).toBeGreaterThan(-1);
     expect(checkAt).toBeLessThan(postAt);
@@ -182,6 +182,28 @@ describe("the cockpit factory post workflow posts with the OIDC token", () => {
   it("keeps the token out of the arguments of curl", () => {
     expect(STEPS).not.toMatch(/-H "Authorization: Bearer \$/);
     expect(STEPS).toMatch(/curl[^\n]* -K -/);
+  });
+});
+
+describe("the cockpit factory post workflow reads the snapshot with no session", () => {
+  const readAt = STEPS.indexOf(
+    "      - name: Read the snapshot with no session\n",
+  );
+  const read = STEPS.slice(readAt);
+
+  it("reads after the post, also when an earlier step failed", () => {
+    expect(readAt).toBeGreaterThan(
+      STEPS.indexOf("Request the OIDC token and post the record"),
+    );
+    expect(read).toMatch(/^ {8}if: always\(\)$/m);
+    expect(read).not.toMatch(/continue-on-error/);
+  });
+
+  it("points the read at the nonprod snapshot route and hands it no token", () => {
+    expect(TEXT).toMatch(
+      /^ {6}COCKPIT_SNAPSHOT_URL: "https:\/\/undercurrent\.platform\.nonprod\.corekraft\.ca\/api\/cockpit\/snapshot"$/m,
+    );
+    expect(read).not.toMatch(/ACTIONS_ID|\$value|\$\{\{/);
   });
 });
 
