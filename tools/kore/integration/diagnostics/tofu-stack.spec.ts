@@ -60,3 +60,23 @@ describe.each(stacks)("stack %s", (stack) => {
     );
   });
 });
+
+describe("the tailnet stack", () => {
+  test("names no removed machine and no tag only a removed machine carried, in its files or its README", async () => {
+    const readme = await readFile(
+      join(stacksDirectory, "tailnet", "README.md"),
+      "utf8",
+    );
+    assert.doesNotMatch(
+      `${await configuration("tailnet")}\n${readme}`,
+      /kore-vps|kore-agents|tag:agents/,
+    );
+  });
+
+  test("keeps the kore-epyc device read and the tag:vps it carries", async () => {
+    const text = await configuration("tailnet");
+    assert.match(text, /data "tailscale_device" "epyc"/);
+    assert.match(text, /resource "tailscale_device_tags" "epyc"/);
+    assert.match(text, /tags\s*=\s*\["tag:vps"\]/);
+  });
+});
