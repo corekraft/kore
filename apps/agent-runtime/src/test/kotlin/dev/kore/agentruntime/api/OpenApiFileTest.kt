@@ -22,11 +22,56 @@ class OpenApiFileTest {
         assertEquals("startAgentSandbox", start().path("operationId").asString())
     }
 
+    private fun schema(name: String): JsonNode = file.path("components").path("schemas").path(name)
+
+    private fun names(node: JsonNode): List<String> = node.values().map { it.asString() }
+
     @Test
-    fun `the route lists the answers 201, 404, 410 and 429`() {
+    fun `the start request takes a preset or a shape and keeps the field live`() {
+        val request = schema("StartRequest")
+        val properties = request.path("properties")
+
+        assertEquals("string", properties.path("preset").path("type").asString())
+        assertEquals(
+            listOf("vcpu", "memoryGiB", "egress", "secrets", "timeLimitHours"),
+            resolve(properties.path("shape")).path("properties").propertyNames().toList(),
+        )
+        assertEquals(listOf("preset", "shape"), names(request.path("not").path("required")))
+        assertEquals("boolean", properties.path("live").path("type").asString())
+        assertTrue("live" in names(request.path("required")), "The field live is not required.")
+        assertEquals("array", properties.path("services").path("type").asString())
+    }
+
+    @Test
+    fun `the start route lists the answers 201, 202, 400, 404, 410, 422 and 429`() {
         val answers = start().path("responses").propertyNames()
 
-        assertTrue(answers.containsAll(listOf("201", "404", "410", "429")), "The route lists only $answers.")
+        assertTrue(
+            answers.containsAll(listOf("201", "202", "400", "404", "410", "422", "429")),
+            "The route lists only $answers.",
+        )
+    }
+
+    @Test
+    fun `the view lists the five values of step`() {
+        assertEquals(
+            listOf("waiting", "granting", "provisioning", "ready", "ended"),
+            names(schema("AgentSandbox").path("properties").path("step").path("enum")),
+        )
+    }
+
+    @Test
+    fun `the answer 422 names each code of a refused shape`() {
+        val description = start().path("responses").path("422").path("description").asString()
+        val codes = listOf(
+            "SHAPE_OVER_LIMIT",
+            "BAD_GRANT_NAME",
+            "UNKNOWN_PRESET",
+            "PRESET_AND_SHAPE",
+            "SHAPE_FIELD_NOT_APPLIED",
+        )
+
+        assertEquals(emptyList<String>(), codes.filterNot { it in description })
     }
 
     @Test

@@ -1,6 +1,8 @@
 package dev.kore.agentruntime.sandbox
 
 import dev.kore.agentruntime.settings.SandboxSize
+import dev.kore.agentruntime.shape.ShapeRefusal
+import dev.kore.agentruntime.shape.WorkloadShape
 import java.time.Instant
 
 data class SandboxSpec(
@@ -36,7 +38,11 @@ data class SandboxRequest(
     val live: Boolean,
     val requestKey: String? = null,
     val services: List<String> = emptyList(),
+    val preset: String? = null,
+    val shape: WorkloadShape? = null,
 )
+
+class ShapeRefused(val refusal: ShapeRefusal) : RuntimeException(refusal.message)
 
 data class SandboxLinks(val telemetry: String, val transcript: String)
 

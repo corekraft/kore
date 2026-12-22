@@ -4,6 +4,7 @@ import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.QuotaExceeded
 import dev.kore.agentruntime.sandbox.SandboxExpired
 import dev.kore.agentruntime.sandbox.SandboxNotFound
+import dev.kore.agentruntime.sandbox.ShapeRefused
 import dev.kore.agentruntime.sandbox.UnknownService
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -59,6 +60,10 @@ class ApiErrors {
         refuse(HttpStatus.BAD_REQUEST, "UNKNOWN_SERVICE", error, mapOf("service" to error.service))
 
     @ExceptionHandler
+    fun shapeRefused(error: ShapeRefused): ResponseEntity<ApiError> =
+        refuse(HttpStatus.UNPROCESSABLE_CONTENT, error.refusal.code, error, emptyMap())
+
+    @ExceptionHandler
     fun archiveNotConfirmed(error: ArchiveNotConfirmed): ResponseEntity<ApiError> =
         refuse(HttpStatus.CONFLICT, "ARCHIVE_NOT_CONFIRMED", error, mapOf("id" to error.id), retry = true)
 
@@ -67,7 +72,8 @@ class ApiErrors {
         FieldInvalid(
             "body",
             "The body is not a start request. Send a JSON object with the strings suborg, lane, product, " +
-                "idea and holder, and the boolean live. The list of strings services is optional.",
+                "idea and holder, and the boolean live. The list services, the string preset and the object " +
+                "shape are optional. A shape has vcpu, memoryGiB, egress, secrets and timeLimitHours. No list holds a null.",
         ),
     )
 
