@@ -48,15 +48,16 @@
       }
     },
     "schemas": {
+      "LabelValue": { "type": "string", "maxLength": 63, "pattern": "^[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$" },
       "StartRequest": {
         "type": "object",
         "required": ["suborg", "lane", "product", "idea", "holder", "live"],
         "properties": {
-          "suborg": { "type": "string" },
-          "lane": { "type": "string" },
-          "product": { "type": "string" },
-          "idea": { "type": "string" },
-          "holder": { "type": "string" },
+          "suborg": { "$ref": "#/components/schemas/LabelValue", "description": "The suborg of the caller." },
+          "lane": { "$ref": "#/components/schemas/LabelValue" },
+          "product": { "$ref": "#/components/schemas/LabelValue" },
+          "idea": { "$ref": "#/components/schemas/LabelValue" },
+          "holder": { "type": "string", "pattern": "\\S", "description": "The session that holds the agent sandbox." },
           "live": { "type": "boolean" }
         }
       },
