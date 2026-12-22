@@ -117,7 +117,7 @@ export const lanePublishHelp: CommandHelp = {
 
 export const factoryPublishHelp: CommandHelp = {
   purpose:
-    "Builds the cockpit record of the factory and posts it with the workflow cockpit-factory-post.yml: the state of main, the two environments, the latest release, the open issues and pull requests of corekraft/kore with the label `ready-for-human`, and the totals. The wait on the owner comes from no other source. Of the host names of hc, only kore-agent-runner leaves the host. Before it prints or posts, it runs the redaction check and the factory record schema check.",
+    "Builds the cockpit record of the factory and posts it with the workflow cockpit-factory-post.yml: the state of main, the two environments, the latest release, the open issues and pull requests of corekraft/kore with the label `ready-for-human`, and the totals. The wait on the owner comes from no other source. Of the host names of hc, only kore-agent-runner leaves the host. Before it prints or posts, it runs the redaction check and the factory record schema check. The workflow reads the two public names again from its GitHub runner and writes its own reading into `envs`, so the posted `envs` can differ from the dry run.",
   when: "To show main, the environments, the release, the wait on the owner and the totals on the Undercurrent screen.",
   whenNot:
     "To post on a schedule: nothing calls this command by itself. A second post within 10 minutes is refused.",
