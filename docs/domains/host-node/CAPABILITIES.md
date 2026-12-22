@@ -363,7 +363,7 @@ inventory holds it now.
   (accepted).
 - **Flag:** `k3s-upgrade-window`, off in the vps overlay.
 - **Products:** Host and node itself; Host maintenance with no hand.
-- **Items:** #1500 (built by PR #2136; the kore-vps check-mode run is owed).
+- **Items:** #1500 (built by PR #2136; no kore-vps check-mode run is owed since the kore-vps host was removed on 2026-12-22).
 - **Environments:** none activated.
 
 ## kernel-reboot-in-window

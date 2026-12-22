@@ -133,7 +133,7 @@ test("the role installs the wrapper, rendered with the flag read from the vps ov
   assert.equal(
     tasks,
     [
-      "- name: Install the agent pane interface the kernel reboot playbook calls",
+      "- name: Install the agent pane interface",
       "  ansible.builtin.template:",
       "    src: kore-agent-panes.j2",
       "    dest: /usr/local/bin/kore-agent-panes",

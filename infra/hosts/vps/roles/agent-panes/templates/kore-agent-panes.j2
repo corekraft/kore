@@ -16,7 +16,7 @@ if [ "$1" = restart ]; then
   until incus exec kore-agents -- true >/dev/null 2>&1; do
     tries=$((tries + 1))
     if [ "$tries" -ge 60 ]; then
-      echo "kore-agent-panes: kore-agents did not answer incus exec after 60 tries, 5 s apart, so its panes cannot restart. Run incus info kore-agents on kore-vps, fix the cause it names, then run kore-agent-panes restart again. No playbook applies to kore-vps now, so none runs it (see https://github.com/corekraft/kore/issues/8175)." >&2
+      echo "kore-agent-panes: kore-agents did not answer incus exec after 60 tries, 5 s apart, so its panes cannot restart. Run incus info kore-agents on kore-vps, fix the cause it names, then run kore-agent-panes restart again. See Decide the seven host roles that no playbook applies after the kore-vps removal (https://github.com/corekraft/kore/issues/8175)." >&2
       exit 1
     fi
     sleep 5
