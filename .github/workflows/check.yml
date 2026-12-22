@@ -154,7 +154,7 @@ jobs:
             done <<<"$changed"
           fi
           flag_service=false
-          if grep -qE '^(apps/flagger/|apps/grants/|apps/lanes/|apps/agent-runtime/|images/keycloak/session-mapper/|\.github/workflows/check\.yml$)' <<<"$changed"; then
+          if grep -qE '^(apps/flagger/|apps/grants/|apps/lanes/|apps/credential-provider/|apps/agent-runtime/|images/keycloak/session-mapper/|\.github/workflows/check\.yml$)' <<<"$changed"; then
             flag_service=true
           fi
           if [ "$docs_only" = true ]; then
@@ -262,7 +262,7 @@ jobs:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/caches/jars-*
-          key: ${{ runner.os }}-gradle-${{ hashFiles('apps/flagger/build.gradle.kts', 'apps/flagger/settings.gradle.kts', 'apps/grants/build.gradle.kts', 'apps/grants/settings.gradle.kts', 'images/keycloak/session-mapper/build.gradle.kts', 'images/keycloak/session-mapper/settings.gradle.kts', 'apps/lanes/build.gradle.kts', 'apps/lanes/settings.gradle.kts', 'apps/agent-runtime/build.gradle.kts', 'apps/agent-runtime/settings.gradle.kts', '.mise.toml') }}
+          key: ${{ runner.os }}-gradle-${{ hashFiles('apps/flagger/build.gradle.kts', 'apps/flagger/settings.gradle.kts', 'apps/grants/build.gradle.kts', 'apps/grants/settings.gradle.kts', 'images/keycloak/session-mapper/build.gradle.kts', 'images/keycloak/session-mapper/settings.gradle.kts', 'apps/lanes/build.gradle.kts', 'apps/lanes/settings.gradle.kts', 'apps/credential-provider/build.gradle.kts', 'apps/credential-provider/settings.gradle.kts', 'apps/agent-runtime/build.gradle.kts', 'apps/agent-runtime/settings.gradle.kts', '.mise.toml') }}
           restore-keys: |
             ${{ runner.os }}-gradle-
       - name: Run the flag service tests (Testcontainers starts PostgreSQL on this runner's Docker)
@@ -349,6 +349,27 @@ jobs:
               END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
           )
           echo "Counted from apps/lanes/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
+      - name: Run the credential provider tests
+        run: mise run test-credential-provider
+      - name: Count the credential provider tests from the Gradle results
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(apps/credential-provider/build/test-results/test/*.xml)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No Gradle result file under apps/credential-provider/build/test-results/test/, so no test is counted. The test step wrote no results: open it for its cause."
+            exit 1
+          fi
+          read -r tests failures errors skipped < <(
+            grep -ho '<testsuite [^>]*' "${files[@]}" | awk '
+              { for (i = 1; i <= NF; i++)
+                  if ($i ~ /^(tests|failures|errors|skipped)="[0-9]+"$/) {
+                    split($i, kv, "\"")
+                    sum[substr(kv[1], 1, length(kv[1]) - 1)] += kv[2]
+                  } }
+              END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
+          )
+          echo "Counted from apps/credential-provider/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
       - name: Run the Agent runtime tests
         run: mise run test-agent-runtime
       - name: Count the Agent runtime tests from the Gradle results
