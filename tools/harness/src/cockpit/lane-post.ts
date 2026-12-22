@@ -9,33 +9,53 @@ import { checkedLaneRecordOf, type LaneReadInput } from "./lane-publish.js";
 import type { Outcome } from "./publish.js";
 
 const REPO = "corekraft/kore";
-const WORKFLOW = "cockpit-lane-post.yml";
 const POST_GAP_MS = 600_000;
 const CALL_GAP_MS = 2000;
 const DISPATCH_LIMIT_MS = 60_000;
 const STALE_LOCK_MS = 1_800_000;
 const TIMED_OUT = 124;
-const PUBLISH_FLAG = "undercurrent.cockpit-lane-publish";
 const FLAG_FILE = "infra/environments/nonprod/flags/undercurrent.json";
-const LOCK_PREFIX = "cockpit-lane-post.lock.";
-const STAMP_FILE = "cockpit-lane-posted-at";
 
-export interface LanePublishInput extends LaneReadInput {
-  fs: LaneReadInput["fs"] & Pick<FileSystem, "createFile" | "readdir">;
+interface PostTarget {
+  flag: string;
+  workflow: string;
+  command: string;
+  name: string;
+  subject: string;
+  lockPrefix: string;
+  stampFile: string;
+}
+
+const LANE_POST: PostTarget = {
+  flag: "undercurrent.cockpit-lane-publish",
+  workflow: "cockpit-lane-post.yml",
+  command: "lane-publish",
+  name: "lane",
+  subject: "A lane",
+  lockPrefix: "cockpit-lane-post.lock.",
+  stampFile: "cockpit-lane-posted-at",
+};
+
+type PostInput = Pick<LaneReadInput, "runner" | "root"> & {
+  fs: Pick<
+    FileSystem,
+    "readFile" | "writeFile" | "remove" | "exists" | "createFile" | "readdir"
+  >;
   clock: Clock;
   env: CliDeps["env"];
-  dryRun: boolean;
-}
+};
+
+export type LanePublishInput = LaneReadInput & PostInput & { dryRun: boolean };
 
 const refused = (line: string): Outcome => ({
   ok: false,
   stderr: [`${line}\n`],
 });
 
-function setsFlagOn(text: string): boolean {
+function setsFlagOn(text: string, flag: string): boolean {
   try {
     const file = JSON.parse(text) as { flags?: Record<string, unknown> } | null;
-    return file?.flags?.[PUBLISH_FLAG] === true;
+    return file?.flags?.[flag] === true;
   } catch (error) {
     if (error instanceof SyntaxError) {
       return false;
@@ -45,14 +65,16 @@ function setsFlagOn(text: string): boolean {
 }
 
 async function offRefusal(
-  input: LanePublishInput,
+  input: PostInput,
+  { flag }: PostTarget,
 ): Promise<Outcome | undefined> {
   const path = join(input.root, FLAG_FILE);
   const here =
-    (await input.fs.exists(path)) && setsFlagOn(await input.fs.readFile(path));
+    (await input.fs.exists(path)) &&
+    setsFlagOn(await input.fs.readFile(path), flag);
   if (!here) {
     return refused(
-      `Nothing is dispatched: ${path} does not set ${PUBLISH_FLAG} to true, or the file is missing or is not JSON. To turn the post on, first record a proof of the post. Then merge one change that sets the flag to true in that file and adds its entry, with that proof, to infra/activations.yaml. A dry run prints the record while the flag is off.`,
+      `Nothing is dispatched: ${path} does not set ${flag} to true, or the file is missing or is not JSON. To turn the post on, first record a proof of the post. Then merge one change that sets the flag to true in that file and adds its entry, with that proof, to infra/activations.yaml. A dry run prints the record while the flag is off.`,
     );
   }
   const main = await input.runner.run("gh", [
@@ -66,17 +88,18 @@ async function offRefusal(
       `Nothing is dispatched: gh could not read ${FLAG_FILE} on main: ${main.stderr.trim()}. Run \`gh auth status\`, then run the command again.`,
     );
   }
-  return setsFlagOn(main.stdout)
+  return setsFlagOn(main.stdout, flag)
     ? undefined
     : refused(
-        `Nothing is dispatched: ${FLAG_FILE} on main does not set ${PUBLISH_FLAG} to true, or is not JSON. A post needs true on main and in this checkout. A dry run prints the record.`,
+        `Nothing is dispatched: ${FLAG_FILE} on main does not set ${flag} to true, or is not JSON. A post needs true on main and in this checkout. A dry run prints the record.`,
       );
 }
 
 async function posted(
-  input: LanePublishInput,
+  input: PostInput,
   record: unknown,
   stamp: string,
+  { workflow, name, subject }: PostTarget,
 ): Promise<Outcome> {
   const now = input.clock.now();
   if (await input.fs.exists(stamp)) {
@@ -84,13 +107,13 @@ async function posted(
     const at = Date.parse(last);
     if (Number.isNaN(at) || new Date(at).toISOString() !== last) {
       return refused(
-        `Nothing is dispatched: ${stamp} holds no time, so the age of the last lane post is not known. If the last post is more than 10 minutes old, delete the file and run the command again.`,
+        `Nothing is dispatched: ${stamp} holds no time, so the age of the last ${name} post is not known. If the last post is more than 10 minutes old, delete the file and run the command again.`,
       );
     }
     const next = at + POST_GAP_MS;
     if (now.getTime() < next) {
       return refused(
-        `The last lane post was at ${last}. A lane posts at most once in 10 minutes. Run the command again after ${new Date(next).toISOString()}.`,
+        `The last ${name} post was at ${last}. ${subject} posts at most once in 10 minutes. Run the command again after ${new Date(next).toISOString()}.`,
       );
     }
   }
@@ -100,7 +123,7 @@ async function posted(
     [
       "workflow",
       "run",
-      WORKFLOW,
+      workflow,
       "--repo",
       REPO,
       "--ref",
@@ -113,57 +136,63 @@ async function posted(
   if (run.code === TIMED_OUT) {
     await input.fs.writeFile(stamp, now.toISOString());
     return refused(
-      `gh did not answer in 60 seconds, so ${WORKFLOW} may or may not be dispatched. The time of this try is recorded. Read the runs with \`gh run list --workflow ${WORKFLOW}\`. To post again, run the command after ${new Date(now.getTime() + POST_GAP_MS).toISOString()}.`,
+      `gh did not answer in 60 seconds, so ${workflow} may or may not be dispatched. The time of this try is recorded. Read the runs with \`gh run list --workflow ${workflow}\`. To post again, run the command after ${new Date(now.getTime() + POST_GAP_MS).toISOString()}.`,
     );
   }
   if (run.code !== 0) {
     return refused(
-      `gh did not dispatch ${WORKFLOW}: ${run.stderr.trim()}. Run \`gh auth status\`, then run the command again.`,
+      `gh did not dispatch ${workflow}: ${run.stderr.trim()}. Run \`gh auth status\`, then run the command again.`,
     );
   }
   await input.fs.writeFile(stamp, now.toISOString());
   return {
     ok: true,
-    stdout: `Dispatched ${WORKFLOW}. Read the status of the post with \`gh run list --workflow ${WORKFLOW}\`.\n`,
+    stdout: `Dispatched ${workflow}. Read the status of the post with \`gh run list --workflow ${workflow}\`.\n`,
   };
 }
 
 async function heldRefusal(
-  input: LanePublishInput,
+  input: PostInput,
   directory: string,
   mine: string,
+  target: PostTarget,
 ): Promise<Outcome | undefined> {
   const now = input.clock.now().getTime();
   for (const name of await input.fs.readdir(directory)) {
-    if (name === mine || !name.startsWith(LOCK_PREFIX)) {
+    if (name === mine || !name.startsWith(target.lockPrefix)) {
       continue;
     }
-    const since = Number(name.slice(LOCK_PREFIX.length));
+    const since = Number(name.slice(target.lockPrefix.length));
     if (now - since < STALE_LOCK_MS) {
-      return lockedOut(join(directory, name), since);
+      return lockedOut(join(directory, name), since, target);
     }
     await input.fs.remove(join(directory, name));
   }
   return undefined;
 }
 
-function lockedOut(lock: string, since: number): Outcome {
+function lockedOut(
+  lock: string,
+  since: number,
+  { name, command }: PostTarget,
+): Outcome {
   return refused(
-    `Nothing is dispatched: the lock file ${lock} exists, so a lane post runs or a stopped one left the file. A run after ${new Date(since + STALE_LOCK_MS).toISOString()} takes the lock over by itself. Before that time, it is safe to delete ${lock} when no other lane-publish run is active on this host. A stopped run may have posted and not written its time, so after a delete also wait 10 minutes after that run. Then run the command again.`,
+    `Nothing is dispatched: the lock file ${lock} exists, so a ${name} post runs or a stopped one left the file. A run after ${new Date(since + STALE_LOCK_MS).toISOString()} takes the lock over by itself. Before that time, it is safe to delete ${lock} when no other ${command} run is active on this host. A stopped run may have posted and not written its time, so after a delete also wait 10 minutes after that run. Then run the command again.`,
   );
 }
 
-async function dispatched(
-  input: LanePublishInput,
+async function dispatchedOf(
+  input: PostInput,
   record: unknown,
+  target: PostTarget,
 ): Promise<Outcome> {
-  const off = await offRefusal(input);
+  const off = await offRefusal(input, target);
   if (off !== undefined) {
     return off;
   }
   const directory = hostLocksDirectory(input.env);
   const started = input.clock.now();
-  const mine = `${LOCK_PREFIX}${started.getTime()}`;
+  const mine = `${target.lockPrefix}${started.getTime()}`;
   const lock = join(directory, mine);
   try {
     await input.fs.createFile(lock, started.toISOString());
@@ -171,12 +200,12 @@ async function dispatched(
     if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
       throw error;
     }
-    return lockedOut(lock, started.getTime());
+    return lockedOut(lock, started.getTime(), target);
   }
   try {
     return (
-      (await heldRefusal(input, directory, mine)) ??
-      (await posted(input, record, join(directory, STAMP_FILE)))
+      (await heldRefusal(input, directory, mine, target)) ??
+      (await posted(input, record, join(directory, target.stampFile), target))
     );
   } finally {
     await input.fs.remove(lock);
@@ -190,5 +219,5 @@ export async function lanePublishOf(input: LanePublishInput): Promise<Outcome> {
   }
   return input.dryRun
     ? { ok: true, stdout: `${JSON.stringify(checked.record, null, 2)}\n` }
-    : dispatched(input, checked.record);
+    : dispatchedOf(input, checked.record, LANE_POST);
 }
