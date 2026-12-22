@@ -113,6 +113,78 @@ beforeEach(() => {
   vi.mocked(hostRowsOf).mockReturnValue(HOSTS);
 });
 
+describe("main in the factory record", () => {
+  it.each([
+    ["green", [], [run(2)]],
+    ["red", [run(1, "failure")], [run(2)]],
+    ["unknown", [], [run(2, "cancelled")]],
+    ["green", [], [run(2), run(3, "cancelled")]],
+    ["green", [], [run(2), run(3, "skipped")]],
+    ["green", [run(1, "cancelled")], [run(2)]],
+    ["red", [], [run(2, "failure"), run(3, "cancelled")]],
+    ["red", [run(1, "failure"), run(4, "cancelled")], [run(2)]],
+    ["red", [run(1, "failure"), run(4, "skipped")], [run(2)]],
+    ["red", [], [run(2, "timed_out"), run(3, "cancelled")]],
+    ["red", [], [run(2, "startup_failure"), run(3, "skipped")]],
+    ["green", [run(1, null)], [run(2)]],
+    ["green", [], [run(2), run(3, null)]],
+    ["red", [], [run(2, "failure"), run(3, null)]],
+    ["red", [run(1, "failure"), run(4, null)], [run(2)]],
+    ["unknown", [run(1)], []],
+    ["unknown", [], [run(3, null)]],
+    ["unknown", [], [run(2, "skipped")]],
+  ])("says main is %s for full %j and push %j", (state, fullRuns, pushRuns) => {
+    const main = { headSha: "a".repeat(40), fullRuns, pushRuns };
+
+    expect(built({ main }).record.main.state).toBe(state);
+  });
+
+  it("links the newest completed run of each check while a newer one runs", () => {
+    const main = {
+      headSha: "a".repeat(40),
+      fullRuns: [run(31), run(51, null), run(41)],
+      pushRuns: [run(62, null), run(52), run(42)],
+    };
+
+    expect(built({ main }).record.main).toMatchObject({
+      fullRun: "41",
+      pushRun: "52",
+      fullRunUrl: `${REPO}/actions/runs/41`,
+      pushRunUrl: `${REPO}/actions/runs/52`,
+    });
+  });
+
+  it("links the newest run with a verdict, not a newer cancelled or skipped one", () => {
+    const main = {
+      headSha: "a".repeat(40),
+      fullRuns: [run(41), run(51, "cancelled"), run(61, "skipped")],
+      pushRuns: [run(62, "skipped"), run(52, "failure"), run(72, "cancelled")],
+    };
+
+    expect(built({ main }).record.main).toMatchObject({
+      fullRun: "41",
+      pushRun: "52",
+      fullRunUrl: `${REPO}/actions/runs/41`,
+      pushRunUrl: `${REPO}/actions/runs/52`,
+    });
+  });
+
+  it("links no run when each completed run is cancelled or skipped", () => {
+    const main = {
+      headSha: "a".repeat(40),
+      fullRuns: [run(41, "cancelled")],
+      pushRuns: [run(52, "skipped")],
+    };
+
+    expect(built({ main }).record.main).toMatchObject({
+      fullRun: null,
+      pushRun: null,
+      fullRunUrl: null,
+      pushRunUrl: null,
+    });
+  });
+});
+
 describe("the factory record", () => {
   it("holds main, the environments, the release, the wait and the totals, and the schema accepts it", async () => {
     const { checkSnapshot } = await vi.importActual<{
@@ -140,19 +212,6 @@ describe("the factory record", () => {
         ["$.totals.terminals[0].host", "kore-agent-runner"],
       ]),
     );
-  });
-
-  it.each([
-    ["green", [], [run(2)]],
-    ["red", [run(1, "failure")], [run(2)]],
-    ["red", [], [run(2, "cancelled")]],
-    ["unknown", [run(1, null)], [run(2)]],
-    ["unknown", [run(1)], []],
-    ["unknown", [], [run(2, "skipped")]],
-  ])("says main is %s for full %j and push %j", (state, fullRuns, pushRuns) => {
-    const main = { headSha: "a".repeat(40), fullRuns, pushRuns };
-
-    expect(built({ main }).record.main.state).toBe(state);
   });
 
   it("sends null for a run, a head and a release that it does not know", () => {
