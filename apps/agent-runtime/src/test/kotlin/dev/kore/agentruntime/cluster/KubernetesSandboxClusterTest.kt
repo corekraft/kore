@@ -5,6 +5,7 @@ import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -210,6 +211,42 @@ class KubernetesSandboxClusterTest {
 
         assertTrue(error.message!!.contains("request key"), error.message)
         assertTrue(api.calls.isEmpty())
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun agentContainerName(): String {
+        val containers = child(PodManifests.forSandbox(spec, settings), "spec").getValue("containers")
+        return (containers as List<Map<String, Any?>>).single().getValue("name") as String
+    }
+
+    private fun runEndedWith(phase: String, container: String, state: Map<String, Any?>): Boolean {
+        val api = RecordingKubernetesApi()
+        val status = mapOf("phase" to phase, "containerStatuses" to listOf(mapOf("name" to container, "state" to state)))
+        api.answers["GET $podPath"] = createdPod() + ("status" to status)
+        return KubernetesSandboxCluster(api, settings).runEnded("abc123")
+    }
+
+    @Test
+    fun `the adapter reads a failed pod and an ended agent container`() {
+        val running = mapOf("running" to mapOf("startedAt" to "2026-12-21T08:00:00Z"))
+        val completed = mapOf("terminated" to mapOf("exitCode" to 0, "reason" to "Completed"))
+        val crashed = mapOf("terminated" to mapOf("exitCode" to 137, "reason" to "OOMKilled"))
+
+        assertTrue(runEndedWith("Failed", agentContainerName(), running))
+        assertTrue(runEndedWith("Running", agentContainerName(), completed))
+        assertTrue(runEndedWith("Running", agentContainerName(), crashed))
+        assertFalse(runEndedWith("Running", agentContainerName(), running))
+        assertFalse(runEndedWith("Running", "postgresql", crashed))
+    }
+
+    @Test
+    fun `the adapter reads no ended run for a pod with no status, or for no pod`() {
+        val api = RecordingKubernetesApi()
+        api.answers["GET $podPath"] = createdPod()
+        val cluster = KubernetesSandboxCluster(api, settings)
+
+        assertFalse(cluster.runEnded("abc123"))
+        assertFalse(cluster.runEnded("missing"))
     }
 
     @Test

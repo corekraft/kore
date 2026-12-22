@@ -1,0 +1,84 @@
+package dev.kore.lanes.admission
+
+import dev.kore.lanes.probe.FakeAuthorizerSeam
+import dev.kore.lanes.security.FakeAuthorizer
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT
+import org.springframework.boot.test.web.server.LocalServerPort
+import org.springframework.context.annotation.Import
+
+@SpringBootTest(
+    webEnvironment = RANDOM_PORT,
+    properties = ["lanes.admission.node-cpu-millis=2000", "lanes.admission.node-memory-mib=4096"],
+)
+@Import(FakeAuthorizerSeam::class, AdmissionsFlagOnSeam::class)
+class AdmissionsRouteTest {
+    @LocalServerPort
+    private var port: Int = 0
+
+    @Autowired
+    private lateinit var authorizer: FakeAuthorizer
+
+    private val admitToken = listOf("admissions", "admit").joinToString("-")
+    private val readToken = listOf("admissions", "read").joinToString("-")
+
+    @BeforeEach
+    fun grantTheTokensOfEachTest() {
+        authorizer.clear()
+        authorizer.grant(admitToken, setOf("admit"))
+        authorizer.grant(readToken, setOf("read"))
+    }
+
+    @Test
+    fun `answers start, then wait when the node is full, and a DELETE lets the waiter start`() {
+        val first = send("PUT", "first", admitToken, shape(2000))
+        val second = send("PUT", "second", admitToken, shape(1000))
+        val released = send("DELETE", "first", admitToken)
+        val after = send("GET", "second", admitToken)
+
+        assertThat(first.body()).contains("\"admission\":\"start\"")
+        assertThat(second.body()).contains("\"admission\":\"wait\"", "CPU")
+        assertThat(released.statusCode()).isEqualTo(204)
+        assertThat(after.body()).contains("\"admission\":\"start\"")
+        send("DELETE", "second", admitToken)
+    }
+
+    @Test
+    fun `answers 401 on each route to a call with no token`() {
+        listOf("PUT", "GET", "DELETE").forEach { method ->
+            val response = send(method, "anonymous", null, shape(1000))
+
+            assertThat(response.statusCode()).describedAs(method).isEqualTo(401)
+            assertThat(response.body()).contains("\"code\":\"unauthorized\"")
+        }
+    }
+
+    @Test
+    fun `answers 403 on each route to a token without the admit scope`() {
+        listOf("PUT", "GET", "DELETE").forEach { method ->
+            val response = send(method, "outside", readToken, shape(1000))
+
+            assertThat(response.statusCode()).describedAs(method).isEqualTo(403)
+            assertThat(response.body()).contains("\"code\":\"forbidden\"")
+        }
+    }
+
+    private fun send(method: String, id: String, token: String?, body: String = ""): HttpResponse<String> {
+        val builder = HttpRequest.newBuilder(URI.create("http://localhost:$port/admissions/$id"))
+            .header("Content-Type", "application/json")
+            .method(method, HttpRequest.BodyPublishers.ofString(body))
+        if (token != null) builder.header("Authorization", "Bearer $token")
+        return HttpClient.newHttpClient().send(builder.build(), HttpResponse.BodyHandlers.ofString())
+    }
+
+    private fun shape(cpuMillis: Int) =
+        """{"suborg":"factory","product":"lanes","lane":"routes","cpuMillis":$cpuMillis,"memoryMiB":1024,"services":[]}"""
+}
