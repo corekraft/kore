@@ -279,6 +279,7 @@
   ansible.builtin.apt:
     name: uidmap
     state: absent
+    allow_change_held_packages: true
   when:
     - agent_runner_spike_uidmap_remove | bool
     - not (agent_runner_spike_uidmap | bool)
@@ -289,4 +290,14 @@
     state: present
     install_recommends: false
     update_cache: true
+    allow_change_held_packages: true
   when: agent_runner_spike_uidmap | bool
+  register: spike_uidmap_package
+
+- name: Hold uidmap at its pinned version
+  ansible.builtin.dpkg_selections:
+    name: uidmap
+    selection: hold
+  when:
+    - agent_runner_spike_uidmap | bool
+    - not (ansible_check_mode and spike_uidmap_package.changed)

@@ -47,6 +47,7 @@ test("the install flag alone installs the pinned version, with no recommended pa
     state: "present",
     install_recommends: false,
     update_cache: true,
+    allow_change_held_packages: true,
   });
 });
 
@@ -58,7 +59,26 @@ test("the removal flag removes uidmap, and only while the install flag is false"
     `${REMOVE} | bool`,
     `not (${FLAG} | bool)`,
   ]);
-  assert.deepEqual(argsOf(remove), { name: "uidmap", state: "absent" });
+  assert.deepEqual(argsOf(remove), {
+    name: "uidmap",
+    state: "absent",
+    allow_change_held_packages: true,
+  });
+});
+
+test("uidmap is held, so an unattended upgrade does not replace the pinned version", async () => {
+  const hold = (await readSteps(MAIN_FILE)).find(
+    (step) =>
+      moduleOf(step) === "ansible.builtin.dpkg_selections" &&
+      argsOf(step)["name"] === "uidmap",
+  );
+
+  assert.ok(hold, `${MAIN_FILE} needs a step that holds uidmap`);
+  assert.deepEqual(argsOf(hold), { name: "uidmap", selection: "hold" });
+  assert.deepEqual(conditionsOf(hold), [
+    `${FLAG} | bool`,
+    "not (ansible_check_mode and spike_uidmap_package.changed)",
+  ]);
 });
 
 test("both flags together are refused with the flag to change", async () => {
