@@ -116,7 +116,7 @@ describe("runStop says what to do when a window stop fails before any kill", () 
 
     expect(code).toBe(1);
     expect(printed.err()).toContain("Nothing was stopped");
-    expect(printed.err()).toContain("rerun harness panes stop --window");
+    expect(printed.err()).toContain("rerun harness panes stop --yes");
     expect(printed.err()).not.toContain("harness panes restart");
   });
 });

@@ -25,7 +25,7 @@ export const stopHelp: CommandHelp = {
     {
       command: "harness panes stop --window",
       shows:
-        "each live agent pane named as notified, each pane still live after the grace period named as stopped and recorded, and each pane that finished during it named as not stopped; exit 0. A pane that will not stop stops the run with its cause and exit 1.",
+        "refuses with exit 1 and nothing notified or stopped, since no window is held after the removal of the kore-vps host. [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249) removes --window.",
     },
   ],
   exits: [
@@ -33,13 +33,13 @@ export const stopHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "consent was not given, a pane could not be stopped, or the stop was refused (an unreadable record, panes that cannot be listed, or --window outside the window or with a window that cannot be read); the cause is printed",
+        "consent was not given, a pane could not be stopped, or the stop was refused (an unreadable record, panes that cannot be listed, or --window, which refuses while no window is held; see [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249)); the cause is printed",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "with --window, sends a notice to each live agent pane and waits the grace period; kills and removes each agent pane it stops, and writes .kore/state/agent-panes/stop.json in the main checkout",
+      "with --yes, kills and removes each agent pane it stops, and writes .kore/state/agent-panes/stop.json in the main checkout; with --window, nothing is sent, because --window refuses until [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249) removes it",
   },
   seeAlso: ["panes restart", "session prune"],
 };

@@ -65,7 +65,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   },
   panes: {
     purpose:
-      "Stops live agent panes on this host before a kernel reboot, recording each, and starts again only the panes that record lists afterwards. While the kernel-reboot-in-window flag is on, a session stops only the panes it created outside the scheduled reboot window, and the window stop, behind the same flag, notifies every live pane and stops the rest after a grace period.",
+      "Stops live agent panes on this host before a kernel reboot, recording each, and starts again only the panes that record lists afterwards. While the kernel-reboot-in-window flag is on, a session stops only the panes it created outside the scheduled reboot window, and the window stop, behind the same flag, would notify every live pane and stop the rest after a grace period, but it refuses until [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249) removes --window.",
     flow: "Run panes stop --yes before the reboot, and panes restart after the host is back. While kernel-reboot-in-window is on, panes stop --window would notify each live pane, wait a grace period and stop the rest in the scheduled reboot window, but no window is held now, so it refuses until [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249) removes it; outside a window, panes stop --yes stops only the panes this session created. Stop carries an earlier record forward and stops only the panes still live. Restart reruns each recorded launch and names any pane it cannot run.",
     seeAlso: ["session spawn", "session prune"],
   },

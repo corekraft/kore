@@ -184,7 +184,7 @@ function inWindow(window: MaintenanceWindow, at: Date): boolean {
 
 function closedRefusal(window: MaintenanceWindow, at: Date): string {
   const weekday = DAYS[at.getUTCDay()] ?? "";
-  return `--window refused: the scheduled reboot window is ${window.weekday} at hour ${window.hourUtc} UTC, as ${INVENTORY_PATH} names it under ${WINDOW_HOST}, and the clock reads ${weekday} at hour ${at.getUTCHours()} UTC. Nothing was notified or stopped. Run harness panes stop --window inside the window.`;
+  return `--window refused: the scheduled reboot window is ${window.weekday} at hour ${window.hourUtc} UTC, as ${INVENTORY_PATH} names it under ${WINDOW_HOST}, and the clock reads ${weekday} at hour ${at.getUTCHours()} UTC. Nothing was notified or stopped. --window refuses until [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249) removes it.`;
 }
 
 export function windowRefusal(
@@ -204,7 +204,7 @@ export function windowRefusal(
   }
   const deadline = new Date(start.getTime() + graceMs);
   if (!inWindow(read.window, deadline)) {
-    return `--window refused: the grace period would end at ${deadline.toISOString()}, after the scheduled reboot window of ${read.window.weekday} at hour ${read.window.hourUtc} UTC that ${INVENTORY_PATH} names under ${WINDOW_HOST}, so a pane could be stopped outside it. Nothing was notified or stopped. Run harness panes stop --window early enough in the window for the grace period to end inside it.`;
+    return `--window refused: the grace period would end at ${deadline.toISOString()}, after the scheduled reboot window of ${read.window.weekday} at hour ${read.window.hourUtc} UTC that ${INVENTORY_PATH} names under ${WINDOW_HOST}, so a pane could be stopped outside it. Nothing was notified or stopped. --window refuses until [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249) removes it.`;
   }
   return undefined;
 }
