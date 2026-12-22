@@ -1,0 +1,103 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Agent runtime API", "version": "1.0.0" },
+  "paths": {
+    "/api/v1/agent-sandboxes": {
+      "post": {
+        "operationId": "startAgentSandbox",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "The request key of the start. A repeat with the same key in the same suborg returns the stored agent sandbox. The key has 1 to 63 characters of letters, digits, -, _ and ., and it starts and ends with a letter or a digit.",
+            "schema": { "type": "string", "maxLength": 63, "pattern": "^[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/StartRequest" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "The agent sandbox.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AgentSandbox" } } }
+          },
+          "400": { "$ref": "#/components/responses/FieldInvalid" },
+          "404": {
+            "description": "The API is off, or the agent sandbox is not one that the caller can see.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "410": {
+            "description": "The agent sandbox expired.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "429": {
+            "description": "QUOTA_EXCEEDED: the suborg holds as many agent sandboxes as its quota.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "FieldInvalid": {
+        "description": "FIELD_INVALID: a field of the request is missing or not valid.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+      }
+    },
+    "schemas": {
+      "StartRequest": {
+        "type": "object",
+        "required": ["suborg", "lane", "product", "idea", "holder", "live"],
+        "properties": {
+          "suborg": { "type": "string" },
+          "lane": { "type": "string" },
+          "product": { "type": "string" },
+          "idea": { "type": "string" },
+          "holder": { "type": "string" },
+          "live": { "type": "boolean" }
+        }
+      },
+      "AgentSandbox": {
+        "type": "object",
+        "required": ["id", "suborg", "lane", "product", "idea", "holder", "state", "size", "startedAt", "links"],
+        "properties": {
+          "id": { "type": "string" },
+          "suborg": { "type": "string" },
+          "lane": { "type": "string" },
+          "product": { "type": "string" },
+          "idea": { "type": "string" },
+          "holder": { "type": ["string", "null"] },
+          "state": { "type": "string", "enum": ["WARM", "HELD", "ARCHIVING", "GONE"] },
+          "size": {
+            "type": "object",
+            "required": ["name", "vcpu", "memoryGiB"],
+            "properties": {
+              "name": { "type": "string" },
+              "vcpu": { "type": "integer" },
+              "memoryGiB": { "type": "integer" }
+            }
+          },
+          "startedAt": { "type": "string", "format": "date-time" },
+          "links": {
+            "type": "object",
+            "required": ["telemetry", "transcript"],
+            "properties": { "telemetry": { "type": "string" }, "transcript": { "type": "string" } }
+          }
+        }
+      },
+      "Refusal": {
+        "type": "object",
+        "required": ["code", "message", "retry", "detail"],
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" },
+          "retry": { "type": "boolean" },
+          "detail": { "type": "object" }
+        }
+      }
+    }
+  }
+}
