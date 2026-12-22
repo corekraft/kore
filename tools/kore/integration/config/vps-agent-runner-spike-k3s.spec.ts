@@ -220,6 +220,8 @@ test("with every variable at its default, no task creates anything", async () =>
     FIRECRACKER_REMOVE_GUARD,
     "agent_runner_spike_writer_image | bool",
     "agent_runner_spike_writer_image_remove | bool",
+    "agent_runner_spike_krun | bool",
+    "agent_runner_spike_krun_remove | bool",
   ];
   for (const task of tasks) {
     assert.ok(

@@ -369,6 +369,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/contracts/hos
 description = "Run the integration spec of the host port table alone: the port table's node ports and no address literal appear in no role or playbook, and host-published-ports is on in the vps overlay. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-host-ports.spec.ts"
 
+[tasks.test-integration-vps-agent-runner-spike-krun]
+description = "Drive the krun runtime of the role agent-runner-spike with ansible-playbook against fake host commands: install, a second apply, check mode, a failed build, undo. No cluster, no Docker and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agent-runner-spike-krun.spec.ts"
+
 [tasks.test-integration-vps-agent-runner-spike-writer-image]
 description = "Drive the agent-writer image import of the role agent-runner-spike with ansible-playbook against fake mise, cosign and k3s: a failed or missing verify imports nothing. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agent-runner-spike-writer-image.spec.ts"

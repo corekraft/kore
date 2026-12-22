@@ -1,0 +1,110 @@
+- name: Read the KVM device node that krun needs
+  ansible.builtin.stat:
+    path: "{{ agent_runner_spike_krun_kvm_device }}"
+  register: spike_krun_kvm
+
+- name: Fail when the KVM device node is absent
+  ansible.builtin.assert:
+    that: spike_krun_kvm.stat.exists
+    fail_msg: "{{ agent_runner_spike_krun_kvm_device }} does not exist on this host. krun starts a virtual machine for each pod, so enable KVM in the firmware and the hypervisor, then run the role again."
+    quiet: true
+
+- name: Create the source folder of the krun build
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_krun_cache_dir }}/src"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  register: spike_krun_cache
+
+- name: Download the pinned krun sources and firmware
+  ansible.builtin.get_url:
+    url: "{{ item.url }}"
+    dest: "{{ agent_runner_spike_krun_cache_dir }}/src/{{ item.file }}"
+    checksum: "sha256:{{ item.sha256 }}"
+    owner: root
+    group: root
+    mode: "0644"
+    timeout: 300
+  loop: "{{ agent_runner_spike_krun_sources }}"
+  loop_control:
+    label: "{{ item.file }}"
+  when: not (ansible_check_mode and spike_krun_cache.changed)
+
+- name: Read the version marker of the installed krun
+  ansible.builtin.command:
+    cmd: cat {{ agent_runner_spike_krun_prefix }}/.kore-version
+  register: spike_krun_installed
+  check_mode: false
+  changed_when: false
+  failed_when: false
+
+- name: Build and install krun when the installed marker differs from the pins
+  when: (spike_krun_installed.stdout | trim) != (agent_runner_spike_krun_marker | trim)
+  block:
+    - name: Create the output folder of the krun build
+      ansible.builtin.file:
+        path: "{{ agent_runner_spike_krun_cache_dir }}/out"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Write the build script of krun
+      ansible.builtin.copy:
+        src: krun-build.sh
+        dest: "{{ agent_runner_spike_krun_cache_dir }}/krun-build.sh"
+        owner: root
+        group: root
+        mode: "0644"
+      when: not (ansible_check_mode and spike_krun_cache.changed)
+
+    - name: Build libkrun and crun in the pinned container
+      ansible.builtin.command:
+        cmd: >-
+          docker run --rm --name kore-krun-build --cpus {{ agent_runner_spike_krun_build_cpus }} --memory 8g
+          -v {{ agent_runner_spike_krun_cache_dir }}/src:/tmp/krun/src:ro
+          -v {{ agent_runner_spike_krun_cache_dir }}/out:/tmp/krun/out
+          -v {{ agent_runner_spike_krun_cache_dir }}/krun-build.sh:/tmp/krun/build.sh:ro
+          -e KRUN_PREFIX={{ agent_runner_spike_krun_prefix }}
+          -e KRUN_APT_SNAPSHOT={{ agent_runner_spike_krun_apt_snapshot }}
+          -e KRUN_JOBS={{ agent_runner_spike_krun_build_cpus }}
+          {{ agent_runner_spike_krun_build_image }} bash /tmp/krun/build.sh
+      changed_when: true
+
+    - name: Remove the installed krun that has another marker
+      ansible.builtin.file:
+        path: "{{ agent_runner_spike_krun_prefix }}"
+        state: absent
+
+    - name: Install the built krun under its prefix
+      ansible.builtin.command:
+        cmd: cp -a {{ agent_runner_spike_krun_cache_dir }}/out {{ agent_runner_spike_krun_prefix }}
+      changed_when: true
+
+    - name: Read the features of the installed krun
+      ansible.builtin.command:
+        cmd: "{{ agent_runner_spike_krun_prefix }}/bin/krun --version"
+      register: spike_krun_features
+      changed_when: false
+
+    - name: Fail when the installed crun has no libkrun handler
+      ansible.builtin.assert:
+        that: "'+LIBKRUN' in spike_krun_features.stdout"
+        fail_msg: "{{ agent_runner_spike_krun_prefix }}/bin/krun --version does not list +LIBKRUN. Remove {{ agent_runner_spike_krun_cache_dir }} and run the role again."
+        quiet: true
+      when: not ansible_check_mode
+
+    - name: Write the version marker of the installed krun
+      ansible.builtin.copy:
+        dest: "{{ agent_runner_spike_krun_prefix }}/.kore-version"
+        content: "{{ agent_runner_spike_krun_marker | trim }}\n"
+        owner: root
+        group: root
+        mode: "0644"
+      when: not ansible_check_mode
+  rescue:
+    - name: Say what failed in the krun build
+      ansible.builtin.fail:
+        msg: "The task '{{ ansible_failed_task.name }}' failed: {{ (ansible_failed_result.stderr_lines | default([ansible_failed_result.msg]))[-20:] | join(' / ') }}. No marker is written. Fix the cause, then run the role again."

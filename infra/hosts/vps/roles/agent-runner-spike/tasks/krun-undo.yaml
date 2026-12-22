@@ -1,0 +1,14 @@
+- name: Remove the krun install and its cache
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ agent_runner_spike_krun_prefix }}"
+    - "{{ agent_runner_spike_krun_cache_dir }}"
+
+- name: Remove the build image of krun
+  ansible.builtin.command:
+    cmd: docker image rm {{ agent_runner_spike_krun_build_image }}
+  register: spike_krun_image_rm
+  changed_when: spike_krun_image_rm.rc == 0
+  failed_when: false
