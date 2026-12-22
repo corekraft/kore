@@ -20,7 +20,7 @@ test("a converge with the defaults runs nothing of krun", async () => {
 });
 
 test("an apply builds in the pinned container on 4 CPUs, installs under one prefix, adds the krun handler and RuntimeClass, and restarts k3s once", async () => {
-  const { dir, paths, converge } = await host();
+  const { dir, paths, converge, exists } = await host();
   const run = await converge(INSTALL);
   assert.equal(run.code, 0, run.output);
   assert.equal(run.builds.length, 1);
@@ -28,6 +28,8 @@ test("an apply builds in the pinned container on 4 CPUs, installs under one pref
     run.builds[0]!,
     /^docker run --rm --name kore-krun-build --cpus 4 .* docker\.io\/library\/rust@sha256:[0-9a-f]{64} bash \/tmp\/krun\/build\.sh$/,
   );
+  assert.equal(await exists(join(paths.prefix, "bin/krun")), true);
+  assert.equal(await exists(join(paths.prefix, ".kore-version")), true);
   assert.equal(run.restarts, 1);
   assert.equal(
     await fs.readFile(paths.dropin, "utf8"),
@@ -99,20 +101,18 @@ test.each([
     {},
     /\/none does not exist.*enable KVM/s,
   ],
-])(
-  "%s installs no runtime and says why",
-  async (_case, extra, env, message) => {
-    const { dir, paths, converge, exists } = await host();
-    if ("corrupt" in extra) {
-      await fs.writeFile(join(dir, "libkrun.tar.gz"), "other");
-    }
-    const run = await converge({ ...INSTALL, ...extra }, { env });
-    assert.notEqual(run.code, 0);
-    assert.match(run.output, message);
-    assert.equal(await exists(join(paths.prefix, ".kore-version")), false);
-    assert.equal(await exists(paths.dropin), false);
-  },
-);
+])("%s installs nothing and says why", async (_case, extra, env, message) => {
+  const { dir, paths, converge, exists } = await host();
+  if ("corrupt" in extra) {
+    await fs.writeFile(join(dir, "libkrun.tar.gz"), "other");
+  }
+  const run = await converge({ ...INSTALL, ...extra }, { env });
+  assert.notEqual(run.code, 0);
+  assert.match(run.output, message);
+  assert.equal(await exists(paths.prefix), false);
+  assert.equal(await exists(`${paths.prefix}.new`), false);
+  assert.equal(await exists(paths.dropin), false);
+});
 
 test("the undo refuses while a pod uses krun, then removes what the apply made, and a second undo changes nothing", async () => {
   const { dir, paths, converge, exists } = await host();
@@ -198,15 +198,14 @@ test("an apply or an undo that fails late restarts k3s, and the next run ends in
   }
 }, 180_000);
 
-test("an undo on a host with no k3s asks the cluster nothing and removes the install", async () => {
+test("an undo after k3s is uninstalled runs no k3s command and removes the install", async () => {
   const { dir, paths, converge, exists } = await host();
   await converge(INSTALL);
   await fs.rm(join(dir, "k3s-installed"));
+  await fs.rm(paths.dropin);
   const run = await converge(UNDO);
   assert.equal(run.code, 0, run.output);
-  const asked = run.calls.filter((call) =>
-    call.startsWith("k3s kubectl get pods"),
-  );
+  const asked = run.calls.filter((call) => call.startsWith("k3s "));
   assert.deepEqual(asked, []);
   assert.equal(await exists(paths.prefix), false);
 }, 180_000);
