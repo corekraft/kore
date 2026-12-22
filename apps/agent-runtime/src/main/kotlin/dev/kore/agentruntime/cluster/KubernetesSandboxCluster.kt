@@ -23,6 +23,7 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
                 put(SIZE, spec.size.name)
                 put(VCPU, spec.size.vcpu.toString())
                 put(MEMORY_GIB, spec.size.memoryGiB.toString())
+                if (spec.services.isNotEmpty()) put(SERVICES, spec.services.joinToString(SERVICE_SEPARATOR))
                 put(STARTED_AT, startedAt.toString())
                 put(LAST_ACTIVE_AT, startedAt.toString())
                 if (holder != null) put(HOLDER, holder)
@@ -87,6 +88,7 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
                 idea = text(labels, "kore.dev/idea", id),
                 size = sizeOf(annotations, id),
                 requestKey = labels[PodManifests.REQUEST_KEY_LABEL] as String?,
+                services = (annotations[SERVICES] as String?)?.split(SERVICE_SEPARATOR).orEmpty(),
             )
         return SandboxRecord(
             spec = spec,
@@ -160,6 +162,8 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
         const val SIZE = "kore.dev/size"
         const val VCPU = "kore.dev/vcpu"
         const val MEMORY_GIB = "kore.dev/memory-gib"
+        const val SERVICES = "kore.dev/services"
+        const val SERVICE_SEPARATOR = ","
         const val HOLDER = "kore.dev/holder"
         const val STARTED_AT = "kore.dev/started-at"
         const val LAST_ACTIVE_AT = "kore.dev/last-active-at"
