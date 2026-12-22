@@ -22,10 +22,10 @@ const SMOLVM_REMOVE_GUARD = "agent_runner_spike_smolvm_remove | bool";
 const AGENT_SANDBOX_GUARD = "agent_runner_spike_agent_sandbox | bool";
 const AGENT_SANDBOX_REMOVE_GUARD =
   "agent_runner_spike_agent_sandbox_remove | bool";
-const DEVMAPPER_GUARD = "agent_runner_spike_devmapper | bool";
-const DEVMAPPER_REMOVE_GUARD = "agent_runner_spike_devmapper_remove | bool";
-const FIRECRACKER_GUARD = "agent_runner_spike_firecracker | bool";
-const FIRECRACKER_REMOVE_GUARD = "agent_runner_spike_firecracker_remove | bool";
+const PAIRED_GUARDS = ["devmapper", "firecracker", "uidmap"].flatMap((name) => [
+  `agent_runner_spike_${name} | bool`,
+  `agent_runner_spike_${name}_remove | bool`,
+]);
 const REMOVE_FLAG = "agent_runner_spike_access_remove";
 const DEFAULTS_FILE = `${ROLE}/defaults/main.yaml`;
 const REMOVAL_GUARD = `${REMOVE_FLAG} | bool and not (agent_runner_spike_access | bool)`;
@@ -41,14 +41,9 @@ const GUARDS = [
   SMOLVM_REMOVE_GUARD,
   AGENT_SANDBOX_GUARD,
   AGENT_SANDBOX_REMOVE_GUARD,
-  DEVMAPPER_GUARD,
-  DEVMAPPER_REMOVE_GUARD,
-  FIRECRACKER_GUARD,
-  FIRECRACKER_REMOVE_GUARD,
+  ...PAIRED_GUARDS,
   "agent_runner_spike_writer_image | bool",
   "agent_runner_spike_writer_image_remove | bool",
-  "agent_runner_spike_uidmap | bool",
-  "agent_runner_spike_uidmap_remove | bool",
   "agent_runner_spike_lever_reclaim_memory | bool",
 ];
 const TOKEN_REGISTER = "spike_token";
