@@ -97,7 +97,7 @@ class SandboxStopTest {
         val refusal = assertThrows(ArchiveNotConfirmed::class.java) { service.stop("sbx-1") }
 
         assertEquals(
-            "blocked: archive not confirmed for sbx-1; the agent sandbox stays until it is; fix the archive and run stop again",
+            "blocked: archive not confirmed for sbx-1; the agent sandbox stays until it is; fix the archive and run stop again (archive: the archive store is down)",
             refusal.message,
         )
     }
