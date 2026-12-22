@@ -107,4 +107,4 @@
   rescue:
     - name: Say what failed in the krun build
       ansible.builtin.fail:
-        msg: "The task '{{ ansible_failed_task.name }}' failed: {{ (ansible_failed_result.stderr_lines | default([ansible_failed_result.msg]))[-20:] | join(' / ') }}. No marker is written. Fix the cause, then run the role again."
+        msg: "The task '{{ ansible_failed_task.name }}' failed: {{ (ansible_failed_result.stderr_lines | default([], true) or [ansible_failed_result.msg])[-20:] | join(' / ') | trim('.') }}. No marker is written. Fix the cause, then run the role again."

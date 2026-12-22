@@ -19,6 +19,7 @@ const FAKES = {
   docker: `echo "docker $*" >> "$FAKE/log"
 if [ "$1" = run ]; then
   [ -z "$FAKE_BUILD_FAILS" ] || { echo "error: could not compile libkrun" >&2; exit 101; }
+  [ -z "$FAKE_BUILD_SILENT" ] || exit 1
   out=$(printf '%s\\n' "$@" | sed -n 's|:/tmp/krun/out$||p')
   mkdir -p "$out/bin"
   printf '#!/bin/sh\\necho "+SYSTEMD +LIBKRUN"\\n' > "$out/bin/krun"
@@ -174,7 +175,13 @@ test.each([
     "a failed build",
     {},
     { FAKE_BUILD_FAILS: "1" },
-    /could not compile libkrun.*run the role again/s,
+    /failed: error: could not compile libkrun\. No marker is written/,
+  ],
+  [
+    "a build that fails with no error output",
+    {},
+    { FAKE_BUILD_SILENT: "1" },
+    /failed: The command exited with a non-zero return code\. No marker is written/,
   ],
   ["an archive with another sha256", { corrupt: true }, {}, /did not match/],
   [
