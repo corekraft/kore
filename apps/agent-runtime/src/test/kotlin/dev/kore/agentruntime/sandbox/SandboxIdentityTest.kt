@@ -15,6 +15,7 @@ import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.time.Clock
 import java.time.Instant
+import java.time.ZoneId
 import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -280,6 +281,49 @@ class SandboxIdentityTest {
         assertEquals(8, identity.asked.map { it.sandboxId }.distinct().size)
         assertEquals(
             "blocked: the worker identities of this Idempotency-Key are used up; send a new Idempotency-Key",
+            refused.message,
+        )
+    }
+
+    @Test
+    fun `a repeat after a lost issue answer keeps one identity, the one of the started sandbox`() {
+        val identities = FakeWorkerIdentityPort(emptySet())
+        val issued = mutableSetOf<String>()
+        var lost = true
+        val losingOnce = object : WorkerIdentityPort by identities {
+            override fun issue(request: IdentityRequest): IdentityAnswer {
+                val answer = identities.issue(request)
+                issued.add("worker-${request.sandboxId}")
+                check(!lost.also { lost = false }) { "the answer of Identity got lost" }
+                return answer
+            }
+        }
+        var time = now
+        val moving = object : Clock() {
+            override fun instant(): Instant = time
+            override fun getZone(): ZoneId = ZoneOffset.UTC
+            override fun withZone(zone: ZoneId): Clock = this
+        }
+        val service =
+            SandboxService(cluster, settings, moving, ids, FakeArchivePort(), admission = places, identity = losingOnce)
+        val repeated = request.copy(requestKey = "key-a")
+
+        assertThrows(IllegalStateException::class.java) { service.start(repeated) }
+        time = now.plusSeconds(60)
+        val view = service.start(repeated)
+
+        assertEquals(setOf("worker-${view.id}"), issued.filter { identities.isActive(it) }.toSet())
+    }
+
+    @Test
+    fun `an identity for another request refuses the start and asks for a new request key`() {
+        identity.refusal = IdentityAnswer.Refused("SANDBOX_CONFLICT", "Use a new sandbox id.")
+
+        val refused = assertThrows(IdentityRefused::class.java) { service().start(request.copy(requestKey = "key-a")) }
+
+        assertEquals(1, identity.asked.size)
+        assertEquals(
+            "blocked: an earlier start with this Idempotency-Key is not finished; send a new Idempotency-Key",
             refused.message,
         )
     }

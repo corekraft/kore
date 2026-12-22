@@ -16,6 +16,7 @@ import dev.kore.agentruntime.shape.ShapeRefusal
 import dev.kore.agentruntime.shape.WorkloadShape
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
@@ -30,7 +31,6 @@ data class StartResult(val view: SandboxView, val replayed: Boolean)
 private const val SHAPE_SIZE_NAME = "shape"
 private const val MAX_IDENTITY_HOURS = 24
 private const val MAX_IDENTITY_ATTEMPTS = 8
-private val USED_IDENTITY_CODES = setOf(SANDBOX_ENDED, SANDBOX_CONFLICT)
 
 class SandboxService(
     private val cluster: SandboxCluster,
@@ -46,6 +46,7 @@ class SandboxService(
     private val suborgLocks = ConcurrentHashMap<String, ReentrantLock>()
     private val sandboxLocks = ConcurrentHashMap<String, ReentrantLock>()
     private val kept = ConcurrentHashMap<String, SandboxRecord>()
+    private val issueEnds = ConcurrentHashMap<String, Instant>()
     private val catalog = ServiceCatalog(settings.serviceImageRepository)
     private val shapes = ShapeCheck(settings.shapeLimits)
 
@@ -80,10 +81,10 @@ class SandboxService(
     private fun createAdmitted(spec: SandboxSpec, holder: String, attempt: Int = 1): SandboxRecord {
         admit(spec)
         return try {
-            admission.releasingOnFailure(spec.id, cluster) { createIdentified(spec, holder) }
+            admission.releasingOnFailure(spec.id, cluster) { createIdentified(spec, holder) }.also { issueEnds.remove(spec.id) }
         } catch (refused: IdentityRefused) {
             val key = spec.requestKey
-            if (admission == null || key == null || refused.code !in USED_IDENTITY_CODES) throw refused
+            if (admission == null || key == null || refused.code != SANDBOX_ENDED) throw refused
             if (attempt == MAX_IDENTITY_ATTEMPTS) {
                 throw IdentityRefused(
                     refused.code,
@@ -119,14 +120,26 @@ class SandboxService(
                 requestedBy = holder,
                 egress = emptyList(),
                 secrets = emptyList(),
-                expiresAt = clock.instant().plus(Duration.ofHours(hours)),
+                expiresAt = issueEnd(spec.id, Duration.ofHours(hours)),
             ),
         )
         return when (answer) {
             is IdentityAnswer.Issued -> spec.copy(workerIdentityId = answer.workerIdentityId)
-            is IdentityAnswer.Refused -> throw IdentityRefused(answer.code, answer.message)
+            is IdentityAnswer.Refused -> throw IdentityRefused(answer.code, forCaller(answer))
         }
     }
+
+    private fun issueEnd(sandboxId: String, lifetime: Duration): Instant {
+        val now = clock.instant()
+        return issueEnds.compute(sandboxId) { _, sent -> sent?.takeIf { it.isAfter(now) } ?: now.plus(lifetime) }!!
+    }
+
+    private fun forCaller(refused: IdentityAnswer.Refused): String =
+        if (refused.code == SANDBOX_CONFLICT) {
+            "blocked: an earlier start with this Idempotency-Key is not finished; send a new Idempotency-Key"
+        } else {
+            refused.message
+        }
 
     private fun revoke(spec: SandboxSpec) {
         val workerIdentityId = spec.workerIdentityId ?: return
