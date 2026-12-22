@@ -9,6 +9,7 @@ agent-runtime:
       vcpu: 4
       memory-gib: 6
   warm-pool: 2
+  service-image-repository: ghcr.io/cloudnative-pg
   quotas:
     factory: 8
   quotas-default: 0
