@@ -7,7 +7,7 @@ workerSelector:
 containers:
 - name: agent
   image: IMAGE
-  command: ["/bin/sleep", "infinity"]
+  command: ["/bin/sh", "-c", "setsid -w hc server start; exec sleep infinity"]
   env:
   - name: HOME
     value: /home/agent
