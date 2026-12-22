@@ -5,6 +5,8 @@ import dev.kore.agentruntime.admission.AdmissionPort
 import dev.kore.agentruntime.admission.SHAPE_CONFLICT
 import dev.kore.agentruntime.identity.IdentityAnswer
 import dev.kore.agentruntime.identity.IdentityRequest
+import dev.kore.agentruntime.identity.SANDBOX_CONFLICT
+import dev.kore.agentruntime.identity.SANDBOX_ENDED
 import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.services.ServiceCatalog
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
@@ -27,6 +29,8 @@ data class StartResult(val view: SandboxView, val replayed: Boolean)
 
 private const val SHAPE_SIZE_NAME = "shape"
 private const val MAX_IDENTITY_HOURS = 24
+private const val MAX_IDENTITY_ATTEMPTS = 8
+private val USED_IDENTITY_CODES = setOf(SANDBOX_ENDED, SANDBOX_CONFLICT)
 
 class SandboxService(
     private val cluster: SandboxCluster,
@@ -70,9 +74,24 @@ class SandboxService(
             request.requestKey,
             services,
         )
+        return StartResult(view(createAdmitted(spec, request.holder)), false)
+    }
+
+    private fun createAdmitted(spec: SandboxSpec, holder: String, attempt: Int = 1): SandboxRecord {
         admit(spec)
-        val created = admission.releasingOnFailure(spec.id, cluster) { createIdentified(spec, request.holder) }
-        return StartResult(view(created), false)
+        return try {
+            admission.releasingOnFailure(spec.id, cluster) { createIdentified(spec, holder) }
+        } catch (refused: IdentityRefused) {
+            val key = spec.requestKey
+            if (admission == null || key == null || refused.code !in USED_IDENTITY_CODES) throw refused
+            if (attempt == MAX_IDENTITY_ATTEMPTS) {
+                throw IdentityRefused(
+                    refused.code,
+                    "blocked: the worker identities of this Idempotency-Key are used up; send a new Idempotency-Key",
+                )
+            }
+            createAdmitted(spec.copy(id = derivedId("attempt-$attempt\n${spec.suborg}/$key")), holder, attempt + 1)
+        }
     }
 
     private fun createIdentified(spec: SandboxSpec, holder: String): SandboxRecord {
@@ -125,8 +144,10 @@ class SandboxService(
     private fun idFor(request: SandboxRequest): String {
         val key = request.requestKey
         if (admission == null || key == null) return ids.next()
-        return UUID.nameUUIDFromBytes("${request.suborg}/$key".toByteArray()).toString()
+        return derivedId("${request.suborg}/$key")
     }
+
+    private fun derivedId(name: String): String = UUID.nameUUIDFromBytes(name.toByteArray()).toString()
 
     private fun admit(spec: SandboxSpec) {
         val port = admission ?: return

@@ -3,6 +3,8 @@ package dev.kore.agentruntime.identity
 import java.time.Instant
 
 const val GRANT_NOT_APPROVED = "GRANT_NOT_APPROVED"
+const val SANDBOX_ENDED = "SANDBOX_ENDED"
+const val SANDBOX_CONFLICT = "SANDBOX_CONFLICT"
 
 data class IdentityRequest(
     val sandboxId: String,

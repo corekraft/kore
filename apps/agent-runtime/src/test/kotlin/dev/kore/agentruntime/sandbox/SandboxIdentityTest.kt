@@ -8,6 +8,7 @@ import dev.kore.agentruntime.api.start
 import dev.kore.agentruntime.api.withApi
 import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
 import dev.kore.agentruntime.cluster.RecordingKubernetesApi
+import dev.kore.agentruntime.identity.FakeWorkerIdentityPort
 import dev.kore.agentruntime.identity.IdentityAnswer
 import dev.kore.agentruntime.identity.IdentityRequest
 import dev.kore.agentruntime.identity.WorkerIdentityPort
@@ -240,6 +241,46 @@ class SandboxIdentityTest {
             "blocked: the worker identity of $id is not revoked; the agent sandbox stays until it is; " +
                 "ask the owner of agent-runtime to set the worker identity port, then send the stop again",
             kept.message,
+        )
+    }
+
+    @Test
+    fun `a repeat of a failed start with the same request key starts with an active identity`() {
+        val identities = FakeWorkerIdentityPort(emptySet())
+        var failures = 1
+        val failingOnce = object : SandboxCluster by cluster {
+            override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord {
+                check(failures-- <= 0) { "the cluster is down" }
+                return cluster.create(spec, holder, startedAt)
+            }
+        }
+        fun at(time: Instant) = SandboxService(
+            failingOnce,
+            settings,
+            Clock.fixed(time, ZoneOffset.UTC),
+            ids,
+            FakeArchivePort(),
+            admission = places,
+            identity = identities,
+        )
+        val repeated = request.copy(requestKey = "key-a")
+
+        assertThrows(IllegalStateException::class.java) { at(now).start(repeated) }
+        val view = at(now.plusSeconds(60)).start(repeated)
+
+        assertTrue(identities.isActive("worker-${view.id}"))
+    }
+
+    @Test
+    fun `a request key whose identities are used up asks for a new one`() {
+        identity.refusal = IdentityAnswer.Refused("SANDBOX_ENDED", "Start a sandbox with a new sandbox id.")
+
+        val refused = assertThrows(IdentityRefused::class.java) { service().start(request.copy(requestKey = "key-a")) }
+
+        assertEquals(8, identity.asked.map { it.sandboxId }.distinct().size)
+        assertEquals(
+            "blocked: the worker identities of this Idempotency-Key are used up; send a new Idempotency-Key",
+            refused.message,
         )
     }
 }
