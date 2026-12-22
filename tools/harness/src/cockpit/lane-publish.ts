@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { Clock, FileSystem, Runner } from "../runtime/index.js";
 import type { Terminals } from "../terminal/index.js";
@@ -122,7 +123,7 @@ async function checkedFile(
   value: unknown,
   args: (path: string) => string[],
 ) {
-  const path = join(input.root, ".kore/cockpit", name);
+  const path = join(input.root, ".kore/cockpit", `${randomUUID()}-${name}`);
   await input.fs.writeFile(path, JSON.stringify(value));
   const result = await input.runner.run("node", args(path));
   await input.fs.remove(path);

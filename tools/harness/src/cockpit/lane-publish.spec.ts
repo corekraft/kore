@@ -54,6 +54,7 @@ function reading(fake: Fake = {}) {
     stdout: "",
     stderr: stderr ?? "",
   });
+  const checked: string[] = [];
   const input: LaneReadInput = {
     fs: {
       readFile: async (path) => files.get(path)!,
@@ -75,6 +76,7 @@ function reading(fake: Fake = {}) {
             stderr: "API rate limit exceeded\n",
           };
         }
+        checked.push(args.at(-1)!);
         return answer(
           args[0]?.endsWith("check-cli.mjs") ? fake.schema : fake.redaction,
         );
@@ -97,7 +99,7 @@ function reading(fake: Fake = {}) {
     root: "/repo",
     lanesDir: "/lanes",
   };
-  return { run: () => checkedLaneRecordOf(input), files };
+  return { run: () => checkedLaneRecordOf(input), files, checked };
 }
 
 const refusal = (line: string) => ({ ok: false, stderr: [`${line}\n`] });
@@ -205,6 +207,15 @@ describe("the checks before a lane record leaves the host", () => {
         "check-factory-redaction.mjs exited 1 and named no field, so nothing is posted. Run `node apps/undercurrent/schema/check-factory-redaction.mjs --host-rules <record-file>` in this checkout to see why.",
       ),
     );
+  });
+
+  it("gives each run its own check files, so that two runs in one checkout share none", async () => {
+    const lane = reading();
+
+    await Promise.all([lane.run(), lane.run()]);
+
+    expect(lane.checked).toHaveLength(4);
+    expect(new Set(lane.checked).size).toBe(4);
   });
 
   it("refuses with the pointers of the schema check", async () => {
