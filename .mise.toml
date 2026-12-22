@@ -71,6 +71,11 @@ run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon
 description = "Run the tests of the Agent runtime app under pinned Gradle and Java. The app has no database, so the task needs no Docker"
 run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/agent-runtime test"
 
+[tasks.test-credential-provider]
+description = "Run the tests of the credential provider in apps/credential-provider through its Gradle wrapper, under pinned Java. It starts no server and needs no Docker or network store"
+dir = "apps/credential-provider"
+run = "mise exec java@temurin-25.0.2+10.0.LTS -- ./gradlew --no-daemon test"
+
 [tasks.test-session-mapper]
 description = "Run the tests of the session mapper under pinned Gradle and Java. It is plain Java and JUnit, with no database and no Docker"
 run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p images/keycloak/session-mapper test"
