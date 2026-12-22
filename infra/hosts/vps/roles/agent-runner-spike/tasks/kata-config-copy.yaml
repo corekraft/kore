@@ -31,7 +31,7 @@
         or (spike_config_default.content | b64decode) is search('(?m)^reclaim_guest_freed_memory *= *false')
     fail_msg: >-
       {{ spike_config_source }} has no line reclaim_guest_freed_memory = false, so the role cannot turn the lever on.
-      Check the Kata release in agent_runner_spike_kata_url, or set the lever to false, then run the role again.
+      Check the Kata release in agent_runner_spike_kata_url, or set agent_runner_spike_lever_reclaim_memory to false, then run the role again.
     quiet: true
   when:
     - agent_runner_spike_lever_reclaim_memory | bool
@@ -45,7 +45,7 @@
         or (spike_config_default.content | b64decode) is search('(?m)^enable_template *= *false')
     fail_msg: >-
       {{ spike_config_source }} has no line enable_template = false, so the role cannot turn the lever on.
-      Check the Kata release in agent_runner_spike_kata_url, or set the lever to false, then run the role again.
+      Check the Kata release in agent_runner_spike_kata_url, or set agent_runner_spike_lever_template to false, then run the role again.
     quiet: true
   when:
     - agent_runner_spike_lever_template | bool

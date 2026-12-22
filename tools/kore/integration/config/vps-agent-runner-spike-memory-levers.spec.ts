@@ -200,17 +200,20 @@ test("check mode of the reclaim lever reports the change and writes nothing", as
   assert.equal(await fs.readFile(node.copy, "utf8"), CONFIG);
 });
 
-test("a default configuration with no reclaim line stops the run with the file and the next step", async () => {
-  const node = await host();
-  await fs.writeFile(node.source, "reconnect_timeout_ms = 3000\n");
-  const vars = { [RECLAIM]: true };
-  const run = await node.run("kata-config-copy", { vars });
-  assert.notEqual(run.code, 0);
-  assert.match(
-    run.output,
-    /no line reclaim_guest_freed_memory.*run the role again/s,
-  );
-});
+test.each([
+  [RECLAIM, "reclaim_guest_freed_memory"],
+  [TEMPLATE, "enable_template"],
+])(
+  "a default with no line for %s stops the run and names it",
+  async (lever, key) => {
+    const node = await host();
+    await fs.writeFile(node.source, "reconnect_timeout_ms = 3000\n");
+    const run = await node.run("kata-config-copy", { vars: { [lever]: true } });
+    assert.notEqual(run.code, 0);
+    const message = `no line ${key} = false.*set ${lever} to false, then run the role again`;
+    assert.match(run.output, new RegExp(message, "s"));
+  },
+);
 
 test("only the Dragonball runtime passes the levers to its configuration copy", async () => {
   const steps = await readSteps(INSTALL_FILE);
