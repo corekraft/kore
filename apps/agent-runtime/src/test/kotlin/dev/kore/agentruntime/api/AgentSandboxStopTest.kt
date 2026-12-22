@@ -74,5 +74,8 @@ class AgentSandboxStopRefusalTest {
             "SANDBOX_EXPIRED",
             "blocked: agent sandbox expired; start a new one with harness session spawn",
         )
+
+        assertEquals(listOf("sbx-1"), archive.asked)
+        assertEquals(SandboxState.ARCHIVING, service.list("factory").single().state)
     }
 }
