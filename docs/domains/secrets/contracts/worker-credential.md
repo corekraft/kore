@@ -39,6 +39,7 @@ No value and no token goes into a sandbox, an argument, git, a log or a message.
 - This choice needs a new credential. The owner has not approved a step of it.
 - How the proxy knows which sandbox sends a request is open. The record for it is [the record of how the token proxy identifies one worker](https://github.com/corekraft/kore/issues/8319).
 - The rule for grant names waits for agent-runtime and Identity to confirm it.
+- The binding of a worker is not defined in the repository yet. Who creates it, who removes it and where the proxy reads it are open.
 
 ## The tests
 
