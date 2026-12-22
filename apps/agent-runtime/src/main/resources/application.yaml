@@ -7,6 +7,8 @@ agent-runtime:
     suborg: factory
   local-archive:
     enabled: false
+  substrate:
+    enabled: false
   sizes:
     standard:
       vcpu: 4

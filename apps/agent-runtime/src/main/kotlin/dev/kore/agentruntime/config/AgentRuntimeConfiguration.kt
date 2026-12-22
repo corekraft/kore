@@ -20,6 +20,8 @@ import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.WarmPool
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.substrate.AteProcess
+import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import java.time.Clock
 import java.util.UUID
 import org.springframework.beans.factory.ObjectProvider
@@ -46,8 +48,15 @@ class AgentRuntimeConfiguration {
     }
 
     @Bean
-    fun sandboxCluster(api: KubernetesApi, settings: AgentRuntimeSettings): SandboxCluster =
-        KubernetesSandboxCluster(api, settings)
+    fun sandboxCluster(api: KubernetesApi, settings: AgentRuntimeSettings): SandboxCluster {
+        val substrate = settings.substrate
+        if (!substrate.enabled) return KubernetesSandboxCluster(api, settings)
+        check(substrate.kubeconfig.isNotBlank()) {
+            "agent-runtime.substrate.enabled is on and agent-runtime.substrate.kubeconfig is not set. " +
+                "Set it to the kubeconfig of the trial cluster; the default kubeconfig is never used."
+        }
+        return SubstrateSandboxCluster(AteProcess(substrate), substrate)
+    }
 
     @Bean
     fun admissionPort(): AdmissionPort = LocalAdmission()
