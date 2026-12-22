@@ -26,13 +26,30 @@
 - name: Fail when the default configuration has no line for a lever that is on
   ansible.builtin.assert:
     that:
-      - not (spike_config_stat.stat.exists and spike_config_reclaim | bool) or (spike_config_default.content | b64decode) is search('(?m)^reclaim_guest_freed_memory *= *false')
-      - not (spike_config_stat.stat.exists and spike_config_template | bool) or (spike_config_default.content | b64decode) is search('(?m)^enable_template *= *false')
-    fail_msg: "{{ spike_config_source }} has no line reclaim_guest_freed_memory = false or enable_template = false, so the role cannot turn the lever on. Check the Kata release in agent_runner_spike_kata_url, or set the lever to false, then run the role again."
+      - >-
+        not spike_config_stat.stat.exists
+        or (spike_config_default.content | b64decode) is search('(?m)^reclaim_guest_freed_memory *= *false')
+    fail_msg: >-
+      {{ spike_config_source }} has no line reclaim_guest_freed_memory = false, so the role cannot turn the lever on.
+      Check the Kata release in agent_runner_spike_kata_url, or set the lever to false, then run the role again.
     quiet: true
-  vars:
-    spike_config_reclaim: "{{ spike_config_levers | default(false) | bool and agent_runner_spike_lever_reclaim_memory | bool }}"
-    spike_config_template: "{{ spike_config_levers | default(false) | bool and agent_runner_spike_lever_template | bool }}"
+  when:
+    - agent_runner_spike_lever_reclaim_memory | bool
+    - spike_config_levers | default(false) | bool
+
+- name: Fail when the default configuration has no line for the VM template lever
+  ansible.builtin.assert:
+    that:
+      - >-
+        not spike_config_stat.stat.exists
+        or (spike_config_default.content | b64decode) is search('(?m)^enable_template *= *false')
+    fail_msg: >-
+      {{ spike_config_source }} has no line enable_template = false, so the role cannot turn the lever on.
+      Check the Kata release in agent_runner_spike_kata_url, or set the lever to false, then run the role again.
+    quiet: true
+  when:
+    - agent_runner_spike_lever_template | bool
+    - spike_config_levers | default(false) | bool
 
 - name: Create the folder of the configuration copies
   ansible.builtin.file:
@@ -45,7 +62,11 @@
 - name: Write the copy of the configuration with the agent dial window
   ansible.builtin.copy:
     dest: "{{ spike_config_copy }}"
-    content: "{{ spike_config_default.content | default('') | b64decode | regex_replace('(?m)^reconnect_timeout_ms *= *[0-9]+', 'reconnect_timeout_ms = ' ~ agent_runner_spike_kata_reconnect_timeout_ms) | regex_replace('(?m)^reclaim_guest_freed_memory *= *false', 'reclaim_guest_freed_memory = ' ~ spike_config_reclaim) | regex_replace('(?m)^enable_template *= *false', spike_config_template_lines) }}"
+    content: >-
+      {{ spike_config_default.content | default('') | b64decode
+      | regex_replace('(?m)^reconnect_timeout_ms *= *[0-9]+', 'reconnect_timeout_ms = ' ~ agent_runner_spike_kata_reconnect_timeout_ms)
+      | regex_replace('(?m)^reclaim_guest_freed_memory *= *false', 'reclaim_guest_freed_memory = ' ~ spike_config_reclaim)
+      | regex_replace('(?m)^enable_template *= *false', spike_config_template_lines) }}
     owner: root
     group: root
     mode: "0644"

@@ -16,7 +16,9 @@
 - name: Decide whether the VM templates are to be removed
   ansible.builtin.set_fact:
     spike_template_on: "{{ agent_runner_spike_lever_template | bool and agent_runner_spike_dragonball | bool }}"
-    spike_template_wanted: "{{ spike_template_config.stat.checksum | default('no-copy') }} {{ agent_runner_spike_kata_marker }} {{ agent_runner_spike_lever_template_sizes | to_json }}"
+    spike_template_wanted: >-
+      {{ spike_template_config.stat.checksum | default('no-copy') }} {{ agent_runner_spike_kata_marker }} {{
+      agent_runner_spike_lever_template_sizes | to_json }}
 
 - name: Decide whether the pool is stale
   ansible.builtin.set_fact:
@@ -38,6 +40,7 @@
   loop_control:
     label: "{{ item.path }}"
   register: spike_template_umount
+  changed_when: spike_template_umount.rc | default(0) == 0
   failed_when: spike_template_umount.rc != 0 and 'not mounted' not in spike_template_umount.stderr
 
 - name: Remove the pool of the VM templates
@@ -49,7 +52,10 @@
 - name: Fail when the template lever is on and names no size
   ansible.builtin.assert:
     that: agent_runner_spike_lever_template_sizes | length > 0
-    fail_msg: "agent_runner_spike_lever_template is true and agent_runner_spike_lever_template_sizes is empty, so there is no template to make. Set agent_runner_spike_lever_template_sizes to a list of cpus and memory_mib pairs, or set agent_runner_spike_lever_template to false."
+    fail_msg: >-
+      agent_runner_spike_lever_template is true and agent_runner_spike_lever_template_sizes is empty, so there is no
+      template to make. Set agent_runner_spike_lever_template_sizes to a list of cpus and memory_mib pairs, or set
+      agent_runner_spike_lever_template to false.
     quiet: true
   when: spike_template_on | bool
 
@@ -66,15 +72,21 @@
 
 - name: Unpack kata-ctl from the Kata tools release
   ansible.builtin.command:
-    cmd: tar --zstd -xf {{ agent_runner_spike_kata_cache_dir }}/kata-tools-static-{{ agent_runner_spike_kata_version }}-amd64.tar.zst -C {{ agent_runner_spike_kata_prefix }} --strip-components=3 ./opt/kata/bin/kata-ctl
+    cmd: >-
+      tar --zstd -xf {{ agent_runner_spike_kata_cache_dir }}/kata-tools-static-{{ agent_runner_spike_kata_version }}-amd64.tar.zst
+      -C {{ agent_runner_spike_kata_prefix }} --strip-components=3 ./opt/kata/bin/kata-ctl
     creates: "{{ agent_runner_spike_kata_prefix }}/bin/kata-ctl"
   when: spike_template_on | bool
 
 - name: Make one VM template for each size
   ansible.builtin.command:
-    cmd: timeout 180 {{ agent_runner_spike_kata_prefix }}/bin/kata-ctl factory init --config {{ agent_runner_spike_fast_runtimes.dragonball.classes[0].config }} --cpus {{ item.cpus }} --memory-mib {{ item.memory_mib }}
+    cmd: >-
+      timeout 180 {{ agent_runner_spike_kata_prefix }}/bin/kata-ctl factory init
+      --config {{ agent_runner_spike_fast_runtimes.dragonball.classes[0].config }}
+      --cpus {{ item.cpus }} --memory-mib {{ item.memory_mib }}
   loop: "{{ agent_runner_spike_lever_template_sizes | unique }}"
   register: spike_template_init
+  changed_when: spike_template_init.rc | default(1) == 0
   failed_when: false
   when:
     - spike_template_on | bool
@@ -83,7 +95,10 @@
 - name: Fail when a VM template could not be made
   ansible.builtin.assert:
     that: item.rc | default(0) == 0
-    fail_msg: "kata-ctl factory init made no template for {{ item.item.cpus | default('?') }} vCPU and {{ item.item.memory_mib | default('?') }} MiB (exit {{ item.rc | default(0) }}): {{ item.stderr | default('') }}. Read journalctl -t kata on the host, then run the role again, or set agent_runner_spike_lever_template to false."
+    fail_msg: >-
+      kata-ctl factory init made no template for {{ item.item.cpus | default('?') }} vCPU and {{ item.item.memory_mib |
+      default('?') }} MiB (exit {{ item.rc | default(0) }}): {{ item.stderr | default('') }}. Read journalctl -t kata on
+      the host, then run the role again, or set agent_runner_spike_lever_template to false.
     quiet: true
   loop: "{{ spike_template_init.results | default([]) }}"
   loop_control:

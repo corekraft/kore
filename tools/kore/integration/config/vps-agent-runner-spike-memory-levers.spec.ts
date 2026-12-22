@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
@@ -146,13 +147,6 @@ async function host() {
   return { ...paths, run };
 }
 
-function exists(path: string): Promise<boolean> {
-  return fs.access(path).then(
-    () => true,
-    () => false,
-  );
-}
-
 const ON = { [TEMPLATE]: true };
 const TEMPLATES = "lever-template";
 
@@ -164,28 +158,29 @@ test("both levers are off by default, and the template size is the standard sand
   );
 });
 
-test.each([
-  ["no lever keeps every line of the default", {}, []],
-  [
-    "the reclaim lever turns on reclaim_guest_freed_memory alone",
-    { [RECLAIM]: true },
-    ["reclaim_guest_freed_memory = true"],
-  ],
-  [
-    "the template lever turns on the template and names its pool alone",
-    ON,
-    ["enable_template = true", "template_pool = "],
-  ],
-])("%s", async (_case, vars, added) => {
+test("with each lever unset, the copy is byte for byte the copy without levers, and each lever check is skipped", async () => {
   const node = await host();
-  const run = await node.run("kata-config-copy", { vars });
+  const run = await node.run("kata-config-copy");
   assert.equal(run.code, 0, run.output);
-  const lines = (await fs.readFile(node.copy, "utf8")).split("\n");
-  const fresh = lines.filter((line) => !CONFIG.split("\n").includes(line));
-  assert.deepEqual(
-    fresh.map((line) => line.replace(/"[^"]*pool"$/, "")).sort(),
-    ["reconnect_timeout_ms = 30000", ...added].sort(),
+  const copy = await fs.readFile(node.copy, "utf8");
+  assert.equal(copy, CONFIG.replace("3000", "30000"));
+  assert.match(run.output, /for a lever that is on\] \*+\nskipping:/);
+  assert.match(run.output, /for the VM template lever\] \*+\nskipping:/);
+});
+
+test.each([
+  [RECLAIM, "reclaim_guest_freed_memory", "true"],
+  [TEMPLATE, "enable_template", 'true\ntemplate_pool = "POOL"'],
+])("%s turns on %s alone", async (lever, key, value) => {
+  const node = await host();
+  const run = await node.run("kata-config-copy", { vars: { [lever]: true } });
+  assert.equal(run.code, 0, run.output);
+  const on = `${key} = ${value.replace("POOL", node.pool)}`;
+  const expected = CONFIG.replace("3000", "30000").replace(
+    `${key} = false`,
+    on,
   );
+  assert.equal(await fs.readFile(node.copy, "utf8"), expected);
 });
 
 test("a configuration of another runtime takes no lever", async () => {
@@ -228,13 +223,23 @@ test("only the Dragonball runtime passes the levers to its configuration copy", 
   );
 });
 
-test("a lever without the Dragonball flag is refused with the flag to add", async () => {
-  const node = await host();
-  const vars = { [RECLAIM]: true, agent_runner_spike_dragonball: false };
-  const run = await node.run(undefined, { vars });
-  assert.notEqual(run.code, 0);
-  assert.match(run.output, /-e agent_runner_spike_dragonball=true/);
-});
+test.each([RECLAIM, TEMPLATE])(
+  "%s without the Dragonball flag is refused with the flag to add, before the run changes the host",
+  async (lever) => {
+    const node = await host();
+    const snapshots = join(dirname(node.source), "snapshots");
+    const vars = {
+      [lever]: true,
+      agent_runner_spike_dragonball: false,
+      agent_runner_spike_snapshot: true,
+      agent_runner_spike_snapshot_dir: snapshots,
+    };
+    const run = await node.run(undefined, { vars });
+    assert.notEqual(run.code, 0);
+    assert.match(run.output, /-e agent_runner_spike_dragonball=true/);
+    await assert.rejects(fs.access(snapshots), run.output);
+  },
+);
 
 test("the template lever makes one template for each size with the Dragonball configuration, and a second run makes none", async () => {
   const node = await host();
@@ -271,7 +276,7 @@ test("check mode makes no template and reports the change", async () => {
   assert.equal(run.code, 0, run.output);
   assert.deepEqual(run.calls, []);
   assert.ok(run.changed > 0, run.output);
-  assert.equal(await exists(node.pool), false);
+  assert.equal(existsSync(node.pool), false);
 });
 
 test("check mode of the unset lever keeps each template and unmounts nothing", async () => {
@@ -281,7 +286,7 @@ test("check mode of the unset lever keeps each template and unmounts nothing", a
   assert.equal(run.code, 0, run.output);
   assert.deepEqual(run.calls, []);
   assert.ok(run.changed > 0, run.output);
-  assert.equal(await exists(join(node.pool, "vm-2080")), true);
+  assert.equal(existsSync(join(node.pool, "vm-2080")), true);
 });
 
 test("a template that fails to start stops the run with the reason and the next step, and the next run tries again", async () => {
@@ -301,7 +306,7 @@ test("the lever unset unmounts each template and removes the pool and kata-ctl, 
   assert.equal(undo.code, 0, undo.output);
   assert.deepEqual(undo.calls, [`umount --lazy ${node.pool}/vm-2080`]);
   assert.deepEqual(
-    [await exists(node.pool), await exists(node.kataCtl)],
+    [existsSync(node.pool), existsSync(node.kataCtl)],
     [false, false],
   );
   const second = await node.run(TEMPLATES);
