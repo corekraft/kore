@@ -10,6 +10,8 @@ interface SandboxIds {
     fun next(): String
 }
 
+data class StartResult(val view: SandboxView, val replayed: Boolean)
+
 class SandboxService(
     private val cluster: SandboxCluster,
     private val settings: AgentRuntimeSettings,
@@ -22,14 +24,16 @@ class SandboxService(
     private val sandboxLocks = ConcurrentHashMap<String, ReentrantLock>()
     private val kept = ConcurrentHashMap<String, SandboxRecord>()
 
-    fun start(request: SandboxRequest): SandboxView = locked(suborgLocks, request.suborg) { startLocked(request) }
+    fun start(request: SandboxRequest): SandboxView = startReporting(request).view
 
-    private fun startLocked(request: SandboxRequest): SandboxView {
+    fun startReporting(request: SandboxRequest): StartResult = locked(suborgLocks, request.suborg) { startLocked(request) }
+
+    private fun startLocked(request: SandboxRequest): StartResult {
         val existing = cluster.list(request.suborg)
         val repeated = request.requestKey?.let { key ->
             (gone() + existing).firstOrNull { it.spec.suborg == request.suborg && it.spec.requestKey == key }
         }
-        if (repeated != null) return view(repeated)
+        if (repeated != null) return StartResult(view(repeated), true)
         val quota = settings.quotaOf(request.suborg)
         val counted = existing.count { it.spec.suborg == request.suborg && it.state != SandboxState.GONE }
         if (counted >= quota) throw QuotaExceeded(request.suborg, quota)
@@ -43,11 +47,12 @@ class SandboxService(
             size,
             request.requestKey,
         )
-        return view(cluster.create(spec, request.holder, clock.instant()))
+        return StartResult(view(cluster.create(spec, request.holder, clock.instant())), false)
     }
 
-    fun get(id: String): SandboxView {
+    fun get(id: String, requireVisible: (SandboxView) -> Unit = {}): SandboxView {
         val record = find(id)
+        requireVisible(view(record))
         if (record.endedBy == SandboxEnd.EXPIRY && record.state in ENDING) throw SandboxExpired()
         return view(record)
     }
@@ -63,6 +68,8 @@ class SandboxService(
     }
 
     internal fun startedSuborgs(): Set<String> = suborgLocks.keys.toSet()
+
+    internal fun runEnded(id: String): Boolean = cluster.runEnded(id)
 
     internal fun records(suborg: String): List<SandboxRecord> = cluster.list(suborg)
         .filter { it.spec.suborg == suborg }

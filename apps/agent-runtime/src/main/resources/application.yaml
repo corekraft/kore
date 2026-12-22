@@ -9,12 +9,14 @@ agent-runtime:
       vcpu: 4
       memory-gib: 6
   warm-pool: 2
+  service-image-repository: ghcr.io/cloudnative-pg
   quotas:
     factory: 8
   quotas-default: 0
   expiry:
     idle-hours: 2
     alive-hours: 24
+    sweep-seconds: 60
   links:
     telemetry-base: https://telemetry.invalid
     transcript-base: https://transcripts.invalid

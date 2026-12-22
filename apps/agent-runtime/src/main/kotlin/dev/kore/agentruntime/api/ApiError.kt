@@ -1,0 +1,70 @@
+package dev.kore.agentruntime.api
+
+import dev.kore.agentruntime.sandbox.QuotaExceeded
+import dev.kore.agentruntime.sandbox.SandboxExpired
+import dev.kore.agentruntime.sandbox.SandboxNotFound
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.bind.annotation.RestControllerAdvice
+
+data class ApiError(val code: String, val message: String?, val retry: Boolean, val detail: Map<String, Any?>)
+
+class FieldInvalid(val field: String, message: String) : RuntimeException(message)
+
+class HolderForbidden(val holder: String, caller: String) : RuntimeException(
+    "The caller is $caller, and a start for the holder $holder needs a steer grant, " +
+        "which a start cannot take yet. Send $caller as holder.",
+)
+
+class RequestKeyHidden : RuntimeException(
+    "The Idempotency-Key belongs to an agent sandbox that this caller cannot see. Send a new Idempotency-Key.",
+)
+
+@RestControllerAdvice(basePackageClasses = [ApiError::class])
+class ApiErrors {
+    @ExceptionHandler
+    fun quotaExceeded(error: QuotaExceeded): ResponseEntity<ApiError> = refuse(
+        HttpStatus.TOO_MANY_REQUESTS,
+        "QUOTA_EXCEEDED",
+        error,
+        mapOf("suborg" to error.suborg, "quota" to error.quota),
+    )
+
+    @ExceptionHandler
+    fun holderForbidden(error: HolderForbidden): ResponseEntity<ApiError> =
+        refuse(HttpStatus.FORBIDDEN, "HOLDER_FORBIDDEN", error, mapOf("holder" to error.holder))
+
+    @ExceptionHandler
+    fun requestKeyHidden(error: RequestKeyHidden): ResponseEntity<ApiError> =
+        refuse(HttpStatus.NOT_FOUND, "SANDBOX_NOT_FOUND", error, emptyMap())
+
+    @ExceptionHandler
+    fun sandboxNotFound(error: SandboxNotFound): ResponseEntity<ApiError> =
+        refuse(HttpStatus.NOT_FOUND, "SANDBOX_NOT_FOUND", error, emptyMap())
+
+    @ExceptionHandler
+    fun sandboxExpired(error: SandboxExpired): ResponseEntity<ApiError> =
+        refuse(HttpStatus.GONE, "SANDBOX_EXPIRED", error, emptyMap())
+
+    @ExceptionHandler
+    fun fieldInvalid(error: FieldInvalid): ResponseEntity<ApiError> =
+        refuse(HttpStatus.BAD_REQUEST, "FIELD_INVALID", error, mapOf("field" to error.field))
+
+    @ExceptionHandler(HttpMessageNotReadableException::class)
+    fun unreadableBody(): ResponseEntity<ApiError> = fieldInvalid(
+        FieldInvalid(
+            "body",
+            "The body is not a start request. Send a JSON object with the strings suborg, lane, product, " +
+                "idea and holder, and the boolean live.",
+        ),
+    )
+
+    private fun refuse(
+        status: HttpStatus,
+        code: String,
+        error: RuntimeException,
+        detail: Map<String, Any?>,
+    ): ResponseEntity<ApiError> = ResponseEntity.status(status).body(ApiError(code, error.message, false, detail))
+}
