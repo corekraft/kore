@@ -1,7 +1,6 @@
 package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.sandbox.QuotaExceeded
-import dev.kore.agentruntime.sandbox.SandboxNotFound
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
@@ -11,6 +10,10 @@ import org.springframework.web.bind.annotation.RestControllerAdvice
 data class ApiError(val code: String, val message: String?, val retry: Boolean, val detail: Map<String, Any?>)
 
 class FieldInvalid(val field: String, message: String) : RuntimeException(message)
+
+class RequestKeyHidden : RuntimeException(
+    "The Idempotency-Key belongs to an agent sandbox that this caller cannot see. Send a new Idempotency-Key.",
+)
 
 @RestControllerAdvice(basePackageClasses = [ApiError::class])
 class ApiErrors {
@@ -23,7 +26,7 @@ class ApiErrors {
     )
 
     @ExceptionHandler
-    fun sandboxNotFound(error: SandboxNotFound): ResponseEntity<ApiError> =
+    fun requestKeyHidden(error: RequestKeyHidden): ResponseEntity<ApiError> =
         refuse(HttpStatus.NOT_FOUND, "SANDBOX_NOT_FOUND", error, emptyMap())
 
     @ExceptionHandler

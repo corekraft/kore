@@ -99,10 +99,10 @@ class AgentSandboxStartTest {
         start(requestKey = "key-a").andExpect(jsonPath("$.id").value("sbx-1"))
 
         start(startBody(holder = "session-2"), requestKey = "key-b").andExpect(status().isCreated)
-        start(requestKey = "key-b").refuses(
+        start(startBody(holder = "session-2"), requestKey = "key-b").refuses(
             404,
             "SANDBOX_NOT_FOUND",
-            "No agent sandbox with id sbx-2. List the agent sandboxes of the suborg with list to see the ids.",
+            "The Idempotency-Key belongs to an agent sandbox that this caller cannot see. Send a new Idempotency-Key.",
         )
     }
 

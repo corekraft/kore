@@ -10,7 +10,7 @@
             "name": "Idempotency-Key",
             "in": "header",
             "required": false,
-            "description": "The request key of the start. A repeat with the same key in the same suborg returns the stored agent sandbox. The key has 1 to 63 characters of letters, digits, -, _ and ., and it starts and ends with a letter or a digit.",
+            "description": "The request key of the start. A repeat with the same key in the same suborg returns the stored agent sandbox to a caller that can see it. The key has 1 to 63 characters of letters, digits, -, _ and ., and it starts and ends with a letter or a digit.",
             "schema": { "type": "string", "maxLength": 63, "pattern": "^[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$" }
           }
         ],

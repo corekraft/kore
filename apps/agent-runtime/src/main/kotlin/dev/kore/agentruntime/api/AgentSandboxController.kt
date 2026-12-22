@@ -52,10 +52,12 @@ class AgentSandboxController(private val service: SandboxService, private val ca
                 "The caller is in the suborg ${caller.suborg}, not ${body.suborg}. Send ${caller.suborg} as suborg.",
             )
         }
+        val known = if (requestKey == null) emptyList() else service.list(body.suborg).map { it.id }
         val view = service.start(
             SandboxRequest(body.suborg, body.lane, body.product, body.idea, body.holder, body.live, requestKey),
         )
-        return if (view.holder == body.holder) view else Visibility.require(caller, view)
+        if (view.id in known && !Visibility.canSee(caller, view)) throw RequestKeyHidden()
+        return view
     }
 
     private fun requireLabelValue(field: String, value: String) {
