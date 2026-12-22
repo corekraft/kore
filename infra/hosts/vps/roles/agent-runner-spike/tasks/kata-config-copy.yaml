@@ -27,14 +27,15 @@
   ansible.builtin.assert:
     that:
       - >-
-        not (spike_config_stat.stat.exists and spike_config_reclaim | bool)
+        not spike_config_stat.stat.exists
         or (spike_config_default.content | b64decode) is search('(?m)^reclaim_guest_freed_memory *= *false')
     fail_msg: >-
       {{ spike_config_source }} has no line reclaim_guest_freed_memory = false, so the role cannot turn the lever on.
       Check the Kata release in agent_runner_spike_kata_url, or set the lever to false, then run the role again.
     quiet: true
-  vars:
-    spike_config_reclaim: "{{ spike_config_levers | default(false) | bool and agent_runner_spike_lever_reclaim_memory | bool }}"
+  when:
+    - agent_runner_spike_lever_reclaim_memory | bool
+    - spike_config_levers | default(false) | bool
 
 - name: Create the folder of the configuration copies
   ansible.builtin.file:

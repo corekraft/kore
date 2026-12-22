@@ -101,22 +101,25 @@ test("the reclaim lever is off by default", async () => {
   assert.equal(defaults[RECLAIM], false);
 });
 
-test.each([
-  ["no lever keeps every line of the default", {}, []],
-  [
-    "the reclaim lever turns on reclaim_guest_freed_memory alone",
-    { [RECLAIM]: true },
-    ["reclaim_guest_freed_memory = true"],
-  ],
-])("%s", async (_case, vars, added) => {
+test("with the lever unset, the copy is byte for byte the copy without levers, and the lever check is skipped", async () => {
   const node = await host();
-  const run = await node.run("kata-config-copy", { vars });
+  const run = await node.run("kata-config-copy");
   assert.equal(run.code, 0, run.output);
-  const lines = (await fs.readFile(node.copy, "utf8")).split("\n");
-  const fresh = lines.filter((line) => !CONFIG.split("\n").includes(line));
-  assert.deepEqual(
-    fresh.sort(),
-    ["reconnect_timeout_ms = 30000", ...added].sort(),
+  const copy = await fs.readFile(node.copy, "utf8");
+  assert.equal(copy, CONFIG.replace("3000", "30000"));
+  assert.match(run.output, /for a lever that is on\] \*+\nskipping:/);
+});
+
+test("the reclaim lever turns on reclaim_guest_freed_memory alone", async () => {
+  const node = await host();
+  const run = await node.run("kata-config-copy", { vars: { [RECLAIM]: true } });
+  assert.equal(run.code, 0, run.output);
+  assert.equal(
+    await fs.readFile(node.copy, "utf8"),
+    CONFIG.replace("3000", "30000").replace(
+      "reclaim_guest_freed_memory = false",
+      "reclaim_guest_freed_memory = true",
+    ),
   );
 });
 
