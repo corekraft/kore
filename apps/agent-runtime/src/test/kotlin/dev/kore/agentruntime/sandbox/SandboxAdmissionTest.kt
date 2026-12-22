@@ -3,6 +3,7 @@ package dev.kore.agentruntime.sandbox
 import dev.kore.agentruntime.admission.Admission
 import dev.kore.agentruntime.admission.AdmissionPort
 import dev.kore.agentruntime.admission.AdmissionRequest
+import dev.kore.agentruntime.admission.SHAPE_CONFLICT
 import dev.kore.agentruntime.api.refuses
 import dev.kore.agentruntime.api.start
 import dev.kore.agentruntime.api.withApi
@@ -19,10 +20,11 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 private class RecordingAdmission(var answer: Admission = Admission.Start) : AdmissionPort {
     val asked = mutableListOf<AdmissionRequest>()
     val released = mutableListOf<String>()
+    val first = ArrayDeque<Admission>()
 
     override fun admit(request: AdmissionRequest): Admission {
         asked.add(request)
-        return answer
+        return first.removeFirstOrNull() ?: answer
     }
 
     override fun release(sandboxId: String) {
@@ -132,6 +134,44 @@ class SandboxAdmissionTest {
         admission.released.clear()
         assertThrows(IllegalStateException::class.java) { service(FailingCreate()).start(request("key-b")) }
         assertEquals(listOf(admission.asked.last().sandboxId), admission.released)
+    }
+
+    @Test
+    fun `a repeated start with another shape gives up the unstarted place and asks again`() {
+        admission.first.add(Admission.Refused(SHAPE_CONFLICT, "Release the sandbox, then call admit again."))
+
+        val view = service().start(request())
+
+        assertEquals(listOf(view.id, view.id), admission.asked.map { it.sandboxId })
+        assertEquals(listOf(view.id), admission.released)
+    }
+
+    @Test
+    fun `a create that fails after it stored the sandbox keeps the place`() {
+        val storing = object : SandboxCluster by cluster {
+            override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord {
+                cluster.create(spec, holder, startedAt)
+                throw IllegalStateException("the answer of the cluster got lost")
+            }
+        }
+
+        assertThrows(IllegalStateException::class.java) { service(storing).start(request()) }
+
+        assertEquals(emptyList<String>(), admission.released)
+    }
+
+    @Test
+    fun `a failed create keeps the place when the cluster cannot say that no sandbox exists`() {
+        val dark = object : SandboxCluster by cluster {
+            override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord =
+                throw IllegalStateException("the cluster is down")
+
+            override fun find(id: String): SandboxRecord? = throw IllegalStateException("the cluster is down")
+        }
+
+        assertThrows(IllegalStateException::class.java) { service(dark).start(request()) }
+
+        assertEquals(emptyList<String>(), admission.released)
     }
 
     @Test

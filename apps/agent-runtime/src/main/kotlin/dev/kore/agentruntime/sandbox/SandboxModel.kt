@@ -85,10 +85,18 @@ internal fun admissionRequestOf(spec: SandboxSpec, services: List<CatalogService
         services = spec.services,
     )
 
-internal fun <T> AdmissionPort?.releasingOnFailure(sandboxId: String, create: () -> T): T =
+internal fun <T> AdmissionPort?.releasingOnFailure(sandboxId: String, cluster: SandboxCluster, create: () -> T): T =
     try {
         create()
     } catch (failed: RuntimeException) {
-        this?.release(sandboxId)
+        if (this != null && cluster.confirmsNone(sandboxId, failed)) release(sandboxId)
         throw failed
+    }
+
+private fun SandboxCluster.confirmsNone(sandboxId: String, failed: RuntimeException): Boolean =
+    try {
+        find(sandboxId) == null
+    } catch (unknown: RuntimeException) {
+        failed.addSuppressed(unknown)
+        false
     }

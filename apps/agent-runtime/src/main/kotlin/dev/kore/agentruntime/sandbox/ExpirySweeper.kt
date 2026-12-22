@@ -11,17 +11,22 @@ class ExpirySweeper(
 ) {
     fun sweep(): List<ArchiveNotConfirmed> = (settings.quotas.keys + service.startedSuborgs())
         .flatMap { service.records(it) }
-        .filter { due(it) }
-        .mapNotNull { expire(it.spec.id) }
+        .mapNotNull { sweep(it) }
 
-    private fun due(record: SandboxRecord): Boolean = when (record.state) {
-        SandboxState.HELD -> expired(record)
+    private fun mustStop(record: SandboxRecord): Boolean = when (record.state) {
+        SandboxState.HELD -> service.runEnded(record.spec.id)
         SandboxState.ARCHIVING -> true
         SandboxState.WARM, SandboxState.GONE -> false
     }
 
-    private fun expire(id: String): ArchiveNotConfirmed? = try {
-        service.expire(id) { due(it) }
+    private fun due(record: SandboxRecord): Boolean = record.state == SandboxState.HELD && expired(record)
+
+    private fun sweep(record: SandboxRecord): ArchiveNotConfirmed? = try {
+        val id = record.spec.id
+        when {
+            mustStop(record) -> service.stop(id)
+            due(record) -> service.expire(id) { due(it) }
+        }
         null
     } catch (unconfirmed: ArchiveNotConfirmed) {
         unconfirmed

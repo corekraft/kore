@@ -6,3 +6,7 @@ spring:
       - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
 server:
   port: 8080
+lanes:
+  admission:
+    node-cpu-millis: 16000
+    node-memory-mib: 21280

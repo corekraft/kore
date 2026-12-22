@@ -15,4 +15,6 @@ interface SandboxCluster {
     fun setState(id: String, state: SandboxState, holder: String?): SandboxRecord
 
     fun delete(id: String)
+
+    fun runEnded(id: String): Boolean = false
 }
