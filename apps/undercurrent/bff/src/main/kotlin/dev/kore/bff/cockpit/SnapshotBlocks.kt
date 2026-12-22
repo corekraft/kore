@@ -8,47 +8,65 @@ import tools.jackson.databind.node.ObjectNode
 internal const val LANE_SOURCE_PREFIX = "lane:"
 
 private val LANE_SILENT_AFTER: Duration = Duration.ofMinutes(30)
+private val FACTORY_STALE_AFTER: Duration = Duration.ofMinutes(30)
 private val MAPPER = JsonMapper.builder().build()
 private const val ANSWER_BYTE_CAP = 65_536
 private const val LANES_FIELD = "lanes"
 private const val LEFT_OUT_FIELD = "lanesLeftOut"
+private const val FACTORY_FIELD = "factory"
 
-object SnapshotLanes {
-    fun withLanes(
+data class SnapshotExtras(
+    val lanes: List<LatestRecord>?,
+    val factory: LatestRecord?,
+    val heartbeats: Map<String, Instant>,
+) {
+    val records: List<LatestRecord> = lanes.orEmpty() + listOfNotNull(factory)
+}
+
+object SnapshotBlocks {
+    fun withBlocks(
         answer: ObjectNode,
-        laneRecords: List<LatestRecord>,
-        heartbeats: Map<String, Instant>,
+        extras: SnapshotExtras,
         now: Instant,
     ): ObjectNode = answer.apply {
-        laneRecords
+        extras.records
             .maxOfOrNull { it.observedAt }
             ?.let { newest ->
                 if (newest.isAfter(Instant.parse(get("generatedAt").asString()))) {
                     put("generatedAt", newest.toString())
                 }
             }
-        putLanes(laneRecords, heartbeats, now)
+        putBlocks(extras, now)
     }
 
-    fun lanesOnly(
-        laneRecords: List<LatestRecord>,
-        heartbeats: Map<String, Instant>,
+    fun blocksOnly(
+        extras: SnapshotExtras,
         now: Instant,
     ): ObjectNode =
         MAPPER.createObjectNode().apply {
             put("schemaVersion", 1)
-            put("observedAt", laneRecords.maxOf { asOf(it, heartbeats) }.toString())
-            put("generatedAt", laneRecords.maxOf { it.observedAt }.toString())
+            put("observedAt", extras.records.maxOf { asOf(it, extras.heartbeats) }.toString())
+            put("generatedAt", extras.records.maxOf { it.observedAt }.toString())
             putArray("services")
             putArray("plans")
             putArray("changes")
-            putLanes(laneRecords, heartbeats, now)
+            putBlocks(extras, now)
         }
 
     private fun asOf(
-        lane: LatestRecord,
+        record: LatestRecord,
         heartbeats: Map<String, Instant>,
-    ): Instant = heartbeats[lane.subjectKey] ?: lane.observedAt
+    ): Instant = heartbeats[record.subjectKey] ?: record.observedAt
+
+    private fun ObjectNode.putBlocks(
+        extras: SnapshotExtras,
+        now: Instant,
+    ) {
+        extras.factory?.let {
+            set(FACTORY_FIELD, factoryNode(it, asOf(it, extras.heartbeats), now))
+        }
+        extras.lanes?.let { putLanes(it, extras.heartbeats, now) }
+    }
 
     private fun ObjectNode.putLanes(
         records: List<LatestRecord>,
@@ -94,8 +112,17 @@ object SnapshotLanes {
         asOf: Instant,
         now: Instant,
     ): ObjectNode =
-        (lane.body as ObjectNode).deepCopy().apply {
-            put("asOf", asOf.toString())
-            put("silent", Duration.between(asOf, now) >= LANE_SILENT_AFTER)
-        }
+        stamped(lane, asOf).put("silent", Duration.between(asOf, now) >= LANE_SILENT_AFTER)
+
+    private fun factoryNode(
+        factory: LatestRecord,
+        asOf: Instant,
+        now: Instant,
+    ): ObjectNode =
+        stamped(factory, asOf).put("stale", Duration.between(asOf, now) > FACTORY_STALE_AFTER)
+
+    private fun stamped(
+        record: LatestRecord,
+        asOf: Instant,
+    ): ObjectNode = (record.body as ObjectNode).deepCopy().put("asOf", asOf.toString())
 }

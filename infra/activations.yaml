@@ -120,6 +120,12 @@
       "environment": "local",
       "activatedAt": "2026-12-22T01:05:37.381Z",
       "proof": "0350"
+    },
+    {
+      "flag": "platform-vps-remote-refusal",
+      "environment": "vps",
+      "activatedAt": "2026-12-22T02:01:05.458Z",
+      "proof": "0349"
     }
   ]
 }

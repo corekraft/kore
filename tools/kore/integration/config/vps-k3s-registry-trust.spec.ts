@@ -175,7 +175,7 @@ test("with the flag on and the controller's kubeconfig absent, the role names th
   );
   assert.match(
     say,
-    /The\s+CA\s+is\s+installed\s+by\s+the\s+next\s+vps-apply\s+after\s+kore\s+platform\s+up\s+has\s+deployed\s+the\s+registry/,
+    /No\s+playbook\s+applies\s+to\s+kore-vps\s+now,\s+so\s+no\s+run\s+installs\s+the\s+CA\s+after\s+kore\s+platform\s+up\s+has\s+deployed\s+the\s+registry/,
   );
   assert.doesNotMatch(say, /not deployed/);
   assert.doesNotMatch(say, /writes\s+it\s+later/);

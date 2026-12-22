@@ -42,6 +42,25 @@ private val lanePullFields = listOf("title", "url", "checks", "waitingOn")
 private val laneWriterFields =
     listOf("name", "runtime", "state", "startedAt", "startMs", "memoryMb", "outcome")
 private val laneBenchFields = listOf("row", "writers", "startMs", "memoryMb", "outcome")
+private val snapshotFactoryFields =
+    listOf(
+        "schemaVersion",
+        "observedAt",
+        "main",
+        "envs",
+        "release",
+        "owner",
+        "totals",
+        "asOf",
+        "stale",
+    )
+private val factoryMainFields = listOf("state", "fullRun", "pushRun", "headSha", "checkedAt")
+private val factoryEnvFields = listOf("nonprod", "prod")
+private val factoryOwnerFields = listOf("text", "url")
+private val factoryTotalFields =
+    listOf("openPulls", "openPullsOver2h", "merged24h", "ticketsByTier", "terminals")
+private val factoryTierFields = listOf("tier", "open")
+private val factoryTerminalFields = listOf("host", "live", "working")
 private val releaseFields = listOf("nonprodCommit", "mainHead", "behind")
 private val ideaFields =
     listOf(
@@ -74,6 +93,8 @@ private val writerRuntimes = setOf("host", "sandbox")
 private val writerStates = setOf("working", "done", "failed", "stopped")
 private val writerOutcomes = setOf("none", "merged", "sent-back", "failed")
 private val uptimeStates = setOf("up", "down", "unknown", "not-measured")
+private val mainStates = setOf("green", "red", "unknown")
+private val environmentStates = setOf("up", "down", "unknown")
 
 private fun Layout.lane(
     node: JsonNode,
@@ -103,6 +124,46 @@ private fun Layout.lane(
     }
 }
 
+private fun Layout.factory(
+    node: JsonNode,
+    path: String,
+) {
+    if (!fields(node, path, snapshotFactoryFields)) return
+    node.get("main")?.let {
+        if (fields(it, "$path.main", factoryMainFields)) {
+            word(it.get("state"), "$path.main.state", mainStates)
+        }
+    }
+    node.get("envs")?.let {
+        if (fields(it, "$path.envs", factoryEnvFields)) {
+            factoryEnvFields.forEach { env ->
+                word(it.get(env), "$path.envs.$env", environmentStates)
+            }
+        }
+    }
+    each(node.get("owner"), "$path.owner") { item, itemPath ->
+        fields(item, itemPath, factoryOwnerFields)
+    }
+    node.get("totals")?.let { factoryTotals(it, "$path.totals") }
+    node
+        .get("stale")
+        ?.takeUnless { it.isBoolean }
+        ?.let { errors += "$path.stale is $it. It must be true or false." }
+}
+
+private fun Layout.factoryTotals(
+    node: JsonNode,
+    path: String,
+) {
+    if (!fields(node, path, factoryTotalFields)) return
+    each(node.get("ticketsByTier"), "$path.ticketsByTier") { item, itemPath ->
+        fields(item, itemPath, factoryTierFields)
+    }
+    each(node.get("terminals"), "$path.terminals") { item, itemPath ->
+        fields(item, itemPath, factoryTerminalFields)
+    }
+}
+
 private class Layout {
     val errors = mutableListOf<String>()
 
@@ -112,7 +173,7 @@ private class Layout {
                 json,
                 "snapshot",
                 topLevelFields,
-                optional = listOf("mandates", "products", "lanes", "lanesLeftOut"),
+                optional = listOf("mandates", "products", "lanes", "lanesLeftOut", "factory"),
             )
         ) {
             return
@@ -124,6 +185,7 @@ private class Layout {
         }
         each(json.get("services"), "snapshot.services") { node, path -> service(node, path) }
         each(json.get("lanes"), "snapshot.lanes") { node, path -> lane(node, path) }
+        json.get("factory")?.let { factory(it, "snapshot.factory") }
         json.get("lanesLeftOut")?.let {
             if (!(it.isInt && it.intValue() >= 1)) {
                 errors += "snapshot.lanesLeftOut is $it. It must be a whole number of 1 or more."

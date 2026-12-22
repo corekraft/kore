@@ -176,6 +176,62 @@ class SchemaCheckTest :
 
                 SchemaCheck.check(snapshot).single() shouldContain "lanes"
             }
+
+            it("accepts a snapshot with a factory block") {
+                SchemaCheck.check(fixture("snapshot-with-factory")).shouldBeEmpty()
+            }
+
+            it("refuses a factory block that lacks asOf or stale, and names that field") {
+                for (field in listOf("asOf", "stale")) {
+                    val snapshot = fixture("snapshot-with-factory")
+                    (snapshot.get("factory") as ObjectNode).remove(field)
+
+                    SchemaCheck.check(snapshot).single() shouldBe
+                        "snapshot.factory is missing the required field `$field`."
+                }
+            }
+
+            it("refuses an unknown field in each object of a factory block, and names its path") {
+                for ((pointer, path) in
+                    listOf(
+                        "" to "",
+                        "/main" to ".main",
+                        "/envs" to ".envs",
+                        "/owner/0" to ".owner[0]",
+                        "/totals" to ".totals",
+                        "/totals/ticketsByTier/0" to ".totals.ticketsByTier[0]",
+                        "/totals/terminals/0" to ".totals.terminals[0]",
+                    )) {
+                    val snapshot = fixture("snapshot-with-factory")
+                    (snapshot.at("/factory$pointer") as ObjectNode).put("colour", "x")
+
+                    SchemaCheck.check(snapshot).single() shouldContain
+                        "snapshot.factory$path has an unknown field `colour`."
+                }
+            }
+
+            it("refuses a main state and an environment state that are not words of the layout") {
+                for ((section, field, list) in
+                    listOf(
+                        Triple("main", "state", "green, red, unknown"),
+                        Triple("envs", "nonprod", "up, down, unknown"),
+                        Triple("envs", "prod", "up, down, unknown"),
+                    )) {
+                    val snapshot = fixture("snapshot-with-factory")
+                    (snapshot.at("/factory/$section") as ObjectNode).put(field, "amber")
+
+                    SchemaCheck.check(snapshot).single() shouldBe
+                        "snapshot.factory.$section.$field is \"amber\". Use one of: $list."
+                }
+            }
+
+            it("refuses a stale that is not a boolean") {
+                val snapshot = fixture("snapshot-with-factory")
+                (snapshot.get("factory") as ObjectNode).put("stale", "no")
+
+                SchemaCheck.check(snapshot).single() shouldBe
+                    "snapshot.factory.stale is \"no\". It must be true or false."
+            }
         }
     })
 
