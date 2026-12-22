@@ -18,6 +18,8 @@ const PLAY =
   "- hosts: localhost\n  gather_facts: false\n  roles: [agent-runner-spike]\n";
 
 const FAKES = {
+  mv: `[ -z "$FAKE_MOVE_FAILS" ] || { echo "mv: cannot move" >&2; exit 1; }
+exec /bin/mv "$@"`,
   docker: `echo "docker $*" >> "$FAKE/log"
 if [ "$1" = run ]; then
   [ -z "$FAKE_BUILD_FAILS" ] || { echo "error: could not compile libkrun" >&2; exit 101; }
@@ -289,6 +291,18 @@ test("a rebuild with no libkrun handler keeps the installed krun", async () => {
   assert.match(binary, /\+LIBKRUN/);
 }, 180_000);
 
+test("a swap that fails says that krun can be absent, and the next run installs it", async () => {
+  const { paths, converge, exists } = await host();
+  const env = { FAKE_MOVE_FAILS: "1" };
+  const failed = await converge(INSTALL, { env });
+  assert.notEqual(failed.code, 0);
+  assert.match(failed.output, /cannot move\. The krun under .* can be absent/);
+  const again = await converge(INSTALL);
+  assert.equal(again.code, 0, again.output);
+  assert.equal(await exists(join(paths.prefix, "bin/krun")), true);
+  assert.equal(await exists(`${paths.prefix}.new`), false);
+}, 180_000);
+
 test("an undo that cannot remove the build image says why", async () => {
   const { converge } = await host();
   const env = { FAKE_DOCKER_DOWN: "1" };
@@ -300,12 +314,27 @@ test("an undo that cannot remove the build image says why", async () => {
   );
 });
 
-test("a failed RuntimeClass apply or image removal still restarts k3s for the drop-in", async () => {
-  const { converge } = await host();
+test("an apply or an undo that fails late restarts k3s, and the next run ends in the same state as a clean one", async () => {
+  const { dir, paths, converge, exists } = await host();
+  const made = [
+    join(paths.prefix, "bin/krun"),
+    paths.dropin,
+    join(dir, "class"),
+  ];
   const apply = await converge(INSTALL, { env: { FAKE_APPLY_FAILS: "1" } });
   assert.deepEqual([apply.code === 0, apply.restarts], [false, 1]);
+  const applied = await converge(INSTALL);
+  assert.equal(applied.code, 0, applied.output);
+  for (const path of made) {
+    assert.equal(await exists(path), true, path);
+  }
   const undo = await converge(UNDO, { env: { FAKE_DOCKER_DOWN: "1" } });
   assert.deepEqual([undo.code === 0, undo.restarts], [false, 1]);
+  const undone = await converge(UNDO);
+  assert.equal(undone.code, 0, undone.output);
+  for (const path of [...made, paths.cache, join(dir, "image")]) {
+    assert.equal(await exists(path), false, path);
+  }
 }, 180_000);
 
 test("the apply and the undo in one run are refused", async () => {

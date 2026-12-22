@@ -106,7 +106,14 @@
         group: root
         mode: "0644"
       when: not ansible_check_mode
+  rescue:
+    - name: Say what failed in the krun build
+      ansible.builtin.fail:
+        msg: "The task '{{ ansible_failed_task.name }}' failed: {{ (ansible_failed_result.stderr_lines | default([], true) or [ansible_failed_result.msg])[-20:] | join(' / ') | trim('.') }}. The installed files and the k3s setup did not change. Fix the cause, then run the role again."
 
+- name: Replace the installed krun with the staged one
+  when: (spike_krun_installed.stdout | trim) != (agent_runner_spike_krun_marker | trim)
+  block:
     - name: Remove the installed krun that has another marker
       ansible.builtin.file:
         path: "{{ agent_runner_spike_krun_prefix }}"
@@ -117,9 +124,9 @@
         cmd: mv {{ agent_runner_spike_krun_prefix }}.new {{ agent_runner_spike_krun_prefix }}
       changed_when: true
   rescue:
-    - name: Say what failed in the krun build
+    - name: Say what failed in the swap of krun
       ansible.builtin.fail:
-        msg: "The task '{{ ansible_failed_task.name }}' failed: {{ (ansible_failed_result.stderr_lines | default([], true) or [ansible_failed_result.msg])[-20:] | join(' / ') | trim('.') }}. The installed files and the k3s setup did not change. Fix the cause, then run the role again."
+        msg: "The task '{{ ansible_failed_task.name }}' failed: {{ (ansible_failed_result.stderr_lines | default([], true) or [ansible_failed_result.msg])[-20:] | join(' / ') | trim('.') }}. The krun under {{ agent_runner_spike_krun_prefix }} can be absent or partial. Fix the cause, then run the role again."
 
 - name: Create the drop-in folder of the k3s containerd for krun
   ansible.builtin.file:
