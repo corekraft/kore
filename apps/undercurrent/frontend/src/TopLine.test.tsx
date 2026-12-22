@@ -65,7 +65,7 @@ function greyWith(why: string, container: HTMLElement): void {
 
 test('the contract example shows each cell and each total in words', () => {
   expect(shownOf(show(WELL).container)).toStrictEqual([
-    ['main', 'good', 'green', 'full run 27183645912', 'push run 27183640118'],
+    ['main', 'good', 'green'],
     ['nonprod', 'good', 'up'],
     ['prod', 'good', 'up'],
     ['release', 'plain', '0.82.0 on prod since 2026-12-21'],
@@ -80,7 +80,7 @@ test('the contract example shows each cell and each total in words', () => {
 test('a red main and a prod that is down show red, in words', () => {
   const { container } = show(RED);
   expect(shownOf(container).slice(0, 3)).toStrictEqual([
-    ['main', 'bad', 'red', 'full run 27183700001', 'push run 27183699990'],
+    ['main', 'bad', 'red'],
     ['nonprod', 'good', 'up'],
     ['prod', 'bad', 'down'],
   ]);
@@ -88,7 +88,7 @@ test('a red main and a prod that is down show red, in words', () => {
 
 test('an unknown main, unknown environments and a missing release are grey and say so', () => {
   expect(shownOf(show(MINIMAL).container)).toStrictEqual([
-    ['main', 'grey', 'unknown', 'full run not known', 'push run not known'],
+    ['main', 'grey', 'unknown'],
     ['nonprod', 'grey', 'unknown'],
     ['prod', 'grey', 'unknown'],
     ['release', 'grey', 'not known'],
@@ -137,12 +137,27 @@ test('the owner cell shows its count first, then each item', () => {
 
 test('an owner item with a URL is a link, and no other text is a link', () => {
   const { container } = show(WELL);
-  const links = [...container.querySelectorAll('a')].map((link) => [link.textContent, link.getAttribute('href')]);
+  const links = [...cell(container, 'waiting on the owner').querySelectorAll('a')].map((link) => [link.textContent, link.getAttribute('href')]);
   expect(links).toStrictEqual([
     ['Approve the spend for the second sandbox node', 'https://github.com/corekraft/kore/issues/8149'],
     ['Merge the release pull request of 0.83.0', 'https://github.com/corekraft/kore/pull/8148'],
   ]);
   expect(within(cell(container, 'waiting on the owner')).getByText('Choose the name of the cockpit tab').tagName).toBe('SPAN');
+});
+
+test('the main cell links the words full run and push run to each run, with no number on screen', () => {
+  const found = cell(show(RED).container, 'main');
+  expect([...found.querySelectorAll('a')].map((link) => [link.textContent, link.getAttribute('href')])).toStrictEqual([
+    ['full run', 'https://github.com/corekraft/kore/actions/runs/27183700001'],
+    ['push run', 'https://github.com/corekraft/kore/actions/runs/27183699990'],
+  ]);
+  expect(found.textContent).not.toContain('27183');
+});
+
+test('a run that is not known says so in words and is no link', () => {
+  const found = cell(show(MINIMAL).container, 'main');
+  expect([...found.querySelectorAll('li')].map((item) => item.textContent)).toStrictEqual(['full run not known', 'push run not known']);
+  expect(found.querySelector('a')).toBeNull();
 });
 
 test('the totals sit in their own list under the top line', () => {

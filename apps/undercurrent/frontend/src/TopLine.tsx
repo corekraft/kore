@@ -1,10 +1,10 @@
 import { topLineOf, type TopCell } from './top-line';
 import type { Factory, FactoryOwnerItem } from './verdict';
 
-function OwnerItems({ items }: { readonly items: readonly FactoryOwnerItem[] }) {
+function Items({ items }: { readonly items: readonly FactoryOwnerItem[] }) {
   if (items.length === 0) return null;
   return (
-    <ul className="top-owner">
+    <ul className="top-items">
       {items.map((item, index) => (
         <li key={index}>{item.url === null ? <span>{item.text}</span> : <a href={item.url}>{item.text}</a>}</li>
       ))}
@@ -22,7 +22,7 @@ function Cell({ cell }: { readonly cell: TopCell }) {
           {detail}
         </span>
       ))}
-      <OwnerItems items={cell.items} />
+      <Items items={cell.items} />
       {cell.why === null ? null : <span className="top-cell-why">{cell.why}</span>}
     </li>
   );

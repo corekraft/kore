@@ -26,6 +26,8 @@ interface Content {
 
 type Read = (factory: Factory) => Content;
 
+const RUNS_URL = 'https://github.com/corekraft/kore/actions/runs';
+
 const MAIN_STATE: Record<FactoryMainState, TopState> = { green: 'good', red: 'bad', unknown: 'grey' };
 const ENVIRONMENT_STATE: Record<FactoryEnvironmentState, TopState> = { up: 'good', down: 'bad', unknown: 'grey' };
 
@@ -63,8 +65,12 @@ function mainOf({ main }: Factory): Content {
   return {
     state: MAIN_STATE[main.state],
     value: main.state,
-    details: [`full run ${main.fullRun ?? 'not known'}`, `push run ${main.pushRun ?? 'not known'}`],
+    items: [runOf('full run', main.fullRun), runOf('push run', main.pushRun)],
   };
+}
+
+function runOf(words: string, id: string | null): FactoryOwnerItem {
+  return id === null ? { text: `${words} not known`, url: null } : { text: words, url: `${RUNS_URL}/${id}` };
 }
 
 function environmentOf(state: FactoryEnvironmentState): Content {
