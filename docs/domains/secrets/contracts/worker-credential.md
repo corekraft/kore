@@ -35,9 +35,9 @@ No value and no token goes into a sandbox, an argument, git, a log or a message.
 ## What stays open
 
 - The real adapter is not built. The recommendation is a read of OpenBao with a read-only role for the proxy.
-- The reason for this recommendation is [the secrets API](https://github.com/corekraft/kore/issues/6369). It returns names and versions only, never a value.
+- The reason for this recommendation is [Build the secrets API in front of OpenBao: a value in the body and a least-role token for each caller, behind a dark flag](https://github.com/corekraft/kore/issues/6369). It returns names and versions only, never a value.
 - This choice needs a new credential. The owner has not approved a step of it.
-- How the proxy knows which sandbox sends a request is open. The record for it is [the record of how the token proxy identifies one worker](https://github.com/corekraft/kore/issues/8319).
+- How the proxy knows which sandbox sends a request is open. The record for it is [docs(agent-runtime): the record of how the token proxy identifies one worker with no secret in the sandbox](https://github.com/corekraft/kore/issues/8319).
 - The rule for grant names waits for agent-runtime and Identity to confirm it.
 - The binding of a worker is not defined in the repository yet. Who creates it, who removes it and where the proxy reads it are open.
 
