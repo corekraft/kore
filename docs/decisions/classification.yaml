@@ -1422,4 +1422,9 @@
       "home": "agent-runtime",
       "why": "Chooses the runtime of the agent sandbox and the shape that each workload requests, which only the agent runtime owns.",
     },
+  "0334":
+    {
+      "home": "agent-runtime",
+      "why": "Sets the default shape, the overhead and the node limit of the agent sandbox, which only the agent runtime owns.",
+    },
 }
