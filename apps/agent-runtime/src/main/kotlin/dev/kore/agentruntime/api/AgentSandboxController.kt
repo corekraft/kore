@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 
@@ -25,6 +26,8 @@ data class StartRequest(
     val live: Boolean,
 )
 
+data class SandboxList(val suborg: String, val sandboxes: List<SandboxView>)
+
 private const val REQUEST_KEY_HEADER = "Idempotency-Key"
 private val REQUEST_KEY = Regex("[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?")
 
@@ -32,6 +35,17 @@ private val REQUEST_KEY = Regex("[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?")
 @RequestMapping("/api/v1/agent-sandboxes")
 @ConditionalOnProperty(name = ["agent-runtime.api.enabled"], havingValue = "true")
 class AgentSandboxController(private val service: SandboxService, private val callers: CallerResolver) {
+    @GetMapping
+    fun list(@RequestParam(required = false) suborg: String?, request: HttpServletRequest): SandboxList {
+        if (suborg.isNullOrBlank()) {
+            throw FieldInvalid(
+                "suborg",
+                "The query parameter suborg is missing. Call GET /api/v1/agent-sandboxes?suborg=<name>.",
+            )
+        }
+        return SandboxList(suborg, Visibility.filter(callers.resolve(request), service.list(suborg)))
+    }
+
     @GetMapping("/{id}")
     fun get(@PathVariable id: String, request: HttpServletRequest): SandboxView =
         Visibility.require(callers.resolve(request), service.get(id))

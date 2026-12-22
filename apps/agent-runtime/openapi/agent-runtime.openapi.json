@@ -3,6 +3,17 @@
   "info": { "title": "Agent runtime API", "version": "1.0.0" },
   "paths": {
     "/api/v1/agent-sandboxes": {
+      "get": {
+        "operationId": "listAgentSandboxes",
+        "parameters": [{ "name": "suborg", "in": "query", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": {
+            "description": "The agent sandboxes of the suborg that the caller can see.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AgentSandboxList" } } }
+          },
+          "400": { "$ref": "#/components/responses/FieldInvalid" }
+        }
+      },
       "post": {
         "operationId": "startAgentSandbox",
         "parameters": [
@@ -102,6 +113,14 @@
             "required": ["telemetry", "transcript"],
             "properties": { "telemetry": { "type": "string" }, "transcript": { "type": "string" } }
           }
+        }
+      },
+      "AgentSandboxList": {
+        "type": "object",
+        "required": ["suborg", "sandboxes"],
+        "properties": {
+          "suborg": { "type": "string" },
+          "sandboxes": { "type": "array", "items": { "$ref": "#/components/schemas/AgentSandbox" } }
         }
       },
       "Refusal": {
