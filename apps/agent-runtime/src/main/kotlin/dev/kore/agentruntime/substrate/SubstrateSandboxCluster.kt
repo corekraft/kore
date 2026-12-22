@@ -73,7 +73,7 @@ class SubstrateSandboxCluster(
         val name = "every actor"
         val answer = ask("get", null, "-o", "json")
         if (answer.exit != 0) throw failed("list the actors", name, answer)
-        val present = parsed(answer).path("actors").values()
+        val present = parsed(answer, name).path("actors").values()
             .map { it.path("metadata").path("name").asString("") }
             .toSet()
         return records.values.filter { it.spec.suborg == suborg && actorOf(it.spec.id) in present }
@@ -114,7 +114,7 @@ class SubstrateSandboxCluster(
     private fun actor(id: String): JsonNode? {
         val name = actorOf(id)
         val answer = ask("get", name, "-o", "json")
-        if (answer.exit == 0) return parsed(answer)
+        if (answer.exit == 0) return parsed(answer, name)
         if (NOT_FOUND in answer.stderr) return null
         throw failed("report the actor", name, answer)
     }
@@ -122,19 +122,20 @@ class SubstrateSandboxCluster(
     private fun ask(verb: String, name: String?, vararg rest: String): AteResult =
         ate.run(listOfNotNull(verb, "actor", name) + listOf("-a", settings.atespace) + rest)
 
-    private fun parsed(answer: AteResult): JsonNode =
+    private fun parsed(answer: AteResult, name: String): JsonNode =
         try {
             json.readTree(answer.stdout)
         } catch (_: JacksonException) {
-            throw SubstrateFailed("kubectl-ate answered with text that is not JSON. Run kubectl-ate get actor yourself.")
+            throw SubstrateFailed("kubectl-ate answered with text that is not JSON. ${lookAt(name)}")
         }
 
     private fun failed(action: String, name: String, answer: AteResult): SubstrateFailed {
         val detail = answer.stderr.lines().lastOrNull { it.isNotBlank() }.orEmpty().take(DETAIL_LIMIT)
+        return SubstrateFailed("Substrate did not $action: $detail. ${lookAt(name)}")
+    }
+
+    private fun lookAt(name: String): String {
         val target = if (name.startsWith("sandbox-")) " $name" else ""
-        return SubstrateFailed(
-            "Substrate did not $action: $detail. " +
-                "Run kubectl-ate get actor$target -a ${settings.atespace} to see what is there.",
-        )
+        return "Run kubectl-ate get actor$target -a ${settings.atespace} to see what is there."
     }
 }

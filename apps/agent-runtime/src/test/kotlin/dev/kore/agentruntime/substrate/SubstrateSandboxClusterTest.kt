@@ -18,6 +18,7 @@ private class FakeAte : AteCommand {
     val calls = mutableListOf<String>()
     val broken = mutableSetOf<String>()
     val lostAnswers = mutableSetOf<String>()
+    var garbled = false
 
     override fun run(arguments: List<String>): AteResult {
         calls += arguments.joinToString(" ")
@@ -25,6 +26,7 @@ private class FakeAte : AteCommand {
         assertEquals("actor", kind)
         assertEquals(listOf("-a", "trial-space"), arguments.dropWhile { it != "-a" }.take(2))
         val name = arguments[2].takeUnless { it == "-a" }
+        if (garbled && verb == "get") return AteResult(0, "not json", "")
         if (verb in broken) return failed("failed to $verb actor: rpc error: code = Unavailable desc = no answer")
         if (verb == "create") {
             if (actors.containsKey(name)) {
@@ -163,6 +165,18 @@ class SubstrateSandboxClusterTest {
 
         assertThrows(SubstrateFailed::class.java) { cluster.find("7") }
         assertThrows(SubstrateFailed::class.java) { cluster.list("factory") }
+    }
+
+    @Test
+    fun `an answer that cannot be read names the agent sandbox and the next step`() {
+        cluster.create(spec("7"), "session-1", started)
+        ate.garbled = true
+
+        val one = assertThrows(SubstrateFailed::class.java) { cluster.find("7") }.message.orEmpty()
+        val all = assertThrows(SubstrateFailed::class.java) { cluster.list("factory") }.message.orEmpty()
+
+        assertTrue("kubectl-ate get actor sandbox-7 -a trial-space" in one, one)
+        assertTrue("kubectl-ate get actor -a trial-space" in all, all)
     }
 
     @Test
