@@ -20,6 +20,12 @@ the environment variable `AGENT_NODE_K3S_TOKEN`. The role never prints the token
 join on and no token, the role stops before it changes anything. It also stops if
 `agent_sandbox_node_remove` is `true` in the same run.
 
+The kubelet memory reservation, `agent_sandbox_node_reserved_gib`, has no default. Measure
+the 24 h peak memory use of the lanes on kore-agent-runner first, as the
+[migration plan](../../../../plans/28-agent-runner-migration.md) says, then set the
+variable to that figure in whole GiB. With join on and no figure, the role stops before it
+changes anything.
+
 ## Remove
 
 Set `agent_sandbox_node_remove` to `true`. The role runs

@@ -1,69 +1,16 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { chmod, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import { test } from "vitest";
-import { parse } from "yaml";
-import { findRoot } from "../../src/config/index.js";
+import {
+  readRole,
+  runRole,
+  withDir,
+} from "./vps-agent-sandbox-node-support.js";
 
-const run = promisify(execFile);
-const rolePath = "infra/hosts/vps/roles/agent-sandbox-node";
 const uninstallScript = "/usr/local/bin/k3s-agent-uninstall.sh";
 
 type Task = { when?: string | string[] };
-
-async function readRole<T>(file: string): Promise<T> {
-  return parse(await readFile(join(await findRoot(), rolePath, file), "utf8"));
-}
-
-async function withDir<T>(use: (dir: string) => Promise<T>): Promise<T> {
-  const dir = await mkdtemp(join(tmpdir(), "agent-sandbox-node-"));
-  try {
-    return await use(dir);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-}
-
-async function runRole(
-  vars: string[],
-  options: string[] = [],
-): Promise<string> {
-  return withDir(async (dir) => {
-    const playbook = join(dir, "play.yaml");
-    await writeFile(
-      playbook,
-      [
-        "- hosts: localhost",
-        "  gather_facts: false",
-        "  roles:",
-        `    - ${JSON.stringify(join(await findRoot(), rolePath))}`,
-        "",
-      ].join("\n"),
-    );
-    try {
-      const { stdout } = await run(
-        "ansible-playbook",
-        [
-          "-i",
-          "localhost,",
-          "-c",
-          "local",
-          ...options,
-          playbook,
-          ...vars.flatMap((value) => ["-e", value]),
-        ],
-        { env: { ...process.env, AGENT_NODE_K3S_TOKEN: "" } },
-      );
-      return stdout;
-    } catch (error) {
-      const failure = error as { stdout?: string; stderr?: string };
-      return `${failure.stdout ?? ""}${failure.stderr ?? ""}`;
-    }
-  });
-}
 
 async function uninstallRun(
   vars: string[],
@@ -90,7 +37,8 @@ async function uninstallRun(
 
 test("agent_sandbox_node_join and agent_sandbox_node_remove are both false in defaults/main.yaml", async () => {
   const defaults =
-    (await readRole<Record<string, unknown> | null>("defaults/main.yaml")) ?? {};
+    (await readRole<Record<string, unknown> | null>("defaults/main.yaml")) ??
+    {};
   assert.equal(defaults["agent_sandbox_node_join"], false);
   assert.equal(defaults["agent_sandbox_node_remove"], false);
 });
@@ -112,7 +60,10 @@ test("every task of the role has a when: guard that names agent_sandbox_node_joi
 });
 
 test('with join true and an empty token the role fails with "agent-sandbox-node: set AGENT_NODE_K3S_TOKEN from the secrets store"', async () => {
-  const output = await runRole(["agent_sandbox_node_join=true"], ["--check"]);
+  const output = await runRole(
+    ["agent_sandbox_node_join=true", "agent_sandbox_node_reserved_gib=12"],
+    ["--check"],
+  );
   assert.match(
     output,
     /"msg": "agent-sandbox-node: set AGENT_NODE_K3S_TOKEN from the secrets store\. The variable is empty and agent_sandbox_node_join is true\."/,
@@ -122,7 +73,8 @@ test('with join true and an empty token the role fails with "agent-sandbox-node:
 
 test("the uninstall task runs /usr/local/bin/k3s-agent-uninstall.sh only when agent_sandbox_node_remove is true and the file exists", async () => {
   const defaults =
-    (await readRole<Record<string, unknown> | null>("defaults/main.yaml")) ?? {};
+    (await readRole<Record<string, unknown> | null>("defaults/main.yaml")) ??
+    {};
   assert.equal(
     defaults["agent_sandbox_node_uninstall_script"],
     uninstallScript,

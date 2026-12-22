@@ -7,13 +7,14 @@ import { promisify } from "node:util";
 import { test } from "vitest";
 import { parse } from "yaml";
 import { findRoot } from "../../src/config/index.js";
+import { runRole } from "./vps-agent-sandbox-node-support.js";
 
 const run = promisify(execFile);
 const playbookPath =
   "infra/hosts/vps/test/render-agent-sandbox-node-config.yaml";
 
 async function renderConfig(
-  vars: string[] = [],
+  reservedGib = 12,
 ): Promise<Record<string, unknown>> {
   const dir = await mkdtemp(join(tmpdir(), "agent-sandbox-node-config-"));
   const out = join(dir, "config.yaml");
@@ -24,7 +25,10 @@ async function renderConfig(
       "-c",
       "local",
       join(await findRoot(), playbookPath),
-      ...[`out=${out}`, ...vars].flatMap((value) => ["-e", value]),
+      "-e",
+      `out=${out}`,
+      "-e",
+      `agent_sandbox_node_reserved_gib=${reservedGib}`,
     ]);
     return parse(await readFile(out, "utf8")) ?? {};
   } finally {
@@ -44,15 +48,19 @@ test("the config holds the label line node-label: kore.dev/agent-sandbox=true", 
   ]);
 });
 
-test("the default reservation renders as system-reserved=memory=30Gi", async () => {
-  assert.deepEqual((await renderConfig())["kubelet-arg"], [
-    "system-reserved=memory=30Gi",
-  ]);
+test("with join true and no agent_sandbox_node_reserved_gib the role refuses and says to measure the 24 h peak first", async () => {
+  const output = await runRole(["agent_sandbox_node_join=true"], ["--check"]);
+  assert.match(
+    output,
+    /"msg": "agent-sandbox-node: agent_sandbox_node_join is true and agent_sandbox_node_reserved_gib is not a whole number of GiB above 0\. Measure the 24 h peak memory use of the lanes on kore-agent-runner first \(infra\/plans\/28-agent-runner-migration\.md\), then set agent_sandbox_node_reserved_gib to that figure\."/,
+  );
+  assert.match(output, /changed=0 .* failed=1 /);
 });
 
 test("a value of 12 for agent_sandbox_node_reserved_gib renders 12Gi", async () => {
-  const config = await renderConfig(["agent_sandbox_node_reserved_gib=12"]);
-  assert.deepEqual(config["kubelet-arg"], ["system-reserved=memory=12Gi"]);
+  assert.deepEqual((await renderConfig(12))["kubelet-arg"], [
+    "system-reserved=memory=12Gi",
+  ]);
 });
 
 test("the config holds no token and no server token key", async () => {

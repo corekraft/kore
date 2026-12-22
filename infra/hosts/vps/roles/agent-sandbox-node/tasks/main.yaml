@@ -25,6 +25,18 @@
     quiet: true
   when: agent_sandbox_node_join | bool
 
+- name: Refuse a join with no memory reservation
+  ansible.builtin.assert:
+    that:
+      - agent_sandbox_node_reserved_gib | default('') | string is match('^[1-9][0-9]*$')
+    fail_msg:
+      "agent-sandbox-node: agent_sandbox_node_join is true and agent_sandbox_node_reserved_gib
+      is not a whole number of GiB above 0. Measure the 24 h peak memory use of the lanes on
+      kore-agent-runner first (infra/plans/28-agent-runner-migration.md), then set
+      agent_sandbox_node_reserved_gib to that figure."
+    quiet: true
+  when: agent_sandbox_node_join | bool
+
 - name: Create the k3s config directory
   ansible.builtin.file:
     path: /etc/rancher/k3s
