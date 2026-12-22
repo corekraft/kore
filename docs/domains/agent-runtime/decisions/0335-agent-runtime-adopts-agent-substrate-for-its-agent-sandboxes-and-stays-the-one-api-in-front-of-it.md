@@ -19,13 +19,26 @@ Refines:
 Kore built its own agent runtime on Kata Containers: the node role, the
 RuntimeClass, the pods, the warm pool and the lifecycle. The owner asked why
 agent-runtime is not only an API that manages
-[Agent Substrate](https://github.com/agent-substrate/substrate).
+[Agent Substrate](https://github.com/agent-substrate/substrate). Substrate
+already gives warm workers, suspend and resume, and a gateway that adds a
+credential outside the sandbox. With it, Kore does not have to build and operate
+these parts itself.
+
+The earlier record did not adopt Substrate for two reasons: Substrate does not use
+Kata Containers, and it has no terminal path for Herdr. The owner now accepts an
+agent sandbox without Kata. The Cloud Hypervisor microVM class of Substrate stays
+a possible choice. The terminal path is still a requirement: hc runs in the agent
+image, and Kore must give the path to it. No test proved that path yet, so it is
+an open risk of this decision.
+
+In Substrate, an actor is the resource that is one agent sandbox. An actor
+template is the image and settings that an actor starts from.
 
 A trial of 2026-12-22 ran Agent Substrate v1.1.0 with its gVisor class. The
 scratch kind cluster on one machine had 1 control plane and 2 worker nodes. They
 had 12 GiB and 8 CPUs in total.
 
-- An actor ran a shell command, suspended, and resumed on the other kind node.
+- An agent sandbox ran a shell command, suspended, and resumed on the other kind node.
   It did this 5 of 5 times. Its file, its value in memory and its process stayed.
 - Medians of 5: start 0.88 s. Suspend: 0.52 s to the node, 0.77 s to the object
   store. Resume: 0.59 s on the same node, 0.65 s on the other node. A snapshot
@@ -34,7 +47,7 @@ had 12 GiB and 8 CPUs in total.
   2.8 s, snapshot 512 MiB.
 - The idle control plane used 977 MiB, 320 MiB of it the object store.
 - The agent-runtime API, with one new adapter on a branch, started, listed,
-  suspended, resumed and stopped real actors and ran commands in them. An actor
+  suspended, resumed and stopped real agent sandboxes and ran commands in them. An actor
   template made from the Kore agent image with hc in it ran the same way.
 
 The owner then decided on 2026-12-22: "Yes, we should adopt agent substrate".
@@ -46,10 +59,13 @@ The owner then decided on 2026-12-22: "Yes, we should adopt agent substrate".
 - agent-runtime stays the one API. It keeps the callers, the shape, the quota,
   the expiry, the archive and the links to telemetry and transcript. One adapter
   behind the cluster port calls Substrate.
-- No token enters an actor. The egress gateway of Substrate adds a credential to
-  a request outside the actor. A Kore credential provider decides which actor
-  gets which value. It uses the identity and the grants of the worker. There is
-  no second injection path. No proof of this path exists yet.
+- No token enters an agent sandbox. The egress gateway of Substrate adds a
+  credential to a request outside the agent sandbox. A Kore credential provider
+  decides which agent sandbox gets which value, from the identity and the grants
+  of the worker.
+- There is no second injection path. The platform sets which host gets each
+  credential, and the caller of a start cannot set it. No proof of this path
+  exists yet.
 - This decision permits no install in nonprod or prod, no new credential, no
   published image and no spending. Each of these stays on the ask-first list.
 
@@ -61,9 +77,12 @@ mode of `/dev/kvm` of the machine.
 
 The test that decides it: run the microVM class in a scratch cluster. Do not
 change the mode of `/dev/kvm`. Then make the same measurements as for gVisor. The
-class passes if it starts an actor, suspends it, and resumes it on another worker
+class passes if it starts an agent sandbox, suspends it, and resumes it on another worker
 with its file and its memory. The owner then decides with the start, suspend and resume times
 and the memory of each sandbox of both classes.
+
+The glossary calls an agent sandbox a microVM. With the gVisor class it is not
+one. The glossary changes with the result of this test.
 
 ### The earlier records
 
@@ -100,13 +119,13 @@ and the memory of each sandbox of both classes.
   two machines.
 - Substrate has no idle timeout and no quota for a suborg that we found, so
   agent-runtime keeps both.
-- Substrate gives no route to run a command in an actor. A server in the actor
-  image does, and only agent-runtime may be able to call it. The trial server had
+- Substrate gives no route to run a command in an agent sandbox. A server in the
+  agent image does, and only agent-runtime may be able to call it. The trial server had
   no authorization.
 - The trial called Substrate as one shared service account. The authorization of
   the Substrate API needs a design.
 - A shape maps to an actor template and a worker pool. A limit per container does
   not apply on gVisor. PostgreSQL beside the agent, and default-deny networking
-  for each actor, are not tested.
+  for each agent sandbox, are not tested.
 - Later pull requests remove the merged Kata code: the RuntimeClass component,
   the node role and parts of the workload chart. No environment runs this code.
