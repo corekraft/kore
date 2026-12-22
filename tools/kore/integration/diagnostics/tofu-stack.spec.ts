@@ -79,4 +79,17 @@ describe("the tailnet stack", () => {
     assert.match(text, /resource "tailscale_device_tags" "epyc"/);
     assert.match(text, /tags\s*=\s*\["tag:vps"\]/);
   });
+
+  test("forgets the tag resources of the removed machines without destroying them", async () => {
+    const text = await configuration("tailnet");
+    for (const name of ["vps", "agents"]) {
+      assert.match(
+        text,
+        new RegExp(
+          `removed \\{\\s*from\\s*=\\s*tailscale_device_tags\\.${name}\\s*lifecycle \\{\\s*destroy\\s*=\\s*false`,
+        ),
+        `no removed block forgets tailscale_device_tags.${name} with destroy = false`,
+      );
+    }
+  });
 });

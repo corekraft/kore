@@ -48,3 +48,19 @@ resource "tailscale_device_tags" "epyc" {
 
   depends_on = [tailscale_acl.policy]
 }
+
+removed {
+  from = tailscale_device_tags.vps
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = tailscale_device_tags.agents
+
+  lifecycle {
+    destroy = false
+  }
+}
