@@ -15,7 +15,7 @@ Each worker that the sandbox runtime starts needs its own identity. It needs onl
 
 The record [Agents have their own identity for each role and act for a person only by token exchange](./0310-agents-have-their-own-identity-for-each-role-and-act-for-a-person-only-by-token-exchange.md) gives one client to each role. A grant in that model belongs to a role, not to one worker. This record adds a worker identity beside that model. It does not replace it.
 
-This record refines the two records above for workers. It keeps the Grants service rule of the record [Grant decisions live in the Grants service and the record holds only the request and the policy](./0308-grant-decisions-live-in-the-grants-service-and-the-record-holds-only-the-request-and-the-policy.md). This record decides no new grant. The provider approver and the policy of that record decide the grants of roles. A person approves each worker grant name for the suborg.
+This record refines the two records above for workers. The rule in [Grant decisions live in the Grants service and the record holds only the request and the policy](./0308-grant-decisions-live-in-the-grants-service-and-the-record-holds-only-the-request-and-the-policy.md) stays. It decides no new grant. The provider approver and the policy of that record decide the grants of roles. A person approves each worker grant name for the suborg.
 
 ## Decision
 
