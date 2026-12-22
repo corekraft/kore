@@ -5,7 +5,7 @@ date: 2026-12-22
 last-verified: 2026-12-22
 ---
 
-# ADR 0329: A worker identity is a Grants record that ends with its sandbox
+# ADR 0333: A worker identity is a Grants record that ends with its sandbox
 
 Source: [`infra/plans/26-access-and-grants.md` § Step 3](../../../../infra/plans/26-access-and-grants.md#step-3-the-grants-service)
 
