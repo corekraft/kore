@@ -225,6 +225,24 @@ describe("the cockpit factory post workflow reads the snapshot with no session",
     );
   });
 
+  it("passes only on a sign-in refusal and calls every other status unknown", () => {
+    expect(read).toMatch(
+      /^ {10}if \[ "\$status" != "302" \] && \[ "\$status" != "401" \]; then\n {12}echo "The result is unknown:[^\n]*"\n {12}exit 1\n {10}fi$/m,
+    );
+  });
+
+  it("sends the reader to a new post and never to a rerun, which posts the old record again", () => {
+    const unknown = read
+      .split("\n")
+      .filter((line) => line.includes("The result is unknown:"));
+    expect(unknown).toHaveLength(2);
+    for (const line of unknown) {
+      expect(line).toContain("harness cockpit factory-publish");
+      expect(line).not.toContain("`");
+    }
+    expect(read).not.toMatch(/rerun|re-run/i);
+  });
+
   it("prints the status code and never the answer", () => {
     expect(read).toMatch(
       /^ {10}echo "The snapshot read with no session answered with status \$status\."$/m,
