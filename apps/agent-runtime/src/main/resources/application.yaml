@@ -3,11 +3,22 @@ agent-runtime:
     enabled: false
   sizes:
     standard:
-      vcpu: 2
-      memory-gib: 2
+      vcpu: 4
+      memory-gib: 4
     live:
       vcpu: 4
       memory-gib: 6
+  shape-limits:
+    vcpu:
+      min: 2
+      max: 7
+    memory-gib:
+      min: 4
+      max: 6
+    time-limit-hours:
+      min: 1
+      max: 24
+    max-names: 20
   warm-pool: 2
   service-image-repository: ghcr.io/cloudnative-pg
   quotas:
@@ -25,5 +36,5 @@ agent-runtime:
     token-file: /var/run/secrets/kubernetes.io/serviceaccount/token
   pod:
     namespace: agent-sandboxes
-    runtime-class-name: ""
+    runtime-class-name: kata-clh-runtime-rs-writer-4gi
     image: ""
