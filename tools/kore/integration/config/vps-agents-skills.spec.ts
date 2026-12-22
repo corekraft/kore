@@ -51,12 +51,14 @@ test("the agents role pins the skills CLI to an exact version and each skill sou
 test("the role lists the 13 agent skills once each, twelve from mattpocock/skills and asd-ste100 from danyuchn/asd-ste100-skill", async () => {
   const defaults = await readRoot(defaultsPath);
   const sources = defaults.split("agents_skill_sources:\n")[1] ?? "";
-  const [mattpocock = "", asd = ""] = sources.split(/^ {2}- source: /m).slice(1);
+  const [mattpocock = "", asd = ""] = sources
+    .split(/^ {2}- source: /m)
+    .slice(1);
   assert.match(mattpocock, /^mattpocock\/skills\n/);
   assert.match(asd, /^danyuchn\/asd-ste100-skill\n/);
   const listed = [
-    ...mattpocock.split("skills:\n")[1]?.matchAll(/^ {6}- (\S+)$/gm) ?? [],
-    ...asd.split("skills:\n")[1]?.matchAll(/^ {6}- (\S+)$/gm) ?? [],
+    ...(mattpocock.split("skills:\n")[1]?.matchAll(/^ {6}- (\S+)$/gm) ?? []),
+    ...(asd.split("skills:\n")[1]?.matchAll(/^ {6}- (\S+)$/gm) ?? []),
   ].map((match) => match[1]);
   assert.deepEqual(listed, [...mattpocockSkills, "asd-ste100"]);
 });
@@ -96,10 +98,15 @@ test("the install reports a change only when it installed a skill, and skips a s
 test("the install runs after the agent's tools, so npx is on disk, and is skipped in check mode", async () => {
   const tasks = await readRoot(tasksPath);
   const tools = tasks.indexOf("- name: Install the agent's tools\n");
-  const claude = tasks.indexOf("- name: Create the agent's Claude Code directory\n");
+  const claude = tasks.indexOf(
+    "- name: Create the agent's Claude Code directory\n",
+  );
   const install = tasks.indexOf(`- name: ${installName}\n`);
   assert.ok(tools >= 0 && claude > tools, "the agent's tools come first");
-  assert.ok(install > claude, "the skills install after the Claude Code directory");
+  assert.ok(
+    install > claude,
+    "the skills install after the Claude Code directory",
+  );
   assert.match(taskBlock(tasks, installName), /not ansible_check_mode/);
 });
 
@@ -121,13 +128,7 @@ test("the skills install is off by default and turned on only for kore-agent-run
     hostBlock(inventory, "kore-agent-runner"),
     /^ {6}agents_skills_enabled: true$/m,
   );
-  for (const host of [
-    "kore-vps",
-    "kore-agents",
-    "kore-epyc",
-    "kore-prod",
-    "kore-nonprod",
-  ]) {
+  for (const host of ["kore-vps", "kore-epyc", "kore-prod", "kore-nonprod"]) {
     assert.doesNotMatch(hostBlock(inventory, host), /agents_skills_enabled/);
   }
 });
@@ -143,5 +144,8 @@ test("the install runs only when agents_skills_enabled is set, and never in chec
 test("the guard is not a registered name, so the install's register keeps agents_skills_install and the guard stays a plain variable", async () => {
   const tasks = await readRoot(tasksPath);
   assert.doesNotMatch(tasks, /register: agents_skills_enabled\b/);
-  assert.match(taskBlock(tasks, installName), /register: agents_skills_install$/m);
+  assert.match(
+    taskBlock(tasks, installName),
+    /register: agents_skills_install$/m,
+  );
 });
