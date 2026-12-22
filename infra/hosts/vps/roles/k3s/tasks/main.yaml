@@ -229,8 +229,8 @@
       k3s-registry-trust is on, but
       {{ k3s_controller_kubeconfig }} is missing on the controller,
       so the registry's Secret cannot be read. The node's registry CA is left as
-      it is this run. The CA is installed by the next vps-apply after
-      kore platform up has deployed the registry.
+      it is this run. No playbook applies to kore-vps now, so no run installs
+      the CA after kore platform up has deployed the registry.
   when: k3s_registry_trust | bool and not k3s_controller_kubeconfig_stat.stat.exists
 
 - name: Say the registry is not deployed yet
@@ -239,8 +239,8 @@
       k3s-registry-trust is on, but the registry is not deployed yet: the Secret
       {{ k3s_registry_namespace }}/{{ k3s_registry_secret_name }} cannot be read
       through {{ k3s_controller_kubeconfig }}. The node's registry CA is left as it
-      is this run; the next vps-apply after kore platform up has deployed the
-      registry installs it.
+      is this run; no playbook applies to kore-vps now, so no run installs it
+      after kore platform up has deployed the registry.
   when: k3s_registry_trust | bool and k3s_controller_kubeconfig_stat.stat.exists and not k3s_registry_deployed | bool
 
 - name: Read the registry's public CA from the cluster

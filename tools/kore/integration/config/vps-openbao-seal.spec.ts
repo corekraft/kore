@@ -42,13 +42,6 @@ test("the openbao flag is one feature for the vps OpenBao component: off in ever
   }
 });
 
-test("the openbao role runs on the vps host after k3s, so the key is placed once the node's cluster is converged", async () => {
-  const site = await readRoot("infra/hosts/vps/site.yaml");
-  const vps = site.split("- name: Converge the agents VM")[0] ?? "";
-  assert.ok(vps.includes("    - openbao\n"), "the vps play lists openbao");
-  assert.ok(vps.indexOf("    - openbao\n") > vps.indexOf("    - k3s\n"));
-});
-
 test("every task of the openbao role is gated by the openbao flag, so a flag-off run changes nothing", async () => {
   const tasks = tasksOf(await readRole("tasks/main.yaml"));
   assert.ok(tasks.length >= 8, "the role has its tasks");

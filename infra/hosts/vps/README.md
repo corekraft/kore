@@ -1,33 +1,16 @@
 # VPS host
 
-Desired state for the rented VPS host `kore-vps`, converged by Ansible
+Desired state for the rented VPS host `kore-vps`, which no playbook converges now
 ([The VPS host is converged by an Ansible playbook in the repository](../../../docs/domains/host-node/decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md)).
 
 ## Rebuilding from nothing
 
-1. In the provider's control panel, install Debian 13 with software RAID1, a
-   1 GiB `/boot`, an 80 GiB `/` on the LVM volume `root`, 4 GiB swap per disk,
-   the rest of the volume group left free, and your SSH public key.
-2. In the Tailscale admin console, remove the old `kore-vps` and `kore-agents`
-   machines so the new ones keep those names, and generate a one-off auth key
-   (reusable, so it signs in both machines, and expiring within a day).
-3. From your machine, with the key only in your shell:
-   `export TAILSCALE_AUTH_KEY=<key>`, then
-   `mise run vps-apply -e ansible_host=<public address> --limit kore-vps`.
-   The playbook signs the host in through stdin and closes public SSH. Then
-   `mise run vps-apply` for the agents VM, and `unset TAILSCALE_AUTH_KEY`.
-4. `tofu apply` in `infra/tofu/stacks/tailnet` tags the new machines.
-5. On the agents VM, sign the logins in by hand, as `agent`: `gh auth login`
-   and `claude` (see [The agents VM](#the-agents-vm)). They are never backed up.
+No playbook applies to kore-vps now, so the host cannot be converged from this repository. See [Decide the seven host roles that no playbook applies after the kore-vps removal](https://github.com/corekraft/kore/issues/8175).
 
 The whole rebuild, with the restores and what is still planned, is in
 [rebuilding the box](../../../docs/operations/rebuild-the-box.md). Hold the
 items in the [recovery kit](../../../docs/operations/recovery-kit.md) before you
 start.
-
-Without a key, the playbook stops at the sign-in check: run
-`sudo tailscale up --ssh --hostname=kore-vps` on the host, approve the link,
-and run it again. Public SSH is closed after step 3.
 
 If the tailnet is lost, the provider's
 rescue mode is the way back in.
@@ -37,7 +20,7 @@ rescue mode is the way back in.
 No play converges kore-agents now, so the steps in this section are historical. They describe the removed site playbook and the VM that expired on 2026-12-20.
 
 The `incus` role creates `kore-agents` (an Incus VM on the private bridge
-`incusbr0`), and the second play converges it through the host. The VM runs
+`incusbr0`), and the removed site playbook's second play converged it through the host. The VM runs
 herdr-core (`hc`), bd (beads, with its usage metrics kept off), Claude Code, gh, mise and tmux as the `agent` account,
 which has Docker and no sudo. The `agents` role gives it a local mkcert CA in its
 home and trusts that CA in the system store, as root, so `kore local up` never
@@ -90,7 +73,7 @@ it.
 
 `epyc.yaml` converges the second box, `kore-epyc` (ns546037), as the decision
 [kore-epyc runs prod k3s, non-prod k3s and the agents as Incus VMs on one host](../../../docs/domains/host-node/decisions/0257-kore-epyc-runs-prod-k3s-non-prod-k3s-and-the-agents-as-incus-vms-on-one-host.md)
-records. It never runs against kore-vps, and `site.yaml` never runs against it.
+records. It never runs against kore-vps.
 
 1. In the provider's control panel, install Debian 13 with software RAID1, a
    1 GiB `/boot`, a 30 GiB `/` on the LVM volume `root`, 4 GiB swap per disk,
@@ -156,7 +139,7 @@ tailnet port answers only the tailnet and the pods. A rewritten connection carri
 published ports use, and its TCP segments are limited to 1240 bytes, because a
 path MTU error does not return to a rewritten connection. The role drops every other
 node port that arrives off the tailnet, except the external Gateway's. The host's public and tailnet addresses come from the play's facts
-(`kore_host_addresses` in `site.yaml`); the `k3s` role publishes them to the
+(`kore_host_addresses`, set by the removed `site.yaml`); the `k3s` role publishes them to the
 cluster as the `kore-host-addresses` ConfigMap. Neither address is in the
 repository, and that task's output is suppressed. All of it sits behind the
 `host-published-ports` flag in the vps overlay, off until a live run on kore-vps
@@ -168,7 +151,7 @@ ConfigMap.
 The `k3s` role runs a single-node k3s on the host for the persistent kore: the
 pinned version, the SQLite datastore, Traefik and servicelb disabled, data on
 its own volume at `/var/lib/rancher`, and CPU and IO priority over the agents
-VM. The API answers on the tailnet only. `mise run vps-apply` writes the
+VM. The API answers on the tailnet only. The `k3s` role wrote the
 kubeconfig to `~/.kube/kore-vps.yaml` on your machine with the context
 `kore-vps`; it is a credential and never enters the repository.
 
@@ -227,8 +210,8 @@ install and a run that leaves the pin unchanged are not upgrades.
 
 Until `kore platform up --environment vps` has deployed the registry, the Secret
 is absent: the task skips and says the registry is not deployed yet, and the run
-succeeds. The next `mise run vps-apply` after the registry is deployed installs
-the CA. The role refuses a Secret whose `ca.crt` holds a private key or no
+succeeds. No playbook applies to kore-vps now, so no run installs the CA
+after the registry is deployed. The role refuses a Secret whose `ca.crt` holds a private key or no
 certificate, before anything is written to the node.
 
 ### Rebooting for a kernel update
@@ -250,9 +233,9 @@ pane, and the refusal does not suggest it. Let each pane's creator close it, the
 again. The consent for stopping panes in the reboot window is recorded in
 [The scheduled reboot window stops other sessions' terminals after a notice and a grace period](../../../docs/domains/factory/decisions/0234-the-scheduled-reboot-window-stops-other-sessions-terminals-after-a-notice-and-a-grace-period.md),
 behind the same flag. While the flag is on and the clock is inside the window, the playbook stops the panes with `kore-agent-panes stop --window`; outside the window it stops them as before, without `--window`.
-The `agent-panes` role installed that
-wrapper on kore-vps before the playbook was removed, and it runs `harness panes` as the agent inside the kore-agents VM
-through incus. No playbook applies to kore-vps now, so no run installs or renders the wrapper again.
+The `agent-panes` role installs that
+wrapper on kore-vps, and it runs `harness panes` as the agent inside the kore-agents VM
+through incus. No playbook applies to kore-vps now, so the wrapper is never installed and the run refuses before any change.
 The wrapper is rendered with the value of `kernel-reboot-in-window` at that install, and while the
 flag is off it refuses every verb. After the flag is turned on, a play must install the wrapper again before
 the reboot playbook, so the installed wrapper accepts the calls. No playbook does that now. Success is
