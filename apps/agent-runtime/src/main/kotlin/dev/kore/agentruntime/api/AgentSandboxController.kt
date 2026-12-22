@@ -8,6 +8,7 @@ import dev.kore.agentruntime.sandbox.SandboxView
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -54,6 +55,12 @@ class AgentSandboxController(private val service: SandboxService, private val ca
         if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id)
         val caller = callers.resolve(request)
         return service.get(id) { Visibility.require(caller, it) }
+    }
+
+    @DeleteMapping("/{id}")
+    fun stop(@PathVariable id: String, request: HttpServletRequest): SandboxView {
+        get(id, request)
+        return service.stop(id)
     }
 
     @PostMapping

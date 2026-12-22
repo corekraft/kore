@@ -38,6 +38,7 @@ const EXISTENCE_KINDS = [
   "configmap/",
   "clusterrole/",
   "clusterrolebinding/",
+  "runtimeclass/",
 ];
 const AVAILABLE_TEMPLATE = "{{if .status.availableReplicas}}available{{end}}";
 const GATEKEEPER_OBJECT =
