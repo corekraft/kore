@@ -70,7 +70,7 @@
             "type": "array",
             "items": { "type": "string" },
             "default": [],
-            "description": "The names of the services that run beside the agent. A name that is not in the catalog of services is refused with 400 UNKNOWN_SERVICE."
+            "description": "The names of the services that run beside the agent. A name that is not in the catalog of services is refused with 400 UNKNOWN_SERVICE. The pod runs no container for a service yet."
           }
         }
       },
