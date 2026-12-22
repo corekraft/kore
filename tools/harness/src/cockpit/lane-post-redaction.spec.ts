@@ -73,6 +73,7 @@ function posting(name: string, line = "Now: A step", more = {}) {
     clock: { now: () => new Date(0), sleep: async () => undefined },
     terminals: {
       list: async () => [lead, { ...lead, id: "t2", name, parent: "t1" }],
+      get: async () => lead,
     },
     sessionOf: async () => ({
       role: "writer",
@@ -109,6 +110,46 @@ describe("the name of a writer session under the lead", () => {
 
     expect((await lane.publish()).ok).toBe(true);
     expect(lane.dispatched).toHaveLength(1);
+  });
+});
+
+describe("the name of a terminal that a Writer line names and another lead started", () => {
+  const named = (name: string) => {
+    const terminal = {
+      id: "t2",
+      name,
+      parent: "another-lead",
+      state: "live" as const,
+      labels: {},
+      cwd: "/",
+      createdMs: 0,
+    };
+    return posting(name, `Writer ${name}`, {
+      terminals: { list: async () => [terminal], get: async () => terminal },
+      sessionOf: async () => undefined,
+    });
+  };
+
+  it.each(NAMES)(
+    "stops the post for a name that holds %s",
+    async (_kind, name) => {
+      const lane = named(name);
+
+      expect(await lane.publish()).toEqual({
+        ok: false,
+        stderr: [
+          "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit`, a pull title or a terminal name:\n$.writers[0].name\n",
+        ],
+      });
+      expect(lane.dispatched).toEqual([]);
+    },
+  );
+
+  it("is posted when it is an invented writer name", async () => {
+    const lane = named("writer-far");
+
+    expect((await lane.publish()).ok).toBe(true);
+    expect(lane.dispatched[0]).toContain('"name":"writer-far"');
   });
 });
 
