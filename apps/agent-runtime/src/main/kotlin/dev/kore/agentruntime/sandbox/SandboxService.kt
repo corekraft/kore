@@ -50,8 +50,9 @@ class SandboxService(
         return StartResult(view(cluster.create(spec, request.holder, clock.instant())), false)
     }
 
-    fun get(id: String): SandboxView {
+    fun get(id: String, requireVisible: (SandboxView) -> Unit = {}): SandboxView {
         val record = find(id)
+        requireVisible(view(record))
         if (record.endedBy == SandboxEnd.EXPIRY && record.state in ENDING) throw SandboxExpired()
         return view(record)
     }
