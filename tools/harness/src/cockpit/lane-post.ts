@@ -47,7 +47,7 @@ async function dispatched(
   const flagFile = join(input.root, FLAG_FILE);
   if (!(await postIsOn(input, flagFile))) {
     return refused(
-      `Nothing is dispatched: ${flagFile} does not set ${FLAG} to true, or the file is missing or is not JSON. To turn the post on, merge a change that sets the flag to true in that file, with its entry in infra/activations.yaml. A dry run prints the record while the flag is off.`,
+      `Nothing is dispatched: ${flagFile} does not set ${FLAG} to true, or the file is missing or is not JSON. To turn the post on, first record a proof of the post. Then merge one change that sets the flag to true in that file and adds its entry, with that proof, to infra/activations.yaml. A dry run prints the record while the flag is off.`,
     );
   }
   const stamp = join(input.stateRoot, ".kore/cockpit/lane-posted-at");

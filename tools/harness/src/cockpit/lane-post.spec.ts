@@ -110,7 +110,7 @@ describe("the flag that gates the lane post", () => {
     expect(await lane.publish()).toEqual({
       ok: false,
       stderr: [
-        `Nothing is dispatched: ${FLAGS} does not set undercurrent.cockpit-lane-publish to true, or the file is missing or is not JSON. To turn the post on, merge a change that sets the flag to true in that file, with its entry in infra/activations.yaml. A dry run prints the record while the flag is off.\n`,
+        `Nothing is dispatched: ${FLAGS} does not set undercurrent.cockpit-lane-publish to true, or the file is missing or is not JSON. To turn the post on, first record a proof of the post. Then merge one change that sets the flag to true in that file and adds its entry, with that proof, to infra/activations.yaml. A dry run prints the record while the flag is off.\n`,
       ],
     });
     expect(lane.run).not.toHaveBeenCalled();
