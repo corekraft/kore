@@ -29,8 +29,8 @@ function fieldLine(
   record: FactoryRecord,
 ): string {
   const [, index] = /^\$\.owner\[(\d+)\]/.exec(pointer) ?? [];
-  const number = record.owner[Number(index)]?.url.split("/").at(-1);
-  const item = number === undefined ? "" : `, item #${number}`;
+  const url = record.owner[Number(index)]?.url;
+  const item = url === undefined ? "" : `, ${url}`;
   return `${pointer}: ${rule} rule${item}`;
 }
 
