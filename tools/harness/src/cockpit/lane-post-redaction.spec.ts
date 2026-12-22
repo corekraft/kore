@@ -18,12 +18,16 @@ const NAMES = [
   ["a token shape", ["gh", "p_", "a".repeat(20)].join("")],
 ] as const;
 
-function posting(name: string) {
+function posting(name: string, line = "Now: A step", more = {}) {
   const files = new Map([
     ["/lanes/undercurrent-lead.state", ""],
     [
       "/lanes/handoff/undercurrent-lead.md",
-      "## Cockpit\nGoal: An invented goal\nNow: A step",
+      `## Cockpit\nGoal: An invented goal\nNow: A step\n${line}`,
+    ],
+    [
+      "/repo/infra/environments/nonprod/flags/undercurrent.json",
+      JSON.stringify({ flags: { "undercurrent.cockpit-lane-publish": true } }),
     ],
   ]);
   const lead = {
@@ -71,6 +75,7 @@ function posting(name: string) {
     stateRoot: "/main",
     lanesDir: "/lanes",
     dryRun: false,
+    ...more,
   };
   return { publish: () => lanePublishOf(input), dispatched };
 }
@@ -97,4 +102,30 @@ describe("the name of a writer session under the lead", () => {
     expect((await lane.publish()).ok).toBe(true);
     expect(lane.dispatched).toHaveLength(1);
   });
+});
+
+describe("the name of the lane in a post", () => {
+  it("is undercurrent whatever an input field says", async () => {
+    const other = "other-lane";
+    const lane = posting("writer-one", "Now: A step", {
+      name: other,
+      lane: other,
+    });
+
+    await lane.publish();
+
+    expect(lane.dispatched).toHaveLength(1);
+    expect(lane.dispatched[0]).toContain('"name":"undercurrent"');
+    expect(lane.dispatched[0]).not.toContain(other);
+  });
+
+  it.each(["Name: other-lane", "Lane: other-lane"])(
+    "cannot be set by the handoff line %j, which stops the post",
+    async (line) => {
+      const lane = posting("writer-one", line);
+
+      expect((await lane.publish()).ok).toBe(false);
+      expect(lane.dispatched).toEqual([]);
+    },
+  );
 });

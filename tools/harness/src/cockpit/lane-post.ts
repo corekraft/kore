@@ -7,6 +7,8 @@ const REPO = "corekraft/kore";
 const WORKFLOW = "cockpit-lane-post.yml";
 const POST_GAP_MS = 600_000;
 const CALL_GAP_MS = 2000;
+const FLAG = "undercurrent.cockpit-lane-publish";
+const FLAG_FILE = "infra/environments/nonprod/flags/undercurrent.json";
 
 export interface LanePublishInput extends LaneReadInput {
   clock: Clock;
@@ -19,10 +21,35 @@ const refused = (line: string): Outcome => ({
   stderr: [`${line}\n`],
 });
 
+async function postIsOn(
+  input: LanePublishInput,
+  path: string,
+): Promise<boolean> {
+  if (!(await input.fs.exists(path))) {
+    return false;
+  }
+  const text = await input.fs.readFile(path);
+  try {
+    const file = JSON.parse(text) as { flags?: Record<string, unknown> } | null;
+    return file?.flags?.[FLAG] === true;
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return false;
+    }
+    throw error;
+  }
+}
+
 async function dispatched(
   input: LanePublishInput,
   record: unknown,
 ): Promise<Outcome> {
+  const flagFile = join(input.root, FLAG_FILE);
+  if (!(await postIsOn(input, flagFile))) {
+    return refused(
+      `Nothing is dispatched: ${flagFile} does not set ${FLAG} to true, or the file is missing or is not JSON. To turn the post on, merge a change that sets the flag to true in that file, with its entry in infra/activations.yaml. A dry run prints the record while the flag is off.`,
+    );
+  }
   const stamp = join(input.stateRoot, ".kore/cockpit/lane-posted-at");
   const now = input.clock.now();
   if (await input.fs.exists(stamp)) {

@@ -7,13 +7,27 @@ vi.mock("./lane-publish.js", () => ({ checkedLaneRecordOf: vi.fn() }));
 const NOW = "2026-03-04T10:00:00.000Z";
 const STAMP = "/main/.kore/cockpit/lane-posted-at";
 const RECORD = { name: "undercurrent" };
+const FLAGS = "/repo/infra/environments/nonprod/flags/undercurrent.json";
+const flags = (value: unknown) =>
+  JSON.stringify({ flags: { "undercurrent.cockpit-lane-publish": value } });
 
-function posting(fake: { dryRun?: boolean; last?: string; gh?: string } = {}) {
+interface Fake {
+  dryRun?: boolean;
+  last?: string;
+  gh?: string;
+  flagFile?: string | null;
+}
+
+function posting(fake: Fake = {}) {
   vi.mocked(checkedLaneRecordOf).mockResolvedValue({
     ok: true,
     record: RECORD as never,
   });
+  const { flagFile = flags(true) } = fake;
   const files = new Map(fake.last === undefined ? [] : [[STAMP, fake.last]]);
+  if (flagFile !== null) {
+    files.set(FLAGS, flagFile);
+  }
   const run = vi.fn(async () => ({
     code: fake.gh === undefined ? 0 : 1,
     stdout: "",
@@ -29,6 +43,7 @@ function posting(fake: { dryRun?: boolean; last?: string; gh?: string } = {}) {
     },
     runner: { run },
     clock: { now: () => new Date(NOW), sleep },
+    root: "/repo",
     stateRoot: "/main",
     dryRun: fake.dryRun ?? false,
   } as unknown as LanePublishInput;
@@ -80,7 +95,36 @@ describe("posting the lane record", () => {
     expect(lane.sleep).toHaveBeenCalledWith(2000);
     expect(lane.files.get(STAMP)).toBe(NOW);
   });
+});
 
+describe("the flag that gates the lane post", () => {
+  it.each([
+    ["the flag is off", flags(false)],
+    ["the flag is the word true", flags("true")],
+    ["the file holds null", "null"],
+    ["the file is missing", null],
+    ["the file is not JSON", "{"],
+  ])("dispatches nothing when %s", async (_case, flagFile) => {
+    const lane = posting({ flagFile });
+
+    expect(await lane.publish()).toEqual({
+      ok: false,
+      stderr: [
+        `Nothing is dispatched: ${FLAGS} does not set undercurrent.cockpit-lane-publish to true, or the file is missing or is not JSON. To turn the post on, merge a change that sets the flag to true in that file, with its entry in infra/activations.yaml. A dry run prints the record while the flag is off.\n`,
+      ],
+    });
+    expect(lane.run).not.toHaveBeenCalled();
+    expect(lane.files.has(STAMP)).toBe(false);
+  });
+
+  it("prints the record on a dry run while the flag is off", async () => {
+    const lane = posting({ dryRun: true, flagFile: flags(false) });
+
+    expect((await lane.publish()).ok).toBe(true);
+  });
+});
+
+describe("a lane post that is refused", () => {
   it("refuses a second post within 10 minutes", async () => {
     const lane = posting({ last: "2026-03-04T09:51:00.000Z" });
 
