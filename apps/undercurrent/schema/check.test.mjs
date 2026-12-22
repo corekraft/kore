@@ -13,8 +13,10 @@ const allWell = JSON.parse(allWellText);
 
 const LANE_RECORD_FIELDS = ['schemaVersion', 'observedAt', 'name', 'goal', 'now', 'lastActivityAt', 'blockers', 'asks', 'pulls', 'writers', 'bench'];
 
+const FACTORY_RECORD_FIELDS = ['schemaVersion', 'observedAt', 'main', 'envs', 'release', 'owner', 'totals'];
+
 const LAYOUT = {
-  root: ['changes', 'generatedAt', 'lanes', 'lanesLeftOut', 'mandates', 'observedAt', 'plans', 'products', 'schemaVersion', 'services'],
+  root: ['changes', 'factory', 'generatedAt', 'lanes', 'lanesLeftOut', 'mandates', 'observedAt', 'plans', 'products', 'schemaVersion', 'services'],
   mandate: ['name', 'label', 'tickets', 'openPulls', 'oldestOpenPullHours', 'lastMergedAt', 'release'],
   plan: ['service', 'purpose', 'source', 'steps'],
   planSource: ['file', 'version'],
@@ -33,6 +35,7 @@ const LAYOUT = {
   product: ['slug', 'name', 'domains', 'lane'],
   productLane: ['working', 'blocked', 'spendTodayUsd', 'asOf'],
   snapshotLane: [...LANE_RECORD_FIELDS, 'asOf', 'silent'],
+  snapshotFactory: [...FACTORY_RECORD_FIELDS, 'asOf', 'stale'],
 };
 
 function readFixture(name) {
@@ -1230,13 +1233,13 @@ function withLanes(mutate) {
   return JSON.stringify(copy, null, 2);
 }
 
-function renameRefs(node) {
-  if (Array.isArray(node)) return node.map(renameRefs);
+function renameRefs(node, prefix = 'lane') {
+  if (Array.isArray(node)) return node.map((child) => renameRefs(child, prefix));
   if (node === null || typeof node !== 'object') return node;
   return Object.fromEntries(
     Object.entries(node).map(([key, child]) => [
       key,
-      key === '$ref' ? child.replace(/^#\/\$defs\/(.)/, (_, first) => `#/$defs/lane${first.toUpperCase()}`) : renameRefs(child),
+      key === '$ref' ? child.replace(/^#\/\$defs\/(.)/, (_, first) => `#/$defs/${prefix}${first.toUpperCase()}`) : renameRefs(child, prefix),
     ]),
   );
 }
@@ -1312,4 +1315,62 @@ test('names the snapshot-with-lanes fixture and the lanes block in the README', 
   assert.ok(readme.includes(`fixtures/${LANES_FIXTURE}`));
   assert.match(readme, /`lanes`/);
   assert.match(readme, /`lanesLeftOut`/);
+});
+
+const FACTORY_FIXTURE = 'snapshot-with-factory.json';
+
+function withFactory(mutate) {
+  const copy = JSON.parse(readFixture(FACTORY_FIXTURE));
+  mutate(copy.factory, copy);
+  return JSON.stringify(copy, null, 2);
+}
+
+function factoryPathsOf(mutate) {
+  return checkSnapshot(schema, withFactory(mutate)).map((error) => error.path);
+}
+
+test('accepts the snapshot-with-factory fixture, which holds the all-well factory record, asOf and stale', () => {
+  const text = readFixture(FACTORY_FIXTURE);
+  assert.deepEqual(checkSnapshot(schema, text), []);
+  const { factory } = JSON.parse(text);
+  assert.deepEqual(factory, { ...factoryRecord, asOf: '2026-12-21T18:30:00Z', stale: false });
+});
+
+test('keeps factory out of the required list of the snapshot, and accepts a snapshot with no factory block', () => {
+  assert.equal(schema.required.includes('factory'), false);
+  assert.equal(Object.hasOwn(allWell, 'factory'), false);
+  assert.deepEqual(checkSnapshot(schema, allWellText), []);
+});
+
+test('states the factory of a snapshot as the factory record plus asOf and stale, with the factory record definitions', () => {
+  const expected = { ...renameRefs(factorySchema.properties, 'factory'), asOf: { $ref: '#/$defs/utcDateTime' }, stale: { type: 'boolean' } };
+  const stated = schema.$defs.snapshotFactory;
+  assert.deepEqual(stated.properties, expected);
+  assert.deepEqual([...stated.required].sort(), [...FACTORY_RECORD_FIELDS, 'asOf', 'stale'].sort());
+  assert.equal(stated.additionalProperties, false);
+  for (const [name, definition] of Object.entries(factorySchema.$defs)) {
+    const renamed = `factory${name[0].toUpperCase()}${name.slice(1)}`;
+    assert.deepEqual(schema.$defs[renamed], renameRefs(definition, 'factory'), `${renamed} differs from the ${name} of the factory record`);
+  }
+});
+
+test('refuses a factory block that lacks asOf or stale, and names the field', () => {
+  for (const field of ['asOf', 'stale']) {
+    const errors = checkSnapshot(schema, withFactory((factory) => { delete factory[field]; }));
+    assert.ok(errorsAt(errors, '.factory').some((error) => error.message.includes(`${field} is required`)), `${field} was not required`);
+  }
+});
+
+test('refuses an unknown field, a stale that is not a boolean, an asOf that is not UTC and an @ in a factory block', () => {
+  assert.deepEqual(factoryPathsOf((factory) => { factory.colour = 'red'; }), ['$.factory.colour']);
+  assert.deepEqual(factoryPathsOf((factory) => { factory.totals.terminals[0].colour = 'red'; }), ['$.factory.totals.terminals[0].colour']);
+  assert.deepEqual(factoryPathsOf((factory) => { factory.stale = 'no'; }), ['$.factory.stale']);
+  assert.deepEqual(factoryPathsOf((factory) => { factory.asOf = '2026-12-21T19:30:00+01:00'; }), ['$.factory.asOf']);
+  assert.deepEqual(factoryPathsOf((factory) => { factory.owner[0].text = 'ask @someone'; }), ['$.factory.owner[0].text']);
+});
+
+test('names the snapshot-with-factory fixture and the factory block in the README', () => {
+  const readme = readFileSync(readmePath, 'utf8');
+  assert.ok(readme.includes(`fixtures/${FACTORY_FIXTURE}`));
+  assert.ok(readme.includes('## Factory in the snapshot'));
 });
