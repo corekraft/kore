@@ -1,0 +1,48 @@
+- name: Check that the k3s binary exists before the agent-writer image is removed
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+  register: spike_writer_image_k3s_binary
+  when:
+    - agent_runner_spike_writer_image_remove | bool
+    - not (agent_runner_spike_writer_image | bool)
+
+- name: Read whether the k3s containerd holds the agent-writer image to remove
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - ctr
+      - --namespace
+      - k8s.io
+      - images
+      - ls
+      - -q
+      - "name==ghcr.io/corekraft/agent-writer@{{ agent_runner_spike_writer_image_digest }}"
+  register: spike_writer_image_to_remove
+  check_mode: false
+  changed_when: false
+  when:
+    - agent_runner_spike_writer_image_remove | bool
+    - not (agent_runner_spike_writer_image | bool)
+    - spike_writer_image_k3s_binary.stat.exists
+
+- name: Show the removal that a real run does
+  ansible.builtin.debug:
+    msg: >-
+      A real run removes ghcr.io/corekraft/agent-writer@{{ agent_runner_spike_writer_image_digest }} from the k3s
+      containerd of this node.
+  changed_when: true
+  when:
+    - agent_runner_spike_writer_image_remove | bool
+    - not (agent_runner_spike_writer_image | bool)
+    - ansible_check_mode
+    - spike_writer_image_to_remove.stdout | default('') | trim != ''
+
+- name: Remove the imported agent-writer image from the k3s containerd
+  ansible.builtin.command:
+    argv: [k3s, crictl, rmi, "ghcr.io/corekraft/agent-writer@{{ agent_runner_spike_writer_image_digest }}"]
+  changed_when: true
+  when:
+    - agent_runner_spike_writer_image_remove | bool
+    - not (agent_runner_spike_writer_image | bool)
+    - not ansible_check_mode
+    - spike_writer_image_to_remove.stdout | default('') | trim != ''

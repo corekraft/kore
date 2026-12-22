@@ -1,0 +1,94 @@
+- name: Refuse a digest of the agent-writer image that is not a sha256 digest
+  ansible.builtin.assert:
+    that: agent_runner_spike_writer_image_digest | string is match('sha256:[0-9a-f]{64}\\Z')
+    fail_msg: >-
+      agent_runner_spike_writer_image_digest is '{{ agent_runner_spike_writer_image_digest }}', not sha256: and 64
+      lowercase hex characters, so nothing is verified or imported. Set it in the defaults of the role
+      agent-runner-spike to a digest that the workflow agent-writer-image printed, then run the role again.
+    quiet: true
+  when: agent_runner_spike_writer_image | bool
+
+- name: Verify the signature of the agent-writer image before its import
+  block:
+    - name: Find the pinned cosign of the repository on the machine that runs the play
+      ansible.builtin.command:
+        argv: [mise, which, cosign]
+        chdir: "{{ role_path }}"
+      register: spike_writer_image_cosign
+      delegate_to: localhost
+      become: false
+      check_mode: false
+      changed_when: false
+      when: agent_runner_spike_writer_image | bool
+
+    - name: Verify the signature of the agent-writer image by digest
+      ansible.builtin.command:
+        argv:
+          - "{{ spike_writer_image_cosign.stdout }}"
+          - verify
+          - --certificate-oidc-issuer
+          - https://token.actions.githubusercontent.com
+          - --certificate-identity
+          - https://github.com/corekraft/kore/.github/workflows/agent-writer-image.yml@refs/heads/main
+          - "ghcr.io/corekraft/agent-writer@{{ agent_runner_spike_writer_image_digest }}"
+      register: spike_writer_image_verify
+      delegate_to: localhost
+      become: false
+      check_mode: false
+      changed_when: false
+      when: agent_runner_spike_writer_image | bool
+  rescue:
+    - name: Fail because the signature check of the agent-writer image did not pass
+      ansible.builtin.fail:
+        msg: >-
+          The signature check of ghcr.io/corekraft/agent-writer@{{ agent_runner_spike_writer_image_digest }} did not
+          pass, so nothing is imported. It said: {{ ansible_failed_result.stderr | default(ansible_failed_result.msg,
+          true) }}. If cosign is missing, run mise install cosign in the repository on the machine that runs the play.
+          If the signature is refused, set agent_runner_spike_writer_image_digest to a digest that the workflow
+          agent-writer-image signed on main. Then run the role again.
+      when: agent_runner_spike_writer_image | bool
+
+- name: Refuse the import when no signature check passed in this run
+  ansible.builtin.assert:
+    that: spike_writer_image_verify.rc | default(1) == 0
+    fail_msg: >-
+      No signature check passed in this run, so nothing is imported. Run the whole role again, and do not skip the
+      verify task.
+    quiet: true
+  when: agent_runner_spike_writer_image | bool
+
+- name: Read whether the k3s containerd holds the agent-writer image
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - ctr
+      - --namespace
+      - k8s.io
+      - images
+      - ls
+      - -q
+      - "name==ghcr.io/corekraft/agent-writer@{{ agent_runner_spike_writer_image_digest }}"
+  register: spike_writer_image_present
+  check_mode: false
+  changed_when: false
+  when: agent_runner_spike_writer_image | bool
+
+- name: Show the import that a real run does
+  ansible.builtin.debug:
+    msg: >-
+      A real run imports ghcr.io/corekraft/agent-writer@{{ agent_runner_spike_writer_image_digest }} into the k3s
+      containerd of this node.
+  changed_when: true
+  when:
+    - agent_runner_spike_writer_image | bool
+    - ansible_check_mode
+    - spike_writer_image_present.stdout | trim == ''
+
+- name: Import the verified agent-writer image by digest into the k3s containerd
+  ansible.builtin.command:
+    argv: [k3s, crictl, pull, "ghcr.io/corekraft/agent-writer@{{ agent_runner_spike_writer_image_digest }}"]
+  changed_when: true
+  when:
+    - agent_runner_spike_writer_image | bool
+    - not ansible_check_mode
+    - spike_writer_image_present.stdout | trim == ''
