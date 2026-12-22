@@ -23,6 +23,8 @@ const TEMPLATE = "agent_runner_spike_lever_template";
 const SIZES = `${TEMPLATE}_sizes`;
 const CONFIG = [
   "[hypervisor.dragonball]",
+  'vm_rootfs_driver = "virtio-blk-pci"',
+  'block_device_driver = "virtio-blk-pci"',
   "reclaim_guest_freed_memory = false",
   "reconnect_timeout_ms = 3000",
   "[hypervisor.dragonball.factory]",
@@ -152,17 +154,19 @@ test("with each lever unset, the copy is byte for byte the copy without levers, 
 });
 
 test.each([
-  [RECLAIM, "reclaim_guest_freed_memory", "true"],
-  [TEMPLATE, "enable_template", 'true\ntemplate_pool = "POOL"'],
-])("%s turns on %s alone", async (lever, key, value) => {
+  [RECLAIM, "reclaim_guest_freed_memory", "true", "pci"],
+  [TEMPLATE, "enable_template", 'true\ntemplate_pool = "POOL"', "mmio"],
+])("%s turns on %s", async (lever, key, value, rootfsBus) => {
   const node = await host();
   const run = await node.run("kata-config-copy", { vars: { [lever]: true } });
   assert.equal(run.code, 0, run.output);
   const on = `${key} = ${value.replace("POOL", node.pool)}`;
-  const expected = CONFIG.replace("3000", "30000").replace(
-    `${key} = false`,
-    on,
-  );
+  const expected = CONFIG.replace("3000", "30000")
+    .replace(`${key} = false`, on)
+    .replace(
+      'vm_rootfs_driver = "virtio-blk-pci"',
+      `vm_rootfs_driver = "virtio-blk-${rootfsBus}"`,
+    );
   assert.equal(await fs.readFile(node.copy, "utf8"), expected);
 });
 
@@ -184,19 +188,17 @@ test("check mode of the reclaim lever reports the change and writes nothing", as
 });
 
 test.each([
-  [RECLAIM, "reclaim_guest_freed_memory"],
-  [TEMPLATE, "enable_template"],
-])(
-  "a default with no line for %s stops the run and names it",
-  async (lever, key) => {
-    const node = await host();
-    await fs.writeFile(node.source, "reconnect_timeout_ms = 3000\n");
-    const run = await node.run("kata-config-copy", { vars: { [lever]: true } });
-    assert.notEqual(run.code, 0);
-    const message = `no line ${key} = false.*set ${lever} to false, then run the role again`;
-    assert.match(run.output, new RegExp(message, "s"));
-  },
-);
+  [RECLAIM, "reclaim_guest_freed_memory", ""],
+  [TEMPLATE, "enable_template", ""],
+  [TEMPLATE, "vm_rootfs_driver", "enable_template = false\n"],
+])("%s stops at a default with no line %s", async (lever, key, present) => {
+  const node = await host();
+  await fs.writeFile(node.source, `reconnect_timeout_ms = 3000\n${present}`);
+  const run = await node.run("kata-config-copy", { vars: { [lever]: true } });
+  assert.notEqual(run.code, 0);
+  const message = `no line ${key}.*set ${lever} to false, then run the role again`;
+  assert.match(run.output, new RegExp(message, "s"));
+});
 
 test("only the Dragonball runtime passes the levers to its configuration copy", async () => {
   const steps = await readSteps(INSTALL_FILE);

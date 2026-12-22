@@ -43,8 +43,12 @@
       - >-
         not spike_config_stat.stat.exists
         or (spike_config_default.content | b64decode) is search('(?m)^enable_template *= *false')
+      - >-
+        not spike_config_stat.stat.exists
+        or (spike_config_default.content | b64decode) is search('(?m)^vm_rootfs_driver *= *"virtio-blk-(pci|mmio)"')
     fail_msg: >-
-      {{ spike_config_source }} has no line enable_template = false, so the role cannot turn the lever on.
+      {{ spike_config_source }} has no line enable_template = false or no line vm_rootfs_driver = "virtio-blk-pci",
+      so the role cannot turn the lever on.
       Check the Kata release in agent_runner_spike_kata_url, or set agent_runner_spike_lever_template to false, then run the role again.
     quiet: true
   when:
@@ -66,10 +70,14 @@
       {{ spike_config_default.content | default('') | b64decode
       | regex_replace('(?m)^reconnect_timeout_ms *= *[0-9]+', 'reconnect_timeout_ms = ' ~ agent_runner_spike_kata_reconnect_timeout_ms)
       | regex_replace('(?m)^reclaim_guest_freed_memory *= *false', 'reclaim_guest_freed_memory = ' ~ spike_config_reclaim)
-      | regex_replace('(?m)^enable_template *= *false', spike_config_template_lines) }}
+      | regex_replace('(?m)^enable_template *= *false', spike_config_template_lines)
+      | regex_replace('(?m)^vm_rootfs_driver *= *"virtio-blk-pci"', 'vm_rootfs_driver = "' ~ spike_config_rootfs_driver ~ '"') }}
     owner: root
     group: root
     mode: "0644"
   vars:
     spike_config_reclaim: "{{ 'true' if spike_config_levers | default(false) | bool and agent_runner_spike_lever_reclaim_memory | bool else 'false' }}"
     spike_config_template_lines: "{{ 'enable_template = true\ntemplate_pool = \"' ~ agent_runner_spike_lever_template_pool ~ '\"' if spike_config_levers | default(false) | bool and agent_runner_spike_lever_template | bool else 'enable_template = false' }}"
+    spike_config_rootfs_driver: >-
+      {{ 'virtio-blk-mmio' if spike_config_levers | default(false) | bool
+      and agent_runner_spike_lever_template | bool else 'virtio-blk-pci' }}
