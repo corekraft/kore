@@ -55,7 +55,7 @@ const refused = (line: string): CheckedLaneRecord => ({
   stderr: [`${line}\n`],
 });
 
-function hcFailure(action: string, { error }: TerminalError): string {
+export function hcFailure(action: string, { error }: TerminalError): string {
   const { message, hint = "Run `hc ls`" } = error;
   return `hc could not ${action}: ${message}. ${hint}, then run the command again.`;
 }

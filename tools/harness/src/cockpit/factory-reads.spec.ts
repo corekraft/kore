@@ -1,0 +1,168 @@
+import { describe, expect, it, vi } from "vitest";
+import { factoryPartsOf, type FactoryReadInput } from "./factory-reads.js";
+
+vi.mock("./lane-publish.js", () => ({
+  hcFailure: (action: string) => `hc could not ${action}`,
+}));
+
+const NOW = "2026-03-04T10:00:00.500Z";
+const HEAD = "1c0bde3f".repeat(5);
+const NONPROD = "https://undercurrent.platform.nonprod.corekraft.ca/api/tiles";
+const PROD = "https://undercurrent.platform.corekraft.ca/api/tiles";
+
+const item = (kind: string, number: number) => ({
+  title: `invented ${kind} ${number}`,
+  url: `https://github.com/corekraft/kore/${kind}/${number}`,
+  state: "OPEN",
+  labels: { nodes: [{ name: "ready-for-human" }] },
+});
+
+const RELEASE = { tagName: "v9.8.0", publishedAt: "2026-03-03T21:00:00Z" };
+const TIER = { name: "tier:now-1", issues: { totalCount: 4 } };
+
+const ANSWER = {
+  data: {
+    repository: {
+      defaultBranchRef: { target: { oid: HEAD } },
+      latestRelease: RELEASE,
+      waitingIssues: { nodes: [item("issues", 7)] },
+      waitingPulls: { nodes: [item("pull", 9)] },
+      tierLabels: { nodes: [TIER] },
+      openPulls: { totalCount: 7 },
+    },
+    over2h: { issueCount: 2 },
+    merged24h: { issueCount: 31 },
+  },
+};
+
+const PUSH = { databaseId: 22, status: "completed", conclusion: "success" };
+const TERMINALS = [{ id: "t1", state: "live" as const, labels: {}, cwd: "/" }];
+
+interface Fake {
+  failing?: "graphql" | "full.yml" | "check.yml";
+  terminalError?: { message: string };
+  answer?: () => Promise<Response>;
+}
+
+const up = async () => new Response(JSON.stringify({ seq: 3 }));
+
+function reading(fake: Fake = {}) {
+  const calls: string[][] = [];
+  const urls: string[] = [];
+  const slept: number[] = [];
+  const limits: boolean[] = [];
+  const input: FactoryReadInput = {
+    runner: {
+      run: async (command, args) => {
+        calls.push([command, ...args]);
+        const source = args[0] === "api" ? "graphql" : args[5]!;
+        const stdout = {
+          graphql: JSON.stringify(ANSWER),
+          "full.yml": "[]",
+          "check.yml": JSON.stringify([PUSH]),
+        }[source]!;
+        const code = fake.failing === source ? 1 : 0;
+        return { code, stdout, stderr: "HTTP 502\n" };
+      },
+    },
+    clock: {
+      now: () => new Date(NOW),
+      sleep: async (ms) => void slept.push(ms),
+    },
+    terminals: {
+      list: async () =>
+        fake.terminalError === undefined
+          ? TERMINALS
+          : { error: { kind: "unavailable", ...fake.terminalError } },
+    },
+    fetch: async (url, init) => {
+      limits.push(init?.signal instanceof AbortSignal);
+      urls.push(String(url));
+      return (fake.answer ?? up)();
+    },
+    localHost: "kore-agent-runner",
+  };
+  return { run: () => factoryPartsOf(input), calls, urls, slept, limits };
+}
+
+describe("the parts of the factory record", () => {
+  it("come from one GitHub query, the runs of the head, both public names and hc", async () => {
+    const reader = reading();
+
+    expect(await reader.run()).toEqual({
+      observedAt: NOW,
+      main: { headSha: HEAD, fullRuns: [], pushRuns: [PUSH] },
+      envs: { nonprod: "up", prod: "up" },
+      latestRelease: RELEASE,
+      waiting: [item("issues", 7), item("pull", 9)],
+      totals: {
+        openPulls: 7,
+        openPullsOver2h: 2,
+        merged24h: 31,
+        tierLabels: [TIER],
+      },
+      terminals: TERMINALS,
+      localHost: "kore-agent-runner",
+    });
+    expect(reader.urls).toEqual([NONPROD, PROD]);
+    expect(reader.slept).toEqual([2000, 2000]);
+    expect(reader.limits).toEqual([true, true]);
+  });
+
+  it("asks only for the labelled items and for the runs of the head of main", async () => {
+    const reader = reading();
+
+    await reader.run();
+
+    const [query, ...runs] = reader.calls;
+    const text = query!.join(" ");
+    expect(text.match(/labels: \["ready-for-human"\]/g)).toHaveLength(2);
+    expect(text).toContain("is:open created:<2026-03-04T08:00:00Z");
+    expect(text).toContain("is:merged merged:>=2026-03-03T10:00:00Z");
+    expect(runs.map((call) => call.join(" "))).toEqual(
+      ["full.yml", "check.yml --event push"].map(
+        (workflow) =>
+          `gh run list --repo corekraft/kore --workflow ${workflow} --branch main --commit ${HEAD} --limit 20 --json databaseId,status,conclusion`,
+      ),
+    );
+  });
+});
+
+describe("a source of the factory record", () => {
+  it.each([
+    [
+      "unknown",
+      "no answer in time",
+      () => Promise.reject(new DOMException("timed out", "TimeoutError")),
+    ],
+    [
+      "unknown",
+      "no connection",
+      () => Promise.reject(new TypeError("fetch failed")),
+    ],
+    ["unknown", "status 404", async () => new Response("", { status: 404 })],
+    ["unknown", "a page with no seq", async () => new Response("<html>")],
+    ["down", "status 503", async () => new Response("", { status: 503 })],
+  ])("says an environment is %s on %s", async (state, _case, answer) => {
+    const parts = await reading({ answer }).run();
+
+    expect(parts).toMatchObject({ envs: { nonprod: state, prod: state } });
+  });
+
+  it.each([
+    [
+      { failing: "graphql" as const },
+      "The GitHub query for the factory record failed: HTTP 502. Run `gh auth status`, then run the command again.",
+    ],
+    [
+      { failing: "check.yml" as const },
+      "gh could not list the check.yml runs of main: HTTP 502. Run `gh auth status`, then run the command again.",
+    ],
+    [
+      { terminalError: { message: "hc is not installed" } },
+      "hc could not list the terminals",
+    ],
+  ])("stop when a source fails: %j", async (fake, line) => {
+    expect(await reading(fake).run()).toBe(line);
+  });
+});
