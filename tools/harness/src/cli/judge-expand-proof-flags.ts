@@ -1,16 +1,31 @@
-import { FLAG_MANIFEST, type OutcomeEnvironment } from "../flag/index.js";
+import {
+  FLAG_MANIFEST,
+  LOCAL_ENVIRONMENT,
+  type OutcomeEnvironment,
+} from "../flag/index.js";
 import {
   flagsAdded,
+  type ProofRule,
+  proofRulesOnMain,
   verifiedFlagsOnMain,
 } from "./judge-expand-proof-outcomes.js";
 
 export type Api = (args: readonly string[]) => Promise<string>;
 
+export interface UnverifiedFlag {
+  readonly name: string;
+  readonly environment: string;
+}
+
 export type FlagCheck =
   | { readonly kind: "passed" }
   | { readonly kind: "unreadable-files" }
   | { readonly kind: "unreadable-patch"; readonly refusal: string }
-  | { readonly kind: "unverified"; readonly names: readonly string[] };
+  | {
+      readonly kind: "unreadable-catalog";
+      readonly refusals: readonly string[];
+    }
+  | { readonly kind: "unverified"; readonly flags: readonly UnverifiedFlag[] };
 
 type CatalogRow = readonly [file: string, patch: string | null];
 
@@ -47,8 +62,15 @@ function unreadableOutput(pr: number): string {
   return `gh returned unreadable output for the changed files of expand PR #${pr}. Check \`gh auth status\`, then rerun \`harness judge expand-proof ${pr}\`.`;
 }
 
-function unverifiedFlag(name: string, pr: number): string {
-  return `flag ${name}, added to ${FLAG_MANIFEST} by expand PR #${pr}, has no confirmed local verification outcome on main. Record one with \`harness outcome record --idea <idea> --kind verification --source live-run --result confirmed --flag ${name} --environment local --evidence <run> --summary <text> --path <flagged path>\`, merge it to main, then rerun \`harness judge expand-proof ${pr}\`.`;
+function unverifiedFlag(
+  { name, environment }: UnverifiedFlag,
+  pr: number,
+): string {
+  const lock =
+    environment === LOCAL_ENVIRONMENT
+      ? ""
+      : " --lock release --charts <the lock's charts>";
+  return `flag ${name}, added to ${FLAG_MANIFEST} by expand PR #${pr}, has no confirmed ${environment} verification outcome on main. Record one with \`harness outcome record --idea <idea> --kind verification --source live-run --result confirmed --flag ${name} --environment ${environment} --evidence <run> --summary <text> --path <flagged path>${lock}\`, merge it to main, then rerun \`harness judge expand-proof ${pr}\`.`;
 }
 
 export function refusalsOf(pr: number, check: FlagCheck): string[] {
@@ -58,10 +80,30 @@ export function refusalsOf(pr: number, check: FlagCheck): string[] {
   if (check.kind === "unreadable-patch") {
     return [check.refusal];
   }
+  if (check.kind === "unreadable-catalog") {
+    return [...check.refusals];
+  }
   if (check.kind === "unverified") {
-    return check.names.map((name) => unverifiedFlag(name, pr));
+    return check.flags.map((flag) => unverifiedFlag(flag, pr));
   }
   return [];
+}
+
+async function verifiedByEnvironment(
+  api: Api,
+  repo: string,
+  rules: ReadonlyMap<string, ProofRule>,
+): Promise<Map<string, Set<string>>> {
+  const verified = new Map<string, Set<string>>();
+  for (const rule of rules.values()) {
+    if (!verified.has(rule.environment)) {
+      verified.set(
+        rule.environment,
+        await verifiedFlagsOnMain(api, repo, rule.names, rule.live),
+      );
+    }
+  }
+  return verified;
 }
 
 export async function flagRefusals(
@@ -92,9 +134,15 @@ export async function flagRefusals(
   if (added.length === 0) {
     return { kind: "passed" };
   }
-  const verified = await verifiedFlagsOnMain(api, repo, environment);
-  const names = added.filter((name) => !verified.has(name));
-  return names.length === 0
+  const proof = await proofRulesOnMain(api, repo, pr, added, environment);
+  if (proof.kind === "refused") {
+    return { kind: "unreadable-catalog", refusals: proof.refusals };
+  }
+  const verified = await verifiedByEnvironment(api, repo, proof.rules);
+  const flags = [...proof.rules]
+    .filter(([name, rule]) => !verified.get(rule.environment)?.has(name))
+    .map(([name, rule]) => ({ name, environment: rule.environment }));
+  return flags.length === 0
     ? { kind: "passed" }
-    : { kind: "unverified", names };
+    : { kind: "unverified", flags };
 }
