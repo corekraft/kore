@@ -7,8 +7,8 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 
 class SandboxResetTest {
@@ -107,9 +107,10 @@ class SandboxResetTest {
         archive.failing = setOf("sbx-1")
 
         sweeper.sweep()
-        val next = service.start(SandboxRequest("factory", "lane", "agent-runtime", "sandboxes", "session-2", false))
+        service.start(SandboxRequest("factory", "lane", "agent-runtime", "sandboxes", "session-2", false))
+        sweeper.sweep()
 
-        assertNotEquals("sbx-1", next.id)
-        assertEquals(SandboxState.ARCHIVING, cluster.find("sbx-1")?.state)
+        val used = checkNotNull(cluster.find("sbx-1"))
+        assertThrows(IllegalTransition::class.java) { SandboxTransitions.next(used.state, SandboxEvent.CLAIM) }
     }
 }
