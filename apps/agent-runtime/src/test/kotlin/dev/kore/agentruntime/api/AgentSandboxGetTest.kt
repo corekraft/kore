@@ -1,6 +1,7 @@
 package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.access.Caller
+import dev.kore.agentruntime.sandbox.SandboxRequest
 import org.junit.jupiter.api.Test
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
@@ -29,7 +30,7 @@ class AgentSandboxGetTest {
     @Test
     fun `GET of an unknown id or a hidden one answers 404 with the code SANDBOX_NOT_FOUND`() =
         withApi(caller = Caller("session-2", "factory", emptySet())) {
-            start(startBody(holder = "session-1"))
+            service.start(SandboxRequest("factory", "a6", "agent-runtime", "sandboxes", "session-1", false))
 
             listOf("sbx-9", "sbx-1").forEach { id ->
                 mvc.perform(get("/api/v1/agent-sandboxes/$id")).refuses(404, "SANDBOX_NOT_FOUND", unknown(id))

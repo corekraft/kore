@@ -4,6 +4,8 @@ import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Test
@@ -61,6 +63,18 @@ class SandboxServiceRetryTest {
         )
 
     @Test
+    fun `of two starts at once with one request key, one creates and the other is reported as a replay`() {
+        val threads = Executors.newFixedThreadPool(2)
+        val start = Callable { service.startReporting(request(requestKey = "key-a")) }
+
+        val results = threads.invokeAll(listOf(start, start)).map { it.get() }
+        threads.shutdown()
+
+        assertEquals(listOf(false, true), results.map { it.replayed }.sorted())
+        assertEquals(1, cluster.creates)
+    }
+
+    @Test
     fun `start with the same request key twice gives one agent sandbox with the same id`() {
         val first = service.start(request("factory", requestKey = "key-a"))
 
@@ -81,6 +95,20 @@ class SandboxServiceRetryTest {
         assertEquals("session-1", repeat.holder)
         assertEquals(first, repeat)
         assertEquals(1, cluster.creates)
+    }
+
+    @Test
+    fun `a repeat of a start whose agent sandbox is gone gives the gone view and creates nothing`() {
+        val stopping = SandboxService(cluster, settings, clock, ids, FakeArchivePort())
+        val first = stopping.start(request(requestKey = "key-a"))
+        stopping.stop(first.id)
+        val created = cluster.creates
+
+        val repeat = stopping.start(request(requestKey = "key-a"))
+
+        assertEquals(first.id, repeat.id)
+        assertEquals(SandboxState.GONE, repeat.state)
+        assertEquals(created, cluster.creates)
     }
 
     @Test

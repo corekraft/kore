@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.api
 
+import dev.kore.agentruntime.sandbox.SandboxRequest
 import org.junit.jupiter.api.Test
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
@@ -16,7 +17,7 @@ class AgentSandboxListTest {
     @Test
     fun `the list answers 200 with the views that the caller may see, and no other`() = withApi {
         start(startBody(holder = "session-1"))
-        start(startBody(holder = "session-2"))
+        service.start(SandboxRequest("factory", "a6", "agent-runtime", "sandboxes", "session-2", false))
 
         mvc.perform(get(path).param("suborg", "factory"))
             .andExpect(status().isOk)
