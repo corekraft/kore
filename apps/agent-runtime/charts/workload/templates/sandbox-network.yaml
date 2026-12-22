@@ -1,0 +1,29 @@
+{{- if .Values.sandboxNetwork.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agent-sandbox-default-deny
+  namespace: agent-sandboxes
+spec:
+  podSelector:
+    matchExpressions:
+      - {key: kore.dev/sandbox, operator: Exists}
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {k8s-app: kube-dns}}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+  {{- range $index, $entry := .Values.egressAllow }}
+  {{- $open := or (not $entry.to) (not $entry.ports) }}
+  {{- range $entry.to }}
+  {{- if not . }}{{ $open = true }}{{ end }}
+  {{- end }}
+  {{- if $open }}
+  {{- fail (printf "Entry %d of egressAllow allows too much. Give each entry of egressAllow a to list with no empty peer and a ports list in apps/agent-runtime/charts/workload/values.yaml." $index) }}
+  {{- end }}
+    - {{ toJson $entry }}
+  {{- end }}
+{{- end }}
