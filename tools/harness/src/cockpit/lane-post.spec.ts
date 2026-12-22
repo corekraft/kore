@@ -5,9 +5,21 @@ import { checkedLaneRecordOf } from "./lane-publish.js";
 vi.mock("./lane-publish.js", () => ({ checkedLaneRecordOf: vi.fn() }));
 
 const NOW = "2026-03-04T10:00:00.000Z";
-const STAMP = "/main/.kore/cockpit/lane-posted-at";
+const HOST = "/host/.kore/locks";
+const STAMP = `${HOST}/cockpit-lane-posted-at`;
+const LOCK = `${HOST}/cockpit-lane-post.lock`;
 const RECORD = { name: "undercurrent" };
-const FLAGS = "/repo/infra/environments/nonprod/flags/undercurrent.json";
+const FLAG_PATH = "infra/environments/nonprod/flags/undercurrent.json";
+const FLAGS = `/repo/${FLAG_PATH}`;
+const MAIN_READ = [
+  "gh",
+  [
+    "api",
+    `repos/corekraft/kore/contents/${FLAG_PATH}?ref=main`,
+    "-H",
+    "Accept: application/vnd.github.raw+json",
+  ],
+];
 const flags = (value: unknown) =>
   JSON.stringify({ flags: { "undercurrent.cockpit-lane-publish": value } });
 
@@ -16,23 +28,33 @@ interface Fake {
   last?: string;
   gh?: string;
   flagFile?: string | null;
+  main?: string;
+  mainError?: string;
+  locked?: boolean;
 }
+
+const answer = (stdout: string, stderr?: string) => ({
+  code: stderr === undefined ? 0 : 1,
+  stdout,
+  stderr: stderr ?? "",
+});
 
 function posting(fake: Fake = {}) {
   vi.mocked(checkedLaneRecordOf).mockResolvedValue({
     ok: true,
     record: RECORD as never,
   });
-  const { flagFile = flags(true) } = fake;
+  const { flagFile = flags(true), main = flags(true) } = fake;
   const files = new Map(fake.last === undefined ? [] : [[STAMP, fake.last]]);
   if (flagFile !== null) {
     files.set(FLAGS, flagFile);
   }
-  const run = vi.fn(async () => ({
-    code: fake.gh === undefined ? 0 : 1,
-    stdout: "",
-    stderr: fake.gh ?? "",
-  }));
+  if (fake.locked) {
+    files.set(LOCK, NOW);
+  }
+  const run = vi.fn(async (_command: string, args: readonly string[]) =>
+    args[0] === "api" ? answer(main, fake.mainError) : answer("", fake.gh),
+  );
   const sleep = vi.fn(async () => undefined);
   const input = {
     fs: {
@@ -40,14 +62,23 @@ function posting(fake: Fake = {}) {
       readFile: async (path: string) => files.get(path)!,
       writeFile: async (path: string, text: string) =>
         void files.set(path, text),
+      createFile: async (path: string, text: string) => {
+        if (files.has(path)) {
+          throw Object.assign(new Error("exists"), { code: "EEXIST" });
+        }
+        files.set(path, text);
+      },
+      remove: async (path: string) => void files.delete(path),
     },
     runner: { run },
     clock: { now: () => new Date(NOW), sleep },
+    env: { HOME: "/host" },
     root: "/repo",
-    stateRoot: "/main",
     dryRun: fake.dryRun ?? false,
   } as unknown as LanePublishInput;
-  return { publish: () => lanePublishOf(input), run, sleep, files };
+  const dispatches = () =>
+    run.mock.calls.filter(([, args]) => args[0] === "workflow");
+  return { publish: () => lanePublishOf(input), run, sleep, files, dispatches };
 }
 
 describe("posting the lane record", () => {
@@ -77,6 +108,7 @@ describe("posting the lane record", () => {
 
     expect((await lane.publish()).ok).toBe(true);
     expect(lane.run.mock.calls).toEqual([
+      MAIN_READ,
       [
         "gh",
         [
@@ -134,7 +166,7 @@ describe("a lane post that is refused", () => {
         "The last lane post was at 2026-03-04T09:51:00.000Z. A lane posts at most once in 10 minutes. Run the command again after 2026-03-04T10:01:00.000Z.\n",
       ],
     });
-    expect(lane.run).not.toHaveBeenCalled();
+    expect(lane.dispatches()).toEqual([]);
   });
 
   it.each(["", "2026-03-"])(
@@ -148,7 +180,7 @@ describe("a lane post that is refused", () => {
           `Nothing is dispatched: ${STAMP} holds no time, so the age of the last lane post is not known. If the last post is more than 10 minutes old, delete the file and run the command again.\n`,
         ],
       });
-      expect(lane.run).not.toHaveBeenCalled();
+      expect(lane.dispatches()).toEqual([]);
     },
   );
 
@@ -162,5 +194,76 @@ describe("a lane post that is refused", () => {
       ],
     });
     expect(lane.files.has(STAMP)).toBe(false);
+  });
+});
+
+describe("the flag on main", () => {
+  it.each([
+    ["is off", flags(false)],
+    ["is the word true", flags("true")],
+    ["is not declared", "{}"],
+    ["sits in a file that is not JSON", "{"],
+  ])(
+    "stops the post from a checkout that has it on when it %s",
+    async (_case, main) => {
+      const lane = posting({ main });
+
+      expect(await lane.publish()).toEqual({
+        ok: false,
+        stderr: [
+          `Nothing is dispatched: ${FLAG_PATH} on main does not set undercurrent.cockpit-lane-publish to true, or is not JSON. A post needs true on main and in this checkout. A dry run prints the record.\n`,
+        ],
+      });
+      expect(lane.dispatches()).toEqual([]);
+      expect(lane.files.has(LOCK)).toBe(false);
+    },
+  );
+
+  it("stops the post when it cannot be read", async () => {
+    const lane = posting({ mainError: "HTTP 404\n" });
+
+    expect(await lane.publish()).toEqual({
+      ok: false,
+      stderr: [
+        `Nothing is dispatched: gh could not read ${FLAG_PATH} on main: HTTP 404. Run \`gh auth status\`, then run the command again.\n`,
+      ],
+    });
+    expect(lane.dispatches()).toEqual([]);
+  });
+});
+
+describe("one lane post at a time on a host", () => {
+  it("refuses while a lock file is there, keeps the file and says to delete it", async () => {
+    const lane = posting({ locked: true });
+
+    expect(await lane.publish()).toEqual({
+      ok: false,
+      stderr: [
+        `Nothing is dispatched: ${LOCK} exists, so another lane post runs or a stopped one left the file. If no post runs on this host and the last post is more than 10 minutes old, delete ${LOCK} and run the command again.\n`,
+      ],
+    });
+    expect(lane.dispatches()).toEqual([]);
+    expect(lane.files.has(LOCK)).toBe(true);
+  });
+
+  it("dispatches once when two posts start together", async () => {
+    const lane = posting();
+
+    const both = await Promise.all([lane.publish(), lane.publish()]);
+
+    expect(both.filter((each) => each.ok)).toHaveLength(1);
+    expect(lane.dispatches()).toHaveLength(1);
+  });
+
+  it.each([
+    ["a dispatch", {}],
+    ["a failed dispatch", { gh: "not signed in" }],
+    ["a post that is too early", { last: "2026-03-04T09:51:00.000Z" }],
+  ])("removes its lock file after %s", async (_case, fake) => {
+    const lane = posting(fake);
+
+    await lane.publish();
+
+    expect(lane.files.has(LOCK)).toBe(false);
   });
 });

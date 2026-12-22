@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { OWNER_NAMES } from './check-factory-redaction.mjs';
 
 const cli = fileURLToPath(new URL('./check-factory-redaction.mjs', import.meta.url));
 const fixture = (name) => readFileSync(new URL(`./fixtures/factory/${name}`, import.meta.url), 'utf8');
@@ -69,7 +70,43 @@ test('names each refused field, in the order of the record', () => {
   assert.deepEqual(done, { status: 1, lines: [REFUSED, '$.owner[1].text', '$.totals.terminals[1].host'] });
 });
 
+const [fullName] = OWNER_NAMES;
+const [first, last] = fullName.split(' ');
+
+const hostForms = [
+  ['the two names joined', first + last],
+  ['the two names with two spaces', `${first}  ${last}`],
+  ['the two names reversed with a comma', `${last}, ${first}`],
+  ['the first name alone', first.toUpperCase()],
+  ['the last name alone', last],
+  ['a name before an underscore', `${first}_laptop`],
+  ['an OpenBao service token', ['hv', 's.'].join('') + 'a1'.repeat(4)],
+  ['an OpenBao batch token', ['hv', 'b.'].join('') + 'a1'.repeat(4)],
+  ['a Slack bot token', ['xo', 'xb-'].join('') + 'a1'.repeat(4)],
+  ['a Slack user token', ['xo', 'xp-'].join('') + 'a1'.repeat(4)],
+  ['a temporary access key id', ['AS', 'IA'].join('') + 'A1'.repeat(8)],
+  ['a bearer value', ['Bea', 'rer '].join('') + 'a1'.repeat(4)],
+  ['a private key header', ['-----BEGIN ', 'PRIVATE', ' KEY-----'].join('')],
+  ['an RSA private key header', ['-----BEGIN ', 'RSA PRIVATE', ' KEY-----'].join('')],
+  ['a password assignment', ['DB_PASS', 'WORD=', 'a1'].join('')],
+  ['a short secret key', ['s', 'k-'].join('') + 'a1'.repeat(4)],
+];
+
+for (const [form, value] of hostForms) {
+  test(`refuses ${form} and prints the pointer only`, () => {
+    const done = run(recordWith({ text: `Rotate ${value} now` }));
+    assert.deepEqual(done, { status: 1, lines: [REFUSED, '$.owner[1].text'] });
+  });
+}
+
 const nearMisses = [
+  ['a first name inside a longer word', `x${first}x`],
+  ['a last name inside a longer word', `x${last}x`],
+  ['an OpenBao prefix with 7 characters after it', ['hv', 's.'].join('') + 'a'.repeat(7)],
+  ['a short key prefix inside a word', ['ta', 'sk-'].join('') + 'a1'.repeat(4)],
+  ['a temporary key id with 15 characters after its prefix', ['AS', 'IA'].join('') + 'A'.repeat(15)],
+  ['the word bearer before a short word', 'bearer token'],
+  ['the word password with no value', 'password reset'],
   ['a run of 31 key characters', 'a'.repeat(31)],
   ['a token prefix with 7 characters after it', ['gh', 'o', '_'].join('') + 'a'.repeat(7)],
   ['an access key id with 15 characters after its prefix', ['AK', 'IA'].join('') + 'A'.repeat(15)],

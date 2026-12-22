@@ -39,6 +39,12 @@ function posting(name: string, line = "Now: A step", more = {}) {
   };
   const dispatched: string[] = [];
   const run = async (_command: string, args: readonly string[]) => {
+    if (args[1]?.startsWith("repos/")) {
+      const on = files.get(
+        "/repo/infra/environments/nonprod/flags/undercurrent.json",
+      )!;
+      return { code: 0, stdout: on, stderr: "" };
+    }
     if (args[0] === "api") {
       const empty = { nodes: [] };
       const data = { repository: { open: empty, merged: empty } };
@@ -57,6 +63,7 @@ function posting(name: string, line = "Now: A step", more = {}) {
     fs: {
       readFile: async (path) => files.get(path)!,
       writeFile: async (path, text) => void files.set(path, text),
+      createFile: async (path, text) => void files.set(path, text),
       remove: async (path) => void files.delete(path),
       exists: async (path) => files.has(path),
       mtimeMs: async () => 0,
@@ -72,7 +79,7 @@ function posting(name: string, line = "Now: A step", more = {}) {
       createdAt: "2026-03-04T00:00:00Z",
     }),
     root: "/repo",
-    stateRoot: "/main",
+    env: { HOME: "/host" },
     lanesDir: "/lanes",
     dryRun: false,
     ...more,
@@ -125,6 +132,28 @@ describe("the name of the lane in a post", () => {
       const lane = posting("writer-one", line);
 
       expect((await lane.publish()).ok).toBe(false);
+      expect(lane.dispatched).toEqual([]);
+    },
+  );
+});
+
+describe("a Cockpit line that holds a widened form", () => {
+  const [first, last] = fullName.split(" ") as [string, string];
+
+  it.each([
+    ["a name form", `${last}, ${first}`],
+    ["a token form", ["xo", "xb-", "a1".repeat(4)].join("")],
+  ])(
+    "is named by its pointer only and stops the post for %s",
+    async (_kind, value) => {
+      const lane = posting("writer-one", `Blocker: Waits on ${value}`);
+
+      expect(await lane.publish()).toEqual({
+        ok: false,
+        stderr: [
+          "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit`, a pull title or a terminal name:\n$.blockers[0].text\n",
+        ],
+      });
       expect(lane.dispatched).toEqual([]);
     },
   );

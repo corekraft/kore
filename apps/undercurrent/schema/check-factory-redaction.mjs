@@ -13,10 +13,25 @@ export const TOKEN_SHAPES = [
   /[A-Za-z0-9+/_=-]{32,}/,
 ];
 
+const HOST_NAME_SHAPES = OWNER_NAMES.filter((name) => name.includes(' ')).flatMap((name) => [
+  new RegExp(name.replaceAll(' ', ''), 'i'),
+  ...name.split(' ').map((part) => new RegExp(`(?<!\\p{L})${part}(?!\\p{L})`, 'iu')),
+]);
+const HOST_TOKEN_SHAPES = [
+  /\bhv[sb]\.[A-Za-z0-9_-]{8,}/,
+  /\bxox[a-z]-[A-Za-z0-9-]{8,}/,
+  /\bASIA[0-9A-Z]{16}\b/,
+  /\bbearer\s+[A-Za-z0-9._~+/=-]{8,}/i,
+  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY/,
+  /password\s*=\s*\S/i,
+  /\bsk-[A-Za-z0-9_-]{8,}/,
+];
+const SHAPES = [...TOKEN_SHAPES, ...HOST_NAME_SHAPES, ...HOST_TOKEN_SHAPES];
+
 function leaksIdentity(value) {
   if (typeof value !== 'string') return false;
   const lower = value.toLowerCase();
-  return OWNER_NAMES.some((name) => lower.includes(name)) || TOKEN_SHAPES.some((shape) => shape.test(value));
+  return OWNER_NAMES.some((name) => lower.includes(name)) || SHAPES.some((shape) => shape.test(value));
 }
 
 function refusedPointers(list, field, path) {

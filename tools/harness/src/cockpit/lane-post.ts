@@ -1,5 +1,10 @@
 import { join } from "node:path";
-import type { Clock } from "../runtime/index.js";
+import {
+  hostLocksDirectory,
+  type CliDeps,
+  type Clock,
+  type FileSystem,
+} from "../runtime/index.js";
 import { checkedLaneRecordOf, type LaneReadInput } from "./lane-publish.js";
 import type { Outcome } from "./publish.js";
 
@@ -9,10 +14,13 @@ const POST_GAP_MS = 600_000;
 const CALL_GAP_MS = 2000;
 const FLAG = "undercurrent.cockpit-lane-publish";
 const FLAG_FILE = "infra/environments/nonprod/flags/undercurrent.json";
+const LOCK_FILE = "cockpit-lane-post.lock";
+const STAMP_FILE = "cockpit-lane-posted-at";
 
 export interface LanePublishInput extends LaneReadInput {
+  fs: LaneReadInput["fs"] & Pick<FileSystem, "createFile">;
   clock: Clock;
-  stateRoot: string;
+  env: CliDeps["env"];
   dryRun: boolean;
 }
 
@@ -21,14 +29,7 @@ const refused = (line: string): Outcome => ({
   stderr: [`${line}\n`],
 });
 
-async function postIsOn(
-  input: LanePublishInput,
-  path: string,
-): Promise<boolean> {
-  if (!(await input.fs.exists(path))) {
-    return false;
-  }
-  const text = await input.fs.readFile(path);
+function setsFlagOn(text: string): boolean {
   try {
     const file = JSON.parse(text) as { flags?: Record<string, unknown> } | null;
     return file?.flags?.[FLAG] === true;
@@ -40,17 +41,40 @@ async function postIsOn(
   }
 }
 
-async function dispatched(
+async function offRefusal(
   input: LanePublishInput,
-  record: unknown,
-): Promise<Outcome> {
-  const flagFile = join(input.root, FLAG_FILE);
-  if (!(await postIsOn(input, flagFile))) {
+): Promise<Outcome | undefined> {
+  const path = join(input.root, FLAG_FILE);
+  const here =
+    (await input.fs.exists(path)) && setsFlagOn(await input.fs.readFile(path));
+  if (!here) {
     return refused(
-      `Nothing is dispatched: ${flagFile} does not set ${FLAG} to true, or the file is missing or is not JSON. To turn the post on, first record a proof of the post. Then merge one change that sets the flag to true in that file and adds its entry, with that proof, to infra/activations.yaml. A dry run prints the record while the flag is off.`,
+      `Nothing is dispatched: ${path} does not set ${FLAG} to true, or the file is missing or is not JSON. To turn the post on, first record a proof of the post. Then merge one change that sets the flag to true in that file and adds its entry, with that proof, to infra/activations.yaml. A dry run prints the record while the flag is off.`,
     );
   }
-  const stamp = join(input.stateRoot, ".kore/cockpit/lane-posted-at");
+  const main = await input.runner.run("gh", [
+    "api",
+    `repos/${REPO}/contents/${FLAG_FILE}?ref=main`,
+    "-H",
+    "Accept: application/vnd.github.raw+json",
+  ]);
+  if (main.code !== 0) {
+    return refused(
+      `Nothing is dispatched: gh could not read ${FLAG_FILE} on main: ${main.stderr.trim()}. Run \`gh auth status\`, then run the command again.`,
+    );
+  }
+  return setsFlagOn(main.stdout)
+    ? undefined
+    : refused(
+        `Nothing is dispatched: ${FLAG_FILE} on main does not set ${FLAG} to true, or is not JSON. A post needs true on main and in this checkout. A dry run prints the record.`,
+      );
+}
+
+async function posted(
+  input: LanePublishInput,
+  record: unknown,
+  stamp: string,
+): Promise<Outcome> {
   const now = input.clock.now();
   if (await input.fs.exists(stamp)) {
     const last = await input.fs.readFile(stamp);
@@ -89,6 +113,33 @@ async function dispatched(
     ok: true,
     stdout: `Dispatched ${WORKFLOW}. Read the status of the post with \`gh run list --workflow ${WORKFLOW}\`.\n`,
   };
+}
+
+async function dispatched(
+  input: LanePublishInput,
+  record: unknown,
+): Promise<Outcome> {
+  const off = await offRefusal(input);
+  if (off !== undefined) {
+    return off;
+  }
+  const directory = hostLocksDirectory(input.env);
+  const lock = join(directory, LOCK_FILE);
+  try {
+    await input.fs.createFile(lock, input.clock.now().toISOString());
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
+      throw error;
+    }
+    return refused(
+      `Nothing is dispatched: ${lock} exists, so another lane post runs or a stopped one left the file. If no post runs on this host and the last post is more than 10 minutes old, delete ${lock} and run the command again.`,
+    );
+  }
+  try {
+    return await posted(input, record, join(directory, STAMP_FILE));
+  } finally {
+    await input.fs.remove(lock);
+  }
 }
 
 export async function lanePublishOf(input: LanePublishInput): Promise<Outcome> {
