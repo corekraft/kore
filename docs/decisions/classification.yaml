@@ -1417,4 +1417,9 @@
       "home": "agent-runtime",
       "why": "Decides how the spike cluster of the agent runtime trusts its writer image.",
     },
+  "0332":
+    {
+      "home": "agent-runtime",
+      "why": "Chooses the runtime and the live size of the agent sandbox, which only the agent runtime owns.",
+    },
 }

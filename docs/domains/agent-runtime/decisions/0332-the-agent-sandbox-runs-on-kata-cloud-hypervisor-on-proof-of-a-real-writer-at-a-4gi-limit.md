@@ -1,0 +1,98 @@
+---
+status: proposed
+summary: The agent sandbox runs on Kata Cloud Hypervisor instead of Kata QEMU. It goes live after one real writer passes at a 4Gi limit with 1224Mi of overhead, which then replaces the live size of 6 GiB.
+date: 2026-12-22
+last-verified: 2026-12-22
+---
+
+# ADR 0332: The agent sandbox runs on Kata Cloud Hypervisor, on proof of a real writer at a 4Gi limit
+
+Source: [`infra/plans/28-agent-runner-migration.md` § Stage 1](../../../../infra/plans/28-agent-runner-migration.md#stage-1-spike)
+
+Refines: [The spike on kore-agent-runner chose the token path and sized the Kata agent sandbox](0326-the-spike-on-kore-agent-runner-chose-the-token-path-and-sized-the-kata-agent-sandbox.md)
+
+## Context
+
+[The spike on kore-agent-runner chose the token path and sized the Kata agent sandbox](0326-the-spike-on-kore-agent-runner-chose-the-token-path-and-sized-the-kata-agent-sandbox.md)
+measured Kata QEMU and names it as the runtime. It keeps the live size at
+4 vCPU and 6 GiB. Later runs of the same spike measured the other runtimes and
+more real writers. They change both points.
+[The verdict of the sandbox comparison](https://github.com/corekraft/kore/issues/7335#issuecomment-7948854864) holds the full table.
+
+The runtimes, on the same node. Each figure is from one series of runs.
+
+| Point                                               | Cloud Hypervisor | QEMU      | Dragonball         |
+| --------------------------------------------------- | ---------------- | --------- | ------------------ |
+| Create to Ready, idle node, limit 6Gi, median of 5  | 10.2 s           | 12.4 s    | 12.3 s             |
+| Create to Ready, idle node, limit 2Gi, median of 5  | 7.6 s            | 8.4 s     | 9.1 s              |
+| Memory of an idle guest of 2 GiB (Pss, median)      | 180 MB           | 197 MB    | 168 MB             |
+| Guests of 2 GiB held on the node                    | 95               | 95        | 95                 |
+| `kubectl exec -i` input                             | complete         | complete  | cut at 65536 bytes |
+
+The sources are
+[the cold start at the live size](https://github.com/corekraft/kore/issues/7335#issuecomment-7935263156),
+[the table of the runtimes](https://github.com/corekraft/kore/issues/7335#issuecomment-7909108513) and
+[the input test](https://github.com/corekraft/kore/issues/7335#issuecomment-7911768782). Dragonball cuts the input with exit code 0 and
+no error. QEMU and Cloud Hypervisor cannot run on one node with the current
+configuration: a Cloud Hypervisor guest holds a lock on the shared guest image,
+and no new QEMU guest starts
+([the image lock](https://github.com/corekraft/kore/issues/7335#issuecomment-7942480284)).
+
+The writers. Two writers on Dragonball were killed at the memory limit of their
+pod, one at a limit of 6Gi and one at 5Gi, each with 200Mi of overhead
+([the failure](https://github.com/corekraft/kore/issues/7335#issuecomment-7923970947)). On Dragonball the guest has almost as much memory as the
+container limit, so only the overhead of the RuntimeClass is room for the
+processes of the virtual machine. With a limit of 4Gi and an overhead of 1224Mi,
+a real writer passed
+([the first pass](https://github.com/corekraft/kore/issues/7335#issuecomment-7929210135)). One writer ran on Cloud Hypervisor, at a
+limit of 5Gi. It passed and used at most 4273 MiB of host memory
+([the run](https://github.com/corekraft/kore/issues/7335#issuecomment-7942805586)). No writer ran on Cloud Hypervisor at 4Gi.
+
+## Decision
+
+1. The runtime of the agent sandbox is Kata Cloud Hypervisor, the RuntimeClass
+   `kata-clh-runtime-rs`. It replaces Kata QEMU.
+2. The live size is a container limit of 4Gi and a RuntimeClass overhead of
+   1224Mi, with the cpu limit 3. It replaces the limit of 6 GiB.
+3. Neither point is live before this proof passes. One real writer session runs
+   on Cloud Hypervisor at the live size of point 2. The proof passes when all
+   of these are true:
+   - The guest and the host count no `oom_kill`.
+   - The processes of the virtual machine use at most 4620 MiB of host memory
+     (Pss) in every sample. That is 700 MiB below the limit of the pod.
+   - The commits leave the pod, and their tests pass outside the guest.
+4. The pod fields, the token path, the NetworkPolicy and the standard size of
+   the refined record do not change.
+
+A failed proof does not move the runtime back to QEMU by itself. It returns the
+choice to the owner.
+
+## Consequences
+
+- The overhead is a field of the RuntimeClass. The live size and the standard
+  size need two RuntimeClasses, because the standard size keeps 200Mi.
+- The scheduler of k3s v1.37.2 counts the overhead twice. Until the upgrade that
+  the refined record names, each sandbox of the live size takes 2448Mi of
+  overhead in the count of the scheduler. This is arithmetic, not measured.
+- The 30 second dial window of the Kata shim stays. A lone start of 6 GiB takes
+  10.2 s on Cloud Hypervisor, which is over the old floor of 10 s. Two guests of
+  the live size that start at once are not measured on Cloud Hypervisor, so one
+  starts at a time until a test shows 0 failed starts.
+- One node runs one of Cloud Hypervisor and QEMU.
+- The Cloud Hypervisor process has a seccomp filter, all capabilities and no
+  AppArmor profile
+  ([the reading](https://github.com/corekraft/kore/issues/7335#issuecomment-7948068461)). This record does not change that.
+- Not measured on Cloud Hypervisor: the return of freed guest memory to the
+  host, and the start from a VM template.
+- Dragonball is the runtime to measure again if the start time or the memory
+  becomes the limit. It starts from a VM template in 2.3 to 3.1 s
+  ([templating](https://github.com/corekraft/kore/issues/7335#issuecomment-7941549909)) and returns freed memory
+  ([the memory test](https://github.com/corekraft/kore/issues/7335#issuecomment-7939180865)). It needs the input rule of
+  [the ticket on the input limit](https://github.com/corekraft/kore/issues/8118)
+  first.
+- gVisor starts in 1.4 s and takes about a fifth of the memory. It is not the
+  runtime, because it has no virtual machine boundary, and k3s does not run
+  fully in it
+  ([the privileged test](https://github.com/corekraft/kore/issues/7335#issuecomment-7948770335)).
+- Firecracker, krun and smolvm are not chosen. The verdict gives the reason for
+  each.
