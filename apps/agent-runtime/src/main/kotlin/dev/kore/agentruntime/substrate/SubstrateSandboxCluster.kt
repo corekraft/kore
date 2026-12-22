@@ -75,7 +75,8 @@ class SubstrateSandboxCluster(
             records.remove(id)
             return
         }
-        val left = "${failure.message} The actor $name is still there: stop the agent sandbox $id to delete it."
+        val left = "${failure.message} Substrate did not confirm that the actor $name is deleted; it can still " +
+            "be there. Stop the agent sandbox $id; SandboxNotFound then means that no actor remains."
         throw SubstrateFailed(left).apply { addSuppressed(failure) }
     }
 

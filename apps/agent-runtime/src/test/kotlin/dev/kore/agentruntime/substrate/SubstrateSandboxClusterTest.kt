@@ -127,7 +127,7 @@ class SubstrateSandboxClusterTest {
 
         val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "session-1", started) }
 
-        assertTrue("actor sandbox-7 is still there: stop the agent sandbox 7" in failed.message.orEmpty(), failed.message)
+        assertTrue("did not confirm that the actor sandbox-7 is deleted" in failed.message.orEmpty(), failed.message)
         assertEquals(listOf("7"), cluster.list("factory").map { it.spec.id })
         ate.broken.clear()
         cluster.delete("7")
