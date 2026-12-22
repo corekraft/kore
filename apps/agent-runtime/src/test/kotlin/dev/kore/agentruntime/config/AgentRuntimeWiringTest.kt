@@ -1,6 +1,7 @@
 package dev.kore.agentruntime.config
 
 import dev.kore.agentruntime.Application
+import dev.kore.agentruntime.admission.LocalAdmission
 import dev.kore.agentruntime.api.AgentSandboxController
 import dev.kore.agentruntime.api.Api
 import dev.kore.agentruntime.api.refuses
@@ -10,9 +11,13 @@ import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
 import dev.kore.agentruntime.cluster.KubernetesTokenUnreadable
 import dev.kore.agentruntime.cluster.RecordingKubernetesApi
 import dev.kore.agentruntime.cluster.RestKubernetesApi
-import dev.kore.agentruntime.sandbox.ExpirySweeper
+import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.flags.SANDBOX_API
+import dev.kore.agentruntime.sandbox.FakeSandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxService
+import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import java.time.Clock
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -37,12 +42,22 @@ class FakeClusterConfig {
 
 private const val FACTORY_PODS = "/api/v1/namespaces/agent-sandboxes/pods?labelSelector=kore.dev%2Fsuborg%3Dfactory"
 
+private val settings = AgentRuntimeSettings(
+    sizes = AgentRuntimeSettings.Sizes(AgentRuntimeSettings.Dimensions(4, 4), AgentRuntimeSettings.Dimensions(4, 6)),
+    warmPool = 2,
+    quotas = mapOf("factory" to 5),
+    quotasDefault = 0,
+    expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 24),
+    links = AgentRuntimeSettings.Links("https://telemetry.example", "https://transcripts.example"),
+    kubernetes = AgentRuntimeSettings.Kubernetes("https://kubernetes.example", "/tmp/token-file"),
+    pod = AgentRuntimeSettings.Pod("agent-sandboxes", "", ""),
+)
+
 class AgentRuntimeWiringTest {
-    private fun started(flag: Boolean, vararg fakes: Class<*>, check: ConfigurableApplicationContext.() -> Unit) {
+    private fun started(vararg fakes: Class<*>, check: ConfigurableApplicationContext.() -> Unit) {
         SpringApplicationBuilder(Application::class.java, *fakes)
             .run(
                 "--server.port=0",
-                "--agent-runtime.api.enabled=$flag",
                 "--agent-runtime.kubernetes.token-file=/nonexistent/token",
             )
             .use { it.check() }
@@ -51,8 +66,8 @@ class AgentRuntimeWiringTest {
     private fun ConfigurableApplicationContext.beans(type: Class<*>): Int = getBeansOfType(type).size
 
     @Test
-    fun `with the flag on and the cluster beans faked, the application context starts and the controller bean exists`() =
-        started(true, TestArchiveConfig::class.java, FakeClusterConfig::class.java) {
+    fun `with the cluster beans faked, the application context starts and the controller bean exists`() =
+        started(TestArchiveConfig::class.java, FakeClusterConfig::class.java) {
             assertEquals(1, beans(AgentSandboxController::class.java))
             assertEquals(1, beans(SweepSchedule::class.java))
 
@@ -63,17 +78,25 @@ class AgentRuntimeWiringTest {
         }
 
     @Test
-    fun `with the flag off, no controller bean and no sweeper bean exists`() =
-        started(false, TestArchiveConfig::class.java) {
-            assertEquals(0, beans(AgentSandboxController::class.java))
-            assertEquals(0, beans(ExpirySweeper::class.java))
-            assertEquals(0, beans(SweepSchedule::class.java))
-            assertEquals(0, beans(SandboxService::class.java))
+    fun `with the flag off, the warm pool starts no agent sandbox, and with the flag on it does`() {
+        listOf(false to 0, true to 2).forEach { (on, warm) ->
+            val cluster = FakeSandboxCluster()
+            val pool = AgentRuntimeConfiguration().warmPool(
+                cluster,
+                settings,
+                Clock.systemUTC(),
+                AgentRuntimeConfiguration().sandboxIds(),
+                LocalAdmission(),
+                FlagSource { flag, subject -> on && flag == SANDBOX_API && subject == "warm-pool" },
+            )
+
+            assertEquals(warm, pool.refill("factory").size)
         }
+    }
 
     @Test
     fun `the service uses KubernetesSandboxCluster over RestKubernetesApi`() =
-        started(true, TestArchiveConfig::class.java) {
+        started(TestArchiveConfig::class.java) {
             assertInstanceOf(KubernetesSandboxCluster::class.java, getBean(SandboxCluster::class.java))
             assertInstanceOf(RestKubernetesApi::class.java, getBean(KubernetesApi::class.java))
             assertThrows(KubernetesTokenUnreadable::class.java) {
@@ -82,8 +105,8 @@ class AgentRuntimeWiringTest {
         }
 
     @Test
-    fun `with the flag on and no fake, the service starts and refuses every caller`() =
-        started(true) {
+    fun `with no fake, the service starts and refuses every caller`() =
+        started() {
             val mvc = MockMvcBuilders.webAppContextSetup(this as WebApplicationContext).build()
 
             Api(mvc, getBean(SandboxService::class.java)).start().refuses(

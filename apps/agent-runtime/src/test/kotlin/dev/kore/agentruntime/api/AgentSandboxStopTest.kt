@@ -13,10 +13,12 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
 class AgentSandboxStopTest {
     @Test
-    fun `with the flag off, DELETE of one id answers 404`() = withApi(enabled = false, archive = FakeArchivePort()) {
+    fun `with the flag off, DELETE of one id still stops it`() = withApi(flags = off, archive = FakeArchivePort()) {
         service.start(SandboxRequest("factory", "a6", "agent-runtime", "sandboxes", "session-1", false))
 
-        mvc.perform(delete("/api/v1/agent-sandboxes/sbx-1")).andExpect(status().isNotFound)
+        mvc.perform(delete("/api/v1/agent-sandboxes/sbx-1"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.state").value("GONE"))
     }
 
     @Test

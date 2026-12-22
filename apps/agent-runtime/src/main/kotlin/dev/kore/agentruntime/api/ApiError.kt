@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.api
 
+import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.QuotaExceeded
@@ -30,6 +31,11 @@ class HolderForbidden(val holder: String, caller: String) : RuntimeException(
         "which a start cannot take yet. Send $caller as holder.",
 )
 
+class StartsOff : RuntimeException(
+    "The flag $SANDBOX_API is off for this caller, so no agent sandbox starts. " +
+        "Ask the owner of agent-runtime to turn the flag on. You can still get, list and stop agent sandboxes.",
+)
+
 class RequestKeyHidden : RuntimeException(
     "The Idempotency-Key belongs to an agent sandbox that this caller cannot see. Send a new Idempotency-Key.",
 )
@@ -47,6 +53,10 @@ class ApiErrors {
     @ExceptionHandler
     fun holderForbidden(error: HolderForbidden): ResponseEntity<ApiError> =
         refuse(HttpStatus.FORBIDDEN, "HOLDER_FORBIDDEN", error, mapOf("holder" to error.holder))
+
+    @ExceptionHandler
+    fun startsOff(error: StartsOff): ResponseEntity<ApiError> =
+        refuse(HttpStatus.NOT_FOUND, "STARTS_OFF", error, mapOf("flag" to SANDBOX_API))
 
     @ExceptionHandler
     fun requestKeyHidden(error: RequestKeyHidden): ResponseEntity<ApiError> =

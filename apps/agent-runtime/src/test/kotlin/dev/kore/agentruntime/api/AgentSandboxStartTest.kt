@@ -2,6 +2,8 @@ package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.admission.AdmissionPort
+import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
@@ -43,7 +45,7 @@ private val settings = AgentRuntimeSettings(
 class Api(val mvc: MockMvc, val service: SandboxService)
 
 fun withApi(
-    enabled: Boolean = true,
+    flags: FlagSource = FlagSource { flag, _ -> flag == SANDBOX_API },
     caller: Caller = Caller("session-1", "factory", emptySet()),
     archive: ArchivePort = ArchivePort { ArchiveResult.Failed("no archive adapter is set") },
     admission: AdmissionPort? = null,
@@ -65,10 +67,12 @@ fun withApi(
         )
         .withBean(SandboxService::class.java, Supplier { service })
         .withBean(CallerResolver::class.java, Supplier { CallerResolver { caller } })
+        .withBean(FlagSource::class.java, Supplier { flags })
         .withUserConfiguration(AgentSandboxController::class.java, ApiErrors::class.java)
-        .withPropertyValues("agent-runtime.api.enabled=$enabled")
         .run { context -> Api(MockMvcBuilders.webAppContextSetup(context).build(), service).check() }
 }
+
+val off = FlagSource { _, _ -> false }
 
 fun startBody(suborg: String = "factory", holder: String = "session-1", lane: String = "a6") =
     """{"suborg":"$suborg","lane":"$lane","product":"agent-runtime","idea":"sandboxes","holder":"$holder","live":false}"""
@@ -88,8 +92,34 @@ fun ResultActions.refuses(status: Int, code: String, message: String, retry: Boo
 
 class AgentSandboxStartTest {
     @Test
-    fun `with agent-runtime api enabled false, POST of api v1 agent-sandboxes answers 404`() = withApi(enabled = false) {
-        start().andExpect(status().isNotFound)
+    fun `with the flag off, a start answers 404 with the code STARTS_OFF and creates nothing`() = withApi(flags = off) {
+        start().refuses(
+            404,
+            "STARTS_OFF",
+            "The flag agent-runtime.sandbox-api is off for this caller, so no agent sandbox starts. " +
+                "Ask the owner of agent-runtime to turn the flag on. You can still get, list and stop agent sandboxes.",
+        )
+
+        assertEquals(0, service.list("factory").size)
+    }
+
+    @Test
+    fun `each start reads the flag again, for the caller that starts`() {
+        var on = false
+        val asked = mutableListOf<Pair<String, String>>()
+        val flags = FlagSource { flag, subject ->
+            asked += flag to subject
+            on
+        }
+        withApi(flags = flags) {
+            start().andExpect(status().isNotFound)
+            on = true
+            start().andExpect(status().isCreated)
+            on = false
+            start().andExpect(status().isNotFound)
+        }
+
+        assertEquals(List(3) { SANDBOX_API to "session-1" }, asked)
     }
 
     @Test

@@ -57,7 +57,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
-            "description": "SANDBOX_NOT_FOUND: the request key belongs to an agent sandbox that the caller cannot see. With the API off, the answer 404 has no body of this shape.",
+            "description": "SANDBOX_NOT_FOUND: the request key belongs to an agent sandbox that the caller cannot see. STARTS_OFF: the flag agent-runtime.sandbox-api is off for the caller, and nothing is created.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {
@@ -89,7 +89,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
-            "description": "SANDBOX_NOT_FOUND: no agent sandbox with this id that the caller can see. With the API off, the answer has no body of this shape.",
+            "description": "SANDBOX_NOT_FOUND: no agent sandbox with this id that the caller can see.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {
@@ -111,7 +111,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
-            "description": "SANDBOX_NOT_FOUND: no agent sandbox with this id that the caller can see. With the API off, the answer has no body of this shape.",
+            "description": "SANDBOX_NOT_FOUND: no agent sandbox with this id that the caller can see.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
