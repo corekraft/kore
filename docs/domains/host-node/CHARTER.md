@@ -51,9 +51,9 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 Decided by accepted ADRs, each with its capability id:
 
 - **The host converged from the repository** (`vps-host-playbook`). One
-  Ansible playbook, `infra/hosts/vps/site.yaml`, is the source of truth for
-  `kore-vps` and the agents VM on it. `mise run vps-check` shows the diff and
-  changes nothing; `mise run vps-apply` converges. `ansible-core` and
+  Ansible playbook, `infra/hosts/vps/site.yaml`, was the source of truth for
+  `kore-vps` and the agents VM on it. The file is removed, and no playbook
+  applies to `kore-vps` now. `ansible-core` and
   `ansible-lint` are pinned in `.mise.toml`, and only `ansible.builtin` modules
   are used
   ([The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#decision)).
@@ -75,7 +75,7 @@ Decided by accepted ADRs, each with its capability id:
   [The vps environment targets the persistent k3s node as a managed cluster](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#context)).
 - **The agents VM** (`agents-vm`). The `incus` role runs `kore-agents`, an
   Incus VM on the private bridge `incusbr0`, capped at 40 GiB. The playbook's
-  second play converges it with the tools agent panes run ([The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md), "later
+  second play converged it with the tools agent panes run, before the playbook was removed ([The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md), "later
   Incus").
 - **The vps overlay as a managed cluster** (`vps-managed-overlay`).
   `infra/environments/vps` targets the node Ansible installed: provider
@@ -103,8 +103,9 @@ flags that are off everywhere, and
 items.
 
 - **Host changes under the cluster's safety patterns.** A no-behaviour-change
-  host change is proven by a check-mode run showing `changed=0`, which the vps
-  preflight of `kore platform up` reads (`preflight-host.ts`). A behaviour
+  host change was proven by a check-mode run showing `changed=0`, which the vps
+  preflight of `kore platform up` read until that host check was removed, because
+  the host `kore-vps` expired. A behaviour
   change reads its flag from the vps overlay ([Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md)).
 - **One maintenance window, and k3s upgrades only inside it.** The window is
   repository data in the vps inventory. A k3s upgrade moves one minor version
@@ -230,7 +231,7 @@ items.
 - **The catalog engine** owns the readiness checks that decide a node and its
   releases are Ready after a restart.
 - **The platform owner** holds `.mise.toml`, which pins the Ansible tools and
-  defines `vps-lint`, `vps-check` and `vps-apply`.
+  its `vps-lint`, `vps-check` and `vps-apply` tasks were removed with `site.yaml`.
 - **Host maintenance with no hand** proves a reboot in the window brings every
   release back to Ready: the cold-boot drill (#1545), the k3s restart drill
   (#1544) and the kernel reboot playbook (#1539). It files its requests here.
@@ -258,8 +259,8 @@ items.
 - **Pinned.** `ansible-core`, `ansible-lint`, the Tailscale package and its apt
   key checksum, and k3s are exact versions
   ([Platform principles](../../principles/platform/README.md), Pin everything; [The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md)).
-- **Look before converging.** `mise run vps-check` shows the diff and changes
-  nothing; only `mise run vps-apply` converges
+- **Look before converging.** A run with `--check --diff` shows the diff and
+  changes nothing; only a run without `--check` converges
   ([The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md)).
 - **The tailnet is the only way in.** The firewall drops other inbound
   traffic, never flushes the tables Tailscale, Incus and k3s own, and removes
@@ -315,7 +316,7 @@ playbook and the files whose headers cite this domain's ADRs.
   tenancy's `app-sizing*` and `cross-file-rules*` sit in the same code domain,
   so the ownership check reports `config` as a straddle.
 - `tools/kore/src/platform/`: the platform's own pod requests
-  (`platform-requests*`), the host check-mode preflight (`preflight-host*`)
+  (`platform-requests*`), the vps host layer's refusal (`preflight-host*`)
   and the node capacity status row (`capacity-status*`).
 - `docs/operations/resource-budgets.md`: the operator's page on budgets and
   capacity warnings.

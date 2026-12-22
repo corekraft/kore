@@ -1412,4 +1412,9 @@
       "home": "agent-runtime",
       "why": "Decides how a lead session in an agent sandbox starts and steers its writers, which only the agent runtime owns.",
     },
+  "0331":
+    {
+      "home": "agent-runtime",
+      "why": "Decides how the spike cluster of the agent runtime trusts its writer image.",
+    },
 }

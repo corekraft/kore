@@ -8,6 +8,7 @@ import { APP_NAME, SummaryBar, availabilityWord, markOf, type AvailabilityShown 
 import type { ActivationStage } from './api';
 import { MandateRows } from './MandateRows';
 import { LaneRows } from './LaneRows';
+import { TopLine } from './TopLine';
 
 export function CardList({
   snapshot,
@@ -17,6 +18,7 @@ export function CardList({
   heartbeat = null,
   activation = null,
   lanes = null,
+  topLine = null,
 }: {
   readonly snapshot: Snapshot;
   readonly source: SnapshotSource;
@@ -25,6 +27,7 @@ export function CardList({
   readonly heartbeat?: HeartbeatView | null;
   readonly activation?: ActivationStage[] | null;
   readonly lanes?: { readonly failed: boolean } | null;
+  readonly topLine?: { readonly failed: boolean } | null;
 }) {
   const shown = availability !== null && heartbeat !== null ? withHeartbeat(availability, heartbeat) : availability;
   const stale = isPageGrey(snapshot.observedAt, now);
@@ -37,6 +40,7 @@ export function CardList({
           Page <Age asOf={snapshot.generatedAt} now={now} />
         </p>
       </header>
+      {topLine === null ? null : <TopLine factory={snapshot.factory} now={now} failed={topLine.failed} />}
       <SummaryBar snapshot={snapshot} now={now} availability={shown} pods={availability} heartbeat={heartbeat} />
       {snapshot.mandates === undefined ? null : <MandateRows mandates={snapshot.mandates} />}
       {lanes === null ? null : <LaneRows lanes={snapshot.lanes} leftOut={snapshot.lanesLeftOut} now={now} failed={lanes.failed} />}

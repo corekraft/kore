@@ -103,6 +103,19 @@ test("usage describes images verify-release: the file, the trust subjects, the t
   expect(line).toContain("--json");
 });
 
+test("usage says --on-host checks the cluster context, not an applied commit of the host layer", () => {
+  expect(usage).toContain("which checks the cluster context on 127.0.0.1;");
+  expect(usage).not.toContain("SSH host check");
+  expect(usage).not.toContain("the applied commit of the host layer");
+});
+
+test("usage says a vps run without --on-host is refused with no network check, and names no vps-check diff", () => {
+  expect(usage).toContain(
+    "without --on-host, the preflight refuses every vps run with no network check",
+  );
+  expect(usage).not.toContain("vps-check diff");
+});
+
 test("usage shows both app-images entry forms: a Dockerfile image and a Jib image", () => {
   expect(usage).toContain("{name, context, dockerfile, carriesPlan}");
   expect(usage).toContain('{name, context, builder: "jib", carriesPlan}');

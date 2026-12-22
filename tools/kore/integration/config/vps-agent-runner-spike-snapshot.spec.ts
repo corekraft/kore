@@ -29,7 +29,8 @@ const DEVMAPPER_GUARD = "agent_runner_spike_devmapper | bool";
 const DEVMAPPER_REMOVE_GUARD = "agent_runner_spike_devmapper_remove | bool";
 const FIRECRACKER_GUARD = "agent_runner_spike_firecracker | bool";
 const FIRECRACKER_REMOVE_GUARD = "agent_runner_spike_firecracker_remove | bool";
-const REMOVAL_GUARD = "agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)";
+const REMOVAL_GUARD =
+  "agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)";
 
 interface Task {
   readonly name?: string;
@@ -141,6 +142,9 @@ test("with every variable at its default, no task creates anything", async () =>
     DEVMAPPER_REMOVE_GUARD,
     FIRECRACKER_GUARD,
     FIRECRACKER_REMOVE_GUARD,
+    "agent_runner_spike_writer_image | bool",
+    "agent_runner_spike_writer_image_remove | bool",
+    "agent_runner_spike_lever_reclaim_memory | bool",
   ];
   for (const task of tasks) {
     assert.ok(

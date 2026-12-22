@@ -30,21 +30,6 @@ gradle = "9.9.1"
 "pipx:ansible-core" = "2.21.6"
 "pipx:ansible-lint" = "26.11.0"
 
-[tasks.vps-lint]
-description = "Lint the VPS host playbook in infra/hosts/vps. Touches no host"
-dir = "infra/hosts/vps"
-run = "ansible-lint --strict site.yaml"
-
-[tasks.vps-check]
-description = "Show what converging the VPS host would change, as a diff, without changing it (ansible-playbook --check). Needs the tailnet"
-dir = "infra/hosts/vps"
-run = "ansible-playbook --check --diff site.yaml"
-
-[tasks.vps-apply]
-description = "Converge the VPS host kore-vps over the tailnet: base packages, Tailscale, firewall and sshd hardening. Mutates the host"
-dir = "infra/hosts/vps"
-run = "ansible-playbook --diff site.yaml"
-
 [tasks.build]
 description = "Build the kore executable"
 run = "npm --prefix tools/kore run build"
@@ -343,6 +328,15 @@ run = "npm --prefix tools/kore run test:integration -- integration/platform/back
 description = "Run the chart render spec of the backup copy grants in the Service composition alone: a Role and a RoleBinding for each backed-up database in each claim namespace, the grant step behind database-backups and skipped under suborg-tenancy, no wildcard in any grant, and the refusal of an empty or duplicate backed-up database name. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/service-composition-backup-copy.spec.ts"
 
+[tasks.test-integration-suborg-identity-rule-render]
+description = "Run the chart render spec of the suborg identity rule alone: with suborg-identity-rule on, every service gets one grant AuthorizationPolicy that selects its own pods by part-of, admits the owner's suborg, observability, the shared gateway, its grants and the recorded no-identity ranges, and refuses to render with no range recorded. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/suborg-identity-rule-render.spec.ts"
+
+
+[tasks.test-integration-suborg-identity-rule-flag]
+description = "Run the flag manifest spec of suborg-identity-rule alone: it is declared off in every overlay, applies to each overlay, and requires suborg-tenancy and suborg-network-policy. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/suborg-identity-rule-flag.spec.ts"
+
 [tasks.test-integration-canary-seed-render]
 description = "Run the chart render spec of the canary database's seed Job alone: its three rows, its retry-safe insert, its password read only through a secret name, and its approved PostgreSQL 17 image. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/canary-seed-render.spec.ts"
@@ -363,9 +357,25 @@ run = "bash infra/hosts/vps/test/seaweedfs-write-identity.sh"
 description = "Run the integration spec of the SeaweedFS interim backup target alone: its pin, its bridge-only listener, the interim kind and the flag gate. No host and no Incus"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-seaweedfs.spec.ts"
 
+[tasks.test-integration-host-address-preflight]
+description = "Run the integration spec of the host-address preflight alone: its refusal names the expired host and the platform-dns-host-address flag, with no cluster. No host and no Incus"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/host-address-preflight.spec.ts"
+
+[tasks.test-integration-host-published-ports]
+description = "Run the integration contract of host-published-ports alone: a Gateway node port the host port table does not publish is refused by name. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/contracts/host-node/host-published-ports.spec.ts"
+
 [tasks.test-integration-vps-host-ports]
 description = "Run the integration spec of the host port table alone: the port table's node ports and no address literal appear in no role or playbook, and host-published-ports is on in the vps overlay. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-host-ports.spec.ts"
+
+[tasks.test-integration-vps-agent-runner-spike-writer-image]
+description = "Drive the agent-writer image import of the role agent-runner-spike with ansible-playbook against fake mise, cosign and k3s: a failed or missing verify imports nothing. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agent-runner-spike-writer-image.spec.ts"
+
+[tasks.test-integration-vps-agent-runner-spike-memory-levers]
+description = "Drive the memory levers of the role agent-runner-spike with ansible-playbook on a scratch folder: each lever is off by default and changes only the Dragonball configuration copy. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agent-runner-spike-memory-levers.spec.ts"
 
 [tasks.test-integration-vps-host-update-removal]
 description = "Run the integration spec of the host-update removal alone: the task that removes the applied record reports no change, and the removal never removes the git package. No cluster and no host"
@@ -625,3 +635,8 @@ run = "opa test --v0-compatible infra/charts/signin-test-user/files -v"
 [tasks.test-integration-signin-test-user-sweeper]
 description = "Run the sign-in test user sweeper spec that spawns the sweeper script under stub commands. It starts a process, so it belongs to the integration tier, not the unit tier"
 run = "npm --prefix tools/kore run test:integration -- integration/signin-test-user-sweeper-run.spec.ts"
+
+[tasks.epyc-lint]
+description = "Lint the kore-epyc playbook epyc.yaml in infra/hosts/vps with ansible-lint --strict. Touches no host"
+dir = "infra/hosts/vps"
+run = "ansible-lint --strict epyc.yaml"

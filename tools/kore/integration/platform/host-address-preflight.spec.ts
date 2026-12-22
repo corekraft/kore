@@ -71,8 +71,8 @@ test("with platform-dns-host-address on and no host-address ConfigMap, the prefl
   assert.equal(problems.length, 1);
   const text = printed(problems);
   assert.match(text, /kore-host-addresses/);
-  assert.match(text, /mise run vps-apply/);
-  assert.match(text, /host-published-ports/);
+  assert.match(text, /kore-vps expired/);
+  assert.match(text, /platform-dns-host-address/);
 });
 
 test("a refusal makes no mutating call: the only call is a read of the ConfigMap by name", async () => {

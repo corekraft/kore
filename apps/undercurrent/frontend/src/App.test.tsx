@@ -7,7 +7,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { App } from './App';
 import { actedEventSource, fakeFetch, heldReply, reply, settle } from './board-test-support';
 import { COCKPIT_FILE_PATH, COCKPIT_SNAPSHOT_PATH, FLAGS_PATH, TILES_PATH } from './api';
-import { COCKPIT_LANES_FLAG, COCKPIT_SCREEN_FLAG } from './flags';
+import { COCKPIT_FACTORY_FLAG, COCKPIT_LANES_FLAG, COCKPIT_SCREEN_FLAG } from './flags';
 
 const TILES_ANSWER = { seq: 1, tiles: [{ x: 0, y: 0, color: 'red' }] };
 const COCKPIT_FILE_TEXT = readFileSync(
@@ -475,6 +475,110 @@ test('App turns the lane rows grey when a later snapshot load fails', async () =
     const states = [...document.querySelectorAll('li.lane-row')].map((row) => row.getAttribute('data-state'));
     expect(states).toStrictEqual(['grey', 'grey']);
     expect(document.querySelector('.lane-section')?.textContent).toContain('The last load failed');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+const FACTORY_TEXT = readFileSync(join(import.meta.dirname, '..', '..', 'schema', 'fixtures', 'snapshot-with-factory.json'), 'utf8');
+const FACTORY_ON = { [COCKPIT_SCREEN_FLAG]: true, [COCKPIT_FACTORY_FLAG]: true };
+
+function topStates(): (string | null)[] {
+  return [...document.querySelectorAll('li.top-cell')].map((cell) => cell.getAttribute('data-state'));
+}
+
+function topReasons(): string[] {
+  return [...new Set([...document.querySelectorAll('li.top-cell .top-cell-why')].map((why) => why.textContent))];
+}
+
+test('the factory flag is named undercurrent.cockpit-factory', () => {
+  expect(COCKPIT_FACTORY_FLAG).toBe('undercurrent.cockpit-factory');
+});
+
+test('App shows no top line and sends no further request while the factory flag is off, even with the lane flag on', async () => {
+  const { calls } = fakePlatform(() => reply(200, { ...BOTH_LANE_FLAGS, [COCKPIT_FACTORY_FLAG]: false }), FACTORY_TEXT);
+  render(<App />);
+  await settle();
+  expect(document.querySelector('section.cockpit')).not.toBeNull();
+  expect(document.querySelector('.top-line')).toBeNull();
+  expect(urlsOf(calls)).toStrictEqual(SNAPSHOT_FILE_CALLS);
+});
+
+test('App shows the top line above the summary and the lane rows while the factory flag is on', async () => {
+  fakePlatform(() => reply(200, { ...FACTORY_ON, [COCKPIT_LANES_FLAG]: true }), FACTORY_TEXT);
+  render(<App />);
+  await settle();
+  const sections = [...document.querySelectorAll('section.cockpit > section')].map((section) => section.getAttribute('aria-label'));
+  expect(sections).toStrictEqual(['Top line', 'Summary', 'Lanes']);
+  expect(document.querySelectorAll('li.top-cell')).toHaveLength(9);
+});
+
+test('App shows the top line while the factory flag is on and the lane flag is off', async () => {
+  fakePlatform(() => reply(200, FACTORY_ON), FACTORY_TEXT);
+  render(<App />);
+  await settle();
+  expect(document.querySelector('.top-line')).not.toBeNull();
+  expect(document.querySelector('.lane-section')).toBeNull();
+});
+
+test('App shows no top line and asks no snapshot while the factory flag is on and the cockpit flag is off', async () => {
+  const { calls } = fakePlatform(() => reply(200, { [COCKPIT_FACTORY_FLAG]: true }), FACTORY_TEXT);
+  render(<App />);
+  await settle();
+  expect(document.querySelector('.top-line')).toBeNull();
+  expect(asksFor(calls, COCKPIT_SNAPSHOT_PATH)).toBe(0);
+});
+
+test('App shows a grey top line when the snapshot has no factory block', async () => {
+  fakePlatform(() => reply(200, FACTORY_ON));
+  render(<App />);
+  await settle();
+  expect(topStates()).toStrictEqual(Array<string>(9).fill('grey'));
+  expect(topReasons()).toStrictEqual(['no factory data']);
+});
+
+test.each([
+  ['fails', null],
+  ['is refused', REFUSED_COCKPIT_TEXT],
+])('App shows a grey top line when the first snapshot load %s and the factory flag is on', async (_, text) => {
+  fakePlatform(() => reply(200, FACTORY_ON), text);
+  render(<App />);
+  await settle();
+  expect(topStates()).toStrictEqual(Array<string>(9).fill('grey'));
+  expect(topReasons()).toStrictEqual(['the last load failed']);
+  expect(document.querySelector('.top-line')?.closest('.cockpit-screen')).not.toBeNull();
+  expect(document.querySelector('.lane-section')).toBeNull();
+});
+
+test('App shows no top line when the snapshot load fails and the factory flag is off', async () => {
+  fakePlatform(() => reply(200, BOTH_LANE_FLAGS), null);
+  render(<App />);
+  await settle();
+  expect(document.querySelector('.top-line')).toBeNull();
+});
+
+test.each([
+  ['fails', () => reply(500, {})],
+  ['is refused', () => new Response(REFUSED_COCKPIT_TEXT, { status: 200 })],
+])('App turns the top line grey when a later snapshot load %s', async (_, later) => {
+  vi.useFakeTimers({ now: new Date('2026-12-21T18:45:00Z') });
+  try {
+    let loads = 0;
+    const { fetchFn } = fakeFetch((call) => {
+      if (call.url === FLAGS_PATH) return reply(200, FACTORY_ON);
+      if (call.url !== COCKPIT_SNAPSHOT_PATH) return reply(200, TILES_ANSWER);
+      loads += 1;
+      return loads === 1 ? new Response(FACTORY_TEXT, { status: 200 }) : later();
+    });
+    vi.stubGlobal('fetch', fetchFn);
+    vi.stubGlobal('EventSource', actedEventSource().EventSourceFn);
+    render(<App />);
+    await passTime(0);
+    await passTime(0);
+    expect(topStates().slice(0, 3)).toStrictEqual(['good', 'good', 'good']);
+    await passTime(60_000);
+    expect(topStates()).toStrictEqual(Array<string>(9).fill('grey'));
+    expect(topReasons()).toStrictEqual(['the last load failed']);
   } finally {
     vi.useRealTimers();
   }

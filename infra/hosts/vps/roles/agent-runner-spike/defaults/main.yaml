@@ -26,6 +26,7 @@ agent_runner_spike_lever_overhead_cpu: ""
 agent_runner_spike_lever_overhead_memory: ""
 agent_runner_spike_lever_overhead_classes:
   - kata-dragonball
+agent_runner_spike_lever_reclaim_memory: false
 agent_runner_spike_kata_privileged: false
 agent_runner_spike_kata_privileged_namespace: agent-runner-spike-priv
 agent_runner_spike_kata_privileged_policy: agent-runner-spike-kata-only
@@ -156,3 +157,6 @@ agent_runner_spike_firecracker_dropin: 15-kata-firecracker.toml
 agent_runner_spike_firecracker_source: "{{ agent_runner_spike_kata_runtime_rs_dir }}/configuration-rs-fc.toml"
 agent_runner_spike_firecracker_config: "{{ agent_runner_spike_kata_config_dir }}/configuration-rs-fc.toml"
 agent_runner_spike_firecracker_reconnect_timeout_ms: 45000
+agent_runner_spike_writer_image: false
+agent_runner_spike_writer_image_remove: false
+agent_runner_spike_writer_image_digest: sha256:56863d1d4c50353add0a682b161837be8d37a0cfd3948fd99deaad3b8798be6c

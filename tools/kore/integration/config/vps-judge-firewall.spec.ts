@@ -16,13 +16,9 @@ async function readHost(path: string): Promise<string> {
   return readFile(join(root, "infra/hosts/vps", path), "utf8");
 }
 
-test("judge-host is off in the vps overlay, and the playbook reads it from there", async () => {
+test("judge-host is off in the vps overlay", async () => {
   const { environment } = await loadRepository("vps");
   assert.equal(environment.features?.["judge-host"], false);
-  assert.match(
-    await readHost("site.yaml"),
-    /\.features\['judge-host'\] \| default\(false\)/,
-  );
 });
 
 test("with judge-host off, no firewall file names the judge bridge", async () => {

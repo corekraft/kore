@@ -266,3 +266,66 @@ test('accepts a snapshot of exactly 65536 bytes with lanes left out, the largest
   expect(checkSnapshot(full)).toStrictEqual([]);
   expect(checkSnapshot(`${full} `).map((refusal) => refusal.path)).toStrictEqual(['$']);
 });
+
+type Factory = Record<string, unknown> & {
+  main: Record<string, unknown>;
+  envs: Record<string, unknown>;
+  release: unknown;
+  owner: Record<string, unknown>[];
+  totals: Record<string, unknown> & { ticketsByTier: Record<string, unknown>[]; terminals: Record<string, unknown>[] };
+};
+
+function factoryPaths(mutate: (factory: Factory) => void): string[] {
+  const snapshot = JSON.parse(fixture('snapshot-with-factory.json')) as { factory: Factory };
+  mutate(snapshot.factory);
+  return checkSnapshot(JSON.stringify(snapshot)).map((refusal) => refusal.path);
+}
+
+test('accepts the snapshot with a factory block and a factory block with nothing known', () => {
+  expect(checkSnapshot(fixture('snapshot-with-factory.json'))).toStrictEqual([]);
+  expect(factoryPaths((factory) => {
+    Object.assign(factory, JSON.parse(fixture('factory/factory-minimal.json')) as object);
+  })).toStrictEqual([]);
+});
+
+test('refuses a factory block that lacks asOf or stale, and names the field', () => {
+  for (const field of ['asOf', 'stale']) {
+    expect(factoryPaths((factory) => { Reflect.deleteProperty(factory, field); })).toStrictEqual([`$.factory.${field}`]);
+  }
+});
+
+test('refuses an unknown field in each object of a factory block', () => {
+  expect(factoryPaths((factory) => { factory.colour = 'red'; })).toStrictEqual(['$.factory.colour']);
+  expect(factoryPaths((factory) => { factory.main.colour = 'red'; })).toStrictEqual(['$.factory.main.colour']);
+  expect(factoryPaths((factory) => { factory.envs.dev = 'up'; })).toStrictEqual(['$.factory.envs.dev']);
+  expect(factoryPaths((factory) => { factory.owner[0].colour = 'red'; })).toStrictEqual(['$.factory.owner[0].colour']);
+  expect(factoryPaths((factory) => { factory.totals.colour = 'red'; })).toStrictEqual(['$.factory.totals.colour']);
+  expect(factoryPaths((factory) => { factory.totals.ticketsByTier[0].colour = 'red'; })).toStrictEqual(['$.factory.totals.ticketsByTier[0].colour']);
+  expect(factoryPaths((factory) => { factory.totals.terminals[0].colour = 'red'; })).toStrictEqual(['$.factory.totals.terminals[0].colour']);
+});
+
+test('refuses the values of a factory block that the factory record schema refuses', () => {
+  const cases: [string, (factory: Factory) => void][] = [
+    ['schemaVersion', (factory) => { factory.schemaVersion = 2; }],
+    ['observedAt', (factory) => { factory.observedAt = '2026-12-21T19:30:00+01:00'; }],
+    ['main.state', (factory) => { factory.main.state = 'amber'; }],
+    ['main.fullRun', (factory) => { factory.main.fullRun = 'run-1'; }],
+    ['main.pushRun', (factory) => { factory.main.pushRun = '1'.repeat(21); }],
+    ['main.headSha', (factory) => { factory.main.headSha = '1C0BDE3F'; }],
+    ['main.checkedAt', (factory) => { factory.main.checkedAt = null; }],
+    ['envs.prod', (factory) => { factory.envs.prod = 'slow'; }],
+    ['release', (factory) => { factory.release = 'x'.repeat(81); }],
+    ['owner', (factory) => { factory.owner = Array.from({ length: 11 }, () => ({ text: 'x', url: null })); }],
+    ['owner[0].text', (factory) => { factory.owner[0].text = 'ask @someone'; }],
+    ['owner[0].url', (factory) => { factory.owner[0].url = 'https://example.com/issues/1'; }],
+    ['totals.openPulls', (factory) => { factory.totals.openPulls = -1; }],
+    ['totals.ticketsByTier[0].tier', (factory) => { factory.totals.ticketsByTier[0].tier = 'Now 1'; }],
+    ['totals.ticketsByTier', (factory) => { factory.totals.ticketsByTier = Array.from({ length: 21 }, () => ({ tier: 'now-1', open: 1 })); }],
+    ['totals.terminals', (factory) => { factory.totals.terminals = Array.from({ length: 5 }, () => ({ host: 'a', live: 0, working: 0 })); }],
+    ['asOf', (factory) => { factory.asOf = 'today'; }],
+    ['stale', (factory) => { factory.stale = 'no'; }],
+  ];
+  for (const [path, mutate] of cases) {
+    expect(factoryPaths(mutate), path).toStrictEqual([`$.factory.${path}`]);
+  }
+});

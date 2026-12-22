@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { OWNER_NAMES } from './check-factory-redaction.mjs';
 
 const cli = fileURLToPath(new URL('./check-factory-redaction.mjs', import.meta.url));
 const fixture = (name) => readFileSync(new URL(`./fixtures/factory/${name}`, import.meta.url), 'utf8');
@@ -69,7 +70,54 @@ test('names each refused field, in the order of the record', () => {
   assert.deepEqual(done, { status: 1, lines: [REFUSED, '$.owner[1].text', '$.totals.terminals[1].host'] });
 });
 
+const [fullName] = OWNER_NAMES;
+const [first, last] = fullName.split(' ');
+
+const hostForms = [
+  ['the two names joined', first + last],
+  ['the two names with two spaces', `${first}  ${last}`],
+  ['the two names reversed with a comma', `${last}, ${first}`],
+  ['the first name alone', first.toUpperCase()],
+  ['the last name alone', last],
+  ['a name before an underscore', `${first}_laptop`],
+  ['an OpenBao service token', ['hv', 's.'].join('') + 'a1'.repeat(4)],
+  ['an OpenBao batch token', ['hv', 'b.'].join('') + 'a1'.repeat(4)],
+  ['a Slack bot token', ['xo', 'xb-'].join('') + 'a1'.repeat(4)],
+  ['a Slack user token', ['xo', 'xp-'].join('') + 'a1'.repeat(4)],
+  ['a temporary access key id', ['AS', 'IA'].join('') + 'A1'.repeat(8)],
+  ['a bearer value', ['Bea', 'rer '].join('') + 'a1'.repeat(4)],
+  ['a private key header', ['-----BEGIN ', 'PRIVATE', ' KEY-----'].join('')],
+  ['an RSA private key header', ['-----BEGIN ', 'RSA PRIVATE', ' KEY-----'].join('')],
+  ['a password assignment', ['DB_PASS', 'WORD=', 'a1'].join('')],
+  ['a short secret key', ['s', 'k-'].join('') + 'a1'.repeat(4)],
+];
+
+const hostRules = (file) => ['--host-rules', file];
+
+for (const [form, value] of hostForms) {
+  test(`with the host rules refuses ${form} and prints the pointer only`, () => {
+    const done = run(recordWith({ text: `Rotate ${value} now` }), hostRules);
+    assert.deepEqual(done, { status: 1, lines: [REFUSED, '$.owner[1].text'] });
+  });
+
+  test(`with no argument, as the factory workflow calls it, accepts ${form}`, () => {
+    assert.deepEqual(run(recordWith({ text: `Rotate ${value} now` })), { status: 0, lines: [CLEAN] });
+  });
+}
+
+test('with the host rules still refuses the owner name in a terminal host', () => {
+  const done = run(recordWith({ host: `${OWNER_NAMES[1]}-laptop` }), hostRules);
+  assert.deepEqual(done, { status: 1, lines: [REFUSED, '$.totals.terminals[1].host'] });
+});
+
 const nearMisses = [
+  ['a first name inside a longer word', `x${first}x`],
+  ['a last name inside a longer word', `x${last}x`],
+  ['an OpenBao prefix with 7 characters after it', ['hv', 's.'].join('') + 'a'.repeat(7)],
+  ['a short key prefix inside a word', ['ta', 'sk-'].join('') + 'a1'.repeat(4)],
+  ['a temporary key id with 15 characters after its prefix', ['AS', 'IA'].join('') + 'A'.repeat(15)],
+  ['the word bearer before a short word', 'bearer token'],
+  ['the word password with no value', 'password reset'],
   ['a run of 31 key characters', 'a'.repeat(31)],
   ['a token prefix with 7 characters after it', ['gh', 'o', '_'].join('') + 'a'.repeat(7)],
   ['an access key id with 15 characters after its prefix', ['AK', 'IA'].join('') + 'A'.repeat(15)],
@@ -77,8 +125,8 @@ const nearMisses = [
 ];
 
 for (const [shape, value] of nearMisses) {
-  test(`accepts ${shape}, as the ingest API does`, () => {
-    assert.deepEqual(run(recordWith({ text: `See ${value} now` })), { status: 0, lines: [CLEAN] });
+  test(`accepts ${shape} with the host rules, as the ingest API does`, () => {
+    assert.deepEqual(run(recordWith({ text: `See ${value} now` }), hostRules), { status: 0, lines: [CLEAN] });
   });
 }
 
@@ -90,10 +138,18 @@ test('a record whose lists are not lists is left to the schema check', () => {
   assert.deepEqual(run('{"owner": 3, "totals": null}'), { status: 0, lines: [CLEAN] });
 });
 
-test('a wrong call exits 2 with the usage', () => {
-  const done = run('{}', () => []);
-  assert.deepEqual(done, { status: 2, lines: ['Usage: node check-factory-redaction.mjs <record-file>'] });
-});
+for (const [call, args] of [
+  ['no file', () => []],
+  ['the host rules argument and no file', () => ['--host-rules']],
+  ['two files', (file) => [file, file]],
+]) {
+  test(`a call with ${call} exits 2 with the usage`, () => {
+    assert.deepEqual(run('{}', args), {
+      status: 2,
+      lines: ['Usage: node check-factory-redaction.mjs [--host-rules] <record-file>'],
+    });
+  });
+}
 
 test('a missing record file exits 2 and names no content', () => {
   const done = run('{}', () => [join(dir, 'absent.json')]);
