@@ -108,6 +108,22 @@ describe("the Cockpit section of a handoff file", () => {
     },
   );
 
+  const tooMany =
+    "is one blocker or ask too many. A lane record holds at most 5 of each. Remove the line.";
+  const noLane =
+    "names no lane. Write a lane name of a to z, 0 to 9 and `-`, at most 40 characters, such as `owner-main`.";
+
+  it.each([
+    [Array<string>(6).fill("Blocker: x"), 7, tooMany],
+    [Array<string>(6).fill("Ask lane-b: x"), 7, tooMany],
+    [["Ask Lane_B: x"], 2, noLane],
+    [["Pull #1 waits on Lane_B"], 2, noLane],
+  ])("refuses %j, which the record cannot hold", (lines, at, problem) => {
+    expect(cockpit("## Cockpit", ...lines)).toBe(
+      `Line ${at} of /lanes/handoff.md ${problem}`,
+    );
+  });
+
   it.each([
     ["Goal", "Now: x"],
     ["Now", "Goal: x"],
@@ -143,18 +159,37 @@ describe("the pulls of the lane", () => {
 });
 
 describe("the lane record", () => {
-  it("is the record of the lane undercurrent, with text cut to 80 characters and at most 10 pulls", async () => {
+  it("is the record of the lane undercurrent, with each text cut to 80 characters and each list capped", async () => {
+    const long = "x".repeat(90);
+    const found = await writers();
+
     const record = lane.laneRecordOf({
       observedAt: AT.toISOString(),
       lastActivityAt: AT.toISOString(),
-      cockpit: PARSED,
-      pulls: Array.from({ length: 4 }, () => PULLS).flat(),
-      writers: await writers(),
+      cockpit: {
+        goal: long,
+        now: long,
+        blockers: [{ text: long, sinceHours: null }],
+        asks: [{ text: long, to: "lane-b" }],
+        waits: new Map(),
+      },
+      pulls: [...PULLS, ...PULLS, ...PULLS, ...PULLS].map((pull) => ({
+        ...pull,
+        title: long,
+      })),
+      writers: [...found, ...found, ...found],
     });
 
-    expect([record.name, record.goal, record.pulls.length]).toEqual([
+    expect([
+      record.goal,
+      record.now,
+      record.blockers[0]?.text,
+      record.asks[0]?.text,
+      record.pulls[9]?.title,
+    ]).toEqual(Array<string>(5).fill("x".repeat(80)));
+    expect([record.name, record.pulls.length, record.writers.length]).toEqual([
       "undercurrent",
-      "g".repeat(80),
+      10,
       10,
     ]);
   });

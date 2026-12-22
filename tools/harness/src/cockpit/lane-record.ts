@@ -7,8 +7,10 @@ const TEXT_LIMIT = 80;
 const LIST_LIMIT = 10;
 const HOUR_MS = 3_600_000;
 const SECTION = "## Cockpit";
+const NOTE_LIMIT = 5;
+const LANE_NAME = /^[a-z0-9-]{1,40}$/;
 const LINE_HELP =
-  "Write `Goal:`, `Now:`, `Blocker:`, `Blocker since <UTC time>:`, `Ask <lane>:` or `Pull #<n> waits on <lane>`.";
+  "is not a Cockpit line. Write `Goal:`, `Now:`, `Blocker:`, `Blocker since <UTC time>:`, `Ask <lane>:` or `Pull #<n> waits on <lane>`.";
 
 export interface Cockpit {
   goal: string;
@@ -52,6 +54,17 @@ function addLine(found: Cockpit, line: string, observedAt: Date): boolean {
   return true;
 }
 
+function limitProblem({ blockers, asks, waits }: Cockpit): string | undefined {
+  if (blockers.length > NOTE_LIMIT || asks.length > NOTE_LIMIT) {
+    return `is one blocker or ask too many. A lane record holds at most ${NOTE_LIMIT} of each. Remove the line.`;
+  }
+  const lanes = [...asks.map((ask) => ask.to), ...waits.values()];
+  if (!lanes.every((lane) => lane === null || LANE_NAME.test(lane))) {
+    return "names no lane. Write a lane name of a to z, 0 to 9 and `-`, at most 40 characters, such as `owner-main`.";
+  }
+  return undefined;
+}
+
 export function cockpitOf(
   handoff: string,
   path: string,
@@ -69,8 +82,13 @@ export function cockpitOf(
     const line = raw.trim().replace(/^- /, "");
     if (line.startsWith("#")) {
       inside = line === SECTION;
-    } else if (inside && line !== "" && !addLine(found, line, observedAt)) {
-      return `Line ${index + 1} of ${path} is not a Cockpit line. ${LINE_HELP}`;
+    } else if (inside && line !== "") {
+      const problem = addLine(found, line, observedAt)
+        ? limitProblem(found)
+        : LINE_HELP;
+      if (problem !== undefined) {
+        return `Line ${index + 1} of ${path} ${problem}`;
+      }
     }
   }
   if (found.goal === "" || found.now === "") {
