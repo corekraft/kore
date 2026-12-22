@@ -9,5 +9,6 @@ RUN set -eux; \
     chmod 0755 /usr/local/bin/herdr-core; \
     ln -s herdr-core /usr/local/bin/hc; \
     rm /tmp/hc.tar.gz
+COPY terminal/relay.py terminal/ws.py /usr/local/lib/kore/
 USER 1000:1000
 RUN hc --version

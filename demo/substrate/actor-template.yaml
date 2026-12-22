@@ -7,7 +7,7 @@ workerSelector:
 containers:
 - name: agent
   image: IMAGE
-  command: ["/bin/sh", "-c", "setsid -w hc server start; exec sleep infinity"]
+  command: ["/bin/sh", "-c", "setsid -w hc server start; exec python3 -B /usr/local/lib/kore/relay.py 80"]
   env:
   - name: HOME
     value: /home/agent

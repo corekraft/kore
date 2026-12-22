@@ -1,0 +1,92 @@
+import json
+import os
+import stat
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+
+import attach
+import relay
+import ws
+
+FAKE_HC = """#!/bin/sh
+case "$1" in
+  exec) while [ "$1" != -- ]; do shift; done; shift; exec "$@" ;;
+  get) [ -f "$HC_STATE/$2" ] ;;
+  run) echo "$*" >> "$HC_STATE/runs"; touch "$HC_STATE/$6" ;;
+  attach) stty size; stty -echo; read line; echo "got:$line in $2"; read line; stty size ;;
+esac
+"""
+
+
+class RelayTest(unittest.TestCase):
+    def setUp(self):
+        self.state = tempfile.TemporaryDirectory()
+        fake = os.path.join(self.state.name, "hc")
+        with open(fake, "w") as file:
+            file.write(FAKE_HC)
+        os.chmod(fake, stat.S_IRWXU)
+        os.environ["HC_STATE"] = self.state.name
+        self.server = relay.server(("127.0.0.1", 0), fake)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.base = "http://127.0.0.1:%d" % self.server.server_address[1]
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.state.cleanup()
+
+    def post(self, body):
+        request = urllib.request.Request(self.base + "/commands", data=body, method="POST")
+        with urllib.request.urlopen(request) as answer:
+            return json.load(answer)
+
+    def read_until(self, connection, text):
+        seen = b""
+        while text not in seen:
+            opcode, payload = connection.receive()
+            self.assertNotEqual(opcode, ws.CLOSE, seen)
+            seen += payload
+        return seen
+
+    def test_returns_the_output_and_the_exit_code_of_a_command(self):
+        answer = self.post(json.dumps({"command": "echo out; echo err >&2; exit 3"}).encode())
+        self.assertEqual({"stdout": "out\n", "stderr": "err\n", "exitCode": 3}, answer)
+
+    def test_refuses_a_body_with_no_command_and_says_what_to_send(self):
+        with self.assertRaises(urllib.error.HTTPError) as refused:
+            self.post(b"{}")
+        self.assertEqual(400, refused.exception.code)
+        self.assertIn('Send {"command"', json.load(refused.exception)["error"])
+        refused.exception.close()
+
+    def test_passes_typed_lines_and_the_window_size_to_the_named_terminal(self):
+        connection = attach.connect(self.base + "/terminal?name=proof&rows=31&cols=101")
+        self.read_until(connection, b"31 101")
+        connection.send(ws.BINARY, b"hello\n")
+        self.read_until(connection, b"got:hello in proof")
+        connection.send(ws.TEXT, b"resize 40 90")
+        connection.send(ws.BINARY, b"\n")
+        self.read_until(connection, b"40 90")
+        while connection.receive()[0] != ws.CLOSE:
+            pass
+        connection.close()
+
+    def test_starts_a_shell_only_when_the_terminal_does_not_exist(self):
+        for _ in range(2):
+            connection = attach.connect(self.base + "/terminal?name=proof")
+            self.read_until(connection, b"\n")
+            connection.close()
+        with open(os.path.join(self.state.name, "runs")) as file:
+            self.assertEqual(1, len(file.readlines()))
+
+    def test_refuses_a_terminal_name_that_hc_could_read_as_an_option(self):
+        with self.assertRaises(attach.Refused) as refused:
+            attach.connect(self.base + "/terminal?name=--help")
+        self.assertIn("Send a name", str(refused.exception))
+
+
+if __name__ == "__main__":
+    unittest.main()

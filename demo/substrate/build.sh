@@ -16,6 +16,8 @@ sha="$(pin agents_herdr_core_sha256)"
 context="$(mktemp -d)"
 trap 'rm -rf "$context"' EXIT
 cp "$here/Dockerfile" "$context/Dockerfile"
+mkdir "$context/terminal"
+cp "$here/terminal/relay.py" "$here/terminal/ws.py" "$context/terminal/"
 clean docker build -q --build-arg HC_VERSION="$version" --build-arg HC_SHA256="$sha" \
   -t "$registry/kore-agent:trial" "$context"
 clean docker push -q "$registry/kore-agent:trial"
