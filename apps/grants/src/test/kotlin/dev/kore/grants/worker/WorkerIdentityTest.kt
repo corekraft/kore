@@ -2,6 +2,7 @@ package dev.kore.grants.worker
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -196,13 +197,22 @@ class WorkerIdentityTest {
     }
 
     @Test
-    fun `the worker identity service is present once the flag is on`() {
+    fun `grants refuses to start while the flag is on and names the issue that lifts the refusal`() {
         val runner = ApplicationContextRunner()
             .withUserConfiguration(WorkerIdentityConfig::class.java)
             .withBean(Clock::class.java, { clock })
 
         runner.withPropertyValues("grants.worker-identity.enabled=true").run { context ->
-            assertTrue(context.containsBean("workerIdentityService"))
+            val failure = context.startupFailure
+            assertNotNull(failure, "grants started with grants.worker-identity.enabled=true")
+            val messages = generateSequence<Throwable>(failure) { it.cause }
+                .mapNotNull { it.message }
+                .joinToString("\n")
+            assertTrue(messages.contains("grants.worker-identity.enabled"), messages)
+            assertTrue(
+                messages.contains("https://github.com/corekraft/kore/issues/8376"),
+                messages,
+            )
         }
     }
 }
