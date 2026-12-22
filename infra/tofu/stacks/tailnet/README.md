@@ -42,9 +42,8 @@ Before the next apply of the removal:
    a registered machine is a person's act.
 3. Run `tofu apply`.
 
-The way back has a limit. A revert of
-[the removal of the two machines](https://github.com/corekraft/kore/pull/8247)
-restores the reads of the two devices that this stack no longer reads. Each
+The way back has a limit. A revert of this removal restores the reads of the
+two devices that this stack no longer reads. Each
 read has no fallback, so a plan with the reverted code fails once a machine
 that a read names has left the tailnet. A revert works only while both
 machines are still registered. Removing either machine from the admin console
