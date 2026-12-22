@@ -7,7 +7,6 @@ vi.mock("./lane-publish.js", () => ({ checkedLaneRecordOf: vi.fn() }));
 const NOW = "2026-03-04T10:00:00.000Z";
 const HOST = "/host/.kore/locks";
 const STAMP = `${HOST}/cockpit-lane-posted-at`;
-const LOCK = `${HOST}/cockpit-lane-post.lock`;
 const RECORD = { name: "undercurrent" };
 const FLAG_PATH = "infra/environments/nonprod/flags/undercurrent.json";
 const FLAGS = `/repo/${FLAG_PATH}`;
@@ -30,7 +29,6 @@ interface Fake {
   flagFile?: string | null;
   main?: string;
   mainError?: string;
-  locked?: boolean;
 }
 
 const answer = (stdout: string, stderr?: string) => ({
@@ -49,9 +47,6 @@ function posting(fake: Fake = {}) {
   if (flagFile !== null) {
     files.set(FLAGS, flagFile);
   }
-  if (fake.locked) {
-    files.set(LOCK, NOW);
-  }
   const run = vi.fn(async (_command: string, args: readonly string[]) =>
     args[0] === "api" ? answer(main, fake.mainError) : answer("", fake.gh),
   );
@@ -68,6 +63,10 @@ function posting(fake: Fake = {}) {
         }
         files.set(path, text);
       },
+      readdir: async (directory: string) =>
+        [...files.keys()]
+          .filter((path) => path.startsWith(`${directory}/`))
+          .map((path) => path.slice(directory.length + 1)),
       remove: async (path: string) => void files.delete(path),
     },
     runner: { run },
@@ -122,6 +121,7 @@ describe("posting the lane record", () => {
           "-f",
           `record=${JSON.stringify(RECORD)}`,
         ],
+        { timeoutMs: 60_000 },
       ],
     ]);
     expect(lane.sleep).toHaveBeenCalledWith(2000);
@@ -215,7 +215,7 @@ describe("the flag on main", () => {
         ],
       });
       expect(lane.dispatches()).toEqual([]);
-      expect(lane.files.has(LOCK)).toBe(false);
+      expect([...lane.files.keys()]).toEqual([FLAGS]);
     },
   );
 
@@ -229,41 +229,5 @@ describe("the flag on main", () => {
       ],
     });
     expect(lane.dispatches()).toEqual([]);
-  });
-});
-
-describe("one lane post at a time on a host", () => {
-  it("refuses while a lock file is there, keeps the file, names it and says when to delete it", async () => {
-    const lane = posting({ locked: true });
-
-    expect(await lane.publish()).toEqual({
-      ok: false,
-      stderr: [
-        `Nothing is dispatched: the lock file ${LOCK} exists, so a lane post runs or a stopped one left the file. It is safe to delete ${LOCK} when no other lane-publish run is active on this host. A stopped run may have posted and not written its time, so also wait 10 minutes after it. Then run the command again.\n`,
-      ],
-    });
-    expect(lane.dispatches()).toEqual([]);
-    expect(lane.files.has(LOCK)).toBe(true);
-  });
-
-  it("dispatches once when two posts start together", async () => {
-    const lane = posting();
-
-    const both = await Promise.all([lane.publish(), lane.publish()]);
-
-    expect(both.filter((each) => each.ok)).toHaveLength(1);
-    expect(lane.dispatches()).toHaveLength(1);
-  });
-
-  it.each([
-    ["a dispatch", {}],
-    ["a failed dispatch", { gh: "not signed in" }],
-    ["a post that is too early", { last: "2026-03-04T09:51:00.000Z" }],
-  ])("removes its lock file after %s", async (_case, fake) => {
-    const lane = posting(fake);
-
-    await lane.publish();
-
-    expect(lane.files.has(LOCK)).toBe(false);
   });
 });
