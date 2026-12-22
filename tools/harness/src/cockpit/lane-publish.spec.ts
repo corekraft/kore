@@ -173,7 +173,7 @@ describe("the lane record from the host", () => {
 });
 
 const UNCLEAN =
-  "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit` or a pull title:\n";
+  "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit`, a pull title or a terminal name:\n";
 
 describe("the checks before a lane record leaves the host", () => {
   it.each([

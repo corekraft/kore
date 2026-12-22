@@ -151,12 +151,13 @@ async function redactionRefusal(
   if (check.code !== 0 && named.size === 0) {
     return `check-factory-redaction.mjs exited ${check.code} and named no field, so nothing is posted. Run \`node ${SCHEMA_DIR}/check-factory-redaction.mjs <record-file>\` in this checkout to see why.`;
   }
-  const fields = texts
-    .filter(([, text], index) => named.has(index) || holdsPathOrAddress(text))
-    .map(([pointer]) => pointer);
+  const refusedTexts = texts.filter(
+    ([, text], index) => named.has(index) || holdsPathOrAddress(text),
+  );
+  const fields = [...new Set(refusedTexts.map(([pointer]) => pointer))];
   return fields.length === 0
     ? undefined
-    : `The lane record is not clean. Nothing is posted. Fix the source of each field, a line under \`## Cockpit\` or a pull title:\n${fields.join("\n")}`;
+    : `The lane record is not clean. Nothing is posted. Fix the source of each field, a line under \`## Cockpit\`, a pull title or a terminal name:\n${fields.join("\n")}`;
 }
 
 export async function checkedLaneRecordOf(

@@ -257,8 +257,19 @@ export function laneRecordOf(parts: LaneParts) {
   };
 }
 
-export function freeTextsOf({ cockpit, pulls }: LaneParts) {
-  const texts: [string, string | null][] = [
+function nameTexts(pointer: string, name: string): [string, string][] {
+  return [
+    [pointer, name],
+    [pointer, name.replace(/[-_.]+/g, " ")],
+  ];
+}
+
+export function freeTextsOf({
+  cockpit,
+  pulls,
+  writers,
+}: LaneParts): [string, string][] {
+  return [
     ["$.goal", cockpit.goal],
     ["$.now", cockpit.now],
     ...cockpit.blockers.map((each, i): [string, string] => [
@@ -267,16 +278,18 @@ export function freeTextsOf({ cockpit, pulls }: LaneParts) {
     ]),
     ...cockpit.asks.flatMap((each, i): [string, string][] => [
       [`$.asks[${i}].text`, each.text],
-      [`$.asks[${i}].to`, each.to],
+      ...nameTexts(`$.asks[${i}].to`, each.to),
     ]),
     ...pulls
       .slice(0, LIST_LIMIT)
-      .flatMap((each, i): [string, string | null][] => [
+      .flatMap((each, i): [string, string][] => [
         [`$.pulls[${i}].title`, each.title],
-        [`$.pulls[${i}].waitingOn`, each.waitingOn],
+        ...nameTexts(`$.pulls[${i}].waitingOn`, each.waitingOn ?? ""),
       ]),
+    ...writers
+      .slice(0, LIST_LIMIT)
+      .flatMap((each, i) => nameTexts(`$.writers[${i}].name`, each.name)),
   ];
-  return texts.filter((each): each is [string, string] => each[1] !== null);
 }
 
 export function holdsPathOrAddress(text: string): boolean {
