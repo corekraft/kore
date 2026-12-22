@@ -1,6 +1,6 @@
 ---
 status: proposed
-summary: The owner chose Kata Cloud Hypervisor as the runtime of the agent sandbox. A live size of a 4Gi limit with 1224Mi of overhead, instead of 6 GiB, is proposed and not decided. Two real writers passed at that size. A sandbox has no Docker and no k3s inside.
+summary: The owner chose Kata Cloud Hypervisor as the runtime of the agent sandbox. A live size of a 4Gi limit with 1224Mi of overhead, instead of 6 GiB, is proposed and not decided. Two real writers passed at that size. A sandbox has no Docker and no k3s inside, and a service that a task names runs beside the agent in the same sandbox.
 date: 2026-12-22
 last-verified: 2026-12-22
 ---
@@ -71,12 +71,25 @@ ran on Cloud Hypervisor at 4Gi.
    the refined record do not change.
 5. An agent sandbox has no Docker and no k3s inside. This is the direction of
    the owner of 2026-12-22.
-6. A backend test of Undercurrent that needs Docker runs outside the sandbox,
-   in CI. The `undercurrent` job of `check.yml` starts PostgreSQL for it with
-   Testcontainers. A plain PostgreSQL in the guest does not cover these tests
-   now: they get their database from one Testcontainers fixture,
-   `PostgresForTests`, which takes no external database. This record does not
-   add that. The writers of the proof had no Docker in the guest.
+6. A backend test of Undercurrent that needs Docker runs in CI. The
+   `undercurrent` job of `check.yml` starts PostgreSQL for it with
+   Testcontainers. It does not run in a sandbox now: its database comes from one
+   fixture, `PostgresForTests`, which takes no external database. A change of
+   that fixture is
+   [a ticket of the services](https://github.com/corekraft/kore/issues/8301).
+7. A service that a task needs runs as a container beside the agent, in the same
+   sandbox. The agent reaches it on `localhost`. A service container gets no
+   privilege and no added capability. The owner agreed to this on 2026-12-22.
+8. The data of a service lives only in the pod. The delete of the sandbox resets
+   it. The runtime deletes the sandbox at the end of a run. This also applies
+   after a failure, a timeout or a crash of the agent. The agent does not do the
+   reset. The owner agreed to the services on the condition of this reset.
+9. No service is a default. The start call names each service from a list that
+   the runtime holds, and a caller cannot give an image. PostgreSQL is the only
+   entry now. The owner decided on 2026-12-22 that PostgreSQL is optional.
+10. The runtime holds one warm pool for plain sandboxes and one for sandboxes
+    with PostgreSQL, which can be 0. The quota of a suborg counts the memory of
+    the services.
 
 The proof does not choose the runtime. It is the condition of the live size.
 The record stays proposed until the owner answers on the live size.
@@ -107,6 +120,11 @@ the kernel took back file cache each time.
   not show that Cloud Hypervisor needs less memory than Dragonball.
 - A writer cannot run a test that needs Docker. It gets that result from CI
   after its push.
+- A service adds its memory limit to the pod. With PostgreSQL at 512Mi, the pod
+  limit of the live size goes from 5320 MiB to 5832 MiB. This is arithmetic. The
+  use of that memory is not measured.
+- [The tickets of the services](https://github.com/corekraft/kore/issues/8294)
+  hold the detail. This record starts no build.
 - A writer at the live size can stay at the limit of its pod. The speed cost of
   that is not measured. Two writers of this size at the same time are not
   measured.
