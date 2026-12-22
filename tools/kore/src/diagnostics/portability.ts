@@ -136,10 +136,6 @@ const chartsPending = new Map<string, string>([
     "lanes",
     "its charts land in a later slice of [Map: the first slice of Lanes, all dark (claims, weights, requests, rules, the owner digest and the lanes view)](https://github.com/corekraft/kore/issues/7447) that adds them",
   ],
-  [
-    "agent-runtime",
-    "its charts land in [feat(agent-runtime): the workload chart of the service with a pod-only Role in the agent sandbox namespace](https://github.com/corekraft/kore/issues/7367) and [feat(agent-runtime): register the service in kore-nonprod with the flag off](https://github.com/corekraft/kore/issues/7369), which add them",
-  ],
 ]);
 
 async function hasResourcesChart(root: string, name: string): Promise<boolean> {
