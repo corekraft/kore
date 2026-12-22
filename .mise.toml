@@ -343,6 +343,11 @@ run = "npm --prefix tools/kore run test:integration -- integration/platform/back
 description = "Run the chart render spec of the backup copy grants in the Service composition alone: a Role and a RoleBinding for each backed-up database in each claim namespace, the grant step behind database-backups and skipped under suborg-tenancy, no wildcard in any grant, and the refusal of an empty or duplicate backed-up database name. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/service-composition-backup-copy.spec.ts"
 
+[tasks.test-integration-suborg-identity-rule-render]
+description = "Run the chart render spec of the suborg identity rule alone: with suborg-identity-rule on, every service gets one grant AuthorizationPolicy that selects its own pods by part-of, admits the owner's suborg, observability, the shared gateway, its grants and the recorded no-identity ranges, and refuses to render with no range recorded. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/suborg-identity-rule-render.spec.ts"
+
+
 [tasks.test-integration-suborg-identity-rule-flag]
 description = "Run the flag manifest spec of suborg-identity-rule alone: it is declared off in every overlay, applies to each overlay, and requires suborg-tenancy and suborg-network-policy. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/suborg-identity-rule-flag.spec.ts"
