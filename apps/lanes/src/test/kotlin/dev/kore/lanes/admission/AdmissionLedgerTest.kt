@@ -151,6 +151,17 @@ class AdmissionLedgerTest {
     }
 
     @Test
+    fun `refuses another lane or other services for a held id`() {
+        ledger.admit("a", "lanes", 1000, 1024, "routes", listOf("db", "cache"))
+
+        listOf("ledger" to listOf("db", "cache"), "routes" to listOf("db")).forEach { (lane, services) ->
+            assertThatThrownBy { ledger.admit("a", "lanes", 1000, 1024, lane, services) }
+                .isInstanceOf(ShapeConflict::class.java)
+        }
+        assertThat(ledger.admit("a", "lanes", 1000, 1024, "routes", listOf("cache", "db"))).isEqualTo(Admission.Start)
+    }
+
+    @Test
     fun `refuses a shape that can never fit the node`() {
         listOf(16001 to 1024, 1000 to 21281).forEach { (cpu, memory) ->
             assertThatThrownBy { ledger.admit("a", "lanes", cpu, memory) }
