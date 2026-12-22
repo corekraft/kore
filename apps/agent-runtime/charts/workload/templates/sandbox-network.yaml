@@ -18,11 +18,20 @@ spec:
         - {protocol: TCP, port: 53}
   {{- range $index, $entry := .Values.egressAllow }}
   {{- $open := or (not $entry.to) (not $entry.ports) }}
-  {{- range $entry.to }}
-  {{- if not . }}{{ $open = true }}{{ end }}
+  {{- range $peer := $entry.to }}
+  {{- if $peer.ipBlock }}
+  {{- if hasSuffix "/0" $peer.ipBlock.cidr }}{{ $open = true }}{{ end }}
+  {{- else }}
+  {{- $pods := default dict $peer.podSelector }}
+  {{- $namespaces := default dict $peer.namespaceSelector }}
+  {{- if not (or $pods.matchLabels $pods.matchExpressions $namespaces.matchLabels $namespaces.matchExpressions) }}{{ $open = true }}{{ end }}
+  {{- end }}
+  {{- end }}
+  {{- range $port := $entry.ports }}
+  {{- if not $port.port }}{{ $open = true }}{{ end }}
   {{- end }}
   {{- if $open }}
-  {{- fail (printf "Entry %d of egressAllow allows too much. Give each entry of egressAllow a to list with no empty peer and a ports list in apps/agent-runtime/charts/workload/values.yaml." $index) }}
+  {{- fail (printf "Entry %d of egressAllow in apps/agent-runtime/charts/workload/values.yaml allows too much. Name a selector with a label or a CIDR that is not /0 in each peer of to, and a port in each item of ports." $index) }}
   {{- end }}
     - {{ toJson $entry }}
   {{- end }}

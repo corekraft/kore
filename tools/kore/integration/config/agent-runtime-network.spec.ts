@@ -92,11 +92,32 @@ test("no rule of the policy is empty or allows all", async () => {
   }
   const ports = [{ protocol: "TCP", port: 443 }];
   const to = [{ ipBlock: { cidr: "192.0.2.1/32" } }];
-  for (const entry of [{}, { to }, { ports }, { to: [{}], ports }]) {
-    await expect(policy(...allow(entry))).rejects.toThrow(
-      /Give each entry of egressAllow a to list with no empty peer and a ports list/,
-    );
-  }
+  const openPeers = [
+    {},
+    { namespaceSelector: {} },
+    { podSelector: {} },
+    { namespaceSelector: { matchLabels: {} } },
+    { ipBlock: { cidr: "0.0.0.0/0" } },
+    { ipBlock: { cidr: "::/0" } },
+  ];
+  const openEntries = [
+    {},
+    { to },
+    { ports },
+    ...openPeers.map((peer) => ({ to: [...to, peer], ports })),
+    { to, ports: [{}] },
+    { to, ports: [{ protocol: "TCP" }] },
+  ];
+  await Promise.all(
+    openEntries.map((entry) =>
+      expect(
+        policy(...allow(entry)),
+        JSON.stringify(entry),
+      ).rejects.toThrow(
+        /Name a selector with a label or a CIDR that is not \/0 in each peer of to, and a port in each item of ports/,
+      ),
+    ),
+  );
 });
 
 test("a value in egressAllow in values.yaml adds one egress rule for each entry", async () => {
