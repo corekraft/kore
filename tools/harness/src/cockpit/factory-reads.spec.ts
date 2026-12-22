@@ -38,7 +38,23 @@ const ANSWER = {
 const PUSH = { databaseId: 22, status: "completed", conclusion: "success" };
 const TERMINALS = [{ id: "t1", state: "live" as const, labels: {}, cwd: "/" }];
 
+const FULL_OF_OLDER_COMMIT = {
+  databaseId: 11,
+  status: "completed",
+  conclusion: "success",
+  headSha: "9ade7a11".repeat(5),
+};
+
+function listed(
+  runs: readonly (typeof PUSH & { headSha?: string })[],
+  args: readonly string[],
+) {
+  const at = args.indexOf("--commit");
+  return runs.filter((run) => at < 0 || (run.headSha ?? HEAD) === args[at + 1]);
+}
+
 interface Fake {
+  fullRuns?: (typeof FULL_OF_OLDER_COMMIT)[];
   failing?: "graphql" | "full.yml" | "check.yml";
   terminalError?: { message: string };
   answer?: () => Promise<Response>;
@@ -58,8 +74,8 @@ function reading(fake: Fake = {}) {
         const source = args[0] === "api" ? "graphql" : args[5]!;
         const stdout = {
           graphql: JSON.stringify(ANSWER),
-          "full.yml": "[]",
-          "check.yml": JSON.stringify([PUSH]),
+          "full.yml": JSON.stringify(listed(fake.fullRuns ?? [], args)),
+          "check.yml": JSON.stringify(listed([PUSH], args)),
         }[source]!;
         const code = fake.failing === source ? 1 : 0;
         return { code, stdout, stderr: "HTTP 502\n" };
@@ -86,7 +102,7 @@ function reading(fake: Fake = {}) {
 }
 
 describe("the parts of the factory record", () => {
-  it("come from one GitHub query, the runs of the head, both public names and hc", async () => {
+  it("come from one GitHub query, the runs of main, both public names and hc", async () => {
     const reader = reading();
 
     expect(await reader.run()).toEqual({
@@ -109,7 +125,7 @@ describe("the parts of the factory record", () => {
     expect(reader.limits).toEqual([true, true]);
   });
 
-  it("asks only for the labelled items and for the runs of the head of main", async () => {
+  it("asks only for the labelled items and for the completed runs of main", async () => {
     const reader = reading();
 
     await reader.run();
@@ -122,9 +138,17 @@ describe("the parts of the factory record", () => {
     expect(runs.map((call) => call.join(" "))).toEqual(
       ["full.yml", "check.yml --event push"].map(
         (workflow) =>
-          `gh run list --repo corekraft/kore --workflow ${workflow} --branch main --commit ${HEAD} --limit 20 --json databaseId,status,conclusion`,
+          `gh run list --repo corekraft/kore --workflow ${workflow} --branch main --status completed --limit 20 --json databaseId,status,conclusion`,
       ),
     );
+  });
+
+  it("hold the full run of an older commit of main", async () => {
+    const reader = reading({ fullRuns: [FULL_OF_OLDER_COMMIT] });
+
+    expect(await reader.run()).toMatchObject({
+      main: { headSha: HEAD, fullRuns: [FULL_OF_OLDER_COMMIT] },
+    });
   });
 });
 

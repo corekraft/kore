@@ -41,12 +41,14 @@ export interface FactoryParts {
   localHost: string;
 }
 
-function newestOf(runs: readonly MainRun[]): MainRun | undefined {
-  return runs.toSorted((a, b) => b.databaseId - a.databaseId)[0];
+function newestCompletedOf(runs: readonly MainRun[]): MainRun | undefined {
+  return runs
+    .filter((run) => run.status === "completed")
+    .toSorted((a, b) => b.databaseId - a.databaseId)[0];
 }
 
 function passed(run: MainRun): boolean {
-  return run.status === "completed" && run.conclusion === "success";
+  return run.conclusion === "success";
 }
 
 function mainStateOf(full: MainRun | undefined, push: MainRun | undefined) {
@@ -59,8 +61,8 @@ function mainStateOf(full: MainRun | undefined, push: MainRun | undefined) {
 }
 
 function mainOf({ main, observedAt }: FactoryParts) {
-  const full = newestOf(main.fullRuns);
-  const push = newestOf(main.pushRuns);
+  const full = newestCompletedOf(main.fullRuns);
+  const push = newestCompletedOf(main.pushRuns);
   const idOf = (run?: MainRun) => (run ? String(run.databaseId) : null);
   const urlOf = (run?: MainRun) => (run ? `${RUN_URL}${run.databaseId}` : null);
   return {

@@ -57,9 +57,8 @@ merged24h: ${count(`is:merged merged:>=${ago(24)}`)}
 }`;
 }
 
-async function runsOf(
+async function completedRunsOf(
   input: FactoryReadInput,
-  headSha: string,
   workflow: string,
   event: string[],
 ): Promise<MainRun[] | string> {
@@ -74,8 +73,8 @@ async function runsOf(
     ...event,
     "--branch",
     "main",
-    "--commit",
-    headSha,
+    "--status",
+    "completed",
     "--limit",
     RUN_LIMIT,
     "--json",
@@ -122,12 +121,12 @@ export async function factoryPartsOf(
   const { repository, over2h, merged24h } = (JSON.parse(query.stdout) as Answer)
     .data;
   const headSha = repository.defaultBranchRef.target.oid;
-  const fullRuns = await runsOf(input, headSha, "full.yml", []);
+  const fullRuns = await completedRunsOf(input, "full.yml", []);
   if (typeof fullRuns === "string") {
     return fullRuns;
   }
   const event = ["--event", "push"];
-  const pushRuns = await runsOf(input, headSha, "check.yml", event);
+  const pushRuns = await completedRunsOf(input, "check.yml", event);
   if (typeof pushRuns === "string") {
     return pushRuns;
   }
