@@ -11,6 +11,11 @@ data class ApiError(val code: String, val message: String?, val retry: Boolean, 
 
 class FieldInvalid(val field: String, message: String) : RuntimeException(message)
 
+class HolderForbidden(val holder: String, caller: String) : RuntimeException(
+    "The caller is $caller, and a start for the holder $holder needs a steer grant, " +
+        "which a start cannot take yet. Send $caller as holder.",
+)
+
 class RequestKeyHidden : RuntimeException(
     "The Idempotency-Key belongs to an agent sandbox that this caller cannot see. Send a new Idempotency-Key.",
 )
@@ -24,6 +29,10 @@ class ApiErrors {
         error,
         mapOf("suborg" to error.suborg, "quota" to error.quota),
     )
+
+    @ExceptionHandler
+    fun holderForbidden(error: HolderForbidden): ResponseEntity<ApiError> =
+        refuse(HttpStatus.FORBIDDEN, "HOLDER_FORBIDDEN", error, mapOf("holder" to error.holder))
 
     @ExceptionHandler
     fun requestKeyHidden(error: RequestKeyHidden): ResponseEntity<ApiError> =

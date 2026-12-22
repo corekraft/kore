@@ -37,14 +37,18 @@ class AgentSandboxController(private val service: SandboxService, private val ca
         @RequestHeader(REQUEST_KEY_HEADER, required = false) requestKey: String?,
         request: HttpServletRequest,
     ): SandboxView {
+        if (requestKey == null) {
+            throw FieldInvalid(
+                REQUEST_KEY_HEADER,
+                "The header $REQUEST_KEY_HEADER is missing. Send a new key for each new agent sandbox, " +
+                    "and the same key to repeat a start.",
+            )
+        }
         requireLabelValue("suborg", body.suborg)
         requireLabelValue("lane", body.lane)
         requireLabelValue("product", body.product)
         requireLabelValue("idea", body.idea)
-        requestKey?.let { requireLabelValue(REQUEST_KEY_HEADER, it) }
-        if (body.holder.isBlank()) {
-            throw FieldInvalid("holder", "The field holder is blank. Send the session that holds the sandbox.")
-        }
+        requireLabelValue(REQUEST_KEY_HEADER, requestKey)
         val caller = callers.resolve(request)
         if (body.suborg != caller.suborg) {
             throw FieldInvalid(
@@ -52,12 +56,12 @@ class AgentSandboxController(private val service: SandboxService, private val ca
                 "The caller is in the suborg ${caller.suborg}, not ${body.suborg}. Send ${caller.suborg} as suborg.",
             )
         }
-        val known = if (requestKey == null) emptyList() else service.list(body.suborg).map { it.id }
-        val view = service.start(
+        if (body.holder != caller.id) throw HolderForbidden(body.holder, caller.id)
+        val result = service.startReporting(
             SandboxRequest(body.suborg, body.lane, body.product, body.idea, body.holder, body.live, requestKey),
         )
-        if (view.id in known && !Visibility.canSee(caller, view)) throw RequestKeyHidden()
-        return view
+        if (result.replayed && !Visibility.canSee(caller, result.view)) throw RequestKeyHidden()
+        return result.view
     }
 
     private fun requireLabelValue(field: String, value: String) {

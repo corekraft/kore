@@ -3,11 +3,13 @@ package dev.kore.agentruntime.api
 import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxIds
+import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.UUID
 import java.util.function.Supplier
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -66,7 +68,7 @@ fun withApi(
 fun startBody(suborg: String = "factory", holder: String = "session-1", lane: String = "a6") =
     """{"suborg":"$suborg","lane":"$lane","product":"agent-runtime","idea":"sandboxes","holder":"$holder","live":false}"""
 
-fun Api.start(body: String = startBody(), requestKey: String? = null): ResultActions {
+fun Api.start(body: String = startBody(), requestKey: String? = UUID.randomUUID().toString()): ResultActions {
     val request = post("/api/v1/agent-sandboxes").contentType(MediaType.APPLICATION_JSON).content(body)
     if (requestKey != null) request.header("Idempotency-Key", requestKey)
     return mvc.perform(request)
@@ -95,15 +97,21 @@ class AgentSandboxStartTest {
             .andExpect(jsonPath("$.size.memoryGiB").value(4))
             .andExpect(jsonPath("$.startedAt").value("2026-12-22T08:00:00Z"))
             .andExpect(jsonPath("$.links.telemetry").value("https://telemetry.example/factory/sbx-1"))
+    }
 
+    @Test
+    fun `a repeat of a start gives the stored agent sandbox only to a caller that sees it, and creates none`() = withApi {
+        start(requestKey = "key-a").andExpect(status().isCreated)
         start(requestKey = "key-a").andExpect(jsonPath("$.id").value("sbx-1"))
+        service.start(SandboxRequest("factory", "a6", "agent-runtime", "sandboxes", "session-2", false, "key-b"))
 
-        start(startBody(holder = "session-2"), requestKey = "key-b").andExpect(status().isCreated)
-        start(startBody(holder = "session-2"), requestKey = "key-b").refuses(
+        start(requestKey = "key-b").refuses(
             404,
             "SANDBOX_NOT_FOUND",
             "The Idempotency-Key belongs to an agent sandbox that this caller cannot see. Send a new Idempotency-Key.",
         )
+
+        assertEquals(2, service.list("factory").size)
     }
 
     @Test
@@ -135,8 +143,18 @@ class AgentSandboxStartTest {
             .refuses(400, "FIELD_INVALID", "The value of Idempotency-Key is not valid. $rule")
             .andExpect(jsonPath("$.detail.field").value("Idempotency-Key"))
         start(startBody(lane = "a 6")).refuses(400, "FIELD_INVALID", "The value of lane is not valid. $rule")
-        start(startBody(holder = " "))
-            .refuses(400, "FIELD_INVALID", "The field holder is blank. Send the session that holds the sandbox.")
+        start(requestKey = null).refuses(
+            400,
+            "FIELD_INVALID",
+            "The header Idempotency-Key is missing. Send a new key for each new agent sandbox, " +
+                "and the same key to repeat a start.",
+        )
+        start(startBody(holder = "session-2")).refuses(
+            403,
+            "HOLDER_FORBIDDEN",
+            "The caller is session-1, and a start for the holder session-2 needs a steer grant, " +
+                "which a start cannot take yet. Send session-1 as holder.",
+        )
         start(startBody(suborg = "full"))
             .refuses(400, "FIELD_INVALID", "The caller is in the suborg factory, not full. Send factory as suborg.")
 

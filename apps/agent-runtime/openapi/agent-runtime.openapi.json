@@ -9,7 +9,7 @@
           {
             "name": "Idempotency-Key",
             "in": "header",
-            "required": false,
+            "required": true,
             "description": "The request key of the start. A repeat with the same key in the same suborg returns the stored agent sandbox to a caller that can see it. The key has 1 to 63 characters of letters, digits, -, _ and ., and it starts and ends with a letter or a digit.",
             "schema": { "type": "string", "maxLength": 63, "pattern": "^[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$" }
           }
@@ -24,6 +24,10 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AgentSandbox" } } }
           },
           "400": { "$ref": "#/components/responses/FieldInvalid" },
+          "403": {
+            "description": "HOLDER_FORBIDDEN: the holder is not the caller.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
           "404": {
             "description": "SANDBOX_NOT_FOUND: the request key belongs to an agent sandbox that the caller cannot see. With the API off, the answer 404 has no body of this shape.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
@@ -57,7 +61,7 @@
           "lane": { "$ref": "#/components/schemas/LabelValue" },
           "product": { "$ref": "#/components/schemas/LabelValue" },
           "idea": { "$ref": "#/components/schemas/LabelValue" },
-          "holder": { "type": "string", "pattern": "\\S", "description": "The session that holds the agent sandbox." },
+          "holder": { "type": "string", "description": "The id of the caller. Another holder is refused with 403." },
           "live": { "type": "boolean" }
         }
       },
