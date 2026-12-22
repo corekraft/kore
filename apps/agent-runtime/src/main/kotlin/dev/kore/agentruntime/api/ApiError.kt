@@ -2,10 +2,12 @@ package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
+import dev.kore.agentruntime.sandbox.IdentityRefused
 import dev.kore.agentruntime.sandbox.QuotaExceeded
 import dev.kore.agentruntime.sandbox.SandboxExpired
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxWaiting
+import dev.kore.agentruntime.sandbox.WorkerNotRevoked
 import dev.kore.agentruntime.sandbox.ShapeRefused
 import dev.kore.agentruntime.sandbox.UnknownService
 import org.springframework.http.HttpStatus
@@ -78,6 +80,14 @@ class ApiErrors {
     @ExceptionHandler
     fun admissionRefused(error: AdmissionRefused): ResponseEntity<ApiError> =
         refuse(HttpStatus.UNPROCESSABLE_CONTENT, error.code, error, emptyMap())
+
+    @ExceptionHandler
+    fun identityRefused(error: IdentityRefused): ResponseEntity<ApiError> =
+        refuse(HttpStatus.UNPROCESSABLE_CONTENT, error.code, error, emptyMap())
+
+    @ExceptionHandler
+    fun workerNotRevoked(error: WorkerNotRevoked): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "WORKER_NOT_REVOKED", error, mapOf("id" to error.id), retry = true)
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun unreadableBody(): ResponseEntity<ApiError> = fieldInvalid(
