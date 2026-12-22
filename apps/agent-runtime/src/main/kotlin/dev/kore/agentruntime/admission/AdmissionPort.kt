@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.admission
 
+const val BAD_REQUEST = "bad-request"
 const val SHAPE_CONFLICT = "shape-conflict"
 const val SHAPE_TOO_LARGE = "shape-too-large"
 

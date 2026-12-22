@@ -45,6 +45,8 @@ class WorkerIdentityFakeTest {
 
         repeat(2) { identities.revoke(issued.workerIdentityId) }
 
+        val late = assertInstanceOf(IdentityAnswer.Refused::class.java, identities.issue(request))
+        assertTrue("new sandbox id" in late.message, late.message)
         assertFalse(identities.isActive(issued.workerIdentityId))
     }
 }

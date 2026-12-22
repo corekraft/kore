@@ -94,6 +94,16 @@ class LocalAdmissionTest {
     }
 
     @Test
+    fun `refuses a cpu or memory below 1`() {
+        listOf(small("small-1").copy(cpuMillis = 0), small("small-1").copy(memoryMiB = -1)).forEach {
+            val refused = assertInstanceOf(Admission.Refused::class.java, admission.admit(it))
+
+            assertEquals("bad-request", refused.code)
+            assertTrue("to 1 or more" in refused.message, refused.message)
+        }
+    }
+
+    @Test
     fun `an admit after a release is a new admission`() {
         admission.admit(large("large-1"))
         admission.release("large-1")

@@ -13,6 +13,9 @@ class LocalAdmission : AdmissionPort {
     @Synchronized
     override fun admit(request: AdmissionRequest): Admission {
         val id = request.sandboxId
+        if (request.cpuMillis < 1 || request.memoryMiB < 1) {
+            return Admission.Refused(BAD_REQUEST, "Sandbox `$id`: set cpuMillis and memoryMiB to 1 or more.")
+        }
         if (request.cpuMillis > NODE_CPU_MILLIS || request.memoryMiB > NODE_MEMORY_MIB) {
             return Admission.Refused(
                 SHAPE_TOO_LARGE,
