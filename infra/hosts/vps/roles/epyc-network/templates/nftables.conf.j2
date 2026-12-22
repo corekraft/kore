@@ -55,6 +55,10 @@ table inet kore_epyc {
 {% endfor %}
 
     iifname "{{ agents.bridge }}" oifname "{{ nonprod.bridge }}" accept
+{% if epyc_network_agent_node_flag | bool %}
+    iifname "{{ nonprod.bridge }}" oifname "{{ agents.bridge }}" ip saddr {{ nonprod.address }} ip daddr {{ agents.address }} tcp dport 10250 accept
+    iifname "{{ nonprod.bridge }}" oifname "{{ agents.bridge }}" ip saddr {{ nonprod.address }} ip daddr {{ agents.address }} udp dport 8472 accept
+{% endif %}
     iifname "{{ agents.bridge }}" oifname "{{ prod.bridge }}" ip daddr {{ prod.address }} tcp dport {{ epyc_network_registry_port }} accept
 
 {% for vm in epyc_vms %}
