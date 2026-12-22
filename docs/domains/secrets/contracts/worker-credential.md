@@ -45,4 +45,4 @@ No value and no token goes into a sandbox, an argument, git, a log or a message.
 
 Today the tests with a fake port in `apps/agent-runtime/src/test/kotlin/dev/kore/agentruntime/credentials/OutboundCredentialsTest.kt` prove the refusals for no grant and for no secret.
 
-No test proves the refusals for an expired binding, a revoke or an unbind yet. No test proves the record of each use yet.
+The tests in `apps/agent-runtime/src/test/kotlin/dev/kore/agentruntime/credentials/WorkerCredentialsTest.kt` prove the refusals for an expired binding, a revoke and an unbind. They also prove the record of each use. They use stand-ins for the bindings, the grant state, the store and the use log.
