@@ -3,7 +3,6 @@ import { parseFlagsManifest, type FlagsManifest } from "./flags-manifest.js";
 import { rangePattern, type RangeCommit } from "./range-pattern.js";
 import {
   identityTrailer,
-  listedIdentityCover,
   patternFailures,
   safetyTrailer,
   type PatternInput,
@@ -36,7 +35,7 @@ export async function checkPattern(
       pattern: reads.pattern,
       changedPaths: reads.changedPaths,
       newFlags: reads.newFlags,
-      ...identityInput(input, reads.message, commits[0]),
+      ...identityInput(input, reads.message),
     }),
   };
 }
@@ -46,7 +45,6 @@ function rangeCommit(commit: AppCommit): RangeCommit {
     sha: commit.sha,
     message: commit.message,
     changedPaths: commit.changedPaths,
-    addedOrChangedPaths: commit.addedOrChangedPaths,
     newFlags: newFlagNames(
       parsedManifest(commit.flagsText),
       parsedManifest(commit.parentFlagsText),
@@ -84,21 +82,10 @@ async function patternReads(
 function identityInput(
   input: { identitySource?: boolean | undefined },
   message: string,
-  only: AppCommit | undefined,
 ): Pick<PatternInput, "identity"> {
-  if (input.identitySource !== true) {
-    return {};
-  }
-  const test = identityTrailer(message);
-  return {
-    identity: {
-      test,
-      listedCover:
-        test === undefined &&
-        only !== undefined &&
-        listedIdentityCover(only.sha, only.addedOrChangedPaths),
-    },
-  };
+  return input.identitySource === true
+    ? { identity: { test: identityTrailer(message) } }
+    : {};
 }
 
 function newFlagNames(
