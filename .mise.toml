@@ -373,6 +373,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ho
 description = "Drive the agent-writer image import of the role agent-runner-spike with ansible-playbook against fake mise, cosign and k3s: a failed or missing verify imports nothing. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agent-runner-spike-writer-image.spec.ts"
 
+[tasks.test-integration-vps-agent-runner-spike-memory-levers]
+description = "Drive the memory levers of the role agent-runner-spike with ansible-playbook on a scratch folder: each lever is off by default and changes only the Dragonball configuration copy. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agent-runner-spike-memory-levers.spec.ts"
+
 [tasks.test-integration-vps-host-update-removal]
 description = "Run the integration spec of the host-update removal alone: the task that removes the applied record reports no change, and the removal never removes the git package. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-host-update-removal.spec.ts"

@@ -26,8 +26,12 @@
 - name: Fail when the default configuration has no line for a lever that is on
   ansible.builtin.assert:
     that:
-      - not (spike_config_stat.stat.exists and spike_config_reclaim | bool) or (spike_config_default.content | b64decode) is search('(?m)^reclaim_guest_freed_memory *= *false')
-    fail_msg: "{{ spike_config_source }} has no line reclaim_guest_freed_memory = false, so the role cannot turn the lever on. Check the Kata release in agent_runner_spike_kata_url, or set the lever to false, then run the role again."
+      - >-
+        not (spike_config_stat.stat.exists and spike_config_reclaim | bool)
+        or (spike_config_default.content | b64decode) is search('(?m)^reclaim_guest_freed_memory *= *false')
+    fail_msg: >-
+      {{ spike_config_source }} has no line reclaim_guest_freed_memory = false, so the role cannot turn the lever on.
+      Check the Kata release in agent_runner_spike_kata_url, or set the lever to false, then run the role again.
     quiet: true
   vars:
     spike_config_reclaim: "{{ spike_config_levers | default(false) | bool and agent_runner_spike_lever_reclaim_memory | bool }}"
@@ -43,7 +47,10 @@
 - name: Write the copy of the configuration with the agent dial window
   ansible.builtin.copy:
     dest: "{{ spike_config_copy }}"
-    content: "{{ spike_config_default.content | default('') | b64decode | regex_replace('(?m)^reconnect_timeout_ms *= *[0-9]+', 'reconnect_timeout_ms = ' ~ agent_runner_spike_kata_reconnect_timeout_ms) | regex_replace('(?m)^reclaim_guest_freed_memory *= *false', 'reclaim_guest_freed_memory = ' ~ spike_config_reclaim) }}"
+    content: >-
+      {{ spike_config_default.content | default('') | b64decode
+      | regex_replace('(?m)^reconnect_timeout_ms *= *[0-9]+', 'reconnect_timeout_ms = ' ~ agent_runner_spike_kata_reconnect_timeout_ms)
+      | regex_replace('(?m)^reclaim_guest_freed_memory *= *false', 'reclaim_guest_freed_memory = ' ~ spike_config_reclaim) }}
     owner: root
     group: root
     mode: "0644"
