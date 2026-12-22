@@ -21,6 +21,8 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
             buildMap<String, Any?> {
                 put(STATE, state.name)
                 put(SIZE, spec.size.name)
+                put(VCPU, spec.size.vcpu.toString())
+                put(MEMORY_GIB, spec.size.memoryGiB.toString())
                 if (spec.services.isNotEmpty()) put(SERVICES, spec.services.joinToString(SERVICE_SEPARATOR))
                 put(STARTED_AT, startedAt.toString())
                 put(LAST_ACTIVE_AT, startedAt.toString())
@@ -89,7 +91,7 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
                 lane = text(labels, "kore.dev/lane", id),
                 product = text(labels, "kore.dev/product", id),
                 idea = text(labels, "kore.dev/idea", id),
-                size = sizeNamed(text(annotations, SIZE, id), id),
+                size = sizeOf(annotations, id),
                 requestKey = labels[PodManifests.REQUEST_KEY_LABEL] as String?,
                 services = (annotations[SERVICES] as String?)?.split(SERVICE_SEPARATOR).orEmpty(),
             )
@@ -139,11 +141,22 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
     private fun invalid(key: String, value: String, id: String): Nothing =
         error("The pod agent-sandbox-$id has the value $value in the annotation $key. Fix the value of $key on the pod.")
 
-    private fun sizeNamed(name: String, id: String): SandboxSize =
+    private fun sizeOf(annotations: Map<String, Any?>, id: String): SandboxSize {
+        val name = text(annotations, SIZE, id)
+        val missing = listOf(VCPU, MEMORY_GIB).firstOrNull { annotations[it] == null }
+        if (missing != null) return sizeNamed(name, missing, id)
+        return SandboxSize(
+            name,
+            parsed(VCPU, annotations, id) { it.toInt() },
+            parsed(MEMORY_GIB, annotations, id) { it.toInt() },
+        )
+    }
+
+    private fun sizeNamed(name: String, missing: String, id: String): SandboxSize =
         listOf(settings.sizes.standard, settings.sizes.live).firstOrNull { it.name == name }
             ?: error(
-                "The pod agent-sandbox-$id names the size $name. " +
-                    "Use standard or live in the annotation $SIZE.",
+                "The pod agent-sandbox-$id names the size $name and has no annotation $missing. " +
+                    "Add $missing to the pod, so the service can read its size.",
             )
 
     private companion object {
@@ -154,6 +167,8 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
         const val SUBORG = "kore.dev/suborg"
         const val STATE = "kore.dev/state"
         const val SIZE = "kore.dev/size"
+        const val VCPU = "kore.dev/vcpu"
+        const val MEMORY_GIB = "kore.dev/memory-gib"
         const val SERVICES = "kore.dev/services"
         const val SERVICE_SEPARATOR = ","
         const val HOLDER = "kore.dev/holder"

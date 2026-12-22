@@ -54,6 +54,15 @@ class AgentRuntimeSettingsTest {
     }
 
     @Test
+    fun `the service images come from the cloudnative-pg repository unless a setting names a mirror`() {
+        assertEquals("ghcr.io/cloudnative-pg", bind().serviceImageRepository)
+        assertEquals(
+            "registry.invalid/mirror",
+            bind("agent-runtime.service-image-repository" to "registry.invalid/mirror").serviceImageRepository,
+        )
+    }
+
+    @Test
     fun `the default RuntimeClass is kata-clh-runtime-rs-writer-4gi`() {
         assertEquals("kata-clh-runtime-rs-writer-4gi", bind().pod.runtimeClassName)
     }
@@ -82,15 +91,6 @@ class AgentRuntimeSettingsTest {
 
         assertEquals(AgentRuntimeSettings.Bounds(4, 8), limits.memoryGiB)
         assertEquals(5, limits.maxNames)
-    }
-
-    @Test
-    fun `the service images come from the cloudnative-pg repository unless a setting names a mirror`() {
-        assertEquals("ghcr.io/cloudnative-pg", bind().serviceImageRepository)
-        assertEquals(
-            "registry.invalid/mirror",
-            bind("agent-runtime.service-image-repository" to "registry.invalid/mirror").serviceImageRepository,
-        )
     }
 
     @Test
