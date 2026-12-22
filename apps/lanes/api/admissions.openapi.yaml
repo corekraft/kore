@@ -19,7 +19,7 @@ paths:
         The shape is the whole body. For a held id, the same shape returns the present answer and adds nothing.
         A put for a released id starts a new admission, so a caller can retry with the same id.
         Open point: a delayed duplicate put after a delete can hold capacity that nobody releases.
-        See https://github.com/corekraft/kore/issues/8349.
+        See [feat(lanes): a late put after delete cannot hold node capacity without end](https://github.com/corekraft/kore/issues/8349).
       security:
         - oauth2:
             - admit
