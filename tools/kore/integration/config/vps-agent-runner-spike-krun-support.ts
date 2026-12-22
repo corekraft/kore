@@ -35,8 +35,8 @@ else
 fi`,
   k3s: `echo "k3s $*" >> "$FAKE/log"
 case "$*" in
-  "kubectl diff"*) [ -e "$FAKE/class" ] || exit 1 ;;
-  "kubectl apply"*) [ -z "$FAKE_APPLY_FAILS" ] || exit 1; [ -e "$FAKE/class" ] && echo unchanged || echo created; cat > "$FAKE/class" ;;
+  "kubectl diff"*) cat > /dev/null; [ -e "$FAKE/class" ] || exit 1 ;;
+  "kubectl apply"*) cat > "$FAKE/stdin"; [ -z "$FAKE_APPLY_FAILS" ] || exit 1; [ -e "$FAKE/class" ] && echo unchanged || echo created; /bin/mv "$FAKE/stdin" "$FAKE/class" ;;
   "kubectl get pods"*) echo "$FAKE_PODS" ;;
   "kubectl delete"*) [ ! -e "$FAKE/class" ] || { rm "$FAKE/class"; echo deleted; } ;;
 esac`,
