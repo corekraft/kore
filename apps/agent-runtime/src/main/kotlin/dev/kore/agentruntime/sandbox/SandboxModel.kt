@@ -13,12 +13,15 @@ data class SandboxSpec(
     val requestKey: String? = null,
 )
 
+enum class SandboxEnd { EXPIRY }
+
 data class SandboxRecord(
     val spec: SandboxSpec,
     val state: SandboxState,
     val holder: String?,
     val startedAt: Instant,
     val lastActiveAt: Instant,
+    val endedBy: SandboxEnd? = null,
 )
 
 data class SandboxRequest(
