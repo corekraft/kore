@@ -137,6 +137,7 @@ agent_runner_spike_devmapper_base_image_size: 2GB
 agent_runner_spike_devmapper_runtime_classes:
   - kata-firecracker
 agent_runner_spike_firecracker: false
+agent_runner_spike_lever_fc_dial: false
 agent_runner_spike_firecracker_remove: false
 agent_runner_spike_firecracker_version: v1.19.0
 agent_runner_spike_firecracker_url: https://github.com/firecracker-microvm/firecracker/releases/download/v1.19.0/firecracker-v1.19.0-x86_64.tgz

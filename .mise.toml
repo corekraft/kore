@@ -377,6 +377,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ag
 description = "Drive the memory levers of the role agent-runner-spike with ansible-playbook on a scratch folder: each lever is off by default and changes only the Dragonball configuration copy. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agent-runner-spike-memory-levers.spec.ts"
 
+[tasks.test-integration-vps-agent-runner-spike-firecracker-dial]
+description = "Drive the Firecracker dial lever of the role agent-runner-spike with ansible-playbook on a scratch folder: off by default, and on it changes only dial_timeout_ms in the Firecracker configuration copy. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agent-runner-spike-firecracker-dial-lever.spec.ts"
+
 [tasks.test-integration-vps-host-update-removal]
 description = "Run the integration spec of the host-update removal alone: the task that removes the applied record reports no change, and the removal never removes the git package. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-host-update-removal.spec.ts"

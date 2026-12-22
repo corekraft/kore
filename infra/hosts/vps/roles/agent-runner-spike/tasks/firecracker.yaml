@@ -260,7 +260,8 @@
       | regex_replace('(?m)^jailer_path *= *"[^"]*"$', spike_firecracker_jailer_line)
       | regex_replace('(?m)^valid_hypervisor_paths *= *.*$', spike_firecracker_valid_path_line)
       | regex_replace('(?m)^valid_jailer_paths *= *.*$', spike_firecracker_valid_jailer_line)
-      | regex_replace('(?m)^(dial_timeout_ms *= *[0-9]+)$', spike_firecracker_window_line) }}
+      | regex_replace('(?m)^(dial_timeout_ms *= *[0-9]+)$', spike_firecracker_window_line)
+      | regex_replace('(?m)^(dial_timeout_ms *= *)[0-9]+$', '\g<1>10' if agent_runner_spike_lever_fc_dial | bool else '\g<0>') }}
     owner: root
     group: root
     mode: "0644"
