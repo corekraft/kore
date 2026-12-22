@@ -196,4 +196,61 @@ class AdmissionLedgerTest {
         assertThat(ledger.admit("a", "lanes", 16000, 1024)).isEqualTo(Admission.Start)
         assertThat(ledger.small("b")).isEqualTo(Admission.Wait(FullLimit.CPU))
     }
+
+    private var weights = mapOf("heavy" to 3L, "light" to 1L)
+    private val weighted = AdmissionLedger(nodeCpuMillis = 4000, nodeMemoryMiB = 21280, weights = { weights })
+
+    private fun AdmissionLedger.full(id: String, product: String) = admit(id, product, 1000, 1024)
+
+    @Test
+    fun `starts the waiter of the product furthest below its weight after a release`() {
+        (1..3).forEach { weighted.full("light-$it", "light") }
+        weighted.full("heavy-1", "heavy")
+        weighted.full("light-4", "light")
+        weighted.full("heavy-2", "heavy")
+
+        weighted.release("light-1")
+
+        assertThat(weighted.get("heavy-2")).isEqualTo(Admission.Start)
+        assertThat(weighted.get("light-4")).isEqualTo(Admission.Wait(FullLimit.CPU))
+    }
+
+    @Test
+    fun `starts a product with no weight when no weighted product waits`() {
+        (1..4).forEach { weighted.full("heavy-$it", "heavy") }
+        weighted.full("unweighted-1", "unweighted")
+
+        weighted.release("heavy-1")
+
+        assertThat(weighted.get("unweighted-1")).isEqualTo(Admission.Start)
+    }
+
+    @Test
+    fun `gives a tie to the product with the oldest grant`() {
+        weights = mapOf("alpha" to 1L, "beta" to 1L)
+        val single = AdmissionLedger(nodeCpuMillis = 1000, nodeMemoryMiB = 21280, weights = { weights })
+        single.full("alpha-1", "alpha")
+        single.full("alpha-2", "alpha")
+        single.full("beta-1", "beta")
+
+        single.release("alpha-1")
+
+        assertThat(single.get("beta-1")).isEqualTo(Admission.Start)
+        single.full("beta-2", "beta")
+        single.release("beta-1")
+        assertThat(single.get("alpha-2")).isEqualTo(Admission.Start)
+    }
+
+    @Test
+    fun `starts the waiter that new weights put first when it fits`() {
+        weights = mapOf("heavy" to 1L)
+        weighted.admit("running", "other", 3000, 1024)
+        weighted.admit("big", "heavy", 2000, 1024)
+        weighted.full("little", "light")
+
+        weights = mapOf("light" to 1L)
+
+        assertThat(weighted.get("little")).isEqualTo(Admission.Start)
+        assertThat(weighted.get("big")).isEqualTo(Admission.Wait(FullLimit.CPU))
+    }
 }
