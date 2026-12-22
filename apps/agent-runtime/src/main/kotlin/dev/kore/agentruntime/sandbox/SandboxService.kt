@@ -2,6 +2,7 @@ package dev.kore.agentruntime.sandbox
 
 import dev.kore.agentruntime.admission.Admission
 import dev.kore.agentruntime.admission.AdmissionPort
+import dev.kore.agentruntime.admission.SHAPE_CONFLICT
 import dev.kore.agentruntime.services.ServiceCatalog
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
@@ -64,7 +65,7 @@ class SandboxService(
             services,
         )
         admit(spec)
-        val created = admission.releasingOnFailure(spec.id) { cluster.create(spec, request.holder, clock.instant()) }
+        val created = admission.releasingOnFailure(spec.id, cluster) { cluster.create(spec, request.holder, clock.instant()) }
         return StartResult(view(created), false)
     }
 
@@ -74,9 +75,17 @@ class SandboxService(
         return UUID.nameUUIDFromBytes("${request.suborg}/$key".toByteArray()).toString()
     }
 
+    private fun askForPlace(port: AdmissionPort, spec: SandboxSpec): Admission {
+        val request = admissionRequestOf(spec, spec.services.mapNotNull { catalog.find(it) })
+        val answer = port.admit(request)
+        if (spec.requestKey == null || answer !is Admission.Refused || answer.code != SHAPE_CONFLICT) return answer
+        port.release(spec.id)
+        return port.admit(request)
+    }
+
     private fun admit(spec: SandboxSpec) {
         val port = admission ?: return
-        when (val answer = port.admit(admissionRequestOf(spec, spec.services.mapNotNull { catalog.find(it) }))) {
+        when (val answer = askForPlace(port, spec)) {
             Admission.Start -> Unit
             is Admission.Wait -> {
                 if (spec.requestKey == null) port.release(spec.id)
