@@ -133,6 +133,13 @@
       "activatedAt": "2026-12-22T07:10:24.000Z",
       "proof": "hand post of the record that the command built, https://github.com/corekraft/kore/actions/runs/50994693746 (202), and a dry run on main 2250932b6",
       "limit": "At most 3 lane names are posted to nonprod, and no lane posts on a schedule, until https://github.com/corekraft/kore/issues/8199 lands."
+    },
+    {
+      "flag": "undercurrent.cockpit-factory",
+      "environment": "nonprod",
+      "activatedAt": "2026-12-22T12:28:56.000Z",
+      "proof": "local proof in https://github.com/corekraft/kore/pull/8289",
+      "limit": "Only lanes are trimmed at 64 KiB. Services, plans, changes and the factory block are never trimmed. The route refuses a factory record above 16384 bytes."
     }
   ]
 }
