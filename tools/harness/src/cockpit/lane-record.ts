@@ -12,6 +12,9 @@ const LANE_NAME = /^[a-z0-9-]{1,40}$/;
 const LINE_HELP =
   "is not a Cockpit line. Write `Goal:`, `Now:`, `Blocker:`, `Blocker since <UTC time>:`, `Ask <lane>:` or `Pull #<n> waits on <lane>`.";
 
+const PRIVATE_PATH =
+  /(^|[\s"'`(=:])(~|\.{0,2})\/[\w.-]|[\w.-]+\/[\w.-]+\/|[\w-]+\/[\w-]+\.[a-z]{1,5}\b/;
+
 export interface Cockpit {
   goal: string;
   now: string;
@@ -232,4 +235,30 @@ export function laneRecordOf(parts: LaneParts) {
     writers: parts.writers.slice(0, LIST_LIMIT),
     bench: [],
   };
+}
+
+export function freeTextsOf({ cockpit, pulls }: LaneParts) {
+  const texts: [string, string | null][] = [
+    ["$.goal", cockpit.goal],
+    ["$.now", cockpit.now],
+    ...cockpit.blockers.map((each, i): [string, string] => [
+      `$.blockers[${i}].text`,
+      each.text,
+    ]),
+    ...cockpit.asks.flatMap((each, i): [string, string][] => [
+      [`$.asks[${i}].text`, each.text],
+      [`$.asks[${i}].to`, each.to],
+    ]),
+    ...pulls
+      .slice(0, LIST_LIMIT)
+      .flatMap((each, i): [string, string | null][] => [
+        [`$.pulls[${i}].title`, each.title],
+        [`$.pulls[${i}].waitingOn`, each.waitingOn],
+      ]),
+  ];
+  return texts.filter((each): each is [string, string] => each[1] !== null);
+}
+
+export function holdsPathOrAddress(text: string): boolean {
+  return text.includes("@") || PRIVATE_PATH.test(text);
 }
