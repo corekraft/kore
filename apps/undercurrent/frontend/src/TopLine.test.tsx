@@ -60,7 +60,7 @@ function greyWith(why: string, container: HTMLElement): void {
 
 test('the contract example shows each cell in words', () => {
   expect(shownOf(show(WELL).container)).toStrictEqual([
-    ['main', 'good', 'green', 'full run', 'push run'],
+    ['main', 'good', 'green'],
     ['nonprod', 'good', 'up'],
     ['prod', 'good', 'up'],
     ['release', 'plain', '0.82.0 on prod since 2026-12-21'],
@@ -70,7 +70,7 @@ test('the contract example shows each cell in words', () => {
 test('a red main and a prod that is down show red, in words', () => {
   const { container } = show(RED);
   expect(shownOf(container).slice(0, 3)).toStrictEqual([
-    ['main', 'bad', 'red', 'full run', 'push run'],
+    ['main', 'bad', 'red'],
     ['nonprod', 'good', 'up'],
     ['prod', 'bad', 'down'],
   ]);
@@ -78,7 +78,7 @@ test('a red main and a prod that is down show red, in words', () => {
 
 test('an unknown main, unknown environments and a missing release are grey and say so', () => {
   expect(shownOf(show(MINIMAL).container)).toStrictEqual([
-    ['main', 'grey', 'unknown', 'full run not known', 'push run not known'],
+    ['main', 'grey', 'unknown'],
     ['nonprod', 'grey', 'unknown'],
     ['prod', 'grey', 'unknown'],
     ['release', 'grey', 'not known'],
@@ -111,8 +111,7 @@ test('after a failed load every cell is grey and says why, with or without an ea
   greyWith('the last load failed', show(undefined, true).container);
 });
 
-test('the main cell shows no run number, and no run is a link', () => {
+test('the main cell names no run, because the record holds no address for a run', () => {
   const found = cell(show(RED).container, 'main');
-  expect(found.textContent).not.toContain('27183');
-  expect(found.querySelector('a')).toBeNull();
+  expect(found.textContent).toBe('mainred');
 });

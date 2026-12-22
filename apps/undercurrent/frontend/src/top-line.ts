@@ -7,7 +7,6 @@ export interface TopCell {
   readonly name: string;
   readonly state: TopState;
   readonly value: string | null;
-  readonly details: readonly string[];
   readonly why: string | null;
 }
 
@@ -18,7 +17,6 @@ export interface TopLineView {
 interface Content {
   readonly state: TopState;
   readonly value: string | null;
-  readonly details?: readonly string[];
 }
 
 type Read = (factory: Factory) => Content;
@@ -37,7 +35,7 @@ export function topLineOf(factory: Factory | undefined, now: Date, failed: boole
   const why = whyGrey(factory, now, failed);
   const cellOf = ([name, read]: readonly [string, Read]): TopCell => {
     const content: Content = factory === undefined ? { state: 'grey', value: null } : read(factory);
-    return { details: [], ...content, name, why, state: why === null ? content.state : 'grey' };
+    return { ...content, name, why, state: why === null ? content.state : 'grey' };
   };
   return { cells: CELLS.map(cellOf) };
 }
@@ -49,15 +47,7 @@ function whyGrey(factory: Factory | undefined, now: Date, failed: boolean): stri
 }
 
 function mainOf({ main }: Factory): Content {
-  return {
-    state: MAIN_STATE[main.state],
-    value: main.state,
-    details: [runOf('full run', main.fullRun), runOf('push run', main.pushRun)],
-  };
-}
-
-function runOf(words: string, id: string | null): string {
-  return id === null ? `${words} not known` : words;
+  return { state: MAIN_STATE[main.state], value: main.state };
 }
 
 function environmentOf(state: FactoryEnvironmentState): Content {

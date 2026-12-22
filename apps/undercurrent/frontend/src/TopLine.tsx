@@ -6,11 +6,6 @@ function Cell({ cell }: { readonly cell: TopCell }) {
     <li className="top-cell" aria-label={cell.name} data-state={cell.state}>
       <span className="top-cell-name">{cell.name}</span>
       {cell.value === null ? null : <span className="top-cell-value">{cell.value}</span>}
-      {cell.details.map((detail, index) => (
-        <span key={index} className="top-cell-detail">
-          {detail}
-        </span>
-      ))}
       {cell.why === null ? null : <span className="top-cell-why">{cell.why}</span>}
     </li>
   );
