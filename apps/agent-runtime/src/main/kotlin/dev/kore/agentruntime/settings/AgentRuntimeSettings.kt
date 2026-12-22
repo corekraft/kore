@@ -17,6 +17,7 @@ class AgentRuntimeSettings(
     val kubernetes: Kubernetes,
     val pod: Pod,
     val guestExecStdinChunkBytes: Int = 60000,
+    val serviceImageRepository: String = "ghcr.io/cloudnative-pg",
 ) {
     init {
         require(guestExecStdinChunkBytes in 1..65535) {
