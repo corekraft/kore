@@ -27,6 +27,14 @@
             "description": "FIELD_INVALID: a field of the request is missing or not valid. UNKNOWN_SERVICE: a name in services is not in the catalog of services.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
+          "202": {
+            "description": "The agent sandbox waits for capacity. The field waitReason says why. The route does not give this answer yet.",
+            "content": {
+              "application/json": {
+                "schema": { "allOf": [{ "$ref": "#/components/schemas/AgentSandbox" }], "required": ["waitReason"] }
+              }
+            }
+          },
           "403": {
             "description": "HOLDER_FORBIDDEN: the holder is not the caller.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
@@ -37,6 +45,10 @@
           },
           "410": {
             "description": "The agent sandbox expired. The route does not give this answer yet.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "422": {
+            "description": "SHAPE_OVER_LIMIT, BAD_GRANT_NAME, UNKNOWN_PRESET, PRESET_AND_SHAPE or SHAPE_FIELD_NOT_APPLIED: the preset or the shape is refused, and nothing is created.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "429": {
@@ -59,18 +71,46 @@
       "StartRequest": {
         "type": "object",
         "required": ["suborg", "lane", "product", "idea", "holder", "live"],
+        "not": { "required": ["preset", "shape"] },
         "properties": {
           "suborg": { "$ref": "#/components/schemas/LabelValue", "description": "The suborg of the caller." },
           "lane": { "$ref": "#/components/schemas/LabelValue" },
           "product": { "$ref": "#/components/schemas/LabelValue" },
           "idea": { "$ref": "#/components/schemas/LabelValue" },
           "holder": { "type": "string", "description": "The id of the caller. Another holder is refused with 403." },
-          "live": { "type": "boolean" },
+          "live": {
+            "type": "boolean",
+            "description": "Selects the size only when the request has no preset and no shape."
+          },
+          "preset": { "type": "string", "description": "The name of a tested shape. Send preset or shape, not both." },
+          "shape": { "$ref": "#/components/schemas/WorkloadShape", "description": "Send preset or shape, not both." },
           "services": {
             "type": "array",
             "items": { "type": "string" },
             "default": [],
             "description": "The names of the services that run beside the agent. A name that is not in the catalog of services is refused with 400 UNKNOWN_SERVICE. The pod runs no container for a service yet."
+          }
+        }
+      },
+      "WorkloadShape": {
+        "type": "object",
+        "required": ["vcpu", "memoryGiB", "egress", "secrets", "timeLimitHours"],
+        "properties": {
+          "vcpu": { "type": "integer" },
+          "memoryGiB": { "type": "integer" },
+          "egress": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Grant names. The start refuses a list that is not empty, until the service applies this field."
+          },
+          "secrets": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Secret names. The start refuses a list that is not empty, until the service applies this field."
+          },
+          "timeLimitHours": {
+            "type": "integer",
+            "description": "The start refuses a value that is not the default, until the service applies this field."
           }
         }
       },
@@ -85,6 +125,12 @@
           "idea": { "type": "string" },
           "holder": { "type": ["string", "null"] },
           "state": { "type": "string", "enum": ["WARM", "HELD", "ARCHIVING", "GONE"] },
+          "step": {
+            "type": "string",
+            "enum": ["waiting", "granting", "provisioning", "ready", "ended"],
+            "description": "The service does not fill this field yet."
+          },
+          "waitReason": { "type": "string", "description": "Why the agent sandbox waits for capacity." },
           "size": {
             "type": "object",
             "required": ["name", "vcpu", "memoryGiB"],
