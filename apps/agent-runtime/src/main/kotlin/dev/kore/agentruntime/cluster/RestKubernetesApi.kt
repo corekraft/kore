@@ -22,9 +22,12 @@ class KubernetesTokenUnreadable(val tokenFile: String, reason: String) :
 
 class RestKubernetesApi(
     baseUrl: String,
-    private val tokenFile: String,
-    builder: RestClient.Builder = RestClient.builder(),
+    builder: RestClient.Builder,
+    private val bearer: () -> String,
 ) : KubernetesApi {
+    constructor(baseUrl: String, tokenFile: String, builder: RestClient.Builder = RestClient.builder()) :
+        this(baseUrl, builder, { tokenFrom(tokenFile) })
+
     private val root = baseUrl.trimEnd('/')
     private val client = builder.build()
     private val json = JsonMapper.builder().build()
@@ -40,7 +43,7 @@ class RestKubernetesApi(
     override fun delete(path: String): Map<String, Any?> = call("DELETE", path, null, null)
 
     private fun call(verb: String, path: String, contentType: MediaType?, body: Map<String, Any?>?): Map<String, Any?> {
-        val token = readToken()
+        val token = bearer()
         log.debug("Kubernetes API {} {}", verb, path)
         val request = client.method(HttpMethod.valueOf(verb)).uri(URI.create("$root$path"))
         request.headers { it.setBearerAuth(token) }
@@ -54,19 +57,6 @@ class RestKubernetesApi(
             }
             .body(ANSWER)
             ?: emptyMap()
-    }
-
-    private fun readToken(): String {
-        val token =
-            try {
-                Files.readString(Path.of(tokenFile)).trim()
-            } catch (_: NoSuchFileException) {
-                throw KubernetesTokenUnreadable(tokenFile, "the file does not exist")
-            } catch (error: IOException) {
-                throw KubernetesTokenUnreadable(tokenFile, "the read failed with ${error.javaClass.simpleName}")
-            }
-        if (token.isEmpty()) throw KubernetesTokenUnreadable(tokenFile, "the file is empty")
-        return token
     }
 
     private fun detailOf(text: String, token: String): String {
@@ -86,5 +76,18 @@ class RestKubernetesApi(
         val ANSWER = object : ParameterizedTypeReference<Map<String, Any?>>() {}
         const val REDACTED = "[redacted]"
         const val DETAIL_LIMIT = 300
+
+        private fun tokenFrom(tokenFile: String): String {
+            val token =
+                try {
+                    Files.readString(Path.of(tokenFile)).trim()
+                } catch (_: NoSuchFileException) {
+                    throw KubernetesTokenUnreadable(tokenFile, "the file does not exist")
+                } catch (error: IOException) {
+                    throw KubernetesTokenUnreadable(tokenFile, "the read failed with ${error.javaClass.simpleName}")
+                }
+            if (token.isEmpty()) throw KubernetesTokenUnreadable(tokenFile, "the file is empty")
+            return token
+        }
     }
 }

@@ -13,6 +13,7 @@ class PodManifestsTest {
     private fun settings(
         runtimeClassName: String = "",
         image: String = "registry.example/agent-sandbox:1",
+        command: List<String> = emptyList(),
     ): AgentRuntimeSettings =
         AgentRuntimeSettings(
             sizes =
@@ -36,6 +37,7 @@ class PodManifestsTest {
                     namespace = "agent-sandboxes",
                     runtimeClassName = runtimeClassName,
                     image = image,
+                    command = command,
                 ),
         )
 
@@ -210,5 +212,17 @@ class PodManifestsTest {
         val podSpec = child(PodManifests.forSandbox(spec(settings.sizes.standard), settings), "spec")
 
         assertEquals("Never", podSpec["restartPolicy"])
+    }
+
+    @Test
+    fun `a keep-alive command in the settings is the command of the agent container, and none by default`() {
+        val kept = settings(command = listOf("sleep", "infinity"))
+        val plain = settings()
+
+        assertEquals(
+            listOf("sleep", "infinity"),
+            container(PodManifests.forSandbox(spec(kept.sizes.standard), kept))["command"],
+        )
+        assertFalse("command" in container(PodManifests.forSandbox(spec(plain.sizes.standard), plain)))
     }
 }

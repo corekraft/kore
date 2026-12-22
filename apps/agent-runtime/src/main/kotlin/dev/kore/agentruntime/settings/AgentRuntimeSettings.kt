@@ -37,9 +37,14 @@ class AgentRuntimeSettings(
 
     class Links(val telemetryBase: String, val transcriptBase: String)
 
-    class Kubernetes(val baseUrl: String, val tokenFile: String)
+    class Kubernetes(val baseUrl: String, val tokenFile: String, val kubeconfig: String = "")
 
-    class Pod(val namespace: String, val runtimeClassName: String, val image: String)
+    class Pod(
+        val namespace: String,
+        val runtimeClassName: String,
+        val image: String,
+        val command: List<String> = emptyList(),
+    )
 
     data class Bounds(val min: Int, val max: Int)
 

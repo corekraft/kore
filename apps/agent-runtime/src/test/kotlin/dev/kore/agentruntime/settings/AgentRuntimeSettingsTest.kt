@@ -94,6 +94,21 @@ class AgentRuntimeSettingsTest {
     }
 
     @Test
+    fun `no kubeconfig and no keep-alive command are set by default, and both are settings`() {
+        assertEquals("", bind().kubernetes.kubeconfig)
+        assertEquals(emptyList<String>(), bind().pod.command)
+
+        val settings =
+            bind(
+                "agent-runtime.kubernetes.kubeconfig" to "/somewhere/kubeconfig",
+                "agent-runtime.pod.command" to "sleep,infinity",
+            )
+
+        assertEquals("/somewhere/kubeconfig", settings.kubernetes.kubeconfig)
+        assertEquals(listOf("sleep", "infinity"), settings.pod.command)
+    }
+
+    @Test
     fun `a value in the properties replaces a default with no code change`() {
         val settings =
             bind(
