@@ -1,7 +1,11 @@
 package dev.kore.agentruntime.api
 
+import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.FakeArchivePort
 import dev.kore.agentruntime.sandbox.SandboxRequest
+import dev.kore.agentruntime.sandbox.SandboxState
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
@@ -37,6 +41,38 @@ class AgentSandboxStopTest {
                     "ARCHIVE_NOT_CONFIRMED",
                     "blocked: archive not confirmed for sbx-1; the agent sandbox stays until it is; " +
                         "fix the archive and run stop again (archive: the archive store is down)",
+                    retry = true,
                 )
         }
+}
+
+class AgentSandboxStopRefusalTest {
+    private val archive = FakeArchivePort(failing = setOf("sbx-1"))
+
+    @Test
+    fun `DELETE of an agent sandbox that the caller cannot see answers 404 and stops nothing`() =
+        withApi(archive = archive) {
+            service.start(SandboxRequest("factory", "a6", "agent-runtime", "sandboxes", "session-2", false))
+
+            mvc.perform(delete("/api/v1/agent-sandboxes/sbx-1")).refuses(
+                404,
+                "SANDBOX_NOT_FOUND",
+                "No agent sandbox with id sbx-1. List the agent sandboxes of the suborg with list to see the ids.",
+            )
+
+            assertEquals(SandboxState.HELD, service.list("factory").single().state)
+            assertEquals(emptyList<String>(), archive.asked)
+        }
+
+    @Test
+    fun `DELETE of an expired agent sandbox answers 410 with SANDBOX_EXPIRED`() = withApi(archive = archive) {
+        start()
+        assertThrows(ArchiveNotConfirmed::class.java) { service.expire("sbx-1") { true } }
+
+        mvc.perform(delete("/api/v1/agent-sandboxes/sbx-1")).refuses(
+            410,
+            "SANDBOX_EXPIRED",
+            "blocked: agent sandbox expired; start a new one with harness session spawn",
+        )
+    }
 }
