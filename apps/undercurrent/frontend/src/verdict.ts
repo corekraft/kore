@@ -168,6 +168,37 @@ export interface Lane {
   silent: boolean;
 }
 
+export type FactoryMainState = 'green' | 'red' | 'unknown';
+export type FactoryEnvironmentState = 'up' | 'down' | 'unknown';
+
+export interface FactoryOwnerItem {
+  text: string;
+  url: string | null;
+}
+
+export interface FactoryTotals {
+  openPulls: number;
+  openPullsOver2h: number;
+  merged24h: number;
+  ticketsByTier: { tier: string; open: number }[];
+  terminals: { host: string; live: number; working: number }[];
+}
+
+export interface FactoryRecord {
+  schemaVersion: number;
+  observedAt: string;
+  main: { state: FactoryMainState; fullRun: string | null; pushRun: string | null; headSha: string | null; checkedAt: string };
+  envs: { nonprod: FactoryEnvironmentState; prod: FactoryEnvironmentState };
+  release: string | null;
+  owner: FactoryOwnerItem[];
+  totals: FactoryTotals;
+}
+
+export interface Factory extends FactoryRecord {
+  asOf: string;
+  stale: boolean;
+}
+
 export interface Snapshot {
   schemaVersion: number;
   observedAt: string;
@@ -178,6 +209,7 @@ export interface Snapshot {
   mandates?: Mandate[];
   lanes?: Lane[];
   lanesLeftOut?: number;
+  factory?: Factory;
 }
 
 export function planOf(snapshot: Snapshot, service: Service): Plan | undefined {

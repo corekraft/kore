@@ -17,6 +17,8 @@ rescue mode is the way back in.
 
 ## The agents VM
 
+No play converges kore-agents now, so the steps in this section are historical. They describe the removed site playbook and the VM that expired on 2026-12-20.
+
 The `incus` role creates `kore-agents` (an Incus VM on the private bridge
 `incusbr0`), and the removed site playbook's second play converged it through the host. The VM runs
 herdr-core (`hc`), bd (beads, with its usage metrics kept off), Claude Code, gh, mise and tmux as the `agent` account,
@@ -38,7 +40,7 @@ the run stopped at the VM's sign-in check: run
 approve the link.
 
 Tailscale SSH is off on the VM (`tailscale_ssh: false`): its own sshd checks
-`authorized_keys`, where the playbook puts your public keys. Then as `agent`
+`authorized_keys`, where the removed playbook put your public keys. Then as `agent`
 (`ssh agent@kore-agents`); none of these secrets enter the repository:
 
 1. `gh auth login` with a fine-grained token limited to `corekraft/kore`.
@@ -47,8 +49,8 @@ Tailscale SSH is off on the VM (`tailscale_ssh: false`): its own sshd checks
 ## The judge host
 
 The role `judge` makes the virtual machine `kore-judge` only while the flag
-`judge-host` is on in the vps overlay. With the flag off, the playbook makes no
-machine. The playbook never deletes the machine.
+`judge-host` is on in the vps overlay. With the flag off, the removed playbook made no
+machine. It never deleted the machine.
 
 The machine runs no SSH server and is not on the tailnet. The host firewall
 drops each new connection that it forwards to the machine. A person reaches it
@@ -231,9 +233,9 @@ pane, and the refusal does not suggest it. Let each pane's creator close it, the
 again. The consent for stopping panes in the reboot window is recorded in
 [The scheduled reboot window stops other sessions' terminals after a notice and a grace period](../../../docs/domains/factory/decisions/0234-the-scheduled-reboot-window-stops-other-sessions-terminals-after-a-notice-and-a-grace-period.md),
 behind the same flag. While the flag is on and the clock is inside the window, the playbook stops the panes with `kore-agent-panes stop --window`; outside the window it stops them as before, without `--window`.
-The `agent-panes` role installs that
-wrapper on kore-vps, and it runs `harness panes` as the agent inside the kore-agents VM
-through incus. No playbook applies to kore-vps now, so the wrapper is never installed and the run refuses before any change.
+The `agent-panes` role installed that
+wrapper on kore-vps before the playbook was removed, and it runs `harness panes` as the agent inside the kore-agents VM
+through incus. No playbook applies to kore-vps now, so no run installs or renders the wrapper again.
 The wrapper is rendered with the value of `kernel-reboot-in-window` at that install, and while the
 flag is off it refuses every verb. After the flag is turned on, a play must install the wrapper again before
 the reboot playbook, so the installed wrapper accepts the calls. No playbook does that now. Success is
