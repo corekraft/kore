@@ -6,6 +6,7 @@ import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -225,6 +226,31 @@ class KubernetesSandboxClusterTest {
 
         assertTrue(error.message!!.contains("request key"), error.message)
         assertTrue(api.calls.isEmpty())
+    }
+
+    @Test
+    fun `the adapter reads back the services that it wrote`() {
+        val named = spec.copy(services = listOf("postgresql"))
+        val api = RecordingKubernetesApi()
+        val cluster = KubernetesSandboxCluster(api, settings)
+        cluster.create(named, "session-1", startedAt)
+        val pod = api.calls.single().body!!
+        api.answers["GET $podPath"] = pod
+
+        assertEquals("postgresql", child(child(pod, "metadata"), "annotations")["kore.dev/services"])
+        assertEquals(named, cluster.find("abc123")?.spec)
+    }
+
+    @Test
+    fun `a sandbox that the adapter created without a service is read with no service`() {
+        val api = RecordingKubernetesApi()
+        val cluster = KubernetesSandboxCluster(api, settings)
+        cluster.create(spec, "session-1", startedAt)
+        val pod = api.calls.single().body!!
+        api.answers["GET $podPath"] = pod
+
+        assertFalse("kore.dev/services" in child(child(pod, "metadata"), "annotations"))
+        assertEquals(emptyList<String>(), cluster.find("abc123")?.spec?.services)
     }
 
     @Test
