@@ -79,7 +79,11 @@ class SandboxService(
             val preset = shapes.preset(name) ?: throw ShapeRefused(shapes.unknownPreset(name))
             return sizeOf(preset.name, preset.shape)
         }
-        request.shape?.let { return sizeOf(SHAPE_SIZE_NAME, it) }
+        request.shape?.let { shape ->
+            val size = sizeOf(SHAPE_SIZE_NAME, shape)
+            shapes.unapplied(shape, settings.expiry.aliveHours)?.let { throw ShapeRefused(it) }
+            return size
+        }
         return if (request.live) settings.sizes.live else settings.sizes.standard
     }
 

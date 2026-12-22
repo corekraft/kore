@@ -8,6 +8,7 @@ data class ShapeRefusal(val code: String, val message: String) {
         const val BAD_GRANT_NAME = "BAD_GRANT_NAME"
         const val UNKNOWN_PRESET = "UNKNOWN_PRESET"
         const val PRESET_AND_SHAPE = "PRESET_AND_SHAPE"
+        const val SHAPE_FIELD_NOT_APPLIED = "SHAPE_FIELD_NOT_APPLIED"
     }
 }
 
@@ -35,6 +36,15 @@ class ShapeCheck(private val limits: AgentRuntimeSettings.ShapeLimits) {
             ?: badList("egress", shape.egress)
             ?: badList("secrets", shape.secrets)
 
+    fun unapplied(shape: WorkloadShape, defaultTimeLimitHours: Int): ShapeRefusal? =
+        when {
+            shape.egress.isNotEmpty() -> notApplied("egress", "an empty list")
+            shape.secrets.isNotEmpty() -> notApplied("secrets", "an empty list")
+            shape.timeLimitHours != defaultTimeLimitHours ->
+                notApplied("timeLimitHours", defaultTimeLimitHours.toString())
+            else -> null
+        }
+
     fun preset(name: String): ShapePreset? = presets.firstOrNull { it.name == name }
 
     fun unknownPreset(name: String): ShapeRefusal =
@@ -50,6 +60,12 @@ class ShapeCheck(private val limits: AgentRuntimeSettings.ShapeLimits) {
             "blocked: $field of the shape is $value; set $field from ${bounds.min} to ${bounds.max}",
         )
     }
+
+    private fun notApplied(field: String, value: String) =
+        ShapeRefusal(
+            ShapeRefusal.SHAPE_FIELD_NOT_APPLIED,
+            "blocked: the service does not apply the field $field of the shape yet; send $field as $value",
+        )
 
     private fun badList(field: String, names: List<String>): ShapeRefusal? {
         if (names.size > limits.maxNames) {
