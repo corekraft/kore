@@ -17,6 +17,7 @@ class AgentRuntimeSettings(
     val kubernetes: Kubernetes,
     val pod: Pod,
     val guestExecStdinChunkBytes: Int = 60000,
+    val shapeLimits: ShapeLimits = ShapeLimits(),
     val serviceImageRepository: String = "ghcr.io/cloudnative-pg",
     val shapeLimits: ShapeLimits = ShapeLimits(),
 ) {
