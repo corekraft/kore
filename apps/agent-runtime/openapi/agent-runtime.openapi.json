@@ -38,6 +38,22 @@
           }
         }
       }
+    },
+    "/api/v1/agent-sandboxes/{id}": {
+      "get": {
+        "operationId": "getAgentSandbox",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": {
+            "description": "The agent sandbox.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AgentSandbox" } } }
+          },
+          "404": {
+            "description": "SANDBOX_NOT_FOUND: no agent sandbox with this id that the caller can see. With the API off, the answer has no body of this shape.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          }
+        }
+      }
     }
   },
   "components": {

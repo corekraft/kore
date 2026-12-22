@@ -1,0 +1,38 @@
+package dev.kore.agentruntime.api
+
+import dev.kore.agentruntime.access.Caller
+import org.junit.jupiter.api.Test
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+
+private fun unknown(id: String) =
+    "No agent sandbox with id $id. List the agent sandboxes of the suborg with list to see the ids."
+
+class AgentSandboxGetTest {
+    @Test
+    fun `with agent-runtime api enabled false, GET of one id answers 404`() = withApi(enabled = false) {
+        mvc.perform(get("/api/v1/agent-sandboxes/sbx-1")).andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun `GET of one id answers 200 with the view`() = withApi {
+        start()
+
+        mvc.perform(get("/api/v1/agent-sandboxes/sbx-1"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.id").value("sbx-1"))
+            .andExpect(jsonPath("$.suborg").value("factory"))
+            .andExpect(jsonPath("$.state").value("HELD"))
+    }
+
+    @Test
+    fun `GET of an unknown id or a hidden one answers 404 with the code SANDBOX_NOT_FOUND`() =
+        withApi(caller = Caller("session-2", "factory", emptySet())) {
+            start(startBody(holder = "session-1"))
+
+            listOf("sbx-9", "sbx-1").forEach { id ->
+                mvc.perform(get("/api/v1/agent-sandboxes/$id")).refuses(404, "SANDBOX_NOT_FOUND", unknown(id))
+            }
+        }
+}
