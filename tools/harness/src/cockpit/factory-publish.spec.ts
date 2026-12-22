@@ -69,7 +69,7 @@ describe("the checked factory record", () => {
     expect(checkedFile).not.toHaveBeenCalled();
   });
 
-  it("is refused with each field, its rule and its item number, and without the text", async () => {
+  it("is refused with each field, its rule and the address of its item, and without the text", async () => {
     vi.mocked(unsafeTextsOf).mockResolvedValue([
       { pointer: "$.owner[1].text", rule: "path or address" },
       { pointer: "$.release", rule: "owner name or secret" },
@@ -77,7 +77,7 @@ describe("the checked factory record", () => {
 
     expect(await checkedFactoryRecordOf(INPUT)).toEqual(
       refusal(
-        "The factory record is not clean. Nothing is posted. Fix the source of each field, a title of a waiting item, a release tag, a tier label or a host name:\n$.owner[1].text: path or address rule, item #31\n$.release: owner name or secret rule\n",
+        "The factory record is not clean. Nothing is posted. Fix the source of each field, a title of a waiting item, a release tag, a tier label or a host name:\n$.owner[1].text: path or address rule, https://github.com/corekraft/kore/pull/31\n$.release: owner name or secret rule\n",
       ),
     );
     expect(checkedFile).not.toHaveBeenCalled();
