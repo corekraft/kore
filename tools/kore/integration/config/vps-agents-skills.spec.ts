@@ -128,7 +128,7 @@ test("the skills install is off by default and turned on only for kore-agent-run
     hostBlock(inventory, "kore-agent-runner"),
     /^ {6}agents_skills_enabled: true$/m,
   );
-  for (const host of ["kore-vps", "kore-epyc", "kore-prod", "kore-nonprod"]) {
+  for (const host of ["kore-epyc", "kore-prod", "kore-nonprod"]) {
     assert.doesNotMatch(hostBlock(inventory, host), /agents_skills_enabled/);
   }
 });

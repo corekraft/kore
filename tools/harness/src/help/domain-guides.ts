@@ -22,7 +22,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   cockpit: {
     purpose:
       "Builds the Undercurrent cockpit snapshot of each registered service from its plan file, so the plan block can be checked before anything posts to Undercurrent.",
-    flow: "Run cockpit publish --dry-run to print the snapshot of each service that has a plan, with its ideas, features and uptime empty; it posts nothing and reads no credential.",
+    flow: "Run cockpit publish --dry-run to print the snapshot of each service that has a plan, with its ideas, features and uptime empty; it posts nothing and reads no credential. Run cockpit lane-publish --dry-run to print the record of the lane undercurrent before it is posted.",
     seeAlso: ["plan active"],
   },
   adr: {
@@ -65,8 +65,8 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   },
   panes: {
     purpose:
-      "Stops live agent panes on this host before a kernel reboot, recording each, and starts again only the panes that record lists afterwards. While the kernel-reboot-in-window flag is on, a session stops only the panes it created outside the scheduled reboot window, and the window stop, behind the same flag, notifies every live pane and stops the rest after a grace period.",
-    flow: "Run panes stop --yes before the reboot, and panes restart after the host is back. While kernel-reboot-in-window is on, run panes stop --window in the scheduled reboot window instead, which notifies each live pane, waits a grace period and stops the rest; outside the window, panes stop --yes stops only the panes this session created. Stop carries an earlier record forward and stops only the panes still live. Restart reruns each recorded launch and names any pane it cannot run.",
+      "Stops live agent panes on this host before a kernel reboot, recording each, and starts again only the panes that record lists afterwards. While the kernel-reboot-in-window flag is on, a session stops only the panes it created outside the scheduled reboot window, and the window stop, behind the same flag, would notify every live pane and stop the rest after a grace period, but it refuses until [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249) removes --window.",
+    flow: "Run panes stop --yes before the reboot, and panes restart after the host is back. While kernel-reboot-in-window is on, panes stop --window would notify each live pane, wait a grace period and stop the rest in the scheduled reboot window, but no window is held now, so it refuses until [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249) removes it; outside a window, panes stop --yes stops only the panes this session created. Stop carries an earlier record forward and stops only the panes still live. Restart reruns each recorded launch and names any pane it cannot run.",
     seeAlso: ["session spawn", "session prune"],
   },
   triage: {
