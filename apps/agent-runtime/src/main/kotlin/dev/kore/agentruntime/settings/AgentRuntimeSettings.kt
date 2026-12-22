@@ -18,6 +18,7 @@ class AgentRuntimeSettings(
     val pod: Pod,
     val guestExecStdinChunkBytes: Int = 60000,
     val serviceImageRepository: String = "ghcr.io/cloudnative-pg",
+    val shapeLimits: ShapeLimits = ShapeLimits(),
 ) {
     init {
         require(guestExecStdinChunkBytes in 1..65535) {
@@ -39,6 +40,15 @@ class AgentRuntimeSettings(
     class Kubernetes(val baseUrl: String, val tokenFile: String)
 
     class Pod(val namespace: String, val runtimeClassName: String, val image: String)
+
+    data class Bounds(val min: Int, val max: Int)
+
+    data class ShapeLimits(
+        val vcpu: Bounds = Bounds(2, 7),
+        val memoryGiB: Bounds = Bounds(4, 6),
+        val timeLimitHours: Bounds = Bounds(1, 24),
+        val maxNames: Int = 20,
+    )
 
     fun quotaOf(suborg: String): Int = quotas[suborg] ?: quotasDefault
 }
