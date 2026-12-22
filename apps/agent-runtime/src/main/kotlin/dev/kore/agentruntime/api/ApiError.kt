@@ -1,6 +1,7 @@
 package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.sandbox.QuotaExceeded
+import dev.kore.agentruntime.sandbox.SandboxExpired
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -42,6 +43,10 @@ class ApiErrors {
     @ExceptionHandler
     fun sandboxNotFound(error: SandboxNotFound): ResponseEntity<ApiError> =
         refuse(HttpStatus.NOT_FOUND, "SANDBOX_NOT_FOUND", error, emptyMap())
+
+    @ExceptionHandler
+    fun sandboxExpired(error: SandboxExpired): ResponseEntity<ApiError> =
+        refuse(HttpStatus.GONE, "SANDBOX_EXPIRED", error, emptyMap())
 
     @ExceptionHandler
     fun fieldInvalid(error: FieldInvalid): ResponseEntity<ApiError> =

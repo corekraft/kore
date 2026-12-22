@@ -66,6 +66,10 @@
           "404": {
             "description": "SANDBOX_NOT_FOUND: no agent sandbox with this id that the caller can see. With the API off, the answer has no body of this shape.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "410": {
+            "description": "SANDBOX_EXPIRED: the agent sandbox that the caller can see expired.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }
       }

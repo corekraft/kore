@@ -32,5 +32,11 @@ class AgentSandboxListTest {
 
         mvc.perform(get(path)).refuses(400, "FIELD_INVALID", message)
         mvc.perform(get(path).param("suborg", " ")).refuses(400, "FIELD_INVALID", message)
+        mvc.perform(get(path).param("suborg", "a b")).refuses(
+            400,
+            "FIELD_INVALID",
+            "The value of suborg is not valid. Send 1 to 63 characters of letters, digits, -, _ and ., " +
+                "that start and end with a letter or a digit.",
+        )
     }
 }

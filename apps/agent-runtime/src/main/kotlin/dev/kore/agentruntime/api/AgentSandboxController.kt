@@ -1,6 +1,7 @@
 package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.access.Visibility
+import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SandboxView
@@ -43,12 +44,16 @@ class AgentSandboxController(private val service: SandboxService, private val ca
                 "The query parameter suborg is missing. Call GET /api/v1/agent-sandboxes?suborg=<name>.",
             )
         }
+        requireLabelValue("suborg", suborg)
         return SandboxList(suborg, Visibility.filter(callers.resolve(request), service.list(suborg)))
     }
 
     @GetMapping("/{id}")
-    fun get(@PathVariable id: String, request: HttpServletRequest): SandboxView =
-        Visibility.require(callers.resolve(request), service.get(id))
+    fun get(@PathVariable id: String, request: HttpServletRequest): SandboxView {
+        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id)
+        val caller = callers.resolve(request)
+        return service.get(id) { Visibility.require(caller, it) }
+    }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
