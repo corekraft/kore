@@ -7,7 +7,7 @@ last-verified: 2026-12-22
 
 # ADR 0333: A worker identity is a Grants record that ends with its sandbox
 
-Source: [`infra/plans/26-access-and-grants.md` § Step 3](../../../../infra/plans/26-access-and-grants.md#step-3-the-grants-service)
+Source: [Access and Grants Plan, The Grants service](../../../../infra/plans/26-access-and-grants.md#step-3-the-grants-service)
 
 ## Context
 
@@ -15,7 +15,7 @@ Each worker that the sandbox runtime starts needs its own identity. It needs onl
 
 The record [Agents have their own identity for each role and act for a person only by token exchange](./0310-agents-have-their-own-identity-for-each-role-and-act-for-a-person-only-by-token-exchange.md) gives one client to each role. A grant in that model belongs to a role, not to one worker. This record adds a worker identity beside that model. It does not replace it.
 
-The record [Grant decisions live in the Grants service and the record holds only the request and the policy](./0308-grant-decisions-live-in-the-grants-service-and-the-record-holds-only-the-request-and-the-policy.md) still holds. This record decides no new grant.
+This record refines the two records above for workers. It keeps the Grants service rule of the record [Grant decisions live in the Grants service and the record holds only the request and the policy](./0308-grant-decisions-live-in-the-grants-service-and-the-record-holds-only-the-request-and-the-policy.md). This record decides no new grant. The provider approver and the policy of that record decide the grants of roles. A person approves each worker grant name for the suborg.
 
 ## Decision
 
