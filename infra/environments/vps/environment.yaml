@@ -88,6 +88,7 @@
       "platform-argocd-delivery": true,
       "suborg-tenancy": false,
       "suborg-network-policy": false,
+      "suborg-identity-rule": false,
       "suborg-delivery-project": false,
       "suborg-secret-store": false,
       "suborg-image-policy": false,
