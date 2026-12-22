@@ -112,6 +112,7 @@ export const vpsAppliedFlags = [
   "registry-tailnet-forward",
   "image-copy",
   "canary-prober",
+  "agent-sandbox-runtime-classes",
   "judge-host",
   "host-update-shadow",
   "image-scan-report",

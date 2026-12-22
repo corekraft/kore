@@ -622,6 +622,24 @@
         "readiness": ["deployment/canary-log-reader"]
       },
       {
+        "name": "kore-agent-sandbox-runtime-classes",
+        "phase": "configuration",
+        "owner": "argocd",
+        "namespace": "agent-sandboxes",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-runtime-classes",
+        "version": "local",
+        "featureFlag": "agent-sandbox-runtime-classes",
+        "ownsCRDs": [],
+        "dependencies": [],
+        "timeout": "3m",
+        "readiness":
+          [
+            "runtimeclass/kata-clh-runtime-rs",
+            "runtimeclass/kata-clh-runtime-rs-writer-4gi"
+          ]
+      },
+      {
         "name": "prometheus",
         "phase": "observability",
         "namespace": "observability",

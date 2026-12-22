@@ -177,7 +177,7 @@
     "project": { "type": "string", "minLength": 1 },
     "operatorsGroup": { "type": "string", "minLength": 1 },
     "charts": {
-      "description": "One lock entry per handed-over release. The image policy is not one: kore keeps it (ADR 0028). The feature-gated releases (kore-policy-sync, kore-hostname-ownership-templates, kore-hostname-ownership, kore-hostname-ownership-listener-sets-templates, kore-hostname-ownership-listener-sets, kore-workload-defaults-templates, kore-workload-defaults, kore-pvc-ownership-templates, kore-pvc-ownership, kore-canary-prober) are allowed but never required: with their flag off kore hands over none of them.",
+      "description": "One lock entry per handed-over release. The image policy is not one: kore keeps it (ADR 0028). The feature-gated releases (kore-policy-sync, kore-hostname-ownership-templates, kore-hostname-ownership, kore-hostname-ownership-listener-sets-templates, kore-hostname-ownership-listener-sets, kore-workload-defaults-templates, kore-workload-defaults, kore-pvc-ownership-templates, kore-pvc-ownership, kore-canary-prober, kore-agent-sandbox-runtime-classes) are allowed but never required: with their flag off kore hands over none of them.",
       "type": "object",
       "required": [
         "opa-authorizer",
@@ -212,7 +212,10 @@
         "kore-workload-defaults": { "$ref": "#/definitions/entry" },
         "kore-pvc-ownership-templates": { "$ref": "#/definitions/entry" },
         "kore-pvc-ownership": { "$ref": "#/definitions/entry" },
-        "kore-canary-prober": { "$ref": "#/definitions/entry" }
+        "kore-canary-prober": { "$ref": "#/definitions/entry" },
+        "kore-agent-sandbox-runtime-classes": {
+          "$ref": "#/definitions/entry"
+        }
       }
     },
     "releaseValues": {
@@ -249,7 +252,10 @@
         "kore-workload-defaults": { "$ref": "#/definitions/valuesFiles" },
         "kore-pvc-ownership-templates": { "$ref": "#/definitions/valuesFiles" },
         "kore-pvc-ownership": { "$ref": "#/definitions/valuesFiles" },
-        "kore-canary-prober": { "$ref": "#/definitions/valuesFiles" }
+        "kore-canary-prober": { "$ref": "#/definitions/valuesFiles" },
+        "kore-agent-sandbox-runtime-classes": {
+          "$ref": "#/definitions/valuesFiles"
+        }
       }
     },
     "releaseOrder": {
@@ -299,7 +305,10 @@
         "kore-workload-defaults": { "$ref": "#/definitions/namespace" },
         "kore-pvc-ownership-templates": { "$ref": "#/definitions/namespace" },
         "kore-pvc-ownership": { "$ref": "#/definitions/namespace" },
-        "kore-canary-prober": { "$ref": "#/definitions/namespace" }
+        "kore-canary-prober": { "$ref": "#/definitions/namespace" },
+        "kore-agent-sandbox-runtime-classes": {
+          "$ref": "#/definitions/namespace"
+        }
       }
     }
   },
