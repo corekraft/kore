@@ -40,5 +40,7 @@ class ServiceCatalog(imageRepository: String) {
 
     private val services = listOf(postgresql).associateBy { it.name }
 
+    val names: Set<String> = services.keys
+
     fun find(name: String): CatalogService? = services[name]
 }

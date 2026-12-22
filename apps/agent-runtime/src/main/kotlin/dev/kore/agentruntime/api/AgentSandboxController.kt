@@ -25,6 +25,7 @@ data class StartRequest(
     val idea: String,
     val holder: String,
     val live: Boolean,
+    val services: List<String> = emptyList(),
 )
 
 data class SandboxList(val suborg: String, val sandboxes: List<SandboxView>)
@@ -83,7 +84,16 @@ class AgentSandboxController(private val service: SandboxService, private val ca
         }
         if (body.holder != caller.id) throw HolderForbidden(body.holder, caller.id)
         val result = service.startReporting(
-            SandboxRequest(body.suborg, body.lane, body.product, body.idea, body.holder, body.live, requestKey),
+            SandboxRequest(
+                body.suborg,
+                body.lane,
+                body.product,
+                body.idea,
+                body.holder,
+                body.live,
+                requestKey,
+                body.services,
+            ),
         )
         if (result.replayed && !Visibility.canSee(caller, result.view)) throw RequestKeyHidden()
         return result.view
