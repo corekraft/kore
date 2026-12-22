@@ -13,10 +13,9 @@ export const TOKEN_SHAPES = [
   /[A-Za-z0-9+/_=-]{32,}/,
 ];
 
-const HOST_NAME_SHAPES = OWNER_NAMES.filter((name) => name.includes(' ')).flatMap((name) => [
-  new RegExp(name.replaceAll(' ', ''), 'i'),
-  ...name.split(' ').map((part) => new RegExp(`(?<!\\p{L})${part}(?!\\p{L})`, 'iu')),
-]);
+const FULL_NAMES = OWNER_NAMES.filter((name) => name.includes(' '));
+const JOINED_NAMES = FULL_NAMES.map((name) => name.replaceAll(' ', ''));
+const NAME_PARTS = FULL_NAMES.flatMap((name) => name.split(' '));
 const HOST_TOKEN_SHAPES = [
   /\bhv[sb]\.[A-Za-z0-9_-]{8,}/,
   /\bxox[a-z]-[A-Za-z0-9-]{8,}/,
@@ -26,12 +25,16 @@ const HOST_TOKEN_SHAPES = [
   /password\s*=\s*\S/i,
   /\bsk-[A-Za-z0-9_-]{8,}/,
 ];
-const SHAPES = [...TOKEN_SHAPES, ...HOST_NAME_SHAPES, ...HOST_TOKEN_SHAPES];
 
 function leaksIdentity(value) {
   if (typeof value !== 'string') return false;
   const lower = value.toLowerCase();
-  return OWNER_NAMES.some((name) => lower.includes(name)) || SHAPES.some((shape) => shape.test(value));
+  const words = lower.split(/[^\p{L}]+/u);
+  return (
+    [...OWNER_NAMES, ...JOINED_NAMES].some((name) => lower.includes(name)) ||
+    NAME_PARTS.some((part) => words.includes(part)) ||
+    [...TOKEN_SHAPES, ...HOST_TOKEN_SHAPES].some((shape) => shape.test(value))
+  );
 }
 
 function refusedPointers(list, field, path) {
