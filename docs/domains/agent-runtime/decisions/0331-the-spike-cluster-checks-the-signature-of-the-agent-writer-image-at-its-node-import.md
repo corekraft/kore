@@ -5,7 +5,7 @@ date: 2026-12-22
 last-verified: 2026-12-22
 ---
 
-# ADR 0330: The spike cluster checks the signature of the agent-writer image at its node import
+# ADR 0331: The spike cluster checks the signature of the agent-writer image at its node import
 
 Source: [`infra/plans/28-agent-runner-migration.md` § Stage 1](../../../../infra/plans/28-agent-runner-migration.md#stage-1-spike)
 
