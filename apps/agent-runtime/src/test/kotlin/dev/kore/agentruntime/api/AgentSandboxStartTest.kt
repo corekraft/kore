@@ -1,6 +1,9 @@
 package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.access.Caller
+import dev.kore.agentruntime.admission.AdmissionPort
+import dev.kore.agentruntime.sandbox.ArchivePort
+import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxRequest
@@ -42,6 +45,8 @@ class Api(val mvc: MockMvc, val service: SandboxService)
 fun withApi(
     enabled: Boolean = true,
     caller: Caller = Caller("session-1", "factory", emptySet()),
+    archive: ArchivePort = ArchivePort { ArchiveResult.Failed("no archive adapter is set") },
+    admission: AdmissionPort? = null,
     check: Api.() -> Unit,
 ) {
     var issued = 0
@@ -49,7 +54,7 @@ fun withApi(
         override fun next() = "sbx-${++issued}"
     }
     val clock = Clock.fixed(Instant.parse("2026-12-22T08:00:00Z"), ZoneOffset.UTC)
-    val service = SandboxService(FakeSandboxCluster(), settings, clock, ids)
+    val service = SandboxService(FakeSandboxCluster(), settings, clock, ids, archive, admission = admission)
     WebApplicationContextRunner()
         .withConfiguration(
             AutoConfigurations.of(
