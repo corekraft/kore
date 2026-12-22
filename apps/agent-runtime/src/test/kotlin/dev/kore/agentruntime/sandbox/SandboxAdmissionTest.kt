@@ -3,6 +3,7 @@ package dev.kore.agentruntime.sandbox
 import dev.kore.agentruntime.admission.Admission
 import dev.kore.agentruntime.admission.AdmissionPort
 import dev.kore.agentruntime.admission.AdmissionRequest
+import dev.kore.agentruntime.admission.SHAPE_CONFLICT
 import dev.kore.agentruntime.api.refuses
 import dev.kore.agentruntime.api.start
 import dev.kore.agentruntime.api.withApi
@@ -119,6 +120,34 @@ class SandboxAdmissionTest {
         assertThrows(SandboxWaiting::class.java) { service().start(request(requestKey = null)) }
 
         assertEquals(admission.asked.map { it.sandboxId }, admission.released)
+    }
+
+    @Test
+    fun `a create that fails after it made the sandbox keeps the place`() {
+        val storing = object : SandboxCluster by cluster {
+            override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord {
+                cluster.create(spec, holder, startedAt)
+                throw IllegalStateException("the answer of the cluster got lost")
+            }
+        }
+
+        assertThrows(IllegalStateException::class.java) { service(storing).start(request()) }
+
+        assertEquals(emptyList<String>(), admission.released)
+    }
+
+    @Test
+    fun `a shape conflict says what the caller can send`() {
+        admission.answer = Admission.Refused(SHAPE_CONFLICT, "Release the sandbox, then call admit again.")
+
+        val refused = assertThrows(AdmissionRefused::class.java) { service().start(request()) }
+
+        assertEquals(SHAPE_CONFLICT, refused.code)
+        assertEquals(
+            "blocked: a start with this Idempotency-Key waits with another shape; " +
+                "send the first request again unchanged, or send a new Idempotency-Key",
+            refused.message,
+        )
     }
 
     @Test
