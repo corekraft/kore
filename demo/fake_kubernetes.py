@@ -1,4 +1,6 @@
 import json
+import pathlib
+import ssl
 import sys
 import threading
 import urllib.parse
@@ -6,6 +8,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 pods = {}
 lock = threading.Lock()
+certificate, key, expected, posted = (sys.argv[2:6] + [None] * 4)[:4]
+bearer = "Bearer " + pathlib.Path(expected).read_text() if expected else None
 
 
 def merge(target, patch):
@@ -46,6 +50,13 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def refused(self):
+        if bearer is None or self.headers.get("Authorization") == bearer:
+            return False
+        self.body()
+        self.answer(401, {"message": "Unauthorized"})
+        return True
+
     def target(self):
         url = urllib.parse.urlparse(self.path)
         parts = url.path.split("/pods", 1)
@@ -56,6 +67,8 @@ class Handler(BaseHTTPRequestHandler):
         self.answer(404, {"message": f'pods "{name}" not found'})
 
     def do_GET(self):
+        if self.refused():
+            return
         name, query = self.target()
         with lock:
             if name:
@@ -67,6 +80,8 @@ class Handler(BaseHTTPRequestHandler):
             self.answer(200, {"items": items})
 
     def do_POST(self):
+        if self.refused():
+            return
         name, _ = self.target()
         sent = self.body()
         with lock:
@@ -81,9 +96,14 @@ class Handler(BaseHTTPRequestHandler):
             if created in pods:
                 return self.answer(409, {"message": "AlreadyExists"})
             pods[created] = sent
+            if posted:
+                with pathlib.Path(posted).open("a") as log:
+                    log.write(json.dumps(sent) + "\n")
             self.answer(201, sent)
 
     def do_PATCH(self):
+        if self.refused():
+            return
         name, _ = self.target()
         sent = self.body()
         with lock:
@@ -93,6 +113,8 @@ class Handler(BaseHTTPRequestHandler):
             self.answer(200, pods[name])
 
     def do_DELETE(self):
+        if self.refused():
+            return
         name, _ = self.target()
         with lock:
             if name not in pods:
@@ -100,4 +122,9 @@ class Handler(BaseHTTPRequestHandler):
             self.answer(200, pods.pop(name))
 
 
-ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Handler).serve_forever()
+server = ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Handler)
+if certificate:
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(certificate, key)
+    server.socket = context.wrap_socket(server.socket, server_side=True)
+server.serve_forever()
