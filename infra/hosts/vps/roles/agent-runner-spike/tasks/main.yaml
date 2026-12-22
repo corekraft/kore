@@ -18,6 +18,16 @@
     quiet: true
   when: agent_runner_spike_lever_template | bool
 
+- name: Refuse the VM template lever that names no size
+  ansible.builtin.assert:
+    that: agent_runner_spike_lever_template_sizes | length > 0
+    fail_msg: >-
+      agent_runner_spike_lever_template is true and agent_runner_spike_lever_template_sizes is empty, so there is no
+      template to make. Set agent_runner_spike_lever_template_sizes to a list of cpus and memory_mib pairs, or set
+      agent_runner_spike_lever_template to false.
+    quiet: true
+  when: agent_runner_spike_lever_template | bool
+
 - name: Create the snapshot folder of the agent runner canary
   ansible.builtin.file:
     path: "{{ agent_runner_spike_snapshot_dir }}"

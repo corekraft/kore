@@ -137,11 +137,9 @@ async function host() {
         output: error.stdout,
       }),
     );
-    const calls = (await fs.readFile(paths.log, "utf8"))
-      .split("\n")
-      .slice(0, -1);
-    const changed = /changed=(\d+)/.exec(result.output)?.[1];
-    return { ...result, calls, changed: Number(changed) };
+    const log = await fs.readFile(paths.log, "utf8");
+    const changed = Number(/changed=(\d+)/.exec(result.output)?.[1]);
+    return { ...result, calls: log.split("\n").slice(0, -1), changed };
   }
 
   return { ...paths, run };
@@ -316,10 +314,13 @@ test("the lever unset unmounts each template and removes the pool and kata-ctl, 
   assert.deepEqual([second.calls, second.changed], [[], 0], second.output);
 });
 
-test("an empty size list stops the run with the variable to set", async () => {
+test("an empty size list is refused with the variable to set, before the run changes the templates", async () => {
   const node = await host();
-  const vars = { ...ON, [SIZES]: [] };
-  const run = await node.run(TEMPLATES, { vars });
+  await node.run(TEMPLATES, { vars: ON });
+  const run = await node.run(undefined, { vars: { ...ON, [SIZES]: [] } });
   assert.notEqual(run.code, 0);
   assert.match(run.output, /Set agent_runner_spike_lever_template_sizes to/);
+  assert.deepEqual(run.calls, []);
+  assert.equal(existsSync(join(node.pool, "vm-2080")), true);
+  assert.equal(await fs.readFile(node.copy, "utf8"), CONFIG);
 });

@@ -49,16 +49,6 @@
     state: absent
   when: spike_template_stale | bool
 
-- name: Fail when the template lever is on and names no size
-  ansible.builtin.assert:
-    that: agent_runner_spike_lever_template_sizes | length > 0
-    fail_msg: >-
-      agent_runner_spike_lever_template is true and agent_runner_spike_lever_template_sizes is empty, so there is no
-      template to make. Set agent_runner_spike_lever_template_sizes to a list of cpus and memory_mib pairs, or set
-      agent_runner_spike_lever_template to false.
-    quiet: true
-  when: spike_template_on | bool
-
 - name: Download the pinned Kata tools release that holds kata-ctl
   ansible.builtin.get_url:
     url: "{{ agent_runner_spike_kata_tools_url }}"
