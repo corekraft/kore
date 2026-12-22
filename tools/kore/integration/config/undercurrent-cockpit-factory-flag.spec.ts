@@ -23,15 +23,18 @@ test("nonprod turns the factory record of undercurrent on", async () => {
   assert.equal(flags[FLAG], true);
 });
 
-test("the activation of the factory record in nonprod states that only lanes are trimmed at 64 KiB", async () => {
+test("the activation of the factory record in nonprod states that only lanes are trimmed, and the largest record the schema allows", async () => {
   const { activations } = await json<{ activations: Activation[] }>(
     "infra/activations.yaml",
+  );
+  const schema = await json<{ "x-maxFileBytes": number }>(
+    "apps/undercurrent/schema/factory-record.schema.json",
   );
   const limit = activations.find(
     (entry) => entry.flag === FLAG && entry.environment === "nonprod",
   )?.limit;
   assert.equal(
     limit,
-    "Only lanes are trimmed at 64 KiB. Services, plans, changes and the factory block are never trimmed, and the largest factory block is 4480 bytes.",
+    `Only lanes are trimmed at 64 KiB. Services, plans, changes and the factory block are never trimmed. The route refuses a factory record above ${schema["x-maxFileBytes"]} bytes.`,
   );
 });
