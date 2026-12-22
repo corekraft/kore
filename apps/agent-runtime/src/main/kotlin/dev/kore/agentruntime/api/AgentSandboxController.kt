@@ -5,6 +5,7 @@ import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SandboxView
+import dev.kore.agentruntime.shape.WorkloadShape
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.http.HttpStatus
@@ -26,6 +27,8 @@ data class StartRequest(
     val holder: String,
     val live: Boolean,
     val services: List<String> = emptyList(),
+    val preset: String? = null,
+    val shape: WorkloadShape? = null,
 )
 
 data class SandboxList(val suborg: String, val sandboxes: List<SandboxView>)
@@ -93,6 +96,8 @@ class AgentSandboxController(private val service: SandboxService, private val ca
                 body.live,
                 requestKey,
                 body.services,
+                body.preset,
+                body.shape,
             ),
         )
         if (result.replayed && !Visibility.canSee(caller, result.view)) throw RequestKeyHidden()

@@ -3,6 +3,7 @@ package dev.kore.agentruntime.api
 import dev.kore.agentruntime.sandbox.QuotaExceeded
 import dev.kore.agentruntime.sandbox.SandboxExpired
 import dev.kore.agentruntime.sandbox.SandboxNotFound
+import dev.kore.agentruntime.sandbox.ShapeRefused
 import dev.kore.agentruntime.sandbox.UnknownService
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -57,12 +58,17 @@ class ApiErrors {
     fun unknownService(error: UnknownService): ResponseEntity<ApiError> =
         refuse(HttpStatus.BAD_REQUEST, "UNKNOWN_SERVICE", error, mapOf("service" to error.service))
 
+    @ExceptionHandler
+    fun shapeRefused(error: ShapeRefused): ResponseEntity<ApiError> =
+        refuse(HttpStatus.UNPROCESSABLE_CONTENT, error.refusal.code, error, emptyMap())
+
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun unreadableBody(): ResponseEntity<ApiError> = fieldInvalid(
         FieldInvalid(
             "body",
             "The body is not a start request. Send a JSON object with the strings suborg, lane, product, " +
-                "idea and holder, and the boolean live.",
+                "idea and holder, and the boolean live. The list services, the string preset and the object " +
+                "shape are optional. A shape has vcpu, memoryGiB, egress, secrets and timeLimitHours.",
         ),
     )
 

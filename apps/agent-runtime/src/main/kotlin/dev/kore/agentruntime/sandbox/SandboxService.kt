@@ -2,6 +2,10 @@ package dev.kore.agentruntime.sandbox
 
 import dev.kore.agentruntime.services.ServiceCatalog
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.settings.SandboxSize
+import dev.kore.agentruntime.shape.ShapeCheck
+import dev.kore.agentruntime.shape.ShapeRefusal
+import dev.kore.agentruntime.shape.WorkloadShape
 import java.time.Clock
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
@@ -12,6 +16,8 @@ interface SandboxIds {
 }
 
 data class StartResult(val view: SandboxView, val replayed: Boolean)
+
+private const val SHAPE_SIZE_NAME = "shape"
 
 class SandboxService(
     private val cluster: SandboxCluster,
@@ -25,6 +31,7 @@ class SandboxService(
     private val sandboxLocks = ConcurrentHashMap<String, ReentrantLock>()
     private val kept = ConcurrentHashMap<String, SandboxRecord>()
     private val catalog = ServiceCatalog(settings.serviceImageRepository)
+    private val shapes = ShapeCheck(settings.shapeLimits)
 
     fun start(request: SandboxRequest): SandboxView = startReporting(request).view
 
@@ -32,6 +39,7 @@ class SandboxService(
 
     private fun startLocked(request: SandboxRequest): StartResult {
         val services = knownServices(request.services)
+        val size = sizeOf(request)
         val existing = cluster.list(request.suborg)
         val repeated = request.requestKey?.let { key ->
             (gone() + existing).firstOrNull { it.spec.suborg == request.suborg && it.spec.requestKey == key }
@@ -40,7 +48,6 @@ class SandboxService(
         val quota = settings.quotaOf(request.suborg)
         val counted = existing.count { it.spec.suborg == request.suborg && it.state != SandboxState.GONE }
         if (counted >= quota) throw QuotaExceeded(request.suborg, quota)
-        val size = if (request.live) settings.sizes.live else settings.sizes.standard
         val spec = SandboxSpec(
             ids.next(),
             request.suborg,
@@ -57,6 +64,28 @@ class SandboxService(
     private fun knownServices(names: List<String>): List<String> {
         names.firstOrNull { catalog.find(it) == null }?.let { throw UnknownService(it, catalog.names) }
         return names.distinct()
+    }
+
+    private fun sizeOf(request: SandboxRequest): SandboxSize {
+        if (request.preset != null && request.shape != null) {
+            throw ShapeRefused(
+                ShapeRefusal(
+                    ShapeRefusal.PRESET_AND_SHAPE,
+                    "blocked: the request has a preset and a shape; send only one of preset and shape",
+                ),
+            )
+        }
+        request.preset?.let { name ->
+            val preset = shapes.preset(name) ?: throw ShapeRefused(shapes.unknownPreset(name))
+            return sizeOf(preset.name, preset.shape)
+        }
+        request.shape?.let { return sizeOf(SHAPE_SIZE_NAME, it) }
+        return if (request.live) settings.sizes.live else settings.sizes.standard
+    }
+
+    private fun sizeOf(name: String, shape: WorkloadShape): SandboxSize {
+        shapes.check(shape)?.let { throw ShapeRefused(it) }
+        return SandboxSize(name, shape.vcpu, shape.memoryGiB)
     }
 
     fun get(id: String, requireVisible: (SandboxView) -> Unit = {}): SandboxView {
