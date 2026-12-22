@@ -13,11 +13,13 @@
     "main": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["state", "fullRun", "pushRun", "headSha", "checkedAt"],
+      "required": ["state", "fullRun", "pushRun", "fullRunUrl", "pushRunUrl", "headSha", "checkedAt"],
       "properties": {
         "state": { "type": "string", "enum": ["green", "red", "unknown"] },
         "fullRun": { "$ref": "#/$defs/nullableRunId" },
         "pushRun": { "$ref": "#/$defs/nullableRunId" },
+        "fullRunUrl": { "$ref": "#/$defs/nullableRunUrl" },
+        "pushRunUrl": { "$ref": "#/$defs/nullableRunUrl" },
         "headSha": {
           "type": ["string", "null"],
           "pattern": "^[0-9a-f]{8}$"
@@ -92,6 +94,11 @@
       "type": ["string", "null"],
       "maxLength": 20,
       "pattern": "^[0-9]+$"
+    },
+    "nullableRunUrl": {
+      "type": ["string", "null"],
+      "maxLength": 80,
+      "pattern": "^https://github\\.com/corekraft/kore/actions/runs/[0-9]+$"
     },
     "envState": {
       "type": "string",

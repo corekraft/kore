@@ -117,6 +117,33 @@ class FactoryRecordCheckTest :
                 FactoryRecordCheck.check(record) shouldContainExactly listOf("/main/pushRun")
             }
 
+            it("refuses a run address of another host or repository, and names it") {
+                val record = factory("factory-all-well")
+                val run = record.section("main").get("fullRunUrl").stringValue()
+                record.section("main").put("fullRunUrl", run.replace("github.com", "example.com"))
+                record.section("main").put("pushRunUrl", run.replace("/kore/", "/other/"))
+
+                FactoryRecordCheck.check(record) shouldContainExactly
+                    listOf("/main/fullRunUrl", "/main/pushRunUrl")
+            }
+
+            it("accepts a null run address and refuses a main without the address fields") {
+                val record = factory("factory-all-well")
+                record.section("main").putNull("fullRunUrl")
+                record.section("main").remove("pushRunUrl")
+
+                FactoryRecordCheck.check(record) shouldContainExactly listOf("/main/pushRunUrl")
+            }
+
+            it("names the address of each refused run address fixture") {
+                FactoryRecordCheck.check(
+                    factory("refused-factory-run-url-other-host")
+                ) shouldContainExactly listOf("/main/fullRunUrl")
+                FactoryRecordCheck.check(
+                    factory("refused-factory-run-url-other-repo")
+                ) shouldContainExactly listOf("/main/pushRunUrl")
+            }
+
             it("refuses a head that is not 8 lowercase hex characters") {
                 val record = factory("factory-all-well")
                 record.section("main").put("headSha", "1C0BDE3F")

@@ -54,7 +54,8 @@ private val snapshotFactoryFields =
         "asOf",
         "stale",
     )
-private val factoryMainFields = listOf("state", "fullRun", "pushRun", "headSha", "checkedAt")
+private val factoryMainFields =
+    listOf("state", "fullRun", "pushRun", "fullRunUrl", "pushRunUrl", "headSha", "checkedAt")
 private val factoryEnvFields = listOf("nonprod", "prod")
 private val factoryOwnerFields = listOf("text", "url")
 private val factoryTotalFields =

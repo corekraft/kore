@@ -916,7 +916,7 @@ const factoryRecord = JSON.parse(factoryText);
 
 const FACTORY_LAYOUT = {
   root: ['schemaVersion', 'observedAt', 'main', 'envs', 'release', 'owner', 'totals'],
-  main: ['state', 'fullRun', 'pushRun', 'headSha', 'checkedAt'],
+  main: ['state', 'fullRun', 'pushRun', 'fullRunUrl', 'pushRunUrl', 'headSha', 'checkedAt'],
   envs: ['nonprod', 'prod'],
   ownerItem: ['text', 'url'],
   totals: ['openPulls', 'openPullsOver2h', 'merged24h', 'ticketsByTier', 'terminals'],
@@ -936,7 +936,7 @@ function factoryFixtureNames() {
 
 test('accepts the factory fixtures, and refuses each fixture named refused-factory-', () => {
   const names = factoryFixtureNames();
-  for (const name of ['factory-all-well.json', 'factory-main-red.json', 'factory-minimal.json', 'refused-factory-path.json', 'refused-factory-unknown-field.json', 'refused-factory-long-text.json']) {
+  for (const name of ['factory-all-well.json', 'factory-main-red.json', 'factory-minimal.json', 'refused-factory-path.json', 'refused-factory-unknown-field.json', 'refused-factory-long-text.json', 'refused-factory-run-url-other-host.json', 'refused-factory-run-url-other-repo.json']) {
     assert.ok(names.includes(`factory/${name}`), `factory/${name} is missing`);
   }
   for (const name of names) {
@@ -967,7 +967,7 @@ test('shows a red main with a run id and a head in the main-red factory fixture'
 test('shows null, unknown and empty lists in the minimal factory fixture', () => {
   const minimal = JSON.parse(readFixture('factory/factory-minimal.json'));
   assert.equal(minimal.main.state, 'unknown');
-  for (const field of ['fullRun', 'pushRun', 'headSha']) assert.equal(minimal.main[field], null, `${field} is not null`);
+  for (const field of ['fullRun', 'pushRun', 'fullRunUrl', 'pushRunUrl', 'headSha']) assert.equal(minimal.main[field], null, `${field} is not null`);
   assert.deepEqual(minimal.envs, { nonprod: 'unknown', prod: 'unknown' });
   assert.equal(minimal.release, null);
   assert.deepEqual(minimal.owner, []);
@@ -1107,6 +1107,39 @@ test('takes a run id of digits or null, and refuses a run id with a non-digit', 
     for (const bad of ['', '12a4', 'abc', '-1', '1.5', ' 12', '12 ', '0x1f', 123, '1'.repeat(21)]) {
       assert.equal(errorsAt(factoryErrors(set(bad)), `.main.${field}`).length >= 1, true, `${field} accepted ${JSON.stringify(bad)}`);
     }
+  }
+});
+
+test('takes a run address of corekraft/kore or null, and refuses an address of another host or repository', () => {
+  const run = 'https://github.com/corekraft/kore/actions/runs/27183645912';
+  for (const field of ['fullRunUrl', 'pushRunUrl']) {
+    const set = (v) => (r) => { r.main[field] = v; };
+    for (const ok of [run, `https://github.com/corekraft/kore/actions/runs/${'1'.repeat(20)}`, null]) {
+      assert.deepEqual(factoryErrors(set(ok)), [], `${field} ${ok} was refused`);
+    }
+    for (const bad of [
+      run.replace('github.com', 'example.com'),
+      run.replace('github.com', 'github.com.example.com'),
+      run.replace('corekraft/kore', 'corekraft/other'),
+      run.replace('corekraft/kore', 'other/kore'),
+      run.replace('https:', 'http:'),
+      run.replace('actions/runs', 'pull'),
+      `${run}/job/1`,
+      `${run}?x=1`,
+      `${run}a`,
+      'https://github.com/corekraft/kore/actions/runs/',
+      '',
+      27183645912,
+    ]) {
+      assert.ok(errorsAt(factoryErrors(set(bad)), `.main.${field}`).length >= 1, `${field} accepted ${JSON.stringify(bad)}`);
+    }
+  }
+});
+
+test('names the address in each refused run address fixture', () => {
+  for (const [name, path] of [['other-host', '$.main.fullRunUrl'], ['other-repo', '$.main.pushRunUrl']]) {
+    const errors = checkSnapshot(factorySchema, readFixture(`factory/refused-factory-run-url-${name}.json`));
+    assert.deepEqual(errors.map((error) => error.path), [path], name);
   }
 });
 
