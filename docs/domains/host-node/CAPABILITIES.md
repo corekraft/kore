@@ -72,10 +72,10 @@ capabilities:
     },
     {
       id: host-check-mode-preflight,
-      title: "The vps preflight of kore platform up runs the host playbook in check mode and refuses unless no task would change, fail or go unreachable",
+      title: "The vps preflight of kore platform up refuses a vps run without --on-host with no network check; its host check-mode run is removed because the host kore-vps expired",
       status: decided,
       flag: none,
-      flag-reason: "A read-only check before any mutation, so it needs no flag (“Host and k3s changes follow the same safety patterns and run in a maintenance window”)",
+      flag-reason: "The refusal reads no flag. The decision that set the host check is “Host and k3s changes follow the same safety patterns and run in a maintenance window”",
       products: [host-node, platform-releases],
       items: [],
       decided-by: [151],
@@ -327,15 +327,14 @@ is not deployed yet. With the flag off it changes nothing.
 
 ## host-check-mode-preflight
 
-The vps preflight of `kore platform up` runs the host playbook in check mode
-and refuses unless it changed, failed and left unreachable zero tasks, without
-echoing the diff (`preflight-host.ts`). The run checks only the host
-`kore-vps`. It is a read-only check before any mutation.
+The vps preflight of `kore platform up` no longer runs the host playbook in
+check mode. That check is removed, because its host `kore-vps` expired. Without
+`--on-host`, a vps run is refused with no network check.
 
 - **Decided by**
   [Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md#decision)
   (accepted). [vps v1 is every applicable flag proven live, one per run, from release locks](../../decisions/0147-vps-v1-is-every-applicable-flag-proven-live-one-per-run-from-release-locks.md), which also names it, is still proposed.
-- **Flag:** none. It is a read-only check before any mutation.
+- **Flag:** none.
 - **Products:** Host and node itself; Platform releases, whose
   `kore platform up` runs it.
 - **Items:** none open.

@@ -103,8 +103,9 @@ flags that are off everywhere, and
 items.
 
 - **Host changes under the cluster's safety patterns.** A no-behaviour-change
-  host change is proven by a check-mode run showing `changed=0`, which the vps
-  preflight of `kore platform up` reads (`preflight-host.ts`). A behaviour
+  host change was proven by a check-mode run showing `changed=0`, which the vps
+  preflight of `kore platform up` read until that host check was removed, because
+  the host `kore-vps` expired. A behaviour
   change reads its flag from the vps overlay ([Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md)).
 - **One maintenance window, and k3s upgrades only inside it.** The window is
   repository data in the vps inventory. A k3s upgrade moves one minor version
@@ -315,7 +316,7 @@ playbook and the files whose headers cite this domain's ADRs.
   tenancy's `app-sizing*` and `cross-file-rules*` sit in the same code domain,
   so the ownership check reports `config` as a straddle.
 - `tools/kore/src/platform/`: the platform's own pod requests
-  (`platform-requests*`), the host check-mode preflight (`preflight-host*`)
+  (`platform-requests*`), the vps host layer's refusal (`preflight-host*`)
   and the node capacity status row (`capacity-status*`).
 - `docs/operations/resource-budgets.md`: the operator's page on budgets and
   capacity warnings.
