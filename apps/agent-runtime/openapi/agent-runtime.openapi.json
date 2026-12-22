@@ -39,11 +39,9 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "202": {
-            "description": "The agent sandbox waits for capacity. The field waitReason says why. The route does not give this answer yet.",
+            "description": "The agent sandbox waits for capacity, and nothing is created. The field waitReason says why. Repeat the start with the same Idempotency-Key.",
             "content": {
-              "application/json": {
-                "schema": { "allOf": [{ "$ref": "#/components/schemas/AgentSandbox" }], "required": ["waitReason"] }
-              }
+              "application/json": { "schema": { "$ref": "#/components/schemas/WaitingSandbox" } }
             }
           },
           "403": {
@@ -59,7 +57,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "422": {
-            "description": "SHAPE_OVER_LIMIT, BAD_GRANT_NAME, UNKNOWN_PRESET, PRESET_AND_SHAPE or SHAPE_FIELD_NOT_APPLIED: the preset or the shape is refused, and nothing is created.",
+            "description": "SHAPE_OVER_LIMIT, BAD_GRANT_NAME, UNKNOWN_PRESET, PRESET_AND_SHAPE or SHAPE_FIELD_NOT_APPLIED: the preset or the shape is refused, and nothing is created. bad-request, shape-conflict or shape-too-large: the admission of Lanes refuses the sandbox, and nothing is created.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "429": {
@@ -165,6 +163,14 @@
             "type": "integer",
             "description": "From 1 to 24. The start refuses a value that is not the default of 24, until the service applies this field."
           }
+        }
+      },
+      "WaitingSandbox": {
+        "type": "object",
+        "required": ["step", "waitReason"],
+        "properties": {
+          "step": { "type": "string", "enum": ["waiting"] },
+          "waitReason": { "type": "string", "description": "Why the agent sandbox waits for capacity." }
         }
       },
       "AgentSandbox": {
