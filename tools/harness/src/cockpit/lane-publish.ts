@@ -78,7 +78,7 @@ async function partsOf(input: LaneReadInput): Promise<LaneParts | string> {
     `query=${QUERY}`,
   ]);
   if (query.code !== 0) {
-    return "The GitHub pull query failed. Run `gh auth status`, then run the command again.";
+    return `The GitHub pull query failed: ${query.stderr.trim()}. Run the command again after you fix that cause. If gh says that it is not signed in, run \`gh auth status\`.`;
   }
   const { open, merged } = (JSON.parse(query.stdout) as PullAnswer).data
     .repository;

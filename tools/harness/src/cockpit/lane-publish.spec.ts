@@ -69,7 +69,11 @@ function reading(fake: Fake = {}) {
           const open = { nodes: [PULL] };
           const data = { repository: { open, merged: { nodes: [] } } };
           const stdout = JSON.stringify({ data });
-          return { code: fake.graphqlCode ?? 0, stdout, stderr: "" };
+          return {
+            code: fake.graphqlCode ?? 0,
+            stdout,
+            stderr: "API rate limit exceeded\n",
+          };
         }
         return answer(
           args[0]?.endsWith("check-cli.mjs") ? fake.schema : fake.redaction,
@@ -139,7 +143,7 @@ describe("the lane record from the host", () => {
   it.each([
     [
       { graphqlCode: 1 },
-      "The GitHub pull query failed. Run `gh auth status`, then run the command again.",
+      "The GitHub pull query failed: API rate limit exceeded. Run the command again after you fix that cause. If gh says that it is not signed in, run `gh auth status`.",
     ],
     [
       { terminalError: { message: "hc is not installed" } },
