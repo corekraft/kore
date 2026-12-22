@@ -1,7 +1,7 @@
 package dev.kore.agentruntime.identity
 
 class FakeWorkerIdentityPort(private val approvedGrants: Set<String>) : WorkerIdentityPort {
-    private val active = mutableSetOf<String>()
+    private val issued = mutableMapOf<String, IdentityRequest>()
     private val revoked = mutableSetOf<String>()
 
     override fun issue(request: IdentityRequest): IdentityAnswer {
@@ -19,14 +19,18 @@ class FakeWorkerIdentityPort(private val approvedGrants: Set<String>) : WorkerId
                 "The identity of `${request.sandboxId}` is revoked. Start a sandbox with a new sandbox id.",
             )
         }
-        active.add(workerIdentityId)
+        if (issued.getOrPut(workerIdentityId) { request } != request) {
+            return IdentityAnswer.Refused(
+                "SANDBOX_CONFLICT",
+                "`${request.sandboxId}` has an identity for another request. Use a new sandbox id.",
+            )
+        }
         return IdentityAnswer.Issued(workerIdentityId, request.egress, request.secrets, request.expiresAt)
     }
 
     override fun revoke(workerIdentityId: String) {
-        active.remove(workerIdentityId)
         revoked.add(workerIdentityId)
     }
 
-    fun isActive(workerIdentityId: String): Boolean = workerIdentityId in active
+    fun isActive(workerIdentityId: String): Boolean = workerIdentityId in issued && workerIdentityId !in revoked
 }

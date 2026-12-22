@@ -43,6 +43,9 @@ class WorkerIdentityFakeTest {
         assertEquals(request.expiresAt, issued.expiresAt)
         assertTrue(identities.isActive(issued.workerIdentityId))
 
+        val other = identities.issue(request.copy(secrets = emptyList()))
+        assertInstanceOf(IdentityAnswer.Refused::class.java, other)
+
         repeat(2) { identities.revoke(issued.workerIdentityId) }
 
         val late = assertInstanceOf(IdentityAnswer.Refused::class.java, identities.issue(request))
