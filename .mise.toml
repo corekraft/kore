@@ -377,6 +377,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ag
 description = "Drive the memory levers of the role agent-runner-spike with ansible-playbook on a scratch folder: each lever is off by default and changes only the Dragonball configuration copy. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agent-runner-spike-memory-levers.spec.ts"
 
+[tasks.test-integration-vps-agent-runner-spike-max-pods]
+description = "Drive the max-pods option of the role agent-runner-spike with ansible-playbook on a scratch folder: off by default, one k3s restart for each change, and an undo that removes the kubelet argument. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agent-runner-spike-max-pods.spec.ts"
+
 [tasks.test-integration-vps-host-update-removal]
 description = "Run the integration spec of the host-update removal alone: the task that removes the applied record reports no change, and the removal never removes the git package. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-host-update-removal.spec.ts"

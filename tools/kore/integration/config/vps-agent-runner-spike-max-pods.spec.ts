@@ -1,0 +1,111 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import * as fs from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { afterEach, test } from "vitest";
+import { parse } from "yaml";
+import { findRoot } from "../../src/config/index.js";
+
+const ROLE = "infra/hosts/vps/roles/agent-runner-spike";
+const FLAG = "agent_runner_spike_max_pods";
+const REMOVE = `${FLAG}_remove`;
+const RESTART = "Restart k3s of the agent runner spike";
+const scratch: string[] = [];
+
+afterEach(async () => {
+  for (const dir of scratch.splice(0)) {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+interface Options {
+  readonly check?: boolean;
+}
+
+async function host() {
+  const dir = await fs.mkdtemp(join(tmpdir(), "max-pods-"));
+  scratch.push(dir);
+  const role = join(dir, "roles/agent-runner-spike");
+  await fs.cp(join(await findRoot(), ROLE), role, { recursive: true });
+  for (const name of await fs.readdir(join(role, "tasks"))) {
+    const file = join(role, "tasks", name);
+    const text = await fs.readFile(file, "utf8");
+    await fs.writeFile(file, text.replace(/^ *(owner|group): root\n/gm, ""));
+  }
+  const restarts = join(dir, "restarts");
+  await fs.writeFile(
+    join(role, "handlers/main.yaml"),
+    `- name: ${RESTART}\n  ansible.builtin.shell: echo restart >> ${restarts}\n`,
+  );
+  const config = join(dir, "config.yaml.d");
+  const play = join(dir, "play.yaml");
+  await fs.writeFile(
+    play,
+    "- hosts: localhost\n  gather_facts: false\n  roles: [agent-runner-spike]\n",
+  );
+
+  async function run(
+    vars: Readonly<Record<string, unknown>> = {},
+    options: Options = {},
+  ) {
+    const extra = JSON.stringify({
+      agent_runner_spike_max_pods_dir: config,
+      ...vars,
+    });
+    const args = ["-i", "localhost,", "-c", "local", play, "-e", extra];
+    const env = { ...process.env, ANSIBLE_ROLES_PATH: join(dir, "roles") };
+    return promisify(execFile)(
+      "ansible-playbook",
+      options.check ? [...args, "--check", "--diff"] : args,
+      { env },
+    ).then(
+      ({ stdout }) => ({ code: 0, output: stdout }),
+      (error: { code: number; stdout: string }) => ({
+        code: error.code,
+        output: error.stdout,
+      }),
+    );
+  }
+
+  async function dropIns(): Promise<Record<string, unknown>> {
+    const names = await fs.readdir(config).catch(() => []);
+    const entries = await Promise.all(
+      names.map(async (name) => [
+        name,
+        parse(await fs.readFile(join(config, name), "utf8")) as unknown,
+      ]),
+    );
+    return Object.fromEntries(entries) as Record<string, unknown>;
+  }
+
+  async function restartCount(): Promise<number> {
+    const text = await fs.readFile(restarts, "utf8").catch(() => "");
+    return text.split("\n").filter(Boolean).length;
+  }
+
+  return { run, dropIns, restartCount };
+}
+
+test("a role run with the defaults writes no kubelet argument and does not restart k3s", async () => {
+  const node = await host();
+  const result = await node.run();
+  assert.equal(result.code, 0, result.output);
+  assert.deepEqual(await node.dropIns(), {});
+  assert.equal(await node.restartCount(), 0);
+});
+
+test("the flag gives the kubelet room for 250 pods and restarts k3s only when the value changes", async () => {
+  const node = await host();
+  const first = await node.run({ [FLAG]: true });
+  assert.equal(first.code, 0, first.output);
+  assert.deepEqual(await node.dropIns(), {
+    "90-kore-max-pods.yaml": { "kubelet-arg+": ["max-pods=250"] },
+  });
+  assert.equal(await node.restartCount(), 1);
+
+  const again = await node.run({ [FLAG]: true });
+  assert.equal(again.code, 0, again.output);
+  assert.equal(await node.restartCount(), 1);
+});

@@ -267,3 +267,7 @@
 - name: Import the signed agent-writer image into the spike k3s
   ansible.builtin.include_tasks: writer-image.yaml
   when: agent_runner_spike_writer_image | bool
+
+- name: Give the kubelet of the spike k3s room for more pods
+  ansible.builtin.include_tasks: max-pods.yaml
+  when: agent_runner_spike_max_pods | bool
