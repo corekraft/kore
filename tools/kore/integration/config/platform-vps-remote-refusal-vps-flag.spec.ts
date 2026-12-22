@@ -15,7 +15,7 @@ interface Activation {
   environment: string;
 }
 
-test("the vps overlay turns platform-vps-remote-refusal on, so a vps run without --on-host refuses", async () => {
+test("the vps overlay turns platform-vps-remote-refusal on", async () => {
   const { features } = await json<{ features: Record<string, boolean> }>(
     "infra/environments/vps/environment.yaml",
   );
