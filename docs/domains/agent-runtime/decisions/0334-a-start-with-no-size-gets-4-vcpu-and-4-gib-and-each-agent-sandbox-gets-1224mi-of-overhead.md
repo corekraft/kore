@@ -24,8 +24,9 @@ proved 200Mi for a writer on Cloud Hypervisor, and no real task ran at 2 GiB.
 The kernel killed two writers with 200Mi on another runtime, Dragonball.
 
 The earlier records set a standard size of 2 vCPU and 2 GiB. The spike ran at
-most four workers of the 4 GiB preset at once on this node. It ran no limit
-above 6 GiB, which was the live size before the preset.
+most four workers of the 4 GiB preset at once on this node. No run above 6 GiB
+passed: the spike found that a guest of 8 GiB on Kata QEMU fails to boot. The
+live size before the preset was 6 GiB.
 
 The owner answered the open questions on 2026-12-22.
 
@@ -46,7 +47,8 @@ The owner answered the open questions on 2026-12-22.
 - The new default replaces the standard size of 2 vCPU and 2 GiB in the three
   refined records. It also replaces point 4 of the record of the runtime choice,
   as far as that point keeps the standard size. No real task ran at 2 GiB.
-- The ceiling is 6 GiB, because the spike ran no larger limit.
+- The ceiling is 6 GiB, because no run above it passed. The one larger guest of
+  the spike, of 8 GiB, failed to boot.
 - The count of 4 is the largest count of 4 GiB workers that the spike ran.
 - One RuntimeClass serves all shapes now. The two classes that the refined record
   names are not necessary until a smaller overhead is proven.
@@ -55,5 +57,5 @@ The owner answered the open questions on 2026-12-22.
 - The limit of 4 is a count for this node. A different node needs its own count.
 - Admission applies the two limits. Until Lanes has its adapter, the runtime
   applies them in a local stand-in.
-- Shapes above 4 GiB have no run of their own.
+- Shapes above 4 GiB have no proof of their own.
 - This record turns no flag on.
