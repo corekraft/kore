@@ -36,7 +36,7 @@ test("the safety-pattern rule alone gives the failures of the pattern function a
     expect.objectContaining({
       pattern: "feature-flagged",
       changedPaths: await source.changedPaths(),
-      identity: { test: undefined, listedCover: false },
+      identity: { test: undefined },
     }),
   );
   expect(checkCandidate).not.toHaveBeenCalled();
