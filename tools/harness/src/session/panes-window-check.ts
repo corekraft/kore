@@ -172,7 +172,7 @@ export async function readMaintenance(
 }
 
 function unreadableRefusal(reason: string): string {
-  return `--window refused: the scheduled reboot window cannot be read: ${reason}. Nothing was notified or stopped. No inventory holds the window since the kore-vps host was removed, so --window refuses until [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249) removes it. Do not restore the removed host to read the window.`;
+  return `--window refused: the scheduled reboot window cannot be read: ${reason}. Nothing was notified or stopped. No inventory holds the window since the kore-vps host was removed, so --window refuses until [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249) removes it. Do not restore the removed host to read the window. Leave out --window: run harness panes stop --yes, and let each other pane's creator close it.`;
 }
 
 function inWindow(window: MaintenanceWindow, at: Date): boolean {
