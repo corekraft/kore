@@ -1,4 +1,8 @@
-image: { repository: kore/agent-runtime, tag: 0.1.0, digest: "", pullPolicy: IfNotPresent }
+image:
+  repository: kore/agent-runtime
+  tag: 0.1.0
+  digest: ""
+  pullPolicy: IfNotPresent
 resources:
   requests: { cpu: 25m, memory: 256Mi }
   limits: { cpu: 500m, memory: 512Mi }

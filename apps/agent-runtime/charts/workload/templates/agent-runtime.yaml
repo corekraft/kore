@@ -13,7 +13,9 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: agent-runtime
-  labels: {app.kubernetes.io/name: agent-runtime, app.kubernetes.io/part-of: agent-runtime}
+  labels:
+    app.kubernetes.io/name: agent-runtime
+    app.kubernetes.io/part-of: agent-runtime
 spec:
   replicas: 1
   selector: {matchLabels: {app.kubernetes.io/name: agent-runtime}}
