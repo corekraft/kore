@@ -1,55 +1,37 @@
 import assert from "node:assert/strict";
-import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test } from "vitest";
-import { runRole, withDir } from "./vps-agent-sandbox-node-support.js";
+import {
+  installWith,
+  runRole,
+  token,
+  withDir,
+  writeStub,
+} from "./vps-agent-sandbox-node-support.js";
 
-const token = ["fake", "join", "token"].join("-");
-
-async function writeStub(path: string, body: string): Promise<void> {
-  await writeFile(path, `#!/bin/sh\n${body}\n`);
-  await chmod(path, 0o700);
-}
-
-async function installWith(
-  body: string,
-  vars: string[] = [],
-): Promise<{ output: string; services: string }> {
-  return withDir(async (dir) => {
-    const installer = join(dir, "install.sh");
-    const systemctl = join(dir, "systemctl");
-    const calls = join(dir, "systemctl.calls");
-    await writeStub(installer, body);
-    await writeStub(systemctl, `echo "$*" >>'${calls}'`);
-    await writeFile(calls, "");
-    const output = await runRole(
-      [
-        "agent_sandbox_node_join=true",
-        "k3s_version=v0.0.0+k3s0",
-        `agent_sandbox_node_installer_path=${installer}`,
-        `agent_sandbox_node_systemctl=${systemctl}`,
-        ...vars,
-      ],
-      ["--start-at-task", "Install the k3s agent"],
-      token,
-    );
-    return { output, services: await readFile(calls, "utf8") };
-  });
-}
+const waitCall =
+  "k3s kubectl --kubeconfig /var/lib/rancher/k3s/agent/kubelet.kubeconfig wait --for=condition=Ready node/localhost";
+const fastTries = [
+  "agent_sandbox_node_ready_retries=2",
+  "agent_sandbox_node_ready_delay_seconds=0",
+];
 
 test("a failed installer run stops the role with its exit code and the log to read, prints no token and restarts nothing", async () => {
-  const { output, services } = await installWith('echo "$K3S_TOKEN"; exit 7');
+  const { output, calls } = await installWith({
+    installer: 'echo "$K3S_TOKEN"; exit 7',
+  });
   assert.match(
     output,
     /"msg": "agent-sandbox-node: the k3s installer exited with code 7 \(124 means that it ran past 600 seconds\), and its output is hidden because the run holds the join token\. Run `journalctl -u k3s-agent` on kore-agent-runner\. If that is empty, check that kore-agent-runner can download the k3s release from github\.com\."/,
   );
   assert.match(output, /failed=1 /);
   assert.equal(output.includes(token), false);
-  assert.equal(services, "");
+  assert.equal(calls, "installer\n");
 });
 
 test("an installer that does not return in time stops the role", async () => {
-  const { output } = await installWith("exec sleep 20", [
+  const { output } = await installWith({ installer: "exec sleep 20" }, [
     "agent_sandbox_node_install_timeout_seconds=2",
   ]);
   assert.match(
@@ -60,10 +42,40 @@ test("an installer that does not return in time stops the role", async () => {
   assert.equal(output.includes(token), false);
 });
 
-test("every successful install restarts k3s-agent, so a rerun after a stopped run applies the config", async () => {
-  const { output, services } = await installWith("exit 0");
+test("every successful install restarts k3s-agent and then waits for this node, reading it with the kubelet credential", async () => {
+  const { output, calls } = await installWith({});
   assert.match(output, /failed=0 /);
-  assert.equal(services, "restart k3s-agent\n");
+  assert.equal(
+    calls,
+    `installer\nsystemctl restart k3s-agent\n${waitCall} --timeout=10s\n`,
+  );
+});
+
+test("a node that is Ready only on a later try passes the join", async () => {
+  await withDir(async (dir) => {
+    const tried = join(dir, "tried");
+    const { output, calls } = await installWith(
+      { k3s: `[ -e '${tried}' ] && exit 0; touch '${tried}'; exit 1` },
+      fastTries,
+    );
+    assert.match(output, /failed=0 /);
+    assert.equal(calls.split(waitCall).length - 1, 2);
+  });
+});
+
+test("a node that does not become Ready stops the join with the cause and the fix", async () => {
+  const { output, calls } = await installWith(
+    { k3s: 'echo "timed out waiting for the condition" >&2; exit 1' },
+    fastTries,
+  );
+  assert.ok(
+    output.includes(
+      '"msg": "agent-sandbox-node: node localhost is not Ready in kore-nonprod. kubectl said: timed out waiting for the condition. Run `journalctl -u k3s-agent` on kore-agent-runner. Check that AGENT_NODE_K3S_TOKEN is current and that kore-agent-runner reaches https://10.81.0.10:6443. If kore-nonprod holds an old Node object with this name, delete it and run the join again."',
+    ),
+    output,
+  );
+  assert.match(output, /failed=1 /);
+  assert.ok(calls.split(waitCall).length - 1 > 1, calls);
 });
 
 const tokenFile = "/etc/systemd/system/k3s-agent.service.env";

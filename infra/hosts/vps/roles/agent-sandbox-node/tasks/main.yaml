@@ -101,13 +101,17 @@
 - name: Install the k3s agent
   ansible.builtin.command:
     argv:
+      - sh
+      - -c
+      - IFS= read -r K3S_TOKEN && export K3S_TOKEN && exec "$@"
+      - sh
       - timeout
       - "{{ agent_sandbox_node_install_timeout_seconds }}"
       - "{{ agent_sandbox_node_installer_path }}"
+    stdin: "{{ lookup('ansible.builtin.env', 'AGENT_NODE_K3S_TOKEN') }}"
   environment:
     INSTALL_K3S_VERSION: "{{ k3s_version }}"
     K3S_URL: "{{ agent_sandbox_node_server_url }}"
-    K3S_TOKEN: "{{ lookup('ansible.builtin.env', 'AGENT_NODE_K3S_TOKEN') }}"
   register: agent_sandbox_node_install
   failed_when: false
   changed_when: true
@@ -139,6 +143,42 @@
   when:
     - agent_sandbox_node_join | bool
     - agent_sandbox_node_install is not skipped
+
+- name: Wait for this node to be Ready, read with its own kubelet credential
+  ansible.builtin.command:
+    argv:
+      - "{{ agent_sandbox_node_k3s }}"
+      - kubectl
+      - --kubeconfig
+      - /var/lib/rancher/k3s/agent/kubelet.kubeconfig
+      - wait
+      - --for=condition=Ready
+      - "node/{{ agent_sandbox_node_name }}"
+      - "--timeout={{ agent_sandbox_node_ready_delay_seconds }}s"
+  register: agent_sandbox_node_ready
+  until: agent_sandbox_node_ready.rc == 0
+  retries: "{{ agent_sandbox_node_ready_retries }}"
+  delay: "{{ agent_sandbox_node_ready_delay_seconds }}"
+  failed_when: false
+  changed_when: false
+  when:
+    - agent_sandbox_node_join | bool
+    - agent_sandbox_node_install is not skipped
+
+- name: Refuse a join whose node does not become Ready
+  ansible.builtin.assert:
+    that:
+      - agent_sandbox_node_ready.rc == 0
+    fail_msg:
+      "agent-sandbox-node: node {{ agent_sandbox_node_name }} is not Ready in kore-nonprod. kubectl
+      said: {{ agent_sandbox_node_ready.stderr }}. Run `journalctl -u k3s-agent` on
+      kore-agent-runner. Check that AGENT_NODE_K3S_TOKEN is current and that kore-agent-runner
+      reaches {{ agent_sandbox_node_server_url }}. If kore-nonprod holds an old Node object with
+      this name, delete it and run the join again."
+    quiet: true
+  when:
+    - agent_sandbox_node_join | bool
+    - agent_sandbox_node_ready is not skipped
 
 - name: Look for the k3s agent uninstall script
   ansible.builtin.stat:

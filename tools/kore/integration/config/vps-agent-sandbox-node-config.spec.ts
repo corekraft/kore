@@ -67,6 +67,7 @@ test("the config holds no token and no server token key", async () => {
   assert.deepEqual(Object.keys(await renderConfig()).sort(), [
     "kubelet-arg",
     "node-label",
+    "node-name",
     "node-taint",
   ]);
 });

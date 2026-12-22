@@ -32,9 +32,13 @@ the path of the record from the repository root.
 The role stops an installer that runs longer than
 `agent_sandbox_node_install_timeout_seconds`, and restarts `k3s-agent` after each
 successful install. It refuses a join while the standalone k3s server of the spike is
-installed. It does not check that the node is `Ready`. The live proof,
-[test(host-node): live proof of Stage 2](https://github.com/corekraft/kore/issues/7389),
-checks that.
+installed. It passes the token to the installer on standard input, so no command line and
+no verbose output holds it.
+
+After the restart the role waits for the node `agent_sandbox_node_name` to be `Ready`, and
+stops with the cause if it does not. It reads that one Node object with the kubelet
+credential of the node, `/var/lib/rancher/k3s/agent/kubelet.kubeconfig`. It tries
+`agent_sandbox_node_ready_retries` times.
 
 The kubelet memory reservation, `agent_sandbox_node_reserved_gib`, has no default. Measure
 the 24 h peak memory use of the lanes on kore-agent-runner first, as the
