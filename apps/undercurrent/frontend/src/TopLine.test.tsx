@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cleanup, render, within } from '@testing-library/react';
+import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, test } from 'vitest';
 import { TopLine } from './TopLine';
 import type { Factory, FactoryRecord, Snapshot } from './verdict';
@@ -22,11 +22,6 @@ const NAMES = [
   'nonprod',
   'prod',
   'release',
-  'waiting on the owner',
-  'open pulls',
-  'merged in the last 24 hours',
-  'open tickets by tier',
-  'hc terminals',
 ];
 
 afterEach(() => {
@@ -63,24 +58,19 @@ function greyWith(why: string, container: HTMLElement): void {
   }
 }
 
-test('the contract example shows each cell and each total in words', () => {
+test('the contract example shows each cell in words', () => {
   expect(shownOf(show(WELL).container)).toStrictEqual([
-    ['main', 'good', 'green'],
+    ['main', 'good', 'green', 'full run', 'push run'],
     ['nonprod', 'good', 'up'],
     ['prod', 'good', 'up'],
     ['release', 'plain', '0.82.0 on prod since 2026-12-21'],
-    ['waiting on the owner', 'plain', '3'],
-    ['open pulls', 'plain', '7', '2 older than 2 hours'],
-    ['merged in the last 24 hours', 'plain', '31'],
-    ['open tickets by tier', 'plain', 'now-1: 4', 'next-2: 12', 'later-3: 40'],
-    ['hc terminals', 'plain', 'kore-agent-runner: 5 live, 3 working', 'kore-nonprod: 2 live, 0 working'],
   ]);
 });
 
 test('a red main and a prod that is down show red, in words', () => {
   const { container } = show(RED);
   expect(shownOf(container).slice(0, 3)).toStrictEqual([
-    ['main', 'bad', 'red'],
+    ['main', 'bad', 'red', 'full run', 'push run'],
     ['nonprod', 'good', 'up'],
     ['prod', 'bad', 'down'],
   ]);
@@ -88,15 +78,10 @@ test('a red main and a prod that is down show red, in words', () => {
 
 test('an unknown main, unknown environments and a missing release are grey and say so', () => {
   expect(shownOf(show(MINIMAL).container)).toStrictEqual([
-    ['main', 'grey', 'unknown'],
+    ['main', 'grey', 'unknown', 'full run not known', 'push run not known'],
     ['nonprod', 'grey', 'unknown'],
     ['prod', 'grey', 'unknown'],
     ['release', 'grey', 'not known'],
-    ['waiting on the owner', 'plain', '0'],
-    ['open pulls', 'plain', '0', '0 older than 2 hours'],
-    ['merged in the last 24 hours', 'plain', '0'],
-    ['open tickets by tier', 'plain', 'none'],
-    ['hc terminals', 'plain', 'none'],
   ]);
 });
 
@@ -126,41 +111,8 @@ test('after a failed load every cell is grey and says why, with or without an ea
   greyWith('the last load failed', show(undefined, true).container);
 });
 
-test('the owner cell shows its count first, then each item', () => {
-  const found = cell(show(WELL).container, 'waiting on the owner');
-  expect([...found.children].map((child) => child.textContent)).toStrictEqual([
-    'waiting on the owner',
-    '3',
-    'Approve the spend for the second sandbox nodeMerge the release pull request of 0.83.0Choose the name of the cockpit tab',
-  ]);
-});
-
-test('an owner item with a URL is a link, and no other text is a link', () => {
-  const { container } = show(WELL);
-  const links = [...cell(container, 'waiting on the owner').querySelectorAll('a')].map((link) => [link.textContent, link.getAttribute('href')]);
-  expect(links).toStrictEqual([
-    ['Approve the spend for the second sandbox node', 'https://github.com/corekraft/kore/issues/8149'],
-    ['Merge the release pull request of 0.83.0', 'https://github.com/corekraft/kore/pull/8148'],
-  ]);
-  expect(within(cell(container, 'waiting on the owner')).getByText('Choose the name of the cockpit tab').tagName).toBe('SPAN');
-});
-
-test('the main cell links the words full run and push run to each run, with no number on screen', () => {
+test('the main cell shows no run number, and no run is a link', () => {
   const found = cell(show(RED).container, 'main');
-  expect([...found.querySelectorAll('a')].map((link) => [link.textContent, link.getAttribute('href')])).toStrictEqual([
-    ['full run', 'https://github.com/corekraft/kore/actions/runs/27183700001'],
-    ['push run', 'https://github.com/corekraft/kore/actions/runs/27183699990'],
-  ]);
   expect(found.textContent).not.toContain('27183');
-});
-
-test('a run that is not known says so in words and is no link', () => {
-  const found = cell(show(MINIMAL).container, 'main');
-  expect([...found.querySelectorAll('li')].map((item) => item.textContent)).toStrictEqual(['full run not known', 'push run not known']);
   expect(found.querySelector('a')).toBeNull();
-});
-
-test('the totals sit in their own list under the top line', () => {
-  const { getByRole } = show(WELL);
-  expect(cellsOf(getByRole('list', { name: 'Totals' })).map((found) => found.getAttribute('aria-label'))).toStrictEqual(NAMES.slice(5));
 });
