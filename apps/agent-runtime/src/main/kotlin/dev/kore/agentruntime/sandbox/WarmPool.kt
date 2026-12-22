@@ -34,7 +34,7 @@ class WarmPool(
             size = settings.sizes.standard,
         )
         if (!admitted(spec)) return null
-        return admission.releasingOnFailure(spec.id) { cluster.create(spec, null, clock.instant()) }
+        return admission.releasingOnFailure(spec.id, cluster) { cluster.create(spec, null, clock.instant()) }
     }
 
     private fun admitted(spec: SandboxSpec): Boolean {

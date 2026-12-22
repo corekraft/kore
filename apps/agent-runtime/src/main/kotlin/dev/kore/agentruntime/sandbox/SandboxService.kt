@@ -2,6 +2,7 @@ package dev.kore.agentruntime.sandbox
 
 import dev.kore.agentruntime.admission.Admission
 import dev.kore.agentruntime.admission.AdmissionPort
+import dev.kore.agentruntime.admission.SHAPE_CONFLICT
 import dev.kore.agentruntime.services.ServiceCatalog
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
@@ -64,7 +65,7 @@ class SandboxService(
             services,
         )
         admit(spec)
-        val created = admission.releasingOnFailure(spec.id) { cluster.create(spec, request.holder, clock.instant()) }
+        val created = admission.releasingOnFailure(spec.id, cluster) { cluster.create(spec, request.holder, clock.instant()) }
         return StartResult(view(created), false)
     }
 
@@ -82,9 +83,17 @@ class SandboxService(
                 if (spec.requestKey == null) port.release(spec.id)
                 throw SandboxWaiting(answer.reason)
             }
-            is Admission.Refused -> throw AdmissionRefused(answer.code, answer.message)
+            is Admission.Refused -> throw AdmissionRefused(answer.code, forCaller(answer))
         }
     }
+
+    private fun forCaller(refused: Admission.Refused): String =
+        if (refused.code == SHAPE_CONFLICT) {
+            "blocked: a start with this Idempotency-Key waits with another shape; " +
+                "send the first request again unchanged, or send a new Idempotency-Key"
+        } else {
+            refused.message
+        }
 
     private fun knownServices(names: List<String>): List<String> {
         names.firstOrNull { catalog.find(it) == null }?.let { throw UnknownService(it, catalog.names) }
