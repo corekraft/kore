@@ -17,6 +17,7 @@ private class FakeAte : AteCommand {
     val actors = linkedMapOf<String, String>()
     val calls = mutableListOf<String>()
     val broken = mutableSetOf<String>()
+    val lostAnswers = mutableSetOf<String>()
 
     override fun run(arguments: List<String>): AteResult {
         calls += arguments.joinToString(" ")
@@ -30,6 +31,7 @@ private class FakeAte : AteCommand {
                 return failed("failed to create actor: rpc error: code = AlreadyExists desc = Actor $name already exists")
             }
             actors[checkNotNull(name)] = "ACTOR_STATE_SUSPENDED"
+            if (verb in lostAnswers) return failed("failed to create actor: rpc error: code = DeadlineExceeded")
             return AteResult(0, "ATESPACE  NAME\n", "")
         }
         if (name != null && !actors.containsKey(name)) {
@@ -106,6 +108,28 @@ class SubstrateSandboxClusterTest {
         assertTrue("kubectl-ate get actor sandbox-7 -a trial-space" in failed.message.orEmpty())
         assertTrue(ate.actors.isEmpty())
         assertNull(cluster.find("7"))
+    }
+
+    @Test
+    fun `a create that fails after it made the actor leaves no actor behind`() {
+        ate.lostAnswers += "create"
+
+        assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "session-1", started) }
+
+        assertTrue(ate.actors.isEmpty())
+        assertNull(cluster.find("7"))
+    }
+
+    @Test
+    fun `an actor that cannot be deleted after a failed start stays on record, so it counts and can be stopped`() {
+        ate.broken += listOf("resume", "delete")
+
+        assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "session-1", started) }
+
+        assertEquals(listOf("7"), cluster.list("factory").map { it.spec.id })
+        ate.broken.clear()
+        cluster.delete("7")
+        assertTrue(ate.actors.isEmpty())
     }
 
     @Test

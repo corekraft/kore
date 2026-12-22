@@ -3,32 +3,25 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export PATH="$HOME/.local/bin:$PATH"
 java_tool="java@temurin-25.0.2+10.0.LTS"
-kubeconfig="${AGENT_RUNTIME_KUBECONFIG:-/home/agent/.kube/spike.yaml}"
-namespace="${AGENT_RUNTIME_NAMESPACE:-agent-runner-spike}"
-ready_timeout="${AGENT_RUNTIME_READY_TIMEOUT:-300s}"
-read -r -a kubectl_command <<<"${AGENT_RUNTIME_KUBECTL:-k3s kubectl}"
-runtime_class="kata-clh-runtime-rs-writer-4gi"
-node_label="kore.dev/agent-sandbox=true"
-defaults="$root/infra/hosts/vps/roles/agent-runner-spike/defaults/main.yaml"
+kubeconfig="${AGENT_RUNTIME_SUBSTRATE_KUBECONFIG:-$root/substrate-trial/kubeconfig}"
+kubectl_ate="${AGENT_RUNTIME_KUBECTL_ATE:-$root/substrate-trial/bin/kubectl-ate}"
+atespace="${AGENT_RUNTIME_ATESPACE:-ate-demo-sandbox}"
+template="${AGENT_RUNTIME_TEMPLATE:-sandbox-template}"
 
 usage() {
   cat <<EOF
-bash demo/live.sh prepare            apply the RuntimeClass and the default-deny policy in $namespace
-bash demo/live.sh '<shell command>'  start one agent sandbox through the API, run the command in it, stop it
+bash demo/live.sh '<shell command>' ['<shell command after suspend and resume>']
 
-The person who installs does these two by hand, one time, after the access step:
-  sudo k3s kubectl -n $namespace create quota two-sandboxes --hard=pods=2
-  sudo k3s kubectl label node <node> $node_label
-
-Order (Route B of the live plan): canary check, install, quota, label, canary check, prepare,
-the first sandbox, canary check. A failed check: run the removal at once.
-
-Before it ends, a run deletes the pods that it started and confirms that none is left.
+Starts the agent-runtime service on 127.0.0.1, starts one agent sandbox through its API as an
+Agent Substrate actor, runs the command in the actor, lists, gets and stops it through the API.
+With a second command, the actor is suspended and resumed between the two commands.
+Before it ends, the run deletes the actor that it started and confirms that it is gone.
 
 Settings, as environment variables:
-  AGENT_RUNTIME_KUBECONFIG     the kubeconfig file (default /home/agent/.kube/spike.yaml)
-  AGENT_RUNTIME_NAMESPACE      the namespace of the agent sandboxes (default agent-runner-spike)
-  AGENT_RUNTIME_READY_TIMEOUT  how long to wait for the sandbox to be ready (default 300s)
+  AGENT_RUNTIME_SUBSTRATE_KUBECONFIG  kubeconfig of the local trial cluster (default substrate-trial/kubeconfig)
+  AGENT_RUNTIME_KUBECTL_ATE           the kubectl-ate binary (default substrate-trial/bin/kubectl-ate)
+  AGENT_RUNTIME_ATESPACE              the atespace of the actors (default ate-demo-sandbox)
+  AGENT_RUNTIME_TEMPLATE              the actor template, with the sandbox demo server (default sandbox-template)
 EOF
 }
 
@@ -37,55 +30,41 @@ fail() {
   exit 1
 }
 
-kube() {
-  KUBECONFIG="$kubeconfig" "${kubectl_command[@]}" --kubeconfig="$kubeconfig" -n "$namespace" "$@"
-}
-
-if [ "$#" -ne 1 ] || [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
+if [ "$#" -eq 1 ] && { [ "$1" = "-h" ] || [ "$1" = "--help" ]; }; then
   usage
-  [ "$#" -eq 1 ] && exit 0
+  exit 0
+fi
+if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
+  usage
   exit 2
 fi
 
 [ -f "$kubeconfig" ] && [ -r "$kubeconfig" ] ||
-  fail "The kubeconfig file $kubeconfig is missing or not readable. The role agent-runner-spike writes it with -e agent_runner_spike_access=true. Set AGENT_RUNTIME_KUBECONFIG to use another path."
-command -v "${kubectl_command[0]}" >/dev/null ||
-  fail "${kubectl_command[0]} is not on the PATH. Install k3s with the role agent-runner-spike, -e agent_runner_spike_k3s=true."
-
-labelled_nodes() {
-  kube get nodes -l "$node_label" -o name
-}
-
-if [ "$1" = "prepare" ]; then
-  if kube get runtimeclass "$runtime_class" >/dev/null 2>&1; then
-    echo "The RuntimeClass $runtime_class is already there."
-  else
-    kube create -f "$root/demo/live/runtime-class.yaml"
-  fi
-  sed "s/namespace: agent-sandboxes/namespace: $namespace/" "$root/demo/live/default-deny.yaml" | kube apply -f -
-  if [ -z "$(labelled_nodes)" ]; then
-    echo "No node has the label $node_label. The person who installs runs:"
-    echo "  sudo k3s kubectl label node <node> $node_label"
-  fi
-  exit 0
-fi
-
-task="$1"
-kube get runtimeclass "$runtime_class" >/dev/null 2>&1 ||
-  fail "The RuntimeClass $runtime_class is not there, or the cluster does not answer. Run bash demo/live.sh prepare first."
-[ -n "$(labelled_nodes)" ] ||
-  fail "No node has the label $node_label. The person who installs runs: sudo k3s kubectl label node <node> $node_label"
-
-digest="$(sed -n 's/^agent_runner_spike_writer_image_digest: //p' "$defaults")"
-[ -n "$digest" ] || fail "No agent_runner_spike_writer_image_digest in $defaults."
-image="ghcr.io/corekraft/agent-writer@$digest"
+  fail "The kubeconfig file $kubeconfig is missing or not readable. Set AGENT_RUNTIME_SUBSTRATE_KUBECONFIG to the kubeconfig of the trial cluster."
+[ -x "$kubectl_ate" ] || fail "No kubectl-ate at $kubectl_ate. Set AGENT_RUNTIME_KUBECTL_ATE."
+grep -qE '^[[:space:]]*server: https://127\.0\.0\.1:' "$kubeconfig" &&
+  ! grep -E '^[[:space:]]*server:' "$kubeconfig" | grep -qvE 'https://127\.0\.0\.1:' ||
+  fail "$kubeconfig names a server that is not on 127.0.0.1. This script drives a local trial cluster only."
 
 work="$(mktemp -d)"
-service_log="${AGENT_RUNTIME_WORK_LOG:-$work/service.log}"
 service_pid=""
-sandbox=""
-request_key="live-$(date +%s)-$$"
+proxy_pid=""
 base=""
+sandbox=""
+actor=""
+request_key="live-$(date +%s)-$$"
+
+clean() {
+  env -i PATH=/usr/bin:/bin HOME="$work" KUBECONFIG="$kubeconfig" "$@"
+}
+
+ate() {
+  clean "$kubectl_ate" --kubeconfig "$kubeconfig" "$@" 2> >(grep -v '^Warning: no --token-file' >&2)
+}
+
+free_port() {
+  python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'
+}
 
 field() {
   python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get(sys.argv[2], ""))' "$work/response" "$1" 2>/dev/null
@@ -93,7 +72,7 @@ field() {
 
 call() {
   local method="$1" path="$2" body="${3:-}" key="${4:-}"
-  local args=(--noproxy '*' -s -o "$work/response" -w '%{http_code}' -X "$method")
+  local args=(--noproxy '*' -s -m 200 -o "$work/response" -w '%{http_code}' -X "$method")
   [ -n "$key" ] && args+=(-H "Idempotency-Key: $key")
   [ -n "$body" ] && args+=(-H "Content-Type: application/json" -d "$body")
   : >"$work/response"
@@ -103,31 +82,29 @@ call() {
   python3 -I -m json.tool "$work/response" 2>/dev/null || cat "$work/response"
 }
 
+actor_is_gone() {
+  local answer
+  answer="$(clean "$kubectl_ate" --kubeconfig "$kubeconfig" get actor "$actor" -a "$atespace" 2>&1)" && return 1
+  grep -q "code = NotFound" <<<"$answer"
+}
+
 stop_sandbox() {
   [ -n "$sandbox" ] || return 0
   echo
-  echo "== Stop the sandbox"
+  echo "== Stop the agent sandbox through the API"
   call DELETE "/api/v1/agent-sandboxes/$sandbox"
   if [ "$status" = "200" ]; then
-    echo "Stopped. NOTHING IS ARCHIVED: the files of the sandbox are deleted."
+    echo "Stopped. NOTHING IS ARCHIVED: the files and the memory of the actor are deleted."
   else
-    echo "The API did not stop the sandbox."
+    echo "The API did not stop the agent sandbox."
   fi
-}
-
-delete_own_pods() {
-  local selector="kore.dev/request-key=$request_key" left
-  echo "== Delete the pods of this run and confirm that none is left"
-  kube delete pod -l "$selector" --ignore-not-found --wait=true --timeout=120s || return 1
-  left="$(kube get pods -l "$selector" -o name)" || return 1
-  [ -z "$left" ] || return 1
-  echo "No pod of this run is left."
 }
 
 cleanup() {
   local result=$?
   trap - EXIT INT TERM
   set +e
+  [ -n "$proxy_pid" ] && kill "$proxy_pid" 2>/dev/null
   if [ -n "$base" ]; then
     stop_sandbox
   fi
@@ -136,11 +113,15 @@ cleanup() {
     wait "$service_pid" 2>/dev/null
     echo "The service is stopped."
   fi
-  if [ -n "$base" ]; then
-    delete_own_pods || {
-      echo "STOPPED: a pod of this run may still run. Run: ${kubectl_command[*]} -n $namespace delete pod -l kore.dev/request-key=$request_key" >&2
+  if [ -n "$actor" ]; then
+    echo "== Confirm that the actor of this run is gone"
+    actor_is_gone || ate delete actor "$actor" -a "$atespace"
+    if actor_is_gone; then
+      echo "The actor $actor is gone."
+    else
+      echo "STOPPED: the actor $actor may still be there. Run: $kubectl_ate --kubeconfig $kubeconfig delete actor $actor -a $atespace" >&2
       result=1
-    }
+    fi
   fi
   rm -rf "$work"
   exit "$result"
@@ -150,9 +131,9 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 echo "NOTHING IS ARCHIVED in this run: the archive is a local stand-in that only confirms."
-echo "Lanes admission is a stand-in in memory. No Identity, no Secrets, no model credential."
-echo "Namespace: $namespace  RuntimeClass: $runtime_class"
-echo "Image: $image"
+echo "Stand-ins: the caller (one local caller), Lanes admission (in memory). No Identity, no Secrets, no model key."
+echo "The service keeps its record of each agent sandbox in memory only."
+echo "The actor has the size of the template $template, not the size of the standard sandbox."
 echo "Head: $(git -C "$root" rev-parse HEAD)"
 echo
 echo "== Build the service"
@@ -161,30 +142,31 @@ if ! mise exec "$java_tool" gradle@9.9.1 -- gradle --no-daemon -q -p "$root/apps
   exit 1
 fi
 jar="$(find "$root/apps/agent-runtime/build/libs" -name '*.jar' ! -name '*-plain.jar' | head -1)"
-port="$(python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
+java_bin="$(mise exec "$java_tool" -- sh -c 'command -v java')"
+port="$(free_port)"
 
 echo "== Start the service on 127.0.0.1:$port"
-mise exec "$java_tool" -- java -jar "$jar" \
+env -i PATH=/usr/bin:/bin HOME="$work" "$java_bin" -jar "$jar" \
   --server.address=127.0.0.1 \
   --server.port="$port" \
   --agent-runtime.api.enabled=true \
   --agent-runtime.demo=false \
   --agent-runtime.local-caller.enabled=true \
   --agent-runtime.local-archive.enabled=true \
-  --agent-runtime.kubernetes.kubeconfig="$kubeconfig" \
-  --agent-runtime.pod.namespace="$namespace" \
-  --agent-runtime.pod.runtime-class-name="$runtime_class" \
-  --agent-runtime.pod.image="$image" \
-  --agent-runtime.pod.command=sleep,infinity \
+  --agent-runtime.substrate.enabled=true \
+  --agent-runtime.substrate.command="$kubectl_ate" \
+  --agent-runtime.substrate.kubeconfig="$kubeconfig" \
+  --agent-runtime.substrate.atespace="$atespace" \
+  --agent-runtime.substrate.template="$template" \
   --agent-runtime.quotas.factory=2 \
   --agent-runtime.warm-pool=0 \
-  >"$service_log" 2>&1 &
+  >"$work/service.log" 2>&1 &
 service_pid=$!
 
 for _ in $(seq 1 120); do
   curl --noproxy '*' -s -o /dev/null "http://127.0.0.1:$port/actuator/health" && break
   if ! kill -0 "$service_pid" 2>/dev/null; then
-    tail -30 "$service_log"
+    tail -30 "$work/service.log"
     fail "The service did not start."
   fi
   sleep 0.5
@@ -192,33 +174,78 @@ done
 base="http://127.0.0.1:$port"
 
 echo
-echo "== Start a sandbox through the API"
+echo "== Start an agent sandbox through the API"
+actor="sandbox-$(python3 -I -c 'import hashlib, sys, uuid; print(uuid.UUID(bytes=hashlib.md5(sys.argv[1].encode()).digest(), version=3))' "factory/$request_key")"
 call POST /api/v1/agent-sandboxes \
-  '{"suborg":"factory","lane":"agent-runtime","product":"agent-runtime","idea":"live-run","holder":"local-caller","live":false}' \
+  '{"suborg":"factory","lane":"agent-runtime","product":"agent-runtime","idea":"substrate-trial","holder":"local-caller","live":false}' \
   "$request_key"
 if [ "$status" != "201" ]; then
-  grep -E " (WARN|ERROR) |Exception" "$service_log" | cut -c1-400 | head -15 || true
-  fail "The API did not start a sandbox."
+  grep -E " (WARN|ERROR) |Exception" "$work/service.log" | cut -c1-500 | head -10 || true
+  fail "The API did not start an agent sandbox."
 fi
 sandbox="$(field id)"
-pod="agent-sandbox-$sandbox"
+actor="sandbox-$sandbox"
 
 echo
-echo "== Wait until the sandbox is ready"
-if ! kube wait --for=condition=Ready "pod/$pod" --timeout="$ready_timeout"; then
-  kube describe "pod/$pod" || true
-  fail "The sandbox $sandbox is not ready."
+echo "== The actor in Substrate"
+ate get actor "$actor" -a "$atespace"
+
+proxy_port="$(free_port)"
+env -i PATH=/usr/bin:/bin HOME="$work" KUBECONFIG="$kubeconfig" "$kubectl_ate" --kubeconfig "$kubeconfig" \
+  proxy actor "$actor" -a "$atespace" --address 127.0.0.1 "$proxy_port:80" >"$work/proxy.log" 2>&1 &
+proxy_pid=$!
+
+echo
+echo "== The command route"
+echo "The command goes to the HTTP server of the sandbox demo image, through a proxy on 127.0.0.1:$proxy_port."
+echo "That server has NO AUTHORIZATION: each process on this host that reaches the port can run commands"
+echo "in the actor while this script runs. The agent-runtime API has no route that runs a command."
+
+run_in_actor() {
+  echo
+  echo "\$ $1"
+  python3 -I - "$proxy_port" "$1" <<'PYTHON'
+import json
+import sys
+import time
+import urllib.request
+
+port, command = sys.argv[1], sys.argv[2]
+body = json.dumps({"command": ["sh", "-c", command]}).encode()
+opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+for attempt in range(60):
+    try:
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{port}/process", data=body, headers={"Content-Type": "application/json"}
+        )
+        with opener.open(request, timeout=120) as answer:
+            result = json.load(answer)
+        break
+    except (ConnectionRefusedError, urllib.error.URLError) as error:
+        if attempt == 59 or isinstance(error, urllib.error.HTTPError):
+            raise SystemExit(f"STOPPED: the actor did not answer: {error}")
+        time.sleep(0.5)
+sys.stdout.write(result["stdout"])
+sys.stderr.write(result["stderr"])
+print(f"exit code: {result['exitCode']}")
+sys.exit(result["exitCode"] if 0 <= result["exitCode"] < 256 else 1)
+PYTHON
+}
+
+task_result=0
+run_in_actor "$1" || task_result=$?
+
+if [ "$#" -eq 2 ]; then
+  echo
+  echo "== Suspend and resume the actor with kubectl-ate (NOT through the agent-runtime API)"
+  ate suspend actor "$actor" -a "$atespace"
+  ate resume actor "$actor" -a "$atespace"
+  run_in_actor "$2" || task_result=$?
 fi
 
 echo
-echo "== Run the command in the sandbox with kubectl exec (the API has no task route)"
-echo "\$ $task"
-task_result=0
-kube exec "$pod" -c sandbox -- sh -c "$task" || task_result=$?
-echo "exit code: $task_result"
-
-echo
-echo "== List the sandboxes"
+echo "== List and get through the API"
 call GET "/api/v1/agent-sandboxes?suborg=factory"
+call GET "/api/v1/agent-sandboxes/$sandbox"
 
 exit "$task_result"

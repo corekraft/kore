@@ -57,7 +57,7 @@ export AGENT_RUNTIME_WORK_LOG="$work/service-log"
 
 live() {
   set +e
-  bash "$root/demo/live.sh" "$@" >"$work/output" 2>&1
+  bash "$root/demo/live-k3s.sh" "$@" >"$work/output" 2>&1
   status=$?
   set -e
   sed 's/^/    | /' "$work/output"
@@ -88,7 +88,7 @@ check "names the missing file" 'said "The kubeconfig file $work/none is missing"
 echo "== run before prepare"
 live 'echo never'
 check "stops with a failure" '[ "$status" -ne 0 ]'
-check "says to run prepare" 'said "demo/live.sh prepare"'
+check "says to run prepare" 'said "demo/live-k3s.sh prepare"'
 
 echo "== prepare"
 live prepare

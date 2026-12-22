@@ -38,20 +38,28 @@ class SubstrateSandboxCluster(
     override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord {
         requireSupported(spec)
         val name = actorOf(spec.id)
-        val made = ask("create", name, "--template", settings.template)
-        val isNew = made.exit == 0
-        if (!isNew && ALREADY_EXISTS !in made.stderr) throw failed("create the actor", name, made)
-        val resumed = ask("resume", name)
-        if (resumed.exit != 0) {
-            val failure = failed("start the actor", name, resumed)
-            if (isNew) runCatching { ask("delete", name) }.onFailure { failure.addSuppressed(it) }
-            throw failure
-        }
         val size = SandboxSize(spec.size.name, settings.vcpu, settings.memoryGiB)
         val state = if (holder == null) SandboxState.WARM else SandboxState.HELD
         val record = SandboxRecord(spec.copy(size = size), state, holder, startedAt, startedAt)
+        val made = ask("create", name, "--template", settings.template)
+        val isNew = made.exit == 0
+        if (!isNew && ALREADY_EXISTS !in made.stderr) {
+            discard(record)
+            throw failed("create the actor", name, made)
+        }
+        val resumed = ask("resume", name)
+        if (resumed.exit != 0) {
+            if (isNew) discard(record)
+            throw failed("start the actor", name, resumed)
+        }
         records[spec.id] = record
         return record
+    }
+
+    private fun discard(record: SandboxRecord) {
+        val answer = runCatching { ask("delete", actorOf(record.spec.id)) }.getOrNull()
+        val gone = answer != null && (answer.exit == 0 || NOT_FOUND in answer.stderr)
+        if (!gone) records[record.spec.id] = record
     }
 
     override fun find(id: String): SandboxRecord? {
