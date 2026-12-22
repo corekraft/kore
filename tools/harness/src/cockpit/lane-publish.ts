@@ -15,7 +15,7 @@ import {
   type SessionFact,
 } from "./lane-record.js";
 
-const SCHEMA_DIR = "apps/undercurrent/schema";
+export const SCHEMA_DIR = "apps/undercurrent/schema";
 const PULL_FIELDS =
   "number title url headRefName isCrossRepository commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }";
 const NEWEST = "orderBy: { field: UPDATED_AT, direction: DESC }";
@@ -141,8 +141,12 @@ async function partsOf(input: LaneReadInput): Promise<LaneParts | string> {
   };
 }
 
-async function checkedFile(
-  input: LaneReadInput,
+export type CheckInput = Pick<LaneReadInput, "runner" | "root"> & {
+  fs: Pick<LaneReadInput["fs"], "writeFile" | "remove">;
+};
+
+export async function checkedFile(
+  input: CheckInput,
   name: string,
   value: unknown,
   args: (path: string) => string[],
@@ -154,14 +158,14 @@ async function checkedFile(
   return result;
 }
 
-async function redactionRefusal(
-  input: LaneReadInput,
-  parts: LaneParts,
-): Promise<string | undefined> {
-  const texts = freeTextsOf(parts);
+export async function unsafeTextsOf(
+  input: CheckInput,
+  texts: readonly (readonly [string, string])[],
+  name: string,
+) {
   const check = await checkedFile(
     input,
-    "lane-redaction.json",
+    name,
     { owner: texts.map(([, text]) => ({ text })) },
     (path) => [
       join(input.root, SCHEMA_DIR, "check-factory-redaction.mjs"),
@@ -177,10 +181,25 @@ async function redactionRefusal(
   if (check.code !== 0 && named.size === 0) {
     return `check-factory-redaction.mjs exited ${check.code} and named no field, so nothing is posted. Run \`node ${SCHEMA_DIR}/check-factory-redaction.mjs --host-rules <record-file>\` in this checkout to see why.`;
   }
-  const refusedTexts = texts.filter(
-    ([, text], index) => named.has(index) || holdsPathOrAddress(text),
+  return texts.flatMap(([pointer, text], index) => [
+    ...(holdsPathOrAddress(text) ? [{ pointer, rule: "path or address" }] : []),
+    ...(named.has(index) ? [{ pointer, rule: "owner name or secret" }] : []),
+  ]);
+}
+
+async function redactionRefusal(
+  input: LaneReadInput,
+  parts: LaneParts,
+): Promise<string | undefined> {
+  const unsafe = await unsafeTextsOf(
+    input,
+    freeTextsOf(parts),
+    "lane-redaction.json",
   );
-  const fields = [...new Set(refusedTexts.map(([pointer]) => pointer))];
+  if (typeof unsafe === "string") {
+    return unsafe;
+  }
+  const fields = [...new Set(unsafe.map((each) => each.pointer))];
   return fields.length === 0
     ? undefined
     : `The lane record is not clean. Nothing is posted. Fix the source of each field, a line under \`## Cockpit\`, a pull title or a terminal name:\n${fields.join("\n")}`;

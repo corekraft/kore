@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { checkedLaneRecordOf, type LaneReadInput } from "./lane-publish.js";
+import {
+  checkedLaneRecordOf,
+  unsafeTextsOf,
+  type LaneReadInput,
+} from "./lane-publish.js";
 
 const NOW = "2026-03-04T10:00:00.000Z";
 const STATE = "/lanes/undercurrent-lead.state";
@@ -246,5 +250,27 @@ describe("the checks before a lane record leaves the host", () => {
     const outcome = await reading({ schema: "Fix these:\n$.asks\n" }).run();
 
     expect(outcome).toEqual({ ok: false, stderr: ["Fix these:\n$.asks\n"] });
+  });
+});
+
+describe("the rules that refuse a free text", () => {
+  it("names the field and the rule of each refused text, and never the text", async () => {
+    const input = {
+      fs: { writeFile: async () => {}, remove: async () => {} },
+      runner: {
+        run: async () => ({ code: 1, stdout: "", stderr: "$.owner[1].text\n" }),
+      },
+      root: "/repo",
+    };
+    const texts: [string, string][] = [
+      ["$.first", "read /srv/invented/notes"],
+      ["$.second", "an invented secret shape"],
+      ["$.third", "clean"],
+    ];
+
+    expect(await unsafeTextsOf(input, texts, "texts.json")).toEqual([
+      { pointer: "$.first", rule: "path or address" },
+      { pointer: "$.second", rule: "owner name or secret" },
+    ]);
   });
 });
