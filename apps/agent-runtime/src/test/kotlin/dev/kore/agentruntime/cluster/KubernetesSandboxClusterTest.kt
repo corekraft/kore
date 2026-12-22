@@ -165,6 +165,21 @@ class KubernetesSandboxClusterTest {
     }
 
     @Test
+    fun `find of a pod of a shape with no vCPU annotation says to add that annotation`() {
+        val pod = podWithAnnotation("kore.dev/size", "shape")
+        val metadata = child(pod, "metadata")
+        val annotations = child(metadata, "annotations") - "kore.dev/vcpu"
+
+        val message = findFailure(pod + ("metadata" to (metadata + ("annotations" to annotations)))).message!!
+
+        assertEquals(
+            "The pod agent-sandbox-abc123 names the size shape and has no annotation kore.dev/vcpu. " +
+                "Add kore.dev/vcpu to the pod, so the service can read its size.",
+            message,
+        )
+    }
+
+    @Test
     fun `create answers with the existing record when the API answers 409 AlreadyExists`() {
         val api = RecordingKubernetesApi()
         val cluster = KubernetesSandboxCluster(api, settings)

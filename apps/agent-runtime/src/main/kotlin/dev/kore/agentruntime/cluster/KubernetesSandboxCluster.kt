@@ -138,7 +138,8 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
 
     private fun sizeOf(annotations: Map<String, Any?>, id: String): SandboxSize {
         val name = text(annotations, SIZE, id)
-        if (annotations[VCPU] == null || annotations[MEMORY_GIB] == null) return sizeNamed(name, id)
+        val missing = listOf(VCPU, MEMORY_GIB).firstOrNull { annotations[it] == null }
+        if (missing != null) return sizeNamed(name, missing, id)
         return SandboxSize(
             name,
             parsed(VCPU, annotations, id) { it.toInt() },
@@ -146,11 +147,11 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
         )
     }
 
-    private fun sizeNamed(name: String, id: String): SandboxSize =
+    private fun sizeNamed(name: String, missing: String, id: String): SandboxSize =
         listOf(settings.sizes.standard, settings.sizes.live).firstOrNull { it.name == name }
             ?: error(
-                "The pod agent-sandbox-$id names the size $name. " +
-                    "Use standard or live in the annotation $SIZE.",
+                "The pod agent-sandbox-$id names the size $name and has no annotation $missing. " +
+                    "Add $missing to the pod, so the service can read its size.",
             )
 
     private companion object {

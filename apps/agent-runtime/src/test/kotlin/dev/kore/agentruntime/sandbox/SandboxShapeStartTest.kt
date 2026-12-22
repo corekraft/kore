@@ -64,6 +64,15 @@ class SandboxShapeStartTest {
     }
 
     @Test
+    fun `a late repeat of a completed start gives the stored sandbox, although the request is refused now`() {
+        val first = service.start(request.copy(requestKey = "key-a"))
+
+        val late = request.copy(requestKey = "key-a", preset = "retired", services = listOf("retired"))
+
+        assertEquals(first, service.start(late))
+    }
+
+    @Test
     fun `a preset start creates a sandbox with the size of the preset`() {
         val view = service.start(request.copy(preset = "writer-4gi"))
 
