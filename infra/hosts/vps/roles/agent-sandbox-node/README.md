@@ -1,7 +1,11 @@
 # agent-sandbox-node
 
-Joins kore-agent-runner to kore-nonprod as a k3s agent, and removes it again. Both
-switches are `false` in `defaults/main.yaml`, so by default the role changes nothing.
+This role is for the join of kore-agent-runner to kore-nonprod as a k3s agent, and for
+its removal. Both switches are `false` in `defaults/main.yaml`, so by default the role
+changes nothing.
+
+This version does not join a node. It checks the token and writes the k3s agent config.
+The installer task is not there yet, and no play runs the role.
 
 The role needs the decision item of the join,
 [decision(host-node): join kore-agent-runner to kore-nonprod as a tainted node](https://github.com/corekraft/kore/issues/7333),
@@ -13,7 +17,8 @@ of the owner.
 
 Set `agent_sandbox_node_join` to `true` and put the join token from the secrets store in
 the environment variable `AGENT_NODE_K3S_TOKEN`. The role never prints the token. With
-join on and no token, the role stops before it changes anything.
+join on and no token, the role stops before it changes anything. It also stops if
+`agent_sandbox_node_remove` is `true` in the same run.
 
 ## Remove
 

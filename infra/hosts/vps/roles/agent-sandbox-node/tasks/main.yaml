@@ -1,3 +1,14 @@
+- name: Refuse a join and a removal in one run
+  ansible.builtin.assert:
+    that:
+      - not (agent_sandbox_node_join | bool)
+    fail_msg:
+      "agent-sandbox-node: agent_sandbox_node_join and agent_sandbox_node_remove are both true.
+      Set agent_sandbox_node_join to false to remove the node, or agent_sandbox_node_remove
+      to false to join it."
+    quiet: true
+  when: agent_sandbox_node_remove | bool
+
 - name: Note whether the k3s join token is in the environment
   ansible.builtin.set_fact:
     agent_sandbox_node_token_set: "{{ lookup('ansible.builtin.env', 'AGENT_NODE_K3S_TOKEN') | length > 0 }}"
@@ -32,14 +43,14 @@
 
 - name: Look for the k3s agent uninstall script
   ansible.builtin.stat:
-    path: /usr/local/bin/k3s-agent-uninstall.sh
+    path: "{{ agent_sandbox_node_uninstall_script }}"
   register: agent_sandbox_node_uninstall
   when: agent_sandbox_node_remove | bool
 
 - name: Remove the k3s agent
   ansible.builtin.command:
     argv:
-      - /usr/local/bin/k3s-agent-uninstall.sh
+      - "{{ agent_sandbox_node_uninstall_script }}"
   changed_when: true
   when:
     - agent_sandbox_node_remove | bool
