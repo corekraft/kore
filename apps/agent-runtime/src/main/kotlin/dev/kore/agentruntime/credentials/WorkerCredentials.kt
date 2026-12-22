@@ -7,11 +7,13 @@ fun interface WorkerBindings {
     fun find(workerIdentityId: String): BindRequest?
 }
 
-fun interface GrantState {
+interface GrantState {
+    fun isGranted(workerIdentityId: String, name: String): Boolean
+
     fun isRevoked(workerIdentityId: String, name: String): Boolean
 }
 
-enum class CredentialUseResult { READ, NO_BINDING, EXPIRED, NOT_BOUND, REVOKED, NO_SECRET, FAILED }
+enum class CredentialUseResult { READ, NO_BINDING, EXPIRED, NOT_BOUND, NOT_GRANTED, REVOKED, NO_SECRET, FAILED }
 
 data class CredentialUse(
     val workerIdentityId: String,
@@ -60,6 +62,13 @@ class WorkerCredentials(
                 throw Refused(
                     "revoked: the grant of $name for worker $workerIdentityId; " +
                         "ask Identity for the grant again and start a new agent sandbox",
+                )
+            }
+            if (!grants.isGranted(workerIdentityId, name)) {
+                result = CredentialUseResult.NOT_GRANTED
+                throw Refused(
+                    "no grant: $name for worker $workerIdentityId; " +
+                        "ask Identity to approve the grant and start a new agent sandbox",
                 )
             }
             val value = secrets.read(binding.suborg, name)

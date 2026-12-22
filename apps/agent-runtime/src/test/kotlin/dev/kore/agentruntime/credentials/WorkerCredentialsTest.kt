@@ -25,6 +25,7 @@ class WorkerCredentialsTest {
             BindRequest("worker-1", "sandbox-1", "factory", "10.0.0.7", listOf("model-key"), expiresAt),
         )
         Mockito.`when`(secrets.read("factory", "model-key")).thenReturn(value)
+        Mockito.`when`(grants.isGranted("worker-1", "model-key")).thenReturn(true)
     }
 
     private fun refusal(name: String = "model-key"): String {
@@ -53,8 +54,22 @@ class WorkerCredentialsTest {
 
     @Test
     fun `a read after an unbind is refused`() {
+        bind()
+        credentials.read("worker-1", "model-key")
+        Mockito.`when`(bindings.find("worker-1")).thenReturn(null)
+
         assertTrue(refusal().startsWith("no binding: "))
-        assertEquals(listOf(use(CredentialUseResult.NO_BINDING)), uses)
+        assertEquals(listOf(use(CredentialUseResult.READ), use(CredentialUseResult.NO_BINDING)), uses)
+        Mockito.verify(secrets, Mockito.times(1)).read("factory", "model-key")
+    }
+
+    @Test
+    fun `a read of a bound name with no grant is refused`() {
+        bind()
+        Mockito.`when`(grants.isGranted("worker-1", "model-key")).thenReturn(false)
+
+        assertTrue(refusal().startsWith("no grant: "))
+        assertEquals(listOf(use(CredentialUseResult.NOT_GRANTED)), uses)
         Mockito.verifyNoInteractions(secrets)
     }
 
