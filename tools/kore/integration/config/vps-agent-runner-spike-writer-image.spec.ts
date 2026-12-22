@@ -83,9 +83,10 @@ async function converge(options: Options = {}) {
     text.replaceAll("/usr/local/bin/k3s", k3s),
   );
   if (options.withoutVerify) {
-    await rewrite(join(role, "tasks/writer-image.yaml"), (text) =>
-      stringify((parse(text) as object[]).filter((task) => !("block" in task))),
-    );
+    await rewrite(join(role, "tasks/writer-image.yaml"), (text) => {
+      const tasks: object[] = parse(text);
+      return stringify(tasks.filter((task) => !("block" in task)));
+    });
   }
   await fs.writeFile(log, "");
   await fs.writeFile(join(dir, "play.yaml"), PLAY);
@@ -118,10 +119,9 @@ async function converge(options: Options = {}) {
 
 test("a plain converge runs nothing of the step, because both flags default to false", async () => {
   const file = join(await findRoot(), ROLE, "defaults/main.yaml");
-  const defaults = parse(await fs.readFile(file, "utf8")) as Record<
-    string,
-    unknown
-  >;
+  const defaults: Record<string, unknown> = parse(
+    await fs.readFile(file, "utf8"),
+  );
   assert.deepEqual(
     [defaults[INSTALL], defaults[REMOVE], defaults[`${INSTALL}_digest`]],
     [false, false, DIGEST],
