@@ -47,6 +47,7 @@ const GUARDS = [
   FIRECRACKER_REMOVE_GUARD,
   "agent_runner_spike_writer_image | bool",
   "agent_runner_spike_writer_image_remove | bool",
+  "agent_runner_spike_lever_reclaim_memory | bool",
 ];
 const TOKEN_REGISTER = "spike_token";
 const KUBECONFIG_TEMPLATE = "spike.kubeconfig.j2";
