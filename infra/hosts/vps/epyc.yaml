@@ -13,6 +13,7 @@
     epyc_ingress_play_vars_flag: >-
       {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/prod/environment.yaml')
       | from_yaml).features['epyc-ingress-play-vars'] | default(false) }}
+    epyc_network_agent_node_flag: false
   pre_tasks:
     - name: Set the public interfaces and the ingress node ports while the play-vars flag is on
       ansible.builtin.set_fact:
@@ -63,6 +64,9 @@
     - hc
     - agents
     - agents-housekeeping
+    - role: agent-sandbox-node
+      vars:
+        agent_sandbox_node_join: false
     - role: epyc-guest-keys
       vars:
         epyc_guest_keys_users: [debian, agent]
