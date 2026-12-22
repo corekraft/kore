@@ -224,7 +224,8 @@ test("the agent panes are stopped before the reboot and restarted after it, and 
     /^ {4}that:\n {6}- kernel_reboot_agent_panes\.stat\.exists$/m,
   );
   assert.match(refuse, /agent-panes/);
-  assert.match(refuse, /mise run vps-apply/);
+  assert.match(refuse, /No playbook applies to\s+kore-vps now/);
+  assert.doesNotMatch(refuse, /mise run/);
   assert.doesNotMatch(refuse, /Factory delivery loop/);
   assert.match(
     taskNamed(tasks, STEP.stop),

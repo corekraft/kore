@@ -228,7 +228,8 @@ test("with kernel-reboot-in-window off, the installed wrapper refuses stop and r
     const outcome = await invoke(box, args);
     assert.equal(outcome.code, 1, args.join(" "));
     assert.match(outcome.stderr, /kernel-reboot-in-window was off/);
-    assert.match(outcome.stderr, /mise run vps-apply/);
+    assert.match(outcome.stderr, /No playbook applies to kore-vps now/);
+    assert.doesNotMatch(outcome.stderr, /mise run/);
     assert.deepEqual(outcome.calls, [], args.join(" "));
   }
 });
