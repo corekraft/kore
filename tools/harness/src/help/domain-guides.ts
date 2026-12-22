@@ -22,7 +22,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   cockpit: {
     purpose:
       "Builds the Undercurrent cockpit snapshot of each registered service from its plan file, so the plan block can be checked before anything posts to Undercurrent.",
-    flow: "Run cockpit publish --dry-run to print the snapshot of each service that has a plan, with its ideas, features and uptime empty; it posts nothing and reads no credential.",
+    flow: "Run cockpit publish --dry-run to print the snapshot of each service that has a plan, with its ideas, features and uptime empty; it posts nothing and reads no credential. Run cockpit lane-publish --dry-run to print the record of the lane undercurrent before it is posted.",
     seeAlso: ["plan active"],
   },
   adr: {
