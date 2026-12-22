@@ -65,7 +65,7 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   backed up on its own daily job, and the stage ledger is copied daily, encrypted.
   Nothing else is: telemetry is lost on purpose, images come from GHCR, and
   cluster-generated keys are regenerated.
-- **Schedule and objective.** One daily job, outside the Sunday reboot window.
+- **Schedule and objective.** One daily job, outside any Sunday maintenance window.
   The recovery point is 24 hours. The newest 14 daily backups per database and per
   snapshot are kept, then aged out by retention.
 - **Target.** A typed `backup.target` in the vps overlay, of kind `interim` or

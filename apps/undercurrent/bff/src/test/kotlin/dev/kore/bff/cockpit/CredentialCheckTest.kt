@@ -42,6 +42,8 @@ private val publisherKey: RSAKey = RSAKeyGenerator(2048).keyID("publisher-test")
 private val otherKey: RSAKey = RSAKeyGenerator(2048).keyID("other-test").generate()
 private const val INGEST_ON = """{"undercurrent.cockpit-ingest":true}"""
 private const val INGEST_OFF = """{"undercurrent.cockpit-ingest":false}"""
+private const val INGEST_AND_FACTORY_ON =
+    """{"undercurrent.cockpit-ingest":true,"undercurrent.cockpit-factory":true}"""
 
 private data class Claims(
     val issuer: String = PUBLISHER_ISSUER,
@@ -83,6 +85,18 @@ private val ALL_WELL: String = File("../schema/fixtures/all-well.json").readText
 
 private fun snapshotText(edit: ObjectNode.() -> Unit = {}): String =
     (JsonMapper.builder().build().readTree(ALL_WELL) as ObjectNode).apply(edit).toString()
+
+private val WITH_FACTORY: String = File("../schema/fixtures/snapshot-with-factory.json").readText()
+
+private fun withoutRunAddresses(): String =
+    (JsonMapper.builder().build().readTree(WITH_FACTORY) as ObjectNode)
+        .apply {
+            (get("factory").get("main") as ObjectNode).apply {
+                remove("fullRunUrl")
+                remove("pushRunUrl")
+            }
+        }
+        .toString()
 
 private class PostRecorder : RecordAppender {
     val posts = mutableListOf<SnapshotPost>()
@@ -301,6 +315,29 @@ class CredentialCheckTest :
                 val token = signed(publisherKey, Claims().toJwt())
 
                 unreachable.accepts("Bearer $token") shouldBe false
+            }
+        }
+
+        describe("the factory block of POST /api/cockpit/snapshots") {
+            val token = signed(publisherKey, Claims().toJwt())
+
+            fun statusOf(
+                stateFile: String,
+                body: String,
+            ): Int = mockMvcFor(stateFile).postSnapshot("Bearer $token", body).response.status
+
+            it(
+                "takes a main without run addresses, and refuses one with them, while the factory flag is off"
+            ) {
+                statusOf(INGEST_ON, withoutRunAddresses()) shouldBe 202
+                statusOf(INGEST_ON, WITH_FACTORY) shouldBe 422
+            }
+
+            it(
+                "takes a main with run addresses, and refuses one without them, while the factory flag is on"
+            ) {
+                statusOf(INGEST_AND_FACTORY_ON, WITH_FACTORY) shouldBe 202
+                statusOf(INGEST_AND_FACTORY_ON, withoutRunAddresses()) shouldBe 422
             }
         }
 

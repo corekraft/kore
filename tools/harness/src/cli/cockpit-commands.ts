@@ -1,6 +1,8 @@
+import { join } from "node:path";
 import {
   dryRunOf,
   dryRunUptimeOf,
+  lanePublishOf,
   mandatesRunOf,
   postUptimeOf,
   publishInputOf,
@@ -9,7 +11,8 @@ import {
   type UptimeCheck,
 } from "../cockpit/index.js";
 import type { CliDeps, Command } from "../runtime/index.js";
-import { publishHelp, uptimeHelp } from "./cockpit-help.js";
+import { SessionRegistry, terminalsFor } from "../session/index.js";
+import { lanePublishHelp, publishHelp, uptimeHelp } from "./cockpit-help.js";
 
 const POST_OFF =
   "The post step is off. Set COCKPIT_PUBLISH=1 to post the snapshot, or run harness cockpit publish --dry-run to print it without posting.\n";
@@ -132,6 +135,37 @@ const uptime: Command = {
   },
 };
 
+const lanePublish: Command = {
+  summary: "print, or post, the cockpit record of the lane undercurrent",
+  options: { "dry-run": "boolean", "lanes-dir": "string" },
+  help: lanePublishHelp,
+  async run({ options, deps }) {
+    const named = options["lanes-dir"];
+    const home = deps.env.HOME;
+    if (typeof named !== "string" && !home) {
+      deps.stderr(
+        "HOME is not set. Pass --lanes-dir with the folder that holds the lane files.\n",
+      );
+      return 1;
+    }
+    const sessions = await SessionRegistry.open(deps);
+    return report(
+      deps,
+      await lanePublishOf({
+        fs: deps.fs,
+        runner: deps.runner,
+        clock: deps.clock,
+        terminals: terminalsFor(deps),
+        sessionOf: (name) => sessions.read(name),
+        root: await deps.root(),
+        env: deps.env,
+        lanesDir: typeof named === "string" ? named : join(home!, "lanes"),
+        dryRun: options["dry-run"] === true,
+      }),
+    );
+  },
+};
+
 function report(deps: CliDeps, outcome: Outcome): number {
   if (!outcome.ok) {
     for (const line of outcome.stderr) {
@@ -146,4 +180,8 @@ function report(deps: CliDeps, outcome: Outcome): number {
   return 0;
 }
 
-export const cockpitCommands: Record<string, Command> = { publish, uptime };
+export const cockpitCommands: Record<string, Command> = {
+  publish,
+  uptime,
+  "lane-publish": lanePublish,
+};

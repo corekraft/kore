@@ -57,7 +57,7 @@ function stopFailureLine(
 ): string {
   const cannotStop = `cannot stop ${failed.pane.name} (${failed.pane.terminal}): ${failed.cause}.`;
   return windowed && stoppedCount === 0
-    ? `${cannotStop} Nothing was stopped: fix the cause, then rerun harness panes stop --window.\n`
+    ? `${cannotStop} Nothing was stopped: fix the cause, then rerun harness panes stop --yes. --window refuses until [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249) removes it.\n`
     : `${cannotStop} ${stoppedCount} pane(s) before it are stopped and recorded; fix the cause, then run harness panes restart to start them again.\n`;
 }
 
@@ -214,7 +214,7 @@ async function rebootWindowFor(deps: CliDeps): Promise<boolean> {
 
 const stop: Command = {
   summary:
-    "stop agent panes before a host reboot, recording each so restart can start it again. With --yes and the kernel-reboot-in-window flag off (the default), it stops every live agent pane except its own terminal, as on main. With the flag on, --yes stops only the panes this session created and refuses while another session's pane is live, and --window stops every live agent pane in the scheduled reboot window; with the flag off, --window refuses.",
+    "stop agent panes before a host reboot, recording each so restart can start it again. With --yes and the kernel-reboot-in-window flag off (the default), it stops every live agent pane except its own terminal, as on main. With the flag on, --yes stops only the panes this session created and refuses while another session's pane is live, and --window refuses, since no window is held after the removal of the kore-vps host; [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249) removes it.",
   options: { yes: "boolean", window: "boolean" },
   help: stopHelp,
   run: async (context) => {

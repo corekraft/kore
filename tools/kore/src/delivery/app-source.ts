@@ -10,7 +10,6 @@ export interface AppCommit {
   sha: string;
   message: string;
   changedPaths: string[];
-  addedOrChangedPaths: string[];
   flagsText: string | undefined;
   parentFlagsText: string | undefined;
 }
@@ -103,44 +102,27 @@ async function commitRead(
   folder: string,
   sha: string,
 ): Promise<AppCommit> {
-  const [message, changed, statuses, flagsText, parentFlagsText] =
-    await Promise.all([
-      git(runner, dir, base, ["log", "-1", "--format=%B", sha]),
-      git(runner, dir, base, [
-        "diff",
-        "--name-only",
-        "-z",
-        `${sha}^`,
-        sha,
-        ...folderScope(folder),
-      ]),
-      git(runner, dir, base, [
-        "diff",
-        "--name-status",
-        "-z",
-        "--no-renames",
-        `${sha}^`,
-        sha,
-        ...folderScope(folder),
-      ]),
-      showOrUndefined(
-        runner,
-        dir,
-        `${sha}:${appRevision(folder, "flags.yaml")}`,
-      ),
-      showOrUndefined(
-        runner,
-        dir,
-        `${sha}^:${appRevision(folder, "flags.yaml")}`,
-      ),
-    ]);
+  const [message, changed, flagsText, parentFlagsText] = await Promise.all([
+    git(runner, dir, base, ["log", "-1", "--format=%B", sha]),
+    git(runner, dir, base, [
+      "diff",
+      "--name-only",
+      "-z",
+      `${sha}^`,
+      sha,
+      ...folderScope(folder),
+    ]),
+    showOrUndefined(runner, dir, `${sha}:${appRevision(folder, "flags.yaml")}`),
+    showOrUndefined(
+      runner,
+      dir,
+      `${sha}^:${appRevision(folder, "flags.yaml")}`,
+    ),
+  ]);
   return {
     sha,
     message,
     changedPaths: appFields(changed, folder),
-    addedOrChangedPaths: statusPairs(statuses, folder)
-      .filter((change) => change.status !== "D")
-      .map((change) => change.path),
     flagsText,
     parentFlagsText,
   };

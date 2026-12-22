@@ -3,7 +3,13 @@ package dev.kore.bff.cockpit
 import tools.jackson.databind.JsonNode
 
 object SchemaCheck {
-    fun check(json: JsonNode): List<String> = Layout().apply { snapshot(json) }.errors
+    fun check(
+        json: JsonNode,
+        runAddresses: Boolean = true,
+    ): List<String> =
+        Layout(if (runAddresses) factoryRunAddressFields else emptyList())
+            .apply { snapshot(json) }
+            .errors
 }
 
 private val topLevelFields =
@@ -55,6 +61,7 @@ private val snapshotFactoryFields =
         "stale",
     )
 private val factoryMainFields = listOf("state", "fullRun", "pushRun", "headSha", "checkedAt")
+private val factoryRunAddressFields = listOf("fullRunUrl", "pushRunUrl")
 private val factoryEnvFields = listOf("nonprod", "prod")
 private val factoryOwnerFields = listOf("text", "url")
 private val factoryTotalFields =
@@ -130,7 +137,7 @@ private fun Layout.factory(
 ) {
     if (!fields(node, path, snapshotFactoryFields)) return
     node.get("main")?.let {
-        if (fields(it, "$path.main", factoryMainFields)) {
+        if (fields(it, "$path.main", factoryMainFields + runAddressFields)) {
             word(it.get("state"), "$path.main.state", mainStates)
         }
     }
@@ -164,7 +171,7 @@ private fun Layout.factoryTotals(
     }
 }
 
-private class Layout {
+private class Layout(val runAddressFields: List<String>) {
     val errors = mutableListOf<String>()
 
     fun snapshot(json: JsonNode) {

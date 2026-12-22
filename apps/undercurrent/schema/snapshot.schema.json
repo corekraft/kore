@@ -212,6 +212,11 @@
       "maxLength": 20,
       "pattern": "^[0-9]+$"
     },
+    "factoryNullableRunUrl": {
+      "type": ["string", "null"],
+      "maxLength": 80,
+      "pattern": "^https://github\\.com/corekraft/kore/actions/runs/[0-9]+$"
+    },
     "factoryEnvState": {
       "type": "string",
       "enum": ["up", "down", "unknown"]
@@ -262,7 +267,7 @@
         "main": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["state", "fullRun", "pushRun", "headSha", "checkedAt"],
+          "required": ["state", "fullRun", "pushRun", "fullRunUrl", "pushRunUrl", "headSha", "checkedAt"],
           "properties": {
             "state": {
               "type": "string",
@@ -270,6 +275,8 @@
             },
             "fullRun": { "$ref": "#/$defs/factoryNullableRunId" },
             "pushRun": { "$ref": "#/$defs/factoryNullableRunId" },
+            "fullRunUrl": { "$ref": "#/$defs/factoryNullableRunUrl" },
+            "pushRunUrl": { "$ref": "#/$defs/factoryNullableRunUrl" },
             "headSha": {
               "type": ["string", "null"],
               "pattern": "^[0-9a-f]{8}$"

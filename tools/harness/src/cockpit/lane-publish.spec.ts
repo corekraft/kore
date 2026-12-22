@@ -28,6 +28,7 @@ const TERMINALS = [
     parent: "t1",
     state: "live" as const,
   },
+  { id: "t3", name: "far", state: "live" as const },
 ].map((each) => ({ ...each, labels: {}, cwd: "/" }));
 
 interface Fake {
@@ -37,6 +38,7 @@ interface Fake {
   schema?: string;
   graphqlCode?: number;
   terminalError?: { message: string; hint?: string };
+  getError?: "not-found" | "unavailable";
 }
 
 function reading(fake: Fake = {}) {
@@ -53,6 +55,7 @@ function reading(fake: Fake = {}) {
     stdout: "",
     stderr: stderr ?? "",
   });
+  const checked: string[] = [];
   const input: LaneReadInput = {
     fs: {
       readFile: async (path) => files.get(path)!,
@@ -74,6 +77,7 @@ function reading(fake: Fake = {}) {
             stderr: "API rate limit exceeded\n",
           };
         }
+        checked.push(args.at(-1)!);
         return answer(
           args[0]?.endsWith("check-cli.mjs") ? fake.schema : fake.redaction,
         );
@@ -85,12 +89,16 @@ function reading(fake: Fake = {}) {
         fake.terminalError === undefined
           ? TERMINALS
           : { error: { kind: "unavailable", ...fake.terminalError } },
+      get: async (id) =>
+        fake.getError === undefined
+          ? { ...TERMINALS[0]!, id, name: "far", createdMs: Date.parse(NOW) }
+          : { error: { kind: fake.getError, message: "no answer" } },
     },
     sessionOf: async () => ({ role: "writer", terminal: "t2", createdAt: NOW }),
     root: "/repo",
     lanesDir: "/lanes",
   };
-  return { run: () => checkedLaneRecordOf(input), files };
+  return { run: () => checkedLaneRecordOf(input), files, checked };
 }
 
 const refusal = (line: string) => ({ ok: false, stderr: [`${line}\n`] });
@@ -155,6 +163,42 @@ describe("the lane record from the host", () => {
   });
 });
 
+describe("a terminal that a Writer line names", () => {
+  it("counts a writer a line names, with the start time of its terminal when no session record is its own", async () => {
+    const handoff = section("Now: An invented step", "Writer far");
+
+    const outcome = await reading({ handoff }).run();
+
+    expect(outcome.ok ? outcome.record.writers : []).toMatchObject([
+      { name: "writer-one", startedAt: NOW },
+      { name: "far", startedAt: NOW },
+    ]);
+  });
+
+  it("stops when hc cannot read a terminal that a line names, and does not print the name", async () => {
+    const handoff = section("Now: An invented step", "Writer far");
+
+    const outcome = await reading({ handoff, getError: "unavailable" }).run();
+
+    expect(outcome).toEqual(
+      refusal(
+        "hc could not read a terminal that a `Writer` line names: no answer. Run `hc ls`, then run the command again.",
+      ),
+    );
+  });
+
+  it("builds the record without a named terminal that is gone at the time of its read", async () => {
+    const handoff = section("Now: An invented step", "Writer far");
+
+    const outcome = await reading({ handoff, getError: "not-found" }).run();
+
+    expect(outcome.ok ? outcome.record.writers : []).toMatchObject([
+      { name: "writer-one" },
+    ]);
+    expect(outcome.ok && outcome.record.writers).toHaveLength(1);
+  });
+});
+
 const UNCLEAN =
   "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit`, a pull title or a terminal name:\n";
 
@@ -187,6 +231,15 @@ describe("the checks before a lane record leaves the host", () => {
         "check-factory-redaction.mjs exited 1 and named no field, so nothing is posted. Run `node apps/undercurrent/schema/check-factory-redaction.mjs --host-rules <record-file>` in this checkout to see why.",
       ),
     );
+  });
+
+  it("gives each run its own check files, so that two runs in one checkout share none", async () => {
+    const lane = reading();
+
+    await Promise.all([lane.run(), lane.run()]);
+
+    expect(lane.checked).toHaveLength(4);
+    expect(new Set(lane.checked).size).toBe(4);
   });
 
   it("refuses with the pointers of the schema check", async () => {

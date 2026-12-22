@@ -26,7 +26,7 @@
 - `check.test.mjs`: the test. Run it with `node --test schema/check.test.mjs`.
 - `check-cli.mjs`: the command line entry of the checker: `node check-cli.mjs <schema-file> <record-file>`. It exits 0 for a record that matches, 1 for a record that does not, and 2 for a wrong call. On a refusal it prints pointers only (for example `$.now`), never the record and never a value. It shows the name of a field that the schema does not list as `<unknown-field>`, because that name is part of the record. The workflow `cockpit-lane-post.yml` calls it.
 - `check-cli.test.mjs`: the test of the entry. Run it with `node --test schema/check-cli.test.mjs`.
-- `check-factory-redaction.mjs`: the check of a factory record that the schema cannot make: `node check-factory-redaction.mjs [--host-rules] <record-file>`. It refuses an owner name and a token-shaped string in `owner[].text` and `totals.terminals[].host`, with each rule of `FactoryRedaction.kt` of the BFF. With `--host-rules` it also refuses forms that only the host checks: other ways to write the owner name, and more token shapes. The lane sender on the host passes that argument. The factory workflow does not pass it. It names the field and never the text. It exits 0 for a record that passes, 1 for a record that does not, and 2 for a wrong call. On a refusal it prints pointers only.
+- `check-factory-redaction.mjs`: the check of a factory record that the schema cannot make: `node check-factory-redaction.mjs [--host-rules] <record-file>`. It refuses an owner name and a token-shaped string in `owner[].text` and `totals.terminals[].host`, with each rule of `FactoryRedaction.kt` of the BFF. With `--host-rules` it also refuses forms that only the host checks: other ways to write the owner name, more token shapes, a key that names a password, a secret, a token or an API key before `:` or `=`, a word after `bearer`, and a tailnet address. The lane sender on the host passes that argument. The factory workflow does not pass it. It names the field and never the text. It exits 0 for a record that passes, 1 for a record that does not, and 2 for a wrong call. On a refusal it prints pointers only.
 - `check-factory-redaction.test.mjs`: the test of that check. Run it with `node --test schema/check-factory-redaction.test.mjs`.
 - `fixtures/`: one document for each case. The test checks each file here. A file in `fixtures/lanes/` named `lane-` or `refused-lane-` is a lane record, checked against `lane-record.schema.json`; every other file is a snapshot, checked against `snapshot.schema.json`. A file in `fixtures/factory/` named `factory-` or `refused-factory-` is a factory record, checked against `factory-record.schema.json`; the test for snapshots does not read that folder. A file named `refused-` must be refused, and every other file must be accepted.
 
@@ -52,11 +52,13 @@
 | `fixtures/lanes/refused-lane-unknown-field.json` | refused | The lane record carries `colour`. The poster sends states, never colours, and the error names `colour`. |
 | `fixtures/lanes/refused-lane-long-text.json` | refused | The field `goal` holds 81 characters, one over the limit, and the error names `goal`. |
 | `fixtures/factory/factory-all-well.json` | accepted | A factory record with a green main, both environments up, a release, three owner items (one with no URL), three tiers and two terminal hosts. |
-| `fixtures/factory/factory-main-red.json` | accepted | Main is red with a full run, a push run and a head, prod is down, and the first owner item asks for a decision on the red main. |
-| `fixtures/factory/factory-minimal.json` | accepted | Nothing is known: main and both environments are `unknown`, the run ids, the head and the release are `null`, and the three lists are empty. |
+| `fixtures/factory/factory-main-red.json` | accepted | Main is red with a full run, a push run, their addresses and a head, prod is down, and the first owner item asks for a decision on the red main. |
+| `fixtures/factory/factory-minimal.json` | accepted | Nothing is known: main and both environments are `unknown`, the run ids, the run addresses, the head and the release are `null`, and the three lists are empty. |
 | `fixtures/factory/refused-factory-path.json` | refused | The text of the first owner item holds a path under /home/. The text pattern refuses it, and the error names `.owner[0].text`. |
 | `fixtures/factory/refused-factory-unknown-field.json` | refused | The factory record carries `colour`. The poster sends states, never colours, and the error names `colour`. |
 | `fixtures/factory/refused-factory-long-text.json` | refused | The field `release` holds 81 characters, one over the limit, and the error names `release`. |
+| `fixtures/factory/refused-factory-run-url-other-host.json` | refused | `fullRunUrl` names a run on another host. The pattern refuses it, and the error names `fullRunUrl`. |
+| `fixtures/factory/refused-factory-run-url-other-repo.json` | refused | `pushRunUrl` names a run of another repository. The pattern refuses it, and the error names `pushRunUrl`. |
 
 `fixtures/plan-undercurrent.json` holds the plan of undercurrent with eleven steps, and `fixtures/plan-delivery-probe.json` holds the plan of delivery-probe with three steps.
 
@@ -100,9 +102,10 @@ The top-level object `factory` holds the newest factory record. The cockpit adds
 
 - A document is at most 16 KiB (`x-maxFileBytes`). A text field holds at most 80 characters.
 - A text field holds none of these strings: `ghp_`, `github_pat_`, `-----BEGIN`, `/home/`, `/Users/`, `~/`, `@`. The pattern of the text definitions refuses them, and the error names the field. The record holds no path, no inbox text, no token, no email address and no owner name.
-- An unknown field is refused, at the root, in `main`, `envs` and `totals`, and in each list item. Every field is required. `fullRun`, `pushRun`, `headSha`, `release` and an owner item's `url` take `null` when there is no value.
+- An unknown field is refused, at the root, in `main`, `envs` and `totals`, and in each list item. Every field is required. `fullRun`, `pushRun`, `fullRunUrl`, `pushRunUrl`, `headSha`, `release` and an owner item's `url` take `null` when there is no value.
 - `main.state` takes `green`, `red` or `unknown`. `envs.nonprod` and `envs.prod` take `up`, `down` or `unknown`.
 - `fullRun` and `pushRun` are run ids: digits only (pattern `^[0-9]+$`), at most 20. `headSha` is 8 lowercase hex characters. `observedAt` and `checkedAt` are UTC times that end in `Z`.
+- `fullRunUrl` and `pushRunUrl` are the addresses of those runs: `https://github.com/corekraft/kore/actions/runs/` and a number, at most 80 characters.
 - An owner item `url` is an issue or a pull of `https://github.com/corekraft/kore/` and a number.
 - A `tier` and a terminal `host` are slugs (pattern `^[a-z0-9-]{1,40}$`). The counts are whole numbers of 0 or more.
 - Each list has a cap: `owner` 10, `ticketsByTier` 20 and `terminals` 4.

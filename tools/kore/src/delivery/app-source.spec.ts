@@ -211,14 +211,11 @@ test("the commits are the first-parent commits after the base, oldest first, eac
     "log -1 --format=%B aaa111":
       "feat: one\n\nSafety-pattern: expand-contract\n",
     "diff --name-only -z aaa111^ aaa111": "migrations/V4.sql\0src/a.ts\0",
-    "diff --name-status -z --no-renames aaa111^ aaa111":
-      "A\0migrations/V4.sql\0M\0src/a.ts\0",
     "show aaa111:flags.yaml": "flags at one",
     "show aaa111^:flags.yaml": "flags at base",
     "log -1 --format=%B bbb222":
       "feat: two\n\nSafety-pattern: feature-flagged\n",
     "diff --name-only -z bbb222^ bbb222": "flags.yaml\0",
-    "diff --name-status -z --no-renames bbb222^ bbb222": "M\0flags.yaml\0",
     "show bbb222:flags.yaml": "flags at two",
     "show bbb222^:flags.yaml": "flags at one",
   });
@@ -233,7 +230,6 @@ test("the commits are the first-parent commits after the base, oldest first, eac
       sha: "aaa111",
       message: "feat: one\n\nSafety-pattern: expand-contract\n",
       changedPaths: ["migrations/V4.sql", "src/a.ts"],
-      addedOrChangedPaths: ["migrations/V4.sql", "src/a.ts"],
       flagsText: "flags at one",
       parentFlagsText: "flags at base",
     },
@@ -241,32 +237,10 @@ test("the commits are the first-parent commits after the base, oldest first, eac
       sha: "bbb222",
       message: "feat: two\n\nSafety-pattern: feature-flagged\n",
       changedPaths: ["flags.yaml"],
-      addedOrChangedPaths: ["flags.yaml"],
       flagsText: "flags at two",
       parentFlagsText: "flags at one",
     },
   ]);
-});
-
-test("a commit's added or changed paths leave out the files it deletes, while its changed paths still list them", async () => {
-  const runner = answeringRunner({
-    "rev-list --reverse --first-parent main..HEAD": "aaa111\n",
-    "log -1 --format=%B aaa111": "refactor: move the check\n",
-    "diff --name-only -z aaa111^ aaa111": "src/new.ts\0src/old.ts\0",
-    "diff --name-status -z --no-renames aaa111^ aaa111":
-      "A\0src/new.ts\0D\0src/old.ts\0",
-    "show aaa111:flags.yaml": failedGit(["show"]),
-    "show aaa111^:flags.yaml": failedGit(["show"]),
-  });
-  const source = gitAppSource({
-    runner,
-    dir,
-    base: "main",
-    readText: async () => undefined,
-  });
-  const [only] = await source.commits();
-  expect(only?.changedPaths).toEqual(["src/new.ts", "src/old.ts"]);
-  expect(only?.addedOrChangedPaths).toEqual(["src/new.ts"]);
 });
 
 test("a commit whose tree has no flags.yaml reads as no flags text", async () => {
@@ -274,7 +248,6 @@ test("a commit whose tree has no flags.yaml reads as no flags text", async () =>
     "rev-list --reverse --first-parent main..HEAD": "aaa111\n",
     "log -1 --format=%B aaa111": "feat: one\n",
     "diff --name-only -z aaa111^ aaa111": "src/a.ts\0",
-    "diff --name-status -z --no-renames aaa111^ aaa111": "A\0src/a.ts\0",
     "show aaa111:flags.yaml": failedGit(["show"]),
     "show aaa111^:flags.yaml": failedGit(["show"]),
   });
