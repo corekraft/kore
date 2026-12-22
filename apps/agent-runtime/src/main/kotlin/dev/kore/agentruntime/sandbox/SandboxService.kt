@@ -188,6 +188,21 @@ class SandboxService(
 
     fun stop(id: String): SandboxView = view(end(id, null))
 
+    fun suspend(id: String) = locked(sandboxLocks, id) { acting(id).suspend(id) }
+
+    fun resume(id: String) = locked(sandboxLocks, id) { acting(id).resume(id) }
+
+    fun runCommand(id: String, command: String): CommandResult {
+        val actions = locked(sandboxLocks, id) { acting(id) }
+        touch(id)
+        return actions.run(id, command)
+    }
+
+    private fun acting(id: String): SandboxActions {
+        if (find(id).state != SandboxState.HELD) throw SandboxNotHeld(id)
+        return cluster as? SandboxActions ?: throw SandboxActionUnavailable()
+    }
+
     internal fun expire(id: String, stillDue: (SandboxRecord) -> Boolean) {
         end(id, SandboxEnd.EXPIRY, stillDue)
     }

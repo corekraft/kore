@@ -1,6 +1,10 @@
 package dev.kore.agentruntime.substrate
 
 import dev.kore.agentruntime.sandbox.AdmissionRefused
+import dev.kore.agentruntime.sandbox.CommandResult
+import dev.kore.agentruntime.sandbox.SandboxActionFailed
+import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
+import dev.kore.agentruntime.sandbox.SandboxActions
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxRecord
@@ -20,7 +24,11 @@ fun interface AteCommand {
     fun run(arguments: List<String>): AteResult
 }
 
-class SubstrateFailed(message: String) : RuntimeException(message)
+fun interface ActorChannel {
+    fun run(actor: String, command: String): CommandResult
+}
+
+class SubstrateFailed(message: String) : SandboxActionFailed(message)
 
 private const val DETAIL_LIMIT = 300
 private const val NOT_FOUND = "code = NotFound"
@@ -31,7 +39,20 @@ private const val CRASHED = "ACTOR_STATE_CRASHED"
 class SubstrateSandboxCluster(
     private val ate: AteCommand,
     private val settings: AgentRuntimeSettings.Substrate,
-) : SandboxCluster {
+    private val channel: ActorChannel = ActorChannel { _, _ -> throw SandboxActionUnavailable() },
+) : SandboxCluster, SandboxActions {
+    override fun suspend(id: String) = change("suspend", "suspend the actor", id)
+
+    override fun resume(id: String) = change("resume", "start the actor", id)
+
+    override fun run(id: String, command: String): CommandResult = channel.run(actorOf(id), command)
+
+    private fun change(verb: String, action: String, id: String) {
+        val name = actorOf(id)
+        val answer = ask(verb, name)
+        if (answer.exit != 0) throw failed(action, name, answer)
+    }
+
     private val records = ConcurrentHashMap<String, SandboxRecord>()
     private val json = JsonMapper.builder().build()
 

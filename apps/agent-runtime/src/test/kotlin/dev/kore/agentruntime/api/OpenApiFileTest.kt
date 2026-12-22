@@ -91,7 +91,7 @@ class OpenApiFileTest {
     }
 
     @Test
-    fun `the file holds the four routes with their answers`() {
+    fun `the file holds the routes with their answers`() {
         val answers = file.path("paths").properties().flatMap { (path, operations) ->
             operations.properties().map { (verb, operation) ->
                 "$verb $path" to operation.path("responses").propertyNames().toList()
@@ -100,11 +100,26 @@ class OpenApiFileTest {
 
         val one = "/api/v1/agent-sandboxes/{id}"
         assertEquals(
-            setOf("get /api/v1/agent-sandboxes", "post /api/v1/agent-sandboxes", "get $one", "delete $one"),
+            setOf(
+                "get /api/v1/agent-sandboxes",
+                "post /api/v1/agent-sandboxes",
+                "get $one",
+                "delete $one",
+                "post $one/suspend",
+                "post $one/resume",
+                "post $one/commands",
+            ),
             answers.keys,
         )
         assertEquals(listOf("200", "400", "401"), answers["get /api/v1/agent-sandboxes"])
         assertEquals(listOf("200", "401", "404", "410"), answers["get $one"])
         assertEquals(listOf("200", "401", "404", "409", "410"), answers["delete $one"])
+        listOf("suspend", "resume").forEach {
+            assertEquals(listOf("200", "401", "404", "409", "410", "422", "502"), answers["post $one/$it"])
+        }
+        assertEquals(
+            listOf("200", "400", "401", "403", "404", "409", "410", "422", "502"),
+            answers["post $one/commands"],
+        )
     }
 }

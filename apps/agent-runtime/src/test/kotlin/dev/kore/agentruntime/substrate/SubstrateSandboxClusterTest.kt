@@ -1,6 +1,7 @@
 package dev.kore.agentruntime.substrate
 
 import dev.kore.agentruntime.sandbox.AdmissionRefused
+import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
@@ -219,5 +220,30 @@ class SubstrateSandboxClusterTest {
         assertEquals("SERVICES_NOT_AVAILABLE", services.code)
         assertEquals("SHAPE_NOT_AVAILABLE", shape.code)
         assertTrue(ate.calls.isEmpty())
+    }
+
+    @Test
+    fun `suspend and resume are calls on the actor, and a refusal says what Substrate answered`() {
+        cluster.create(spec("7"), "session-1", started)
+        ate.calls.clear()
+
+        cluster.suspend("7")
+        cluster.resume("7")
+
+        assertEquals(listOf("suspend actor sandbox-7 -a trial-space", "resume actor sandbox-7 -a trial-space"), ate.calls)
+        ate.broken += "suspend"
+        assertTrue("code = Unavailable" in assertThrows(SubstrateFailed::class.java) { cluster.suspend("7") }.message.orEmpty())
+    }
+
+    @Test
+    fun `a command goes to the actor of the agent sandbox`() {
+        val asked = mutableListOf<Pair<String, String>>()
+        val talking = SubstrateSandboxCluster(ate, AgentRuntimeSettings.Substrate(atespace = "trial-space")) { actor, command ->
+            asked += actor to command
+            CommandResult("hello", "", 0)
+        }
+
+        assertEquals(CommandResult("hello", "", 0), talking.run("7", "echo hello"))
+        assertEquals(listOf("sandbox-7" to "echo hello"), asked)
     }
 }

@@ -4,6 +4,9 @@ import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.IdentityRefused
 import dev.kore.agentruntime.sandbox.QuotaExceeded
+import dev.kore.agentruntime.sandbox.SandboxActionFailed
+import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
+import dev.kore.agentruntime.sandbox.SandboxNotHeld
 import dev.kore.agentruntime.sandbox.SandboxExpired
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxWaiting
@@ -97,6 +100,22 @@ class ApiErrors {
     @ExceptionHandler
     fun callerUnknown(error: CallerUnknown): ResponseEntity<ApiError> =
         refuse(HttpStatus.UNAUTHORIZED, "CALLER_UNKNOWN", error, emptyMap())
+
+    @ExceptionHandler
+    fun notTheHolder(error: NotTheHolder): ResponseEntity<ApiError> =
+        refuse(HttpStatus.FORBIDDEN, "NOT_THE_HOLDER", error, emptyMap())
+
+    @ExceptionHandler
+    fun notHeld(error: SandboxNotHeld): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "SANDBOX_NOT_HELD", error, mapOf("id" to error.id))
+
+    @ExceptionHandler
+    fun actionUnavailable(error: SandboxActionUnavailable): ResponseEntity<ApiError> =
+        refuse(HttpStatus.UNPROCESSABLE_CONTENT, "ACTION_NOT_AVAILABLE", error, emptyMap())
+
+    @ExceptionHandler
+    fun actionFailed(error: SandboxActionFailed): ResponseEntity<ApiError> =
+        refuse(HttpStatus.BAD_GATEWAY, "ACTION_FAILED", error, emptyMap(), retry = true)
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun unreadableBody(): ResponseEntity<ApiError> = fieldInvalid(
