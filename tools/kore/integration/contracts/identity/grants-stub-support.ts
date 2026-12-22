@@ -1,4 +1,4 @@
-export type Problem = { type: string; title: string; status: number; detail: string; fix: string; retryable: boolean };
+export type Problem = { type: string; title: string; status: number; detail: string; fix: string; retryable: boolean; code?: string };
 export type Answer<Body> = { status: number; body: Body | Problem };
 export type GrantRequestState = "granted" | "waiting" | "refused" | "expired" | "removed";
 export type GrantRequestInput = { caller: string; provider: string; component: string; scopes: string[] };
@@ -7,7 +7,10 @@ export type Decision = { decision: "approve" | "refuse"; reason?: string; decide
 export type Grant = { id: string; requestId: string; caller: string; provider: string; component: string; scopes: string[]; grantedAt: string; revokedAt: string | null; decidedBy: string | null };
 export type PolicyName = "approve" | "review" | "refuse";
 export type ApprovalPolicy = { policy: PolicyName; version: number };
-export type GrantsStubOptions = { now: () => Date };
+export type GrantsStubOptions = { now: () => Date; approvedNames?: string[] };
+export type WorkerIdentityInput = { sandboxId: string; suborg: string; product: string; lane: string; idea: string; requestedBy: string; role?: string; egress: string[]; secrets: string[]; expiresAt: string };
+export type WorkerIdentityState = "active" | "revoked" | "expired";
+export type WorkerIdentity = WorkerIdentityInput & { workerIdentityId: string; state: WorkerIdentityState };
 
 type ScopeQuery = { provider?: string; caller?: string };
 type GrantRequestQuery = ScopeQuery & { state?: GrantRequestState };
@@ -19,9 +22,14 @@ type StubState = {
   grants: Map<string, Grant>;
   policies: Map<string, ApprovalPolicy>;
   keys: Map<string, { fingerprint: string; answer: GrantRequest }>;
+  approvedNames: Set<string>;
+  workerIdentities: Map<string, WorkerIdentity>;
+  workerBySandbox: Map<string, string>;
+  endedSandboxes: Set<string>;
 };
 
 const waitingMs = 14 * 24 * 60 * 60 * 1000;
+const maxWorkerLifetimeMs = 24 * 60 * 60 * 1000;
 const stateByPolicy: Record<PolicyName, GrantRequestState> = { approve: "granted", review: "waiting", refuse: "refused" };
 const unsetPolicy: ApprovalPolicy = { policy: "review", version: 0 };
 
@@ -171,9 +179,73 @@ function putApprovalPolicy(state: StubState, { provider, service, ifMatch, body 
   return ok(200, next);
 }
 
+function withCode(answer: Answer<never>, code: string): Answer<never> {
+  return { status: answer.status, body: { ...(answer.body as Problem), code } };
+}
+
+function fingerprintOf(input: WorkerIdentityInput): string {
+  return JSON.stringify([input.sandboxId, input.suborg, input.product, input.lane, input.idea, input.requestedBy, input.role ?? null, input.egress, input.secrets, input.expiresAt]);
+}
+
+function settleWorkers(state: StubState): void {
+  const nowMs = state.now().getTime();
+  for (const identity of state.workerIdentities.values()) {
+    if (identity.state === "active" && nowMs > Date.parse(identity.expiresAt)) {
+      state.workerIdentities.set(identity.workerIdentityId, { ...identity, state: "expired" });
+      state.endedSandboxes.add(identity.sandboxId);
+    }
+  }
+}
+
+function issueWorkerIdentity(state: StubState, body: WorkerIdentityInput): Answer<WorkerIdentity> {
+  settleWorkers(state);
+  if (Date.parse(body.expiresAt) - state.now().getTime() > maxWorkerLifetimeMs) {
+    return problem(400, "expiresAt is more than 24 hours ahead", `The worker identity for ${body.sandboxId} would end more than 24 hours after the request.`, "Send an expiresAt at most 24 hours after the request.");
+  }
+  if (state.endedSandboxes.has(body.sandboxId)) {
+    return problem(409, "The sandbox has ended", `The sandbox ${body.sandboxId} has ended, so no worker identity is issued for it again.`, "Start a new sandbox with a new sandboxId, then send the call again.");
+  }
+  const earlierId = state.workerBySandbox.get(body.sandboxId);
+  if (earlierId !== undefined) {
+    const earlier = state.workerIdentities.get(earlierId) as WorkerIdentity;
+    if (fingerprintOf(earlier) === fingerprintOf(body)) {
+      return ok(200, earlier);
+    }
+    return problem(409, "The sandboxId was used with another body", `The sandboxId ${body.sandboxId} has a worker identity with another body.`, "Send the first body again, or start a new sandbox with a new sandboxId.");
+  }
+  const unapproved = [...body.egress, ...body.secrets].find((name) => !state.approvedNames.has(name));
+  if (unapproved !== undefined) {
+    return withCode(problem(422, "A grant name is not approved", `The grant ${unapproved} is not approved for the suborg ${body.suborg}.`, "Ask the provider approver to approve the grant name, or remove it from the request."), "GRANT_NOT_APPROVED");
+  }
+  const workerIdentityId = nextId(state, "worker");
+  const identity: WorkerIdentity = { ...body, workerIdentityId, state: "active" };
+  state.workerIdentities.set(workerIdentityId, identity);
+  state.workerBySandbox.set(body.sandboxId, workerIdentityId);
+  return ok(201, identity);
+}
+
+function readWorkerIdentity(state: StubState, id: string): Answer<WorkerIdentity> {
+  settleWorkers(state);
+  const identity = state.workerIdentities.get(id);
+  return identity === undefined ? problem(404, "No worker identity has this id", `No worker identity has the id ${id}.`, "Read the id from the answer of issueWorkerIdentity, then send the call again.") : ok(200, identity);
+}
+
+function revokeWorkerIdentity(state: StubState, id: string): Answer<undefined> {
+  settleWorkers(state);
+  const identity = state.workerIdentities.get(id);
+  if (identity !== undefined && identity.state === "active") {
+    state.workerIdentities.set(id, { ...identity, state: "revoked" });
+    state.endedSandboxes.add(identity.sandboxId);
+  }
+  return ok(204, undefined);
+}
+
 export function createGrantsStub(options: GrantsStubOptions) {
-  const state: StubState = { now: options.now, sequence: 0, requests: new Map(), grants: new Map(), policies: new Map(), keys: new Map() };
+  const state: StubState = { now: options.now, sequence: 0, requests: new Map(), grants: new Map(), policies: new Map(), keys: new Map(), approvedNames: new Set(options.approvedNames ?? []), workerIdentities: new Map(), workerBySandbox: new Map(), endedSandboxes: new Set() };
   return {
+    issueWorkerIdentity: async (input: { body: WorkerIdentityInput }) => issueWorkerIdentity(state, input.body),
+    readWorkerIdentity: async (input: { id: string }) => readWorkerIdentity(state, input.id),
+    revokeWorkerIdentity: async (input: { id: string }) => revokeWorkerIdentity(state, input.id),
     createGrantRequest: async (input: { idempotencyKey?: string; body: GrantRequestInput }) => createGrantRequest(state, input),
     listGrantRequests: async (query: GrantRequestQuery) => listGrantRequests(state, query),
     readGrantRequest: async (input: { id: string }) => readGrantRequest(state, input.id),

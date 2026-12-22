@@ -15,7 +15,9 @@ class WorkerIdentityOpenApiTest {
     fun `the file lists the three worker identity operations with their answers`() {
         val issue = operation("/api/v1/worker-identities", "post")
         assertEquals("issueWorkerIdentity", issue.text("operationId"))
-        assertEquals(setOf("200", "201", "400", "409", "422"), responseCodes(issue))
+        assertEquals(setOf("200", "201", "400", "401", "403", "409", "422"), responseCodes(issue))
+        assertEquals("#/components/schemas/Problem", schemaRef(issue, "401"))
+        assertEquals("#/components/schemas/Problem", schemaRef(issue, "403"))
         assertEquals("#/components/schemas/WorkerIdentity", schemaRef(issue, "201"))
         assertEquals("#/components/schemas/WorkerIdentity", schemaRef(issue, "200"))
         assertEquals("#/components/schemas/Problem", schemaRef(issue, "400"))
@@ -27,13 +29,17 @@ class WorkerIdentityOpenApiTest {
 
         val read = operation(WORKER_IDENTITY_PATH, "get")
         assertEquals("readWorkerIdentity", read.text("operationId"))
-        assertEquals(setOf("200", "404"), responseCodes(read))
+        assertEquals(setOf("200", "401", "403", "404"), responseCodes(read))
+        assertEquals("#/components/schemas/Problem", schemaRef(read, "401"))
+        assertEquals("#/components/schemas/Problem", schemaRef(read, "403"))
         assertEquals("#/components/schemas/WorkerIdentity", schemaRef(read, "200"))
         assertEquals("#/components/schemas/Problem", schemaRef(read, "404"))
 
         val revoke = operation(WORKER_IDENTITY_PATH, "delete")
         assertEquals("revokeWorkerIdentity", revoke.text("operationId"))
-        assertEquals(setOf("204"), responseCodes(revoke))
+        assertEquals(setOf("204", "401", "403"), responseCodes(revoke))
+        assertEquals("#/components/schemas/Problem", schemaRef(revoke, "401"))
+        assertEquals("#/components/schemas/Problem", schemaRef(revoke, "403"))
         assertTrue(description(revoke, "204").contains("unknown")) {
             "The 204 answer of revokeWorkerIdentity must say that a repeat and an unknown id also answer 204."
         }
@@ -60,6 +66,10 @@ class WorkerIdentityOpenApiTest {
             required,
         ) {
             "The required fields of WorkerIdentityInput must be every field except role."
+        }
+
+        assertTrue(body.at("/properties/expiresAt/description").asString().contains("24 hours")) {
+            "The expiresAt field of WorkerIdentityInput must state that it is at most 24 hours ahead. Set its description in openapi/grants.openapi.json."
         }
 
         for (list in listOf("egress", "secrets")) {

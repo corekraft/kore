@@ -5,22 +5,26 @@ import {
   createGrantsStub,
   type Grant,
   type GrantRequest,
+  type WorkerIdentity,
 } from "./grants-stub-support.js";
 
 const documentText = await readFile(
   new URL("../../../../../apps/grants/openapi/grants.openapi.json", import.meta.url),
   "utf8",
 );
-const nineOperationIds = [
+const twelveOperationIds = [
   "createGrantRequest",
   "decideGrantRequest",
+  "issueWorkerIdentity",
   "listGrantRequests",
   "listGrants",
   "putApprovalPolicy",
   "readApprovalPolicy",
   "readGrantRequest",
+  "readWorkerIdentity",
   "removeGrantRequest",
   "revokeGrant",
+  "revokeWorkerIdentity",
 ];
 const vendorNames = ["keycloak", "agentgateway", "istio", "spire", "envoy"];
 const fourteenDaysLater = "2026-12-15T09:00:00.000Z";
@@ -28,7 +32,7 @@ const justAfterFourteenDays = "2026-12-15T09:00:00.001Z";
 
 type Stub = ReturnType<typeof createGrantsStub>;
 
-function setup(start = "2026-12-01T09:00:00.000Z") {
+function setup(start = "2026-12-01T09:00:00.000Z", approvedNames: string[] = []) {
   let current = new Date(start);
   const clock = {
     now: () => current,
@@ -36,8 +40,20 @@ function setup(start = "2026-12-01T09:00:00.000Z") {
       current = new Date(next);
     },
   };
-  return { clock, grants: createGrantsStub({ now: clock.now }) };
+  return { clock, grants: createGrantsStub({ now: clock.now, approvedNames }) };
 }
+
+const workerBody = (sandboxId = "sandbox-1", egress: string[] = ["github-api"]) => ({
+  sandboxId,
+  suborg: "factory",
+  product: "agent-runtime",
+  lane: "lane-1",
+  idea: "idea-1",
+  requestedBy: "lead-a",
+  egress,
+  secrets: [],
+  expiresAt: "2026-12-02T09:00:00.000Z",
+});
 
 function operationIdsOf(text: string): string[] {
   const document: { paths: Record<string, Record<string, { operationId: string }>> } = JSON.parse(text);
@@ -73,8 +89,8 @@ async function grantOf(grants: Stub, caller: string): Promise<Grant> {
   return okBody(await grants.listGrants({ caller }))[0] as Grant;
 }
 
-test("the document holds the nine operationIds of the two parts", () => {
-  expect(operationIdsOf(documentText)).toEqual(nineOperationIds);
+test("the document holds the twelve operationIds of the three parts", () => {
+  expect(operationIdsOf(documentText)).toEqual(twelveOperationIds);
 });
 
 test("the stub has one method for each operationId", () => {
@@ -86,6 +102,35 @@ test("the stub has one method for each operationId", () => {
 test("the document text holds no vendor name", () => {
   const lower = documentText.toLowerCase();
   expect(vendorNames.filter((name) => lower.includes(name))).toEqual([]);
+});
+
+test("a worker identity is issued once, and a repeat of the same body answers 200", async () => {
+  const { grants } = setup("2026-12-01T09:00:00.000Z", ["github-api"]);
+  const first = await grants.issueWorkerIdentity({ body: workerBody() });
+  expect(first).toMatchObject({ status: 201, body: { sandboxId: "sandbox-1", state: "active" } });
+  const repeat = await grants.issueWorkerIdentity({ body: workerBody() });
+  expect(repeat).toEqual({ status: 200, body: first.body });
+});
+
+test("a worker identity that names a grant no approval holds is refused with its grant name", async () => {
+  const { grants } = setup("2026-12-01T09:00:00.000Z", []);
+  const refused = await grants.issueWorkerIdentity({ body: workerBody("sandbox-2", ["github-api"]) });
+  expect(refused).toMatchObject({ status: 422, body: { code: "GRANT_NOT_APPROVED" } });
+  expect(JSON.stringify(refused.body)).toContain("github-api");
+});
+
+test("a worker identity ends with its sandbox, and the ended sandbox id is not issued again", async () => {
+  const { grants } = setup("2026-12-01T09:00:00.000Z", ["github-api"]);
+  const issued = okBody(await grants.issueWorkerIdentity({ body: workerBody() })) as WorkerIdentity;
+  expect(await grants.revokeWorkerIdentity({ id: issued.workerIdentityId })).toEqual({ status: 204, body: undefined });
+  expect(okBody(await grants.readWorkerIdentity({ id: issued.workerIdentityId }))).toMatchObject({ state: "revoked" });
+  expect(await grants.issueWorkerIdentity({ body: workerBody() })).toMatchObject({ status: 409 });
+});
+
+test("a worker identity is refused when its expiresAt is more than 24 hours ahead", async () => {
+  const { grants } = setup("2026-12-01T09:00:00.000Z", ["github-api"]);
+  const late = await grants.issueWorkerIdentity({ body: { ...workerBody("sandbox-3"), expiresAt: "2026-12-02T09:00:00.001Z" } });
+  expect(late).toMatchObject({ status: 400 });
 });
 
 test("a new grant request takes the state that the approval policy gives", async () => {

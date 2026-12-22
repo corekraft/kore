@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: Each spawned worker gets one Grants record of its identity, with only the grant names that a person approved for its suborg, and the record ends with the sandbox.
+summary: Each spawned worker gets one Grants record of its identity, with only the grant names that the provider approver approved for its suborg, and the record ends with the sandbox.
 date: 2026-12-22
 last-verified: 2026-12-22
 ---
@@ -15,14 +15,14 @@ Each worker that the sandbox runtime starts needs its own identity. It needs onl
 
 The record [Agents have their own identity for each role and act for a person only by token exchange](./0310-agents-have-their-own-identity-for-each-role-and-act-for-a-person-only-by-token-exchange.md) gives one client to each role. A grant in that model belongs to a role, not to one worker. This record adds a worker identity beside that model. It does not replace it.
 
-This record refines [Agents have their own identity for each role and act for a person only by token exchange](./0310-agents-have-their-own-identity-for-each-role-and-act-for-a-person-only-by-token-exchange.md) for workers. That record gives a grant to a role, not to one worker. This record also refines [Grant decisions live in the Grants service and the record holds only the request and the policy](./0308-grant-decisions-live-in-the-grants-service-and-the-record-holds-only-the-request-and-the-policy.md) for workers. That record keeps each grant decision in the Grants service. This record decides no new grant. A person approves each worker grant name for the suborg.
+This record refines [Agents have their own identity for each role and act for a person only by token exchange](./0310-agents-have-their-own-identity-for-each-role-and-act-for-a-person-only-by-token-exchange.md) for workers. That record gives a grant to a role, not to one worker. This record also refines [Grant decisions live in the Grants service and the record holds only the request and the policy](./0308-grant-decisions-live-in-the-grants-service-and-the-record-holds-only-the-request-and-the-policy.md) for workers. That record keeps each grant decision in the Grants service. This record decides no new grant. The provider approver approves each worker grant name for the suborg.
 
 ## Decision
 
 1. A worker identity is a Grants record. It is not a login client.
 2. The record holds the worker id, the sandbox id, the requester, the role, the grant names and the end time.
-3. The grant names are the exact names that the worker asks for. A person approves each name for the suborg. The Grants service refuses the whole request when it finds any other name.
-4. The identity and its grants end when the sandbox ends for any reason. They also end at the end time.
+3. The grant names are the exact names that the worker asks for. The provider approver approves each name for the suborg under the approval policy of the Grants service. A Grants setting holds the approved names. The requester does not edit that setting. The Grants service refuses the whole request when it finds any name that the setting does not hold.
+4. The identity and its grants end when the sandbox ends for any reason. They also end at the end time, which is at most 24 hours after the request.
 5. Each use of a grant names one worker identity.
 6. The sandbox holds no token. The token proxy tells workers apart by the method in [the record of how the token proxy identifies one worker](https://github.com/corekraft/kore/issues/8319).
 
@@ -30,5 +30,6 @@ This record refines [Agents have their own identity for each role and act for a 
 
 - The Grants service adds three operations: issue, read and revoke a worker identity. No operation of today changes.
 - A refusal of a grant name carries the code `GRANT_NOT_APPROVED` and names the grant. The Problem schema gets the optional field `code`.
+- The Grants service refuses an end time more than 24 hours after the request with 400. A lost revoke ends the identity at its end time.
 - No code reads the new operations yet. No flag turns them on.
 - Until the token proxy record lands, the proxy cannot tell two workers of one suborg apart.

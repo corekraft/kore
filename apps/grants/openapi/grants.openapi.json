@@ -620,7 +620,23 @@
             }
           },
           "400": {
-            "description": "The body is not a valid worker identity request. A list has more than 20 names, or a name does not match the name pattern.",
+            "description": "The body is not a valid worker identity request. A list has more than 20 names, a name does not match the name pattern, or expiresAt is more than 24 hours ahead.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "The call has no valid bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not issue worker identities.",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
@@ -666,6 +682,22 @@
               }
             }
           },
+          "401": {
+            "description": "The call has no valid bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not read this worker identity.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
           "404": {
             "description": "No worker identity has this id.",
             "content": {
@@ -689,6 +721,22 @@
         "responses": {
           "204": {
             "description": "The worker identity and its grants are revoked. A repeat of the call, and a call for an unknown id, also answer 204."
+          },
+          "401": {
+            "description": "The call has no valid bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not revoke this worker identity.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
           }
         }
       }
@@ -860,7 +908,11 @@
               "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
             }
           },
-          "expiresAt": { "type": "string", "format": "date-time" }
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The time that the worker identity ends. It is at most 24 hours after the request."
+          }
         }
       },
       "WorkerIdentity": {
