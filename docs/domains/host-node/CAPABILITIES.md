@@ -72,10 +72,10 @@ capabilities:
     },
     {
       id: host-check-mode-preflight,
-      title: "The vps preflight of kore platform up runs the host playbook in check mode and refuses unless no task would change, fail or go unreachable",
+      title: "The vps preflight of kore platform up refuses a vps run without --on-host with no network check; its host check-mode run is removed because the host kore-vps expired",
       status: decided,
       flag: none,
-      flag-reason: "A read-only check before any mutation, so it needs no flag (“Host and k3s changes follow the same safety patterns and run in a maintenance window”)",
+      flag-reason: "The refusal reads no flag. The decision that set the host check is “Host and k3s changes follow the same safety patterns and run in a maintenance window”",
       products: [host-node, platform-releases],
       items: [],
       decided-by: [151],
