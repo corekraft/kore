@@ -1,6 +1,11 @@
 import type { Clock, Runner } from "../runtime/index.js";
 import type { Terminals } from "../terminal/index.js";
-import type { EnvState, FactoryParts, MainRun } from "./factory-record.js";
+import {
+  hasVerdict,
+  type EnvState,
+  type FactoryParts,
+  type MainRun,
+} from "./factory-record.js";
 import type { WaitingItem } from "./factory-sources.js";
 import type { Fetch } from "./ingest.js";
 import { hcFailure } from "./lane-publish.js";
@@ -9,7 +14,8 @@ import { TILES_TIMEOUT_MS } from "./tiles-probe.js";
 const REPO = "corekraft/kore";
 const CALL_GAP_MS = 2000;
 const HOUR_MS = 3_600_000;
-const RUN_LIMIT = "20";
+const FIRST_RUN_LIMIT = 20;
+const FILTERED_RUN_CAP = 1000;
 const ENV_URLS = {
   nonprod: "https://undercurrent.platform.nonprod.corekraft.ca/api/tiles",
   prod: "https://undercurrent.platform.corekraft.ca/api/tiles",
@@ -57,11 +63,11 @@ merged24h: ${count(`is:merged merged:>=${ago(24)}`)}
 }`;
 }
 
-async function runsOf(
+async function listedRunsOf(
   input: FactoryReadInput,
-  headSha: string,
   workflow: string,
   event: string[],
+  limit: number,
 ): Promise<MainRun[] | string> {
   await input.clock.sleep(CALL_GAP_MS);
   const run = await input.runner.run("gh", [
@@ -74,16 +80,32 @@ async function runsOf(
     ...event,
     "--branch",
     "main",
-    "--commit",
-    headSha,
+    "--status",
+    "completed",
     "--limit",
-    RUN_LIMIT,
+    String(limit),
     "--json",
     "databaseId,status,conclusion",
   ]);
   return run.code === 0
     ? (JSON.parse(run.stdout) as MainRun[])
     : `gh could not list the ${workflow} runs of main: ${run.stderr.trim()}. Run \`gh auth status\`, then run the command again.`;
+}
+
+async function completedRunsOf(
+  input: FactoryReadInput,
+  workflow: string,
+  event: string[],
+): Promise<MainRun[] | string> {
+  const runs = await listedRunsOf(input, workflow, event, FIRST_RUN_LIMIT);
+  if (
+    typeof runs === "string" ||
+    runs.length < FIRST_RUN_LIMIT ||
+    runs.some(hasVerdict)
+  ) {
+    return runs;
+  }
+  return listedRunsOf(input, workflow, event, FILTERED_RUN_CAP);
 }
 
 async function envStateOf(url: string, fetch: Fetch): Promise<EnvState> {
@@ -122,12 +144,12 @@ export async function factoryPartsOf(
   const { repository, over2h, merged24h } = (JSON.parse(query.stdout) as Answer)
     .data;
   const headSha = repository.defaultBranchRef.target.oid;
-  const fullRuns = await runsOf(input, headSha, "full.yml", []);
+  const fullRuns = await completedRunsOf(input, "full.yml", []);
   if (typeof fullRuns === "string") {
     return fullRuns;
   }
   const event = ["--event", "push"];
-  const pushRuns = await runsOf(input, headSha, "check.yml", event);
+  const pushRuns = await completedRunsOf(input, "check.yml", event);
   if (typeof pushRuns === "string") {
     return pushRuns;
   }

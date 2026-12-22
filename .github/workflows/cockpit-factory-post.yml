@@ -25,6 +25,7 @@ jobs:
       id-token: write
     env:
       COCKPIT_FACTORY_URL: "https://undercurrent.platform.nonprod.corekraft.ca/api/cockpit/factory"
+      COCKPIT_SNAPSHOT_URL: "https://undercurrent.platform.nonprod.corekraft.ca/api/cockpit/snapshot"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -47,5 +48,22 @@ jobs:
           status=$(printf 'header = "Authorization: Bearer %s"\n' "$value" | curl -sS -K - -o /dev/null -w '%{http_code}' -X POST -H "Content-Type: application/json" --data-binary "@$RUNNER_TEMP/record.json" "$COCKPIT_FACTORY_URL") || status="none"
           echo "The ingest API answered with status $status."
           if [ "$status" != "202" ]; then
+            exit 1
+          fi
+      - name: Read the snapshot with no session
+        if: always()
+        run: |
+          status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 "$COCKPIT_SNAPSHOT_URL") || true
+          if [ -z "$status" ] || [ "$status" = "000" ]; then
+            echo "The result is unknown: no status came back from $COCKPIT_SNAPSHOT_URL. Run harness cockpit factory-publish on the agent host to post a new record and read again."
+            exit 1
+          fi
+          echo "The snapshot read with no session answered with status $status."
+          if [ "$status" = "200" ]; then
+            echo "The snapshot is readable with no session. Turn the flag undercurrent.cockpit-factory off in infra/environments/nonprod/flags/undercurrent.json. That hides only the factory block, so also restore sign-in: check golden-path-signin in infra/environments/nonprod/environment.yaml and the sign-in settings of the running BFF."
+            exit 1
+          fi
+          if [ "$status" != "302" ] && [ "$status" != "401" ]; then
+            echo "The result is unknown: only 302 or 401 shows that a read with no session is refused. Run harness cockpit factory-publish on the agent host to post a new record and read again."
             exit 1
           fi
