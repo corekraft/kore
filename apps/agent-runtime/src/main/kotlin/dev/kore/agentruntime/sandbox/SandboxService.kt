@@ -111,6 +111,8 @@ class SandboxService(
 
     internal fun startedSuborgs(): Set<String> = suborgLocks.keys.toSet()
 
+    internal fun runEnded(id: String): Boolean = cluster.runEnded(id)
+
     internal fun records(suborg: String): List<SandboxRecord> = cluster.list(suborg)
         .filter { it.spec.suborg == suborg }
         .map { merged(it) }
