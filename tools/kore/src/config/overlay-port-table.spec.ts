@@ -93,7 +93,7 @@ test("an external Gateway HTTPS node port the table does not publish is refused 
     gateway: { service: { type: "NodePort", nodePort: 30443 } },
   };
   expect(await hostPortTableErrors(vpsRepository())).toEqual([
-    "kore-platform-config: externalGateway.service.httpsNodePort 30099 in infra/environments/vps/values/platform-config.yaml is not published for kore-gateway-external in infra/hosts/vps/port-table.yaml; publish it in the table, then run mise run vps-apply to publish the host's facts",
+    "kore-platform-config: externalGateway.service.httpsNodePort 30099 in infra/environments/vps/values/platform-config.yaml is not published for kore-gateway-external in infra/hosts/vps/port-table.yaml; publish it in the table, then rerun the check; no host run publishes the table now, because kore-vps expired",
   ]);
 });
 
@@ -103,7 +103,7 @@ test("an external Gateway node port the table does not publish is refused by nam
     gateway: { service: { type: "NodePort", nodePort: 30443 } },
   };
   expect(await hostPortTableErrors(vpsRepository())).toEqual([
-    "kore-platform-config: externalGateway.service.nodePort 30099 in infra/environments/vps/values/platform-config.yaml is not published for kore-gateway-external in infra/hosts/vps/port-table.yaml; publish it in the table, then run mise run vps-apply to publish the host's facts",
+    "kore-platform-config: externalGateway.service.nodePort 30099 in infra/environments/vps/values/platform-config.yaml is not published for kore-gateway-external in infra/hosts/vps/port-table.yaml; publish it in the table, then rerun the check; no host run publishes the table now, because kore-vps expired",
   ]);
 });
 
@@ -112,7 +112,7 @@ test("a node port published for another Gateway's service is refused, since a po
     gateway: { service: { type: "NodePort", nodePort: 30080 } },
   };
   expect(await hostPortTableErrors(vpsRepository())).toEqual([
-    "kore-platform-config: gateway.service.nodePort 30080 in infra/environments/vps/values/platform-config.yaml is not published for kore-gateway in infra/hosts/vps/port-table.yaml; publish it in the table, then run mise run vps-apply to publish the host's facts",
+    "kore-platform-config: gateway.service.nodePort 30080 in infra/environments/vps/values/platform-config.yaml is not published for kore-gateway in infra/hosts/vps/port-table.yaml; publish it in the table, then rerun the check; no host run publishes the table now, because kore-vps expired",
   ]);
 });
 
@@ -164,7 +164,7 @@ test("a port table that does not exist is refused by name, since the flag needs 
 test("with platform-dns-host-address on, a platform DNS node port the table does not publish is refused by name, with its key, values file, service and the table", async () => {
   files[dnsValues] = { service: { nodePort: 31099 } };
   expect(await hostPortTableErrors(vpsRepository(dnsGateOn))).toEqual([
-    "kore-platform-dns: service.nodePort 31099 in infra/environments/vps/values/mirror/platform-dns.yaml is not published for platform-dns in infra/hosts/vps/port-table.yaml; publish it in the table, then run mise run vps-apply to publish the host's facts",
+    "kore-platform-dns: service.nodePort 31099 in infra/environments/vps/values/mirror/platform-dns.yaml is not published for platform-dns in infra/hosts/vps/port-table.yaml; publish it in the table, then rerun the check; no host run publishes the table now, because kore-vps expired",
   ]);
 });
 
@@ -194,7 +194,7 @@ test("with platform-dns-host-address off, an unlisted platform DNS node port is 
       }),
     ),
   ).toEqual([
-    "kore-platform-config: externalGateway.service.nodePort 30099 in infra/environments/vps/values/platform-config.yaml is not published for kore-gateway-external in infra/hosts/vps/port-table.yaml; publish it in the table, then run mise run vps-apply to publish the host's facts",
+    "kore-platform-config: externalGateway.service.nodePort 30099 in infra/environments/vps/values/platform-config.yaml is not published for kore-gateway-external in infra/hosts/vps/port-table.yaml; publish it in the table, then rerun the check; no host run publishes the table now, because kore-vps expired",
   ]);
 });
 

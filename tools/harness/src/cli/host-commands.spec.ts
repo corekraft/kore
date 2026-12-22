@@ -128,7 +128,7 @@ describe("host accept, the report", () => {
     expect(await accept?.run(context)).toBe(1);
     expect(out()).toContain("held bbbbbbb2: first; second");
     expect(out()).toContain("The host applies nothing from this range");
-    expect(out()).toContain("mise run vps-apply");
+    expect(out()).toContain("kore-vps expired");
   });
 });
 

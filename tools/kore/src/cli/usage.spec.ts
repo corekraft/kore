@@ -103,6 +103,13 @@ test("usage describes images verify-release: the file, the trust subjects, the t
   expect(line).toContain("--json");
 });
 
+test("usage says --on-host checks the cluster context, not an applied commit of the host layer", () => {
+  expect(usage).toContain(
+    "which checks the cluster context on 127.0.0.1 in place of the SSH host check",
+  );
+  expect(usage).not.toContain("the applied commit of the host layer");
+});
+
 test("usage shows both app-images entry forms: a Dockerfile image and a Jib image", () => {
   expect(usage).toContain("{name, context, dockerfile, carriesPlan}");
   expect(usage).toContain('{name, context, builder: "jib", carriesPlan}');

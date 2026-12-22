@@ -92,7 +92,7 @@ async function unpublishedPortErrors(
   return listed
     ? []
     : [
-        `${setting.component}: ${key} ${shown} in ${valuesPath} is not published for ${setting.service} in ${hostPortTablePath}; publish it in the table, then run mise run vps-apply to publish the host's facts`,
+        `${setting.component}: ${key} ${shown} in ${valuesPath} is not published for ${setting.service} in ${hostPortTablePath}; publish it in the table, then rerun the check; no host run publishes the table now, because kore-vps expired`,
       ];
 }
 
