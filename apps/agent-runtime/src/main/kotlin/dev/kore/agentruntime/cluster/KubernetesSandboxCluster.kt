@@ -21,6 +21,7 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
             buildMap<String, Any?> {
                 put(STATE, state.name)
                 put(SIZE, spec.size.name)
+                if (spec.services.isNotEmpty()) put(SERVICES, spec.services.joinToString(SERVICE_SEPARATOR))
                 put(STARTED_AT, startedAt.toString())
                 put(LAST_ACTIVE_AT, startedAt.toString())
                 if (holder != null) put(HOLDER, holder)
@@ -85,6 +86,7 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
                 idea = text(labels, "kore.dev/idea", id),
                 size = sizeNamed(text(annotations, SIZE, id), id),
                 requestKey = labels[PodManifests.REQUEST_KEY_LABEL] as String?,
+                services = (annotations[SERVICES] as String?)?.split(SERVICE_SEPARATOR).orEmpty(),
             )
         return SandboxRecord(
             spec = spec,
@@ -146,6 +148,8 @@ class KubernetesSandboxCluster(private val api: KubernetesApi, private val setti
         const val SUBORG = "kore.dev/suborg"
         const val STATE = "kore.dev/state"
         const val SIZE = "kore.dev/size"
+        const val SERVICES = "kore.dev/services"
+        const val SERVICE_SEPARATOR = ","
         const val HOLDER = "kore.dev/holder"
         const val STARTED_AT = "kore.dev/started-at"
         const val LAST_ACTIVE_AT = "kore.dev/last-active-at"
