@@ -50,7 +50,7 @@ The second run does not explain why the first run's held connections stayed open
 
 **A grant admits the whole namespace of the grantee.** The Service composition's grant NetworkPolicy, `<service>--grant--<namespace>--<serviceaccount>`, selects the service's pods. It admits every pod of the grantee's namespace, because its source selects the namespace and no pod. So a caller with no identity in that namespace, at an address inside a recorded range, passes the grant.
 
-When the grantee is a suborg and suborg-network-policy is on, the Organization composition's suborg egress policy blocks that call today. It excludes the pod and service ranges from external egress. That policy renders only for a suborg with a parent. A root organization grantee has no such policy, so it does not block that call. The identity rule does not stop the call. A change to that egress policy would let the call through.
+While suborg-network-policy is on, a suborg egress policy blocks that call today in every grantee organization. The Organization composition renders it for a suborg. The platform-apis chart renders it for the tenant root, platform. It excludes the pod and service ranges from external egress. The identity rule does not stop the call. A change to that egress policy would let the call through.
 
 ## Activation gate
 
