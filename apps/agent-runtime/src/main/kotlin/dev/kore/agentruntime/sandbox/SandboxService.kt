@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.sandbox
 
+import dev.kore.agentruntime.services.ServiceCatalog
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.time.Clock
 import java.util.concurrent.ConcurrentHashMap
@@ -23,12 +24,14 @@ class SandboxService(
     private val suborgLocks = ConcurrentHashMap<String, ReentrantLock>()
     private val sandboxLocks = ConcurrentHashMap<String, ReentrantLock>()
     private val kept = ConcurrentHashMap<String, SandboxRecord>()
+    private val catalog = ServiceCatalog(settings.serviceImageRepository)
 
     fun start(request: SandboxRequest): SandboxView = startReporting(request).view
 
     fun startReporting(request: SandboxRequest): StartResult = locked(suborgLocks, request.suborg) { startLocked(request) }
 
     private fun startLocked(request: SandboxRequest): StartResult {
+        val services = knownServices(request.services)
         val existing = cluster.list(request.suborg)
         val repeated = request.requestKey?.let { key ->
             (gone() + existing).firstOrNull { it.spec.suborg == request.suborg && it.spec.requestKey == key }
@@ -46,8 +49,14 @@ class SandboxService(
             request.idea,
             size,
             request.requestKey,
+            services,
         )
         return StartResult(view(cluster.create(spec, request.holder, clock.instant())), false)
+    }
+
+    private fun knownServices(names: List<String>): List<String> {
+        names.firstOrNull { catalog.find(it) == null }?.let { throw UnknownService(it, catalog.names) }
+        return names.distinct()
     }
 
     fun get(id: String): SandboxView {
