@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.api
 
+import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.QuotaExceeded
 import dev.kore.agentruntime.sandbox.SandboxExpired
 import dev.kore.agentruntime.sandbox.SandboxNotFound
@@ -51,6 +52,10 @@ class ApiErrors {
     @ExceptionHandler
     fun fieldInvalid(error: FieldInvalid): ResponseEntity<ApiError> =
         refuse(HttpStatus.BAD_REQUEST, "FIELD_INVALID", error, mapOf("field" to error.field))
+
+    @ExceptionHandler
+    fun archiveNotConfirmed(error: ArchiveNotConfirmed): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "ARCHIVE_NOT_CONFIRMED", error, mapOf("id" to error.id))
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun unreadableBody(): ResponseEntity<ApiError> = fieldInvalid(
