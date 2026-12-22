@@ -113,10 +113,20 @@ class KubernetesSandboxClusterTest {
     fun `a sandbox that the adapter created with services is read back with the same services`() {
         val api = RecordingKubernetesApi()
         val cluster = KubernetesSandboxCluster(api, settings)
-        cluster.create(spec.copy(services = listOf("postgresql", "valkey")), "session-1", startedAt)
+        cluster.create(spec.copy(services = listOf("postgresql")), "session-1", startedAt)
         api.answers["GET $podPath"] = api.calls.single().body!!
 
-        assertEquals(listOf("postgresql", "valkey"), cluster.find("abc123")!!.spec.services)
+        assertEquals(listOf("postgresql"), cluster.find("abc123")!!.spec.services)
+    }
+
+    @Test
+    fun `a pod that names two services is read with both`() {
+        val api = RecordingKubernetesApi()
+        api.answers["GET $podPath"] = podWithAnnotation("kore.dev/services", "postgresql,valkey")
+
+        val record = KubernetesSandboxCluster(api, settings).find("abc123")!!
+
+        assertEquals(listOf("postgresql", "valkey"), record.spec.services)
     }
 
     @Test
