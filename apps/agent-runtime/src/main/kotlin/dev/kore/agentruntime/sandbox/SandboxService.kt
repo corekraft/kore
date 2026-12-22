@@ -1,5 +1,8 @@
 package dev.kore.agentruntime.sandbox
 
+import dev.kore.agentruntime.admission.Admission
+import dev.kore.agentruntime.admission.AdmissionPort
+import dev.kore.agentruntime.admission.SHAPE_CONFLICT
 import dev.kore.agentruntime.services.ServiceCatalog
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
@@ -7,6 +10,7 @@ import dev.kore.agentruntime.shape.ShapeCheck
 import dev.kore.agentruntime.shape.ShapeRefusal
 import dev.kore.agentruntime.shape.WorkloadShape
 import java.time.Clock
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -25,8 +29,10 @@ class SandboxService(
     private val clock: Clock,
     private val ids: SandboxIds,
     private val archive: ArchivePort = ArchivePort { ArchiveResult.Failed("no archive adapter is set") },
-    private val pool: WarmPool = WarmPool(cluster, settings, clock, ids),
+    pool: WarmPool? = null,
+    private val admission: AdmissionPort? = null,
 ) {
+    private val pool = pool ?: WarmPool(cluster, settings, clock, ids, admission)
     private val suborgLocks = ConcurrentHashMap<String, ReentrantLock>()
     private val sandboxLocks = ConcurrentHashMap<String, ReentrantLock>()
     private val kept = ConcurrentHashMap<String, SandboxRecord>()
@@ -49,7 +55,7 @@ class SandboxService(
         val counted = existing.count { it.spec.suborg == request.suborg && it.state != SandboxState.GONE }
         if (counted >= quota) throw QuotaExceeded(request.suborg, quota)
         val spec = SandboxSpec(
-            ids.next(),
+            idFor(request),
             request.suborg,
             request.lane,
             request.product,
@@ -58,8 +64,36 @@ class SandboxService(
             request.requestKey,
             services,
         )
-        return StartResult(view(cluster.create(spec, request.holder, clock.instant())), false)
+        admit(spec)
+        val created = admission.releasingOnFailure(spec.id, cluster) { cluster.create(spec, request.holder, clock.instant()) }
+        return StartResult(view(created), false)
     }
+
+    private fun idFor(request: SandboxRequest): String {
+        val key = request.requestKey
+        if (admission == null || key == null) return ids.next()
+        return UUID.nameUUIDFromBytes("${request.suborg}/$key".toByteArray()).toString()
+    }
+
+    private fun admit(spec: SandboxSpec) {
+        val port = admission ?: return
+        when (val answer = port.admit(admissionRequestOf(spec, spec.services.mapNotNull { catalog.find(it) }))) {
+            Admission.Start -> Unit
+            is Admission.Wait -> {
+                if (spec.requestKey == null) port.release(spec.id)
+                throw SandboxWaiting(answer.reason)
+            }
+            is Admission.Refused -> throw AdmissionRefused(answer.code, forCaller(answer))
+        }
+    }
+
+    private fun forCaller(refused: Admission.Refused): String =
+        if (refused.code == SHAPE_CONFLICT) {
+            "blocked: a start with this Idempotency-Key waits with another shape; " +
+                "send the first request again unchanged, or send a new Idempotency-Key"
+        } else {
+            refused.message
+        }
 
     private fun knownServices(names: List<String>): List<String> {
         names.firstOrNull { catalog.find(it) == null }?.let { throw UnknownService(it, catalog.names) }
@@ -124,14 +158,15 @@ class SandboxService(
     ): SandboxRecord = locked(sandboxLocks, id) {
         val record = find(id)
         when {
-            record.state == SandboxState.GONE -> record.also { refill(it.spec.suborg) }
+            record.state == SandboxState.GONE -> record.also { freePlace(it.spec) }
             stillDue(record) -> archiveAndDelete(record, cause)
             else -> record
         }
     }
 
-    private fun refill(suborg: String) {
-        locked(suborgLocks, suborg) { pool.refill(suborg) }
+    private fun freePlace(spec: SandboxSpec) {
+        admission?.release(spec.id)
+        locked(suborgLocks, spec.suborg) { pool.refill(spec.suborg) }
     }
 
     private fun gone(): List<SandboxRecord> = kept.values.filter { it.state == SandboxState.GONE }
@@ -155,7 +190,7 @@ class SandboxService(
                 telemetryUrl = confirmed.telemetry,
             )
         }
-        refill(record.spec.suborg)
+        freePlace(record.spec)
         return gone
     }
 

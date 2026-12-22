@@ -30,7 +30,7 @@ class LocalAdmissionTest {
         (1..8).forEach { assertEquals(Admission.Start, admission.admit(small("small-$it"))) }
 
         val waiting = assertInstanceOf(Admission.Wait::class.java, admission.admit(small("small-9")))
-        assertTrue("8 sandboxes" in waiting.reason, waiting.reason)
+        assertEquals("8 sandboxes run, which is the limit. Send the start again after a sandbox stops.", waiting.reason)
     }
 
     @Test

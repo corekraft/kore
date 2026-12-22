@@ -11,7 +11,11 @@
             "description": "The agent sandboxes of the suborg that the caller can see.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AgentSandboxList" } } }
           },
-          "400": { "$ref": "#/components/responses/FieldInvalid" }
+          "400": { "$ref": "#/components/responses/FieldInvalid" },
+          "401": {
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          }
         }
       },
       "post": {
@@ -39,12 +43,14 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "202": {
-            "description": "The agent sandbox waits for capacity. The field waitReason says why. The route does not give this answer yet.",
+            "description": "The agent sandbox waits for capacity, and nothing is created. The field waitReason says why. Repeat the start with the same Idempotency-Key.",
             "content": {
-              "application/json": {
-                "schema": { "allOf": [{ "$ref": "#/components/schemas/AgentSandbox" }], "required": ["waitReason"] }
-              }
+              "application/json": { "schema": { "$ref": "#/components/schemas/WaitingSandbox" } }
             }
+          },
+          "401": {
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
             "description": "HOLDER_FORBIDDEN: the holder is not the caller.",
@@ -59,7 +65,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "422": {
-            "description": "SHAPE_OVER_LIMIT, BAD_GRANT_NAME, UNKNOWN_PRESET, PRESET_AND_SHAPE or SHAPE_FIELD_NOT_APPLIED: the preset or the shape is refused, and nothing is created.",
+            "description": "SHAPE_OVER_LIMIT, BAD_GRANT_NAME, UNKNOWN_PRESET, PRESET_AND_SHAPE or SHAPE_FIELD_NOT_APPLIED: the preset or the shape is refused, and nothing is created. bad-request, shape-conflict or shape-too-large: the admission of Lanes refuses the sandbox, and nothing is created.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "429": {
@@ -78,6 +84,10 @@
             "description": "The agent sandbox.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AgentSandbox" } } }
           },
+          "401": {
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
           "404": {
             "description": "SANDBOX_NOT_FOUND: no agent sandbox with this id that the caller can see. With the API off, the answer has no body of this shape.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
@@ -95,6 +105,10 @@
           "200": {
             "description": "The agent sandbox in the state GONE, after its archive is confirmed.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AgentSandbox" } } }
+          },
+          "401": {
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
             "description": "SANDBOX_NOT_FOUND: no agent sandbox with this id that the caller can see. With the API off, the answer has no body of this shape.",
@@ -165,6 +179,14 @@
             "type": "integer",
             "description": "From 1 to 24. The start refuses a value that is not the default of 24, until the service applies this field."
           }
+        }
+      },
+      "WaitingSandbox": {
+        "type": "object",
+        "required": ["step", "waitReason"],
+        "properties": {
+          "step": { "type": "string", "enum": ["waiting"] },
+          "waitReason": { "type": "string", "description": "Why the agent sandbox waits for capacity." }
         }
       },
       "AgentSandbox": {
