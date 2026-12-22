@@ -355,7 +355,8 @@ statement links to its comment.
   confirms it after the upgrade.
 - Whether the product needs k3s, or any nested container runtime, in a sandbox.
   The live size (cpu 3, 6Gi, 4 vCPU) leaves 5.4 GB to the guest, and the guest
-  eviction does not work. The decision needs its own record.
+  eviction does not work. The decision needs its own record. The direction of
+  the owner of 2026-12-22 answers it: no (see the update of 2026-12-22).
 
 ## Update of 2026-12-22
 
@@ -363,6 +364,11 @@ The owner chose Kata Cloud Hypervisor as the runtime
 ([The agent sandbox runs on Kata Cloud Hypervisor, and a live size of a 4Gi limit is proposed](../domains/agent-runtime/decisions/0332-the-agent-sandbox-runs-on-kata-cloud-hypervisor-and-a-live-size-of-a-4gi-limit-is-proposed.md)).
 The row "Build or adopt" of the decision says so. The measurements and the
 choice above stay as the record of 2026-12-20 and 2026-12-21.
+
+An agent sandbox has no Docker and no k3s inside. This is the direction of the
+owner of 2026-12-22. It replaces the condition on k3s in the row "Sizes", and it
+answers the open point on a nested container runtime. The k3s measurements above
+stay as findings of the spike.
 
 ## Update of 2026-12-20
 

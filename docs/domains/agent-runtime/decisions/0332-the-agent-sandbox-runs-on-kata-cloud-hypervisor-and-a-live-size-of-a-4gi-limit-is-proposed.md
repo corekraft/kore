@@ -1,6 +1,6 @@
 ---
 status: proposed
-summary: The owner chose Kata Cloud Hypervisor as the runtime of the agent sandbox. A live size of a 4Gi limit with 1224Mi of overhead, instead of 6 GiB, is proposed and not decided. Two real writers passed at that size.
+summary: The owner chose Kata Cloud Hypervisor as the runtime of the agent sandbox. A live size of a 4Gi limit with 1224Mi of overhead, instead of 6 GiB, is proposed and not decided. Two real writers passed at that size. A sandbox has no Docker and no k3s inside.
 date: 2026-12-22
 last-verified: 2026-12-22
 ---
@@ -69,6 +69,14 @@ ran on Cloud Hypervisor at 4Gi.
    - The commits leave the pod, and their tests pass outside the guest.
 4. The pod fields other than `runtimeClassName`, the token path, the NetworkPolicy and the standard size of
    the refined record do not change.
+5. An agent sandbox has no Docker and no k3s inside. This is the direction of
+   the owner of 2026-12-22.
+6. A backend test of Undercurrent that needs Docker runs outside the sandbox,
+   in CI. The `undercurrent` job of `check.yml` starts PostgreSQL for it with
+   Testcontainers. A plain PostgreSQL in the guest does not cover these tests
+   now: they get their database from one Testcontainers fixture,
+   `PostgresForTests`, which takes no external database. This record does not
+   add that. The writers of the proof had no Docker in the guest.
 
 The proof does not choose the runtime. It is the condition of the live size.
 The record stays proposed until the owner answers on the live size.
@@ -97,6 +105,8 @@ the kernel took back file cache each time.
 - The proof comes from the split of the pod limit. The killed Dragonball pod of
   the same work had the same total of 5320 MiB, as 5Gi and 200Mi. The proof does
   not show that Cloud Hypervisor needs less memory than Dragonball.
+- A writer cannot run a test that needs Docker. It gets that result from CI
+  after its push.
 - A writer at the live size can stay at the limit of its pod. The speed cost of
   that is not measured. Two writers of this size at the same time are not
   measured.
@@ -124,8 +134,6 @@ the kernel took back file cache each time.
   main, and no adapter uses it yet
   ([the runtime never sends more than 60000 bytes in one exec stdin](https://github.com/corekraft/kore/pull/8285)).
 - gVisor starts in 1.4 s and takes about a fifth of the memory. It is not the
-  runtime, because it has no virtual machine boundary, and k3s does not run
-  fully in it
-  ([the privileged test](https://github.com/corekraft/kore/issues/7335#issuecomment-7948770335)).
+  runtime, because it has no virtual machine boundary.
 - Firecracker, krun and smolvm are not chosen. The verdict gives the reason for
   each.
