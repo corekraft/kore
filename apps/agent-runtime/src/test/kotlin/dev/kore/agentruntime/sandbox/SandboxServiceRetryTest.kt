@@ -4,6 +4,8 @@ import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Test
@@ -59,6 +61,18 @@ class SandboxServiceRetryTest {
             live = false,
             requestKey = requestKey,
         )
+
+    @Test
+    fun `of two starts at once with one request key, one creates and the other is reported as a replay`() {
+        val threads = Executors.newFixedThreadPool(2)
+        val start = Callable { service.startReporting(request(requestKey = "key-a")) }
+
+        val results = threads.invokeAll(listOf(start, start)).map { it.get() }
+        threads.shutdown()
+
+        assertEquals(listOf(false, true), results.map { it.replayed }.sorted())
+        assertEquals(1, cluster.creates)
+    }
 
     @Test
     fun `start with the same request key twice gives one agent sandbox with the same id`() {
