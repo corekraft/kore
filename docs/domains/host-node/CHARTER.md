@@ -75,7 +75,7 @@ Decided by accepted ADRs, each with its capability id:
   [The vps environment targets the persistent k3s node as a managed cluster](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#context)).
 - **The agents VM** (`agents-vm`). The `incus` role runs `kore-agents`, an
   Incus VM on the private bridge `incusbr0`, capped at 40 GiB. The playbook's
-  second play converges it with the tools agent panes run ([The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md), "later
+  second play converged it with the tools agent panes run, before the playbook was removed ([The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md), "later
   Incus").
 - **The vps overlay as a managed cluster** (`vps-managed-overlay`).
   `infra/environments/vps` targets the node Ansible installed: provider

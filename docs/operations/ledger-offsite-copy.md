@@ -2,6 +2,8 @@
 
 This page describes the daily copy of the stage ledger from kore-agents. The copy runs only behind the flag `ledger-offsite-copy`. That flag is off in every overlay. This page does not turn it on.
 
+**Status, 2026-12-22.** kore-agents expired with kore-vps, so no Ansible run converges it. The steps below that name kore-agents wait for a host that the platform does not have yet. Which host runs the copy is open, on [Decide the seven host roles that no playbook applies after the kore-vps removal](https://github.com/corekraft/kore/issues/8175).
+
 For database backups, read [backups](backups.md).
 
 ## What the copy holds
@@ -57,7 +59,7 @@ To give the token to kore-agents, the owner does these steps on kore-agents:
 4. Type the JSON object on standard input, then press Ctrl-D.
 5. Check that the file is there: `sudo test -f /etc/credstore.encrypted/ledger-copy-write && echo present`. The check prints only the word.
 
-While `ledger-offsite-copy` is on, the Ansible run for kore-agents stops until the file is there, and it names this page as the fix. If the copy runs without the file, it prints the named skip and copies nothing.
+While `ledger-offsite-copy` is on, no Ansible run stops for the file now, because no playbook converges kore-agents. The copy still prints the named skip and copies nothing until the file is there.
 
 ## Which steps stay live
 
