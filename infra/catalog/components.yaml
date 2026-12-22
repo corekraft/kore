@@ -633,11 +633,7 @@
         "ownsCRDs": [],
         "dependencies": [],
         "timeout": "3m",
-        "readiness":
-          [
-            "runtimeclass/kata-clh-runtime-rs",
-            "runtimeclass/kata-clh-runtime-rs-writer-4gi"
-          ]
+        "readiness": ["runtimeclass/kata-clh-runtime-rs-writer-4gi"]
       },
       {
         "name": "prometheus",

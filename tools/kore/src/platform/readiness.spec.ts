@@ -273,12 +273,12 @@ test("a Gatekeeper constraint and a ConfigMap are proven by existing, not by a c
 });
 
 test("a RuntimeClass is proven by existing, because it has no rollout", async () => {
-  const { run, wait } = waitOn(["runtimeclass/kata-clh-runtime-rs"]);
+  const { run, wait } = waitOn(["runtimeclass/kata-clh-runtime-rs-writer-4gi"]);
 
   await wait();
 
   expect(tails(run)).toEqual([
-    ["runtimeclass/kata-clh-runtime-rs", "--output", "name"],
+    ["runtimeclass/kata-clh-runtime-rs-writer-4gi", "--output", "name"],
   ]);
 });
 

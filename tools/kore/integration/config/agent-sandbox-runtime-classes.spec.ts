@@ -116,7 +116,7 @@ async function appProject(repository: Repository, names: string[]) {
   return { documents, project: parse(project) as AppProject };
 }
 
-test("the chart renders two RuntimeClass objects with the handler kata-clh-runtime-rs", async () => {
+test("the chart renders one RuntimeClass object, with the handler kata-clh-runtime-rs", async () => {
   expect(
     (await runtimeClasses()).map(({ apiVersion, kind, metadata, handler }) => ({
       apiVersion,
@@ -124,28 +124,20 @@ test("the chart renders two RuntimeClass objects with the handler kata-clh-runti
       name: metadata.name,
       handler,
     })),
-  ).toEqual(
-    ["kata-clh-runtime-rs", "kata-clh-runtime-rs-writer-4gi"].map((name) => ({
+  ).toEqual([
+    {
       apiVersion: "node.k8s.io/v1",
       kind: "RuntimeClass",
-      name,
+      name: "kata-clh-runtime-rs-writer-4gi",
       handler: "kata-clh-runtime-rs",
-    })),
-  );
+    },
+  ]);
 });
 
-test("the standard class has 200Mi of overhead and the writer-4gi class has 1224Mi", async () => {
+test("the class has 100m of cpu and 1224Mi of memory as its overhead", async () => {
   expect(
-    Object.fromEntries(
-      (await runtimeClasses()).map(({ metadata, overhead }) => [
-        metadata.name,
-        overhead.podFixed,
-      ]),
-    ),
-  ).toEqual({
-    "kata-clh-runtime-rs": { cpu: "100m", memory: "200Mi" },
-    "kata-clh-runtime-rs-writer-4gi": { cpu: "100m", memory: "1224Mi" },
-  });
+    (await runtimeClasses()).map(({ overhead }) => overhead.podFixed),
+  ).toEqual([{ cpu: "100m", memory: "1224Mi" }]);
 });
 
 test("with the flag off the platform render holds no RuntimeClass and the AppProject does not change", async () => {
