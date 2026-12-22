@@ -27,7 +27,7 @@ class WorkerIdentityTest {
     private val logLines = mutableListOf<String>()
     private var nextId = 0
     private val approved = mapOf(
-        "acme" to SuborgApprovals(egress = setOf("api.example.com", "cdn.example.com"), secrets = setOf("github-token")),
+        "acme" to SuborgApprovals(egress = setOf("api-example", "cdn-example"), secrets = setOf("github-token")),
     )
 
     private fun service(approvals: Map<String, SuborgApprovals> = approved) =
@@ -40,7 +40,7 @@ class WorkerIdentityTest {
 
     private fun request(
         sandboxId: String = "sandbox-1",
-        egress: Set<String> = setOf("api.example.com"),
+        egress: Set<String> = setOf("api-example"),
         secrets: Set<String> = setOf("github-token"),
         expiresAt: Instant = START.plus(Duration.ofHours(2)),
     ) = WorkerIdentityRequest(
@@ -59,7 +59,7 @@ class WorkerIdentityTest {
     fun `issue grants exactly the asked names`() {
         val identity = service().issue(request()).identity
 
-        assertEquals(setOf("api.example.com"), identity.request.egress)
+        assertEquals(setOf("api-example"), identity.request.egress)
         assertEquals(setOf("github-token"), identity.request.secrets)
     }
 
@@ -67,11 +67,11 @@ class WorkerIdentityTest {
     fun `a name that is not approved for the suborg refuses the whole request and names it`() {
         val service = service()
         val refusal = assertThrows(WorkerIdentityRefused::class.java) {
-            service.issue(request(egress = setOf("api.example.com", "evil.example.com")))
+            service.issue(request(egress = setOf("api-example", "evil-example")))
         }
 
         assertEquals(RefusalCode.GRANT_NOT_APPROVED, refusal.code)
-        assertTrue(refusal.message!!.contains("evil.example.com"), refusal.message)
+        assertTrue(refusal.message!!.contains("evil-example"), refusal.message)
         assertNull(service.read("wid-1"))
         assertTrue(service.issue(request()).created, "the refused request must leave the sandbox id free")
     }
@@ -87,7 +87,7 @@ class WorkerIdentityTest {
         assertEquals(first.identity.workerIdentityId, repeat.identity.workerIdentityId)
 
         val different = assertThrows(WorkerIdentityRefused::class.java) {
-            service.issue(request(egress = setOf("cdn.example.com")))
+            service.issue(request(egress = setOf("cdn-example")))
         }
         assertEquals(RefusalCode.SANDBOX_CONFLICT, different.code)
     }
