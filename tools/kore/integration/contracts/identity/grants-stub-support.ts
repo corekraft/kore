@@ -171,6 +171,10 @@ function putApprovalPolicy(state: StubState, { provider, service, ifMatch, body 
   return ok(200, next);
 }
 
+function notBuilt(operationId: string): never {
+  throw new Error(`The grants stub does not answer ${operationId} yet. Its behaviour is in [feat(identity): Grants issues and revokes a worker identity behind a flag that is off](https://github.com/corekraft/kore/issues/8337). Add that behaviour to grants-stub-support.ts before a test calls ${operationId}.`);
+}
+
 export function createGrantsStub(options: GrantsStubOptions) {
   const state: StubState = { now: options.now, sequence: 0, requests: new Map(), grants: new Map(), policies: new Map(), keys: new Map() };
   return {
@@ -183,5 +187,8 @@ export function createGrantsStub(options: GrantsStubOptions) {
     revokeGrant: async (input: { id: string; body?: { reason?: string } }) => revokeGrant(state, input.id),
     putApprovalPolicy: async (input: PutPolicyInput) => putApprovalPolicy(state, input),
     readApprovalPolicy: async ({ provider, service }: { provider: string; service: string }) => ok(200, state.policies.get(policyKey(provider, service)) ?? unsetPolicy),
+    issueWorkerIdentity: async (): Promise<never> => notBuilt("issueWorkerIdentity"),
+    readWorkerIdentity: async (): Promise<never> => notBuilt("readWorkerIdentity"),
+    revokeWorkerIdentity: async (): Promise<never> => notBuilt("revokeWorkerIdentity"),
   };
 }

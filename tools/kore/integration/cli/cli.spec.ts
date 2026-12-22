@@ -14,7 +14,7 @@ test("validate reports portable applications for the selected environment", asyn
   );
   assert.match(
     output.join(""),
-    /"applications": \[\n\s+"flagger",\n\s+"grants",\n\s+"reference"/,
+    /"applications": \[\n\s+"agent-runtime",\n\s+"flagger",\n\s+"grants",\n\s+"reference"/,
   );
 });
 

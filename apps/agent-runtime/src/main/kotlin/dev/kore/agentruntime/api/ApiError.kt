@@ -1,6 +1,9 @@
 package dev.kore.agentruntime.api
 
+import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.QuotaExceeded
+import dev.kore.agentruntime.sandbox.SandboxExpired
+import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.UnknownService
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -40,12 +43,24 @@ class ApiErrors {
         refuse(HttpStatus.NOT_FOUND, "SANDBOX_NOT_FOUND", error, emptyMap())
 
     @ExceptionHandler
+    fun sandboxNotFound(error: SandboxNotFound): ResponseEntity<ApiError> =
+        refuse(HttpStatus.NOT_FOUND, "SANDBOX_NOT_FOUND", error, emptyMap())
+
+    @ExceptionHandler
+    fun sandboxExpired(error: SandboxExpired): ResponseEntity<ApiError> =
+        refuse(HttpStatus.GONE, "SANDBOX_EXPIRED", error, emptyMap())
+
+    @ExceptionHandler
     fun fieldInvalid(error: FieldInvalid): ResponseEntity<ApiError> =
         refuse(HttpStatus.BAD_REQUEST, "FIELD_INVALID", error, mapOf("field" to error.field))
 
     @ExceptionHandler
     fun unknownService(error: UnknownService): ResponseEntity<ApiError> =
         refuse(HttpStatus.BAD_REQUEST, "UNKNOWN_SERVICE", error, mapOf("service" to error.service))
+
+    @ExceptionHandler
+    fun archiveNotConfirmed(error: ArchiveNotConfirmed): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "ARCHIVE_NOT_CONFIRMED", error, mapOf("id" to error.id), retry = true)
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun unreadableBody(): ResponseEntity<ApiError> = fieldInvalid(
@@ -61,5 +76,6 @@ class ApiErrors {
         code: String,
         error: RuntimeException,
         detail: Map<String, Any?>,
-    ): ResponseEntity<ApiError> = ResponseEntity.status(status).body(ApiError(code, error.message, false, detail))
+        retry: Boolean = false,
+    ): ResponseEntity<ApiError> = ResponseEntity.status(status).body(ApiError(code, error.message, retry, detail))
 }

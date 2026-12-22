@@ -1,16 +1,21 @@
 package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.access.Visibility
+import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SandboxView
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 
@@ -24,6 +29,8 @@ data class StartRequest(
     val services: List<String?> = emptyList(),
 )
 
+data class SandboxList(val suborg: String, val sandboxes: List<SandboxView>)
+
 private const val REQUEST_KEY_HEADER = "Idempotency-Key"
 private val LABEL_VALUE = Regex("[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?")
 
@@ -31,6 +38,31 @@ private val LABEL_VALUE = Regex("[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?")
 @RequestMapping("/api/v1/agent-sandboxes")
 @ConditionalOnProperty(name = ["agent-runtime.api.enabled"], havingValue = "true")
 class AgentSandboxController(private val service: SandboxService, private val callers: CallerResolver) {
+    @GetMapping
+    fun list(@RequestParam(required = false) suborg: String?, request: HttpServletRequest): SandboxList {
+        if (suborg.isNullOrBlank()) {
+            throw FieldInvalid(
+                "suborg",
+                "The query parameter suborg is missing. Call GET /api/v1/agent-sandboxes?suborg=<name>.",
+            )
+        }
+        requireLabelValue("suborg", suborg)
+        return SandboxList(suborg, Visibility.filter(callers.resolve(request), service.list(suborg)))
+    }
+
+    @GetMapping("/{id}")
+    fun get(@PathVariable id: String, request: HttpServletRequest): SandboxView {
+        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id)
+        val caller = callers.resolve(request)
+        return service.get(id) { Visibility.require(caller, it) }
+    }
+
+    @DeleteMapping("/{id}")
+    fun stop(@PathVariable id: String, request: HttpServletRequest): SandboxView {
+        get(id, request)
+        return service.stop(id)
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     fun start(
