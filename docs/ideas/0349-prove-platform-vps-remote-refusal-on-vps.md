@@ -1,6 +1,6 @@
 ---
 summary: Prove platform-vps-remote-refusal on vps
-hypothesis: With platform-vps-remote-refusal on in vps, kore platform up --environment vps without --on-host exits 1 and refuses the remote run, as [the vps host layer refuses without --on-host](https://github.com/corekraft/kore/pull/8188) describes
+hypothesis: With platform-vps-remote-refusal on in vps, kore platform up --environment vps without --on-host exits 1 and refuses the remote run, as the vps host layer refuses without --on-host describes
 expected-outcome: kore platform up --environment vps exits with code 1 and prints the remote refusal
 measurement: The exit code and the printed refusal of one live kore platform up --environment vps run on a proof overlay with the flag on in the working tree only, read against the outcome record on main
 safety-pattern: feature-flagged
