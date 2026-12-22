@@ -7,7 +7,7 @@ export type Decision = { decision: "approve" | "refuse"; reason?: string; decide
 export type Grant = { id: string; requestId: string; caller: string; provider: string; component: string; scopes: string[]; grantedAt: string; revokedAt: string | null; decidedBy: string | null };
 export type PolicyName = "approve" | "review" | "refuse";
 export type ApprovalPolicy = { policy: PolicyName; version: number };
-export type GrantsStubOptions = { now: () => Date; approvedNames?: string[] };
+export type GrantsStubOptions = { now: () => Date; approvedNames?: Record<string, string[]> };
 export type WorkerIdentityInput = { sandboxId: string; suborg: string; product: string; lane: string; idea: string; requestedBy: string; role?: string; egress: string[]; secrets: string[]; expiresAt: string };
 export type WorkerIdentityState = "active" | "revoked" | "expired";
 export type WorkerIdentity = WorkerIdentityInput & { workerIdentityId: string; state: WorkerIdentityState };
@@ -22,7 +22,7 @@ type StubState = {
   grants: Map<string, Grant>;
   policies: Map<string, ApprovalPolicy>;
   keys: Map<string, { fingerprint: string; answer: GrantRequest }>;
-  approvedNames: Set<string>;
+  approvedNames: Map<string, Set<string>>;
   workerIdentities: Map<string, WorkerIdentity>;
   workerBySandbox: Map<string, string>;
   endedSandboxes: Set<string>;
@@ -213,7 +213,8 @@ function issueWorkerIdentity(state: StubState, body: WorkerIdentityInput): Answe
     }
     return problem(409, "The sandboxId was used with another body", `The sandboxId ${body.sandboxId} has a worker identity with another body.`, "Send the first body again, or start a new sandbox with a new sandboxId.");
   }
-  const unapproved = [...body.egress, ...body.secrets].find((name) => !state.approvedNames.has(name));
+  const approvedHere = state.approvedNames.get(body.suborg) ?? new Set<string>();
+  const unapproved = [...body.egress, ...body.secrets].find((name) => !approvedHere.has(name));
   if (unapproved !== undefined) {
     return withCode(problem(422, "A grant name is not approved", `The grant ${unapproved} is not approved for the suborg ${body.suborg}.`, "Ask the provider approver to approve the grant name, or remove it from the request."), "GRANT_NOT_APPROVED");
   }
@@ -241,7 +242,7 @@ function revokeWorkerIdentity(state: StubState, id: string): Answer<undefined> {
 }
 
 export function createGrantsStub(options: GrantsStubOptions) {
-  const state: StubState = { now: options.now, sequence: 0, requests: new Map(), grants: new Map(), policies: new Map(), keys: new Map(), approvedNames: new Set(options.approvedNames ?? []), workerIdentities: new Map(), workerBySandbox: new Map(), endedSandboxes: new Set() };
+  const state: StubState = { now: options.now, sequence: 0, requests: new Map(), grants: new Map(), policies: new Map(), keys: new Map(), approvedNames: new Map(Object.entries(options.approvedNames ?? {}).map(([suborg, names]) => [suborg, new Set(names)])), workerIdentities: new Map(), workerBySandbox: new Map(), endedSandboxes: new Set() };
   return {
     issueWorkerIdentity: async (input: { body: WorkerIdentityInput }) => issueWorkerIdentity(state, input.body),
     readWorkerIdentity: async (input: { id: string }) => readWorkerIdentity(state, input.id),

@@ -17,6 +17,8 @@ The record [Agents have their own identity for each role and act for a person on
 
 This record refines [Agents have their own identity for each role and act for a person only by token exchange](./0310-agents-have-their-own-identity-for-each-role-and-act-for-a-person-only-by-token-exchange.md) for workers. That record gives a grant to a role, not to one worker. This record also refines [Grant decisions live in the Grants service and the record holds only the request and the policy](./0308-grant-decisions-live-in-the-grants-service-and-the-record-holds-only-the-request-and-the-policy.md) for workers. That record keeps each grant decision in the Grants service. This record decides no new grant. The provider approver approves each worker grant name for the suborg.
 
+This record makes three changes to the records above for workers, and each has a reason. The worker sends its grant names at each start, because each sandbox is short-lived and needs only the names that it uses. A Grants setting holds the approved names, because the provider approver approves each name once for the suborg, not in each request. A worker identity is not a login client, because the sandbox holds no token and the token proxy holds each token. For workers, this record departs from [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](./0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md).
+
 ## Decision
 
 1. A worker identity is a Grants record. It is not a login client.
