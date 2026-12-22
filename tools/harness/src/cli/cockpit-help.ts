@@ -84,7 +84,7 @@ export const uptimeHelp: CommandHelp = {
 
 export const lanePublishHelp: CommandHelp = {
   purpose:
-    "Builds the cockpit record of the lane undercurrent and posts it with the workflow cockpit-lane-post.yml. The text comes from the `## Cockpit` section of handoff/undercurrent-lead.md, with the lines `Goal:`, `Now:`, `Blocker:`, `Blocker since <UTC time>:`, `Ask <lane>:` and `Pull #<n> waits on <lane>`. No other line of a lane file leaves the host. The pulls come from one GitHub query. The writers are the writer sessions under the undercurrent-lead terminal. Before it prints or posts, it runs the redaction checks and the lane record schema check.",
+    "Builds the cockpit record of the lane undercurrent and posts it with the workflow cockpit-lane-post.yml. The text comes from the `## Cockpit` section of handoff/undercurrent-lead.md, with the lines `Goal:`, `Now:`, `Blocker:`, `Blocker since <UTC time>:`, `Ask <lane>:`, `Writer <terminal name>` and `Pull #<n> waits on <lane>`. No other line of a lane file leaves the host. The pulls come from one GitHub query. The writers are the writer sessions under the undercurrent-lead terminal and each live terminal that a `Writer` line names. Before it prints or posts, it runs the redaction checks and the lane record schema check.",
   when: "To show the goal, the blockers, the open asks, the pulls and the writers of the lane undercurrent on the Undercurrent screen.",
   whenNot:
     "To post another lane: the lane name is fixed. A second post within 10 minutes is refused.",

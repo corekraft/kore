@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { Clock, FileSystem, Runner } from "../runtime/index.js";
-import type { Terminals } from "../terminal/index.js";
+import type { Terminal, TerminalError, Terminals } from "../terminal/index.js";
 import {
   cockpitOf,
   freeTextsOf,
@@ -31,7 +31,7 @@ export interface LaneReadInput {
   >;
   runner: Runner;
   clock: Pick<Clock, "now">;
-  terminals: Pick<Terminals, "list">;
+  terminals: Pick<Terminals, "list" | "get">;
   sessionOf(name: string): Promise<SessionFact | undefined>;
   root: string;
   lanesDir: string;
@@ -54,6 +54,32 @@ const refused = (line: string): CheckedLaneRecord => ({
   ok: false,
   stderr: [`${line}\n`],
 });
+
+function hcFailure(action: string, { error }: TerminalError): string {
+  const { message, hint = "Run `hc ls`" } = error;
+  return `hc could not ${action}: ${message}. ${hint}, then run the command again.`;
+}
+
+async function detailedOf(
+  terminals: readonly Terminal[],
+  get: Terminals["get"],
+  named: ReadonlySet<string>,
+): Promise<Terminal[] | string> {
+  const detailed = [];
+  for (const each of terminals) {
+    if (each.state !== "live" || !named.has(each.name ?? "")) {
+      detailed.push(each);
+      continue;
+    }
+    const full = await get(each.id);
+    if (!("error" in full)) {
+      detailed.push(full);
+    } else if (full.error.kind !== "not-found") {
+      return hcFailure("read a terminal that a `Writer` line names", full);
+    }
+  }
+  return detailed;
+}
 
 async function partsOf(input: LaneReadInput): Promise<LaneParts | string> {
   const observedAt = input.clock.now();
@@ -85,13 +111,21 @@ async function partsOf(input: LaneReadInput): Promise<LaneParts | string> {
     .repository;
   const terminals = await input.terminals.list({ withoutLabels: true });
   if ("error" in terminals) {
-    const { message, hint = "Run `hc ls`" } = terminals.error;
-    return `hc could not list the terminals: ${message}. ${hint}, then run the command again.`;
+    return hcFailure("list the terminals", terminals);
+  }
+  const detailed = await detailedOf(
+    terminals,
+    (id) => input.terminals.get(id),
+    cockpit.writers,
+  );
+  if (typeof detailed === "string") {
+    return detailed;
   }
   const writers = await writersOf(
-    terminals,
+    detailed,
     (name) => input.sessionOf(name),
     new Set(merged.nodes.map((each) => each.headRefName)),
+    cockpit.writers,
   );
   const heads = new Set([LEAD, ...writers.map((each) => each.name)]);
   const lastActivity = Math.max(

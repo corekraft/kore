@@ -11,6 +11,7 @@ export interface Terminal {
   labels: Record<string, string>;
   cwd: string;
   argv?: string[];
+  createdMs?: number;
 }
 
 export type TerminalErrorKind =

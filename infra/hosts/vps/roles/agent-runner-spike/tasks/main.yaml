@@ -291,6 +291,40 @@
   ansible.builtin.include_tasks: writer-image.yaml
   when: agent_runner_spike_writer_image | bool
 
+- name: Refuse the uidmap removal while the uidmap install flag is true
+  ansible.builtin.assert:
+    that: not (agent_runner_spike_uidmap | bool)
+    fail_msg: "agent_runner_spike_uidmap and agent_runner_spike_uidmap_remove are both true, and the role cannot install and remove uidmap in one run. Set agent_runner_spike_uidmap to false to remove it, or set agent_runner_spike_uidmap_remove to false to install it."
+    quiet: true
+  when: agent_runner_spike_uidmap_remove | bool
+
+- name: Remove uidmap from the host of the agent runner spike
+  ansible.builtin.apt:
+    name: uidmap
+    state: absent
+    allow_change_held_packages: true
+  when:
+    - agent_runner_spike_uidmap_remove | bool
+    - not (agent_runner_spike_uidmap | bool)
+
+- name: Install the pinned uidmap for a writer under a second unix user
+  ansible.builtin.apt:
+    name: "uidmap={{ agent_runner_spike_uidmap_version }}"
+    state: present
+    install_recommends: false
+    update_cache: true
+    allow_change_held_packages: true
+  when: agent_runner_spike_uidmap | bool
+  register: spike_uidmap_package
+
+- name: Hold uidmap at its pinned version
+  ansible.builtin.dpkg_selections:
+    name: uidmap
+    selection: hold
+  when:
+    - agent_runner_spike_uidmap | bool
+    - not (ansible_check_mode and spike_uidmap_package.changed)
+
 - name: Give the kubelet of the spike k3s room for more pods
   ansible.builtin.include_tasks: max-pods.yaml
   when: agent_runner_spike_max_pods | bool
