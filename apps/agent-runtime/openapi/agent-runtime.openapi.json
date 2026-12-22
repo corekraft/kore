@@ -99,7 +99,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "ARCHIVE_NOT_CONFIRMED: the archive failed, and the agent sandbox stays. Fix the archive and send the request again.",
+            "description": "ARCHIVE_NOT_CONFIRMED: the archive failed, and the agent sandbox stays. Fix the archive and send the request again. WORKER_NOT_REVOKED: Identity did not revoke the worker identity, and the agent sandbox stays. Send the request again.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {

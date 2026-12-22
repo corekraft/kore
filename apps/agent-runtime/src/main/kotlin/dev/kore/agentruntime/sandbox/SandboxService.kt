@@ -80,7 +80,7 @@ class SandboxService(
         return try {
             cluster.create(identified, holder, clock.instant())
         } catch (failed: RuntimeException) {
-            revoke(identified)
+            runCatching { revoke(identified) }.onFailure { failed.addSuppressed(it) }
             throw failed
         }
     }
@@ -108,7 +108,12 @@ class SandboxService(
     }
 
     private fun revoke(spec: SandboxSpec) {
-        spec.workerIdentityId?.let { identity?.revoke(it) }
+        val workerIdentityId = spec.workerIdentityId ?: return
+        try {
+            identity?.revoke(workerIdentityId)
+        } catch (failed: RuntimeException) {
+            throw WorkerNotRevoked(spec.id, failed)
+        }
     }
 
     private fun idFor(request: SandboxRequest): String {

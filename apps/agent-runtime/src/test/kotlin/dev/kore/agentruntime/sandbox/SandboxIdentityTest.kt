@@ -17,13 +17,17 @@ import java.time.Instant
 import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 
 private class RecordingIdentity(private val steps: MutableList<String>) : WorkerIdentityPort {
     val asked = mutableListOf<IdentityRequest>()
     var refusal: IdentityAnswer.Refused? = null
     var revokeFails = false
+    var failingWorkers = emptySet<String>()
 
     override fun issue(request: IdentityRequest): IdentityAnswer {
         asked.add(request)
@@ -32,7 +36,7 @@ private class RecordingIdentity(private val steps: MutableList<String>) : Worker
 
     override fun revoke(workerIdentityId: String) {
         steps.add("revoke $workerIdentityId")
-        check(!revokeFails) { "Identity is down. Stop the agent sandbox again." }
+        check(!revokeFails && workerIdentityId !in failingWorkers) { "Identity is down." }
     }
 }
 
@@ -158,13 +162,42 @@ class SandboxIdentityTest {
         val id = service.start(request).id
         identity.revokeFails = true
 
-        assertThrows(IllegalStateException::class.java) { service.stop(id) }
+        assertThrows(WorkerNotRevoked::class.java) { service.stop(id) }
 
         assertNotNull(cluster.find(id))
         assertEquals(emptyList<String>(), places.released)
         identity.revokeFails = false
         service.stop(id)
         assertEquals(listOf("revoke worker-$id", "revoke worker-$id", "delete $id"), steps)
+    }
+
+    @Test
+    fun `a failed revoke of one sandbox does not stop the sweep of the others`() {
+        val service = service()
+        val stuck = service.start(request).id
+        val free = service.start(request).id
+        identity.failingWorkers = setOf("worker-$stuck")
+        val later = Clock.fixed(now.plusSeconds(3 * 3600), ZoneOffset.UTC)
+
+        ExpirySweeper(service, settings, later).sweep()
+
+        assertNotNull(cluster.find(stuck))
+        assertNull(cluster.find(free))
+    }
+
+    @Test
+    fun `the API answers 409 and says to retry when the revoke fails`() {
+        identity.revokeFails = true
+
+        withApi(identity = identity, archive = FakeArchivePort()) {
+            start(requestKey = "key-a")
+
+            mvc.perform(delete("/api/v1/agent-sandboxes/sbx-1")).andReturn().response.let {
+                assertEquals(409, it.status)
+                assertTrue(it.contentAsString.contains("WORKER_NOT_REVOKED"))
+                assertTrue(it.contentAsString.contains("\"retry\":true"))
+            }
+        }
     }
 
     @Test

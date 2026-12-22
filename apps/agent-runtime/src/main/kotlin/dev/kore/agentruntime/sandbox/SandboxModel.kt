@@ -100,3 +100,9 @@ private fun SandboxCluster.confirmsNone(sandboxId: String, failed: RuntimeExcept
         failed.addSuppressed(unknown)
         false
     }
+
+class WorkerNotRevoked(val id: String, cause: RuntimeException) : RuntimeException(
+    "blocked: the worker identity of $id is not revoked; the agent sandbox stays until it is; " +
+        "send the stop again when Identity answers",
+    cause,
+)
