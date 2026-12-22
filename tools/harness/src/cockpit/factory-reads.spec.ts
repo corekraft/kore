@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { factoryPartsOf, type FactoryReadInput } from "./factory-reads.js";
+
+vi.mock("./lane-publish.js", () => ({
+  hcFailure: (action: string) => `hc could not ${action}`,
+}));
 
 const NOW = "2026-03-04T10:00:00.500Z";
 const HEAD = "1c0bde3f".repeat(5);
@@ -156,7 +160,7 @@ describe("a source of the factory record", () => {
     ],
     [
       { terminalError: { message: "hc is not installed" } },
-      "hc could not list the terminals: hc is not installed. Run `hc ls`, then run the command again.",
+      "hc could not list the terminals",
     ],
   ])("stop when a source fails: %j", async (fake, line) => {
     expect(await reading(fake).run()).toBe(line);

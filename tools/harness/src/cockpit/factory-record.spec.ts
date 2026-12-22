@@ -1,11 +1,17 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   factoryRecordOf,
   type FactoryParts,
   type MainRun,
 } from "./factory-record.js";
+import { hostRowsOf, waitingOf } from "./factory-sources.js";
+
+vi.mock("./factory-sources.js", () => ({
+  hostRowsOf: vi.fn(),
+  waitingOf: vi.fn(),
+}));
 
 const AT = "2026-03-04T10:00:00.000Z";
 const REPO = "https://github.com/corekraft/kore";
@@ -19,12 +25,12 @@ const run = (
   conclusion,
 });
 
-const item = (url: string) => ({
-  title: "invented item",
-  url,
-  state: "OPEN",
-  labels: { nodes: [{ name: "ready-for-human" }] },
-});
+const WAITING = {
+  owner: [{ text: "invented item", url: `${REPO}/issues/7` }],
+  titles: ["invented item with its whole title"],
+};
+
+const HOSTS = [{ host: "kore-agent-runner", live: 1, working: 0 }];
 
 const tier = (name: string, totalCount: number) => ({
   name,
@@ -40,7 +46,14 @@ const PARTS: FactoryParts = {
   },
   envs: { nonprod: "unknown", prod: "up" },
   latestRelease: { tagName: "v9.8.0", publishedAt: "2026-03-03T21:00:00Z" },
-  waiting: [item(`${REPO}/issues/7`)],
+  waiting: [
+    {
+      title: "invented item",
+      url: `${REPO}/issues/7`,
+      state: "OPEN",
+      labels: { nodes: [] },
+    },
+  ],
   totals: {
     openPulls: 7,
     openPullsOver2h: 2,
@@ -79,7 +92,7 @@ const EXPECTED = {
   },
   envs: { nonprod: "unknown", prod: "up" },
   release: "v9.8.0 released 2026-03-03",
-  owner: [{ text: "invented item", url: `${REPO}/issues/7` }],
+  owner: WAITING.owner,
   totals: {
     openPulls: 7,
     openPullsOver2h: 2,
@@ -91,9 +104,14 @@ const EXPECTED = {
       { tier: "factory-1", open: 1 },
       { tier: "aside-1", open: 5 },
     ],
-    terminals: [{ host: "kore-agent-runner", live: 1, working: 0 }],
+    terminals: HOSTS,
   },
 };
+
+beforeEach(() => {
+  vi.mocked(waitingOf).mockReturnValue(WAITING);
+  vi.mocked(hostRowsOf).mockReturnValue(HOSTS);
+});
 
 describe("the factory record", () => {
   it("holds main, the environments, the release, the wait and the totals, and the schema accepts it", async () => {
@@ -116,7 +134,7 @@ describe("the factory record", () => {
     );
     expect(texts).toEqual(
       expect.arrayContaining([
-        ["$.owner[0].text", "invented item"],
+        ["$.owner[0].text", WAITING.titles[0]],
         ["$.release", EXPECTED.release],
         ["$.totals.ticketsByTier[0].tier", "now-1"],
         ["$.totals.terminals[0].host", "kore-agent-runner"],
@@ -165,11 +183,16 @@ describe("the factory record", () => {
     );
   });
 
-  it("builds nothing when a waiting item is from another source", () => {
-    const waiting = [item("https://github.com/invented/other/issues/1")];
+  it("takes the wait from the allowed sources only, and the hosts with their labels", () => {
+    built();
 
-    expect(factoryRecordOf({ ...PARTS, waiting })).toMatch(
-      "takes a waiting item from no other source",
-    );
+    expect(waitingOf).toHaveBeenCalledWith(PARTS.waiting);
+    expect(hostRowsOf).toHaveBeenCalledWith(PARTS.terminals, PARTS.localHost);
+  });
+
+  it("builds nothing when a waiting item is from another source", () => {
+    vi.mocked(waitingOf).mockReturnValue("another source");
+
+    expect(factoryRecordOf(PARTS)).toBe("another source");
   });
 });
