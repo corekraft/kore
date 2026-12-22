@@ -1,0 +1,120 @@
+import { execFile } from "node:child_process";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { expect, test } from "vitest";
+import { parseAllDocuments } from "yaml";
+import { findRoot } from "../../src/config/index.js";
+
+const run = promisify(execFile);
+const enabled = ["--set", "sandboxNetwork.enabled=true"];
+
+interface EgressRule {
+  to?: Record<string, unknown>[];
+  ports?: { protocol: string; port: number }[];
+}
+
+interface NetworkPolicy {
+  kind: string;
+  metadata: { name: string; namespace: string };
+  spec: {
+    podSelector: unknown;
+    policyTypes: string[];
+    ingress?: unknown[];
+    egress?: EgressRule[];
+  };
+}
+
+const dnsRule: EgressRule = {
+  to: [
+    {
+      namespaceSelector: {
+        matchLabels: { "kubernetes.io/metadata.name": "kube-system" },
+      },
+      podSelector: { matchLabels: { "k8s-app": "kube-dns" } },
+    },
+  ],
+  ports: [
+    { protocol: "UDP", port: 53 },
+    { protocol: "TCP", port: 53 },
+  ],
+};
+
+async function policies(...args: string[]): Promise<NetworkPolicy[]> {
+  const root = await findRoot();
+  const { stdout } = await run("helm", [
+    "template",
+    "agent-runtime",
+    join(root, "apps/agent-runtime/charts/workload"),
+    ...args,
+  ]);
+  return parseAllDocuments(stdout)
+    .map((document) => document.toJS() as NetworkPolicy | null)
+    .filter(
+      (manifest): manifest is NetworkPolicy =>
+        manifest?.kind === "NetworkPolicy",
+    );
+}
+
+async function policy(...args: string[]): Promise<NetworkPolicy> {
+  const found = await policies(...enabled, ...args);
+  expect(found, "the chart renders exactly one NetworkPolicy").toHaveLength(1);
+  return found[0]!;
+}
+
+function allow(...entries: unknown[]): string[] {
+  return ["--set-json", `egressAllow=${JSON.stringify(entries)}`];
+}
+
+test("the chart renders a NetworkPolicy that selects the pods with the label kore.dev/sandbox and has the policyTypes Ingress and Egress", async () => {
+  const rendered = await policy();
+  expect(rendered.metadata).toMatchObject({
+    name: "agent-sandbox-default-deny",
+    namespace: "agent-sandboxes",
+  });
+  expect(rendered.spec.podSelector).toEqual({
+    matchExpressions: [{ key: "kore.dev/sandbox", operator: "Exists" }],
+  });
+  expect(rendered.spec.policyTypes).toEqual(["Ingress", "Egress"]);
+});
+
+test("the policy has no ingress rule and, by default, no egress rule except DNS to kube-dns on port 53", async () => {
+  const { spec } = await policy();
+  expect(spec.ingress).toBeUndefined();
+  expect(spec.egress).toEqual([dnsRule]);
+});
+
+test("no rule of the policy is empty or allows all", async () => {
+  const { spec } = await policy();
+  expect(spec.egress).not.toEqual([]);
+  for (const rule of spec.egress ?? []) {
+    expect(rule.to?.length).toBeGreaterThan(0);
+    expect(rule.ports?.length).toBeGreaterThan(0);
+  }
+  const ports = [{ protocol: "TCP", port: 443 }];
+  const to = [{ ipBlock: { cidr: "192.0.2.1/32" } }];
+  for (const entry of [{}, { to }, { ports }, { to: [{}], ports }]) {
+    await expect(policy(...allow(entry))).rejects.toThrow(
+      /Give each entry of egressAllow a to list with no empty peer and a ports list/,
+    );
+  }
+});
+
+test("a value in egressAllow in values.yaml adds one egress rule for each entry", async () => {
+  const entries: EgressRule[] = [
+    {
+      to: [{ ipBlock: { cidr: "192.0.2.1/32" } }],
+      ports: [{ protocol: "TCP", port: 443 }],
+    },
+    {
+      to: [{ podSelector: { matchLabels: { app: "token-proxy" } } }],
+      ports: [{ protocol: "TCP", port: 8080 }],
+    },
+  ];
+  const { spec } = await policy(...allow(...entries));
+  expect(spec.egress).toEqual([dnsRule, ...entries]);
+});
+
+test("with the default values the chart renders no NetworkPolicy from sandbox-network.yaml", async () => {
+  expect(await policies()).toEqual([]);
+  expect(await policies(...enabled)).toHaveLength(1);
+});
