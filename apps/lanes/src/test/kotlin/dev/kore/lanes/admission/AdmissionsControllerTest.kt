@@ -1,0 +1,150 @@
+package dev.kore.lanes.admission
+
+import dev.kore.lanes.api.ErrorBody
+import dev.kore.lanes.security.BearerGate
+import dev.kore.lanes.security.GateVerdict
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.mockito.BDDMockito.given
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
+import org.springframework.http.HttpStatus
+
+class AdmissionsControllerTest {
+    private val gate = mock(BearerGate::class.java)
+    private val ledger = mock(AdmissionLedger::class.java)
+    private val controller = AdmissionsController(ledger, gate) { it == "lanes-weights" }
+
+    private fun body(suborg: String = "factory") =
+        """{"suborg":"$suborg","product":"lanes","lane":"routes","cpuMillis":1000,"memoryMiB":1024,"services":["db"]}"""
+
+    private fun admitted() {
+        given(gate.check("Bearer t", "admit")).willReturn(GateVerdict.Admitted)
+    }
+
+    private fun ledgerAdmit() = ledger.admit("s", "lanes", 1000, 1024, "routes", listOf("db"))
+
+    private fun codeOf(body: Any?) = (body as ErrorBody).code
+
+    @Test
+    fun `answers 404 on each route and changes nothing while the lanes-weights flag is off`() {
+        val off = AdmissionsController(ledger, gate) { false }
+
+        listOf(off.admit("s", "Bearer t", body()), off.read("s", "Bearer t"), off.release("s", "Bearer t"))
+            .forEach { assertThat(it.statusCode).isEqualTo(HttpStatus.NOT_FOUND) }
+        verifyNoInteractions(gate, ledger)
+    }
+
+    @Test
+    fun `answers the refusal of the gate on each route and leaves the ledger alone`() {
+        val error = ErrorBody(code = "forbidden", message = "m", next = "n")
+        given(gate.check("Bearer t", "admit")).willReturn(GateVerdict.Refused(HttpStatus.FORBIDDEN, error))
+
+        listOf(controller.admit("s", "Bearer t", body()), controller.read("s", "Bearer t"), controller.release("s", "Bearer t"))
+            .forEach {
+                assertThat(it.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
+                assertThat(it.body).isEqualTo(error)
+            }
+        verifyNoInteractions(ledger)
+    }
+
+    @Test
+    fun `answers start with a reason when the ledger starts the sandbox`() {
+        admitted()
+        given(ledgerAdmit()).willReturn(Admission.Start)
+
+        val response = controller.admit("s", "Bearer t", body())
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        val answer = response.body as AdmissionAnswer
+        assertThat(answer.admission).isEqualTo("start")
+        assertThat(answer.reason).isNotBlank()
+    }
+
+    @Test
+    fun `answers wait with a reason that names the full limit`() {
+        admitted()
+        listOf(
+            FullLimit.CPU to "CPU",
+            FullLimit.MEMORY to "memory",
+            FullLimit.SANDBOXES to "count of sandboxes",
+            FullLimit.LARGE_SANDBOXES to "count of large sandboxes",
+        ).forEach { (limit, words) ->
+            given(ledger.get("s")).willReturn(Admission.Wait(limit))
+
+            val answer = controller.read("s", "Bearer t").body as AdmissionAnswer
+
+            assertThat(answer.admission).isEqualTo("wait")
+            assertThat(answer.reason).contains(words)
+        }
+    }
+
+    @Test
+    fun `answers 404 admission-not-found for an id that the ledger does not hold`() {
+        admitted()
+
+        val response = controller.read("s", "Bearer t")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+        assertThat(codeOf(response.body)).isEqualTo("admission-not-found")
+        assertThat((response.body as ErrorBody).next).contains("PUT /admissions/s")
+    }
+
+    @Test
+    fun `releases the sandbox and answers 204 with no body`() {
+        admitted()
+
+        val response = controller.release("s", "Bearer t")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.NO_CONTENT)
+        assertThat(response.body).isNull()
+        verify(ledger).release("s")
+    }
+
+    @Test
+    fun `answers 400 bad-request for a bad body and admits nothing`() {
+        admitted()
+
+        val response = controller.admit("s", "Bearer t", "{}")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(codeOf(response.body)).isEqualTo("bad-request")
+        verifyNoInteractions(ledger)
+    }
+
+    @Test
+    fun `answers 400 suborg-unsupported for a suborg other than factory and admits nothing`() {
+        admitted()
+
+        val response = controller.admit("s", "Bearer t", body(suborg = "studio"))
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(codeOf(response.body)).isEqualTo("suborg-unsupported")
+        verifyNoInteractions(ledger)
+    }
+
+    @Test
+    fun `answers 400 shape-too-large with the cause from the ledger`() {
+        admitted()
+        given(ledgerAdmit()).willThrow(ShapeTooLarge("Sandbox `s` can never start. Ask for a smaller shape."))
+
+        val response = controller.admit("s", "Bearer t", body())
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(codeOf(response.body)).isEqualTo("shape-too-large")
+        assertThat((response.body as ErrorBody).message).contains("can never start")
+    }
+
+    @Test
+    fun `answers 409 shape-conflict and tells the caller to delete the id first`() {
+        admitted()
+        given(ledgerAdmit()).willThrow(ShapeConflict("held"))
+
+        val response = controller.admit("s", "Bearer t", body())
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        assertThat(codeOf(response.body)).isEqualTo("shape-conflict")
+        assertThat((response.body as ErrorBody).next).contains("DELETE /admissions/s")
+    }
+}
