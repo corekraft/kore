@@ -3,7 +3,7 @@ import { join } from "node:path";
 import {
   dryRunOf,
   dryRunUptimeOf,
-  factoryDryRunOf,
+  factoryPublishOf,
   lanePublishOf,
   mandatesRunOf,
   postUptimeOf,
@@ -174,19 +174,13 @@ const lanePublish: Command = {
 };
 
 const factoryPublish: Command = {
-  summary: "print the cockpit record of the factory",
+  summary: "print, or post, the cockpit record of the factory",
   options: { "dry-run": "boolean" },
   help: factoryPublishHelp,
   async run({ options, deps }) {
-    if (options["dry-run"] !== true) {
-      deps.stderr(
-        "harness cockpit factory-publish cannot post yet, so nothing is read or posted. Run `harness cockpit factory-publish --dry-run` to print the record.\n",
-      );
-      return 1;
-    }
     return report(
       deps,
-      await factoryDryRunOf({
+      await factoryPublishOf({
         fs: deps.fs,
         runner: deps.runner,
         clock: deps.clock,
@@ -194,6 +188,8 @@ const factoryPublish: Command = {
         fetch: globalThis.fetch,
         localHost: hostname(),
         root: await deps.root(),
+        env: deps.env,
+        dryRun: options["dry-run"] === true,
       }),
     );
   },

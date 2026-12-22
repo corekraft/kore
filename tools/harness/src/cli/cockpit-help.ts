@@ -117,11 +117,12 @@ export const lanePublishHelp: CommandHelp = {
 
 export const factoryPublishHelp: CommandHelp = {
   purpose:
-    "Builds the cockpit record of the factory and prints it: the state of main, the two environments, the latest release, the open issues and pull requests of corekraft/kore with the label `ready-for-human`, and the totals. The wait on the owner comes from no other source. Of the host names of hc, only kore-agent-runner is printed. Before it prints, it runs the redaction check and the factory record schema check. It has no post step yet.",
-  when: "To see the record that the factory would post, and whether a title of a waiting item would stop it.",
-  whenNot: "To post the record: this command cannot post yet.",
+    "Builds the cockpit record of the factory and posts it with the workflow cockpit-factory-post.yml: the state of main, the two environments, the latest release, the open issues and pull requests of corekraft/kore with the label `ready-for-human`, and the totals. The wait on the owner comes from no other source. Of the host names of hc, only kore-agent-runner leaves the host. Before it prints or posts, it runs the redaction check and the factory record schema check.",
+  when: "To show main, the environments, the release, the wait on the owner and the totals on the Undercurrent screen.",
+  whenNot:
+    "To post on a schedule: nothing calls this command by itself. A second post within 10 minutes is refused.",
   flags: {
-    "dry-run": "Prints the record and dispatches nothing. Required for now.",
+    "dry-run": "Prints the record and dispatches nothing.",
   },
   examples: [
     {
@@ -130,17 +131,17 @@ export const factoryPublishHelp: CommandHelp = {
     },
   ],
   exits: [
-    { code: 0, meaning: "the record is printed" },
+    { code: 0, meaning: "the record is printed, or its post is dispatched" },
     {
       code: 1,
       meaning:
-        "--dry-run is not given, GitHub or hc cannot be read, a free text holds a path, an address, an owner name or a token, or the record fails the schema; the reason is printed to stderr",
+        "GitHub, hc or the dispatch fails, a free text holds a path, an address, an owner name or a token, the record fails the schema, the flag is not true on main and in this checkout, another factory post holds the lock, or the last post was under 10 minutes ago; the reason is printed to stderr",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "Posts and dispatches nothing. Makes one GitHub query and two gh run list calls, asks the two public names of Undercurrent, lists the hc terminals, and writes, then removes, scratch files under .kore/cockpit.",
+      "A post without --dry-run needs the flag `undercurrent.cockpit-factory` set to true on main and in this checkout. Then it dispatches one run of cockpit-factory-post.yml on main, and keeps a lock file and the time of the last post in ~/.kore/locks (KORE_HOST_ROOT moves it). The lock and the 10 minute gap hold for one host only: a second host is not stopped, and neither is another user or a run with another HOME or KORE_HOST_ROOT. Both modes make one GitHub query and two gh run list calls, ask the two public names of Undercurrent, list the hc terminals, and write, then remove, scratch files under .kore/cockpit.",
   },
   seeAlso: ["cockpit lane-publish"],
 };
