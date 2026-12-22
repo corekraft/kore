@@ -19,11 +19,11 @@ Today, NetworkPolicy alone admits a connection between two enrolled workloads. T
 
 Two scratch cluster runs then tested the rule on a running Istio 1.31 ambient mesh.
 
-- Both runs cut a new request on an open tunnel when its caller is not listed.
+- Run one cut new requests when their caller was not listed. It did not check whether those requests reused an open tunnel.
 - The first run is [Scratch test result: the identity rule does not cut open connections](https://github.com/corekraft/kore/issues/8218#issuecomment-7932907433). A TCP connection that opened before the rule kept receiving responses. It kept receiving them after the rule removed its caller. It also kept receiving them after the rule excluded its caller.
-- The second run is [Second scratch run: held connections and the identity rule](https://github.com/corekraft/kore/issues/8218#issuecomment-7933398845). It cut that connection within about one second of the rule change.
+- The second run is [Second scratch run: held connections and the identity rule](https://github.com/corekraft/kore/issues/8218#issuecomment-7933398845). Its selector case opened its connection after the rule. That connection was cut within about one second of the rule change.
 
-The two runs disagree on that TCP connection. The known limit states both results. owner-relay (acting owner-main) approved the build and its known limit. The scratch tests do not show that the rule cuts every connection.
+The two runs do not disagree. Run two never applied a selector rule to a connection that was already open. So no result contradicts the older connection that run one kept open. The known limit states both results. owner-relay (acting owner-main) approved the build and its known limit. The scratch tests do not show that the rule cuts every connection.
 
 ## Decision
 
@@ -39,20 +39,25 @@ The two runs disagree on that TCP connection. The known limit states both result
 
 ## Known limit
 
-The record does not settle whether a connection opened before a rule stays open after the rule applies. The two scratch runs disagree.
+The record does not settle whether a selector rule cuts a connection that opened before the rule. The two scratch runs do not contradict each other. Run two never applied a selector rule to a connection that was already open.
 
-- Run one, [Scratch test result: the identity rule does not cut open connections](https://github.com/corekraft/kore/issues/8218#issuecomment-7932907433), observed a TCP connection held open from before the rule. It kept receiving 200 responses after the rule removed its caller. It kept receiving 200 responses after the rule excluded its caller. The same run cut new requests.
-- Run two, [Second scratch run: held connections and the identity rule](https://github.com/corekraft/kore/issues/8218#issuecomment-7933398845), observed the held connection cut. The cut came within about one second of each rule change. It covered three cases. One used a selector rule. Two used a namespace policy, with the connection open before the rule and after it. ztunnel logged `closed because it's no longer allowed after a policy update` for each cut.
+- Run one, [Scratch test result: the identity rule does not cut open connections](https://github.com/corekraft/kore/issues/8218#issuecomment-7932907433), observed two TCP connections held open from before the rule. It kept receiving 200 responses after the rule removed its caller. It kept receiving 200 responses after the rule excluded its caller. The same run cut new requests. It did not check whether those requests reused an open tunnel. The ticket does not record the selector of its rule, an ALLOW rule with one principal.
+- Run two, [Second scratch run: held connections and the identity rule](https://github.com/corekraft/kore/issues/8218#issuecomment-7933398845), observed the held connection cut. The cut came within about one second of each rule change. It covered three cases. The selector case opened its connection after the rule. Two cases used a namespace policy, with the connection open before the rule and after it. ztunnel logged `closed because it's no longer allowed after a policy update` for each cut.
 - A third run, [Scratch test of the `notPrincipals` fix](https://github.com/corekraft/kore/issues/8218#issuecomment-7934653111), used the rule's own form. It refused new requests on an HBONE tunnel open from before the rule. It did not test a held TCP connection.
+- The research predicts the first run's result. [Research: how ztunnel re-checks held connections](https://github.com/corekraft/kore/issues/8218#issuecomment-7933045034) reads the ztunnel source. Its reading is that ztunnel checks a selector-scoped policy against each connection's old snapshot. So a connection that opened before the policy passes the re-check. The research did not test this.
 
 The second run does not explain why the first run's held connections stayed open. The cause is a reading of the ztunnel source that no test proves. So a connection opened before a rule may stay open after the rule applies. A caller restart ends it. The first activation gate tests this on a scratch cluster before the flag turns on. owner-relay (acting owner-main) accepted this limit with the build.
+
+**A grant admits the whole namespace of the grantee.** The Service composition's grant NetworkPolicy, `<service>--grant--<namespace>--<serviceaccount>`, selects the service's pods. It admits every pod of the grantee's namespace, because its source selects the namespace and no pod. So a caller with no identity in that namespace, at an address inside a recorded range, passes the grant.
+
+While suborg-network-policy is on, the Organization composition's suborg egress policy blocks that call today. It excludes the pod and service ranges from external egress. The identity rule does not stop the call. A change to that egress policy would let the call through.
 
 ## Activation gate
 
 The flag stays off until each of these holds, in this order:
 
-1. Before activation, a scratch cluster test shows four steps. A connection opens with no rule. The first rule applies. The caller restarts. The access ends.
-2. Before activation, with the no-identity ranges on record, a test shows a refusal for a caller of a different tenant.
+1. Before activation, a scratch cluster test uses the selector rule that the chart renders. The test shows four steps in order. First, a connection opens with no rule. Then the rule applies. The test records that the old connection stays open before the restart. Then the caller restarts, and the access ends.
+2. Before activation, with the no-identity ranges on record, a test refuses two callers of a different tenant. The first caller has a mesh identity. The second caller has none.
 3. When the flag turns on, an existing workload gets its rule at the next sync. Each caller that holds a connection open to it restarts once. A workload created after the flag is on gets its rule with its creation. Nothing orders the rule before the pods, so this does not prove that no connection is older than the rule.
 4. A proof on the real CNI passes before any suborg flag turns on.
 
