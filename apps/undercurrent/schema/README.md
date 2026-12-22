@@ -79,6 +79,7 @@ The top-level object `factory` holds the newest factory record. The cockpit adds
 - The block holds every field of the factory record (see [Factory record](#factory-record)) and two more: `asOf` and `stale`. Both are required, and an unknown field is refused.
 - `asOf` is a UTC time: the last post of the factory, which is its heartbeat. A post of an unchanged record moves `asOf` and stores no new record.
 - `stale` is `true` when `asOf` is older than 30 minutes, and `false` otherwise.
+- The block counts in the 64 KiB of the answer. The cockpit puts it in before the lanes, so it leaves out lanes and never the factory block.
 - The definitions of the factory record are copied into the snapshot schema under a name that starts with `factory`, such as `factoryText` and `factoryTerminal`. A test compares each copy with the definition in `factory-record.schema.json`, so the two cannot differ.
 
 ## Lane record
