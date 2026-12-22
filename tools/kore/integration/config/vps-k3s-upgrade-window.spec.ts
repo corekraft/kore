@@ -30,7 +30,7 @@ test("the k3s maintenance window is repository data on kore-vps: every Sunday at
   const inventory = await readRoot("infra/hosts/vps/inventory.yaml");
   const host = inventory
     .split("    kore-vps:\n")[1]
-    ?.split("    kore-agents:")[0];
+    ?.split("    kore-epyc:")[0];
   assert.ok(host, "the inventory has a kore-vps host");
   assert.match(
     host,
