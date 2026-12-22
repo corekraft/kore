@@ -225,9 +225,9 @@ off. Which play applies the other roles is open in
 
 The `agent-panes` role still installs the wrapper, `kore-agent-panes`, which runs
 `harness panes` as the agent inside the kore-agents VM through incus. While the flag is off, the wrapper
-refuses every verb. No play renders it again now. The verbs `stop` and `restart` stay
-until [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249)
-removes `--window`; no playbook calls them now.
+refuses every verb. No play renders it again now. The wrapper passes `stop` and `restart`
+to `harness panes`. [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249)
+removes only `--window`. No playbook calls the wrapper now.
 
 ## The host-update role
 
