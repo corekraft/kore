@@ -1,6 +1,7 @@
 package dev.kore.agentruntime.admission
 
 const val SHAPE_CONFLICT = "shape-conflict"
+const val SHAPE_TOO_LARGE = "shape-too-large"
 
 data class AdmissionRequest(
     val sandboxId: String,

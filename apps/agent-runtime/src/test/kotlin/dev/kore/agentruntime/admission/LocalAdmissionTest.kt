@@ -9,9 +9,9 @@ class LocalAdmissionTest {
     private val admission = LocalAdmission()
 
     private fun large(id: String) =
-        AdmissionRequest(id, "factory", "agent-runtime", "sandboxes", 4000, 5320, listOf("postgresql"))
+        AdmissionRequest(id, "factory", "agent-runtime", "sandboxes", 3000, 5320, listOf("postgresql"))
 
-    private fun small(id: String) = large(id).copy(memoryMiB = 5319, services = emptyList())
+    private fun small(id: String) = large(id).copy(cpuMillis = 500, memoryMiB = 1024, services = emptyList())
 
     @Test
     fun `the fifth sandbox of 5320 MiB waits and starts after a release`() {
@@ -19,7 +19,6 @@ class LocalAdmissionTest {
 
         val waiting = assertInstanceOf(Admission.Wait::class.java, admission.admit(large("large-5")))
         assertTrue("4 sandboxes of 5320 MiB or more" in waiting.reason, waiting.reason)
-        assertEquals(Admission.Start, admission.admit(small("small-1")))
 
         admission.release("large-1")
 
@@ -63,6 +62,35 @@ class LocalAdmissionTest {
             assertEquals("shape-conflict", refused.code)
             assertTrue("Release `$id`" in refused.message, refused.message)
         }
+    }
+
+    @Test
+    fun `waits when the memory of the node is in use`() {
+        (1..2).forEach { admission.admit(large("large-$it").copy(memoryMiB = 10000)) }
+
+        val waiting = assertInstanceOf(Admission.Wait::class.java, admission.admit(small("small-1").copy(memoryMiB = 1281)))
+        assertTrue("21280 MiB" in waiting.reason, waiting.reason)
+        assertEquals(Admission.Start, admission.admit(small("small-2").copy(memoryMiB = 1280)))
+    }
+
+    @Test
+    fun `waits when the cpu of the node is in use`() {
+        admission.admit(small("small-1").copy(cpuMillis = 15500))
+
+        val waiting = assertInstanceOf(Admission.Wait::class.java, admission.admit(small("small-2").copy(cpuMillis = 501)))
+        assertTrue("16000 millicpu" in waiting.reason, waiting.reason)
+        assertEquals(Admission.Start, admission.admit(small("small-3")))
+    }
+
+    @Test
+    fun `refuses a shape that an empty node cannot hold`() {
+        listOf(small("small-1").copy(cpuMillis = 16001), small("small-1").copy(memoryMiB = 21281)).forEach {
+            val refused = assertInstanceOf(Admission.Refused::class.java, admission.admit(it))
+
+            assertEquals("shape-too-large", refused.code)
+            assertTrue("Ask for a smaller shape" in refused.message, refused.message)
+        }
+        assertEquals(Admission.Start, admission.admit(small("small-1")))
     }
 
     @Test
