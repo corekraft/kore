@@ -21,20 +21,26 @@ const NAMES = [
   ["a token shape", ["gh", "p_", "a".repeat(20)].join("")],
 ] as const;
 
-function posting(name: string) {
+type Source = "a writer session under the lead" | "a Writer line";
+
+function posting(name: string, source: Source) {
+  const led = source !== "a Writer line";
+  const lines = ["## Cockpit", "Goal: An invented goal", "Now: A step"];
   const files = new Map([
     ["/lanes/undercurrent-lead.state", ""],
     [
       "/lanes/handoff/undercurrent-lead.md",
-      "## Cockpit\nGoal: An invented goal\nNow: A step",
+      [...lines, ...(led ? [] : [`Writer ${name}`])].join("\n"),
     ],
   ]);
-  const lead = {
-    id: "t1",
-    name: "undercurrent-lead",
+  const terminal = {
+    id: "t2",
+    name,
     state: "live" as const,
     labels: {},
     cwd: "/",
+    createdMs: 0,
+    ...(led ? { parent: "t1" } : {}),
   };
   const dispatched: string[] = [];
   const run = async (_command: string, args: readonly string[]) => {
@@ -63,13 +69,16 @@ function posting(name: string) {
     runner: { run },
     clock: { now: () => new Date(0), sleep: async () => undefined },
     terminals: {
-      list: async () => [lead, { ...lead, id: "t2", name, parent: "t1" }],
+      list: async () => [
+        { ...terminal, id: "t1", name: "undercurrent-lead", parent: "t0" },
+        terminal,
+      ],
+      get: async () => terminal,
     },
-    sessionOf: async () => ({
-      role: "writer",
-      terminal: "t2",
-      createdAt: "2026-03-04T00:00:00Z",
-    }),
+    sessionOf: async () =>
+      led
+        ? { role: "writer", terminal: "t2", createdAt: "2026-03-04T00:00:00Z" }
+        : undefined,
     root: "/repo",
     stateRoot: "/main",
     lanesDir: "/lanes",
@@ -78,26 +87,29 @@ function posting(name: string) {
   return { publish: () => lanePublishOf(input), dispatched };
 }
 
-describe("the name of a writer session under the lead", () => {
-  it.each(NAMES)(
-    "stops the post for a name that holds %s",
-    async (_kind, name) => {
-      const lane = posting(name);
+describe.each<Source>(["a writer session under the lead", "a Writer line"])(
+  "the name of a writer from %s",
+  (source) => {
+    it.each(NAMES)(
+      "stops the post for a name that holds %s",
+      async (_kind, name) => {
+        const lane = posting(name, source);
 
-      expect(await lane.publish()).toEqual({
-        ok: false,
-        stderr: [
-          "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit`, a pull title or a terminal name:\n$.writers[0].name\n",
-        ],
-      });
-      expect(lane.dispatched).toEqual([]);
-    },
-  );
+        expect(await lane.publish()).toEqual({
+          ok: false,
+          stderr: [
+            "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit`, a pull title or a terminal name:\n$.writers[0].name\n",
+          ],
+        });
+        expect(lane.dispatched).toEqual([]);
+      },
+    );
 
-  it("is posted when it is an invented writer name", async () => {
-    const lane = posting("writer-one");
+    it("is posted when it is an invented writer name", async () => {
+      const lane = posting("writer-one", source);
 
-    expect((await lane.publish()).ok).toBe(true);
-    expect(lane.dispatched).toHaveLength(1);
-  });
-});
+      expect((await lane.publish()).ok).toBe(true);
+      expect(lane.dispatched).toHaveLength(1);
+    });
+  },
+);

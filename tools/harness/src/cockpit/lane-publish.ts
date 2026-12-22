@@ -30,7 +30,7 @@ export interface LaneReadInput {
   >;
   runner: Runner;
   clock: Pick<Clock, "now">;
-  terminals: Pick<Terminals, "list">;
+  terminals: Pick<Terminals, "list" | "get">;
   sessionOf(name: string): Promise<SessionFact | undefined>;
   root: string;
   lanesDir: string;
@@ -87,10 +87,20 @@ async function partsOf(input: LaneReadInput): Promise<LaneParts | string> {
     const { message, hint = "Run `hc ls`" } = terminals.error;
     return `hc could not list the terminals: ${message}. ${hint}, then run the command again.`;
   }
+  const detailed = await Promise.all(
+    terminals.map(async (each) => {
+      if (each.state !== "live" || !cockpit.writers.has(each.name ?? "")) {
+        return each;
+      }
+      const full = await input.terminals.get(each.id);
+      return "error" in full ? each : full;
+    }),
+  );
   const writers = await writersOf(
-    terminals,
+    detailed,
     (name) => input.sessionOf(name),
     new Set(merged.nodes.map((each) => each.headRefName)),
+    cockpit.writers,
   );
   const heads = new Set([LEAD, ...writers.map((each) => each.name)]);
   const lastActivity = Math.max(
