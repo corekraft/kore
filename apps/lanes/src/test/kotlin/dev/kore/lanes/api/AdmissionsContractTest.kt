@@ -74,9 +74,17 @@ class AdmissionsContractTest {
     }
 
     @Test
-    fun `says that a repeat adds nothing and that no PUT follows a DELETE`() {
+    fun `refuses a PUT of another shape for a held id with 409`() {
+        val refusal = response("put", "409")
+        assertThat(refusal["description"].toString()).contains("shape-conflict")
+        assertThat(schemaRefOf(refusal)).isEqualTo("#/components/schemas/Error")
+    }
+
+    @Test
+    fun `starts a new admission for a PUT of a released id, and names the open point of a late PUT`() {
         assertThat(operation("put")["description"].toString())
-            .contains("adds nothing", "after the delete of that id")
+            .contains("released id starts a new admission", "issues/8349")
+        assertThat(operation("delete")["description"].toString()).contains("starts a new admission")
     }
 
     @Test
@@ -179,6 +187,7 @@ class AdmissionsContractTest {
             "shape-too-large",
             "suborg-unsupported",
             "admission-not-found",
+            "shape-conflict",
         )
 
         fun loadContract(): Map<String, Any?> {

@@ -15,7 +15,11 @@ paths:
     put:
       operationId: admitSandbox
       summary: Ask to start a sandbox of one shape. A repeat of the call is safe. The caller repeats it to learn that a wait became a start.
-      description: A repeat for an id that Lanes holds returns its present answer and adds nothing, also when the shape differs. The caller must not send this call after the delete of that id, because Lanes then admits the id as a new one.
+      description: >-
+        The shape is the whole body. For a held id, the same shape returns the present answer and adds nothing.
+        A put for a released id starts a new admission, so a caller can retry with the same id.
+        Open point: a delayed duplicate put after a delete can hold capacity that nobody releases.
+        See https://github.com/corekraft/kore/issues/8349.
       security:
         - oauth2:
             - admit
@@ -46,6 +50,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '403':
           description: The token lacks the admit scope. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Lanes holds this id with another shape. The code is shape-conflict. Release the id, then send the call again.
           content:
             application/json:
               schema:
@@ -84,6 +94,7 @@ paths:
     delete:
       operationId: releaseSandbox
       summary: Release a sandbox at its end, failure, timeout or crash.
+      description: A later put of the released id starts a new admission.
       security:
         - oauth2:
             - admit
@@ -176,6 +187,7 @@ components:
             - shape-too-large
             - suborg-unsupported
             - admission-not-found
+            - shape-conflict
         message:
           type: string
           description: What went wrong.
