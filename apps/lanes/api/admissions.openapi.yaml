@@ -1,0 +1,183 @@
+openapi: 3.1.0
+info:
+  title: Lanes admissions API
+  version: 0.1.0
+  description: The admissions API of Lanes. A caller asks for a sandbox shape before it creates the sandbox. Lanes answers start now or wait.
+paths:
+  /admissions/{sandboxId}:
+    parameters:
+      - name: sandboxId
+        in: path
+        required: true
+        description: The id of the sandbox. The caller chooses it.
+        schema:
+          type: string
+    put:
+      operationId: admitSandbox
+      summary: Ask to start a sandbox of one shape. A repeat of the call is safe. The caller repeats it to learn that a wait became a start.
+      security:
+        - oauth2:
+            - admit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdmitRequest'
+      responses:
+        '200':
+          description: The answer for this sandbox.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Admission'
+        '400':
+          description: The shape can never fit the node, with the code shape-too-large. Or Lanes does not support the suborg, with the code suborg-unsupported. Any other invalid body has the code bad-request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: The caller sent no valid token. The code is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The token lacks the admit scope. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    get:
+      operationId: getAdmission
+      summary: Read the answer for one sandbox.
+      security:
+        - oauth2:
+            - admit
+      responses:
+        '200':
+          description: The answer for this sandbox.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Admission'
+        '401':
+          description: The caller sent no valid token. The code is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The token lacks the admit scope. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Lanes holds no admission for this id. The code is admission-not-found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: releaseSandbox
+      summary: Release a sandbox at its end, failure, timeout or crash.
+      security:
+        - oauth2:
+            - admit
+      responses:
+        '204':
+          description: Lanes holds no admission for this id, also when the id was unknown. It returns no body.
+        '401':
+          description: The caller sent no valid token. The code is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The token lacks the admit scope. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      description: The token URL is relative to the API server. The environment resolves it to its identity provider.
+      flows:
+        clientCredentials:
+          tokenUrl: /oauth2/token
+          scopes:
+            admit: Ask to start a sandbox, read the answer and release it.
+  schemas:
+    AdmitRequest:
+      type: object
+      required:
+        - suborg
+        - product
+        - lane
+        - cpuMillis
+        - memoryMiB
+        - services
+      properties:
+        suborg:
+          type: string
+          description: The suborg that the sandbox works for.
+        product:
+          type: string
+          description: The slug of the product.
+        lane:
+          type: string
+          description: The lane that the sandbox works for.
+        cpuMillis:
+          type: integer
+          minimum: 1
+          description: The total CPU of the agent, its services and the runtime overhead, in thousandths of a CPU.
+        memoryMiB:
+          type: integer
+          minimum: 1
+          description: The total memory of the agent, its services and the runtime overhead, in MiB.
+        services:
+          type: array
+          items:
+            type: string
+          description: The names of the services that run beside the agent.
+    Admission:
+      type: object
+      required:
+        - admission
+        - reason
+      properties:
+        admission:
+          type: string
+          enum:
+            - start
+            - wait
+          description: Whether the sandbox starts now or waits.
+        reason:
+          type: string
+          description: Why Lanes gives this answer.
+    Error:
+      type: object
+      required:
+        - code
+        - message
+        - next
+      properties:
+        code:
+          type: string
+          enum:
+            - unauthorized
+            - forbidden
+            - bad-request
+            - shape-too-large
+            - suborg-unsupported
+            - admission-not-found
+        message:
+          type: string
+          description: What went wrong.
+        next:
+          type: string
+          description: What the caller does next.
