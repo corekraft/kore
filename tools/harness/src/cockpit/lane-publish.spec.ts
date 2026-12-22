@@ -28,6 +28,7 @@ const TERMINALS = [
     parent: "t1",
     state: "live" as const,
   },
+  { id: "t3", name: "far", state: "live" as const },
 ].map((each) => ({ ...each, labels: {}, cwd: "/" }));
 
 interface Fake {
@@ -85,6 +86,12 @@ function reading(fake: Fake = {}) {
         fake.terminalError === undefined
           ? TERMINALS
           : { error: { kind: "unavailable", ...fake.terminalError } },
+      get: async (id) => ({
+        ...TERMINALS[0]!,
+        id,
+        name: "far",
+        createdMs: Date.parse(NOW),
+      }),
     },
     sessionOf: async () => ({ role: "writer", terminal: "t2", createdAt: NOW }),
     root: "/repo",
@@ -121,6 +128,17 @@ describe("the lane record from the host", () => {
     expect(checkSnapshot(JSON.parse(schema), JSON.stringify(record))).toEqual(
       [],
     );
+  });
+
+  it("counts a writer a line names, with the start time of its terminal when no session record is its own", async () => {
+    const handoff = section("Now: An invented step", "Writer far");
+
+    const outcome = await reading({ handoff }).run();
+
+    expect(outcome.ok ? outcome.record.writers : []).toMatchObject([
+      { name: "writer-one", startedAt: NOW },
+      { name: "far", startedAt: NOW },
+    ]);
   });
 
   it.each([STATE, HANDOFF])("refuses when %s is missing", async (path) => {
