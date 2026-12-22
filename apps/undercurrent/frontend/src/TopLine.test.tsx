@@ -148,9 +148,35 @@ test('an owner item with a URL is a link, and no other text is a link', () => {
   expect(within(cell(container, 'waiting on the owner')).getByText('Choose the name of the cockpit tab').tagName).toBe('SPAN');
 });
 
-test('the main cell names no run, because the record holds no address for a run', () => {
+const linksOf = (found: HTMLElement) => [...found.querySelectorAll('a')].map((link) => [link.textContent, link.getAttribute('href')]);
+
+test('the main cell links the words full run and push run to the addresses of the record', () => {
   const found = cell(show(RED).container, 'main');
-  expect(found.textContent).toBe('mainred');
+  expect(linksOf(found)).toStrictEqual([
+    ['full run', RED.main.fullRunUrl],
+    ['push run', RED.main.pushRunUrl],
+  ]);
+  expect([...found.children].map((child) => child.textContent)).toStrictEqual(['main', 'red', 'full runpush run']);
+});
+
+test('a null run address shows no words for that run', () => {
+  const only = (main: Partial<Factory['main']>) => cell(show({ ...RED, main: { ...RED.main, ...main } }).container, 'main');
+  expect(only({ fullRunUrl: null }).textContent).toBe('mainredpush run');
+  cleanup();
+  expect(only({ pushRunUrl: null }).textContent).toBe('mainredfull run');
+  cleanup();
+  const neither = only({ fullRunUrl: null, pushRunUrl: null });
+  expect(neither.textContent).toBe('mainred');
+  expect(neither.querySelector('a, .top-links')).toBeNull();
+});
+
+test('only the main cell links a run', () => {
+  const { container } = show(RED);
+  expect(cellsOf(container).filter((found) => found.querySelector('.top-links') !== null)).toStrictEqual([cell(container, 'main')]);
+});
+
+test('a run link of a cell that is not grey takes the link colour', () => {
+  expect(CSS).toContain('.cockpit-screen .top-links a {\n  color: var(--info);\n}');
 });
 
 test('the totals sit in their own list under the top line', () => {

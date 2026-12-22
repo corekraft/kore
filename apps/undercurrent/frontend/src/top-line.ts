@@ -3,12 +3,18 @@ import type { Factory, FactoryEnvironmentState, FactoryMainState, FactoryOwnerIt
 
 export type TopState = 'good' | 'bad' | 'plain' | 'grey';
 
+export interface TopLink {
+  readonly text: string;
+  readonly url: string;
+}
+
 export interface TopCell {
   readonly name: string;
   readonly state: TopState;
   readonly value: string | null;
   readonly details: readonly string[];
   readonly items: readonly FactoryOwnerItem[];
+  readonly links: readonly TopLink[];
   readonly why: string | null;
 }
 
@@ -22,6 +28,7 @@ interface Content {
   readonly value: string | null;
   readonly details?: readonly string[];
   readonly items?: readonly FactoryOwnerItem[];
+  readonly links?: readonly TopLink[];
 }
 
 type Read = (factory: Factory) => Content;
@@ -48,7 +55,7 @@ export function topLineOf(factory: Factory | undefined, now: Date, failed: boole
   const why = whyGrey(factory, now, failed);
   const cellOf = ([name, read]: readonly [string, Read]): TopCell => {
     const content: Content = factory === undefined ? { state: 'grey', value: null } : read(factory);
-    return { details: [], items: [], ...content, name, why, state: why === null ? content.state : 'grey' };
+    return { details: [], items: [], links: [], ...content, name, why, state: why === null ? content.state : 'grey' };
   };
   return { cells: CELLS.map(cellOf), totals: TOTALS.map(cellOf) };
 }
@@ -60,7 +67,11 @@ function whyGrey(factory: Factory | undefined, now: Date, failed: boolean): stri
 }
 
 function mainOf({ main }: Factory): Content {
-  return { state: MAIN_STATE[main.state], value: main.state };
+  return { state: MAIN_STATE[main.state], value: main.state, links: [...runLink('full run', main.fullRunUrl), ...runLink('push run', main.pushRunUrl)] };
+}
+
+function runLink(text: string, url: string | null): TopLink[] {
+  return url === null ? [] : [{ text, url }];
 }
 
 function environmentOf(state: FactoryEnvironmentState): Content {
