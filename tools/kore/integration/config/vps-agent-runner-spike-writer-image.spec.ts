@@ -90,7 +90,8 @@ async function converge(options: Options = {}) {
   await fs.writeFile(log, "");
   await fs.writeFile(join(dir, "play.yaml"), PLAY);
   const vars = JSON.stringify(options.vars ?? {});
-  const args = ["-i", "localhost,", "-c", "local", "play.yaml", "-e", vars];
+  const play = join(dir, "play.yaml");
+  const args = ["-i", "localhost,", "-c", "local", play, "-e", vars];
   const env = {
     ...process.env,
     ...options.env,
@@ -102,7 +103,7 @@ async function converge(options: Options = {}) {
   const result = await promisify(execFile)(
     "ansible-playbook",
     options.check ? [...args, "--check", "--diff"] : args,
-    { cwd: dir, env },
+    { env },
   ).then(
     ({ stdout }) => ({ code: 0, output: stdout }),
     (error: { code: number; stdout: string }) => ({
