@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { factoryDryRunOf } from "../cockpit/index.js";
+import { factoryPublishOf } from "../cockpit/index.js";
 import { cockpitCommands } from "./cockpit-commands.js";
 import { fakeContext } from "./command-support.js";
 
@@ -7,12 +7,18 @@ vi.mock("node:os", async (original) => ({
   ...(await original<typeof import("node:os")>()),
   hostname: () => "invented-host",
 }));
-vi.mock("../cockpit/index.js", async (original) => ({
-  ...(await original<typeof import("../cockpit/index.js")>()),
-  factoryDryRunOf: vi.fn(),
+vi.mock("../cockpit/index.js", () => ({
+  dryRunOf: vi.fn(),
+  dryRunUptimeOf: vi.fn(),
+  factoryPublishOf: vi.fn(),
+  lanePublishOf: vi.fn(),
+  mandatesRunOf: vi.fn(),
+  postUptimeOf: vi.fn(),
+  publishInputOf: vi.fn(),
+  tilesCheckOf: vi.fn(),
 }));
-vi.mock("../session/index.js", async (original) => ({
-  ...(await original<typeof import("../session/index.js")>()),
+vi.mock("../session/index.js", () => ({
+  SessionRegistry: {},
   terminalsFor: () => "the terminals",
 }));
 
@@ -25,12 +31,12 @@ function running(options: Record<string, boolean>) {
 }
 
 beforeEach(() => {
-  vi.mocked(factoryDryRunOf).mockReset();
+  vi.mocked(factoryPublishOf).mockReset();
 });
 
 describe("harness cockpit factory-publish", () => {
   it("prints the record of this host and checkout with --dry-run", async () => {
-    vi.mocked(factoryDryRunOf).mockResolvedValue({
+    vi.mocked(factoryPublishOf).mockResolvedValue({
       ok: true,
       stdout: "the record\n",
     });
@@ -41,18 +47,19 @@ describe("harness cockpit factory-publish", () => {
       "the record\n",
       "",
     ]);
-    expect(factoryDryRunOf).toHaveBeenCalledWith(
+    expect(factoryPublishOf).toHaveBeenCalledWith(
       expect.objectContaining({
         localHost: "invented-host",
         root: await found.deps.root(),
         terminals: "the terminals",
         runner: found.deps.runner,
+        dryRun: true,
       }),
     );
   });
 
   it("exits 1 with the reason when the record is refused", async () => {
-    vi.mocked(factoryDryRunOf).mockResolvedValue({
+    vi.mocked(factoryPublishOf).mockResolvedValue({
       ok: false,
       stderr: ["not clean\n"],
     });
@@ -65,13 +72,25 @@ describe("harness cockpit factory-publish", () => {
     ]);
   });
 
-  it("reads nothing without --dry-run, and says how to print the record", async () => {
+  it("asks for a post without --dry-run, with the environment of the host locks", async () => {
+    vi.mocked(factoryPublishOf).mockResolvedValue({
+      ok: true,
+      stdout: "sent\n",
+    });
     const found = running({});
 
-    expect([await found.run(), found.err()]).toEqual([
-      1,
-      "harness cockpit factory-publish cannot post yet, so nothing is read or posted. Run `harness cockpit factory-publish --dry-run` to print the record.\n",
-    ]);
-    expect(factoryDryRunOf).not.toHaveBeenCalled();
+    expect([await found.run(), found.out()]).toEqual([0, "sent\n"]);
+    expect(factoryPublishOf).toHaveBeenCalledWith(
+      expect.objectContaining({ dryRun: false, env: found.deps.env }),
+    );
+  });
+
+  it("says in its help that a post needs the flag, and that a second host is not stopped", () => {
+    expect(command.help.effects.detail).toContain(
+      "needs the flag `undercurrent.cockpit-factory` set to true on main and in this checkout",
+    );
+    expect(command.help.effects.detail).toContain(
+      "a second host is not stopped",
+    );
   });
 });

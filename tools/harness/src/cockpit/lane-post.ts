@@ -16,7 +16,7 @@ const STALE_LOCK_MS = 1_800_000;
 const TIMED_OUT = 124;
 const FLAG_FILE = "infra/environments/nonprod/flags/undercurrent.json";
 
-interface PostTarget {
+export interface PostTarget {
   flag: string;
   workflow: string;
   command: string;
@@ -36,7 +36,17 @@ const LANE_POST: PostTarget = {
   stampFile: "cockpit-lane-posted-at",
 };
 
-type PostInput = Pick<LaneReadInput, "runner" | "root"> & {
+export const FACTORY_POST: PostTarget = {
+  flag: "undercurrent.cockpit-factory",
+  workflow: "cockpit-factory-post.yml",
+  command: "factory-publish",
+  name: "factory",
+  subject: "The factory",
+  lockPrefix: "cockpit-factory-post.lock.",
+  stampFile: "cockpit-factory-posted-at",
+};
+
+export type PostInput = Pick<LaneReadInput, "runner" | "root"> & {
   fs: Pick<
     FileSystem,
     "readFile" | "writeFile" | "remove" | "exists" | "createFile" | "readdir"
@@ -181,7 +191,7 @@ function lockedOut(
   );
 }
 
-async function dispatchedOf(
+export async function dispatchedOf(
   input: PostInput,
   record: unknown,
   target: PostTarget,
