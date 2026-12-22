@@ -4,6 +4,7 @@ import dev.kore.agentruntime.Application
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermissions
 import java.security.MessageDigest
 import java.util.HexFormat
 import kotlin.random.Random
@@ -24,6 +25,7 @@ private class LocalGuest(
     private val cutAt: Int? = null,
     private val damagedChunk: Int? = null,
     private val damage: (ByteArray) -> ByteArray = { it },
+    private val failedChunk: Int? = null,
 ) : GuestExec {
     val stdinSizes = mutableListOf<Int>()
     var cuts = 0
@@ -36,11 +38,14 @@ private class LocalGuest(
             cuts++
             arrived = stdin.copyOf(cutAt)
         }
-        if (stdin.isNotEmpty() && stdinSizes.count { it > 0 } == damagedChunk) arrived = damage(arrived)
+        val chunk = if (stdin.isEmpty()) null else stdinSizes.count { it > 0 }
+        if (chunk != null && chunk == damagedChunk) arrived = damage(arrived)
         val process = ProcessBuilder(command).redirectErrorStream(true).start()
         process.outputStream.use { it.write(arrived) }
         val output = process.inputStream.readBytes().decodeToString()
-        return GuestExecResult(process.waitFor(), output)
+        val exitCode = process.waitFor()
+        if (chunk != null && chunk == failedChunk) return GuestExecResult(1, "cat: write error")
+        return GuestExecResult(exitCode, output)
     }
 }
 
@@ -71,7 +76,7 @@ class GuestWriterTest {
             GuestWriter(guest, settings()).write(target.toString(), payload(size))
 
             assertArrayEquals(payload(size), Files.readAllBytes(target))
-            assertEquals(listOf(0) + chunks + 0, guest.stdinSizes)
+            assertEquals(listOf(0) + chunks + 0 + 0, guest.stdinSizes)
             assertEquals(0, guest.cuts)
         }
     }
@@ -108,7 +113,7 @@ class GuestWriterTest {
 
         GuestWriter(guest, settings).write(guestDir.resolve("target").toString(), payload(10))
 
-        assertEquals(listOf(0, 4, 4, 2, 0), guest.stdinSizes)
+        assertEquals(listOf(0, 4, 4, 2, 0, 0), guest.stdinSizes)
     }
 
     @Test
@@ -140,7 +145,7 @@ class GuestWriterTest {
         val mismatch =
             assertThrows(GuestWriteMismatch::class.java) { GuestWriter(guest, settings()).write(target, sent) }
 
-        val received = Files.readAllBytes(Path.of(target))
+        val received = sent.copyOf(119999) + sent.copyOfRange(120000, 150000)
         assertEquals(target, mismatch.target)
         assertEquals(150000L, mismatch.expectedBytes)
         assertEquals(149999L, mismatch.receivedBytes)
@@ -153,22 +158,37 @@ class GuestWriterTest {
                 "Report the runtime class and the byte counts.",
             mismatch.message,
         )
-        assertEquals(listOf(0, 60000, 60000, 30000, 0), guest.stdinSizes)
+        assertEquals(listOf(0, 60000, 60000, 30000, 0, 0), guest.stdinSizes)
+    }
+
+    private fun assertMismatchMessage(received: ByteArray, cause: String) {
+        val guest = LocalGuest(damagedChunk = 1, damage = { received })
+        val target = guestDir.resolve("target").toString()
+        val sent = payload(100)
+
+        val mismatch =
+            assertThrows(GuestWriteMismatch::class.java) { GuestWriter(guest, settings()).write(target, sent) }
+
+        assertEquals(
+            "Write to $target in the guest does not match: expected 100 bytes with sha256 ${sha256(sent)}, " +
+                "received ${received.size} bytes with sha256 ${sha256(received)}. " +
+                "$cause Do not retry this write in a loop. Report the runtime class and the byte counts.",
+            mismatch.message,
+        )
+        assertEquals(listOf(0, 100, 0, 0), guest.stdinSizes)
     }
 
     @Test
-    fun `a changed byte with an equal size gives a mismatch`() {
-        val guest =
-            LocalGuest(damagedChunk = 1, damage = { it.copyOf().also { copy -> copy[0] = (copy[0] + 1).toByte() } })
+    fun `a changed byte with an equal size gives a mismatch that names different content`() {
+        assertMismatchMessage(
+            payload(100).also { it[0] = (it[0] + 1).toByte() },
+            "The guest received as many bytes as the runtime sent, but their content is different.",
+        )
+    }
 
-        val mismatch =
-            assertThrows(GuestWriteMismatch::class.java) {
-                GuestWriter(guest, settings()).write(guestDir.resolve("target").toString(), payload(100))
-            }
-
-        assertEquals(100L, mismatch.expectedBytes)
-        assertEquals(100L, mismatch.receivedBytes)
-        assertEquals(listOf(0, 100, 0), guest.stdinSizes)
+    @Test
+    fun `an added byte gives a mismatch that names more bytes`() {
+        assertMismatchMessage(payload(100) + 0, "The guest received more bytes than the runtime sent.")
     }
 
     @Test
@@ -180,27 +200,99 @@ class GuestWriterTest {
             assertThrows(GuestWriteFailed::class.java) { GuestWriter(guest, settings()).write(target, payload(100)) }
 
         assertEquals(target, failure.target)
-        assertEquals(listOf(0), guest.stdinSizes)
+        assertEquals(listOf(0, 0), guest.stdinSizes)
         assertEquals(
             "Write to $target in the guest failed with exit code ${failure.exitCode}: ${failure.output.trim()}. " +
-                "The target is not verified. Correct the cause in the output before you write again.",
+                "The target is not changed. Correct the cause in the output before you write again.",
+            failure.message,
+        )
+    }
+
+    private fun assertUnreadableCheck(output: String, shown: String) {
+        val guest =
+            object : GuestExec {
+                override fun run(command: List<String>, stdin: ByteArray) = GuestExecResult(0, output)
+            }
+
+        val failure =
+            assertThrows(GuestWriteCheckUnreadable::class.java) {
+                GuestWriter(guest, settings()).write("/tmp/target", payload(1))
+            }
+
+        assertEquals("/tmp/target", failure.target)
+        assertEquals(output, failure.output)
+        assertEquals(
+            "Write to /tmp/target in the guest is not verified: the size and sha256 check gave output " +
+                "that cannot be read. $shown The target is not changed. Make sure that `wc -c` and " +
+                "`sha256sum` run in the guest and that the exec returns their output, then write again.",
             failure.message,
         )
     }
 
     @Test
-    fun `a check with output that cannot be read fails the write`() {
-        val guest =
-            object : GuestExec {
-                override fun run(command: List<String>, stdin: ByteArray) = GuestExecResult(0, "")
-            }
+    fun `a check with empty output says that the output is empty`() {
+        assertUnreadableCheck("", "The output is empty.")
+    }
 
-        val failure =
-            assertThrows(GuestWriteFailed::class.java) {
-                GuestWriter(guest, settings()).write("/tmp/target", payload(1))
-            }
+    @Test
+    fun `a check with output that holds no byte count shows the output`() {
+        assertUnreadableCheck("wc: not found\n", "The output is: wc: not found.")
+    }
 
-        assertEquals(0, failure.exitCode)
+    @Test
+    fun `a check with output that holds no sha256 shows the output`() {
+        assertUnreadableCheck("1 sha256sum", "The output is: 1 sha256sum.")
+    }
+
+    private fun assertKeepsEarlierContent(guest: GuestExec) {
+        val target = Files.write(guestDir.resolve("target"), payload(7))
+
+        assertThrows(RuntimeException::class.java) {
+            GuestWriter(guest, settings()).write(target.toString(), payload(150000))
+        }
+
+        assertArrayEquals(payload(7), Files.readAllBytes(target))
+        assertEquals(listOf(target), Files.list(guestDir).use { it.toList() })
+    }
+
+    @Test
+    fun `a mismatched write keeps the earlier content and leaves no temporary file`() {
+        assertKeepsEarlierContent(LocalGuest(damagedChunk = 2, damage = { it.copyOf(it.size - 1) }))
+    }
+
+    @Test
+    fun `a failed chunk keeps the earlier content and leaves no temporary file`() {
+        assertKeepsEarlierContent(LocalGuest(failedChunk = 2))
+    }
+
+    @Test
+    fun `a lost exec connection keeps the earlier content and leaves no temporary file`() {
+        assertKeepsEarlierContent(
+            LocalGuest(damagedChunk = 2, damage = { throw IllegalStateException("connection lost") })
+        )
+    }
+
+    @Test
+    fun `a write over an executable target keeps its mode`() {
+        val target = Files.write(guestDir.resolve("target"), payload(7))
+        Files.setPosixFilePermissions(target, PosixFilePermissions.fromString("rwxr-x---"))
+
+        GuestWriter(LocalGuest(), settings()).write(target.toString(), payload(20))
+
+        assertArrayEquals(payload(20), Files.readAllBytes(target))
+        assertEquals("rwxr-x---", PosixFilePermissions.toString(Files.getPosixFilePermissions(target)))
+    }
+
+    @Test
+    fun `a target that is a directory fails the write and nothing moves into it`() {
+        val target = Files.createDirectory(guestDir.resolve("target"))
+
+        assertThrows(GuestWriteFailed::class.java) {
+            GuestWriter(LocalGuest(), settings()).write(target.toString(), payload(20))
+        }
+
+        assertEquals(emptyList<Path>(), Files.list(target).use { it.toList() })
+        assertEquals(listOf(target), Files.list(guestDir).use { it.toList() })
     }
 
     private fun startService(vararg arguments: String): ConfigurableApplicationContext =
