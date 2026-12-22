@@ -37,6 +37,7 @@
     state: absent
   loop:
     - "{{ agent_runner_spike_krun_prefix }}"
+    - "{{ agent_runner_spike_krun_prefix }}.new"
     - "{{ agent_runner_spike_krun_cache_dir }}"
 
 - name: Remove the build image of krun
@@ -45,3 +46,10 @@
   register: spike_krun_image_rm
   changed_when: spike_krun_image_rm.rc == 0
   failed_when: false
+
+- name: Fail when the build image of krun stays on the host
+  ansible.builtin.assert:
+    that: spike_krun_image_rm.rc == 0 or 'No such image' in spike_krun_image_rm.stderr
+    fail_msg: "docker image rm failed: {{ spike_krun_image_rm.stderr | default(spike_krun_image_rm.msg, true) | trim }}. Start Docker, or stop what uses the image, then run the role again."
+    quiet: true
+  when: not ansible_check_mode

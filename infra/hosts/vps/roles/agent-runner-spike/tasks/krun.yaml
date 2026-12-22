@@ -73,41 +73,53 @@
           {{ agent_runner_spike_krun_build_image }} bash /tmp/krun/build.sh
       changed_when: true
 
-    - name: Remove the installed krun that has another marker
-      ansible.builtin.file:
-        path: "{{ agent_runner_spike_krun_prefix }}"
-        state: absent
-
-    - name: Install the built krun under its prefix
+    - name: Read the features of the built krun
       ansible.builtin.command:
-        cmd: cp -a {{ agent_runner_spike_krun_cache_dir }}/out {{ agent_runner_spike_krun_prefix }}
-      changed_when: true
-
-    - name: Read the features of the installed krun
-      ansible.builtin.command:
-        cmd: "{{ agent_runner_spike_krun_prefix }}/bin/krun --version"
+        cmd: "{{ agent_runner_spike_krun_cache_dir }}/out/bin/krun --version"
+      environment:
+        LD_LIBRARY_PATH: "{{ agent_runner_spike_krun_cache_dir }}/out/lib64"
       register: spike_krun_features
       changed_when: false
 
-    - name: Fail when the installed crun has no libkrun handler
+    - name: Fail when the built crun has no libkrun handler
       ansible.builtin.assert:
         that: "'+LIBKRUN' in spike_krun_features.stdout"
-        fail_msg: "{{ agent_runner_spike_krun_prefix }}/bin/krun --version does not list +LIBKRUN. Remove {{ agent_runner_spike_krun_cache_dir }} and run the role again."
+        fail_msg: "{{ agent_runner_spike_krun_cache_dir }}/out/bin/krun --version does not list +LIBKRUN"
         quiet: true
       when: not ansible_check_mode
 
-    - name: Write the version marker of the installed krun
+    - name: Remove a staged krun of an earlier run
+      ansible.builtin.file:
+        path: "{{ agent_runner_spike_krun_prefix }}.new"
+        state: absent
+
+    - name: Stage the built krun next to its prefix
+      ansible.builtin.command:
+        cmd: cp -a {{ agent_runner_spike_krun_cache_dir }}/out {{ agent_runner_spike_krun_prefix }}.new
+      changed_when: true
+
+    - name: Write the version marker into the staged krun
       ansible.builtin.copy:
-        dest: "{{ agent_runner_spike_krun_prefix }}/.kore-version"
+        dest: "{{ agent_runner_spike_krun_prefix }}.new/.kore-version"
         content: "{{ agent_runner_spike_krun_marker | trim }}\n"
         owner: root
         group: root
         mode: "0644"
       when: not ansible_check_mode
+
+    - name: Remove the installed krun that has another marker
+      ansible.builtin.file:
+        path: "{{ agent_runner_spike_krun_prefix }}"
+        state: absent
+
+    - name: Move the staged krun to its prefix
+      ansible.builtin.command:
+        cmd: mv {{ agent_runner_spike_krun_prefix }}.new {{ agent_runner_spike_krun_prefix }}
+      changed_when: true
   rescue:
     - name: Say what failed in the krun build
       ansible.builtin.fail:
-        msg: "The task '{{ ansible_failed_task.name }}' failed: {{ (ansible_failed_result.stderr_lines | default([], true) or [ansible_failed_result.msg])[-20:] | join(' / ') | trim('.') }}. No marker is written and no krun runtime is registered. Fix the cause, then run the role again."
+        msg: "The task '{{ ansible_failed_task.name }}' failed: {{ (ansible_failed_result.stderr_lines | default([], true) or [ansible_failed_result.msg])[-20:] | join(' / ') | trim('.') }}. The installed files and the k3s setup did not change. Fix the cause, then run the role again."
 
 - name: Create the drop-in folder of the k3s containerd for krun
   ansible.builtin.file:
