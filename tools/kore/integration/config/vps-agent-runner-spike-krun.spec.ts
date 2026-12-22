@@ -16,6 +16,8 @@ const PLAY =
   "- hosts: localhost\n  gather_facts: false\n  roles: [agent-runner-spike]\n";
 
 const FAKES = {
+  mv: `[ -z "$FAKE_MOVE_FAILS" ] || { echo "mv: cannot move" >&2; exit 1; }
+exec /bin/mv "$@"`,
   docker: `echo "docker $*" >> "$FAKE/log"
 if [ "$1" = run ]; then
   [ -z "$FAKE_BUILD_FAILS" ] || { echo "error: could not compile libkrun" >&2; exit 101; }
@@ -230,6 +232,18 @@ test("a rebuild with no libkrun handler keeps the installed krun", async () => {
   assert.equal(await fs.readFile(marker, "utf8"), installed);
   const binary = await fs.readFile(join(paths.prefix, "bin/krun"), "utf8");
   assert.match(binary, /\+LIBKRUN/);
+}, 180_000);
+
+test("a swap that fails says that krun can be absent, and the next run installs it", async () => {
+  const { paths, converge, exists } = await host();
+  const env = { FAKE_MOVE_FAILS: "1" };
+  const failed = await converge(INSTALL, { env });
+  assert.notEqual(failed.code, 0);
+  assert.match(failed.output, /cannot move\. The krun under .* can be absent/);
+  const again = await converge(INSTALL);
+  assert.equal(again.code, 0, again.output);
+  assert.equal(await exists(join(paths.prefix, "bin/krun")), true);
+  assert.equal(await exists(`${paths.prefix}.new`), false);
 }, 180_000);
 
 test("an undo that cannot remove the build image says why", async () => {
