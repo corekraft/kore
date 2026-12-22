@@ -54,7 +54,7 @@ function posting(name: string, line = "Now: A step", more = {}) {
       dispatched.push(args.join(" "));
     }
     if (args[0]?.endsWith("check-factory-redaction.mjs")) {
-      const found = check.run([args[1]!], (path: string) => files.get(path));
+      const found = check.run(args.slice(1), (path: string) => files.get(path));
       return { code: found.code, stdout: "", stderr: found.lines.join("\n") };
     }
     return { code: 0, stdout: "", stderr: "" };
@@ -64,6 +64,7 @@ function posting(name: string, line = "Now: A step", more = {}) {
       readFile: async (path) => files.get(path)!,
       writeFile: async (path, text) => void files.set(path, text),
       createFile: async (path, text) => void files.set(path, text),
+      readdir: async () => [],
       remove: async (path) => void files.delete(path),
       exists: async (path) => files.has(path),
       mtimeMs: async () => 0,

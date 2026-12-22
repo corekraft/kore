@@ -92,12 +92,23 @@ const hostForms = [
   ['a short secret key', ['s', 'k-'].join('') + 'a1'.repeat(4)],
 ];
 
+const hostRules = (file) => ['--host-rules', file];
+
 for (const [form, value] of hostForms) {
-  test(`refuses ${form} and prints the pointer only`, () => {
-    const done = run(recordWith({ text: `Rotate ${value} now` }));
+  test(`with the host rules refuses ${form} and prints the pointer only`, () => {
+    const done = run(recordWith({ text: `Rotate ${value} now` }), hostRules);
     assert.deepEqual(done, { status: 1, lines: [REFUSED, '$.owner[1].text'] });
   });
+
+  test(`with no argument, as the factory workflow calls it, accepts ${form}`, () => {
+    assert.deepEqual(run(recordWith({ text: `Rotate ${value} now` })), { status: 0, lines: [CLEAN] });
+  });
 }
+
+test('with the host rules still refuses the owner name in a terminal host', () => {
+  const done = run(recordWith({ host: `${OWNER_NAMES[1]}-laptop` }), hostRules);
+  assert.deepEqual(done, { status: 1, lines: [REFUSED, '$.totals.terminals[1].host'] });
+});
 
 const nearMisses = [
   ['a first name inside a longer word', `x${first}x`],
@@ -114,8 +125,8 @@ const nearMisses = [
 ];
 
 for (const [shape, value] of nearMisses) {
-  test(`accepts ${shape}, as the ingest API does`, () => {
-    assert.deepEqual(run(recordWith({ text: `See ${value} now` })), { status: 0, lines: [CLEAN] });
+  test(`accepts ${shape} with the host rules, as the ingest API does`, () => {
+    assert.deepEqual(run(recordWith({ text: `See ${value} now` }), hostRules), { status: 0, lines: [CLEAN] });
   });
 }
 
@@ -127,10 +138,18 @@ test('a record whose lists are not lists is left to the schema check', () => {
   assert.deepEqual(run('{"owner": 3, "totals": null}'), { status: 0, lines: [CLEAN] });
 });
 
-test('a wrong call exits 2 with the usage', () => {
-  const done = run('{}', () => []);
-  assert.deepEqual(done, { status: 2, lines: ['Usage: node check-factory-redaction.mjs <record-file>'] });
-});
+for (const [call, args] of [
+  ['no file', () => []],
+  ['the host rules argument and no file', () => ['--host-rules']],
+  ['two files', (file) => [file, file]],
+]) {
+  test(`a call with ${call} exits 2 with the usage`, () => {
+    assert.deepEqual(run('{}', args), {
+      status: 2,
+      lines: ['Usage: node check-factory-redaction.mjs [--host-rules] <record-file>'],
+    });
+  });
+}
 
 test('a missing record file exits 2 and names no content', () => {
   const done = run('{}', () => [join(dir, 'absent.json')]);
