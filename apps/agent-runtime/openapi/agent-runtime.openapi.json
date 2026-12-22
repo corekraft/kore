@@ -38,6 +38,12 @@
             "description": "FIELD_INVALID: a field of the request is missing or not valid. UNKNOWN_SERVICE: a name in services is not in the catalog of services.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
+          "202": {
+            "description": "The agent sandbox waits for capacity, and nothing is created. The field waitReason says why. Repeat the start with the same Idempotency-Key.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/WaitingSandbox" } }
+            }
+          },
           "403": {
             "description": "HOLDER_FORBIDDEN: the holder is not the caller.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
@@ -48,6 +54,10 @@
           },
           "410": {
             "description": "The agent sandbox expired. The route does not give this answer yet.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "422": {
+            "description": "bad-request, shape-conflict or shape-too-large: the admission of Lanes refuses the sandbox, and nothing is created.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "429": {
@@ -125,6 +135,14 @@
             "default": [],
             "description": "The names of the services that run beside the agent. A name that is not in the catalog of services is refused with 400 UNKNOWN_SERVICE. The pod runs no container for a service yet."
           }
+        }
+      },
+      "WaitingSandbox": {
+        "type": "object",
+        "required": ["step", "waitReason"],
+        "properties": {
+          "step": { "type": "string", "enum": ["waiting"] },
+          "waitReason": { "type": "string", "description": "Why the agent sandbox waits for capacity." }
         }
       },
       "AgentSandbox": {
