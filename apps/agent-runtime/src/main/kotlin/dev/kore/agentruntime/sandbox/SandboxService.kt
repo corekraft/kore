@@ -50,13 +50,13 @@ class SandboxService(
     fun startReporting(request: SandboxRequest): StartResult = locked(suborgLocks, request.suborg) { startLocked(request) }
 
     private fun startLocked(request: SandboxRequest): StartResult {
-        val services = knownServices(request.services)
-        val size = sizeOf(request)
         val existing = cluster.list(request.suborg)
         val repeated = request.requestKey?.let { key ->
             (gone() + existing).firstOrNull { it.spec.suborg == request.suborg && it.spec.requestKey == key }
         }
         if (repeated != null) return StartResult(view(repeated), true)
+        val services = knownServices(request.services)
+        val size = sizeOf(request)
         val quota = settings.quotaOf(request.suborg)
         val counted = existing.count { it.spec.suborg == request.suborg && it.state != SandboxState.GONE }
         if (counted >= quota) throw QuotaExceeded(request.suborg, quota)
