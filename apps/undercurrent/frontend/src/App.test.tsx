@@ -510,7 +510,7 @@ test('App shows the top line above the summary and the lane rows while the facto
   await settle();
   const sections = [...document.querySelectorAll('section.cockpit > section')].map((section) => section.getAttribute('aria-label'));
   expect(sections).toStrictEqual(['Top line', 'Summary', 'Lanes']);
-  expect(document.querySelectorAll('li.top-cell')).toHaveLength(4);
+  expect(document.querySelectorAll('li.top-cell')).toHaveLength(9);
 });
 
 test('App shows the top line while the factory flag is on and the lane flag is off', async () => {
@@ -533,7 +533,7 @@ test('App shows a grey top line when the snapshot has no factory block', async (
   fakePlatform(() => reply(200, FACTORY_ON));
   render(<App />);
   await settle();
-  expect(topStates()).toStrictEqual(Array<string>(4).fill('grey'));
+  expect(topStates()).toStrictEqual(Array<string>(9).fill('grey'));
   expect(topReasons()).toStrictEqual(['no factory data']);
 });
 
@@ -544,7 +544,7 @@ test.each([
   fakePlatform(() => reply(200, FACTORY_ON), text);
   render(<App />);
   await settle();
-  expect(topStates()).toStrictEqual(Array<string>(4).fill('grey'));
+  expect(topStates()).toStrictEqual(Array<string>(9).fill('grey'));
   expect(topReasons()).toStrictEqual(['the last load failed']);
   expect(document.querySelector('.top-line')?.closest('.cockpit-screen')).not.toBeNull();
   expect(document.querySelector('.lane-section')).toBeNull();
@@ -577,7 +577,7 @@ test.each([
     await passTime(0);
     expect(topStates().slice(0, 3)).toStrictEqual(['good', 'good', 'good']);
     await passTime(60_000);
-    expect(topStates()).toStrictEqual(Array<string>(4).fill('grey'));
+    expect(topStates()).toStrictEqual(Array<string>(9).fill('grey'));
     expect(topReasons()).toStrictEqual(['the last load failed']);
   } finally {
     vi.useRealTimers();
