@@ -18,6 +18,6 @@ class AdmissionsConfiguration {
     ): AdmissionLedger = AdmissionLedger(
         nodeCpuMillis,
         nodeMemoryMiB,
-        weights = { if (isOn(AdmissionsController.FLAG, flags)) store.currentWeights() else emptyMap() },
+        weights = { if (isOn("lanes-weights", flags)) store.currentWeights() else emptyMap() },
     )
 }
