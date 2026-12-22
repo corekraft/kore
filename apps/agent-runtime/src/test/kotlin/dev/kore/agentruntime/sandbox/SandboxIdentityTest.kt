@@ -1,0 +1,183 @@
+package dev.kore.agentruntime.sandbox
+
+import dev.kore.agentruntime.admission.Admission
+import dev.kore.agentruntime.admission.AdmissionPort
+import dev.kore.agentruntime.admission.AdmissionRequest
+import dev.kore.agentruntime.api.refuses
+import dev.kore.agentruntime.api.start
+import dev.kore.agentruntime.api.withApi
+import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
+import dev.kore.agentruntime.cluster.RecordingKubernetesApi
+import dev.kore.agentruntime.identity.IdentityAnswer
+import dev.kore.agentruntime.identity.IdentityRequest
+import dev.kore.agentruntime.identity.WorkerIdentityPort
+import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Test
+
+private class RecordingIdentity(private val steps: MutableList<String>) : WorkerIdentityPort {
+    val asked = mutableListOf<IdentityRequest>()
+    var refusal: IdentityAnswer.Refused? = null
+    var revokeFails = false
+
+    override fun issue(request: IdentityRequest): IdentityAnswer {
+        asked.add(request)
+        return refusal ?: IdentityAnswer.Issued("worker-${request.sandboxId}", emptyList(), emptyList(), request.expiresAt)
+    }
+
+    override fun revoke(workerIdentityId: String) {
+        steps.add("revoke $workerIdentityId")
+        check(!revokeFails) { "Identity is down. Stop the agent sandbox again." }
+    }
+}
+
+private class OpenPlaces : AdmissionPort {
+    val released = mutableListOf<String>()
+
+    override fun admit(request: AdmissionRequest): Admission = Admission.Start
+
+    override fun release(sandboxId: String) {
+        released.add(sandboxId)
+    }
+}
+
+class SandboxIdentityTest {
+    private val now = Instant.parse("2026-12-22T08:00:00Z")
+    private val clock = Clock.fixed(now, ZoneOffset.UTC)
+    private val settings = AgentRuntimeSettings(
+        sizes = AgentRuntimeSettings.Sizes(
+            AgentRuntimeSettings.Dimensions(4, 4),
+            AgentRuntimeSettings.Dimensions(4, 6),
+        ),
+        warmPool = 0,
+        quotas = mapOf("factory" to 8),
+        quotasDefault = 0,
+        expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 48),
+        links = AgentRuntimeSettings.Links("https://telemetry.example", "https://transcripts.example"),
+        kubernetes = AgentRuntimeSettings.Kubernetes("https://kubernetes.example", "/tmp/token-file"),
+        pod = AgentRuntimeSettings.Pod("agent-sandboxes", "", "registry.example/agent-sandbox:1"),
+    )
+
+    private val ids = object : SandboxIds {
+        private var last = 0
+
+        override fun next(): String = "sbx-${++last}"
+    }
+
+    private val steps = mutableListOf<String>()
+    private val identity = RecordingIdentity(steps)
+    private val places = OpenPlaces()
+    private val cluster = FakeSandboxCluster()
+
+    private fun recording(of: SandboxCluster) = object : SandboxCluster by of {
+        override fun delete(id: String) {
+            steps.add("delete $id")
+            of.delete(id)
+        }
+    }
+
+    private fun service(of: SandboxCluster = recording(cluster)) = SandboxService(
+        of,
+        settings,
+        clock,
+        ids,
+        FakeArchivePort(),
+        admission = places,
+        identity = identity,
+    )
+
+    private val request = SandboxRequest("factory", "a6", "agent-runtime", "sandboxes", "session-1", false)
+
+    @Test
+    fun `a start issues one identity and the cluster adapter reads it back`() {
+        val api = RecordingKubernetesApi()
+        val adapter = KubernetesSandboxCluster(api, settings)
+        api.answers["GET /api/v1/namespaces/agent-sandboxes/pods?labelSelector=kore.dev%2Fsuborg%3Dfactory"] =
+            mapOf("items" to emptyList<Any>())
+
+        val view = service(adapter).start(request)
+        api.answers["GET /api/v1/namespaces/agent-sandboxes/pods/agent-sandbox-${view.id}"] =
+            api.calls.single { it.verb == "POST" }.body!!
+
+        val asked = identity.asked.single()
+        assertEquals("worker-${view.id}", adapter.find(view.id)?.spec?.workerIdentityId)
+        assertEquals(
+            IdentityRequest(
+                view.id,
+                "factory",
+                "agent-runtime",
+                "a6",
+                "sandboxes",
+                "session-1",
+                emptyList(),
+                emptyList(),
+                now.plusSeconds(24 * 3600),
+            ),
+            asked,
+        )
+    }
+
+    @Test
+    fun `a refused identity creates nothing and releases the admission`() {
+        identity.refusal = IdentityAnswer.Refused("GRANT_NOT_APPROVED", "Ask for the approval.")
+
+        val refused = assertThrows(IdentityRefused::class.java) { service().start(request) }
+
+        assertEquals("GRANT_NOT_APPROVED", refused.code)
+        assertEquals(emptyList<SandboxRecord>(), cluster.list("factory"))
+        assertEquals(listOf(identity.asked.single().sandboxId), places.released)
+    }
+
+    @Test
+    fun `the API answers 422 with the code of Identity`() {
+        identity.refusal = IdentityAnswer.Refused("GRANT_NOT_APPROVED", "Ask for the approval.")
+
+        withApi(identity = identity) {
+            start(requestKey = "key-a").refuses(422, "GRANT_NOT_APPROVED", "Ask for the approval.")
+        }
+    }
+
+    @Test
+    fun `a stop revokes before the delete`() {
+        val service = service()
+        val id = service.start(request).id
+
+        service.stop(id)
+
+        assertEquals(listOf("revoke worker-$id", "delete $id"), steps)
+    }
+
+    @Test
+    fun `a failed revoke keeps the sandbox, and the next stop revokes again`() {
+        val service = service()
+        val id = service.start(request).id
+        identity.revokeFails = true
+
+        assertThrows(IllegalStateException::class.java) { service.stop(id) }
+
+        assertNotNull(cluster.find(id))
+        assertEquals(emptyList<String>(), places.released)
+        identity.revokeFails = false
+        service.stop(id)
+        assertEquals(listOf("revoke worker-$id", "revoke worker-$id", "delete $id"), steps)
+    }
+
+    @Test
+    fun `a failed create revokes`() {
+        val failing = object : SandboxCluster by cluster {
+            override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord =
+                throw IllegalStateException("the cluster is down")
+        }
+
+        assertThrows(IllegalStateException::class.java) { service(failing).start(request) }
+
+        val asked = identity.asked.single().sandboxId
+        assertEquals(listOf("revoke worker-$asked"), steps)
+        assertEquals(listOf(asked), places.released)
+    }
+}

@@ -2,6 +2,7 @@ package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
+import dev.kore.agentruntime.sandbox.IdentityRefused
 import dev.kore.agentruntime.sandbox.QuotaExceeded
 import dev.kore.agentruntime.sandbox.SandboxExpired
 import dev.kore.agentruntime.sandbox.SandboxNotFound
@@ -77,6 +78,10 @@ class ApiErrors {
 
     @ExceptionHandler
     fun admissionRefused(error: AdmissionRefused): ResponseEntity<ApiError> =
+        refuse(HttpStatus.UNPROCESSABLE_CONTENT, error.code, error, emptyMap())
+
+    @ExceptionHandler
+    fun identityRefused(error: IdentityRefused): ResponseEntity<ApiError> =
         refuse(HttpStatus.UNPROCESSABLE_CONTENT, error.code, error, emptyMap())
 
     @ExceptionHandler(HttpMessageNotReadableException::class)

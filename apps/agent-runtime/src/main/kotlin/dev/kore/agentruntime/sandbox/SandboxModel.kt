@@ -17,6 +17,7 @@ data class SandboxSpec(
     val size: SandboxSize,
     val requestKey: String? = null,
     val services: List<String> = emptyList(),
+    val workerIdentityId: String? = null,
 )
 
 enum class SandboxEnd { EXPIRY }
@@ -48,6 +49,8 @@ data class SandboxRequest(
 class SandboxWaiting(val reason: String) : RuntimeException(reason)
 
 class AdmissionRefused(val code: String, message: String) : RuntimeException(message)
+
+class IdentityRefused(val code: String, message: String) : RuntimeException(message)
 
 class ShapeRefused(val refusal: ShapeRefusal) : RuntimeException(refusal.message)
 
