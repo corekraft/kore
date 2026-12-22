@@ -43,6 +43,12 @@ class GuestWriteCheckUnreadable(val target: String, val output: String) :
             "guest and that the exec returns their output, then write again.",
     )
 
+class GuestWriteLeftTemporaryFile(val temporaryFile: String, val exitCode: Int, val output: String) :
+    RuntimeException(
+        "The temporary file $temporaryFile can still be in the guest: `rm` failed with exit code $exitCode. " +
+            "${shownOutput(output)} Remove it with `rm -f`.",
+    )
+
 private fun shownOutput(output: String): String =
     if (output.isBlank()) "The output is empty." else "The output is: ${output.trim()}."
 
@@ -60,7 +66,7 @@ class GuestWriter(private val exec: GuestExec, private val settings: AgentRuntim
             verify(target, staged, bytes.size.toLong(), expectedSha256)
             run(target, NO_STDIN, MOVE, staged, target)
         } catch (failure: Throwable) {
-            runCatching { run(staged, NO_STDIN, REMOVE, staged) }.onFailure(failure::addSuppressed)
+            runCatching { remove(staged) }.onFailure(failure::addSuppressed)
             throw failure
         }
     }
@@ -79,10 +85,18 @@ class GuestWriter(private val exec: GuestExec, private val settings: AgentRuntim
     }
 
     private fun run(target: String, stdin: ByteArray, script: String, vararg paths: String): GuestExecResult {
-        val result = exec.run(listOf("sh", "-c", script, "sh", *paths), stdin)
+        val result = shell(stdin, script, *paths)
         if (result.exitCode != 0) throw GuestWriteFailed(target, result.exitCode, result.output)
         return result
     }
+
+    private fun remove(staged: String) {
+        val result = shell(NO_STDIN, REMOVE, staged)
+        if (result.exitCode != 0) throw GuestWriteLeftTemporaryFile(staged, result.exitCode, result.output)
+    }
+
+    private fun shell(stdin: ByteArray, script: String, vararg paths: String): GuestExecResult =
+        exec.run(listOf("sh", "-c", script, "sh", *paths), stdin)
 
     private companion object {
         const val CREATE = "if [ -e \"\$1\" ]; then cp -p \"\$1\" \"\$2\"; fi && : > \"\$2\""

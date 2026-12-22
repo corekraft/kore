@@ -232,9 +232,15 @@ class GuestWriterTest {
 
     @Test
     fun `a temporary file that cannot be removed is reported with the failure`() {
-        val left = silentFailure().suppressed.single() as GuestWriteFailed
+        val left = silentFailure().suppressed.single() as GuestWriteLeftTemporaryFile
 
-        assertTrue(left.target.startsWith("/tmp/target.") && left.target.endsWith(".part"), left.target)
+        val file = left.temporaryFile
+        assertTrue(file.startsWith("/tmp/target.") && file.endsWith(".part"), file)
+        assertEquals(
+            "The temporary file $file can still be in the guest: `rm` failed with exit code 1. " +
+                "The output is empty. Remove it with `rm -f`.",
+            left.message,
+        )
     }
 
     private fun assertUnreadableCheck(output: String, shown: String) {
