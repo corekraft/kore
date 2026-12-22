@@ -35,9 +35,7 @@ No value and no token goes into a sandbox, an argument, git, a log or a message.
 ## What stays open
 
 - The real adapter is not built. The recommendation is a read of OpenBao with a read-only role for the proxy.
-- The reason for this recommendation is this issue.
-- [Build the secrets API in front of OpenBao: a value in the body and a least-role token for each caller, behind a dark flag](https://github.com/corekraft/kore/issues/6369).
-- That API returns names and versions only, never a value.
+- The reason is that the secrets API returns names and versions only, never a value. See [Build the secrets API in front of OpenBao: a value in the body and a least-role token for each caller, behind a dark flag](https://github.com/corekraft/kore/issues/6369).
 - This choice needs a new credential. The owner has not approved a step of it.
 - How the proxy knows which sandbox sends a request is open. The record for it is [docs(agent-runtime): the record of how the token proxy identifies one worker with no secret in the sandbox](https://github.com/corekraft/kore/issues/8319).
 - The rule for grant names waits for agent-runtime and Identity to confirm it.
@@ -48,15 +46,3 @@ No value and no token goes into a sandbox, an argument, git, a log or a message.
 Today the tests with a fake port in `apps/agent-runtime/src/test/kotlin/dev/kore/agentruntime/credentials/OutboundCredentialsTest.kt` prove the refusals for no grant and for no secret.
 
 No test proves the refusals for an expired binding, a revoke or an unbind yet. No test proves the record of each use yet.
-
-## Names
-
-This page names each issue and decision below by its title, with its link.
-
-| Title, with link | Role here |
-| --- | --- |
-| [request(secrets): the token proxy adds a granted credential outside the sandbox for one worker (request from agent-runtime)](https://github.com/corekraft/kore/issues/8317) | The request this page answers. |
-| [The agent sandbox runs on Kata Cloud Hypervisor, and each workload requests its shape](../../agent-runtime/decisions/0332-the-agent-sandbox-runs-on-kata-cloud-hypervisor-and-each-workload-requests-its-shape.md) | The decision that sets the shape request, with its secrets. |
-| [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](../decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md) | The decision that sets the store path. |
-| [Build the secrets API in front of OpenBao: a value in the body and a least-role token for each caller, behind a dark flag](https://github.com/corekraft/kore/issues/6369) | The reason for the recommended read of OpenBao. |
-| [docs(agent-runtime): the record of how the token proxy identifies one worker with no secret in the sandbox](https://github.com/corekraft/kore/issues/8319) | The open choice of how the proxy identifies one worker. |
