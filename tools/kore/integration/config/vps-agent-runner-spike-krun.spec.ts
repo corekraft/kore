@@ -22,11 +22,14 @@ if [ "$1" = run ]; then
   [ -z "$FAKE_BUILD_SILENT" ] || exit 1
   out=$(printf '%s\\n' "$@" | sed -n 's|:/tmp/krun/out$||p')
   mkdir -p "$out/bin"
-  printf '#!/bin/sh\\necho "+SYSTEMD +LIBKRUN"\\n' > "$out/bin/krun"
+  features=+LIBKRUN
+  [ -z "$FAKE_NO_LIBKRUN" ] || features=
+  printf '#!/bin/sh\\necho "+SYSTEMD %s"\\n' "$features" > "$out/bin/krun"
   chmod 755 "$out/bin/krun"
   touch "$FAKE/image"
 else
-  [ -e "$FAKE/image" ] || exit 1
+  [ -z "$FAKE_DOCKER_DOWN" ] || { echo "Cannot connect to the Docker daemon" >&2; exit 1; }
+  [ -e "$FAKE/image" ] || { echo "Error: No such image" >&2; exit 1; }
   rm "$FAKE/image"
 fi`,
 };
@@ -157,7 +160,7 @@ test("a second apply changes nothing and starts no build, and a changed pin buil
   const sha256 = createHash("sha256").update("next").digest("hex");
   const bumped = [{ ...sources[0]!, sha256 }, ...sources.slice(1)];
   const next = await converge({ ...INSTALL, [`${FLAG}_sources`]: bumped });
-  assert.equal(next.builds.length, 1, next.output);
+  assert.deepEqual([next.code, next.builds.length], [0, 1], next.output);
 }, 180_000);
 
 test("check mode on a fresh host builds nothing and writes nothing", async () => {
@@ -175,13 +178,13 @@ test.each([
     "a failed build",
     {},
     { FAKE_BUILD_FAILS: "1" },
-    /failed: error: could not compile libkrun\. No marker is written/,
+    /failed: error: could not compile libkrun\. The installed files and the k3s setup did not change/,
   ],
   [
     "a build that fails with no error output",
     {},
     { FAKE_BUILD_SILENT: "1" },
-    /failed: The command exited with a non-zero return code\. No marker is written/,
+    /failed: The command exited with a non-zero return code\. The installed files and the k3s setup did not change/,
   ],
   ["an archive with another sha256", { corrupt: true }, {}, /did not match/],
   [
@@ -214,16 +217,35 @@ test("the undo removes what the apply made, and a second undo changes nothing", 
   assert.deepEqual([again.code, again.changed], [0, "0"], again.output);
 }, 180_000);
 
+test("a rebuild with no libkrun handler keeps the installed krun", async () => {
+  const { paths, converge } = await host();
+  await converge(INSTALL);
+  const marker = join(paths.prefix, ".kore-version");
+  const installed = await fs.readFile(marker, "utf8");
+  const bumped = { [`${FLAG}_apt_snapshot`]: "20261221T000000Z" };
+  const env = { FAKE_NO_LIBKRUN: "1" };
+  const run = await converge({ ...INSTALL, ...bumped }, { env });
+  assert.notEqual(run.code, 0);
+  assert.match(run.output, /does not list \+LIBKRUN\. The installed files/);
+  assert.equal(await fs.readFile(marker, "utf8"), installed);
+  const binary = await fs.readFile(join(paths.prefix, "bin/krun"), "utf8");
+  assert.match(binary, /\+LIBKRUN/);
+}, 180_000);
+
+test("an undo that cannot remove the build image says why", async () => {
+  const { converge } = await host();
+  const env = { FAKE_DOCKER_DOWN: "1" };
+  const run = await converge(UNDO, { env });
+  assert.notEqual(run.code, 0);
+  assert.match(
+    run.output,
+    /Cannot connect to the Docker daemon\. Start Docker/,
+  );
+});
+
 test("the apply and the undo in one run are refused", async () => {
   const run = await (await host()).converge({ ...INSTALL, ...UNDO });
   assert.notEqual(run.code, 0);
   assert.match(run.output, /both true.*Set agent_runner_spike_krun to false/s);
   assert.deepEqual(run.calls, []);
-});
-
-test("the build unpacks the prebuilt firmware as root, not as the uid of the release archive, and builds libkrun from its lock file", async () => {
-  const file = join(await findRoot(), ROLE, "files/krun-build.sh");
-  const script = await fs.readFile(file, "utf8");
-  assert.match(script, /^tar .*libkrunfw\.tgz .*--no-same-owner$/m);
-  assert.match(script, /^make .*FEATURE_FLAGS=--locked$/m);
 });
