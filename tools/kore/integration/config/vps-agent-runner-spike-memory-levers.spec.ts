@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
@@ -160,10 +160,17 @@ test("only the Dragonball runtime passes the levers to its configuration copy", 
   );
 });
 
-test("a lever without the Dragonball flag is refused with the flag to add", async () => {
+test("a lever without the Dragonball flag is refused with the flag to add, before the run changes the host", async () => {
   const node = await host();
-  const vars = { [RECLAIM]: true, agent_runner_spike_dragonball: false };
+  const snapshots = join(dirname(node.source), "snapshots");
+  const vars = {
+    [RECLAIM]: true,
+    agent_runner_spike_dragonball: false,
+    agent_runner_spike_snapshot: true,
+    agent_runner_spike_snapshot_dir: snapshots,
+  };
   const run = await node.run(undefined, { vars });
   assert.notEqual(run.code, 0);
   assert.match(run.output, /-e agent_runner_spike_dragonball=true/);
+  await assert.rejects(fs.access(snapshots), run.output);
 });
