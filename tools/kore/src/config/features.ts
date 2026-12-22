@@ -101,8 +101,6 @@ export const suborgTenancyFlag = "suborg-tenancy";
 
 export const suborgNetworkPolicyFlag = "suborg-network-policy";
 
-export const suborgIdentityRuleFlag = "suborg-identity-rule";
-
 export const suborgDeliveryProjectFlag = "suborg-delivery-project";
 
 export const suborgSecretStoreFlag = "suborg-secret-store";

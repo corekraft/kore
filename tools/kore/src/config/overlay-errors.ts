@@ -17,10 +17,7 @@ import { loadRunTimeFile, runTimeFilePath, runTimeValues } from "./run-time.js";
 import { hostPortTableErrors } from "./overlay-port-table.js";
 import { providerFlagErrors } from "./provider-flag-errors.js";
 import { encryptedSecretFileErrors } from "./secret-files.js";
-import {
-  suborgIdentityRangeErrors,
-  suborgServiceRangeErrors,
-} from "./platform-cluster-resolution.js";
+import { suborgServiceRangeErrors } from "./platform-cluster-resolution.js";
 import type { Component, Environment, Repository } from "./types.js";
 
 const flagName = /^[a-z][a-z0-9-]*$/;
@@ -194,7 +191,6 @@ export async function overlayErrors(repository: Repository): Promise<string[]> {
     ...alertEmailErrors(environment),
     ...providerFlagErrors(environment),
     ...suborgServiceRangeErrors(environment),
-    ...suborgIdentityRangeErrors(environment),
     ...flagManifestErrors(repository),
     ...backupTargetErrors(repository),
     ...(await encryptedSecretFileErrors(repository.root, environment)),

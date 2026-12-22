@@ -176,12 +176,6 @@
         "requires": ["suborg-tenancy"]
       },
       {
-        "name": "suborg-identity-rule",
-        "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
-        "requires": ["suborg-tenancy", "suborg-network-policy"]
-      },
-      {
         "name": "suborg-delivery-project",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
