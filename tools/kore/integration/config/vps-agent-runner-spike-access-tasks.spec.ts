@@ -13,7 +13,8 @@ const ACCESS_GUARD = "agent_runner_spike_access | bool";
 const KATA_GUARD = "agent_runner_spike_kata | bool";
 const KATA_REMOVE_GUARD = "agent_runner_spike_kata_remove | bool";
 const KATA_PRIVILEGED_GUARD = "agent_runner_spike_kata_privileged | bool";
-const RUNTIME_GUARDS = ["clh", "dragonball", "runsc"].flatMap((name) => [
+const RUNTIMES = ["clh", "dragonball", "runsc", "krun"];
+const RUNTIME_GUARDS = RUNTIMES.flatMap((name) => [
   `agent_runner_spike_${name} | bool`,
   `agent_runner_spike_${name}_remove | bool`,
 ]);
@@ -47,8 +48,6 @@ const GUARDS = [
   FIRECRACKER_REMOVE_GUARD,
   "agent_runner_spike_writer_image | bool",
   "agent_runner_spike_writer_image_remove | bool",
-  "agent_runner_spike_krun | bool",
-  "agent_runner_spike_krun_remove | bool",
   "agent_runner_spike_lever_reclaim_memory | bool",
 ];
 const TOKEN_REGISTER = "spike_token";
