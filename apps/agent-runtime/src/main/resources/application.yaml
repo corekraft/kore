@@ -1,6 +1,12 @@
 agent-runtime:
   api:
     enabled: false
+  local-caller:
+    enabled: false
+    id: local-caller
+    suborg: factory
+  local-archive:
+    enabled: false
   sizes:
     standard:
       vcpu: 4

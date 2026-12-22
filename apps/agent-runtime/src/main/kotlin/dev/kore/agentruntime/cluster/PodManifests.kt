@@ -44,6 +44,7 @@ object PodManifests {
             buildMap<String, Any> {
                 put("name", "sandbox")
                 put("image", settings.pod.image)
+                if (settings.pod.command.isNotEmpty()) put("command", settings.pod.command)
                 put("resources", mapOf("requests" to quantities, "limits" to quantities))
                 if (services.isNotEmpty()) {
                     put("env", variables(services.flatMap { it.agentEnvironment.toList() }.toMap()))

@@ -4,6 +4,7 @@ import dev.kore.agentruntime.admission.AdmissionPort
 import dev.kore.agentruntime.admission.LocalAdmission
 import dev.kore.agentruntime.api.CallerResolver
 import dev.kore.agentruntime.api.CallerUnknown
+import dev.kore.agentruntime.cluster.Kubeconfig
 import dev.kore.agentruntime.cluster.KubernetesApi
 import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
 import dev.kore.agentruntime.cluster.RestKubernetesApi
@@ -38,8 +39,11 @@ class AgentRuntimeConfiguration {
     }
 
     @Bean
-    fun kubernetesApi(settings: AgentRuntimeSettings): KubernetesApi =
-        RestKubernetesApi(settings.kubernetes.baseUrl, settings.kubernetes.tokenFile)
+    fun kubernetesApi(settings: AgentRuntimeSettings): KubernetesApi {
+        val kubeconfig = settings.kubernetes.kubeconfig
+        if (kubeconfig.isNotBlank()) return Kubeconfig.read(kubeconfig).api()
+        return RestKubernetesApi(settings.kubernetes.baseUrl, settings.kubernetes.tokenFile)
+    }
 
     @Bean
     fun sandboxCluster(api: KubernetesApi, settings: AgentRuntimeSettings): SandboxCluster =
