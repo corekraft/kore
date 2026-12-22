@@ -147,6 +147,8 @@ test("with every variable at its default, no task creates anything", async () =>
     "agent_runner_spike_uidmap | bool",
     "agent_runner_spike_uidmap_remove | bool",
     "agent_runner_spike_lever_reclaim_memory | bool",
+    "agent_runner_spike_max_pods | bool",
+    "agent_runner_spike_max_pods_remove | bool",
   ];
   for (const task of tasks) {
     assert.ok(
