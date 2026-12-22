@@ -124,7 +124,7 @@
       "kernel-reboot-in-window": false,
       "platform-rollout-apply": false,
       "platform-rollout-shadow": false,
-      "platform-vps-remote-refusal": false,
+      "platform-vps-remote-refusal": true,
       "platform-rollout-remove": false,
       "host-published-ports": true,
       "gateway-namespace-marks": true,
