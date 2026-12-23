@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.substrate
 
+import dev.kore.agentruntime.api.ApiErrors
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
@@ -15,7 +16,10 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.function.ThrowingSupplier
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 
 private class FakeRouter(private val incoming: InputStream) : Socket() {
     constructor(answer: String) : this(ByteArrayInputStream(answer.toByteArray()))
@@ -41,6 +45,7 @@ private class FakeRouter(private val incoming: InputStream) : Socket() {
 private fun answer(status: String, body: String, extra: String = "") =
     "HTTP/1.1 $status\r\n${extra}content-length: ${body.length}\r\n\r\n$body"
 
+@ExtendWith(OutputCaptureExtension::class)
 class RouterChannelTest {
     private lateinit var router: FakeRouter
 
@@ -136,6 +141,53 @@ class RouterChannelTest {
     }
 
     @Test
+    fun `an answer of the router with over 100 header lines ends a command or a terminal with an error`() {
+        val many = "x-filler: 1\r\n".repeat(100)
+        val answered = answer("200 OK", """{"stdout": "", "stderr": "", "exitCode": 0}""", many)
+
+        val command = assertThrows(SubstrateFailed::class.java) { channel(answered).run("sandbox-7", "true") }
+        assertTrue(command.mayHaveRun && "over 100 header lines" in command.message.orEmpty(), command.message)
+        assertTrue(router.closed)
+
+        val terminal = assertThrows(SubstrateFailed::class.java) {
+            channel("HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept: abc\r\n$many\r\n")
+                .terminal("sandbox-7", "main", "dGhlIHNhbXBsZSBub25jZQ==", 24, 80)
+        }
+        assertTrue(!terminal.mayHaveRun && "over 100 header lines" in terminal.message.orEmpty(), terminal.message)
+        assertTrue(router.closed)
+    }
+
+    @Test
+    fun `an answer of the router with 100 header lines is read`() {
+        val many = "x-filler: 1\r\n".repeat(99)
+        val channel = channel(answer("200 OK", """{"stdout": "out", "stderr": "", "exitCode": 0}""", many))
+
+        assertEquals(CommandResult("out", "", 0), channel.run("sandbox-7", "true"))
+    }
+
+    @Test
+    fun `the text of a bad answer is in no error, log line or response of the service`(output: CapturedOutput) {
+        val marker = "marker-of-command-output"
+        val bad = listOf(
+            answer("500 Internal Server Error", marker),
+            answer("200 OK", """{"stdout": "$marker"}"""),
+            answer("200 OK", marker),
+            answer("200 OK", """{"stdout": {"$marker": 1}, "exitCode": 0"""),
+        ).map { assertThrows(SubstrateFailed::class.java) { channel(it).run("sandbox-7", "true") } }
+        val refused = assertThrows(SubstrateFailed::class.java) {
+            channel(answer("403 Forbidden", marker))
+                .terminal("sandbox-7", "main", "dGhlIHNhbXBsZSBub25jZQ==", 24, 80)
+        }
+
+        (bad + refused).forEach { failed ->
+            val response = ApiErrors().actionFailed(failed).body.toString()
+            assertFalse(marker in response || marker in failed.stackTraceToString(), failed.message)
+        }
+        assertTrue("atenet-router" in output.all, output.all)
+        assertFalse(marker in output.all, output.all)
+    }
+
+    @Test
     fun `a connection that opens after the deadline sends no command`() {
         val late = FakeRouter(answer("200 OK", "{}"))
         val channel = RouterChannel({ late.also { Thread.sleep(2000) } }, "router.invalid", oneSecond)
@@ -177,13 +229,13 @@ class RouterChannelTest {
     }
 
     @Test
-    fun `a router that refuses the websocket gives its reason, and the call is not sent again`() {
+    fun `a router that refuses the websocket is named with its status, and the call is not sent again`() {
         val channel = channel(answer("403 Forbidden", "agent-runtime may not reach this actor"))
 
         val failed = assertThrows(SubstrateFailed::class.java) { channel.terminal("sandbox-7", "main", "dGhlIHNhbXBsZSBub25jZQ==", 24, 80) }
 
         assertTrue(router.closed && !failed.retry && !failed.mayHaveRun, failed.message)
-        assertTrue("agent-runtime may not reach this actor" in failed.message.orEmpty(), failed.message)
+        assertTrue("403" in failed.message.orEmpty() && "atenet-router" in failed.message.orEmpty(), failed.message)
     }
 
     @Test
