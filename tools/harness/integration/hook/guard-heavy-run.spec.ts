@@ -3,6 +3,7 @@ import {
   allowed,
   blocked,
   decide,
+  decideFrom,
   type Result,
 } from "../../src/testing/index.js";
 
@@ -153,6 +154,24 @@ describe("a heavy run judges its command with each rule a direct call meets", ()
         'harness harness heavy-run -- git commit --no-verify -m "$M"',
       ),
       "no-verify",
+    );
+  });
+});
+
+describe("a heavy run judges its command from the caller's folder, as a direct call does", () => {
+  const fromSubfolder = decideFrom("/repo/tools/harness");
+  const writer = (command: string) => ({
+    tool_name: "Bash",
+    tool_input: { command },
+    agent_type: "writer",
+  });
+
+  it("allows a relative copy inside a heavy run from a subfolder, as a direct call is allowed", async () => {
+    allowed(await fromSubfolder(writer("cp ../x.txt y.txt")));
+    allowed(
+      await fromSubfolder(
+        writer("harness harness heavy-run -- cp ../x.txt y.txt"),
+      ),
     );
   });
 });

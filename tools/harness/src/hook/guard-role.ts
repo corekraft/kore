@@ -98,7 +98,7 @@ function heavyFinding(
   role: string,
   tool: string,
   input: Record<string, unknown>,
-  root: string,
+  place: Place,
 ): Finding {
   if (tool !== "Bash" || typeof input["command"] !== "string") {
     return null;
@@ -107,13 +107,7 @@ function heavyFinding(
     const tail = heavyRunTail(segment);
     if (tail !== undefined) {
       const inner = { command: joinWords(tail) };
-      const found = roleFinding(
-        role,
-        "Bash",
-        inner,
-        { root, cwd: root },
-        false,
-      );
+      const found = roleFinding(role, "Bash", inner, place, false);
       if (found !== null) {
         return found;
       }
@@ -133,7 +127,7 @@ function roleFinding(
   if (own !== null && own.action === "block") {
     return own;
   }
-  return heavyFinding(role, tool, input, place.root) ?? own;
+  return heavyFinding(role, tool, input, place) ?? own;
 }
 
 export function checkRole(

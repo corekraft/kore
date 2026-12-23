@@ -1,0 +1,35 @@
+---
+status: accepted
+summary: The heavy run judges its command with the rules that a direct call meets, from the caller's folder, and its refusal of a wrapper or a shell expansion starts in audit.
+date: 2026-12-23
+last-verified: 2026-12-23
+---
+
+# ADR 0365: The heavy run judges its command as a direct call does, and its wrapper refusal starts in audit
+
+Source: [guard:role-worktree refuses a writer the shared heavy lock](https://github.com/corekraft/kore/issues/8721)
+
+Refines: [Guardrails change automatically and activate with approval](0080-guardrails-change-freely-activate-with-approval.md) and [A change activates in stages, each on proof](../../../principles/platform/change-activates-in-stages.md)
+
+## Context
+
+A writer's command that needs the shared heavy lock cannot run as a direct call, because the role guard refuses a writer's write outside its worktree and a writer's command that would merge or activate. The owner needs a way to take the lock and then run the command, with no loosening of the guard.
+
+A run under the lock starts a second program, so the guard cannot read what that program does from the outer command alone. Without a rule for that case, a writer could hand the guard a command that the guard does not judge.
+
+## Decision
+
+The heavy run takes the shared lock, then runs its command in the caller's folder, inside the worktree. The guard judges the command after the separator with the same rules that it applies to a direct call, from the caller's folder. A refusal that a direct call would receive is a refusal of the heavy run.
+
+The guard adds one rule, `heavy-run`. It refuses a command after the separator that runs another program, or that contains a shell expansion, because the guard cannot see what that command does. Its refusal names the plain form of the command to run instead.
+
+The rule `heavy-run` starts in audit. In audit, the rule gives a warning and the command still runs, as [Guardrails change automatically and activate with approval](0080-guardrails-change-freely-activate-with-approval.md) says for a changed guardrail. Each rule that judges the command keeps its own mode. The rules that already apply to a direct call are not in audit because of this decision.
+
+The audit window ends when the audit shows no false refusal, and the owner moves the rule to enforce by its own pull request.
+
+## Consequences
+
+- A writer's command after the separator is judged as a direct call is judged, so no role can reach a write that its direct call refuses.
+- A command that needs a wrapper or a shell expansion warns until the rule moves to enforce. The warning names the plain form to run.
+- A heavy run from a subfolder judges its command from that folder, as the shell does. A relative path that leaves the worktree is refused as a direct call is refused.
+- A pull request that moves the rule to enforce declares its own safety pattern and records the audit counts.
