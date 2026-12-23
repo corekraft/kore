@@ -25,6 +25,8 @@ Refines: [Secrets live only in the secrets store](../../../principles/platform/s
 
 The file `~/.config/sops/age/keys.txt` of the user `agent` on kore-agent-runner holds a plaintext age private key. Its mode is 0600. No recorded exception named it before this record.
 
+This record does not move the identity store into the secrets store now. The per-lane Apps do not wait for the secrets store, as [the plan](../../../../infra/plans/27-github-app-per-lane.md#where-a-lane-key-lives-under-this-plan) states.
+
 The harness on the host uses the key to read its identity store, `~/.config/kore/identities.sops.json`. The harness signs token requests with the App keys in that store, as [the plan of the per-lane GitHub Apps](../../../../infra/plans/27-github-app-per-lane.md#where-a-key-lives-today) describes. A session on the host holds only the token that the harness mints.
 
 The first lane App key on this host is a separate request. This record does not approve it.
@@ -45,7 +47,7 @@ The first lane App key on this host is a separate request. This record does not 
   2. Delete the old key file `~/.config/sops/age/keys.txt` on the host.
   3. Make a new key on the host: `age-keygen -o ~/.config/sops/age/keys.txt`.
   4. On the Mac that holds the keychain items, run `bash tools/harness/wizards/identities.sh --transfer agent@kore-agent-runner --dry-run`, then the same command without `--dry-run`. The transfer reads the host's new public key and replaces the identity store whole, encrypted to that key. Add `--no-judge` to keep the judge items off the host.
-  5. Rotate each GitHub App private key that the old identity store held. A copy of the old store and the old key shows which keys those are. Then store each new key in the keychain and run step 4 again.
+  5. Rotate each GitHub App private key that the old identity store can hold. The Apps are `kore-writer`, `kore-reviewer`, `kore-orchestrator`, `kore-reader` and, unless the transfer omitted the judge items, `kore-judge`. Delete each old key in the App's settings. Store each new key in the keychain, then run step 4 again. If the transfer sent the judge items, revoke and reissue the judge token (`kore.judge.pat`). Store the new token in the keychain before you run step 4 again.
 
   After you rotate any item on the Mac, run step 4 again. The wizard gives that rule.
 - **Handling.** The key is never printed, logged or committed. Git holds no copy of it, not even encrypted.
