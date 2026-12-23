@@ -381,7 +381,10 @@ class SandboxService(
         locked(sandboxLocks, id) {
             val record = cluster.find(id)?.takeIf { it.spec.signIn } ?: return@locked false
             val fault = cluster.fault(id) ?: return@locked false
-            if (fault == ActorFault.SUSPENDED && neverRan(record)) return@locked false
+            if (neverRan(record)) {
+                drop(record)
+                return@locked true
+            }
             when (fault) {
                 ActorFault.SUSPENDED -> alarm(record)
                 ActorFault.CRASHED -> tell(record, NoticeKind.CrashedAndDeleted)
