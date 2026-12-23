@@ -368,7 +368,10 @@ class SandboxService(
             val record = find(id)
             if (!view(record).signIn) throw NotMarkedForAPerson(id)
             val actions = held(record) { SandboxActionUnavailable(NO_TERMINALS) }
-            val terminal = persons.open(id) { actions.terminal(id, name, key, rows, cols, person = true) }
+            val terminal = persons.open(id) {
+                touch(id)
+                actions.terminal(id, name, key, rows, cols, person = true)
+            }
             countedAsWork(id, terminal) { persons.close(id) }
         }
 
