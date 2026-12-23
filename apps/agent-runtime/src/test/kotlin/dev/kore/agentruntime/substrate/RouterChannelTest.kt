@@ -21,6 +21,7 @@ import org.junit.jupiter.api.function.ThrowingSupplier
 
 private const val RFC_KEY = "dGhlIHNhbXBsZSBub25jZQ=="
 private const val RFC_ACCEPT = "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
+private const val ACCEPTED = "HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept: $RFC_ACCEPT\r\n\r\n"
 
 private class FakeRouter(private val incoming: InputStream) : Socket() {
     constructor(answer: String) : this(ByteArrayInputStream(answer.toByteArray()))
@@ -219,6 +220,34 @@ class RouterChannelTest {
 
         first.close()
         channel.terminal("sandbox-8", "main", RFC_KEY, 24, 80)
+    }
+
+    @Test
+    fun `a terminal that fails to open frees its session for the next one`() {
+        val answers = ArrayDeque(listOf("HTTP/1.1 403 Forbidden\r\ncontent-length: 2\r\n\r\nno", ACCEPTED))
+        val channel = RouterChannel(
+            { FakeRouter(answers.removeFirst()) },
+            "router.invalid",
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 1),
+        )
+        assertThrows(SubstrateFailed::class.java) { channel.terminal("sandbox-7", "main", RFC_KEY, 24, 80) }
+
+        channel.terminal("sandbox-8", "main", RFC_KEY, 24, 80)
+    }
+
+    @Test
+    fun `closing a terminal twice frees one session, not two`() {
+        val channel = RouterChannel(
+            { FakeRouter(ACCEPTED) },
+            "router.invalid",
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 1),
+        )
+        val first = channel.terminal("sandbox-7", "main", RFC_KEY, 24, 80)
+        first.close()
+        first.close()
+
+        channel.terminal("sandbox-8", "main", RFC_KEY, 24, 80)
+        assertThrows(SandboxActionUnavailable::class.java) { channel.terminal("sandbox-9", "main", RFC_KEY, 24, 80) }
     }
 
     @Test
