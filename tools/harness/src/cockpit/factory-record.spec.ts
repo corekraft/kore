@@ -18,6 +18,7 @@ const REPO = "https://github.com/corekraft/kore";
 
 const OLD_FULL = "2026-03-01T09:00:00Z";
 const NEW_PUSH = "2026-03-04T09:30:00Z";
+const LATER = "2026-03-05T09:30:00Z";
 
 const run = (
   databaseId: number,
@@ -209,8 +210,8 @@ describe("the completion time of each run in main", () => {
   it("dates the linked run, not a newer cancelled or skipped one", () => {
     const main = {
       headSha: "a".repeat(40),
-      fullRuns: [run(41, "success", OLD_FULL), run(51, "cancelled", NEW_PUSH)],
-      pushRuns: [run(52, "success", NEW_PUSH), run(62, "skipped", NEW_PUSH)],
+      fullRuns: [run(41, "success", OLD_FULL), run(51, "cancelled", LATER)],
+      pushRuns: [run(52, "success", NEW_PUSH), run(62, "skipped", LATER)],
     };
 
     expect(built({ main }).record.main).toMatchObject({
