@@ -5,7 +5,7 @@ date: 2026-12-23
 last-verified: 2026-12-23
 ---
 
-# ADR 0376: agent-runtime gives its agent sandboxes one worker and one actor template that git renders
+# ADR 0377: agent-runtime gives its agent sandboxes one worker and one actor template that git renders
 
 Source: [`docs/domains/agent-runtime/CHARTER.md` § What it offers](../CHARTER.md#what-it-offers)
 
