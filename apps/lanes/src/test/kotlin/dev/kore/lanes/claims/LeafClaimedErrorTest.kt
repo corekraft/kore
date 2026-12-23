@@ -10,7 +10,7 @@ class LeafClaimedErrorTest {
         assertThat(leafClaimedError(11)).isEqualTo(
             ErrorBody(
                 code = "leaf-already-claimed",
-                message = "Leaf 11 is already claimed by another sandbox.",
+                message = "Leaf 11 already has an open claim, held by another sandbox or by another role.",
                 next = "Pick another leaf, or wait until the claim ends.",
             )
         )
