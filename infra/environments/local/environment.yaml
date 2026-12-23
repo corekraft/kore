@@ -37,6 +37,7 @@
   "registry": { "address": "10.96.0.50:5000" },
   "features":
     {
+      "agent-runtime-images": false,
       "release-tag-guard": false,
       "render-skips-flag-off": false,
       "config-delivery-composer": false,
