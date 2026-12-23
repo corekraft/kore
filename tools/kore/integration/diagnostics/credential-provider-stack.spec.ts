@@ -92,6 +92,30 @@ test("accepts one target name, committed in main.tf, and no variable can change 
   assert.doesNotMatch(await stackFile("variables.tf"), /cluster_name/);
 });
 
+test("reads the cluster name through the vault provider's client, and no other HTTP client", async () => {
+  const main = await stackFile("main.tf");
+  assert.match(main, /data "vault_generic_secret" "target"/);
+  assert.doesNotMatch(main, /data "http"/);
+  assert.doesNotMatch(await stackFile("versions.tf"), /hashicorp\/http/);
+});
+
+test("the gate replaces on every plan, so the name read always waits for apply and a saved plan cannot skip the check", async () => {
+  const main = await stackFile("main.tf");
+  assert.match(main, /resource "terraform_data" "apply_gate"/);
+  assert.match(main, /depends_on\s*=\s*\[terraform_data\.apply_gate\]/);
+  assert.match(main, /triggers_replace\s*=\s*uuid\(\)/);
+});
+
+test("the policy and the role refuse destroy, so a tofu destroy deletes neither", async () => {
+  const main = await stackFile("main.tf");
+  assert.equal(
+    [...main.matchAll(/prevent_destroy\s*=\s*true/g)].length,
+    2,
+  );
+  assert.match(main, /resource "vault_policy" "credential_provider"[\s\S]*?prevent_destroy\s*=\s*true/);
+  assert.match(main, /resource "vault_kubernetes_auth_backend_role" "credential_provider"[\s\S]*?prevent_destroy\s*=\s*true/);
+});
+
 const koreNonprodClusterSetting = /cluster_name\s*[=:]\s*\\?"?kore-nonprod"?/;
 
 test("recognises the cluster name setting in a YAML values file and in a server config", () => {

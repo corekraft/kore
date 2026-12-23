@@ -1,10 +1,7 @@
-mock_provider "vault" {}
-
-mock_provider "http" {
-  mock_data "http" {
+mock_provider "vault" {
+  mock_data "vault_generic_secret" {
     defaults = {
-      status_code   = 200
-      response_body = "{\"cluster_name\":\"kore-nonprod\",\"cluster_id\":\"0a1b2c3d-made-up\"}"
+      data_json = "{\"cluster_name\":\"kore-nonprod\"}"
     }
   }
 }
