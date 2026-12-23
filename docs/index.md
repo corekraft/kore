@@ -824,6 +824,8 @@ decisions; read one only when planning that area, and expect it to change.
 - [`infra/environments/local/secrets/README.md`](../infra/environments/local/secrets/README.md)
   — how local secrets are generated and encrypted. Read before touching
   secrets.
+- [`docs/research/gateway-carries-the-user-identity.md`](research/gateway-carries-the-user-identity.md)
+  — whether token exchange lets the gateway pass the user identity to a backend, and what the OPA authorizer still lacks. Recommendation: measure further.
 
 ## Agent Harness
 
