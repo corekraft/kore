@@ -1,4 +1,4 @@
-{{- if .Values.agentRuntimeOwnerClient.enabled }}
+{{- if index (.Values.features | default dict) "agent-runtime-owner-client" }}
 apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
 kind: Client
 metadata:

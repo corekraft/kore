@@ -38,7 +38,7 @@ async function render(set: string[] = []): Promise<string> {
   return stdout;
 }
 
-const enabled = ["--set", "agentRuntimeOwnerClient.enabled=true"];
+const enabled = ["--set", "features.agent-runtime-owner-client=true"];
 
 async function resources(set: string[] = enabled): Promise<Resource[]> {
   const documents = parseAllDocuments(await render(set)).map(
@@ -65,16 +65,6 @@ async function onlyOf(kind: string): Promise<Resource> {
 
 test("the default render names no kore-terminal object, so with the flag off nothing reaches a cluster", async () => {
   assert.deepEqual(await ownerResources([]), []);
-});
-
-test("the schema refuses an unknown key under agentRuntimeOwnerClient, so a misspelled key fails the render", async () => {
-  await assert.rejects(
-    render([
-      "--set-json",
-      'agentRuntimeOwnerClient={"enabled":true,"unknown":true}',
-    ]),
-    /at '\/agentRuntimeOwnerClient': additional properties 'unknown' not allowed/,
-  );
 });
 
 test("with the flag on the render holds one Client named kore-terminal in the platform realm, with the client id kore-terminal", async () => {
