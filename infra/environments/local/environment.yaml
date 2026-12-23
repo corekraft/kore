@@ -236,6 +236,7 @@
       "github-read-cache": false,
       "canary-prober": false,
       "agent-sandbox-runtime-classes": false,
+      "agent-substrate": false,
       "proof-run-gate": true,
       "verdict-carry": true,
       "judge-close-tickets": false,
