@@ -117,6 +117,16 @@ describe("createRequest", () => {
   );
 });
 
+test("names the flag to turn on when a create is refused because the definition still requires spec.clusters", async () => {
+  const request = answering(
+    json(422, { message: "spec.clusters: Required value" }),
+  );
+  const message = await createRequest(optionsWith(request)).catch(
+    (error: unknown) => String(error),
+  );
+  expect(message).toContain("turn backup-request-hook on in this environment");
+});
+
 describe("deleteRequest", () => {
   test.each([200, 404])(
     "prints nothing when the delete answers %i",

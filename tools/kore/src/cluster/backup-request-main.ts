@@ -74,6 +74,16 @@ function notDeleted(options: ClientOptions, reason: string): string {
   return `the request ${options.name} was not deleted, because ${reason}: delete it by hand. Run this command against the cluster where the hook ran. ${deleteCommand(options)}`;
 }
 
+function createFixOf(response: ApiResponse): string {
+  if (
+    (response.status === 400 || response.status === 422) &&
+    response.body.includes("clusters")
+  ) {
+    return "The definition still requires spec.clusters, so it is the old one: turn backup-request-hook on in this environment and apply the platform config, then run the release again.";
+  }
+  return failureFix(response.status, true);
+}
+
 function createFailed(options: ClientOptions, reason: string): string {
   return `the create of request ${options.name} failed (${reason}), so the request may exist: delete it with ${deleteCommand(options)}, then run the release again`;
 }
@@ -117,7 +127,7 @@ export async function createRequest(options: ClientOptions): Promise<void> {
       `the request ${options.name} already exists, so another request holds the name: this client touches nothing and exits 1; give this run a new request name and run again`,
     );
   }
-  const reason = `creating the request ${options.name} failed with HTTP ${response.status}: ${response.body.trim()}. ${failureFix(response.status, true)}`;
+  const reason = `creating the request ${options.name} failed with HTTP ${response.status}: ${response.body.trim()}. ${createFixOf(response)}`;
   const retry = response.status === 408 || response.status >= 500;
   throw new Error(retry ? createFailed(options, reason) : reason);
 }
