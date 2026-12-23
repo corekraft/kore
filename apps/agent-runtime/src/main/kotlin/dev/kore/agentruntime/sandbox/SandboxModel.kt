@@ -59,7 +59,7 @@ class SignInChanged : RequestKeyRefused(
 )
 
 class StartEnded : RequestKeyRefused(
-    "blocked: the agent sandbox of this Idempotency-Key has ended; send a new Idempotency-Key",
+    "blocked: the agent sandbox of this Idempotency-Key has ended; start a new one with a new key",
 )
 
 class AdmissionRefused(val code: String, message: String) : RuntimeException(message)

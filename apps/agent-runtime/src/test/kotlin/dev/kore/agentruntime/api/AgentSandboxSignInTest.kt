@@ -179,7 +179,7 @@ class AgentSandboxSignInTest {
             mvc.perform(get("/api/v1/agent-sandboxes?suborg=factory"))
                 .andExpect(jsonPath("$.notices.length()").value(1))
                 .andExpect(jsonPath("$.notices[0].id").value(notices.notices("factory").first().id))
-                .andExpect(jsonPath("$.notices[0].message").value(containsString("sbx-1 failed")))
+                .andExpect(jsonPath("$.notices[0].message").value(containsString("could not sign out the agent sandbox sbx-1")))
         }
     }
 

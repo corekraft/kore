@@ -23,7 +23,7 @@ import dev.kore.agentruntime.sandbox.NoArchiveAdapter
 import dev.kore.agentruntime.sandbox.ResultsPort
 import dev.kore.agentruntime.sandbox.ExpirySweeper
 import dev.kore.agentruntime.sandbox.ServiceHistory
-import dev.kore.agentruntime.sandbox.NoSignIn
+import dev.kore.agentruntime.sandbox.signInFor
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxService
@@ -142,7 +142,7 @@ class AgentRuntimeConfiguration {
         pool,
         admission,
         identity = identity.getIfAvailable(),
-        signIns = signIns.getIfAvailable { NoSignIn },
+        signIns = signIns.getIfAvailable { signInFor(cluster) },
         history = notices,
         results = results.getIfAvailable { ResultsPort { false } },
     )

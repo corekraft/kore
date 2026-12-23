@@ -19,6 +19,7 @@ import dev.kore.agentruntime.sandbox.SandboxNotHeld
 import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
+import dev.kore.agentruntime.sandbox.holdingOlderIdentities
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.sandbox.SignInChanged
@@ -31,6 +32,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -89,7 +91,7 @@ class SubstrateRestartTest {
     )
 
     private fun started(identity: WorkerIdentityPort? = null): SandboxService = SandboxService(
-        cluster(),
+        if (identity == null) cluster() else cluster().holdingOlderIdentities(),
         settings,
         clock,
         object : SandboxIds {
@@ -402,10 +404,11 @@ class SubstrateRestartTest {
     }
 
     @Test
-    fun `a marked agent sandbox whose start did not finish runs nothing, and says to send the start again`() {
+    fun `a marked agent sandbox whose start did not finish and whose actor runs says to send the start again`() {
         fault = { if (it == "resume") throw Error("the service stops here") }
         assertThrows(Error::class.java) { started().start(request(key = "key-a").copy(signIn = true)) }
         fault = {}
+        ate.actors.keys.toList().forEach { ate.actors[it] = "ACTOR_STATE_RUNNING" }
         val service = started()
         val id = service.list("factory").single().id
 
@@ -419,15 +422,24 @@ class SubstrateRestartTest {
     }
 
     @Test
-    fun `a marked agent sandbox whose start did not finish runs nothing, also when its actor runs`() {
-        fault = { if (it == "resume") throw Error("the service stops here") }
-        assertThrows(Error::class.java) { started().start(request(key = "key-a").copy(signIn = true)) }
-        fault = {}
-        ate.actors.keys.toList().forEach { ate.actors[it] = "ACTOR_STATE_RUNNING" }
-        val service = started()
-        val id = service.list("factory").single().id
+    fun `until a revoke works, no new agent sandbox gets the sandbox id of that identity`() {
+        val identities = object : WorkerIdentityPort {
+            override fun issue(request: IdentityRequest) =
+                IdentityAnswer.Refused("NOT_ASKED", "A start with signIn asks for no identity.")
 
-        assertThrows(SandboxActionUnavailable::class.java) { service.runCommand(id, "uname") }
+            override fun revoke(workerIdentityId: String) = error("Identity is down.")
+        }
+        fault = { if (it == "resume") throw Error("the service stops here") }
+        assertThrows(Error::class.java) { started(identities).start(request(key = "key-a").copy(signIn = true)) }
+        fault = {}
+        val cutOff = cluster().list("factory").single().spec.id
+        ate.actors.clear()
+        val service = started(identities)
+        ExpirySweeper(service, settings, clock).sweep()
+
+        val again = service.start(request(key = "key-a").copy(signIn = true))
+
+        assertNotEquals(cutOff, again.id)
     }
 
     @Test

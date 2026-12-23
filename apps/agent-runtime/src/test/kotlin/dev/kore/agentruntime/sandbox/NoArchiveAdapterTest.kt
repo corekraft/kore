@@ -49,9 +49,11 @@ class NoArchiveAdapterTest {
         }
     }
 
-    private val settings = AgentRuntimeSettings(
+    private val settings = settingsWith(warmPool = 0)
+
+    private fun settingsWith(warmPool: Int) = AgentRuntimeSettings(
         sizes = AgentRuntimeSettings.Sizes(AgentRuntimeSettings.Dimensions(4, 4), AgentRuntimeSettings.Dimensions(4, 6)),
-        warmPool = 0,
+        warmPool = warmPool,
         quotas = mapOf("factory" to 4),
         quotasDefault = 0,
         expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 24),
@@ -71,10 +73,11 @@ class NoArchiveAdapterTest {
             !readFails
         },
     ): SandboxService {
-        val logged = object : SandboxCluster by on {
+        val under = if (identity == null) on else on.holdingOlderIdentities()
+        val logged = object : SandboxCluster by under {
             override fun delete(id: String) {
                 done += "delete"
-                on.delete(id)
+                under.delete(id)
             }
         }
         val ids = object : SandboxIds {
@@ -268,6 +271,46 @@ class NoArchiveAdapterTest {
         assertEquals("$identity has ended at $identityEnd and was not revoked.", first.told().last())
     }
 
+    private fun alarms(output: CapturedOutput) =
+        output.out.lines().filter { "ERROR" in it && "agent sandbox 7 is still not revoked" in it }
+
+    @Test
+    fun `after 10 tries, a revoke that does not work is an error line that names the sandbox`(output: CapturedOutput) {
+        val service = restarted()
+        service.stop(service.started())
+        repeat(8) { service.sweepAfter(0) }
+        assertEquals(emptyList<String>(), alarms(output))
+
+        service.sweepAfter(0)
+
+        assertEquals(1, alarms(output).size, output.out)
+    }
+
+    @Test
+    fun `after 1 hour, a revoke that does not work is an error line`(output: CapturedOutput) {
+        val service = restarted()
+        service.stop(service.started())
+
+        service.sweepAfter(1)
+
+        assertEquals(1, alarms(output).size, output.out)
+    }
+
+    @Test
+    fun `a cluster that keeps no records names only the flag, because no unmarked start works either`() {
+        val forgets = object : SandboxCluster by cluster {
+            override val keepsRecords = false
+        }
+
+        val refused = assertThrows(SandboxActionUnavailable::class.java) { service(on = forgets).started() }
+
+        assertEquals(
+            "blocked: this service cannot start an agent sandbox that is marked for sign-in, because it does " +
+                "not keep records through a restart; turn on the flag agent-runtime.substrate",
+            refused.message,
+        )
+    }
+
     private val unmarked = SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-1", false)
     private val note =
         "No archive adapter is set, so no transcript is kept, and an agent sandbox with no mark does not start."
@@ -287,7 +330,7 @@ class NoArchiveAdapterTest {
     @Test
     fun `the end of a marked agent sandbox fills no warm pool`() {
         val service = SandboxService(
-            cluster, settings.copy(warmPool = 1), clock, object : SandboxIds {
+            cluster, settingsWith(warmPool = 1), clock, object : SandboxIds {
                 override fun next(): String = "7"
             },
             NoArchiveAdapter, signIns = signIns,
