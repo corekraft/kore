@@ -14,4 +14,4 @@ Nothing applies this stack. No flag turns it on, and no command runs against a c
 - A plan check must show no delete and no replace of the five objects. `prevent_destroy` makes such a plan fail, and the failure must be read, not skipped.
 - The second plan after the first apply must be empty. The name is read at each plan, so a wrong name fails that plan. Nothing has checked this against a live OpenBao yet, because no command runs against a cluster before the owner's go.
 
-The offline tests in `tests/` render the policy and the role, and they refuse a target that reports another name, no name, or no data. They run against a fake OpenBao on 127.0.0.1, because an ephemeral resource cannot be mocked in this OpenTofu version. Nothing runs them in CI until the stack's spec lands with this stack.
+The stack's offline tests render the policy and the role, and they refuse a target that reports another name, no name, or no data. They run against a fake OpenBao on 127.0.0.1, because an ephemeral resource cannot be mocked in this OpenTofu version. They land with the stack's spec, which starts that fake server, so nothing runs them before both land.
