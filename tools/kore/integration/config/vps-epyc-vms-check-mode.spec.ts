@@ -65,13 +65,13 @@ test("a check-mode run stops and says what Incus reported when it cannot read a 
   assert.deepEqual(await node.writes(), []);
 });
 
-test("a check-mode run on a host with no incus program stops and says that Incus is not installed or not on the path", async () => {
+test("a check-mode run on a host with no incus program stops, prints the failure Ansible reports, and says to check the Incus install", async () => {
   const node = await host(OLD_SIZES, { incusInstalled: false });
   const result = await node.run({ check: true });
   assert.notEqual(result.code, 0, result.output);
   assert.ok(
     result.output.includes(
-      "kore-prod cannot be read, so the dry run cannot give its size. Incus said: ",
+      "kore-prod cannot be read, so the dry run cannot give its size. Incus said: Error executing command.",
     ),
     result.output,
   );
