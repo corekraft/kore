@@ -787,6 +787,19 @@
         "readiness": ["clusterrole/crossplane-postgresql-composition"]
       },
       {
+        "name": "kore-agent-substrate-pools",
+        "phase": "core",
+        "namespace": "podcertificate-controller-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-substrate-pools",
+        "version": "local",
+        "featureFlag": "agent-substrate",
+        "ownsCRDs": [],
+        "dependencies": [],
+        "timeout": "5m",
+        "readiness": ["configmap/substrate-pools-script"]
+      },
+      {
         "name": "kore-agent-substrate-signer",
         "phase": "core",
         "namespace": "podcertificate-controller-system",
@@ -795,7 +808,7 @@
         "version": "local",
         "featureFlag": "agent-substrate",
         "ownsCRDs": [],
-        "dependencies": [],
+        "dependencies": ["kore-agent-substrate-pools"],
         "timeout": "5m",
         "readiness": ["deployment/podcertificate-controller"]
       },
@@ -808,7 +821,7 @@
         "version": "local",
         "featureFlag": "agent-substrate",
         "ownsCRDs": ["sandboxconfigs.ate.dev", "workerpools.ate.dev"],
-        "dependencies": [],
+        "dependencies": ["kore-agent-substrate-pools"],
         "timeout": "5m",
         "readiness": ["crd/workerpools.ate.dev", "crd/sandboxconfigs.ate.dev"]
       },
