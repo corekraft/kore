@@ -834,6 +834,7 @@
             "deployment/ate-api-server",
             "deployment/ate-controller",
             "deployment/atenet-router",
+            "deployment/atenet-egress",
             "statefulset/ate-golden-store"
           ]
       },

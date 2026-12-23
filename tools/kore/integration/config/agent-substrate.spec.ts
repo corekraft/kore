@@ -83,6 +83,8 @@ test("each part of Agent Substrate has the memory limit that this list gives", a
       id: "Deployment/podcertificate-controller/controller",
       memory: "128Mi",
     },
+    { id: "Deployment/atenet-egress/envoy", memory: "512Mi" },
+    { id: "Deployment/atenet-egress/ext-proc", memory: "256Mi" },
     { id: "Deployment/atenet-router/atenet-router", memory: "256Mi" },
     { id: "Deployment/atenet-router/envoy", memory: "512Mi" },
     {

@@ -93,3 +93,13 @@ The certificate signer chart came first. It edits one template, and its
   reads each difference.
 - A change of Kore that no longer fits the new files makes a spec fail.
 - To remove the component, a person removes the finalizer with one command.
+- The egress gateway trusts the server name of the TLS hello. It can reach
+  another site behind the same address of a provider.
+- A listed host is still a way out for data. The list limits where a sandbox
+  sends data, not what it sends.
+- `atunnel` keeps the old policy of an actor while `atelet` does not answer. To
+  take a host away from a sandbox, change the list of the gateway or delete the
+  sandbox.
+- The gateway runs Envoy v1.40.0. The releases 1.40.1 and 1.40.2 only remove
+  compromised root certificates. They change nothing here, because the gateway
+  verifies no public certificate.
