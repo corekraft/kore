@@ -105,9 +105,7 @@ async function writeVm(state: string, name: string, vm: Vm): Promise<void> {
 }
 
 async function snapshot(dir: string): Promise<Record<string, string>> {
-  const entries = await fs
-    .readdir(dir, { withFileTypes: true })
-    .catch(() => []);
+  const entries = await fs.readdir(dir, { withFileTypes: true });
   const found: Record<string, string> = {};
   for (const entry of entries) {
     const path = join(dir, entry.name);
@@ -208,7 +206,14 @@ async function converge(paths: Paths, options: RunOptions) {
 }
 
 async function callsOf(state: string): Promise<string[]> {
-  const text = await fs.readFile(join(state, "calls"), "utf8").catch(() => "");
+  const text = await fs
+    .readFile(join(state, "calls"), "utf8")
+    .catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") {
+        return "";
+      }
+      throw error;
+    });
   return text.split("\n").filter(Boolean);
 }
 
