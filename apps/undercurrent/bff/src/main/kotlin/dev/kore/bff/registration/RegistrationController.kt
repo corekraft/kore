@@ -59,7 +59,7 @@ class RegistrationController(
         val flagOn = REGISTRATION_FLAG in states.onNames()
         val answer =
             route?.answer(flagOn, authorization) { request.inputStream.readNBytes(MAX_BYTES + 1) }
-                ?: RegistrationAnswer(if (flagOn) 503 else 404)
+                ?: RegistrationAnswer(if (flagOn) STATUS_UNAVAILABLE else STATUS_NOT_FOUND)
         return ResponseEntity.status(answer.status)
             .contentType(MediaType.APPLICATION_JSON)
             .body(answer.json)
