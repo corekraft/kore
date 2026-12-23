@@ -32,7 +32,7 @@ async function refuseGlobalMembers(ate) {
   const named = members(await read(ate, ["get", "access-policy", "--global"]));
   if (named.length === 0) return;
   throw new Error(
-    `The global access policy names ${named.join(", ")}. Git gives the global policy no member. Remove it, then run the Job again.`,
+    `The global access policy names ${named.join(", ")}. Git gives the global policy no member. Remove it, then run \`kore platform up\` again.`,
   );
 }
 
@@ -70,7 +70,7 @@ async function refuseBesideSandbox({ ate, atespace }) {
   if (actors.length === 0) return;
   const names = actors.map((actor) => actor.metadata.name).join(", ");
   throw new Error(
-    `Atespace ${atespace} holds the sandbox ${names}, and a golden build must not run beside a sandbox. Stop it, then run the Job again.`,
+    `Atespace ${atespace} holds the sandbox ${names}, and a golden build must not run beside a sandbox. Stop it, then run \`kore platform up\` again.`,
   );
 }
 
