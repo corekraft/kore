@@ -182,23 +182,22 @@ internal fun keySetFetcher(
     address: URI,
     deadline: Duration = KEY_SET_DEADLINE,
     send: (HttpRequest) -> CompletableFuture<KeySetAnswer> = ::sendKeySetRequest,
-): () -> JWKSet =
-    {
-        val started = System.nanoTime()
-        val request = HttpRequest.newBuilder(address).timeout(deadline).GET().build()
-        val answer = send(request).get(deadline.toMillis(), TimeUnit.MILLISECONDS)
-        answer.body.use { body ->
-            check(answer.status == OK_STATUS) {
-                "The key set answered ${answer.status}, not $OK_STATUS."
-            }
-            val left = deadline.minusNanos(System.nanoTime() - started)
-            val bytes = readWithin(body, left)
-            check(bytes.size <= KEY_SET_MAX_BYTES) {
-                "The key set is larger than $KEY_SET_MAX_BYTES bytes."
-            }
-            JWKSet.parse(String(bytes, Charsets.UTF_8))
+): () -> JWKSet = {
+    val started = System.nanoTime()
+    val request = HttpRequest.newBuilder(address).timeout(deadline).GET().build()
+    val answer = send(request).get(deadline.toMillis(), TimeUnit.MILLISECONDS)
+    answer.body.use { body ->
+        check(answer.status == OK_STATUS) {
+            "The key set answered ${answer.status}, not $OK_STATUS."
         }
+        val left = deadline.minusNanos(System.nanoTime() - started)
+        val bytes = readWithin(body, left)
+        check(bytes.size <= KEY_SET_MAX_BYTES) {
+            "The key set is larger than $KEY_SET_MAX_BYTES bytes."
+        }
+        JWKSet.parse(String(bytes, Charsets.UTF_8))
     }
+}
 
 private fun readWithin(
     body: InputStream,
@@ -215,9 +214,9 @@ private fun readWithin(
 }
 
 private fun sendKeySetRequest(request: HttpRequest): CompletableFuture<KeySetAnswer> =
-    KEY_SET_CLIENT
-        .sendAsync(request, HttpResponse.BodyHandlers.ofInputStream())
-        .thenApply { KeySetAnswer(it.statusCode(), it.body()) }
+    KEY_SET_CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream()).thenApply {
+        KeySetAnswer(it.statusCode(), it.body())
+    }
 
 class RegistrationCredentialCheck(private val decoder: JwtDecoder?) {
     fun accepts(authorization: String?): Boolean {
@@ -235,8 +234,7 @@ class RegistrationCredentialCheck(private val decoder: JwtDecoder?) {
     }
 
     private fun bearerToken(authorization: String?): String? =
-        authorization?.takeIf { it.startsWith(BEARER, ignoreCase = true) }
-            ?.substring(BEARER.length)
+        authorization?.takeIf { it.startsWith(BEARER, ignoreCase = true) }?.substring(BEARER.length)
 
     private fun decodes(
         jwt: JwtDecoder,
@@ -260,6 +258,5 @@ class RegistrationCredentialCheck(private val decoder: JwtDecoder?) {
     private fun leaksSegment(
         message: String,
         token: String,
-    ): Boolean =
-        token.split(".").any { it.isNotEmpty() && message.contains(it) }
+    ): Boolean = token.split(".").any { it.isNotEmpty() && message.contains(it) }
 }
