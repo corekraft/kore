@@ -126,12 +126,13 @@ export function callerPolicyTests() {
     ]);
   });
 
-  test("changes no other network policy of upstream", async () => {
+  test("changes no other network policy of upstream, and leaves out the one of the identity server", async () => {
     const changed = ["ate-api-server", "atenet-router"];
     const others = (all: Record<string, Manifest>) =>
       Object.entries(all).filter(([name]) => !changed.includes(name));
     const installed = await installedPolicies();
-    const original = await upstreamPolicies();
+    const { "ate-idp-server": leftOut, ...original } = await upstreamPolicies();
+    expect(leftOut).toBeDefined();
     expect(Object.keys(installed).sort()).toEqual(
       [...Object.keys(original), "ate-golden-store"].sort(),
     );
