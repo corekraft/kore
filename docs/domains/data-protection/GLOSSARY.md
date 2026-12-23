@@ -52,7 +52,9 @@ _Avoid_: SLA, backup policy
 **Backup**:
 On vps, one scheduled or on-demand encrypted dump of a backed-up database or
 an OpenBao snapshot, written write-only to the **Backup target** under
-`<environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.dump.age`
+`<environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.sql.age`,
+or under the path of its service,
+`<organization>/<suborganization>/svc/<service>/environment=<environment>/database=<database>/date=<YYYY-MM-DD>/<UTC timestamp>.sql.age`,
 with its **Manifest** ([Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md), accepted). Locally, the **Export** stands in
 for it.
 _Avoid_: Snapshot (for a database), archive
