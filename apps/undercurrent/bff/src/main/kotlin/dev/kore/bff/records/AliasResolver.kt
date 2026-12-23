@@ -24,6 +24,7 @@ enum class SubjectKind(
     ACTIVATION("activation"),
     MANDATES("mandates"),
     FACTORY("factory"),
+    PRODUCT("product"),
 }
 
 enum class AliasKind(val wire: String) {

@@ -1129,12 +1129,18 @@ class JdbcLatestViewTest :
                         snapshotOf(
                             listOf(
                                 PLAN_RECORD,
-                                latest(11, "undercurrent:product:undercurrent", "product", undercurrentProduct),
+                                latest(
+                                    11,
+                                    "undercurrent:product:undercurrent",
+                                    "product",
+                                    undercurrentProduct,
+                                ),
                                 latest(12, "flagger:product:flagger", "product", flaggerProduct),
                             )
                         )
 
-                    answer.get("products") shouldBe MAPPER.readTree("[$flaggerProduct,$undercurrentProduct]")
+                    answer.get("products") shouldBe
+                        MAPPER.readTree("[$flaggerProduct,$undercurrentProduct]")
                 }
 
                 it("gives a service the domain of its service record, and keeps a null domain") {
