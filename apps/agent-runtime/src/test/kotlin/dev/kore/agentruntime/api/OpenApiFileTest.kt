@@ -43,11 +43,11 @@ class OpenApiFileTest {
     }
 
     @Test
-    fun `the start route lists the answers 201, 202, 400, 404, 410, 422 and 429`() {
+    fun `the start route lists the answers 201, 202, 400, 404, 409, 410, 422 and 429`() {
         val answers = start().path("responses").propertyNames()
 
         assertTrue(
-            answers.containsAll(listOf("201", "202", "400", "404", "410", "422", "429")),
+            answers.containsAll(listOf("201", "202", "400", "404", "409", "410", "422", "429")),
             "The route lists only $answers.",
         )
     }
