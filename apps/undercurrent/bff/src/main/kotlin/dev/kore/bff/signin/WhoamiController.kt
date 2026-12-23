@@ -9,6 +9,7 @@ import java.time.Duration
 import org.springframework.context.annotation.Conditional
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.core.oidc.user.OidcUser
+import org.springframework.security.web.csrf.CsrfToken
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
 
@@ -19,9 +20,16 @@ class WhoamiController(
     private val clock: Clock,
 ) {
     @GetMapping("/api/whoami")
-    fun whoami(@AuthenticationPrincipal user: OidcUser?): WhoamiResponse =
+    fun whoami(
+        @AuthenticationPrincipal user: OidcUser?,
+        csrf: CsrfToken?,
+    ): WhoamiResponse =
         if (SESSION_END_FLAG in flags.onNames()) {
-            WhoamiResponse(signedIn = true, secondsLeft = user?.let(::secondsLeft))
+            WhoamiResponse(
+                signedIn = true,
+                secondsLeft = user?.let(::secondsLeft),
+                csrf = csrf?.let { CsrfAnswer(it.headerName, it.token) },
+            )
         } else {
             WhoamiResponse(signedIn = true)
         }
@@ -36,4 +44,10 @@ class WhoamiController(
 data class WhoamiResponse(
     val signedIn: Boolean,
     val secondsLeft: Long? = null,
+    val csrf: CsrfAnswer? = null,
+)
+
+data class CsrfAnswer(
+    val header: String,
+    val token: String,
 )

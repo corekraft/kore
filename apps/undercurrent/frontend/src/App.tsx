@@ -11,7 +11,8 @@ import { TopLine } from './TopLine';
 import { createQueryClient } from './query-client';
 import { HEARTBEAT_FLAG } from './heartbeat';
 import { useHeartbeat } from './use-heartbeat';
-import { useSessionEnded } from './use-session';
+import { SignOut } from './SignOut';
+import { useSession } from './use-session';
 
 const COCKPIT_KEY = ['cockpit-snapshot'] as const;
 const AVAILABILITY_KEY = ['cockpit-availability'] as const;
@@ -116,8 +117,14 @@ function Screen() {
 
 function Page() {
   const onFlags = useOnFlags();
-  const ended = useSessionEnded(onFlags.includes(SESSION_END_FLAG), onFlags.includes(COCKPIT_SCREEN_FLAG), currentFetch);
-  return ended ? <SessionEnded /> : <Screen />;
+  const session = useSession(onFlags.includes(SESSION_END_FLAG), onFlags.includes(COCKPIT_SCREEN_FLAG), currentFetch);
+  if (session.over !== null) return <SessionEnded message={session.over} />;
+  return (
+    <>
+      {session.signedIn ? <SignOut failed={session.signOutFailed} onSignOut={session.signOut} /> : null}
+      <Screen />
+    </>
+  );
 }
 
 export function App() {

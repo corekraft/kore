@@ -9,6 +9,7 @@ import java.time.ZoneOffset
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.oauth2.core.oidc.OidcIdToken
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser
+import org.springframework.security.web.csrf.DefaultCsrfToken
 
 private val SIGNED_IN_AT: Instant = Instant.parse("2026-01-05T08:00:00Z")
 
@@ -23,6 +24,8 @@ private val user =
         ),
     )
 
+private val csrf = DefaultCsrfToken("X-CSRF-TOKEN", "_csrf", "probe")
+
 private fun controller(flags: String) =
     WhoamiController(
         FlagStates(readStateFile = { flags }),
@@ -33,12 +36,16 @@ class WhoamiControllerTest :
     DescribeSpec({
         describe("the whoami route") {
             it("answers only the fixed signed-in value, with no detail about the caller") {
-                controller("{}").whoami(user) shouldBe WhoamiResponse(signedIn = true)
+                controller("{}").whoami(user, csrf) shouldBe WhoamiResponse(signedIn = true)
             }
 
-            it("also says how long the session has left while the session end flag is on") {
-                controller("""{"undercurrent.session-end":true}""").whoami(user) shouldBe
-                    WhoamiResponse(signedIn = true, secondsLeft = 8 * 60 * 60 - 60)
+            it("also gives the time left and the write token while the session end flag is on") {
+                controller("""{"undercurrent.session-end":true}""").whoami(user, csrf) shouldBe
+                    WhoamiResponse(
+                        signedIn = true,
+                        secondsLeft = 8 * 60 * 60 - 60,
+                        csrf = CsrfAnswer("X-CSRF-TOKEN", "probe"),
+                    )
             }
         }
     })

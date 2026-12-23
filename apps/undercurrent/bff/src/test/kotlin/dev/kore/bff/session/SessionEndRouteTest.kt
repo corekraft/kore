@@ -87,7 +87,7 @@ class SessionEndRouteTest :
         }
 
         describe("the whoami route with the session end flag on") {
-            it("says how long the session has left") {
+            it("says how long the session has left and gives the token that a write needs") {
                 TestClock.set(SIGNED_IN_AT.plus(Duration.ofHours(7)))
 
                 val response = on.answer(get("/api/whoami").session(signedInSession()))
@@ -95,6 +95,8 @@ class SessionEndRouteTest :
                 val body = JsonMapper.builder().build().readTree(response.contentAsString)
                 body.get("signedIn").asBoolean() shouldBe true
                 body.get("secondsLeft").asLong() shouldBe 3600L
+                body.get("csrf").get("header").asString() shouldBe "X-CSRF-TOKEN"
+                body.get("csrf").get("token").asString().isBlank() shouldBe false
             }
 
             it("sends a session to sign-in eight hours after the sign-in") {

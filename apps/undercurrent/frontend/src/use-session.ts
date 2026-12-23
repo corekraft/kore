@@ -1,21 +1,35 @@
-import { useEffect, useState } from 'react';
-import { msSinceSessionRequest, readSession, type FetchFn } from './api';
+import { useCallback, useEffect, useState } from 'react';
+import { msSinceSessionRequest, postSignOut, readSession, type FetchFn } from './api';
 
 const TICK_MS = 30_000;
 const IDLE_END_MS = 30 * 60_000;
 const AFTER_IDLE_END_MS = IDLE_END_MS + 60_000;
+const ENDED = 'Your session ended. This screen shows nothing until you sign in again.';
+const SIGNED_OUT = 'You signed out. This screen shows nothing until you sign in again.';
 
-export function useSessionEnded(enabled: boolean, screenKeepsSession: boolean, source: () => FetchFn): boolean {
-  const [ended, setEnded] = useState(false);
+export interface Session {
+  over: string | null;
+  signedIn: boolean;
+  signOutFailed: boolean;
+  signOut: () => void;
+}
+
+export function useSession(enabled: boolean, screenKeepsSession: boolean, source: () => FetchFn): Session {
+  const [over, setOver] = useState<string | null>(null);
+  const [signedIn, setSignedIn] = useState(false);
+  const [signOutFailed, setSignOutFailed] = useState(false);
   useEffect(() => {
-    if (!enabled || ended) return undefined;
+    if (!enabled || over !== null) return undefined;
     let left = false;
     let endsAt = Number.POSITIVE_INFINITY;
     async function check(): Promise<void> {
       const session = await readSession(source());
       if (left) return;
-      if (session.kind === 'ended') setEnded(true);
-      if (session.kind === 'open' && session.secondsLeft !== null) endsAt = Date.now() + session.secondsLeft * 1_000;
+      if (session.kind === 'ended') setOver(ENDED);
+      if (session.kind === 'open') {
+        setSignedIn(session.csrf !== null);
+        if (session.secondsLeft !== null) endsAt = Date.now() + session.secondsLeft * 1_000;
+      }
     }
     function tick(): void {
       if (screenKeepsSession || Date.now() >= endsAt || msSinceSessionRequest() >= AFTER_IDLE_END_MS) void check();
@@ -31,6 +45,23 @@ export function useSessionEnded(enabled: boolean, screenKeepsSession: boolean, s
       clearInterval(timer);
       document.removeEventListener('visibilitychange', follow);
     };
-  }, [enabled, ended, screenKeepsSession, source]);
-  return ended;
+  }, [enabled, over, screenKeepsSession, source]);
+
+  const signOut = useCallback(() => {
+    async function leave(): Promise<void> {
+      setSignOutFailed(false);
+      const session = await readSession(source());
+      if (session.kind === 'ended') {
+        setOver(ENDED);
+        return;
+      }
+      const answer = session.kind === 'open' && session.csrf !== null ? await postSignOut(source(), session.csrf) : null;
+      if (answer?.kind === 'signed-out') setOver(SIGNED_OUT);
+      else if (answer?.kind === 'not-confirmed') setOver(answer.message);
+      else setSignOutFailed(true);
+    }
+    void leave();
+  }, [source]);
+
+  return { over, signedIn: enabled && signedIn, signOutFailed, signOut };
 }
