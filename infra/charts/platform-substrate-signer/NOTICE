@@ -11,7 +11,8 @@ It permits update of a ClusterTrustBundle only for the three bundles that the si
 The create of a ClusterTrustBundle has no name limit: Kubernetes cannot limit create by name.
 
 templates/network-policy.yaml is ours. No pod can connect to a pod of the namespace. Each pod of
-it connects only to the cluster DNS and to the port of the Kubernetes API, 6443 on k3s, at the
-addresses of apiServer.cidrs in values.yaml. No environment names them now, so each address is
-open on that port. The signer and the Job of the signing key pools need the API: without it, no
-certificate is signed and Substrate stops at its next renewal.
+it connects to the cluster DNS, and to port 6443 to any address, not only to the API server:
+Kore keeps no address of a node in git, so apiServer.cidrs in values.yaml holds 0.0.0.0/0. An
+environment that names the address there narrows the rule. The signer and the Job of the signing
+key pools need the API: without it, no certificate is signed and Substrate stops at its next
+renewal.

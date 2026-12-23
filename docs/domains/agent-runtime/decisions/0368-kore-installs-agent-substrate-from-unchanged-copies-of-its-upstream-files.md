@@ -62,8 +62,10 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
    names its sources. The metrics and health ports then admit only the probes
    of the node.
 
-   Kore adds a policy for the namespace of the certificate signer. No pod connects to a pod of that namespace. Its pods
-   connect only to the API server and the cluster DNS.
+   Kore adds a policy for the namespace of the certificate signer. No pod
+   connects to a pod of that namespace. Its pods connect to the cluster DNS, and to port 6443 to any address. That is not
+   only the API server: Kore keeps no address of a node in git. An environment
+   that names the address in `apiServer.cidrs` narrows the rule.
 
 10. The golden snapshots are in a store in the cluster: SeaweedFS, with one
     replica. No cloud store and no cost start with it. Its claim has the class
