@@ -120,6 +120,22 @@ test("the signer is installed only after the Job that makes its pools", async ()
   expect(signer?.dependencies).toEqual(["kore-agent-substrate-pools"]);
 });
 
+test("each component in ate-system is installed only after the Job whose chart makes that namespace", async () => {
+  const { catalog } = await loadRepository("local");
+  const byName = new Map(catalog.components.map((c) => [c.name, c]));
+  const needs = (name: string): string[] =>
+    (byName.get(name)?.dependencies ?? []).flatMap((d) => [d, ...needs(d)]);
+  const inNamespace = catalog.components
+    .filter(({ namespace }) => namespace === "ate-system")
+    .map(({ name }) => name);
+  expect(inNamespace.length).toBeGreaterThan(0);
+  expect(
+    inNamespace.filter(
+      (name) => !needs(name).includes("kore-agent-substrate-pools"),
+    ),
+  ).toEqual([]);
+});
+
 test("no environment turns Agent Substrate on", async () => {
   const names = await environments();
   expect(names).toEqual(["local", "managed-example", "nonprod", "prod", "vps"]);
@@ -127,6 +143,8 @@ test("no environment turns Agent Substrate on", async () => {
   expect(components).toEqual([
     "kore-agent-substrate-pools",
     "kore-agent-substrate-signer",
+    "kore-agent-substrate-crds",
+    "kore-agent-substrate",
   ]);
   for (const name of names) {
     const repository = await loadRepository(name);

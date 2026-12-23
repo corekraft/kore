@@ -39,6 +39,7 @@ const EXISTENCE_KINDS = [
   "clusterrole/",
   "clusterrolebinding/",
   "runtimeclass/",
+  "sandboxconfig/",
 ];
 const AVAILABLE_TEMPLATE = "{{if .status.availableReplicas}}available{{end}}";
 const GATEKEEPER_OBJECT =

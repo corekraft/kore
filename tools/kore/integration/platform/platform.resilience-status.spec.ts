@@ -117,6 +117,8 @@ test("the same status run is fully ready once the controller is back", async () 
       "keycloak-operator",
       "keycloak-provider",
       "kore-agent-substrate-pools",
+      "kore-agent-substrate-crds",
+      "kore-agent-substrate",
       "kore-agent-substrate-signer",
       "kore-event-push-target",
       "kore-service-probes",

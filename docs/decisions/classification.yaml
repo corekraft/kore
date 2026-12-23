@@ -1442,4 +1442,9 @@
       "home": "agent-runtime",
       "why": "Records the one sign-in that can exist inside an agent sandbox, which only the agent runtime owns.",
     },
+  "0368":
+    {
+      "home": "agent-runtime",
+      "why": "Sets how Kore installs Agent Substrate, the sandbox platform that only the agent runtime owns.",
+    },
 }
