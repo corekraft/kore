@@ -1,3 +1,4 @@
+import { ageOf } from './age';
 import { isFactoryStale } from './freshness';
 import type { Factory, FactoryEnvironmentState, FactoryMainState, FactoryOwnerItem, FactoryTotals } from './verdict';
 
@@ -6,6 +7,7 @@ export type TopState = 'good' | 'bad' | 'plain' | 'grey';
 export interface TopLink {
   readonly text: string;
   readonly url: string;
+  readonly age: string | null;
 }
 
 export interface TopCell {
@@ -31,7 +33,7 @@ interface Content {
   readonly links?: readonly TopLink[];
 }
 
-type Read = (factory: Factory) => Content;
+type Read = (factory: Factory, now: Date) => Content;
 
 const MAIN_STATE: Record<FactoryMainState, TopState> = { green: 'good', red: 'bad', unknown: 'grey' };
 const ENVIRONMENT_STATE: Record<FactoryEnvironmentState, TopState> = { up: 'good', down: 'bad', unknown: 'grey' };
@@ -54,7 +56,7 @@ const TOTALS: readonly (readonly [string, Read])[] = [
 export function topLineOf(factory: Factory | undefined, now: Date, failed: boolean): TopLineView {
   const why = whyGrey(factory, now, failed);
   const cellOf = ([name, read]: readonly [string, Read]): TopCell => {
-    const content: Content = factory === undefined ? { state: 'grey', value: null } : read(factory);
+    const content: Content = factory === undefined ? { state: 'grey', value: null } : read(factory, now);
     return { details: [], items: [], links: [], ...content, name, why, state: why === null ? content.state : 'grey' };
   };
   return { cells: CELLS.map(cellOf), totals: TOTALS.map(cellOf) };
@@ -66,12 +68,17 @@ function whyGrey(factory: Factory | undefined, now: Date, failed: boolean): stri
   return factory.stale || isFactoryStale(factory.asOf, now) ? 'stale factory record' : null;
 }
 
-function mainOf({ main }: Factory): Content {
-  return { state: MAIN_STATE[main.state], value: main.state, links: [...runLink('full run', main.fullRunUrl), ...runLink('push run', main.pushRunUrl)] };
+function mainOf({ main }: Factory, now: Date): Content {
+  const links = [
+    ...runLink('full run', main.fullRunUrl, main.fullRunCompletedAt ?? null, now),
+    ...runLink('push run', main.pushRunUrl, null, now),
+  ];
+  return { state: MAIN_STATE[main.state], value: main.state, links };
 }
 
-function runLink(text: string, url: string | null): TopLink[] {
-  return url === null ? [] : [{ text, url }];
+function runLink(text: string, url: string | null, completedAt: string | null, now: Date): TopLink[] {
+  if (url === null) return [];
+  return [{ text, url, age: completedAt === null ? null : ageOf(completedAt, now) }];
 }
 
 function environmentOf(state: FactoryEnvironmentState): Content {

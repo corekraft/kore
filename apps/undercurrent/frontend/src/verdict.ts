@@ -195,6 +195,8 @@ export interface FactoryRecord {
     pushRunUrl: string | null;
     headSha: string | null;
     checkedAt: string;
+    fullRunCompletedAt?: string | null;
+    pushRunCompletedAt?: string | null;
   };
   envs: { nonprod: FactoryEnvironmentState; prod: FactoryEnvironmentState };
   release: string | null;

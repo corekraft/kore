@@ -1095,6 +1095,16 @@ body:has(.cockpit-screen) .cell {
   color: var(--info);
 }
 
+.cockpit-screen .top-link {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: baseline;
+}
+
+.cockpit-screen .top-link-age {
+  color: var(--muted);
+}
+
 .cockpit-screen .top-cell[data-state='grey'] a {
   color: var(--muted);
 }

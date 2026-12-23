@@ -61,6 +61,7 @@ private val snapshotFactoryFields =
         "stale",
     )
 private val factoryMainFields = listOf("state", "fullRun", "pushRun", "headSha", "checkedAt")
+private val factoryMainOptionalFields = listOf("fullRunCompletedAt", "pushRunCompletedAt")
 private val factoryRunAddressFields = listOf("fullRunUrl", "pushRunUrl")
 private val factoryEnvFields = listOf("nonprod", "prod")
 private val factoryOwnerFields = listOf("text", "url")
@@ -137,7 +138,8 @@ private fun Layout.factory(
 ) {
     if (!fields(node, path, snapshotFactoryFields)) return
     node.get("main")?.let {
-        if (fields(it, "$path.main", factoryMainFields + runAddressFields)) {
+        val known = factoryMainFields + factoryMainOptionalFields + runAddressFields
+        if (fields(it, "$path.main", known, optional = factoryMainOptionalFields)) {
             word(it.get("state"), "$path.main.state", mainStates)
         }
     }

@@ -924,6 +924,8 @@ const FACTORY_LAYOUT = {
   terminal: ['host', 'live', 'working'],
 };
 
+const FACTORY_OPTIONAL = { main: ['fullRunCompletedAt', 'pushRunCompletedAt'] };
+
 function factoryErrors(mutate) {
   const copy = structuredClone(factoryRecord);
   mutate(copy);
@@ -936,7 +938,7 @@ function factoryFixtureNames() {
 
 test('accepts the factory fixtures, and refuses each fixture named refused-factory-', () => {
   const names = factoryFixtureNames();
-  for (const name of ['factory-all-well.json', 'factory-main-red.json', 'factory-minimal.json', 'refused-factory-path.json', 'refused-factory-unknown-field.json', 'refused-factory-long-text.json', 'refused-factory-run-url-other-host.json', 'refused-factory-run-url-other-repo.json']) {
+  for (const name of ['factory-all-well.json', 'factory-main-red.json', 'factory-minimal.json', 'factory-old-full-run.json', 'refused-factory-path.json', 'refused-factory-unknown-field.json', 'refused-factory-long-text.json', 'refused-factory-run-url-other-host.json', 'refused-factory-run-url-other-repo.json', 'refused-factory-completed-offset.json']) {
     assert.ok(names.includes(`factory/${name}`), `factory/${name} is missing`);
   }
   for (const name of names) {
@@ -1006,10 +1008,27 @@ test('states each field of the factory layout, and no other field', () => {
   };
   for (const [name, node] of Object.entries(nodes)) {
     const resolved = node.$ref === undefined ? node : defs[node.$ref.slice('#/$defs/'.length)];
-    assert.deepEqual(Object.keys(resolved.properties).sort(), [...FACTORY_LAYOUT[name]].sort(), `${name} differs`);
+    assert.deepEqual(Object.keys(resolved.properties).sort(), [...FACTORY_LAYOUT[name], ...(FACTORY_OPTIONAL[name] ?? [])].sort(), `${name} differs`);
     assert.deepEqual([...resolved.required].sort(), [...FACTORY_LAYOUT[name]].sort(), `${name} required differs`);
     assert.equal(resolved.additionalProperties, false, `${name} allows unknown fields`);
   }
+});
+
+test('takes the completion time of the full run and of the push run as a UTC time or null, and never requires them', () => {
+  for (const field of FACTORY_OPTIONAL.main) {
+    const set = (value) => (r) => { r.main[field] = value; };
+    for (const ok of ['2026-12-18T09:40:00Z', null]) assert.deepEqual(factoryErrors(set(ok)), [], `${field} ${ok} was refused`);
+    for (const bad of ['2026-12-18T10:40:00+01:00', '2026-12-18', '2026-12-18T09:40:00', 'yesterday', '', 1765951200]) {
+      assert.ok(errorsAt(factoryErrors(set(bad)), `.main.${field}`).length >= 1, `${field} accepted ${JSON.stringify(bad)}`);
+    }
+  }
+  assert.deepEqual(factoryErrors((r) => { delete r.main.fullRunCompletedAt; delete r.main.pushRunCompletedAt; }), []);
+});
+
+test('names the completion time that the factory record refuses in the refused fixture', () => {
+  const errors = checkSnapshot(factorySchema, readFixture('factory/refused-factory-completed-offset.json'));
+  assert.equal(errors.length, 1, JSON.stringify(errors));
+  assert.equal(errors[0].path, '$.main.fullRunCompletedAt');
 });
 
 test('reads the factory schema with only the keywords that the checker reads', () => {
