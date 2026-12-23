@@ -1,0 +1,147 @@
+import { describe, expect, it, vi } from "vitest";
+import { answerOf, listingsOf, liveRunsOf, type Run } from "./watch-runs.js";
+
+const FACTORY = "cockpit-factory-post.yml";
+const LANE = "cockpit-lane-post.yml";
+const run = (databaseId: number, status: string): Run => ({
+  databaseId,
+  status,
+  conclusion: status === "completed" ? "success" : "",
+  url: `https://github.com/corekraft/kore/actions/runs/${databaseId}`,
+});
+
+function fake(options: {
+  snapshots?: Run[][];
+  listFails?: boolean;
+  log?: { code: number; stdout: string; stderr: string };
+}) {
+  const snapshots = options.snapshots ?? [[]];
+  let listed = 0;
+  const runner = {
+    run: vi.fn(async (_command: string, args: readonly string[]) => {
+      if (args[1] === "view") {
+        return options.log ?? { code: 0, stdout: "", stderr: "" };
+      }
+      if (options.listFails === true) {
+        return { code: 1, stdout: "", stderr: "not signed in" };
+      }
+      const next = snapshots[Math.min(listed, snapshots.length - 1)]!;
+      listed += 1;
+      return { code: 0, stdout: JSON.stringify(next), stderr: "" };
+    }),
+  };
+  const stderr: string[] = [];
+  let sleeps = 0;
+  const input = {
+    runner,
+    clock: { sleep: async () => void (sleeps += 1) },
+    stderr: (text: string) => void stderr.push(text),
+  };
+  return { input, runner, stderr, sleeps: () => sleeps };
+}
+
+const ACCEPTED = (answer: string) => ({
+  code: 0,
+  stdout: `The ingest API answered with status ${answer}.\n`,
+  stderr: "",
+});
+
+describe("reading the post runs", () => {
+  it("lists the runs of each post workflow, newest first", async () => {
+    const reader = fake({ snapshots: [[run(7, "completed")]] });
+
+    expect(await listingsOf(reader.input.runner, [FACTORY, LANE])).toEqual({
+      [FACTORY]: [run(7, "completed")],
+      [LANE]: [run(7, "completed")],
+    });
+    expect(reader.runner.run).toHaveBeenCalledWith("gh", [
+      "run",
+      "list",
+      "--repo",
+      "corekraft/kore",
+      "--workflow",
+      FACTORY,
+      "--limit",
+      "5",
+      "--json",
+      "databaseId,status,conclusion,url",
+    ]);
+  });
+
+  it("says why the runs are not known when gh cannot list them", async () => {
+    const reader = fake({ listFails: true });
+
+    expect(await listingsOf(reader.input.runner, [FACTORY])).toBe(
+      `gh could not list the runs of ${FACTORY}: not signed in. Run \`gh auth status\`. The post is tried again at its next turn.`,
+    );
+  });
+
+  it("finds the queued and in-progress runs of every listed workflow", () => {
+    expect(
+      liveRunsOf({
+        [FACTORY]: [run(1, "completed")],
+        [LANE]: [run(2, "queued"), run(3, "in_progress")],
+      }).map((each) => each.databaseId),
+    ).toEqual([2, 3]);
+  });
+});
+
+describe("the ingest answer of a finished run", () => {
+  it("gives no answer to stop on for a run that says 202", async () => {
+    const reader = fake({
+      snapshots: [[run(6, "completed")]],
+      log: ACCEPTED("202"),
+    });
+
+    expect(await answerOf(reader.input, LANE, 5)).toBeUndefined();
+    expect(reader.stderr).toEqual([]);
+  });
+
+  it("prints the run URL and returns 1 for an answer other than 202", async () => {
+    const reader = fake({
+      snapshots: [[run(6, "completed")]],
+      log: ACCEPTED("500"),
+    });
+
+    expect(await answerOf(reader.input, LANE, 5)).toBe(1);
+    expect(reader.stderr.join("")).toContain(
+      "The ingest API answered with status 500 in https://github.com/corekraft/kore/actions/runs/6.",
+    );
+  });
+
+  it("waits for the new run, not for the run that was newest before the dispatch", async () => {
+    const reader = fake({
+      snapshots: [
+        [run(5, "completed")],
+        [run(6, "in_progress"), run(5, "completed")],
+        [run(6, "completed"), run(5, "completed")],
+      ],
+      log: ACCEPTED("202"),
+    });
+
+    expect(await answerOf(reader.input, LANE, 5)).toBeUndefined();
+    expect(reader.sleeps()).toBe(3);
+  });
+
+  it("gives up on a run that does not finish in 10 minutes, and says so", async () => {
+    const reader = fake({ snapshots: [[run(6, "in_progress")]] });
+
+    expect(await answerOf(reader.input, LANE, 5)).toBeUndefined();
+    expect(reader.sleeps()).toBe(60);
+    expect(reader.stderr.join("")).toContain(
+      `The ${LANE} run did not finish in 10 minutes.`,
+    );
+  });
+
+  it("says why the log could not be read, and goes on", async () => {
+    const reader = fake({
+      snapshots: [[run(6, "completed")]],
+      log: { code: 1, stdout: "", stderr: "not signed in" },
+    });
+
+    expect(await answerOf(reader.input, LANE, 5)).toBeUndefined();
+    expect(reader.stderr.join("")).toContain(
+      "gh could not read the log of run 6: not signed in.",
+    );
+  });
+});
