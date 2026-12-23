@@ -356,7 +356,7 @@ class SandboxService(
             val id = candidate.spec.id
             try {
                 locked(sandboxLocks, id) {
-                    stillLost(suborg, id)?.let { if (it.unfinished) drop(it) else endAtOnce(merged(it)) }
+                    stillLost(suborg, id)?.let { if (neverRan(it)) drop(it) else endAtOnce(merged(it)) }
                 }
             } catch (failed: SandboxActionFailed) {
                 finishedLater(id, failed)
@@ -369,6 +369,8 @@ class SandboxService(
     private fun stillLost(suborg: String, id: String): SandboxRecord? =
         if (id in history.pendingEnds()) null else cluster.lost(suborg).firstOrNull { it.spec.id == id }
 
+    private fun neverRan(record: SandboxRecord): Boolean = record.unfinished && !mayHaveSignedIn(record.spec.id)
+
     private fun drop(record: SandboxRecord) {
         revoke(record.spec)
         cluster.delete(record.spec.id)
@@ -379,7 +381,7 @@ class SandboxService(
         locked(sandboxLocks, id) {
             val record = cluster.find(id)?.takeIf { it.spec.signIn } ?: return@locked false
             val fault = cluster.fault(id) ?: return@locked false
-            if (fault == ActorFault.SUSPENDED && record.unfinished) return@locked false
+            if (fault == ActorFault.SUSPENDED && neverRan(record)) return@locked false
             when (fault) {
                 ActorFault.SUSPENDED -> alarm(record)
                 ActorFault.CRASHED -> tell(record, NoticeKind.CrashedAndDeleted)
@@ -400,12 +402,17 @@ class SandboxService(
     }
 
     private fun refuseFaulted(id: String) {
-        if (cluster.find(id)?.spec?.signIn == true && cluster.fault(id) != null) {
-            throw SandboxActionUnavailable(
+        val record = cluster.find(id)?.takeIf { it.spec.signIn } ?: return
+        val fault = cluster.fault(id) ?: return
+        throw SandboxActionUnavailable(
+            if (fault == ActorFault.SUSPENDED && neverRan(record)) {
+                "blocked: the start of the agent sandbox $id did not finish, so it runs nothing. Send the start " +
+                    "again with its Idempotency-Key, or stop it."
+            } else {
                 "blocked: the agent sandbox $id crashed or was suspended, so it runs nothing. The service deletes " +
-                    "it at the next sweep; then start a new one.",
-            )
-        }
+                    "it at the next sweep; then start a new one."
+            },
+        )
     }
 
     private fun alarm(record: SandboxRecord) {
