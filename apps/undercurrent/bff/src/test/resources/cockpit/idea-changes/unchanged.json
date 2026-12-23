@@ -1,43 +1,20 @@
 {
   "source": {"file": "ideas/change-feed.md", "version": "8f1c2a4"},
-  "next": {
-    "schemaVersion": 1,
-    "observedAt": "2026-12-23T08:00:00Z",
-    "services": [
-      {
-        "name": "undercurrent",
-        "ideas": [
-          {
-            "subjectKey": "undercurrent:idea:01JCHANGEFEED00000000001",
-            "title": "Show the change feed",
-            "goal": "Show what changed in each source version.",
-            "aliases": ["ideas/change-feed.md"],
-            "fileGone": false,
-            "replaces": null,
-            "stage": "refine",
-            "state": "queued"
-          }
-        ],
-        "features": []
-      }
-    ]
-  },
-  "latest": [
-    {
-      "aliasKind": "ideafile",
-      "aliasName": "ideas/change-feed.md",
-      "recordId": 41,
-      "subjectKey": "undercurrent:idea:01JCHANGEFEED00000000001",
-      "kind": "created",
-      "body": {
-        "subjectKey": "undercurrent:idea:01JCHANGEFEED00000000001",
-        "title": "Show the change feed",
-        "goal": "Show what changed in each source version.",
-        "aliases": ["ideas/change-feed.md"],
-        "state": "queued"
-      },
-      "observedAt": "2026-12-22T08:00:00Z"
-    }
-  ],
+  "next": {"services": [{"ideas": [{
+    "subjectKey": "undercurrent:idea:01JCHANGEFEED00000000001",
+    "title": "Show the change feed",
+    "goal": "Show what changed in each source version.",
+    "aliases": ["ideas/change-feed.md"],
+    "state": "queued"
+  }]}]},
+  "latest": [{
+    "aliasKind": "ideafile",
+    "aliasName": "ideas/change-feed.md",
+    "recordId": 41,
+    "subjectKey": "undercurrent:idea:01JCHANGEFEED00000000001",
+    "kind": "created",
+    "body": {"title": "Show the change feed", "goal": "Show what changed in each source version.", "state": "queued"},
+    "observedAt": "2026-12-22T08:00:00Z"
+  }],
   "expect": []
 }
