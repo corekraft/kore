@@ -1,0 +1,71 @@
+package dev.kore.agentruntime.substrate
+
+import dev.kore.agentruntime.sandbox.SandboxRecord
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardOpenOption.CREATE
+import java.nio.file.StandardOpenOption.SYNC
+import java.nio.file.StandardOpenOption.TRUNCATE_EXISTING
+import tools.jackson.core.JacksonException
+import tools.jackson.module.kotlin.jacksonObjectMapper
+import tools.jackson.module.kotlin.readValue
+
+private val FILE_ID = Regex("[A-Za-z0-9_-][A-Za-z0-9._-]*")
+private const val SUFFIX = ".json"
+
+class SandboxRecordFiles(private val directory: Path) {
+    private val json = jacksonObjectMapper()
+
+    @Synchronized
+    fun get(id: String): SandboxRecord? = fileOf(id)?.takeIf { Files.exists(it) }?.let(::read)
+
+    @Synchronized
+    fun all(): List<SandboxRecord> =
+        io(directory) { Files.newDirectoryStream(directory, "*$SUFFIX").use { it.toList() } }.map(::read)
+
+    @Synchronized
+    fun put(record: SandboxRecord) {
+        val file = fileOf(record.spec.id)
+            ?: throw SubstrateFailed("The id ${record.spec.id} cannot name a record file. Ask the owner of agent-runtime to fix the source of the ids.", retry = false)
+        val partial = file.resolveSibling("${record.spec.id}.partial")
+        io(file) {
+            Files.writeString(partial, json.writeValueAsString(record), CREATE, TRUNCATE_EXISTING, SYNC)
+            Files.move(partial, file, ATOMIC_MOVE)
+        }
+    }
+
+    @Synchronized
+    fun update(id: String, change: (SandboxRecord) -> SandboxRecord): SandboxRecord? =
+        get(id)?.let(change)?.also(::put)
+
+    @Synchronized
+    fun remove(id: String) {
+        val file = fileOf(id) ?: return
+        io(file) { Files.deleteIfExists(file) }
+    }
+
+    private fun fileOf(id: String): Path? = id.takeIf { FILE_ID.matches(it) }?.let { directory.resolve("$it$SUFFIX") }
+
+    private fun read(file: Path): SandboxRecord =
+        try {
+            io(file) { json.readValue<SandboxRecord>(Files.readString(file)) }
+        } catch (_: JacksonException) {
+            throw SubstrateFailed(
+                "The record file $file is not a record of an agent sandbox. Restore the file, or delete it " +
+                    "and delete its actor with kubectl-ate.",
+                retry = false,
+            )
+        }
+
+    private fun <T> io(path: Path, block: () -> T): T =
+        try {
+            block()
+        } catch (failure: IOException) {
+            throw SubstrateFailed(
+                "The records of the agent sandboxes cannot be read or written at $path: ${failure.message}. " +
+                    "Make the directory of agent-runtime.substrate.records writable, with free space.",
+            ).apply { initCause(failure) }
+        }
+}
