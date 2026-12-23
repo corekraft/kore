@@ -1,11 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  checkProd,
-  runFromEnv,
-  statusReader,
-  TRIES,
-} from "./prod-answer.mjs";
+import { checkProd, runFromEnv, statusReader, TRIES } from "./prod-answer.mjs";
 
 const ADDRESS = "https://prod.example.test/api/tiles";
 
@@ -176,7 +171,13 @@ test("the status reader rejects when the request fails, so the try counts as no 
 
 async function exitRun(env, results = []) {
   const errors = [];
-  const { read } = reads(...results);
+  const read = async () => {
+    const next = results.shift();
+    if (next instanceof Error) {
+      throw next;
+    }
+    return next;
+  };
   const code = await runFromEnv({
     env,
     read,

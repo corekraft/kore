@@ -98,18 +98,28 @@ export async function checkProd({
   return { answered: false, tries, message: failureMessage(tries) };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const url = process.env.PROD_TILES_URL;
+export async function runFromEnv({
+  env,
+  read = statusReader(),
+  pause = sleep,
+  log = console.log,
+  error = console.error,
+}) {
+  const url = env.PROD_TILES_URL;
   if (!url) {
-    console.error(
+    error(
       "PROD_TILES_URL is not set. Set it in the env of the prod-answer-check workflow to the public tiles address of prod.",
     );
-    process.exitCode = 1;
-  } else {
-    const result = await checkProd({ url });
-    if (!result.answered) {
-      console.error(result.message);
-      process.exitCode = 1;
-    }
+    return 1;
   }
+  const result = await checkProd({ url, read, pause, log });
+  if (result.answered) {
+    return 0;
+  }
+  error(result.message);
+  return 1;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  process.exitCode = await runFromEnv({ env: process.env });
 }
