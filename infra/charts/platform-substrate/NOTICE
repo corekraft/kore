@@ -3,9 +3,9 @@ at v1.1.0, commit 16a64bfcacc70d0c151d3a4be810fe87632f34a5, copied with no chang
 checksum of each file. upstream/LICENSE is the licence of these files.
 Copyright 2026 The Agent Substrate Authors. Licensed under the Apache License, Version 2.0.
 
-The chart renders the admission policy of the sandbox configuration as upstream wrote it, and
-the gVisor sandbox configuration with one change. It takes no role, network policy or workload
-from these files.
+The chart renders the admission policy of the sandbox configuration and the network policies of
+ate-system as upstream wrote them, except for the changes below. It takes no role and no
+workload from these files.
 
 Each change of Kore is in patches/ or in templates/, beside the unchanged copy.
 
@@ -14,6 +14,17 @@ Each change of Kore is in patches/ or in templates/, beside the unchanged copy.
 2. templates/sandbox-config.yaml puts assetBase from values.yaml in the place of
    gs://gvisor/releases in each asset URL. The checksums stay. Reason: an environment can serve
    the gVisor binaries from its own store.
+3. patches/worker-namespace.yaml makes the namespace agent-sandbox-workers and holds its network
+   policies in git. The policy of Kore admits DNS only to kube-dns, where upstream admits
+   port 53 of each address.
+4. templates/network-policies.yaml changes two upstream policies of ate-system:
+   ate-api-server admits the pods of agent-runtime in place of each namespace with the label
+   ate.dev/api-access=true, and atenet-router admits the pods of agent-runtime in place of each
+   source. values.yaml names agent-runtime.
+5. patches/admission.yaml is new. It admits in agent-sandbox-workers only the worker pod that
+   ate-controller makes: the pinned worker image, the ten capabilities, the host paths
+   /var/lib/ate and /dev/net/tun, the pod certificate, and no Secret, ConfigMap or token. In
+   each namespace, only atelet and the worker pods mount /var/lib/ate or a folder above it. A persistent volume of those paths is refused too.
 
 To remove the component: first delete each WorkerPool while ate-controller still runs. Then
 remove the protection finalizer from the sandbox configuration by hand. <context> is the
