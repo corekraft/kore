@@ -3,6 +3,7 @@ package dev.kore.agentruntime.substrate
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.io.File
 import java.nio.file.Path
+import java.util.concurrent.TimeUnit
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -41,6 +42,7 @@ class AteProcessTest {
         val failed = assertThrows(SubstrateFailed::class.java) { process("/nonexistent/kubectl-ate").run(listOf("get")) }
 
         assertTrue("agent-runtime.substrate.command" in failed.message.orEmpty(), failed.message)
+        assertTrue("No such file or directory" in failed.message.orEmpty(), failed.message)
         assertEquals(false, failed.retry)
     }
 
@@ -56,9 +58,12 @@ class AteProcessTest {
 
     @Test
     fun `a call with no answer in the time limit is ended and is a failure`() {
-        val settings = AgentRuntimeSettings.Substrate(command = script("exec sleep 30"), timeoutSeconds = 1)
+        val started = File(folder.toFile(), "pid")
+        val command = script("echo \$\$ > ${started.path}\nexec sleep 30")
+        val settings = AgentRuntimeSettings.Substrate(command = command, timeoutSeconds = 1)
 
         assertEquals(AteResult(1, "", "Error: no answer after 1 seconds"), AteProcess(settings).run(listOf("get")))
+        ProcessHandle.of(started.readText().trim().toLong()).ifPresent { it.onExit().get(5, TimeUnit.SECONDS) }
     }
 
     @Test

@@ -27,10 +27,12 @@ these parts itself.
 The earlier record did not adopt Substrate for two reasons: Substrate does not use
 Kata Containers, and it has no terminal path for Herdr. The owner now accepts an
 agent sandbox without Kata. The Cloud Hypervisor microVM class of Substrate stays
-a possible choice. The terminal path is still a requirement: hc runs in the agent
+a possible choice.
+
+The terminal path is still a requirement: hc runs in the agent
 image, and Kore must give the path to it. A test sent lines to a shell and read
-them through suspend and resume. No test proved an interactive attach yet, so it
-is an open risk of this decision.
+them through suspend and resume. A later trial proved an interactive attach. See
+"The route for commands and the terminal".
 
 In Substrate, an actor is the resource that is one agent sandbox. An actor
 template is the image and settings that an actor starts from.
@@ -91,8 +93,8 @@ one. The glossary changes with the result of this test.
   this record replaces the row "Build or adopt" and the warm pool of Agent
   Sandbox. These stay: the API, the suborg as owner and the quota. The end of a sandbox,
   what survives it and no token in the sandbox also stay. hc in each sandbox
-  stays a requirement. A test proved send and read through hc on Substrate. An
-  interactive attach has no proof yet.
+  stays a requirement. Trials proved send, read and an interactive attach through
+  hc on Substrate.
 - [kore-agent-runner becomes the tainted agent sandbox node of kore-nonprod](../../host-node/decisions/0317-kore-agent-runner-becomes-the-tainted-agent-sandbox-node-of-kore-nonprod.md):
   no change by this record. The plan for nonprod decides where the workers run.
   The join of a node stays on the ask-first list.

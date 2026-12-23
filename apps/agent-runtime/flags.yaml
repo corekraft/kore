@@ -22,7 +22,7 @@
       "rollout": {
         "kind": "flag",
         "criteria": [
-          "the adapter keeps its records through a restart (issue 8400)",
+          "fix(agent-runtime): the Substrate adapter keeps its records through a restart, https://github.com/corekraft/kore/issues/8400, is done",
           "a live run on kore-nonprod starts one agent sandbox on Substrate through the API"
         ],
         "soakHours": 24

@@ -1,6 +1,7 @@
 package dev.kore.agentruntime.substrate
 
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit
@@ -28,12 +29,12 @@ class AteProcess(
             val process =
                 try {
                     builder.start()
-                } catch (_: IOException) {
+                } catch (failure: IOException) {
                     throw SubstrateFailed(
-                        "The command $program cannot run. " +
-                            "Set agent-runtime.substrate.command to the path of kubectl-ate.",
-                        retry = false,
-                    )
+                        "The command $program cannot run: ${failure.message}. If it is not an executable file, " +
+                            "set agent-runtime.substrate.command to the path of kubectl-ate.",
+                        retry = File(program).canExecute(),
+                    ).apply { initCause(failure) }
                 }
             if (!process.waitFor(settings.timeoutSeconds, TimeUnit.SECONDS)) {
                 process.destroyForcibly()
