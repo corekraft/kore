@@ -19,12 +19,16 @@ interface Manifest {
   rules?: Rule[];
   roleRef?: { kind: string; name: string };
   subjects?: { kind: string; name: string; namespace: string }[];
+  data?: Record<string, string>;
   spec?: {
     replicas?: number;
     strategy?: { type: string; rollingUpdate?: unknown };
-    template?: { spec: PodSpec };
     accessModes?: string[];
     storageClassName?: string;
+    template?: {
+      metadata: { annotations?: Record<string, string> };
+      spec: PodSpec;
+    };
   };
 }
 
@@ -43,10 +47,14 @@ interface PodSpec {
     env: { name: string; value?: string }[];
     volumeMounts: { name: string; mountPath: string }[];
   }[];
-  volumes: { name: string; persistentVolumeClaim?: { claimName: string } }[];
+  volumes: {
+    name: string;
+    persistentVolumeClaim?: { claimName: string };
+    configMap?: { name: string };
+  }[];
 }
 
-async function render(valuesFile?: string): Promise<Manifest[]> {
+async function render(...settings: string[]): Promise<Manifest[]> {
   const root = await findRoot();
   const { stdout } = await run("helm", [
     "template",
@@ -54,7 +62,11 @@ async function render(valuesFile?: string): Promise<Manifest[]> {
     join(root, "apps/agent-runtime/charts/workload"),
     "--namespace",
     serviceNamespace,
-    ...(valuesFile === undefined ? [] : ["-f", join(root, valuesFile)]),
+    ...settings.flatMap((setting) =>
+      setting.startsWith("infra/")
+        ? ["-f", join(root, setting)]
+        : ["--set-json", setting],
+    ),
   ]);
   return parseAllDocuments(stdout)
     .map((document) => document.toJS() as Manifest | null)
@@ -197,9 +209,7 @@ test("nonprod names the holding repository and the client of the person, and no 
     "AGENTRUNTIME_PERSON_CLIENTID",
   ];
   const plain = servicePod(await render()).containers[0]!.env;
-  expect(
-    plain.filter((entry) => names.includes(entry.name)),
-  ).toEqual([]);
+  expect(plain.filter((entry) => names.includes(entry.name))).toEqual([]);
   const nonprod = servicePod(
     await render("infra/environments/nonprod/values/agent-runtime.yaml"),
   ).containers[0]!.env;
@@ -208,5 +218,66 @@ test("nonprod names the holding repository and the client of the person, and no 
       { name: names[0], value: "corekraft/agent-runtime-holding" },
       { name: names[1], value: "kore-terminal" },
     ]),
+  );
+});
+
+function environmentOf(manifests: Manifest[]): Record<string, string> {
+  const pod = only(manifests, "Deployment").spec!.template!.spec;
+  return Object.fromEntries(
+    pod.containers[0]!.env.map((entry) => [entry.name, entry.value ?? ""]),
+  );
+}
+
+function flagChecksum(manifests: Manifest[]): string | undefined {
+  return only(manifests, "Deployment").spec!.template!.metadata.annotations?.[
+    "checksum/flags"
+  ];
+}
+
+test("with no flags declared, the pod gets no flag file", async () => {
+  const manifests = await render();
+  expect(ofKind(manifests, "ConfigMap")).toEqual([]);
+  expect(environmentOf(manifests)).not.toHaveProperty("AGENTRUNTIME_FLAGSFILE");
+});
+
+test("declared flags reach the pod as the file that the service reads at its start", async () => {
+  const manifests = await render('flags={"agent-runtime.substrate":true}');
+  const config = only(manifests, "ConfigMap");
+  expect(JSON.parse(config.data!["flags.json"]!)).toEqual({
+    flags: { "agent-runtime.substrate": true },
+  });
+  const pod = only(manifests, "Deployment").spec!.template!.spec;
+  const volume = pod.volumes.find(
+    (entry) => entry.configMap?.name === config.metadata.name,
+  );
+  const mount = pod.containers[0]!.volumeMounts.find(
+    (entry) => entry.name === volume?.name,
+  );
+  expect(environmentOf(manifests).AGENTRUNTIME_FLAGSFILE).toBe(
+    `${mount?.mountPath}/flags.json`,
+  );
+});
+
+test("a changed flag changes the pod template, so the pod starts again", async () => {
+  const off = await render('flags={"agent-runtime.substrate":false}');
+  const on = await render('flags={"agent-runtime.substrate":true}');
+  expect(flagChecksum(off)).toMatch(/^[0-9a-f]{64}$/);
+  expect(flagChecksum(on)).not.toBe(flagChecksum(off));
+});
+
+test("the addresses of the caller token check reach the pod only when the environment states them", async () => {
+  expect(Object.keys(environmentOf(await render()))).not.toContainEqual(
+    expect.stringContaining("CALLERTOKENS"),
+  );
+  const environment = environmentOf(
+    await render(
+      'callerTokens={"issuer":"https://id.example/realms/platform","jwkSetUri":"http://keys.example/certs"}',
+    ),
+  );
+  expect(environment.AGENTRUNTIME_CALLERTOKENS_ISSUER).toBe(
+    "https://id.example/realms/platform",
+  );
+  expect(environment.AGENTRUNTIME_CALLERTOKENS_JWKSETURI).toBe(
+    "http://keys.example/certs",
   );
 });

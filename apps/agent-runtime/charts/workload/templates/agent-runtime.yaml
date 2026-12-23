@@ -25,6 +25,10 @@ spec:
         app.kubernetes.io/part-of: agent-runtime
         platform.kore.dev/service-account: agent-runtime
         istio.io/dataplane-mode: ambient
+      {{- if kindIs "map" .Values.flags }}
+      annotations:
+        checksum/flags: {{ toJson .Values.flags | sha256sum }}
+      {{- end }}
     spec:
       serviceAccountName: agent-runtime
       automountServiceAccountToken: true
@@ -53,6 +57,18 @@ spec:
             - name: AGENTRUNTIME_PERSON_CLIENTID
               value: {{ . | quote }}
             {{- end }}
+            {{- if kindIs "map" .Values.flags }}
+            - name: AGENTRUNTIME_FLAGSFILE
+              value: /etc/agent-runtime/flags/flags.json
+            {{- end }}
+            {{- with .Values.callerTokens.issuer }}
+            - name: AGENTRUNTIME_CALLERTOKENS_ISSUER
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.callerTokens.jwkSetUri }}
+            - name: AGENTRUNTIME_CALLERTOKENS_JWKSETURI
+              value: {{ . | quote }}
+            {{- end }}
           livenessProbe:
             httpGet: {path: /actuator/health/liveness, port: http}
             initialDelaySeconds: 10
@@ -67,6 +83,9 @@ spec:
             - {name: records, mountPath: /var/lib/agent-runtime/records}
             - {name: github-app, mountPath: /var/run/secrets/agent-runtime-github-app, readOnly: true}
             - {name: person, mountPath: /etc/agent-runtime/person, readOnly: true}
+            {{- if kindIs "map" .Values.flags }}
+            - {name: flags, mountPath: /etc/agent-runtime/flags, readOnly: true}
+            {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -82,6 +101,11 @@ spec:
           secret: {secretName: agent-runtime-github-app, optional: true}
         - name: person
           configMap: {name: agent-runtime-person, optional: true}
+        {{- if kindIs "map" .Values.flags }}
+        - name: flags
+          configMap:
+            name: agent-runtime-flags
+        {{- end }}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -96,6 +120,15 @@ spec:
   storageClassName: kore-retained
   resources:
     requests: {storage: 1Gi}
+{{- if kindIs "map" .Values.flags }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agent-runtime-flags
+data:
+  flags.json: {{ dict "flags" .Values.flags | toJson | quote }}
+{{- end }}
 ---
 apiVersion: v1
 kind: Service
