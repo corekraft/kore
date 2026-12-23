@@ -4,7 +4,10 @@ const fs = vi.hoisted(() => ({ readdir: vi.fn(), readFile: vi.fn() }));
 vi.mock("node:fs/promises", () => fs);
 const path = vi.hoisted(() => ({ join: vi.fn() }));
 vi.mock("node:path", () => path);
-vi.mock("./backup-facts.js", () => ({ backupFacts: vi.fn() }));
+vi.mock("./backup-facts.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./backup-facts.js")>()),
+  backupFacts: vi.fn(),
+}));
 
 import { backupFacts } from "./backup-facts.js";
 import { loadBackupFacts } from "./backup-facts-load.js";
@@ -135,4 +138,22 @@ test("a missing services directory is an environment with no records, built as s
   );
   expect(backupFacts).toHaveBeenCalledWith("interim", []);
   expect(result).toBe(facts);
+});
+
+test("with database-backups on, a delivered record that sets backup true on a database the facts do not hold refuses the load, naming the service and the database", async () => {
+  fs.readdir.mockResolvedValue(["leads.json"]);
+  fs.readFile.mockResolvedValue(
+    JSON.stringify({
+      spec: { databases: [{ name: "leads-db", backup: true }] },
+    }),
+  );
+  vi.mocked(backupFacts).mockReturnValue({
+    targetKind: "interim",
+    services: { leads: { hasData: true, backedUpDatabases: [] } },
+  });
+  await expect(
+    loadBackupFacts(root, environment({ on: true, kind: "interim" })),
+  ).rejects.toThrow(
+    "the backup facts do not hold database leads-db of service leads",
+  );
 });

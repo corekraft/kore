@@ -2,13 +2,19 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   backupFacts,
+  backupGaps,
   unprotectedDatabaseNames,
   type ServiceFactRecord,
 } from "./backup-facts.js";
+import {
+  registrationManifest,
+  serviceRegistrationsDirectory,
+} from "./service-registrations.js";
 import type { BackupFacts, Environment } from "./types.js";
 
 const specSuffix = ".json";
 const releaseSuffix = ".release.json";
+const registrationSuffix = ".yaml";
 
 export async function loadBackupFacts(
   root: string,
@@ -18,10 +24,13 @@ export async function loadBackupFacts(
   if (!backupsOn(environment) || target === undefined) {
     return undefined;
   }
-  return backupFacts(
-    target.kind,
-    await readRecords(servicesOf(root, environment)),
-  );
+  const records = await deliveredRecords(root, environment);
+  const facts = backupFacts(target.kind, records);
+  const gaps = backupGaps(records, facts);
+  if (gaps.length > 0) {
+    throw new Error(gaps.join("\n"));
+  }
+  return facts;
 }
 
 export async function loadUnprotectedDatabases(
@@ -31,9 +40,67 @@ export async function loadUnprotectedDatabases(
   if (!backupsOn(environment) || environment.backup?.target === undefined) {
     return undefined;
   }
-  return unprotectedDatabaseNames(
-    await readRecords(servicesOf(root, environment)),
-  );
+  return unprotectedDatabaseNames(await deliveredRecords(root, environment));
+}
+
+async function deliveredRecords(
+  root: string,
+  environment: Environment,
+): Promise<ServiceFactRecord[]> {
+  const own = await readRecords(servicesOf(root, environment));
+  const named = new Set(own.map(({ name }) => name));
+  const registered = await readRegistrations(root, environment.name);
+  return [...registered.filter(({ name }) => !named.has(name)), ...own];
+}
+
+async function readRegistrations(
+  root: string,
+  environment: string,
+): Promise<ServiceFactRecord[]> {
+  const directory = join(root, serviceRegistrationsDirectory);
+  let entries: string[];
+  try {
+    entries = await readdir(directory);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return [];
+    }
+    throw unreadable(directory, error);
+  }
+  const records: ServiceFactRecord[] = [];
+  for (const entry of entries.sort()) {
+    if (entry.startsWith(".") || !entry.endsWith(registrationSuffix)) {
+      continue;
+    }
+    const relative = `${serviceRegistrationsDirectory}/${entry}`;
+    const manifest = await registrationManifest(root, relative);
+    if (!namesEnvironment(manifest, environment)) {
+      continue;
+    }
+    records.push({ name: serviceNameOf(manifest, relative), manifest });
+  }
+  return records;
+}
+
+function namesEnvironment(manifest: unknown, environment: string): boolean {
+  const spec = isRecord(manifest) ? manifest.spec : undefined;
+  const environments = isRecord(spec) ? spec.environments : undefined;
+  return !Array.isArray(environments) || environments.includes(environment);
+}
+
+function serviceNameOf(manifest: unknown, relative: string): string {
+  const metadata = isRecord(manifest) ? manifest.metadata : undefined;
+  const name = isRecord(metadata) ? metadata.name : undefined;
+  if (typeof name !== "string") {
+    throw new Error(
+      `${relative}: the Service manifest needs metadata.name, a DNS label, so its backup facts can be named`,
+    );
+  }
+  return name;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function backupsOn(environment: Environment): boolean {
