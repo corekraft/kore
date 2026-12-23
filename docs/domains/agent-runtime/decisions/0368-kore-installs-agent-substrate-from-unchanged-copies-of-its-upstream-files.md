@@ -170,9 +170,12 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        policy and the actor template. Step 4 applies the pool, and the setup Job
        makes the others. Skip each one that is there. Git declares no other
        atespace.
-    7. Make each worker pool again with
-       `kubectl --context <context> apply -f <pools-file>`, and wait until each pod
-       of `kubectl --context <context> get pods --all-namespaces -l ate.dev/worker-pool`
+    7. Step 4 made the pool `agent-runtime` from git. Take that pool out of
+       `<pools-file>`, so that `kubectl` does not write it too. Then make each
+       other worker pool again with
+       `kubectl --context <context> apply -f <pools-file>`. If the file holds no
+       other pool, skip this command. Wait until each pod of
+       `kubectl --context <context> get pods --all-namespaces -l ate.dev/worker-pool`
        is ready. Then make each actor template again, which starts its golden
        build:
        `<token-pipe> kubectl ate create actor-template -f <manifest> --context <context> --token-file -`.
