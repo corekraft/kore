@@ -1477,6 +1477,11 @@
       "home": "agent-runtime",
       "why": "Sets how Kore installs Agent Substrate, the sandbox platform that only the agent runtime owns.",
     },
+  "0371":
+    {
+      "home": "identity",
+      "why": "Sets the kore-terminal client that gives a person a token for agent-runtime, which the identity domain owns.",
+    },
   "0373":
     {
       "home": "agent-runtime",

@@ -178,6 +178,7 @@
       "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": false,
+      "agent-runtime-owner-client": false,
       "judge-host": false,
       "host-update-shadow": true,
       "local-up-skip-without-identity": false,
