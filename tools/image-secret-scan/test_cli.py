@@ -73,6 +73,44 @@ class PassAndStopTest(CommandCase):
         self.assertIn("name=file", printed)
 
 
+class DraftTest(CommandCase):
+    def drafted(self):
+        draft = self.folder / "draft.json"
+        image = self.image([("app/env", VALUE)])
+        code, printed, _ = self.main(arguments=["--draft", str(draft), "%s=%s" % image])
+        return image, draft, code, printed
+
+    def test_writes_an_entry_with_an_empty_reason_for_a_finding_and_prints_the_file_but_no_sha256(self):
+        _, draft, code, printed = self.drafted()
+
+        self.assertEqual(1, code)
+        self.assertEqual([entry(reason="")], json.loads(draft.read_text()))
+        self.assertIn(str(draft), printed)
+        self.assertNotIn(hashlib.sha256(VALUE).hexdigest(), printed)
+
+    def test_passes_the_image_when_the_drafted_entry_has_a_reason(self):
+        image, draft, _, _ = self.drafted()
+        written = [{**drafted, "reason": "A made-up value of a test."} for drafted in json.loads(draft.read_text())]
+
+        code, _, _ = self.main(image, accepted=written)
+
+        self.assertEqual(0, code)
+
+    def test_writes_no_draft_over_a_file_that_is_there(self):
+        draft = self.folder / "draft.json"
+        draft.write_text("kept")
+
+        code, printed, _ = self.main(arguments=["--draft", str(draft), "%s=%s" % self.image([("app/env", VALUE)])])
+
+        self.assertEqual((1, "kept"), (code, draft.read_text()))
+        self.assertIn("Give --draft a new file", printed)
+
+    def test_says_at_a_finding_how_to_draft_its_entry_on_your_computer(self):
+        _, printed, _ = self.main(self.image([("app/env", VALUE)]))
+
+        self.assertIn("on your computer with --draft", printed)
+
+
 class AcceptedEntryTest(CommandCase):
     def test_lets_the_finding_of_a_written_entry_pass_and_prints_the_entry_with_its_reason(self):
         code, printed, digests = self.main(self.image([("app/env", VALUE)]), accepted=[entry()])
