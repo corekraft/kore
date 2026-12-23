@@ -2,7 +2,7 @@ const tool = async (ate, args) => {
   const reply = await ate(args);
   if (reply.code === 0) return reply;
   const failure = new Error(
-    `kubectl-ate ${args.join(" ")} failed: ${reply.stderr.trim()}`,
+    `kubectl-ate ${args.join(" ")} failed: ${reply.stderr.trim()}\nCheck that the pods of ate-api-server are ready and that apiServer.bootstrapOwners names the setup Job. Then run \`kore platform up\` again.`,
   );
   failure.missing = reply.stderr.includes("code = NotFound");
   throw failure;
