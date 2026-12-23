@@ -73,14 +73,43 @@ export const outcomesWith = (...texts: string[]) => ({
   }),
 });
 
+export const RECORDS = "infra/activations.yaml";
+export const NONPROD = "infra/environments/nonprod/environment.yaml";
+
+export const entryPair = (
+  proof: string,
+  environment = "vps",
+): ActivationInput["records"] => ({
+  path: RECORDS,
+  before: { activations: [] },
+  after: {
+    activations: [
+      {
+        flag: "in-cluster-ca",
+        environment,
+        activatedAt: "2026-12-23T10:00:00.000Z",
+        proof,
+      },
+    ],
+  },
+});
+
+export const nonprodPair = (flipped: boolean): OverlayPair => ({
+  environment: "nonprod",
+  path: NONPROD,
+  before: { features: { "in-cluster-ca": false }, production: false },
+  after: { features: { "in-cluster-ca": flipped }, production: false },
+});
+
 export const BODY = `Safety pattern: activation\nIdea: 0187\nDecision: ${COMMENT}`;
 
 export const input = (
   overrides: Partial<ActivationInput> = {},
 ): ActivationInput => ({
-  files: [file(VPS)],
+  files: [file(VPS), file(RECORDS)],
   body: BODY,
   overlays: [vpsPair(true)],
+  records: entryPair("0100"),
   requires: vi.fn(async () => []),
   outcomes: outcomesWith(
     ideaText("in-cluster-ca", "vps", "confirmed", "live-run"),
