@@ -207,6 +207,53 @@ describe("AotTrainingRuns refuses a docker run argument that is not a string lit
   });
 });
 
+describe("AotTrainingRuns refuses a Kotlin template in the docker run arguments", () => {
+  test("refuses a template that can expand to a flag", async () => {
+    const check = await checkOf({
+      [APP]: buildFileWith('"$trainingEnv",'),
+    });
+    expect(check.findings).toEqual([
+      expect.stringContaining(
+        `${APP} passes $trainingEnv as a docker run argument, which is a Kotlin template`,
+      ),
+    ]);
+  });
+
+  test("refuses a template that can expand to a mount", async () => {
+    const check = await checkOf({
+      [APP]: buildFileWith('"${extraMount}",'),
+    });
+    expect(check.findings).toEqual([
+      expect.stringContaining(
+        `${APP} passes \${extraMount} as a docker run argument`,
+      ),
+    ]);
+  });
+});
+
+describe("AotTrainingRuns reads every docker run argument before the image", () => {
+  test("refuses an environment value that follows an entrypoint named java", async () => {
+    const check = await checkOf({
+      [APP]: buildFileWith(
+        '"--entrypoint", "java", "--env", "KORE_MODE=prod",',
+      ),
+    });
+    expect(check.findings).toEqual([
+      expect.stringContaining(`${APP} passes an environment value`),
+    ]);
+    expect(check.findings[0]).toContain("with --env.");
+  });
+
+  test("refuses a docker run that names no image argument graalvmBase", async () => {
+    const check = await checkOf({
+      [APP]: BUILD_FILE.replace("graalvmBase,", ""),
+    });
+    expect(check.findings).toEqual([
+      expect.stringContaining(`${APP} names no image argument graalvmBase`),
+    ]);
+  });
+});
+
 describe("AotTrainingRuns refuses an appMount that is not the app folder", () => {
   test("refuses appMount set to a folder other than the app folder", async () => {
     const bad = BUILD_FILE.replace(
