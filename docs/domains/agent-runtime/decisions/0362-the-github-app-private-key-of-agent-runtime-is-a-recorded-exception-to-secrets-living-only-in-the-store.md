@@ -73,9 +73,11 @@ agent session on the workstation of the owner runs one reviewed script for the
 cluster part. No person and no session types a `kubectl` command for the entry.
 
 Owner-main chose the script on 2026-12-23. The script compares the fingerprints
-at each entry, and a typed command does not. The Secret has no annotation for the
-fingerprint or the date of the key. Only one key stays after each rotation, so
-the page of the App shows both.
+at each entry, and a typed command does not.
+
+The script is not a file of this repository. Before the first entry, owner-main
+gets its path and its SHA-256 value. The session runs only the script with that
+value.
 
 1. The owner makes the key on GitHub and downloads its file.
 2. The owner gives the session the path of the file, and nothing else of it.
@@ -89,8 +91,11 @@ the page of the App shows both.
    argument.
 7. The script reads the Secret back inside a pipe and compares only the
    fingerprint. It puts no key text on a screen or a disk.
-8. Only when the two fingerprints are equal, the script deletes the file and
-   says so. When they are not equal, it keeps the file and stops.
+8. When the two fingerprints are equal, the script writes the fingerprint on the
+   Secret, as the annotation `platform.kore.dev/key-fingerprint`. The value is
+   not secret.
+9. Only then the script deletes the file and says so. When the fingerprints are
+   not equal, it keeps the file and stops.
 
 No person and no session makes a backup copy of the key. No agent opens, copies
 or prints the file, and no agent sees the key.
