@@ -1,0 +1,3 @@
+{{ .Files.Get "patches/worker-namespace.yaml" }}
+---
+{{ .Files.Get "patches/admission.yaml" }}
