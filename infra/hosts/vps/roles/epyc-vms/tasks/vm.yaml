@@ -94,3 +94,7 @@
   ansible.builtin.command: incus start {{ vm.name }}
   when: epyc_vm_state.stdout | trim != "RUNNING"
   changed_when: true
+
+- name: Give a state disk to {{ vm.name }}
+  ansible.builtin.include_tasks: state-disk.yaml
+  when: vm.state_disk is defined
