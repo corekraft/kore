@@ -4,9 +4,12 @@ import dev.kore.agentruntime.admission.AdmissionPort
 import dev.kore.agentruntime.admission.LocalAdmission
 import dev.kore.agentruntime.api.CallerResolver
 import dev.kore.agentruntime.api.CallerUnknown
+import dev.kore.agentruntime.api.PlatformTokenCallers
 import dev.kore.agentruntime.cluster.KubernetesApi
 import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
 import dev.kore.agentruntime.cluster.RestKubernetesApi
+import dev.kore.agentruntime.flags.CALLERS_SUBJECT
+import dev.kore.agentruntime.flags.CALLER_TOKENS
 import dev.kore.agentruntime.flags.CLUSTER_SUBJECT
 import dev.kore.agentruntime.flags.FlagManifest
 import dev.kore.agentruntime.flags.FlagSource
@@ -31,8 +34,12 @@ import java.io.File
 import java.time.Clock
 import java.util.UUID
 import org.springframework.beans.factory.ObjectProvider
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+
+private const val CALLERS_OFF = "The service cannot tell who calls, because the flag $CALLER_TOKENS is off. " +
+    "Ask the owner of agent-runtime to turn the flag on."
 
 @Configuration(proxyBeanMethods = false)
 class AgentRuntimeConfiguration {
@@ -119,5 +126,20 @@ class AgentRuntimeConfiguration {
         ExpirySweeper(service, settings, clock)
 
     @Bean
-    fun callerResolver(): CallerResolver = CallerResolver { throw CallerUnknown() }
+    fun callerResolver(
+        flags: FlagSource,
+        @Value("\${agent-runtime.caller-tokens.issuer:}") issuer: String,
+        @Value("\${agent-runtime.caller-tokens.jwk-set-uri:}") jwkSetUri: String,
+    ): CallerResolver {
+        if (!flags.isOn(CALLER_TOKENS, CALLERS_SUBJECT)) return CallerResolver { throw CallerUnknown(CALLERS_OFF) }
+        check(issuer.isNotBlank()) {
+            "The flag $CALLER_TOKENS is on and agent-runtime.caller-tokens.issuer is not set. " +
+                "Set it to the URL of the realm platform of Keycloak."
+        }
+        check(jwkSetUri.isNotBlank()) {
+            "The flag $CALLER_TOKENS is on and agent-runtime.caller-tokens.jwk-set-uri is not set. " +
+                "Set it to the key set URL of the realm platform."
+        }
+        return PlatformTokenCallers.of(issuer, jwkSetUri)
+    }
 }

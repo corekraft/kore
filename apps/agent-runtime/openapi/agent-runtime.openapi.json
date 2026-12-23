@@ -13,7 +13,7 @@
           },
           "400": { "$ref": "#/components/responses/FieldInvalid" },
           "401": {
-            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Send the header Authorization: Bearer <token>, with a token of the realm platform for the audience agent-runtime. While the flag agent-runtime.caller-tokens is off, each call gets this answer.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "502": {
@@ -53,7 +53,7 @@
             }
           },
           "401": {
-            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Send the header Authorization: Bearer <token>, with a token of the realm platform for the audience agent-runtime. While the flag agent-runtime.caller-tokens is off, each call gets this answer.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
@@ -93,7 +93,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AgentSandbox" } } }
           },
           "401": {
-            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Send the header Authorization: Bearer <token>, with a token of the realm platform for the audience agent-runtime. While the flag agent-runtime.caller-tokens is off, each call gets this answer.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -119,7 +119,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AgentSandbox" } } }
           },
           "401": {
-            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Send the header Authorization: Bearer <token>, with a token of the realm platform for the audience agent-runtime. While the flag agent-runtime.caller-tokens is off, each call gets this answer.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -151,7 +151,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SandboxRunState" } } }
           },
           "401": {
-            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Send the header Authorization: Bearer <token>, with a token of the realm platform for the audience agent-runtime. While the flag agent-runtime.caller-tokens is off, each call gets this answer.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -187,7 +187,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SandboxRunState" } } }
           },
           "401": {
-            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Send the header Authorization: Bearer <token>, with a token of the realm platform for the audience agent-runtime. While the flag agent-runtime.caller-tokens is off, each call gets this answer.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -231,7 +231,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "401": {
-            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Send the header Authorization: Bearer <token>, with a token of the realm platform for the audience agent-runtime. While the flag agent-runtime.caller-tokens is off, each call gets this answer.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
