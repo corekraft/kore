@@ -47,11 +47,5 @@ WORKDIR /home/agent
 RUN --mount=type=secret,id=github_token,env=GITHUB_TOKEN,required=false \
     mise install \
     && rm -rf "$HOME/.cache"
-RUN npm install --global --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code@2.1.333 \
-    && rm -rf "$HOME/.npm" \
-    && claude --version \
-    && mkdir -p "$HOME/.claude" \
-    && printf '%s\n' '{"hasCompletedOnboarding":true,"bypassPermissionsModeAccepted":true}' > "$HOME/.claude.json" \
-    && printf '%s\n' '{"skipDangerousModePermissionPrompt":true,"permissions":{"defaultMode":"bypassPermissions"}}' > "$HOME/.claude/settings.json" \
-    && git config --global user.name "Jun Jose" \
+RUN git config --global user.name "Jun Jose" \
     && git config --global user.email "junners@users.noreply.github.com"
