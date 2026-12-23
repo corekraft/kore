@@ -230,6 +230,19 @@ test("connects to the database with certificates and no password", async () => {
   }
 });
 
+test("names the database schema and the roles that upstream's setup creates", async () => {
+  const env = await data("ate-api-server-envvars");
+  expect({
+    schema: env["ATE_API_POSTGRES_SCHEMA"],
+    owner: env["ATE_API_POSTGRES_OWNER_ROLE"],
+    readWrite: env["ATE_API_POSTGRES_READ_WRITE_ROLE"],
+  }).toEqual({
+    schema: "substrate",
+    owner: "substrate_owner",
+    readWrite: "substrate_readwrite",
+  });
+});
+
 test("trusts only the tokens of the cluster issuer that the values name, for the audience of the API", async () => {
   const config = await data("ate-api-authentication", [
     "--set",
