@@ -1,6 +1,7 @@
 export {
-  HoldingError,
-  parseManifest,
-  type Manifest,
-  type ManifestFile,
-} from "./manifest.js";
+  HOLDING_REPOSITORY,
+  Holding,
+  type Checked,
+  type Entry,
+} from "./holding.js";
+export { HoldingError } from "./manifest.js";
