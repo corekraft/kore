@@ -7,12 +7,14 @@ locals {
 }
 
 resource "terraform_data" "apply_gate" {
-  triggers_replace = uuid()
-
-  input = {
-    kubernetes_auth_mount = var.kubernetes_auth_mount
+  triggers_replace = {
+    vault_address         = var.vault_address
     kubernetes_host       = var.kubernetes_host
+    kubernetes_ca_sha256  = sha256(var.kubernetes_ca_cert)
+    kubernetes_auth_mount = var.kubernetes_auth_mount
     service_account_name  = var.service_account_name
+    stack_sha256          = filesha256("${path.module}/main.tf")
+    policy_sha256         = filesha256("${path.module}/kore-suborgs-policy.hcl.tftpl")
   }
 }
 

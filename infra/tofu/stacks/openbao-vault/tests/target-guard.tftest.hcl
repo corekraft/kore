@@ -7,13 +7,16 @@ mock_provider "vault" {
 }
 
 variables {
-  vault_address      = "https://openbao.kore-nonprod.example.invalid"
   kubernetes_host    = "https://kubernetes.default.svc"
   kubernetes_ca_cert = "example-ca-certificate"
 }
 
 run "refuses_a_target_that_reports_another_name" {
   command = apply
+
+  variables {
+    vault_address = "https://openbao-another-name.kore-nonprod.example.invalid"
+  }
 
   override_data {
     target = data.vault_generic_secret.target
@@ -28,6 +31,10 @@ run "refuses_a_target_that_reports_another_name" {
 run "refuses_a_target_that_reports_no_name" {
   command = apply
 
+  variables {
+    vault_address = "https://openbao-no-name.kore-nonprod.example.invalid"
+  }
+
   override_data {
     target = data.vault_generic_secret.target
     values = {
@@ -40,6 +47,10 @@ run "refuses_a_target_that_reports_no_name" {
 
 run "refuses_a_target_that_answers_with_no_data" {
   command = apply
+
+  variables {
+    vault_address = "https://openbao-no-data.kore-nonprod.example.invalid"
+  }
 
   override_data {
     target = data.vault_generic_secret.target
