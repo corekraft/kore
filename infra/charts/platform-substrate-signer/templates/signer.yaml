@@ -49,9 +49,9 @@ rules:
   resources:
   - signers
   resourceNames:
-  - servicedns.podcert.ate.dev/*
-  - podidentity.podcert.ate.dev/*
-  - postgres.podcert.ate.dev/*
+  - servicedns.podcert.ate.dev/identity
+  - podidentity.podcert.ate.dev/identity
+  - postgres.podcert.ate.dev/identity
   verbs:
   - sign
   - attest
