@@ -44,13 +44,13 @@ The first lane App key on this host is a separate request. This record does not 
   - The Ansible role `judge` does not read this key. The Ansible role `judge` does not run on kore-agent-runner ([`infra/hosts/vps/epyc.yaml`](../../../../infra/hosts/vps/epyc.yaml) names the roles of that host). Its template [`judge-converge.sh.j2`](../../../../infra/hosts/vps/roles/judge/templates/judge-converge.sh.j2) makes a separate key for the user `judge` on the judge VM.
 - **Steps to replace the key after a suspected leak.** The owner does all these steps. No agent session does them. secrets-lead proposes these steps, and owner-main approves them with this record. The identity wizard, [`tools/harness/wizards/identities.sh`](../../../../tools/harness/wizards/identities.sh), has no one command for them.
 
-  a) At once, make each App private key that the store holds worthless. In the settings of each App, make a new key, then delete the old key. [GitHub refuses to delete the only key](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps). Only if the identity store held the judge items, revoke the judge token and make a new judge App key. The lanes stop until step e ends. A deleted App key does not end a token that exists already, which lives up to 1 hour.
+  a) At once, make each App private key that the store holds worthless. In the settings of each App, make a new key, then delete the old key. [GitHub refuses to delete the only key](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps). Revoke the judge token and make a new judge App key, then delete the old judge App key. The lanes stop until step e ends. A deleted App key does not end a token that exists already, which lives up to 1 hour.
 
      Your browser downloads each new key as a .pem file. Keep each file until sub-step 5 of step d. Sub-step 5 gives it to the wizard and then deletes it.
 
   b) Find and close the way in before a new key goes on the host. If a person reached root, build the host again.
 
-  c) Converge kore-agent-runner with Ansible, which installs `age` and `sops`: `ansible-playbook --diff epyc.yaml --limit kore-agent-runner`, run in `infra/hosts/vps`. Delete the old key file `~/.config/sops/age/keys.txt`. Make a new age key: `age-keygen -o ~/.config/sops/age/keys.txt`.
+  c) Converge kore-agent-runner with Ansible, which installs `age` and `sops`: `ansible-playbook --diff epyc.yaml --limit kore-agent-runner`, run in `infra/hosts/vps`. Delete the old key file `~/.config/sops/age/keys.txt`. Run `mkdir -p -m 700 ~/.config/sops/age`. Make a new age key: `mise exec -- age-keygen -o ~/.config/sops/age/keys.txt`.
 
   d) Store the new App keys in the keychain, then send them to the host. Do this on the Mac that holds the keychain items. Run sub-steps 1 to 5 right after step a, before step b. Run sub-steps 6 to 8 after step c, when the host has its new age key.
 
@@ -63,7 +63,7 @@ The first lane App key on this host is a separate request. This record does not 
         security delete-generic-password -s kore.reader.private-key -a kore
         ```
 
-        If step a rotated the judge items, run these two commands too:
+        Run these two judge commands too:
 
         ```
         security delete-generic-password -s kore.judge.private-key -a kore
@@ -78,9 +78,8 @@ The first lane App key on this host is a separate request. This record does not 
 
         For kore-writer, paste the App ID and the installation number of the existing App. Do not create a second App. For the judge, enter the username of the existing judge account. Do not create a second account.
 
-        If step a did not rotate the judge items, the main run still asks for a judge token. It does not ask for the kore-judge .pem, because its kept key item stays.
-        To give the token, copy the keychain item `kore.judge.pat` to the clipboard. Paste it at the judge token prompt, then clear the clipboard.
-     4. Check each private key. The wizard prints `✓ stored keychain item` when it stores an item, and `kept keychain item` when the item already exists. Each private-key item that sub-step 1 deleted must print `stored`. The kore-judge private key prints `kept` when step a did not rotate the judge items. That output is correct.
+        The main run always asks for a judge token. To give the token, copy the keychain item `kore.judge.pat` to the clipboard. Paste it at the judge token prompt, then clear the clipboard.
+     4. Check each private key. The wizard prints `✓ stored keychain item` when it stores an item, and `kept keychain item` when the item already exists. Each private-key item that sub-step 1 deleted must print `stored`, the kore-judge private key too.
 
         If the wizard prints `kept` for a private-key item that sub-step 1 deleted, the old key is still in the keychain. Delete that item with its command in sub-step 1. Then do the run that asks for it again. For the other Apps, the App ID and installation number items print `kept`. That output is correct, so keep those items. For kore-writer, its App ID and installation number items print `stored`, because sub-step 3 pastes them again.
 
@@ -96,7 +95,7 @@ The first lane App key on this host is a separate request. This record does not 
 
         The transfer replaces the identity store whole, encrypted to the new public key. Keep `--no-judge` in both runs, so the judge items stay off this host.
 
-     8. Do not send the judge items yet. No judge host answers `identities.sh --judge` until a playbook makes one, as [Role identities on a Linux delivery host](../../../operations/role-identities.md) states. If step a rotated the judge items, they stay in the Mac keychain until then.
+     8. Do not send the judge items yet. No judge host answers `identities.sh --judge` until a playbook makes one, as [Role identities on a Linux delivery host](../../../operations/role-identities.md) states. The new judge items stay in the Mac keychain until then.
 
   e) Prove one token for each App key that the store holds. Each session start mints its token inside the wrapper: `harness session exec --role <role> --name <session> --model <model> --effort <effort> <brief>`, in [`tools/harness/src/session/exec.ts`](../../../../tools/harness/src/session/exec.ts). A start that cannot mint a token refuses and names the reason.
 
