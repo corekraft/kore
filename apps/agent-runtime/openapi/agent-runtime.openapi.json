@@ -442,7 +442,7 @@
                 "endedBecause": {
                   "type": ["string", "null"],
                   "enum": ["CRASHED", "SUSPENDED", "LOST", null],
-                  "description": "Set when the service ended the agent sandbox because of its actor."
+                  "description": "Set when the service ended the agent sandbox because it crashed, was suspended or was not found."
                 }
               }
             }
