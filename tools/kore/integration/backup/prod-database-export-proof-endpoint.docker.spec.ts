@@ -32,7 +32,9 @@ async function waitUntil(
   const deadline = Date.now() + timeoutMs;
   while (!(await condition())) {
     if (Date.now() > deadline) {
-      throw new Error("the restore did not start in time");
+      throw new Error(
+        "the restore did not start in time. Next: check that the docker log of the run lists a restore and that Docker answers, then run the spec again.",
+      );
     }
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
@@ -135,7 +137,7 @@ test.runIf(enabled)(
 test.runIf(enabled)(
   "refuses an active docker context with ssh, and names no user and no host",
   async () => {
-    await docker(["context", "rm", "-f", remoteContext]).catch(() => "");
+    await docker(["context", "rm", "-f", remoteContext]);
     await docker([
       "context",
       "create",
@@ -161,7 +163,7 @@ test.runIf(enabled)(
       expect(outcome.stdout).not.toContain("proof@");
       expect(outcome.stdout).not.toContain("192.0.2.22");
     } finally {
-      await docker(["context", "rm", "-f", remoteContext]).catch(() => "");
+      await docker(["context", "rm", "-f", remoteContext]);
     }
   },
   minute,
