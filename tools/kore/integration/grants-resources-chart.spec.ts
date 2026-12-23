@@ -92,10 +92,12 @@ test("the grants Dockerfile checks the Gradle archive against its SHA-256 before
   expect(source.indexOf("sha256sum -c")).toBeLessThan(source.indexOf("jar xf"));
 });
 
-test("the grants Dockerfile runs the jar as user 1000:1000 on port 8080", async () => {
+test("the grants Dockerfile runs the unpacked classes as user 1000:1000 on port 8080", async () => {
   const source = await grantsDockerfile();
 
   expect(source).toContain("USER 1000:1000");
   expect(source).toContain("EXPOSE 8080");
-  expect(source).toContain('CMD ["java", "-jar", "/app/grants.jar"]');
+  expect(source).toContain(
+    'CMD ["java", "-cp", "/app/classes:/app/libs/*", "dev.kore.grants.ApplicationKt"]',
+  );
 });

@@ -12,11 +12,15 @@ ENV PATH="/opt/gradle-${GRADLE_VERSION}/bin:${PATH}"
 WORKDIR /src
 COPY settings.gradle.kts build.gradle.kts ./
 COPY src ./src
-RUN gradle --no-daemon bootJar
+RUN gradle --no-daemon bootJar \
+ && mkdir /src/unpacked \
+ && cd /src/unpacked \
+ && jar xf /src/build/libs/*.jar
 
 FROM ghcr.io/graalvm/jdk-community:25.0.2-ol9@sha256:3a9d4b5ef050893a6bfd683ecff0b0de3da3b89d40fda513c9acf9932dec0d9d
 WORKDIR /app
-COPY --from=build /src/build/libs/*.jar /app/grants.jar
+COPY --from=build /src/unpacked/BOOT-INF/classes /app/classes
+COPY --from=build /src/unpacked/BOOT-INF/lib /app/libs
 USER 1000:1000
 EXPOSE 8080
-CMD ["java", "-jar", "/app/grants.jar"]
+CMD ["java", "-cp", "/app/classes:/app/libs/*", "dev.kore.grants.ApplicationKt"]
