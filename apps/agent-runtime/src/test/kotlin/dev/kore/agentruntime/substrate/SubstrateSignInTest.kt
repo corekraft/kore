@@ -173,6 +173,19 @@ class SubstrateSignInTest {
     }
 
     @Test
+    fun `a delete that keeps failing is an error line at every sweep`(output: CapturedOutput) {
+        val service = service()
+        service.start(marked)
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+        ate.broken += "delete"
+
+        repeat(3) { service.sweep() }
+
+        val errors = output.out.lines().filter { "ERROR" in it && "the marked agent sandbox 7 is not deleted" in it }
+        assertEquals(3, errors.size, output.out)
+    }
+
+    @Test
     fun `a delete that fails is an error line with its cause, and the next sweep deletes it`(
         output: CapturedOutput,
     ) {
