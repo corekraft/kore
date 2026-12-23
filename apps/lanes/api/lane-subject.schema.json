@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Lane subject",
+  "description": "The body that Lanes pushes to POST /api/registration/subjects of Undercurrent. A push replaces the earlier body of the product. Unknown fields are refused. Text fields refuse the token prefixes ghp_ and github_pat_, the PEM begin marker, the paths /home/, /Users/ and ~/, and the @ sign. The body is at most 16384 bytes. spendCents and currency are null together.",
+  "x-maxFileBytes": 16384,
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "kind", "product", "observedAt", "stations", "requests"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "enum": [1] },
+    "kind": { "type": "string", "enum": ["lane"] },
+    "product": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" },
+    "observedAt": { "$ref": "#/$defs/utcDateTime" },
+    "stations": { "$ref": "#/$defs/stations" },
+    "requests": {
+      "type": "array",
+      "maxItems": 50,
+      "items": { "$ref": "#/$defs/request" }
+    }
+  },
+  "$defs": {
+    "safeText": {
+      "type": "string",
+      "pattern": "^(?![\\s\\S]*(ghp_|github_pat_|-----BEGIN|/home/|/Users/|~/|@))"
+    },
+    "count": { "type": "integer", "minimum": 0 },
+    "stations": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["received", "grilling", "specced", "delivering", "live"],
+      "properties": {
+        "received": { "$ref": "#/$defs/count" },
+        "grilling": { "$ref": "#/$defs/count" },
+        "specced": { "$ref": "#/$defs/count" },
+        "delivering": { "$ref": "#/$defs/count" },
+        "live": { "$ref": "#/$defs/count" }
+      }
+    },
+    "utcDateTime": {
+      "type": "string",
+      "maxLength": 80,
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "title", "link", "station", "spendCents", "currency", "band", "sign"],
+      "properties": {
+        "key": { "$ref": "#/$defs/safeText", "minLength": 1, "maxLength": 60 },
+        "title": { "$ref": "#/$defs/safeText", "minLength": 1, "maxLength": 120 },
+        "link": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^https://github\\.com/corekraft/[A-Za-z0-9._-]+/(issues|pull)/[0-9]+$"
+        },
+        "station": {
+          "type": "string",
+          "enum": ["received", "grilling", "specced", "delivering", "live"]
+        },
+        "spendCents": { "type": ["integer", "null"], "minimum": 0 },
+        "currency": { "type": ["string", "null"], "pattern": "^[A-Z]{3}$" },
+        "band": { "type": "string", "enum": ["normal", "late", "old", "unknown"] },
+        "sign": { "type": "string", "enum": ["ok", "late", "old", "?"] }
+      }
+    }
+  }
+}
