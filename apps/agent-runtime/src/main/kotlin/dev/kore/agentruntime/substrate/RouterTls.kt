@@ -9,6 +9,7 @@ import java.security.KeyFactory
 import java.security.KeyStore
 import java.security.cert.Certificate
 import java.security.cert.CertificateFactory
+import java.security.spec.InvalidKeySpecException
 import java.security.spec.PKCS8EncodedKeySpec
 import java.util.Base64
 import javax.net.ssl.KeyManagerFactory
@@ -104,6 +105,10 @@ class RouterTls(private val router: String, private val credentials: String, pri
 
     private fun privateKey(encoded: ByteArray) =
         listOf("EC", "RSA", "Ed25519").firstNotNullOf { algorithm ->
-            runCatching { KeyFactory.getInstance(algorithm).generatePrivate(PKCS8EncodedKeySpec(encoded)) }.getOrNull()
+            try {
+                KeyFactory.getInstance(algorithm).generatePrivate(PKCS8EncodedKeySpec(encoded))
+            } catch (_: InvalidKeySpecException) {
+                null
+            }
         }
 }
