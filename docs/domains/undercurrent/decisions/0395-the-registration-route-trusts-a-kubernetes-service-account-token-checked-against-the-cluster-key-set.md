@@ -5,7 +5,7 @@ date: 2026-12-23
 last-verified: 2026-12-23
 ---
 
-# ADR 0352: The registration route trusts a Kubernetes service account token, checked against the cluster key set
+# ADR 0395: The registration route trusts a Kubernetes service account token, checked against the cluster key set
 
 Source: [`infra/plans/24-undercurrent-cockpit.md` § Owners Register Their Subjects](../../../../infra/plans/24-undercurrent-cockpit.md#step-14-owners-register-their-subjects)
 
