@@ -37,6 +37,14 @@ class HttpLanesApiTest {
     }
 
     @Test
+    fun `refuses a token with a non-ASCII character, and the error does not name the token`() {
+        assertThatThrownBy { HttpLanesApi("https://lanes.test").httpRequestFor(route, authorizationHeaders("tok\u200Bsecret-7f3a")) }
+            .isInstanceOf(LanesMcpException::class.java)
+            .hasMessageContaining("Authorization")
+            .hasMessageNotContaining("secret-7f3a")
+    }
+
+    @Test
     fun `refuses a call while lanesApiBase is blank, and names the setting`() {
         assertThatThrownBy { HttpLanesApi("").httpRequestFor(route, emptyMap()) }
             .isInstanceOf(IllegalStateException::class.java)

@@ -28,10 +28,10 @@ class HttpLanesApi(private val base: String) : LanesApi {
         val builder = HttpRequest.newBuilder(URI.create(base.trimEnd('/') + route.path))
             .method(route.method, HttpRequest.BodyPublishers.noBody())
         headers.forEach { (name, value) ->
-            if (value.any { it.code < SPACE || it.code == DELETE }) {
+            if (value.any { it.code !in PRINTABLE_ASCII }) {
                 throw LanesMcpException(
-                    "The header `$name` holds a control character, such as a line break, which a header cannot carry. " +
-                        "Send a token with printable characters only.",
+                    "The header `$name` holds a character outside printable ASCII, such as a line break or a zero-width space. " +
+                        "Send a token with printable ASCII characters only.",
                 )
             }
             builder.header(name, value)
@@ -43,5 +43,4 @@ class HttpLanesApi(private val base: String) : LanesApi {
 internal fun authorizationHeaders(token: String?): Map<String, String> =
     if (token.isNullOrBlank()) emptyMap() else mapOf("Authorization" to "Bearer $token")
 
-private const val SPACE = 0x20
-private const val DELETE = 0x7f
+private val PRINTABLE_ASCII = 0x20..0x7e
