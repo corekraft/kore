@@ -293,6 +293,19 @@ class SubstrateSandboxClusterTest {
     }
 
     @Test
+    fun `a repeated start on the actor of a failed install runs the installer again`() {
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+        installed = CommandResult("", "the download failed\n", 1)
+        assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "s-1", started) }
+        installed = CommandResult("", "", 0)
+
+        cluster.create(spec("7"), "s-1", started)
+
+        assertEquals(2, ate.calls.count { it == install })
+        assertEquals(install, ate.calls.last())
+    }
+
+    @Test
     fun `an installer that gives no reason points at the image of the actor template`() {
         installed = CommandResult("", "", 127)
 
