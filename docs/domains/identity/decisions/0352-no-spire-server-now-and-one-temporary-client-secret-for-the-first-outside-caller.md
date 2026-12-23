@@ -23,7 +23,7 @@ On 2026-12-23 a caller on kore-agent-runner met that trigger. It needs one clien
 - Owner-main accepts one temporary client secret for that caller, under these limits:
   - It is for the platform realm of kore-nonprod only, never prod.
   - It is one client, for one role, with only the audience `agent-runtime`.
-  - The secret goes through the Secrets API. It is in no file, unless a recorded exception is accepted first.
+  - The secret goes through the Secrets API. It is in no file, unless owner-main accepts a recorded exception first.
   - Owner-main can rotate and delete it. The client and its secret reach owner-main as their own request, with scope, place, undo and proof.
 - The next review comes before the second lane moves to a sandbox. Two lanes of one role would share one client, so the API could not tell them apart. At that review, owner-main compares a SPIRE server with a caller that runs inside the cluster and uses its ServiceAccount token.
 
