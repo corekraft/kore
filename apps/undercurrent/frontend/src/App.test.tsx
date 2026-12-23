@@ -7,9 +7,10 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { App } from './App';
 import { actedEventSource, fakeFetch, heldReply, reply, settle } from './board-test-support';
 import { COCKPIT_FILE_PATH, COCKPIT_SNAPSHOT_PATH, FLAGS_PATH, TILES_PATH } from './api';
-import { COCKPIT_FACTORY_FLAG, COCKPIT_LANES_FLAG, COCKPIT_SCREEN_FLAG } from './flags';
+import { COCKPIT_FACTORY_FLAG, COCKPIT_GLANCE_STAGES_FLAG, COCKPIT_LANES_FLAG, COCKPIT_SCREEN_FLAG } from './flags';
 
 const TILES_ANSWER = { seq: 1, tiles: [{ x: 0, y: 0, color: 'red' }] };
+const ALL_WELL_FILE_TEXT = readFileSync(join(import.meta.dirname, 'fixtures', 'all-well.json'), 'utf8');
 const COCKPIT_FILE_TEXT = readFileSync(
   join(import.meta.dirname, '..', '..', 'schema', 'fixtures', 'plan-undercurrent.json'),
   'utf8',
@@ -90,6 +91,20 @@ test('App holds the Ribbon and the BoardView, and no cockpit, while the cockpit 
   expect(document.querySelector('.ribbon')).not.toBeNull();
   expect(document.querySelector('section.cockpit')).toBeNull();
   expect(cellColors('#board')).toHaveLength(256);
+});
+
+test('App shows the glance stage dots on each idea while the glance stages flag is on', async () => {
+  fakePlatform(() => reply(200, { [COCKPIT_SCREEN_FLAG]: true, [COCKPIT_GLANCE_STAGES_FLAG]: true }), ALL_WELL_FILE_TEXT);
+  render(<App />);
+  await settle();
+  expect(document.querySelectorAll('.idea-dot').length).toBeGreaterThan(0);
+});
+
+test('App shows no glance stage dots while only the cockpit flag is on', async () => {
+  fakePlatform(() => reply(200, { [COCKPIT_SCREEN_FLAG]: true }), ALL_WELL_FILE_TEXT);
+  render(<App />);
+  await settle();
+  expect(document.querySelectorAll('.idea-dot')).toHaveLength(0);
 });
 
 test('App shows the current plan step as the big text of the summary while the cockpit flag is on', async () => {

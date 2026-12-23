@@ -26,6 +26,15 @@ function minutesAfter(observedAt: string, minutes: number): Date {
   return new Date(Date.parse(observedAt) + minutes * 60_000);
 }
 
+test('the list shows the glance stage dots on each idea only while the glance stages flag is on', () => {
+  const ideaCount = ALL_WELL.services.reduce((count, service) => count + service.ideas.length, 0);
+  const off = render(<CardList snapshot={ALL_WELL} source="file" now={NOW} />).container;
+  expect(off.querySelectorAll('.idea-dot')).toHaveLength(0);
+  cleanup();
+  const on = render(<CardList snapshot={ALL_WELL} source="file" now={NOW} glanceStages />).container;
+  expect(on.querySelectorAll('.idea-dot')).toHaveLength(5 * ideaCount);
+});
+
 test('the list greys the cockpit when the snapshot is more than 30 minutes old', () => {
   const snapshot = { ...ALL_WELL, observedAt: '2026-12-16T08:55:00Z' };
   const section = renderList(snapshot, minutesAfter(snapshot.observedAt, 31)).querySelector('section.cockpit');

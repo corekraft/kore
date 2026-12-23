@@ -28,6 +28,7 @@ function renderCard(
   kind: ServiceKind = 'ok',
   pageGrey = false,
   activation?: ActivationStage[],
+  glanceStages = false,
 ): HTMLElement {
   render(
     <Card
@@ -39,6 +40,7 @@ function renderCard(
       kind={kind}
       pageGrey={pageGrey}
       activation={activation}
+      glanceStages={glanceStages}
     />,
   );
   return must(document.querySelector<HTMLElement>('article.cockpit-card'), 'article');
@@ -115,16 +117,45 @@ test('a card gives its plan the greyness of the page', () => {
   expect(renderCard(allWellService(), plan, 'file', 'ok', true).querySelector('section.plan')?.getAttribute('data-fresh')).toBe('false');
 });
 
-test('a card shows one idea row for each idea, with its age, its stage dots and its state word', () => {
+test('a card shows one idea row for each idea, with its age and its stage and state as chips', () => {
   const card = renderCard(allWellService());
   const rows = card.querySelectorAll<HTMLElement>('.ideas li');
   expect(rows).toHaveLength(2);
   const first = must(rows[0], 'first idea row');
   expect(first.textContent).toContain('Read the snapshot schema');
   expect(first.querySelector('time')?.getAttribute('datetime')).toBe('2026-12-16T08:55:00Z');
-  expect([...first.querySelectorAll('.chip')].map((chip) => chip.textContent)).toStrictEqual(['worked']);
-  expect(first.querySelectorAll('.idea-dot')).toHaveLength(5);
+  expect([...first.querySelectorAll('.chip')].map((chip) => chip.textContent)).toStrictEqual(['outcome', 'worked']);
 });
+
+test('a card with the glance stages flag off shows no stage dots on its ideas', () => {
+  const card = renderCard(allWellService());
+  expect(card.querySelectorAll('.idea-dot')).toHaveLength(0);
+});
+
+test('a blocked idea shows a blocked chip with its hours, and a money ask shows a money chip', () => {
+  const source = allWellService();
+  const idea = must(source.ideas[0], 'idea');
+  const card = renderCard({
+    ...source,
+    ideas: [{ ...idea, blocked: { cause: 'approval', sinceHours: 5 }, moneyAsk: true }],
+  });
+  const chips = [...card.querySelectorAll('.ideas li .chip')].map((chip) => chip.textContent);
+  expect(chips).toContain('blocked 5 h');
+  expect(chips).toContain('money ask');
+});
+
+test('an idea whose stage and state are the same word shows that word once', () => {
+  const source = allWellService();
+  const idea = must(source.ideas[1], 'building idea');
+  const card = renderCard({ ...source, ideas: [idea] });
+  const chips = [...card.querySelectorAll('.ideas li .chip')].map((chip) => chip.textContent);
+  expect(chips).toStrictEqual(['building']);
+  expect(card.querySelector('.ideas li .chip')?.getAttribute('data-idea-state')).toBe('building');
+});
+
+function renderGlance(service: Service): HTMLElement {
+  return renderCard(service, undefined, 'file', 'ok', false, undefined, true);
+}
 
 function ideaRow(card: HTMLElement): HTMLElement {
   return must(card.querySelector<HTMLElement>('.ideas li'), 'idea row');
@@ -142,7 +173,7 @@ function ideaWith(overrides: Partial<Idea>): Service {
 }
 
 test('an idea shows five stage dots in order, named Refine, Approved, Building, Merged and Outcome', () => {
-  const dots = ideaRow(renderCard(ideaWith({ stage: 'refine' }))).querySelectorAll<HTMLElement>('.idea-dot');
+  const dots = ideaRow(renderGlance(ideaWith({ stage: 'refine' }))).querySelectorAll<HTMLElement>('.idea-dot');
   expect([...dots].map((dot) => dot.title)).toStrictEqual(['Refine', 'Approved', 'Building', 'Merged', 'Outcome']);
 });
 
@@ -153,27 +184,27 @@ test.each<[IdeaStage, string[]]>([
   ['merged', ['Refine', 'Approved', 'Building', 'Merged']],
   ['outcome', ['Refine', 'Approved', 'Building', 'Merged', 'Outcome']],
 ])('an idea at the stage %s lights the dots up to that stage', (stage, lit) => {
-  expect(litStages(ideaRow(renderCard(ideaWith({ stage }))))).toStrictEqual(lit);
+  expect(litStages(ideaRow(renderGlance(ideaWith({ stage }))))).toStrictEqual(lit);
 });
 
 test('a merged idea whose state is merged-unproven never reads as done', () => {
-  const row = ideaRow(renderCard(ideaWith({ stage: 'merged', state: 'merged-unproven' })));
+  const row = ideaRow(renderGlance(ideaWith({ stage: 'merged', state: 'merged-unproven' })));
   expect(row.textContent).not.toContain('done');
   expect([...row.querySelectorAll('.chip')].map((chip) => chip.textContent)).toStrictEqual(['merged-unproven']);
   expect(litStages(row)).toStrictEqual(['Refine', 'Approved', 'Building', 'Merged']);
 });
 
 test('a blocked idea reads Blocked with its cause and its age in hours', () => {
-  const card = renderCard(ideaWith({ blocked: { cause: 'approval', sinceHours: 5 } }));
+  const card = renderGlance(ideaWith({ blocked: { cause: 'approval', sinceHours: 5 } }));
   const chips = [...card.querySelectorAll('.ideas li .chip')].map((chip) => chip.textContent);
   expect(chips).toContain('Blocked: approval, 5 h');
 });
 
 test('Needs your money OK shows only when the idea is a money ask', () => {
-  const askCard = renderCard(ideaWith({ moneyAsk: true }));
+  const askCard = renderGlance(ideaWith({ moneyAsk: true }));
   expect([...askCard.querySelectorAll('.ideas li .chip')].map((chip) => chip.textContent)).toContain('Needs your money OK');
   cleanup();
-  const waitCard = renderCard(
+  const waitCard = renderGlance(
     ideaWith({ moneyAsk: false, blocked: { cause: 'waiting for the write route', sinceHours: 5 } }),
   );
   const chips = [...waitCard.querySelectorAll('.ideas li .chip')].map((chip) => chip.textContent);
