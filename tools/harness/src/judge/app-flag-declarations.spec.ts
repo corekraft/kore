@@ -256,3 +256,72 @@ describe("readAppFlags says why a turned-on flag that the app declares is not co
     ]);
   });
 });
+
+const flagsYaml = (...flags: unknown[]) =>
+  JSON.stringify({ service: "undercurrent", flags });
+
+describe("declaredOffInProd refuses a flag whose prod value it cannot read as a boolean", () => {
+  it("refuses a flag that prod's flags.yaml does not list", async () => {
+    const routes = {
+      ...ROUTES,
+      [contents(FLAGS_YAML, PROD_COMMIT)]: flagsYaml({
+        name: OTHER,
+        default: false,
+      }),
+    };
+    expect(await read([turnOn("nonprod")], PROD_OFF, routes)).toEqual([]);
+  });
+
+  it("refuses a flag whose prod default is missing", async () => {
+    const routes = {
+      ...ROUTES,
+      [contents(FLAGS_YAML, PROD_COMMIT)]: flagsYaml({ name: FLAG }),
+    };
+    expect(await read([turnOn("nonprod")], PROD_OFF, routes)).toEqual([]);
+  });
+
+  it("refuses a flag whose prod default is not a boolean", async () => {
+    const routes = {
+      ...ROUTES,
+      [contents(FLAGS_YAML, PROD_COMMIT)]: flagsYaml({
+        name: FLAG,
+        default: "false",
+      }),
+    };
+    expect(await read([turnOn("nonprod")], PROD_OFF, routes)).toEqual([]);
+  });
+
+  it("refuses a flag when prod's overlay value is not a boolean, even where prod's default is off", async () => {
+    expect(
+      await read(
+        [turnOn("nonprod")],
+        [{ environment: "prod", features: { [FLAG]: "false" } }],
+      ),
+    ).toEqual([]);
+  });
+
+  it("refuses a flag when prod's release file is missing at the merge base and prod's overlay names no value", async () => {
+    const routes = { ...ROUTES };
+    delete routes[
+      contents(
+        "infra/environments/prod/services/undercurrent.release.json",
+        MERGE,
+      )
+    ];
+    expect(await read([turnOn("nonprod")], PROD_OFF, routes)).toEqual([]);
+  });
+
+  it("refuses a flag when prod's flags.yaml is missing at the prod commit and prod's overlay names no value", async () => {
+    const routes = { ...ROUTES };
+    delete routes[contents(FLAGS_YAML, PROD_COMMIT)];
+    expect(await read([turnOn("nonprod")], PROD_OFF, routes)).toEqual([]);
+  });
+
+  it("refuses a flag when prod's flags.yaml cannot be parsed at the prod commit and prod's overlay names no value", async () => {
+    const routes = {
+      ...ROUTES,
+      [contents(FLAGS_YAML, PROD_COMMIT)]: "flags: [not json",
+    };
+    expect(await read([turnOn("nonprod")], PROD_OFF, routes)).toEqual([]);
+  });
+});
