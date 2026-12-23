@@ -1,11 +1,11 @@
 import {
-  expansionRefusal,
+  openExpansionRefusal,
   heavyRunTail,
   joinWords,
   wrapperRefusal,
 } from "../heavy/index.js";
 import { withoutDataHeredocs } from "./guard-role-heredoc.js";
-import { splitSegments } from "./guard-shell.js";
+import { splitOpenSegments } from "./guard-shell.js";
 import {
   block,
   type Finding,
@@ -57,14 +57,17 @@ export async function heavyRunFindings(
   judge: (command: string, ctx: GuardContext) => Promise<Verdict>,
 ): Promise<Finding[]> {
   const found: Finding[] = [];
-  for (const segment of splitSegments(withoutDataHeredocs(command))) {
-    found.push(...(await segmentFindings(segment, ctx, judge)));
+  for (const { words, open } of splitOpenSegments(
+    withoutDataHeredocs(command),
+  )) {
+    found.push(...(await segmentFindings(words, open, ctx, judge)));
   }
   return found;
 }
 
 async function segmentFindings(
   segment: readonly string[],
+  open: readonly boolean[],
   ctx: GuardContext,
   judge: (command: string, ctx: GuardContext) => Promise<Verdict>,
 ): Promise<Finding[]> {
@@ -74,7 +77,9 @@ async function segmentFindings(
       ? [block("heavy-run-form", SEPARATOR_MESSAGE)]
       : [];
   }
-  const refusal = wrapperRefusal(tail) ?? expansionRefusal(tail);
+  const refusal =
+    wrapperRefusal(tail) ??
+    openExpansionRefusal(tail, open.slice(open.length - tail.length));
   const verdict = await judge(joinWords(tail), ctx);
   const found: Finding[] =
     refusal === undefined ? [] : [block("heavy-run", refusal)];

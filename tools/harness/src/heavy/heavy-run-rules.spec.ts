@@ -4,6 +4,7 @@ import {
   heavyRunTail,
   joinWords,
   lockFolderOf,
+  openExpansionRefusal,
   wrapperRefusal,
 } from "./heavy-run-rules.js";
 
@@ -171,5 +172,19 @@ describe("joinWords", () => {
     expect(joinWords(["echo", "a b", "it's", "*.ts", "~/x"])).toBe(
       "echo 'a b' 'it'\\''s' '*.ts' '~/x'",
     );
+  });
+});
+
+describe("openExpansionRefusal", () => {
+  it("refuses a word an unquoted expansion character opens", () => {
+    expect(openExpansionRefusal(["rm", "*.ts"], [false, true])).toMatch(
+      /`\*\.ts` has a shell expansion/,
+    );
+  });
+
+  it("allows a quoted literal, which the shell does not expand", () => {
+    expect(
+      openExpansionRefusal(["grep", "*.ts"], [false, false]),
+    ).toBeUndefined();
   });
 });

@@ -111,12 +111,24 @@ export function wrapperRefusal(argv: readonly string[]): string | undefined {
 
 const EXPANDED_WORD = /[$`*?[\]{}]|^~|^[A-Za-z_]\w*=(.*:)?~/;
 
+function expansionMessage(word: string): string {
+  return (
+    `\`${word}\` has a shell expansion, so the check cannot see the word it becomes. ` +
+    "Instead, write the value out in the command, such as the path itself."
+  );
+}
+
 export function expansionRefusal(argv: readonly string[]): string | undefined {
   const word = argv.find((text) => EXPANDED_WORD.test(text));
-  return word === undefined
-    ? undefined
-    : `\`${word}\` has a shell expansion, so the check cannot see the word it becomes. ` +
-        "Instead, write the value out in the command, such as the path itself.";
+  return word === undefined ? undefined : expansionMessage(word);
+}
+
+export function openExpansionRefusal(
+  words: readonly string[],
+  open: readonly boolean[],
+): string | undefined {
+  const at = open.findIndex((flag) => flag);
+  return at < 0 ? undefined : expansionMessage(words[at] ?? "");
 }
 
 const PLAIN_WORD = /^[\w@%+=:,./-]+$/;

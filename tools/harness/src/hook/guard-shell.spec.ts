@@ -9,6 +9,7 @@ import {
   rawSegments,
   rawWords,
   scriptOf,
+  splitOpenSegments,
   shellText,
   splitSegments,
 } from "./guard-shell.js";
@@ -196,5 +197,35 @@ describe("scriptOf", () => {
   it("returns the joined line that eval runs, and nothing for another command", () => {
     expect(scriptOf(["eval", "a", "b"])).toBe("a b");
     expect(scriptOf(["git", "status"])).toBeUndefined();
+  });
+});
+
+describe("splitOpenSegments marks the words an unquoted expansion character opens", () => {
+  const openOf = (command: string) => splitOpenSegments(command)[0]?.open;
+
+  it("opens a word with an unquoted star, question mark, bracket or dollar", () => {
+    expect(openOf("rm *.ts")).toEqual([false, true]);
+    expect(openOf("rm a?b")).toEqual([false, true]);
+    expect(openOf("rm [x]")).toEqual([false, true]);
+    expect(openOf("rm $X")).toEqual([false, true]);
+  });
+
+  it("opens a word with a double-quoted dollar or backtick, which still expands", () => {
+    expect(openOf('echo "$HOME"')).toEqual([false, true]);
+    expect(openOf("echo `date`")).toEqual([false, true]);
+  });
+
+  it("keeps a single-quoted or escaped expansion character closed", () => {
+    expect(openOf("grep 'a.*b' f")).toEqual([false, false, false]);
+    expect(openOf("echo '$HOME'")).toEqual([false, false]);
+    expect(openOf('grep "a*b" f')).toEqual([false, false, false]);
+    expect(openOf("echo \\*")).toEqual([false, false]);
+  });
+
+  it("keeps the words the splitter returns the same as before", () => {
+    expect(splitOpenSegments("cd x && rm *.ts").map((s) => s.words)).toEqual([
+      ["cd", "x"],
+      ["rm", "*.ts"],
+    ]);
   });
 });

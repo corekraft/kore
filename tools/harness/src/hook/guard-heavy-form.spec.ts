@@ -1,26 +1,26 @@
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import {
-  expansionRefusal,
+  openExpansionRefusal,
   heavyRunTail,
   joinWords,
   wrapperRefusal,
 } from "../heavy/index.js";
 import { withoutDataHeredocs } from "./guard-role-heredoc.js";
-import { splitSegments } from "./guard-shell.js";
+import { splitOpenSegments } from "./guard-shell.js";
 import { heavyRunFindings } from "./guard-heavy-form.js";
 import type { GuardContext, Verdict } from "./guard-verdict.js";
 
 vi.mock("../heavy/index.js", () => ({
   heavyRunTail: vi.fn(),
   wrapperRefusal: vi.fn(),
-  expansionRefusal: vi.fn(),
+  openExpansionRefusal: vi.fn(),
   joinWords: vi.fn(),
 }));
 vi.mock("./guard-role-heredoc.js", () => ({
   withoutDataHeredocs: vi.fn(),
 }));
 vi.mock("./guard-shell.js", () => ({
-  splitSegments: vi.fn(),
+  splitOpenSegments: vi.fn(),
 }));
 vi.mock("./guard-verdict.js", () => ({
   block: (rule: string, message: string) => ({
@@ -34,6 +34,8 @@ const ctx = {} as GuardContext;
 const allow: Verdict = { action: "allow" };
 type Judge = (command: string, ctx: GuardContext) => Promise<Verdict>;
 
+const OPEN = /[$`*?[\]{}~]/;
+
 function segmentsOf(command: string): string[][] {
   return command.split(" && ").map((segment) => segment.split(" "));
 }
@@ -41,11 +43,16 @@ function segmentsOf(command: string): string[][] {
 function setUp(): Mock<Judge> {
   vi.clearAllMocks();
   vi.mocked(withoutDataHeredocs).mockImplementation((command) => command);
-  vi.mocked(splitSegments).mockImplementation((command) => segmentsOf(command));
+  vi.mocked(splitOpenSegments).mockImplementation((command) =>
+    segmentsOf(command).map((words) => ({
+      words,
+      open: words.map((word) => OPEN.test(word)),
+    })),
+  );
   vi.mocked(joinWords).mockImplementation((words) => words.join(" "));
   vi.mocked(heavyRunTail).mockReturnValue(undefined);
   vi.mocked(wrapperRefusal).mockReturnValue(undefined);
-  vi.mocked(expansionRefusal).mockReturnValue(undefined);
+  vi.mocked(openExpansionRefusal).mockReturnValue(undefined);
   const judge = vi.fn<Judge>();
   judge.mockResolvedValue(allow);
   return judge;
@@ -64,7 +71,7 @@ describe("heavyRunFindings: a heavy run's form and its help", () => {
     await heavyRunFindings("original", ctx, judge);
 
     expect(withoutDataHeredocs).toHaveBeenCalledWith("original");
-    expect(splitSegments).toHaveBeenCalledWith("kept");
+    expect(splitOpenSegments).toHaveBeenCalledWith("kept");
   });
 
   it("refuses a heavy run that has no command after its launch, with the form rule", async () => {
@@ -160,7 +167,7 @@ describe("heavyRunFindings: the judge and the wrapper and expansion rules", () =
 
   it("refuses a shell expansion with the heavy-run rule, reading the expansion from the command after the separator", async () => {
     vi.mocked(heavyRunTail).mockReturnValue(["cp", "$HOME/a", "b"]);
-    vi.mocked(expansionRefusal).mockReturnValue("the shell expands it");
+    vi.mocked(openExpansionRefusal).mockReturnValue("the shell expands it");
 
     const found = await heavyRunFindings(
       "harness harness heavy-run -- cp $HOME/a b",
@@ -168,7 +175,10 @@ describe("heavyRunFindings: the judge and the wrapper and expansion rules", () =
       judge,
     );
 
-    expect(expansionRefusal).toHaveBeenCalledWith(["cp", "$HOME/a", "b"]);
+    expect(openExpansionRefusal).toHaveBeenCalledWith(
+      ["cp", "$HOME/a", "b"],
+      [false, true, false],
+    );
     expect(found).toEqual([
       expect.objectContaining({ action: "block", rule: "heavy-run" }),
     ]);

@@ -9,5 +9,6 @@ export {
   heavyRunTail,
   joinWords,
   lockFolderOf,
+  openExpansionRefusal,
   wrapperRefusal,
 } from "./heavy-run-rules.js";

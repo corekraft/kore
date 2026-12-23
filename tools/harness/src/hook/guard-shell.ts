@@ -1,17 +1,25 @@
 import { basename } from "node:path";
 
 const OPERATORS = new Set([";", "&&", "||", "|", "&", "\n"]);
+const OPEN_CHARS = /[$`*?[\]{}]/;
+
+export interface OpenSegment {
+  words: string[];
+  open: boolean[];
+}
 
 class Splitter {
-  readonly segments: string[][] = [];
+  readonly segments: OpenSegment[] = [];
   private tokens: string[] = [];
+  private tokenOpen: boolean[] = [];
   private word = "";
   private inWord = false;
+  private open = false;
   private quote: string | null = null;
 
   constructor(private readonly command: string) {}
 
-  run(): string[][] {
+  run(): OpenSegment[] {
     for (let i = 0; i < this.command.length; i++) {
       i = this.step(i);
     }
@@ -22,20 +30,25 @@ class Splitter {
   private endWord(): void {
     if (this.inWord) {
       this.tokens.push(this.word);
+      this.tokenOpen.push(this.open);
     }
     this.word = "";
     this.inWord = false;
+    this.open = false;
   }
 
   private endSegment(): void {
     this.endWord();
     if (this.tokens.length > 0) {
-      this.segments.push(this.tokens);
+      this.segments.push({ words: this.tokens, open: this.tokenOpen });
     }
     this.tokens = [];
+    this.tokenOpen = [];
   }
 
-  private append(char: string): void {
+  private append(char: string, unquoted = false): void {
+    this.open ||=
+      unquoted && (OPEN_CHARS.test(char) || (char === "~" && this.word === ""));
     this.word += char;
     this.inWord = true;
   }
@@ -65,7 +78,7 @@ class Splitter {
       this.endWord();
       this.append(char);
     } else {
-      this.append(char);
+      this.append(char, true);
     }
     return i;
   }
@@ -94,6 +107,9 @@ class Splitter {
       this.word += this.command[i + 1];
       return i + 1;
     } else {
+      if (this.quote === '"' && /[$`]/.test(char)) {
+        this.open = true;
+      }
       this.word += char;
     }
     return i;
@@ -101,11 +117,18 @@ class Splitter {
 }
 
 export function splitSegments(command: string): string[][] {
+  return splitOpenSegments(command).map((segment) => segment.words);
+}
+
+export function splitOpenSegments(command: string): OpenSegment[] {
   return new Splitter(command)
     .run()
     .filter(
       (segment) =>
-        !(segment.length === 1 && OPERATORS.has(segment[0] as string)),
+        !(
+          segment.words.length === 1 &&
+          OPERATORS.has(segment.words[0] as string)
+        ),
     );
 }
 
