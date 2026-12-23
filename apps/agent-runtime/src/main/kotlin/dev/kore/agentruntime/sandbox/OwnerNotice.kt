@@ -47,7 +47,7 @@ sealed interface NoticeKind {
 
     data class TicketEndedWithSandbox(val ticket: Int) : NoticeKind {
         override fun message(sandboxId: String) = interrupted(ticket, sandboxId) +
-            "The sandbox ended before the service took its result. It is not started again."
+            "The sandbox ended before the service took its result, so unsent work is lost. It is not started again."
     }
 
     data class TicketLostBySandbox(val ticket: Int) : NoticeKind {
