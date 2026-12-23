@@ -306,6 +306,19 @@ class SubstrateSandboxClusterTest {
     }
 
     @Test
+    fun `a missing installer or python keeps the line that was said, and points at the image of the actor template`() {
+        for (exit in listOf(2, 127)) {
+            installed = CommandResult("", "python3: cannot open the file\n", exit)
+
+            val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "s-1", started) }
+
+            val message = failed.message.orEmpty()
+            assertTrue("python3: cannot open the file" in message, message)
+            assertTrue("Check that the image of the actor template shell-template holds" in message, message)
+        }
+    }
+
+    @Test
     fun `an installer that gives no reason points at the image of the actor template`() {
         installed = CommandResult("", "", 127)
 
