@@ -22,29 +22,47 @@ interface Secret {
   data: { pool: string };
 }
 
-async function createPools(status = 201) {
+type Reply = (secret: Secret) => { status: number; message?: string };
+
+async function createPools(reply: Reply = () => ({ status: 201 })) {
   const root = await findRoot();
   const script = await import(
     pathToFileURL(join(root, chart, "files/pools.mjs")).href
   );
-  const sent: { url: string; authorization: string; secret: Secret }[] = [];
+  const sent: {
+    method: string;
+    url: string;
+    authorization: string;
+    secret: Secret;
+  }[] = [];
   const lines: string[] = [];
-  await script.createPools({
+  const done = script.createPools({
     token: "sa-token",
     log: (line: string) => lines.push(line),
     fetch: async (
       url: string,
-      init: { headers: Record<string, string>; body: string },
+      init: {
+        method: string;
+        headers: Record<string, string>;
+        body: string;
+      },
     ) => {
+      const secret = JSON.parse(init.body) as Secret;
       sent.push({
+        method: init.method,
         url,
         authorization: init.headers.authorization!,
-        secret: JSON.parse(init.body) as Secret,
+        secret,
       });
-      return { status };
+      const { status, message } = reply(secret);
+      return { status, json: async () => ({ message }) };
     },
   });
-  return { sent, lines };
+  const error = await done.then(
+    () => undefined,
+    (cause: Error) => cause.message,
+  );
+  return { sent, lines, error };
 }
 
 const poolOf = (secret: Secret) =>
@@ -120,8 +138,10 @@ test("the JWT pool holds one active ES256 key, named by the SHA-256 of its publi
   expect(pool.Authorities).toHaveLength(1);
 });
 
-test("keeps each Secret that exists, so a second run changes no key", async () => {
-  expect((await createPools(409)).lines).toEqual([
+test("keeps each Secret that exists, and sends no request but the four creates", async () => {
+  const { sent, lines } = await createPools(() => ({ status: 409 }));
+  expect(sent.map(({ method }) => method)).toEqual(Array(4).fill("POST"));
+  expect(lines).toEqual([
     `kept ${signer}/service-dns-ca-pool`,
     `kept ${signer}/pod-identity-ca-pool`,
     `kept ${signer}/postgres-ca-pool`,
@@ -129,10 +149,55 @@ test("keeps each Secret that exists, so a second run changes no key", async () =
   ]);
 });
 
-test("a refused create names the Secret, the status and the right to check", async () => {
-  await expect(createPools(403)).rejects.toThrow(
-    `the cluster refused the create of Secret ${signer}/service-dns-ca-pool with status 403; check that the Role substrate-pools in ${signer} lets the Job create Secrets, then run the Job again`,
-  );
+test("a run after a partial run keeps what it made and creates the rest", async () => {
+  const cluster = new Map<string, string>();
+  const store = (failOn?: string) => (secret: Secret) => {
+    const { name } = secret.metadata;
+    if (name === failOn) return { status: 500 };
+    if (cluster.has(name)) return { status: 409 };
+    cluster.set(name, secret.data.pool);
+    return { status: 201 };
+  };
+  await createPools(store("postgres-ca-pool"));
+  const first = new Map(cluster);
+  const { lines } = await createPools(store());
+  expect(lines.map((line) => line.split(" ")[0])).toEqual([
+    "kept",
+    "kept",
+    "created",
+    "created",
+  ]);
+  for (const [name, pool] of first) {
+    expect(cluster.get(name)).toBe(pool);
+  }
+});
+
+const refused = `the cluster refused the create of Secret ${signer}/service-dns-ca-pool with status`;
+
+test.each([
+  [
+    403,
+    `check that the Role substrate-pools in ${signer} lets the Job create Secrets`,
+  ],
+  [404, `check that the namespace ${signer} exists`],
+  [500, "fix that cause"],
+])(
+  "a create refused with status %i names the Secret, the cause and the next step",
+  async (status, step) => {
+    const { error } = await createPools(() => ({ status, message: "why" }));
+    expect(error).toBe(
+      `${refused} ${status}: why; ${step}, then run the Job again, which keeps each Secret that exists`,
+    );
+  },
+);
+
+test("an error message of the cluster that repeats the pool does not print it", async () => {
+  const { error, sent } = await createPools((secret) => ({
+    status: 422,
+    message: `bad value ${secret.data.pool}`,
+  }));
+  expect(error).toContain("bad value <redacted>");
+  expect(error).not.toContain(sent[0]!.secret.data.pool);
 });
 
 async function manifests() {

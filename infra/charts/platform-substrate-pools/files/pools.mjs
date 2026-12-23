@@ -100,10 +100,20 @@ const pools = [
   ["ate-system", "actor-id-jwt-pool", jwtPool],
 ];
 
+function nextStep(status, namespace) {
+  if (status === 403) {
+    return `check that the Role substrate-pools in ${namespace} lets the Job create Secrets`;
+  }
+  if (status === 404) {
+    return `check that the namespace ${namespace} exists`;
+  }
+  return "fix that cause";
+}
+
 export async function createPools({ fetch, token, log }) {
   for (const [namespace, name, make] of pools) {
     const pool = Buffer.from(JSON.stringify(make())).toString("base64");
-    const { status } = await fetch(`${api}/namespaces/${namespace}/secrets`, {
+    const response = await fetch(`${api}/namespaces/${namespace}/secrets`, {
       method: "POST",
       headers: {
         authorization: `Bearer ${token}`,
@@ -117,10 +127,15 @@ export async function createPools({ fetch, token, log }) {
         data: { pool },
       }),
     });
+    const { status } = response;
     const exists = status === 409;
     if (!exists && !(status >= 200 && status < 300)) {
+      const { message = "no message" } = await response
+        .json()
+        .catch(() => ({}));
+      const cause = message.replaceAll(pool, "<redacted>");
       throw new Error(
-        `the cluster refused the create of Secret ${namespace}/${name} with status ${status}; check that the Role substrate-pools in ${namespace} lets the Job create Secrets, then run the Job again`,
+        `the cluster refused the create of Secret ${namespace}/${name} with status ${status}: ${cause}; ${nextStep(status, namespace)}, then run the Job again, which keeps each Secret that exists`,
       );
     }
     log(`${exists ? "kept" : "created"} ${namespace}/${name}`);
