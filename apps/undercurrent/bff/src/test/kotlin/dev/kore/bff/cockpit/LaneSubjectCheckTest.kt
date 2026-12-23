@@ -131,9 +131,39 @@ class LaneSubjectCheckTest :
                     "Shorten the title to 120 characters or fewer."
             }
 
-            it("gives the unknown field the fix that tells the sender to remove it") {
+            it("gives the unknown field the fix that says a hidden name is not shown") {
                 LaneSubjectCheck.check(subject("refused-subject-unknown-field")).single().fix shouldBe
-                    "Remove the field, because the layout does not name it."
+                    "Remove each field that the layout does not name. A name that holds a path, a token, an email or an owner name is not shown: check each field of this object."
+            }
+
+            it("gives an observedAt of 81 characters the fix that names its limit") {
+                val body = undercurrent()
+                body.put("observedAt", "x".repeat(81))
+
+                val refused = LaneSubjectCheck.check(body)
+
+                refused.shouldContainExactly(SubjectRefusal("/observedAt", "maxLength"))
+                refused.single().fix shouldBe
+                    "Send a UTC time of at most 80 characters, ending in Z, such as 2026-12-23T08:00:00Z."
+            }
+
+            it("accepts a link and a key whose names are long and hyphenated") {
+                val body = undercurrent()
+                body.firstRequest().put("link", "https://github.com/corekraft/undercurrent-lane-subjects-long-name/issues/1")
+                body.firstRequest().put("key", "lane-subject-key-with-many-hyphens-0123456789")
+
+                LaneSubjectCheck.check(body).shouldBeEmpty()
+            }
+
+            it("refuses a key with a run of 32 letters and digits with the rule redaction, and never the key") {
+                val run = "abcdefghijklmnopqrstuvwxyz012345"
+                val body = undercurrent()
+                body.firstRequest().put("key", run)
+
+                val refused = LaneSubjectCheck.check(body)
+
+                refused.shouldContainExactly(SubjectRefusal("/requests/0/key", "redaction"))
+                refused.toString() shouldNotContain run
             }
 
             it("refuses a currency of two letters with the rule pattern, and gives the fix that names its shape") {
