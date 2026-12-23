@@ -45,13 +45,13 @@ class RegistrationKeys(advertisedHost: String = "127.0.0.1", port: Int = 0) : Au
         server.start()
     }
 
-    fun tokenFor(audience: String): String {
+    fun tokenFor(audience: String, subject: String = SUBJECT): String {
         val now = Instant.now()
         val claims =
             JWTClaimsSet.Builder()
                 .issuer(issuer)
                 .audience(audience)
-                .subject(SUBJECT)
+                .subject(subject)
                 .issueTime(Date.from(now))
                 .expirationTime(Date.from(now.plusSeconds(TOKEN_SECONDS)))
                 .build()

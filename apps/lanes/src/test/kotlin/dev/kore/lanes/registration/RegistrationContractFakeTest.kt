@@ -1,5 +1,9 @@
 package dev.kore.lanes.registration
 
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -8,7 +12,7 @@ class RegistrationContractFakeTest {
     @Test
     fun `passes against a fake registration API that stores what it gets`() {
         RegistrationKeys().use { keys ->
-            FakeRegistrationApi(FakeMode.STORES_WHAT_IT_GETS).use { api ->
+            FakeRegistrationApi(FakeMode.STORES_WHAT_IT_GETS, keys).use { api ->
                 RegistrationContract(api.baseUrl, keys).verify(RegistrationFixture.text())
             }
         }
@@ -17,7 +21,7 @@ class RegistrationContractFakeTest {
     @Test
     fun `fails and names spendCents against a fake registration API that drops that field`() {
         RegistrationKeys().use { keys ->
-            FakeRegistrationApi(FakeMode.DROPS_SPEND_CENTS).use { api ->
+            FakeRegistrationApi(FakeMode.DROPS_SPEND_CENTS, keys).use { api ->
                 assertThatThrownBy { RegistrationContract(api.baseUrl, keys).verify(RegistrationFixture.text()) }
                     .hasMessageContaining("spendCents")
             }
@@ -27,7 +31,7 @@ class RegistrationContractFakeTest {
     @Test
     fun `fails with the status of the read when the registration API holds no subject for the product`() {
         RegistrationKeys().use { keys ->
-            FakeRegistrationApi(FakeMode.LOSES_THE_SUBJECT).use { api ->
+            FakeRegistrationApi(FakeMode.LOSES_THE_SUBJECT, keys).use { api ->
                 assertThatThrownBy { RegistrationContract(api.baseUrl, keys).verify(RegistrationFixture.text()) }
                     .hasMessageContaining("404")
                     .hasMessageContaining("/api/registration/subjects/lane/pilot-product")
@@ -38,7 +42,7 @@ class RegistrationContractFakeTest {
     @Test
     fun `fails with the status and the settings to give Undercurrent when the registration API refuses the token`() {
         RegistrationKeys().use { keys ->
-            FakeRegistrationApi(FakeMode.REJECTS_EVERY_TOKEN).use { api ->
+            FakeRegistrationApi(FakeMode.REJECTS_EVERY_TOKEN, keys).use { api ->
                 assertThatThrownBy { RegistrationContract(api.baseUrl, keys).verify(RegistrationFixture.text()) }
                     .hasMessageContaining("401")
                     .hasMessageContaining(keys.issuer)
@@ -88,7 +92,7 @@ class RegistrationContractFakeTest {
     @Test
     fun `fails and names the station delivering when the registration API changes its count`() {
         RegistrationKeys().use { keys ->
-            FakeRegistrationApi(FakeMode.CHANGES_A_STATION).use { api ->
+            FakeRegistrationApi(FakeMode.CHANGES_A_STATION, keys).use { api ->
                 assertThatThrownBy { RegistrationContract(api.baseUrl, keys).verify(RegistrationFixture.text()) }
                     .hasMessageContaining("delivering")
             }
@@ -132,4 +136,67 @@ class RegistrationContractFakeTest {
                 .hasMessageContaining(taken.localPort.toString())
         }
     }
+
+    @Test
+    fun `refuses with 401 a token for another audience`() {
+        RegistrationKeys().use { keys ->
+            FakeRegistrationApi(FakeMode.STORES_WHAT_IT_GETS, keys).use { api ->
+                assertThat(postStatus(api.baseUrl, keys.tokenFor("someone-else"))).isEqualTo(401)
+            }
+        }
+    }
+
+    @Test
+    fun `refuses with 401 a token for another subject`() {
+        RegistrationKeys().use { keys ->
+            FakeRegistrationApi(FakeMode.STORES_WHAT_IT_GETS, keys).use { api ->
+                assertThat(postStatus(api.baseUrl, keys.tokenFor(RegistrationKeys.AUDIENCE, subject = "someone-else")))
+                    .isEqualTo(401)
+            }
+        }
+    }
+
+    @Test
+    fun `refuses with 401 a token that another key set issued`() {
+        RegistrationKeys().use { trusted ->
+            RegistrationKeys().use { other ->
+                FakeRegistrationApi(FakeMode.STORES_WHAT_IT_GETS, trusted).use { api ->
+                    assertThat(postStatus(api.baseUrl, other.tokenFor(RegistrationKeys.AUDIENCE))).isEqualTo(401)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `refuses with 401 a token when the key set it names is no longer served`() {
+        val keys = RegistrationKeys()
+        FakeRegistrationApi(FakeMode.STORES_WHAT_IT_GETS, keys).use { api ->
+            val token = keys.tokenFor(RegistrationKeys.AUDIENCE)
+            keys.close()
+            assertThat(postStatus(api.baseUrl, token)).isEqualTo(401)
+        }
+    }
+
+    @Test
+    fun `names the read address when the read answers with a page that is not JSON`() {
+        RegistrationKeys().use { keys ->
+            FakeRegistrationApi(FakeMode.READS_AS_HTML, keys).use { api ->
+                assertThatThrownBy { RegistrationContract(api.baseUrl, keys).verify(RegistrationFixture.text()) }
+                    .hasMessageContaining("is not JSON")
+                    .hasMessageContaining("${api.baseUrl}/api/registration/subjects/lane/pilot-product")
+                    .hasMessageContaining(RegistrationTarget.VARIABLE)
+            }
+        }
+    }
+
+    private fun postStatus(baseUrl: String, token: String): Int =
+        HttpClient.newHttpClient()
+            .send(
+                HttpRequest.newBuilder(URI.create("$baseUrl/api/registration/subjects"))
+                    .header("Authorization", "Bearer $token")
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(RegistrationFixture.text()))
+                    .build(),
+                HttpResponse.BodyHandlers.ofString(),
+            ).statusCode()
 }

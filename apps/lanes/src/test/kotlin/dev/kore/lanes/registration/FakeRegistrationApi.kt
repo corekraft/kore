@@ -1,15 +1,34 @@
 package dev.kore.lanes.registration
 
+import com.nimbusds.jose.JOSEException
+import com.nimbusds.jose.crypto.RSASSAVerifier
+import com.nimbusds.jose.jwk.JWKSet
+import com.nimbusds.jose.jwk.RSAKey
+import com.nimbusds.jwt.SignedJWT
 import com.sun.net.httpserver.HttpServer
+import java.io.IOException
 import java.net.InetSocketAddress
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.text.ParseException
 import tools.jackson.databind.node.ArrayNode
 import tools.jackson.databind.node.ObjectNode
 import tools.jackson.databind.json.JsonMapper
 
-enum class FakeMode { STORES_WHAT_IT_GETS, DROPS_SPEND_CENTS, LOSES_THE_SUBJECT, REJECTS_EVERY_TOKEN, CHANGES_A_STATION }
+enum class FakeMode {
+    STORES_WHAT_IT_GETS,
+    DROPS_SPEND_CENTS,
+    LOSES_THE_SUBJECT,
+    REJECTS_EVERY_TOKEN,
+    CHANGES_A_STATION,
+    READS_AS_HTML,
+}
 
-class FakeRegistrationApi(private val mode: FakeMode) : AutoCloseable {
+class FakeRegistrationApi(private val mode: FakeMode, private val trusted: RegistrationKeys) : AutoCloseable {
     private val mapper = JsonMapper.builder().build()
+    private val client = HttpClient.newHttpClient()
     private val stored = mutableMapOf<String, String>()
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     val baseUrl: String = "http://127.0.0.1:${server.address.port}"
@@ -34,7 +53,7 @@ class FakeRegistrationApi(private val mode: FakeMode) : AutoCloseable {
 
     private fun answer(method: String, path: String, body: String, authorization: String?): Pair<Int, String> =
         when {
-            authorization?.startsWith("Bearer ") != true -> 401 to """{"error":"unauthorized"}"""
+            !isTrusted(authorization) -> 401 to """{"error":"token not trusted by the served key set"}"""
             mode == FakeMode.REJECTS_EVERY_TOKEN -> 401 to """{"error":"token signature not trusted"}"""
             method == "POST" && path == SUBJECTS_PATH -> {
                 val product = mapper.readTree(body).get("product").asString()
@@ -43,11 +62,37 @@ class FakeRegistrationApi(private val mode: FakeMode) : AutoCloseable {
                 }
                 200 to ""
             }
+            method == "GET" && path.startsWith("$SUBJECTS_PATH/lane/") && mode == FakeMode.READS_AS_HTML ->
+                200 to "<html><body>Sign in to continue</body></html>"
             method == "GET" && path.startsWith("$SUBJECTS_PATH/lane/") ->
                 stored[path.removePrefix("$SUBJECTS_PATH/lane/")]?.let { 200 to it }
                     ?: (404 to """{"error":"no subject for this product"}""")
             else -> 404 to """{"error":"no route for $method $path"}"""
         }
+
+    private fun isTrusted(authorization: String?): Boolean {
+        if (authorization == null || !authorization.startsWith("Bearer ")) return false
+        return try {
+            val jwt = SignedJWT.parse(authorization.removePrefix("Bearer "))
+            val key = servedKeySet().getKeyByKeyId(jwt.header.keyID) as? RSAKey ?: return false
+            val claims = jwt.jwtClaimsSet
+            jwt.verify(RSASSAVerifier(key.toRSAPublicKey())) &&
+                claims.issuer == trusted.issuer &&
+                RegistrationKeys.AUDIENCE in claims.audience &&
+                claims.subject == RegistrationKeys.SUBJECT
+        } catch (failure: ParseException) {
+            false
+        } catch (failure: JOSEException) {
+            false
+        } catch (failure: IOException) {
+            false
+        }
+    }
+
+    private fun servedKeySet(): JWKSet {
+        val request = HttpRequest.newBuilder(URI.create(trusted.keySetAddress)).GET().build()
+        return JWKSet.parse(client.send(request, HttpResponse.BodyHandlers.ofString()).body())
+    }
 
     private fun storedBodyOf(body: String): String =
         when (mode) {

@@ -6,6 +6,7 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import org.assertj.core.api.Assertions.assertThat
+import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 
@@ -22,10 +23,21 @@ class RegistrationContract(private val baseUrl: String, private val keys: Regist
         val read = send("GET", "$baseUrl/api/registration/subjects/lane/$product", token, null)
         assertSuccess(read)
 
-        val readBody = mapper.readTree(read.body())
+        val readBody = parseAnswer(read)
         assertStationsUnchanged(sent, readBody)
         assertRequestsUnchanged(sent, readBody)
     }
+
+    private fun parseAnswer(response: HttpResponse<String>): JsonNode =
+        try {
+            mapper.readTree(response.body())
+        } catch (failure: JacksonException) {
+            throw AssertionError(
+                "The answer of ${response.request().method()} ${response.uri()} is not JSON. " +
+                    "Check the base address in ${RegistrationTarget.VARIABLE}: it must reach the registration API, not a page.",
+                failure,
+            )
+        }
 
     private fun assertSuccess(response: HttpResponse<String>) {
         val request = "${response.request().method()} ${response.uri()}"
