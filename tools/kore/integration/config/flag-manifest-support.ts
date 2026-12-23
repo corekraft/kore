@@ -117,6 +117,7 @@ export const vpsAppliedFlags = [
   "image-scan-report",
   "mirror-legacy-signature",
   "release-tag-guard",
+  "observability-query-data",
   "config-delivery-composer",
   "undercurrent-images",
   "local-up-skip-without-identity",

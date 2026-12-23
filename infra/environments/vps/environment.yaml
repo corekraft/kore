@@ -79,6 +79,7 @@
       "window-verdict-alerts": false,
       "event-push-target": false,
       "platform-alert-keep": false,
+      "observability-query-data": false,
       "service-probes": false,
       "platform-organization-service-apis": true,
       "service-slo-field": false,

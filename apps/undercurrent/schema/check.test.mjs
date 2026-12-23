@@ -16,7 +16,7 @@ const LANE_RECORD_FIELDS = ['schemaVersion', 'observedAt', 'name', 'goal', 'now'
 const FACTORY_RECORD_FIELDS = ['schemaVersion', 'observedAt', 'main', 'envs', 'release', 'owner', 'totals'];
 
 const LAYOUT = {
-  root: ['changes', 'factory', 'generatedAt', 'lanes', 'lanesLeftOut', 'mandates', 'observedAt', 'plans', 'products', 'schemaVersion', 'services'],
+  root: ['changes', 'factory', 'generatedAt', 'laneSubjects', 'lanes', 'lanesLeftOut', 'mandates', 'observedAt', 'plans', 'products', 'schemaVersion', 'services'],
   mandate: ['name', 'label', 'tickets', 'openPulls', 'oldestOpenPullHours', 'lastMergedAt', 'release'],
   plan: ['service', 'purpose', 'source', 'steps'],
   planSource: ['file', 'version'],
