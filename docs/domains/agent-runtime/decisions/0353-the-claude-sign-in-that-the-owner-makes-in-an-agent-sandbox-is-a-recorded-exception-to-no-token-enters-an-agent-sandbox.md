@@ -68,6 +68,9 @@ These can read it:
    the mark for sign-in. The start of the sandbox sets the mark. The service
    refuses the suspend call. The service makes no golden snapshot from such a
    sandbox. A test shows each refusal.
+
+   Suspend is off because the service refuses it. Substrate itself does not
+   refuse a suspend.
 3. The relay hardening reaches `main`
    ([`fix(agent-runtime): harden the terminal relay before the image is published or runs outside the trial`](https://github.com/corekraft/kore/issues/8424)).
    A recorded proof shows that no other actor and no other pod reaches the
