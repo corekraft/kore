@@ -105,9 +105,9 @@ class CredentialProvider(
     private fun <T> port(name: String, call: () -> T): T =
         try {
             call()
-        } catch (failure: Exception) {
+        } catch (failure: PortFailure) {
             throw Outage(
-                "$name failed with ${failure::class.simpleName}",
+                "$name failed to answer",
                 "Check that $name is up, then retry the fetch.",
             )
         }
@@ -121,8 +121,8 @@ class CredentialProvider(
         fun line(result: FetchResult): String {
             val outcome = when (result) {
                 is FetchResult.Value -> "value"
-                is FetchResult.Refused -> "refused reason=\"${result.reason}\" fix=\"${result.fix}\""
-                is FetchResult.Unavailable -> "unavailable reason=\"${result.reason}\" fix=\"${result.fix}\""
+                is FetchResult.Refused -> "refused reason=\"${escaped(result.reason)}\" fix=\"${escaped(result.fix)}\""
+                is FetchResult.Unavailable -> "unavailable reason=\"${escaped(result.reason)}\" fix=\"${escaped(result.fix)}\""
             }
             return "credential decision sandboxId=$sandboxId workerIdentityId=$workerIdentityId " +
                 "suborg=$suborg grant=$grantName result=$outcome"
@@ -148,6 +148,9 @@ private class CredentialUri(val suborg: String, val grantName: String) {
         }
     }
 }
+
+private fun escaped(text: String): String =
+    text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")
 
 private fun checkName(value: String, what: String): String {
     if (!NAME_FORM.matches(value)) {

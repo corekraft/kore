@@ -3,6 +3,7 @@ package dev.kore.credentialprovider
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -74,7 +75,7 @@ class CredentialProviderTest {
     @Test
     fun `keeps the value out of the log when the store fails`() {
         val secret = freshSecret()
-        val store = FakeStore().apply { failure = IllegalStateException("the store said $secret") }
+        val store = FakeStore().apply { failure = PortFailure("the store said $secret") }
         val lines = mutableListOf<String>()
         val provider = providerOver(FakeGrants("alpha" to identity("alpha")), store, lines)
 
@@ -83,7 +84,28 @@ class CredentialProviderTest {
         assertInstanceOf(FetchResult.Unavailable::class.java, result)
         val line = lines.single()
         assertFalse(line.contains(secret))
-        assertTrue(line.contains("IllegalStateException"))
+        assertTrue(line.contains("SecretStore"))
+    }
+
+    @Test
+    fun `lets a programming error through instead of calling it an outage`() {
+        val grants = FakeGrants("alpha" to identity("alpha")).apply { failure = IllegalStateException("a bug") }
+        val provider = providerOver(grants, FakeStore(), mutableListOf())
+
+        assertThrows(IllegalStateException::class.java) { provider.fetch(URI, actorOf("alpha")) }
+    }
+
+    @Test
+    fun `keeps a caller value with a quote or a line break on one escaped log line`() {
+        val lines = mutableListOf<String>()
+        val provider = providerOver(FakeGrants(), FakeStore(), lines)
+        val actor = "spiffe://substrate-actor.local/actor/bad\"one\nline/sandbox-alpha"
+
+        provider.fetch(URI, actor)
+
+        val line = lines.single()
+        assertFalse(line.contains("\n"))
+        assertTrue(line.contains("bad\\\"one\\nline"))
     }
 
     @Test
@@ -146,7 +168,7 @@ class CredentialProviderTest {
 
     @Test
     fun `reports unavailable when the grants port fails`() {
-        val grants = FakeGrants().apply { failure = IllegalStateException("grants are down") }
+        val grants = FakeGrants().apply { failure = PortFailure("grants are down") }
         val provider = providerOver(grants, FakeStore(), mutableListOf())
 
         assertInstanceOf(FetchResult.Unavailable::class.java, provider.fetch(URI, actorOf("alpha")))
