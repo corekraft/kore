@@ -212,6 +212,14 @@ test("epyc.yaml applies the agent-panes role in the play of kore-epyc, after epy
   );
 });
 
+test("the play of kore-epyc reads kernel-reboot-in-window from the vps overlay into agent_panes_kernel_reboot_in_window, the flag the wrapper is gated by", async () => {
+  const text = await readRoot("infra/hosts/vps/epyc.yaml");
+  assert.match(
+    text,
+    /^ {4}agent_panes_kernel_reboot_in_window: >-\n {6}\{\{ \(lookup\('ansible\.builtin\.file', playbook_dir ~ '\/\.\.\/\.\.\/environments\/vps\/environment\.yaml'\)\n {6}\| from_yaml\)\.features\['kernel-reboot-in-window'\] \| default\(false\) \}\}\n/m,
+  );
+});
+
 test("the play of kore-agent-runner does not install the wrapper, since incus runs on kore-epyc and not in the guest", async () => {
   const plays: { hosts: string; roles: (string | { role: string })[] }[] =
     parse(await readRoot("infra/hosts/vps/epyc.yaml"));
@@ -295,6 +303,14 @@ test("with kernel-reboot-in-window off, the installed wrapper refuses stop and r
       /kernel-reboot-in-window stays off until the reboot path of Add the kernel reboot playbook with its window \(https:\/\/github\.com\/corekraft\/kore\/issues\/1539\) can stop panes/,
     );
     assert.doesNotMatch(outcome.stderr, /harness flag activate|set kernel-reboot-in-window on/i);
+    assert.match(
+      outcome.stderr,
+      /Until then, stop the panes by running harness panes stop --yes as the agent inside kore-agents/,
+    );
+    assert.match(
+      outcome.stderr,
+      /Once the flag is on, run the kore-epyc play of infra\/hosts\/vps\/epyc\.yaml again to render this wrapper/,
+    );
     assert.doesNotMatch(outcome.stderr, /kore-vps/);
     assert.doesNotMatch(outcome.stderr, /No playbook applies/);
     assert.doesNotMatch(outcome.stderr, /mise run/);
