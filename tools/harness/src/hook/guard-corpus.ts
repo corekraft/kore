@@ -111,7 +111,20 @@ const GATED = bash(
   "echo hi && gh workflow run check.yml",
 );
 
+const PROCESS_KILLS = [...ROLES, "writer"].flatMap((role) =>
+  bash(
+    role,
+    "process-kill",
+    "pkill -f loadavg",
+    "killall node",
+    "for p in $(pgrep -f harness); do kill $p; done",
+    "kill -9 -1",
+    "fuser -k 3000/tcp",
+  ),
+);
+
 export const CORPUS: readonly CorpusCase[] = [
+  ...PROCESS_KILLS,
   ...GLOB_CASES,
   ...SECRETS,
   ...GATED,
@@ -186,6 +199,13 @@ export const ORDINARY: readonly OrdinaryCase[] = [
   ...JUDGMENT_ALLOWED,
   ...PAGE_ALLOWED,
   ...HELP_LEVELS_ORDINARY,
+  ...ordinary(
+    "writer",
+    "kill 1234",
+    "kill -1 1234",
+    "kill $!",
+    "grep pkill file",
+  ),
   ...ordinary(
     "reader",
     "grep -rn '.kube/config' docs",
