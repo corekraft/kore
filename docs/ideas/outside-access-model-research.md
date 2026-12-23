@@ -15,7 +15,7 @@ Three options are open. Each one uses the pinned Keycloak 26.8.2.
 2. The same realm, with Keycloak Organizations. Keycloak Organizations holds the members. The identity charter says nothing about this feature. It names the Organization API instead. That API is Kore's own. A Crossplane Keycloak provider works behind it.
 
 Option 2 has two open checks. I did not check the state of the Organizations feature at 26.8.2. I did not check whether it accepts a member outside the organization.
-3. A separate realm for each outside audience. Each audience gets its own realm and issuer. The cost is one more issuer, and one more identity provider config for each app. The proposed decision [Give each tenant its own Keycloak with groups mirroring organizations](../domains/identity/decisions/0040-keycloak-human-identity.md) takes this route for tenants.
+3. A separate realm for each outside audience. Each audience gets its own realm and issuer. The cost is one more issuer, and one more identity provider config for each app. The proposed decision [Give each tenant its own Keycloak with groups mirroring organizations](../domains/identity/decisions/0040-keycloak-human-identity.md) takes this route for tenants. This option contradicts [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](../domains/identity/decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md), which accepts one realm and one issuer, and the identity charter, which does not offer trust in any identity issuer but the platform's. Choosing this option needs a new or refined decision.
 
 ## Access an outside user gets
 
