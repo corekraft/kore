@@ -4,6 +4,7 @@ import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import dev.kore.agentruntime.Application
+import dev.kore.agentruntime.flags.CALLER_TOKENS
 import dev.kore.agentruntime.flags.FlagManifest
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
@@ -57,10 +58,10 @@ class FlagFileTest {
 
     @Test
     fun `a declared file states the value of each flag it names, and each other flag keeps its default`() {
-        val flags = source(file("""{"flags":{"$SANDBOX_API":true}}""").toString())
+        val flags = source(file("""{"flags":{"$SUBSTRATE":true}}""").toString())
 
-        assertTrue(flags.isOn(SANDBOX_API, "session-1"))
-        assertFalse(flags.isOn(SUBSTRATE, "session-1"))
+        assertTrue(flags.isOn(SUBSTRATE, "session-1"))
+        assertFalse(flags.isOn(SANDBOX_API, "session-1"))
     }
 
     @Test
@@ -115,15 +116,35 @@ class FlagFileTest {
         val lines = ListAppender<ILoggingEvent>().apply { start() }
         logger.addAppender(lines)
         try {
-            source(file("""{"flags":{"$SANDBOX_API":true}}""").toString())
+            source(file("""{"flags":{"$SUBSTRATE":true}}""").toString())
         } finally {
             logger.detachAppender(lines)
         }
 
         val line = lines.list.single().formattedMessage
         assertTrue(line.startsWith("flags at start: "), line)
-        assertTrue("$SANDBOX_API=on" in line, line)
-        (FlagManifest.bundled().names - SANDBOX_API).forEach { assertTrue("$it=off" in line, line) }
+        assertTrue("$SUBSTRATE=on" in line, line)
+        (FlagManifest.bundled().names - SUBSTRATE).forEach { assertTrue("$it=off" in line, line) }
+    }
+
+    @Test
+    fun `the service does not start with the sandbox API on while the caller token check is off`() {
+        val message = refusal(file("""{"flags":{"$SANDBOX_API":true}}""").toString())
+
+        assertTrue(SANDBOX_API in message, message)
+        assertTrue(CALLER_TOKENS in message, message)
+    }
+
+    @Test
+    fun `the sandbox API and the caller token check go on together`() {
+        fun manifest(api: Boolean, callers: Boolean) = FlagManifest.parse(
+            """{"flags":[{"name":"$SANDBOX_API","default":$api},{"name":"$CALLER_TOKENS","default":$callers}]}""",
+        )
+
+        manifest(api = true, callers = true).requireCallerCheck()
+        manifest(api = false, callers = true).requireCallerCheck()
+        manifest(api = false, callers = false).requireCallerCheck()
+        assertThrows(IllegalStateException::class.java) { manifest(api = true, callers = false).requireCallerCheck() }
     }
 
     @Test
