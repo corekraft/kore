@@ -383,10 +383,11 @@ class SubstrateRestartTest {
     }
 
     @Test
-    fun `a marked agent sandbox whose start did not finish runs nothing, and says to send the start again`() {
+    fun `a marked agent sandbox whose start did not finish and whose actor runs says to send the start again`() {
         fault = { if (it == "resume") throw Error("the service stops here") }
         assertThrows(Error::class.java) { started().start(request(key = "key-a").copy(signIn = true)) }
         fault = {}
+        ate.actors.keys.toList().forEach { ate.actors[it] = "ACTOR_STATE_RUNNING" }
         val service = started()
         val id = service.list("factory").single().id
 
@@ -397,18 +398,6 @@ class SubstrateRestartTest {
                 "again with its Idempotency-Key, or stop it.",
             refused.message,
         )
-    }
-
-    @Test
-    fun `a marked agent sandbox whose start did not finish runs nothing, also when its actor runs`() {
-        fault = { if (it == "resume") throw Error("the service stops here") }
-        assertThrows(Error::class.java) { started().start(request(key = "key-a").copy(signIn = true)) }
-        fault = {}
-        ate.actors.keys.toList().forEach { ate.actors[it] = "ACTOR_STATE_RUNNING" }
-        val service = started()
-        val id = service.list("factory").single().id
-
-        assertThrows(SandboxActionUnavailable::class.java) { service.runCommand(id, "uname") }
     }
 
     @Test

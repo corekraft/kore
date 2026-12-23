@@ -24,6 +24,8 @@ class NoticeKindTest {
             NoticeKind.DeletedUnarchived(resultsRead = true, signedOut = true) to
                 "The agent sandbox sbx-1 is deleted. No archive of it exists, because no archive adapter is set. " +
                 "End its session in the account settings.",
+            NoticeKind.SignInUnchecked to "The service could not check for a sign-in in the agent sandbox sbx-1. " +
+                "If you signed in there, end its session in the account settings.",
             NoticeKind.IdentityNotRevoked(end) to
                 "The worker identity of the agent sandbox sbx-1 is not revoked. It ends at 2026-12-24T08:00:00Z.",
             NoticeKind.IdentityRevoked to "The worker identity of the agent sandbox sbx-1 is revoked.",

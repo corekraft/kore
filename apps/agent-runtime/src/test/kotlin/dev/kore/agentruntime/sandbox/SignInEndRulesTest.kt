@@ -416,7 +416,7 @@ class SignInEndRulesTest {
 
         val refused = assertThrows(StartEnded::class.java) { service(cluster).start(request) }
 
-        assertTrue("send a new Idempotency-Key" in refused.message.orEmpty(), refused.message)
+        assertTrue("start a new one with a new key" in refused.message.orEmpty(), refused.message)
         assertEquals(emptyList<SandboxView>(), service(cluster).list("factory"))
     }
 
