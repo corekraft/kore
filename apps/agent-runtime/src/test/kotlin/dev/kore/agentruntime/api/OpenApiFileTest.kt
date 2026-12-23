@@ -62,7 +62,10 @@ class OpenApiFileTest {
 
     @Test
     fun `the answer 404 of a start names the code STARTS_OFF`() {
-        assertTrue("STARTS_OFF" in start().path("responses").path("404").path("description").asString())
+        val description = start().path("responses").path("404").path("description").asString()
+
+        assertTrue("STARTS_OFF" in description)
+        assertTrue("agent-runtime.substrate was off when the service started" in description, description)
     }
 
     @Test
