@@ -127,6 +127,28 @@ describe("a holding commit against real git", () => {
     expect((await runner.run("ls", [marker])).code).not.toBe(0);
   });
 
+  it("gives the diff against the base and makes no commit and no branch", async () => {
+    const name = await held({ "added.txt": "added\n" }, []);
+    const checked = await new Holding(runner, root).check(name);
+    const before = await git(root, "rev-list", "--all");
+
+    const diff = await built().diff(checked);
+
+    expect(diff).toContain("+added");
+    expect(diff).not.toContain("newer");
+    expect(await git(root, "rev-list", "--all")).toBe(before);
+    expect(await git(root, "status", "--porcelain")).toBe("");
+  });
+
+  it("refuses a file that would replace a folder the manifest does not delete", async () => {
+    const name = await held({ "kept.txt/inside": "x\n" }, []);
+    const checked = await new Holding(runner, root).check(name);
+
+    await expect(built().diff(checked)).rejects.toThrow(/update-index/);
+  });
+});
+
+describe("a holding commit that is built a second time", () => {
   it("continues from the commit of a run that stopped before the worktree", async () => {
     const name = await held({ "added.txt": "added\n" }, []);
     const checked = await new Holding(runner, root).check(name);
@@ -164,24 +186,4 @@ describe("a holding commit against real git", () => {
       expect(await git(worktree, "rev-parse", "HEAD")).toBe(first);
     },
   );
-
-  it("gives the diff against the base and makes no commit and no branch", async () => {
-    const name = await held({ "added.txt": "added\n" }, []);
-    const checked = await new Holding(runner, root).check(name);
-    const before = await git(root, "rev-list", "--all");
-
-    const diff = await built().diff(checked);
-
-    expect(diff).toContain("+added");
-    expect(diff).not.toContain("newer");
-    expect(await git(root, "rev-list", "--all")).toBe(before);
-    expect(await git(root, "status", "--porcelain")).toBe("");
-  });
-
-  it("refuses a file that would replace a folder the manifest does not delete", async () => {
-    const name = await held({ "kept.txt/inside": "x\n" }, []);
-    const checked = await new Holding(runner, root).check(name);
-
-    await expect(built().diff(checked)).rejects.toThrow(/update-index/);
-  });
 });
