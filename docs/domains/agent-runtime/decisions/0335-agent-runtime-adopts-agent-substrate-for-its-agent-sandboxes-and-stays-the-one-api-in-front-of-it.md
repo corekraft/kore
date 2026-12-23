@@ -173,6 +173,12 @@ A repeat of a start cannot change the mark: the service refuses it. A start that
 waits has no record, so the service keeps its mark in memory. A restart loses
 that memory.
 
+No agent client runs a command in a marked agent sandbox or opens its terminal.
+The sessions on one host share one agent client. So without this rule, each
+session can read the sign-in. The rule refines
+[The route for commands and the terminal](#the-route-for-commands-and-the-terminal):
+the holder of a marked agent sandbox gets a refusal too.
+
 ## The end of a marked agent sandbox
 
 The 2 hour idle end ends the sign-in of the owner in one night with no work. So a
