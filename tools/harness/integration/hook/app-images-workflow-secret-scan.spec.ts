@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -83,6 +83,22 @@ describe("the scan job reads the public images with no right but contents read",
       expect(checkout).toBeGreaterThan(build);
       expect(scan).toBeGreaterThan(checkout);
       expect(upload).toBeGreaterThan(scan);
+    },
+  );
+
+  it.each(["build-jib", "build-image", "scan"])(
+    "%s lasts twice as long as the scanner's own time limit, so a hung scanner says why it stopped",
+    async (id) => {
+      const scanner = readFileSync(
+        join(import.meta.dirname, "..", "..", "..", "image-secret-scan", "scan.py"),
+        "utf8",
+      );
+      const seconds = Number(/timeout=(\d+)\)/.exec(scanner)?.[1]);
+      const minutes = Number(
+        /timeout-minutes: (\d+)/.exec(jobText(await text(), id))?.[1],
+      );
+      expect(seconds).toBeGreaterThan(0);
+      expect(seconds * 2).toBeLessThanOrEqual(minutes * 60);
     },
   );
 
