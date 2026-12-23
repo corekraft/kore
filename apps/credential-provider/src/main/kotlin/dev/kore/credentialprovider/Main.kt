@@ -7,7 +7,14 @@ fun main() {
         return
     }
     val grants = settings.grants!!.workerGrants()
-    val store = OpenBaoSecretStore(settings.openBao!!)
+    val store = openBaoStoreOf(settings.openBao!!)
     val server = checkNotNull(startIfEnabled(settings, grants, store, ::println))
     server.awaitTermination()
 }
+
+internal fun openBaoStoreOf(settings: OpenBaoSettings): SecretStore =
+    try {
+        OpenBaoSecretStore(settings)
+    } catch (failure: StoreFailure) {
+        throw IllegalStateException("${failure.message}. ${failure.fix.orEmpty()}", failure)
+    }

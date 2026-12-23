@@ -125,19 +125,53 @@ class CredentialProviderServerTest {
             }
         }
         val lines = mutableListOf<String>()
-        val started = System.nanoTime()
+        var started = 0L
 
         try {
             val error = assertThrows(StatusRuntimeException::class.java) {
-                withFetch(pki, stalled, storeHolding(freshSecret()), right, lines) { it.fetchSecret(request("alpha")) }
+                withFetch(pki, stalled, storeHolding(freshSecret()), right, lines) {
+                    started = System.nanoTime()
+                    it.fetchSecret(request("alpha"))
+                }
             }
 
             assertEquals(Status.Code.UNAVAILABLE, error.status.code)
-            assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(8))
+            assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(4))
             assertTrue(lines.any { it.contains("got no value") }, lines.toString())
         } finally {
             release.countDown()
         }
+    }
+
+    @Test
+    fun `reads the bundle file again for new connections`() {
+        val pki = TestPki(dir)
+        val other = TestPki(Files.createDirectory(dir.resolve("rotated-bundle")))
+        val client = pki.clientCredentials(CLIENT_IDENTITY)
+        val secret = freshSecret()
+        val grants = FakeGrants("alpha" to identity("alpha", endsAt = Instant.now().plusSeconds(3600)))
+        val running = startIfEnabled(settingsOf(serverEnv(pki)), grants, storeHolding(secret)) {}!!
+
+        try {
+            assertEquals(secret, fetchOn(running.port, pki, client).opaqueBytes.toStringUtf8())
+
+            Files.copy(other.bundle, pki.bundle, StandardCopyOption.REPLACE_EXISTING)
+
+            assertEquals(secret, fetchTrusting(running.port, other.caCert, client).opaqueBytes.toStringUtf8())
+            assertThrows(StatusRuntimeException::class.java) { fetchOn(running.port, pki, client) }
+        } finally {
+            running.close()
+        }
+    }
+
+    @Test
+    fun `refuses to start when the OpenBao CA file cannot be read, and names the setting`() {
+        val pki = TestPki(dir)
+        val openBao = settingsOf(serverEnv(pki)).openBao!!.copy(caFile = dir.resolve("no-such-openbao-ca.pem"))
+
+        val failure = assertThrows(IllegalStateException::class.java) { openBaoStoreOf(openBao) }
+
+        assertTrue(failure.message!!.contains(ProviderSettings.OPENBAO_CA_FILE), failure.message)
     }
 
     @Test
@@ -274,6 +308,17 @@ class CredentialProviderServerTest {
     }
 
     private fun settingsOf(env: Map<String, String>): ProviderSettings = ProviderSettings.from(env).copy(port = 0)
+
+    private fun fetchTrusting(port: Int, serverCa: X509Certificate, client: Pair<PrivateKey, Array<X509Certificate>>): FetchSecretResponse {
+        val builder = GrpcSslContexts.forClient().trustManager(serverCa).protocols("TLSv1.3")
+        builder.keyManager(client.first, *client.second)
+        val channel = NettyChannelBuilder.forAddress("localhost", port).sslContext(builder.build()).build()
+        try {
+            return CredentialProviderGrpc.newBlockingStub(channel).fetchSecret(request("alpha"))
+        } finally {
+            channel.shutdownNow()
+        }
+    }
 
     private fun fetchOn(port: Int, pki: TestPki, client: Pair<PrivateKey, Array<X509Certificate>>): FetchSecretResponse {
         val channel = channel(port, pki, client)
