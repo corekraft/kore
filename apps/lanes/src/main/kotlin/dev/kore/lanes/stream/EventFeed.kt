@@ -1,0 +1,41 @@
+package dev.kore.lanes.stream
+
+import java.io.IOException
+
+class EventFeed(
+    private val store: EventStore,
+    private val product: String,
+    afterId: Long,
+    private val send: (StoredEvent) -> Unit,
+) : AutoCloseable {
+    private var sentUpTo = afterId
+    private var closed = false
+    private var subscription: AutoCloseable? = null
+
+    @Synchronized
+    fun start() {
+        subscription = store.subscribe { catchUp() }
+        catchUp()
+    }
+
+    @Synchronized
+    fun catchUp() {
+        if (closed) return
+        for (event in store.after(product, sentUpTo)) {
+            try {
+                send(event)
+            } catch (failure: IOException) {
+                close()
+                return
+            }
+            sentUpTo = event.id
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        if (closed) return
+        closed = true
+        subscription?.close()
+    }
+}

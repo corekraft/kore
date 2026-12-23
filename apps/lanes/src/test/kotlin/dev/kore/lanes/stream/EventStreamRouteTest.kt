@@ -47,11 +47,27 @@ class EventStreamRouteTest {
     }
 
     @Test
-    fun `answers 400 with the code last-event-id-invalid when Last-Event-ID is not a whole number`() {
+    fun `answers 400 with the code bad-request when Last-Event-ID is not a whole number`() {
         val response = get("/events/stream?product=route-invalid", token = readToken, lastEventId = "abc")
 
         assertThat(response.statusCode()).isEqualTo(400)
-        assertThat(response.body()).contains("\"code\":\"last-event-id-invalid\"")
+        assertThat(response.body()).contains("\"code\":\"bad-request\"", "Last-Event-ID")
+    }
+
+    @Test
+    fun `answers 400 with the code bad-request when the product is missing`() {
+        val response = get("/events/stream", token = readToken, lastEventId = null)
+
+        assertThat(response.statusCode()).isEqualTo(400)
+        assertThat(response.body()).contains("\"code\":\"bad-request\"", "product")
+    }
+
+    @Test
+    fun `answers 400 with the code bad-request when the product is not a slug`() {
+        val response = get("/events/stream?product=Not%20A%20Slug", token = readToken, lastEventId = null)
+
+        assertThat(response.statusCode()).isEqualTo(400)
+        assertThat(response.body()).contains("\"code\":\"bad-request\"", "slug")
     }
 
     @Test
@@ -63,7 +79,7 @@ class EventStreamRouteTest {
         val lines = streamDataLines("route-alpha", lastEventId = null, count = 2)
 
         assertThat(lines).hasSize(2)
-        assertThat(lines[1]).contains("\"id\":${alphaSecond?.id}", "\"product\":\"route-alpha\"")
+        assertThat(lines[1]).contains("\"id\":\"${alphaSecond?.id}\"", "\"product\":\"route-alpha\"")
         assertThat(lines.joinToString("\n")).doesNotContain("route-beta")
     }
 
@@ -74,7 +90,7 @@ class EventStreamRouteTest {
 
         val lines = streamDataLines("route-resume", lastEventId = first?.id.toString(), count = 1)
 
-        assertThat(lines.single()).contains("\"id\":${later?.id}").doesNotContain("\"id\":${first?.id},")
+        assertThat(lines.single()).contains("\"id\":\"${later?.id}\"").doesNotContain("\"id\":\"${first?.id}\"")
     }
 
     private fun get(path: String, token: String?, lastEventId: String?): HttpResponse<String> {
