@@ -47,11 +47,39 @@ class MountedFlagStatesTest {
     }
 
     @Test
-    fun `keeps each flag at its manifest default when there is no file`() {
+    fun `turns each flag off when there is no file, even when its default is on`() {
         read = { null }
 
         assertThat(states().isOn("lanes-view")).isFalse()
-        assertThat(states().isOn("lanes-digest")).isTrue()
+        assertThat(states().isOn("lanes-digest")).isFalse()
+    }
+
+    @Test
+    fun `logs the fix when the state file is missing`() {
+        read = { null }
+
+        states().isOn("lanes-view")
+
+        assertThat(logLines.single()).contains("lanes.flags.state-file", "missing", "Every flag reads off")
+    }
+
+    @Test
+    fun `logs the parser's cause when the state file is not correct JSON`() {
+        read = { "{lanes-view: true" }
+
+        states().isOn("lanes-view")
+
+        assertThat(logLines.single()).contains("lanes.flags.state-file", "Unexpected character")
+    }
+
+    @Test
+    fun `logs each entry that is not a boolean, with its flag name and the value it must hold`() {
+        read = { """{"lanes-view": "true"}""" }
+
+        val on = states().isOn("lanes-view")
+
+        assertThat(on).isFalse()
+        assertThat(logLines.single()).contains("lanes-view", "true or false")
     }
 
     @Test
