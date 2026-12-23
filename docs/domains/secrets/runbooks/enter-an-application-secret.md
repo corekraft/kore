@@ -13,4 +13,4 @@ An application secret never enters git, not even encrypted. It enters the platfo
 
 ## When the route exists
 
-The owner of the Secrets product replaces this runbook when the secrets API has a route. Until then, no step in this runbook applies.
+The owner of the Secrets product replaces this runbook when the secrets API has a route.

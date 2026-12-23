@@ -27,7 +27,7 @@ test("refuses to write, and says that no route exists yet and that the decision 
     "https://github.com/corekraft/kore/issues/6369",
   );
   expect(String(error.message)).toContain(
-    "docs/domains/secrets/runbooks/enter-an-application-secret.md",
+    "the runbook Enter an application secret at https://github.com/corekraft/kore/blob/main/docs/domains/secrets/runbooks/enter-an-application-secret.md",
   );
   expect(String(error.message)).toContain(
     "Stop and report to the owner of the Secrets product, and name the ticket that needs the value",
