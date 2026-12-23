@@ -5,6 +5,7 @@ export const TWO_WAY_PATTERNS = [
   "feature-flagged",
   "dark-launched",
   "expand-contract",
+  "staged-release",
 ] as const;
 
 const HOUR_MS = 3_600_000;

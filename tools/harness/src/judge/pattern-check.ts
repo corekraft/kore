@@ -10,6 +10,7 @@ const LOCAL_PATTERNS = [
   "feature-flagged",
   "dark-launched",
   "branch-by-abstraction",
+  "staged-release",
 ] as const;
 
 type LocalPattern = (typeof LOCAL_PATTERNS)[number];
@@ -24,6 +25,7 @@ export interface PatternCheckInput {
   repo: string;
   pattern: string;
   upstreamGate: UpstreamMode;
+  body?: string;
 }
 
 export type PatternCheck =
@@ -72,7 +74,7 @@ async function ghApi(
 export async function patternCheckOf(
   input: PatternCheckInput,
 ): Promise<PatternCheck> {
-  const { runner, env, root, repo, pattern, upstreamGate } = input;
+  const { runner, env, root, repo, pattern, upstreamGate, body = "" } = input;
   if (!isLocal(pattern)) {
     return { status: "unchecked" };
   }
@@ -100,7 +102,7 @@ export async function patternCheckOf(
     headSha,
   );
   const hints = withMode(
-    await hintsOf(pattern, api, repo, { baseSha, body: "", headSha }, files),
+    await hintsOf(pattern, api, repo, { baseSha, body, headSha }, files),
     upstreamGate,
     pattern,
   );

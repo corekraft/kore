@@ -18,6 +18,7 @@ const SAFETY_PATTERNS = [
   "dark-launched",
   "branch-by-abstraction",
   "expand-contract",
+  "staged-release",
 ];
 const HARNESS_KIND = "harness";
 const HYPOTHESIS_KEYS = [
