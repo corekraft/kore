@@ -15,8 +15,9 @@ Refines: [Workloads run two replicas, roll out one surge pod at a time and keep 
 
 A Service record accepts only the components `frontend` and `bff`, so the golden
 path cannot deploy agent-runtime. The Substrate adapter of agent-runtime keeps
-its records in one directory. That directory takes one instance only
-([fix(agent-runtime): the Substrate adapter keeps its records through a restart](https://github.com/corekraft/kore/issues/8400)).
+its records in memory, so only one instance can hold them. The ticket
+[fix(agent-runtime): the Substrate adapter keeps its records through a restart](https://github.com/corekraft/kore/issues/8400)
+moves them to one directory. That directory also takes one instance only.
 
 ## Decision
 
@@ -36,7 +37,8 @@ agent-runtime on kore-nonprod only.
 ### The service runs one replica
 
 - The service runs one replica, and an update stops the old pod before the new
-  pod starts (`Recreate`). The reason is one instance for each record directory.
+  pod starts (`Recreate`). The reason is that only one instance can hold the
+  records.
 - At an update, the API and each open terminal stop until the new pod is ready.
   The agent sandboxes continue to run.
 - Do not update the service while a person is in a sign-in terminal.
