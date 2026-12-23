@@ -5,7 +5,7 @@ date: 2026-12-23
 last-verified: 2026-12-23
 ---
 
-# ADR 0365: The heavy run judges its command as a direct call does, and its wrapper refusal starts in audit
+# ADR 0392: The heavy run judges its command as a direct call does, and its wrapper refusal starts in audit
 
 Source: [guard:role-worktree refuses a writer the shared heavy lock](https://github.com/corekraft/kore/issues/8721)
 
