@@ -67,7 +67,8 @@ class SignOutControllerTest :
                 answer.body shouldBe
                     SignOutRefusal(
                         "This app signed you out, but the sign-in service did not confirm the end " +
-                            "of your sign-in. Close the browser to end it."
+                            "of your sign-in. Your sign-in can still be there. It ends by " +
+                            "itself within 10 hours."
                     )
                 session.isInvalid shouldBe true
             }
