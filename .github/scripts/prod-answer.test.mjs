@@ -17,12 +17,15 @@ function reads(...results) {
   return { read, calls };
 }
 
-function failure(name) {
-  return Object.assign(new Error(`${name} happened`), { name });
+function failure(name, cause) {
+  return Object.assign(new Error(`${name} happened`), {
+    name,
+    ...(cause === undefined ? {} : { cause }),
+  });
 }
 
 const timeout = () => failure("TimeoutError");
-const refused = () => failure("TypeError");
+const refused = () => failure("TypeError", { code: "ECONNREFUSED" });
 
 function pauses() {
   const waits = [];
@@ -152,7 +155,7 @@ test("a failed check says that prod did not answer on three tries and when prod 
 test("the status reader asks the address once with a timeout signal and returns the status", async () => {
   const seen = [];
   const fakeFetch = async (url, options) => {
-    seen.push({ url, signal: options.signal });
+    seen.push({ url, signal: options.signal, redirect: options.redirect });
     return { status: 200 };
   };
   const read = statusReader(fakeFetch);
@@ -160,6 +163,42 @@ test("the status reader asks the address once with a timeout signal and returns 
   assert.equal(seen.length, 1);
   assert.equal(seen[0].url, ADDRESS);
   assert.ok(seen[0].signal instanceof AbortSignal);
+  assert.equal(seen[0].redirect, "manual");
+});
+
+test("a redirect status passes on the first try, because prod answered with it", async () => {
+  const { read, calls } = reads(302);
+  const result = await checkProd({
+    url: ADDRESS,
+    read,
+    ...pauses(),
+    log: () => {},
+  });
+  assert.deepEqual(result, { answered: true, tries: 1 });
+  assert.equal(calls.length, 1);
+});
+
+test("a TypeError with no cause is a bug in the check, so it stops the check", async () => {
+  const { read, calls } = reads(failure("TypeError"));
+  await assert.rejects(
+    checkProd({ url: ADDRESS, read, ...pauses(), log: () => {} }),
+    { name: "TypeError" },
+  );
+  assert.equal(calls.length, 1);
+});
+
+test("an address with a scheme other than http or https stops the check before any try", async () => {
+  const { read, calls } = reads(200);
+  await assert.rejects(
+    checkProd({
+      url: "htps://prod.example.test/api/tiles",
+      read,
+      ...pauses(),
+      log: () => {},
+    }),
+    /PROD_TILES_URL/,
+  );
+  assert.equal(calls.length, 0);
 });
 
 test("the status reader rejects when the request fails, so the try counts as no answer", async () => {

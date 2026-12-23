@@ -8,6 +8,7 @@ export function statusReader(fetchImpl = fetch) {
   return async (url) => {
     const response = await fetchImpl(url, {
       signal: AbortSignal.timeout(TRY_TIMEOUT_MS),
+      redirect: "manual",
     });
     return response.status;
   };
@@ -15,13 +16,21 @@ export function statusReader(fetchImpl = fetch) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const NETWORK_FAILURES = new Set(["TimeoutError", "AbortError", "TypeError"]);
+const WEB_PROTOCOLS = new Set(["http:", "https:"]);
+
+function isNoAnswer(error) {
+  return (
+    error?.name === "TimeoutError" ||
+    error?.name === "AbortError" ||
+    (error?.name === "TypeError" && error.cause !== undefined)
+  );
+}
 
 async function tryOnce(read, url) {
   try {
     return { status: await read(url) };
   } catch (error) {
-    if (!NETWORK_FAILURES.has(error?.name)) {
+    if (!isNoAnswer(error)) {
       throw error;
     }
     const code = error.cause?.code;
@@ -32,12 +41,18 @@ async function tryOnce(read, url) {
   }
 }
 
-function checkAddress(url) {
+function isWebAddress(url) {
   try {
-    new URL(url);
+    return WEB_PROTOCOLS.has(new URL(url).protocol);
   } catch {
+    return false;
+  }
+}
+
+function checkAddress(url) {
+  if (!isWebAddress(url)) {
     throw new Error(
-      "The address is not a web address. Set PROD_TILES_URL in the env of the prod-answer-check workflow to the public tiles address of prod.",
+      "The address is not an http or https web address. Set PROD_TILES_URL in the env of the prod-answer-check workflow to the public tiles address of prod.",
     );
   }
 }
@@ -91,14 +106,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     );
     process.exitCode = 1;
   } else {
-    try {
-      const result = await checkProd({ url });
-      if (!result.answered) {
-        console.error(result.message);
-        process.exitCode = 1;
-      }
-    } catch (error) {
-      console.error(error.message);
+    const result = await checkProd({ url });
+    if (!result.answered) {
+      console.error(result.message);
       process.exitCode = 1;
     }
   }
