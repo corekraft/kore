@@ -89,6 +89,11 @@ exception.
   declared safety pattern. Images, chart values, ports, probes, scheduling and
   readiness are changes of this kind. The change can merge before its live run.
   The live run is the gate for activation.
+- **Staged-release exception.** A nonprod release bump may declare
+  staged-release. The judge accepts it only while `judge-staged-release` is on,
+  and the flag gates only the pattern. Once the flag is on, a release still
+  reaches kore-nonprod with no live run before merge
+  ([A nonprod release bump declares staged-release](../../decisions/0352-a-nonprod-release-bump-declares-staged-release.md)).
 - **Proof routes.** `harness flag activate` accepts one of these proofs for a
   platform flag and an environment:
   - a recorded live-run verification outcome.

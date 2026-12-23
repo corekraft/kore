@@ -97,7 +97,7 @@ describe("checkPattern refuses staged-release while judge-staged-release is off"
     expect(patternCheckOf).not.toHaveBeenCalled();
   });
 
-  it("tells the agent the owner turns the flag on by an activation, never by a hand edit", async () => {
+  it("tells the agent the flag turns on through harness flag activate, never by a hand edit", async () => {
     vi.mocked(stagedReleaseOn).mockResolvedValue(false);
     expect(
       await checkPattern(
@@ -109,7 +109,7 @@ describe("checkPattern refuses staged-release while judge-staged-release is off"
       ),
     ).toStrictEqual({
       status: "fails",
-      reason: expect.stringContaining("never by a hand edit"),
+      reason: expect.stringContaining("harness flag activate"),
     });
   });
 

@@ -31,7 +31,7 @@ describe("assess staged-release matches the diff and body that the check accepts
     );
   });
 
-  it("states who decides the live proof, and that the judge did not rerun the prod render", () => {
+  it("states that no live run comes before merge, and that the judge did not rerun the prod render", () => {
     expect(judge(OK).unverified).toStrictEqual(
       expect.arrayContaining([
         "cluster-facing: no live run before merge; the judge-staged-release flag gates the pattern",
