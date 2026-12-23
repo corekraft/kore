@@ -18,8 +18,8 @@ Refines:
 The record above keeps the choice between the gVisor class and the microVM
 class open. The first sign-in of the owner needs one class.
 
-The
-[pull request with the record of the sign-in exception](https://github.com/corekraft/kore/pull/8498)
+The pull request
+[docs(agent-runtime): record the one exception for the owner's Claude sign-in inside an agent sandbox](https://github.com/corekraft/kore/pull/8498)
 permits that sign-in in one marked agent sandbox. That record is not on `main`
 yet. Owner-main decided the points below on 2026-12-23.
 
@@ -36,7 +36,8 @@ The reasons are:
 - No GitHub token and no secret of the secrets store is in the agent sandbox.
 - The microVM class has no result at all.
 
-A marked agent sandbox does hold one credential: the Claude sign-in of the
+A marked agent sandbox is an agent sandbox with the mark for sign-in. It does
+hold one credential: the Claude sign-in of the
 owner. Its agent also reads text from a public repository. So hostile text can
 reach an agent that holds the sign-in.
 
@@ -45,7 +46,8 @@ reaches the other workloads and the Secrets of kore-nonprod.
 
 ### Conditions of the first sign-in
 
-Each condition holds before the first sign-in.
+Each condition holds before the first sign-in. These conditions add to the
+conditions and the output limits of the sign-in exception. All of them must hold.
 
 1. The agent sandbox runs as a non-root user. It has no privilege, no host path
    and no added capability. A spec or the rendered list shows each of these. The
@@ -93,7 +95,8 @@ Kore does it outside the code of Substrate:
   of the store.
 - Kore compares the digests again directly before the first sign-in.
 - Each start of a marked agent sandbox compares them again.
-- A difference refuses the start and warns the owner.
+- A difference refuses the start and warns the owner with the cause. A digest or
+  an object that is missing, or that Kore cannot read, does the same.
 
 This check does not close the gap between the check and the read. A writer of
 the bucket can change an object after the check and before Substrate reads it.
