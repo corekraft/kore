@@ -1,0 +1,35 @@
+# The script of the notices
+
+A marked agent sandbox holds the sign-in of its owner. agent-runtime keeps each
+notice about it. This script reads the list and gives each new notice to the
+owner. It uses no model.
+
+```sh
+python3 notices.py \
+  --list 'the command that prints the list of agent sandboxes as JSON' \
+  --inbox /path/to/the/inbox/of/the/owner \
+  --state /path/to/the/state.json \
+  --every 300
+```
+
+- `--list` runs as one command, without a shell. Its caller must see each marked
+  agent sandbox, or the script reports a sandbox that it cannot see as gone.
+- `--inbox` gets one line for each entry. The script writes this file first. If
+  the write fails, the script stops with exit code 1.
+- `--send` names a command that takes the line as its last argument. Give it one
+  time for each receiver. With no `--send`, the script runs `hc send owner-main`
+  and then `hc send owner-relay`. A failed send does not stop the next one.
+- `--state` keeps the last list and the written entries. Only its user can read
+  it.
+- `--every` gives the seconds between two reads. With no `--every`, the script
+  reads one time.
+
+The script writes an entry for each new notice. It also writes an entry when the
+list loses a marked agent sandbox with no recorded sign-out. It writes one entry when
+it cannot read the list for 15 minutes.
+
+Run the tests from the root of the repository:
+
+```sh
+python3 -B -m unittest discover -s tools/agent-runtime-notices
+```
