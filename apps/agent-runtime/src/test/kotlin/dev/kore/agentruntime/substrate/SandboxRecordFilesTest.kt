@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.substrate
 
+import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.SandboxEnd
 import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxSpec
@@ -27,6 +28,7 @@ class SandboxRecordFilesTest {
         SandboxState.ARCHIVING, "session-1",
         Instant.parse("2026-12-23T08:00:00.123456Z"), Instant.parse("2026-12-23T09:00:00Z"),
         SandboxEnd.EXPIRY, "https://transcripts.example/factory/7", "https://telemetry.example/factory/7",
+        ArchiveResult.Confirmed("https://transcripts.example/early/7", "https://telemetry.example/early/7"),
     )
 
     @Test
