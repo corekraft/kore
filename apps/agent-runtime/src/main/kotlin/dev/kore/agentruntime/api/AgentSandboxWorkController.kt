@@ -11,6 +11,7 @@ import jakarta.servlet.http.HttpServletRequest
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
@@ -40,6 +41,7 @@ class AgentSandboxWorkController(
     fun give(
         @PathVariable id: String,
         @RequestBody body: WorkRequest,
+        @RequestHeader(REQUEST_KEY_HEADER, required = false) requestKey: String?,
         request: HttpServletRequest,
     ): WorkView {
         if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id)
@@ -50,6 +52,13 @@ class AgentSandboxWorkController(
         if (body.ticket < 1) {
             throw FieldInvalid("ticket", "The field ticket is not a ticket number. Send a number above zero.")
         }
-        return work.give(sandbox, body.ticket)
+        if (requestKey != null && !LABEL_VALUE.matches(requestKey)) {
+            throw FieldInvalid(
+                REQUEST_KEY_HEADER,
+                "The value of $REQUEST_KEY_HEADER is not valid. Send 1 to 63 characters of letters, digits, " +
+                    "-, _ and ., that start and end with a letter or a digit.",
+            )
+        }
+        return work.give(sandbox, body.ticket, requestKey)
     }
 }

@@ -68,6 +68,7 @@ data class WorkRecord(
     val view: WorkView,
     val startedAt: Instant = Instant.EPOCH,
     val updatedAt: Instant = Instant.EPOCH,
+    val requestKey: String? = null,
 )
 
 private val ENDED_PHASES = setOf(WorkPhase.DONE, WorkPhase.REFUSED, WorkPhase.INTERRUPTED)
@@ -145,6 +146,7 @@ fun interface TicketCalls {
     fun give(
         sandbox: SandboxView,
         number: Int,
+        requestKey: String?,
     ): WorkView
 }
 
@@ -165,6 +167,7 @@ class TicketWork(
     override fun give(
         sandbox: SandboxView,
         number: Int,
+        requestKey: String?,
     ): WorkView =
         locked(sandbox.id) {
             records.requireReadable()
@@ -173,14 +176,16 @@ class TicketWork(
             val unanswered = known?.view?.state == WorkPhase.STARTING || known?.view?.state == WorkPhase.NOT_STARTED
             if (known != null && !unanswered) return@locked known.view
             requireFree(sandbox)
+            val repeated = known?.takeIf { requestKey == null || requestKey == it.requestKey }
             when (relay.state(sandbox.id, number)) {
                 WorkState.Unknown ->
-                    if (known != null && wasCutOff(known)) {
-                        interrupt(known, WorkInterruption.RELAY_HOLDS_NO_WORK)
-                    } else {
-                        start(sandbox, number)
+                    when {
+                        known != null && wasCutOff(known) -> interrupt(known, WorkInterruption.RELAY_HOLDS_NO_WORK)
+                        repeated?.view?.state == WorkPhase.NOT_STARTED -> repeated.view
+                        else -> start(sandbox, number, requestKey)
                     }
-                WorkState.NotStarted -> start(sandbox, number)
+                WorkState.NotStarted ->
+                    repeated?.let { show(it, WorkPhase.NOT_STARTED) } ?: start(sandbox, number, requestKey)
                 WorkState.AskAgain -> refuse(WorkRefusal.SANDBOX_NOT_ANSWERING)
                 else -> working(known ?: refuse(WorkRefusal.WORK_NOT_KNOWN))
             }
@@ -205,6 +210,7 @@ class TicketWork(
     private fun start(
         sandbox: SandboxView,
         number: Int,
+        requestKey: String?,
     ): WorkView {
         requireHolding()
         val ticket =
@@ -213,7 +219,8 @@ class TicketWork(
                 is TicketRead.Ticket -> read
             }
         val main = source.read() ?: refuse(WorkRefusal.SOURCE_NOT_READ)
-        val sent = WorkRecord(sandbox.suborg, sandbox.id, main.commit, WorkView(number, WorkPhase.STARTING))
+        val view = WorkView(number, WorkPhase.STARTING)
+        val sent = WorkRecord(sandbox.suborg, sandbox.id, main.commit, view, requestKey = requestKey)
         records.keep(sent)
         return when (relay.start(sandbox.id, number, textOf(ticket), main.tarGz)) {
             WorkState.Busy -> drop(sent, WorkRefusal.SANDBOX_BUSY)

@@ -39,6 +39,7 @@ private data class StoredWork(
     val refusal: String?,
     val startedAt: Instant,
     val updatedAt: Instant,
+    val requestKey: String?,
 )
 
 private data class StoredWorks(val works: List<StoredWork>)
@@ -59,7 +60,7 @@ class WorkFile(private val file: Path) : WorkStore {
             }
         return stored.works.map {
             val view = WorkView(it.ticket, it.state, it.link, it.refusal)
-            WorkRecord(it.suborg, it.sandboxId, it.base, view, it.startedAt, it.updatedAt)
+            WorkRecord(it.suborg, it.sandboxId, it.base, view, it.startedAt, it.updatedAt, it.requestKey)
         }
     }
 
@@ -76,6 +77,7 @@ class WorkFile(private val file: Path) : WorkStore {
                     it.view.refusal,
                     it.startedAt,
                     it.updatedAt,
+                    it.requestKey,
                 )
             }
         Files.createDirectories(file.parent)

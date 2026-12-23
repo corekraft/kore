@@ -220,7 +220,16 @@
     "/api/v1/agent-sandboxes/{id}/work": {
       "post": {
         "operationId": "giveWorkToAgentSandbox",
-        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "The request key of this ticket call. A repeat with the same key, or with no key, never types the ticket a second time. To try again after NOT_STARTED, send a new key.",
+            "schema": { "type": "string" }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WorkRequest" } } }
@@ -231,7 +240,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Work" } } }
           },
           "400": {
-            "description": "FIELD_INVALID: the field ticket is not a ticket number.",
+            "description": "FIELD_INVALID: the field ticket is not a ticket number, or the Idempotency-Key is not valid.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "401": {
