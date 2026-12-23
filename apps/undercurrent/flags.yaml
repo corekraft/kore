@@ -110,6 +110,18 @@
       }
     },
     {
+      "name": "undercurrent.cockpit-product-card",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod shows one card for each product"],
+        "soakHours": 24
+      }
+    },
+    {
       "name": "undercurrent.cockpit-lane-publish",
       "default": false,
       "owner": "undercurrent-lead",
