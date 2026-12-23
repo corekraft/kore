@@ -20,16 +20,19 @@ import java.security.Principal
 class LanesPagesController(
     private val catalog: ProductCatalog,
     private val flags: FlagSource,
+    private val lines: LineDrawing,
 ) {
     @GetMapping("/lanes")
     fun index(principal: Principal?): ResponseEntity<*> {
         if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
         if (principal == null) return signInRedirect()
-        val links = catalog.products().map { product ->
+        val products = catalog.products()
+        val drawn = lines.linesOf(products)
+        val items = products.map { product ->
             "<li><a href=\"/lanes/${UriUtils.encodePathSegment(product, StandardCharsets.UTF_8)}\">" +
-                "${HtmlUtils.htmlEscape(product)}</a></li>"
+                "${HtmlUtils.htmlEscape(product)}</a>${drawn.getValue(product)}</li>"
         }
-        return page("Lanes", links)
+        return page("Lanes", items)
     }
 
     @GetMapping("/lanes/{product}")

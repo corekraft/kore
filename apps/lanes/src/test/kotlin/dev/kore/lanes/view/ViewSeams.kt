@@ -1,6 +1,8 @@
 package dev.kore.lanes.view
 
 import dev.kore.lanes.flags.FlagSource
+import dev.kore.lanes.line.RequestRead
+import dev.kore.lanes.line.RequestSource
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Primary
@@ -29,6 +31,22 @@ class ViewFlagOnSeam {
     @Bean
     @Primary
     fun viewFlagOn(): FlagSource = { flagName -> flagName == "lanes-view" }
+}
+
+class CountingRequestSource : RequestSource {
+    var reads: Int = 0
+
+    override fun read(): RequestRead {
+        reads++
+        return RequestRead.Done(emptyList())
+    }
+}
+
+@TestConfiguration(proxyBeanMethods = false)
+class CountingSourceSeam {
+    @Bean
+    @Primary
+    fun countingRequestSource(): CountingRequestSource = CountingRequestSource()
 }
 
 fun signedInSession(): MockHttpSession =
