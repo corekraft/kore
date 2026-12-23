@@ -173,7 +173,20 @@ class SubstrateSignInTest {
     }
 
     @Test
-    fun `a delete that fails is an error line with no answer of Substrate, and the next sweep deletes it`(
+    fun `a delete that keeps failing is an error line at every sweep`(output: CapturedOutput) {
+        val service = service()
+        service.start(marked)
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+        ate.broken += "delete"
+
+        repeat(3) { service.sweep() }
+
+        val errors = output.out.lines().filter { "ERROR" in it && "the marked agent sandbox 7 is not deleted" in it }
+        assertEquals(3, errors.size, output.out)
+    }
+
+    @Test
+    fun `a delete that fails is an error line with its cause, and the next sweep deletes it`(
         output: CapturedOutput,
     ) {
         val service = service()
@@ -184,9 +197,9 @@ class SubstrateSignInTest {
         service.sweep()
 
         val line = output.out.lines().single { "ERROR" in it && "the marked agent sandbox 7 is not deleted" in it }
-        val cause = "Substrate did not delete the actor. Run kubectl-ate get actor sandbox-7 -a trial-space"
-        assertTrue(cause in line, line)
-        assertTrue("code = Unavailable" !in output.out, output.out)
+        assertTrue("Substrate did not delete the actor: " in line, line)
+        assertTrue("code = Unavailable" in line, line)
+        assertTrue("Run kubectl-ate get actor sandbox-7 -a trial-space" in line, line)
 
         ate.broken -= "delete"
         service.sweep()

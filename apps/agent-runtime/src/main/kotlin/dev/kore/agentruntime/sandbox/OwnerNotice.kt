@@ -187,6 +187,9 @@ class ServiceHistory(private val store: HistoryStore = MemoryHistory()) : OwnerN
     fun pendingEnds(): Set<String> = history.pending.keys.toSet()
 
     @Synchronized
+    fun endedAtOnce(id: String): Boolean = history.pending[id]?.ended?.endedBecause != null
+
+    @Synchronized
     fun hasEnded(suborg: String, requestKey: String): Boolean = "$suborg/$requestKey" in history.endedKeys ||
         history.pending.values.any { it.ended.suborg == suborg && it.requestKey == requestKey }
 

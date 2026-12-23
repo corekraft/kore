@@ -14,6 +14,7 @@ private enum class SignIn { YES, NO, UNKNOWN }
 private enum class End(val why: String) {
     STOPPED("stopped"),
     IDLE("no command ran"),
+    NO_SIGN_IN("no sign-in"),
     LAST_END("last end"),
     CRASHED("crashed"),
     SUSPENDED("suspended"),
@@ -87,6 +88,12 @@ class EveryEndTellsTest {
                 after(25)
                 sweep()
             }
+            End.NO_SIGN_IN -> {
+                after(23)
+                service.touch(id)
+                after(1)
+                sweep()
+            }
             End.LAST_END -> {
                 repeat(8) {
                     after(20)
@@ -127,6 +134,7 @@ class EveryEndTellsTest {
                 listOf(false, true).flatMap { unfinished ->
                     SignIn.entries
                         .filterNot { unfinished && it == SignIn.NO }
+                        .filterNot { end == End.NO_SIGN_IN && it != SignIn.NO }
                         .mapNotNull { signIn ->
                             val notices = noticesOf(end, unfinished, signIn, archive)
                             val start = if (unfinished) "unfinished" else "finished"

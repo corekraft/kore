@@ -366,13 +366,29 @@ class SandboxService(
 
     fun ended(suborg: String): List<EndedSandbox> = history.endedOf(suborg)
 
-    internal fun finishEnds() = history.pendingEnds().forEach { id ->
+    internal fun finishEnds() = eachOne(history.pendingEnds()) { id ->
         try {
             if (locked(sandboxLocks, id) { finishEnd(id) }) {
                 kept[id]?.let { freePlace(it.spec) } ?: admission?.release(id)
             }
         } catch (failed: SandboxActionFailed) {
             finishedLater(id, failed)
+            if (history.endedAtOnce(id)) notDeleted(id, failed.withoutOutput)
+        }
+    }
+
+    private fun <T> eachOne(all: Iterable<T>, run: (T) -> Unit) {
+        val defects = all.mapNotNull {
+            try {
+                run(it)
+                null
+            } catch (defect: RuntimeException) {
+                defect
+            }
+        }
+        defects.firstOrNull()?.let { first ->
+            defects.drop(1).forEach(first::addSuppressed)
+            throw first
         }
     }
 
@@ -393,7 +409,7 @@ class SandboxService(
     }
 
     internal fun endLost(suborg: String) = locked(suborgLocks, suborg) {
-        cluster.lost(suborg).forEach { candidate ->
+        eachOne(cluster.lost(suborg)) { candidate ->
             val id = candidate.spec.id
             try {
                 locked(sandboxLocks, id) {
@@ -678,7 +694,7 @@ class SandboxService(
                 history.provenSignOut(id, true)
             } else if (signIn == true && !history.wasSignedOut(id)) {
                 throw SandboxSignInFailed(
-                    "The credential file of the agent sandbox $id is gone after a sign-in, so no sign-out ran. " +
+                    "The credential file of the agent sandbox $id is gone after a sign-in, and no sign-out is proven. " +
                         "End its session in the account settings.",
                 )
             }

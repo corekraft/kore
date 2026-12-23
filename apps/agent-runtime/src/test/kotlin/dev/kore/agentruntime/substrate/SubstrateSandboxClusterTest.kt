@@ -308,15 +308,15 @@ class SubstrateSandboxClusterTest {
     }
 
     @Test
-    fun `an actor that cannot be asked for is logged with no output of Substrate`(output: CapturedOutput) {
+    fun `an actor that cannot be asked for is logged with the cause that kubectl-ate gave`(output: CapturedOutput) {
         cluster.create(spec("7").copy(signIn = true), "session-1", started)
         ate.actors.clear()
         ate.unanswered += "sandbox-7"
 
         cluster.lost("factory")
 
-        assertTrue("Substrate did not report the actor." in output.out, output.out)
-        assertFalse("code = Unavailable" in output.out, output.out)
+        assertTrue("Substrate did not report the actor: " in output.out, output.out)
+        assertTrue("code = Unavailable" in output.out, output.out)
     }
 
     @Test
