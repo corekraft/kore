@@ -104,6 +104,7 @@ const entryPoints = [
   "migrationWaitsForReleaseFlag",
   "missingRunTimeValues",
   "namedClients",
+  "namespacedEntry",
   "neverRetires",
   "noMatchPolicy",
   "nodeBudget",
