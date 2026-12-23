@@ -1,5 +1,32 @@
 export const INGEST_AUDIENCE = "undercurrent-cockpit";
 
+const INGEST_HOSTS = {
+  nonprod: "undercurrent.platform.nonprod.corekraft.ca",
+  prod: "undercurrent.platform.corekraft.ca",
+} as const;
+
+const INGEST_PATH = "/api/cockpit/snapshots";
+
+export type IngestAddress =
+  { ok: true; url: string } | { ok: false; problem: string };
+
+export function ingestUrlOf(env: {
+  COCKPIT_TARGET?: string;
+  COCKPIT_INGEST_URL?: string;
+}): IngestAddress {
+  if (env.COCKPIT_TARGET === undefined && env.COCKPIT_INGEST_URL) {
+    return { ok: true, url: env.COCKPIT_INGEST_URL };
+  }
+  const target = env.COCKPIT_TARGET ?? "nonprod";
+  if (target === "nonprod" || target === "prod") {
+    return { ok: true, url: `https://${INGEST_HOSTS[target]}${INGEST_PATH}` };
+  }
+  return {
+    ok: false,
+    problem: `COCKPIT_TARGET is "${target}", which is not a target. Set it to nonprod or prod, or unset it for nonprod, then run the command again. Nothing is posted.`,
+  };
+}
+
 export type Fetch = (
   input: string | URL,
   init?: RequestInit,
