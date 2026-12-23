@@ -184,9 +184,9 @@ class SubstrateSignInTest {
         service.sweep()
 
         val line = output.out.lines().single { "ERROR" in it && "the marked agent sandbox 7 is not deleted" in it }
-        val cause = "Substrate did not delete the actor. Run kubectl-ate get actor sandbox-7 -a trial-space"
-        assertTrue(cause in line, line)
-        assertTrue("code = Unavailable" !in output.out, output.out)
+        assertTrue("Substrate did not delete the actor: " in line, line)
+        assertTrue("code = Unavailable" in line, line)
+        assertTrue("Run kubectl-ate get actor sandbox-7 -a trial-space" in line, line)
 
         ate.broken -= "delete"
         service.sweep()
