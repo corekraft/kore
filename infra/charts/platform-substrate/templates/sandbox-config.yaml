@@ -1,0 +1,9 @@
+{{ .Files.Get "upstream/manifests/ate-install/sandboxconfig-validation.yaml" }}
+{{- if not (regexMatch "^(gs|s3)://" .Values.assetBase) }}
+{{- fail (printf "assetBase is %s, and atelet reads only gs:// and s3://. Set assetBase to a gs:// or s3:// store that holds the gVisor releases." .Values.assetBase) }}
+{{- end }}
+{{- $release := .Files.Get "upstream/manifests/ate-install/sandboxconfig-gvisor.yaml" }}
+{{- $object := fromYaml ($release | replace "gs://gvisor/releases/" (printf "%s/" .Values.assetBase)) }}
+{{- $patch := fromYaml (.Files.Get "patches/sandboxconfig-finalizer.yaml") }}
+---
+{{ toYaml (mergeOverwrite $object $patch) }}

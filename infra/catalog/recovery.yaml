@@ -213,6 +213,37 @@
         "rpoMinutes": null,
         "rtoMinutes": 30,
         "reason": "No backup covers this claim, so a lost log is not recovered. A minute with no record counts as down, so a loss can fail the window but never pass it, and the window is measured again. The records hold no user data."
+      },
+      {
+        "name": "agent-substrate-golden-snapshots",
+        "components": ["kore-agent-substrate"],
+        "data": "The golden snapshots of Agent Substrate in the in-cluster store",
+        "environment": "local",
+        "protection": "rebuild",
+        "schedule":
+          {
+            "kind": "on-demand",
+            "trigger": "with store.substrateWrites true, for each actor template: kubectl ate delete actor-template <name> -a <atespace> --context <context>, then kubectl ate create actor-template -f <manifest> --context <context>, where <context> is the kubeContext in infra/environments/local/environment.yaml (behind agent-substrate, off)"
+          },
+        "rpoMinutes": null,
+        "rtoMinutes": 60,
+        "reason": "No backup covers the claim. A golden build makes each golden snapshot again from the declared templates, and actor snapshots are off. Turning actor snapshots on, or adding the database of Agent Substrate, needs its own recovery objective first. A loss ends each signed-in agent sandbox, so its owner signs in again. rtoMinutes 60 is an estimate, not measured; the full run of 2026-12-24 measures a golden build and corrects it."
+      },
+      {
+        "name": "vps-agent-substrate-golden-snapshots",
+        "components": ["kore-agent-substrate"],
+        "data": "The golden snapshots of Agent Substrate in the in-cluster store",
+        "environment": "vps",
+        "status": "planned",
+        "protection": "rebuild",
+        "schedule":
+          {
+            "kind": "on-demand",
+            "trigger": "with store.substrateWrites true, for each actor template: kubectl ate delete actor-template <name> -a <atespace> --context <context>, then kubectl ate create actor-template -f <manifest> --context <context>, where <context> is the kubeContext in infra/environments/vps/environment.yaml (behind agent-substrate, off)"
+          },
+        "rpoMinutes": null,
+        "rtoMinutes": 60,
+        "reason": "No backup covers the claim. A golden build makes each golden snapshot again from the declared templates, and actor snapshots are off. Turning actor snapshots on, or adding the database of Agent Substrate, needs its own recovery objective first. A loss ends each signed-in agent sandbox, so its owner signs in again. rtoMinutes 60 is an estimate, not measured; the full run of 2026-12-24 measures a golden build and corrects it."
       }
     ]
 }

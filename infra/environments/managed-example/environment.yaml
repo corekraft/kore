@@ -142,7 +142,8 @@
       "workload-defaults-admission": false,
       "pvc-ownership-admission": false,
       "canary-prober": false,
-      "agent-sandbox-runtime-classes": false
+      "agent-sandbox-runtime-classes": false,
+      "agent-substrate": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":
