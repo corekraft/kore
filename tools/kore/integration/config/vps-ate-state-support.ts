@@ -87,9 +87,9 @@ mounted.touch() if state == "started" else mounted.unlink(missing_ok=True)
 module.exit_json(changed=True)
 `;
 
-const reloadTasks = `- name: Reload the fake host
-  ansible.builtin.debug:
-    msg: reload
+const reloadTasks = (calls: string) => `- name: Reload the fake host
+  ansible.builtin.shell: echo reload >> '${calls}'
+  changed_when: false
 `;
 
 export async function host() {
@@ -113,7 +113,10 @@ export async function host() {
     join(role, "library/fake_systemd.py"),
     fakeSystemd(node.path("")),
   );
-  await fs.writeFile(join(role, "tasks/reload.yaml"), reloadTasks);
+  await fs.writeFile(
+    join(role, "tasks/reload.yaml"),
+    reloadTasks(node.path("calls")),
+  );
   await fs.mkdir(node.path("units"));
   await node.write(
     "play.yaml",

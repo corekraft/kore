@@ -32,11 +32,10 @@
     owner: root
     group: root
     mode: "0644"
-  register: ate_state_unit_file
 
 - name: Load the mount unit
   ansible.builtin.include_tasks: reload.yaml
-  when: ate_state_unit_file is changed and not ansible_check_mode
+  when: not ansible_check_mode
 
 - name: Mount the filesystem before k3s at each start
   ansible.builtin.include_tasks: systemd.yaml
