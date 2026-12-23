@@ -145,6 +145,44 @@ class SubstrateSignInTest {
     }
 
     @Test
+    fun `before the sweep deletes it, a suspended marked agent sandbox runs no command and no resume`() {
+        val service = service()
+        service.start(marked)
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+        val before = ate.calls.count { it.startsWith("resume") }
+
+        val command = assertThrows(SandboxActionUnavailable::class.java) { service.runCommand("7", "uname") }
+        assertThrows(SandboxActionUnavailable::class.java) { service.resume("7") }
+
+        assertEquals(
+            "blocked: the agent sandbox 7 crashed or was suspended, so it runs nothing. The service deletes it " +
+                "at the next sweep; then start a new one.",
+            command.message,
+        )
+        assertEquals(before, ate.calls.count { it.startsWith("resume") })
+    }
+
+    @Test
+    fun `a delete that fails is an error line with no answer of Substrate, and the next sweep deletes it`(
+        output: CapturedOutput,
+    ) {
+        val service = service()
+        service.start(marked)
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+        ate.broken += "delete"
+
+        service.sweep()
+
+        assertTrue(output.out.lines().any { "ERROR" in it && "the marked agent sandbox 7 is not deleted" in it })
+        assertTrue("code = Unavailable" !in output.out, output.out)
+
+        ate.broken -= "delete"
+        service.sweep()
+
+        assertEquals(emptyMap<String, String>(), ate.actors)
+    }
+
+    @Test
     fun `the sweep leaves a suspended agent sandbox with no mark`() {
         val service = service()
         service.start(marked.copy(signIn = false, requestKey = "key-b"))
