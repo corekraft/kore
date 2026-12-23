@@ -88,6 +88,7 @@ only for the script with that value.
 
 The script reads the Keycloak admin Secret of kore-nonprod one time per run, to
 find the subject of the owner. It shows no value of that Secret.
+The script uses the admin password only to get one token, passes both on standard input, prints neither, and writes the subject only into the ConfigMap agent-runtime-person.
 
 1. The owner makes the key on GitHub and downloads its file.
 2. The owner gives the session the path of the file, and nothing else of it. The
