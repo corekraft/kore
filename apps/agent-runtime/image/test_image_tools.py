@@ -91,6 +91,17 @@ class ToolsImageTest(unittest.TestCase):
     def test_lets_no_tool_download_at_run_time(self):
         self.assertLess(self.place(r"\bmise install\b"), self.place(r"^ENV .*\bMISE_OFFLINE=1\b"))
 
+    def test_lets_a_task_of_a_checkout_run_though_some_tools_are_left_out(self):
+        for setting in ("MISE_AUTO_INSTALL", "MISE_EXEC_AUTO_INSTALL", "MISE_TASK_RUN_AUTO_INSTALL"):
+            self.assertRegex(self.text, r"ENV .*\b%s=false\b" % setting)
+
+    def test_puts_the_locked_npm_tool_at_the_plain_version_that_a_checkout_asks_for(self):
+        install = self.instructions[self.place(r"\bmise install --locked\b")]
+
+        self.assertIn('ln -s "$(mise where npm:squawk-cli)" "$HOME/.local/share/mise/installs/npm-squawk-cli/', install)
+        version = load(TOOLS, "mise.toml")["tools"]["npm:squawk-cli"]
+        self.assertIn('npm-squawk-cli/%s"' % version, install)
+
     def test_holds_the_packages_of_the_harness_and_of_kore(self):
         install = self.instructions[self.place(r"\bnpm ci\b")]
 

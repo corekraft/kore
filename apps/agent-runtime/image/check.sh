@@ -14,7 +14,7 @@ docker run --rm --network none -v "$work/source:/source:ro" -v "$here/check_tool
   cd /tmp/kore
   python3 /check_tools.py /home/agent/tools/mise.toml
   npm ci --offline --ignore-scripts --no-audit --no-fund --prefix tools/harness
-  npm --prefix tools/harness run build
+  mise run harness-build
   test -s skills/bin/harness.mjs
   echo "The harness built with no network."
 '

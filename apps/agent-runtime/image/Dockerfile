@@ -59,10 +59,14 @@ WORKDIR /home/agent/tools
 RUN mise install --locked \
     && mkdir -p "$HOME/.config/mise" \
     && cp mise.toml "$HOME/.config/mise/config.toml" \
+    && ln -s "$(mise where npm:squawk-cli)" "$HOME/.local/share/mise/installs/npm-squawk-cli/2.75.0" \
     && for app in harness kore; do npm ci --ignore-scripts --no-audit --no-fund --prefix "/tmp/deps/$app"; done \
     && rm -rf /tmp/deps "$HOME/.cache"
 WORKDIR /home/agent
 ENV MISE_OFFLINE=1 \
+    MISE_AUTO_INSTALL=false \
+    MISE_EXEC_AUTO_INSTALL=false \
+    MISE_TASK_RUN_AUTO_INSTALL=false \
     NPM_CONFIG_PREFER_OFFLINE=true
 RUN hc --version
 USER 0
