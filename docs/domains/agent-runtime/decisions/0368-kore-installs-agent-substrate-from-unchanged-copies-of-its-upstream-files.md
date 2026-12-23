@@ -57,7 +57,10 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
 9. Kore makes two network policies of upstream narrower. `ate-api-server` keeps
    its first upstream source and admits the pods of `agent-runtime` in place of
    each labelled namespace. `atenet-router` admits only the pods of
-   `agent-runtime`, in place of each source.
+   `agent-runtime`, in place of each source. Kore installs no
+   `ate-system-observability` of upstream, because each ingress rule of Kore
+   names its sources. The metrics and health ports then admit only the probes
+   of the node.
 10. The golden snapshots are in a store in the cluster: SeaweedFS, with one
     replica. No cloud store and no cost start with it. Its claim has the class
     `kore-standard`, and no backup covers it, because a golden build makes the

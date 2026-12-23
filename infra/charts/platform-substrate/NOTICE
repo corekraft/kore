@@ -25,7 +25,9 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
 4. templates/network-policies.yaml changes two upstream policies of ate-system:
    ate-api-server admits the pods of agent-runtime in place of each namespace with the label
    ate.dev/api-access=true, and atenet-router admits the pods of agent-runtime in place of each
-   source. values.yaml names agent-runtime.
+   source. values.yaml names agent-runtime. It leaves out ate-system-observability. Reason: each
+   ingress rule of Kore names its sources, and Kore scrapes no metric of Substrate yet. The kubelet
+   probes from the node, which a network policy does not block.
 5. patches/admission.yaml is new. It admits in agent-sandbox-workers only the worker pod that
    ate-controller makes: the pinned worker image, the ten capabilities, the host paths
    /var/lib/ate and /dev/net/tun, the pod certificate, and no Secret, ConfigMap or token. In
