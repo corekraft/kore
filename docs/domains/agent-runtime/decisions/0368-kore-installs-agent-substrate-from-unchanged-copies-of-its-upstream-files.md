@@ -65,6 +65,10 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     `kore-standard`, and no backup covers it, because a golden build makes the
     snapshots again.
 
+    The network policy of the store admits `ate-api-server` and `atelet`. It
+    also admits, by its own label, the Job that records the digests of the
+    golden snapshots and compares the store with them.
+
     The store mounts one of two identities files of one Secret. The writer has
     a write right only while `store.substrateWrites` is true, for one golden
     build. No part of Agent Substrate refuses a suspend, and actor snapshots

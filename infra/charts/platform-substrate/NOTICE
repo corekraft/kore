@@ -52,10 +52,23 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
 10. Each port of the store listens only on loopback, because SeaweedFS 4.58 opens its S3 gRPC
    port, which asks for no right, on the same address as S3 and has no flag to turn it off. A
    second container of the same image forwards only port 8333 of the pod address to S3, with a
-   limit on the number of connections and on the life of each one. Only ate-api-server and atelet
-   reach that port. Thus the log of the store cannot name the address of a caller: each request
+   limit on the number of connections and on the life of each one. Only ate-api-server, atelet and
+   the Job of item 11 reach that port. Thus the log of the store cannot name the address of a caller: each request
    comes from 127.0.0.1. The pod holds each TCP buffer to 512 KiB or less, so that a full load
    stays in the memory limit of the forwarder.
+11. templates/agent-runtime-golden-digest.yaml is ours: a Job that records the size and SHA-256
+   of each golden snapshot object, and of the file that the object unpacks to, in the ConfigMap
+   golden-snapshot-digests. In verify mode it fails when the store and the record differ. It never
+   changes an entry. Reason: the store holds the snapshot that each sandbox starts from. A person
+   starts it from the CronJob golden-digest-record or golden-digest-verify:
+
+       kubectl --context <context> --namespace ate-system create job <name> --from=cronjob/golden-digest-record
+
+   Record directly after the writes of the store close. It reads the store with the reader keys.
+   Its own ServiceAccount can only get and update that ConfigMap. Its network policy lets it reach
+   the store and, at the addresses of goldenDigest.apiServerCidrs, the Kubernetes API. With no
+   address it cannot reach the API, and it says so. The removal of the release removes the record,
+   so record again only after you close the writes and build the golden snapshot again.
 
 Before the flag is on in an environment, no other pod there can mount /var/lib/ate or a folder above
 it, because patches/admission.yaml refuses the pod. The node exporter of Prometheus mounts / by
