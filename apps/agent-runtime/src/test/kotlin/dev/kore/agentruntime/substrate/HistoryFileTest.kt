@@ -49,6 +49,11 @@ class HistoryFileTest {
 
         assertEquals("not a history", Files.readString(file.resolveSibling("history.json.unreadable")))
         assertTrue("$file does not parse" in output.out, output.out)
+        val aside = file.resolveSibling("history.json.unreadable")
+        val fix = "Repair $aside and move it back to $file, or delete $aside."
+        assertTrue(fix in HistoryFile(file).damaged().orEmpty(), HistoryFile(file).damaged())
+        Files.delete(aside)
+        assertEquals(null, HistoryFile(file).damaged())
     }
 
     @Test

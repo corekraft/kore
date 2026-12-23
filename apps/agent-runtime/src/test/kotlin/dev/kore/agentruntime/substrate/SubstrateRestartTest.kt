@@ -222,7 +222,8 @@ class SubstrateRestartTest {
 
         val refused = assertThrows(QuotaExceeded::class.java) { started().start(request("single")) }
 
-        val named = "It counts each record that cannot be read: bad. Restore or delete its record file."
+        val named = "It counts each record that cannot be read: bad. Restore its record file. Only if it does " +
+            "not parse, delete it and its actor with kubectl-ate."
         assertTrue(named in refused.message.orEmpty(), refused.message)
     }
 

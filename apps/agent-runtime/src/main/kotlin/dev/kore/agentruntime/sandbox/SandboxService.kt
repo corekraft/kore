@@ -76,6 +76,9 @@ class SandboxService(
         val asked = request.requestKey?.let { "${request.suborg}/$it" }
         if (waitingMarks[asked.orEmpty()] == !request.signIn) throw SignInChanged()
         if (request.requestKey != null && history.hasEnded(request.suborg, request.requestKey)) throw StartEnded()
+        if (request.signIn) {
+            history.damaged()?.let { throw SandboxActionFailed("blocked: $it", retry = false) }
+        }
         requireStartsOn()
         val services = knownServices(request.services)
         val size = sizeOf(request)

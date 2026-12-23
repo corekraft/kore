@@ -44,7 +44,10 @@ class ServiceHistory(private val store: HistoryStore = MemoryHistory()) : OwnerN
     fun pendingEnds(): Set<String> = history.pending.keys.toSet()
 
     @Synchronized
-    fun hasEnded(suborg: String, requestKey: String): Boolean = "$suborg/$requestKey" in history.endedKeys
+    fun hasEnded(suborg: String, requestKey: String): Boolean = "$suborg/$requestKey" in history.endedKeys ||
+        history.pending.values.any { it.ended.suborg == suborg && it.requestKey == requestKey }
+
+    fun damaged(): String? = store.damaged()
 
     @Synchronized
     fun sawSignIn(id: String) {

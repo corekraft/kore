@@ -374,6 +374,38 @@ class SignInEndRulesTest {
     }
 
     @Test
+    fun `a late repeat that arrives before the next sweep finishes the end makes no new agent sandbox`() {
+        val inner = FakeSandboxCluster()
+        val request = SandboxRequest(
+            "factory", "a6", "agent-runtime", "trial", "session-1", false, requestKey = "key-a", signIn = true,
+        )
+        val first = service(StopsAfterDelete(inner))
+        val id = first.start(request).id
+        assertThrows(Error::class.java) { first.stop(id) }
+
+        assertThrows(StartEnded::class.java) { service(inner).start(request) }
+
+        assertEquals(emptyList<SandboxView>(), service(inner).list("factory"))
+    }
+
+    @Test
+    fun `with a damaged history, no marked agent sandbox starts, and one with no mark does`() {
+        val damaged = object : HistoryStore by MemoryHistory() {
+            override fun damaged(): String = "The history is damaged. Restore it."
+        }
+        val ids = object : SandboxIds {
+            override fun next(): String = "7"
+        }
+        val history = ServiceHistory(damaged)
+        val service = SandboxService(FakeSandboxCluster(), settings, clock, ids, history = history)
+
+        val refused = assertThrows(SandboxActionFailed::class.java) { service.started() }
+
+        assertEquals("blocked: The history is damaged. Restore it.", refused.message)
+        service.started(signIn = false)
+    }
+
+    @Test
     fun `an agent sandbox with no mark keeps the 2 hour idle end, with no sign-out and no warning`() {
         val service = service()
         service.started(signIn = false)

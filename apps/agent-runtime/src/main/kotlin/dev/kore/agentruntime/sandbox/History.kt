@@ -28,6 +28,8 @@ interface HistoryStore {
     fun load(): History
 
     fun save(history: History)
+
+    fun damaged(): String? = null
 }
 
 class MemoryHistory : HistoryStore {
