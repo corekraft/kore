@@ -242,6 +242,7 @@ test("the Job runs the scripts of the chart after each install and upgrade", asy
   const { backoffLimit, activeDeadlineSeconds } = job.spec;
   const delays = 10 * (2 ** backoffLimit - 1);
   expect(delays).toBeLessThan(activeDeadlineSeconds / 2);
+  expect(activeDeadlineSeconds).toBeLessThan(5 * 60);
   expect(job.spec.template.spec.containers[0].args).toEqual([
     "/script/main.mjs",
   ]);

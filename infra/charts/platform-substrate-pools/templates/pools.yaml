@@ -50,7 +50,7 @@ metadata:
     helm.sh/hook-delete-policy: before-hook-creation
 spec:
   backoffLimit: 3
-  activeDeadlineSeconds: 300
+  activeDeadlineSeconds: 240
   template:
     spec:
       serviceAccountName: substrate-pools
