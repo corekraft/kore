@@ -37,6 +37,7 @@ class WatcherTest(unittest.TestCase):
         self.inbox = []
         self.sent = []
         self.inbox_fails = False
+        self.inbox_fails_after = None
         self.failing_sends = set()
 
     def read(self):
@@ -45,7 +46,7 @@ class WatcherTest(unittest.TestCase):
         return self.answer
 
     def append(self, line):
-        if self.inbox_fails:
+        if self.inbox_fails or len(self.inbox) == self.inbox_fails_after:
             raise OSError("no space")
         self.inbox.append(line)
 
@@ -177,6 +178,17 @@ class WatcherTest(unittest.TestCase):
             self.assertEqual(1, len(failed), failed)
             self.assertIn("not the list of agent sandboxes", failed[0])
             self.assertIn("Check the command of --list.", failed[0])
+
+    def test_a_run_that_stops_between_two_lost_sandboxes_writes_neither_of_them_twice(self):
+        self.check(listing([sandbox("sbx-1"), sandbox("sbx-2")]))
+        self.inbox_fails_after = 1
+        with self.assertRaises(notices.InboxFailed):
+            self.check(listing())
+
+        self.inbox_fails_after = None
+        self.check()
+
+        self.assertEqual(["sbx-1:", "sbx-2:"], [line.split()[3] for line in self.inbox])
 
     def test_only_its_user_reads_the_file_of_the_last_list(self):
         self.check(listing([sandbox("sbx-1")]))

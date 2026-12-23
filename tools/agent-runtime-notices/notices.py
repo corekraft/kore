@@ -64,9 +64,10 @@ class Watcher:
             failure_is_told = ended.get(name) is False and name in noticed
             if name not in present and not ended.get(name) and not failure_is_told:
                 message = f"the list no longer holds it and no sign-out is confirmed. {ACT}"
-                failed += self._write(state, now, name, message)
-                state["written"].append([name, message])
-                self._save(state)
+                if [name, message] not in state["written"]:
+                    failed += self._write(state, now, name, message)
+                    state["written"].append([name, message])
+                    self._save(state)
         state["marked"] = sorted(one["id"] for one in listed["sandboxes"] if one["signIn"])
         state["list"] = listed
         self._save(state)
