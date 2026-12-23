@@ -318,6 +318,8 @@ test("a Backstage whose start never answers ready is restarted by the kubelet, a
 });
 
 test("no probe reads the liveness path, which answers 200 even when the start has failed, so it would never restart Backstage", async () => {
-  const deployment = document(await render("local"), "Deployment");
-  assert.equal(deployment.includes("/.backstage/health/v1/liveness"), false);
+  const off = document(await render("local"), "Deployment");
+  const on = document(await renderWithStartupProbe("local"), "Deployment");
+  assert.equal(off.includes("/.backstage/health/v1/liveness"), false);
+  assert.equal(on.includes("/.backstage/health/v1/liveness"), false);
 });
