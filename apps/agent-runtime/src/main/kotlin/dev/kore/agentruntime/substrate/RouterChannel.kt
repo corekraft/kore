@@ -1,10 +1,12 @@
 package dev.kore.agentruntime.substrate
 
+import dev.kore.agentruntime.sandbox.ActorTerminal
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.io.BufferedInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.net.Socket
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.json.JsonMapper
@@ -14,6 +16,16 @@ private const val DETAIL_LIMIT = 300
 private const val HEADER_LINE_LIMIT = 8192
 
 private class Answer(val status: Int, val headers: Map<String, String>, val rest: InputStream)
+
+private class RoutedTerminal(
+    override val accept: String,
+    override val fromActor: InputStream,
+    private val socket: Socket,
+) : ActorTerminal {
+    override val toActor: OutputStream = socket.getOutputStream()
+
+    override fun close() = socket.close()
+}
 
 class RouterChannel(
     private val open: () -> Socket,
@@ -41,6 +53,27 @@ class RouterChannel(
                     result.path("stderr").asString(""),
                     result.path("exitCode").asInt(),
                 )
+            }
+        }
+    }
+
+    override fun terminal(actor: String, name: String, key: String, rows: Int, cols: Int): ActorTerminal {
+        val headers = listOf(
+            "Upgrade: websocket",
+            "Connection: Upgrade",
+            "Sec-WebSocket-Version: 13",
+            "Sec-WebSocket-Key: $key",
+        )
+        return reach(actor) { socket ->
+            try {
+                val answer = ask(socket, "GET /terminal?name=$name&rows=$rows&cols=$cols", actor, headers)
+                val accept = answer.headers["sec-websocket-accept"]
+                if (answer.status != 101 || accept == null) throw refused(actor, answer.status, "")
+                socket.soTimeout = 0
+                RoutedTerminal(accept, answer.rest, socket)
+            } catch (failure: Exception) {
+                socket.close()
+                throw failure
             }
         }
     }

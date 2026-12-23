@@ -59,4 +59,28 @@ class RouterChannelTest {
 
         assertTrue("503" in failed.message.orEmpty() && "atenet-router" in failed.message.orEmpty(), failed.message)
     }
+
+    @Test
+    fun `a terminal is the bytes of a websocket to the named actor`() {
+        val channel = channel("HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept: abc\r\n\r\nscreen")
+
+        val terminal = channel.terminal("sandbox-7", "build", "a2V5", 40, 90)
+        terminal.toActor.write("typed".toByteArray())
+
+        assertEquals("abc", terminal.accept)
+        assertEquals("screen", terminal.fromActor.readAllBytes().decodeToString())
+        val sent = router.sent.toString()
+        assertTrue(sent.startsWith("GET /terminal?name=build&rows=40&cols=90 HTTP/1.1\r\n"), sent)
+        assertTrue("\r\nSec-WebSocket-Key: a2V5\r\n" in sent, sent)
+        assertTrue(sent.endsWith("\r\n\r\ntyped"), sent)
+    }
+
+    @Test
+    fun `a router that does not open the websocket is a failure and the connection closes`() {
+        val channel = channel(answer("403 Forbidden", "no"))
+
+        assertThrows(SubstrateFailed::class.java) { channel.terminal("sandbox-7", "main", "a2V5", 24, 80) }
+
+        assertTrue(router.closed)
+    }
 }
