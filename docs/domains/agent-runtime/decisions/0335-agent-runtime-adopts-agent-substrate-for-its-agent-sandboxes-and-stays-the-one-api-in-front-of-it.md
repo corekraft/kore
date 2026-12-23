@@ -236,9 +236,10 @@ A marked agent sandbox can live longer.
 closes that gap. A shape with `timeLimitHours` 24 does not shorten these rules.
 On Substrate, the service refuses a start with a shape.
 
-Each end of an agent sandbox that can still run signs out before the delete. A sign-out that fails does not stop the
-delete, because the delete removes the disk that holds the sign-in. The service
-tells the owner to end the session in the account settings.
+Each end of an agent sandbox that can still run signs out before the delete. A
+sign-out that fails does not stop the delete, because the delete removes the disk
+that holds the sign-in. The service tells the owner to end the session in the
+account settings.
 
 A restart must lose no notice. So the service keeps each notice, each ended
 marked agent sandbox and the archive of a warning. It keeps them in the file
