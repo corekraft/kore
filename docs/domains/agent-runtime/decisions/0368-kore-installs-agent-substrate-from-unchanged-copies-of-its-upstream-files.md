@@ -1,0 +1,58 @@
+---
+status: accepted
+summary: Kore installs Agent Substrate from unchanged copies of the upstream files of one pinned commit, and each change of Kore stays apart from the copy with its reason.
+date: 2026-12-23
+last-verified: 2026-12-23
+---
+
+# ADR 0368: Kore installs Agent Substrate from unchanged copies of its upstream files
+
+Source: [`docs/domains/agent-runtime/CHARTER.md` § What it offers](../CHARTER.md#what-it-offers)
+
+Refines:
+
+- [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md)
+
+## Context
+
+Agent Substrate v1.1.0 ships no Helm chart. Its setup program builds the images
+from source and applies the manifests. Kore installs each component from a
+release.
+
+A person must also see each change that Kore makes to a file of another project.
+Owner-main set the conditions for the copies on 2026-12-23. They are in the
+[ticket that installs a pinned Agent Substrate](https://github.com/corekraft/kore/issues/8479).
+
+## Decision
+
+1. Each local chart holds its upstream files in an `upstream/` folder, with no
+   change. `upstream.json` names the tag, the commit and the checksum of each
+   file. The licence is beside the files.
+2. A template of the chart reads the copy and renders what Kore needs.
+3. Each change of Kore is in `patches/` or `templates/`, beside the copy. The
+   `NOTICE` file gives the reason for each change.
+4. A spec checks each checksum with no network. The task
+   `substrate-upstream-compare` compares each copy with the pinned commit.
+5. Values of the chart hold each vendor choice, such as the store of the gVisor
+   binaries.
+6. The chart puts the protection finalizer on the sandbox configuration. Thus
+   `ate-controller` needs no write of that object.
+
+The certificate signer chart came first. It edits one template, and its
+`NOTICE` lists the edits.
+
+## Alternatives
+
+- Run the upstream setup program. It builds images on the host, and no release
+  holds the result.
+- Write new manifests for Kore. Nobody can compare them with a new upstream
+  release.
+- Edit the copies. A checksum cannot then prove a copy, and a reader cannot see
+  the changes.
+
+## Consequences
+
+- A new upstream release replaces the copies and their checksums. A person then
+  reads each difference.
+- A change of Kore that no longer fits the new files makes a spec fail.
+- To remove the component, a person removes the finalizer with one command.

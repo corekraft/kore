@@ -3,6 +3,35 @@
   "images":
     [
       {
+        "image": "ghcr.io/agent-substrate/substrate/podcertcontroller:v1.1.0@sha256:01871f613942b12b8a91a5887b10f00fa04e2c2dbefdc0a280458523b81d9573",
+        "name": "substrate-podcertcontroller",
+        "component": "kore-agent-substrate-signer",
+        "evidence":
+          {
+            "method": "registry-digest",
+            "source": "crane digest ghcr.io/agent-substrate/substrate/podcertcontroller:v1.1.0 resolves to this index digest. cosign verify finds no signature, so this is recorded unsigned.",
+            "checked": "2026-12-23",
+            "provenance": { "signed": false }
+          }
+      },
+      {
+        "image": "gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1d736cf8b5716c07a245301f92717143215d248fd55771ee1936ef4b3302e531",
+        "name": "substrate-pools-node",
+        "component": "kore-agent-substrate-pools",
+        "evidence":
+          {
+            "method": "cosign-keyless",
+            "source": "cosign verify of this index digest with the certificate identity and issuer below passes, and its claims are in the transparency log.",
+            "checked": "2026-12-23",
+            "provenance":
+              {
+                "signed": true,
+                "issuer": "https://accounts.google.com",
+                "identity": "keyless@distroless.iam.gserviceaccount.com"
+              }
+          }
+      },
+      {
         "image": "quay.io/jetstack/cert-manager-controller:v1.21.3@sha256:9f4f96a33c7774cef24466fcd85031997531a03a8d117f151126baa8d1290dcc",
         "name": "cert-manager-controller",
         "component": "cert-manager",

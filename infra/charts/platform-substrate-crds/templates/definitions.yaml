@@ -1,0 +1,3 @@
+{{ .Files.Get "upstream/manifests/ate-install/generated/ate.dev_sandboxconfigs.yaml" }}
+---
+{{ .Files.Get "upstream/manifests/ate-install/generated/ate.dev_workerpools.yaml" }}
