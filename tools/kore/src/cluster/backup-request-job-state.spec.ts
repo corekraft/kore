@@ -1,6 +1,5 @@
 import { expect, test } from "vitest";
-import type { ApiRequest } from "./backup-freshness-store.js";
-import { Refusal, runLabel, Unchecked } from "./backup-request.js";
+import { Refusal } from "./backup-request.js";
 import { startBackupRun } from "./backup-request-job.js";
 import {
   cronJob,
@@ -12,6 +11,7 @@ import {
   jobsPath,
   json,
   lostRace,
+  madeByWatcher,
   namespace,
   requestLabel,
   requestName,
@@ -19,15 +19,16 @@ import {
   template,
 } from "./backup-request-job.fixtures.js";
 
-const labelsOfRequest = {
-  [runLabel]: namespace,
-  [requestLabel]: requestName,
-};
+const otherImage = `ghcr.io/example/other-backup@sha256:${"b".repeat(64)}`;
 
-function jobRunningTemplate(status: Record<string, unknown>) {
+async function jobRunningTemplate(status: Record<string, unknown>) {
+  const made = await madeByWatcher();
   return json(200, {
-    metadata: { name: jobName, uid: "uid-current", labels: labelsOfRequest },
-    spec: template(),
+    metadata: {
+      ...made.metadata,
+      uid: "uid-current",
+    },
+    spec: made.spec,
     status,
   });
 }
@@ -35,7 +36,7 @@ function jobRunningTemplate(status: Record<string, unknown>) {
 test("returns the existing Job when both its labels name this request, so a retry starts no second dump", async () => {
   const { request: api, calls } = fakeApi({
     [`GET ${cronJobPath}`]: cronJob(),
-    [`GET ${jobsPath}/${jobName}`]: jobRunningTemplate({ succeeded: 1 }),
+    [`GET ${jobsPath}/${jobName}`]: await jobRunningTemplate({ succeeded: 1 }),
   });
 
   await expect(startBackupRun(api, requestObject())).resolves.toBe(jobName);
@@ -126,22 +127,22 @@ test("refuses while another request's Job of the same name is active", async () 
 test("returns the name when the create loses to this request's own Job", async () => {
   await expect(
     startBackupRun(
-      lostRace(jobRunningTemplate({ active: 1 })),
+      lostRace(await jobRunningTemplate({ active: 1 })),
       requestObject(),
     ),
   ).resolves.toBe(jobName);
 });
 
 test("refuses when the create loses to a Job that holds this request's labels but runs another pod", async () => {
-  const foreign = template();
+  const made = await madeByWatcher();
   (
-    foreign.template as { spec: { serviceAccountName: string } }
+    made.spec.template as { spec: { serviceAccountName: string } }
   ).spec.serviceAccountName = "default";
   const outcome = startBackupRun(
     lostRace(
       json(200, {
-        metadata: { name: jobName, labels: labelsOfRequest },
-        spec: foreign,
+        metadata: made.metadata,
+        spec: made.spec,
         status: { active: 1 },
       }),
     ),
@@ -149,32 +150,26 @@ test("refuses when the create loses to a Job that holds this request's labels bu
   );
 
   await expect(outcome).rejects.toThrow(Refusal);
-  await expect(outcome).rejects.toThrow("does not declare");
+  await expect(outcome).rejects.toThrow(
+    "differs from the spec the watcher recorded",
+  );
 });
 
-test("leaves the request unchecked, not refused, when the create loses to its own Job and the CronJob read fails", async () => {
-  const jobReads = [
-    json(404, {}),
-    json(200, {
-      metadata: { name: jobName, labels: labelsOfRequest },
-      spec: template(),
-      status: { active: 1 },
-    }),
-  ];
-  const cronReads = [cronJob(), json(503, { message: "unavailable" })];
-  const api: ApiRequest = async (method, path) => {
-    if (method === "GET" && path === `${jobsPath}/${jobName}`) {
-      return jobReads.shift()!;
-    }
-    if (method === "GET" && path === cronJobPath) {
-      return cronReads.shift()!;
-    }
-    return json(409, {});
-  };
+test("returns the name when the create loses to its own Job after the CronJob moved on to another image", async () => {
+  const moved = template();
+  (
+    moved.template as { spec: { containers: { image: string }[] } }
+  ).spec.containers[0]!.image = otherImage;
 
-  await expect(startBackupRun(api, requestObject())).rejects.toBeInstanceOf(
-    Unchecked,
-  );
+  await expect(
+    startBackupRun(
+      lostRace(
+        await jobRunningTemplate({ active: 1 }),
+        json(200, { spec: { jobTemplate: { spec: moved } } }),
+      ),
+      requestObject(),
+    ),
+  ).resolves.toBe(jobName);
 });
 
 test("refuses, naming the holder and the fix, when the create loses to another request's Job", async () => {

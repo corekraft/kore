@@ -15,7 +15,6 @@ import {
   Refusal,
   requestLabel,
   runLabel,
-  Unchecked,
 } from "./backup-request.js";
 
 const jobsPath = `/apis/batch/v1/namespaces/${backupJobNamespace}/jobs`;
@@ -187,47 +186,20 @@ async function refuseWhileResultPending(
   );
 }
 
-function podSummary(podSpec: Record<string, unknown>): string {
-  const account =
-    typeof podSpec.serviceAccountName === "string"
-      ? podSpec.serviceAccountName
-      : "(none)";
-  const images = [
-    ...imagesOf(podSpec, "initContainers"),
-    ...imagesOf(podSpec, "containers"),
-  ];
-  return `service account ${account}, images ${JSON.stringify(images)}`;
-}
-
-export async function refuseForeignRun(
-  request: ApiRequest,
-  run: JobSummary,
-): Promise<void> {
-  const template = await readJobTemplate(request);
-  refuseUnpinnedTemplate(template);
-  const declared = podSummary(podSpecOf(template));
-  const actual = podSummary(podSpecOf(isRecord(run.spec) ? run.spec : {}));
-  if (actual === declared) {
-    return;
-  }
-  throw new Refusal(
-    `the backup job ${run.metadata.name} runs a pod that the CronJob ${dailyBackupCronJob} does not declare (the job runs ${actual}; the CronJob runs ${declared}), so this request is refused: delete the job with kubectl delete job ${run.metadata.name} --namespace ${backupJobNamespace}, then request again`,
-  );
-}
-
 export async function checkOwnRun(
-  request: ApiRequest,
+  _request: ApiRequest,
   run: JobSummary,
 ): Promise<void> {
-  try {
-    await refuseForeignRun(request, run);
-  } catch (error) {
-    if (error instanceof Refusal) {
-      throw error;
-    }
-    const cause = error instanceof Error ? error.message : String(error);
-    throw new Unchecked(
-      `${cause}. No result is recorded, so the next pass checks this request again while its run is in progress.`,
+  const name = run.metadata.name;
+  const recorded = run.metadata.annotations?.[specDigestAnnotation];
+  if (recorded === undefined) {
+    throw new Refusal(
+      `the backup job ${name} has no spec digest recorded by the watcher, so it is not a run this watcher made: delete the job with kubectl delete job ${name} --namespace ${backupJobNamespace}, then request again`,
+    );
+  }
+  if (specDigest(run.spec) !== recorded) {
+    throw new Refusal(
+      `the backup job ${name} differs from the spec the watcher recorded when it made it (its command, args, env, volumes, images or service account changed), so this request is refused: delete the job with kubectl delete job ${name} --namespace ${backupJobNamespace}, then request again`,
     );
   }
 }

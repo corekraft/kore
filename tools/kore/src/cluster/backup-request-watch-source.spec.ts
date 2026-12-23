@@ -7,6 +7,7 @@ import {
   json,
   jobName,
   jobsPath,
+  madeByWatcher,
   namespace,
   requestLabel,
   requestName,
@@ -21,7 +22,13 @@ const otherImage = `ghcr.io/example/other-backup@sha256:${"b".repeat(64)}`;
 
 type PodSpec = {
   serviceAccountName: string;
-  containers: { image: string }[];
+  containers: {
+    image: string;
+    command?: string[];
+    args?: string[];
+    env?: { name: string; value: string }[];
+  }[];
+  volumes?: { name: string }[];
 };
 
 function pendingRequest(): BackupRequestObject {
@@ -41,25 +48,17 @@ function stopAfterPass() {
   return { controller, pause };
 }
 
-function runWithPod(change: (pod: PodSpec) => void) {
-  const spec = template();
-  const pod = (spec.template as { spec: PodSpec }).spec;
-  change(pod);
-  return {
-    metadata: {
-      name: jobName,
-      labels: { [runLabel]: namespace, [requestLabel]: requestName },
-    },
-    spec,
-    status: { active: 1 },
-  };
+async function runWithPod(change: (pod: PodSpec) => void) {
+  const made = await madeByWatcher();
+  change((made.spec.template as { spec: PodSpec }).spec);
+  return { ...made, status: { active: 1 } };
 }
 
-function servedWith(run: ReturnType<typeof runWithPod>) {
+function servedWith(run: unknown, cron = cronJob()) {
   return fakeApi({
     [`GET ${jobsPath}`]: json(200, { items: [run] }),
     [`GET ${listPath}`]: json(200, { items: [pendingRequest()] }),
-    [`GET ${cronJobPath}`]: cronJob(),
+    [`GET ${cronJobPath}`]: cron,
     [`GET ${jobsPath}/${jobName}`]: json(200, run),
     [`PUT ${statusPath}`]: json(200, {}),
   });
@@ -79,13 +78,29 @@ function writtenStatus(
 const foreignSources: [string, (pod: PodSpec) => void][] = [
   ["another image", (pod) => (pod.containers[0]!.image = otherImage)],
   ["another serviceAccountName", (pod) => (pod.serviceAccountName = "default")],
+  [
+    "other args",
+    (pod) => (pod.containers[0]!.args = ["kore-backup", "--databases", "[]"]),
+  ],
+  [
+    "another command",
+    (pod) => (pod.containers[0]!.command = ["/bin/sh", "-c", "id"]),
+  ],
+  [
+    "an extra env variable",
+    (pod) => (pod.containers[0]!.env = [{ name: "EXTRA", value: "1" }]),
+  ],
+  [
+    "an extra volume",
+    (pod) => (pod.volumes = [...(pod.volumes ?? []), { name: "host" }]),
+  ],
 ];
 
 test.each(foreignSources)(
   "refuses a Job of another source, with %s, that carries the request's labels, and posts no Job",
   async (_case, change) => {
     const { controller, pause } = stopAfterPass();
-    const { request, calls } = servedWith(runWithPod(change));
+    const { request, calls } = servedWith(await runWithPod(change));
 
     await watchBackupRequests({
       request,
@@ -98,15 +113,42 @@ test.each(foreignSources)(
     expect(writtenStatus(calls)).toMatchObject({
       phase: "Refused",
       message: expect.stringContaining(
-        `the backup job ${jobName} runs a pod that the CronJob kore-backup-daily does not declare`,
+        `the backup job ${jobName} differs from the spec the watcher recorded when it made it`,
       ),
     });
   },
 );
 
-test("records its own run as started when the Job runs the pod that the CronJob declares", async () => {
+test("refuses a Job that carries the request's labels but no recorded spec digest, and posts no Job", async () => {
   const { controller, pause } = stopAfterPass();
-  const { request, calls } = servedWith(runWithPod(() => {}));
+  const { request, calls } = servedWith({
+    metadata: {
+      name: jobName,
+      labels: { [runLabel]: namespace, [requestLabel]: requestName },
+    },
+    spec: template(),
+    status: { active: 1 },
+  });
+
+  await watchBackupRequests({
+    request,
+    start: startBackupRun,
+    signal: controller.signal,
+    pause,
+  });
+
+  expect(calls.some((call) => call.method === "POST")).toBe(false);
+  expect(writtenStatus(calls)).toMatchObject({
+    phase: "Refused",
+    message: expect.stringContaining(
+      `the backup job ${jobName} has no spec digest recorded by the watcher`,
+    ),
+  });
+});
+
+test("records its own run as started when the Job still runs the spec the watcher recorded", async () => {
+  const { controller, pause } = stopAfterPass();
+  const { request, calls } = servedWith(await runWithPod(() => {}));
 
   await watchBackupRequests({
     request,
@@ -119,17 +161,16 @@ test("records its own run as started when the Job runs the pod that the CronJob 
   expect(writtenStatus(calls)).toMatchObject({ phase: "Started" });
 });
 
-test("leaves the request unrecorded when the CronJob cannot be read for its own run, and names the cause on stderr", async () => {
+test("records its own run as started when the CronJob has moved on to another image, because the run keeps the spec it recorded", async () => {
   const { controller, pause } = stopAfterPass();
-  const run = runWithPod(() => {});
-  const { request, calls } = fakeApi({
-    [`GET ${jobsPath}`]: json(200, { items: [run] }),
-    [`GET ${listPath}`]: json(200, { items: [pendingRequest()] }),
-    [`GET ${cronJobPath}`]: json(503, { message: "unavailable" }),
-    [`GET ${jobsPath}/${jobName}`]: json(200, run),
-    [`PUT ${statusPath}`]: json(200, {}),
-  });
-  const stderr = vi.spyOn(console, "error").mockImplementation(() => {});
+  const moved = template();
+  (
+    moved.template as { spec: { containers: { image: string }[] } }
+  ).spec.containers[0]!.image = otherImage;
+  const { request, calls } = servedWith(
+    await runWithPod(() => {}),
+    json(200, { spec: { jobTemplate: { spec: moved } } }),
+  );
 
   await watchBackupRequests({
     request,
@@ -138,10 +179,6 @@ test("leaves the request unrecorded when the CronJob cannot be read for its own 
     pause,
   });
 
-  expect(calls.some((call) => call.method === "PUT")).toBe(false);
   expect(calls.some((call) => call.method === "POST")).toBe(false);
-  expect(stderr).toHaveBeenCalledWith(
-    expect.stringContaining("reading the CronJob failed with HTTP 503"),
-  );
-  stderr.mockRestore();
+  expect(writtenStatus(calls)).toMatchObject({ phase: "Started" });
 });

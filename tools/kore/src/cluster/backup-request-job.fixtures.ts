@@ -1,6 +1,7 @@
 import { vi } from "vitest";
 import type { ApiRequest, ApiResponse } from "./backup-freshness-store.js";
 import { runLabel } from "./backup-request.js";
+import { startBackupRun } from "./backup-request-job.js";
 
 export const cronJobPath =
   "/apis/batch/v1/namespaces/kore-backup/cronjobs/kore-backup-daily";
@@ -98,14 +99,34 @@ export function cronBody(databasesValue: string): unknown {
   ).spec.containers[0]!.args[2] = databasesValue;
   return { spec: { jobTemplate: { spec } } };
 }
-export function lostRace(winner: ApiResponse): ApiRequest {
+export async function madeByWatcher(): Promise<{
+  metadata: {
+    name: string;
+    labels: Record<string, string>;
+    annotations: Record<string, string>;
+  };
+  spec: Record<string, unknown>;
+}> {
+  const { request, calls } = fakeApi({
+    [`GET ${cronJobPath}`]: cronJob(),
+    [`GET ${jobsPath}/${jobName}`]: json(404, {}),
+    [`POST ${jobsPath}`]: json(201, {}),
+  });
+  await startBackupRun(request, requestObject());
+  return claimedJob(calls) as never;
+}
+
+export function lostRace(
+  winner: ApiResponse,
+  cron: ApiResponse = cronJob(),
+): ApiRequest {
   const reads = [json(404, {}), winner];
   return async (method, path) => {
     if (method === "GET" && path === `${jobsPath}/${jobName}`) {
       return reads.shift()!;
     }
     if (method === "GET" && path === cronJobPath) {
-      return cronJob();
+      return cron;
     }
     return json(409, {});
   };
