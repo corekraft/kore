@@ -114,7 +114,7 @@ test("renders the Job, its ServiceAccount, its one right and its network rule wh
     {
       apiGroups: ["certificates.k8s.io"],
       resources: ["clustertrustbundles"],
-      verbs: ["get", "list"],
+      verbs: ["list"],
     },
   ]);
   expect(account).toBeDefined();
