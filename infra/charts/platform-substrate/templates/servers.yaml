@@ -19,6 +19,9 @@
 {{- if and (hasKey $volume "hostPath") (not (has (dig "hostPath" "path" "" $volume) $nodeState)) }}
 {{- $dropped = append $dropped $volume.name }}
 {{- else }}
+{{- if eq $volume.name "asset-staging" }}
+{{- $_ := set $volume.emptyDir "sizeLimit" $.Values.assetStaging.sizeLimit }}
+{{- end }}
 {{- $volumes = append $volumes $volume }}
 {{- end }}
 {{- end }}
@@ -70,7 +73,14 @@
 {{- end }}
 {{- $_ := set $container "env" $env }}
 {{- if eq $object.kind "DaemonSet" }}
-{{- $_ := set $container "args" (append $container.args (printf "--upload-memory-budget=%s" $.Values.uploadMemoryBudget)) }}
+{{- $args := list }}
+{{- range $arg := $container.args }}
+{{- if hasPrefix "--asset-staging-capacity=" $arg }}
+{{- $arg = printf "--asset-staging-capacity=%s" $.Values.assetStaging.capacity }}
+{{- end }}
+{{- $args = append $args $arg }}
+{{- end }}
+{{- $_ := set $container "args" (append $args (printf "--upload-memory-budget=%s" $.Values.uploadMemoryBudget)) }}
 {{- end }}
 {{- end }}
 {{- end }}

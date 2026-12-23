@@ -32,6 +32,9 @@ memory:
   atelet: 512Mi
   atelet-objectstore-plugin: 512Mi
 uploadMemoryBudget: 256Mi
+assetStaging:
+  capacity: 1Gi
+  sizeLimit: 2Gi
 replicas:
   ate-api-server: 1
   ate-controller: 1

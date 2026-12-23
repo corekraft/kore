@@ -12,6 +12,7 @@ interface Container {
   args?: string[];
   env?: { name: string; value?: string; valueFrom?: unknown }[];
   resources?: unknown;
+  ports?: unknown[];
   volumeMounts?: { name: string; mountPath: string }[];
 }
 
@@ -84,6 +85,34 @@ test("leaves half of the memory limit of atelet's plugin outside its upload buff
   ).toEqual(["--upload-memory-budget=256Mi"]);
 });
 
+test("opens no port of the node: no pod of the chart sets a host port or the host network", async () => {
+  const pods = (await rendered("platform-substrate")).flatMap(({ spec }) => {
+    const template = spec?.["template"] as { spec: PodSpec } | undefined;
+    return template ? [template.spec] : [];
+  });
+  expect(pods).toHaveLength(4);
+  for (const pod of pods) {
+    expect(pod).not.toHaveProperty("hostNetwork");
+    const containers = [...(pod.initContainers ?? []), ...pod.containers];
+    expect(containers.flatMap(({ ports }) => ports ?? [])).not.toContainEqual(
+      expect.objectContaining({ hostPort: expect.anything() }),
+    );
+  }
+});
+
+test("bounds the sandbox asset staging of atelet's plugin below the size limit of its volume", async () => {
+  const pod = podOf(await atelet());
+  expect(
+    pod.initContainers[0]!.args!.filter((arg) =>
+      arg.startsWith("--asset-staging-capacity"),
+    ),
+  ).toEqual(["--asset-staging-capacity=1Gi"]);
+  expect(pod.volumes.find(({ name }) => name === "asset-staging")).toEqual({
+    name: "asset-staging",
+    emptyDir: { sizeLimit: "2Gi" },
+  });
+});
+
 test("gives atelet no image credential provider of the node", async () => {
   const daemonSet = await atelet();
   const found = containersOf(daemonSet).flatMap(({ args, volumeMounts }) => [
@@ -129,14 +158,22 @@ test("changes in the upstream atelet only the images, the memory, the host paths
           !["/var/lib/ate", "/var/lib/atelet"].includes(hostPath.path),
       )
       .map(({ name }) => name);
-    pod.volumes = pod.volumes.filter(({ name }) => !removed.includes(name));
+    pod.volumes = pod.volumes
+      .filter(({ name }) => !removed.includes(name))
+      .map((volume) =>
+        volume.name === "asset-staging"
+          ? { name: volume.name, emptyDir: {} }
+          : volume,
+      );
     for (const container of containersOf(copy)) {
       delete container.resources;
       container.image = "";
       if (container.args) {
         container.args = container.args.filter(
           (arg) =>
-            !/^--(image-credential-provider-|upload-memory-budget=)/.test(arg),
+            !/^--(image-credential-provider-|upload-memory-budget=|asset-staging-capacity=)/.test(
+              arg,
+            ),
         );
       }
       if (container.env) {
