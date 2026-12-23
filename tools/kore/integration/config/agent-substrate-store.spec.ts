@@ -1,93 +1,16 @@
-import { execFile } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import { expect, test } from "vitest";
-import { parseAllDocuments } from "yaml";
-import { findRoot, loadRepository } from "../../src/config/index.js";
-
-const run = promisify(execFile);
-const store = "ate-golden-store";
-
-interface Manifest {
-  kind: string;
-  metadata: { name: string; namespace?: string };
-  spec?: Record<string, unknown> & {
-    template?: {
-      spec: {
-        automountServiceAccountToken?: boolean;
-        securityContext?: Record<string, unknown>;
-        containers: {
-          args?: string[];
-          command?: string[];
-          lifecycle?: { postStart: { exec: { command: string[] } } };
-          name?: string;
-          image?: string;
-          env?: { name: string; valueFrom?: unknown }[];
-          ports?: { name: string; containerPort: number }[];
-          resources?: unknown;
-          readinessProbe?: {
-            exec?: { command: string[] };
-            httpGet?: { path: string; port: string };
-          };
-          livenessProbe?: { tcpSocket?: { port: string } };
-          securityContext?: Record<string, unknown>;
-          volumeMounts?: { name: string; mountPath: string }[];
-        }[];
-        volumes?: {
-          name: string;
-          secret?: {
-            secretName: string;
-            items?: { key: string; path: string }[];
-          };
-        }[];
-      };
-    };
-    volumeClaimTemplates?: {
-      metadata: { labels?: Record<string, string> };
-      spec: { storageClassName?: string };
-    }[];
-  };
-}
-
-async function rendered(values: string[] = []): Promise<Manifest[]> {
-  const { stdout } = await run("helm", [
-    "template",
-    "kore-agent-substrate",
-    join(await findRoot(), "infra/charts/platform-substrate"),
-    "--namespace",
-    "ate-system",
-    ...values,
-  ]);
-  return parseAllDocuments(stdout)
-    .map((document) => document.toJS() as Manifest | null)
-    .filter((manifest): manifest is Manifest => manifest !== null);
-}
-
-async function object(kind: string, values: string[] = []) {
-  return (await rendered(values)).find(
-    (m) => m.kind === kind && m.metadata.name === store,
-  )!;
-}
-
-async function pod(values: string[] = []) {
-  return (await object("StatefulSet", values)).spec!.template!.spec;
-}
-
-async function mountedIdentities(values: string[] = []) {
-  const { containers, volumes } = await pod(values);
-  const volume = volumes!.find((v) => v.secret)!;
-  const mount = containers[0]!.volumeMounts!.find(
-    (m) => m.name === volume.name,
-  )!;
-  return {
-    secret: volume.secret!.secretName,
-    items: volume.secret!.items,
-    read: containers[0]!.args!.filter((a) => a.startsWith("-s3.config=")),
-    at: mount.mountPath,
-  };
-}
+import { loadRepository } from "../../src/config/index.js";
+import {
+  mountedIdentities,
+  object,
+  pod,
+  rendered,
+  run,
+  store,
+} from "./agent-substrate-store-render-support.js";
 
 test("gives the store the closed identities file, and the open one only when store.substrateWrites is true", async () => {
   const closed = {
