@@ -35,15 +35,17 @@ esac`;
 interface ProbeCase {
   readonly output?: string;
   readonly exit?: number;
-  readonly address?: string | undefined;
+  readonly address?: string | null;
 }
 
-function probe(
-  { output = "200 0.142", exit = 0, address = ADDRESS }: ProbeCase = {},
-): StepRun {
+function probe({
+  output = "200 0.142",
+  exit = 0,
+  address = ADDRESS,
+}: ProbeCase = {}): StepRun {
   return runStep(body, PROBE, {
     env: (root) => ({
-      ...(address === undefined ? {} : { UNDERCURRENT_PUBLIC_URL: address }),
+      ...(address === null ? {} : { UNDERCURRENT_PUBLIC_URL: address }),
       GITHUB_OUTPUT: join(root, "output"),
       GITHUB_STEP_SUMMARY: join(root, "summary"),
     }),
@@ -65,7 +67,9 @@ describe("the outside check runs once a day from a hosted runner, with no secret
 
   it("holds no secret, and reads the address from the repository variable", () => {
     expect(body).not.toMatch(/secrets\./);
-    expect(body).toMatch(/UNDERCURRENT_PUBLIC_URL: \$\{\{ vars\.UNDERCURRENT_PUBLIC_URL \}\}/);
+    expect(body).toMatch(
+      /UNDERCURRENT_PUBLIC_URL: \$\{\{ vars\.UNDERCURRENT_PUBLIC_URL \}\}/,
+    );
   });
 
   it("gives the job issues write only, the rest of the token none", () => {
@@ -98,7 +102,7 @@ describe("the probe reports the address up only when it answers a success status
   });
 
   it("stops with the variable name when the address is not set", () => {
-    const result = probe({ address: undefined });
+    const result = probe({ address: null });
 
     expect(result.status).toBe(1);
     expect(result.stdout + result.stderr).toMatch(/UNDERCURRENT_PUBLIC_URL/);
@@ -118,6 +122,7 @@ describe("the daily line goes to one log issue, and a failure opens one failure 
         GH_TOKEN: "test-token",
         GITHUB_OUTPUT: join(root, "output"),
         PROBE_RESULT: "down",
+        FAILED_TITLE,
       }),
       stubs: { gh: gh("") },
     });
@@ -134,6 +139,7 @@ describe("the daily line goes to one log issue, and a failure opens one failure 
         GH_TOKEN: "test-token",
         GITHUB_OUTPUT: join(root, "output"),
         PROBE_RESULT: "down",
+        FAILED_TITLE,
       }),
       stubs: { gh: gh(FAILED_TITLE) },
     });
