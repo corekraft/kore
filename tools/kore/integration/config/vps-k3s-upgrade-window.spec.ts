@@ -155,6 +155,18 @@ test("the override is off by default, named, and printed when a run uses it to u
   assert.match(say, /k3s_outside_window_override/);
 });
 
+test("both window refusals name the VM play of epyc.yaml as the place that holds the window, and no inventory", async () => {
+  const tasks = await readRole("tasks/main.yaml");
+  for (const name of [
+    "Refuse a maintenance window the role cannot read",
+    "Refuse a k3s upgrade outside the maintenance window",
+  ]) {
+    const block = taskBlock(tasks, name);
+    assert.match(block, /infra\/hosts\/vps\/epyc\.yaml/, name);
+    assert.doesNotMatch(block, /inventory\.yaml/, name);
+  }
+});
+
 test("a pin that skips a minor version is refused before any host change, and no override reaches that check", async () => {
   const tasks = await readRole("tasks/main.yaml");
   const jump = taskBlock(
