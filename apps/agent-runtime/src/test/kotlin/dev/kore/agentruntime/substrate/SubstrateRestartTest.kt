@@ -1,6 +1,9 @@
 package dev.kore.agentruntime.substrate
 
 import dev.kore.agentruntime.admission.LocalAdmission
+import dev.kore.agentruntime.sandbox.SignInPort
+import dev.kore.agentruntime.sandbox.ArchiveResult
+import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.ExpirySweeper
@@ -224,6 +227,42 @@ class SubstrateRestartTest {
     }
 
     @Test
+    fun `after a restart, an archive confirmed at the warning still counts at the last end`() {
+        var answer: ArchiveResult = ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b")
+        val signedIn = object : SignInPort {
+            override fun hasSignedIn(id: String) = true
+
+            override fun signOut(id: String) = Unit
+        }
+        fun service() = SandboxService(
+            cluster(),
+            settings,
+            clock,
+            object : SandboxIds {
+                override fun next(): String = "sbx-${++issued}"
+            },
+            ArchivePort { answer },
+            admission = LocalAdmission(),
+            signIns = signedIn,
+        )
+        val first = service()
+        val id = first.start(request().copy(signIn = true)).id
+        repeat(8) {
+            clock.now = clock.now.plusSeconds(20 * 3600)
+            first.touch(id)
+        }
+        clock.now = clock.now.plusSeconds(6 * 3600)
+        ExpirySweeper(first, settings, clock).sweep()
+        answer = ArchiveResult.Failed("no storage")
+        clock.now = clock.now.plusSeconds(2 * 3600)
+        val restarted = service()
+
+        ExpirySweeper(restarted, settings, clock).sweep()
+
+        assertTrue("Only its archive" in restarted.notices("factory").single { "last end" in it.message }.message)
+    }
+
+    @Test
     fun `a late repeat of a cut-off start does not move its start time or its time of use`() {
         fault = { if (it == "resume") throw Error("the service stops here") }
         assertThrows(Error::class.java) { started().start(request(key = "key-a")) }
@@ -243,7 +282,7 @@ class SubstrateRestartTest {
 
         val refused = assertThrows(QuotaExceeded::class.java) { started().start(request("single")) }
 
-        val named = "It counts each record that cannot be read: bad. Restore or delete its record file."
+        val named = "It counts each record that cannot be read: bad. Restore its record file. Only if it does not parse, delete it and its actor with kubectl-ate."
         assertTrue(named in refused.message.orEmpty(), refused.message)
     }
 

@@ -12,4 +12,6 @@ object NoSignIn : SignInPort {
     override fun signOut(id: String): Unit = throw NoSignOutAdapter()
 }
 
-class NoSignOutAdapter : IllegalStateException("No sign-out adapter is set. Ask the owner of agent-runtime to set one.")
+class NoSignOutAdapter : IllegalStateException(
+    "No sign-out adapter is set. Set a SignInPort bean; until then, end the session in the account settings.",
+)

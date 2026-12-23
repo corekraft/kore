@@ -310,9 +310,10 @@ class SandboxService(
     }
 
     internal fun archiveAtWarning(id: String) = locked(sandboxLocks, id) {
-        if (history.archiveOf(id) == null) {
-            when (val result = archive.archive(find(id))) {
-                is ArchiveResult.Confirmed -> history.archived(id, result)
+        val record = find(id)
+        if (record.earlyArchive == null) {
+            when (val result = archive.archive(record)) {
+                is ArchiveResult.Confirmed -> keep(record) { it.copy(earlyArchive = result) }
                 is ArchiveResult.Failed ->
                     log.warn("The archive at the warning of the agent sandbox {} is not confirmed: {}", id, result.reason)
             }
@@ -357,7 +358,7 @@ class SandboxService(
         }
         revoke(record.spec)
         cluster.delete(id)
-        val confirmed = archived as? ArchiveResult.Confirmed ?: history.archiveOf(id).also { tellOfLastEnd(record, it) }
+        val confirmed = archived as? ArchiveResult.Confirmed ?: record.earlyArchive.also { tellOfLastEnd(record, it) }
         val gone = keep(archiving) {
             it.copy(
                 state = SandboxTransitions.next(it.state, SandboxEvent.ARCHIVE_CONFIRMED),
@@ -412,7 +413,11 @@ class SandboxService(
     private fun merged(live: SandboxRecord): SandboxRecord = kept[live.spec.id]?.let { over(live, it) } ?: live
 
     private fun over(live: SandboxRecord, own: SandboxRecord): SandboxRecord =
-        if (own.state == SandboxState.GONE) own else live.copy(lastActiveAt = own.lastActiveAt, endedBy = own.endedBy)
+        if (own.state == SandboxState.GONE) {
+            own
+        } else {
+            live.copy(lastActiveAt = own.lastActiveAt, endedBy = own.endedBy, earlyArchive = own.earlyArchive)
+        }
 
     private fun keep(record: SandboxRecord, change: (SandboxRecord) -> SandboxRecord): SandboxRecord {
         val changed = kept.compute(record.spec.id) { _, own -> change(own?.let { over(record, it) } ?: record) }

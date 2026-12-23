@@ -1,6 +1,5 @@
 package dev.kore.agentruntime.substrate
 
-import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.EndedSandbox
 import dev.kore.agentruntime.sandbox.History
 import dev.kore.agentruntime.sandbox.Notice
@@ -24,7 +23,6 @@ class HistoryFileTest {
     private val history = History(
         listOf(SuborgNotice("factory", Notice("id-1", "7", "End its session."))),
         listOf(EndedSandbox("7", "factory", "session-1", "a6", Instant.parse("2026-12-23T10:00:00Z"), false)),
-        mapOf("8" to ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b")),
     )
 
     private val file get() = directory.resolve("history").resolve("history.json")

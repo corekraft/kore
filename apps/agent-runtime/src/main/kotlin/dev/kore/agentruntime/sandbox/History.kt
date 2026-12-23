@@ -16,7 +16,6 @@ data class EndedSandbox(
 data class History(
     val notices: List<SuborgNotice> = emptyList(),
     val ended: List<EndedSandbox> = emptyList(),
-    val earlyArchives: Map<String, ArchiveResult.Confirmed> = emptyMap(),
 )
 
 interface HistoryStore {
