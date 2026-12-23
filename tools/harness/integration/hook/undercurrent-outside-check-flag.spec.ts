@@ -42,7 +42,7 @@ function outputOf(result: StepRun): string {
   return readFileSync(join(result.root, "output"), "utf8");
 }
 
-describe("the outside check does nothing while its flag is off, and ends green", () => {
+describe("the Undercurrent outside check does nothing while its flag is off, and ends green", () => {
   it("reads the flag from the nonprod flag file on the default branch, with no checkout", () => {
     expect(body).toMatch(
       /repos\/\$GH_REPO\/contents\/infra\/environments\/nonprod\/flags\/undercurrent\.json/,

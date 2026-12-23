@@ -53,7 +53,7 @@ function outputOf(result: StepRun): string {
   return readFileSync(join(result.root, "output"), "utf8");
 }
 
-describe("the outside check runs once a day from a hosted runner, with no secret", () => {
+describe("the Undercurrent outside check runs once a day from a hosted runner, with no secret", () => {
   it("runs on a daily schedule and on workflow_dispatch", () => {
     expect(body).toMatch(/^on:\n/m);
     expect(body).toMatch(/schedule:\n {4}- cron: "\d+ \d+ \* \* \*"/);
