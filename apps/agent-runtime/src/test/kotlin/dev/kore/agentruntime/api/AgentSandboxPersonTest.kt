@@ -4,9 +4,9 @@ import com.nimbusds.jwt.JWTClaimsSet
 import dev.kore.agentruntime.access.PersonValues
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.SandboxRequest
-import java.util.Base64
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
@@ -14,6 +14,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.http.MediaType
+import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.test.web.servlet.ResultActions
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
@@ -21,6 +22,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import java.util.Base64
 
 private const val SANDBOXES = "/api/v1/agent-sandboxes"
 private const val PERSON = "made-up-person"
@@ -84,6 +86,14 @@ class AgentSandboxPersonTest {
 
             assertEquals(emptyList<String>(), cluster.done)
         }
+
+    @Test
+    fun `does not read a failed token check as a caller that is not the person`() {
+        val callers = PlatformTokenCallers({ error("made-up decoder failure") }, person)
+        val request = MockHttpServletRequest().apply { addHeader("Authorization", "Bearer made-up") }
+
+        assertThrows(IllegalStateException::class.java) { callers.isPerson(request) }
+    }
 
     @Test
     fun `another sub opens no terminal`() = withRealm(person = person, cluster = cluster) {

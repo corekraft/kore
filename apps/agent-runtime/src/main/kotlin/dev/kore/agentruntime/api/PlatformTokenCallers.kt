@@ -48,7 +48,7 @@ class PlatformTokenCallers(
     }
 
     override fun isPerson(request: HttpServletRequest): Boolean {
-        val jwt = bearer(request)?.let { runCatching { decoder.decode(it) }.getOrNull() } ?: return false
+        val jwt = bearer(request)?.let(::validOrNull) ?: return false
         if (!jwt.isOfThePersonClient()) return false
         if (jwt.claims["kore_suborg"] != null) throw PersonRefused(SUBORG_ON_PERSON)
         if (person.subject.isEmpty() || jwt.subject != person.subject) throw PersonRefused(NOT_THE_PERSON)
@@ -60,6 +60,12 @@ class PlatformTokenCallers(
         ?.takeIf { it.startsWith(BEARER) }?.removePrefix(BEARER)?.takeIf { it.isNotBlank() }
 
     private fun Jwt.isOfThePersonClient() = person.clientId.isNotBlank() && claims["azp"] == person.clientId
+
+    private fun validOrNull(token: String): Jwt? = try {
+        decoder.decode(token)
+    } catch (refused: JwtException) {
+        null
+    }
 
     private fun decode(token: String): Jwt = try {
         decoder.decode(token)

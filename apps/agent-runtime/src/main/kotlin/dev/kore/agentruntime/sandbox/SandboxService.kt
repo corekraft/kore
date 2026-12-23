@@ -288,9 +288,21 @@ class SandboxService(
             persons.open(id) { actions.terminal(id, name, key, rows, cols, person = true) }
         }
 
-    fun closePersonTerminals() = persons.closeStale { id ->
-        val record = runCatching { find(id) }.getOrNull()
-        record != null && record.state == SandboxState.HELD && view(record).signIn
+    fun closePersonTerminals() = persons.closeStale(::admitsThePerson)
+
+    private fun admitsThePerson(id: String): Boolean = try {
+        val record = find(id)
+        record.state == SandboxState.HELD && view(record).signIn
+    } catch (gone: SandboxNotFound) {
+        false
+    } catch (unreadable: RuntimeException) {
+        log.warn(
+            "Closed the terminal of the person: the service could not read the agent sandbox {}. " +
+                "Correct the cause below, then attach again.",
+            id,
+            unreadable,
+        )
+        false
     }
 
     @PreDestroy

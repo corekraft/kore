@@ -118,15 +118,6 @@ class TerminalUpgradeTest {
     }
 
     @Test
-    fun `a caller that is silent past the connection timeout ends the terminal, and the log says so`(
-        output: CapturedOutput,
-    ) {
-        Session(Failing(SocketTimeoutException()), silent()).ends()
-
-        assertTrue("The $LABEL ended: the caller sent nothing, not even a websocket pong" in output.all, output.all)
-    }
-
-    @Test
     fun `a router that fails ends the terminal, and the log names the cause`(output: CapturedOutput) {
         Session(silent(), Failing(IOException("Connection reset"))).ends()
 

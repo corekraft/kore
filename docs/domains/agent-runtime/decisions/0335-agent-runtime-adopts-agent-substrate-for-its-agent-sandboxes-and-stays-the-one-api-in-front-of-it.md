@@ -176,6 +176,37 @@ session can read the sign-in. The rule refines
 [The route for commands and the terminal](#the-route-for-commands-and-the-terminal):
 the holder of a marked agent sandbox gets a refusal too.
 
+## The one named person
+
+The owner makes the sign-in in the terminal of a marked agent sandbox. See
+([The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md)).
+No agent client can do that step. So one person that the owner names can read a
+marked agent sandbox of each suborg by its id and open its terminal.
+
+The person signs in with the device grant to a client of its own. The token has
+the audience `agent-runtime`. It lives five minutes. It has no claim for a
+suborg.
+
+agent-runtime compares the client and the subject of the token with two values.
+It reads them at its start. Without a value, no caller is the person. No
+token exchange gives that client, so no other token becomes a token of it. Each
+other call refuses the token of the person.
+
+The limits:
+
+- The service checks the token only when the terminal opens. So an open terminal
+  can live longer than the token. The service closes it after one hour. It also
+  closes it when the agent sandbox ends, when the service cannot read the agent
+  sandbox and when the service stops.
+- An agent sandbox has at most one open terminal of the person. One terminal
+  session of the service stays free for the person.
+- The service writes an audit line before the terminal opens. If it cannot write
+  the line, it does not open the terminal.
+- A person who can write the two values decides who the person is. So limit who
+  can write them.
+- An open terminal of the person is not work of the agent sandbox. It does not
+  stop the idle time limit.
+
 ## Consequences
 
 - Worker pods run as uid 0. They are not privileged. They have no seccomp

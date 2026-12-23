@@ -11,12 +11,20 @@ import java.time.ZoneOffset
 import java.util.function.Supplier
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.context.annotation.AnnotationConfigApplicationContext
 
 private class Screens(private val pods: FakeSandboxCluster = FakeSandboxCluster()) :
     SandboxCluster by pods, SandboxActions {
     val done = mutableListOf<String>()
+    var unreadable = false
+
+    override fun find(id: String): SandboxRecord? =
+        if (unreadable) error("made-up cluster failure") else pods.find(id)
 
     override fun suspend(id: String) = Unit
 
@@ -53,6 +61,7 @@ private class Ticking(var now: Instant = Instant.parse("2026-12-23T08:00:00Z")) 
     override fun instant(): Instant = now
 }
 
+@ExtendWith(OutputCaptureExtension::class)
 class PersonTerminalServiceTest {
     private val clock = Ticking()
     private val cluster = Screens()
@@ -134,6 +143,19 @@ class PersonTerminalServiceTest {
         sweeper.sweep()
 
         assertEquals(listOf("closed $id"), closed())
+    }
+
+    @Test
+    fun `closes the terminal, and logs the cause, when its agent sandbox cannot be read`(output: CapturedOutput) {
+        val id = sandbox()
+        attach(id)
+        cluster.unreadable = true
+
+        service.closePersonTerminals()
+
+        assertEquals(listOf("closed $id"), closed())
+        assertTrue("made-up cluster failure" in output.all, output.all)
+        assertTrue("could not read the agent sandbox $id" in output.all, output.all)
     }
 
     @Test

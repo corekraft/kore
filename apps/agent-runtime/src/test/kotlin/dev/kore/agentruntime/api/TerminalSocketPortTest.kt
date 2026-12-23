@@ -17,12 +17,16 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
@@ -31,7 +35,6 @@ import org.springframework.context.annotation.Primary
 private const val KEY = "dGhlIHNhbXBsZSBub25jZQ=="
 private const val ACCEPT = "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
 private const val PERSON_HEADER = "X-Test-Person"
-private const val SWITCHED = "HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept: $ACCEPT\r\n\r\n"
 
 private class RoutedCluster(private val channel: RouterChannel) :
     SandboxCluster by FakeSandboxCluster(), SandboxActions {
@@ -57,7 +60,7 @@ class RoutedSandboxes {
         RouterChannel(
             { Socket(router.inetAddress, router.localPort) },
             "router.invalid",
-            AgentRuntimeSettings.Substrate(atespace = "trial-space"),
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalIdleSeconds = 2),
         ),
     )
 
@@ -70,6 +73,11 @@ class RoutedSandboxes {
     }
 }
 
+private const val SWITCHED = "HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept: $ACCEPT\r\n\r\n"
+
+private fun upgrade(id: String) = "GET /api/v1/agent-sandboxes/$id/terminal HTTP/1.1\r\nHost: localhost\r\n" +
+    "Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: $KEY\r\n\r\n"
+
 private fun readHead(input: InputStream): String {
     val head = StringBuilder()
     while (!head.endsWith("\r\n\r\n")) head.append(input.read().toChar())
@@ -77,6 +85,7 @@ private fun readHead(input: InputStream): String {
 }
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ExtendWith(OutputCaptureExtension::class)
 @Import(RoutedSandboxes::class)
 class TerminalSocketPortTest {
     @LocalServerPort
@@ -137,7 +146,7 @@ class TerminalSocketPortTest {
             RoutedSandboxes.router.accept().use { routed ->
                 val input = routed.getInputStream()
                 val request = readHead(input)
-                routed.getOutputStream().write("HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept: $ACCEPT\r\n\r\n".toByteArray())
+                routed.getOutputStream().write(SWITCHED.toByteArray())
                 val typed = input.readNBytes(5).decodeToString()
                 routed.getOutputStream().write("screen".toByteArray())
                 request to typed
@@ -146,9 +155,7 @@ class TerminalSocketPortTest {
 
         val (answer, shown) = Socket("localhost", port).use { client ->
             client.soTimeout = 5000
-            val head = "GET /api/v1/agent-sandboxes/$id/terminal HTTP/1.1\r\nHost: localhost\r\nConnection: Upgrade\r\n" +
-                "Upgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: $KEY\r\n\r\n"
-            client.getOutputStream().write(head.toByteArray())
+            client.getOutputStream().write(upgrade(id).toByteArray())
             val answer = readHead(client.getInputStream())
             client.getOutputStream().write("typed".toByteArray())
             answer to client.getInputStream().readNBytes(6).decodeToString()
@@ -160,5 +167,47 @@ class TerminalSocketPortTest {
         assertEquals("typed", typed)
         assertTrue(request.startsWith("GET /terminal?name=main&rows=24&cols=80 HTTP/1.1\r\n"), request)
         assertTrue("ate-target-actor: trial-space/sandbox-$id\r\n" in request, request)
+    }
+
+    @Test
+    fun `no input reaches the sandbox after the router closed the terminal`() {
+        sandboxSideEnds { it.shutdownOutput() }
+    }
+
+    @Test
+    fun `no input reaches the sandbox after the idle limit ended the terminal`(output: CapturedOutput) {
+        sandboxSideEnds {}
+
+        assertTrue("the router sent nothing" in output.all)
+    }
+
+    private fun sandboxSideEnds(routerEnds: (Socket) -> Unit) {
+        val id = service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-1", false)).id
+        val sandbox = CompletableFuture.supplyAsync {
+            RoutedSandboxes.router.accept().use { routed ->
+                val input = routed.getInputStream()
+                readHead(input)
+                routed.getOutputStream().write(SWITCHED.toByteArray())
+                input.readNBytes(1).also {
+                    routerEnds(routed)
+                    input.readAllBytes()
+                }
+            }
+        }
+
+        Socket("localhost", port).use { client ->
+            client.getOutputStream().write(upgrade(id).toByteArray())
+            readHead(client.getInputStream())
+            client.getOutputStream().write('x'.code)
+            val typing = thread {
+                while (!sandbox.isDone) {
+                    client.getOutputStream().write('x'.code)
+                    Thread.sleep(20)
+                }
+            }
+
+            assertEquals("x", sandbox.get(10, TimeUnit.SECONDS).decodeToString())
+            typing.join()
+        }
     }
 }
