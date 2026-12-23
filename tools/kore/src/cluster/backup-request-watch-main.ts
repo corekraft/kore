@@ -9,6 +9,18 @@ export interface StopSource {
 const defaultProbePort = 8081;
 const readyLimitMilliseconds = 120_000;
 const liveLimitMilliseconds = 300_000;
+const backupRequestHookVariable = "KORE_FLAG_BACKUP_REQUEST_HOOK";
+
+export function requireBackupRequestHook(env: NodeJS.ProcessEnv): void {
+  const value = env[backupRequestHookVariable];
+  if (value === "on") {
+    return;
+  }
+  const found = value === undefined ? "not set" : `"${value}"`;
+  throw new Error(
+    `the request watcher refuses to serve, because ${backupRequestHookVariable} is ${found}, not "on": the platform-config chart sets it to on only in the watcher Deployment, while the flag backup-request-hook is on. Run the watcher from that Deployment, with database-backups and backup-request-hook on in the overlay`,
+  );
+}
 
 export function probeStatus(beat: Beat, path: string | undefined): number {
   if (path === "/readyz") {
@@ -69,6 +81,7 @@ export async function watchRequestsUntilStopped(
       "KUBERNETES_SERVICE_HOST is not set, so the request watcher cannot reach the API server: run the request watcher in a pod of the cluster, because Kubernetes sets that variable in every pod",
     );
   }
+  requireBackupRequestHook(env);
   const beat = createBeat(() => Date.now());
   const probes = await listenForProbes(beat, probePort(env));
   try {
