@@ -27,7 +27,7 @@ private class RecordingAppender(private val result: AppendResult = AppendResult.
     val received = mutableListOf<JsonNode>()
 
     override fun append(report: JsonNode): AppendResult {
-        received += report
+        received.add(report)
         return result
     }
 }
