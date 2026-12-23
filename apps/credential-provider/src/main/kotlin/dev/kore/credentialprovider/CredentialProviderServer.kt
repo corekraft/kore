@@ -18,7 +18,7 @@ import java.io.IOException
 import java.nio.file.Path
 import java.security.cert.X509Certificate
 import java.time.Clock
-import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -98,11 +98,13 @@ internal class CredentialProviderService(
     override fun fetchSecret(request: FetchSecretRequest, responder: StreamObserver<FetchSecretResponse>) {
         val ticket = FetchTicket()
         val deadline = Deadline.afterMillis(FETCH_LIMIT_MILLIS)
+        val fetch = fetches.submit(Callable { provider.fetch(request.uri, request.actorSpiffeId, ticket, deadline) })
         val result = try {
-            CompletableFuture.supplyAsync({ provider.fetch(request.uri, request.actorSpiffeId, ticket, deadline) }, fetches)
-                .get(deadline.remainingMillis(), TimeUnit.MILLISECONDS)
+            fetch.get(deadline.remainingNanos(), TimeUnit.NANOSECONDS)
         } catch (limit: TimeoutException) {
+            deadline.expire()
             ticket.close()
+            fetch.cancel(true)
             writeLine(
                 "credential fetch of ${request.uri} for ${request.actorSpiffeId} did not finish within " +
                     "$FETCH_LIMIT_MILLIS milliseconds, so the caller got no value. No decision line of this fetch " +

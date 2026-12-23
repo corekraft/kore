@@ -88,6 +88,25 @@ class CredentialProviderTest {
     }
 
     @Test
+    fun `asks no store once the deadline expires during the grants answer, and writes no value line`() {
+        val store = storeHolding(freshSecret())
+        val lines = mutableListOf<String>()
+        val expiringGrants = object : WorkerGrants {
+            override fun findBySandbox(sandboxId: String, deadline: Deadline): WorkerIdentity {
+                deadline.expire()
+                return identity(sandboxId)
+            }
+        }
+        val provider = providerOver(expiringGrants, store, lines)
+
+        val result = provider.fetch(URI, actorOf("alpha"), deadline = Deadline.afterMillis(60_000))
+
+        assertInstanceOf(FetchResult.Unavailable::class.java, result)
+        assertTrue(store.reads.isEmpty(), store.reads.toString())
+        assertFalse(lines.any { it.contains("result=value") }, lines.toString())
+    }
+
+    @Test
     fun `writes no decision line once the caller has closed its ticket`() {
         val lines = mutableListOf<String>()
         val ticket = FetchTicket().also { it.close() }

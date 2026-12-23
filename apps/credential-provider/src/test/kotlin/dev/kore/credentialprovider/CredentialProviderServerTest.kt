@@ -146,6 +146,24 @@ class CredentialProviderServerTest {
     }
 
     @Test
+    fun `stops a stalled Grants call at the fetch limit, so no store is asked after it`() {
+        val pki = TestPki(dir)
+        val right = pki.clientCredentials(CLIENT_IDENTITY)
+        val grants = StoppableGrants()
+        val store = storeHolding(freshSecret())
+        val lines = mutableListOf<String>()
+
+        val error = assertThrows(StatusRuntimeException::class.java) {
+            withFetch(pki, grants, store, right, lines) { it.fetchSecret(request("alpha")) }
+        }
+
+        assertEquals(Status.Code.UNAVAILABLE, error.status.code)
+        assertTrue(grants.stopped.await(1, TimeUnit.SECONDS), "the Grants call kept running after the fetch limit")
+        assertTrue(store.reads.isEmpty(), store.reads.toString())
+        assertFalse(lines.any { it.contains("result=value") }, lines.toString())
+    }
+
+    @Test
     fun `reads the bundle file again for new connections`() {
         val pki = TestPki(dir)
         val other = TestPki(Files.createDirectory(dir.resolve("rotated-bundle")))
@@ -344,5 +362,18 @@ class CredentialProviderServerTest {
 
     private companion object {
         const val CLIENT_IDENTITY = "spiffe://cluster.local/ns/ate-system/sa/atenet-egress"
+    }
+}
+
+private class StoppableGrants : WorkerGrants {
+    val stopped = CountDownLatch(1)
+
+    override fun findBySandbox(sandboxId: String, deadline: Deadline): WorkerIdentity? {
+        try {
+            Thread.sleep(10_000)
+            return identity(sandboxId, endsAt = Instant.now().plusSeconds(3600))
+        } finally {
+            stopped.countDown()
+        }
     }
 }

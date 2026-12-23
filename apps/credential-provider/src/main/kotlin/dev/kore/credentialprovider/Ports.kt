@@ -1,5 +1,6 @@
 package dev.kore.credentialprovider
 
+import java.time.Duration
 import java.time.Instant
 
 data class WorkerIdentity(
@@ -12,20 +13,34 @@ data class WorkerIdentity(
 
 open class PortFailure(message: String, val fix: String? = null, val safeReason: String? = null) : RuntimeException(message)
 
-class Deadline private constructor(private val endsAtNanos: Long?) {
-    fun remainingMillis(): Long = endsAtNanos?.let { maxOf(0L, (it - System.nanoTime()) / NANOS_PER_MILLI) } ?: UNLIMITED_MILLIS
+class Deadline private constructor(private val endsAtNanos: Long?, private val outer: Deadline?) {
+    @Volatile
+    private var expired = false
 
-    fun passed(): Boolean = endsAtNanos?.let { System.nanoTime() - it >= 0 } ?: false
+    fun expire() {
+        expired = true
+    }
 
-    fun capNanos(ownEndNanos: Long): Long = endsAtNanos?.let { minOf(it, ownEndNanos) } ?: ownEndNanos
+    fun remainingNanos(): Long {
+        if (expired) return 0L
+        val own = endsAtNanos?.let { it - System.nanoTime() } ?: UNLIMITED_NANOS
+        val outerRemaining = outer?.remainingNanos() ?: UNLIMITED_NANOS
+        return maxOf(0L, minOf(own, outerRemaining))
+    }
+
+    fun remainingMillis(): Long = remainingNanos() / NANOS_PER_MILLI
+
+    fun passed(): Boolean = remainingNanos() == 0L
+
+    fun within(timeout: Duration): Deadline = Deadline(System.nanoTime() + timeout.toNanos(), this)
 
     companion object {
         private const val NANOS_PER_MILLI = 1_000_000L
-        private const val UNLIMITED_MILLIS = Long.MAX_VALUE / 2
+        private const val UNLIMITED_NANOS = Long.MAX_VALUE
 
-        val unlimited: Deadline = Deadline(null)
+        val unlimited: Deadline = Deadline(null, null)
 
-        fun afterMillis(millis: Long): Deadline = Deadline(System.nanoTime() + millis * NANOS_PER_MILLI)
+        fun afterMillis(millis: Long): Deadline = Deadline(System.nanoTime() + millis * NANOS_PER_MILLI, null)
     }
 }
 
