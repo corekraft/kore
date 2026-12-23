@@ -55,7 +55,7 @@ class GrantsWorkerGrantsTest {
     }
 
     @Test
-    fun `returns a revoked identity as revoked, so the decision can name the revoke`() {
+    fun `maps a revoked identity to revoked with no live secret names`() {
         answer(
             200,
             """{"workerIdentityId":"worker-alpha","suborg":"acme","secrets":["payments"],""" +
@@ -66,10 +66,11 @@ class GrantsWorkerGrantsTest {
 
         assertTrue(identity.revoked)
         assertEquals("worker-alpha", identity.workerIdentityId)
+        assertEquals(emptySet<String>(), identity.secretNames)
     }
 
     @Test
-    fun `returns an expired identity with its end time, so the decision can name when it ended`() {
+    fun `maps an expired identity to revoked with no live secret names`() {
         answer(
             200,
             """{"workerIdentityId":"worker-alpha","suborg":"acme","secrets":["payments"],""" +
@@ -78,19 +79,22 @@ class GrantsWorkerGrantsTest {
 
         val identity = grants().findBySandbox("alpha")!!
 
-        assertEquals(Instant.parse("2026-12-22T09:00:00Z"), identity.endsAt)
-        assertFalse(identity.revoked)
+        assertTrue(identity.revoked)
+        assertEquals(emptySet<String>(), identity.secretNames)
     }
 
     @Test
-    fun `fails on a state it does not know instead of treating the identity as missing`() {
+    fun `maps a state it does not know to revoked with no live secret names`() {
         answer(
             200,
             """{"workerIdentityId":"worker-alpha","suborg":"acme","secrets":["payments"],""" +
                 """"expiresAt":"2026-12-22T11:00:00Z","state":"suspended"}""",
         )
 
-        assertThrows(GrantsFailure::class.java) { grants().findBySandbox("alpha") }
+        val identity = grants().findBySandbox("alpha")!!
+
+        assertTrue(identity.revoked)
+        assertEquals(emptySet<String>(), identity.secretNames)
     }
 
     @Test
