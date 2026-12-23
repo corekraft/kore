@@ -328,6 +328,28 @@ class SubstrateRestartTest {
     fun `a repeat with no mark of a marked start cut off before its actor is refused, and no actor is made`() =
         repeatWithAnotherMarkIsRefused(cutAt = "create", first = true)
 
+    private fun aSweepBeforeTheRepeatEndsNothing(cutAt: String) {
+        val marked = request(key = "key-a").copy(signIn = true)
+        fault = { if (it == cutAt) throw Error("the service stops here") }
+        assertThrows(Error::class.java) { started().start(marked) }
+        fault = {}
+        val service = started()
+
+        ExpirySweeper(service, settings, clock).sweep()
+
+        assertEquals(emptyList<String>(), service.notices("factory").map { it.message })
+        assertEquals(SandboxState.HELD, service.startReporting(marked).view.state)
+        assertEquals(listOf("ACTOR_STATE_RUNNING"), ate.actors.values.toList())
+    }
+
+    @Test
+    fun `a sweep after a marked start cut off before its actor ends nothing, and the repeat starts it`() =
+        aSweepBeforeTheRepeatEndsNothing(cutAt = "create")
+
+    @Test
+    fun `a sweep after a marked start cut off before its resume ends nothing, and the repeat starts it`() =
+        aSweepBeforeTheRepeatEndsNothing(cutAt = "resume")
+
     @Test
     fun `a start that a restart cut off is done again by its repeat, not reported as done`() {
         fault = { if (it == "resume") throw Error("the service stops here") }
