@@ -64,4 +64,19 @@ class FlaggerSourceTest {
             assertTrue(reason in failure.message.orEmpty(), failure.message)
         }
     }
+
+    @Test
+    fun `a key with a character that a header refuses stops the start, and no error holds the key`() {
+        listOf("secret-1\nsecret-2", "\uFEFFsecret-1", "secret-1 secret-2", "secret-1\u0000", "secret-\u00e9").forEach { key ->
+            StubOfrepServer().use { stub ->
+                val failure = assertThrows(IllegalStateException::class.java) {
+                    (source(stub.baseUrl, keyFile(key)) as FlaggerSource).use { it.isOn(SANDBOX_API, "session-1") }
+                }
+
+                assertTrue("a character that is not allowed" in failure.message.orEmpty(), failure.message)
+                assertFalse("secret-" in failure.stackTraceToString())
+                assertEquals(0, stub.calls)
+            }
+        }
+    }
 }

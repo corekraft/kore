@@ -23,6 +23,8 @@ class FlaggerSource(baseUrl: String, keyFile: String) : FlagSource, AutoCloseabl
     }
 
     private companion object {
+        private val KEY_CHARACTERS = '\u0021'..'\u007E'
+
         fun readKey(keyFile: String): String {
             val key = try {
                 Files.readString(Path.of(keyFile)).trim()
@@ -34,6 +36,10 @@ class FlaggerSource(baseUrl: String, keyFile: String) : FlagSource, AutoCloseabl
                 )
             }
             check(key.isNotEmpty()) { "The key file of Flagger, $keyFile, is empty. Put the app key of agent-runtime in it." }
+            check(key.all { it in KEY_CHARACTERS }) {
+                "The key file of Flagger, $keyFile, holds a character that is not allowed in a key, such as a space, " +
+                    "a line break or a byte order mark. Write only the app key of agent-runtime in it, on one line, as plain ASCII."
+            }
             return key
         }
     }
