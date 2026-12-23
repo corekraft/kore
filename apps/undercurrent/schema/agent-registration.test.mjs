@@ -68,6 +68,13 @@ test('refuses a capability with no slash, with two slashes, or with a path', () 
   assert.deepEqual(pathsWith((copy) => { copy.workItem.capability = PATH; }), ['$.workItem.capability']);
 });
 
+test('refuses each forbidden value in either segment of the capability, at the path of the capability', () => {
+  for (const value of FORBIDDEN_VALUES) {
+    assert.deepEqual(pathsWith((copy) => { copy.workItem.capability = `${value}/product-card`; }), ['$.workItem.capability'], `${value} before the slash was not refused`);
+    assert.deepEqual(pathsWith((copy) => { copy.workItem.capability = `undercurrent/${value}`; }), ['$.workItem.capability'], `${value} after the slash was not refused`);
+  }
+});
+
 test('accepts a capability of two slugs joined by one slash, such as undercurrent/product-card', () => {
   assert.deepEqual(pathsWith((copy) => { copy.workItem.capability = 'undercurrent/product-card'; }), []);
 });
