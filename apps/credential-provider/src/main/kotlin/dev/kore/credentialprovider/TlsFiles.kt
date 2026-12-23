@@ -1,0 +1,163 @@
+package dev.kore.credentialprovider
+
+import io.grpc.netty.GrpcSslContexts
+import io.netty.handler.ssl.ClientAuth
+import io.netty.handler.ssl.SslContext
+import io.netty.handler.ssl.SslContextBuilder
+import java.net.Socket
+import java.nio.file.Files
+import java.nio.file.Path
+import java.security.KeyFactory
+import java.security.KeyStore
+import java.security.Principal
+import java.security.PrivateKey
+import java.security.Security
+import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
+import java.security.spec.PKCS8EncodedKeySpec
+import java.util.Base64
+import javax.net.ssl.KeyManager
+import javax.net.ssl.KeyManagerFactory
+import javax.net.ssl.KeyManagerFactorySpi
+import javax.net.ssl.ManagerFactoryParameters
+import javax.net.ssl.SSLEngine
+import javax.net.ssl.TrustManager
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.TrustManagerFactorySpi
+import javax.net.ssl.X509ExtendedKeyManager
+import javax.net.ssl.X509ExtendedTrustManager
+
+private val PEM_BLOCK = Regex("-----BEGIN ([A-Z ]+)-----([A-Za-z0-9+/=\\s]+?)-----END \\1-----")
+private const val SERVER_ALIAS = "credential-provider"
+
+internal fun serverSslContext(bundle: Path, clientCa: Path): SslContext =
+    GrpcSslContexts.configure(
+        SslContextBuilder.forServer(keyManagerFactory(BundleKeyManager(bundle)))
+            .trustManager(trustManagerFactory(ClientCaTrustManager(clientCa)))
+            .clientAuth(ClientAuth.REQUIRE)
+            .protocols("TLSv1.3"),
+    ).build()
+
+internal class CurrentFile<T>(private val path: Path, private val load: (String) -> T) {
+    private var loaded: Pair<String, T>? = null
+
+    @Synchronized
+    fun get(): T {
+        val text = Files.readString(path)
+        loaded?.let { if (it.first == text) return it.second }
+        val value = load(text)
+        loaded = text to value
+        return value
+    }
+}
+
+internal class BundleKeyManager(bundle: Path) : X509ExtendedKeyManager() {
+    private val current = CurrentFile(bundle, ::identityOf)
+
+    override fun getClientAliases(keyType: String?, issuers: Array<Principal>?): Array<String>? = null
+
+    override fun chooseClientAlias(keyTypes: Array<String>?, issuers: Array<Principal>?, socket: Socket?): String? = null
+
+    override fun getServerAliases(keyType: String?, issuers: Array<Principal>?): Array<String> = arrayOf(SERVER_ALIAS)
+
+    override fun chooseServerAlias(keyType: String?, issuers: Array<Principal>?, socket: Socket?): String = SERVER_ALIAS
+
+    override fun chooseEngineClientAlias(keyType: Array<String>?, issuers: Array<Principal>?, engine: SSLEngine?): String? = null
+
+    override fun chooseEngineServerAlias(keyType: String?, issuers: Array<Principal>?, engine: SSLEngine?): String = SERVER_ALIAS
+
+    override fun getCertificateChain(alias: String?): Array<X509Certificate> = current.get().chain
+
+    override fun getPrivateKey(alias: String?): PrivateKey = current.get().key
+}
+
+internal class ClientCaTrustManager(caFile: Path) : X509ExtendedTrustManager() {
+    private val current = CurrentFile(caFile, ::trustManagerOf)
+
+    override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?, socket: Socket?) =
+        current.get().checkClientTrusted(chain, authType, socket)
+
+    override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?, engine: SSLEngine?) =
+        current.get().checkClientTrusted(chain, authType, engine)
+
+    override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?) =
+        current.get().checkClientTrusted(chain, authType)
+
+    override fun checkServerTrusted(chain: Array<X509Certificate>?, authType: String?, socket: Socket?) =
+        current.get().checkServerTrusted(chain, authType, socket)
+
+    override fun checkServerTrusted(chain: Array<X509Certificate>?, authType: String?, engine: SSLEngine?) =
+        current.get().checkServerTrusted(chain, authType, engine)
+
+    override fun checkServerTrusted(chain: Array<X509Certificate>?, authType: String?) =
+        current.get().checkServerTrusted(chain, authType)
+
+    override fun getAcceptedIssuers(): Array<X509Certificate> = current.get().acceptedIssuers
+}
+
+private class Identity(val chain: Array<X509Certificate>, val key: PrivateKey)
+
+private fun identityOf(text: String): Identity {
+    val blocks = pemBlocks(text)
+    val chain = blocks.filter { it.first == "CERTIFICATE" }.map { certificateOf(it.second) }
+    check(chain.isNotEmpty()) {
+        "the TLS bundle has no CERTIFICATE block. Write the server certificate into the bundle file in PEM form."
+    }
+    val keyBlock = blocks.firstOrNull { it.first == "PRIVATE KEY" }
+        ?: throw IllegalStateException("the TLS bundle has no PRIVATE KEY block. Write the key into the bundle file in PKCS 8 PEM form.")
+    return Identity(chain.toTypedArray(), privateKeyOf(keyBlock.second))
+}
+
+private fun trustManagerOf(text: String): X509ExtendedTrustManager {
+    val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null, null) }
+    pemBlocks(text).filter { it.first == "CERTIFICATE" }.forEachIndexed { index, block ->
+        store.setCertificateEntry("client-ca-$index", certificateOf(block.second))
+    }
+    check(store.size() > 0) {
+        "the client CA file has no CERTIFICATE block. Write the CA certificate into the file in PEM form."
+    }
+    val factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(store) }
+    return factory.trustManagers.filterIsInstance<X509ExtendedTrustManager>().first()
+}
+
+internal fun pemBlocks(text: String): List<Pair<String, ByteArray>> =
+    PEM_BLOCK.findAll(text).map { match ->
+        match.groupValues[1] to Base64.getMimeDecoder().decode(match.groupValues[2])
+    }.toList()
+
+internal fun certificateOf(der: ByteArray): X509Certificate =
+    CertificateFactory.getInstance("X.509").generateCertificate(der.inputStream()) as X509Certificate
+
+private fun privateKeyOf(der: ByteArray): PrivateKey {
+    val spec = PKCS8EncodedKeySpec(der)
+    for (algorithm in listOf("EC", "RSA")) {
+        runCatching { KeyFactory.getInstance(algorithm).generatePrivate(spec) }.getOrNull()?.let { return it }
+    }
+    throw IllegalStateException("the TLS key is neither EC nor RSA in PKCS 8 form. Write the key as a PRIVATE KEY block.")
+}
+
+private fun keyManagerFactory(manager: KeyManager): KeyManagerFactory =
+    object : KeyManagerFactory(
+        object : KeyManagerFactorySpi() {
+            override fun engineInit(keyStore: KeyStore?, password: CharArray?) = Unit
+
+            override fun engineInit(params: ManagerFactoryParameters?) = Unit
+
+            override fun engineGetKeyManagers(): Array<KeyManager> = arrayOf(manager)
+        },
+        Security.getProviders().first(),
+        "reloading-key-manager",
+    ) {}
+
+private fun trustManagerFactory(manager: TrustManager): TrustManagerFactory =
+    object : TrustManagerFactory(
+        object : TrustManagerFactorySpi() {
+            override fun engineInit(keyStore: KeyStore?) = Unit
+
+            override fun engineInit(params: ManagerFactoryParameters?) = Unit
+
+            override fun engineGetTrustManagers(): Array<TrustManager> = arrayOf(manager)
+        },
+        Security.getProviders().first(),
+        "reloading-trust-manager",
+    ) {}

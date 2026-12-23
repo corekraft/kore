@@ -22,6 +22,7 @@ data class ProviderSettings(
         const val CLIENT_SPIFFE_ID = "KORE_CREDENTIAL_PROVIDER_CLIENT_SPIFFE_ID"
         const val ATESPACE = "KORE_CREDENTIAL_PROVIDER_ATESPACE"
         const val OPENBAO_ADDRESS = "KORE_CREDENTIAL_PROVIDER_OPENBAO_ADDRESS"
+        const val OPENBAO_ALLOW_HTTP = "KORE_CREDENTIAL_PROVIDER_OPENBAO_ALLOW_HTTP"
         const val OPENBAO_CA_FILE = "KORE_CREDENTIAL_PROVIDER_OPENBAO_CA_FILE"
         const val OPENBAO_AUTH_MOUNT = "KORE_CREDENTIAL_PROVIDER_OPENBAO_AUTH_MOUNT"
         const val OPENBAO_ROLE = "KORE_CREDENTIAL_PROVIDER_OPENBAO_ROLE"
@@ -85,7 +86,7 @@ data class ProviderSettings(
             return seconds
         }
 
-        private fun openBaoAddressOf(text: String): URI {
+        private fun openBaoAddressOf(text: String, allowHttp: Boolean): URI {
             val address = try {
                 URI.create(text)
             } catch (malformed: IllegalArgumentException) {
@@ -93,6 +94,10 @@ data class ProviderSettings(
             }
             require(address.scheme in setOf("http", "https") && address.host != null) {
                 "$OPENBAO_ADDRESS is \"$text\", which has no http or https scheme and host. Set it to the address of OpenBao, such as $OPENBAO_EXAMPLE."
+            }
+            require(address.scheme == "https" || allowHttp) {
+                "$OPENBAO_ADDRESS is \"$text\", which is plain http, so the token would cross the network unencrypted. " +
+                    "Set it to an https address, or set $OPENBAO_ALLOW_HTTP to true to choose plain http on purpose."
             }
             return address
         }
@@ -104,7 +109,7 @@ data class ProviderSettings(
                     "Mount a projected token with the audience openbao, and set $OPENBAO_TOKEN_FILE to its path."
             }
             return OpenBaoSettings(
-                address = openBaoAddressOf(env.getValue(OPENBAO_ADDRESS)),
+                address = openBaoAddressOf(env.getValue(OPENBAO_ADDRESS), allowHttp = env[OPENBAO_ALLOW_HTTP] == "true"),
                 caFile = env[OPENBAO_CA_FILE]?.let { Path.of(it) },
                 authMount = env[OPENBAO_AUTH_MOUNT] ?: "kubernetes",
                 role = env[OPENBAO_ROLE] ?: "kore-credential-provider",

@@ -15,7 +15,7 @@ class ProviderSettingsTest {
         put(ProviderSettings.CLIENT_CA, "/run/podidentity/trust-bundle.pem")
         put(ProviderSettings.ATESPACE, "ate-demo-sandbox")
         put(GrantsSettings.URL, "http://credential-grants.kore-credential-provider.svc:8080")
-        put(ProviderSettings.OPENBAO_ADDRESS, "http://openbao.kore-credential-provider.svc:8200")
+        put(ProviderSettings.OPENBAO_ADDRESS, "https://openbao.kore-credential-provider.svc:8200")
         if (openBaoToken != null) put(ProviderSettings.OPENBAO_TOKEN_FILE, openBaoToken)
     }
 
@@ -132,5 +132,24 @@ class ProviderSettingsTest {
         }
 
         assertEquals(true, failure.message!!.contains(ProviderSettings.OPENBAO_ADDRESS))
+    }
+
+    @Test
+    fun `refuses a plain http OpenBao address, and names the setting that chooses it`() {
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            ProviderSettings.from(env(projectedToken) + (ProviderSettings.OPENBAO_ADDRESS to "http://openbao:8200"))
+        }
+
+        assertEquals(true, failure.message!!.contains(ProviderSettings.OPENBAO_ALLOW_HTTP))
+    }
+
+    @Test
+    fun `accepts a plain http OpenBao address when the setting chooses it on purpose`() {
+        val settings = ProviderSettings.from(
+            env(projectedToken) + (ProviderSettings.OPENBAO_ADDRESS to "http://openbao:8200") +
+                (ProviderSettings.OPENBAO_ALLOW_HTTP to "true"),
+        )
+
+        assertEquals("http://openbao:8200", settings.openBao!!.address.toString())
     }
 }
