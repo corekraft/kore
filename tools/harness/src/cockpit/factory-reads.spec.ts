@@ -37,13 +37,19 @@ const ANSWER = {
   },
 };
 
-const PUSH = { databaseId: 22, status: "completed", conclusion: "success" };
+const PUSH = {
+  databaseId: 22,
+  status: "completed",
+  conclusion: "success",
+  updatedAt: "2026-03-04T09:55:00Z",
+};
 const TERMINALS = [{ id: "t1", state: "live" as const, labels: {}, cwd: "/" }];
 
 const FULL_OF_OLDER_COMMIT = {
   databaseId: 11,
   status: "completed",
   conclusion: "success",
+  updatedAt: "2026-02-27T09:40:00Z",
   headSha: "9ade7a11".repeat(5),
 };
 
@@ -53,9 +59,15 @@ function listed(
 ) {
   const at = args.indexOf("--commit");
   const limit = Number(args[args.indexOf("--limit") + 1]);
+  const fields = args[args.indexOf("--json") + 1]!.split(",");
   return runs
     .filter((run) => at < 0 || (run.headSha ?? HEAD) === args[at + 1])
-    .slice(0, limit);
+    .slice(0, limit)
+    .map((run) =>
+      Object.fromEntries(
+        Object.entries(run).filter(([field]) => fields.includes(field)),
+      ),
+    );
 }
 
 const newestCancelled = (count: number) =>
@@ -156,16 +168,17 @@ describe("the parts of the factory record", () => {
     expect(runs.map((call) => call.join(" "))).toEqual(
       ["full.yml", "check.yml --event push"].map(
         (workflow) =>
-          `gh run list --repo corekraft/kore --workflow ${workflow} --branch main --status completed --limit 20 --json databaseId,status,conclusion`,
+          `gh run list --repo corekraft/kore --workflow ${workflow} --branch main --status completed --limit 20 --json databaseId,status,conclusion,updatedAt`,
       ),
     );
   });
 
-  it("hold the full run of an older commit of main", async () => {
+  it("hold the full run of an older commit of main, with its completion time", async () => {
     const reader = reading({ fullRuns: [FULL_OF_OLDER_COMMIT] });
+    const { headSha: _commit, ...full } = FULL_OF_OLDER_COMMIT;
 
     expect(await reader.run()).toMatchObject({
-      main: { headSha: HEAD, fullRuns: [FULL_OF_OLDER_COMMIT] },
+      main: { headSha: HEAD, fullRuns: [full], pushRuns: [PUSH] },
     });
   });
 
@@ -176,7 +189,9 @@ describe("the parts of the factory record", () => {
     const fullRuns = [...newestCancelled(count), FULL_OF_OLDER_COMMIT];
     const reader = reading({ fullRuns });
 
-    expect(await reader.run()).toMatchObject({ main: { fullRuns } });
+    expect(await reader.run()).toMatchObject({
+      main: { fullRuns: fullRuns.map(({ headSha: _commit, ...run }) => run) },
+    });
     expect(
       reader.calls
         .filter((call) => call.includes("full.yml"))

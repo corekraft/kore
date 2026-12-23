@@ -16,6 +16,9 @@ vi.mock("./factory-sources.js", () => ({
 const AT = "2026-03-04T10:00:00.000Z";
 const REPO = "https://github.com/corekraft/kore";
 
+const endOf = (databaseId: number) =>
+  `2026-03-04T09:00:${String(databaseId % 60).padStart(2, "0")}Z`;
+
 const run = (
   databaseId: number,
   conclusion: string | null = "success",
@@ -23,6 +26,7 @@ const run = (
   databaseId,
   status: conclusion === null ? "in_progress" : "completed",
   conclusion,
+  updatedAt: endOf(databaseId),
 });
 
 const WAITING = {
@@ -89,6 +93,8 @@ const EXPECTED = {
     pushRunUrl: `${REPO}/actions/runs/22`,
     headSha: "1c0bde3f",
     checkedAt: AT,
+    fullRunCompletedAt: "2026-03-04T09:00:21Z",
+    pushRunCompletedAt: "2026-03-04T09:00:22Z",
   },
   envs: { nonprod: "unknown", prod: "up" },
   release: "v9.8.0 released 2026-03-03",
@@ -181,6 +187,24 @@ describe("main in the factory record", () => {
       pushRun: null,
       fullRunUrl: null,
       pushRunUrl: null,
+      fullRunCompletedAt: null,
+      pushRunCompletedAt: null,
+    });
+  });
+});
+
+describe("the completion times of the runs of main", () => {
+  it("dates an old full run apart from a new push run", () => {
+    const main = {
+      headSha: "a".repeat(40),
+      fullRuns: [{ ...run(41), updatedAt: "2026-02-27T09:40:00Z" }],
+      pushRuns: [{ ...run(52), updatedAt: "2026-03-04T09:55:00Z" }],
+    };
+
+    expect(built({ main }).record.main).toMatchObject({
+      state: "green",
+      fullRunCompletedAt: "2026-02-27T09:40:00Z",
+      pushRunCompletedAt: "2026-03-04T09:55:00Z",
     });
   });
 });
@@ -227,6 +251,8 @@ describe("the factory record", () => {
       fullRunUrl: null,
       pushRunUrl: null,
       headSha: null,
+      fullRunCompletedAt: null,
+      pushRunCompletedAt: null,
     });
   });
 

@@ -19,6 +19,7 @@ export interface MainRun {
   databaseId: number;
   status: string;
   conclusion: string | null;
+  updatedAt: string;
 }
 
 export interface FactoryParts {
@@ -77,6 +78,8 @@ function mainOf({ main, observedAt }: FactoryParts) {
     pushRunUrl: urlOf(push),
     headSha: main.headSha?.slice(0, 8) ?? null,
     checkedAt: observedAt,
+    fullRunCompletedAt: full?.updatedAt ?? null,
+    pushRunCompletedAt: push?.updatedAt ?? null,
   };
 }
 
