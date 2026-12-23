@@ -58,6 +58,8 @@ class AgentRuntimeSettings(
         val vcpu: Int = 2,
         val memoryGiB: Int = 1,
         val timeoutSeconds: Long = 120,
+        val terminalIdleSeconds: Long = 900,
+        val terminalSessions: Int = 8,
     )
 
     data class Bounds(val min: Int, val max: Int)
