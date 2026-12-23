@@ -1,0 +1,37 @@
+---
+status: accepted
+summary: No SPIRE server runs now; a caller on kore-agent-runner gets one temporary client secret in kore-nonprod, and SPIRE is compared again before the second lane moves to a sandbox.
+date: 2026-12-23
+last-verified: 2026-12-23
+---
+
+# ADR 0352: No SPIRE server now, and one temporary client secret for a caller on kore-agent-runner
+
+Source: [`infra/plans/26-access-and-grants.md` § Step 6](../../../../infra/plans/26-access-and-grants.md#step-6-spire-for-callers-outside-the-cluster)
+
+Refines: [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](https://github.com/corekraft/kore/blob/main/docs/domains/identity/decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md)
+
+## Context
+
+The earlier decision is [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](https://github.com/corekraft/kore/blob/main/docs/domains/identity/decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md). It says that SPIRE issues identities to callers outside the cluster, in a later step.
+
+[The SPIRE server decision](https://github.com/corekraft/kore/issues/7903) of 2026-12-20 chose no SPIRE server now. At that time the only caller on record, hold-sync, stayed a host process on the private network, and it needed no SPIRE yet. The reopen trigger was the first caller that runs outside the private network, or a new standing client secret for a caller outside the cluster.
+
+On 2026-12-23 that trigger was met. Owner-main's comment says that agent-runtime needs one client secret for a caller on kore-agent-runner, for kore-nonprod. The need links to [the API knows its caller from a verified platform token](https://github.com/corekraft/kore/issues/8456). Owner-main accepted that secret as a temporary bridge, with the next review as its end point.
+
+## Decision
+
+- No SPIRE server runs now. The placement and the name of the server stay open.
+- Owner-main accepts one temporary client secret for that caller, under these limits:
+  - It is for the platform realm of kore-nonprod only, never prod.
+  - It is one client, for one role, with only the audience `agent-runtime`.
+  - The secret goes through the Secrets API. It is in no file, unless owner-main accepts a recorded exception first.
+  - Owner-main can rotate and delete it.
+  - The client and its secret come to owner-main as their own request, with scope, place, undo and proof. The request waits for [the API knows its caller from a verified platform token](https://github.com/corekraft/kore/issues/8456) to merge.
+- The next review comes before the second lane moves to a sandbox. Two lanes of one role would share one client, so the API could not tell them apart. At that review, owner-main compares a SPIRE server with a caller that runs inside the cluster and uses its ServiceAccount token. Owner-main then decides what happens to the secret.
+
+## Consequences
+
+- The plan's two Step 6 items stay deferred, and each names this record.
+- The temporary secret is a standing secret for a caller outside the cluster. The limits above bound it.
+- Each new outside caller meets the reopen trigger again. It needs its own decision before it gets a client.
