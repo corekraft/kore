@@ -189,6 +189,10 @@ which the port `PromptPort` tells. An open prompt moves no end.
 
 The service does not see a model call yet, so only a command counts as work.
 
+Two rules of that record are not built yet: the delete at 7 days with no
+confirmed archive, and the notice to the owner. Both are in
+[feat(agent-runtime): a marked agent sandbox ends on three rules, and each end gives the owner a notice](https://github.com/corekraft/kore/issues/8493).
+
 A worker identity ends at most 24 hours after the service asks for it. The record
 [A worker identity is a grants record that ends with its sandbox](../../identity/decisions/0333-a-worker-identity-is-a-grants-record-that-ends-with-its-sandbox.md)
 describes that identity.

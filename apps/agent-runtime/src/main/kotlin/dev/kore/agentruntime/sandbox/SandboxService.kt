@@ -283,7 +283,7 @@ class SandboxService(
         end(id, SandboxEnd.EXPIRY, stillDue)
     }
 
-    internal fun startedSuborgs(): Set<String> = suborgLocks.keys.toSet()
+    internal fun startedSuborgs(): Set<String> = suborgLocks.keys + cluster.suborgs()
 
     internal fun runEnded(id: String): Boolean = cluster.runEnded(id)
 

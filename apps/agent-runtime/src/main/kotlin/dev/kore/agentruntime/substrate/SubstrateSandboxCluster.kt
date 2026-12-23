@@ -86,7 +86,9 @@ class SubstrateSandboxCluster(
         val before = records.get(spec.id)
         if (before?.state == SandboxState.ARCHIVING) throw SandboxNotHeld(spec.id, SandboxState.ARCHIVING)
         if (before != null && before.spec.signIn != spec.signIn) throw SignInChanged()
-        val record = SandboxRecord(spec.copy(size = size), state, holder, startedAt, startedAt)
+        val began = before?.startedAt ?: startedAt
+        val used = before?.lastActiveAt ?: startedAt
+        val record = SandboxRecord(spec.copy(size = size), state, holder, began, used)
         val unfinished = record.copy(spec = record.spec.copy(requestKey = null))
         records.put(unfinished)
         var ours = false
@@ -146,6 +148,8 @@ class SubstrateSandboxCluster(
 
     override fun setState(id: String, state: SandboxState, holder: String?): SandboxRecord =
         records.update(id) { it.copy(state = state, holder = holder) } ?: throw SandboxNotFound(id)
+
+    override fun suborgs(): Set<String> = records.all().map { it.spec.suborg }.toSet()
 
     override fun remember(record: SandboxRecord) {
         records.update(record.spec.id) { it.copy(lastActiveAt = record.lastActiveAt, endedBy = record.endedBy) }
