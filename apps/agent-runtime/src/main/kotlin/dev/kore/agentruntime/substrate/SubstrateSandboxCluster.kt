@@ -15,7 +15,6 @@ import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
-import java.io.File
 import java.time.Instant
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
@@ -93,22 +92,8 @@ class SubstrateSandboxCluster(
         return record
     }
 
-    private fun template(): String {
-        if (settings.templateFile.isBlank()) return settings.template
-        val file = File(settings.templateFile)
-        val named = if (file.isFile && file.canRead()) file.readText().trim() else ""
-        if (named.isEmpty()) {
-            throw SubstrateFailed(
-                "${settings.templateFile} holds no template name. Run the setup of agent substrate with " +
-                    "kore platform up; it makes the ConfigMap agent-runtime-actor-template in the namespace " +
-                    "of the service.",
-            )
-        }
-        return named
-    }
-
     private fun make(name: String): Boolean {
-        val made = ask("create", name, "--template", template())
+        val made = ask("create", name, "--template", settings.template)
         if (made.exit == 0) return true
         if (ALREADY_EXISTS in made.stderr) return false
         throw failed("create the actor", name, made)
