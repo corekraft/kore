@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: "Two temporary exceptions for agent-runtime on kore-nonprod only: a platform component installs its chart, and it runs one replica, with Recreate and no disruption budget."
+summary: "Three temporary exceptions for agent-runtime on kore-nonprod only: a platform component installs its chart, it runs one replica, with Recreate and no disruption budget, and the claim of its records is in the workload release."
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
@@ -22,7 +22,7 @@ moved them there from memory.
 
 ## Decision
 
-owner-main decided both exceptions on 2026-12-23. Each one applies to
+owner-main decided three exceptions on 2026-12-23. Each one applies to
 agent-runtime on kore-nonprod only.
 
 ### A platform component installs the chart
@@ -78,11 +78,23 @@ label on a namespace. So the policy does not refuse the one replica or the
 missing budget, and it needs no exemption. A change that puts the label on
 this namespace adds an exemption first.
 
+### The volume of the records is in the workload release
+
+agent-runtime does not follow one part of
+[Data outlives its workload](../../../principles/safety/data-outlives-its-workload.md).
+Its claim `agent-runtime-records` is in the workload chart, not in a resources
+release that is ready first. The reason: the platform component installs one
+chart. The data stays: the claim has `helm.sh/resource-policy: keep`, the class
+keeps the volume, and only a person deletes the claim. The exception ends when
+the golden path can deploy a service component, and in each case before prod.
+
 ## Consequences
 
 - [It just works](../../../principles/platform/it-just-works.md) and
   [Workloads run two replicas, roll out one surge pod at a time and keep a disruption budget](../../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md)
   name this exception.
+- [Data outlives its workload](../../../principles/safety/data-outlives-its-workload.md)
+  names it too.
 - An update of agent-runtime on kore-nonprod is a short outage of its API, and
   it loses the count against the limits of the node.
-- A later record supersedes this one when both exceptions end.
+- A later record supersedes this one when all three exceptions end.
