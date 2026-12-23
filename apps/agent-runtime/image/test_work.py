@@ -75,6 +75,9 @@ class WorkCase(unittest.TestCase):
     def end(self):
         open(self.path("done"), "w").close()
 
+    def restart(self):
+        self.work = work.Work(self.folder, self.claude)
+
 
 class WorkTest(WorkCase):
     def test_puts_the_source_below_its_top_folder_and_the_ticket_text_in_a_file(self):
@@ -179,6 +182,50 @@ class WorkTest(WorkCase):
         self.assertEqual(TICKET, self.read("ticket.md"))
         self.assertEqual({"state": "ended"}, self.work.start(8519, TICKET, SOURCE))
 
+    def test_keeps_the_ticket_and_the_taken_numbers_over_a_restart(self):
+        self.work.start(8519, TICKET, SOURCE)
+        self.end()
+        self.restart()
+        self.assertEqual({"state": "ended"}, self.work.start(8519, TICKET, SOURCE))
+        self.work.start(8520, "next", archive({"new": "x"}))
+        self.end()
+        self.restart()
+        with self.assertRaises(work.Busy):
+            self.work.start(8519, TICKET, SOURCE)
+        self.assertEqual("next", self.read("ticket.md"))
+        self.assertEqual(2, len(self.claude.said))
+
+    def test_takes_a_sentence_that_a_restart_cut_off_as_not_started_until_a_start_shows(self):
+        class Killed(BaseException):
+            pass
+
+        def killed(sentence):
+            raise Killed()
+
+        for shows, said in ((False, 1), (True, 0)):
+            with self.subTest(shows=shows):
+                self.setUp()
+                self.claude.say = killed
+                with self.assertRaises(Killed):
+                    self.work.start(8519, TICKET, SOURCE)
+                del self.claude.say
+                if shows:
+                    self.end()
+                self.restart()
+                self.assertEqual({"state": "ended" if shows else "working"}, self.work.start(8519, TICKET, SOURCE))
+                self.assertEqual(said, len(self.claude.said))
+
+    def test_takes_no_ticket_again_that_a_later_one_replaced_before_it_started(self):
+        self.claude.starts = False
+        self.work.start(8519, TICKET, SOURCE)
+        self.claude.starts = True
+        self.work.start(8520, "next", archive({"new": "x"}))
+        self.end()
+        with self.assertRaises(work.Busy) as refused:
+            self.work.start(8519, TICKET, SOURCE)
+        self.assertIn("A later ticket replaced ticket 8519", str(refused.exception))
+        self.assertEqual("next", self.read("ticket.md"))
+
     def test_starts_no_ticket_a_second_time_when_a_late_request_arrives(self):
         self.work.start(8519, TICKET, SOURCE)
         self.end()
@@ -189,7 +236,7 @@ class WorkTest(WorkCase):
                     self.end()
                 with self.assertRaises(work.Busy) as refused:
                     self.work.start(8519, TICKET, SOURCE)
-                self.assertIn("ticket 8519 before" if ended else "8520", str(refused.exception))
+                self.assertIn("replaced ticket 8519" if ended else "8520", str(refused.exception))
         self.assertEqual("next", self.read("ticket.md"))
         self.assertEqual(2, len(self.claude.said))
 
@@ -320,7 +367,7 @@ class ReadWorkTest(WorkCase):
         self.write("README.md", b"later\n")
         self.assertEqual(first, self.work.read(8519))
 
-    def test_gives_no_file_of_a_result_over_a_limit(self):
+    def test_gives_no_file_of_a_result_over_a_limit_and_names_the_limit(self):
         def many():
             for index in range(201):
                 self.write("file%d" % index, b"")
@@ -332,18 +379,46 @@ class ReadWorkTest(WorkCase):
             for index in range(6):
                 self.write("file%d" % index, bytes([index]) * (1000 * 1000))
 
-        for number, fill in enumerate((many, one_large, large_in_total), 8520):
+        limits = ((many, "201 files, over the limit of 200"), (one_large, "'large' is over the limit of 1 MiB"), (large_in_total, "over the limit of 5 MiB"))
+        for number, (fill, why) in enumerate(limits, 8520):
             with self.subTest(fill=fill.__name__):
                 fill()
                 self.end()
-                self.assertEqual({"state": "tooLarge"}, self.work.read(number - 1))
+                said = self.work.read(number - 1)
+                self.assertEqual(["state", "error"], list(said))
+                self.assertEqual("tooLarge", said["state"])
+                self.assertIn(why, said["error"])
+                self.assertIn("Split the ticket", said["error"])
                 self.work.start(number, TICKET, SOURCE)
 
-    def test_says_that_a_name_that_is_not_utf_8_cannot_be_read(self):
+    def test_names_the_limit_of_an_answer_that_is_too_large(self):
+        self.write("README.md", b"new\n")
+        self.end()
+        with mock.patch.object(work, "ANSWER_LIMIT", 10):
+            said = self.work.read(8519)
+        self.assertEqual("tooLarge", said["state"])
+        self.assertIn("The answer is over the limit", said["error"])
+
+    def test_names_a_file_name_that_is_not_utf_8(self):
         with open(os.path.join(os.fsencode(self.path("source")), b"caf\xe9"), "wb"):
             pass
         self.end()
-        self.assertEqual({"state": "unreadable"}, self.work.read(8519))
+        said = self.work.read(8519)
+        self.assertEqual("unreadable", said["state"])
+        self.assertIn("caf\\xe9", said["error"])
+        self.assertIn("Rename", said["error"])
+
+    def test_gives_the_same_result_and_wait_number_after_a_restart(self):
+        self.claude.works = False
+        self.assertEqual({"state": "waiting", "wait": 1}, self.work.read(8519))
+        self.restart()
+        self.assertEqual({"state": "waiting", "wait": 1}, self.work.read(8519))
+        self.write("README.md", b"new\n")
+        self.end()
+        first = self.work.read(8519)
+        self.write("README.md", b"later\n")
+        self.restart()
+        self.assertEqual(first, self.work.read(8519))
 
 
 class Started:

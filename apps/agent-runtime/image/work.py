@@ -23,6 +23,8 @@ FILE_LIMIT = 1024 * 1024
 TOTAL_LIMIT = 5 * 1024 * 1024
 ANSWER_LIMIT = 8 * 1024 * 1024
 SUBMODULE = "160000"
+CUT_OFF = "The relay stopped before it saw Claude Code start. Read terminal main before another call."
+KEPT = ("number", "state", "base", "said", "started", "result", "waiting", "waits")
 
 
 class Busy(Exception):
@@ -47,9 +49,23 @@ class Work:
         self.started = set()
         self.lock = threading.Lock()
         self.last = folder + ".last"
+        self.record = folder + ".json"
+        self.load()
 
     def path(self, name):
         return os.path.join(self.folder, name)
+
+    def load(self):
+        if os.path.exists(self.record):
+            with open(self.record, encoding="utf-8") as file:
+                kept = json.load(file)
+            self.__dict__.update(kept, started=set(kept["started"]))
+
+    def save(self):
+        kept = {name: getattr(self, name) for name in KEPT}
+        with open(self.record + ".new", "w", encoding="utf-8") as file:
+            json.dump({**kept, "started": sorted(self.started)}, file)
+        os.replace(self.record + ".new", self.record)
 
     def start(self, number, ticket, archive):
         with self.lock:
@@ -61,25 +77,36 @@ class Work:
                 if not ended:
                     raise Busy("The work of ticket %d is open. Read it with GET /work/%d until it ends." % (self.number, self.number))
             if number in self.started:
-                raise Busy("The relay started the work of ticket %d before and holds it no more. It starts no ticket twice: drop this request." % number)
+                raise Busy("A later ticket replaced ticket %d in the relay. It takes no ticket twice: drop this request." % number)
             self.claude.ensure_waiting()
-            base = self.place(ticket, archive)
-            names = {"ticket": self.path("ticket.md"), "source": self.path("source"), "marker": self.path("done")}
-            try:
-                self.claude.say(SENTENCE.format(**names))
-            except claude_input.NotWaiting:
-                self.take_back()
-                raise
-            except claude_input.NotStarted as failed:
-                sys.stderr.write("%s\n" % failed)
-                state, said = "notStarted", {"state": "notStarted", "error": str(failed)}
-            else:
-                state, said = "working", {"state": "working"}
-                self.started.add(number)
-            self.number, self.base, self.state, self.said = number, base, state, said
-            self.result, self.waiting = None, False
-            remove(self.last)
-            return said
+            return self.begin(number, ticket, archive)
+
+    def begin(self, number, ticket, archive):
+        before = {name: getattr(self, name) for name in KEPT if name != "started"}
+        base = self.place(ticket, archive)
+        self.number, self.base, self.state = number, base, "notStarted"
+        self.result, self.waiting = None, False
+        self.said = {"state": "notStarted", "error": CUT_OFF}
+        self.save()
+        names = {"ticket": self.path("ticket.md"), "source": self.path("source"), "marker": self.path("done")}
+        try:
+            self.claude.say(SENTENCE.format(**names))
+        except claude_input.NotWaiting:
+            self.take_back()
+            self.__dict__.update(before)
+            self.save()
+            raise
+        except claude_input.NotStarted as failed:
+            sys.stderr.write("%s\n" % failed)
+            self.said = {"state": "notStarted", "error": str(failed)}
+        else:
+            self.state, self.said = "working", {"state": "working"}
+            self.started.add(number)
+        if before["number"] not in (None, number):
+            self.started.add(before["number"])
+        self.save()
+        remove(self.last)
+        return self.said
 
     def read(self, number):
         with self.lock:
@@ -90,11 +117,14 @@ class Work:
                 return self.said
             if self.result is None and os.path.lexists(self.path("done")):
                 self.result = result(self.path("source"), self.base, self.path("changes.index"))
+                self.save()
             if self.result is not None:
                 return self.result
             waiting = not self.claude.is_working()
-            self.waits += waiting and not self.waiting
-            self.waiting = waiting
+            if waiting != self.waiting:
+                self.waits += waiting
+                self.waiting = waiting
+                self.save()
             return {"state": "waiting", "wait": self.waits} if waiting else {"state": "working"}
 
     def see_a_start(self):
@@ -108,6 +138,7 @@ class Work:
         ):
             self.state = "working"
             self.started.add(self.number)
+            self.save()
 
     def take_back(self):
         remove(self.folder)
@@ -167,25 +198,34 @@ def result(source, base, index):
     fields = git(source, "diff-index", "--cached", "--raw", "--no-renames", "--no-abbrev", "-z", base, env=environment, text=False).split(b"\0")
     entries = list(zip(fields[::2], fields[1::2]))
     if len(entries) > CHANGE_LIMIT:
-        return {"state": "tooLarge"}
+        return too_large("The result changes %d files, over the limit of %d." % (len(entries), CHANGE_LIMIT))
     changes, total = [], 0
     for facts, name in entries:
         _, mode, _, blob, status = facts.decode().split()
         try:
             change = {"path": name.decode()}
         except UnicodeDecodeError:
-            return {"state": "unreadable"}
+            written = name.decode(errors="backslashreplace")
+            return {"state": "unreadable", "error": "The file name %s is not UTF-8. Rename the file, in a new ticket." % written}
         if status == "D":
             changes.append({**change, "deleted": True})
             continue
         size = 0 if mode == SUBMODULE else int(git(source, "cat-file", "-s", blob))
         total += size
-        if size > FILE_LIMIT or total > TOTAL_LIMIT:
-            return {"state": "tooLarge"}
+        if size > FILE_LIMIT:
+            return too_large("The file %r is over the limit of %d MiB." % (change["path"], FILE_LIMIT >> 20))
+        if total > TOTAL_LIMIT:
+            return too_large("The changed files are over the limit of %d MiB in total." % (TOTAL_LIMIT >> 20))
         content = git(source, "cat-file", "blob", blob, text=False) if size else b""
         changes.append({**change, "mode": mode, "content": base64.b64encode(content).decode()})
     answer = {"state": "ended", "changes": changes}
-    return answer if len(json.dumps(answer)) <= ANSWER_LIMIT else {"state": "tooLarge"}
+    if len(json.dumps(answer)) > ANSWER_LIMIT:
+        return too_large("The answer is over the limit of %d MiB." % (ANSWER_LIMIT >> 20))
+    return answer
+
+
+def too_large(why):
+    return {"state": "tooLarge", "error": why + " Split the ticket into smaller tickets."}
 
 
 def git(folder, *arguments, env=None, text=True):
