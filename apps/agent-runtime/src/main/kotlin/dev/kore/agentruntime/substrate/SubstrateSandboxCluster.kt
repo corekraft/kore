@@ -89,7 +89,7 @@ class SubstrateSandboxCluster(
         try {
             ours = actor(spec.id) == null
             if (ours) ours = make(name)
-            confine(name)
+            confine(name, kept = false)
             val resumed = ask("resume", name)
             if (resumed.exit != 0) throw failed("start the actor", name, resumed)
         } catch (failure: RuntimeException) {
@@ -107,7 +107,7 @@ class SubstrateSandboxCluster(
         throw failed("create the actor", name, made)
     }
 
-    private fun confine(name: String) {
+    private fun confine(name: String, kept: Boolean = true) {
         val manifest = Files.createTempFile("egress-", ".json")
         try {
             Files.writeString(manifest, egress.manifest(settings.atespace))
@@ -118,10 +118,10 @@ class SubstrateSandboxCluster(
         } finally {
             Files.deleteIfExists(manifest)
         }
-        requirePolicy(name)
+        requirePolicy(name, kept)
     }
 
-    private fun requirePolicy(name: String) {
+    private fun requirePolicy(name: String, kept: Boolean = true) {
         val live = askPolicy("get", name, "-o", "json")
         if (live.exit != 0) throw failed("report the egress policy of the actor", name, live, lookAtPolicy(name))
         val wrong = when {
@@ -129,10 +129,8 @@ class SubstrateSandboxCluster(
             egress.isHeldBy(parsed(live, name)) -> return
             else -> "The egress policy of the actor $name is not the one that sandbox-egress-hosts.txt gives"
         }
-        throw SubstrateFailed(
-            "$wrong, so the service starts nothing in it. Stop the agent sandbox, then start a new one.",
-            retry = false,
-        )
+        val replace = if (kept) " Then stop the agent sandbox and start a new one." else ""
+        throw SubstrateFailed("$wrong, so the service starts nothing in it. ${lookAtPolicy(name)}$replace", retry = false)
     }
 
     private fun askPolicy(verb: String, name: String, vararg rest: String): AteResult =
