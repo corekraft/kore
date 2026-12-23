@@ -6,7 +6,7 @@ import { findRoot, parseRecord } from "./index.js";
 const ALLOWED_SECRETS: readonly string[] = [];
 
 const FIX =
-  "The Undercurrent app holds no GitHub token, a criterion of \"show every lane's goal, blockers and open asks in the app as an owner monitor\" (https://github.com/corekraft/kore/issues/5181): the publisher job holds it.";
+  'The Undercurrent app holds no GitHub token, a criterion of "show every lane\'s goal, blockers and open asks in the app as an owner monitor" (https://github.com/corekraft/kore/issues/5181): the publisher job holds it.';
 
 const CREDENTIALS = [
   {
@@ -165,27 +165,6 @@ describe("the GitHub credentials of the Undercurrent app", () => {
 
 describe("an added GitHub credential", () => {
   it.each([
-    ["a classic token", ["ghp", "Zq7".repeat(12)].join("_")],
-    ["a fine-grained token", ["github", "pat", "Zq7".repeat(8)].join("_")],
-    ["a private key", ["-----BEGIN RSA", "PRIVATE KEY-----"].join(" ")],
-  ])("is found as %s, and the finding does not print it", async (_case, value) => {
-    const found = await namedCredentials("added.txt", `first\nkey=${value}\n`);
-
-    expect(found).toEqual([
-      expect.stringMatching(/^added\.txt line 2 holds /u),
-    ]);
-    expect(found.join()).not.toContain(value.slice(0, 8));
-  });
-
-  it("is reported without the text of a config file that does not parse", async () => {
-    const value = ["ghp", "Zq7".repeat(12)].join("_");
-
-    await expect(
-      namedCredentials("broken.yaml", `token: ${value}: [\n`),
-    ).rejects.toThrow(/^broken\.yaml is not valid YAML or JSON/u);
-  });
-
-  it.each([
     ["an environment read", 'val token = System.getenv("GITHUB_TOKEN")'],
     ["an image variable", "ENV GH_TOKEN=$TOKEN"],
     ["a frontend variable", "import.meta.env.VITE_GITHUB_TOKEN"],
@@ -208,6 +187,50 @@ describe("an added GitHub credential", () => {
     expect(await namedCredentials(path, text)).not.toEqual([]);
   });
 
+  it.each([
+    [{ secrets: ["github"] }, "github"],
+    [
+      { envSecrets: [{ env: "SCM_TOKEN", key: "platform/undercurrent/scm" }] },
+      "SCM_TOKEN",
+    ],
+  ])("is found when a Service record holds %j", async (spec, name) => {
+    const found = await fedSecrets(
+      "infra/services/undercurrent.yaml",
+      JSON.stringify({ spec }),
+    );
+
+    expect(found).toEqual([expect.stringContaining(`the secret ${name}.`)]);
+  });
+});
+
+describe("a failure of the credential test", () => {
+  it.each([
+    ["a classic token", ["ghp", "Zq7".repeat(12)].join("_")],
+    ["a fine-grained token", ["github", "pat", "Zq7".repeat(8)].join("_")],
+    ["a private key", ["-----BEGIN RSA", "PRIVATE KEY-----"].join(" ")],
+  ])(
+    "is found as %s, and the finding does not print it",
+    async (_case, value) => {
+      const found = await namedCredentials(
+        "added.txt",
+        `first\nkey=${value}\n`,
+      );
+
+      expect(found).toEqual([
+        expect.stringMatching(/^added\.txt line 2 holds /u),
+      ]);
+      expect(found.join()).not.toContain(value.slice(0, 8));
+    },
+  );
+
+  it("is reported without the text of a config file that does not parse", async () => {
+    const value = ["ghp", "Zq7".repeat(12)].join("_");
+
+    await expect(
+      namedCredentials("broken.yaml", `token: ${value}: [\n`),
+    ).rejects.toThrow(/^broken\.yaml is not valid YAML or JSON/u);
+  });
+
   it("is reported without the text of a Service record that does not parse", async () => {
     const value = ["ghp", "Zq7".repeat(12)].join("_");
 
@@ -228,20 +251,5 @@ describe("an added GitHub credential", () => {
         Promise.reject(new Error(cause)),
       ),
     ).rejects.toThrow(cause);
-  });
-
-  it.each([
-    [{ secrets: ["github"] }, "github"],
-    [
-      { envSecrets: [{ env: "SCM_TOKEN", key: "platform/undercurrent/scm" }] },
-      "SCM_TOKEN",
-    ],
-  ])("is found when a Service record holds %j", async (spec, name) => {
-    const found = await fedSecrets(
-      "infra/services/undercurrent.yaml",
-      JSON.stringify({ spec }),
-    );
-
-    expect(found).toEqual([expect.stringContaining(`the secret ${name}.`)]);
   });
 });
