@@ -408,6 +408,10 @@
         "required": ["suborg", "sandboxes", "notices", "ended"],
         "properties": {
           "suborg": { "type": "string" },
+          "historyNote": {
+            "type": ["string", "null"],
+            "description": "Set while the service cannot save its history: a restart then loses the notices and the ended list."
+          },
           "archiveNote": {
             "type": ["string", "null"],
             "description": "Set while no archive adapter is set: no transcript is kept, and no agent sandbox with no mark starts."
