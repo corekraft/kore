@@ -161,6 +161,6 @@ the limit. Nothing calls the guard yet.
   account, at least `kore-backups` and `kore-flagger-backups`, and not the bytes
   of one bucket. The reserve covers only the stage-ledger copy. The guard does
   not choose which buckets count.
-- **The refusal.** The refusal names the bytes in the bucket, the dump, the
+- **The refusal.** The refusal names the bytes in the backup buckets of the account, the dump, the
   reserve and the limit. It says that only objects past the 13-day lock can be
   removed, and that a higher limit costs money.
