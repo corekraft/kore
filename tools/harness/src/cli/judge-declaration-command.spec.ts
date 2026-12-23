@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  activationOn,
   auditDeclaration,
   movedDeclaration,
   parseDeclaration,
   patternNoneOn,
   stagedReleaseOn,
 } from "../judge/index.js";
+import { bundleMainRoot } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
 import {
   declarationCommands,
@@ -20,11 +22,13 @@ vi.mock("../judge/index.js", async (original) => ({
   movedDeclaration: vi.fn(),
   parseDeclaration: vi.fn(),
   patternNoneOn: vi.fn(),
+  activationOn: vi.fn(),
   stagedReleaseOn: vi.fn(),
 }));
 vi.mock("../runtime/index.js", async (original) => ({
   ...(await original<typeof import("../runtime/index.js")>()),
   readRepository: vi.fn(() => ({ ok: true, value: undefined })),
+  bundleMainRoot: vi.fn(),
 }));
 vi.mock("./judge-shared.js");
 vi.mock("./pr-declaration-blocks-flag.js", () => ({
@@ -52,6 +56,7 @@ const DECLARES_NONE = {
 beforeEach(() => {
   vi.mocked(parseDeclaration).mockReturnValue({ ok: false, reason: "no" });
   vi.mocked(patternNoneOn).mockResolvedValue(false);
+  vi.mocked(activationOn).mockResolvedValue(false);
   vi.mocked(stagedReleaseOn).mockResolvedValue(false);
   vi.mocked(prDeclarationBlocksOn).mockResolvedValue(false);
 });
@@ -211,11 +216,13 @@ describe("recordDeclaration writes the declaration friction", () => {
 });
 
 describe("harness judge declaration reads the staged-release flag", () => {
-  it("passes the judge-staged-release flag from the main checkout to the audit", async () => {
+  it("reads the judge-staged-release flag from the main checkout, not the session's worktree", async () => {
     const { context } = contextOf("BODY");
+    vi.mocked(bundleMainRoot).mockResolvedValue("/main");
     vi.mocked(stagedReleaseOn).mockResolvedValue(true);
     vi.mocked(auditDeclaration).mockReturnValue({ ok: true });
     await declarationCommands.declaration?.run(context);
+    expect(stagedReleaseOn).toHaveBeenCalledWith(context.deps.fs, "/main");
     expect(auditDeclaration).toHaveBeenCalledWith("BODY", false, false, true);
   });
 });
