@@ -256,7 +256,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommandResult" } } }
           },
           "400": {
-            "description": "FIELD_INVALID: the command is empty.",
+            "description": "FIELD_INVALID: the command is empty, or the header Idempotency-Key is missing.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "401": {
