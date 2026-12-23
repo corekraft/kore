@@ -119,32 +119,50 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        each node and checks that each list is empty.
 
     2. In `infra/environments/<environment>/values/platform-substrate.yaml`, set
-       `apiServer.bootstrapOwners` to the ServiceAccount of the setup pod, and
-       `store.substrateWrites` to `true`. List that file under `componentValues`
-       for `kore-agent-substrate` in the `environment.yaml` of the environment.
+       `store.substrateWrites` to `true`, and set `apiServer.bootstrapOwners` to
+       `[system:serviceaccount:agent-runtime-substrate-setup:substrate-setup]`.
+       That is the setup account of this rebuild. List that file under
+       `componentValues` for `kore-agent-substrate` in the `environment.yaml` of
+       the environment.
     3. Delete the database and the store with their data:
        `kubectl --context <context> --namespace ate-system delete statefulset postgres ate-golden-store`
        and then
        `kubectl --context <context> --namespace ate-system delete persistentvolumeclaim data-postgres-0 data-ate-golden-store-0`.
     4. Run `kore platform up --env <environment>`. It makes an empty database and
        an empty store. The start of the database makes the roles and the schema.
-    5. Make each atespace and its access policy again:
-       `kubectl ate create atespace <atespace> --context <context>` and
-       `kubectl ate create access-policy -a <atespace> -f <manifest> --context <context>`.
+    5. Act as the setup account. Without `--token-file`, `kubectl ate` acts as a
+       shared fallback account, which has no right here. Make the account, then
+       a token for one hour. `<token-file>` is a new file outside git that only
+       you can read. If the namespace or the account is there already, skip its
+       command.
+
+       `kubectl --context <context> create namespace agent-runtime-substrate-setup`
+
+       `kubectl --context <context> --namespace agent-runtime-substrate-setup create serviceaccount substrate-setup`
+
+       `(umask 077 && kubectl --context <context> --namespace agent-runtime-substrate-setup create token substrate-setup --audience api.ate-system.svc --duration 1h > <token-file>)`
+
+    6. Make each atespace and its access policy again:
+       `kubectl ate create atespace <atespace> --context <context> --token-file <token-file>`
+       and
+       `kubectl ate create access-policy -a <atespace> -f <manifest> --context <context> --token-file <token-file>`.
        Git declares no atespace, access policy or actor template yet. Declare
        each before the flag is on in an environment.
-    6. Make each actor template again, which starts its golden build:
-       `kubectl ate create actor-template -f <manifest> --context <context>`.
-    7. Check that an agent sandbox starts. Run
-       `kubectl ate create actor <name> --template <atespace>/<template> -a <atespace> --context <context>`
-       and then `kubectl ate resume actor <name> -a <atespace> --context <context>`.
+    7. Make each actor template again, which starts its golden build:
+       `kubectl ate create actor-template -f <manifest> --context <context> --token-file <token-file>`.
+    8. Check that an agent sandbox starts. Run
+       `kubectl ate create actor <name> --template <atespace>/<template> -a <atespace> --context <context> --token-file <token-file>`
+       and then
+       `kubectl ate resume actor <name> -a <atespace> --context <context> --token-file <token-file>`.
        After that, suspend and delete that actor.
-    8. Take the two values of step 2 out again, and run
+    9. Delete `<token-file>`. If step 5 made the namespace, delete it:
+       `kubectl --context <context> delete namespace agent-runtime-substrate-setup`.
+       Then take the two values of step 2 out again, and run
        `kore platform up --env <environment>`. The store is then closed, and the
        list of owners is `kore-no-bootstrap-owner` again.
 
-    Until step 5 is complete, only the setup pod and the parts of Substrate in
-    item 14 have a right. The full run must test this rebuild.
+    Until step 6 is complete, only the setup account and the parts of Substrate
+    in item 14 have a right. The full run must test this rebuild.
 
 12. Kore installs no `ate-idp-server`: no workload, Service or network policy of
     it. The configuration of `ate-api-server` keeps the issuer
