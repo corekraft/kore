@@ -10,11 +10,13 @@ class SourceReaderTest {
     private val sent = mutableListOf<String>()
     private val answers = ArrayDeque<GitHubResponse>()
 
-    private val reader =
-        SourceReader { method, path, _ ->
-            sent += "$method $path"
+    private fun host(name: String) =
+        GitHubTransport { method, path, _ ->
+            sent += "$method $name$path"
             answers.removeFirst()
         }
+
+    private val reader = SourceReader(host("api"), host("source"))
 
     private fun answer(
         body: String,
@@ -24,7 +26,7 @@ class SourceReaderTest {
     private val commit = "c".repeat(40)
 
     @Test
-    fun `reads the head commit of main and the source of exactly that commit`() {
+    fun `reads the head commit from the API, and the source of exactly that commit from the source host`() {
         answer("""{"sha":"$commit"}""")
         answer("the tarball")
 
@@ -33,7 +35,7 @@ class SourceReaderTest {
         assertEquals(commit, source.commit)
         assertArrayEquals("the tarball".toByteArray(), source.tarGz)
         assertEquals(
-            listOf("GET /repos/corekraft/kore/commits/main", "GET /repos/corekraft/kore/tarball/$commit"),
+            listOf("GET api/repos/corekraft/kore/commits/main", "GET source/corekraft/kore/legacy.tar.gz/$commit"),
             sent,
         )
     }
@@ -55,7 +57,7 @@ class SourceReaderTest {
 
         assertArrayEquals("{}".toByteArray(), reader.file(commit, "a/package.json"))
         assertNull(reader.file(commit, "new/package.json"))
-        assertEquals("GET /repos/corekraft/kore/contents/a/package.json?ref=$commit", sent.first())
+        assertEquals("GET api/repos/corekraft/kore/contents/a/package.json?ref=$commit", sent.first())
     }
 
     @Test
@@ -64,7 +66,7 @@ class SourceReaderTest {
 
         val error = assertThrows(SourceNotRead::class.java) { reader.file(commit, "a b/package.json") }
 
-        assertEquals("GET /repos/corekraft/kore/contents/a%20b/package.json?ref=$commit", sent.single())
+        assertEquals("GET api/repos/corekraft/kore/contents/a%20b/package.json?ref=$commit", sent.single())
         assertEquals(
             "GitHub answered 429 for a file of the source, so the result is not checked. " +
                 "Wait some minutes, then ask for the state again.",

@@ -6,6 +6,7 @@ import dev.kore.agentruntime.admission.LocalAdmission
 import dev.kore.agentruntime.config.ResultSweep
 import dev.kore.agentruntime.config.TicketWorkConfiguration
 import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.result.GitHubHosts
 import dev.kore.agentruntime.result.RelayAnswer
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.SandboxCluster
@@ -19,6 +20,7 @@ import dev.kore.agentruntime.substrate.FakeAte
 import dev.kore.agentruntime.substrate.HistoryFile
 import dev.kore.agentruntime.substrate.SandboxRecordFiles
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
+import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -39,6 +41,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.web.context.WebApplicationContext
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.KeyPairGenerator
@@ -80,7 +83,7 @@ class AgentSandboxRestartTest {
                         "/holding/" in path && exchange.requestMethod == "GET" -> 404 to "{}"
                         "/holding/" in path -> 201 to """{"sha":"held"}"""
                         path.endsWith("/commits/main") -> 200 to """{"sha":"${"b".repeat(40)}"}"""
-                        "/tarball/" in path -> 200 to "source"
+                        "/legacy.tar.gz/" in path -> 200 to "source"
                         path.endsWith("/comments") -> 200 to "[]"
                         else -> 200 to ticket
                     }
@@ -135,7 +138,6 @@ class AgentSandboxRestartTest {
             substrate = AgentRuntimeSettings.Substrate(atespace = "trial-space", records = volume.toString()),
             github =
                 AgentRuntimeSettings.Github(
-                    apiUrl = "http://${github.address.hostString}:${github.address.port}",
                     appId = "11",
                     installationId = "22",
                     holdingRepository = "corekraft/holding",
@@ -143,6 +145,11 @@ class AgentSandboxRestartTest {
                     keyFile = keyFile().toString(),
                 ),
         )
+
+    private fun hosts(): GitHubHosts {
+        val stub = URI.create("http://${github.address.hostString}:${github.address.port}")
+        return GitHubHosts(stub, stub)
+    }
 
     private fun keyFile(): Path {
         val file = mounted.resolve("private-key.pem")
@@ -175,6 +182,7 @@ class AgentSandboxRestartTest {
                     WebMvcAutoConfiguration::class.java,
                 ),
             ).withBean(AgentRuntimeSettings::class.java, Supplier { settings })
+            .withBean(GitHubHosts::class.java, Supplier { hosts() })
             .withBean(Clock::class.java, Supplier { clock })
             .withBean(SandboxCluster::class.java, Supplier { cluster })
             .withBean(ServiceHistory::class.java, Supplier { history })
@@ -247,6 +255,21 @@ class AgentSandboxRestartTest {
         }
 
         assertEquals(1, puts)
+    }
+
+    @Test
+    fun `answers that GitHub is unreachable, with the address and the ranges, when the connect fails`() {
+        github.stop(0)
+
+        serve {
+            ticket(marked())
+                .andExpect(status().isBadGateway)
+                .andExpect(jsonPath("$.code").value("GITHUB_UNREACHABLE"))
+                .andExpect(jsonPath("$.message", containsString("at 127.0.0.1")))
+                .andExpect(jsonPath("$.message", containsString("140.82.112.0/20")))
+        }
+
+        assertEquals(0, puts)
     }
 
     @Test

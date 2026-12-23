@@ -32,7 +32,7 @@ class TicketWorkTest {
             val body =
                 when {
                     path.endsWith("/commits/main") -> """{"sha":"$mainHead"}"""
-                    "/tarball/" in path -> "source"
+                    "/legacy.tar.gz/" in path -> "source"
                     "/comments" in path -> "[]"
                     else ->
                         """{"title":"t","body":"do it","state":"open","labels":[{"name":"product-agent-runtime"}],""" +
@@ -97,7 +97,7 @@ class TicketWorkTest {
     private fun service() =
         TicketWork(
             tickets = TicketReader(github, TrustedAccounts("the-owner")),
-            source = SourceReader(github),
+            source = SourceReader(github, github),
             relay = RelayClient(relay),
             push = HoldingPush(repository, ResultCheck()),
             notice = { suborg, id, kind -> told += Triple(suborg, id, kind.message(id)) },
