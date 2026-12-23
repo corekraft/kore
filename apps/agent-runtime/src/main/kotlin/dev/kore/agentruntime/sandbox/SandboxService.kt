@@ -51,6 +51,7 @@ class SandboxService(
     private val sandboxLocks = ConcurrentHashMap<String, ReentrantLock>()
     private val kept = ConcurrentHashMap<String, SandboxRecord>()
     private val issueEnds = ConcurrentHashMap<String, Instant>()
+    private val waitingMarks = ConcurrentHashMap<String, Boolean>()
     private val catalog = ServiceCatalog(settings.serviceImageRepository)
     private val shapes = ShapeCheck(settings.shapeLimits)
 
@@ -68,6 +69,8 @@ class SandboxService(
             if (repeated.spec.signIn != request.signIn) throw SignInChanged()
             return StartResult(view(repeated), true)
         }
+        val asked = request.requestKey?.let { "${request.suborg}/$it" }
+        if (waitingMarks[asked.orEmpty()] == !request.signIn) throw SignInChanged()
         requireStartsOn()
         val services = knownServices(request.services)
         val size = sizeOf(request)
@@ -89,7 +92,14 @@ class SandboxService(
             services,
             signIn = request.signIn,
         )
-        return StartResult(view(createAdmitted(spec, request.holder)), false)
+        val created = try {
+            createAdmitted(spec, request.holder)
+        } catch (waiting: SandboxWaiting) {
+            asked?.let { waitingMarks[it] = request.signIn }
+            throw waiting
+        }
+        asked?.let(waitingMarks::remove)
+        return StartResult(view(created), false)
     }
 
     private fun createAdmitted(spec: SandboxSpec, holder: String, attempt: Int = 1): SandboxRecord {
