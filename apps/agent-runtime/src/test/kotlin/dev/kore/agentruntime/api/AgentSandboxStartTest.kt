@@ -60,13 +60,13 @@ fun withApi(
     admission: AdmissionPort? = null,
     identity: WorkerIdentityPort? = null,
     cluster: SandboxCluster = FakeSandboxCluster(),
+    clock: Clock = Clock.fixed(Instant.parse("2026-12-22T08:00:00Z"), ZoneOffset.UTC),
     check: Api.() -> Unit,
 ) {
     var issued = 0
     val ids = object : SandboxIds {
         override fun next() = "sbx-${++issued}"
     }
-    val clock = Clock.fixed(Instant.parse("2026-12-22T08:00:00Z"), ZoneOffset.UTC)
     val service = SandboxService(cluster, settings, clock, ids, archive, admission = admission, identity = identity)
     WebApplicationContextRunner()
         .withConfiguration(

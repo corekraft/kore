@@ -1,6 +1,8 @@
 package dev.kore.agentruntime.substrate
 
 import dev.kore.agentruntime.sandbox.AdmissionRefused
+import dev.kore.agentruntime.sandbox.CommandResult
+import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
@@ -294,5 +296,31 @@ class SubstrateSandboxClusterTest {
         assertEquals(listOf("suspend actor sandbox-7 -a trial-space", "resume actor sandbox-7 -a trial-space"), ate.calls)
         ate.broken += "suspend"
         assertTrue("code = Unavailable" in assertThrows(SubstrateFailed::class.java) { cluster.suspend("7") }.message.orEmpty())
+    }
+
+    @Test
+    fun `a command goes to the actor of the agent sandbox`() {
+        val asked = mutableListOf<Pair<String, String>>()
+        val talking = SubstrateSandboxCluster(ate, AgentRuntimeSettings.Substrate(atespace = "trial-space")) { actor, command ->
+            asked += actor to command
+            CommandResult("hello", "", 0)
+        }
+
+        assertEquals(CommandResult("hello", "", 0), talking.run("7", "echo hello"))
+        assertEquals(listOf("sandbox-7" to "echo hello"), asked)
+    }
+
+    @Test
+    fun `a command with no route to the actor says so and keeps the agent sandbox`() {
+        cluster.create(spec("7"), "session-1", started)
+
+        val refused = assertThrows(SandboxActionUnavailable::class.java) { cluster.run("7", "uname -a") }
+
+        assertEquals(
+            "blocked: no command route to an agent sandbox is set, so no command runs; ask the owner of agent-runtime",
+            refused.message,
+        )
+        assertEquals("session-1", cluster.find("7")?.holder)
+        assertTrue(ate.calls.none { it.startsWith("delete") })
     }
 }

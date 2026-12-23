@@ -14,6 +14,7 @@ import dev.kore.agentruntime.sandbox.UnknownService
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxNotHeld
+import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -53,6 +54,13 @@ private const val DO_NOT_SEND_AGAIN = "$NOT_DONE, and the same call gets the sam
     "Ask the owner of agent-runtime; the service log names the cause. " +
     "If the list of agent sandboxes shows one that you do not want, stop it."
 
+private const val NOT_A_COMMAND = "The body is not a command request. Send a JSON object with the string " +
+    "command, such as {\"command\": \"uname -a\"}."
+private const val NOT_A_START =
+    "The body is not a start request. Send a JSON object with the strings suborg, lane, product, " +
+        "idea and holder, and the boolean live. The list services, the string preset and the object " +
+        "shape are optional. A shape has vcpu, memoryGiB, egress, secrets and timeLimitHours. No list holds a null."
+
 @RestControllerAdvice(basePackageClasses = [ApiError::class])
 class ApiErrors {
     private val log = LoggerFactory.getLogger(ApiErrors::class.java)
@@ -86,6 +94,10 @@ class ApiErrors {
         val detail = if (left == null) emptyMap() else mapOf("id" to left)
         return refuse(HttpStatus.BAD_GATEWAY, "ACTION_FAILED", SandboxActionFailed(next), detail, retry = error.retry)
     }
+
+    @ExceptionHandler
+    fun notTheHolder(error: NotTheHolder): ResponseEntity<ApiError> =
+        refuse(HttpStatus.FORBIDDEN, "NOT_THE_HOLDER", error, emptyMap())
 
     @ExceptionHandler
     fun notHeld(error: SandboxNotHeld): ResponseEntity<ApiError> =
@@ -144,13 +156,8 @@ class ApiErrors {
         refuse(HttpStatus.CONFLICT, "WORKER_NOT_REVOKED", error, mapOf("id" to error.id), retry = true)
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
-    fun unreadableBody(): ResponseEntity<ApiError> = fieldInvalid(
-        FieldInvalid(
-            "body",
-            "The body is not a start request. Send a JSON object with the strings suborg, lane, product, " +
-                "idea and holder, and the boolean live. The list services, the string preset and the object " +
-                "shape are optional. A shape has vcpu, memoryGiB, egress, secrets and timeLimitHours. No list holds a null.",
-        ),
+    fun unreadableBody(request: HttpServletRequest): ResponseEntity<ApiError> = fieldInvalid(
+        FieldInvalid("body", if (request.requestURI.endsWith("/commands")) NOT_A_COMMAND else NOT_A_START),
     )
 
     private fun refuse(

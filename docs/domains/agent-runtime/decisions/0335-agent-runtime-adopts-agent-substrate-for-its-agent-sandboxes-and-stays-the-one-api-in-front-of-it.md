@@ -136,9 +136,9 @@ The limits of this route:
   PodCertificateRequests in the namespace of agent-runtime, gets that identity.
 - A cluster administrator still reaches each agent sandbox.
 - No test showed the reach between actors with an egress policy.
-- The trial had one fixed local caller. The routes for commands and the terminal
-  are not in agent-runtime yet. Each route must have a test that refuses a caller
-  who is not the holder before a person uses it.
+- The trial had one fixed local caller. The route for commands has a test that
+  refuses a caller who is not the holder. The route for the terminal is not in
+  agent-runtime yet. It must have such a test before a person uses it.
 
 ## The flag for the adapter
 
