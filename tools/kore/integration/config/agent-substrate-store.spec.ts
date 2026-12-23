@@ -20,8 +20,18 @@ interface Manifest {
         securityContext?: Record<string, unknown>;
         containers: {
           args?: string[];
+          command?: string[];
           lifecycle?: { postStart: { exec: { command: string[] } } };
-          readinessProbe?: { exec?: { command: string[] } };
+          name?: string;
+          image?: string;
+          env?: { name: string; valueFrom?: unknown }[];
+          ports?: { name: string; containerPort: number }[];
+          resources?: unknown;
+          readinessProbe?: {
+            exec?: { command: string[] };
+            httpGet?: { path: string; port: string };
+          };
+          livenessProbe?: { tcpSocket?: { port: string } };
           securityContext?: Record<string, unknown>;
           volumeMounts?: { name: string; mountPath: string }[];
         }[];
@@ -106,19 +116,49 @@ test.each(["false", "true", "no"])(
   },
 );
 
-test("listens to the network only with S3, and serves no IAM API that could change the rights", async () => {
+test("binds every port of the store to loopback, and serves no IAM API that could change the rights", async () => {
   expect((await pod()).containers[0]!.args).toEqual([
     "server",
     "-dir=/data",
     "-ip=127.0.0.1",
     "-ip.bind=127.0.0.1",
     "-s3",
-    "-s3.ip.bind=0.0.0.0",
+    "-s3.ip.bind=127.0.0.1",
     "-s3.config=/cfg/s3.json",
     "-s3.iam=false",
     "-s3.port.iceberg=0",
     "-s3.port.lance=0",
     "-master.telemetry=false",
+  ]);
+});
+
+test("lets only a forwarder of the same image listen to the network, with no key and no data of the store", async () => {
+  const [main, forwarder] = (await pod()).containers;
+  expect(forwarder).toMatchObject({
+    name: `${store}-forwarder`,
+    image: main!.image,
+    securityContext: main!.securityContext,
+    env: [
+      {
+        name: "POD_IP",
+        valueFrom: { fieldRef: { fieldPath: "status.podIP" } },
+      },
+    ],
+    ports: [{ name: "s3", containerPort: 8333 }],
+    resources: {
+      requests: { memory: "128Mi" },
+      limits: { memory: "128Mi" },
+    },
+  });
+  expect(forwarder!.volumeMounts).toBeUndefined();
+  expect(main!.ports).toBeUndefined();
+});
+
+test("counts the pod ready and alive only through the forwarder", async () => {
+  const forwarder = (await pod()).containers[1]!;
+  expect([forwarder.readinessProbe, forwarder.livenessProbe]).toEqual([
+    { httpGet: { path: "/healthz", port: "s3" } },
+    { tcpSocket: { port: "s3" } },
   ]);
 });
 
@@ -148,6 +188,7 @@ test("admits only ate-api-server and atelet to the S3 port of the store, and let
 async function withStubs<T>(
   stubs: Record<string, string>,
   command: string[],
+  env: Record<string, string> = {},
 ): Promise<T> {
   const [program, ...args] = command;
   const bin = await mkdtemp(join(tmpdir(), "substrate-store-"));
@@ -156,7 +197,7 @@ async function withStubs<T>(
       await writeFile(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
     }
     return (await run(program!, args, {
-      env: { PATH: `${bin}:/usr/bin:/bin` },
+      env: { ...env, PATH: `${bin}:/usr/bin:/bin` },
     })) as T;
   } finally {
     await rm(bin, { recursive: true, force: true });
@@ -258,4 +299,25 @@ test("counts the component ready only when the store is, after the storage class
   )!;
   expect(component.readiness).toContain(`statefulset/${store}`);
   expect(component.dependencies).toContain("kore-storage");
+});
+
+test("forwards only from the address of its pod to S3 on loopback", async () => {
+  const forwarder = (await pod(["--set", "store.maxConnections=100000"]))
+    .containers[1]!;
+  const command = forwarder.command!;
+  const said = 'echo "$@"';
+  await expect(
+    withStubs({ nc: said }, command, { POD_IP: "10.0.0.7" }),
+  ).resolves.toMatchObject({
+    stdout: expect.stringMatching(
+      /^-lk -s 10\.0\.0\.7 -p 8333 -e sh -c /,
+    ) as string,
+  });
+  await expect(
+    withStubs({ nc: said, timeout: 'shift; exec "$@"' }, [
+      "sh",
+      "-c",
+      command.at(-1)!,
+    ]),
+  ).resolves.toMatchObject({ stdout: "127.0.0.1 8333\n" });
 });

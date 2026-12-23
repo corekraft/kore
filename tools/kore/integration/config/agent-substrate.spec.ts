@@ -90,6 +90,10 @@ test("each part of Agent Substrate has the memory limit that this list gives", a
     { id: "Deployment/ate-api-server/ate-api-server", memory: "512Mi" },
     { id: "Deployment/ate-controller/ate-controller", memory: "256Mi" },
     { id: "StatefulSet/ate-golden-store/ate-golden-store", memory: "512Mi" },
+    {
+      id: "StatefulSet/ate-golden-store/ate-golden-store-forwarder",
+      memory: "128Mi",
+    },
   ]);
 });
 
