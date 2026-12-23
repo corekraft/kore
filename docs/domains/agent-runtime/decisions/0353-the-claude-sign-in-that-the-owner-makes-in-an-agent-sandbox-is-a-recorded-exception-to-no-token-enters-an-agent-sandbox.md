@@ -138,10 +138,11 @@ mark keeps the end after 2 hours idle.
    lane takes no new ticket in the last 2 hours. A ticket that still runs after
    7 days stops with the sandbox.
 
-   If the archive is not confirmed, the sandbox stays signed out and takes no
-   work until the archive is confirmed. If the sign-out fails, the service tells
-   the owner at once to end the session, and the sandbox is deleted at the 7 day
-   limit also with no archive.
+   If the archive is not confirmed, the sandbox stays signed out, takes no work,
+   and the service tries the archive again. If the sign-out fails, the service
+   tells the owner at once to end the session. In both cases the service deletes
+   the sandbox at the 7 day limit, also with no archive, and tells the owner that
+   the archive is missing.
 
 These rules have a cost. Suspend is off, so an idle marked agent sandbox holds
 about 6 GiB of kore-nonprod and a live credential. This is acceptable for one sandbox.
