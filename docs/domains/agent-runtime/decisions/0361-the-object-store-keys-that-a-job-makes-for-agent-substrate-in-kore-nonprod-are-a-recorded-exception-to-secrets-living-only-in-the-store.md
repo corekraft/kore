@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: A Job in kore-nonprod can make the keys of the two identities of the Agent Substrate object store and keep them in three Kubernetes Secrets, until 2027-03-31 at the latest.
+summary: A Job in kore-nonprod can make the keys of the two identities of the Agent Substrate object store and keep them in one Kubernetes Secret, until 2027-03-31 at the latest.
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
@@ -36,7 +36,7 @@ follow the rules of the signing keys. That record arrives with the pull request
 
 ## Decision
 
-Permit the keys of two identities in three Kubernetes Secrets.
+Permit the keys of two identities in one Kubernetes Secret.
 
 ### Scope
 
@@ -55,19 +55,20 @@ Permit the keys of two identities in three Kubernetes Secrets.
 | `substrate-writer`     | `Read`, `Write`, `List` and `Tagging` on `ate-golden`                       |
 | `golden-digest-reader` | `Read` and `List` on `ate-golden/atespaces/<atespace>/tags/*`, and no write |
 
-### The Secrets and their readers
+### The Secret and its readers
 
-Each Secret is in the namespace `ate-system`.
+One Secret, `ate-golden-store`, in the namespace `ate-system`.
 
-| Secret                    | Holds                                       | Parts that read it                                    |
-| ------------------------- | ------------------------------------------- | ----------------------------------------------------- |
-| `ate-golden-store-config` | `s3.json`, with the keys of both identities | the store pod only                                    |
-| `ate-golden-store-writer` | the key pair of `substrate-writer`          | `objectstore-plugin` in `atelet` and `ate-api-server` |
-| `ate-golden-store-reader` | the key pair of `golden-digest-reader`      | the digest Job only                                   |
+| Entries                                            | Holds                                  | Parts that get them                                   |
+| -------------------------------------------------- | -------------------------------------- | ----------------------------------------------------- |
+| `s3.json`                                          | the keys of both identities            | the store pod only                                    |
+| `writer-access-key-id`, `writer-secret-access-key` | the key pair of `substrate-writer`     | `objectstore-plugin` in `atelet` and `ate-api-server` |
+| `reader-access-key-id`, `reader-secret-access-key` | the key pair of `golden-digest-reader` | the digest Job only                                   |
 
-The store pod reads the keys of both identities. The other parts read their key
-pair from the environment variables `AWS_ACCESS_KEY_ID` and
-`AWS_SECRET_ACCESS_KEY`.
+Each part gets only its own entries. The store pod mounts `s3.json` with
+`items`. The other parts take `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`
+with `secretKeyRef`. The change that installs the store has a test of the
+render. It shows that no part gets an entry of another part.
 
 ### Who makes the keys
 
@@ -75,31 +76,27 @@ pair from the environment variables `AWS_ACCESS_KEY_ID` and
   runtime. An access key has 20 hexadecimal characters. A secret key has 40.
 - The Job never prints a key. No key goes into git or into a log, and no key
   goes to a runner or a workstation.
-- The Job can only create a Secret. It cannot read, change or delete one. So a
-  second run keeps each Secret that exists.
-
-### A partial set stops the Job
-
-The three Secrets must agree. Before the Job creates a Secret, it asks the
-cluster for all three with a server-side dry run. When some exist and others do
-not, the Job creates none and fails. Its error names the Secrets that exist and
-the next step.
-
-The next step is the [Rotate](#rotate) steps: an agent or a person does them,
-with the approval of owner-main. So the parts restart and hold no old key.
-
-This is an exception to
-[Every operation is safe to retry](../../../principles/safety/every-operation-is-safe-to-retry.md).
-The reason: a Job that can only create a Secret cannot read the keys that exist,
-so it cannot complete the set. The approval of this record by owner-main also
-approves this exception.
+- The Job can only create a Secret. It cannot read, change or delete one.
+- Kubernetes creates one Secret completely or not at all. So a partial set of
+  keys cannot exist.
+- A second run gets `already exists` and ends with success. It keeps the keys.
 
 ### Who can read a key
 
-The parts in the table can read it. So can each of these:
+The parts in the table can read their entries. A pod definition holds these
+readers apart, not an access right of Kubernetes. A reader of the Secret reads
+each entry.
+
+At Agent Substrate v1.1.0, only the Role `ate-controller` of its parts reads a
+Secret in `ate-system` through the API. Its right names `egress-mitm-ca-pool`
+only, so it cannot read `ate-golden-store`. The signer has no such right. A
+credential provider of Agent Substrate has one, and Kore does not install it.
+
+So can each of these:
 
 - a cluster administrator, and root on a node of the cluster
 - a platform controller that already holds a read of all Secrets
+- an identity that can get, list or watch Secrets in the namespace `ate-system`
 - each identity that can create a pod in the namespace `ate-system`
 - an identity that can run a command in a pod that reads the Secret
 - an identity that can add a debug container to that pod
@@ -119,11 +116,11 @@ These Secrets stay in the same k3s datastore as the signing keys. On
 ### Rotate
 
 Rotate the keys after a suspected leak. A key pair has no lifetime, so no date
-forces a planned rotation. Do the three Secrets together.
+forces a planned rotation. The keys are in one Secret, so they change together.
 
 1. Get the approval of owner-main for the work in kore-nonprod.
 2. Confirm that no agent sandbox runs. After a suspected leak, stop each one.
-3. Delete the three Secrets.
+3. Delete the Secret `ate-golden-store`.
 4. Run the Job again. It makes new keys.
 5. Restart the store pod, `atelet` and `ate-api-server`. The digest Job reads
    the new key at its next run.
@@ -139,11 +136,11 @@ The exception ends at the first of these events:
 - The secrets store serves in kore-nonprod and can hold these keys. Then the
   store gets new keys and External Secrets makes each Secret. The change that
   moves the keys deletes the old ones.
-- Kore removes Agent Substrate. The change that removes it deletes the three
-  Secrets and the object store.
+- Kore removes Agent Substrate. The change that removes it deletes the Secret
+  and the object store.
 - 2027-03-31. Only owner-main can renew the exception. Without a renewal, the
   agent runtime lane removes Agent Substrate from kore-nonprod and deletes the
-  three Secrets before that date, with the approval of owner-main.
+  Secret before that date, with the approval of owner-main.
 
 ## Consequences
 
