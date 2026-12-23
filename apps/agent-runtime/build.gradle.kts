@@ -12,6 +12,25 @@ springBoot {
     mainClass.set("dev.kore.agentruntime.ApplicationKt")
 }
 
+val demo: SourceSet by sourceSets.creating {
+    compileClasspath += sourceSets.main.get().output
+    runtimeClasspath += sourceSets.main.get().output
+}
+
+configurations["demoImplementation"].extendsFrom(configurations.implementation.get())
+
+sourceSets.test {
+    compileClasspath += demo.output
+    runtimeClasspath += demo.output
+}
+
+tasks.register<org.springframework.boot.gradle.tasks.bundling.BootJar>("demoJar") {
+    archiveClassifier.set("demo")
+    mainClass.set("dev.kore.agentruntimedemo.DemoApplicationKt")
+    targetJavaVersion.set(JavaVersion.VERSION_25)
+    classpath(demo.runtimeClasspath)
+}
+
 dependencies {
     implementation(platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES))
     implementation("org.springframework.boot:spring-boot-starter-web")
