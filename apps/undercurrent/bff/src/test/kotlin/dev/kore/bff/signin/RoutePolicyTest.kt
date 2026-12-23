@@ -13,7 +13,7 @@ class RoutePolicyTest :
 
         describe("the route policy") {
             it(
-                "makes only the health, sign-in, tile and event routes public, and all other paths need a session"
+                "makes only health, sign-in, tile, event, liveness routes public, others sign in"
             ) {
                 val publicPaths =
                     listOf(
@@ -25,12 +25,15 @@ class RoutePolicyTest :
                         "/login/oauth2/code/golden-path",
                         "/api/tiles",
                         "/api/events",
+                        "/api/liveness",
                     )
                 val protectedPaths =
                     listOf(
                         "/",
                         "/api/orders",
                         "/api/whoami",
+                        "/api/liveness/extra",
+                        "/api/livenessx",
                         "/api/tiles/extra",
                         "/actuator/env",
                         "/actuator/healthz",
