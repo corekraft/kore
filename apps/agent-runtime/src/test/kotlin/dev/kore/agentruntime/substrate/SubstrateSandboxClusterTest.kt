@@ -100,6 +100,45 @@ class SubstrateSandboxClusterTest {
         assertEquals("ACTOR_STATE_RUNNING", ate.actors["sandbox-7"])
     }
 
+    private fun reading(templateFile: Path) = SubstrateSandboxCluster(
+        ate,
+        AgentRuntimeSettings.Substrate(atespace = "trial-space", templateFile = "$templateFile"),
+        records,
+    )
+
+    @Test
+    fun `a create takes the template name that the file holds at that moment`() {
+        val file = Files.createTempFile(shared, "template", "")
+        val reading = reading(file)
+
+        Files.writeString(file, "sandbox-first\n")
+        reading.create(spec("7"), "session-1", started)
+        Files.writeString(file, "sandbox-second")
+        reading.create(spec("8"), "session-2", started)
+
+        assertEquals(
+            listOf(
+                "create actor sandbox-7 -a trial-space --template sandbox-first",
+                "create actor sandbox-8 -a trial-space --template sandbox-second",
+            ),
+            ate.calls.filter { it.startsWith("create") },
+        )
+    }
+
+    @Test
+    fun `a create with no template name yet makes no actor and names the ConfigMap`() {
+        val missing = shared.resolve("no-template-yet")
+
+        val failed = assertThrows(SubstrateFailed::class.java) {
+            reading(missing).create(spec("7"), "session-1", started)
+        }
+
+        assertTrue("$missing" in failed.message.orEmpty(), failed.message)
+        assertTrue("agent-runtime-actor-template" in failed.message.orEmpty(), failed.message)
+        assertTrue(ate.calls.none { it.startsWith("create") })
+        assertNull(cluster.find("7"))
+    }
+
     @Test
     fun `the size of a record is the size of the actor, not the size asked for`() {
         assertEquals(SandboxSize("standard", 2, 1), cluster.create(spec("7"), "session-1", started).spec.size)
