@@ -148,6 +148,36 @@ class LaneSubjectCheckTest :
                     "Send a UTC time of at most 80 characters, ending in Z, such as 2026-12-23T08:00:00Z."
             }
 
+            it("refuses a title that is a number with the rule type, and gives the fix that names a JSON string") {
+                val body = undercurrent()
+                body.firstRequest().put("title", 5)
+
+                val refused = LaneSubjectCheck.check(body)
+
+                refused.shouldContainExactly(SubjectRefusal("/requests/0/title", "type"))
+                refused.single().fix shouldBe "Send the value as a JSON string."
+            }
+
+            it("refuses a currency that is a number with the rule type, and gives the fix that names its shape") {
+                val body = undercurrent()
+                body.firstRequest().put("currency", 5)
+
+                val refused = LaneSubjectCheck.check(body)
+
+                refused.shouldContainExactly(SubjectRefusal("/requests/0/currency", "type"))
+                refused.single().fix shouldBe "Send a JSON string of three capital letters, or null."
+            }
+
+            it("refuses requests that is not an array with the rule type, and gives the fix that names the array") {
+                val body = undercurrent()
+                body.put("requests", "none")
+
+                val refused = LaneSubjectCheck.check(body)
+
+                refused.shouldContainExactly(SubjectRefusal("/requests", "type"))
+                refused.single().fix shouldBe "Send requests as a JSON array of request objects."
+            }
+
             it("accepts a link and a key whose names are long and hyphenated") {
                 val body = undercurrent()
                 body.firstRequest()
