@@ -149,7 +149,7 @@ class WorkerIdentityLauncher(
         RefusalCode.INVALID_EXPIRY -> "Send an expiresAt after now and at most 24 hours ahead."
         RefusalCode.SANDBOX_ENDED -> "Start a sandbox with a new sandbox id."
         RefusalCode.SANDBOX_CONFLICT -> "Send the same body as the first request, or use a new sandbox id."
-        RefusalCode.GRANT_NOT_APPROVED -> "Ask a person to approve the name in the setting that the detail names, or send only approved names."
+        RefusalCode.GRANT_NOT_APPROVED -> "Restart the launcher with the name in its egress or secrets argument, or send only approved names."
     }
 
     private fun problem(exchange: HttpExchange, status: Int, detail: String, fix: String, code: String? = null) {
