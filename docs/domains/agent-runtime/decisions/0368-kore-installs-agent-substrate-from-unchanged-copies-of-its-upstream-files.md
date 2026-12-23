@@ -68,9 +68,8 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     build. No part of Agent Substrate refuses a suspend, and actor snapshots
     are off. Thus at each other time no identity can write.
 
-    This refines the exception for the object store keys. That exception names
-    both files and the rights of each file. Thus the Job that makes the keys
-    makes both.
+    This refines the exception for the object store keys. Before the Job makes
+    the keys, that exception must name both files and the rights of each file.
 
     Each port of the store listens only on loopback, and a forwarder lets only
     the S3 port out. If a later SeaweedFS can bind or switch off its S3 gRPC
