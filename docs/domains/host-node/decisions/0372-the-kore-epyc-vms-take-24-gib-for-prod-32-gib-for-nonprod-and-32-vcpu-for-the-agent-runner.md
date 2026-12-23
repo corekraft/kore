@@ -25,7 +25,11 @@ The owner ordered new sizes on 2026-12-23. Facts on that day:
 - kore-nonprod needs memory for Agent Substrate.
 - kore-prod used about 12 GiB.
 
-The owner's order gives no separate reason for the vCPU change.
+The sizing proposal of 2026-12-23 at 15:18Z gives the reason for the vCPU change, and the owner ordered the sizes after it:
+
+- kore-agent-runner had a load of 30 to 160 that day, with 24 vCPU.
+- kore-prod and kore-nonprod were almost idle.
+- The host has 48 threads. The VMs share the CPU and do not reserve it, so the CPU weights protect kore-prod first.
 
 ## Decision
 
@@ -42,3 +46,6 @@ The owner's order gives no separate reason for the vCPU change.
 - No peak of kore-prod over a workday is measured yet. A measurement runs until 2026-12-25T12:00Z. Until it ends, the 24 GiB of kore-prod rests on its use of about 12 GiB, not on a measured peak.
 - The way back: kore-prod returns to 32 GiB if less than 4 GiB of its memory is available. The host has 125 GiB. Three VMs at 32 GiB, 32 GiB and 60 GiB would hold 124 GiB, so kore-nonprod must shrink first.
 - The declared memory of the environment overlays, which feeds the capacity budget, still shows the old sizes until a separate change sets it. That change follows this decision.
+- The vCPU of the three VMs now sum to 56 on 48 threads. Under full load the CPU weights decide who gets the CPU.
+- The limit for new work on kore-agent-runner stays at load 24 until someone measures more.
+- The way back for the vCPU: kore-agent-runner returns to 24 vCPU in the role `epyc-vms`.
