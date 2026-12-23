@@ -9,11 +9,16 @@ import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
 import com.nimbusds.jwt.JWTClaimsSet
 import com.nimbusds.jwt.PlainJWT
 import com.nimbusds.jwt.SignedJWT
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
+import java.io.ByteArrayInputStream
+import java.net.URI
 import java.time.Duration
 import java.time.Instant
 import java.util.Date
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
 
 private const val ISSUER = "http://127.0.0.1:9443"
 private const val SUBJECT = "lanes"
@@ -225,6 +230,50 @@ class RegistrationCredentialTest :
                 now = now.plus(MAX_AGE).plusSeconds(1)
 
                 check.accepts(bearer(signedWith(key, claims()))) shouldBe false
+            }
+
+            it("reads the key set from a 200 answer") {
+                val answer = KeySetAnswer(200, ByteArrayInputStream(keys.toString().toByteArray()))
+                keySetFetcher(URI.create("http://127.0.0.1:9443/k"), send = {
+                    CompletableFuture.completedFuture(answer)
+                })().keys.size shouldBe 1
+            }
+
+            it("refuses a key set that answers anything but 200") {
+                val answer = KeySetAnswer(404, ByteArrayInputStream(ByteArray(0)))
+                shouldThrow<IllegalStateException> {
+                    keySetFetcher(URI.create("http://127.0.0.1:9443/k"), send = {
+                        CompletableFuture.completedFuture(answer)
+                    })()
+                }
+            }
+
+            it("refuses a key set body over 64 KiB") {
+                val oversized = ByteArray(KEY_SET_MAX_BYTES + 1)
+                val answer = KeySetAnswer(200, ByteArrayInputStream(oversized))
+                shouldThrow<IllegalStateException> {
+                    keySetFetcher(URI.create("http://127.0.0.1:9443/k"), send = {
+                        CompletableFuture.completedFuture(answer)
+                    })()
+                }
+            }
+
+            it("gives up on a key set that stalls past the deadline") {
+                shouldThrow<ExecutionException> {
+                    keySetFetcher(
+                        URI.create("http://127.0.0.1:9443/k"),
+                        deadline = Duration.ofMillis(50),
+                        send = { CompletableFuture<KeySetAnswer>() },
+                    )()
+                }
+            }
+
+            it("accepts plain http only for a loopback host, and https for any host") {
+                keySetAddressUsable(URI.create("http://127.0.0.1:9443/k")) shouldBe true
+                keySetAddressUsable(URI.create("http://localhost:9443/k")) shouldBe true
+                keySetAddressUsable(URI.create("http://[::1]:9443/k")) shouldBe true
+                keySetAddressUsable(URI.create("http://10.0.0.5/k")) shouldBe false
+                keySetAddressUsable(URI.create("https://10.0.0.5/k")) shouldBe true
             }
         }
     })

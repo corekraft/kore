@@ -8,12 +8,16 @@ import com.nimbusds.jose.jwk.source.JWKSource
 import com.nimbusds.jose.proc.JWSVerificationKeySelector
 import com.nimbusds.jose.proc.SecurityContext
 import com.nimbusds.jwt.proc.DefaultJWTProcessor
+import java.io.InputStream
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
 import java.time.Instant
+import java.text.ParseException
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import org.slf4j.LoggerFactory
 import org.springframework.security.oauth2.core.OAuth2Error
@@ -34,6 +38,7 @@ private val KEY_SET_MAX_AGE: Duration = Duration.ofMinutes(5)
 private val KEY_SET_COOLDOWN: Duration = Duration.ofSeconds(10)
 private val LOOPBACK_HOSTS = setOf("127.0.0.1", "[::1]", "localhost")
 private val keySetLog = LoggerFactory.getLogger("dev.kore.bff.registration.KeySet")
+private val KEY_SET_CLIENT: HttpClient by lazy { HttpClient.newHttpClient() }
 
 class CachedKeySet(
     private val fetch: () -> JWKSet,
@@ -65,17 +70,29 @@ class CachedKeySet(
         val keys =
             try {
                 fetch()
-            } catch (failure: Exception) {
-                keySetLog.warn(
-                    "The key set could not be fetched ({}). Set UNDERCURRENT_REGISTRATION_JWKS " +
-                        "to a reachable key set address. Every request is refused until then.",
-                    failure.javaClass.simpleName,
-                )
-                snapshot = null
-                return emptyList()
+            } catch (interrupted: InterruptedException) {
+                Thread.currentThread().interrupt()
+                throw interrupted
+            } catch (failure: ExecutionException) {
+                return unreachable(failure.cause ?: failure)
+            } catch (failure: IllegalStateException) {
+                return unreachable(failure)
+            } catch (failure: ParseException) {
+                return unreachable(failure)
             }
         snapshot = Snapshot(keys, clock())
         return jwkSelector.select(keys)
+    }
+
+    private fun unreachable(cause: Throwable): List<JWK> {
+        keySetLog.warn(
+            "The key set could not be fetched: {}: {}. Check UNDERCURRENT_REGISTRATION_JWKS " +
+                "and the key set it names. Every request is refused until then.",
+            cause.javaClass.simpleName,
+            cause.message,
+        )
+        snapshot = null
+        return emptyList()
     }
 }
 
@@ -124,28 +141,35 @@ internal fun keySetAddressUsable(address: URI): Boolean {
     }
 }
 
+internal data class KeySetAnswer(val status: Int, val body: InputStream)
+
 internal fun keySetFetcher(
     address: URI,
-    client: HttpClient = HttpClient.newHttpClient(),
+    deadline: Duration = KEY_SET_DEADLINE,
+    send: (HttpRequest) -> CompletableFuture<KeySetAnswer> = ::sendKeySetRequest,
 ): () -> JWKSet =
     {
-        val request = HttpRequest.newBuilder(address).timeout(KEY_SET_DEADLINE).GET().build()
+        val request = HttpRequest.newBuilder(address).timeout(deadline).GET().build()
         val body: ByteArray =
-            client
-                .sendAsync(request, HttpResponse.BodyHandlers.ofInputStream())
-                .thenApply { response ->
-                    check(response.statusCode() == 200) {
-                        "The key set answered ${response.statusCode()}, not 200."
+            send(request)
+                .thenApply { answer ->
+                    check(answer.status == 200) {
+                        "The key set answered ${answer.status}, not 200."
                     }
-                    response.body().use { it.readNBytes(KEY_SET_MAX_BYTES + 1) }
+                    answer.body.use { it.readNBytes(KEY_SET_MAX_BYTES + 1) }
                 }
-                .orTimeout(KEY_SET_DEADLINE.toMillis(), TimeUnit.MILLISECONDS)
+                .orTimeout(deadline.toMillis(), TimeUnit.MILLISECONDS)
                 .get()
         check(body.size <= KEY_SET_MAX_BYTES) {
             "The key set is larger than $KEY_SET_MAX_BYTES bytes."
         }
         JWKSet.parse(String(body, Charsets.UTF_8))
     }
+
+private fun sendKeySetRequest(request: HttpRequest): CompletableFuture<KeySetAnswer> =
+    KEY_SET_CLIENT
+        .sendAsync(request, HttpResponse.BodyHandlers.ofInputStream())
+        .thenApply { KeySetAnswer(it.statusCode(), it.body()) }
 
 class RegistrationCredentialCheck(private val decoder: JwtDecoder?) {
     fun accepts(authorization: String?): Boolean {
