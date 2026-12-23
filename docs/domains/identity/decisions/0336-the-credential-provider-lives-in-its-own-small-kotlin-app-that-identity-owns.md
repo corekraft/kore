@@ -15,7 +15,7 @@ The egress gateway of Agent Substrate needs one credential per fetch for a worke
 
 [Agent runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](../../agent-runtime/decisions/0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md) adopts Substrate. Substrate runs the agent sandboxes.
 
-The worker credential contract, [worker credential](../../secrets/contracts/worker-credential.md), names the agent-runtime token proxy as the reader of a worker secret. The design brief removes that second injection path.
+The worker credential contract, [worker credential](../../secrets/contracts/worker-credential.md), names the agent-runtime token proxy as the reader of a worker secret. The merged [Agent runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](../../agent-runtime/decisions/0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md) record states it. It says that there is no second injection path.
 
 ## Decision
 
@@ -30,10 +30,10 @@ This record refines the token proxy clauses of [A worker identity is a Grants re
 
 ## Consequences
 
-- The Identity charter owns `apps/credential-provider/**`.
+- The [Identity charter](../CHARTER.md) owns `apps/credential-provider/**`.
 - The worker credential contract changes its named reader to the provider. That change is a later ticket. This record does not make it.
 - This record gives no access, no consent for a credential, no deploy and no flag. Each of those needs its own decision.
 
 ## Reason
 
-The decision comment takes the recommendation. It places the provider in its own app that Identity owns. Putting the provider inside Grants would give Grants a role that reads secret values, which the decision forbids.
+[Decision (code-placement)](https://github.com/corekraft/kore/issues/8316#issuecomment-7970754214) takes the recommendation. It places the provider in its own app that Identity owns. Putting the provider inside Grants would give Grants a role that reads secret values, which that decision forbids.
