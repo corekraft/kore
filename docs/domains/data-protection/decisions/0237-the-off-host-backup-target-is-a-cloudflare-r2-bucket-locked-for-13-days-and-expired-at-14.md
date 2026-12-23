@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The off-host backup target is two Cloudflare R2 buckets, kore-backups for the database backups and kore-stage-ledger for the stage-ledger copy, made by a person-applied OpenTofu stack with no backend; every object in each bucket is locked for 13 days and expired by R2 at 14, so retention needs no prune key; R2 has no write-only key, so each writer holds an Object Read & Write key limited to its bucket, and the lock, not the key, is what stops a delete.
+summary: The off-host backup target is three Cloudflare R2 buckets, kore-backups for the database backups, kore-stage-ledger for the stage-ledger copy and kore-flagger-backups for the Flagger backups, made by a person-applied OpenTofu stack with no backend; every object in each bucket is locked for 13 days and expired by R2 at 14, so retention needs no prune key; R2 has no write-only key, so each writer holds an Object Read & Write key limited to its bucket, and the lock, not the key, is what stops a delete.
 date: 2026-12-08
 last-verified: 2026-12-08
 ---
@@ -36,9 +36,10 @@ Read only. R2 has no write-only level.
 
 ## Decision
 
-- **The provider is Cloudflare R2.** Two buckets, in the same account as the
-  platform zone: `kore-backups` for the database backups, and
-  `kore-stage-ledger` for the stage-ledger copy. The repository fixes the names.
+- **The provider is Cloudflare R2.** Three buckets, in the same account as the
+  platform zone: `kore-backups` for the database backups,
+  `kore-stage-ledger` for the stage-ledger copy, and `kore-flagger-backups`
+  for the Flagger backups. The repository fixes the names.
   R2 bucket names are per account, and the names reveal nothing.
 - **A separate stack, `infra/tofu/stacks/backup-bucket`.** Not the zone stack,
   because the buckets belong to data protection. Applying the zone stack has its
@@ -76,7 +77,7 @@ Read only. R2 has no write-only level.
   stopped job, long before that.
 - The 14-day expiry is for the time before a service with data is live. A
   longer window is a change to this stack and to this decision.
-- The two buckets use the free 10 GB of the account. The owner's ceiling is 1
+- The three buckets use the free 10 GB of the account. The owner's ceiling is 1
   US dollar each month. The stack README sets out the size watch.
 - The vps overlay still declares no `backup.target`. Declaring it as kind
   `off-host` with these buckets, and the box key's sops document, are separate
@@ -96,3 +97,21 @@ a 13-day lock, a 14-day expiry, no jurisdiction and `prevent_destroy`. The
 ticket's first draft asked for 30-day rules and the `eu` jurisdiction. The
 advisor kept the 13-day lock and the 14-day expiry, and no jurisdiction. The
 30-day rules and the `eu` jurisdiction do not apply.
+
+## Refinement, 2026-12-23: Flagger has its own backup bucket
+
+The owner asked on 2026-12-23 for an R2 bucket for Flagger. So a second database
+backup bucket exists: `kore-flagger-backups`. This replaces the sentence "No
+second database backup bucket exists" for Flagger only. The bucket uses the same
+rules as `kore-backups`: a 13-day lock, a 14-day expiry, no jurisdiction and
+`prevent_destroy`. It has its own key.
+
+The owner set the path as `org/suborg/svc/svc-name/` and then a Hive-style part.
+For the Flagger database, an object has this path:
+
+`corekraft/platform/svc/flagger/environment=<env>/database=<db>/date=<YYYY-MM-DD>/<UTC timestamp>.sql.age`
+
+R2 has no folders, so the path exists when the first object is written. The
+backup code does not write this path yet. It writes
+`<environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.sql.age`. No
+backup may write to this bucket before the code uses the new path.
