@@ -56,6 +56,10 @@ test("the drop-in clears the weekly schedule of fstrim.timer before it sets the 
   );
 });
 
+test("the drop-in clears the random delay of fstrim.timer, so the daily run starts at 07:00 UTC and not up to 100 minutes later", async () => {
+  assert.ok((await renderDropIn()).includes("RandomizedDelaySec=0"));
+});
+
 test("the daily run starts at or after 06:00 UTC, outside the quiet hour from 00:00 to 06:00 UTC", async () => {
   const daily = scheduleLines(await renderDropIn()).find(
     (line) => line !== "OnCalendar=",

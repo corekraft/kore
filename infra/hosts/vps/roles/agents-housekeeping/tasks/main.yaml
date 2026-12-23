@@ -13,11 +13,14 @@
     owner: root
     group: root
     mode: "0644"
-  register: agents_housekeeping_fstrim_override
   notify: Reload systemd
 
 - name: Reload systemd before the fstrim timer starts
   ansible.builtin.meta: flush_handlers
+
+- name: Reload systemd so the fstrim timer reads its drop-in on every run
+  ansible.builtin.systemd_service:
+    daemon_reload: true
 
 - name: Trim freed blocks back to the thin pool every day
   ansible.builtin.systemd_service:
@@ -25,11 +28,10 @@
     enabled: true
     state: started
 
-- name: Restart the fstrim timer when its drop-in changed, so the daily schedule takes effect
+- name: Restart the fstrim timer on every run, so its loaded schedule matches the drop-in
   ansible.builtin.systemd_service:
     name: fstrim.timer
     state: restarted
-  when: agents_housekeeping_fstrim_override.changed
 
 - name: Write the worktree prune units
   ansible.builtin.template:

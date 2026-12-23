@@ -113,8 +113,8 @@ in `incus.service` until the next tick. The
 firewall drops forwarded traffic between the bridges, except from the agent
 runner to `kore-nonprod` and to TCP 5000 on `kore-prod`, the registry. In the
 agent runner, a drop-in on `fstrim.timer` gives freed blocks back to the thin pool every
-day at 07:00 UTC, outside the quiet hour from 00:00 to 06:00 UTC, and does not catch up a
-missed run at boot. The prod and nonprod VMs keep the weekly timer. `kore-worktree-prune.timer`
+day at 07:00 UTC, outside the quiet hour from 00:00 to 06:00 UTC, with no random delay, and does
+not catch up a missed run at boot. The prod and nonprod VMs keep the weekly timer. `kore-worktree-prune.timer`
 runs `harness session prune --apply` every 6 hours.
 The agent runner sets `agents_loop_host: false`, so the delivery loop's timers
 (triage, decision schedule, ledger copy, delivery, scorecard) stay on
