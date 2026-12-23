@@ -71,13 +71,13 @@ export const uptimeHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "COCKPIT_LOG_DIR, COCKPIT_INGEST_URL or COCKPIT_INGEST_TOKEN is not set, COCKPIT_PUBLISH is not 1 for a post, the folder name is not an environment name, the field fails the contract, or the post is refused; the reason is printed to stderr",
+        "COCKPIT_LOG_DIR or COCKPIT_INGEST_TOKEN is not set, COCKPIT_TARGET is not nonprod or prod, COCKPIT_PUBLISH is not 1 for a post, the folder name is not an environment name, the field fails the contract, or the post is refused; the reason is printed to stderr",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "Reads the day files of the log folder. Without --dry-run it also posts one request to COCKPIT_INGEST_URL; with --dry-run it makes no network call and reads no credential.",
+      "Reads the day files of the log folder. Without --dry-run it also posts one request to the ingest address of COCKPIT_TARGET; with --dry-run it makes no network call and reads no credential.",
   },
   seeAlso: ["cockpit publish"],
 };

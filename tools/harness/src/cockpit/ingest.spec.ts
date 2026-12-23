@@ -1,5 +1,42 @@
 import { describe, expect, it, vi } from "vitest";
-import { postSnapshotOf, requestOidcTokenOf } from "./ingest.js";
+import { ingestUrlOf, postSnapshotOf, requestOidcTokenOf } from "./ingest.js";
+
+const NONPROD_INGEST =
+  "https://undercurrent.platform.nonprod.corekraft.ca/api/cockpit/snapshots";
+const PROD_INGEST =
+  "https://undercurrent.platform.corekraft.ca/api/cockpit/snapshots";
+
+describe("the ingest address of the cockpit publishers", () => {
+  it("posts to the nonprod ingest address when no target is set", () => {
+    expect(ingestUrlOf({})).toStrictEqual({ ok: true, url: NONPROD_INGEST });
+  });
+
+  it("posts to the nonprod ingest address when the target is nonprod", () => {
+    expect(ingestUrlOf({ COCKPIT_TARGET: "nonprod" })).toStrictEqual({
+      ok: true,
+      url: NONPROD_INGEST,
+    });
+  });
+
+  it("posts to the prod ingest address when the target is prod", () => {
+    expect(ingestUrlOf({ COCKPIT_TARGET: "prod" })).toStrictEqual({
+      ok: true,
+      url: PROD_INGEST,
+    });
+  });
+
+  it("refuses a target that is neither nonprod nor prod, and names the two targets", () => {
+    expect(ingestUrlOf({ COCKPIT_TARGET: "staging" })).toStrictEqual({
+      ok: false,
+      problem:
+        'COCKPIT_TARGET is "staging", which is not a target. Set it to nonprod or prod, or unset it for nonprod, then run the command again. Nothing is posted.',
+    });
+  });
+
+  it("refuses an empty target instead of falling back to nonprod", () => {
+    expect(ingestUrlOf({ COCKPIT_TARGET: "" }).ok).toBe(false);
+  });
+});
 
 const REQUEST_URL = "https://token.example.test/oidc?run=7";
 const REQUEST_TOKEN = "runner-request-secret";
