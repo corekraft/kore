@@ -109,9 +109,9 @@ class SubstrateWiringTest {
             "token-file" to "" to "agent-runtime.substrate.token-file names no readable file",
             "token-file" to "src" to "agent-runtime.substrate.token-file names no readable file",
             "atespace" to "" to "agent-runtime.substrate.atespace is not set",
-            "atespace" to "" to "ConfigMap substrate-setup",
+            "atespace" to "" to "an atespace that exists in Substrate",
             "template" to "" to "agent-runtime.substrate.template is not set",
-            "template" to "" to "actor-template-name",
+            "template" to "" to "an actor template that exists in Substrate",
         ).forEach { (bad, named) ->
             val good = mapOf("router" to "router.invalid:443", "router-credentials" to "build.gradle.kts")
             val others = mapOf("router-ca" to "build.gradle.kts", "records" to "$directory")
