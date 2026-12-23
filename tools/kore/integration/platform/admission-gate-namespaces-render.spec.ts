@@ -1,26 +1,27 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { test } from "vitest";
-import { loadRepository } from "../../src/config/index.js";
+import { loadRepository, type Repository } from "../../src/config/index.js";
 import {
   backupJobNamespace,
   freshnessNamespace,
 } from "../../src/cluster/index.js";
 import { admissionGate } from "../../src/platform/index.js";
 
-const mainRenders: Record<string, string> = {
-  nonprod: "a8e0b8b07ee165480a7df3de666e4316de2b9bd9e5c5e4c7101dc5d06b7cb453",
-  prod: "629bfbb6d4c4aa14774883441c51fde30791b4e9e6f76092087e799d7690a72b",
-};
+function withoutFlag(repository: Repository, flag: string): Repository {
+  const features = { ...repository.environment.features };
+  delete features[flag];
+  return {
+    ...repository,
+    environment: { ...repository.environment, features },
+  };
+}
 
-async function gateHash(environment: string): Promise<string> {
-  const repository = await loadRepository(environment);
-  const rendered = JSON.stringify([
+function renderedGates(repository: Repository): string {
+  return JSON.stringify([
     admissionGate(repository, "closed"),
     admissionGate(repository, "open"),
   ]);
-  return createHash("sha256").update(rendered).digest("hex");
 }
 
 test("the backup names the gate lists are the platform-config chart's backupJobs namespace and freshness namespace", async () => {
@@ -42,10 +43,21 @@ test("the backup names the gate lists are the platform-config chart's backupJobs
 });
 
 test.each(["nonprod", "prod"])(
-  "with database-backups off in %s, the admission gate renders byte-identical to main",
+  "with database-backups off in %s, the admission gate renders the same as with the flag absent, and lists no backup namespace",
   async (environment) => {
-    const repository = await loadRepository(environment);
-    assert.equal(repository.environment.features?.["database-backups"], false);
-    assert.equal(await gateHash(environment), mainRenders[environment]);
+    const off = await loadRepository(environment);
+    assert.equal(off.environment.features?.["database-backups"], false);
+
+    const absent = withoutFlag(off, "database-backups");
+    assert.equal(renderedGates(off), renderedGates(absent));
+
+    const names = admissionGate(off, "closed").spec.parameters
+      .platformNamespaces;
+    assert.deepEqual(
+      names.filter((name) =>
+        [backupJobNamespace, freshnessNamespace].includes(name),
+      ),
+      [],
+    );
   },
 );

@@ -286,7 +286,7 @@ description = "Render platform-config and platform-config-delivery with real hel
 run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-namespace-render.spec.ts"
 
 [tasks.test-integration-admission-gate-namespaces-render]
-description = "Run the integration spec of the application admission gate's render: with database-backups off in nonprod and prod, the gate that each overlay renders, closed and open, is byte-identical to main, so the platform namespace list gains no backup name while the flag is off. Reads the overlays and the catalog, with no helm, no cluster and no Docker"
+description = "Run the integration spec of the application admission gate's render: with database-backups off in nonprod and prod, the gate that each overlay renders, closed and open, equals the gate with the flag absent, and the platform namespace list names no backup namespace. It also checks that the backup names are the platform-config chart's backupJobs values. Reads the overlays and the catalog, with no helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/admission-gate-namespaces-render.spec.ts"
 
 [tasks.test-integration-rebuild-hold-suborg-projects]
