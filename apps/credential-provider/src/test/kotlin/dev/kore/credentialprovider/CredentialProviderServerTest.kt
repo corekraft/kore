@@ -22,8 +22,10 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.time.Duration
 import java.time.Instant
+import java.security.KeyPairGenerator
 import java.security.PrivateKey
 import java.security.cert.X509Certificate
+import java.util.Base64
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -262,6 +264,27 @@ class CredentialProviderServerTest {
 
         assertTrue(failure.message!!.contains(ProviderSettings.TLS_BUNDLE), failure.message)
         assertTrue(failure.message!!.contains("does not match"), failure.message)
+    }
+
+    @Test
+    fun `refuses to start when the TLS bundle holds an Ed25519 key, and names the setting`() {
+        val pki = TestPki(dir)
+        val ed25519 = KeyPairGenerator.getInstance("Ed25519").generateKeyPair().private.encoded
+        val keyPem = "-----BEGIN PRIVATE KEY-----\n" +
+            Base64.getMimeEncoder(64, "\n".toByteArray()).encodeToString(ed25519) +
+            "\n-----END PRIVATE KEY-----\n"
+        val ed25519Bundle = Files.writeString(
+            dir.resolve("ed25519-bundle.pem"),
+            Files.readString(pki.bundle).substringBefore("-----BEGIN PRIVATE KEY-----") + keyPem,
+        )
+        val env = serverEnv(pki) + (ProviderSettings.TLS_BUNDLE to ed25519Bundle.toString())
+
+        val failure = assertThrows(IllegalStateException::class.java) {
+            startIfEnabled(settingsOf(env), FakeGrants(), FakeStore()) {}
+        }
+
+        assertTrue(failure.message!!.contains(ProviderSettings.TLS_BUNDLE), failure.message)
+        assertTrue(failure.message!!.contains("neither EC nor RSA"), failure.message)
     }
 
     @Test
