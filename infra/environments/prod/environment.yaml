@@ -13,7 +13,7 @@
       "containerRuntime": "containerd",
       "serviceCidr": "10.43.0.0/16",
       "cpus": 12,
-      "memoryMB": 32768,
+      "memoryMB": 24576,
       "diskSize": "100g"
     },
   "registry": { "address": "10.43.0.50:5000" },
