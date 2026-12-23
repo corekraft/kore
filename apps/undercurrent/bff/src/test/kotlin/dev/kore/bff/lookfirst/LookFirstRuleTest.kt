@@ -13,14 +13,15 @@ class LookFirstRuleTest :
 
             it("ranks a prod outage above every other check") {
                 LookFirstRule.of(
-                    LookFirstFacts(
-                        prodOutage = true,
-                        redMain = true,
-                        blockedOrSilentAgent = true,
-                        nonprodOutage = true,
-                        staleSource = true,
-                    ),
-                ).first() shouldBe LookFirstCheck.PROD_OUTAGE
+                        LookFirstFacts(
+                            prodOutage = true,
+                            redMain = true,
+                            blockedOrSilentAgent = true,
+                            nonprodOutage = true,
+                            staleSource = true,
+                        )
+                    )
+                    .first() shouldBe LookFirstCheck.PROD_OUTAGE
             }
 
             it("lists the failing checks in the fixed look-first order") {
@@ -34,7 +35,7 @@ class LookFirstRuleTest :
                         spendLine = BigDecimal("100.00"),
                         redMain = true,
                         prodOutage = true,
-                    ),
+                    )
                 ) shouldBe
                     listOf(
                         LookFirstCheck.PROD_OUTAGE,
@@ -49,7 +50,7 @@ class LookFirstRuleTest :
 
             it("skips the spend check when no spend line is set") {
                 LookFirstRule.of(
-                    QUIET.copy(spendProjection = BigDecimal("120.00"), spendLine = null),
+                    QUIET.copy(spendProjection = BigDecimal("120.00"), spendLine = null)
                 ) shouldBe emptyList()
             }
 
@@ -57,7 +58,7 @@ class LookFirstRuleTest :
                 val withoutSpend = LookFirstRule.of(QUIET.copy(redMain = true))
                 val withHugeSpend =
                     LookFirstRule.of(
-                        QUIET.copy(redMain = true, spendProjection = BigDecimal("1000000000.00")),
+                        QUIET.copy(redMain = true, spendProjection = BigDecimal("1000000000.00"))
                     )
 
                 withHugeSpend shouldBe withoutSpend
