@@ -84,6 +84,12 @@ test("each part of Agent Substrate has the memory limit that this list gives", a
       id: "Deployment/podcertificate-controller/controller",
       memory: "128Mi",
     },
+    {
+      id: "Deployment/ate-api-server/objectstore-plugin",
+      memory: "256Mi",
+    },
+    { id: "Deployment/ate-api-server/ate-api-server", memory: "512Mi" },
+    { id: "Deployment/ate-controller/ate-controller", memory: "256Mi" },
   ]);
 });
 
@@ -102,10 +108,14 @@ test("each image of Agent Substrate is approved and pinned by digest: release v1
 });
 
 test("an environment can point each image at its mirror with no chart change", async () => {
-  const mirrored = await containers([
-    "--set",
-    "image.repository=mirror.test/a",
-  ]);
+  const mirrored = await containers(
+    [
+      "image",
+      "images.ateapi",
+      "images.atecontroller",
+      "images.objectstore-plugin",
+    ].flatMap((key) => ["--set", `${key}.repository=mirror.test/a`]),
+  );
   expect(mirrored.map(({ image }) => image)).toEqual(
     (await containers()).map(({ image }) =>
       image.replace(/^[^:]+/, "mirror.test/a"),
