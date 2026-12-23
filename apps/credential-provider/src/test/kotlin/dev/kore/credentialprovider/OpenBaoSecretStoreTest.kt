@@ -107,6 +107,25 @@ class OpenBaoSecretStoreTest {
     }
 
     @Test
+    fun `passes a runtime fault of the exchange on, so it never gives a value`() {
+        val store = OpenBaoSecretStore(
+            OpenBaoSettings(
+                address = java.net.URI.create(stand.url),
+                caFile = null,
+                authMount = "kubernetes",
+                role = "kore-credential-provider",
+                tokenFile = writeToken(freshSecret()),
+                kvMount = "secret",
+                pathPrefix = "kore-workers",
+                timeout = Duration.ofSeconds(3),
+            ),
+            http = FaultingHttpClient(),
+        )
+
+        assertThrows(StoreFault::class.java) { store.read("acme", "payments") }
+    }
+
+    @Test
     fun `reads the service account token again for each login`() {
         val tokenFile = writeToken(freshSecret())
         val store = store(tokenFile)
@@ -143,6 +162,36 @@ class OpenBaoSecretStoreTest {
         assertTrue(failure.message.orEmpty().contains("did not answer within the time limit"))
     }
 
+}
+
+private class StoreFault : RuntimeException("the client has a fault")
+
+private class FaultingHttpClient : java.net.http.HttpClient() {
+    override fun cookieHandler(): java.util.Optional<java.net.CookieHandler> = java.util.Optional.empty()
+    override fun connectTimeout(): java.util.Optional<Duration> = java.util.Optional.empty()
+    override fun followRedirects(): Redirect = Redirect.NEVER
+    override fun proxy(): java.util.Optional<java.net.ProxySelector> = java.util.Optional.empty()
+    override fun sslContext(): javax.net.ssl.SSLContext = javax.net.ssl.SSLContext.getDefault()
+    override fun sslParameters(): javax.net.ssl.SSLParameters = javax.net.ssl.SSLParameters()
+    override fun authenticator(): java.util.Optional<java.net.Authenticator> = java.util.Optional.empty()
+    override fun version(): Version = Version.HTTP_1_1
+    override fun executor(): java.util.Optional<java.util.concurrent.Executor> = java.util.Optional.empty()
+
+    override fun <T> send(request: java.net.http.HttpRequest, handler: java.net.http.HttpResponse.BodyHandler<T>): java.net.http.HttpResponse<T> =
+        throw StoreFault()
+
+    override fun <T> sendAsync(
+        request: java.net.http.HttpRequest,
+        handler: java.net.http.HttpResponse.BodyHandler<T>,
+    ): java.util.concurrent.CompletableFuture<java.net.http.HttpResponse<T>> =
+        java.util.concurrent.CompletableFuture.failedFuture(StoreFault())
+
+    override fun <T> sendAsync(
+        request: java.net.http.HttpRequest,
+        handler: java.net.http.HttpResponse.BodyHandler<T>,
+        pushPromiseHandler: java.net.http.HttpResponse.PushPromiseHandler<T>?,
+    ): java.util.concurrent.CompletableFuture<java.net.http.HttpResponse<T>> =
+        java.util.concurrent.CompletableFuture.failedFuture(StoreFault())
 }
 
 private class OpenBaoStandIn : AutoCloseable {
