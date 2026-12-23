@@ -47,6 +47,7 @@ class SignInEndRulesTest {
     private var signOutFails = false
     private var archives = true
     private var deleteFails = false
+    private var stored = MemoryHistory()
 
     private val signIns = object : SignInPort {
         override fun hasSignedIn(id: String): Boolean = signedIn
@@ -77,7 +78,8 @@ class SignInEndRulesTest {
             if (archives) ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b")
             else ArchiveResult.Failed("no answer")
         }
-        return SandboxService(cluster, settings, clock, ids, archive, signIns = signIns)
+        val history = ServiceHistory(stored)
+        return SandboxService(cluster, settings, clock, ids, archive, signIns = signIns, history = history)
     }
 
     private fun SandboxService.told() = notices("factory").map { it.message }
@@ -231,6 +233,86 @@ class SignInEndRulesTest {
     }
 
     @Test
+    fun `a restart keeps each notice, and tells it one time`() {
+        signOutFails = true
+        archives = false
+        val cluster = FakeSandboxCluster()
+        val first = service(cluster)
+        val id = first.started()
+        assertThrows(ArchiveNotConfirmed::class.java) { first.stop(id) }
+        val told = first.told()
+
+        val second = service(cluster)
+        assertEquals(told, second.told())
+        assertThrows(ArchiveNotConfirmed::class.java) { second.stop(id) }
+
+        assertEquals(told, second.told())
+        assertEquals(1, told.size)
+    }
+
+    @Test
+    fun `an ended marked agent sandbox is listed with the result of its sign-out, also after a restart`() {
+        signOutFails = true
+        val cluster = FakeSandboxCluster()
+        val first = service(cluster)
+        val id = first.started()
+        clock.atHour(1)
+
+        first.stop(id)
+
+        val ended = EndedSandbox(id, "factory", "session-1", "a6", clock.instant(), signedOut = false)
+        assertEquals(listOf(ended), service(cluster).ended("factory"))
+    }
+
+    @Test
+    fun `an ended agent sandbox with no mark is not listed as ended`() {
+        val service = service()
+
+        service.stop(service.started(signIn = false))
+
+        assertEquals(emptyList<EndedSandbox>(), service.ended("factory"))
+    }
+
+    @Test
+    fun `after a restart the last end still has the archive from the warning`() {
+        val cluster = FakeSandboxCluster()
+        val first = service(cluster)
+        val id = first.started()
+        (20L..160L step 20).forEach {
+            clock.atHour(it)
+            first.touch(id)
+        }
+        first.stateAt(166)
+        archives = false
+        val second = service(cluster)
+
+        second.stateAt(168)
+
+        assertEquals(
+            "The agent sandbox $id is deleted at its last end. Only its archive from before that end is confirmed.",
+            second.told().last(),
+        )
+    }
+
+    @Test
+    fun `a marked agent sandbox shows its last possible end, date and time, and the act`() {
+        val service = service()
+        service.started()
+
+        val end = clock.instant().plusSeconds(168 * 3600)
+
+        assertEquals("End its session in the account settings by $end in each case.", service.listed().signInEnd)
+    }
+
+    @Test
+    fun `an agent sandbox with no mark shows no such end`() {
+        val service = service()
+        service.started(signIn = false)
+
+        assertNull(service.listed().signInEnd)
+    }
+
+    @Test
     fun `an agent sandbox with no mark keeps the 2 hour idle end, with no sign-out and no warning`() {
         val service = service()
         service.started(signIn = false)
@@ -305,6 +387,7 @@ class SignInEndRulesTest {
             signOutFails = fails
             archives = false
             done.clear()
+            stored = MemoryHistory()
             clock.atHour(0)
             val service = service()
             service.started()

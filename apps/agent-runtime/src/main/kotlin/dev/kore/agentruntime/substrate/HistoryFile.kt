@@ -1,0 +1,55 @@
+package dev.kore.agentruntime.substrate
+
+import dev.kore.agentruntime.sandbox.History
+import dev.kore.agentruntime.sandbox.HistoryStore
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.nio.file.StandardOpenOption.CREATE
+import java.nio.file.StandardOpenOption.SYNC
+import java.nio.file.StandardOpenOption.TRUNCATE_EXISTING
+import org.slf4j.LoggerFactory
+import tools.jackson.core.JacksonException
+import tools.jackson.module.kotlin.jacksonObjectMapper
+import tools.jackson.module.kotlin.readValue
+
+class HistoryFile(private val file: Path) : HistoryStore {
+    private val json = jacksonObjectMapper()
+    private val log = LoggerFactory.getLogger(HistoryFile::class.java)
+
+    override fun load(): History {
+        if (!Files.exists(file)) return History()
+        return try {
+            json.readValue<History>(Files.readString(file))
+        } catch (unparsed: JacksonException) {
+            val aside = file.resolveSibling("${file.fileName}.unreadable")
+            Files.move(file, aside, REPLACE_EXISTING)
+            log.warn(
+                "The history file {} does not parse, so the service starts with no history. The file is now {}. " +
+                    "End the session of each marked agent sandbox that it names. The parser says: {}",
+                file,
+                aside,
+                unparsed.originalMessage,
+            )
+            History()
+        }
+    }
+
+    override fun save(history: History) {
+        try {
+            Files.createDirectories(file.parent)
+            val partial = file.resolveSibling("${file.fileName}.partial")
+            Files.writeString(partial, json.writeValueAsString(history), CREATE, TRUNCATE_EXISTING, SYNC)
+            Files.move(partial, file, ATOMIC_MOVE)
+        } catch (failure: IOException) {
+            log.warn(
+                "The history of the agent sandboxes cannot be saved at {}: {}. A restart now loses it. " +
+                    "Make the directory of agent-runtime.substrate.records writable, with free space.",
+                file,
+                failure.message,
+            )
+        }
+    }
+}

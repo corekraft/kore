@@ -34,7 +34,7 @@ internal class EndRules(private val expiry: AgentRuntimeSettings.Expiry) {
     private fun idleEnd(record: SandboxRecord): Instant =
         after(record.lastActiveAt, if (record.spec.signIn) expiry.signInIdleHours else expiry.idleHours)
 
-    private fun lastEnd(record: SandboxRecord): Instant =
+    fun lastEnd(record: SandboxRecord): Instant =
         after(record.startedAt, if (record.spec.signIn) expiry.signInAliveHours else expiry.aliveHours)
 
     private fun after(from: Instant, hours: Int): Instant = from.plus(Duration.ofHours(hours.toLong()))

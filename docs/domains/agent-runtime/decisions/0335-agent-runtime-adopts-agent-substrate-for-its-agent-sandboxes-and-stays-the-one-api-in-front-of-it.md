@@ -201,6 +201,10 @@ Each end signs out before the delete. A sign-out that fails does not stop the
 delete, because the delete removes the disk that holds the sign-in. The service
 tells the owner to end the session in the account settings.
 
+A restart must lose no notice. So the service keeps each notice, each ended
+marked agent sandbox and the archive of a warning. It keeps them in the file
+`history/history.json` of the directory for the records.
+
 With no confirmed archive, a marked agent sandbox takes no work. The service
 tries the archive again, and also a sign-out that failed. The archive also starts
 2 hours before the end at 7 days.

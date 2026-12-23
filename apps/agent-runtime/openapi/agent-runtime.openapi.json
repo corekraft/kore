@@ -367,6 +367,10 @@
             "type": ["string", "null"],
             "description": "Set for a marked agent sandbox 2 hours before it ends: with no work, with no sign-in, or 7 days after its start."
           },
+          "signInEnd": {
+            "type": "string",
+            "description": "Set for a marked agent sandbox: the last possible end, date and time, and the act of the owner."
+          },
           "takesNewTickets": {
             "type": "boolean",
             "description": "False in the last 2 hours before the last end of a marked agent sandbox. Its lane then takes no new ticket."
@@ -397,19 +401,35 @@
       },
       "AgentSandboxList": {
         "type": "object",
-        "required": ["suborg", "sandboxes", "notices"],
+        "required": ["suborg", "sandboxes", "notices", "ended"],
         "properties": {
           "suborg": { "type": "string" },
           "sandboxes": { "type": "array", "items": { "$ref": "#/components/schemas/AgentSandbox" } },
           "notices": {
             "type": "array",
-            "description": "Messages to the owner about the end of a marked agent sandbox that this caller can see. A notice about a record that the service cannot read goes to each caller of the suborg. The service keeps them in memory.",
+            "description": "Messages to the owner about the end of a marked agent sandbox that this caller can see. A notice about a record that the service cannot read goes to each caller of the suborg. The service keeps them on disk when it has a records directory, so a restart keeps them.",
             "items": {
               "type": "object",
               "required": ["sandboxId", "message"],
               "properties": {
                 "sandboxId": { "type": "string" },
                 "message": { "type": "string" }
+              }
+            }
+          },
+          "ended": {
+            "type": "array",
+            "description": "Each ended marked agent sandbox that this caller can see, with the result of its sign-out.",
+            "items": {
+              "type": "object",
+              "required": ["id", "suborg", "lane", "endedAt", "signedOut"],
+              "properties": {
+                "id": { "type": "string" },
+                "suborg": { "type": "string" },
+                "holder": { "type": ["string", "null"] },
+                "lane": { "type": "string" },
+                "endedAt": { "type": "string", "format": "date-time" },
+                "signedOut": { "type": "boolean", "description": "False when the sign-out failed." }
               }
             }
           }

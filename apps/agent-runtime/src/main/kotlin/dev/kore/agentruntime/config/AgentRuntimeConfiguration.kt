@@ -18,7 +18,7 @@ import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.ExpirySweeper
-import dev.kore.agentruntime.sandbox.KeptNotices
+import dev.kore.agentruntime.sandbox.ServiceHistory
 import dev.kore.agentruntime.sandbox.NoSignIn
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxIds
@@ -27,6 +27,7 @@ import dev.kore.agentruntime.sandbox.SignInPort
 import dev.kore.agentruntime.sandbox.WarmPool
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.substrate.AteProcess
+import dev.kore.agentruntime.substrate.HistoryFile
 import dev.kore.agentruntime.substrate.RouterChannel
 import dev.kore.agentruntime.substrate.RouterTls
 import dev.kore.agentruntime.substrate.SandboxRecordFiles
@@ -104,7 +105,10 @@ class AgentRuntimeConfiguration {
     ): WarmPool = WarmPool(cluster, settings, clock, ids, admission) { flags.isOn(SANDBOX_API, WARM_POOL_SUBJECT) }
 
     @Bean
-    fun ownerNotice(): KeptNotices = KeptNotices()
+    fun serviceHistory(settings: AgentRuntimeSettings, flags: FlagSource): ServiceHistory {
+        if (!flags.isOn(SUBSTRATE, CLUSTER_SUBJECT)) return ServiceHistory()
+        return ServiceHistory(HistoryFile(Path.of(settings.substrate.records, "history", "history.json")))
+    }
 
     @Bean
     fun sandboxService(
@@ -117,7 +121,7 @@ class AgentRuntimeConfiguration {
         admission: AdmissionPort,
         identity: ObjectProvider<WorkerIdentityPort>,
         signIns: ObjectProvider<SignInPort>,
-        notices: KeptNotices,
+        notices: ServiceHistory,
     ): SandboxService = SandboxService(
         cluster,
         settings,
@@ -128,7 +132,7 @@ class AgentRuntimeConfiguration {
         admission,
         identity = identity.getIfAvailable(),
         signIns = signIns.getIfAvailable { NoSignIn },
-        notices = notices,
+        history = notices,
     )
 
     @Bean

@@ -43,7 +43,7 @@ class SandboxService(
     private val admission: AdmissionPort? = null,
     private val identity: WorkerIdentityPort? = null,
     private val signIns: SignInPort = NoSignIn,
-    private val notices: KeptNotices = KeptNotices(),
+    private val history: ServiceHistory = ServiceHistory(),
 ) {
     private val ends = EndRules(settings.expiry)
     private val log = LoggerFactory.getLogger(SandboxService::class.java)
@@ -53,7 +53,6 @@ class SandboxService(
     private val kept = ConcurrentHashMap<String, SandboxRecord>()
     private val issueEnds = ConcurrentHashMap<String, Instant>()
     private val waitingMarks = ConcurrentHashMap<String, Boolean>()
-    private val archivedEarly = ConcurrentHashMap<String, ArchiveResult.Confirmed>()
     private val signedOut = ConcurrentHashMap.newKeySet<String>()
     private val signOutFailed = ConcurrentHashMap.newKeySet<String>()
     private val toldUnreadable = ConcurrentHashMap.newKeySet<String>()
@@ -295,10 +294,13 @@ class SandboxService(
     internal fun hasSignedIn(id: String): Boolean = signIns.hasSignedIn(id)
 
     fun notices(suborg: String, canSee: (holder: String?, sandboxId: String) -> Boolean = { _, _ -> true }): List<Notice> {
-        val holders = (cluster.list(suborg) + kept.values).associate { it.spec.id to it.holder }
+        val holders = history.endedOf(suborg).associate { it.id to it.holder } +
+            (cluster.list(suborg) + kept.values).associate { it.spec.id to it.holder }
         val unreadable = cluster.unreadable().toSet()
-        return notices.of(suborg).filter { it.sandboxId in unreadable || canSee(holders[it.sandboxId], it.sandboxId) }
+        return history.notices(suborg).filter { it.sandboxId in unreadable || canSee(holders[it.sandboxId], it.sandboxId) }
     }
+
+    fun ended(suborg: String): List<EndedSandbox> = history.endedOf(suborg)
 
     internal fun tellUnreadable(suborgs: Collection<String>) {
         cluster.unreadable().filter(toldUnreadable::add).forEach { id ->
@@ -306,14 +308,14 @@ class SandboxService(
                 "End its session in the account settings. Then restore $id.json in the directory of " +
                 "agent-runtime.substrate.records; the service log names the cause. Only if the file does not " +
                 "parse, delete it and its actor with kubectl-ate."
-            suborgs.forEach { notices.tell(it, id, message) }
+            suborgs.forEach { history.tell(it, id, message) }
         }
     }
 
     internal fun archiveAtWarning(id: String) = locked(sandboxLocks, id) {
-        if (!archivedEarly.containsKey(id)) {
+        if (history.archiveOf(id) == null) {
             when (val result = archive.archive(find(id))) {
-                is ArchiveResult.Confirmed -> archivedEarly[id] = result
+                is ArchiveResult.Confirmed -> history.archived(id, result)
                 is ArchiveResult.Failed ->
                     log.warn("The archive at the warning of the agent sandbox {} is not confirmed: {}", id, result.reason)
             }
@@ -358,13 +360,17 @@ class SandboxService(
         }
         revoke(record.spec)
         cluster.delete(id)
-        val confirmed = archived as? ArchiveResult.Confirmed ?: archivedEarly[id].also { tellOfLastEnd(record, it) }
+        val confirmed = archived as? ArchiveResult.Confirmed ?: history.archiveOf(id).also { tellOfLastEnd(record, it) }
         val gone = keep(archiving) {
             it.copy(
                 state = SandboxTransitions.next(it.state, SandboxEvent.ARCHIVE_CONFIRMED),
                 transcriptUrl = confirmed?.transcript,
                 telemetryUrl = confirmed?.telemetry,
             )
+        }
+        if (record.spec.signIn) {
+            val spec = record.spec
+            history.ended(EndedSandbox(id, spec.suborg, record.holder, spec.lane, clock.instant(), id in signedOut))
         }
         freePlace(record.spec)
         return gone
@@ -398,7 +404,7 @@ class SandboxService(
     }
 
     private fun tell(record: SandboxRecord, message: String) =
-        notices.tell(record.spec.suborg, record.spec.id, message)
+        history.tell(record.spec.suborg, record.spec.id, message)
 
     fun list(suborg: String): List<SandboxView> = cluster.list(suborg)
         .filter { it.spec.suborg == suborg }
@@ -436,6 +442,8 @@ class SandboxService(
         signIn = record.spec.signIn,
         endWarning = ends.warning(record, clock.instant(), ::hasSignedIn),
         takesNewTickets = ends.takesNewTickets(record, clock.instant()),
+        signInEnd = record.takeIf { it.spec.signIn }
+            ?.let { "End its session in the account settings by ${ends.lastEnd(it)} in each case." },
     )
 
     private fun linksOf(spec: SandboxSpec): SandboxLinks = SandboxLinks(

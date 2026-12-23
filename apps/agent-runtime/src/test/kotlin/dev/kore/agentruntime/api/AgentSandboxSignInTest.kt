@@ -1,7 +1,9 @@
 package dev.kore.agentruntime.api
 
-import dev.kore.agentruntime.sandbox.KeptNotices
+import dev.kore.agentruntime.sandbox.ArchivePort
+import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.OwnerNotice
+import dev.kore.agentruntime.sandbox.ServiceHistory
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.substrate.FakeAte
 import dev.kore.agentruntime.substrate.SandboxRecordFiles
@@ -20,6 +22,8 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 class AgentSandboxSignInTest {
     @TempDir
     lateinit var directory: Path
+
+    private val confirming = ArchivePort { ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b") }
 
     private val ate = FakeAte()
 
@@ -69,18 +73,20 @@ class AgentSandboxSignInTest {
         repeatIsRefused(first = true, second = false)
 
     @Test
-    fun `the list tells the caller each owner notice`() = withApi(cluster = cluster()) {
+    fun `the list tells the caller each owner notice`() = withApi(cluster = cluster(), archive = confirming) {
         start(startBody().dropLast(1) + ""","signIn":true}""").andExpect(status().isCreated)
         mvc.perform(delete("/api/v1/agent-sandboxes/sbx-1"))
 
         mvc.perform(get("/api/v1/agent-sandboxes?suborg=factory"))
             .andExpect(jsonPath("$.notices[0].sandboxId").value("sbx-1"))
             .andExpect(jsonPath("$.notices[0].message").value(containsString("account settings")))
+            .andExpect(jsonPath("$.ended[0].id").value("sbx-1"))
+            .andExpect(jsonPath("$.ended[0].signedOut").value(false))
     }
 
     @Test
     fun `a message told through OwnerNotice is in the list of a caller who can see its agent sandbox`() {
-        val notices = KeptNotices()
+        val notices = ServiceHistory()
         val port: OwnerNotice = notices
         withApi(cluster = cluster(), notices = notices) {
             start().andExpect(status().isCreated)

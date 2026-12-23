@@ -76,6 +76,7 @@ data class SandboxView(
     val signIn: Boolean = false,
     val endWarning: String? = null,
     val takesNewTickets: Boolean = true,
+    val signInEnd: String? = null,
 )
 
 private const val OVERHEAD_MIB = 1224
