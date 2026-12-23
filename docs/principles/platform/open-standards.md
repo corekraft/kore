@@ -19,4 +19,9 @@ An app can use any dependency that has no known vulnerability.
 
 An environment holds each vendor choice. Examples are the cluster, the host, the DNS provider, the certificate issuer, the registry, the secret backend, the storage class and the database composition. An app moves to a different environment with no change to its code or its chart.
 
+Recorded exception:
+[A session of the board ends eight hours after the sign-in at Keycloak](../../domains/undercurrent/decisions/0393-a-session-of-the-board-ends-eight-hours-after-the-sign-in-at-keycloak.md).
+The board takes status 200 of Keycloak as the end of a sign-in, which OpenID
+Connect does not promise.
+
 Part of the [Platform principles](README.md).
