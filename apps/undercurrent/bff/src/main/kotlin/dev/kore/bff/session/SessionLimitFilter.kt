@@ -1,15 +1,18 @@
 package dev.kore.bff.session
 
 import dev.kore.bff.flags.FlagStates
+import dev.kore.bff.signin.RoutePolicy
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import java.time.Duration
 import java.time.Instant
 import org.slf4j.LoggerFactory
+import org.springframework.http.HttpMethod
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.oauth2.core.oidc.user.OidcUser
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher
 import org.springframework.web.filter.OncePerRequestFilter
 
 const val SESSION_END_FLAG = "undercurrent.session-end"
@@ -35,6 +38,14 @@ class SessionLimitFilter(
     private val flags: FlagStates,
     private val now: () -> Instant,
 ) : OncePerRequestFilter() {
+    private val publicReads =
+        RoutePolicy.publicPatterns.map {
+            PathPatternRequestMatcher.pathPattern(HttpMethod.GET, it)
+        }
+
+    override fun shouldNotFilter(request: HttpServletRequest): Boolean =
+        publicReads.any { it.matches(request) }
+
     override fun doFilterInternal(
         request: HttpServletRequest,
         response: HttpServletResponse,

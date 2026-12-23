@@ -28,6 +28,8 @@ Behind the flag `undercurrent.session-end`:
 - The sign-in request sends `max_age`, one minute less than eight hours. Keycloak
   then asks for the password again instead of returning an old sign-in.
 - A session with no `auth_time` ends at once.
+- The check does not read the session on a read that anyone may make. Such a
+  read therefore cannot keep an idle session alive.
 - The screen signs a person out with a POST to `/api/logout`. The path is under
   `/api` because the gateway sends only that path and the sign-in paths to the
   BFF. The POST needs the CSRF token, so that a foreign page cannot sign a

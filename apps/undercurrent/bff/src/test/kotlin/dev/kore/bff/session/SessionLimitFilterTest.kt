@@ -5,6 +5,7 @@ import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import jakarta.servlet.http.HttpSession
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -33,11 +34,25 @@ private fun signedIn(authenticatedAt: Instant?) {
     )
 }
 
+private class CountingRequest(method: String, path: String) :
+    MockHttpServletRequest(method, path) {
+    var sessionReads = 0
+
+    override fun getSession(create: Boolean): HttpSession? {
+        sessionReads += 1
+        return super.getSession(create)
+    }
+}
+
 private class Visit(var now: Instant, flags: String = """{"undercurrent.session-end":true}""") {
     private val filter = SessionLimitFilter(FlagStates(readStateFile = { flags })) { now }
 
-    fun request(session: MockHttpSession?): MockHttpServletRequest {
-        val request = MockHttpServletRequest("GET", "/api/whoami")
+    fun request(
+        session: MockHttpSession?,
+        method: String = "GET",
+        path: String = "/api/whoami",
+    ): CountingRequest {
+        val request = CountingRequest(method, path)
         if (session != null) request.setSession(session)
         val chain = MockFilterChain()
         filter.doFilter(request, MockHttpServletResponse(), chain)
@@ -106,6 +121,26 @@ class SessionLimitFilterTest :
                 Visit(SIGNED_IN_AT.plus(Duration.ofDays(1))).request(session)
 
                 session.isInvalid shouldBe false
+            }
+
+            it("leaves the session unread on a read that anyone may make, so it can idle out") {
+                signedIn(SIGNED_IN_AT)
+
+                for (path in listOf("/api/tiles", "/api/events")) {
+                    val request = Visit(SIGNED_IN_AT).request(MockHttpSession(), path = path)
+
+                    request.sessionReads shouldBe 0
+                }
+            }
+
+            it("ends an overdue session on a write to a route that anyone may read") {
+                val session = MockHttpSession()
+                signedIn(SIGNED_IN_AT)
+
+                Visit(SIGNED_IN_AT.plus(Duration.ofHours(8)))
+                    .request(session, method = "POST", path = "/api/tiles")
+
+                session.isInvalid shouldBe true
             }
 
             it("makes no session for a request that has none") {
