@@ -147,8 +147,8 @@ class SubstrateSandboxClusterTest {
             val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "session-1", started) }
 
             val message = failed.message.orEmpty()
-            assertTrue("kubectl-ate get egress-policy sandbox-7 -a trial-space" in message, message)
-            assertTrue("may create and get egress policies" in message, message)
+            assertTrue("may create and get egress policies in the atespace trial-space" in message, message)
+            assertFalse("kubectl-ate get" in message, message)
             assertTrue(ate.calls.none { it.startsWith("resume") }, call)
             assertTrue(ate.actors.isEmpty(), call)
             ate.broken.clear()
@@ -198,15 +198,30 @@ class SubstrateSandboxClusterTest {
     }
 
     @Test
-    fun `a failed start names the missing policy and how to read it, with no agent sandbox to stop`() {
+    fun `a failed start names the missing policy and a step that works after the actor is deleted`() {
         ate.livePolicy = ""
 
         val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "session-1", started) }
 
         val message = failed.message.orEmpty()
         assertTrue("sandbox-7 has no egress policy" in message, message)
-        assertTrue("kubectl-ate get egress-policy sandbox-7 -a trial-space" in message, message)
+        assertTrue("what else writes egress policies in the atespace trial-space" in message, message)
+        assertTrue("send the start again" in message, message)
+        assertFalse("kubectl-ate get" in message, message)
         assertFalse("stop the agent sandbox" in message, message)
+    }
+
+    @Test
+    fun `a start that fails on an actor it did not make keeps the command that reads its policy`() {
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+        ate.livePolicy = ""
+
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "session-1", started) }
+
+        val message = failed.message.orEmpty()
+        assertTrue("kubectl-ate get egress-policy sandbox-7 -a trial-space" in message, message)
+        assertTrue("stop the agent sandbox and start a new one" in message, message)
+        assertEquals("ACTOR_STATE_SUSPENDED", ate.actors["sandbox-7"])
     }
 
     @Test
