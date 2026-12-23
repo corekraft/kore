@@ -565,7 +565,7 @@ description = "Report a plain YAML scalar that a YAML 1.1 reader, such as the pl
 run = "node ast-grep/lint-yaml-scalars-main.mjs"
 
 [tasks.test-hooks]
-description = "Check skill links and workflow permissions with the harness hooks, and that the settings deny list is the one the inventory generates. full.yml static-checks runs kb-check --strict, dispatched once per landing by harness queue merge. The hook and eval tests are integration tests (#373), run by test-integration and the integration merge check. Runs the kore barrel-rule test first, so full.yml static-checks covers it until integration tests have their own step (#418). Runs the prod answer spec too, after the barrel-rule test"
+description = "Check skill links and workflow permissions with the harness hooks, and that the settings deny list is the one the inventory generates. full.yml static-checks runs kb-check --strict, dispatched once per landing by harness queue merge. The hook and eval tests are integration tests (#373), run by test-integration and the integration merge check. Runs the kore barrel-rule test first, so full.yml static-checks covers it until integration tests have their own step (#418). Runs the prod answer spec too"
 depends = ["test-barrel-rule", "test-prod-answer"]
 run = [".claude/hooks/harness.sh hook skill-links --strict", ".claude/hooks/harness.sh hook workflow-permissions --strict", ".claude/hooks/harness.sh guardrail deny --check"]
 
