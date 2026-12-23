@@ -43,10 +43,12 @@ The relay types only when all of these are true:
 3. `hc send` runs without `--force`.
 
 The screen check can only refuse. It never permits a type by itself. An unknown
-screen refuses, and the call answers 409.
+screen refuses, and the relay answers 409 to the call that starts the work of a
+ticket.
 
-The check is bound to the pinned versions of Claude Code and `hc`. A new pin of
-either one needs the screens probed again.
+The check is bound to Claude Code 2.1.357 and `hc` 0.1.23, the versions of the
+screen probe. A pin of another version of either one needs the screens probed
+again.
 
 ## Consequences
 
