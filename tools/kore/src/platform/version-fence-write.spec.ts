@@ -2,6 +2,7 @@ import { expect, test, vi } from "vitest";
 import type { Repository } from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
 import { fakeRepository } from "./platform-support.js";
+import { readRecordAtStart } from "./version-fence-read.js";
 import { writeVersionRecord } from "./version-fence-write.js";
 
 vi.mock("./probe.js", () => ({
@@ -33,6 +34,12 @@ const fenceOff = fakeRepository({
   features: { "platform-up-version-fence": false },
 }) as unknown as Repository;
 
+const localOn = fakeRepository({
+  name: "local",
+  kubeContext: "k3d-kore-local",
+  features: { "platform-up-version-fence": true },
+}) as unknown as Repository;
+
 const runInput = {
   commit: RUN_COMMIT,
   tag: "v0.72.0",
@@ -43,15 +50,26 @@ type Stored = { resourceVersion: string; data: Record<string, string> };
 
 type Scenario = {
   record?: Stored;
-  readError?: "unreachable";
   writeError?: "error" | "timeout";
 };
+
+type Cluster = { record: Stored | undefined; version: number };
 
 const ok = (stdout = "") => ({ stdout, stderr: "", code: 0 });
 
 function failure(args: readonly string[], stderr: string): CommandError {
   return new CommandError("kubectl", args, { stdout: "", stderr, code: 1 });
 }
+
+const storedRecord = (generation: string): Stored => ({
+  resourceVersion: "7",
+  data: {
+    commit: OLD_COMMIT,
+    tag: "v0.71.0",
+    lockDigests: "[]",
+    generation,
+  },
+});
 
 function literals(args: readonly string[]): Record<string, string> {
   const prefix = "--from-literal=";
@@ -66,40 +84,67 @@ function literals(args: readonly string[]): Record<string, string> {
   );
 }
 
-function answerRead(
-  scenario: Scenario,
-  record: Stored | undefined,
-  args: readonly string[],
-) {
-  if (scenario.readError === "unreachable") {
-    throw failure(args, "The connection to the server was refused");
-  }
-  if (record === undefined) {
-    throw failure(
-      args,
-      `Error from server (NotFound): configmaps "${RECORD}" not found`,
-    );
+const notFound = (args: readonly string[]) =>
+  failure(
+    args,
+    `Error from server (NotFound): configmaps "${RECORD}" not found`,
+  );
+
+function answerGet(cluster: Cluster, args: readonly string[]) {
+  if (cluster.record === undefined) {
+    throw notFound(args);
   }
   return ok(
     JSON.stringify({
-      metadata: { resourceVersion: record.resourceVersion },
-      data: record.data,
+      metadata: { resourceVersion: cluster.record.resourceVersion },
+      data: cluster.record.data,
     }),
   );
 }
 
-function clusterRunner(scenario: Scenario) {
-  const cluster: { record: Stored | undefined; version: number } = {
-    record: scenario.record,
-    version: 100,
+function answerCreate(cluster: Cluster, args: readonly string[]) {
+  if (cluster.record !== undefined) {
+    throw failure(
+      args,
+      `Error from server (AlreadyExists): configmaps "${RECORD}" already exists`,
+    );
+  }
+  cluster.version += 1;
+  cluster.record = {
+    resourceVersion: String(cluster.version),
+    data: literals(args),
   };
+  return ok();
+}
+
+function answerPatch(cluster: Cluster, args: readonly string[]) {
+  if (cluster.record === undefined) {
+    throw notFound(args);
+  }
+  const patch = JSON.parse(args[args.indexOf("--patch") + 1] ?? "{}");
+  if (patch.metadata.resourceVersion !== cluster.record.resourceVersion) {
+    throw failure(
+      args,
+      `Operation cannot be fulfilled on configmaps "${RECORD}": the object has been modified; please apply your changes to the latest version and try again`,
+    );
+  }
+  cluster.version += 1;
+  cluster.record = {
+    resourceVersion: String(cluster.version),
+    data: patch.data,
+  };
+  return ok();
+}
+
+function clusterRunner(scenario: Scenario) {
+  const cluster: Cluster = { record: scenario.record, version: 100 };
   const run = vi.fn(async (command: string, args: readonly string[]) => {
     if (command !== "kubectl") {
       throw new Error(`unexpected call: ${command} ${args.join(" ")}`);
     }
     const verb = args[4];
     if (verb === "get") {
-      return answerRead(scenario, cluster.record, args);
+      return answerGet(cluster, args);
     }
     if (scenario.writeError === "error") {
       throw failure(args, "the server closed the connection");
@@ -111,33 +156,10 @@ function clusterRunner(scenario: Scenario) {
       );
     }
     if (verb === "create") {
-      if (cluster.record !== undefined) {
-        throw failure(
-          args,
-          `Error from server (AlreadyExists): configmaps "${RECORD}" already exists`,
-        );
-      }
-      cluster.version += 1;
-      cluster.record = {
-        resourceVersion: String(cluster.version),
-        data: literals(args),
-      };
-      return ok();
+      return answerCreate(cluster, args);
     }
     if (verb === "patch") {
-      const patch = JSON.parse(args[args.indexOf("--patch") + 1] ?? "{}");
-      if (patch.metadata.resourceVersion !== cluster.record?.resourceVersion) {
-        throw failure(
-          args,
-          `Operation cannot be fulfilled on configmaps "${RECORD}": the object has been modified; please apply your changes to the latest version and try again`,
-        );
-      }
-      cluster.version += 1;
-      cluster.record = {
-        resourceVersion: String(cluster.version),
-        data: patch.data,
-      };
-      return ok();
+      return answerPatch(cluster, args);
     }
     throw new Error(`unexpected kubectl call: ${args.join(" ")}`);
   });
@@ -148,20 +170,11 @@ function clusterRunner(scenario: Scenario) {
   };
 }
 
-const storedRecord = (generation: string): Stored => ({
-  resourceVersion: "7",
-  data: {
-    commit: OLD_COMMIT,
-    tag: "v0.71.0",
-    lockDigests: "[]",
-    generation,
-  },
-});
-
 test("writes the commit, tag, lock digests and one more generation after a good run", async () => {
   const { runner, cluster } = clusterRunner({
     record: storedRecord("4"),
   });
+  await readRecordAtStart(fenceOn, runner);
   await writeVersionRecord(fenceOn, runner, runInput);
   expect(cluster.record?.data).toEqual({
     commit: RUN_COMMIT,
@@ -173,6 +186,7 @@ test("writes the commit, tag, lock digests and one more generation after a good 
 
 test("writes generation 1 when the record does not exist yet", async () => {
   const { runner, cluster } = clusterRunner({});
+  await readRecordAtStart(fenceOn, runner);
   await writeVersionRecord(fenceOn, runner, runInput);
   expect(cluster.record?.data).toEqual({
     commit: RUN_COMMIT,
@@ -182,11 +196,30 @@ test("writes generation 1 when the record does not exist yet", async () => {
   });
 });
 
+test("refuses the old run's write when a newer run wrote the record after the old run read it at its start", async () => {
+  const cluster = clusterRunner({ record: storedRecord("4") });
+  const oldRun = cluster.runner;
+  const newerRun = { run: cluster.run } as unknown as Runner;
+  await readRecordAtStart(fenceOn, oldRun);
+  await readRecordAtStart(fenceOn, newerRun);
+  await writeVersionRecord(fenceOn, newerRun, {
+    ...runInput,
+    tag: "v0.73.0",
+  });
+  const error = await writeVersionRecord(fenceOn, oldRun, runInput).catch(
+    (caught) => caught,
+  );
+  expect(error.message).toContain("after this run read it at its start");
+  expect(error.message).toContain("rerun platform up");
+  expect(cluster.cluster.record?.data.tag).toBe("v0.73.0");
+});
+
 test("says the record may exist after a write that fails, and names the kubectl get check", async () => {
   const { runner, cluster } = clusterRunner({
     record: storedRecord("4"),
     writeError: "error",
   });
+  await readRecordAtStart(fenceOn, runner);
   const error = await writeVersionRecord(fenceOn, runner, runInput).catch(
     (caught) => caught,
   );
@@ -198,36 +231,6 @@ test("says the record may exist after a write that fails, and names the kubectl 
   expect(error.message).not.toContain("keeps its old values");
   expect(cluster.record?.data.commit).toBe(OLD_COMMIT);
   expect(cluster.record?.data.generation).toBe("4");
-});
-
-test("refuses the run that loses the race, and says another run wrote first", async () => {
-  const { runner, cluster } = clusterRunner({
-    record: storedRecord("4"),
-  });
-  const results = await Promise.allSettled([
-    writeVersionRecord(fenceOn, runner, runInput),
-    writeVersionRecord(fenceOn, runner, { ...runInput, tag: "v0.73.0" }),
-  ]);
-  const refused = results.filter((result) => result.status === "rejected");
-  expect(refused).toHaveLength(1);
-  const message = (refused[0] as PromiseRejectedResult).reason.message;
-  expect(message).toContain(`the record ${RECORD} in kore-system`);
-  expect(message).toContain("another run wrote first");
-  expect(cluster.record?.data.generation).toBe("5");
-});
-
-test("refuses the run whose create loses the race, and says another run wrote first", async () => {
-  const { runner, cluster } = clusterRunner({});
-  const results = await Promise.allSettled([
-    writeVersionRecord(fenceOn, runner, runInput),
-    writeVersionRecord(fenceOn, runner, { ...runInput, tag: "v0.73.0" }),
-  ]);
-  const refused = results.filter((result) => result.status === "rejected");
-  expect(refused).toHaveLength(1);
-  const message = (refused[0] as PromiseRejectedResult).reason.message;
-  expect(message).toContain(`the record ${RECORD} in kore-system`);
-  expect(message).toContain("another run wrote first");
-  expect(cluster.record?.data.generation).toBe("1");
 });
 
 test("writes nothing and makes no cluster call while the flag is off, and says the flag is off", async () => {
@@ -253,19 +256,37 @@ test("refuses a commit id that is not 40 hex characters before it calls the clus
   expect(run).not.toHaveBeenCalled();
 });
 
-test("refuses when the cluster does not answer the read, and names the kubectl get check", async () => {
+test("refuses a write when this run did not read the record at its start, and makes no cluster call", async () => {
   const { runner, run, cluster } = clusterRunner({
     record: storedRecord("4"),
-    readError: "unreachable",
   });
   const error = await writeVersionRecord(fenceOn, runner, runInput).catch(
     (caught) => caught,
   );
   expect(error.message).toBe(
-    "kore-nonprod did not answer: kubectl --context kore-nonprod get configmap kore-platform-version failed: kubectl --context kore-nonprod --namespace kore-system get configmap kore-platform-version --output json --request-timeout=10s failed (1): The connection to the server was refused. platform up cannot write the version record without the cluster. Check the kubeconfig context kore-nonprod and that the cluster answers, then rerun platform up.",
+    "the version record of nonprod was not read at the start of this run, so the write cannot tell whether a newer run wrote it. platform up reads the record at its start on nonprod and prod. Rerun platform up, which reads the record before it changes the cluster.",
   );
-  expect(run).toHaveBeenCalledTimes(1);
+  expect(run).not.toHaveBeenCalled();
   expect(cluster.record?.data.generation).toBe("4");
+});
+
+test("acts as on main on an overlay the check does not fence: it reads the record at the write and writes the next generation", async () => {
+  const { runner, cluster } = clusterRunner({ record: storedRecord("4") });
+  await expect(
+    writeVersionRecord(localOn, runner, runInput),
+  ).resolves.toBeUndefined();
+  expect(cluster.record?.data).toEqual({
+    commit: RUN_COMMIT,
+    tag: "v0.72.0",
+    lockDigests: JSON.stringify(lockDigests),
+    generation: "5",
+  });
+});
+
+test("acts as on main on an overlay the check does not fence when the record does not exist: it creates generation 1", async () => {
+  const { runner, cluster } = clusterRunner({});
+  await writeVersionRecord(localOn, runner, runInput);
+  expect(cluster.record?.data.generation).toBe("1");
 });
 
 test("refuses a record whose generation is not a positive whole number, and writes nothing", async () => {
@@ -275,6 +296,7 @@ test("refuses a record whose generation is not a positive whole number, and writ
       data: { ...storedRecord("4").data, generation: "four" },
     },
   });
+  await readRecordAtStart(fenceOn, runner);
   const error = await writeVersionRecord(fenceOn, runner, runInput).catch(
     (caught) => caught,
   );
@@ -290,6 +312,7 @@ test("says the record may exist after a write that times out, and names the kube
     record: storedRecord("4"),
     writeError: "timeout",
   });
+  await readRecordAtStart(fenceOn, runner);
   const error = await writeVersionRecord(fenceOn, runner, runInput).catch(
     (caught) => caught,
   );
