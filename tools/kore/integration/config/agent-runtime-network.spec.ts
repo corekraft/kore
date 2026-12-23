@@ -6,7 +6,6 @@ import { parseAllDocuments } from "yaml";
 import { findRoot } from "../../src/config/index.js";
 
 const run = promisify(execFile);
-const enabled = ["--set", "sandboxNetwork.enabled=true"];
 
 interface EgressRule {
   to?: Record<string, unknown>[];
@@ -15,7 +14,7 @@ interface EgressRule {
 
 interface NetworkPolicy {
   kind: string;
-  metadata: { name: string; namespace: string };
+  metadata: { name: string; namespace?: string };
   spec: {
     podSelector: unknown;
     policyTypes: string[];
@@ -24,20 +23,44 @@ interface NetworkPolicy {
   };
 }
 
-const dnsRule: EgressRule = {
-  to: [
-    {
-      namespaceSelector: {
-        matchLabels: { "kubernetes.io/metadata.name": "kube-system" },
+function inCluster(
+  namespace: string,
+  labels: Record<string, string>,
+  ...ports: number[]
+): EgressRule {
+  return {
+    to: [
+      {
+        namespaceSelector: {
+          matchLabels: { "kubernetes.io/metadata.name": namespace },
+        },
+        podSelector: { matchLabels: labels },
       },
-      podSelector: { matchLabels: { "k8s-app": "kube-dns" } },
-    },
-  ],
+    ],
+    ports: ports.map((port) => ({ protocol: "TCP", port })),
+  };
+}
+
+const dnsRule: EgressRule = {
+  ...inCluster("kube-system", { "k8s-app": "kube-dns" }),
   ports: [
     { protocol: "UDP", port: 53 },
     { protocol: "TCP", port: 53 },
   ],
 };
+
+const serviceRules: EgressRule[] = [
+  dnsRule,
+  inCluster("keycloak", { app: "keycloak" }, 8080),
+  inCluster(
+    "observability",
+    { "app.kubernetes.io/name": "opentelemetry-collector" },
+    4317,
+    4318,
+  ),
+  inCluster("ate-system", { app: "ate-api-server" }, 443),
+  inCluster("ate-system", { app: "atenet-router" }, 8443),
+];
 
 async function policies(...args: string[]): Promise<NetworkPolicy[]> {
   const root = await findRoot();
@@ -56,7 +79,7 @@ async function policies(...args: string[]): Promise<NetworkPolicy[]> {
 }
 
 async function policy(...args: string[]): Promise<NetworkPolicy> {
-  const found = await policies(...enabled, ...args);
+  const found = await policies(...args);
   expect(found, "the chart renders exactly one NetworkPolicy").toHaveLength(1);
   return found[0]!;
 }
@@ -65,22 +88,28 @@ function allow(...entries: unknown[]): string[] {
   return ["--set-json", `egressAllow=${JSON.stringify(entries)}`];
 }
 
-test("the chart renders a NetworkPolicy that selects the pods with the label kore.dev/sandbox and has the policyTypes Ingress and Egress", async () => {
+test("the chart renders a NetworkPolicy for the pod of the service, for ingress and egress, with no setting", async () => {
   const rendered = await policy();
-  expect(rendered.metadata).toMatchObject({
-    name: "agent-sandbox-default-deny",
-    namespace: "agent-sandboxes",
-  });
+  expect(rendered.metadata).toEqual({ name: "agent-runtime" });
   expect(rendered.spec.podSelector).toEqual({
-    matchExpressions: [{ key: "kore.dev/sandbox", operator: "Exists" }],
+    matchLabels: { "app.kubernetes.io/name": "agent-runtime" },
   });
   expect(rendered.spec.policyTypes).toEqual(["Ingress", "Egress"]);
 });
 
-test("the policy has no ingress rule and, by default, no egress rule except DNS to kube-dns on port 53", async () => {
+test("the service takes traffic from the internal gateway only", async () => {
+  const gateway = inCluster(
+    "kore-system",
+    { "gateway.networking.k8s.io/gateway-name": "kore-gateway" },
+    8080,
+  );
   const { spec } = await policy();
-  expect(spec.ingress).toBeUndefined();
-  expect(spec.egress).toEqual([dnsRule]);
+  expect(spec.ingress).toEqual([{ from: gateway.to, ports: gateway.ports }]);
+});
+
+test("by default the service sends traffic to DNS, the Keycloak keys, telemetry, the Substrate API and atenet-router only", async () => {
+  const { spec } = await policy();
+  expect(spec.egress).toEqual(serviceRules);
 });
 
 test("no rule of the policy is empty or allows all", async () => {
@@ -146,7 +175,7 @@ test("refuses a range in egressAllow that is wider than the limit of the setting
 test("accepts a range at the limit of the settings", async () => {
   const entries = [range("10.20.0.0/16"), range("fd00::/48")];
   const { spec } = await policy(...allow(...entries));
-  expect(spec.egress).toEqual([dnsRule, ...entries]);
+  expect(spec.egress).toEqual([...serviceRules, ...entries]);
 });
 
 test("takes the limit of a range from the settings", async () => {
@@ -205,7 +234,7 @@ test("refuses a range that overlaps the link-local range of the cloud metadata a
 test("accepts a range next to the link-local range", async () => {
   const entries = [range("169.253.0.0/16"), range("169.255.0.0/16")];
   const { spec } = await policy(...allow(...entries));
-  expect(spec.egress).toEqual([dnsRule, ...entries]);
+  expect(spec.egress).toEqual([...serviceRules, ...entries]);
 });
 
 test("refuses an IPv6 range that can stand for an IPv4 address", async () => {
@@ -245,7 +274,7 @@ test("accepts each written form of an IPv6 range", async () => {
     "fd00:ec3::/48",
   ].map(range);
   const { spec } = await policy(...allow(...entries));
-  expect(spec.egress).toEqual([dnsRule, ...entries]);
+  expect(spec.egress).toEqual([...serviceRules, ...entries]);
 });
 
 test("refuses a range that overlaps a cloud metadata address of IPv6", async () => {
@@ -301,10 +330,5 @@ test("a value in egressAllow in values.yaml adds one egress rule for each entry"
     },
   ];
   const { spec } = await policy(...allow(...entries));
-  expect(spec.egress).toEqual([dnsRule, ...entries]);
-});
-
-test("with the default values the chart renders no NetworkPolicy from sandbox-network.yaml", async () => {
-  expect(await policies()).toEqual([]);
-  expect(await policies(...enabled)).toHaveLength(1);
+  expect(spec.egress).toEqual([...serviceRules, ...entries]);
 });
