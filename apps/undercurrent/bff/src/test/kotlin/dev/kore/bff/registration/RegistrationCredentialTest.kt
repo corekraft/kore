@@ -1,5 +1,8 @@
 package dev.kore.bff.registration
 
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.nimbusds.jose.JWSAlgorithm
 import com.nimbusds.jose.JWSHeader
 import com.nimbusds.jose.crypto.RSASSASigner
@@ -22,9 +25,12 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
+import org.slf4j.LoggerFactory
+import org.springframework.security.oauth2.jwt.BadJwtException
+import org.springframework.security.oauth2.jwt.JwtDecoder
 
 private const val ISSUER = "http://127.0.0.1:9443"
-private const val SUBJECT = "lanes"
+private const val SUBJECT = "system:serviceaccount:undercurrent-lanes:lanes"
 private val ALLOWED = setOf(SUBJECT)
 private val COOLDOWN: Duration = Duration.ofSeconds(10)
 private val MAX_AGE: Duration = Duration.ofMinutes(5)
@@ -33,7 +39,7 @@ private fun keyWithId(kid: String): RSAKey = RSAKeyGenerator(2048).keyID(kid).ge
 
 private fun claims(
     issuer: String = ISSUER,
-    audience: String = REGISTRATION_AUDIENCE,
+    audience: List<String> = listOf(REGISTRATION_AUDIENCE),
     subject: String = SUBJECT,
     expiresAt: Instant? = Instant.now().plusSeconds(300),
     notBefore: Instant? = null,
@@ -85,7 +91,35 @@ class RegistrationCredentialTest :
             }
 
             it("refuses a token for another audience") {
-                val token = signedWith(key, claims(audience = "undercurrent-publisher"))
+                val token = signedWith(key, claims(audience = listOf("undercurrent-publisher")))
+                checkServing(keys).accepts(bearer(token)) shouldBe false
+            }
+
+            it("refuses a token that names the registration audience and another audience") {
+                val audiences = listOf(REGISTRATION_AUDIENCE, "undercurrent-publisher")
+                val token = signedWith(key, claims(audience = audiences))
+                checkServing(keys).accepts(bearer(token)) shouldBe false
+            }
+
+            it("refuses a token from another service account in the same namespace") {
+                val subject = "system:serviceaccount:undercurrent-lanes:other"
+                val token = signedWith(key, claims(subject = subject))
+                checkServing(keys).accepts(bearer(token)) shouldBe false
+            }
+
+            it("refuses a token from the same service account name in another namespace") {
+                val subject = "system:serviceaccount:other-namespace:lanes"
+                val token = signedWith(key, claims(subject = subject))
+                checkServing(keys).accepts(bearer(token)) shouldBe false
+            }
+
+            it("refuses a subject that only starts with an allowed subject") {
+                val token = signedWith(key, claims(subject = "$SUBJECT-extra"))
+                checkServing(keys).accepts(bearer(token)) shouldBe false
+            }
+
+            it("refuses a subject that only ends with an allowed subject") {
+                val token = signedWith(key, claims(subject = "extra-$SUBJECT"))
                 checkServing(keys).accepts(bearer(token)) shouldBe false
             }
 
@@ -100,8 +134,7 @@ class RegistrationCredentialTest :
             }
 
             it("refuses a token that is not yet valid") {
-                val token =
-                    signedWith(key, claims(notBefore = Instant.now().plusSeconds(3600)))
+                val token = signedWith(key, claims(notBefore = Instant.now().plusSeconds(3600)))
                 checkServing(keys).accepts(bearer(token)) shouldBe false
             }
 
@@ -130,6 +163,46 @@ class RegistrationCredentialTest :
                 checkServing(keys, allowed = emptySet()).accepts(bearer(token)) shouldBe false
             }
 
+            it("refuses a valid token while the settings are incomplete") {
+                val token = signedWith(key, claims())
+                RegistrationCredentialCheck(null).accepts(bearer(token)) shouldBe false
+            }
+
+            it("logs no part of a refused token") {
+                val token = signedWith(key, claims(audience = listOf("undercurrent-publisher")))
+                val root = LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME) as Logger
+                val appender = ListAppender<ILoggingEvent>().apply { start() }
+                root.addAppender(appender)
+                try {
+                    checkServing(keys).accepts(bearer(token)) shouldBe false
+                } finally {
+                    root.detachAppender(appender)
+                }
+                val logged = appender.list.map { it.formattedMessage }
+                logged.any { it.contains("A registration token was refused") } shouldBe true
+                token.split(".").filter { it.isNotEmpty() }.forEach { segment ->
+                    logged.any { it.contains(segment) } shouldBe false
+                }
+            }
+
+            it("logs no segment of a token that its refusal message quotes") {
+                val token = signedWith(key, claims())
+                val segment = token.split(".")[1]
+                val decoder =
+                    JwtDecoder { throw BadJwtException("The payload $segment is malformed.") }
+                val root = LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME) as Logger
+                val appender = ListAppender<ILoggingEvent>().apply { start() }
+                root.addAppender(appender)
+                try {
+                    RegistrationCredentialCheck(decoder).accepts(bearer(token)) shouldBe false
+                } finally {
+                    root.detachAppender(appender)
+                }
+                val logged = appender.list.map { it.formattedMessage }
+                logged.any { it.contains("A registration token was refused") } shouldBe true
+                logged.any { it.contains(segment) } shouldBe false
+            }
+
             it("refuses every token when the key set cannot be fetched") {
                 val check =
                     RegistrationCredentialCheck(
@@ -147,10 +220,12 @@ class RegistrationCredentialTest :
                 val check =
                     RegistrationCredentialCheck(
                         registrationJwtDecoder(
-                            CachedKeySet(fetch = {
-                                fetches += 1
-                                keys
-                            }),
+                            CachedKeySet(
+                                fetch = {
+                                    fetches += 1
+                                    keys
+                                }
+                            ),
                             ISSUER,
                             ALLOWED,
                         )
@@ -267,17 +342,19 @@ class RegistrationCredentialTest :
 
             it("reads the key set from a 200 answer") {
                 val answer = KeySetAnswer(200, ByteArrayInputStream(keys.toString().toByteArray()))
-                keySetFetcher(URI.create("http://127.0.0.1:9443/k"), send = {
-                    CompletableFuture.completedFuture(answer)
-                })().keys.size shouldBe 1
+                keySetFetcher(
+                    URI.create("http://127.0.0.1:9443/k"),
+                    send = { CompletableFuture.completedFuture(answer) },
+                )().keys.size shouldBe 1
             }
 
             it("refuses a key set that answers anything but 200") {
                 val answer = KeySetAnswer(404, ByteArrayInputStream(ByteArray(0)))
                 shouldThrow<IllegalStateException> {
-                    keySetFetcher(URI.create("http://127.0.0.1:9443/k"), send = {
-                        CompletableFuture.completedFuture(answer)
-                    })()
+                    keySetFetcher(
+                        URI.create("http://127.0.0.1:9443/k"),
+                        send = { CompletableFuture.completedFuture(answer) },
+                    )()
                 }
             }
 
@@ -285,9 +362,10 @@ class RegistrationCredentialTest :
                 val oversized = ByteArray(KEY_SET_MAX_BYTES + 1)
                 val answer = KeySetAnswer(200, ByteArrayInputStream(oversized))
                 shouldThrow<IllegalStateException> {
-                    keySetFetcher(URI.create("http://127.0.0.1:9443/k"), send = {
-                        CompletableFuture.completedFuture(answer)
-                    })()
+                    keySetFetcher(
+                        URI.create("http://127.0.0.1:9443/k"),
+                        send = { CompletableFuture.completedFuture(answer) },
+                    )()
                 }
             }
 
