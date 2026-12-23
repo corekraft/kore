@@ -18,7 +18,8 @@ internal object ProtectedFiles {
             "rust-toolchain", "rust-toolchain.toml", ".tool-versions", ".sops.yaml",
             ".gitattributes", ".gitmodules",
         )
-    private val namePrefixes = listOf(".env.", ".trufflehog-exclude")
+    private val namePrefixes = listOf(".env.", ".trufflehog-exclude", ".lintstagedrc", ".commitlintrc")
+    private val hookConfiguration = Regex("""(lint-staged|commitlint)\.config\.[cm]?[jt]s""")
     private val miseConfiguration = Regex("""\.?mise(\.[a-z0-9_-]+)*\.toml""")
 
     fun holds(path: String): Boolean {
@@ -28,6 +29,7 @@ internal object ProtectedFiles {
             foldersFromTheRoot.any { lower == it || lower.startsWith("$it/") || it.startsWith("$lower/") } ||
             parts.last() in fileNames ||
             namePrefixes.any(parts.last()::startsWith) ||
+            hookConfiguration.matches(parts.last()) ||
             miseConfiguration.matches(parts.last())
     }
 }
@@ -56,9 +58,9 @@ internal object ReaderFiles {
     private val checkFolders = setOf("ast-grep", "semgrep")
     private val checkConfigurations =
         listOf(
-            Regex("""(eslint|oxlint|prettier|lint-staged|commitlint|vite)(\.[a-z0-9_-]+)*\.config\.[cm]?[jt]s"""),
+            Regex("""(eslint|oxlint|prettier|vite)(\.[a-z0-9_-]+)*\.config\.[cm]?[jt]s"""),
             Regex("""vitest(\.[a-z0-9_-]+)*\.(config|workspace)\.[cm]?[jt]s"""),
-            Regex("""\.(eslintrc|oxlintrc|prettierrc|lintstagedrc|commitlintrc)(\.[a-z]+)?"""),
+            Regex("""\.(eslintrc|oxlintrc|prettierrc)(\.[a-z]+)?"""),
             Regex("""tsconfig(\.[a-z0-9_-]+)*\.json"""),
         )
 

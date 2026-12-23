@@ -156,6 +156,63 @@ class ResultCheckTest {
     }
 
     @Test
+    fun `refuses each configuration that a git hook loads`() {
+        assertEachPathRefused(
+            ResultRefusal.RESULT_PROTECTED_FILE,
+            "a/lint-staged.config.js", "lint-staged.config.cjs", "lint-staged.config.mjs",
+            "lint-staged.config.ts", "lint-staged.config.mts", "lint-staged.config.cts",
+            "tools/kore/commitlint.config.js", "x/Commitlint.Config.CTS",
+            ".lintstagedrc", "a/.lintstagedrc.json", ".commitlintrc", ".commitlintrc.yml",
+        )
+    }
+
+    private val basePackage =
+        """{"name":"a","scripts":{"test":"vitest","prepare":"husky"},"lint-staged":{"*.ts":"eslint"}}"""
+
+    private fun packageVerdict(
+        after: String,
+        before: String? = basePackage,
+    ) = check.check(listOf(written("a/package.json", after))) { path ->
+        before?.takeIf { path == "a/package.json" }?.toByteArray()
+    }
+
+    @Test
+    fun `refuses a package file that adds or changes what a git hook or an install runs`() {
+        val changed =
+            listOf(
+                basePackage.replace("eslint", "sh"),
+                basePackage.replace("husky", "sh"),
+                basePackage.replace("\"name\":\"a\"", "\"commitlint\":{}"),
+                basePackage.replace("\"test\":", "\"preinstall\":"),
+                basePackage.replace("\"test\":", "\"install\":"),
+                basePackage.replace("\"test\":", "\"postinstall\":"),
+            )
+
+        changed.forEach { assertEquals(refused(ResultRefusal.RESULT_PROTECTED_FILE), packageVerdict(it), it) }
+        assertEquals(
+            refused(ResultRefusal.RESULT_PROTECTED_FILE),
+            packageVerdict("""{"scripts":{"postinstall":"sh"}}""", before = null),
+        )
+    }
+
+    @Test
+    fun `refuses a package file that is no JSON object`() {
+        listOf("", "{", "[]", "{} {}", "{\"a\":1,}").forEach {
+            assertEquals(refused(ResultRefusal.RESULT_PROTECTED_FILE), packageVerdict(it), it)
+        }
+    }
+
+    @Test
+    fun `names to the reader a package file that leaves those keys as they are`() {
+        val named = accepted("a/package.json")
+        val reordered = """{"lint-staged":{"*.ts":"eslint"},"scripts":{"prepare":"husky","test":"x"}}"""
+
+        assertEquals(named, packageVerdict(reordered))
+        assertEquals(named, packageVerdict("""{"dependencies":{"b":"1.0.0"}}"""))
+        assertEquals(named, packageVerdict("""{"name":"new"}""", before = null))
+    }
+
+    @Test
     fun `accepts a file that only looks like a protected one`() {
         val paths =
             listOf(
@@ -262,7 +319,7 @@ class ResultCheckTest {
                 "uv.lock",
             )
 
-        assertEquals(accepted(*named), check.check(named.map { written(it) } + written("a.kt")))
+        assertEquals(accepted(*named), check.check(named.map { written(it, "{}") } + written("a.kt")))
         assertEquals(accepted("package.json"), check.check(listOf(DeletedFile("package.json"))))
     }
 
@@ -275,9 +332,7 @@ class ResultCheckTest {
                 "a/.gitignore",
                 "a/.oxlintrc.json",
                 "a/.prettierrc.json",
-                "a/commitlint.config.js",
                 "a/eslint.config.js",
-                "a/lint-staged.config.mjs",
                 "a/oxlint.config.ts",
                 "a/tsconfig.build.json",
                 "a/tsconfig.json",

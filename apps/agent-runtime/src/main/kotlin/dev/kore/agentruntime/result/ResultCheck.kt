@@ -33,20 +33,27 @@ sealed interface ResultVerdict {
 }
 
 class ResultCheck(private val limits: ResultLimits = ResultLimits()) {
-    fun check(changes: List<FileChange>): ResultVerdict {
-        val refusal = refusalOf(changes)
+    fun check(
+        changes: List<FileChange>,
+        base: (String) -> ByteArray? = { null },
+    ): ResultVerdict {
+        val refusal = refusalOf(changes, base)
         if (refusal != null) return ResultVerdict.Refused(refusal)
         return ResultVerdict.Accepted(changes.map { it.path }.filter(ReaderFiles::holds).sorted())
     }
 
-    private fun refusalOf(changes: List<FileChange>): ResultRefusal? {
+    private fun refusalOf(
+        changes: List<FileChange>,
+        base: (String) -> ByteArray?,
+    ): ResultRefusal? {
         val written = changes.filterIsInstance<WrittenFile>()
         val paths = changes.map { it.path }
         return when {
             changes.any(SecretForms::foundIn) -> ResultRefusal.RESULT_SECRET
             !paths.all(::staysInTheTree) || paths.toSet().size < paths.size -> ResultRefusal.RESULT_PATH
             written.any { it.mode !in FILE_MODES } -> ResultRefusal.RESULT_MODE
-            paths.any(ProtectedFiles::holds) -> ResultRefusal.RESULT_PROTECTED_FILE
+            paths.any(ProtectedFiles::holds) || written.any { PackageKeys.runMore(it, base(it.path)) } ->
+                ResultRefusal.RESULT_PROTECTED_FILE
             isTooLarge(changes.size, written) -> ResultRefusal.RESULT_TOO_LARGE
             else -> null
         }
