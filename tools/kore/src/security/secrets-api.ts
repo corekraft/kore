@@ -4,6 +4,7 @@ import {
   type FirstValueFactsPort,
 } from "./secrets-first-value-gate.js";
 import { SECRETS_API_FLAG } from "./secrets-openbao-store.js";
+import { SecretStoreRefusal } from "./secrets-store-refusal.js";
 
 export type SecretRole = "read" | "write";
 
@@ -169,20 +170,24 @@ async function deleteSecret(
   if (badName !== undefined) {
     return badName;
   }
+  const missing = await firstValueMissing(deps.firstValue);
+  if (missing.length > 0) {
+    return reply(deps, request, 409, { error: describeMissingFacts(missing) });
+  }
   try {
     await deps.store.delete(`${suborg}/${service}/${name}`);
-    return reply(deps, request, 200, {
-      suborg,
-      service,
-      name,
-      deleted: true,
-    });
-  } catch {
-    return reply(deps, request, 502, {
-      error:
-        "The store did not delete the secret. Check the store's health, then send the delete again.",
-    });
+  } catch (error) {
+    if (error instanceof SecretStoreRefusal) {
+      return reply(deps, request, 502, { error: error.message });
+    }
+    throw error;
   }
+  return reply(deps, request, 200, {
+    suborg,
+    service,
+    name,
+    deleted: true,
+  });
 }
 
 async function writeSecret(
