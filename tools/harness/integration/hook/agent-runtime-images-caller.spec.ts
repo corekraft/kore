@@ -77,6 +77,28 @@ describe("the publish of the agent-runtime images is off behind a flag", () => {
   });
 });
 
+const watched = (body: string): string[] =>
+  [...body.matchAll(/^ {6}- "([^"]+)"$/gm)].map((found) => found[1] ?? "");
+
+describe("a change to one application starts only its own image build", () => {
+  it("watches the folder of agent-runtime and no folder of the other application", async () => {
+    const own = watched(await callerText());
+    const other = watched(await read(".github/workflows/images.yml"));
+
+    expect(own).toContain("apps/agent-runtime/**");
+    expect(own.filter((path) => path.startsWith("apps/undercurrent"))).toEqual([]);
+    expect(other).toContain("apps/undercurrent/**");
+    expect(other.filter((path) => path.startsWith("apps/agent-runtime"))).toEqual([]);
+  });
+
+  it("shares only the nonprod overlay with it, where each call reads its own flag", async () => {
+    const own = watched(await callerText());
+    const other = watched(await read(".github/workflows/images.yml"));
+
+    expect(own.filter((path) => other.includes(path))).toEqual([OVERLAY]);
+  });
+});
+
 describe("the images of agent-runtime are signed as each other app image", () => {
   it("calls the images workflow at a commit that the policy of the cluster trusts", async () => {
     const images = callerJobText(await callerText(), "images");
