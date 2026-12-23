@@ -69,18 +69,22 @@ fun buildSubject(product: String, requests: List<SourceRequest>, now: Instant): 
 
 private fun refusalOf(candidate: Candidate): SubjectBuild.Refused? {
     val source = candidate.line.request
+    val named = if (isValidLink(source.link)) "the request at ${source.link}" else "a request with an invalid link"
     if (source.key.isEmpty() || source.key.length > MAX_KEY_CHARACTERS || problemIn(source.key) != null) {
         return refused(
-            "A request key is empty, longer than $MAX_KEY_CHARACTERS characters, or holds text that the subject refuses. " +
+            "$named has a key that is empty, longer than $MAX_KEY_CHARACTERS characters, or holds text that the subject refuses. " +
                 "Give that request a shorter key with no token, path or @ sign, then push again. The key is not shown, because it may hold a secret.",
         )
+    }
+    if (source.title.isEmpty()) {
+        return refused("The title of the request `${source.key}` is empty. Give it a title of 1 to $MAX_TITLE_CHARACTERS characters, then push again.")
     }
     problemIn(source.title)?.let { problem ->
         return refused(
             "The title of the request `${source.key}` holds text that Lanes refuses ($problem). Remove it from the title, then push again.",
         )
     }
-    if (source.link.length > MAX_LINK_CHARACTERS || !LINK_PATTERN.matches(source.link)) {
+    if (!isValidLink(source.link)) {
         return refused(
             "The link of the request `${source.key}` must be at most $MAX_LINK_CHARACTERS characters and match " +
                 "https://github.com/corekraft/<repo>/issues/<number> or .../pull/<number>. Link the issue by that address, then push again.",
@@ -88,6 +92,9 @@ private fun refusalOf(candidate: Candidate): SubjectBuild.Refused? {
     }
     return null
 }
+
+private fun isValidLink(link: String): Boolean =
+    link.length <= MAX_LINK_CHARACTERS && LINK_PATTERN.matches(link) && problemIn(link) == null
 
 private fun problemIn(text: String): String? =
     refusal(text) ?: SCHEMA_MARKERS.firstOrNull { text.contains(it) }?.let { "the marker `$it`" }

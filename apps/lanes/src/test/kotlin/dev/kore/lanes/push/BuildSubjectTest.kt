@@ -72,7 +72,7 @@ class BuildSubjectTest {
 
     @Test
     fun `keeps the subject within 16 KiB by leaving out the requests that come last`() {
-        val big = (1..50).map { request("k$it".padEnd(60, 'x'), Station.GRILLING, title = "t".repeat(120), link = "https://github.com/corekraft/kore/issues/" + "1".repeat(39)) }
+        val big = (1..50).map { request("k$it".padEnd(60, 'x'), Station.GRILLING, title = "t".repeat(120), link = "https://github.com/corekraft/" + "x".repeat(40) + "/issues/12") }
 
         val subject = builtOf(big)
 
@@ -117,7 +117,15 @@ class BuildSubjectTest {
         val refusal = refusedOf(listOf(request(longKey, Station.LIVE)))
 
         assertThat(refusal.code).isEqualTo("subject-refused")
-        assertThat(refusal.message).doesNotContain(longKey)
+        assertThat(refusal.message).doesNotContain(longKey).contains("https://github.com/corekraft/kore/issues/8291")
+    }
+
+    @Test
+    fun `refuses the whole subject when a request title is empty, naming the key`() {
+        val refusal = refusedOf(listOf(request("11", Station.LIVE, title = "")))
+
+        assertThat(refusal.code).isEqualTo("subject-refused")
+        assertThat(refusal.message).contains("`11`")
     }
 
     @Test
