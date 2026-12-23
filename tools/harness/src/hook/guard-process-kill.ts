@@ -1,4 +1,5 @@
-import * as match from "./guard-process-kill-words.js";
+import * as match from "./guard-process-kill-tables.js";
+import type { Heredoc, Program, Run } from "./guard-process-kill-tables.js";
 import { block, type Finding } from "./guard-verdict.js";
 
 const programName = (word: string): string => word.split("/").pop() ?? "";
@@ -6,17 +7,12 @@ const programName = (word: string): string => word.split("/").pop() ?? "";
 const runsItsInput = (word: string): boolean =>
   match.SHELLS.has(programName(word)) || programName(word) === "ssh";
 
-interface Heredoc {
-  tag: string;
-  quoted: boolean;
-  owner: string[];
-}
-
 class ShellReader {
   readonly commands: string[][] = [];
   private words: string[] = [];
   private word: string | undefined;
   private heredocs: Heredoc[] = [];
+  private pipeline: string[][] = [];
   private at = 0;
 
   constructor(private readonly text: string) {}
@@ -73,6 +69,7 @@ class ShellReader {
     this.endWord();
     if (this.words.length > 0) {
       this.commands.push(this.words);
+      this.pipeline.push(this.words);
       this.words = [];
     }
   }
@@ -86,11 +83,15 @@ class ShellReader {
     } else if (char === "\n") {
       this.endCommand();
       this.bodies();
+      this.pipeline = [];
     } else if (char === "(") {
       this.endCommand();
       this.nested(")");
     } else if (match.BREAKS.has(char) && !redirects) {
       this.endCommand();
+      const piped =
+        char === "|" ? next !== "|" : this.text[this.at - 2] === "|";
+      this.pipeline = piped ? this.pipeline : [];
     } else if (char === "#" && this.word === undefined) {
       this.upTo("\n");
     } else if (char === "<") {
@@ -127,7 +128,7 @@ class ShellReader {
       const [all, escape, quote, tag = ""] = heredoc;
       this.endWord();
       const quoted = escape !== "" || quote !== "";
-      this.heredocs.push({ tag, quoted, owner: this.words });
+      this.heredocs.push({ tag, quoted, pipeline: this.pipeline });
       this.at += all.length - 1;
     } else if (rest.startsWith("<(")) {
       this.substitution("<");
@@ -157,12 +158,12 @@ class ShellReader {
   }
 
   private bodies(): void {
-    for (const { tag, quoted, owner } of this.heredocs.splice(0)) {
+    for (const { tag, quoted, pipeline } of this.heredocs.splice(0)) {
       const rest = this.text.slice(this.at).split("\n");
       const end = rest.findIndex((line) => line.trim() === tag);
       const body = rest.slice(0, end < 0 ? rest.length : end).join("\n");
       this.at += body.length + (end < 0 ? 0 : (rest[end] ?? "").length + 2);
-      if (owner.some(runsItsInput)) {
+      if (pipeline.some((words) => words.some(runsItsInput))) {
         this.commands.push(...new ShellReader(body).read().commands);
       } else if (!quoted) {
         const expanded = new ShellReader(body);
@@ -171,16 +172,6 @@ class ShellReader {
       }
     }
   }
-}
-
-interface Program {
-  name: string;
-  args: string[];
-  xargs: boolean;
-}
-
-interface Run extends Program {
-  words: string[];
 }
 
 function afterOptions(words: string[], from: number, valued: string): number {
@@ -230,8 +221,11 @@ function scripts({ name, args }: Program): string[] {
   return flag < 0 ? fed : [args[flag + 1] ?? "", ...fed];
 }
 
+const withoutData = (text: string): string =>
+  match.DATA.reduce((rest, data) => rest.replace(data, ";"), text);
+
 const runs = (text: string): Run[] =>
-  new ShellReader(text).read().commands.flatMap((words) => {
+  new ShellReader(withoutData(text)).read().commands.flatMap((words) => {
     const found = program(words);
     return [{ ...found, words }, ...scripts(found).flatMap(runs)];
   });

@@ -56,6 +56,15 @@ describe("a stop by name", () => {
     "bash <<EOF\npkill x\nEOF",
     "cat <<EOF\n$(pkill x)\nEOF",
     "ssh host bash <<< 'pkill x'",
+    "cat <<'EOF' | ssh host bash\npkill x\nEOF",
+    "cat <<EOF |& grep -v y | sh\npkill x\nEOF",
+    "case $c in a) pkill x;; esac",
+    "case $c in\n  a|b) ;;\n  *) killall x ;;\nesac",
+    "echo $(case $c in a) echo;; esac); pkill x",
+    "case $c in a) echo;; esac; pkill x",
+    "[[ -n $c ]] && pkill x",
+    "echo [[ ; pkill x",
+    "tools=(a b); pkill x",
     "echo $( (true); pkill x )",
   ])("is refused: %s", (command) => {
     expect(rule(command)).toBe("process-kill");
@@ -197,6 +206,13 @@ describe("a command that only holds the word as text", () => {
     "git commit -m \"$(cat <<'EOF'\nfix: don't pkill (or `killall`)\nEOF\n)\"",
     "ssh host 'grep pkill /var/log/x'",
     "echo $((1 + 2)) pkill",
+    "tools=(pkill killall)",
+    "[[ $c =~ (pkill|killall) ]]",
+    "if [[ $c == @(pkill|killall) || -z $c ]]; then echo; fi",
+    "case $c in pkill|killall) echo no;; esac",
+    "case $c in\n  (pkill) echo no ;;\n  killall) echo no ;;\nesac",
+    "cat <<'EOF' | grep x\npkill x\nEOF",
+    "cat > n <<'EOF'; ssh host ls\npkill x\nEOF",
     "echo $( (true) ) killall",
   ])("is allowed: %s", (command) => {
     expect(rule(command)).toBeUndefined();

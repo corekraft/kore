@@ -39,3 +39,24 @@ export const SENDS_NOTHING = /^-[0lL]$/;
 export const ADVICE =
   "Instead, stop your own background command by its task id, or run `kill <pid>` with the pid that you started";
 export const OWN_PID = " (`pid=$!`)";
+export const DATA = [
+  /(?<=\b\w+\+?=\()(?:(?!\$\(|`)[^()])*(?=\))/g,
+  /(?<=\[\[[ \t])(?:(?!\]\]|\$\(|`)[^\n])*(?=\]\])/g,
+  /(?<=(?:\bcase[ \t][^\n;]*?[ \t]in|;;)\s+)\(?[^()\s;]+(?:[ \t]*\|[ \t]*[^()\s;]+)*\)/g,
+];
+
+export interface Heredoc {
+  tag: string;
+  quoted: boolean;
+  pipeline: string[][];
+}
+
+export interface Program {
+  name: string;
+  args: string[];
+  xargs: boolean;
+}
+
+export interface Run extends Program {
+  words: string[];
+}

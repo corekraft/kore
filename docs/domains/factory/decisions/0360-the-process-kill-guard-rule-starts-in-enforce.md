@@ -13,7 +13,7 @@ Refines: [Guardrails change automatically and activate with approval](0080-guard
 
 ## Context
 
-On 2026-12-07 one `pkill` stopped the sessions of plan 19. On 2026-12-23 one loop that gave the result of a process search to `kill` stopped 63 processes, and 40 of them were writers. [The ticket](https://github.com/corekraft/kore/issues/3795) records both faults.
+On 2026-12-07 one `pkill` stopped the sessions of the [Capability Tiers Plan](../../../../infra/plans/19-capability-tiers.md). On 2026-12-23 one loop that gave the result of a process search to `kill` stopped 63 processes, and 40 of them were writers. [The ticket](https://github.com/corekraft/kore/issues/3795) records both faults.
 
 [Guardrails change automatically and activate with approval](0080-guardrails-change-freely-activate-with-approval.md) says that a changed guardrail starts in audit. In audit, a rule gives a warning and the command still runs. So the same fault can occur again in the audit window.
 
