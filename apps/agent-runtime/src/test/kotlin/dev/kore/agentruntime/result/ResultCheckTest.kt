@@ -89,6 +89,8 @@ class ResultCheckTest {
             "tools/kore/.husky/pre-commit",
             "infra/hosts/a.yaml",
             "Infra/Hosts/a.yaml",
+            "infra/environments/local/environment.yaml",
+            "Infra/Environments/nonprod/flags/a.json",
         )
     }
 
@@ -103,6 +105,7 @@ class ResultCheckTest {
             "tools/harness",
             "infra",
             "infra/hosts",
+            "infra/environments",
         )
     }
 
@@ -137,6 +140,22 @@ class ResultCheckTest {
     }
 
     @Test
+    fun `refuses a file that a tool on the host reads or runs because it is in the tree`() {
+        assertEachPathRefused(
+            ResultRefusal.RESULT_PROTECTED_FILE,
+            "a/.MCP.json", "a/Claude.Local.MD", "GEMINI.md", "a/AGENTS.override.md", ".cursorrules",
+            "apps/a/.envrc", ".env", "apps/a/.env.local", "apps/a/.npmrc", ".yarnrc", ".yarnrc.yml",
+            ".pnpmfile.cjs", "bunfig.toml", "rust-toolchain.toml", "rust-toolchain",
+            ".vscode/tasks.json", "apps/a/.Idea/x.xml", ".zed/tasks.json", ".cursor/mcp.json",
+            ".codex/config.toml", ".gemini/settings.json", ".agents/skills/a.md",
+            ".devcontainer/devcontainer.json", "apps/a/.husky/pre-commit", ".yarn/releases/y.cjs",
+            ".cargo/config.toml", ".direnv/x", "apps/a/node_modules/x/index.js", ".venv/bin/python",
+            "apps/a/.gradle/x", ".kore/state/a.json",
+            ".sops.yaml", "a/.SOPS.yaml", ".trufflehog-exclude", "a/.trufflehog-exclude-tree",
+        )
+    }
+
+    @Test
     fun `accepts a file that only looks like a protected one`() {
         val paths =
             listOf(
@@ -146,7 +165,11 @@ class ResultCheckTest {
                 "infra/hostsfile.md",
                 "apps/a/github/b.yml",
                 "docs/promise.toml",
-                "a/.gitignore",
+                "infra/environments-notes.md",
+                "docs/env.md",
+                "a/environment.yaml",
+                "a/.prettierrc.json",
+                "a/.nvmrc",
             )
 
         assertEquals(accepted(), check.check(paths.map { written(it) }))
@@ -242,5 +265,27 @@ class ResultCheckTest {
 
         assertEquals(accepted(*named), check.check(named.map { written(it) } + written("a.kt")))
         assertEquals(accepted("package.json"), check.check(listOf(DeletedFile("package.json"))))
+    }
+
+    @Test
+    fun `names a changed configuration of a check to the reader`() {
+        val named =
+            arrayOf(
+                ".gitignore",
+                "a/.eslintrc.json",
+                "a/.gitignore",
+                "a/.oxlintrc.json",
+                "a/eslint.config.js",
+                "a/oxlint.config.ts",
+                "a/tsconfig.build.json",
+                "a/tsconfig.json",
+                "a/vitest.config.ts",
+                "a/vitest.integration.config.ts",
+                "a/vitest.workspace.ts",
+                "ast-grep/rules/a.yml",
+                "sgconfig.yml",
+            )
+
+        assertEquals(accepted(*named), check.check(named.map { written(it) } + written("a/vitest.spec.ts")))
     }
 }

@@ -2,10 +2,23 @@ package dev.kore.agentruntime.result
 
 internal object ProtectedFiles {
     private val foldersFromTheRoot =
-        listOf(".github", "skills", "tools/harness", "tools/kore/.husky", "infra/hosts")
-    private val foldersAtEachDepth = setOf(".claude", "mise", ".mise", "mise-tasks", ".mise-tasks")
+        listOf(".github", "skills", "tools/harness", "tools/kore/.husky", "infra/hosts", "infra/environments")
+    private val foldersAtEachDepth =
+        setOf(
+            ".claude", ".codex", ".agents", ".gemini", ".cursor",
+            ".vscode", ".idea", ".zed", ".devcontainer",
+            ".husky", ".direnv", ".yarn", ".cargo", ".gradle", ".venv", "node_modules", ".kore",
+            "mise", ".mise", "mise-tasks", ".mise-tasks",
+        )
     private val fileNames =
-        setOf("agents.md", "claude.md", "claude.local.md", ".gitattributes", ".gitmodules", ".tool-versions")
+        setOf(
+            "agents.md", "agents.override.md", "claude.md", "claude.local.md", "gemini.md",
+            ".cursorrules", ".mcp.json",
+            ".envrc", ".env", ".npmrc", ".yarnrc", ".yarnrc.yml", ".pnpmfile.cjs", "bunfig.toml",
+            "rust-toolchain", "rust-toolchain.toml", ".tool-versions", ".sops.yaml",
+            ".gitattributes", ".gitmodules",
+        )
+    private val namePrefixes = listOf(".env.", ".trufflehog-exclude")
     private val miseConfiguration = Regex("""\.?mise(\.[a-z0-9_-]+)*\.toml""")
 
     fun holds(path: String): Boolean {
@@ -14,6 +27,7 @@ internal object ProtectedFiles {
         return parts.any { it in foldersAtEachDepth } ||
             foldersFromTheRoot.any { lower == it || lower.startsWith("$it/") || it.startsWith("$lower/") } ||
             parts.last() in fileNames ||
+            namePrefixes.any(parts.last()::startsWith) ||
             miseConfiguration.matches(parts.last())
     }
 }
@@ -34,11 +48,24 @@ internal object ReaderFiles {
             "package-lock.json",
             "package.json",
             "pnpm-lock.yaml",
+            ".gitignore",
+            "sgconfig.yml",
         )
     private val endings = listOf(".lock", ".gradle", ".gradle.kts", ".dockerfile")
+    private val checkConfigurations =
+        listOf(
+            Regex("""(eslint|oxlint)\.config\.[cm]?[jt]s"""),
+            Regex("""\.(eslintrc|oxlintrc)(\.[a-z]+)?"""),
+            Regex("""vitest(\.[a-z0-9_-]+)*\.(config|workspace)\.[cm]?[jt]s"""),
+            Regex("""tsconfig(\.[a-z0-9_-]+)*\.json"""),
+        )
 
     fun holds(path: String): Boolean {
         val name = path.substringAfterLast('/').lowercase()
-        return name in fileNames || endings.any(name::endsWith) || name.startsWith("dockerfile.")
+        return name in fileNames ||
+            endings.any(name::endsWith) ||
+            name.startsWith("dockerfile.") ||
+            checkConfigurations.any { it.matches(name) } ||
+            "ast-grep" in path.lowercase().split('/').dropLast(1)
     }
 }
