@@ -9,11 +9,15 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.Socket
+import java.security.MessageDigest
 import java.time.Duration
+import java.util.Base64
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.json.JsonMapper
@@ -26,6 +30,10 @@ private const val DETAIL_LIMIT = 300
 private const val HEADER_LINE_LIMIT = 8192
 private val TERMINAL_NAME = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,62}")
 private val SOCKET_KEY = Regex("[A-Za-z0-9+/]{22}==")
+private const val WEBSOCKET_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+
+private fun acceptOf(key: String): String =
+    Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1").digest((key + WEBSOCKET_GUID).toByteArray()))
 
 private class Answer(val status: Int, val headers: Map<String, String>, val rest: InputStream)
 
@@ -33,10 +41,15 @@ private class RoutedTerminal(
     override val accept: String,
     override val fromSandbox: InputStream,
     private val socket: Socket,
+    private val release: () -> Unit,
 ) : SandboxTerminal {
     override val toSandbox: OutputStream = socket.getOutputStream()
+    private val closed = AtomicBoolean()
 
-    override fun close() = socket.close()
+    override fun close() {
+        socket.close()
+        if (closed.compareAndSet(false, true)) release()
+    }
 }
 
 class RouterChannel(
@@ -45,6 +58,7 @@ class RouterChannel(
     private val settings: AgentRuntimeSettings.Substrate,
 ) : ActorChannel {
     private val json = JsonMapper.builder().build()
+    private val sessions = AtomicInteger()
 
     override fun run(actor: String, command: String): CommandResult {
         val body = json.writeValueAsBytes(mapOf("command" to command))
@@ -94,6 +108,28 @@ class RouterChannel(
             "Sec-WebSocket-Version: 13",
             "Sec-WebSocket-Key: $key",
         )
+        if (sessions.incrementAndGet() > settings.terminalSessions) {
+            sessions.decrementAndGet()
+            throw SandboxActionUnavailable(
+                "blocked: this service has ${settings.terminalSessions} terminals open. Close one, then send again.",
+            )
+        }
+        return try {
+            openTerminal(actor, name, key, rows, cols, headers)
+        } catch (failure: Throwable) {
+            sessions.decrementAndGet()
+            throw failure
+        }
+    }
+
+    private fun openTerminal(
+        actor: String,
+        name: String,
+        key: String,
+        rows: Int,
+        cols: Int,
+        headers: List<String>,
+    ): SandboxTerminal {
         return reach(actor, command = false) { socket ->
             try {
                 val answer = ask(socket, "GET /terminal?name=$name&rows=$rows&cols=$cols", actor, headers)
@@ -101,8 +137,16 @@ class RouterChannel(
                 if (answer.status != 101 || accept == null) {
                     throw refused(actor, answer.status, reason(answer), command = false)
                 }
-                socket.soTimeout = 0
-                RoutedTerminal(accept, answer.rest, socket)
+                if (accept != acceptOf(key)) {
+                    throw SubstrateFailed(
+                        "atenet-router answered a websocket accept that does not match the key for the actor " +
+                            "$actor. Read the log of atenet-router.",
+                        retry = false,
+                    )
+                }
+                socket.soTimeout = (settings.terminalIdleSeconds * 1000).toInt()
+                socket.keepAlive = true
+                RoutedTerminal(accept, answer.rest, socket) { sessions.decrementAndGet() }
             } catch (failure: Exception) {
                 socket.close()
                 throw failure
@@ -124,8 +168,7 @@ class RouterChannel(
         return try {
             exchange.get(settings.timeoutSeconds, TimeUnit.SECONDS)
         } catch (_: TimeoutException) {
-            val socket = held.getAndSet(GIVEN_UP)
-            socket?.let { Thread.ofVirtual().start(it::close).join(CLOSE_WAIT) }
+            val socket = giveUp(held)
             throw SubstrateFailed(
                 "The exchange with atenet-router for the actor $actor did not end in " +
                     "${settings.timeoutSeconds} seconds. Read the log of atenet-router, or raise " +
@@ -134,8 +177,25 @@ class RouterChannel(
             )
         } catch (failure: ExecutionException) {
             throw failed(actor, failure.cause ?: failure, held.get() != null, command)
+        } catch (_: InterruptedException) {
+            val socket = giveUp(held)
+            Thread.currentThread().interrupt()
+            if (command && socket != null) {
+                throw SubstrateFailed(
+                    "The call to atenet-router for the actor $actor was interrupted after it connected, " +
+                        "so the command may have run. Check the sandbox before you send the command again.",
+                    retry = false,
+                    mayHaveRun = true,
+                )
+            }
+            throw SubstrateFailed(
+                "The call to atenet-router for the actor $actor was interrupted. Send it again.",
+            )
         }
     }
+
+    private fun giveUp(held: AtomicReference<Socket>): Socket? =
+        held.getAndSet(GIVEN_UP)?.also { Thread.ofVirtual().start(it::close).join(CLOSE_WAIT) }
 
     private fun failed(actor: String, cause: Throwable, connected: Boolean, command: Boolean): Throwable = when {
         cause is IOException && !connected -> SubstrateFailed(
