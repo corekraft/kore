@@ -166,6 +166,21 @@ describe("HoldingBuild.commit after a run that stopped partway", () => {
     expect(ran().at(-1)).toBe("-C /old merge --no-edit origin/main");
   });
 
+  it("does not merge main again into a branch that already merged it", async () => {
+    const { build, ran } = earlierRun({
+      [LIST]: { stdout: at("/old") },
+      [`rev-list --merges --max-count=1 ${BUILT}..refs/heads/holding/ticket-7`]:
+        { stdout: `${TREE}\n` },
+    });
+
+    expect(await build.commit(checked, TITLE, "/repo/w")).toEqual({
+      commit: BUILT,
+      branch: "holding/ticket-7",
+      worktree: "/old",
+    });
+    expect(ran().join("\n")).not.toContain(" merge --no-edit");
+  });
+
   it("leaves an open merge as it is and says to resolve it", async () => {
     const { build, ran } = earlierRun({
       [LIST]: { stdout: at("/old") },
