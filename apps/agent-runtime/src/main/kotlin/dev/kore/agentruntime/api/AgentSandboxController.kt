@@ -148,11 +148,13 @@ class AgentSandboxController(
             )
         }
         val terminal = service.openTerminal(id, name, key, rows, cols)
-        response.status = HttpServletResponse.SC_SWITCHING_PROTOCOLS
-        response.setHeader("Upgrade", "websocket")
-        response.setHeader("Connection", "Upgrade")
-        response.setHeader("Sec-WebSocket-Accept", terminal.accept)
-        request.upgrade(TerminalUpgrade::class.java).carry(terminal, "terminal $name of the agent sandbox $id")
+        runCatching {
+            response.status = HttpServletResponse.SC_SWITCHING_PROTOCOLS
+            response.setHeader("Upgrade", "websocket")
+            response.setHeader("Connection", "Upgrade")
+            response.setHeader("Sec-WebSocket-Accept", terminal.accept)
+            request.upgrade(TerminalUpgrade::class.java).carry(terminal, "terminal $name of the agent sandbox $id")
+        }.onFailure { terminal.close() }.getOrThrow()
     }
 
     private fun requireHolder(id: String, request: HttpServletRequest) {
