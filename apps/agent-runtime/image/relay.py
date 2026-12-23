@@ -142,6 +142,8 @@ class Relay(BaseHTTPRequestHandler):
     def give_work(self, number):
         try:
             found = self.work.read(number)
+        except claude_input.HcFailed as failed:
+            return self.refuse(500, "The relay cannot read the state of Claude Code: %s. Run hc server status in the sandbox, open terminal main, then call again." % failed)
         except (OSError, subprocess.TimeoutExpired) as failed:
             return self.refuse(500, "The relay cannot read the result: %s. Read terminal main, then call again." % failed)
         if found is None:

@@ -40,6 +40,7 @@ class Work:
         self.number = None
         self.state = None
         self.base = None
+        self.said = None
         self.result = None
         self.waiting = False
         self.waits = 0
@@ -60,8 +61,8 @@ class Work:
             if number in self.started:
                 raise Busy("The relay started the work of ticket %d before and holds it no more. It starts no ticket twice: drop this request." % number)
             self.claude.ensure_waiting()
-            self.number = self.state = None
             base = self.place(ticket, archive)
+            self.number = self.state = None
             names = {"ticket": self.path("ticket.md"), "source": self.path("source"), "marker": self.path("done")}
             try:
                 self.claude.say(SENTENCE.format(**names))
@@ -71,7 +72,7 @@ class Work:
             else:
                 state, said = "working", {"state": "working"}
                 self.started.add(number)
-            self.number, self.base, self.state = number, base, state
+            self.number, self.base, self.state, self.said = number, base, state, said
             self.result, self.waiting = None, False
             return said
 
@@ -80,7 +81,7 @@ class Work:
             if number != self.number:
                 return None
             if self.state == "notStarted":
-                return {"state": "notStarted"}
+                return self.said
             if self.result is None and os.path.lexists(self.path("done")):
                 self.result = result(self.path("source"), self.base, self.path("changes.index"))
             if self.result is not None:

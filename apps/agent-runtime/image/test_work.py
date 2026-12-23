@@ -227,7 +227,26 @@ class ReadWorkTest(WorkCase):
         self.claude.starts = False
         self.work.start(8520, TICKET, SOURCE)
         self.end()
-        self.assertEqual({"state": "notStarted"}, self.work.read(8520))
+        said = self.work.read(8520)
+        self.assertEqual("notStarted", said["state"])
+        self.assertIn("read terminal main", said["error"])
+
+    def test_keeps_the_ended_result_when_a_new_source_is_refused(self):
+        self.write("README.md", b"new\n")
+        self.end()
+        with self.assertRaises(work.BadSource):
+            self.work.start(8520, "next", b"not a tar")
+        self.assertEqual({"README.md": self.written(b"new\n")}, self.changes())
+
+    def test_counts_no_wait_when_the_state_of_claude_code_cannot_be_read(self):
+        def hung():
+            raise claude_input.HcFailed("hc did not answer")
+
+        self.claude.is_working = hung
+        with self.assertRaises(claude_input.HcFailed):
+            self.work.read(8519)
+        self.claude.is_working = lambda: False
+        self.assertEqual({"state": "waiting", "wait": 1}, self.work.read(8519))
 
     def test_gives_no_change_for_an_untouched_source(self):
         self.assertEqual({}, self.changes())
@@ -401,6 +420,13 @@ class PutWorkTest(unittest.TestCase):
         self.assertEqual(500, status)
         self.assertIn("git add exited 128", answer["error"])
         self.assertIn("call again", answer["error"])
+
+    def test_names_the_hc_failure_and_how_to_fix_it(self):
+        self.work.answer = claude_input.HcFailed("hc get main --json failed with exit code 1: no server")
+        status, answer = self.get()
+        self.assertEqual(500, status)
+        self.assertIn("exit code 1: no server", answer["error"])
+        self.assertIn("hc server status", answer["error"])
 
     def test_takes_a_source_over_the_limit_of_a_command_and_refuses_one_over_its_own(self):
         large = json.dumps({"ticket": "text", "source": "A" * 1000000}).encode()
