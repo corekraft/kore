@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { test } from "vitest";
@@ -90,6 +90,34 @@ test("accepts one target name, committed in main.tf, and no variable can change 
     /kore_nonprod_cluster_name = "kore-nonprod"/,
   );
   assert.doesNotMatch(await stackFile("variables.tf"), /cluster_name/);
+});
+
+const koreNonprodClusterSetting = /cluster_name\s*[=:]\s*"?kore-nonprod"?/;
+
+test("recognises the cluster name setting in a YAML values file and in a server config", () => {
+  assert.match(`cluster_name: kore-nonprod`, koreNonprodClusterSetting);
+  assert.match(`cluster_name = "kore-nonprod"`, koreNonprodClusterSetting);
+  assert.doesNotMatch(`cluster_name = "scratch-probe"`, koreNonprodClusterSetting);
+});
+
+test("no prod, vps or common file names the cluster kore-nonprod, because only the nonprod server config may", async () => {
+  for (const directory of [
+    "infra/environments/common",
+    "infra/environments/prod",
+    "infra/environments/vps",
+  ]) {
+    for (const name of await readdir(join(root, directory), { recursive: true })) {
+      const path = join(root, directory, name);
+      if (!(await stat(path)).isFile()) {
+        continue;
+      }
+      assert.doesNotMatch(
+        await readFile(path, "utf8"),
+        koreNonprodClusterSetting,
+        `${directory}/${name} names the cluster kore-nonprod. Only the nonprod server config sets that name, and it must be merged before the first start of the nonprod OpenBao. Remove the setting from this file. The wiring is issue 6645.`,
+      );
+    }
+  }
 });
 
 test("declares one policy and one role, and no mount or auth method", async () => {

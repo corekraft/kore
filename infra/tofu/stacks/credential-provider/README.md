@@ -20,6 +20,14 @@ owns the `secret/` KV v2 mount and the Kubernetes auth method. Read
 - `vault_address` has no default. The stack does not read `VAULT_ADDR`. The
   address does not identify the target. The name that the target reports does.
 - Prod has no approval for this role. The refusal message says what to set.
+- Only the nonprod server config sets the name `kore-nonprod`. Git sets it on no
+  other OpenBao. Until the owner of that config merges it, the stack refuses every
+  target, and it refuses the real kore-nonprod too.
+- The owner of the nonprod server config merges it before the first start of the
+  nonprod OpenBao. An OpenBao that started earlier can keep its old name, so setting the
+  name later does not help. The wiring of that config is issue
+  [Wire the OpenBao memory-only seal into the nonprod and prod overlays, behind the openbao flag](https://github.com/corekraft/kore/issues/6645).
+- No prod, vps or common values file sets the name. The spec fails if one does.
 
 ## The reach of the role
 
