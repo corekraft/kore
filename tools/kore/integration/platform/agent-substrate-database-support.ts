@@ -226,11 +226,9 @@ export async function logged(container: string, text: string) {
 
 export async function removeDatabase(id: string) {
   for (const container of ["reloader", "postgres"]) {
-    await run("docker", ["rm", "-f", "-v", `${id}-${container}`]).catch(
-      () => {},
-    );
+    await run("docker", ["rm", "-f", "-v", `${id}-${container}`]);
   }
   for (const volume of volumes) {
-    await run("docker", ["volume", "rm", `${id}-${volume}`]).catch(() => {});
+    await run("docker", ["volume", "rm", "-f", `${id}-${volume}`]);
   }
 }
