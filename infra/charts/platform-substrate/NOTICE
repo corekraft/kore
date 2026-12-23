@@ -69,8 +69,9 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    egress.hosts, which is empty by default, and dials that name on port 443. It resolves over IPv4
    and refuses the ranges of the patch and of egress.nodeRanges. Each refusal has its own chain, so
    Envoy counts it by its reason. No access log holds a destination, and the policy server logs
-   only errors. From the Secret actor-id-ca-pool it mounts only the entry ca.crt. Reason: a
-   sandbox reaches only the hosts of a list in git, and no part of Kore reads its traffic.
+   only errors. From the Secret actor-id-ca-pool it mounts only the entry ca.crt. Each container
+   runs as a user that is not root and has a CPU limit, and a change of the Envoy configuration
+   restarts the pod. Reason: a sandbox reaches only the hosts of a list in git, and no part of Kore reads its traffic.
 16. The network policy of atenet-egress admits a worker pod only from agent-sandbox-workers. A new
    policy lets the gateway reach only kube-dns, ate-api-server and public addresses on port 443.
 17. templates/servers.yaml gives ate-api-server an empty --egress-gateway-spiffe-id, so no identity

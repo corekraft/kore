@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { expect, test } from "vitest";
 import { approvedImageList, loadRepository } from "../../src/config/index.js";
 import {
@@ -57,7 +58,7 @@ test("installs the service account and the service of the gateway as upstream wr
   }
 });
 
-test("runs Envoy and the policy server from approved images pinned by digest, with equal memory request and limit, and no certificate minter", async () => {
+test("runs Envoy and the policy server from approved images pinned by digest, with equal memory request and limit and a CPU limit, and no certificate minter", async () => {
   const approved = approvedImageList(await loadRepository("local")).map(
     (entry) => entry.image,
   );
@@ -66,15 +67,15 @@ test("runs Envoy and the policy server from approved images pinned by digest, wi
     {
       name: "envoy",
       resources: {
-        requests: { memory: "512Mi" },
-        limits: { memory: "512Mi" },
+        requests: { cpu: "100m", memory: "512Mi" },
+        limits: { cpu: "1", memory: "512Mi" },
       },
     },
     {
       name: "ext-proc",
       resources: {
-        requests: { memory: "256Mi" },
-        limits: { memory: "256Mi" },
+        requests: { cpu: "100m", memory: "256Mi" },
+        limits: { cpu: "500m", memory: "256Mi" },
       },
     },
   ]);
@@ -82,6 +83,46 @@ test("runs Envoy and the policy server from approved images pinned by digest, wi
     expect(image).toMatch(/:v1\.1\.0@sha256:[0-9a-f]{64}$/);
     expect(approved).toContain(image);
   }
+});
+
+test("runs each container of the gateway as a user that is not root, with no capability and no escalation", async () => {
+  expect(
+    (await containers()).map(({ name, securityContext }) => ({
+      name,
+      escalation: securityContext!.allowPrivilegeEscalation,
+      nonRoot: securityContext!.runAsNonRoot,
+      dropped: securityContext!.capabilities!.drop,
+    })),
+  ).toEqual(
+    ["envoy", "ext-proc"].map((name) => ({
+      name,
+      escalation: false,
+      nonRoot: true,
+      dropped: ["ALL"],
+    })),
+  );
+});
+
+test.each([
+  ["a host of the list", ["--set-json", 'egress.hosts=["claude.ai"]']],
+  ["a node range", withNode],
+])(
+  "restarts the gateway when %s changes, so the first start of a rule is the final rule",
+  async (_change, values) => {
+    const stamp = async (change: string[] = []) =>
+      (await object(`Deployment/${gateway}`, change)).spec!.template!.metadata!
+        .annotations!["checksum/config"];
+    expect(await stamp(values)).not.toBe(await stamp());
+    expect(await stamp(values)).toBe(await stamp(values));
+  },
+);
+
+test("restarts the gateway on each change of its configuration", async () => {
+  const config = await object(`ConfigMap/${gateway}`);
+  const pod = (await object(`Deployment/${gateway}`)).spec!.template!;
+  expect(pod.metadata!.annotations!["checksum/config"]).toBe(
+    createHash("sha256").update(config.data!["envoy.yaml"]!).digest("hex"),
+  );
 });
 
 test("logs from the policy server only errors, which hold no destination, and serves no upstream certificate", async () => {

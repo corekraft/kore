@@ -15,6 +15,7 @@
 {{- end }}
 {{- $refused := concat $patch.refusedRanges .Values.egress.nodeRanges }}
 {{- $removed := list "sdsmint-sock" "client-cert-sds" "ca-state" "token-exchange-ca" }}
+{{- $checksum := "" }}
 {{- range $document := splitList "\n---\n" (.Files.Get "upstream/manifests/ate-install/atenet-egress.yaml") }}
 {{- $object := fromYaml (printf "%s\n" $document) }}
 {{- if eq $object.kind "ConfigMap" }}
@@ -73,6 +74,7 @@
 {{- $clusters = append $clusters (dict "name" "refused" "type" "STATIC" "connect_timeout" "1s" "load_assignment" (dict "cluster_name" "refused" "endpoints" list)) }}
 {{- $_ := set $envoy.static_resources "clusters" $clusters }}
 {{- $_ := set $object.data "envoy.yaml" (toYaml $envoy) }}
+{{- $checksum = sha256sum (index $object.data "envoy.yaml") }}
 ---
 {{ toYaml $object }}
 {{- else if eq $object.kind "Deployment" }}
@@ -86,6 +88,7 @@
 {{- if not (has $mount.name $removed) }}{{- $mounts = append $mounts $mount }}{{- end }}
 {{- end }}
 {{- $_ := set $container "volumeMounts" $mounts }}
+{{- $_ := set $container.securityContext "runAsNonRoot" true }}
 {{- if eq $container.name "ext-proc" }}
 {{- $args := list }}
 {{- range $arg := $container.args }}
@@ -103,7 +106,6 @@
 {{- end }}
 {{- $_ := set $pod "volumes" $volumes }}
 {{- include "substrate.pin" (dict "pod" $pod "workload" $name "values" $.Values) }}
-{{- $checksum := sha256sum (printf "%s%s" (toJson $hosts) (toJson $refused)) }}
 {{- $metadata := $object.spec.template.metadata }}
 {{- $_ := set $metadata "annotations" (merge (dict "checksum/config" $checksum) (default dict $metadata.annotations)) }}
 ---

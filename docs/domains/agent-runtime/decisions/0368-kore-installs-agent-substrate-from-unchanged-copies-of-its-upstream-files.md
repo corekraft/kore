@@ -100,6 +100,7 @@ The certificate signer chart came first. It edits one template, and its
 - `atunnel` keeps the old policy of an actor while `atelet` does not answer. To
   take a host away from a sandbox, change the list of the gateway or delete the
   sandbox.
-- The gateway runs Envoy v1.40.0. The releases 1.40.1 and 1.40.2 only remove
-  compromised root certificates. They change nothing here, because the gateway
-  verifies no public certificate.
+- The router and the gateway run Envoy v1.40.0. The releases 1.40.1 and 1.40.2
+  only remove compromised root certificates. They change nothing here: the
+  gateway passes the traffic on and verifies no public certificate, and the
+  router verifies only certificates of the cluster.

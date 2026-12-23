@@ -44,6 +44,12 @@ cpu:
   atenet-router-envoy:
     request: 100m
     limit: "1"
+  atenet-egress-envoy:
+    request: 100m
+    limit: "1"
+  atenet-egress-ext-proc:
+    request: 100m
+    limit: 500m
 replicas:
   ate-api-server: 1
   ate-controller: 1

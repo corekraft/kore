@@ -22,6 +22,11 @@ export interface Container {
   args?: string[];
   resources?: unknown;
   volumeMounts?: { name: string }[];
+  securityContext?: {
+    allowPrivilegeEscalation?: boolean;
+    runAsNonRoot?: boolean;
+    capabilities?: { drop?: string[] };
+  };
 }
 
 export interface Manifest {
@@ -39,6 +44,7 @@ export interface Manifest {
     ingress?: unknown[];
     egress?: { to?: { ipBlock?: { except: string[] } }[] }[];
     template?: {
+      metadata?: { annotations?: Record<string, string> };
       spec: {
         containers: Container[];
         initContainers?: Container[];
