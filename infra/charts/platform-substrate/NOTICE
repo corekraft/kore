@@ -77,3 +77,8 @@ At the end, make sure that the two namespaces of the chart are gone. This comman
 one that is still there:
 
     kubectl --context <context> delete namespace agent-runtime-substrate-setup agent-sandbox-workers --ignore-not-found
+
+The removal keeps the volumes in ate-system and their data, so a later install finds them. This
+command lists them:
+
+    kubectl --context <context> --namespace ate-system get persistentvolumeclaim
