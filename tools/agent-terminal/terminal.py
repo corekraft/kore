@@ -25,6 +25,10 @@ PAUSE_SECONDS = 2
 ATTEMPTS = 30
 NOT_REACHED = (502, 503, 504)
 CUT = "The connection was cut. Connecting to the same agent sandbox again."
+SILENT = (
+    "The terminal ended: nothing came from the service for %d seconds. Connecting to the same agent sandbox again."
+    % SILENT_SECONDS
+)
 
 
 class Unanswered(access.Refused):
@@ -162,6 +166,7 @@ def session(client, sandbox, token, keys, screen, say, clock, pause):
         connected = False
         cuts = 0
         while True:
+            told = CUT
             try:
                 tty.setraw(keys, termios.TCSADRAIN)
                 stream, reader = connect(client, sandbox, token, window(keys), clock)
@@ -169,6 +174,8 @@ def session(client, sandbox, token, keys, screen, say, clock, pause):
                 with stream:
                     if carry(stream, reader, keys, screen, resized, clock):
                         return
+                if clock() - reader.heard > SILENT_SECONDS:
+                    told = SILENT
                 if reader.spoke:
                     cuts = 0
             except Unanswered:
@@ -182,7 +189,7 @@ def session(client, sandbox, token, keys, screen, say, clock, pause):
                     "The connection was cut %d times in a row. Run the command again: the agent sandbox keeps "
                     "the terminal." % cuts
                 )
-            say(CUT)
+            say(told)
             pause(PAUSE_SECONDS)
     finally:
         for number, handler in before.items():

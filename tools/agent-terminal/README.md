@@ -14,7 +14,7 @@ Run it in a terminal. No option has a default for your environment.
 - The issuer is reached directly, and the trust store of the system checks it. The CA file is not used for it.
 - The token stays in memory. The command writes no file and starts no program.
 - It accepts only an agent sandbox with the mark for sign-in.
-- When the connection is cut, or silent for 90 seconds, it connects to the same agent sandbox again. It gives up after 30 cuts in a row with nothing received.
+- When the connection is cut, it connects to the same agent sandbox again. When nothing comes from the service for 90 seconds, it first says that the terminal ended. It gives up after 30 cuts in a row with nothing received.
 - It puts your terminal back to normal when the terminal ends, when a connection is cut, and when the command is stopped. `kill -9` is the exception: run `reset` then.
 
 Run the tests with `mise run test-agent-runtime`.

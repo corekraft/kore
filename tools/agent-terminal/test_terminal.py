@@ -157,17 +157,29 @@ class TerminalTest(unittest.TestCase):
         self.assertEqual(3, len(pauses))
         self.assertEqual(2, len(self.service.requests))
 
-    def test_connects_again_when_the_relay_says_nothing_for_longer_than_its_pings(self):
-        def silent(connection, reader):
-            self.clock.now += terminal.SILENT_SECONDS + 1
-            frame(reader)
+    def silent(self, connection, reader):
+        self.clock.now += terminal.SILENT_SECONDS + 1
+        frame(reader)
 
-        self.service.terminals = [silent, ends]
+    def test_says_that_the_terminal_ended_and_connects_again_when_nothing_comes_from_the_service(self):
+        self.service.terminals = [self.silent, ends]
 
         self.open()
 
         self.assertEqual(2, len(self.service.requests))
+        self.assertEqual(
+            ["The terminal ended: nothing came from the service for 90 seconds. Connecting to the same agent sandbox again."],
+            self.said,
+        )
         self.assert_normal_again()
+
+    def test_says_that_the_terminal_ended_before_the_service_refuses_the_next_connection(self):
+        self.service.terminals = [self.silent]
+
+        with self.assertRaises(access.Refused):
+            self.open()
+
+        self.assertIn("The terminal ended: nothing came from the service", " ".join(self.said))
 
     def test_gives_up_after_many_cuts_and_leaves_the_terminal_normal(self):
         self.service.terminals = [cut] * (terminal.ATTEMPTS + 1)
