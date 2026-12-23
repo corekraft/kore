@@ -76,6 +76,22 @@ class AgentSandboxMarkedTest {
         }
 
     @Test
+    fun `a marked agent sandbox that is archiving is refused as not held`() {
+        val failing = ArchivePort { ArchiveResult.Failed("no storage") }
+
+        withApi(cluster = cluster, archive = failing) {
+            val id = marked()
+            mvc.perform(delete("/api/v1/agent-sandboxes/$id"))
+
+            act(id, "commands", """{"command": "id"}""")
+                .andExpect(status().isConflict)
+                .andExpect(jsonPath("$.code").value("SANDBOX_NOT_HELD"))
+
+            assertEquals(emptyList<String>(), cluster.done)
+        }
+    }
+
+    @Test
     fun `the contract holds no route that is not named open or refused for an agent client`() {
         val file = JsonMapper.builder().build().readTree(Files.readString(Path.of("openapi/agent-runtime.openapi.json")))
         val routes = file.path("paths").properties().flatMap { (path, operations) ->
