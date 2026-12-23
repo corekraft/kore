@@ -45,8 +45,8 @@ The sizing proposal of 2026-12-23 at 15:18Z gives the reason for the vCPU change
 
 - No peak of kore-prod over a workday is measured yet. A measurement runs until 2026-12-25T12:00Z. Until it ends, the 24 GiB of kore-prod rests on its use of about 12 GiB, not on a measured peak.
 - The way back: kore-prod returns to 32 GiB if less than 4 GiB of its memory is available. The host has 125 GiB. Three VMs at 32 GiB, 32 GiB and 60 GiB would hold 124 GiB, so kore-nonprod must shrink first.
-- The declared memory of the environment overlays, which feeds the capacity budget, still shows the old sizes until the memoryMB change lands. That change is tracked in [the VM sizes in git](https://github.com/corekraft/kore/issues/8717): prod 24576 MiB, nonprod 32768 MiB.
-- No platform up runs on prod or nonprod before the memoryMB change is on main. The owner ordered this.
+- The declared memory of the environment overlays changes together with the role: prod 24576 MiB, nonprod 32768 MiB. The capacity budget then counts the memory that each VM has.
+- No `platform up` runs on prod or nonprod before this record is on `main`. The owner ordered this.
 - The vCPU of the three VMs now sum to 56 on 48 threads. Under full load the CPU weights decide who gets the CPU.
 - The limit for new work on kore-agent-runner stays at load 24 until someone measures more.
 - The way back for the vCPU: kore-agent-runner returns to 24 vCPU in the role `epyc-vms`.
