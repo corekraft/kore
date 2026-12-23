@@ -1472,4 +1472,9 @@
       "home": "host-node",
       "why": "Sets the memory and vCPU sizes of the kore-epyc VMs, which the host owns.",
     },
+  "0373":
+    {
+      "home": "platform",
+      "why": "Binds the rollout defaults of every workload, operator, API and Helm release to Argo CD syncs and the live fail check, across golden-path, catalog-engine, host-node, data-services and policy.",
+    },
 }
