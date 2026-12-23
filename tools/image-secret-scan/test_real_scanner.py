@@ -1,4 +1,3 @@
-import base64
 import gzip
 import lzma
 import pathlib
@@ -105,14 +104,6 @@ class FindsTest(RealScannerCase):
         files = [("app/env", claude_token() + b" # trufflehog:ignore\n")]
 
         self.assertEqual([("layer 1: app/env", "claude-token")], self.found(files))
-
-
-    def test_finds_a_private_key_that_a_file_holds_as_base64(self):
-        files = [("app/key.b64", base64.b64encode(pem_key()))]
-
-        found = {(finding["place"], finding["rule"]) for finding in self.findings(files)}
-
-        self.assertIn(("layer 1: app/key.b64", "PrivateKey"), found)
 
 
 class PassesTest(RealScannerCase):

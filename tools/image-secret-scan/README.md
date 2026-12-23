@@ -32,6 +32,7 @@ It stops when it cannot read a file: an archive that is broken, cut off, locked,
 - A secret in a packed stream in the middle of a file of an unknown type.
 - A secret in a compressed entry of a Java image file, such as `lib/modules` made with compression.
 - A key in a binary form, such as DER.
+- A key that a file holds as base64 of its whole PEM text, as a kubeconfig does.
 
 ## A false finding
 

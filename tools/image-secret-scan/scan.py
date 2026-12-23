@@ -9,7 +9,8 @@ import image_file
 from archives import ScanError
 
 BATCH_BYTES = 512 * 1024**2
-TEXT_LINE = b"scan\n"
+TEXT_LINES = 1024
+TEXT_HEAD = b"scan\n" * TEXT_LINES
 PRINTABLE = bytes(byte if 32 <= byte < 127 or byte in b"\t\n\r" else 10 for byte in range(256))
 WIDE = (re.compile(rb"(?:[\x20-\x7e]\x00){8,}"), re.compile(rb"(?:\x00[\x20-\x7e]){8,}"))
 GAP = rb"""(?:\s|\\+[rnt"']|["'+,])*"""
@@ -25,7 +26,7 @@ RULES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rules.yaml")
 def view(data):
     wide = [match.replace(b"\x00", b"") for pattern in WIDE for match in pattern.findall(data)]
     text = b"\n".join([data.translate(PRINTABLE), *wide])
-    return TEXT_LINE + text.replace(b"trufflehog:ignore", b"trufflehog_ignore")
+    return TEXT_HEAD + text.replace(b"trufflehog:ignore", b"trufflehog_ignore")
 
 
 def refuse_a_skip(log, pending):
@@ -71,7 +72,7 @@ class Batch:
         source = {"place": place, "path": path, "sha256": hashlib.sha256(data).hexdigest()}
         self.pending[name] = source
         for match in PEM.finditer(text):
-            self.keep({**source, "line": text.count(b"\n", 0, match.start()), "rule": "pem-private-key"})
+            self.keep({**source, "line": text.count(b"\n", 0, match.start()) - TEXT_LINES + 1, "rule": "pem-private-key"})
         self.size += len(data)
         if self.size >= BATCH_BYTES:
             self.flush()
@@ -138,7 +139,7 @@ class Batch:
                     "The scanner printed a result that names no file of this scan, so the scan cannot be trusted and "
                     "nothing is pushed. Check the version of the scanner in .mise.toml."
                 ) from None
-            yield {**source, "line": max(meta.get("line", 2) - 1, 1), "rule": rule}
+            yield {**source, "line": max(meta.get("line", 1) - TEXT_LINES, 1), "rule": rule}
 
 
 def scanner_process(command):
