@@ -118,7 +118,14 @@ test("listens to the network only with S3, and serves no IAM API that could chan
     "-s3.iam=false",
     "-s3.port.iceberg=0",
     "-s3.port.lance=0",
+    "-master.telemetry=false",
   ]);
+});
+
+test("sends no usage report to the makers of the store", async () => {
+  expect((await pod()).containers[0]!.args).toContain(
+    "-master.telemetry=false",
+  );
 });
 
 test("admits only ate-api-server and atelet to the S3 port of the store, and lets the store call nothing", async () => {

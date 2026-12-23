@@ -60,6 +60,7 @@ spec:
             - -s3.iam=false
             - -s3.port.iceberg=0
             - -s3.port.lance=0
+            - -master.telemetry=false
           ports:
             - name: s3
               containerPort: 8333
