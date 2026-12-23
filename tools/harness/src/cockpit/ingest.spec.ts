@@ -30,7 +30,7 @@ describe("the ingest address of the cockpit publishers", () => {
     expect(ingestUrlOf({ COCKPIT_TARGET: "staging" })).toStrictEqual({
       ok: false,
       problem:
-        'COCKPIT_TARGET is "staging", which is not a target. Set it to nonprod or prod, or unset it for nonprod, then run the command again. Nothing is posted.',
+        'COCKPIT_TARGET is "staging", which is not a target. Set it to nonprod or prod, or unset it to use COCKPIT_INGEST_URL if it is set, and nonprod otherwise, then run the command again. Nothing is posted.',
     });
   });
 
