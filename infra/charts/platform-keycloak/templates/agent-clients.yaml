@@ -47,6 +47,25 @@ spec:
     clientSecretSecretRef:
       name: {{ .name }}-oidc
       key: client-secret
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ .name }}-oidc
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: platform-secrets
+  target:
+    name: {{ .name }}-oidc
+    creationPolicy: Owner
+  data:
+    - secretKey: client-secret
+      remoteRef:
+        key: {{ printf "platform/keycloak/agent-clients/%s/client-secret" .name | quote }}
 {{- if .audience }}
 ---
 apiVersion: openidgroup.keycloak.m.crossplane.io/v1alpha1
