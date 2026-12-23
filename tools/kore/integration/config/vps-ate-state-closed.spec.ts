@@ -52,7 +52,9 @@ async function asRootInAContainer(script: readonly string[]): Promise<string[]> 
     return stdout.trim().split("\n");
   } finally {
     const id = await fs.readFile(idFile, "utf8").catch(() => "");
-    if (id) await docker("docker", ["rm", "-f", id]).catch(() => undefined);
+    if (id) {
+      await docker("docker", ["rm", "-f", id]).catch(() => undefined);
+    }
     await fs.rm(dir, { recursive: true, force: true });
   }
 }
