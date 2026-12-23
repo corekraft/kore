@@ -127,6 +127,18 @@ test("the five OpenBao objects refuse destroy", () => {
   assert.equal([...main.matchAll(/prevent_destroy\s*=\s*true/g)].length, 5);
 });
 
+test("the five OpenBao objects wait for the target name check, so a refused target receives no write", () => {
+  assert.match(main, /data "vault_generic_secret" "target"/);
+  assert.equal(
+    [
+      ...main.matchAll(
+        /depends_on\s*=\s*\[data\.vault_generic_secret\.target\]/g,
+      ),
+    ].length,
+    5,
+  );
+});
+
 test("the target address, the cluster host and the CA have no default, so a run names its target", () => {
   for (const name of [
     "vault_address",

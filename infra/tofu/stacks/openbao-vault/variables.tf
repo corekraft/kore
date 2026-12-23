@@ -1,6 +1,6 @@
 variable "vault_address" {
   type        = string
-  description = "The address of the OpenBao server that this stack configures. There is no default, so a run names its target."
+  description = "The address of the OpenBao server that this stack configures. The stack reads the name that OpenBao reports about itself, and it applies only when that name is kore-nonprod. The address alone does not decide the target. There is no default, so a run names its target."
 }
 
 variable "kubernetes_host" {
