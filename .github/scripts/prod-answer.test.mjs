@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkProd, statusReader, TRIES, TRY_TIMEOUT_MS } from "./prod-answer.mjs";
+import {
+  checkProd,
+  statusReader,
+  TRIES,
+  TRY_TIMEOUT_MS,
+} from "./prod-answer.mjs";
 
 const ADDRESS = "https://prod.example.test/api/tiles";
 
@@ -36,33 +41,58 @@ function lines() {
 
 test("an answer with status 200 passes on the first try, so no second try is made", async () => {
   const { read, calls } = reads(200);
-  const result = await checkProd({ url: ADDRESS, read, ...pauses(), log: () => {} });
+  const result = await checkProd({
+    url: ADDRESS,
+    read,
+    ...pauses(),
+    log: () => {},
+  });
   assert.deepEqual(result, { answered: true, tries: 1 });
   assert.deepEqual(calls, [ADDRESS]);
 });
 
 test("an answer with a client error status passes, because prod answered", async () => {
   const { read } = reads(404);
-  const result = await checkProd({ url: ADDRESS, read, ...pauses(), log: () => {} });
+  const result = await checkProd({
+    url: ADDRESS,
+    read,
+    ...pauses(),
+    log: () => {},
+  });
   assert.deepEqual(result, { answered: true, tries: 1 });
 });
 
 test("a server error on the first try and an answer on the second passes", async () => {
   const { read } = reads(503, 200);
-  const result = await checkProd({ url: ADDRESS, read, ...pauses(), log: () => {} });
+  const result = await checkProd({
+    url: ADDRESS,
+    read,
+    ...pauses(),
+    log: () => {},
+  });
   assert.deepEqual(result, { answered: true, tries: 2 });
 });
 
 test("a timeout on the first two tries and an answer on the third passes", async () => {
   const { read, calls } = reads(timeout(), timeout(), 200);
-  const result = await checkProd({ url: ADDRESS, read, ...pauses(), log: () => {} });
+  const result = await checkProd({
+    url: ADDRESS,
+    read,
+    ...pauses(),
+    log: () => {},
+  });
   assert.deepEqual(result, { answered: true, tries: 3 });
   assert.equal(calls.length, 3);
 });
 
 test("a timeout on every try fails after exactly three tries", async () => {
   const { read, calls } = reads(timeout(), timeout(), timeout());
-  const result = await checkProd({ url: ADDRESS, read, ...pauses(), log: () => {} });
+  const result = await checkProd({
+    url: ADDRESS,
+    read,
+    ...pauses(),
+    log: () => {},
+  });
   assert.equal(result.answered, false);
   assert.equal(TRIES, 3);
   assert.equal(calls.length, 3);
@@ -70,13 +100,23 @@ test("a timeout on every try fails after exactly three tries", async () => {
 
 test("a connection failure counts as no answer, the same as a timeout", async () => {
   const { read } = reads(refused(), refused(), refused());
-  const result = await checkProd({ url: ADDRESS, read, ...pauses(), log: () => {} });
+  const result = await checkProd({
+    url: ADDRESS,
+    read,
+    ...pauses(),
+    log: () => {},
+  });
   assert.equal(result.answered, false);
 });
 
 test("a server error on every try fails the check", async () => {
   const { read } = reads(500, 502, 503);
-  const result = await checkProd({ url: ADDRESS, read, ...pauses(), log: () => {} });
+  const result = await checkProd({
+    url: ADDRESS,
+    read,
+    ...pauses(),
+    log: () => {},
+  });
   assert.equal(result.answered, false);
 });
 
@@ -100,10 +140,18 @@ test("the log names each try and its result, and never names the address", async
 
 test("a failed check says that prod did not answer on three tries and when prod is read again", async () => {
   const { read } = reads(timeout(), timeout(), timeout());
-  const result = await checkProd({ url: ADDRESS, read, ...pauses(), log: () => {} });
+  const result = await checkProd({
+    url: ADDRESS,
+    read,
+    ...pauses(),
+    log: () => {},
+  });
   assert.match(result.message, /^Prod did not answer on 3 tries in a row\./);
   assert.match(result.message, /5xx status/);
-  assert.match(result.message, /next scheduled run of prod-answer-check reads prod again/);
+  assert.match(
+    result.message,
+    /next scheduled run of prod-answer-check reads prod again/,
+  );
 });
 
 test("the status reader asks the address once with a timeout signal and returns the status", async () => {

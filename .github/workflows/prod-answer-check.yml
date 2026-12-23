@@ -1,0 +1,26 @@
+name: prod-answer-check
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+
+permissions: {}
+
+concurrency:
+  group: prod-answer-check
+  cancel-in-progress: false
+
+jobs:
+  answer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      PROD_TILES_URL: "https://undercurrent.platform.corekraft.ca/api/tiles"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Ask prod for an answer
+        run: node .github/scripts/prod-answer.mjs
