@@ -55,11 +55,11 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
    admission rules and the network policies close it. The upstream role could
    change each Deployment, ServiceAccount and NetworkPolicy of the cluster.
 9. Kore makes four network policies of upstream narrower. `ate-api-server` keeps
-   its first upstream source. In place of each labelled namespace, it admits the
-   pods of `agent-runtime` and the pods of the setup Job. The setup Job makes
-   the atespace, the access policy and the actor template of `agent-runtime`,
-   so it needs the API. `atenet-router` admits only the pods of
-   `agent-runtime`, in place of each source.
+   its first upstream source. It admits the pods of `agent-runtime` in place of
+   each labelled namespace. It admits the pods of the setup Job only while the
+   bootstrap list names that Job. The Job makes the atespace, the access policy
+   and the actor template, so it needs the API. `atenet-router` admits only the
+   pods of `agent-runtime`, in place of each source.
 
    `atenet-egress` admits only the worker pods of `agent-sandbox-workers`, in
    place of those of each namespace. `ate-system-observability` does not select
@@ -68,6 +68,10 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     replica. No cloud store and no cost start with it. Its claim has the class
     `kore-standard`, and no backup covers it, because a golden build makes the
     snapshots again.
+
+    The network policy of the store admits `ate-api-server` and `atelet`. It
+    also admits, by its own label, the Job that records the digests of the
+    golden snapshots and compares the store with them.
 
     The store mounts one of two identities files of one Secret. The writer has
     a write right only while `store.substrateWrites` is true, for one golden
@@ -80,7 +84,6 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     Each port of the store listens only on loopback, and a forwarder lets only
     the S3 port out. If a later SeaweedFS can bind or switch off its S3 gRPC
     port, the forwarder goes.
-
 11. The egress gateway opens no TLS traffic and adds no credential. It passes a
     connection on only for a name in `egress.hosts`, on port 443, over IPv4. It
     refuses each private, loopback and link-local address that a name resolves
@@ -101,6 +104,23 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     The one credential inside a sandbox stays the one of this record:
 
     - [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md)
+
+12. A Job of Kore keeps a record of the golden snapshots. Each agent sandbox
+    starts from such a snapshot. No part of Agent Substrate compares it with an
+    older digest. The record is one ConfigMap,
+    `golden-snapshot-digests`. It holds the size and SHA-256 of each object and
+    of the file that the object unpacks to. So a person can compare the store,
+    and also the copy on a node.
+
+    The `record` mode adds a snapshot and never changes an entry. The `verify`
+    mode fails on each difference.
+
+    A person starts each run from a suspended
+    CronJob. `record` runs directly after the golden build, while the writes
+    are open. `verify` runs after the writes close. When `verify` does not
+    pass, no sandbox starts. A run by the service is a
+    condition before a second agent sandbox, because it needs the reader key
+    beside `agent-runtime`.
 
 The certificate signer chart came first. It edits one template, and its
 `NOTICE` lists the edits.

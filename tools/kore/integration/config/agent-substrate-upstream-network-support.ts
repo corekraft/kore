@@ -24,6 +24,13 @@ const setupJob = {
   podSelector: { matchLabels: { app: "substrate-setup" } },
 };
 
+const setupJobOnTheBootstrapList = [
+  "--set",
+  "apiServer.bootstrapOwners={system:serviceaccount:agent-runtime-substrate-setup:substrate-setup}",
+  "--set",
+  `setup.image=ghcr.io/corekraft/agent-runtime/service@sha256:${"b".repeat(64)}`,
+];
+
 async function networkPolicies(
   manifests: Promise<Manifest[]>,
   namespace = "ate-system",
@@ -38,8 +45,8 @@ async function networkPolicies(
   );
 }
 
-const installedPolicies = (namespace?: string) =>
-  networkPolicies(rendered("platform-substrate"), namespace);
+const installedPolicies = (namespace?: string, ...values: string[]) =>
+  networkPolicies(rendered("platform-substrate", ...values), namespace);
 const upstreamPolicies = () => networkPolicies(upstream("platform-substrate"));
 
 export function workerPolicyTests() {
@@ -91,7 +98,7 @@ export function workerPolicyTests() {
 }
 
 export function callerPolicyTests() {
-  test("lets only agent-runtime and the setup Job, beside the parts of Substrate, reach the Substrate API, on its API port", async () => {
+  test("lets only agent-runtime, beside the parts of Substrate, reach the Substrate API, on its API port", async () => {
     const api = (await installedPolicies())["ate-api-server"]!;
     expect(api.spec!.ingress![0]!.from).toEqual([
       {
@@ -111,7 +118,6 @@ export function callerPolicyTests() {
         },
       },
       agentRuntime,
-      setupJob,
     ]);
     expect(api.spec!.ingress![0]!.ports).toEqual([
       { protocol: "TCP", port: 443 },
@@ -126,20 +132,27 @@ export function callerPolicyTests() {
     ]);
   });
 
-  test("opens the router to agent-runtime alone, and the Substrate API to agent-runtime and the setup Job alone", async () => {
-    const policies = await installedPolicies();
-    const beyondSubstrate = (name: string) =>
-      policies[name]!.spec!.ingress!.map(({ from }) =>
-        from?.filter(
-          (peer) => Object.keys(peer as object).join() !== "podSelector",
-        ),
-      );
-    expect(beyondSubstrate("atenet-router")).toEqual([[agentRuntime]]);
-    expect(beyondSubstrate("ate-api-server")).toEqual([
+  test.each([
+    ["the default bootstrap list", [], [agentRuntime]],
+    [
+      "the setup Job on the bootstrap list",
+      setupJobOnTheBootstrapList,
       [agentRuntime, setupJob],
-      [],
-    ]);
-  });
+    ],
+  ])(
+    "with %s, opens the router to agent-runtime alone, and the Substrate API to the callers of that list alone",
+    async (_list, values, callers) => {
+      const policies = await installedPolicies(undefined, ...values);
+      const beyondSubstrate = (name: string) =>
+        policies[name]!.spec!.ingress!.map(({ from }) =>
+          from?.filter(
+            (peer) => Object.keys(peer as object).join() !== "podSelector",
+          ),
+        );
+      expect(beyondSubstrate("atenet-router")).toEqual([[agentRuntime]]);
+      expect(beyondSubstrate("ate-api-server")).toEqual([callers, []]);
+    },
+  );
 
   test("changes no other network policy of upstream", async () => {
     const changed = [
@@ -148,7 +161,11 @@ export function callerPolicyTests() {
       "atenet-egress",
       "ate-system-observability",
     ];
-    const added = ["ate-golden-store", "atenet-egress-outbound"];
+    const added = [
+      "ate-golden-store",
+      "atenet-egress-outbound",
+      "golden-digest",
+    ];
     const others = (all: Record<string, Manifest>) =>
       Object.entries(all).filter(([name]) => !changed.includes(name));
     const installed = await installedPolicies();

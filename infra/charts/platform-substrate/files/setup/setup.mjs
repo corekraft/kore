@@ -1,0 +1,101 @@
+const tool = async (ate, args) => {
+  const reply = await ate(args);
+  if (reply.code === 0) return reply;
+  const failure = new Error(
+    `kubectl-ate ${args.join(" ")} failed: ${reply.stderr.trim()}\nCheck that the pods of ate-api-server are ready and that apiServer.bootstrapOwners names the setup Job. Then run \`kore platform up\` again.`,
+  );
+  failure.missing = reply.stderr.includes("code = NotFound");
+  throw failure;
+};
+
+async function read(ate, args) {
+  try {
+    const { stdout } = await tool(ate, args);
+    return stdout.trim() ? JSON.parse(stdout) : undefined;
+  } catch (error) {
+    if (error.missing) return undefined;
+    throw error;
+  }
+}
+
+const members = (policy) =>
+  (policy?.bindings ?? []).flatMap((binding) => binding.members ?? []);
+
+const comparable = (bindings = []) =>
+  JSON.stringify(
+    bindings
+      .map(({ role, members = [] }) => [role, [...members].sort()])
+      .sort(([a], [b]) => a.localeCompare(b)),
+  );
+
+async function refuseGlobalMembers(ate) {
+  const named = members(await read(ate, ["get", "access-policy", "--global"]));
+  if (named.length === 0) return;
+  throw new Error(
+    `The global access policy names ${named.join(", ")}. Git gives the global policy no member. Remove it, then run \`kore platform up\` again.`,
+  );
+}
+
+async function keepAtespace({ ate, atespace }) {
+  if (await read(ate, ["get", "atespace", atespace])) return [];
+  await tool(ate, ["create", "atespace", atespace]);
+  return [`made atespace ${atespace}`];
+}
+
+async function keepPolicy({ ate, write, atespace, policy }) {
+  const scope = ["access-policy", "-a", atespace];
+  const stored = await read(ate, ["get", ...scope]);
+  if (comparable(stored?.bindings) === comparable(policy.bindings)) return [];
+  const sent = stored
+    ? {
+        metadata: {
+          uid: stored.metadata.uid,
+          version: stored.metadata.version,
+        },
+        bindings: policy.bindings,
+      }
+    : policy;
+  const file = await write("access-policy.json", JSON.stringify(sent));
+  await tool(ate, [stored ? "update" : "create", ...scope, "-f", file]);
+  return [
+    stored
+      ? `set the access policy of atespace ${atespace} back to git`
+      : `made the access policy of atespace ${atespace}`,
+  ];
+}
+
+async function refuseBesideSandbox({ ate, atespace }) {
+  const actors =
+    (await read(ate, ["get", "actors", "-a", atespace]))?.actors ?? [];
+  if (actors.length === 0) return;
+  const names = actors.map((actor) => actor.metadata.name).join(", ");
+  throw new Error(
+    `Atespace ${atespace} holds the sandbox ${names}, and a golden build must not run beside a sandbox. Stop it, then run \`kore platform up\` again.`,
+  );
+}
+
+async function keepTemplate({ ate, write, atespace, template }) {
+  if (!template) {
+    return ["made no actor template: no sandbox image is named"];
+  }
+  const { name } = template.metadata;
+  if (await read(ate, ["get", "actor-template", name, "-a", atespace])) {
+    return [];
+  }
+  await refuseBesideSandbox({ ate, atespace });
+  const file = await write("actor-template.json", JSON.stringify(template));
+  await tool(ate, ["create", "actor-template", "-f", file]);
+  return [`made actor template ${name}`];
+}
+
+export async function setUp(wanted) {
+  await refuseGlobalMembers(wanted.ate);
+  let changes = 0;
+  for (const keep of [keepAtespace, keepPolicy, keepTemplate]) {
+    for (const line of await keep(wanted)) {
+      wanted.log(line);
+      changes += 1;
+    }
+  }
+  if (changes === 0) wanted.log("changed nothing");
+}

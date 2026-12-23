@@ -127,9 +127,11 @@ test("renders each role binding, each other role and the admission policy as ups
         manifest.metadata.namespace !== workers &&
         (rbacKinds.includes(manifest.kind) ||
           manifest.kind.startsWith("ValidatingAdmission")) &&
-        !["agent-substrate-worker-pod", "agent-substrate-node-state"].includes(
-          manifest.metadata.name,
-        ),
+        ![
+          "agent-substrate-worker-pod",
+          "agent-substrate-node-state",
+          "golden-digest",
+        ].includes(manifest.metadata.name),
     );
   expect(kept(await rendered("platform-substrate"))).toEqual(
     kept(await upstream("platform-substrate")),
