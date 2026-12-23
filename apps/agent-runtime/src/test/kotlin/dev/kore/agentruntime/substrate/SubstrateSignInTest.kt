@@ -396,6 +396,14 @@ class SubstrateSignInTest {
     }
 
     @Test
+    fun `a marked agent sandbox whose start did not finish runs nothing, also with a sign-in`() {
+        startCutOffAtResume()
+        ate.actors["sandbox-7"] = "ACTOR_STATE_RUNNING"
+
+        assertThrows(SandboxActionUnavailable::class.java) { service().runCommand("7", "uname") }
+    }
+
+    @Test
     fun `no automatic path suspends a marked agent sandbox`() {
         val service = SandboxService(cluster(), settings, Clock.fixed(started, ZoneOffset.UTC), ids, confirming)
         service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-1", false, signIn = true))
