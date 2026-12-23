@@ -114,6 +114,7 @@ class OpenApiFileTest {
                 "post $one/resume",
                 "post $one/commands",
                 "get $one/terminal",
+                "get /api/v1/agent-sandboxes/owner-notices",
             ),
             answers.keys,
         )

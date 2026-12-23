@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.api
 
+import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.EndedSandbox
@@ -7,6 +8,7 @@ import dev.kore.agentruntime.sandbox.NoArchiveAdapter
 import dev.kore.agentruntime.sandbox.NoticeKind
 import dev.kore.agentruntime.sandbox.OwnerNotice
 import dev.kore.agentruntime.sandbox.PendingEnd
+import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.ServiceHistory
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.substrate.FakeAte
@@ -23,6 +25,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import tools.jackson.databind.json.JsonMapper
 
 class AgentSandboxSignInTest {
     @TempDir
@@ -112,6 +115,54 @@ class AgentSandboxSignInTest {
 
         withApi(cluster = cluster(), notices = history) {
             mvc.perform(get("/api/v1/agent-sandboxes?suborg=factory")).andExpect(jsonPath("$.ended.length()").value(0))
+        }
+    }
+
+    private val ownerNotices = "/api/v1/agent-sandboxes/owner-notices?suborg=factory"
+
+    private fun Api.answerOf(path: String) =
+        JsonMapper.builder().build().readTree(mvc.perform(get(path)).andReturn().response.contentAsString)
+
+    @Test
+    fun `the owner notices hold only ids, states, times and fixed texts, so no output, no code and no address`() =
+        withApi(cluster = cluster(), archive = confirming) {
+            val marked = startBody().dropLast(1) + ""","signIn":true}"""
+            start(marked).andExpect(status().isCreated)
+            start(marked).andExpect(status().isCreated)
+            start().andExpect(status().isCreated)
+            mvc.perform(delete("/api/v1/agent-sandboxes/sbx-2")).andExpect(status().isOk)
+
+            val answer = answerOf(ownerNotices)
+
+            assertEquals(listOf("suborg", "sandboxes", "notices", "ended"), answer.propertyNames().toList())
+            val sandbox = answer.path("sandboxes").values().single()
+            assertEquals(listOf("id", "signIn", "state"), sandbox.propertyNames().toList())
+            assertEquals("sbx-1", sandbox.path("id").asString())
+            val notice = answer.path("notices").values().first()
+            assertEquals(listOf("id", "sandboxId", "message"), notice.propertyNames().toList())
+            val ended = answer.path("ended").values().single()
+            assertEquals(listOf("id", "signedOut", "endedAt"), ended.propertyNames().toList())
+            assertEquals(emptyList<String>(), listOf("://", "session-1").filter { it in answer.toString() })
+        }
+
+    @Test
+    fun `a reader that holds no agent sandbox gets each marked one of its suborg, and another suborg gets none`() {
+        val history = ServiceHistory()
+        history.tell("factory", "sbx-1", NoticeKind.SignOutFailed)
+
+        withApi(cluster = cluster(), notices = history, caller = Caller("reader", "factory", emptySet())) {
+            service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-9", false, signIn = true))
+
+            val answer = answerOf(ownerNotices)
+
+            assertEquals(1, answer.path("sandboxes").size())
+            assertEquals(1, answer.path("notices").size())
+        }
+        withApi(cluster = cluster(), notices = history, caller = Caller("reader", "other", emptySet())) {
+            val answer = answerOf(ownerNotices)
+
+            assertEquals(0, answer.path("sandboxes").size())
+            assertEquals(0, answer.path("notices").size())
         }
     }
 
