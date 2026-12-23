@@ -4,15 +4,24 @@ import com.sun.net.httpserver.HttpServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.net.InetSocketAddress
+import java.net.ServerSocket
 import java.time.Instant
+import java.util.UUID
 
 class GrantsWorkerGrantsTest {
     private lateinit var server: HttpServer
+
+    @Volatile
+    private var askedQuery: String? = null
+
+    @Volatile
+    private var askedAuthorization: String? = null
 
     @BeforeEach
     fun start() {
@@ -27,6 +36,8 @@ class GrantsWorkerGrantsTest {
 
     private fun answer(status: Int, body: String = "", location: String? = null) {
         server.createContext("/api/v1/worker-identities") { exchange ->
+            askedQuery = exchange.requestURI.rawQuery
+            askedAuthorization = exchange.requestHeaders.getFirst("Authorization")
             location?.let { exchange.responseHeaders.add("Location", it) }
             val bytes = body.toByteArray()
             exchange.sendResponseHeaders(status, if (bytes.isEmpty()) -1 else bytes.size.toLong())
@@ -35,15 +46,16 @@ class GrantsWorkerGrantsTest {
         }
     }
 
-    private fun grants() = GrantsWorkerGrants(java.net.URI.create("http://127.0.0.1:${server.address.port}/"))
+    private fun grants(bearerToken: () -> String? = { null }) =
+        GrantsWorkerGrants(java.net.URI.create("http://127.0.0.1:${server.address.port}/"), bearerToken)
+
+    private fun activeBody(state: String = "active") =
+        """{"workerIdentityId":"worker-alpha","suborg":"acme","secrets":["payments"],""" +
+            """"expiresAt":"2026-12-22T11:00:00Z","state":"$state"}"""
 
     @Test
     fun `reads the worker identity of an active sandbox`() {
-        answer(
-            200,
-            """{"workerIdentityId":"worker-alpha","suborg":"acme","secrets":["payments"],""" +
-                """"expiresAt":"2026-12-22T11:00:00Z","state":"active"}""",
-        )
+        answer(200, activeBody())
 
         val identity = grants().findBySandbox("alpha")!!
 
@@ -55,12 +67,26 @@ class GrantsWorkerGrantsTest {
     }
 
     @Test
+    fun `asks Grants for the named sandbox and sends the bearer token`() {
+        answer(200, activeBody())
+        val token = "token-${UUID.randomUUID()}"
+
+        grants { token }.findBySandbox("alpha")
+
+        assertEquals("sandboxId=alpha", askedQuery)
+        assertEquals("Bearer $token", askedAuthorization)
+    }
+
+    @Test
+    fun `returns no identity for a sandbox Grants does not know`() {
+        answer(404, """{"message":"No worker identity has sandbox id `alpha`."}""")
+
+        assertNull(grants().findBySandbox("alpha"))
+    }
+
+    @Test
     fun `maps a revoked identity to revoked with no live secret names`() {
-        answer(
-            200,
-            """{"workerIdentityId":"worker-alpha","suborg":"acme","secrets":["payments"],""" +
-                """"expiresAt":"2026-12-22T11:00:00Z","state":"revoked"}""",
-        )
+        answer(200, activeBody("revoked"))
 
         val identity = grants().findBySandbox("alpha")!!
 
@@ -85,11 +111,7 @@ class GrantsWorkerGrantsTest {
 
     @Test
     fun `maps a state it does not know to revoked with no live secret names`() {
-        answer(
-            200,
-            """{"workerIdentityId":"worker-alpha","suborg":"acme","secrets":["payments"],""" +
-                """"expiresAt":"2026-12-22T11:00:00Z","state":"suspended"}""",
-        )
+        answer(200, activeBody("suspended"))
 
         val identity = grants().findBySandbox("alpha")!!
 
@@ -109,5 +131,44 @@ class GrantsWorkerGrantsTest {
         answer(302, location = "http://127.0.0.1:9/elsewhere")
 
         assertThrows(PortFailure::class.java) { grants().findBySandbox("alpha") }
+    }
+
+    @Test
+    fun `fails as a port failure when Grants cannot be reached`() {
+        val closed = ServerSocket(0).use { it.localPort }
+        val unreachable = GrantsWorkerGrants(java.net.URI.create("http://127.0.0.1:$closed/"))
+
+        assertThrows(PortFailure::class.java) { unreachable.findBySandbox("alpha") }
+    }
+
+    @Test
+    fun `fails with a fail-closed answer when Grants answers a body that is not an identity`() {
+        answer(200, "not json")
+
+        assertThrows(GrantsFailure::class.java) { grants().findBySandbox("alpha") }
+    }
+
+    @Test
+    fun `names the token variable when Grants refuses the token`() {
+        answer(401, """{"message":"unauthorized"}""")
+
+        val failure = assertThrows(GrantsFailure::class.java) { grants().findBySandbox("alpha") }
+
+        assertTrue(failure.fix!!.contains("KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_FILE"))
+    }
+
+    @Test
+    fun `names the token variable when the token file cannot be read`() {
+        answer(200, activeBody())
+        val settings = GrantsSettings.from(
+            mapOf(
+                GrantsSettings.URL to "http://127.0.0.1:${server.address.port}/",
+                GrantsSettings.TOKEN_FILE to "/no/such/directory/token",
+            ),
+        )
+
+        val failure = assertThrows(GrantsFailure::class.java) { settings.workerGrants().findBySandbox("alpha") }
+
+        assertTrue(failure.fix!!.contains("KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_FILE"))
     }
 }

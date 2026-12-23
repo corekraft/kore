@@ -1,5 +1,6 @@
 package dev.kore.credentialprovider
 
+import java.io.IOException
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
@@ -7,8 +8,18 @@ import java.nio.file.Path
 data class GrantsSettings(val url: URI, val tokenFile: Path?) {
     fun workerGrants(): WorkerGrants = GrantsWorkerGrants(
         baseUrl = url,
-        bearerToken = { tokenFile?.let { Files.readString(it).trim() } },
+        bearerToken = { tokenFile?.let(::readToken) },
     )
+
+    private fun readToken(path: Path): String =
+        try {
+            Files.readString(path).trim()
+        } catch (unreadable: IOException) {
+            throw GrantsFailure(
+                "the token file of Grants could not be read",
+                "Set $TOKEN_FILE to a readable file that holds the token, then retry the fetch.",
+            )
+        }
 
     companion object {
         const val URL = "KORE_CREDENTIAL_PROVIDER_GRANTS_URL"
