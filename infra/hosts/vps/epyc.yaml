@@ -14,6 +14,9 @@
       {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/prod/environment.yaml')
       | from_yaml).features['epyc-ingress-play-vars'] | default(false) }}
     epyc_network_agent_node_flag: false
+    agent_panes_kernel_reboot_in_window: >-
+      {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/vps/environment.yaml')
+      | from_yaml).features['kernel-reboot-in-window'] | default(false) }}
   pre_tasks:
     - name: Set the public interfaces and the ingress node ports while the play-vars flag is on
       ansible.builtin.set_fact:
@@ -31,6 +34,9 @@
     - hc
     - epyc-storage
     - epyc-vms
+    - role: agent-panes
+      vars:
+        agent_panes_host: kore-agent-runner
     - epyc-network
     - epyc-ingress
 
