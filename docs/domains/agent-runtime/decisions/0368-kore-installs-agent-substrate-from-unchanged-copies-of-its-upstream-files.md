@@ -5,7 +5,7 @@ date: 2026-12-23
 last-verified: 2026-12-23
 ---
 
-# ADR 0365: Kore installs Agent Substrate from unchanged copies of its upstream files
+# ADR 0368: Kore installs Agent Substrate from unchanged copies of its upstream files
 
 Source: [`docs/domains/agent-runtime/CHARTER.md` § What it offers](../CHARTER.md#what-it-offers)
 
