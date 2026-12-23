@@ -1,5 +1,6 @@
 package dev.kore.lanes.security
 
+import dev.kore.lanes.github.LinkedIssuesController
 import dev.kore.lanes.probe.ProbeController
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -13,7 +14,7 @@ class SecurityConfiguration {
         http
             .csrf { it.ignoringRequestMatchers("/weights", "/weights/*", "/admissions/*") }
             .authorizeHttpRequests {
-                it.requestMatchers("/health", ProbeController.PATH, "/weights", "/weights/*", "/admissions/*").permitAll().anyRequest().denyAll()
+                it.requestMatchers("/health", ProbeController.PATH, "/weights", "/weights/*", "/admissions/*", LinkedIssuesController.PATH).permitAll().anyRequest().denyAll()
             }
             .build()
 
