@@ -141,12 +141,59 @@ mark keeps the end after 2 hours idle.
    If the archive is not confirmed, the sandbox stays signed out, takes no work,
    and the service tries the archive again. If the sign-out fails, the service
    tells the owner at once to end the session. In both cases the service deletes
-   the sandbox at the 7 day limit, also with no archive, and tells the owner that
-   the archive is missing.
+   the sandbox at the 7 day limit, also with no archive. It then tells the owner
+   that the archive is missing.
 
 These rules have a cost. Suspend is off, so an idle marked agent sandbox holds
 about 6 GiB of kore-nonprod and a live credential. This is acceptable for one sandbox.
 Look again before the second one.
+
+### Snapshots that Substrate can still make
+
+Condition 2 stops the suspend call of the service. It does not stop Substrate.
+Agent Substrate v1.1.0 has no switch that forbids a snapshot of one actor.
+
+A suspend can start in these ways:
+
+1. A caller of the Substrate API with the right `can_suspend`. Each editor of the
+   atespace of the sandbox has this right, and so does each global owner. The
+   service is such an editor.
+2. `atelet`, when a worker asks it. No access policy controls this call. No
+   program of release v1.1.0 makes the request.
+3. The golden build, for its golden actor only. It does not reach a marked agent
+   sandbox.
+
+Substrate starts no suspend when `atelet` drains, when a sandbox stops with an
+error, when Substrate replaces a worker or when the node starts again. The
+sandbox then has the state crashed. This is from a read of the source code. The full run tries
+these events.
+
+A suspend writes the memory of the sandbox to the disk of the node, and that
+memory can hold the credential. It does this also while the object store refuses
+each write, because the store setting stops only the copy to the store.
+
+Owner-main accepts this risk as a recorded rest, for one marked agent sandbox on
+kore-nonprod. These conditions also hold before the first real sign-in:
+
+1. The chart pins each image of Substrate by digest.
+2. The admission rules of the worker pods are on.
+3. A golden build runs only while no marked agent sandbox runs.
+4. The service deletes a crashed marked agent sandbox at once, and tells the
+   owner to end the session.
+5. An alarm finds a suspend or a snapshot of a marked agent sandbox. Then the
+   service deletes the sandbox and tells the owner to end the session.
+6. The stored access policy gives the editor role to the service only.
+7. A test from inside an agent sandbox shows that it cannot reach the socket of
+   `atelet`.
+
+A person with the disk of the node, or with root on the host, can read the
+memory of a sandbox. A snapshot is not necessary for this. These conditions do
+not change that.
+
+The request for such a switch is
+[feat(agent-runtime): Agent Substrate can forbid each snapshot of a marked agent sandbox](https://github.com/corekraft/kore/issues/8701).
+It is a ticket of Kore only. No lane posts to the upstream project without the
+word of owner-main.
 
 ### The risk that stays
 
@@ -167,8 +214,9 @@ stays on hold. Kore buys no API key.
 ## Consequences
 
 - No person signs in with a real account before each of the seven conditions
-  and each of the three output limits is in place. This record builds none of
-  the conditions, limits or end rules.
+  and each of the three output limits is in place. Each condition of the snapshot
+  risk must also be in place. This record builds none of the conditions, limits
+  or end rules.
 - Each other agent sandbox keeps the rule: no token enters it.
 - Git holds no copy of the sign-in, not even encrypted.
 - Another credential in a sandbox is a violation of this record. A copy of the
