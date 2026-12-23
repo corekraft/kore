@@ -56,8 +56,10 @@ spec:
         c.?securityContext.?capabilities.?add.orValue([]).all(a, a in variables.capabilities) &&
         variables.capabilities.all(a, a in c.?securityContext.?capabilities.?add.orValue([])))
       message: >-
-        A worker container is not privileged, drops ALL and adds exactly the ten
-        capabilities of the gVisor worker.
+        A worker container is not privileged, keeps procMount Default, drops ALL
+        and adds exactly these capabilities: NET_ADMIN, SYS_ADMIN, SETUID,
+        SETGID, DAC_OVERRIDE, FOWNER, CHOWN, NET_RAW, SETFCAP, IPC_LOCK. Set the
+        securityContext to that.
     - expression: >-
         variables.containers.all(c, !has(c.command) && !has(c.lifecycle) &&
         !c.?livenessProbe.?exec.hasValue() &&

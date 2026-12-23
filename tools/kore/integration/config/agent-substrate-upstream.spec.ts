@@ -190,6 +190,27 @@ test("renders the admission rule of the worker pod, which refuses in the worker 
   });
 });
 
+test("names the procMount rule and each capability when it refuses the security context of a worker", async () => {
+  const policy = (await rendered("platform-substrate")).find(
+    ({ kind, metadata }) =>
+      kind === "ValidatingAdmissionPolicy" &&
+      metadata.name === "agent-substrate-worker-pod",
+  )!.spec as {
+    variables: { name: string; expression: string }[];
+    validations: { expression: string; message: string }[];
+  };
+  const capabilities = policy.variables
+    .find(({ name }) => name === "capabilities")!
+    .expression.match(/[A-Z_]+/g)!;
+  expect(capabilities).toHaveLength(10);
+  const { message } = policy.validations.find(({ expression }) =>
+    expression.includes("procMount"),
+  )!;
+  for (const needed of [...capabilities, "procMount Default"]) {
+    expect(message).toContain(needed);
+  }
+});
+
 test("renders the sandbox configuration as upstream wrote it, with the protection finalizer of atecontroller", async () => {
   const find = (manifests: Manifest[]) =>
     manifests.find(({ kind }) => kind === "SandboxConfig")!;
