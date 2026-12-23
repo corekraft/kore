@@ -8,6 +8,8 @@ python3 -B cli.py --scanner <trufflehog> --out <file> [--accepted <file>] [--kno
 
 `public_images.py --app <images folder> [--jib <folder>] [--other <folder>] --scanner <trufflehog> --out <file>` reads `images.json` and gives `cli.py` each public image whose file is in the folder for its builder, with the accepted file of the application.
 
+In `app-images.yml`, both build jobs run it before they upload the image files, and the `scan` job, which holds only `contents: read`, runs it again. The `sign` job pushes a public image file only with the sha256 that the `scan` job gave. In a public repository, the build jobs refuse an image that does not declare visibility `public`, before the build.
+
 The reasons are in [ADR 0370: The image workflow reads each file of an image for secrets before the push](../../docs/domains/images/decisions/0370-the-image-workflow-reads-each-file-of-an-image-for-secrets-before-the-push.md).
 
 The exit code is 0 when each image passes. It is 1 when there is a finding or a stop, also for an image argument that is not `name=file`. It is 2 when an option or an argument is missing or unknown.
