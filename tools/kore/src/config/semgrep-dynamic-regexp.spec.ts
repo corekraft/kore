@@ -5,6 +5,7 @@ import { test } from "vitest";
 import { findRoot } from "./index.js";
 
 const ticket = "https://github.com/corekraft/kore/issues/7025";
+const named = ["/apps/undercurrent/schema/check.mjs"];
 
 async function dynamicRegexpRule(): Promise<string> {
   const text = await readFile(
@@ -22,15 +23,25 @@ function excludedPaths(rule: string): string[] {
   return [...block.matchAll(/^\s+- (\S+)$/gm)].map((match) => match[1]!);
 }
 
-test("the dynamic-regexp rule excludes no file of apps/undercurrent", async () => {
+test("the dynamic-regexp rule excludes exactly the one copied file of apps/undercurrent that still waits on its owner", async () => {
   const paths = excludedPaths(await dynamicRegexpRule());
-  assert.deepEqual(
-    paths.filter((path) => path.startsWith("/apps/undercurrent/")),
-    [],
-  );
+  const copied = paths.filter((path) => path.startsWith("/apps/undercurrent/"));
+  assert.deepEqual([...copied].sort(), [...named].sort());
 });
 
 test("the dynamic-regexp rule carries the ticket of its named exclusions as a value", async () => {
   const rule = await dynamicRegexpRule();
   assert.match(rule, new RegExp(`exclusion-ticket: "${ticket}"`));
+});
+
+test("no copied file is excluded by a pattern: an unnamed file of apps/undercurrent is still scanned", async () => {
+  const paths = excludedPaths(await dynamicRegexpRule());
+  for (const path of paths.filter((entry) => entry.includes("undercurrent"))) {
+    assert.equal(
+      path.includes("*"),
+      false,
+      `${path} is a pattern, not a named file`,
+    );
+    assert.ok(named.includes(path), `${path} is excluded but not named`);
+  }
 });
