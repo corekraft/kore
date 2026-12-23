@@ -78,6 +78,11 @@ The parts in the table can read it. So can each of these:
 `ate-idp-server` needs only the public keys. Agent Substrate mounts the full
 pool there.
 
+### What the egress gateway may open
+
+The egress gateway does not open the TLS traffic of an agent sandbox. To change
+that needs a new decision.
+
 ### Copies of a key
 
 On 2026-12-23, git configures no copy of these Secrets that leaves kore-nonprod.
