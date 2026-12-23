@@ -403,16 +403,18 @@ class SandboxService(
 
     private fun refuseFaulted(id: String) {
         val record = cluster.find(id)?.takeIf { it.spec.signIn } ?: return
-        val fault = cluster.fault(id) ?: return
-        throw SandboxActionUnavailable(
-            if (fault == ActorFault.SUSPENDED && neverRan(record)) {
+        if (neverRan(record)) {
+            throw SandboxActionUnavailable(
                 "blocked: the start of the agent sandbox $id did not finish, so it runs nothing. Send the start " +
-                    "again with its Idempotency-Key, or stop it."
-            } else {
+                    "again with its Idempotency-Key, or stop it.",
+            )
+        }
+        if (cluster.fault(id) != null) {
+            throw SandboxActionUnavailable(
                 "blocked: the agent sandbox $id crashed or was suspended, so it runs nothing. The service deletes " +
-                    "it at the next sweep; then start a new one."
-            },
-        )
+                    "it at the next sweep; then start a new one.",
+            )
+        }
     }
 
     private fun alarm(record: SandboxRecord) {
