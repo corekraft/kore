@@ -6,6 +6,7 @@ import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.Base64
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.springframework.http.HttpMethod
@@ -28,7 +29,14 @@ private val OPEN_TO_AN_AGENT_CLIENT = setOf(
     "post $ONE/resume",
 )
 
-private val REFUSED_TO_AN_AGENT_CLIENT = mapOf("post $ONE/commands" to """{"command": "id"}""")
+private val REFUSED_TO_AN_AGENT_CLIENT = mapOf(
+    "post $ONE/commands" to """{"command": "id"}""",
+    "get $ONE/terminal" to "",
+)
+
+private const val SOCKET_KEY_HEADER = "Sec-WebSocket-Key"
+
+private fun socketKey() = Base64.getEncoder().encodeToString(ByteArray(16))
 
 private fun refusal(id: String) =
     "blocked: the agent sandbox $id is marked for sign-in, so no agent client runs a command or opens a " +
@@ -59,6 +67,17 @@ class AgentSandboxMarkedTest {
             val id = marked()
 
             act(id, "commands", """{"command": "id"}""").refuses(403, "SANDBOX_MARKED", refusal(id))
+
+            assertEquals(emptyList<String>(), cluster.done)
+        }
+
+    @Test
+    fun `an agent client opens no terminal in a marked agent sandbox, also the one that started it`() =
+        withApi(cluster = cluster) {
+            val id = marked()
+
+            mvc.perform(get("/api/v1/agent-sandboxes/$id/terminal").header(SOCKET_KEY_HEADER, socketKey()))
+                .refuses(403, "SANDBOX_MARKED", refusal(id))
 
             assertEquals(emptyList<String>(), cluster.done)
         }
@@ -110,7 +129,7 @@ class AgentSandboxMarkedTest {
                 val (verb, path) = route.split(" ")
                 val call = request(HttpMethod.valueOf(verb.uppercase()), path.replace("{id}", id))
 
-                mvc.perform(call.contentType(MediaType.APPLICATION_JSON).content(body))
+                mvc.perform(call.header(SOCKET_KEY_HEADER, socketKey()).contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isForbidden)
                     .andExpect(jsonPath("$.code").value("SANDBOX_MARKED"))
             }
