@@ -39,7 +39,7 @@ The ticket [The export leaves out short-lived session rows](https://github.com/c
   - Their manifests. A manifest is plain text. It holds names, the date, the public recipient, the size and a checksum. It holds no row data.
 - **Proof folder.** The proof folder of the first run no longer exists. Someone deleted it after the passed run. A later run writes a proof folder again. That folder holds plain files with no row data.
 - **Clear text.** Clear text exists only in memory, for the minutes of the restore test, in the restore pipe and in a local container with no network. No error file exists. No run had a failed restore.
-- **Rotation.** This record does not say how the secrets in the copy rotate. It does not say whether someone replaces the copy, or what someone does after a suspected leak. The owner decides this.
+- **Rotation.** This record has no rotation rule. It names no rule for the secrets in the copy, for replacing the copy, or for a suspected leak. The copies already exist. A yes to this record needs a rotation rule first, and the owner decides that rule.
 - **Condition.** No sync tool may take the folder. No machine backup takes a copy. Nobody has checked any sync tool yet.
 - **Condition for a later run.** No run happens before the owner says yes, and only the last merged version of the export script may run. That script comes from the ticket [Keep the prod database export with its restore proof in the repository, with a test](https://github.com/corekraft/kore/issues/8824). In that version, the raw error text of the database never reaches the disk. The script keeps one line with the SQLSTATE and the line number. That line holds no row data.
 - **End.** Someone deletes the copies when the daily backup and its restore are proven. This record does not yet name who deletes the copies, what counts as proven, or how someone logs the deletion. The owner decides these.
@@ -55,6 +55,6 @@ The ticket [The export leaves out short-lived session rows](https://github.com/c
 
 - Yes or no to this record. The status stays proposed until the owner says yes.
 - Who checks the other sync tools, and before which run. The condition above stays until someone does.
-- How the secrets in the copy rotate, and what happens after a suspected leak.
+- A rotation rule for the secrets in the copy, including after a suspected leak. A yes to this record needs it.
 - Who deletes the copies, what counts as proven, and how someone logs the deletion.
 - Whether the principle's list of recorded exceptions and [AGENTS.md](../../../../AGENTS.md) name this record.
