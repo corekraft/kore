@@ -49,6 +49,7 @@ test("with the volume on, the empty disk is formatted and mounted before k3s at 
   expect(await node.calls()).toEqual([
     "chattr +i",
     "mkfs -L ate-state",
+    "reload",
     "started var-lib-ate.mount enabled=True",
   ]);
   const unit = await node.unit();
@@ -63,7 +64,7 @@ test("with the volume on, the empty disk is formatted and mounted before k3s at 
   }
 });
 
-test("a second run formats and locks nothing again", async () => {
+test("a second run formats and locks nothing again, and loads the unit again in case the first run stopped before that", async () => {
   const node = await host();
   await node.attachDisk();
   await node.run(on);
@@ -72,6 +73,7 @@ test("a second run formats and locks nothing again", async () => {
   expect(result.code, result.output).toBe(0);
   expect(await node.calls()).toEqual([
     ...first,
+    "reload",
     "started var-lib-ate.mount enabled=True",
   ]);
 });
@@ -144,12 +146,22 @@ test("the undo unmounts and removes the unit, and keeps the disk and the locked 
   await node.run(on);
   const result = await node.run({ ate_state_remove: true });
   expect(result.code, result.output).toBe(0);
-  expect((await node.calls()).at(-1)).toBe(
+  expect((await node.calls()).slice(-2)).toEqual([
     "stopped var-lib-ate.mount enabled=False",
-  );
+    "reload",
+  ]);
   expect(await node.unit()).toBeUndefined();
   expect(await node.read("disk")).toContain("LABEL=ate-state");
   expect(await node.exists("immutable")).toBe(true);
+});
+
+test("a second undo makes systemd forget the unit again, in case the first one stopped before that", async () => {
+  const node = await host();
+  await node.run({ ate_state_remove: true });
+  const first = await node.calls();
+  const result = await node.run({ ate_state_remove: true });
+  expect(result.code, result.output).toBe(0);
+  expect(await node.calls()).toEqual([...first, "reload"]);
 });
 
 test("the volume and its undo together are refused before any change", async () => {
