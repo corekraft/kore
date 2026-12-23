@@ -44,6 +44,7 @@ class SandboxService(
     private val identity: WorkerIdentityPort? = null,
     private val signIns: SignInPort = NoSignIn,
     private val history: ServiceHistory = ServiceHistory(),
+    private val prompts: PromptPort = PromptPort { false },
 ) {
     private val ends = EndRules(settings.expiry)
     private val log = LoggerFactory.getLogger(SandboxService::class.java)
@@ -453,7 +454,9 @@ class SandboxService(
         startedAt = record.startedAt,
         links = linksOf(record.spec),
         signIn = record.spec.signIn,
-        endWarning = ends.warning(record, clock.instant(), ::hasSignedIn),
+        endWarning = ends.warning(record, clock.instant(), ::hasSignedIn)?.let {
+            if (prompts.isOpen(record.spec.id)) "a prompt is open; $it" else it
+        },
         takesNewTickets = ends.takesNewTickets(record, clock.instant()),
         signInEnd = record.takeIf { it.spec.signIn }
             ?.let { "End its session in the account settings by ${ends.lastEnd(it)} in each case." },

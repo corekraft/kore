@@ -20,6 +20,7 @@ import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.ExpirySweeper
 import dev.kore.agentruntime.sandbox.ServiceHistory
 import dev.kore.agentruntime.sandbox.NoSignIn
+import dev.kore.agentruntime.sandbox.PromptPort
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxService
@@ -122,6 +123,7 @@ class AgentRuntimeConfiguration {
         identity: ObjectProvider<WorkerIdentityPort>,
         signIns: ObjectProvider<SignInPort>,
         notices: ServiceHistory,
+        prompts: ObjectProvider<PromptPort>,
     ): SandboxService = SandboxService(
         cluster,
         settings,
@@ -133,6 +135,7 @@ class AgentRuntimeConfiguration {
         identity = identity.getIfAvailable(),
         signIns = signIns.getIfAvailable { NoSignIn },
         history = notices,
+        prompts = prompts.getIfAvailable { PromptPort { false } },
     )
 
     @Bean

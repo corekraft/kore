@@ -183,6 +183,9 @@ All other agent sandboxes keep 2 hours idle and 24 hours alive.
 The rules are in
 [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md#when-a-marked-agent-sandbox-ends).
 
+The list warns 2 hours before each end. The warning says when a prompt is open,
+which the port `PromptPort` tells. An open prompt moves no end.
+
 - A marked agent sandbox ends after 24 hours with no command.
 - It ends 7 days after its start.
 - With no sign-in, it ends 24 hours after its start.
