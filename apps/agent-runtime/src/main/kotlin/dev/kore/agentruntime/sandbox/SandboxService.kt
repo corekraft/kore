@@ -317,9 +317,7 @@ class SandboxService(
     fun runCommand(id: String, command: String): CommandResult {
         val actions = locked(sandboxLocks, id) {
             refuseFaulted(id)
-            val actions = acting(id) { SandboxActionUnavailable(NO_COMMANDS) }
-            if (find(id).spec.signIn) countAsWork(id)
-            actions
+            acting(id) { SandboxActionUnavailable(NO_COMMANDS) }
         }
         val result = actions.run(id, command)
         countAsWork(id)

@@ -69,6 +69,7 @@ class SandboxTerminalTest {
         object : SandboxIds {
             override fun next(): String = "7"
         },
+        FakeArchivePort(),
     )
 
     private fun started(signIn: Boolean = false) =
