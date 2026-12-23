@@ -259,7 +259,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "502": {
-            "description": "ACTION_FAILED: the sandbox cluster did not do the call. The service log names the cause.",
+            "description": "ACTION_FAILED: the sandbox cluster did not do the call. The service log names the cause. GITHUB_UNREACHABLE: the service cannot connect to GitHub. The message names the address and the allowed IPv4 ranges.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "503": {

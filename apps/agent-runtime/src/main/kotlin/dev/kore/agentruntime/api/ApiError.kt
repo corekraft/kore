@@ -4,6 +4,7 @@ import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.result.AppKeyMissing
+import dev.kore.agentruntime.result.GitHubUnreachable
 import dev.kore.agentruntime.result.WorkRefused
 import dev.kore.agentruntime.sandbox.IdentityRefused
 import dev.kore.agentruntime.sandbox.QuotaExceeded
@@ -116,6 +117,10 @@ class ApiErrors {
     @ExceptionHandler
     fun workRefused(error: WorkRefused): ResponseEntity<ApiError> =
         refuse(HttpStatus.CONFLICT, error.code, error, emptyMap())
+
+    @ExceptionHandler
+    fun gitHubUnreachable(error: GitHubUnreachable): ResponseEntity<ApiError> =
+        refuse(HttpStatus.BAD_GATEWAY, "GITHUB_UNREACHABLE", error, emptyMap())
 
     @ExceptionHandler
     fun appKeyMissing(error: AppKeyMissing): ResponseEntity<ApiError> =

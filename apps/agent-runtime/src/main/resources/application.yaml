@@ -32,7 +32,6 @@ agent-runtime:
     telemetry-base: https://telemetry.invalid
     transcript-base: https://transcripts.invalid
   github:
-    api-url: https://api.github.com
     app-id: ""
     installation-id: ""
     holding-repository: ""

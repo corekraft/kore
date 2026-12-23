@@ -3,6 +3,7 @@ package dev.kore.agentruntime.config
 import dev.kore.agentruntime.result.AppToken
 import dev.kore.agentruntime.result.GitHubApp
 import dev.kore.agentruntime.result.GitHubHoldingRepository
+import dev.kore.agentruntime.result.GitHubHosts
 import dev.kore.agentruntime.result.HoldingPush
 import dev.kore.agentruntime.result.HttpGitHubTransport
 import dev.kore.agentruntime.result.MemoryWorkStore
@@ -27,6 +28,7 @@ import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.ServiceHistory
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
+import org.springframework.beans.factory.ObjectProvider
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.scheduling.annotation.Scheduled
@@ -75,19 +77,21 @@ class TicketWorkConfiguration {
         clock: Clock,
         history: ServiceHistory,
         records: WorkRecords,
+        hosts: ObjectProvider<GitHubHosts>,
     ): TicketWork {
         val github = settings.github
+        val reach = hosts.getIfAvailable { GitHubHosts.PUBLIC }
         val app = GitHubApp(github.appId, github.installationId, github.holdingRepository.substringAfter('/'))
-        val asTheApp = { bearer: String -> HttpGitHubTransport(github.apiUrl) { bearer } }
+        val asTheApp = { bearer: String -> HttpGitHubTransport(reach.api) { bearer } }
         val token = AppToken(Path.of(github.keyFile), app, asTheApp, clock)
-        val read = HttpGitHubTransport(github.apiUrl)
-        val write = HttpGitHubTransport(github.apiUrl) { token.current() }
+        val read = HttpGitHubTransport(reach.api)
+        val write = HttpGitHubTransport(reach.api) { token.current() }
         val relay =
             cluster as? RelayTransport
                 ?: RelayTransport { _, _, _, _, _ -> throw SandboxActionUnavailable(NO_TICKETS) }
         return TicketWork(
             TicketReader(read, TrustedAccounts(github.ownerLogin)),
-            SourceReader(read),
+            SourceReader(read, HttpGitHubTransport(reach.source)),
             RelayClient(relay),
             HoldingPush(GitHubHoldingRepository(write, github.holdingRepository), ResultCheck()),
             history,

@@ -11,12 +11,15 @@ class MainSource(
 
 class SourceNotRead(message: String) : RuntimeException(message)
 
-class SourceReader(private val github: GitHubTransport) {
+class SourceReader(
+    private val github: GitHubTransport,
+    private val archive: GitHubTransport,
+) {
     fun read(): MainSource? {
         val head = get("commits/main")
         if (head.status != OK) return null
         val commit = mapper.readTree(head.body).path("sha").asString()
-        val tarball = get("tarball/$commit")
+        val tarball = archive.send("GET", "/corekraft/kore/legacy.tar.gz/$commit", null)
         return if (tarball.status == OK) MainSource(commit, tarball.body) else null
     }
 

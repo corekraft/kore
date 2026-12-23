@@ -50,7 +50,6 @@ class AgentRuntimeSettings(
     class Pod(val namespace: String, val runtimeClassName: String, val image: String)
 
     class Github(
-        val apiUrl: String = "https://api.github.com",
         val appId: String = "",
         val installationId: String = "",
         val holdingRepository: String = "",
