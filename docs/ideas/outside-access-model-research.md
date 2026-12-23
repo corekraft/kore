@@ -12,7 +12,9 @@ Ticket: [Research: an access model for people outside the organization](https://
 Three options are open. Each one uses the pinned Keycloak 26.8.2.
 
 1. The same realm, with a group of its own. The person is a user in the `platform` realm. A group holds only outside users. The identity charter says that the realm's organizations and groups have one owner. It also says that tokens carry the user's groups. The cost is that the platform realm holds people who are not in the organization.
-2. The same realm, with Keycloak Organizations. Keycloak Organizations holds the members. The identity charter already names the Organization API as the owner of organizations and groups in the realm. I did not check two things. The first is the state of the Organizations feature at 26.8.2. The second is whether it accepts a member outside the organization.
+2. The same realm, with Keycloak Organizations. Keycloak Organizations holds the members. The identity charter says nothing about this feature. It names the Organization API instead. That API is Kore's own. A Crossplane Keycloak provider works behind it.
+
+Option 2 has two open checks. I did not check the state of the Organizations feature at 26.8.2. I did not check whether it accepts a member outside the organization.
 3. A separate realm for each outside audience. Each audience gets its own realm and issuer. The cost is one more issuer, and one more identity provider config for each app. The proposed decision [Give each tenant its own Keycloak with groups mirroring organizations](../domains/identity/decisions/0040-keycloak-human-identity.md) takes this route for tenants.
 
 ## Access an outside user gets
@@ -24,8 +26,8 @@ Three options are open. Each one uses the pinned Keycloak 26.8.2.
 ## How the owner removes access
 
 1. The owner removes the grant with one call to the Grants API: `POST /api/v1/grants/{id}/revoke`. The idea expects one call for this.
-2. The owner removes the person from the outside group, under option 1. Under options 2 and 3, the owner disables the person.
-3. The access ends within the token lifetime, which is five minutes. See [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](../domains/identity/decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md).
+2. The owner removes the person from the outside group, under option 1. The Organization API owns the realm's groups, so the removal goes through it. I did not check that the Organization API offers this removal. Under options 2 and 3, the owner disables the person.
+3. The access ends within the token lifetime, which is five minutes. That is the intended design. The revoke call is not yet connected to Keycloak. The Grants app wires a recording stand-in identity provider, `RecordingIdentityProvider`. See [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](../domains/identity/decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md).
 
 The revoke call exists in the Grants app. The grant request has a delete call too. I did not read whether that call ends the grant.
 
