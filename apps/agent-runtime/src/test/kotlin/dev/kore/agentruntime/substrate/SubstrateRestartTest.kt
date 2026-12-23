@@ -196,6 +196,28 @@ class SubstrateRestartTest {
         assertEquals(SandboxState.ARCHIVING, service.list("factory").single().state)
     }
 
+    @Test
+    fun `a suspend during a repeated start is not undone`() {
+        ate.broken += listOf("resume", "delete")
+        val service = started()
+        assertThrows(SubstrateFailed::class.java) { service.start(request(key = "key-a")) }
+        ate.broken.clear()
+        val id = service.list("factory").single().id
+        val suspend = Thread { service.suspend(id, 0, "suspend-a") }
+        fault = {
+            if (it == "resume") {
+                suspend.start()
+                suspend.join(2000)
+            }
+        }
+
+        service.start(request(key = "key-a"))
+        suspend.join()
+
+        assertEquals(RunState.SUSPENDED, service.list("factory").single().runState)
+        assertEquals("suspend", ate.calls.last { !it.startsWith("get") }.substringBefore(' '))
+    }
+
     private fun repeatWithAnotherMarkIsRefused(cutAt: String, first: Boolean) {
         fault = { if (it == cutAt) throw Error("the service stops here") }
         assertThrows(Error::class.java) { started().start(request(key = "key-a").copy(signIn = first)) }
