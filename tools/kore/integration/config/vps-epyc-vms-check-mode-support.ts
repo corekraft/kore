@@ -31,7 +31,7 @@ interface Paths {
   readonly incusInstalled: boolean;
 }
 
-const READ_CALL = /^(info|list|config get) /;
+const READ_CALL = /^(info|list|config get|config device list|storage volume show) /;
 
 const FAKE_INCUS = [
   "#!/bin/sh",
@@ -47,7 +47,16 @@ const FAKE_INCUS = [
   '    case "$2" in',
   '      get) cat "$state/vm/$3/$4" 2>/dev/null; exit 0 ;;',
   '      set) key="${4%%=*}"; value="${4#*=}"; printf \'%s\' "$value" > "$state/vm/$3/$key"; exit 0 ;;',
+      '      device)',
+      '        case "$3" in',
+      '          list) cat "$state/vm/$4/devices" 2>/dev/null; exit 0 ;;',
+      '          add) echo "$5" >> "$state/vm/$4/devices"; exit 0 ;;',
+      '        esac ;;',
   "    esac ;;",
+  "  storage)",
+  '    if [ "$2" = volume ] && [ "$3" = show ]; then [ -e "$state/volume/$5" ] && exit 0; echo "Error: Storage volume not found" >&2; exit 1; fi',
+  '    if [ "$2" = volume ] && [ "$3" = create ]; then mkdir -p "$state/volume"; touch "$state/volume/$5"; exit 0; fi',
+  "    exit 2 ;;",
   "  launch)",
   '    home="$state/vm/$3"',
   '    mkdir -p "$home"',
