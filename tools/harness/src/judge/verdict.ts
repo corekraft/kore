@@ -207,6 +207,7 @@ function undeclaredAppFlagsMismatch(flags: UndeclaredAppFlag[]): string {
 const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
   activation: activationMismatch,
   none: noneMismatch,
+  "staged-release": () => undefined,
   "no-behaviour-change": (h) =>
     h["noBehaviouralDiff"] === true
       ? undefined
@@ -249,6 +250,9 @@ const UNVERIFIED: Record<Pattern, string[]> = {
   "dark-launched": ["gating not verified"],
   "branch-by-abstraction": ["abstraction seam not verified"],
   "expand-contract": ["compatibility of both steps not verified"],
+  "staged-release": [
+    "the prod render line is the writer's own, not rerun by the judge",
+  ],
 };
 
 const pathsLeft = (hints: Hints, proven: ProvenPaths): string[] =>
