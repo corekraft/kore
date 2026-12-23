@@ -29,6 +29,9 @@ test("refuses to write, and says that no route exists yet and that the decision 
   expect(String(error.message)).toContain(
     "docs/domains/secrets/runbooks/enter-an-application-secret.md",
   );
+  expect(String(error.message)).toContain(
+    "Stop and report to the owner of the Secrets product, and name the ticket that needs the value",
+  );
 });
 
 test("refuses before it reads a value or writes a file, so the command writes no file", async () => {
