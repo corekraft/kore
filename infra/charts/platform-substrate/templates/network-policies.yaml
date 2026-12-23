@@ -8,6 +8,7 @@
 }}
 {{- range $source := splitList "\n---\n" (.Files.Get "upstream/manifests/ate-install/ate-system-networkpolicies.yaml") }}
 {{- $policy := fromYaml $source }}
+{{- if ne $policy.metadata.name "ate-idp-server" }}
 {{- if eq $policy.metadata.name "ate-api-server" }}
 {{- $rule := index $policy.spec.ingress 0 }}
 {{- $from := list (index $rule.from 0) $caller }}
@@ -20,4 +21,5 @@
 {{- end }}
 ---
 {{ toYaml $policy }}
+{{- end }}
 {{- end }}
