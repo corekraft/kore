@@ -20,6 +20,24 @@ class ImageProgramTest {
             assertTrue(it.isNotBlank(), "The build gives no image.$name. Set it on the test task in build.gradle.kts.")
         }
 
+    private fun gradle(project: Path, script: String, vararg arguments: String): Pair<Int, String> {
+        Files.writeString(project.resolve("settings.gradle.kts"), "")
+        Files.writeString(project.resolve("build.gradle.kts"), "apply(from = \"${Path.of(script).toAbsolutePath()}\")\n")
+        val log = project.resolve("gradle.log")
+        val builder = ProcessBuilder(
+            "${built("gradleHome")}/bin/gradle", "--no-daemon", "--offline", "-p", project.toString(), *arguments,
+        ).redirectErrorStream(true).redirectOutput(log.toFile())
+        builder.environment()["JAVA_HOME"] = System.getProperty("java.home")
+        val build = builder.start()
+        if (!build.waitFor(5, TimeUnit.MINUTES)) build.destroyForcibly()
+        return build.waitFor() to Files.readString(log)
+    }
+
+    private fun write(file: Path, text: String) {
+        Files.createDirectories(file.parent)
+        Files.writeString(file, text)
+    }
+
     @Test
     fun `the image holds the program of the pinned release, and user 65532 can run it`() {
         val release = "https://github.com/agent-substrate/substrate/releases/download/${built("programVersion")}"
@@ -31,9 +49,28 @@ class ImageProgramTest {
     }
 
     @Test
-    fun `each image build downloads the program first`() {
+    fun `the image holds the licence files of the release that its program comes from`() {
+        val release = Files.readString(Path.of("../../infra/charts/platform-substrate/upstream.json"))
+        fun recorded(name: String) = Regex("\"$name\": \"([^\"]+)\"").find(release)?.groupValues?.get(1)
+
+        assertEquals(
+            built("programVersion"),
+            recorded("tag"),
+            "Move infra/charts/platform-substrate/upstream and kubectlAteVersion to the same Agent Substrate release.",
+        )
+        assertEquals(
+            "https://codeload.github.com/agent-substrate/substrate/tar.gz/${recorded("commit")}",
+            built("licenceSource"),
+        )
+        assertEquals(built("licenceDirectory"), built("licenceLayer"))
+    }
+
+    @Test
+    fun `each image build downloads the program and its licence files, and checks them, first`() {
+        val needed = listOf("fetchKubectlAte", "stageKubectlAteLicences", "checkKubectlAteLicences")
+
         listOf("tasksBeforeJib", "tasksBeforeJibDockerBuild").forEach {
-            assertTrue("fetchKubectlAte" in built(it).split(" "), "image.$it is ${built(it)}, with no fetchKubectlAte.")
+            assertEquals(emptyList<String>(), needed - built(it).split(" ").toSet(), "image.$it is ${built(it)}.")
         }
     }
 
@@ -70,26 +107,61 @@ class ImageProgramTest {
     fun `a download with a different checksum stops the build and keeps no program`(@TempDir project: Path) {
         val other = project.resolve("other")
         Files.writeString(other, "not the program")
-        Files.writeString(project.resolve("settings.gradle.kts"), "")
-        Files.writeString(
-            project.resolve("build.gradle.kts"),
-            "apply(from = \"${Path.of("kubectl-ate.gradle.kts").toAbsolutePath()}\")\n",
-        )
         val actual = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(other))
             .joinToString("") { "%02x".format(it) }
 
-        val log = project.resolve("gradle.log")
-        val gradle = ProcessBuilder(
-            "${built("gradleHome")}/bin/gradle", "--no-daemon", "--offline", "-p", project.toString(),
-            "fetchKubectlAte", "-PkubectlAteSource=${other.toUri()}",
-        ).redirectErrorStream(true).redirectOutput(log.toFile())
-        gradle.environment()["JAVA_HOME"] = System.getProperty("java.home")
-        val build = gradle.start()
-        if (!build.waitFor(5, TimeUnit.MINUTES)) build.destroyForcibly()
-        val output = Files.readString(log)
+        val (exit, output) = gradle(
+            project, "kubectl-ate.gradle.kts", "fetchKubectlAte", "-PkubectlAteSource=${other.toUri()}",
+        )
 
-        assertEquals(1, build.waitFor(), output)
+        assertEquals(1, exit, output)
         assertTrue("has SHA-256 $actual, expected ${built("programSha256")}." in output, output)
         assertFalse(Files.exists(project.resolve("build/kubectl-ate/kubectl-ate")))
+    }
+
+    @Test
+    fun `licence files that differ from the pinned ones stop the build, and none is kept`(@TempDir project: Path) {
+        write(project.resolve("source/substrate/LICENSE"), "not the licence")
+        val archive = project.resolve("source.tar.gz")
+        val tar = ProcessBuilder("tar", "-czf", "$archive", "-C", "${project.resolve("source")}", "substrate").start()
+        assertEquals(0, tar.waitFor())
+
+        val (exit, output) = gradle(
+            project, "kubectl-ate-licences.gradle.kts",
+            "stageKubectlAteLicences", "-PkubectlAteSourceArchive=${archive.toUri()}",
+        )
+
+        assertEquals(1, exit, output)
+        assertTrue("expected ${built("licenceSha256")}." in output, output)
+        assertFalse(Files.exists(project.resolve("build/kubectl-ate-licences")))
+    }
+
+    @Test
+    fun `a program that links a module with no licence file stops the build and names that module`(
+        @TempDir project: Path,
+    ) {
+        write(
+            project.resolve("build/kubectl-ate/kubectl-ate"),
+            "path\tx\ndep\texample.com/own\tv1\ndep\texample.com/own/v2\tv2\ndep\texample.org/bare\tv1\n" +
+                built("goVersion"),
+        )
+        write(project.resolve("build/kubectl-ate-licences/_LICENSES/example.com/own/LICENSE"), "text")
+        write(project.resolve("build/kubectl-ate-licences/_LICENSES/example.org/bare/README.md"), "text")
+
+        val (exit, output) = gradle(project, "kubectl-ate-licences.gradle.kts", "checkKubectlAteLicences")
+
+        assertEquals(1, exit, output)
+        assertTrue("no licence file in the image: example.org/bare. " in output, output)
+    }
+
+    @Test
+    fun `a program built with a different Go release stops the build`(@TempDir project: Path) {
+        write(project.resolve("build/kubectl-ate/kubectl-ate"), "path\tx\ndep\texample.com/own\tv1\ngo1.0")
+        write(project.resolve("build/kubectl-ate-licences/_LICENSES/example.com/own/LICENSE"), "text")
+
+        val (exit, output) = gradle(project, "kubectl-ate-licences.gradle.kts", "checkKubectlAteLicences")
+
+        assertEquals(1, exit, output)
+        assertTrue("is not built with ${built("goVersion")}" in output, output)
     }
 }
