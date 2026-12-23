@@ -171,7 +171,9 @@ test("the status reader rejects when the request fails, so the try counts as no 
 
 async function exitRun(env, results = []) {
   const errors = [];
+  const calls = [];
   const read = async () => {
+    calls.push(true);
     const next = results.shift();
     if (next instanceof Error) {
       throw next;
@@ -185,7 +187,7 @@ async function exitRun(env, results = []) {
     log: () => {},
     error: (line) => errors.push(line),
   });
-  return { code, errors };
+  return { code, errors, tries: calls.length };
 }
 
 test("a run in which prod never answers exits with code 1 and prints the failure", async () => {
@@ -205,7 +207,8 @@ test("a run in which prod answers exits with code 0 and prints no failure", asyn
 });
 
 test("a run with no address exits with code 1 and names the setting, without a try", async () => {
-  const { code, errors } = await exitRun({}, [200]);
+  const { code, errors, tries } = await exitRun({}, [200]);
   assert.equal(code, 1);
+  assert.equal(tries, 0);
   assert.match(errors[0], /PROD_TILES_URL is not set/);
 });

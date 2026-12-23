@@ -14,7 +14,7 @@ Refines: [Undercurrent shows each service as a cockpit of progress, activation a
 
 ## Context
 
-The cockpit decision describes a daily check from a hosted runner that probes the public address of prod and writes one line. Nobody has built that check yet. [feat(ci): check the public Undercurrent address daily from a hosted runner](https://github.com/corekraft/kore/issues/5802) decides it. Until it is built, nothing tells the owner when prod stops answering between two daily checks.
+The cockpit decision describes a daily check from a hosted runner that probes the public address of prod and writes one line. Nobody has built that check yet. [feat(ci): check the public Undercurrent address daily from a hosted runner](https://github.com/corekraft/kore/issues/5802) decides it. A daily check cannot tell the owner that prod stops answering between two checks.
 
 A timed GitHub run closes that gap. GitHub sends its own mail when a run fails. The run reads the public address that [cockpit-factory-post](../../.github/workflows/cockpit-factory-post.yml) already reads, so it needs no secret.
 
