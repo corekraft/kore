@@ -373,6 +373,7 @@ class SandboxService(
             }
         } catch (failed: SandboxActionFailed) {
             finishedLater(id, failed)
+            if (history.endedAtOnce(id)) notDeleted(id, failed.withoutOutput)
         }
     }
 
