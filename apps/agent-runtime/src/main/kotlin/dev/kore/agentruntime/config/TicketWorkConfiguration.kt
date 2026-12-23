@@ -83,7 +83,8 @@ class TicketWorkConfiguration {
         val reach = hosts.getIfAvailable { GitHubHosts.PUBLIC }
         val app = GitHubApp(github.appId, github.installationId, github.holdingRepository.substringAfter('/'))
         val asTheApp = { bearer: String -> HttpGitHubTransport(reach.api) { bearer } }
-        val token = AppToken(Path.of(github.keyFile), app, asTheApp, clock)
+        val namespaceFile = Path.of(settings.kubernetes.tokenFile).resolveSibling("namespace")
+        val token = AppToken(Path.of(github.keyFile), app, asTheApp, clock, namespaceFile)
         val read = HttpGitHubTransport(reach.api)
         val write = HttpGitHubTransport(reach.api) { token.current() }
         val relay =

@@ -27,6 +27,7 @@ class AppToken(
     private val app: GitHubApp,
     private val connect: (bearer: String) -> GitHubTransport,
     private val clock: Clock,
+    private val namespaceFile: Path,
 ) {
     private var kept: Pair<String, Instant>? = null
 
@@ -73,9 +74,13 @@ class AppToken(
 
     private fun missing(state: String) =
         AppKeyMissing(
-            "blocked: the key of the GitHub App is missing: $SECRET, $state, so no result goes to the " +
-                "holding repository; ask the owner to enter the key, then send the call again",
+            "blocked: the key of the GitHub App is missing: $SECRET in ${namespace()}, data key private-key.pem, " +
+                "$state, so no result goes to the holding repository; ask the owner to enter the key, " +
+                "then send the call again",
         )
+
+    private fun namespace(): String =
+        if (namespaceFile.exists()) "namespace ${namespaceFile.readText().trim()}" else "the namespace of the service"
 
     private fun pkcs8(pem: String): ByteArray {
         val der = Base64.getMimeDecoder().decode(pem.lines().filterNot { it.startsWith("-----") }.joinToString("\n"))
@@ -118,7 +123,7 @@ class AppToken(
     private fun encoded(part: Map<String, Any>): String = base64Url.encodeToString(mapper.writeValueAsBytes(part))
 
     private companion object {
-        const val SECRET = "the Secret agent-runtime-github-app in the namespace of the service, data key private-key.pem"
+        const val SECRET = "the Secret agent-runtime-github-app"
         const val CREATED = 201
         const val SEQUENCE = 0x30
         const val OCTET_STRING = 0x04
