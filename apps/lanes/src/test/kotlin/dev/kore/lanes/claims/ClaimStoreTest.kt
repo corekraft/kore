@@ -37,6 +37,17 @@ class ClaimStoreTest {
     }
 
     @Test
+    fun `returns the open claim unchanged when its own sandbox and role open the same leaf again`() {
+        val store = storeOn()
+        val first = (store.open(11, "sbx-1", Role.WORKER) as ClaimOutcome.Done).claim
+
+        val again = store.open(11, "sbx-1", Role.WORKER)
+
+        assertThat(again).isEqualTo(ClaimOutcome.Done(first))
+        assertThat(store.list()).hasSize(1)
+    }
+
+    @Test
     fun `lets two racing opens on one leaf give one claim and one refusal`() {
         val store = storeOn()
         val start = CyclicBarrier(2)

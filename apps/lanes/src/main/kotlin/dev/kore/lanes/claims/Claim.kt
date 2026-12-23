@@ -40,5 +40,5 @@ data class ClaimFilter(val open: Boolean? = null, val leaf: Int? = null)
 
 class ClaimsFlagOff :
     RuntimeException(
-        "Flag lanes-claims is off, so the claim store runs no SQL. Run `harness flag progress` to see the flags."
+        "Flag lanes-claims is off, so the claim store runs no SQL. Read its state with `harness flag progress --environment <env>`. It turns on only after its proof is recorded, through `harness flag activate`."
     )
