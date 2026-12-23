@@ -1,4 +1,5 @@
 import base64
+import errno
 import io
 import json
 import os
@@ -71,7 +72,7 @@ class WorkTest(unittest.TestCase):
         open(self.path("done"), "w").close()
 
     def test_puts_the_source_below_its_top_folder_and_the_ticket_text_in_a_file(self):
-        self.assertEqual("working", self.work.start(8519, TICKET, SOURCE))
+        self.assertEqual({"state": "working"}, self.work.start(8519, TICKET, SOURCE))
         self.assertEqual("read me\n", self.read("source", "README.md"))
         self.assertTrue(os.access(self.path("source", "bin", "run.sh"), os.X_OK))
         self.assertEqual(TICKET, self.read("ticket.md"))
@@ -103,14 +104,14 @@ class WorkTest(unittest.TestCase):
         with self.assertRaises(claude_input.NotWaiting):
             self.work.start(8520, "other", archive({"other": "x"}))
         self.assertEqual(TICKET, self.read("ticket.md"))
-        self.assertEqual("ended", self.work.start(8519, TICKET, SOURCE))
+        self.assertEqual({"state": "ended"}, self.work.start(8519, TICKET, SOURCE))
 
     def test_says_that_the_work_did_not_start_and_tries_again_only_when_asked(self):
         self.claude.starts = False
-        self.assertEqual("notStarted", self.work.start(8519, TICKET, SOURCE))
+        self.assertEqual({"state": "notStarted", "error": "Claude Code did not start. The sentence can be in the input line: read terminal main before another call."}, self.work.start(8519, TICKET, SOURCE))
         self.assertEqual(1, len(self.claude.said))
         self.claude.starts = True
-        self.assertEqual("working", self.work.start(8519, TICKET, SOURCE))
+        self.assertEqual({"state": "working"}, self.work.start(8519, TICKET, SOURCE))
         self.assertEqual(2, len(self.claude.said))
 
     def test_starts_nothing_again_for_the_same_number(self):
@@ -118,9 +119,9 @@ class WorkTest(unittest.TestCase):
         with open(self.path("source", "README.md"), "w") as file:
             file.write("changed by the agent\n")
         self.claude.waits = False
-        self.assertEqual("working", self.work.start(8519, TICKET, SOURCE))
+        self.assertEqual({"state": "working"}, self.work.start(8519, TICKET, SOURCE))
         self.end()
-        self.assertEqual("ended", self.work.start(8519, TICKET, SOURCE))
+        self.assertEqual({"state": "ended"}, self.work.start(8519, TICKET, SOURCE))
         self.assertEqual("changed by the agent\n", self.read("source", "README.md"))
         self.assertEqual(1, len(self.claude.said))
 
@@ -137,15 +138,34 @@ class WorkTest(unittest.TestCase):
         open(self.path("source", "locked", "file"), "w").close()
         os.chmod(self.path("source", "locked"), 0o500)
         self.end()
-        self.assertEqual("working", self.work.start(8520, "next", archive({"new": "x"})))
+        self.assertEqual({"state": "working"}, self.work.start(8520, "next", archive({"new": "x"})))
         self.assertEqual(["new"], self.git("ls-files").split())
         self.assertFalse(os.path.exists(self.path("done")))
+
+    def test_starts_no_ticket_a_second_time_when_a_late_request_arrives(self):
+        self.work.start(8519, TICKET, SOURCE)
+        self.end()
+        self.work.start(8520, "next", archive({"new": "x"}))
+        for ended in (False, True):
+            with self.subTest(ended=ended):
+                if ended:
+                    self.end()
+                with self.assertRaises(work.Busy) as refused:
+                    self.work.start(8519, TICKET, SOURCE)
+                self.assertIn("ticket 8519 before" if ended else "8520", str(refused.exception))
+        self.assertEqual("next", self.read("ticket.md"))
+        self.assertEqual(2, len(self.claude.said))
 
     def test_refuses_an_archive_that_it_cannot_unpack_and_types_nothing(self):
         outside = io.BytesIO()
         with tarfile.open(fileobj=outside, mode="w:gz") as tar:
             tar.addfile(tarfile.TarInfo("top/../../outside"))
-        for broken in (b"not a tar", SOURCE[:40], outside.getvalue(), archive({})):
+        folders = io.BytesIO()
+        with tarfile.open(fileobj=folders, mode="w:gz") as tar:
+            folder = tarfile.TarInfo("top/empty")
+            folder.type, folder.mode = tarfile.DIRTYPE, 0o755
+            tar.addfile(folder)
+        for broken in (b"not a tar", SOURCE[:40], outside.getvalue(), archive({}), folders.getvalue()):
             with self.subTest(broken=broken[:20]), self.assertRaises(work.BadSource):
                 self.work.start(8519, TICKET, broken)
         self.assertEqual([], self.claude.said)
@@ -184,10 +204,10 @@ class PutWorkTest(unittest.TestCase):
             with refused:
                 return refused.code, json.load(refused)
 
-    def test_gives_the_number_the_text_and_the_source_to_the_work_and_answers_its_state(self):
-        for state in ("working", "ended", "notStarted"):
-            self.work.answer = state
-            self.assertEqual((200, {"state": state}), self.put())
+    def test_gives_the_number_the_text_and_the_source_to_the_work_and_answers_what_it_says(self):
+        for said in ({"state": "working"}, {"state": "notStarted", "error": "why"}):
+            self.work.answer = said
+            self.assertEqual((200, said), self.put())
         self.assertEqual((8519, TICKET, SOURCE), self.work.started[0])
 
     def test_answers_why_it_started_nothing(self):
@@ -201,14 +221,25 @@ class PutWorkTest(unittest.TestCase):
                 self.work.answer = cause
                 self.assertEqual((status, {"error": str(cause)}), self.put())
 
-    def test_says_to_free_the_disk_when_it_cannot_write_the_source(self):
-        for cause in (OSError("No space left on device"), subprocess.TimeoutExpired("git", 120)):
+    def test_says_to_free_the_disk_when_the_disk_cannot_take_the_source(self):
+        for code in (errno.ENOSPC, errno.EDQUOT, errno.EROFS):
+            with self.subTest(code=errno.errorcode[code]):
+                self.work.answer = OSError(code, os.strerror(code))
+                status, answer = self.put()
+                self.assertEqual(500, status)
+                self.assertIn(os.strerror(code), answer["error"])
+                self.assertIn("Free the disk", answer["error"])
+
+    def test_names_any_other_cause_as_it_is(self):
+        causes = (OSError("git commit exited 1: nothing"), FileNotFoundError(errno.ENOENT, "No such file", "hc"), subprocess.TimeoutExpired("git", 120))
+        for cause in causes:
             with self.subTest(cause=cause):
                 self.work.answer = cause
                 status, answer = self.put()
                 self.assertEqual(500, status)
                 self.assertIn(str(cause), answer["error"])
-                self.assertIn("Free the disk", answer["error"])
+                self.assertIn("call again", answer["error"])
+                self.assertNotIn("disk", answer["error"])
 
     def test_refuses_a_request_that_is_not_work_and_gives_nothing_to_the_work(self):
         whole = {"ticket": "text", "source": "eA=="}

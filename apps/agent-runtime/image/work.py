@@ -33,6 +33,7 @@ class Work:
         self.number = None
         self.state = None
         self.base = None
+        self.started = set()
         self.lock = threading.Lock()
 
     def path(self, name):
@@ -43,20 +44,24 @@ class Work:
             if self.state == "working":
                 ended = os.path.lexists(self.path("done"))
                 if number == self.number:
-                    return "ended" if ended else "working"
+                    return {"state": "ended" if ended else "working"}
                 if not ended:
                     raise Busy("The work of ticket %d is open. Read it with GET /work/%d until it ends." % (self.number, self.number))
+            if number in self.started:
+                raise Busy("The relay started the work of ticket %d before and holds it no more. It starts no ticket twice: drop this request." % number)
             self.claude.ensure_waiting()
             base = self.place(ticket, archive)
             self.number, self.base, self.state = number, base, None
             names = {"ticket": self.path("ticket.md"), "source": self.path("source"), "marker": self.path("done")}
             try:
                 self.claude.say(SENTENCE.format(**names))
-                self.state = "working"
             except claude_input.NotStarted as failed:
                 sys.stderr.write("%s\n" % failed)
                 self.state = "notStarted"
-            return self.state
+                return {"state": self.state, "error": str(failed)}
+            self.state = "working"
+            self.started.add(number)
+            return {"state": self.state}
 
     def place(self, ticket, archive):
         staging = self.folder + ".new"
@@ -70,6 +75,8 @@ class Work:
         git(source, "config", "user.name", "agent")
         git(source, "config", "user.email", "agent@sandbox.invalid")
         git(source, "add", "--all", "--force")
+        if not git(source, "ls-files"):
+            raise BadSource("The source holds no file below its top folder. Send the archive as GitHub gives it.")
         git(source, "commit", "--quiet", "--message", "base")
         base = git(source, "rev-parse", "HEAD").strip()
         remove(self.folder)
@@ -87,8 +94,6 @@ def unpack(archive, target):
             tar.extractall(target, filter=below_the_top_folder)
     except (tarfile.TarError, gzip.BadGzipFile, zlib.error, EOFError) as broken:
         raise BadSource("The source is not a whole gzip tar that stays in its folder: %s. Send the archive again." % broken) from None
-    if not os.listdir(target):
-        raise BadSource("The source holds no file below its top folder. Send the archive as GitHub gives it.")
 
 
 def remove(folder):
