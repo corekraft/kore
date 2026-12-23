@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The kore-epyc VMs take 24 GiB for kore-prod, 32 GiB for kore-nonprod and 32 vCPU for kore-agent-runner, with the CPU weights unchanged, because kore-nonprod needs memory for Agent Substrate.
+summary: The kore-epyc VMs take 24 GiB for kore-prod, 32 GiB for kore-nonprod and 32 vCPU for kore-agent-runner, with the CPU weights unchanged; both memory sizes follow the need of Agent Substrate.
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
@@ -25,8 +25,11 @@ The owner ordered new sizes on 2026-12-23. Facts on that day:
 - kore-nonprod needs memory for Agent Substrate.
 - kore-prod used about 12 GiB.
 
+The owner's order gives no separate reason for the vCPU change.
+
 ## Decision
 
+- Both memory sizes follow the need of Agent Substrate.
 - kore-prod has 24 GiB of memory. It had 32 GiB.
 - kore-nonprod has 32 GiB of memory. It had 24 GiB.
 - kore-agent-runner has 32 vCPU. It had 24 vCPU. Its 60 GiB of memory does not change.
