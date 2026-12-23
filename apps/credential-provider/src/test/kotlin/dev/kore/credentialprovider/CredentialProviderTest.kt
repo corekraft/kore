@@ -71,6 +71,7 @@ class CredentialProviderTest {
         providerOver(grants, storeHolding(freshSecret()), lines).fetch(URI, actorOf("alpha"))
 
         assertTrue(lines.single().contains("is not active (revoked, expired or unknown)"), lines.single())
+        assertTrue(lines.single().contains("ended at ${NOW.minusSeconds(1)}"), lines.single())
     }
 
     @Test

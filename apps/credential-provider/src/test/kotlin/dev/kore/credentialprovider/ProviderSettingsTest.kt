@@ -50,11 +50,39 @@ class ProviderSettingsTest {
     }
 
     @Test
-    fun `reads no settings of the provider while the provider is off`() {
-        val settings = ProviderSettings.from(mapOf(ProviderSettings.ENABLED to "false"))
+    fun `is off when no environment variable names it`() {
+        val settings = ProviderSettings.from(emptyMap())
 
         assertEquals(false, settings.enabled)
         assertEquals(null, settings.openBao)
         assertEquals(null, settings.grants)
+    }
+
+    @Test
+    fun `refuses an enabled value that is neither true nor false, and names the variable`() {
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            ProviderSettings.from(mapOf(ProviderSettings.ENABLED to "yes"))
+        }
+
+        assertEquals(true, failure.message!!.contains(ProviderSettings.ENABLED))
+    }
+
+    @Test
+    fun `refuses an OpenBao address with no http or https scheme, and names the variable`() {
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            ProviderSettings.from(env(projectedToken) + (ProviderSettings.OPENBAO_ADDRESS to "openbao:8200"))
+        }
+
+        assertEquals(true, failure.message!!.contains(ProviderSettings.OPENBAO_ADDRESS))
+        assertEquals(true, failure.message!!.contains("http"))
+    }
+
+    @Test
+    fun `refuses an OpenBao address that is not an address, and names the variable`() {
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            ProviderSettings.from(env(projectedToken) + (ProviderSettings.OPENBAO_ADDRESS to "http://[not-an-address"))
+        }
+
+        assertEquals(true, failure.message!!.contains(ProviderSettings.OPENBAO_ADDRESS))
     }
 }

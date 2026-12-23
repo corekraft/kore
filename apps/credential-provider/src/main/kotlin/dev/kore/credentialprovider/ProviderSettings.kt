@@ -30,6 +30,7 @@ data class ProviderSettings(
         const val OPENBAO_PATH_PREFIX = "KORE_CREDENTIAL_PROVIDER_OPENBAO_PATH_PREFIX"
         const val OPENBAO_TIMEOUT_SECONDS = "KORE_CREDENTIAL_PROVIDER_OPENBAO_TIMEOUT_SECONDS"
 
+        private const val OPENBAO_EXAMPLE = "https://openbao.kore-credential-provider.svc:8200"
         private const val DEFAULT_PORT = 8443
         private const val DEFAULT_CLIENT_SPIFFE_ID = "spiffe://cluster.local/ns/ate-system/sa/atenet-egress"
         private const val DEFAULT_SERVICE_ACCOUNT_TOKEN = "/var/run/secrets/kubernetes.io/serviceaccount/token"
@@ -62,6 +63,18 @@ data class ProviderSettings(
             }
         }
 
+        private fun openBaoAddressOf(text: String): URI {
+            val address = try {
+                URI.create(text)
+            } catch (malformed: IllegalArgumentException) {
+                throw IllegalArgumentException("$OPENBAO_ADDRESS is \"$text\", which is not an address. Set it to the address of OpenBao, such as $OPENBAO_EXAMPLE.")
+            }
+            require(address.scheme in setOf("http", "https") && address.host != null) {
+                "$OPENBAO_ADDRESS is \"$text\", which has no http or https scheme and host. Set it to the address of OpenBao, such as $OPENBAO_EXAMPLE."
+            }
+            return address
+        }
+
         private fun openBaoOf(env: Map<String, String>): OpenBaoSettings {
             val tokenFile = Path.of(env.getValue(OPENBAO_TOKEN_FILE))
             require(tokenFile.toString() != DEFAULT_SERVICE_ACCOUNT_TOKEN) {
@@ -69,7 +82,7 @@ data class ProviderSettings(
                     "Mount a projected token with the audience openbao, and set $OPENBAO_TOKEN_FILE to its path."
             }
             return OpenBaoSettings(
-                address = URI.create(env.getValue(OPENBAO_ADDRESS)),
+                address = openBaoAddressOf(env.getValue(OPENBAO_ADDRESS)),
                 caFile = env[OPENBAO_CA_FILE]?.let { Path.of(it) },
                 authMount = env[OPENBAO_AUTH_MOUNT] ?: "kubernetes",
                 role = env[OPENBAO_ROLE] ?: "kore-credential-provider",
