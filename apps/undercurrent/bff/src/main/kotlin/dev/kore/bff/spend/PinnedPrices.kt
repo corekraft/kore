@@ -8,10 +8,13 @@ data class ModelRates(
     val cacheWrite1hPerMTok: BigDecimal,
     val cacheReadPerMTok: BigDecimal,
     val outputPerMTok: BigDecimal,
+    val overStep: ModelRates? = null,
 )
 
 object PinnedPrices {
     const val AS_OF = "2026-12-21"
+
+    const val SOURCE = "tools/harness/src/flow/writer-prices.ts"
 
     val table: Map<String, ModelRates> =
         mapOf(
@@ -24,7 +27,9 @@ object PinnedPrices {
             "claude-sonnet-5-5" =
                 rates("2", "2.5", "4", "0.1", "10"),
             "claude-haiku-5-5" =
-                rates("0.1", "0.125", "0.2", "0.01", "0.5"),
+                rates("0.1", "0.125", "0.2", "0.01", "0.5").copy(
+                    overStep = rates("0.5", "0.625", "1", "0.05", "2.5"),
+                ),
         )
 
     private fun rates(

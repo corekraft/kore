@@ -18,10 +18,13 @@ data class TokenCounts(
     val output: Long = 0,
 )
 
+const val PROMPT_STEP_TOKENS = 100_000L
+
 data class UsageRecord(
     val at: Instant,
     val model: String,
     val tokens: TokenCounts,
+    val promptTokens: Long = 0,
 )
 
 sealed interface SpendProjection {
@@ -68,9 +71,10 @@ object SpendRule {
 
     private fun costOf(
         record: UsageRecord,
-        rates: ModelRates,
+        prices: ModelRates,
     ): BigDecimal {
         val tokens = record.tokens
+        val rates = rateFor(record, prices)
         val perKind =
             listOf(
                 BigDecimal(tokens.input) to rates.inputPerMTok,
@@ -83,4 +87,10 @@ object SpendRule {
             total.add(count.multiply(perMillion).divide(TOKENS_PER_MTOK, CONTEXT))
         }
     }
+
+    private fun rateFor(
+        record: UsageRecord,
+        prices: ModelRates,
+    ): ModelRates =
+        if (record.promptTokens > PROMPT_STEP_TOKENS) prices.overStep ?: prices else prices
 }
