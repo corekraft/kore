@@ -36,19 +36,26 @@ class GrantsWorkerGrants(
         }
     }
 
-    private fun identityOf(body: String): WorkerIdentity? {
+    private fun identityOf(body: String): WorkerIdentity {
         val node = mapper.readTree(body)
-        if (node.path("state").asText() != "active") return null
+        val state = node.path("state").asText()
+        if (state !in KNOWN_STATES) {
+            throw GrantsFailure(
+                "Grants answered the worker identity state \"$state\", which this provider does not know. " +
+                    "Update the provider to read that state before it decides a fetch.",
+            )
+        }
         return WorkerIdentity(
             workerIdentityId = node.path("workerIdentityId").asText(),
             suborg = node.path("suborg").asText(),
             secretNames = node.path("secrets").map { it.asText() }.toSet(),
             endsAt = Instant.parse(node.path("expiresAt").asText()),
-            revoked = false,
+            revoked = state == "revoked",
         )
     }
 
     private companion object {
         val TIMEOUT: Duration = Duration.ofMillis(3500)
+        val KNOWN_STATES = setOf("active", "revoked", "expired")
     }
 }

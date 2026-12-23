@@ -151,4 +151,32 @@ class CredentialProviderTest {
 
         assertInstanceOf(FetchResult.Unavailable::class.java, provider.fetch(URI, actorOf("alpha")))
     }
+
+    @Test
+    fun `the log names the revoke of a revoked identity`() {
+        val lines = mutableListOf<String>()
+        val revoked = identity("alpha").copy(revoked = true)
+        val provider = providerOver(FakeGrants("alpha" to revoked), storeHolding(freshSecret()), lines)
+
+        provider.fetch(URI, actorOf("alpha"))
+
+        val line = lines.single()
+        assertTrue(line.contains("was revoked"))
+        assertFalse(line.contains("holds sandbox"))
+    }
+
+    @Test
+    fun `the log names the end time of an expired identity`() {
+        val lines = mutableListOf<String>()
+        val endedAt = NOW.minusSeconds(60)
+        val provider = providerOver(
+            FakeGrants("alpha" to identity("alpha", endsAt = endedAt)),
+            storeHolding(freshSecret()),
+            lines,
+        )
+
+        provider.fetch(URI, actorOf("alpha"))
+
+        assertTrue(lines.single().contains("ended at $endedAt"))
+    }
 }

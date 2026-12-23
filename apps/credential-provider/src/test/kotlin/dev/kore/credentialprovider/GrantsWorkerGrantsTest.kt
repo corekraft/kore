@@ -4,8 +4,8 @@ import com.sun.net.httpserver.HttpServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.net.InetSocketAddress
@@ -55,14 +55,42 @@ class GrantsWorkerGrantsTest {
     }
 
     @Test
-    fun `refuses an identity whose state is not active`() {
+    fun `returns a revoked identity as revoked, so the decision can name the revoke`() {
         answer(
             200,
             """{"workerIdentityId":"worker-alpha","suborg":"acme","secrets":["payments"],""" +
                 """"expiresAt":"2026-12-22T11:00:00Z","state":"revoked"}""",
         )
 
-        assertNull(grants().findBySandbox("alpha"))
+        val identity = grants().findBySandbox("alpha")!!
+
+        assertTrue(identity.revoked)
+        assertEquals("worker-alpha", identity.workerIdentityId)
+    }
+
+    @Test
+    fun `returns an expired identity with its end time, so the decision can name when it ended`() {
+        answer(
+            200,
+            """{"workerIdentityId":"worker-alpha","suborg":"acme","secrets":["payments"],""" +
+                """"expiresAt":"2026-12-22T09:00:00Z","state":"expired"}""",
+        )
+
+        val identity = grants().findBySandbox("alpha")!!
+
+        assertEquals(Instant.parse("2026-12-22T09:00:00Z"), identity.endsAt)
+        assertFalse(identity.revoked)
+    }
+
+    @Test
+    fun `fails on a state it does not know instead of treating the identity as missing`() {
+        answer(
+            200,
+            """{"workerIdentityId":"worker-alpha","suborg":"acme","secrets":["payments"],""" +
+                """"expiresAt":"2026-12-22T11:00:00Z","state":"suspended"}""",
+        )
+
+        assertThrows(GrantsFailure::class.java) { grants().findBySandbox("alpha") }
     }
 
     @Test
