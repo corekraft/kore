@@ -14,7 +14,10 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
             val key = jdbc.queryForObject(OPEN_SQL, String::class.java, leaf, leaf, sandbox, role.wire)!!
             ClaimOutcome.Done(byKey(key)!!)
         } catch (clash: DuplicateKeyException) {
-            ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED)
+            list(ClaimFilter(open = true, leaf = leaf))
+                .singleOrNull { it.sandbox == sandbox && it.role == role }
+                ?.let { ClaimOutcome.Done(it) }
+                ?: ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED)
         }
     }
 
