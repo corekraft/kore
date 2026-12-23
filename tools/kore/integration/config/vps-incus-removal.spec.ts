@@ -21,6 +21,7 @@ test("the vps host has no incus role directory, so no role can apply it", async 
 test("the kore-epyc playbook names no incus role and keeps its epyc roles", async () => {
   const playbook = await readRoot("infra/hosts/vps/epyc.yaml");
   assert.doesNotMatch(playbook, /^\s*-\s*(role:\s*)?incus\s*$/m);
+  assert.match(playbook, /^\s*-\s*epyc-storage\s*$/m);
   assert.match(playbook, /^\s*-\s*epyc-vms\s*$/m);
   assert.match(playbook, /^\s*-\s*epyc-network\s*$/m);
   assert.match(playbook, /^\s*-\s*epyc-ingress\s*$/m);
