@@ -3,6 +3,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  jobText,
+  permissionsOf,
   removeStepRoots,
   runStep,
   type StepRun,
@@ -123,8 +125,8 @@ describe("the outside check runs once a day from a hosted runner, with no secret
   });
 
   it("gives the job issues write only, the rest of the token none", () => {
-    expect(body).toMatch(/permissions: \{\}/);
-    expect(body).toMatch(/issues: write/);
+    expect(body).toMatch(/^permissions: \{\}$/m);
+    expect(permissionsOf(jobText(body, "outside"))).toEqual(["issues: write"]);
   });
 
   it("points gh at this repository, since the job checks no code out", () => {
