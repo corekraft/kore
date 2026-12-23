@@ -13,8 +13,9 @@ owns the `secret/` KV v2 mount and the Kubernetes auth method. Read
 
 - **The policy.** `policy.hcl.tftpl` renders one path for each suborg in
   `suborgs`, `secret/data/kore-workers/<suborg>/+`, with the read capability
-  only. An empty list renders no path. The list has no default, so a run that
-  leaves it out refuses. Each suborg must be one DNS label, so no wildcard
+  only. The list has no default, so a run that leaves it out refuses. An empty
+  list renders an empty policy, which OpenBao refuses: the apply fails and the
+  policy stays as it was. Each suborg must be one DNS label, so no wildcard
   reaches a path.
 - **The role.** The role binds the ServiceAccount `credential-provider` in the
   namespace `kore-credential-provider`, with the audience `openbao`. Its tokens

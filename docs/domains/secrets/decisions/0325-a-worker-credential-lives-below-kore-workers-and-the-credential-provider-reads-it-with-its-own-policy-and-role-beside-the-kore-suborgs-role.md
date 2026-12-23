@@ -25,7 +25,7 @@ If a worker credential sat below the suborg's own path, a reader of that suborg 
 1. A worker credential lives at `secret/data/kore-workers/<suborg>/<grant-name>`, in the field `value`, in the KV v2 mount `secret/`.
 2. The credential provider has one Kubernetes-auth role and one policy. The policy has one path for each suborg, `secret/data/kore-workers/<suborg>/+`, with the read capability only, and no other path.
 3. OpenTofu declares that policy and that role in the stack `infra/tofu/stacks/credential-provider`. The mount and the Kubernetes auth method stay with the config that the record above names.
-4. The suborg list is an input of the stack. Each suborg is one DNS label. An empty list gives no path. The list has no default, so a run that leaves it out refuses.
+4. The suborg list is an input of the stack. Each suborg is one DNS label. An empty list makes an empty policy, which OpenBao refuses. The list has no default, so a run that leaves it out refuses.
 5. The role binds only the ServiceAccount `credential-provider` in the namespace `kore-credential-provider`. No ServiceAccount of a suborg reader gets the role.
 6. One provider role reads every suborg under `kore-workers`. The separation between suborgs depends on the provider's check of the worker record in Grants, not on OpenBao.
 
@@ -39,5 +39,5 @@ If a worker credential sat below the suborg's own path, a reader of that suborg 
 
 - The contract [the worker credential](../contracts/worker-credential.md) names this path.
 - The stack README names this record. Its live run is on pull request 8415, at its head commit.
-- Not verified: whether OpenBao accepts an empty policy, which an empty suborg list renders. The live run on a scratch OpenBao records the answer.
+- OpenBao refuses an empty policy. On a scratch OpenBao, an apply with an empty suborg list failed with the error that the policy parameter is empty, and the policy stayed as it was. So the stack needs at least one suborg to apply.
 - This record gives no consent to apply the stack to a cluster, and no flag turns on.
