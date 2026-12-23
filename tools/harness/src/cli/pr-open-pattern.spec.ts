@@ -26,7 +26,7 @@ beforeEach(() => {
 
 describe("checkPattern hands the judge's check the runner, the environment and the diff's root and repository", () => {
   it("passes the declared pattern with the runner, environment, root and repository", async () => {
-    await checkPattern(context, "/repo", "corekraft/kore", "dark-launched");
+    await checkPattern(context, "/repo", "corekraft/kore", "dark-launched", "");
     expect(patternCheckOf).toHaveBeenCalledWith({
       runner,
       env,
@@ -34,6 +34,7 @@ describe("checkPattern hands the judge's check the runner, the environment and t
       repo: "corekraft/kore",
       pattern: "dark-launched",
       upstreamGate: "audit",
+      body: "",
     });
   });
 
@@ -43,7 +44,13 @@ describe("checkPattern hands the judge's check the runner, the environment and t
       reason: "feature-flagged, but the diff adds no flag",
     });
     expect(
-      await checkPattern(context, "/repo", "corekraft/kore", "feature-flagged"),
+      await checkPattern(
+        context,
+        "/repo",
+        "corekraft/kore",
+        "feature-flagged",
+        "",
+      ),
     ).toStrictEqual({
       status: "fails",
       reason: "feature-flagged, but the diff adds no flag",
@@ -51,9 +58,31 @@ describe("checkPattern hands the judge's check the runner, the environment and t
   });
 });
 
+describe("checkPattern hands the PR body to the judge's check, so a staged-release body is read", () => {
+  it("passes the body the author wrote with the staged-release declaration", async () => {
+    const body = "Prod render: byte-identical\nRevert: x";
+    await checkPattern(
+      context,
+      "/repo",
+      "corekraft/kore",
+      "staged-release",
+      body,
+    );
+    expect(patternCheckOf).toHaveBeenCalledWith(
+      expect.objectContaining({ pattern: "staged-release", body }),
+    );
+  });
+});
+
 describe("checkPattern reads the upstream-gate mode only for a feature-flagged declaration", () => {
   it("passes the inventory's mode to the judge for a feature-flagged declaration", async () => {
-    await checkPattern(context, "/repo", "corekraft/kore", "feature-flagged");
+    await checkPattern(
+      context,
+      "/repo",
+      "corekraft/kore",
+      "feature-flagged",
+      "",
+    );
     expect(upstreamGateMode).toHaveBeenCalledWith(context);
     expect(patternCheckOf).toHaveBeenCalledWith(
       expect.objectContaining({ upstreamGate: "enforce" }),
@@ -66,6 +95,7 @@ describe("checkPattern reads the upstream-gate mode only for a feature-flagged d
       "/repo",
       "corekraft/kore",
       "branch-by-abstraction",
+      "",
     );
     expect(upstreamGateMode).not.toHaveBeenCalled();
   });

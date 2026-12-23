@@ -9,6 +9,7 @@ export async function checkPattern(
   root: string,
   repo: string,
   pattern: string,
+  body: string,
 ): Promise<PatternCheck> {
   const { runner, env } = context.deps;
   return patternCheckOf({
@@ -17,6 +18,7 @@ export async function checkPattern(
     root,
     repo,
     pattern,
+    body,
     upstreamGate:
       pattern === FEATURE_FLAGGED ? await upstreamGateMode(context) : "audit",
   });

@@ -4,6 +4,7 @@ export const PATTERNS = [
   "dark-launched",
   "branch-by-abstraction",
   "expand-contract",
+  "staged-release",
 ] as const;
 export const NONE = "none";
 export const ACTIVATION = "activation";

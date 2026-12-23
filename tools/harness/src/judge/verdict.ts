@@ -204,9 +204,19 @@ function undeclaredAppFlagsMismatch(flags: UndeclaredAppFlag[]): string {
   return `feature-flagged, but the diff turns on ${turned}, and no file declares ${pronoun}. The tool looked in ${files}. Declare each flag in that file with the value off in one change, then turn it on in a later change with its activation entry`;
 }
 
+function stagedReleaseMismatch(hints: Hints): string | undefined {
+  const read = hints["stagedRelease"] as
+    { ok: true } | { ok: false; reason: string } | undefined;
+  if (read === undefined) {
+    return "staged-release, but the judge read no release check for this body. Rerun the precheck, then report the missing check to the owner";
+  }
+  return read.ok ? undefined : `staged-release, but ${read.reason}`;
+}
+
 const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
   activation: activationMismatch,
   none: noneMismatch,
+  "staged-release": stagedReleaseMismatch,
   "no-behaviour-change": (h) =>
     h["noBehaviouralDiff"] === true
       ? undefined
@@ -249,6 +259,9 @@ const UNVERIFIED: Record<Pattern, string[]> = {
   "dark-launched": ["gating not verified"],
   "branch-by-abstraction": ["abstraction seam not verified"],
   "expand-contract": ["compatibility of both steps not verified"],
+  "staged-release": [
+    "the prod render line is the writer's own, not rerun by the judge",
+  ],
 };
 
 const pathsLeft = (hints: Hints, proven: ProvenPaths): string[] =>
