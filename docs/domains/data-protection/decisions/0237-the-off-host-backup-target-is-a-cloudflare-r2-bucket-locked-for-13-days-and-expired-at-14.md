@@ -144,3 +144,20 @@ path and an own bucket always go together.
   applies the Secret of the entry from stdin.
 
 No environment declares an entry yet, and `database-backups` is off.
+
+## Refinement, 2026-12-23: the upload guard refuses a backup past a size limit
+
+The size watch of this record has a dashboard check each month and an owner
+decision on the bill. The upload guard adds a check before each upload. It
+refuses the upload when the bytes already in the bucket, plus the bytes of the
+dump, plus the stage-ledger reserve, pass the limit.
+
+- **The limit.** 9000000000 bytes by default, just under the 10 GB that the
+  account has free. A higher limit costs money, so the owner decides it.
+- **The reserve.** 500000000 bytes by default. The owner set it on 2026-12-23,
+  because the ticket that adds the guard gives no reserve. It is configurable.
+- **The listed total.** The caller passes the listed total of the bucket. The
+  guard does not choose which objects count.
+- **The refusal.** The refusal names the bytes in the bucket, the dump, the
+  reserve and the limit. It says that only objects past the 13-day lock can be
+  removed, and that a higher limit costs money.
