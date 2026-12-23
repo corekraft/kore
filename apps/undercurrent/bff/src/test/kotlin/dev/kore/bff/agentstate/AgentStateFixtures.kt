@@ -11,14 +11,18 @@ internal fun telemetry(
     sequence: Long,
     minutesAgo: Long,
     kind: EventKind,
-): AgentEvent = AgentEvent(sequence, NOW.minusSeconds(minutesAgo * SECONDS_PER_MINUTE), EventSource.TELEMETRY, kind)
+): AgentEvent {
+    val at = NOW.minusSeconds(minutesAgo * SECONDS_PER_MINUTE)
+    return AgentEvent(sequence, at, EventSource.TELEMETRY, kind)
+}
 
 internal fun agentClaim(
     sequence: Long,
     kind: EventKind,
 ): AgentEvent = AgentEvent(sequence, NOW, EventSource.AGENT, kind)
 
-internal fun stateOf(vararg events: AgentEvent): AgentState = AgentStateRule.of(events.toList(), PROMISED, NOW)
+internal fun stateOf(vararg events: AgentEvent): AgentState =
+    AgentStateRule.of(events.toList(), PROMISED, NOW)
 
 internal data class AgentStateFixture(
     val name: String,
@@ -36,12 +40,20 @@ internal val AGENT_STATE_FIXTURES: List<AgentStateFixture> =
         AgentStateFixture(
             name = "an agent that waits on a recorded request to another agent",
             expected = AgentState.WAITING,
-            events = listOf(telemetry(1, 5, EventKind.ACTIVITY), telemetry(2, 6, EventKind.REQUEST_OPENED)),
+            events =
+                listOf(
+                    telemetry(1, 5, EventKind.ACTIVITY),
+                    telemetry(2, 6, EventKind.REQUEST_OPENED),
+                ),
         ),
         AgentStateFixture(
             name = "an agent that raises a blocker and has not cleared it",
             expected = AgentState.BLOCKED,
-            events = listOf(telemetry(1, 5, EventKind.ACTIVITY), telemetry(2, 6, EventKind.BLOCKED)),
+            events =
+                listOf(
+                    telemetry(1, 5, EventKind.ACTIVITY),
+                    telemetry(2, 6, EventKind.BLOCKED),
+                ),
         ),
         AgentStateFixture(
             name = "a registered agent with no activity past its promised time",
@@ -51,12 +63,20 @@ internal val AGENT_STATE_FIXTURES: List<AgentStateFixture> =
         AgentStateFixture(
             name = "an agent whose run succeeded",
             expected = AgentState.DONE,
-            events = listOf(telemetry(1, 5, EventKind.ACTIVITY), telemetry(2, 4, EventKind.SUCCEEDED)),
+            events =
+                listOf(
+                    telemetry(1, 5, EventKind.ACTIVITY),
+                    telemetry(2, 4, EventKind.SUCCEEDED),
+                ),
         ),
         AgentStateFixture(
             name = "an agent whose run failed",
             expected = AgentState.FAILED,
-            events = listOf(telemetry(1, 5, EventKind.ACTIVITY), telemetry(2, 4, EventKind.FAILED)),
+            events =
+                listOf(
+                    telemetry(1, 5, EventKind.ACTIVITY),
+                    telemetry(2, 4, EventKind.FAILED),
+                ),
         ),
     )
 

@@ -19,24 +19,31 @@ class AgentStateRuleTest :
             }
 
             it("gives silent for an activity dated after the clock, never working") {
-                val future = AgentEvent(1, NOW.plusSeconds(60), EventSource.TELEMETRY, EventKind.ACTIVITY)
+                val future =
+                    AgentEvent(1, NOW.plusSeconds(60), EventSource.TELEMETRY, EventKind.ACTIVITY)
 
                 AgentStateRule.of(listOf(future), PROMISED, NOW) shouldBe AgentState.SILENT
             }
 
             it("ignores a done claim that the agent writes about itself") {
-                stateOf(telemetry(1, 5, EventKind.ACTIVITY), agentClaim(2, EventKind.SUCCEEDED)) shouldBe
-                    AgentState.WORKING
+                stateOf(
+                    telemetry(1, 5, EventKind.ACTIVITY),
+                    agentClaim(2, EventKind.SUCCEEDED),
+                ) shouldBe AgentState.WORKING
             }
 
             it("ignores a blocked claim that the agent writes about itself") {
-                stateOf(telemetry(1, 5, EventKind.ACTIVITY), agentClaim(2, EventKind.BLOCKED)) shouldBe
-                    AgentState.WORKING
+                stateOf(
+                    telemetry(1, 5, EventKind.ACTIVITY),
+                    agentClaim(2, EventKind.BLOCKED),
+                ) shouldBe AgentState.WORKING
             }
 
             it("keeps a failed run failed even when the agent has gone silent since") {
-                stateOf(telemetry(1, 120, EventKind.ACTIVITY), telemetry(2, 119, EventKind.FAILED)) shouldBe
-                    AgentState.FAILED
+                stateOf(
+                    telemetry(1, 120, EventKind.ACTIVITY),
+                    telemetry(2, 119, EventKind.FAILED),
+                ) shouldBe AgentState.FAILED
             }
 
             it("takes the outcome with the highest sequence, not the one listed last") {
@@ -48,8 +55,10 @@ class AgentStateRuleTest :
             }
 
             it("shows blocked while a blocker is raised") {
-                stateOf(telemetry(1, 5, EventKind.ACTIVITY), telemetry(2, 4, EventKind.BLOCKED)) shouldBe
-                    AgentState.BLOCKED
+                stateOf(
+                    telemetry(1, 5, EventKind.ACTIVITY),
+                    telemetry(2, 4, EventKind.BLOCKED),
+                ) shouldBe AgentState.BLOCKED
             }
 
             it("shows working again after a later unblock") {
