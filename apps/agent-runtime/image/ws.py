@@ -59,7 +59,7 @@ class Connection:
             elif size == 127:
                 size = struct.unpack("!Q", self.exactly(8))[0]
             if len(message) + size > MAX_FRAME:
-                return CLOSE, b""
+                raise ValueError("the message is over %d bytes" % MAX_FRAME)
             mask = self.exactly(4) if head[1] & 0x80 else None
             payload = self.exactly(size)
             if mask:

@@ -1,3 +1,4 @@
+import contextlib
 import fcntl
 import io
 import json
@@ -150,10 +151,8 @@ class Relay(BaseHTTPRequestHandler):
         done.set()
         stop(child)
         typing.join(STOP_SECONDS)
-        try:
+        with contextlib.suppress(OSError):
             self.connection.shutdown(socket.SHUT_RD)
-        except OSError:
-            pass
         typing.join()
         os.close(terminal)
 
@@ -172,7 +171,11 @@ def type_into(connection, terminal, child, done):
                 words = payload.split()
                 if len(words) == 3 and words[0] == b"resize":
                     resize(terminal, number(words[1], 24), number(words[2], 80))
-    except (OSError, ValueError):
+    except (TimeoutError, ValueError) as broken:
+        reason = "%s. Send whole frames in order, and answer the pings." % broken
+        with contextlib.suppress(OSError):
+            connection.send(ws.CLOSE, struct.pack("!H", 1008) + reason.encode()[: ws.MAX_CONTROL - 2])
+    except OSError:
         pass
     finally:
         if not done.is_set():
@@ -248,10 +251,10 @@ def resize(terminal, rows, cols):
 class Server(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address, handler, connections):
+    def __init__(self, address, handler):
         super().__init__(address, handler)
-        self.connections = connections
-        self.slots = threading.BoundedSemaphore(connections)
+        self.connections = CONNECTIONS
+        self.slots = threading.BoundedSemaphore(CONNECTIONS)
 
     def process_request(self, request, client_address):
         if self.slots.acquire(blocking=False):
@@ -259,10 +262,8 @@ class Server(ThreadingHTTPServer):
         error = "The relay serves %d connections at one time. Close one, then try again." % self.connections
         body = json.dumps({"error": error}).encode()
         head = "HTTP/1.1 503 Service Unavailable\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % len(body)
-        try:
+        with contextlib.suppress(OSError):
             request.sendall(head.encode() + body)
-        except OSError:
-            pass
         self.shutdown_request(request)
 
     def process_request_thread(self, request, client_address):
@@ -272,9 +273,9 @@ class Server(ThreadingHTTPServer):
             self.slots.release()
 
 
-def server(address, hc, connections=CONNECTIONS):
+def server(address, hc):
     handler = type("BoundRelay", (Relay,), {"hc": hc})
-    return Server(address, handler, connections)
+    return Server(address, handler)
 
 
 if __name__ == "__main__":

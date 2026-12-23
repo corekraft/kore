@@ -68,8 +68,8 @@ class RelayTest(unittest.TestCase):
         self.hc = fake
         self.serve()
 
-    def serve(self, **bounds):
-        server = relay.server(("127.0.0.1", 0), self.hc, **bounds)
+    def serve(self):
+        server = relay.server(("127.0.0.1", 0), self.hc)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
@@ -130,8 +130,9 @@ class RelayTest(unittest.TestCase):
         self.assertTrue(os.path.exists(path) and ended(path), "hc attach still runs")
 
     def assert_closed(self, connection):
-        while connection.receive()[0] != ws.CLOSE:
+        while (closing := connection.receive())[0] != ws.CLOSE:
             pass
+        return closing[1]
 
     def test_returns_the_output_and_the_exit_code_of_a_command(self):
         answer = self.post(json.dumps({"command": "echo out; echo err >&2; exit 3"}).encode())
@@ -203,7 +204,7 @@ class RelayTest(unittest.TestCase):
                 connection.stream.sendall(broken)
                 if broken in cuts:
                     connection.stream.shutdown(socket.SHUT_WR)
-                self.assert_closed(connection)
+                self.assertIn(b"Send whole frames", self.assert_closed(connection))
                 self.assert_attach_ends()
                 write.assert_not_called()
 
@@ -225,7 +226,7 @@ class RelayTest(unittest.TestCase):
         for name in ("proof", "stubborn"):
             with self.subTest(name=name):
                 connection = self.open_terminal(name)
-                self.assert_closed(connection)
+                self.assertIn(b"answer the pings", self.assert_closed(connection))
                 self.assert_attach_ends()
 
     def test_keeps_a_terminal_client_that_answers_the_pings(self):
@@ -253,7 +254,8 @@ class RelayTest(unittest.TestCase):
                 self.assert_dropped_while_it_sends(stream, b"x")
 
     def test_refuses_a_connection_above_the_limit_and_takes_the_next_one_after(self):
-        self.serve(connections=1)
+        self.limit(CONNECTIONS=1)
+        self.serve()
         connection = self.open_terminal()
         with self.assertRaises(urllib.error.HTTPError) as refused:
             self.command("true")
@@ -293,18 +295,11 @@ class RelayTest(unittest.TestCase):
 
 
 class ImageTest(unittest.TestCase):
-    def setUp(self):
+    def test_starts_the_hc_server_and_the_relay_with_no_git_identity(self):
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "Dockerfile")) as file:
-            self.lines = file.read().replace("\\\n", " ").splitlines()
-
-    def test_starts_the_hc_server_and_then_the_relay(self):
-        start = "hc server start && exec python3 /usr/local/lib/kore/relay.py"
-        self.assertIn('CMD ["sh", "-c", "%s"]' % start, self.lines)
-
-    def test_keeps_no_git_identity_of_the_base_image(self):
-        ran = " ".join(line for line in self.lines if line.startswith("RUN "))
-        for key in ("user.name", "user.email"):
-            self.assertIn("git config --global --unset " + key, ran)
+            image = file.read()
+        self.assertIn('CMD ["sh", "-c", "hc server start && exec python3 /usr/local/lib/kore/relay.py"]', image)
+        self.assertIn("git config --global --unset user.name && git config --global --unset user.email", image)
 
 
 if __name__ == "__main__":
