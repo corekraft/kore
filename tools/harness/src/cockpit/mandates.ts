@@ -144,7 +144,7 @@ function ageInHours(
     return "none";
   }
   const millis = Date.parse(observedAt) - Date.parse(createdAt);
-  return Math.floor(millis / MILLIS_PER_HOUR);
+  return Math.max(0, Math.floor(millis / MILLIS_PER_HOUR));
 }
 
 function releaseOf(

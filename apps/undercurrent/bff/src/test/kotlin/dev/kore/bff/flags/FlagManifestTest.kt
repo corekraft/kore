@@ -41,7 +41,24 @@ class FlagManifestTest :
                         "undercurrent.cockpit-lanes",
                         "undercurrent.cockpit-factory",
                         "undercurrent.cockpit-lane-publish",
+                        "undercurrent.cockpit-mandate-values",
                     )
+            }
+
+            it("ships the mandate values flag off as feature-flagged, with an owner and expiry") {
+                val text =
+                    javaClass.getResourceAsStream("/flags.yaml")!!.use {
+                        it.readBytes().decodeToString()
+                    }
+                val flag =
+                    JsonMapper.builder().build().readTree(text).get("flags").first {
+                        it.get("name").asString() == "undercurrent.cockpit-mandate-values"
+                    }
+
+                flag.get("default").booleanValue() shouldBe false
+                flag.get("owner").asString() shouldBe "undercurrent-lead"
+                flag.get("safetyPattern").asString() shouldBe "feature-flagged"
+                flag.get("expiry").asString() shouldBe "2027-06-30"
             }
 
             it(

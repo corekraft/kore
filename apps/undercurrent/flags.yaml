@@ -120,6 +120,18 @@
         "criteria": ["a live run of harness cockpit lane-publish posts one record that the BFF stores on kore-nonprod"],
         "soakHours": 24
       }
+    },
+    {
+      "name": "undercurrent.cockpit-mandate-values",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod refuses a snapshot whose mandate count is a word, with its FIELD_INVALID message in the 422 body, and accepts a valid snapshot"],
+        "soakHours": 24
+      }
     }
   ]
 }
