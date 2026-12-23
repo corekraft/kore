@@ -73,3 +73,32 @@ test("another environment keeps the default namespace of the chart", async () =>
   );
   expect(render).not.toContain(service);
 });
+
+test("nonprod names the namespace of the service component as the caller of agent substrate", async () => {
+  const repository = await loadRepository("nonprod");
+  const digest = `@sha256:${"a".repeat(64)}`;
+  const caller = (
+    await substrate(
+      "nonprod",
+      "--set-string",
+      `setup.image=ghcr.io/corekraft/agent-runtime/service${digest}`,
+      "--set-string",
+      `sandbox.image=ghcr.io/corekraft/agent-runtime/agent-sandbox${digest}`,
+    )
+  )
+    .filter(({ kind }) => kind === "NetworkPolicy")
+    .find(({ metadata }) => metadata.name === "atenet-router")!;
+
+  const component = repository.catalog.components.find(
+    ({ name }) => name === "kore-agent-runtime",
+  );
+
+  expect(
+    component,
+    "No component named kore-agent-runtime. Add it to infra/catalog/components.yaml first.",
+  ).toBeDefined();
+  expect(caller.spec.ingress[0]!.from[0]!.namespaceSelector).toEqual({
+    matchLabels: { "kubernetes.io/metadata.name": component!.namespace },
+  });
+});
+
