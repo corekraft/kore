@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { beforeAll, expect, test } from "vitest";
 import { parseDocument } from "yaml";
 import {
@@ -39,14 +41,91 @@ interface Role extends Manifest {
 }
 
 const directory = "/var/run/secrets/agent-runtime-substrate";
-const templateDirectory = "/etc/agent-runtime/actor-template";
 let repository: Repository;
 
 beforeAll(async () => {
   repository = withService(await loadRepository("nonprod", await findRoot()));
 });
 
-async function manifests(substrate: boolean): Promise<Role[]> {
+const served: Record<string, string[]> = {
+  v1: ["ConfigMap", "PersistentVolumeClaim", "Service", "ServiceAccount"],
+  "apps/v1": ["Deployment"],
+  "networking.k8s.io/v1": ["NetworkPolicy"],
+  "rbac.authorization.k8s.io/v1": ["ClusterRole", "ClusterRoleBinding"],
+};
+
+function discovery(): Record<string, unknown> {
+  const groups = Object.keys(served).filter((version) => version !== "v1");
+  return {
+    "/version": { major: "1", minor: "35", gitVersion: "v1.35.0" },
+    "/api": { kind: "APIVersions", versions: ["v1"] },
+    "/apis": {
+      kind: "APIGroupList",
+      apiVersion: "v1",
+      groups: groups.map((groupVersion) => {
+        const [name, version] = groupVersion.split("/");
+        const served = { groupVersion, version };
+        return { name, versions: [served], preferredVersion: served };
+      }),
+    },
+    ...Object.fromEntries(
+      Object.entries(served).map(([groupVersion, kinds]) => [
+        groupVersion === "v1" ? "/api/v1" : `/apis/${groupVersion}`,
+        {
+          kind: "APIResourceList",
+          groupVersion,
+          resources: kinds.map((kind) => ({
+            name: `${kind.toLowerCase().replace(/y$/, "ie")}s`,
+            singularName: kind.toLowerCase(),
+            namespaced: !kind.startsWith("Cluster"),
+            kind,
+            verbs: ["get", "list"],
+          })),
+        },
+      ]),
+    ),
+  };
+}
+
+async function manifestsFromCluster(
+  data: Record<string, string>,
+): Promise<Role[]> {
+  const found = {
+    ...discovery(),
+    "/api/v1/namespaces/agent-runtime-substrate-setup/configmaps/substrate-setup":
+      {
+        apiVersion: "v1",
+        kind: "ConfigMap",
+        metadata: { name: "substrate-setup" },
+        data,
+      },
+  } as Record<string, unknown>;
+  const server = createServer((request, response) => {
+    const body = found[(request.url ?? "").split("?")[0]!];
+    response.writeHead(body ? 200 : 404, {
+      "Content-Type": "application/json",
+    });
+    response.end(JSON.stringify(body ?? { kind: "Status", code: 404 }));
+  });
+  await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
+  try {
+    const { port } = server.address() as AddressInfo;
+    return await manifests(
+      true,
+      "--dry-run=server",
+      "--disable-openapi-validation",
+      "--kubeconfig=/dev/null",
+      `--kube-apiserver=http://127.0.0.1:${port}`,
+    );
+  } finally {
+    server.close();
+  }
+}
+
+async function manifests(
+  substrate: boolean,
+  ...flags: string[]
+): Promise<Role[]> {
   const environment = repository.environment;
   return (await rendered(
     {
@@ -59,6 +138,7 @@ async function manifests(substrate: boolean): Promise<Role[]> {
     "kore-agent-runtime",
     "--set-string",
     `image.digest=${digest}`,
+    ...flags,
   )) as Role[];
 }
 
@@ -88,9 +168,6 @@ test("with agent substrate off, the pod gets no identity, volume or setting for 
     "AGENTRUNTIME_SUBSTRATE_RECORDS",
   ]);
   expect(pod(found).volumes.map(({ name }) => name)).not.toContain("substrate");
-  expect(pod(found).volumes.map(({ name }) => name)).not.toContain(
-    "actor-template",
-  );
   expect(
     ofKind(found, "ClusterRole", "ClusterRoleBinding", "Role", "RoleBinding"),
   ).toEqual([]);
@@ -105,9 +182,28 @@ test("with agent substrate on, the service gets each setting of the Substrate ad
     AGENTRUNTIME_SUBSTRATE_ROUTER: "atenet-router.ate-system.svc:8443",
     AGENTRUNTIME_SUBSTRATE_ROUTERCREDENTIALS: `${directory}/router-credentials.pem`,
     AGENTRUNTIME_SUBSTRATE_ROUTERCA: `${directory}/router-ca.pem`,
-    AGENTRUNTIME_SUBSTRATE_ATESPACE: "agent-runtime",
-    AGENTRUNTIME_SUBSTRATE_TEMPLATEFILE: `${templateDirectory}/name`,
   });
+});
+
+test("the atespace and the template name come from the ConfigMap of the Substrate setup", async () => {
+  const found = await manifestsFromCluster({
+    atespace: "agent-runtime",
+    "actor-template-name": "sandbox-0123456789ab",
+  });
+
+  expect(substrateSettings(found)).toMatchObject({
+    AGENTRUNTIME_SUBSTRATE_ATESPACE: "agent-runtime",
+    AGENTRUNTIME_SUBSTRATE_TEMPLATE: "sandbox-0123456789ab",
+  });
+});
+
+test("a setup with no template yet gives the atespace and no template name", async () => {
+  const settings = substrateSettings(
+    await manifestsFromCluster({ atespace: "agent-runtime" }),
+  );
+
+  expect(settings["AGENTRUNTIME_SUBSTRATE_ATESPACE"]).toBe("agent-runtime");
+  expect(Object.keys(settings)).not.toContain("AGENTRUNTIME_SUBSTRATE_TEMPLATE");
 });
 
 test("the token is short-lived and for the Substrate API, and the router identity and CA come from the cluster", async () => {
@@ -153,20 +249,15 @@ test("the token is short-lived and for the Substrate API, and the router identit
   });
 });
 
-test("only the service container mounts them, read-only, and a missing template name does not hold the pod", async () => {
+test("only the service container mounts them, read-only", async () => {
   const spec = pod(await manifests(true));
 
   expect(spec.initContainers).toBeUndefined();
   expect(spec.containers.map(({ name }) => name)).toEqual(["app"]);
-  expect(spec.containers[0]!.volumeMounts).toEqual(
-    expect.arrayContaining([
-      { name: "substrate", mountPath: directory, readOnly: true },
-      { name: "actor-template", mountPath: templateDirectory, readOnly: true },
-    ]),
-  );
-  expect(spec.volumes).toContainEqual({
-    name: "actor-template",
-    configMap: { name: "agent-runtime-actor-template", optional: true },
+  expect(spec.containers[0]!.volumeMounts).toContainEqual({
+    name: "substrate",
+    mountPath: directory,
+    readOnly: true,
   });
 });
 
