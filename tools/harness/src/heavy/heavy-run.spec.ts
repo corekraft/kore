@@ -23,6 +23,7 @@ function fakes(overrides: Partial<HeavyRunDeps> = {}) {
   const deps: HeavyRunDeps = {
     env: {},
     root,
+    cwd: root,
     lockFolder,
     judge: (command: string) => {
       judged.push(command);
@@ -147,5 +148,20 @@ describe("runUnderLock after the checks pass", () => {
     expect(stderr.join("")).toMatch(
       /^Not run: the wait for the heavy lock ended/,
     );
+  });
+});
+
+describe("runUnderLock runs in the caller's folder", () => {
+  it("runs the command in the caller's folder, which the judgement reads too", async () => {
+    const folder = `${root}/tools/harness`;
+    const { deps, locks } = fakes({
+      cwd: folder,
+      takeLock: (request) => {
+        locks.push(request);
+        return Promise.resolve({ started: true, code: 0 });
+      },
+    });
+    await runUnderLock(["make", "test"], deps);
+    expect(locks).toEqual([expect.objectContaining({ cwd: folder })]);
   });
 });
