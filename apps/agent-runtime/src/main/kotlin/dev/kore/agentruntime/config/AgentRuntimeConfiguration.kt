@@ -58,7 +58,14 @@ class AgentRuntimeConfiguration {
 
     @Bean
     fun sandboxCluster(api: KubernetesApi, settings: AgentRuntimeSettings, flags: FlagSource): SandboxCluster {
-        if (!flags.isOn(SUBSTRATE, CLUSTER_SUBJECT)) return KubernetesSandboxCluster(api, settings)
+        if (!flags.isOn(SUBSTRATE, CLUSTER_SUBJECT)) {
+            check(!flags.isOn(SANDBOX_API, CLUSTER_SUBJECT)) {
+                "The flag $SANDBOX_API is on and the flag $SUBSTRATE is off. Turn $SUBSTRATE on, or turn " +
+                    "$SANDBOX_API off. Without Substrate an agent sandbox is a pod, and the service must have no " +
+                    "right to make pods."
+            }
+            return KubernetesSandboxCluster(api, settings)
+        }
         val substrate = settings.substrate
         check(substrate.kubeconfig.isNotBlank()) {
             "The flag $SUBSTRATE is on and agent-runtime.substrate.kubeconfig is not set. " +
