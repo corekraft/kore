@@ -51,6 +51,9 @@ test("names the Job once per namespace and labels it with the request, so a seco
     name: jobName,
     namespace: "kore-backup",
     labels: { [runLabel]: namespace, [requestLabel]: requestName },
+    annotations: {
+      "kore.dev/created-spec-sha256": expect.stringMatching(/^[0-9a-f]{64}$/),
+    },
   });
 });
 

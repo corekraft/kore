@@ -1,6 +1,10 @@
 import type { ApiRequest, ApiResponse } from "./backup-freshness-store.js";
 import { backupJobNamespace, dailyBackupCronJob } from "./backup-records.js";
 import {
+  specDigest,
+  specDigestAnnotation,
+} from "./backup-request-job-record.js";
+import {
   type BackupRequestObject,
   backupRequestGroup,
   expectOk,
@@ -244,6 +248,7 @@ export async function startBackupRun(
       name: job,
       namespace: backupJobNamespace,
       labels: { [runLabel]: namespace, [requestLabel]: name },
+      annotations: { [specDigestAnnotation]: specDigest(spec) },
     },
     spec,
   });
