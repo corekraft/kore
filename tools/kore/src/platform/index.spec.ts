@@ -56,6 +56,7 @@ const runtimeNames = [
   "helmUpgradeArgs",
   "hostAddressProblems",
   "imageInventoryStatusName",
+  "lanesDeliveryValues",
   "platformClaimsStatus",
   "platformDestroy",
   "platformGeneration",
