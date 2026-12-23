@@ -24,6 +24,7 @@ export const flagsOnByEnvironment: Readonly<
     "in-cluster-ca",
     "keycloak-public-route",
     "kore-cockpit-mandates",
+    "observability-query-data",
     "observability-record-filter",
     "overlay-mirror-values",
     "overlay-real-domain",
