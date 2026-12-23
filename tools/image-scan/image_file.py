@@ -24,10 +24,13 @@ def unpacked(stream, plain, label):
     stream.seek(0)
     if head.startswith(archives.CLOSED):
         raise archives.unread(label, "it is packed in a format that the step cannot open")
-    if factory := archives.factory_for(head):
-        archives.inflate(stream, plain, factory, label, LAYER_BYTES)
-    else:
-        shutil.copyfileobj(stream, plain)
+    try:
+        if factory := archives.factory_for(head):
+            archives.inflate(stream, plain, factory, label, LAYER_BYTES)
+        else:
+            shutil.copyfileobj(stream, plain)
+    except archives.BROKEN as error:
+        raise archives.unread(label, "it is broken (%s)" % type(error).__name__) from None
     if plain.tell() > LAYER_BYTES:
         raise archives.unread(label, "it is larger than %d bytes" % LAYER_BYTES)
     plain.seek(0)
