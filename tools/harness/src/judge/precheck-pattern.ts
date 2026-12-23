@@ -51,7 +51,7 @@ export async function hintsOf(
     });
     return { activation };
   }
-  const { overlays, constants, unreadable } =
+  const { overlays, constants, unreadable, declared } =
     pattern === "feature-flagged" || pattern === NONE
       ? await flagSources(api, repo, view, files, pattern === "feature-flagged")
       : { overlays: [], constants: [], unreadable: [] };
@@ -60,6 +60,7 @@ export async function hintsOf(
       ? {
           ...(await gateTextsOf(api, repo, view.baseSha, view.headSha, files)),
           ...(await overlayEditGatesOf(overlays, api, repo, view, files)),
+          appDeclared: declared,
         }
       : NO_GATES;
   const hints = hintsFor(pattern, files, overlays, constants, gates);

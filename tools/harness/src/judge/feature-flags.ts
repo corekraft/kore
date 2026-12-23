@@ -9,6 +9,9 @@ import {
 } from "./hints-feature.js";
 import { ACTIVATION_RECORDS } from "../flag/index.js";
 import { APP_FLAG_FILE } from "./overlay-features.js";
+import { APP_MANIFEST, type AppDeclarations } from "./app-declarations.js";
+
+const APP_TEST = /^apps\/[^/]+\/src\/test\//;
 
 export function existingFlags(
   files: readonly ChangedFile[],
@@ -16,6 +19,7 @@ export function existingFlags(
   constants: readonly FlagConstant[],
   edit: OverlayEditReading,
   gated: boolean,
+  declared: AppDeclarations = new Map(),
 ): string[] {
   if (!overlaysReadable(files, overlays, edit)) {
     return [];
@@ -26,13 +30,23 @@ export function existingFlags(
       values.set(name, [...(values.get(name) ?? []), value]);
     }
   }
+  for (const [name, defaults] of declared) {
+    values.set(name, [...(values.get(name) ?? []), ...defaults]);
+  }
   const { kept, owners } = prereqSplit(files);
-  const reads = readsFlag(
-    gated ? kept.filter((f) => !editsOverlay(f)) : kept,
+  const code = (gated ? kept.filter((f) => !editsOverlay(f)) : kept).filter(
+    (f) => !APP_MANIFEST.test(f.path),
+  );
+  const reads = readsFlag(code, constants, true);
+  const readsOutsideTests = readsFlag(
+    code.filter((f) => !APP_TEST.test(f.path)),
     constants,
     true,
   );
-  const read = [...values.keys()].filter((n) => reads(n) || owners.includes(n));
+  const read = [...values.keys()].filter(
+    (n) =>
+      (declared.has(n) ? readsOutsideTests(n) : reads(n)) || owners.includes(n),
+  );
   return read.length > 0 &&
     read.every((name) => values.get(name)?.every((v) => v === false))
     ? read

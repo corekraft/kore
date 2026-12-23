@@ -1,0 +1,173 @@
+import { describe, expect, it, vi } from "vitest";
+import type { ChangedFile } from "./diff.js";
+import { hintsOf } from "./precheck-pattern.js";
+import { add, ctx, file } from "./tooling.fixtures.js";
+import { assess } from "./verdict.js";
+
+vi.mock("./tooling.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./tooling.js")>()),
+  isTooling: () => false,
+}));
+
+const REPO = "corekraft/kore";
+const MERGE_BASE = "3333333";
+const HEAD = "2222222";
+const VIEW = { baseSha: "1111111", headSha: HEAD, body: "" };
+
+const FLAG = "agent-runtime.substrate";
+const MANIFEST = "apps/agent-runtime/flags.yaml";
+const NONPROD_FLAGS = "infra/environments/nonprod/flags/agent-runtime.json";
+const SOURCE = "apps/agent-runtime/src/main/kotlin/dev/kore/Adapter.kt";
+const TEST_SOURCE =
+  "apps/agent-runtime/src/test/kotlin/dev/kore/AdapterTest.kt";
+
+const manifest = (...names: string[]) =>
+  JSON.stringify({
+    service: "agent-runtime",
+    flags: names.map((name) => ({ name, default: false })),
+  });
+
+interface Repository {
+  base?: Record<string, string>;
+  head?: Record<string, string>;
+}
+
+const notFound = () => new Error("gh: Not Found (HTTP 404)");
+
+function apiOf({ base = {}, head = base }: Repository) {
+  const trees: Record<string, Record<string, string>> = {
+    [MERGE_BASE]: {
+      "infra/environments/nonprod/environment.yaml": '{"features":{}}',
+      ...base,
+    },
+    [HEAD]: head,
+  };
+  const namesIn = (sha: string, folder: string) => [
+    ...new Set(
+      Object.keys(trees[sha] ?? {})
+        .filter((path) => path.startsWith(`${folder}/`))
+        .map((path) => path.slice(folder.length + 1).split("/")[0] ?? ""),
+    ),
+  ];
+  const listed = (folder: string, jq: string): string => {
+    const names = namesIn(MERGE_BASE, folder);
+    if (folder === "apps" || folder === "infra/environments") {
+      return names.join("\n");
+    }
+    const only = /\.name == "([^"]+)"/.exec(jq)?.[1];
+    return names
+      .filter((name) => only === undefined || name === only)
+      .map((name) => `${folder}/${name}`)
+      .join("\n");
+  };
+  return vi.fn(async (args: readonly string[]) => {
+    const resource = args.find((arg) => arg.startsWith("repos/")) ?? "";
+    if (resource.includes("/compare/")) {
+      return `${MERGE_BASE}\n`;
+    }
+    const [, path = "", sha = ""] =
+      /contents\/([^?]*)\?ref=(.*)$/.exec(resource) ?? [];
+    const jq = args[args.indexOf("--jq") + 1] ?? "";
+    if (args.includes("--jq")) {
+      return listed(path, jq);
+    }
+    const text = trees[sha]?.[path];
+    if (text === undefined) {
+      throw notFound();
+    }
+    return text;
+  });
+}
+
+const naming = (path: string, flag: string) =>
+  file(path, [
+    [ctx("class Adapter {"), add(`const val SUBSTRATE = "${flag}"`)],
+  ]);
+
+async function judged(repository: Repository, files: ChangedFile[]) {
+  const hints = await hintsOf(
+    "feature-flagged",
+    apiOf(repository),
+    REPO,
+    VIEW,
+    files,
+  );
+  return assess("feature-flagged", hints, files);
+}
+
+describe("a feature-flagged change behind a flag that an app declares in its flags.yaml", () => {
+  it("passes when the code names a flag that is off", async () => {
+    const verdict = await judged({ base: { [MANIFEST]: manifest(FLAG) } }, [
+      naming(SOURCE, FLAG),
+    ]);
+    expect(verdict.patternMismatch).toBeUndefined();
+  });
+
+  it("is refused when an environment turns the flag on", async () => {
+    const on = JSON.stringify({ flags: { [FLAG]: true } });
+    const verdict = await judged(
+      { base: { [MANIFEST]: manifest(FLAG), [NONPROD_FLAGS]: on } },
+      [naming(SOURCE, FLAG)],
+    );
+    expect(verdict.patternMismatch).toContain("reads no declared flag");
+  });
+
+  it("is refused when no file declares the flag the code names", async () => {
+    const verdict = await judged({ base: { [MANIFEST]: manifest(FLAG) } }, [
+      naming(SOURCE, "agent-runtime.unknown"),
+    ]);
+    expect(verdict.patternMismatch).toContain("reads no declared flag");
+  });
+
+  it("is refused when the code does not name the flag", async () => {
+    const verdict = await judged({ base: { [MANIFEST]: manifest(FLAG) } }, [
+      file(SOURCE, [[add("val timeout = 30")]]),
+    ]);
+    expect(verdict.patternMismatch).toContain("reads no declared flag");
+  });
+
+  it("is refused when only a test or the flag file names the flag", async () => {
+    const verdict = await judged({ base: { [MANIFEST]: manifest(FLAG) } }, [
+      naming(TEST_SOURCE, FLAG),
+      file(MANIFEST, [[add(`      "name": "${FLAG}",`)]]),
+    ]);
+    expect(verdict.patternMismatch).toContain("reads no declared flag");
+  });
+
+  it("passes when the same change declares the flag and names it", async () => {
+    const verdict = await judged(
+      { base: {}, head: { [MANIFEST]: manifest(FLAG) } },
+      [naming(SOURCE, FLAG), file(MANIFEST, [[add(`"name": "${FLAG}",`)]])],
+    );
+    expect(verdict.patternMismatch).toBeUndefined();
+  });
+
+  it("is refused when the change removes the declaration of the flag", async () => {
+    const verdict = await judged(
+      {
+        base: { [MANIFEST]: manifest(FLAG) },
+        head: { [MANIFEST]: manifest() },
+      },
+      [naming(SOURCE, FLAG), file(MANIFEST, [[ctx("{")]])],
+    );
+    expect(verdict.patternMismatch).toContain("reads no declared flag");
+  });
+
+  it("is refused when a declaration gives the flag a default that is not off", async () => {
+    const on = manifest(FLAG).replace('"default":false', '"default":true');
+    const verdict = await judged({ base: { [MANIFEST]: on } }, [
+      naming(SOURCE, FLAG),
+    ]);
+    expect(verdict.patternMismatch).toContain("reads no declared flag");
+  });
+
+  it("names the flag file that it cannot read, and the fix", async () => {
+    await expect(
+      judged({ base: { [MANIFEST]: "service: agent-runtime" } }, [
+        naming(SOURCE, FLAG),
+      ]),
+    ).rejects.toThrow(
+      `${MANIFEST} is not a JSON object with a flags list, so its flags cannot be read. Write the file in JSON syntax with a flags list, then rerun.`,
+    );
+  });
+});

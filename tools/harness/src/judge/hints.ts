@@ -223,6 +223,7 @@ const BUILDERS: Record<Pattern, Builder> = {
       constants,
       edit,
       gates.overlayEdit !== undefined,
+      gates.appDeclared,
     );
     if (read.length > 0) {
       return { flags, flagPresentAndOff: true, existingFlags: read };

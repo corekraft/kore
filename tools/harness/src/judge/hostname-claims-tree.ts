@@ -59,3 +59,25 @@ export async function fileAt(
     throw error;
   }
 }
+
+export async function foldersAt(
+  api: Api,
+  repo: string,
+  path: string,
+  sha: string,
+): Promise<string[]> {
+  try {
+    const listed = await api([
+      "api",
+      `repos/${repo}/contents/${path}?ref=${sha}`,
+      "--jq",
+      '.[] | select(.type == "dir") | .name',
+    ]);
+    return listed.split("\n").filter((name) => name !== "");
+  } catch (error) {
+    if (error instanceof Error && NOT_FOUND.test(error.message)) {
+      return [];
+    }
+    throw error;
+  }
+}
