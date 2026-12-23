@@ -138,13 +138,17 @@ its start. So Agent Substrate does not run on a VM without its own filesystem.
 
 With `ate_state_volume` true, as for `kore-nonprod` only, the role also mounts
 an ext4 filesystem on that directory, before k3s at each start. The filesystem
-is on a second virtual disk, so no loop file is on the root disk. The role
-needs a disk of 30 GiB or more.
+is on a second virtual disk, so no loop file is on the root disk. The disk is a
+30 GiB block volume of the thin pool, `kore-nonprod-atestate`. The `epyc-vms`
+role makes and attaches it, with the size `state_disk` of its VM list.
 
 - `ate_state_device` is the path of the disk in the VM. The inventory sets it.
 - The role formats only an empty disk. It refuses a disk that holds other data.
 - Without the disk, the run stops and the directory stays immutable.
 - A first run needs no restart of k3s.
+
+Run `ansible-playbook --diff epyc.yaml --limit kore-epyc` first, to attach the
+disk. Then run `ansible-playbook --diff epyc.yaml --limit kore-nonprod`.
 
 To undo it, first stop `atelet` and each worker pod, because the unmount fails
 while they use the files. Before `atelet` ran for the first time, nothing must
@@ -152,6 +156,12 @@ stop. Then run `ansible-playbook --diff epyc.yaml --limit kore-nonprod` with
 `-e ate_state_volume=false -e ate_state_remove=true`. The undo unmounts the
 filesystem and removes the mount unit. It keeps the disk and its data, and the
 directory stays immutable.
+
+To free the space after the undo, run these two commands on `kore-epyc`. The
+second command removes the data of the disk.
+
+1. `incus config device remove kore-nonprod atestate`
+2. `incus storage volume delete default kore-nonprod-atestate`
 
 A run on a real VM needs an approval of owner-main.
 
