@@ -193,14 +193,33 @@ test("restart names the VM that agent_panes_host names, and no other, when that 
   assert.doesNotMatch(outcome.stderr, /kore-agents/);
 });
 
-test("epyc.yaml applies the agent-panes role first in the play of kore-agent-runner, with agent_panes_host set to kore-agent-runner", async () => {
+test("epyc.yaml applies the agent-panes role in the play of kore-epyc, after epyc-vms, where incus runs, with agent_panes_host set to kore-agent-runner", async () => {
   const plays: { hosts: string; roles: (string | { role: string; vars?: Record<string, unknown> })[] }[] =
     parse(await readRoot("infra/hosts/vps/epyc.yaml"));
+  const play = plays.find((candidate) => candidate.hosts === "kore-epyc");
+  const names = (play?.roles ?? []).map((role) =>
+    typeof role === "string" ? role : role.role,
+  );
+  assert.ok(
+    names.indexOf("agent-panes") > names.indexOf("epyc-vms"),
+    "the wrapper is installed after the VMs are defined",
+  );
+  assert.deepEqual(
+    (play?.roles ?? []).filter(
+      (role) => typeof role !== "string" && role.role === "agent-panes",
+    ),
+    [{ role: "agent-panes", vars: { agent_panes_host: "kore-agent-runner" } }],
+  );
+});
+
+test("the play of kore-agent-runner does not install the wrapper, since incus runs on kore-epyc and not in the guest", async () => {
+  const plays: { hosts: string; roles: (string | { role: string })[] }[] =
+    parse(await readRoot("infra/hosts/vps/epyc.yaml"));
   const play = plays.find((candidate) => candidate.hosts === "kore-agent-runner");
-  assert.deepEqual(play?.roles[0], {
-    role: "agent-panes",
-    vars: { agent_panes_host: "kore-agent-runner" },
-  });
+  const names = (play?.roles ?? []).map((role) =>
+    typeof role === "string" ? role : role.role,
+  );
+  assert.ok(!names.includes("agent-panes"));
 });
 
 test("stop --yes reaches the harness inside kore-agents as the agent, with the consent passed on unchanged and no guest-agent wait", async () => {
@@ -270,10 +289,13 @@ test("with kernel-reboot-in-window off, the installed wrapper refuses stop and r
     const outcome = await invoke(box, args);
     assert.equal(outcome.code, 1, args.join(" "));
     assert.match(outcome.stderr, /kernel-reboot-in-window was off/);
-    assert.match(outcome.stderr, /kernel-reboot-in-window on in that file/);
     assert.match(
       outcome.stderr,
-      /run the play of kore-agent-runner in infra\/hosts\/vps\/epyc\.yaml again/,
+      /Activate kernel-reboot-in-window with harness flag activate after its recorded proof/,
+    );
+    assert.match(
+      outcome.stderr,
+      /run the play of kore-epyc in infra\/hosts\/vps\/epyc\.yaml again/,
     );
     assert.doesNotMatch(outcome.stderr, /kore-vps/);
     assert.doesNotMatch(outcome.stderr, /No playbook applies/);

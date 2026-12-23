@@ -225,8 +225,8 @@ off. Which play applies the other roles is open in
 
 The `agent-panes` role installs the wrapper, `kore-agent-panes`, which runs
 `harness panes` as the agent inside the VM named by `agent_panes_host` through incus. The play of
-kore-agent-runner applies the role first, with `agent_panes_host: kore-agent-runner`. While the flag is off, the wrapper
-refuses every verb. The flag is read only when a play renders the wrapper, so turning it on needs that play run again. The wrapper passes `stop` and `restart`
+kore-epyc applies the role after `epyc-vms`, because incus runs only on kore-epyc, with `agent_panes_host: kore-agent-runner`.
+While the flag is off, the wrapper refuses every verb. The flag is read only when a play renders the wrapper, so turning it on needs that play run again. The wrapper passes `stop` and `restart`
 to `harness panes`. [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249)
 removes only `--window`. No playbook calls the wrapper now.
 

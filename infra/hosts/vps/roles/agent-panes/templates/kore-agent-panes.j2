@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 {% if not agent_panes_kernel_reboot_in_window | bool %}
-echo "kore-agent-panes: this wrapper was rendered while kernel-reboot-in-window was off in infra/environments/vps/environment.yaml, so no agent pane is stopped or restarted. Set kernel-reboot-in-window on in that file, then run the play of kore-agent-runner in infra/hosts/vps/epyc.yaml again: the flag is read only when a play renders this wrapper." >&2
+echo "kore-agent-panes: this wrapper was rendered while kernel-reboot-in-window was off in infra/environments/vps/environment.yaml, so no agent pane is stopped or restarted. Activate kernel-reboot-in-window with harness flag activate after its recorded proof, then run the play of kore-epyc in infra/hosts/vps/epyc.yaml again: the flag is read only when a play renders this wrapper." >&2
 exit 1
 {% endif %}
 case "${1-}" in

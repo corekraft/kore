@@ -31,6 +31,9 @@
     - hc
     - epyc-storage
     - epyc-vms
+    - role: agent-panes
+      vars:
+        agent_panes_host: kore-agent-runner
     - epyc-network
     - epyc-ingress
 
@@ -59,9 +62,6 @@
   vars_files:
     - roles/k3s/defaults/main.yaml
   roles:
-    - role: agent-panes
-      vars:
-        agent_panes_host: kore-agent-runner
     - base
     - sshd
     - hc
