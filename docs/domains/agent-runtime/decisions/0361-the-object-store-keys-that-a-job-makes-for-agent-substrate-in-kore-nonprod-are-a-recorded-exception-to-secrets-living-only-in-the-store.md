@@ -50,25 +50,43 @@ Permit the keys of two identities in one Kubernetes Secret.
 
 ### The identities
 
-| Identity               | Rights                                                                      |
-| ---------------------- | --------------------------------------------------------------------------- |
-| `substrate-writer`     | `Read`, `Write`, `List` and `Tagging` on `ate-golden`                       |
-| `golden-digest-reader` | `Read` and `List` on `ate-golden/atespaces/<atespace>/tags/*`, and no write |
+| Identity and state                  | Rights                                                                      |
+| ----------------------------------- | --------------------------------------------------------------------------- |
+| `substrate-writer`, writes closed   | `Read` and `List` on `ate-golden`, and no write                             |
+| `substrate-writer`, writes open     | `Read`, `List`, `Write` and `Tagging` on `ate-golden`                       |
+| `golden-digest-reader`, both states | `Read` and `List` on `ate-golden/atespaces/<atespace>/tags/*`, and no write |
+
+The store starts with writes closed. Open them only for a golden build. Open
+them only when no actor has a sign-in and no actor has the state suspended.
+Close them when the build ends.
 
 ### The Secret and its readers
 
 One Secret, `ate-golden-store`, in the namespace `ate-system`.
 
-| Entries                                            | Holds                                  | Parts that get them                                   |
-| -------------------------------------------------- | -------------------------------------- | ----------------------------------------------------- |
-| `s3.json`                                          | the keys of both identities            | the store pod only                                    |
-| `writer-access-key-id`, `writer-secret-access-key` | the key pair of `substrate-writer`     | `objectstore-plugin` in `atelet` and `ate-api-server` |
-| `reader-access-key-id`, `reader-secret-access-key` | the key pair of `golden-digest-reader` | the digest Job only                                   |
+| Entries                                            | Holds                                           | Parts that get them                                   |
+| -------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------- |
+| `s3-closed.json`                                   | the keys of both identities, with writes closed | the store pod only                                    |
+| `s3-open.json`                                     | the keys of both identities, with writes open   | the store pod only                                    |
+| `writer-access-key-id`, `writer-secret-access-key` | the key pair of `substrate-writer`              | `objectstore-plugin` in `atelet` and `ate-api-server` |
+| `reader-access-key-id`, `reader-secret-access-key` | the key pair of `golden-digest-reader`          | the digest Job only                                   |
 
-Each part gets only its own entries. The store pod mounts `s3.json` with
-`items`. The other parts take `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`
-with `secretKeyRef`. The change that installs the store has a test of the
-render. It shows that no part gets an entry of another part.
+Each part gets only its own entries.
+
+- The store pod mounts one of `s3-closed.json` and `s3-open.json` with `items`,
+  as the file `s3.json`.
+- The chart value `store.substrateWrites` selects the entry. Its default is
+  `false`, which selects `s3-closed.json`.
+- Both entries hold the same key pairs.
+- The other parts take `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` with
+  `secretKeyRef`.
+
+A golden build is a merged change of the value to `true`, the build, and a merged
+change back to `false`.
+
+The change that installs the store has a test of the render. It shows that no
+part gets an entry of another part, and it shows the default. A rehearsal shows
+that the store refuses a write with `s3-closed.json`.
 
 ### Who makes the keys
 
@@ -76,6 +94,7 @@ render. It shows that no part gets an entry of another part.
   runtime. An access key has 20 hexadecimal characters. A secret key has 40.
 - The Job never prints a key. No key goes into git or into a log, and no key
   goes to a runner or a workstation.
+- One create writes each entry of the Secret.
 - The Job can only create a Secret. It cannot read, change or delete one.
 - Kubernetes creates one Secret completely or not at all. So a partial set of
   keys cannot exist.
@@ -147,8 +166,8 @@ The exception ends at the first of these events:
 - The principle and [AGENTS.md](../../../../AGENTS.md) name this record as an
   exception.
 - The record turns on no flag and changes no cluster.
-- A person who reads the writer key can change a golden snapshot. So a new
-  agent sandbox can start from changed state.
+- A person who reads the writer key can change a golden snapshot while writes
+  are open. So a new agent sandbox can start from changed state.
 - Owner-main accepts a loss of the volume of the object store. The golden
   snapshot is then made again under a new template name, with a new digest. The
   record names no backup of it.
