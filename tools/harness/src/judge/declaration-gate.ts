@@ -4,11 +4,13 @@ import {
   ACTIVATION,
   gateActivation,
   gateNone,
+  gateStagedRelease,
   NONE,
   parseDeclaration,
   type Declaration,
 } from "./declaration.js";
 import { patternNoneOn } from "./pattern-none-flag.js";
+import { stagedReleaseOn } from "./staged-release-flag.js";
 
 export async function declarationOf(
   deps: CliDeps,
@@ -22,6 +24,12 @@ export async function declarationOf(
     return gateNone(
       declared,
       await patternNoneOn(deps.fs, await bundleMainRoot(deps)),
+    );
+  }
+  if (declared.pattern === "staged-release") {
+    return gateStagedRelease(
+      declared,
+      await stagedReleaseOn(deps.fs, await bundleMainRoot(deps)),
     );
   }
   if (declared.pattern === ACTIVATION) {
