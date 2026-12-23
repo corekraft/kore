@@ -240,6 +240,7 @@
         "capability": "controller",
         "components":
           [
+            "kore-agent-substrate-pools",
             "kore-agent-substrate-signer",
             "kore-agent-substrate-crds",
             "kore-agent-substrate"
