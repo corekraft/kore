@@ -17,7 +17,7 @@ The earlier decision is [Workloads prove who they are with their platform identi
 
 [The SPIRE server decision](https://github.com/corekraft/kore/issues/7903) of 2026-12-20 chose no SPIRE server now. At that time the only caller on record, hold-sync, stayed a host process on the private network, and it needed no SPIRE yet. The reopen trigger was the first caller that runs outside the private network, or a new standing client secret for a caller outside the cluster.
 
-On 2026-12-23 that trigger was met. Owner-main's comment says that agent-runtime needs one client secret for a caller on kore-agent-runner, for kore-nonprod. The need links to [the API knows its caller from a verified platform token](https://github.com/corekraft/kore/issues/8456). Owner-main accepted that secret as a temporary bridge, with the next review as its end point.
+On 2026-12-23 that trigger was met. Owner-main's comment says that agent-runtime needs one client secret for a caller on kore-agent-runner, for kore-nonprod. The need links to [the API knows its caller from a verified platform token](https://github.com/corekraft/kore/issues/8456). Owner-main accepted that secret as a temporary bridge, until the next review, where owner-main decides what happens to it.
 
 ## Decision
 
@@ -29,6 +29,8 @@ On 2026-12-23 that trigger was met. Owner-main's comment says that agent-runtime
   - Owner-main can rotate and delete it.
   - The client and its secret come to owner-main as their own request, with scope, place, undo and proof. The request waits for [the API knows its caller from a verified platform token](https://github.com/corekraft/kore/issues/8456) to merge.
 - The next review comes before the second lane moves to a sandbox. Two lanes of one role would share one client, so the API could not tell them apart. At that review, owner-main compares a SPIRE server with a caller that runs inside the cluster and uses its ServiceAccount token. Owner-main then decides what happens to the secret.
+
+Owner-main accepted the secret as a temporary bridge. The next review compares a SPIRE server with a caller inside the cluster.
 
 ## Consequences
 
