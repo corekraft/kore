@@ -284,3 +284,27 @@ test("a pull that is refused stops the restore before the cluster is touched or 
   expect(decryptBackup).not.toHaveBeenCalled();
   expect(run).not.toHaveBeenCalled();
 });
+
+test("a service path does not name the namespace, so a taken scratch name is refused after the manifest is read and before anything is decrypted", async () => {
+  arrange(0);
+  vi.mocked(checkTargetRestore).mockReturnValue({
+    ...CHECKED,
+    object: { object: "service-key", service: "flagger", database: "pg-main" },
+  } as unknown as CheckedRestore);
+  vi.mocked(decryptBackup).mockClear();
+  vi.mocked(databaseState).mockClear();
+  const { runner: fake } = runner();
+  await expect(
+    restoreFromTarget(REPOSITORY, fake, options({ into: "app_drill" })),
+  ).rejects.toThrow(
+    '--into "app_drill" names a database that already exists in pg-main',
+  );
+  expect(databaseState).toHaveBeenCalledTimes(1);
+  expect(databaseState).toHaveBeenCalledWith(
+    REPOSITORY,
+    fake,
+    CELL,
+    "app_drill",
+  );
+  expect(decryptBackup).not.toHaveBeenCalled();
+});
