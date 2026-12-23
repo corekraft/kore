@@ -64,6 +64,7 @@ test("returns the uid the API server gave the Job it created, so the request can
   await expect(startBackupRun(api, requestObject())).resolves.toEqual({
     job: jobName,
     uid: "uid-new",
+    created: true,
   });
 });
 

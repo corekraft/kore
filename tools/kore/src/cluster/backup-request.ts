@@ -30,6 +30,7 @@ export interface BackupRequestObject {
 export interface StartedRun {
   job: string;
   uid?: string | undefined;
+  created?: boolean;
 }
 
 export type StartRun = (
@@ -240,7 +241,7 @@ async function decide(
 ): Promise<{
   phase: RequestPhase | undefined;
   message: string;
-  jobUID?: string;
+  jobUID?: string | undefined;
 }> {
   try {
     refuseNamedFields(item);
@@ -249,19 +250,18 @@ async function decide(
     if (item.metadata.resourceVersion === undefined) {
       throw new Error(versionText(item));
     }
-    const own =
-      active.some((run) => isOwnRun(item, run)) ||
-      (fixed !== undefined && isOwnRun(item, fixed));
-    if (own) {
+    const own = active.concat(fixed ?? []).find((run) => isOwnRun(item, run));
+    if (own !== undefined) {
       return {
         phase: "Started",
         message: `the backup job ${jobNameOf(item)} is this request's run, so no second run starts`,
+        jobUID: own.metadata.uid,
       };
     }
     const started = await options.start(options.request, item);
-    if (started.uid === undefined) {
+    if (started.created && started.uid === undefined) {
       throw new Unrecorded(
-        `the backup job ${started.job} was created without a metadata.uid, so no status is written and the next pass reads the request again`,
+        `the backup job ${started.job} was created without a metadata.uid, so no status is written and the next pass reads the request again: check that the Jobs API returns metadata.uid on create`,
       );
     }
     return {

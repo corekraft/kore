@@ -187,13 +187,13 @@ async function clearFinishedJob(
   request: ApiRequest,
   item: BackupRequestObject,
   path: string,
-): Promise<string | undefined> {
+): Promise<StartedRun | undefined> {
   const existing = await readJob(request, path);
   if (existing === undefined) {
     return undefined;
   }
   if (isOwnRun(item, existing)) {
-    return existing.metadata.name;
+    return { job: existing.metadata.name, uid: existing.metadata.uid };
   }
   if (isActive(existing)) {
     const holder =
@@ -242,7 +242,7 @@ export async function startBackupRun(
   const path = `${jobsPath}/${job}`;
   const own = await clearFinishedJob(request, item, path);
   if (own !== undefined) {
-    return { job: own };
+    return own;
   }
   const template = await readJobTemplate(request);
   refuseUnpinnedTemplate(template);
@@ -259,11 +259,11 @@ export async function startBackupRun(
   });
   if (response.status !== 409) {
     expectOk(response, `starting the backup job ${job}`);
-    return { job, uid: createdUID(response) };
+    return { job, uid: createdUID(response), created: true };
   }
   const holder = await readJob(request, path);
   if (holder !== undefined && isOwnRun(item, holder)) {
-    return { job };
+    return { job, uid: holder.metadata.uid };
   }
   const holderName =
     holder?.metadata.labels?.[requestLabel] ?? "named on no label";
