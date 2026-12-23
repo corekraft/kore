@@ -70,6 +70,11 @@ class WhatStopsItTest(ImageCase):
     def test_stops_when_the_file_holds_two_images(self):
         self.assertIn("2 images", self.refused(self.image([], images=2)))
 
+    def test_stops_at_data_after_the_packed_stream_of_a_layer(self):
+        image = self.image([("a", b"x")], packed=lambda data: gzip.compress(data) + b"more")
+
+        self.assertIn("layer 1", self.refused(image))
+
     def test_stops_at_data_after_the_end_of_a_layer(self):
         self.assertIn("layer 1", self.refused(self.image(tar_of([("a", b"x")]) + b"more")))
 
