@@ -49,10 +49,9 @@ private fun outcomeOf(
         idea.get("aliases")?.toList().orEmpty().filter {
             it.get("kind").asString() in STRONG_ALIAS_KINDS
         }
-    val matches =
-        strong.mapNotNull { alias ->
-            lookup.byAlias(service, alias.get("kind").asString(), alias.get("name").asString())
-        }
+    val matches = strong.mapNotNull { alias ->
+        lookup.byAlias(service, alias.get("kind").asString(), alias.get("name").asString())
+    }
     val subjectKeys = matches.map { it.subjectKey }.distinct()
     if (subjectKeys.size > 1) {
         return Outcome(null, AliasConflict(textOf(idea, "title").orEmpty(), subjectKeys))
@@ -74,11 +73,43 @@ private fun recordOf(
     source: Source,
 ): ChangeRecord? {
     val link = "https://github.com/corekraft/kore/blob/${source.version}/${source.file}"
-    if (latest == null) {
-        return ChangeRecord(
-            subjectKey = idea.get("subjectKey").asString(),
-            kind = CREATED,
-            before = null,
+    return when {
+        latest == null -> createdRecord(idea, observedAt, source, link)
+        Instant.parse(latest.observedAt).isAfter(observedAt) -> null
+        else -> changedRecord(latest, idea, observedAt, source, link)
+    }
+}
+
+private fun createdRecord(
+    idea: JsonNode,
+    observedAt: Instant,
+    source: Source,
+    link: String,
+): ChangeRecord =
+    ChangeRecord(
+        subjectKey = idea.get("subjectKey").asString(),
+        kind = CREATED,
+        before = null,
+        after = summaryOf(idea),
+        source = source,
+        successorKey = null,
+        sourceLink = link,
+        observedAt = observedAt.toString(),
+    )
+
+private fun changedRecord(
+    latest: LatestIdeaRecord,
+    idea: JsonNode,
+    observedAt: Instant,
+    source: Source,
+    link: String,
+): ChangeRecord? {
+    val current = currentOf(latest.body)
+    return kindOf(current, idea)?.let { kind ->
+        ChangeRecord(
+            subjectKey = latest.subjectKey,
+            kind = kind,
+            before = summaryOf(current),
             after = summaryOf(idea),
             source = source,
             successorKey = null,
@@ -86,26 +117,15 @@ private fun recordOf(
             observedAt = observedAt.toString(),
         )
     }
-    if (Instant.parse(latest.observedAt).isAfter(observedAt)) return null
-    val current = currentOf(latest.body)
-    val kind =
-        when {
-            textOf(current, "title") != textOf(idea, "title") ||
-                textOf(current, "goal") != textOf(idea, "goal") -> CHANGED
-            textOf(current, "state") != textOf(idea, "state") -> STATE_CHANGED
-            else -> return null
-        }
-    return ChangeRecord(
-        subjectKey = latest.subjectKey,
-        kind = kind,
-        before = summaryOf(current),
-        after = summaryOf(idea),
-        source = source,
-        successorKey = null,
-        sourceLink = link,
-        observedAt = observedAt.toString(),
-    )
 }
+
+private fun kindOf(current: JsonNode, idea: JsonNode): String? =
+    when {
+        textOf(current, "title") != textOf(idea, "title") ||
+            textOf(current, "goal") != textOf(idea, "goal") -> CHANGED
+        textOf(current, "state") != textOf(idea, "state") -> STATE_CHANGED
+        else -> null
+    }
 
 private fun currentOf(stored: JsonNode): JsonNode {
     val after = stored.get("after")
@@ -113,8 +133,7 @@ private fun currentOf(stored: JsonNode): JsonNode {
 }
 
 private fun summaryOf(idea: JsonNode): ObjectNode =
-    CHANGE_MAPPER
-        .createObjectNode()
+    CHANGE_MAPPER.createObjectNode()
         .put("title", textOf(idea, "title"))
         .put("goal", textOf(idea, "goal"))
         .put("state", textOf(idea, "state"))
