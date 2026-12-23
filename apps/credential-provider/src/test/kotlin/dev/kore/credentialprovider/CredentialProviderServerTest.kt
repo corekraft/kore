@@ -60,7 +60,7 @@ class CredentialProviderServerTest {
     }
 
     @Test
-    fun `writes one line for a client certificate that the client CA refuses, and the line holds no certificate`() {
+    fun `writes a refusal line for a client certificate that the client CA refuses, and the line holds no certificate`() {
         val pki = TestPki(dir)
         val other = TestPki(Files.createDirectory(dir.resolve("other-ca-for-line")))
         val foreign = other.clientCredentials(CLIENT_IDENTITY)
