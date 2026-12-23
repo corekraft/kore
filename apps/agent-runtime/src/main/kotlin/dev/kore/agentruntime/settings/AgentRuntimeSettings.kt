@@ -43,10 +43,15 @@ class AgentRuntimeSettings(
     class Pod(val namespace: String, val runtimeClassName: String, val image: String)
 
     class Substrate(
+        val command: String = "kubectl-ate",
+        val kubeconfig: String = "",
+        val endpoint: String = "",
+        val tokenFile: String = "",
         val atespace: String = "ate-demo-sandbox",
         val template: String = "sandbox-template",
         val vcpu: Int = 2,
         val memoryGiB: Int = 1,
+        val timeoutSeconds: Long = 120,
     )
 
     data class Bounds(val min: Int, val max: Int)

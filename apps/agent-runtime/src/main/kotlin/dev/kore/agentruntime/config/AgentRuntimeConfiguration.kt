@@ -7,9 +7,11 @@ import dev.kore.agentruntime.api.CallerUnknown
 import dev.kore.agentruntime.cluster.KubernetesApi
 import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
 import dev.kore.agentruntime.cluster.RestKubernetesApi
+import dev.kore.agentruntime.flags.CLUSTER_SUBJECT
 import dev.kore.agentruntime.flags.FlagManifest
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
+import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.flags.WARM_POOL_SUBJECT
 import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
@@ -20,6 +22,8 @@ import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.WarmPool
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.substrate.AteProcess
+import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import java.time.Clock
 import java.util.UUID
 import org.springframework.beans.factory.ObjectProvider
@@ -44,8 +48,15 @@ class AgentRuntimeConfiguration {
         RestKubernetesApi(settings.kubernetes.baseUrl, settings.kubernetes.tokenFile)
 
     @Bean
-    fun sandboxCluster(api: KubernetesApi, settings: AgentRuntimeSettings): SandboxCluster =
-        KubernetesSandboxCluster(api, settings)
+    fun sandboxCluster(api: KubernetesApi, settings: AgentRuntimeSettings, flags: FlagSource): SandboxCluster {
+        if (!flags.isOn(SUBSTRATE, CLUSTER_SUBJECT)) return KubernetesSandboxCluster(api, settings)
+        val substrate = settings.substrate
+        check(substrate.kubeconfig.isNotBlank()) {
+            "The flag $SUBSTRATE is on and agent-runtime.substrate.kubeconfig is not set. " +
+                "Set it to a kubeconfig of the cluster that runs Substrate; the default kubeconfig is never used."
+        }
+        return SubstrateSandboxCluster(AteProcess(substrate), substrate)
+    }
 
     @Bean
     fun admissionPort(): AdmissionPort = LocalAdmission()

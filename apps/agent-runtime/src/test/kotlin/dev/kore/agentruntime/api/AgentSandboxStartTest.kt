@@ -8,6 +8,10 @@ import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxActionFailed
+import dev.kore.agentruntime.sandbox.SandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxRecord
+import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
@@ -51,6 +55,7 @@ fun withApi(
     archive: ArchivePort = ArchivePort { ArchiveResult.Failed("no archive adapter is set") },
     admission: AdmissionPort? = null,
     identity: WorkerIdentityPort? = null,
+    cluster: SandboxCluster = FakeSandboxCluster(),
     check: Api.() -> Unit,
 ) {
     var issued = 0
@@ -58,7 +63,7 @@ fun withApi(
         override fun next() = "sbx-${++issued}"
     }
     val clock = Clock.fixed(Instant.parse("2026-12-22T08:00:00Z"), ZoneOffset.UTC)
-    val service = SandboxService(FakeSandboxCluster(), settings, clock, ids, archive, admission = admission, identity = identity)
+    val service = SandboxService(cluster, settings, clock, ids, archive, admission = admission, identity = identity)
     WebApplicationContextRunner()
         .withConfiguration(
             AutoConfigurations.of(
@@ -93,6 +98,18 @@ fun ResultActions.refuses(status: Int, code: String, message: String, retry: Boo
         .andExpect(jsonPath("$.detail").isMap)
 
 class AgentSandboxStartTest {
+    @Test
+    fun `a start that the cluster does not do answers 502 with the cause and may be sent again`() {
+        val broken = object : SandboxCluster by FakeSandboxCluster() {
+            override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord =
+                throw SandboxActionFailed("Substrate did not create the actor. Run kubectl-ate get actor.")
+        }
+
+        withApi(cluster = broken) {
+            start().refuses(502, "ACTION_FAILED", "Substrate did not create the actor. Run kubectl-ate get actor.", retry = true)
+        }
+    }
+
     @Test
     fun `with the flag off, a start answers 404 with the code STARTS_OFF and creates nothing`() = withApi(flags = off) {
         start().refuses(

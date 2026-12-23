@@ -11,6 +11,7 @@ import dev.kore.agentruntime.sandbox.SandboxWaiting
 import dev.kore.agentruntime.sandbox.WorkerNotRevoked
 import dev.kore.agentruntime.sandbox.ShapeRefused
 import dev.kore.agentruntime.sandbox.UnknownService
+import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
@@ -59,6 +60,10 @@ class ApiErrors {
     @ExceptionHandler
     fun startsOff(error: StartsOff): ResponseEntity<ApiError> =
         refuse(HttpStatus.NOT_FOUND, "STARTS_OFF", error, mapOf("flag" to SANDBOX_API))
+
+    @ExceptionHandler
+    fun actionFailed(error: SandboxActionFailed): ResponseEntity<ApiError> =
+        refuse(HttpStatus.BAD_GATEWAY, "ACTION_FAILED", error, emptyMap(), retry = error.retry)
 
     @ExceptionHandler
     fun requestKeyHidden(error: RequestKeyHidden): ResponseEntity<ApiError> =
