@@ -154,15 +154,15 @@ class SubstrateWiringTest {
     fun `with the flag off, the records of marked agent sandboxes raise an alarm at the start`(
         output: CapturedOutput,
     ) {
-        left("marked", signIn = true)
-        left("plain", signIn = false)
-        Files.writeString(directory.resolve("bad.json"), "not a record")
+        left("sbx-marked", signIn = true)
+        left("sbx-plain", signIn = false)
+        Files.writeString(directory.resolve("sbx-bad.json"), "not a record")
 
         startedWithTheFlagOff()
 
         val alarm = output.out.lines().single { "ALARM" in it }
-        assertTrue("marked" in alarm && "bad" in alarm, alarm)
-        assertFalse("plain" in alarm, alarm)
+        assertTrue("sbx-marked" in alarm && "sbx-bad" in alarm, alarm)
+        assertFalse("sbx-plain" in alarm, alarm)
         assertTrue("agent-runtime.substrate is off" in alarm, alarm)
     }
 
@@ -170,7 +170,7 @@ class SubstrateWiringTest {
     fun `with the flag off and no record of a marked agent sandbox, the start raises no alarm`(
         output: CapturedOutput,
     ) {
-        left("plain", signIn = false)
+        left("sbx-plain", signIn = false)
 
         startedWithTheFlagOff()
 
