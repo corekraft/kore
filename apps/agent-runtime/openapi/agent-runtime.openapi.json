@@ -239,7 +239,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "NOT_THE_HOLDER: the caller does not hold the agent sandbox.",
+            "description": "NOT_THE_HOLDER: the caller does not hold the agent sandbox. SANDBOX_MARKED: the agent sandbox is marked for sign-in, so no agent client runs a command in it.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {

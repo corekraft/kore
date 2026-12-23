@@ -177,6 +177,12 @@ A start with `signIn` true asks for no worker identity, so that agent sandbox
 gets no outbound credential. The sandbox holds the sign-in of the owner, so it
 gets no other credential.
 
+No agent client runs a command in a marked agent sandbox or opens its terminal.
+The sessions on one host share one agent client. So without this rule, each
+session can read the sign-in. The rule refines
+[The route for commands and the terminal](#the-route-for-commands-and-the-terminal):
+the holder of a marked agent sandbox gets a refusal too.
+
 A marked agent sandbox needs the adapter for Substrate, because only that
 adapter keeps records through a restart. So without it the service refuses the
 start of a marked agent sandbox.

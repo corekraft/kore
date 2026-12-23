@@ -297,14 +297,18 @@ class SandboxService(
     fun stop(id: String): SandboxView = view(end(id, null))
 
     fun suspend(id: String) = locked(sandboxLocks, id) {
-        val actions = acting(id)
+        val actions = held(find(id))
         if (!settings.suspendEnabled) throw SandboxActionUnavailable(SUSPEND_OFF)
         actions.suspend(id)
     }
 
     fun resume(id: String) = locked(sandboxLocks, id) {
         refuseFaulted(id)
-        acting(id).resume(id)
+        held(find(id)).resume(id)
+    }
+
+    fun requireUnmarked(sandbox: SandboxView) {
+        if (sandbox.signIn) throw SandboxMarked(sandbox.id)
     }
 
     fun runCommand(id: String, command: String): CommandResult {
@@ -336,12 +340,26 @@ class SandboxService(
         )
     }
 
-    private fun acting(
-        id: String,
+    fun openTerminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal {
+        val actions = locked(sandboxLocks, id) {
+            refuseFaulted(id)
+            acting(id) { SandboxActionUnavailable(NO_TERMINALS) }
+        }
+        val terminal = actions.terminal(id, name, key, rows, cols)
+        runCatching { touch(id) }.onFailure { terminal.close() }.getOrThrow()
+        return terminal
+    }
+
+    private fun acting(id: String, unavailable: () -> SandboxActionUnavailable): SandboxActions {
+        val record = find(id)
+        return held(record, unavailable).also { requireUnmarked(view(record)) }
+    }
+
+    private fun held(
+        record: SandboxRecord,
         unavailable: () -> SandboxActionUnavailable = { SandboxActionUnavailable() },
     ): SandboxActions {
-        val state = find(id).state
-        if (state != SandboxState.HELD) throw SandboxNotHeld(id, state)
+        if (record.state != SandboxState.HELD) throw SandboxNotHeld(record.spec.id, record.state)
         return cluster as? SandboxActions ?: throw unavailable()
     }
 
