@@ -180,9 +180,16 @@ class RouterChannel(
         } catch (_: InterruptedException) {
             val socket = giveUp(held)
             Thread.currentThread().interrupt()
+            if (command && socket != null) {
+                throw SubstrateFailed(
+                    "The call to atenet-router for the actor $actor was interrupted after it connected, " +
+                        "so the command may have run. Check the sandbox before you send the command again.",
+                    retry = false,
+                    mayHaveRun = true,
+                )
+            }
             throw SubstrateFailed(
                 "The call to atenet-router for the actor $actor was interrupted. Send it again.",
-                mayHaveRun = command && socket != null,
             )
         }
     }
