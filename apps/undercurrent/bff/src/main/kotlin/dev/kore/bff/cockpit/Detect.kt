@@ -22,7 +22,7 @@ fun detect(
     source: Source,
     lookup: LatestLookup,
 ): Detection {
-    if (lookup.hasChangeSet(source.version)) return Detection(emptyList(), emptyList())
+    if (lookup.hasChangeSet(source)) return Detection(emptyList(), emptyList())
     val observedAt = Instant.parse(next.json.get("observedAt").asString())
     val outcomes =
         next.json

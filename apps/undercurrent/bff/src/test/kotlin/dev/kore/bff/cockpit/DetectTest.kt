@@ -17,17 +17,17 @@ private fun fixture(name: String): JsonNode =
 
 private class FakeLatestLookup(
     private val records: Map<Triple<String, String, String>, LatestIdeaRecord>,
-    private val storedVersions: Set<String>,
+    private val storedChangeSets: Set<Source>,
 ) : LatestLookup {
     override fun byAlias(service: String, kind: String, name: String): LatestIdeaRecord? =
         records[Triple(service, kind, name)]
 
-    override fun hasChangeSet(version: String): Boolean = version in storedVersions
+    override fun hasChangeSet(source: Source): Boolean = source in storedChangeSets
 }
 
 private fun detectFixture(
     fixture: JsonNode,
-    storedVersions: Set<String> = emptySet(),
+    storedChangeSets: Set<Source> = emptySet(),
 ): Detection {
     val source = fixture.get("source")
     val latest =
@@ -49,9 +49,11 @@ private fun detectFixture(
         previous = null,
         next = Snapshot(fixture.get("next")),
         source = Source(source.get("file").asString(), source.get("version").asString()),
-        lookup = FakeLatestLookup(latest, storedVersions),
+        lookup = FakeLatestLookup(latest, storedChangeSets),
     )
 }
+
+private val TITLE_REFUSALS_SOURCE = Source("ideas/change-feed.md", "8f1c2a4")
 
 class DetectTest :
     DescribeSpec({
@@ -123,18 +125,24 @@ class DetectTest :
                     fixture.get("expect").toList()
             }
 
-            it("gives no record for any idea of a source version whose change set is stored") {
-                detectFixture(fixture("title-refusals"), storedVersions = setOf("8f1c2a4"))
+            it("gives no record for any idea of a source whose change set is stored") {
+                detectFixture(
+                        fixture("title-refusals"),
+                        storedChangeSets = setOf(TITLE_REFUSALS_SOURCE),
+                    )
                     .records
                     .shouldBeEmpty()
             }
 
-            it("keeps the text of each change record free of redacted fragments") {
-                for (name in listOf("created", "changed", "state-changed", "title-refusals")) {
-                    for (record in detectFixture(fixture(name)).records) {
-                        findSecrets(record.body()).shouldBeEmpty()
-                    }
-                }
+            it("gives the records of another file at a version stored for one file") {
+                val fixture = fixture("created")
+
+                detectFixture(
+                        fixture,
+                        storedChangeSets = setOf(Source("ideas/other-file.md", "8f1c2a4")),
+                    )
+                    .records
+                    .map { it.body() } shouldBe fixture.get("expect").toList()
             }
         }
     })

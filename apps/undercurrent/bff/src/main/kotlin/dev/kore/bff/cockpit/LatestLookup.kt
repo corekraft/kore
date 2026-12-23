@@ -13,5 +13,5 @@ data class LatestIdeaRecord(
 interface LatestLookup {
     fun byAlias(service: String, kind: String, name: String): LatestIdeaRecord?
 
-    fun hasChangeSet(version: String): Boolean
+    fun hasChangeSet(source: Source): Boolean
 }
