@@ -181,21 +181,6 @@ test("lets agent-runtime of the delivery namespace edit, lets the egress gateway
   });
 });
 
-test("names the atespace and the actor template in keys of their own, for the service to ask for", async () => {
-  const manifests = withImage();
-  const { metadata } = await template(manifests);
-
-  expect(await setupFile(manifests, "atespace")).toBe("agent-runtime");
-  expect(await setupFile(manifests, "actor-template-name")).toBe(metadata.name);
-});
-
-test("names the atespace and no actor template while no sandbox image is named", async () => {
-  const manifests = rendered();
-
-  expect(await setupFile(manifests, "atespace")).toBe("agent-runtime");
-  expect(await setupFile(manifests, "actor-template-name")).toBeUndefined();
-});
-
 test("renders no template while no sandbox image is named", async () => {
   expect(await setupFile(rendered(), "actor-template.json")).toBeUndefined();
 });
@@ -239,4 +224,19 @@ test("lets an environment point the worker image at its mirror with no chart cha
       rendered("images.ateworker-gvisor.repository=mirror.test/a"),
     ),
   ).toBe((await workerImage(rendered())).replace(/^[^:]+/, "mirror.test/a"));
+});
+
+test("names the atespace and the actor template in keys of their own, for the service to ask for", async () => {
+  const manifests = withImage();
+  const { metadata } = await template(manifests);
+
+  expect(await setupFile(manifests, "atespace")).toBe("agent-runtime");
+  expect(await setupFile(manifests, "actor-template-name")).toBe(metadata.name);
+});
+
+test("names the atespace and no actor template while no sandbox image is named", async () => {
+  const manifests = rendered();
+
+  expect(await setupFile(manifests, "atespace")).toBe("agent-runtime");
+  expect(await setupFile(manifests, "actor-template-name")).toBeUndefined();
 });
