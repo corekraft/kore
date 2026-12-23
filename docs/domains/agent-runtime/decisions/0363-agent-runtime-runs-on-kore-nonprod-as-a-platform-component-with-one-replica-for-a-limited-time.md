@@ -35,7 +35,7 @@ adds them.
 - The component will have its own namespace.
 - At this time the chart also creates the namespace `agent-sandboxes`, with a
   Role and a RoleBinding in it. The network policy goes there too, when it is on.
-  These three objects leave the chart later. See
+  The namespace, the Role and the RoleBinding leave the chart later. See
   [fix(agent-runtime): close the four open items of the sandbox namespace and network policy before an environment registers the service](https://github.com/corekraft/kore/issues/8506).
 - The image will come by digest. The signature check of each other app image
   will apply to its namespace.
@@ -61,6 +61,8 @@ An update has these effects:
   they are in memory. The actors continue to run.
 - For these actors, get and stop answer not found, and the quota does not count
   them.
+- These actors never expire and are not archived, because the expiry sweep reads
+  the same records. Nothing in the service ends them.
 - A record directory on a volume that stays prevents this loss. The chart has no
   such volume at this time.
 
@@ -73,7 +75,7 @@ ends before the second lane moves to an agent sandbox, and before prod.
 
 The admission policy of the flag `workload-defaults-admission` does not read the
 namespace of this component. The policy matches only a namespace with the label
-`platform.kore.dev/activation-generation`. Only `kore app install` puts that
+`platform.kore.dev/activation-generation`. Only `kore app up` puts that
 label on a namespace. So the policy does not refuse the one replica or the
 missing budget, and it needs no exemption. A change that puts the label on
 this namespace adds an exemption first.

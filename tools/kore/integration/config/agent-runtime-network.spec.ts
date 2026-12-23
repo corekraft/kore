@@ -134,7 +134,7 @@ function range(cidr: string): unknown {
 
 test("refuses a range in egressAllow that is wider than the limit of the settings", async () => {
   await Promise.all(
-    ["0.0.0.0/1", "128.0.0.0/1", "10.0.0.0/15", "::/1", "fd00::/47"].map(
+    ["0.0.0.0/1", "128.0.0.0/1", "10.0.0.0/15", "169.254.0.0/15", "::/1", "fd00::/47"].map(
       (cidr) =>
         expect(policy(...allow(range(cidr))), cidr).rejects.toThrow(
           /Entry 0 of egressAllow .* egressAllowMinPrefix\.ipv[46]/,
@@ -218,6 +218,40 @@ test("refuses an IPv6 range that can stand for an IPv4 address", async () => {
       "64:ff9b::/96",
     ],
     /Entry 0 of egressAllow .* the chart does not accept/,
+  );
+});
+
+test("refuses IPv6 text that is not an address", async () => {
+  await refuses(
+    [
+      "2001:::::::/64",
+      "2001:db8:::/64",
+      "2001:/48",
+      "2001:db8/64",
+      "2001:fffff::/64",
+      "2001:db8::1::/64",
+      "2001:1:2:3:4:5:6:7:8:9/128",
+      "2001:1:2:3::4:5:6:7/128",
+    ],
+    /Entry 0 of egressAllow .* the chart does not accept/,
+  );
+});
+
+test("accepts each written form of an IPv6 range", async () => {
+  const entries = [
+    "2001:db8:1:2:3:4:5:6/128",
+    "2001:db8::1/128",
+    "2001:db8:1::/48",
+    "fd00:ec3::/48",
+  ].map(range);
+  const { spec } = await policy(...allow(...entries));
+  expect(spec.egress).toEqual([dnsRule, ...entries]);
+});
+
+test("refuses a range that overlaps a cloud metadata address of IPv6", async () => {
+  await refuses(
+    ["fd00:ec2::254/128", "FD00:0EC2::/48", "fd20:ce::254/128"],
+    /hold cloud metadata addresses/,
   );
 });
 
