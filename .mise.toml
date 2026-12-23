@@ -59,6 +59,11 @@ description = "Run the checks of Undercurrent in apps/undercurrent: its node tes
 dir = "apps/undercurrent"
 run = "scripts/check.sh"
 
+[tasks.test-undercurrent-schema]
+description = "Run the node tests of the Undercurrent schema in apps/undercurrent/schema: the snapshot, lane record, factory record and lane subject layouts and their fixtures. No Gradle, no Docker and no network"
+dir = "apps/undercurrent"
+run = "node --test schema/*.test.mjs"
+
 [tasks.test-flagger]
 description = "Run the tests of the flag service under pinned Gradle and Java. Testcontainers starts a PostgreSQL pinned by digest, so it needs Docker"
 run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/flagger test"
