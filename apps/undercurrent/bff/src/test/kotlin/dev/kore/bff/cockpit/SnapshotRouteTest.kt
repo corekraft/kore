@@ -1121,12 +1121,14 @@ class JdbcLatestViewTest :
             it("gives a flag with activation records in two environments one feature with two cells") {
                 val answer = snapshotOf(listOf(FLAG_RECORD, NONPROD_ACTIVATION, PROD_ACTIVATION))
 
+                SchemaCheck.check(answer).shouldBeEmpty()
                 answer.service("undercurrent").get("features") shouldBe
                     MAPPER.readTree(
                         """[{"name":"read-route","group":"cockpit","cells":{""" +
-                            """"nonprod":{"cell":"active","since":"2026-12-16T09:00:00Z","reason":null},""" +
-                            """"prod":{"cell":"not-proven","since":null,"reason":"no proof"}},""" +
-                            """"asOf":"$LATER"}]"""
+                            """"nonprod":{"cell":"active","since":"2026-12-16","reason":null},""" +
+                            """"prod":{"cell":"not-proven","since":null,"reason":"test unclear"}},""" +
+                            """"asOf":"$LATER","subjectKey":"$READ_ROUTE_FLAG_KEY",""" +
+                            """"lastChange":null,"aliases":[]}]"""
                     )
             }
 
@@ -1155,7 +1157,8 @@ private val FLAG_RECORD =
         10,
         READ_ROUTE_FLAG_KEY,
         "flag",
-        """{"service":"undercurrent","name":"read-route","group":"cockpit"}""",
+        """{"name":"read-route","group":"cockpit","subjectKey":"$READ_ROUTE_FLAG_KEY",""" +
+            """"lastChange":null,"aliases":[]}""",
     )
 
 private val NONPROD_ACTIVATION =
@@ -1164,7 +1167,7 @@ private val NONPROD_ACTIVATION =
         NONPROD_KEY,
         "activation",
         """{"service":"undercurrent","feature":"read-route","env":"nonprod","cell":"active",""" +
-            """"since":"2026-12-16T09:00:00Z","reason":null}""",
+            """"since":"2026-12-16","reason":null}""",
         LATER,
     )
 
@@ -1174,7 +1177,7 @@ private val PROD_ACTIVATION =
         PROD_KEY,
         "activation",
         """{"service":"undercurrent","feature":"read-route","env":"prod","cell":"not-proven",""" +
-            """"since":null,"reason":"no proof"}""",
+            """"since":null,"reason":"test unclear"}""",
     )
 
 private val OLD_NONPROD_ACTIVATION =

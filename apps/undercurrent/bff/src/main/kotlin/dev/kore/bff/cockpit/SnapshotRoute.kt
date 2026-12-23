@@ -116,17 +116,19 @@ private object FeatureBuilder {
         return records
             .filter { it.kind == SubjectKind.FLAG.wire }
             .mapNotNull { flag ->
-                val key = flag.body.path("service").asString() to flag.body.path("name").asString()
-                feature(flag, activations[key].orEmpty())?.let { key.first to it }
+                val service = flag.subjectKey.substringBefore(':')
+                val name = flag.body.path("name").asString()
+                feature(flag, name, activations[service to name].orEmpty())?.let { service to it }
             }
             .groupBy({ it.first }, { it.second })
     }
 
     private fun feature(
         flag: LatestRecord,
+        name: String,
         rows: List<LatestRecord>,
     ): ObjectNode? {
-        if (rows.isEmpty()) return null
+        if (rows.isEmpty() || name.isEmpty()) return null
         val newest =
             rows
                 .groupBy { it.body.path("env").asString() }
@@ -135,13 +137,16 @@ private object FeatureBuilder {
                     envRows.maxWith(compareBy<LatestRecord> { it.observedAt }.thenBy { it.recordId })
                 }
         return MAPPER.createObjectNode().apply {
-            put("name", flag.body.path("name").asString())
+            put("name", name)
             set("group", flag.body.get("group") ?: NullNode.instance)
             set(
                 "cells",
                 MAPPER.createObjectNode().apply { newest.forEach { (env, row) -> set(env, cell(row.body)) } },
             )
             put("asOf", (newest.values + flag).maxOf { it.observedAt }.toString())
+            put("subjectKey", flag.subjectKey)
+            set("lastChange", flag.body.get("lastChange") ?: NullNode.instance)
+            set("aliases", flag.body.get("aliases") ?: MAPPER.createArrayNode())
         }
     }
 
