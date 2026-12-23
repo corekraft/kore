@@ -24,6 +24,8 @@ private val ownerUrlShape = Regex("""https://github\.com/corekraft/kore/(issues|
 
 private val runUrlShape = Regex("""https://github\.com/corekraft/kore/actions/runs/[0-9]+""")
 
+private val mainOptionalFields = setOf("fullRunCompletedAt", "pushRunCompletedAt")
+
 private val mainStateWords = setOf("green", "red", "unknown")
 private val envStateWords = setOf("up", "down", "unknown")
 
@@ -35,7 +37,7 @@ private fun Walk.factoryFields(): Map<String, Rule> =
     mapOf(
         "schemaVersion" to ::version,
         "observedAt" to utcDateTime(),
-        "main" to { node, pointer -> record(node, pointer, mainFields()) },
+        "main" to { node, pointer -> record(node, pointer, mainFields(), mainOptionalFields) },
         "envs" to { node, pointer -> record(node, pointer, envFields()) },
         "release" to nullable(text()),
         "owner" to list(LIST_OWNER) { node, pointer -> record(node, pointer, ownerFields()) },
@@ -51,6 +53,8 @@ private fun Walk.mainFields(): Map<String, Rule> =
         "pushRunUrl" to nullable(runUrl()),
         "headSha" to nullable(shaped(TEXT_MAX) { headShape.matches(it) }),
         "checkedAt" to utcDateTime(),
+        "fullRunCompletedAt" to nullable(utcDateTime()),
+        "pushRunCompletedAt" to nullable(utcDateTime()),
     )
 
 private fun Walk.runId(): Rule = shaped(RUN_ID_MAX) { runIdShape.matches(it) }
