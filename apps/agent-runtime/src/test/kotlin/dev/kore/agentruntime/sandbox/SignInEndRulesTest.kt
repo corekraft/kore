@@ -177,6 +177,22 @@ class SignInEndRulesTest {
     }
 
     @Test
+    fun `the list warns of the end for no work, also when the last end is near`() {
+        val service = service()
+        val id = service.started()
+        ((20L..140L step 20) + 143L).forEach {
+            clock.atHour(it)
+            service.touch(id)
+        }
+
+        clock.atHour(166)
+
+        val warning = service.listed().endWarning.orEmpty()
+        assertEquals("ends at 2026-12-30T07:00:00Z with no work; a command in it is work", warning)
+        assertEquals(false, service.listed().takesNewTickets)
+    }
+
+    @Test
     fun `a stop at any time signs out before the delete, and so does an expiry`() {
         val service = service()
         service.stop(service.started())

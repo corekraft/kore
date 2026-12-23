@@ -19,9 +19,9 @@ internal class EndRules(private val expiry: AgentRuntimeSettings.Expiry) {
         val idle = idleEnd(record)
         val unsigned = after(record.startedAt, expiry.signInIdleHours)
         return when {
-            now >= last - WARNING -> "ends at $last, its last end; its lane takes no new ticket"
             now >= unsigned - WARNING && !hasSignedIn(record.spec.id) -> "ends at $unsigned with no sign-in; sign in before then"
-            now >= idle - WARNING -> "ends at $idle with no work; a command in it is work"
+            idle < last && now >= idle - WARNING -> "ends at $idle with no work; a command in it is work"
+            now >= last - WARNING -> "ends at $last, its last end; its lane takes no new ticket"
             else -> null
         }
     }
