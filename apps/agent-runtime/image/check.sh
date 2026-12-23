@@ -12,7 +12,7 @@ chmod -R a+rX "$work"
 docker run --rm --network none -v "$work/source:/source:ro" -v "$here/check_tools.py:/check_tools.py:ro" "$image" sh -ec '
   cp -r /source /tmp/kore
   cd /tmp/kore
-  python3 /check_tools.py .mise.toml
+  python3 /check_tools.py /home/agent/tools/mise.toml
   npm ci --offline --ignore-scripts --no-audit --no-fund --prefix tools/harness
   npm --prefix tools/harness run build
   test -s skills/bin/harness.mjs

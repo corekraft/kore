@@ -1,10 +1,62 @@
 import os
 import re
+import tomllib
 import unittest
 
 import check_tools
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+TOOLS = os.path.join(HERE, "tools")
+
+
+def load(*path):
+    with open(os.path.join(*path), "rb") as file:
+        return tomllib.load(file)
+
+
+def versions(value):
+    return value if isinstance(value, list) else [value]
+
+
+class ToolListTest(unittest.TestCase):
+    def setUp(self):
+        self.listed = dict(load(TOOLS, "mise.toml")["tools"])
+        self.repository = load(HERE, "..", "..", "..", ".mise.toml")
+
+    def test_lists_each_tool_at_the_version_that_the_repository_pins(self):
+        for name, version in self.listed.items():
+            if name != "java":
+                self.assertEqual(self.repository["tools"].get(name), version, name)
+
+    def test_lists_each_java_version_that_a_task_of_the_repository_names(self):
+        named = set(re.findall(r"java@(temurin-[0-9.+A-Z-]+)", str(self.repository["tasks"])))
+
+        self.assertEqual(named, set(versions(self.listed["java"])))
+
+    def test_lists_or_leaves_out_with_a_reason_each_tool_of_the_repository(self):
+        listed = set(self.listed) - {"java"}
+        left_out = set(check_tools.LEFT_OUT)
+
+        self.assertEqual(set(), listed & left_out)
+        self.assertEqual(set(self.repository["tools"]), listed | left_out)
+        self.assertTrue(all(reason.strip() for reason in check_tools.LEFT_OUT.values()))
+
+    def test_holds_a_checksum_for_each_listed_tool_and_version(self):
+        locked = load(TOOLS, "mise.lock")["tools"]
+        for name, wanted in self.listed.items():
+            entries = {entry["version"]: entry for entry in locked.get(name, [])}
+            for version in versions(wanted):
+                entry = entries.get(version)
+                self.assertIsNotNone(entry, "%s %s is not in the lock" % (name, version))
+                graph = entry.get("aube") or entry.get("uv")
+                if graph:
+                    self.assertTrue(os.path.isdir(os.path.join(TOOLS, graph["path"])), graph["path"])
+                    self.assertTrue(graph["digest"].startswith("sha256:"), name)
+                else:
+                    self.assertRegex(entry["platforms.linux-x64"]["checksum"], r"^sha256:[0-9a-f]{64}$", name)
+
+    def test_has_a_command_that_runs_each_listed_tool(self):
+        self.assertEqual(set(self.listed), set(check_tools.COMMANDS))
 
 
 class ToolsImageTest(unittest.TestCase):
@@ -19,22 +71,22 @@ class ToolsImageTest(unittest.TestCase):
         self.assertTrue(found, "no instruction matches " + pattern)
         return found[0]
 
-    def test_installs_each_pinned_tool_of_one_commit_of_the_repository(self):
-        self.assertIn('git fetch --quiet --depth 1 https://github.com/corekraft/kore.git "$KORE_COMMIT"', self.text)
-        self.assertIn("^[0-9a-f]{40}$", self.text)
-        self.assertIn("in_tools = ($0 == \"[tools]\")", self.text)
-        self.assertRegex(self.text, r"\bmise install\s*(&&|;|$)")
+    def test_installs_only_what_the_lock_holds(self):
+        copied = self.place(r"^COPY .*tools/ /home/agent/tools/")
+        installed = self.place(r"\bmise install --locked\b")
+
+        self.assertLess(copied, installed)
 
     def test_checks_each_download_with_a_sha256(self):
         for line in self.instructions:
             downloads = len(re.findall(r"\bcurl -", line))
             self.assertEqual(downloads, len(re.findall(r"sha256sum --check", line)), line)
 
-    def test_takes_a_token_only_as_a_build_secret(self):
-        named = [line for line in self.instructions if "TOKEN" in line]
+    def test_needs_no_build_argument_from_the_workflow(self):
+        self.assertRegex(self.text, r"(?m)^ARG KORE_COMMIT=[0-9a-f]{40}$")
 
-        self.assertEqual(1, len(named))
-        self.assertIn("--mount=type=secret,id=github_token,env=GITHUB_TOKEN,required=false", named[0])
+    def test_takes_no_token(self):
+        self.assertNotIn("TOKEN", self.text)
 
     def test_lets_no_tool_download_at_run_time(self):
         self.assertLess(self.place(r"\bmise install\b"), self.place(r"^ENV .*\bMISE_OFFLINE=1\b"))
@@ -51,21 +103,17 @@ class ToolsImageTest(unittest.TestCase):
 
 
 class CheckToolsTest(unittest.TestCase):
-    pins = {"node": "26.14.0", "npm:squawk-cli": "2.75.0", "yq": "4.54.2"}
+    def test_names_each_tool_that_is_absent_or_does_not_run(self):
+        ran = []
 
-    def test_reads_the_tool_table_and_nothing_else(self):
-        text = '[settings]\nx = "1"\n[tools]\nnode = "26.14.0"\n"npm:squawk-cli" = "2.75.0"\nyq = "4.54.2"\n[tasks.build]\nrun = "y"\n'
+        def run(command):
+            ran.append(command)
+            return 0 if command[3] == "node@26.14.0" else 1
 
-        self.assertEqual(self.pins, check_tools.pins(text))
+        failed = check_tools.broken({"node": "26.14.0", "yq": "4.54.2"}, run)
 
-    def test_names_each_tool_that_is_absent_or_at_a_different_version(self):
-        listed = {
-            "node": [{"version": "26.14.0", "installed": True}],
-            "npm:squawk-cli": [{"version": "2.74.0", "installed": True}],
-            "yq": [{"version": "4.54.2", "installed": False}],
-        }
-
-        self.assertEqual(["npm:squawk-cli 2.75.0", "yq 4.54.2"], check_tools.missing(self.pins, listed))
+        self.assertEqual(["yq 4.54.2"], failed)
+        self.assertEqual(["mise", "exec", "--no-deps", "node@26.14.0", "--", "node", "--version"], ran[0])
 
 
 if __name__ == "__main__":
