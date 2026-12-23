@@ -13,8 +13,11 @@ import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.sandbox.TerminalsFull
+import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.substrate.RouterChannel
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.Socket
 import java.net.URI
 import java.time.Clock
 import java.time.Instant
@@ -88,6 +91,37 @@ private class Later(var now: Instant = Instant.parse("2026-12-22T08:00:00Z")) : 
     override fun instant(): Instant = now
 }
 
+private const val SWITCHED_ANSWER = "HTTP/1.1 101 Switching Protocols\r\n" +
+    "Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n"
+
+private class SwitchedRouter : Socket() {
+    private val answer = SWITCHED_ANSWER.byteInputStream()
+
+    override fun getInputStream(): InputStream = answer
+
+    override fun getOutputStream(): OutputStream = OutputStream.nullOutputStream()
+
+    override fun setSoTimeout(timeout: Int) = Unit
+
+    override fun setKeepAlive(on: Boolean) = Unit
+
+    override fun close() = Unit
+}
+
+private class RoutedTerminals(private val channel: RouterChannel) :
+    SandboxCluster by FakeSandboxCluster(), SandboxActions {
+    var opened = 0
+
+    override fun suspend(id: String) = Unit
+
+    override fun resume(id: String) = Unit
+
+    override fun run(id: String, command: String) = CommandResult("", "", 0)
+
+    override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int, person: Boolean) =
+        channel.terminal("sandbox-$id", name, key, rows, cols, person).also { opened++ }
+}
+
 private fun Api.held(holder: String = "session-1") =
     service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", holder, false)).id
 
@@ -144,6 +178,25 @@ class AgentSandboxActionsTest {
 
             assertEquals(listOf("terminal $id main", "closed $id"), cluster.done)
         }
+
+    @Test
+    fun `a terminal whose upgrade fails gives its place on the router back to the next terminal`() {
+        val channel = RouterChannel(
+            { SwitchedRouter() },
+            "router.invalid",
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 2),
+        )
+
+        val routed = RoutedTerminals(channel)
+
+        withApi(cluster = routed) {
+            val id = held()
+
+            repeat(2) { runCatching { terminal(id) } }
+        }
+
+        assertEquals(2, routed.opened)
+    }
 
     @Test
     fun `a terminal past the cap answers 429, and says when to send the call again`() = withApi(cluster = cluster) {
