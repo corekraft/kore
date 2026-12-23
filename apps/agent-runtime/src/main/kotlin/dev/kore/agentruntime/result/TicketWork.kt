@@ -30,7 +30,7 @@ enum class WorkRefusal(val nextStep: String) {
     SANDBOX_ENDS_SOON("The agent sandbox ends soon and takes no new ticket. Start a new one."),
     SANDBOX_TAKES_NO_TICKETS("A result of this agent sandbox held a secret. End it and start a new one."),
     ANOTHER_TICKET_OPEN("Another ticket of this agent sandbox is open. Send this number when that one is done."),
-    SANDBOX_BUSY("Claude Code does not wait for work. Ask the owner to look at its terminal, then send again."),
+    SANDBOX_BUSY("The sandbox does not take this number now. Ask the owner to look at its terminal, then send again."),
     SANDBOX_NOT_ANSWERING("The agent sandbox did not answer. Wait a minute, then send the number again."),
     SOURCE_NOT_READ("GitHub did not give the source. Wait some minutes, then send the number again."),
     SOURCE_TOO_LARGE("The source of main is too large for the sandbox. Report this to the owner of agent-runtime."),
@@ -65,6 +65,9 @@ class WorkRecords : PromptPort {
 
     fun openWorks(): List<WorkRecord> =
         works.values.filter { it.view.state == WorkPhase.WORKING || it.view.state == WorkPhase.WAITING_FOR_OWNER }
+
+    fun pendingWorks(): List<WorkRecord> =
+        works.values.filter { it.view.state != WorkPhase.DONE && it.view.state != WorkPhase.REFUSED }
 
     fun of(
         sandboxId: String,
@@ -125,7 +128,7 @@ class TicketWork(
         }
 
     fun takeResults() =
-        records.openWorks().forEach { record ->
+        records.pendingWorks().forEach { record ->
             try {
                 locked(record.sandboxId) { take(record) }
             } catch (failed: RuntimeException) {
@@ -176,7 +179,10 @@ class TicketWork(
         val id = record.sandboxId
         if (sandboxes.isGone(id)) return records.drop(id)
         val number = record.view.ticket
-        when (val state = relay.state(id, number)) {
+        val state = relay.state(id, number)
+        val started = state is WorkState.Working || state is WorkState.Waiting || state is WorkState.Ended
+        if (started && record.view.state == WorkPhase.NOT_STARTED) sandboxes.countAsWork(id)
+        when (state) {
             WorkState.Working -> show(record, WorkPhase.WORKING)
             is WorkState.Waiting -> {
                 show(record, WorkPhase.WAITING_FOR_OWNER)

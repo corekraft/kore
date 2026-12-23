@@ -206,6 +206,19 @@ class TicketWorkTest {
     }
 
     @Test
+    fun `picks up work that started after all, though the relay first said that it did not`() {
+        putAnswer = RelayAnswer(200, """{"state":"notStarted","error":"x"}""".toByteArray())
+        give()
+
+        onRelay = ended("a", "text")
+        work.takeResults()
+
+        assertEquals(1, written.count { String(it) == "text" })
+        assertEquals(WorkPhase.DONE, give().state)
+        assertEquals(listOf("s1"), started)
+    }
+
+    @Test
     fun `takes up its own work after a lost answer, with the base that it sent`() {
         putIsLost = true
         assertThrows(IllegalStateException::class.java) { give() }
