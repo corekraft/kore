@@ -241,7 +241,7 @@ async function decide(
   item: BackupRequestObject,
   active: JobSummary[],
   fixed: JobSummary | undefined,
-): Promise<{ phase: RequestPhase | undefined; message: string }> {
+): Promise<{ phase: RequestPhase; message: string }> {
   try {
     refuseNamedFields(item);
     refuseRunning(item, active);
@@ -290,10 +290,6 @@ export async function serveBackupRequests(
     const active = await activeRuns(options.request);
     const fixed = await readFixedJob(options.request, item);
     const { phase, message } = await decide(options, item, active, fixed);
-    if (phase === undefined) {
-      served.push({ request: name, phase: "Unrecorded", message });
-      continue;
-    }
     const unrecorded = await recordStatus(
       options.request,
       item,
