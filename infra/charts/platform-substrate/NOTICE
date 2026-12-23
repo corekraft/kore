@@ -7,6 +7,7 @@ The chart renders the upstream bindings, the ClusterRole ate-api-server, each Ro
 admission policy as upstream wrote them. It takes no workload from these files.
 
 Each change of Kore is in patches/ or in templates/, beside the unchanged copy.
+The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
 
 1. patches/narrowed-roles.yaml replaces the ClusterRoles ate-controller and atelet. Neither has a
    verb that writes. Their writes are in Roles of the namespace agent-sandbox-workers, one verb for
@@ -29,6 +30,10 @@ Each change of Kore is in patches/ or in templates/, beside the unchanged copy.
    each namespace, only atelet and the worker pods mount /var/lib/ate or a folder above it. A persistent volume of those paths is refused too.
 6. templates/sandbox-config.yaml puts assetBase from values.yaml in the place of
    gs://gvisor/releases in each asset URL. The checksums stay.
+
+Before the flag is on in an environment, no other pod there can mount /var/lib/ate or a folder above
+it, because patches/admission.yaml refuses the pod. The node exporter of Prometheus mounts / by
+default. local, vps, nonprod and prod turn it off. managed-example does not.
 
 To remove the component: first delete each WorkerPool while ate-controller still runs. Then
 remove the protection finalizer from the sandbox configuration by hand. <context> is the
