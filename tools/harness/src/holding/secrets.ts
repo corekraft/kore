@@ -7,14 +7,11 @@ export interface Scanned {
   text: string;
 }
 
-const KEY_PREFIX = ["sk", "ant", ""].join("-");
-const CLAUDE_CREDENTIAL = new RegExp(
-  [
-    `${KEY_PREFIX}[A-Za-z0-9_-]{20,}`,
-    String.raw`claudeAiOauth\\?"\s*:\s*\{`,
-    String.raw`(?<=(?:accessToken|refreshToken)\\?"\s{0,8}:\s{0,8}\\?")[^"\\\s]{20,}`,
-  ].join("|"),
-);
+const CLAUDE_CREDENTIALS = [
+  /sk-ant-[A-Za-z0-9_-]{20,}/,
+  /claudeAiOauth\\?"\s*:\s*\{/,
+  /(?<=(?:accessToken|refreshToken)\\?"\s{0,8}:\s{0,8}\\?")[^"\\\s]{20,}/,
+];
 
 async function detectorsOf(
   runner: Runner,
@@ -36,7 +33,9 @@ export async function secretIn(
 ): Promise<string | undefined> {
   for (const scanned of texts) {
     const [detector] = [
-      ...(CLAUDE_CREDENTIAL.test(scanned.text) ? ["Claude credential"] : []),
+      ...(CLAUDE_CREDENTIALS.some((shape) => shape.test(scanned.text))
+        ? ["Claude credential"]
+        : []),
       ...(await detectorsOf(runner, root, scanned)),
     ];
     if (detector !== undefined) {
