@@ -63,6 +63,14 @@ export function openBaoSecretStore(options: OpenBaoStoreOptions): SecretStore {
       checkSuborg(suborg);
       return walk(send, mount, suborg, "");
     },
+    async delete(path) {
+      checkFlag(options.flagOn);
+      checkPath(path);
+      const response = await send("DELETE", "metadata", path);
+      if (!response.ok) {
+        throw refusal("delete", path, response.status, mount);
+      }
+    },
   };
 }
 

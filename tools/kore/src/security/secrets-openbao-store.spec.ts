@@ -73,6 +73,10 @@ function fakeOpenBao(failWith?: { status: number; body: string }) {
             },
           });
     }
+    if (method === "DELETE" && path.startsWith(metadataRoute)) {
+      stored.delete(keyOf(path, metadataRoute));
+      return new Response(null, { status: 204 });
+    }
     return json(404, { errors: [] });
   };
   const transport = vi.fn<Transport>(async (input, init) => {
@@ -272,5 +276,48 @@ test("an OpenBao that cannot be reached gives an error that holds no value", asy
   });
   const message = await failureOf(store.write("acme/billing/api-key", value));
   expect(message).toContain("cannot be reached");
+  expect(message).not.toContain(value);
+});
+
+test("deletes every version at the metadata path, and sends no value", async () => {
+  const fake = fakeOpenBao();
+  const store = storeWith(fake.transport);
+  await store.write("acme/billing/api-key", value);
+  await store.write("acme/billing/api-key", value);
+  await store.delete("acme/billing/api-key");
+  const deletes = fake.requests.filter((r) => r.method === "DELETE");
+  expect(deletes.map((r) => r.url)).toEqual([
+    "/v1/secret/metadata/acme/billing/api-key",
+  ]);
+  expect(deletes[0]!.body).toBe("");
+  expect(await store.list("acme")).toEqual([]);
+});
+
+test("refuses a delete path that leaves the suborg, and OpenBao is never called", async () => {
+  const fake = fakeOpenBao();
+  const message = await failureOf(
+    storeWith(fake.transport).delete("acme/../globex/api-key"),
+  );
+  expect(message).toContain("must be <suborg>/<service>/<name>");
+  expect(fake.transport).not.toHaveBeenCalled();
+});
+
+test("refuses a delete while the secrets-api flag is off, before the token or OpenBao is used", async () => {
+  const fake = fakeOpenBao();
+  const token = vi.fn(() => acmeToken);
+  const store = storeWith(fake.transport, token, () => false);
+  const message = await failureOf(store.delete("acme/billing/api-key"));
+  expect(message).toContain("secrets-api");
+  expect(token).not.toHaveBeenCalled();
+  expect(fake.transport).not.toHaveBeenCalled();
+});
+
+test("a refused delete names the path and the status, and its error holds no value", async () => {
+  const fake = fakeOpenBao({ status: 403, body: value });
+  const message = await failureOf(
+    storeWith(fake.transport).delete("acme/billing/api-key"),
+  );
+  expect(message).toContain("acme/billing/api-key");
+  expect(message).toContain("403");
   expect(message).not.toContain(value);
 });

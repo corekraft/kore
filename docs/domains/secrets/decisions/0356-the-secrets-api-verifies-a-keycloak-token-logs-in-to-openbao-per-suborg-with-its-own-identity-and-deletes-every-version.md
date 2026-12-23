@@ -1,0 +1,53 @@
+---
+status: proposed
+scope: secrets
+summary: The secrets API runs as one small HTTP server that the Secrets product owns, behind the flag secrets-api. It verifies a Keycloak realm token and maps one group or client to one suborg. It logs in to OpenBao per request with its own Kubernetes identity and a role per suborg. Its DELETE route removes every version of a secret.
+date: 2026-12-23
+last-verified: 2026-12-23
+---
+
+# ADR 0356: The secrets API verifies a Keycloak token, logs in to OpenBao per suborg with its own identity, and deletes every version
+
+Source: [the service-design decision on the secrets API ticket](https://github.com/corekraft/kore/issues/6369#issuecomment-7984485172), and [the naming decision on the agent-client secret ticket](https://github.com/corekraft/kore/issues/8512#issuecomment-7984486752).
+
+Refines:
+
+- [Application secrets never enter git, not even encrypted](0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md). Values enter the platform only through the API that this record names.
+- [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md). This record adds the login per suborg that the path relies on.
+
+## Context
+
+The secrets API takes an application value in a request body. It writes the value to OpenBao, and it answers names and versions only. Until now the handler, the token verifier and the OpenBao store existed as code behind the flag `secrets-api`, and no process served them. The API has no route that deletes a secret. An agent client's secret needs one, because the Keycloak namespace stores it under the same API.
+
+## Decision
+
+1. **One process.** A small HTTP server that the Secrets product owns serves the handler. Its code lives in `tools/kore/src/security/secrets-*`. Its image and chart live in `apps/secrets-api`. The server stays behind the flag `secrets-api`, which is off in every overlay.
+2. **The caller.** The server verifies a token of the Keycloak realm `platform`: its signature, its issuer, its expiry and its own audience. The server's configuration holds a table. The table maps a verified group or client to exactly one suborg and to its read or write roles. The server refuses a token that matches no row, and a token that matches two rows.
+3. **The OpenBao login.** For each request the server logs in through OpenBao's Kubernetes auth. It presents its own projected ServiceAccount token, with the audience `openbao`, to the role `secrets-api-<suborg>`. The OpenBao token lives 60 seconds and carries no default policy.
+4. **The OpenBao policy.** A Secrets OpenTofu stack declares one role and one policy for each suborg in an input list. The policy allows create and update on `secret/data/<suborg>/*`. It allows read and list on the metadata of `<suborg>`, and delete below it. It allows no read of a value. Removing a suborg from the list removes its role.
+5. **The DELETE route.** `DELETE /v1/suborgs/<suborg>/secrets/<service>/<name>` removes every version of the secret. It needs the write role. It takes no value, and its answer names the secret only. It is not gated by the first-value facts, so that a removal never waits for them.
+
+## Why
+
+- A Keycloak group maps to a suborg in one table that the owner reads. No caller can name a suborg in a value.
+- A login per suborg means that OpenBao holds a role for each suborg. Its policy names each suborg's path and no other.
+- Short tokens, with no default policy, keep a leaked OpenBao token useful for a minute.
+
+## Refused
+
+- **Forward the caller's token to OpenBao's JWT auth.** It is the strongest option, because OpenBao would also check the suborg and the server would hold no login. The decision refuses it for now: no claim on main names a suborg, and the repository configures no JWT auth. It is the next hardening step.
+- **One standing token, or a token that creates child tokens.** It reaches every suborg until someone revokes it.
+- **A ServiceAccount for each suborg, with tokens that the server requests.** It has the same reach, and it adds a cluster right.
+- **One role with one wide policy.** It is not least-role.
+- **The Kore API, the portal, the flag service or the credential provider as the process.** Each is another product's code, and its charter records no accepted decision for it.
+- **The kore CLI writes to OpenBao.** Values enter only through the API.
+
+## Consequences
+
+- **Residual risk, accepted.** The server's ServiceAccount can log in to each listed role. So the server's suborg check is the only separation between suborgs for writes. The record below accepts the same risk.
+
+  [A worker credential lives below kore-workers, and the credential provider reads it with its own policy and role beside the kore-suborgs role](0351-a-worker-credential-lives-below-kore-workers-and-the-credential-provider-reads-it-with-its-own-policy-and-role-beside-the-kore-suborgs-role.md)
+
+- Other products own parts of the wiring: the image build, the deploy wiring in the environment overlays, and the gates in the flag catalog. Those need requests to their owners. This record changes none of them.
+- A live proof on kore-nonprod also needs OpenBao's memory-only seal and the secret mount and Kubernetes auth method of the OpenTofu vault config. Neither is on main at the time of this record.
+- This record applies nothing and turns no flag on.

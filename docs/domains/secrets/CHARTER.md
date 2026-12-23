@@ -5,6 +5,7 @@ last-verified: 2026-12-17
 owns:
   [
     "docs/domains/secrets/**",
+    "apps/secrets-api/**",
     "infra/environments/*/values/external-secrets.yaml",
     "infra/environments/*/values/openbao.yaml",
     "infra/environments/*/values/mirror/external-secrets.yaml",

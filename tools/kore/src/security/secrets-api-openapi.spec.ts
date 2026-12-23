@@ -21,14 +21,14 @@ interface Operation {
 }
 
 interface Document {
-  paths: Record<string, Partial<Record<"get" | "put", Operation>>>;
+  paths: Record<string, Partial<Record<Method, Operation>>>;
   components: {
     securitySchemes: Record<string, { type: string; scheme: string }>;
     schemas: Record<string, Schema>;
   };
 }
 
-type Method = "get" | "put";
+type Method = "get" | "put" | "delete";
 
 const writePath = "/v1/suborgs/{suborg}/secrets/{service}/{name}";
 const listPath = "/v1/suborgs/{suborg}/secrets";
@@ -103,8 +103,20 @@ test("declares exactly the write route and the list route of the secrets API", a
   expect(Object.keys(document.paths).sort()).toEqual(
     [listPath, writePath].sort(),
   );
-  expect(Object.keys(document.paths[writePath] ?? {})).toEqual(["put"]);
+  expect(Object.keys(document.paths[writePath] ?? {})).toEqual([
+    "put",
+    "delete",
+  ]);
   expect(Object.keys(document.paths[listPath] ?? {})).toEqual(["get"]);
+});
+
+test("takes no value on the DELETE route: it has no request body and no query parameter", async () => {
+  const document = await loadDocument();
+  const remove = operationOf(document, writePath, "delete");
+  expect(remove.requestBody).toBeUndefined();
+  expect(
+    (remove.parameters ?? []).filter((parameter) => parameter.in !== "path"),
+  ).toEqual([]);
 });
 
 test("takes the PUT value only in a JSON request body, with no query parameter", async () => {

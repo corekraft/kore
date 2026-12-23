@@ -8,7 +8,7 @@ import {
   type SecretsRequest,
 } from "./secrets-api.js";
 
-type Method = "get" | "put";
+type Method = "get" | "put" | "delete";
 
 interface Document {
   paths: Record<
@@ -120,6 +120,21 @@ const scenarios: Scenario[] = [
     },
   },
   {
+    template: writeTemplate,
+    method: "delete",
+    request: { method: "DELETE", path: putPath, authorization: bearer(writer) },
+  },
+  {
+    template: writeTemplate,
+    method: "delete",
+    request: { method: "DELETE", path: putPath, authorization: bearer(reader) },
+  },
+  {
+    template: writeTemplate,
+    method: "delete",
+    request: { method: "DELETE", path: putPath },
+  },
+  {
     template: listTemplate,
     method: "get",
     request: { method: "GET", path: listPath },
@@ -173,7 +188,7 @@ function dependencies(storeRejects = false): SecretsDependencies {
   const verifier = { verify: async (token: string) => callers.get(token) };
   return {
     verifier,
-    store: { write, list },
+    store: { write, list, delete: vi.fn(async () => {}) },
     log: vi.fn(),
     flagOn: () => true,
     firstValue: {

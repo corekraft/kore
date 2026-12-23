@@ -26,6 +26,9 @@ export function createSecretsStub(
       valuesByPath.set(path, values);
       return { version: values.length };
     },
+    async delete(path) {
+      valuesByPath.delete(path);
+    },
     async list(suborg) {
       const prefix = `${suborg}/`;
       const summaries: SecretSummary[] = [];

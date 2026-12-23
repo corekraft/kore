@@ -24,6 +24,7 @@ export interface SecretSummary {
 export interface SecretStore {
   write(path: string, value: string): Promise<{ version: number }>;
   list(suborg: string): Promise<SecretSummary[]>;
+  delete(path: string): Promise<void>;
 }
 
 export interface SecretsDependencies {
@@ -35,7 +36,7 @@ export interface SecretsDependencies {
 }
 
 export interface SecretsRequest {
-  method: "GET" | "PUT";
+  method: "GET" | "PUT" | "DELETE";
   path: string;
   authorization?: string | undefined;
   body?: string | undefined;
@@ -46,13 +47,14 @@ export interface SecretsResponse {
   body: Record<string, unknown>;
 }
 
-type WriteRoute = {
-  kind: "write";
+type SecretRoute = {
   suborg: string;
   service: string;
   name: string;
 };
-type Route = WriteRoute | { kind: "list"; suborg: string };
+type WriteRoute = { kind: "write" } & SecretRoute;
+type DeleteRoute = { kind: "delete" } & SecretRoute;
+type Route = WriteRoute | DeleteRoute | { kind: "list"; suborg: string };
 
 const writePath = /^\/v1\/suborgs\/([^/]+)\/secrets\/([^/]+)\/([^/]+)$/;
 const listPath = /^\/v1\/suborgs\/([^/]+)\/secrets$/;
@@ -68,13 +70,15 @@ export function assertNoValueInLogLine(line: string, value: string): void {
 
 function matchRoute(request: SecretsRequest): Route | undefined {
   const write = writePath.exec(request.path);
-  if (request.method === "PUT" && write) {
-    return {
-      kind: "write",
+  if (write && (request.method === "PUT" || request.method === "DELETE")) {
+    const secret = {
       suborg: write[1]!,
       service: write[2]!,
       name: write[3]!,
     };
+    return request.method === "PUT"
+      ? { kind: "write", ...secret }
+      : { kind: "delete", ...secret };
   }
   const list = listPath.exec(request.path);
   return request.method === "GET" && list
@@ -131,7 +135,7 @@ async function checkCaller(
       `The token belongs to suborg \`${caller.suborg}\`, not \`${route.suborg}\`. Send a token issued for suborg \`${route.suborg}\`.`,
     );
   }
-  const need: SecretRole = route.kind === "write" ? "write" : "read";
+  const need: SecretRole = route.kind === "list" ? "read" : "write";
   if (!caller.roles.includes(need)) {
     return fail(
       403,
@@ -141,16 +145,55 @@ async function checkCaller(
   return undefined;
 }
 
+function refuseBadName(
+  request: SecretsRequest,
+  route: SecretRoute,
+  deps: SecretsDependencies,
+): SecretsResponse | undefined {
+  const { service, name } = route;
+  if (nameSegment.test(service) && nameSegment.test(name)) {
+    return undefined;
+  }
+  return reply(deps, request, 400, {
+    error: `The service and name must be lower-case letters, digits and hyphens, such as billing/api-key. Rename ${service}/${name}.`,
+  });
+}
+
+async function deleteSecret(
+  request: SecretsRequest,
+  route: DeleteRoute,
+  deps: SecretsDependencies,
+): Promise<SecretsResponse> {
+  const { suborg, service, name } = route;
+  const badName = refuseBadName(request, route, deps);
+  if (badName !== undefined) {
+    return badName;
+  }
+  try {
+    await deps.store.delete(`${suborg}/${service}/${name}`);
+    return reply(deps, request, 200, {
+      suborg,
+      service,
+      name,
+      deleted: true,
+    });
+  } catch {
+    return reply(deps, request, 502, {
+      error:
+        "The store did not delete the secret. Check the store's health, then send the delete again.",
+    });
+  }
+}
+
 async function writeSecret(
   request: SecretsRequest,
   route: WriteRoute,
   deps: SecretsDependencies,
 ): Promise<SecretsResponse> {
   const { suborg, service, name } = route;
-  if (!nameSegment.test(service) || !nameSegment.test(name)) {
-    return reply(deps, request, 400, {
-      error: `The service and name must be lower-case letters, digits and hyphens, such as billing/api-key. Rename ${service}/${name}.`,
-    });
+  const badName = refuseBadName(request, route, deps);
+  if (badName !== undefined) {
+    return badName;
   }
   const value = parseValue(request.body);
   if (value === undefined) {
@@ -201,7 +244,7 @@ export async function handleSecretsRequest(
   const route = matchRoute(request);
   if (route === undefined) {
     return reply(deps, request, 404, {
-      error: `No route for ${request.method} ${request.path}. Use PUT /v1/suborgs/<suborg>/secrets/<service>/<name> to write, or GET /v1/suborgs/<suborg>/secrets to list.`,
+      error: `No route for ${request.method} ${request.path}. Use PUT /v1/suborgs/<suborg>/secrets/<service>/<name> to write, DELETE on the same path to remove every version, or GET /v1/suborgs/<suborg>/secrets to list.`,
     });
   }
   const refused = await checkCaller(request, route, deps);
@@ -212,6 +255,9 @@ export async function handleSecretsRequest(
     return reply(deps, request, 200, {
       secrets: await deps.store.list(route.suborg),
     });
+  }
+  if (route.kind === "delete") {
+    return deleteSecret(request, route, deps);
   }
   return writeSecret(request, route, deps);
 }
