@@ -102,8 +102,7 @@ The first lane App key on this host is a separate request. This record does not 
 
      Use `--role principles-review` to prove kore-reviewer, and `--role advisor` to prove kore-orchestrator. The roles `reviewer` and `orchestrator` have no role file, so `session exec` refuses them.
 
-     The writer key has no proof yet. The local overlay turns on `owner-writer`, so the writer role takes the owner's login, not the kore-writer key. Whether to change that for the proof is open for the owner.
-
+     The writer key has no proof yet. The local overlay turns on `owner-writer`, so the writer role takes the owner's login, not the kore-writer key.
      Prove the kore-reader key with `harness gh-reader token >/dev/null && echo minted`. The command exits 0 only when it mints a token, and the token stays off the screen.
 - **Handling.** The key is never printed, logged or committed. Git holds no copy of it, not even encrypted.
 
