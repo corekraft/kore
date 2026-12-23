@@ -4,7 +4,7 @@ variable "vault_address" {
 }
 
 variable "suborgs" {
-  description = "The suborgs whose worker credentials the provider reads. Each entry is one suborg name. The list has no default, so a run without it refuses. An empty list renders an empty policy, which OpenBao refuses, so the apply fails and the policy stays as it was."
+  description = "The suborgs whose worker credentials the provider reads. Each entry is one suborg name. The list has no default, so a run without it refuses. An empty list renders one deny rule below kore-workers, so the apply revokes every suborg."
   type        = list(string)
 
   validation {
