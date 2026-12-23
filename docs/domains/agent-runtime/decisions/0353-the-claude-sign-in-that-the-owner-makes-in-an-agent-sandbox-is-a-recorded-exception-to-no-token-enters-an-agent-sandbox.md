@@ -185,6 +185,12 @@ mark keeps the end after 2 hours idle.
    the sandbox at the 7 day limit, also with no archive. It then tells the owner
    that the archive is missing.
 
+While the service has no archive adapter, rule 5 does not apply.
+See [While the service has no archive adapter, a marked agent sandbox ends with no archive and no unmarked one starts](0374-while-the-service-has-no-archive-adapter-a-marked-agent-sandbox-ends-with-no-archive-and-no-unmarked-one-starts.md).
+The service reads the last results, runs the
+sign-out, deletes the sandbox and tells the owner that no archive exists. No step
+stops the delete.
+
 Owner-main set one more end on 2026-12-23, for marked agent sandboxes only. The
 service deletes one that Substrate suspends or has suspended. It does this at its
 next sweep, at most 60 seconds later, with no archive. It tells the owner to end

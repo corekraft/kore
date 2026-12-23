@@ -76,8 +76,11 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **No token enters an agent sandbox.** The one exception has its own record. See
   [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](decisions/0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md).
 - **Archive first.** An agent sandbox ends only after its archive is confirmed.
-  An agent sandbox with no mark has no exception. A marked agent sandbox has
-  these exceptions:
+  An agent sandbox with no mark has no exception. None starts while the service
+  has no archive adapter. A marked agent sandbox has these exceptions:
+  - The service has no archive adapter. Each end reads the last results, signs
+    out, deletes and tells the owner. See
+    [While the service has no archive adapter, a marked agent sandbox ends with no archive and no unmarked one starts](decisions/0374-while-the-service-has-no-archive-adapter-a-marked-agent-sandbox-ends-with-no-archive-and-no-unmarked-one-starts.md).
   - At its 7 day limit, as the record above gives.
   - Substrate suspends it or has suspended it. The service deletes it at its next
     sweep, at most 60 seconds later, with no archive, because the copy of its
