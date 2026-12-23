@@ -19,6 +19,7 @@ import dev.kore.agentruntime.sandbox.StartEnded
 import dev.kore.agentruntime.sandbox.WorkerNotRevoked
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
+import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
 import java.time.Instant
@@ -178,13 +179,36 @@ class SubstrateSignInTest {
 
         service.sweep()
 
-        assertTrue(output.out.lines().any { "ERROR" in it && "the marked agent sandbox 7 is not deleted" in it })
+        val line = output.out.lines().single { "ERROR" in it && "the marked agent sandbox 7 is not deleted" in it }
+        val cause = "Substrate did not delete the actor. Run kubectl-ate get actor sandbox-7 -a trial-space"
+        assertTrue(cause in line, line)
         assertTrue("code = Unavailable" !in output.out, output.out)
 
         ate.broken -= "delete"
         service.sweep()
 
         assertEquals(emptyMap<String, String>(), ate.actors)
+    }
+
+    @Test
+    fun `a faulted marked agent sandbox whose record is not removed is an error that names the records directory`(
+        output: CapturedOutput,
+    ) {
+        val service = service({
+            if (it.first() == "delete") {
+                Files.delete(directory.resolve("7.json"))
+                Files.createDirectories(directory.resolve("7.json/in-the-way"))
+            }
+            ate.run(it)
+        })
+        service.start(marked)
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+
+        service.sweep()
+
+        val line = output.out.lines().single { "ERROR" in it && "the marked agent sandbox 7 is not deleted" in it }
+        assertTrue("agent-runtime.substrate.records" in line, line)
+        assertTrue("kubectl-ate" !in line, line)
     }
 
     @Test
