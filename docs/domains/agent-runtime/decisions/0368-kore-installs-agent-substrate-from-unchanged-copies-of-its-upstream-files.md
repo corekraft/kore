@@ -136,10 +136,12 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     the store are orphans. So rebuild the store and the database together.
 
     On a cluster that holds a signed-in agent sandbox or stored data, the
-    rebuild needs the owner's yes before it starts, as each deletion of data
-    does. An agent or a person then runs it, with the access that the
-    environment gives, and a second one checks that no actor state is left. On a
-    throwaway local cluster no yes is needed.
+    rebuild needs a recorded yes before it starts, from the one whom
+    [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)
+    names for destruction of data. The holder of each signed-in agent sandbox is
+    told first, because the rebuild ends the sign-in. An agent or a person then
+    runs it, with the access that the environment gives, and a second one checks
+    that no actor state is left. On a throwaway local cluster no yes is needed.
 
     In the commands, `<environment>` is the environment of the cluster, and
     `<context>` is its `kubeContext` in
@@ -172,9 +174,9 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        `componentValues` for `kore-agent-substrate` in the `environment.yaml` of
        the environment.
     3. Delete the database and the store with their data:
-       `kubectl --context <context> --namespace ate-system delete statefulset postgres ate-golden-store`
+       `kubectl --context <context> --namespace ate-system delete statefulset postgres ate-golden-store --ignore-not-found`
        and then
-       `kubectl --context <context> --namespace ate-system delete persistentvolumeclaim data-postgres-0 data-ate-golden-store-0`.
+       `kubectl --context <context> --namespace ate-system delete persistentvolumeclaim data-postgres-0 data-ate-golden-store-0 --ignore-not-found`.
     4. Run `kore platform up --env <environment>`. It makes an empty database and
        an empty store. The start of the database makes the roles and the schema.
     5. Act as the setup account. Without `--token-file`, `kubectl ate` acts as a
