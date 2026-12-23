@@ -111,7 +111,7 @@ export async function answerOf(
   );
   if (log.code === TIMED_OUT) {
     input.stderr(
-      `gh did not answer in 60 seconds, so the log of the run ${run.url} is not read. The watch goes on.\n`,
+      `gh did not answer in 60 seconds, so the log of the run ${run.url} is not read. Run `gh auth status`, then read the answer with `gh run view ${run.databaseId} --log`. The watch goes on.\n`,
     );
     return undefined;
   }

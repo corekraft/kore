@@ -182,6 +182,18 @@ describe("a run that cannot be read cleanly", () => {
     );
   });
 
+  it("says that a call to read the log did not answer, and how to read it", async () => {
+    const reader = fake({
+      snapshots: [[run(6, "completed")]],
+      log: { code: 124, stdout: "", stderr: "" },
+    });
+
+    expect(await answerOf(reader.input, LANE, 5)).toBeUndefined();
+    expect(reader.stderr.join("")).toContain(
+      "gh did not answer in 60 seconds, so the log of the run https://github.com/corekraft/kore/actions/runs/6 is not read. Run `gh auth status`, then read the answer with `gh run view 6 --log`. The watch goes on.",
+    );
+  });
+
   it("says that a finished run has no answer line, with its conclusion, and goes on", async () => {
     const reader = fake({
       snapshots: [[run(6, "completed", "failure")]],
