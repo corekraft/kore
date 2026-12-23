@@ -28,12 +28,13 @@ let fixture: Fixture;
 async function waitUntil(
   condition: () => Promise<boolean>,
   timeoutMs: number,
+  describe: () => Promise<string>,
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (!(await condition())) {
     if (Date.now() > deadline) {
       throw new Error(
-        "the restore did not start in time. Next: check that the docker log of the run lists a restore and that Docker answers, then run the spec again.",
+        `the restore did not start in time. ${await describe()} Next: check the docker log and the stderr named above, that Docker answers, then run the spec again.`,
       );
     }
     await new Promise((resolve) => setTimeout(resolve, 200));
@@ -77,6 +78,8 @@ async function stopMidRestore(
     await waitUntil(
       async () => (await dockerLog(runDir)).includes("--single-transaction"),
       minute,
+      async () =>
+        `The docker log at ${join(runDir, "docker.log")} says: ${(await dockerLog(runDir)).trim() || "nothing"}. The run's stderr says: ${stderr.trim() || "nothing"}.`,
     );
     process.kill(-group, signal);
     const code = await closed;
