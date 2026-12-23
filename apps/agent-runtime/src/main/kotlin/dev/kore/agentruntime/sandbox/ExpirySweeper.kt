@@ -13,6 +13,7 @@ class ExpirySweeper(
     private val rules = EndRules(settings.expiry)
 
     fun sweep(): List<ArchiveNotConfirmed> {
+        service.closePersonTerminals()
         val suborgs = settings.quotas.keys + service.startedSuborgs()
         service.tellUnreadable(suborgs)
         service.finishEnds()

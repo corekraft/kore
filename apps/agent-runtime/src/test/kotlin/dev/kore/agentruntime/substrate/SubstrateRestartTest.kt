@@ -68,7 +68,14 @@ class SubstrateRestartTest {
     private val channel = object : ActorChannel {
         override fun run(actor: String, command: String) = CommandResult("hello", "", 0)
 
-        override fun terminal(actor: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal {
+        override fun terminal(
+            actor: String,
+            name: String,
+            key: String,
+            rows: Int,
+            cols: Int,
+            person: Boolean,
+        ): SandboxTerminal {
             terminals += actor
             throw SandboxActionUnavailable("the channel of this test opens no terminal")
         }

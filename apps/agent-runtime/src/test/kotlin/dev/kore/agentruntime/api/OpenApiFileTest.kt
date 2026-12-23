@@ -117,18 +117,50 @@ class OpenApiFileTest {
             ),
             answers.keys,
         )
-        assertEquals(listOf("200", "400", "401", "502"), answers["get /api/v1/agent-sandboxes"])
-        assertEquals(listOf("200", "401", "404", "410", "502"), answers["get $one"])
-        assertEquals(listOf("200", "401", "404", "409", "410", "502"), answers["delete $one"])
+        assertEquals(listOf("200", "400", "401", "403", "502"), answers["get /api/v1/agent-sandboxes"])
+        assertEquals(listOf("200", "401", "403", "404", "410", "502"), answers["get $one"])
+        assertEquals(listOf("200", "401", "403", "404", "409", "410", "502"), answers["delete $one"])
         assertTrue("502" in answers.getValue("post /api/v1/agent-sandboxes"))
         listOf("suspend", "resume").forEach {
-            assertEquals(listOf("200", "401", "404", "409", "410", "422", "502"), answers["post $one/$it"])
+            assertEquals(listOf("200", "401", "403", "404", "409", "410", "422", "502"), answers["post $one/$it"])
         }
         assertEquals(
             listOf("200", "400", "401", "403", "404", "409", "410", "422", "502"),
             answers["post $one/commands"],
         )
-        assertEquals(listOf("101", "400", "401", "403", "404", "409", "410", "422", "429", "502"), answers["get $one/terminal"])
+        assertEquals(
+            listOf("101", "400", "401", "403", "404", "409", "410", "422", "429", "502", "503"),
+            answers["get $one/terminal"],
+        )
+    }
+
+    @Test
+    fun `each route names the codes that refuse the person and a marked agent sandbox`() {
+        val all = "/api/v1/agent-sandboxes"
+        val one = "$all/{id}"
+        val notThePerson = listOf("PERSON_NOT_ALLOWED")
+        val codes = mapOf(
+            Triple(all, "get", "403") to notThePerson,
+            Triple(all, "post", "403") to notThePerson + "HOLDER_FORBIDDEN",
+            Triple(one, "get", "403") to listOf("PERSON_REFUSED", "SANDBOX_NOT_MARKED"),
+            Triple(one, "delete", "403") to notThePerson,
+            Triple("$one/suspend", "post", "403") to notThePerson,
+            Triple("$one/resume", "post", "403") to notThePerson,
+            Triple("$one/commands", "post", "403") to notThePerson + "NOT_THE_HOLDER" + "SANDBOX_MARKED",
+            Triple("$one/terminal", "get", "403") to
+                listOf("NOT_THE_HOLDER", "SANDBOX_MARKED", "SANDBOX_NOT_MARKED", "PERSON_REFUSED"),
+            Triple("$one/terminal", "get", "409") to listOf("SANDBOX_NOT_HELD", "PERSON_TERMINAL_OPEN"),
+            Triple("$one/terminal", "get", "503") to listOf("AUDIT_NOT_WRITTEN"),
+        )
+
+        val missing = codes.flatMap { (answer, names) ->
+            val (path, verb, status) = answer
+            val text = file.path("paths").path(path).path(verb).path("responses").path(status)
+                .path("description").asString("")
+            names.filterNot { it in text }.map { "$verb $path $status $it" }
+        }
+
+        assertEquals(emptyList<String>(), missing)
     }
 
     @Test

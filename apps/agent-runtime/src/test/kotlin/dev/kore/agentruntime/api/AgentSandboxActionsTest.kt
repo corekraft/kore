@@ -63,7 +63,14 @@ internal class ActingCluster(
         return CommandResult("out\n", "err\n", 3)
     }
 
-    override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal {
+    override fun terminal(
+        id: String,
+        name: String,
+        key: String,
+        rows: Int,
+        cols: Int,
+        person: Boolean,
+    ): SandboxTerminal {
         record("terminal $id $name")
         if (full) throw TerminalsFull(8)
         if (!goesUnreadable) throw SandboxActionFailed("no actor in this test")
