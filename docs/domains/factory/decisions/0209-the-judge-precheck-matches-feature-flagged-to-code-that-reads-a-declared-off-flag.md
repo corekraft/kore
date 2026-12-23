@@ -90,7 +90,7 @@ A layer stays a mismatch unless its component declares `layersFilteredByValuesFl
 
 ## Refinement, 2026-12-23: a flag that an app declares
 
-The match also reads `apps/<app>/flags.yaml` as a place that declares a flag. Before this refinement, the match refused a change behind an app flag that was off, because no overlay declares such a flag ([the ticket](https://github.com/corekraft/kore/issues/8688)). The rules above stay in force, with these additions.
+The match also reads `apps/<app>/flags.yaml` as a place that declares a flag. Before this refinement, the match refused a change behind an app flag that was off, because no overlay declares such a flag. The ticket is [fix(harness): the pattern check reads the app flag files, and --base main does not turn it off](https://github.com/corekraft/kore/issues/8688). The rules above stay in force, with these additions.
 
 - The match reads each app flag file at the merge base. It also reads each app flag file that the diff changes at the head.
 - A file declares a flag when the flag is in the file at the head. So a change can declare a flag and name it in one diff. A change that removes the declaration does not match.

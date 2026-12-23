@@ -156,11 +156,18 @@ describe("a feature-flagged change behind a flag that an app declares in its fla
     expect(verdict.patternMismatch).toContain("reads no declared flag");
   });
 
-  it("is refused when a declaration gives the flag a default that is not off", async () => {
-    const on = manifest(FLAG).replace('"default":false', '"default":true');
-    const verdict = await judged({ base: { [MANIFEST]: on } }, [
-      naming(SOURCE, FLAG),
-    ]);
+  const turnedOn = manifest(FLAG).replace('"default":false', '"default":true');
+
+  it.each([
+    ["is on at both sides", turnedOn, turnedOn],
+    ["is new and on", manifest(), turnedOn],
+    ["is turned on by the change", manifest(FLAG), turnedOn],
+    ["is turned off by the change", turnedOn, manifest(FLAG)],
+  ])("is refused when the default %s", async (_case, before, after) => {
+    const verdict = await judged(
+      { base: { [MANIFEST]: before }, head: { [MANIFEST]: after } },
+      [naming(SOURCE, FLAG), file(MANIFEST, [[ctx("{")]])],
+    );
     expect(verdict.patternMismatch).toContain("reads no declared flag");
   });
 });
