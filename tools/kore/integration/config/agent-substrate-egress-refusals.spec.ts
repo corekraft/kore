@@ -161,9 +161,7 @@ async function checkedAt(address: string) {
 
 test("checks the node address from the pod status before Envoy starts", async () => {
   const pod = (await object(`Deployment/${gateway}`)).spec!.template!.spec;
-  expect(pod.initContainers!.map(({ name }) => name)).toEqual([
-    "node-address",
-  ]);
+  expect(pod.initContainers!.map(({ name }) => name)).toEqual(["node-address"]);
   expect((await nodeAddressCheck()).env).toEqual([
     {
       name: "NODE_IP",
