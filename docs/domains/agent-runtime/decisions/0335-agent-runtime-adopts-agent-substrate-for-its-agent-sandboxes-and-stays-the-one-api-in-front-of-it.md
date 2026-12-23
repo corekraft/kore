@@ -159,6 +159,13 @@ on a volume that stays when the service stops. A record holds no token. A
 database or a Kubernetes object needs one more thing to run or one more right.
 The limit: only one instance of the service can use the directory.
 
+## The mark for sign-in
+
+A suspend writes the memory of an agent sandbox to a snapshot. A snapshot of a
+signed-in agent sandbox holds the sign-in of the owner. So a start can set a mark
+for sign-in, before the sign-in. No call removes the mark. The service refuses to
+suspend a marked agent sandbox. The adapter makes no golden snapshot from it.
+
 ## Consequences
 
 - Worker pods run as uid 0. They are not privileged. They have no seccomp
