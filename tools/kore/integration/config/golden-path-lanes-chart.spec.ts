@@ -98,6 +98,24 @@ test("with heldServices, suborgTenancy and undercurrent-delivery on, the records
   expect(rendered).toContain('      exclude: "{*.release.json,lanes.json}"');
 });
 
+test.each([
+  ["the default render", []],
+  ["the render with serviceRecords on", recordsOn],
+])(
+  "the flag-off hold changes only an exclusion line of %s, so the render differs from main by the lanes name alone",
+  async (_title, extra) => {
+    const held = (await delivery(...heldLanes, ...extra)).split("\n");
+    const plain = (await delivery(...extra)).split("\n");
+    expect(held).toHaveLength(plain.length);
+    const differing = held.filter((line, i) => line !== plain[i]);
+    expect(differing.length).toBeGreaterThan(0);
+    for (const line of differing) {
+      expect(line).toMatch(/NotIn|exclude:/);
+      expect(line).toContain("lanes");
+    }
+  },
+);
+
 test("with suborgTenancy on and nothing held, the records Application keeps its release and undercurrent excludes, so the render is unchanged", async () => {
   const rendered = await delivery(...recordsOn, "--set", "suborgTenancy=true");
   expect(rendered).toContain(

@@ -108,8 +108,13 @@ test("with serviceDatabases off the ApplicationSet renders as its golden render,
     "utf8",
   );
   for (const rendered of [
-    await delivery(),
-    await delivery("--set", "serviceDatabases=false"),
+    await delivery("--set-json", 'heldServices=["lanes"]'),
+    await delivery(
+      "--set-json",
+      'heldServices=["lanes"]',
+      "--set",
+      "serviceDatabases=false",
+    ),
   ]) {
     expect(withoutSourceHeaders(rendered).trimEnd()).toBe(
       withoutSourceHeaders(golden).trimEnd(),

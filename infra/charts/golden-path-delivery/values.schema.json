@@ -207,7 +207,7 @@
       }
     },
     "heldServices": {
-      "description": "The names of the Service records that kore holds back while their feature flag is off and their file exists at the revision, such as lanes while lanes-delivery is off. The ApplicationSet selector leaves each name out, and the records Application excludes its file. Absent, the render is unchanged.",
+      "description": "The names of the Service records that kore holds back while their feature flag is not on, such as lanes while lanes-delivery is not true. The ApplicationSet selector leaves each name out, and the records Application excludes its file. The hold is set whether or not the record file exists, so a record that merges after a converge is held by the next render. Absent, the render holds back no name that kore adds.",
       "type": "array",
       "items": {
         "type": "string",
