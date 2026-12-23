@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { Refusal } from "./backup-request.js";
+import { Refusal, runLabel } from "./backup-request.js";
 import { startBackupRun } from "./backup-request-job.js";
 import {
   cronJob,
@@ -15,11 +15,26 @@ import {
   requestLabel,
   requestName,
   requestObject,
+  template,
 } from "./backup-request-job.fixtures.js";
+
+const labelsOfRequest = {
+  [runLabel]: namespace,
+  [requestLabel]: requestName,
+};
+
+function jobRunningTemplate(status: Record<string, unknown>) {
+  return json(200, {
+    metadata: { name: jobName, uid: "uid-current", labels: labelsOfRequest },
+    spec: template(),
+    status,
+  });
+}
 
 test("returns the existing Job when both its labels name this request, so a retry starts no second dump", async () => {
   const { request: api, calls } = fakeApi({
-    [`GET ${jobsPath}/${jobName}`]: jobFor(requestName, { succeeded: 1 }),
+    [`GET ${cronJobPath}`]: cronJob(),
+    [`GET ${jobsPath}/${jobName}`]: jobRunningTemplate({ succeeded: 1 }),
   });
 
   await expect(startBackupRun(api, requestObject())).resolves.toBe(jobName);
@@ -110,10 +125,30 @@ test("refuses while another request's Job of the same name is active", async () 
 test("returns the name when the create loses to this request's own Job", async () => {
   await expect(
     startBackupRun(
-      lostRace(jobFor(requestName, { active: 1 })),
+      lostRace(jobRunningTemplate({ active: 1 })),
       requestObject(),
     ),
   ).resolves.toBe(jobName);
+});
+
+test("refuses when the create loses to a Job that holds this request's labels but runs another pod, and deletes nothing", async () => {
+  const foreign = template();
+  (
+    foreign.template as { spec: { serviceAccountName: string } }
+  ).spec.serviceAccountName = "default";
+  const outcome = startBackupRun(
+    lostRace(
+      json(200, {
+        metadata: { name: jobName, labels: labelsOfRequest },
+        spec: foreign,
+        status: { active: 1 },
+      }),
+    ),
+    requestObject(),
+  );
+
+  await expect(outcome).rejects.toThrow(Refusal);
+  await expect(outcome).rejects.toThrow("does not declare");
 });
 
 test("refuses, naming the holder and the fix, when the create loses to another request's Job", async () => {

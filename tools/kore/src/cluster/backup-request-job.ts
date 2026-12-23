@@ -182,6 +182,34 @@ async function refuseWhileResultPending(
   );
 }
 
+function podSummary(podSpec: Record<string, unknown>): string {
+  const account =
+    typeof podSpec.serviceAccountName === "string"
+      ? podSpec.serviceAccountName
+      : "(none)";
+  const images = [
+    ...imagesOf(podSpec, "initContainers"),
+    ...imagesOf(podSpec, "containers"),
+  ];
+  return `service account ${account}, images ${JSON.stringify(images)}`;
+}
+
+export async function refuseForeignRun(
+  request: ApiRequest,
+  run: JobSummary,
+): Promise<void> {
+  const template = await readJobTemplate(request);
+  refuseUnpinnedTemplate(template);
+  const declared = podSummary(podSpecOf(template));
+  const actual = podSummary(podSpecOf(isRecord(run.spec) ? run.spec : {}));
+  if (actual === declared) {
+    return;
+  }
+  throw new Refusal(
+    `the backup job ${run.metadata.name} runs a pod that the CronJob ${dailyBackupCronJob} does not declare (the job runs ${actual}; the CronJob runs ${declared}), so this request is refused: delete the job with kubectl delete job ${run.metadata.name} --namespace ${backupJobNamespace}, then request again`,
+  );
+}
+
 async function clearFinishedJob(
   request: ApiRequest,
   item: BackupRequestObject,
@@ -192,6 +220,7 @@ async function clearFinishedJob(
     return undefined;
   }
   if (isOwnRun(item, existing)) {
+    await refuseForeignRun(request, existing);
     return existing.metadata.name;
   }
   if (isActive(existing)) {
@@ -253,6 +282,7 @@ export async function startBackupRun(
   }
   const holder = await readJob(request, path);
   if (holder !== undefined && isOwnRun(item, holder)) {
+    await refuseForeignRun(request, holder);
     return job;
   }
   const holderName =

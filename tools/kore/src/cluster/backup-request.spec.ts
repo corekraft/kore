@@ -31,6 +31,7 @@ function serve(
 ) {
   const calls: Call[] = [];
   const start = vi.fn(async () => jobName);
+  const confirmOwn = async () => {};
   const api: ApiRequest = async (method, path, body) => {
     calls.push({ method, path, body });
     if (method === "GET" && path === requests) {
@@ -48,7 +49,7 @@ function serve(
     return json(404, { message: `no route for ${method} ${path}` });
   };
   return {
-    outcome: serveBackupRequests({ request: api, start }),
+    outcome: serveBackupRequests({ request: api, start, confirmOwn }),
     calls,
     start,
   };

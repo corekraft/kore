@@ -1,7 +1,11 @@
 import { inClusterApiRequest } from "./backup-freshness-api.js";
 import type { ApiRequest } from "./backup-freshness-store.js";
-import { startBackupRun } from "./backup-request-job.js";
-import { serveBackupRequests, type StartRun } from "./backup-request.js";
+import { refuseForeignRun, startBackupRun } from "./backup-request-job.js";
+import {
+  type OwnRunCheck,
+  serveBackupRequests,
+  type StartRun,
+} from "./backup-request.js";
 import { recordRequestResults } from "./backup-request-result.js";
 
 export const watchIntervalMilliseconds = 30_000;
@@ -9,6 +13,7 @@ export const watchIntervalMilliseconds = 30_000;
 export interface WatchOptions {
   request: ApiRequest;
   start: StartRun;
+  confirmOwn?: OwnRunCheck;
   signal: AbortSignal;
   pause: (milliseconds: number, signal: AbortSignal) => Promise<void>;
   beat?: () => void;
@@ -26,6 +31,7 @@ export async function watchBackupRequests(
     await serveBackupRequests({
       request: options.request,
       start: options.start,
+      confirmOwn: options.confirmOwn ?? refuseForeignRun,
       signal: options.signal,
     });
     if (options.signal.aborted) {

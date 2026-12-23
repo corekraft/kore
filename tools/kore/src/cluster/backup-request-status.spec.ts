@@ -5,6 +5,7 @@ import { expectOk, serveBackupRequests } from "./backup-request.js";
 const requests = "/apis/backup.kore.dev/v1alpha1/backuprequests";
 const jobs = "/apis/batch/v1/namespaces/kore-backup/jobs";
 const jobName = "kore-backup-daily-request-auth--nonprod";
+const confirmOwn = async () => {};
 
 const json = (status: number, body: unknown): ApiResponse => ({
   status,
@@ -37,6 +38,7 @@ test("writes the status with the resourceVersion that the request was read with"
   await serveBackupRequests({
     request: api,
     start: vi.fn(async () => jobName),
+    confirmOwn,
   });
 
   expect((puts[0] as { metadata: unknown }).metadata).toEqual({
@@ -60,7 +62,11 @@ test("names the fix, and writes no status, when the fixed Job's body is not JSON
   };
 
   await expect(
-    serveBackupRequests({ request: api, start: vi.fn(async () => jobName) }),
+    serveBackupRequests({
+      request: api,
+      start: vi.fn(async () => jobName),
+      confirmOwn,
+    }),
   ).rejects.toThrow("did not return JSON");
   expect(calls.some((call) => call.method === "PUT")).toBe(false);
 });
@@ -73,7 +79,11 @@ test("names the call and the fix, and writes no status, when the list of request
   };
 
   await expect(
-    serveBackupRequests({ request: api, start: vi.fn(async () => jobName) }),
+    serveBackupRequests({
+      request: api,
+      start: vi.fn(async () => jobName),
+      confirmOwn,
+    }),
   ).rejects.toThrow(
     "listing the backup requests did not return JSON, so the requests cannot be read: check that the API server answers this path with JSON, then the next pass retries",
   );
@@ -104,7 +114,11 @@ test("lets a failed listing of the Jobs propagate with no status written, so the
   };
 
   await expect(
-    serveBackupRequests({ request: api, start: vi.fn(async () => jobName) }),
+    serveBackupRequests({
+      request: api,
+      start: vi.fn(async () => jobName),
+      confirmOwn,
+    }),
   ).rejects.toThrow("HTTP 503");
   expect(calls.some((call) => call.method === "PUT")).toBe(false);
 });

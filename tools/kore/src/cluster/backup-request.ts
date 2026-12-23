@@ -32,14 +32,21 @@ export type StartRun = (
   item: BackupRequestObject,
 ) => Promise<string>;
 
+export type OwnRunCheck = (
+  request: ApiRequest,
+  run: JobSummary,
+) => Promise<void>;
+
 export interface ServeOptions {
   request: ApiRequest;
   start: StartRun;
+  confirmOwn: OwnRunCheck;
   signal?: AbortSignal;
 }
 
 export interface JobSummary {
   metadata: { name: string; uid?: string; labels?: Record<string, string> };
+  spec?: Record<string, unknown>;
   status?: {
     active?: number;
     conditions?: { type: string; status: string }[];
@@ -237,10 +244,10 @@ async function decide(
     if (item.metadata.resourceVersion === undefined) {
       throw new Error(versionText(item));
     }
-    const own =
-      active.some((run) => isOwnRun(item, run)) ||
-      (fixed !== undefined && isOwnRun(item, fixed));
-    if (own) {
+    const runs = fixed === undefined ? active : [...active, fixed];
+    const own = runs.find((run) => isOwnRun(item, run));
+    if (own !== undefined) {
+      await options.confirmOwn(options.request, own);
       return {
         phase: "Started",
         message: `the backup job ${jobNameOf(item)} is this request's run, so no second run starts`,
