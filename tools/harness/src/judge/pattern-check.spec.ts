@@ -225,3 +225,73 @@ describe("the upstream-gate mode decides a feature-flagged verdict, as in the pr
     });
   });
 });
+
+describe("patternCheckOf compares the change with the base and head that the command names", () => {
+  const onBranch = (branch: string) =>
+    vi.fn((_command: string, args: readonly string[]) => {
+      if (args[1] === "--abbrev-ref") {
+        return Promise.resolve(ok(`${branch}\n`));
+      }
+      return Promise.resolve(
+        ok(args[0] === "rev-parse" ? `${args[1]}-commit\n` : DIFF),
+      );
+    });
+
+  const named = (
+    runner: ReturnType<typeof onBranch>,
+    names: { base?: string; head?: string },
+  ) => patternCheckOf({ ...input(runner, "feature-flagged"), ...names });
+
+  it.each([
+    ["--base main", { base: "main" }, "origin/main", "HEAD"],
+    ["a different base", { base: "stack" }, "origin/stack", "HEAD"],
+    [
+      "the --head of the current branch",
+      { head: "mine" },
+      "origin/main",
+      "HEAD",
+    ],
+    [
+      "the --head of another branch",
+      { head: "theirs" },
+      "origin/main",
+      "origin/theirs",
+    ],
+  ])("runs on %s", async (_case, names, base, head) => {
+    const runner = onBranch("mine");
+    expect(await named(runner, names)).toStrictEqual({ status: "passes" });
+    expect(runner).toHaveBeenCalledWith(
+      "git",
+      ["diff", "--no-color", "--no-ext-diff", "-M", `${base}...${head}`],
+      { cwd: "/repo", env: CLEAN },
+    );
+    expect(hintsOf).toHaveBeenCalledWith(
+      "feature-flagged",
+      API,
+      "corekraft/kore",
+      expect.objectContaining({
+        baseSha: `${base}-commit`,
+        headSha: `${head}-commit`,
+      }),
+      FILES,
+    );
+  });
+
+  it.each([
+    ["base", { base: "gone" }],
+    ["head", { head: "gone" }],
+  ])(
+    "names the fetch fix for a %s that git cannot resolve",
+    async (_, names) => {
+      const runner = vi.fn((_command: string, args: readonly string[]) =>
+        args[1] === "origin/gone"
+          ? Promise.resolve(failed(128, "fatal: bad revision"))
+          : onBranch("mine")(_command, args),
+      );
+      await expect(named(runner, names)).rejects.toThrow(
+        /origin\/gone.*Fetch origin\/gone, then rerun/,
+      );
+      expect(assess).not.toHaveBeenCalled();
+    },
+  );
+});

@@ -17,7 +17,12 @@ type LocalPattern = (typeof LOCAL_PATTERNS)[number];
 const isLocal = (pattern: string): pattern is LocalPattern =>
   (LOCAL_PATTERNS as readonly string[]).includes(pattern);
 
-export interface PatternCheckInput {
+export interface ComparedRefs {
+  base?: string;
+  head?: string;
+}
+
+export interface PatternCheckInput extends ComparedRefs {
   runner: Runner;
   env: Readonly<Record<string, string | undefined>>;
   root: string;
@@ -31,7 +36,8 @@ export type PatternCheck =
   | { status: "fails"; reason: string }
   | { status: "unchecked" };
 
-const BASE_FIX = "Fetch origin/main, then rerun `harness pr open`.";
+const fetchFix = (ref: string) =>
+  `Fetch ${ref}, then rerun \`harness pr open\`.`;
 const HEAD_FIX =
   "Run it in a checkout that has a commit, then rerun `harness pr open`.";
 
@@ -53,6 +59,30 @@ async function commitOf(
     );
   }
   return sha;
+}
+
+async function refNames(
+  runner: Runner,
+  root: string,
+  gitEnv: Readonly<Record<string, string>>,
+  { base = "main", head }: ComparedRefs,
+): Promise<{ baseRef: string; headRef: string }> {
+  const baseRef = `origin/${base}`;
+  if (head === undefined) {
+    return { baseRef, headRef: "HEAD" };
+  }
+  const current = await runner.run(
+    "git",
+    ["rev-parse", "--abbrev-ref", "HEAD"],
+    {
+      cwd: root,
+      env: gitEnv,
+    },
+  );
+  return {
+    baseRef,
+    headRef: head === current.stdout.trim() ? "HEAD" : `origin/${head}`,
+  };
 }
 
 async function ghApi(
@@ -77,16 +107,29 @@ export async function patternCheckOf(
     return { status: "unchecked" };
   }
   const gitEnv = withoutGit(env);
-  const baseSha = await commitOf(runner, root, gitEnv, "origin/main", BASE_FIX);
-  const headSha = await commitOf(runner, root, gitEnv, "HEAD", HEAD_FIX);
+  const { baseRef, headRef } = await refNames(runner, root, gitEnv, input);
+  const baseSha = await commitOf(
+    runner,
+    root,
+    gitEnv,
+    baseRef,
+    fetchFix(baseRef),
+  );
+  const headSha = await commitOf(
+    runner,
+    root,
+    gitEnv,
+    headRef,
+    headRef === "HEAD" ? HEAD_FIX : fetchFix(headRef),
+  );
   const diff = await runner.run(
     "git",
-    ["diff", "--no-color", "--no-ext-diff", "-M", "origin/main...HEAD"],
+    ["diff", "--no-color", "--no-ext-diff", "-M", `${baseRef}...${headRef}`],
     { cwd: root, env: gitEnv },
   );
   if (diff.code !== 0) {
     throw new JudgeError(
-      `git could not write the diff from origin/main to HEAD: ${diff.stderr.trim()}. ${BASE_FIX}`,
+      `git could not write the diff from ${baseRef} to ${headRef}: ${diff.stderr.trim()}. ${fetchFix(baseRef)}`,
     );
   }
   const api = localApi(runner, root, repo, env, (args) =>

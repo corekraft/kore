@@ -37,6 +37,16 @@ describe("checkPattern hands the judge's check the runner, the environment and t
     });
   });
 
+  it("passes the base and the head that the command names", async () => {
+    await checkPattern(context, "/repo", "corekraft/kore", "dark-launched", {
+      base: "stack",
+      head: "mine",
+    });
+    expect(patternCheckOf).toHaveBeenCalledWith(
+      expect.objectContaining({ base: "stack", head: "mine" }),
+    );
+  });
+
   it("returns the judge's answer unchanged", async () => {
     vi.mocked(patternCheckOf).mockResolvedValue({
       status: "fails",

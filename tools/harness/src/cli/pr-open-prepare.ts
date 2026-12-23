@@ -2,7 +2,7 @@ import {
   activationOn,
   JudgeError,
   NONE,
-  type PatternCheck,
+  type ComparedRefs,
 } from "../judge/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import { checklistModes, repoOf } from "./judge-shared.js";
@@ -25,11 +25,13 @@ export interface GatedBody {
   repo: string;
 }
 
-const UNCHECKED: PatternCheck = { status: "unchecked" };
-
-const namesAnotherDiff = (context: CommandContext): boolean =>
-  context.options["base"] !== undefined ||
-  context.options["head"] !== undefined;
+function comparedRefs({ options }: CommandContext): ComparedRefs {
+  const { base, head } = options;
+  return {
+    ...(typeof base === "string" ? { base } : {}),
+    ...(typeof head === "string" ? { head } : {}),
+  };
+}
 
 export async function gatedBody(
   context: CommandContext,
@@ -50,9 +52,13 @@ export async function gatedBody(
       deps.stderr(`warning: ${warning}\n`);
     }
   }
-  const check: PatternCheck = namesAnotherDiff(context)
-    ? UNCHECKED
-    : await checkPattern(context, await deps.root(), repo, input.pattern);
+  const check = await checkPattern(
+    context,
+    await deps.root(),
+    repo,
+    input.pattern,
+    comparedRefs(context),
+  );
   const refusal = refusalOf(check);
   if (refusal !== undefined) {
     if ((await checklistModes(context))["pattern-match"] === "enforce") {

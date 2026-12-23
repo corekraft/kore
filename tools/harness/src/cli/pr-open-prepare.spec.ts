@@ -162,6 +162,7 @@ describe("gatedBody signs the body and returns the repository it targets", () =>
       "/repo",
       "corekraft/kore",
       "feature-flagged",
+      {},
     );
   });
 
@@ -202,24 +203,25 @@ describe("gatedBody refuses only while the pattern-match row is enforce, and war
   });
 });
 
-describe("gatedBody runs the check only on the diff the checkout holds", () => {
-  it("does not run the check when --base names a base, and signs the body", async () => {
-    const { context } = contextOf({ base: "main" });
-    await gatedBody(context, INPUT);
-    expect(checkPattern).not.toHaveBeenCalled();
-    expect(openedBody).toHaveBeenCalled();
-  });
-
-  it("reports under --dry-run that the check was not run when --head names a head", async () => {
-    const { context, stderr } = contextOf({
-      head: "my-branch",
-      "dry-run": true,
-    });
-    await gatedBody(context, INPUT);
-    expect(checkPattern).not.toHaveBeenCalled();
-    expect(reportOf).toHaveBeenCalledWith(UNCHECKED, "feature-flagged");
-    expect(stderr).toHaveBeenCalledWith("pattern check: report\n");
-  });
+describe("gatedBody runs the check whatever base or head the command names", () => {
+  it.each([{ base: "main" }, { head: "my-branch" }])(
+    "runs the check with %o and refuses a mismatch",
+    async (options) => {
+      vi.mocked(refusalOf).mockReturnValue("pattern mismatch: R. Fix it.");
+      const { context } = contextOf(options);
+      await expect(gatedBody(context, INPUT)).rejects.toThrow(
+        "pattern mismatch: R. Fix it.",
+      );
+      expect(checkPattern).toHaveBeenCalledWith(
+        context,
+        "/repo",
+        "corekraft/kore",
+        "feature-flagged",
+        options,
+      );
+      expect(openedBody).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("gatedBody reports the check on stderr only under --dry-run", () => {

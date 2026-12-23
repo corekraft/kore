@@ -1,4 +1,8 @@
-import { patternCheckOf, type PatternCheck } from "../judge/index.js";
+import {
+  patternCheckOf,
+  type ComparedRefs,
+  type PatternCheck,
+} from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { upstreamGateMode } from "./judge-modes.js";
 
@@ -9,6 +13,7 @@ export async function checkPattern(
   root: string,
   repo: string,
   pattern: string,
+  refs: ComparedRefs = {},
 ): Promise<PatternCheck> {
   const { runner, env } = context.deps;
   return patternCheckOf({
@@ -17,6 +22,7 @@ export async function checkPattern(
     root,
     repo,
     pattern,
+    ...refs,
     upstreamGate:
       pattern === FEATURE_FLAGGED ? await upstreamGateMode(context) : "audit",
   });
