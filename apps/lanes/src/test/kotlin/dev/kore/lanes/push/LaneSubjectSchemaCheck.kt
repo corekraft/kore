@@ -10,12 +10,16 @@ object LaneSubjectSchemaCheck {
     private val mapper: JsonMapper = JsonMapper.builder().build()
     private val schema: Map<String, Any?> = parse(Files.readString(Path.of(SCHEMA_PATH)))
     private val checked = setOf("\$ref", "type", "enum", "pattern", "minLength", "maxLength", "minimum", "required", "properties", "additionalProperties", "items", "maxItems")
-    private val ignored = setOf("\$schema", "title", "description", "\$defs")
+    private val ignored = setOf("\$schema", "title", "description", "\$defs", "x-maxFileBytes")
 
-    fun problems(body: String): List<String> = check(parse(body), schema, "\$")
+    fun problems(body: String): List<String> {
+        val limit = schema["x-maxFileBytes"] as Int
+        val sizeProblems = if (body.toByteArray(Charsets.UTF_8).size > limit) listOf("\$ is larger than the schema's limit of $limit bytes.") else emptyList()
+        return sizeProblems + check(parse(body), schema, "\$")
+    }
 
     private fun check(value: Any?, rule: Map<String, Any?>, path: String): List<String> {
-        val unknown = rule.keys.firstOrNull { it !in checked && it !in ignored && !it.startsWith("x-") }
+        val unknown = rule.keys.firstOrNull { it !in checked && it !in ignored }
         require(unknown == null) {
             "The schema keyword $unknown at $path is not checked here. Add it to LaneSubjectSchemaCheck or remove it from the schema."
         }

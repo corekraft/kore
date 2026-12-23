@@ -21,6 +21,13 @@ class LaneSubjectSchemaTest {
     }
 
     @Test
+    fun `refuses a body larger than the 16384 byte limit of the schema, and names the limit`() {
+        val problems = LaneSubjectSchemaCheck.problems(body + " ".repeat(16384))
+
+        assertThat(problems).containsExactly("\$ is larger than the schema's limit of 16384 bytes.")
+    }
+
+    @Test
     fun `refuses a link that is not an issue or pull request under corekraft`() {
         val problems = LaneSubjectSchemaCheck.problems(body.replace("github.com/corekraft/kore", "example.com/kore"))
 
