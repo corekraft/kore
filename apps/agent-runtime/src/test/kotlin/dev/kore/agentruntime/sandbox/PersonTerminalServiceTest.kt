@@ -34,12 +34,17 @@ private class Screens(private val pods: FakeSandboxCluster = FakeSandboxCluster(
     var unreadable = false
     var unfinished = false
     var crashed = false
-    var unreadableAfterOpen = false
+    var unstored = false
     var undeletable = false
     var unattachable = false
 
     override fun delete(id: String) =
         if (undeletable) throw SandboxActionFailed("made-up delete failure") else pods.delete(id)
+
+    override fun remember(record: SandboxRecord) {
+        if (unstored) throw SandboxActionFailed("made-up store failure")
+        pods.remember(record)
+    }
 
     override fun find(id: String): SandboxRecord? =
         if (unreadable) error("made-up cluster failure") else pods.find(id)?.copy(unfinished = unfinished)
@@ -62,7 +67,6 @@ private class Screens(private val pods: FakeSandboxCluster = FakeSandboxCluster(
     ): SandboxTerminal {
         if (unattachable) throw SandboxActionFailed("made-up attach failure")
         done += "open $id $name person=$person"
-        unreadable = unreadableAfterOpen
         return object : SandboxTerminal {
             override val accept = "abc"
             override val fromSandbox = InputStream.nullInputStream()
@@ -196,13 +200,16 @@ class PersonTerminalServiceTest {
     }
 
     @Test
-    fun `a terminal of the person closes when its opening cannot be stored as work`() {
+    fun `the person gets the terminal when the time of use is not stored, and the log says it`(
+        output: CapturedOutput,
+    ) {
         val id = sandbox()
-        cluster.unreadableAfterOpen = true
+        cluster.unstored = true
 
-        assertThrows(IllegalStateException::class.java) { attach(id) }
+        attach(id)
 
-        assertEquals(listOf("closed $id"), closed())
+        assertEquals(listOf("open $id main person=true"), cluster.done)
+        assertTrue("its time of use is not stored" in output.out, output.out)
     }
 
     @Test
@@ -293,18 +300,6 @@ class PersonTerminalServiceTest {
 
         assertNull(cluster.find(first))
         assertEquals(listOf("closed $first", "closed $second"), closed())
-        cluster.stuck.countDown()
-    }
-
-    @Test
-    fun `a close that never returns holds no opening that cannot be stored as work`() {
-        val id = sandbox()
-        cluster.unreadableAfterOpen = true
-        cluster.closing = "never returns"
-
-        assertTimeoutPreemptively(Duration.ofSeconds(10)) {
-            assertThrows(IllegalStateException::class.java) { attach(id) }
-        }
         cluster.stuck.countDown()
     }
 
