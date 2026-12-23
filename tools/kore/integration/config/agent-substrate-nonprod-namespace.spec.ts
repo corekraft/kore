@@ -1,0 +1,69 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { expect, test } from "vitest";
+import { parseAllDocuments } from "yaml";
+import { loadRepository } from "../../src/config/index.js";
+import { helmTemplateArgs } from "../../src/platform/index.js";
+import { withAbsoluteChart } from "../../src/testing/index.js";
+
+const run = promisify(execFile);
+const name = "kore-agent-substrate";
+const service = "agent-runtime--nonprod";
+const withoutSuffix = [
+  '"kubernetes.io/metadata.name":"agent-runtime"',
+  "ns/agent-runtime/",
+  "serviceaccount:agent-runtime:",
+];
+
+interface Policy {
+  kind: string;
+  metadata: { name: string; namespace: string };
+  spec: { ingress: { from: { namespaceSelector?: unknown }[] }[] };
+}
+
+async function substrate(environment: string): Promise<Policy[]> {
+  const repository = await loadRepository(environment);
+  const component = repository.catalog.components.find((c) => c.name === name);
+  if (!component) {
+    throw new Error(
+      `No component named ${name}. Add it to infra/catalog/components.yaml.`,
+    );
+  }
+  const { stdout } = await run(
+    "helm",
+    withAbsoluteChart(
+      repository,
+      component,
+      helmTemplateArgs(repository, component),
+    ),
+    { cwd: repository.root, maxBuffer: 32 * 1024 * 1024 },
+  );
+  return parseAllDocuments(stdout)
+    .map((document) => document.toJS() as Policy | null)
+    .filter((manifest): manifest is Policy => manifest !== null);
+}
+
+test("on nonprod the Substrate API and the router admit the service in its own namespace", async () => {
+  const manifests = await substrate("nonprod");
+  for (const server of ["ate-api-server", "atenet-router"]) {
+    const policy = manifests.find(
+      (manifest) =>
+        manifest.kind === "NetworkPolicy" &&
+        manifest.metadata.namespace === "ate-system" &&
+        manifest.metadata.name === server,
+    );
+    expect(JSON.stringify(policy?.spec.ingress[0]?.from), server).toContain(
+      `"kubernetes.io/metadata.name":"${service}"`,
+    );
+  }
+});
+
+test("on nonprod no rendered object names the service in a namespace with no environment suffix", async () => {
+  const render = JSON.stringify(await substrate("nonprod"));
+  expect(withoutSuffix.filter((text) => render.includes(text))).toEqual([]);
+});
+
+test("another environment keeps the default namespace of the chart", async () => {
+  const render = JSON.stringify(await substrate("local"));
+  expect(render).not.toContain(service);
+});
