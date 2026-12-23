@@ -100,9 +100,19 @@ class AdmissionsContractTest {
     }
 
     @Test
-    fun `releases a sandbox with 204, also for an unknown id`() {
-        assertThat(operation("delete")["responses"].asMap().keys).containsExactlyInAnyOrder("204", "401", "403")
-        assertThat(response("delete", "204")["description"].toString()).contains("unknown")
+    fun `releases a sandbox with 204 for the attempt it holds, and 204 also for an unknown id`() {
+        assertThat(operation("delete")["responses"].asMap().keys).containsExactlyInAnyOrder("204", "400", "401", "403")
+        assertThat(response("delete", "204")["description"].toString()).contains("unknown", "older attempt")
+    }
+
+    @Test
+    fun `makes the caller send the attempt of a DELETE as a required query parameter`() {
+        val attempt = operation("delete")["parameters"].asList()
+            .map { it.asMap() }
+            .single { it["name"] == "attempt" }
+        assertThat(attempt["in"]).isEqualTo("query")
+        assertThat(attempt["required"]).isEqualTo(true)
+        assertThat(attempt["schema"].asMap()["minimum"]).isEqualTo(1)
     }
 
     @Test

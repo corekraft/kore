@@ -13,7 +13,7 @@ class AdmissionsConfigurationTest {
         ledger.admit("running", 1, "light", 1000, 1024)
         ledger.admit("oldest", 1, "light", 1000, 1024)
         ledger.admit("weighted", 1, "heavy", 1000, 1024)
-        ledger.release("running")
+        ledger.release("running", 1)
         return listOf("oldest", "weighted").single { ledger.get(it) == Admission.Start }
     }
 

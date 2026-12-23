@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 data class AdmissionAnswer(val admission: String, val reason: String)
@@ -57,9 +58,22 @@ class AdmissionsController(
     fun release(
         @PathVariable sandboxId: String,
         @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
+        @RequestParam(name = "attempt", required = false) attempt: String?,
     ): ResponseEntity<*> = gated(authorization) {
-        ledger.release(sandboxId)
-        ResponseEntity.noContent().build<Any>()
+        val number = attempt?.toIntOrNull()?.takeIf { it >= 1 }
+        if (number == null) {
+            refused(
+                HttpStatus.BAD_REQUEST,
+                ErrorBody(
+                    code = "bad-request",
+                    message = "The query `attempt` is missing or is not a whole number from 1 up.",
+                    next = "Send DELETE /admissions/$sandboxId?attempt=N, with N the attempt of the sandbox.",
+                ),
+            )
+        } else {
+            ledger.release(sandboxId, number)
+            ResponseEntity.noContent().build<Any>()
+        }
     }
 
     private fun gated(authorization: String?, call: () -> ResponseEntity<*>): ResponseEntity<*> {
@@ -106,7 +120,7 @@ class AdmissionsController(
                 ErrorBody(
                     code = "shape-conflict",
                     message = "Lanes holds sandbox `$sandboxId` with another shape.",
-                    next = "Send DELETE /admissions/$sandboxId, then send the call again.",
+                    next = "Send DELETE /admissions/$sandboxId?attempt=N with the held attempt, then send the call with a higher attempt.",
                 ),
             )
         } catch (stale: StaleAttempt) {

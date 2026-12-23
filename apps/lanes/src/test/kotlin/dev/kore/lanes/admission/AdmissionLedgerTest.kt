@@ -56,7 +56,7 @@ class AdmissionLedgerTest {
         ledger.admit("oldest", 1, "lanes", 16000, 1024)
         ledger.admit("newer", 1, "lanes", 16000, 1024)
 
-        ledger.release("running")
+        ledger.release("running", 1)
 
         assertThat(ledger.get("oldest")).isEqualTo(Admission.Start)
         assertThat(ledger.get("newer")).isEqualTo(Admission.Wait(FullLimit.CPU))
@@ -69,7 +69,7 @@ class AdmissionLedgerTest {
         ledger.admit("oldest", 1, "lanes", 16000, 1024)
         ledger.admit("newer", 1, "lanes", 1000, 1024)
 
-        ledger.release("first")
+        ledger.release("first", 1)
 
         assertThat(ledger.get("oldest")).isEqualTo(Admission.Wait(FullLimit.CPU))
         assertThat(ledger.get("newer")).isEqualTo(Admission.Wait(FullLimit.CPU))
@@ -81,7 +81,7 @@ class AdmissionLedgerTest {
         ledger.small("a")
         ledger.small("b")
 
-        ledger.release("running")
+        ledger.release("running", 1)
 
         assertThat(ledger.get("a")).isEqualTo(Admission.Start)
         assertThat(ledger.get("b")).isEqualTo(Admission.Start)
@@ -93,7 +93,7 @@ class AdmissionLedgerTest {
         ledger.admit("oldest", 1, "lanes", 16000, 1024)
         ledger.small("newer")
 
-        ledger.release("oldest")
+        ledger.release("oldest", 1)
 
         assertThat(ledger.get("newer")).isEqualTo(Admission.Start)
         assertThat(ledger.get("oldest")).isNull()
@@ -114,9 +114,9 @@ class AdmissionLedgerTest {
         ledger.admit("a", 1, "lanes", 8000, 1024)
         ledger.admit("b", 1, "lanes", 8000, 1024)
 
-        ledger.release("a")
-        ledger.release("a")
-        ledger.release("unknown")
+        ledger.release("a", 1)
+        ledger.release("a", 1)
+        ledger.release("unknown", 1)
 
         assertThat(ledger.admit("c", 1, "lanes", 8000, 1024)).isEqualTo(Admission.Start)
         assertThat(ledger.small("d")).isEqualTo(Admission.Wait(FullLimit.CPU))
@@ -125,7 +125,7 @@ class AdmissionLedgerTest {
     @Test
     fun `refuses a late put of a released attempt and holds no capacity`() {
         ledger.admit("a", 1, "lanes", 16000, 1024)
-        ledger.release("a")
+        ledger.release("a", 1)
 
         assertThatThrownBy { ledger.admit("a", 1, "lanes", 16000, 1024) }
             .isInstanceOf(StaleAttempt::class.java)
@@ -138,7 +138,7 @@ class AdmissionLedgerTest {
     fun `starts a retry of a released id only with a higher attempt, at the end of the wait list`() {
         ledger.admit("a", 1, "lanes", 16000, 1024)
         ledger.admit("b", 1, "lanes", 16000, 1024)
-        ledger.release("a")
+        ledger.release("a", 1)
 
         assertThat(ledger.get("a")).isNull()
         assertThat(ledger.admit("a", 2, "kore", 1000, 2048)).isEqualTo(Admission.Wait(FullLimit.CPU))
@@ -153,6 +153,38 @@ class AdmissionLedgerTest {
             .isInstanceOf(StaleAttempt::class.java)
             .hasMessageContaining("already saw attempt 2")
         assertThat(ledger.admit("a", 2, "lanes", 1000, 1024)).isEqualTo(Admission.Start)
+    }
+
+    @Test
+    fun `ignores a delayed delete of an older attempt, so the newer admission keeps its capacity`() {
+        ledger.admit("a", 1, "lanes", 16000, 1024)
+        ledger.admit("a", 2, "lanes", 16000, 1024)
+
+        ledger.release("a", 1)
+
+        assertThat(ledger.get("a")).isEqualTo(Admission.Start)
+        assertThat(ledger.small("b")).isEqualTo(Admission.Wait(FullLimit.CPU))
+    }
+
+    @Test
+    fun `records a delete of an id it has not seen, so a late put of that attempt is refused`() {
+        ledger.release("a", 1)
+
+        assertThatThrownBy { ledger.admit("a", 1, "lanes", 16000, 1024) }
+            .isInstanceOf(StaleAttempt::class.java)
+            .hasMessageContaining("already saw attempt 1")
+        assertThat(ledger.admit("b", 1, "lanes", 16000, 1024)).isEqualTo(Admission.Start)
+    }
+
+    @Test
+    fun `releases the held admission for a delete of a newer attempt, and refuses that attempt again`() {
+        ledger.admit("a", 1, "lanes", 16000, 1024)
+
+        ledger.release("a", 2)
+
+        assertThat(ledger.get("a")).isNull()
+        assertThatThrownBy { ledger.admit("a", 2, "lanes", 16000, 1024) }
+            .isInstanceOf(StaleAttempt::class.java)
     }
 
     @Test
@@ -176,7 +208,7 @@ class AdmissionLedgerTest {
             ).forEach { (product, otherCpu, memory) ->
                 assertThatThrownBy { ledger.admit(id, 1, product, otherCpu, memory) }
                     .isInstanceOf(ShapeConflict::class.java)
-                    .hasMessageContaining("release(\"$id\")")
+                    .hasMessageContaining("release(\"$id\", 1)")
             }
         }
     }
@@ -240,7 +272,7 @@ class AdmissionLedgerTest {
         weighted.full("light-4", "light")
         weighted.full("heavy-2", "heavy")
 
-        weighted.release("light-1")
+        weighted.release("light-1", 1)
 
         assertThat(weighted.get("heavy-2")).isEqualTo(Admission.Start)
         assertThat(weighted.get("light-4")).isEqualTo(Admission.Wait(FullLimit.CPU))
@@ -251,7 +283,7 @@ class AdmissionLedgerTest {
         (1..4).forEach { weighted.full("heavy-$it", "heavy") }
         weighted.full("unweighted-1", "unweighted")
 
-        weighted.release("heavy-1")
+        weighted.release("heavy-1", 1)
 
         assertThat(weighted.get("unweighted-1")).isEqualTo(Admission.Start)
     }
@@ -264,11 +296,11 @@ class AdmissionLedgerTest {
         single.full("alpha-2", "alpha")
         single.full("beta-1", "beta")
 
-        single.release("alpha-1")
+        single.release("alpha-1", 1)
 
         assertThat(single.get("beta-1")).isEqualTo(Admission.Start)
         single.full("beta-2", "beta")
-        single.release("beta-1")
+        single.release("beta-1", 1)
         assertThat(single.get("alpha-2")).isEqualTo(Admission.Start)
     }
 

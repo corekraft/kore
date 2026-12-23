@@ -66,7 +66,8 @@ class AdmissionLedger(
             throw ShapeConflict(
                 "Sandbox `$sandboxId` is held with product `${held.product}`, lane `${held.lane}`, " +
                     "${held.cpuMillis} millicpu, ${held.memoryMiB} MiB and services ${held.services}. " +
-                    "Call release(\"$sandboxId\") first, or use another sandbox id.",
+                    "Call release(\"$sandboxId\", ${checkNotNull(latest)}) first, then send the call with a higher attempt, " +
+                    "or use another sandbox id.",
             )
         }
         latestAttempts[sandboxId] = attempt
@@ -74,7 +75,10 @@ class AdmissionLedger(
     }
 
     @Synchronized
-    fun release(sandboxId: String) {
+    fun release(sandboxId: String, attempt: Int) {
+        val latest = latestAttempts[sandboxId]
+        if (latest != null && attempt < latest) return
+        latestAttempts[sandboxId] = attempt
         running.remove(sandboxId)
         waiting.remove(sandboxId)
         startWaiters()

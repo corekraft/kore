@@ -31,7 +31,7 @@ class AdmissionsControllerTest {
     fun `answers 404 on each route and changes nothing while the lanes-weights flag is off`() {
         val off = AdmissionsController(ledger, gate) { false }
 
-        listOf(off.admit("s", "Bearer t", body()), off.read("s", "Bearer t"), off.release("s", "Bearer t"))
+        listOf(off.admit("s", "Bearer t", body()), off.read("s", "Bearer t"), off.release("s", "Bearer t", "1"))
             .forEach { assertThat(it.statusCode).isEqualTo(HttpStatus.NOT_FOUND) }
         verifyNoInteractions(gate, ledger)
     }
@@ -41,7 +41,7 @@ class AdmissionsControllerTest {
         val error = ErrorBody(code = "forbidden", message = "m", next = "n")
         given(gate.check("Bearer t", "admit")).willReturn(GateVerdict.Refused(HttpStatus.FORBIDDEN, error))
 
-        listOf(controller.admit("s", "Bearer t", body()), controller.read("s", "Bearer t"), controller.release("s", "Bearer t"))
+        listOf(controller.admit("s", "Bearer t", body()), controller.read("s", "Bearer t"), controller.release("s", "Bearer t", "1"))
             .forEach {
                 assertThat(it.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
                 assertThat(it.body).isEqualTo(error)
@@ -95,11 +95,25 @@ class AdmissionsControllerTest {
     fun `releases the sandbox and answers 204 with no body`() {
         admitted()
 
-        val response = controller.release("s", "Bearer t")
+        val response = controller.release("s", "Bearer t", "1")
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.NO_CONTENT)
         assertThat(response.body).isNull()
-        verify(ledger).release("s")
+        verify(ledger).release("s", 1)
+    }
+
+    @Test
+    fun `answers 400 bad-request for a release without a whole-number attempt and releases nothing`() {
+        admitted()
+
+        listOf<String?>(null, "", "0", "one").forEach { attempt ->
+            val response = controller.release("s", "Bearer t", attempt)
+
+            assertThat(response.statusCode).describedAs("attempt $attempt").isEqualTo(HttpStatus.BAD_REQUEST)
+            assertThat(codeOf(response.body)).isEqualTo("bad-request")
+            assertThat((response.body as ErrorBody).next).contains("attempt=N")
+        }
+        verifyNoInteractions(ledger)
     }
 
     @Test
@@ -157,6 +171,6 @@ class AdmissionsControllerTest {
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
         assertThat(codeOf(response.body)).isEqualTo("shape-conflict")
-        assertThat((response.body as ErrorBody).next).contains("DELETE /admissions/s")
+        assertThat((response.body as ErrorBody).next).contains("DELETE /admissions/s", "higher attempt")
     }
 }

@@ -56,7 +56,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: Lanes holds this id with another shape, with the code shape-conflict. Release the id, then send the call again. Or Lanes already saw an attempt above this one, with the code attempt-stale. Send the call again with an attempt above the one named in next.
+          description: Lanes holds this id with another shape, with the code shape-conflict. Release the id with the held attempt, then send the call with a higher attempt. Or Lanes already saw this attempt or a higher one for the id, with the code attempt-stale. Send the call again with an attempt above the one named in next.
           content:
             application/json:
               schema:
@@ -95,13 +95,29 @@ paths:
     delete:
       operationId: releaseSandbox
       summary: Release a sandbox at its end, failure, timeout or crash.
-      description: A later put of the released id starts a new admission only with a higher attempt.
+      description: >-
+        The query names the attempt that the caller holds. A later put of the released id starts a new admission only with a higher attempt.
+        A delete with an older attempt than the one Lanes holds changes nothing, so a delayed delete cannot release a newer admission.
+      parameters:
+        - name: attempt
+          in: query
+          required: true
+          description: The attempt of the sandbox that the caller releases, a whole number from 1 up.
+          schema:
+            type: integer
+            minimum: 1
       security:
         - oauth2:
             - admit
       responses:
         '204':
-          description: Lanes holds no admission for this id, also when the id was unknown. It returns no body.
+          description: Lanes holds no admission for this id at the attempt of the call or an older one, also when the id was unknown. It returns no body. A call with an older attempt than the one Lanes holds changes nothing.
+        '400':
+          description: The query attempt is missing or is not a whole number from 1 up. The code is bad-request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           description: The caller sent no valid token. The code is unauthorized.
           content:
