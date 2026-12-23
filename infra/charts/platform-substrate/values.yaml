@@ -2,6 +2,9 @@ assetBase: gs://gvisor/releases
 caller:
   namespace: agent-runtime
   name: agent-runtime
+setup:
+  namespace: agent-runtime-substrate-setup
+  app: substrate-setup
 images:
   ateapi:
     repository: ghcr.io/agent-substrate/substrate/ateapi
