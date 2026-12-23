@@ -83,7 +83,7 @@ const read = async (
   routes = ROUTES,
 ) => (await reading(files, overlays, routes)).off;
 
-describe("declaredOffInProd names each app flag that the app declares and prod leaves off", () => {
+describe("readAppFlags names each app flag that the app declares and prod leaves off", () => {
   it("names a turn-on in nonprod of a flag the app declares, when prod leaves it off", async () => {
     expect(await read([turnOn("nonprod")])).toEqual([
       { flag: FLAG, environment: "nonprod" },
@@ -139,7 +139,7 @@ describe("declaredOffInProd names each app flag that the app declares and prod l
   });
 });
 
-describe("declaredOffInProd reads each environment's release file at the merge base", () => {
+describe("readAppFlags reads each environment's release file at the merge base", () => {
   it("names no flag when the environment has no release file at the merge base, so the refusal stays", async () => {
     const routes = { ...ROUTES };
     delete routes[
@@ -260,7 +260,7 @@ describe("readAppFlags says why a turned-on flag that the app declares is not co
 const flagsYaml = (...flags: unknown[]) =>
   JSON.stringify({ service: "undercurrent", flags });
 
-describe("declaredOffInProd refuses a flag whose prod value it cannot read as a boolean", () => {
+describe("readAppFlags refuses a flag whose prod value it cannot read as a boolean", () => {
   it("refuses a flag that prod's flags.yaml does not list", async () => {
     const routes = {
       ...ROUTES,
