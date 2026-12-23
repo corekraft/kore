@@ -56,6 +56,16 @@ class RequestBookTest {
     }
 
     @Test
+    fun `refuses a key that is too long without echoing the product that was sent`() {
+        val product = "0123456789abcdef".repeat(2)
+
+        val refusal = assertThrows<RequestRefused> { book.create(draft(product, "https://example.test/hex/1")) }
+
+        assertThat(refusal.error.message).doesNotContain(product)
+        assertThat(refusal.error.message).contains("at most 32")
+    }
+
+    @Test
     fun `reads a request by its key, and lists the requests of one product`() {
         book.create(draft("alpha", "https://example.test/alpha/1"))
         book.create(draft("beta", "https://example.test/beta/1"))

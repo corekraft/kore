@@ -15,7 +15,7 @@ class RequestBook(private val store: RequestStore, private val history: DigestHi
             throw RequestRefused(
                 ErrorBody(
                     code = "bad-request",
-                    message = "The key `$key` of product `${draft.product}` has ${key.length} characters, and a key holds at most $MAX_KEY_LENGTH. Lanes never cuts a key.",
+                    message = "The key of this product has ${key.length} characters, and a key holds at most $MAX_KEY_LENGTH. Lanes never cuts a key.",
                     next = "Send the request again with a shorter product slug, so that the key holds at most $MAX_KEY_LENGTH characters.",
                 ),
             )
