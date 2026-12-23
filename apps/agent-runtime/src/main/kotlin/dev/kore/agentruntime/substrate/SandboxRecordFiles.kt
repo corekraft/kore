@@ -19,7 +19,7 @@ class SandboxRecordFiles(private val directory: Path) {
     private val json = jacksonObjectMapper()
 
     @Synchronized
-    fun get(id: String): SandboxRecord? = fileOf(id)?.takeIf { Files.exists(it) }?.let(::read)
+    fun get(id: String): SandboxRecord? = fileOf(id)?.takeUnless { Files.notExists(it) }?.let(::read)
 
     @Synchronized
     fun all(): List<SandboxRecord> =

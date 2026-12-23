@@ -170,6 +170,24 @@ A repeat of a start cannot change the mark: the service refuses it. A start that
 waits has no record, so the service keeps its mark in memory. A restart loses
 that memory.
 
+## Suspend and unmarked starts are off
+
+The service ships with two settings off. With
+`agent-runtime.suspend-enabled` off, the service suspends and resumes no agent
+sandbox. A suspend writes memory to a snapshot. A late call can also undo a
+newer one.
+
+Turn that setting on only after two events. The team closes the issue
+below. A record says where Kore stores a snapshot, who reads it and when Kore
+deletes it.
+
+[`fix(agent-runtime): a late suspend or resume is refused, and get and list show the run state`](https://github.com/corekraft/kore/issues/8410)
+
+With `agent-runtime.unmarked-start-enabled` off, only a marked agent sandbox
+starts, and the warm pool starts none. A command has no request ID, so a late
+repeat of it runs it again. Turn the setting on only after the team closes that
+issue.
+
 ## Consequences
 
 - Worker pods run as uid 0. They are not privileged. They have no seccomp
