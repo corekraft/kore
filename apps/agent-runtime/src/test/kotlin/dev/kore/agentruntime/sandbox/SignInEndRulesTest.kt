@@ -452,11 +452,12 @@ class SignInEndRulesTest {
 
         assertEquals(
             listOf(
-                "The agent sandbox $id ends and is signed out. End its session in the account settings.",
+                "The service could not sign out the agent sandbox $id. End its session in the account settings now.",
                 "The agent sandbox $id is deleted, because it was stopped. End its session in the account settings.",
             ),
             second.told(),
         )
+        assertEquals(listOf(false), second.ended("factory").map { it.signedOut })
     }
 
     @Test
