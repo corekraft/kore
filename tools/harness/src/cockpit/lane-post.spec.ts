@@ -171,7 +171,7 @@ describe("a lane row whose last activity is old", () => {
     expect(await lane.publish()).toEqual({
       ok: false,
       stderr: [
-        "Nothing is dispatched: the last activity of the lane, 2026-03-04T09:30:00.000Z, is 30 minutes old or older, so the row would go silent on the screen. The row is not posted until the lane has new activity.\n",
+        "Nothing is dispatched: the last activity of the lane, 2026-03-04T09:30:00.000Z, is 30 minutes old or older, so the post is withheld and the screen marks the row silent. If the lane is active, update undercurrent-lead.state or handoff/undercurrent-lead.md, then run the command again.\n",
       ],
     });
     expect(lane.dispatches()).toEqual([]);
