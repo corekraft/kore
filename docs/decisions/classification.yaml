@@ -1437,4 +1437,9 @@
       "home": "agent-runtime",
       "why": "Adopts Agent Substrate under the one API of the agent runtime, which only the agent runtime owns.",
     },
+  "0355":
+    {
+      "home": "agent-runtime",
+      "why": "Records the client secret that the host of the agent runtime holds to call its API, which only the agent runtime uses.",
+    },
 }
