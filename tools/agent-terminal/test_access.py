@@ -1,11 +1,14 @@
 import contextlib
 import io
+import os
 import sys
 import tempfile
 import unittest
+import urllib.parse
+from unittest import mock
 
 import access
-from fakes import Authority, Fake
+from fakes import CODE, DEVICE, DISCOVERY, EXCHANGE, Authority, Fake, play_device_flow
 
 TOKEN = "-".join(("made", "up", "access"))
 SANDBOX = "/api/v1/agent-sandboxes/sbx-1"
@@ -32,6 +35,7 @@ class AccessTest(unittest.TestCase):
         cls.internal = Authority(cls.directory.name, "internal-ca")
         cls.public = Authority(cls.directory.name, "public-ca")
         cls.service_context = cls.internal.server_context("agents.test")
+        cls.issuer_context = cls.public.server_context("localhost")
 
     @classmethod
     def tearDownClass(cls):
@@ -39,12 +43,24 @@ class AccessTest(unittest.TestCase):
 
     def setUp(self):
         self.service = Fake(self.service_context)
+        self.issuer = Fake(self.issuer_context)
         self.addCleanup(self.service.close)
+        self.addCleanup(self.issuer.close)
+        trusted = mock.patch.dict(os.environ, {"SSL_CERT_FILE": self.public.ca})
+        trusted.start()
+        self.addCleanup(trusted.stop)
+        play_device_flow(self.issuer, TOKEN)
         self.service.answers[SANDBOX] = [(200, {"id": "sbx-1", "signIn": True})]
+        self.waits = []
+        self.shown = io.StringIO()
 
     def reach_service(self, name="agents.test", ca=None):
         url = "https://%s:%d" % (name, self.service.port)
         return access.service(url, ca or self.internal.ca, "127.0.0.1:%d" % self.service.port)
+
+    def sign_in(self):
+        url = "https://localhost:%d/realms/platform" % self.issuer.port
+        return access.sign_in(access.issuer(url), "agent-terminal", self.shown.write, self.waits.append)
 
     def test_reaches_the_service_at_the_address_under_the_name_of_its_url(self):
         view = access.marked(self.reach_service(), "sbx-1", TOKEN)
@@ -66,10 +82,67 @@ class AccessTest(unittest.TestCase):
         self.assertEqual([], self.service.requests)
 
     def test_refuses_an_address_that_is_not_https(self):
-        with self.assertRaises(access.Refused) as refused:
-            access.service("http://agents.test", self.internal.ca)
+        for make in (lambda: access.service("http://agents.test", self.internal.ca), lambda: access.issuer("http://x")):
+            with self.assertRaises(access.Refused) as refused:
+                make()
+            self.assertIn("Send https://", str(refused.exception))
 
-        self.assertIn("Send https://", str(refused.exception))
+    def test_does_not_trust_the_ca_file_of_the_service_for_the_issuer(self):
+        os.environ["SSL_CERT_FILE"] = self.internal.ca
+
+        with self.assertRaises(access.Refused) as refused:
+            self.sign_in()
+
+        self.assertIn("certificate verify failed", str(refused.exception))
+        self.assertIn("The CA file is not used for the issuer.", str(refused.exception))
+        self.assertEqual([], self.issuer.requests)
+
+    def test_sends_nothing_to_an_endpoint_that_is_not_on_the_host_of_the_issuer(self):
+        elsewhere = {"device_authorization_endpoint": "https://other.test/d", "token_endpoint": "https://other.test/t"}
+        self.issuer.answers[DISCOVERY] = [(200, elsewhere)]
+
+        with self.assertRaises(access.Refused) as refused:
+            self.sign_in()
+
+        self.assertIn("https://other.test/d, which is not on the issuer", str(refused.exception))
+        self.assertEqual(1, len(self.issuer.requests))
+
+    def test_shows_the_address_and_the_code_then_waits_until_the_person_signed_in(self):
+        self.issuer.answers[EXCHANGE] = [
+            (400, {"error": "authorization_pending"}),
+            (400, {"error": "slow_down"}),
+            (200, {"access_token": TOKEN}),
+        ]
+
+        self.assertEqual(TOKEN, self.sign_in())
+
+        self.assertIn("https://id.test/device", self.shown.getvalue())
+        self.assertIn("WXYZ", self.shown.getvalue())
+        self.assertNotIn(TOKEN, self.shown.getvalue())
+        self.assertNotIn(CODE, self.shown.getvalue())
+        self.assertEqual([5, 5, 10], self.waits)
+        sent = urllib.parse.parse_qs(self.issuer.requests[-1][3])
+        self.assertEqual([CODE], sent["device_code"])
+        self.assertEqual(["agent-terminal"], sent["client_id"])
+
+    def test_says_to_run_the_command_again_when_the_sign_in_is_refused_or_too_late(self):
+        for error in ("access_denied", "expired_token"):
+            self.issuer.answers[EXCHANGE] = [(400, {"error": error})]
+            with self.assertRaises(access.Refused) as refused:
+                self.sign_in()
+            self.assertEqual(
+                "The sign-in did not finish: 400 %s. Run the command again." % error, str(refused.exception)
+            )
+
+    def test_names_the_status_when_the_issuer_gives_no_error_code(self):
+        self.issuer.answers[EXCHANGE] = [(502, {})]
+
+        with self.assertRaises(access.Refused) as refused:
+            self.sign_in()
+
+        self.assertEqual(
+            "The sign-in did not finish: 502 with no error code. Run the command again.", str(refused.exception)
+        )
 
     def test_opens_only_a_sandbox_that_has_the_mark_for_sign_in(self):
         self.service.answers[SANDBOX] = [(200, {"id": "sbx-1", "signIn": False})]
@@ -153,7 +226,7 @@ class AccessTest(unittest.TestCase):
         watched = []
         try:
             with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
-                access.marked(self.reach_service(), "sbx-1", TOKEN)
+                access.marked(self.reach_service(), "sbx-1", self.sign_in())
         finally:
             seen, watched = watched, None
 

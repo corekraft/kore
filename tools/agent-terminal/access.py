@@ -4,11 +4,19 @@ import socket
 import ssl
 import urllib.parse
 
+DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
+INTERVAL_SECONDS = 5
+SLOWER_SECONDS = 5
 ANSWER_SECONDS = 60
 SERVICE_HINT = "Check the address, the port-forward and the CA file."
+ISSUER_HINT = "Check --issuer and your network. The CA file is not used for the issuer."
 
 
 class Refused(Exception):
+    pass
+
+
+class Unread(Refused):
     pass
 
 
@@ -65,6 +73,17 @@ class Client:
         finally:
             connection.close()
 
+    def endpoint(self, metadata, name):
+        url = str(metadata.get(name))
+        parts = urllib.parse.urlsplit(url)
+        if parts.scheme != "https" or parts.netloc != self.netloc:
+            raise Refused("The issuer names %s, which is not on the issuer %s. Check --issuer." % (url, self.url))
+        return parts.path
+
+    def form(self, path, **fields):
+        headers = {"Content-Type": "application/x-www-form-urlencoded"}
+        return self.request("POST", path, headers, urllib.parse.urlencode(fields))
+
 
 def json_object(data):
     try:
@@ -89,12 +108,49 @@ def host_and_port(address):
     return host, int(port)
 
 
+def issuer(url):
+    return Client(url, ssl.create_default_context(), ISSUER_HINT)
+
+
+def sign_in(client, client_id, show, wait):
+    status, metadata = client.request("GET", client.path + "/.well-known/openid-configuration", {})
+    if status != 200:
+        raise Refused("%s gave no discovery document: %d. Check --issuer." % (client.url, status))
+    device = client.endpoint(metadata, "device_authorization_endpoint")
+    exchange = client.endpoint(metadata, "token_endpoint")
+    status, started = client.form(device, client_id=client_id, scope="openid")
+    if status != 200:
+        raise Refused(
+            "The issuer did not start the sign-in: %d %s. Check --issuer and --client-id."
+            % (status, started.get("error"))
+        )
+    show("Open %s and enter the code %s\n" % (started["verification_uri"], started["user_code"]))
+    interval = started.get("interval", INTERVAL_SECONDS)
+    while True:
+        wait(interval)
+        status, answer = client.form(
+            exchange, grant_type=DEVICE_GRANT, device_code=started["device_code"], client_id=client_id
+        )
+        if status == 200:
+            return answer["access_token"]
+        error = answer.get("error")
+        if error == "slow_down":
+            interval += SLOWER_SECONDS
+        elif error != "authorization_pending":
+            raise Refused(
+                "The sign-in did not finish: %d %s. Run the command again." % (status, error or "with no error code")
+            )
+
+
 def marked(client, sandbox, token):
     path = client.path + "/api/v1/agent-sandboxes/" + urllib.parse.quote(sandbox, safe="")
-    status, view = client.request("GET", path, {"Authorization": "Bearer " + token})
+    try:
+        status, view = client.request("GET", path, {"Authorization": "Bearer " + token})
+    except Refused as failure:
+        raise Unread(str(failure)) from None
     if status != 200:
         remedy = view.get("message", REMEDIES.get(status, SERVICE_REMEDY))
-        raise Refused(
+        raise Unread(
             "The service answered %d %s for the agent sandbox %s. %s" % (status, view.get("code"), sandbox, remedy)
         )
     if not view:
