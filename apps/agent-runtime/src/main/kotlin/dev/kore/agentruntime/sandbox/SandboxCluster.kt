@@ -17,4 +17,6 @@ interface SandboxCluster {
     fun delete(id: String)
 
     fun runEnded(id: String): Boolean = false
+
+    fun touched(id: String, at: Instant) = Unit
 }

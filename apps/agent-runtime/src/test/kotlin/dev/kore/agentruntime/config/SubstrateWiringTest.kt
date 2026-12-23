@@ -11,7 +11,9 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
+import java.nio.file.Path
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import org.springframework.boot.builder.SpringApplicationBuilder
 import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.context.annotation.Bean
@@ -24,6 +26,9 @@ class SubstrateOn {
 }
 
 class SubstrateWiringTest {
+    @TempDir
+    lateinit var directory: Path
+
     private fun started(vararg sources: Class<*>, settings: List<String> = emptyList()): ConfigurableApplicationContext =
         SpringApplicationBuilder(Application::class.java, TestArchiveConfig::class.java, *sources)
             .run("--server.port=0", *settings.toTypedArray())
@@ -51,6 +56,7 @@ class SubstrateWiringTest {
             "--agent-runtime.substrate.router=router.invalid:443",
             "--agent-runtime.substrate.router-credentials=build.gradle.kts",
             "--agent-runtime.substrate.router-ca=build.gradle.kts",
+            "--agent-runtime.substrate.records=$directory",
         )
 
         started(SubstrateOn::class.java, settings = settings).use {
@@ -86,6 +92,27 @@ class SubstrateWiringTest {
             }
 
             val cause = generateSequence(refused as Throwable) { it.cause }.last()
+            assertTrue(named in cause.message.orEmpty(), cause.message)
+        }
+    }
+
+    @Test
+    fun `with the flag on and no writable directory for the records, the service does not start`() {
+        val good = listOf(
+            "--agent-runtime.substrate.kubeconfig=/nonexistent/kubeconfig",
+            "--agent-runtime.substrate.router=router.invalid:443",
+            "--agent-runtime.substrate.router-credentials=build.gradle.kts",
+            "--agent-runtime.substrate.router-ca=build.gradle.kts",
+        )
+        listOf("", "/nonexistent/records", "build.gradle.kts").forEach { records ->
+            val settings = good + "--agent-runtime.substrate.records=$records"
+
+            val refused = assertThrows(Exception::class.java) {
+                started(SubstrateOn::class.java, settings = settings).close()
+            }
+
+            val cause = generateSequence(refused as Throwable) { it.cause }.last()
+            val named = "agent-runtime.substrate.records names no writable directory"
             assertTrue(named in cause.message.orEmpty(), cause.message)
         }
     }

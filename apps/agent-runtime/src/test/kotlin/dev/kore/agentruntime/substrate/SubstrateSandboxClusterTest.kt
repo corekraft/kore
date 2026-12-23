@@ -8,14 +8,16 @@ import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
+import java.nio.file.Path
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 
-private class FakeAte : AteCommand {
+internal class FakeAte : AteCommand {
     val actors = linkedMapOf<String, String>()
     val calls = mutableListOf<String>()
     val broken = mutableSetOf<String>()
@@ -62,7 +64,12 @@ private class FakeAte : AteCommand {
 
 class SubstrateSandboxClusterTest {
     private val ate = FakeAte()
-    private val cluster = SubstrateSandboxCluster(
+
+    @TempDir
+    lateinit var directory: Path
+
+    private val records by lazy { SandboxRecordFiles(directory) }
+    private val cluster by lazy { SubstrateSandboxCluster(
         ate,
         AgentRuntimeSettings.Substrate(
             atespace = "trial-space",
@@ -70,7 +77,8 @@ class SubstrateSandboxClusterTest {
             vcpu = 2,
             memoryGiB = 1,
         ),
-    )
+        records,
+    ) }
     private val started = Instant.parse("2026-12-22T22:00:00Z")
 
     private fun spec(
@@ -301,7 +309,7 @@ class SubstrateSandboxClusterTest {
     @Test
     fun `a command goes to the actor of the agent sandbox`() {
         val asked = mutableListOf<Pair<String, String>>()
-        val talking = SubstrateSandboxCluster(ate, AgentRuntimeSettings.Substrate(atespace = "trial-space")) { actor, command ->
+        val talking = SubstrateSandboxCluster(ate, AgentRuntimeSettings.Substrate(atespace = "trial-space"), records) { actor, command ->
             asked += actor to command
             CommandResult("hello", "", 0)
         }

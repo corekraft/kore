@@ -65,7 +65,11 @@ class SandboxService(
         val services = knownServices(request.services)
         val size = sizeOf(request)
         val quota = settings.quotaOf(request.suborg)
-        val counted = existing.count { it.spec.suborg == request.suborg && it.state != SandboxState.GONE }
+        val leftOfThisStart = request.requestKey?.let { keyedIds(request.suborg, it) }.orEmpty()
+        val counted = existing.count {
+            it.spec.suborg == request.suborg && it.state != SandboxState.GONE &&
+                !(it.state == SandboxState.HELD && it.spec.id in leftOfThisStart)
+        }
         if (counted >= quota) throw QuotaExceeded(request.suborg, quota)
         val spec = SandboxSpec(
             idFor(request),
@@ -93,7 +97,7 @@ class SandboxService(
                     "blocked: the worker identities of this Idempotency-Key are used up; send a new Idempotency-Key",
                 )
             }
-            createAdmitted(spec.copy(id = derivedId("attempt-$attempt\n${spec.suborg}/$key")), holder, attempt + 1)
+            createAdmitted(spec.copy(id = keyedIds(spec.suborg, key)[attempt]), holder, attempt + 1)
         }
     }
 
@@ -159,7 +163,11 @@ class SandboxService(
     private fun idFor(request: SandboxRequest): String {
         val key = request.requestKey
         if (admission == null || key == null) return ids.next()
-        return derivedId("${request.suborg}/$key")
+        return keyedIds(request.suborg, key).first()
+    }
+
+    private fun keyedIds(suborg: String, key: String): List<String> = List(MAX_IDENTITY_ATTEMPTS) { attempt ->
+        derivedId(if (attempt == 0) "$suborg/$key" else "attempt-$attempt\n$suborg/$key")
     }
 
     private fun derivedId(name: String): String = UUID.nameUUIDFromBytes(name.toByteArray()).toString()
@@ -223,7 +231,11 @@ class SandboxService(
     }
 
     fun touch(id: String) {
-        locked(sandboxLocks, id) { keep(find(id)) { it.copy(lastActiveAt = clock.instant()) } }
+        locked(sandboxLocks, id) {
+            val now = clock.instant()
+            keep(find(id)) { it.copy(lastActiveAt = now) }
+            cluster.touched(id, now)
+        }
     }
 
     fun stop(id: String): SandboxView = view(end(id, null))
