@@ -151,7 +151,8 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
 
 While a marked agent sandbox runs, change no worker pool, worker image or actor template. A
 change ends the sandbox, and its owner must sign in again. The steps below, to free the disk and
-to rebuild, make such changes. So tell the owner before you start them.
+to rebuild, make such changes. So first tell the owner of each such sandbox, and get the recorded
+yes for destruction of data that the decision "The owner keeps only money" asks for.
 
 To free the space of /var/lib/ate by hand. That folder gets a second disk of its own on each
 node, and the kubelet does not count that disk for disk pressure. With that disk, do these steps
