@@ -100,21 +100,10 @@ export function assertReferenceHoldsNamesOnly(kind: SecretReferenceKind): void {
       `a secret reference in its own namespace was refused: ${decision.message}`,
     );
   }
-  assert.equal(
-    decision.reference.namespace,
-    ownNamespace,
-    "the secret reference is not in the namespace of its service",
-  );
-  assert.deepEqual(decision.reference.secretNames, [secretName]);
-  assert.equal(
-    decision.reference.value,
-    undefined,
-    "the secret reference holds a secret value",
-  );
-  assert.equal(
-    JSON.stringify(decision).includes(secretValue),
-    false,
-    "the decision holds the secret value",
+  assert.deepStrictEqual(
+    decision.reference,
+    { namespace: ownNamespace, secretNames: [secretName] },
+    "the secret reference holds more than the namespace of its service and the secret name",
   );
 }
 

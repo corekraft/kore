@@ -4,6 +4,7 @@ import {
   assertKeptInOwnStore,
   assertRefusesOtherSuborg,
   assertRotationRollsOnlyConsumers,
+  breaksAcmeStoreRuleStore,
   breaksOwnStoreRuleStore,
   breaksRotationRuleStore,
   breaksSuborgRuleStore,
@@ -11,7 +12,7 @@ import {
 } from "./suborg-api-token-store-support.js";
 
 describe("suborg API token store: Secrets wrote this test for the absent requester, the Kore API lane", () => {
-  test("an API token for one suborg is kept in the OpenBao store of that suborg", () => {
+  test("an API token for one suborg is kept in the suborg store of that suborg", () => {
     assertKeptInOwnStore(suborgTokenStore);
   });
 
@@ -23,10 +24,17 @@ describe("suborg API token store: Secrets wrote this test for the absent request
     assertRotationRollsOnlyConsumers(suborgTokenStore);
   });
 
-  test("the rule model fails against a store that keeps the token outside the OpenBao store of its suborg", () => {
+  test("the rule model fails against a store that keeps the token outside the suborg store of its suborg", () => {
     assert.throws(
       () => assertKeptInOwnStore(breaksOwnStoreRuleStore),
-      /OpenBao store/,
+      /suborg store/,
+    );
+  });
+
+  test("the rule model fails against a store that keeps the token of every suborg in the suborg store of acme", () => {
+    assert.throws(
+      () => assertKeptInOwnStore(breaksAcmeStoreRuleStore),
+      /suborg store/,
     );
   });
 

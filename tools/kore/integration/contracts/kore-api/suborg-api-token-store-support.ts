@@ -21,7 +21,7 @@ export type UseDecision =
   | { readonly accepted: false; readonly message: string };
 
 export interface SuborgTokenStore {
-  keep(token: SuborgApiToken): { readonly openBaoPath: string };
+  keep(token: SuborgApiToken): { readonly suborgStore: string };
   use(token: SuborgApiToken, suborg: string): UseDecision;
   rotate(
     token: SuborgApiToken,
@@ -35,7 +35,7 @@ export const acmeToken: SuborgApiToken = {
   value: word("token", "acme", "billing", "sync"),
 };
 
-const globexToken: SuborgApiToken = {
+export const globexToken: SuborgApiToken = {
   suborg: globexSuborg,
   name: "reporting-sync",
   value: word("token", "globex", "reporting", "sync"),
@@ -62,7 +62,7 @@ export const consumers: readonly TokenConsumer[] = [
 
 export const keepsRuleStore: SuborgTokenStore = {
   keep(token) {
-    return { openBaoPath: `${token.suborg}/api-tokens/${token.name}` };
+    return { suborgStore: `suborg-${token.suborg}` };
   },
   use(token, suborg) {
     if (token.suborg === suborg) {
@@ -90,8 +90,15 @@ export const suborgTokenStore: SuborgTokenStore = keepsRuleStore;
 
 export const breaksOwnStoreRuleStore: SuborgTokenStore = {
   ...keepsRuleStore,
-  keep(token) {
-    return { openBaoPath: `shared/api-tokens/${token.name}` };
+  keep() {
+    return { suborgStore: "shared" };
+  },
+};
+
+export const breaksAcmeStoreRuleStore: SuborgTokenStore = {
+  ...keepsRuleStore,
+  keep() {
+    return { suborgStore: `suborg-${acmeSuborg}` };
   },
 };
 
@@ -110,16 +117,19 @@ export const breaksRotationRuleStore: SuborgTokenStore = {
 };
 
 export function assertKeptInOwnStore(store: SuborgTokenStore): void {
-  const { openBaoPath } = store.keep(acmeToken);
-  assert.ok(
-    openBaoPath.startsWith(`${acmeSuborg}/`),
-    `the API token of suborg ${acmeSuborg} is kept at ${openBaoPath}, outside the OpenBao store of ${acmeSuborg}`,
-  );
-  assert.equal(
-    openBaoPath.includes(acmeToken.value),
-    false,
-    "the kept path holds the API token value",
-  );
+  for (const token of [acmeToken, globexToken]) {
+    const { suborgStore } = store.keep(token);
+    assert.equal(
+      suborgStore,
+      `suborg-${token.suborg}`,
+      `the API token of suborg ${token.suborg} is kept in ${suborgStore}, not in the suborg store of ${token.suborg}`,
+    );
+    assert.equal(
+      suborgStore.includes(token.value),
+      false,
+      "the suborg store name holds the API token value",
+    );
+  }
 }
 
 export function assertRefusesOtherSuborg(store: SuborgTokenStore): void {
