@@ -60,6 +60,11 @@ The store starts with writes closed. Open them only for a golden build. Open
 them only when no actor has a sign-in and no actor has the state suspended.
 Close them when the build ends.
 
+With writes closed, no part and no person can change a golden snapshot with the
+Substrate key. So a new agent sandbox cannot start from changed state. While
+writes are open, that protection is off. So the two conditions on the actors keep
+each actor with the sign-in of a person away from that time.
+
 ### The Secret and its readers
 
 One Secret, `ate-golden-store`, in the namespace `ate-system`.
