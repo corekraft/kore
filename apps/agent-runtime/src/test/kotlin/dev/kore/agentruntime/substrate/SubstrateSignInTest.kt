@@ -151,6 +151,27 @@ class SubstrateSignInTest {
     }
 
     @Test
+    fun `a crashed, suspending or suspended marked agent sandbox opens no terminal`() {
+        val service = service()
+        service.start(marked)
+
+        listOf("ACTOR_STATE_CRASHED", "ACTOR_STATE_SUSPENDING", "ACTOR_STATE_SUSPENDED").forEach { state ->
+            ate.actors["sandbox-7"] = state
+
+            val refused = assertThrows(SandboxActionUnavailable::class.java) {
+                service.openTerminal("7", "main", "socket-key", 24, 80)
+            }
+
+            assertEquals(
+                "blocked: the agent sandbox 7 crashed or was suspended, so it runs nothing. The service deletes " +
+                    "it at the next sweep; then start a new one.",
+                refused.message,
+                state,
+            )
+        }
+    }
+
+    @Test
     fun `before the sweep deletes it, a suspended marked agent sandbox runs no command and no resume`() {
         val service = service()
         service.start(marked)

@@ -20,6 +20,7 @@ import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SandboxState
+import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.sandbox.SignInChanged
 import dev.kore.agentruntime.sandbox.SignInPort
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
@@ -63,11 +64,22 @@ class SubstrateRestartTest {
         pod = AgentRuntimeSettings.Pod("agent-sandboxes", "", ""),
     )
 
+    private val terminals = mutableListOf<String>()
+    private val channel = object : ActorChannel {
+        override fun run(actor: String, command: String) = CommandResult("hello", "", 0)
+
+        override fun terminal(actor: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal {
+            terminals += actor
+            throw SandboxActionUnavailable("the channel of this test opens no terminal")
+        }
+    }
+
     private fun cluster() = SubstrateSandboxCluster(
         { arguments -> ate.run(arguments.also { fault(it.first()) }) },
         AgentRuntimeSettings.Substrate(atespace = "trial-space"),
         SandboxRecordFiles(directory),
-    ) { _, _ -> CommandResult("hello", "", 0) }
+        channel,
+    )
 
     private fun started(identity: WorkerIdentityPort? = null): SandboxService = SandboxService(
         cluster(),
@@ -409,6 +421,27 @@ class SubstrateRestartTest {
         val id = service.list("factory").single().id
 
         assertThrows(SandboxActionUnavailable::class.java) { service.runCommand(id, "uname") }
+    }
+
+    @Test
+    fun `an unfinished marked sandbox opens no terminal`() {
+        fault = { if (it == "resume") throw Error("the service stops here") }
+        assertThrows(Error::class.java) { started().start(request(key = "key-a").copy(signIn = true)) }
+        fault = {}
+        ate.actors.keys.toList().forEach { ate.actors[it] = "ACTOR_STATE_RUNNING" }
+        val service = started()
+        val id = service.list("factory").single().id
+
+        val refused = assertThrows(SandboxActionUnavailable::class.java) {
+            service.openTerminal(id, "main", "socket-key", 24, 80)
+        }
+
+        assertEquals(
+            "blocked: the start of the agent sandbox $id did not finish, so it runs nothing. Send the start " +
+                "again with its Idempotency-Key, or stop it.",
+            refused.message,
+        )
+        assertEquals(emptyList<String>(), terminals)
     }
 
     @Test
