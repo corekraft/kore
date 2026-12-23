@@ -137,27 +137,20 @@ export const mergesPr = (segment: readonly string[]): boolean =>
   expand(segment).some(ghMerges);
 
 const JUDGE_SCRIPTS = new Set(["harness.mjs", "harness.sh"]);
-const NODE_VALUED = new Set([
-  "-r",
-  "--require",
-  "--import",
-  "--loader",
-  "--experimental-loader",
-  "-C",
-  "--conditions",
-]);
-const TIMEOUT_VALUED = new Set(["-s", "-k", "--signal", "--kill-after"]);
-const NICE_VALUED = new Set(["-n", "--adjustment"]);
+const NODE_VALUED =
+  /^(?:-r|--require|--import|--loader|--experimental-loader|-C|--conditions)$/;
+const TIMEOUT_VALUED = /^(?:-s|-k|--signal|--kill-after)$/;
+const NICE_VALUED = /^(?:-n|--adjustment)$/;
 const MISE_RUNS = new Set(["exec", "x"]);
 const LAUNCHERS = new Set(["node", "bash", "sh", "zsh", "dash", "ksh"]);
 
 function afterOptions(
   words: readonly string[],
-  valued: ReadonlySet<string>,
+  valued: RegExp,
 ): readonly string[] {
   let at = 0;
   while (isDash(words[at])) {
-    at += valued.has(words[at] ?? "") ? 2 : 1;
+    at += valued.test(words[at] ?? "") ? 2 : 1;
   }
   return words.slice(at);
 }
