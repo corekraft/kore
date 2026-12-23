@@ -79,6 +79,7 @@ test("each part of Agent Substrate has the memory limit that this list gives", a
   expect(
     (await containers()).map(({ id, memory }) => ({ id, memory })),
   ).toEqual([
+    { id: "Job/substrate-pools/pools", memory: "128Mi" },
     {
       id: "Deployment/podcertificate-controller/controller",
       memory: "128Mi",
@@ -101,7 +102,7 @@ test("each part of Agent Substrate has the memory limit that this list gives", a
   ]);
 });
 
-test("each image of Agent Substrate is an approved image pinned by digest, of release v1.1.0, the object store or the database", async () => {
+test("each image of Agent Substrate is an approved image pinned by digest: release v1.1.0, the object store, the database, and the Node runtime of the pool Job", async () => {
   const approved = approvedImageList(await loadRepository("local")).map(
     (entry) => entry.image,
   );
@@ -109,7 +110,7 @@ test("each image of Agent Substrate is an approved image pinned by digest, of re
   expect(images.length).toBeGreaterThan(0);
   for (const image of images) {
     expect(image).toMatch(
-      /^(ghcr\.io\/agent-substrate\/substrate\/[a-z-]+:v1\.1\.0|chrislusf\/seaweedfs:4\.58|postgres:18-alpine)@sha256:[0-9a-f]{64}$/,
+      /^(ghcr\.io\/agent-substrate\/substrate\/[a-z-]+:v1\.1\.0|chrislusf\/seaweedfs:4\.58|postgres:18-alpine|gcr\.io\/distroless\/nodejs26-debian13:nonroot)@sha256:[0-9a-f]{64}$/,
     );
     expect(approved).toContain(image);
   }
@@ -134,11 +135,35 @@ test("an environment can point each image at its mirror with no chart change", a
   );
 });
 
+test("the signer is installed only after the Job that makes its pools", async () => {
+  const signer = (await parts()).find(
+    ({ name }) => name === "kore-agent-substrate-signer",
+  );
+  expect(signer?.dependencies).toEqual(["kore-agent-substrate-pools"]);
+});
+
+test("each component in ate-system is installed only after the Job whose chart makes that namespace", async () => {
+  const { catalog } = await loadRepository("local");
+  const byName = new Map(catalog.components.map((c) => [c.name, c]));
+  const needs = (name: string): string[] =>
+    (byName.get(name)?.dependencies ?? []).flatMap((d) => [d, ...needs(d)]);
+  const inNamespace = catalog.components
+    .filter(({ namespace }) => namespace === "ate-system")
+    .map(({ name }) => name);
+  expect(inNamespace.length).toBeGreaterThan(0);
+  expect(
+    inNamespace.filter(
+      (name) => !needs(name).includes("kore-agent-substrate-pools"),
+    ),
+  ).toEqual([]);
+});
+
 test("no environment turns Agent Substrate on", async () => {
   const names = await environments();
   expect(names).toEqual(["local", "managed-example", "nonprod", "prod", "vps"]);
   const components = (await parts()).map(({ name }) => name);
   expect(components).toEqual([
+    "kore-agent-substrate-pools",
     "kore-agent-substrate-signer",
     "kore-agent-substrate-crds",
     "kore-agent-substrate",
