@@ -54,6 +54,9 @@
 {{- $args = append $args $arg }}
 {{- end }}
 {{- end }}
+{{- with $.Values.atelet.localhostRegistryReplacement }}
+{{- $args = append $args (printf "--localhost-registry-replacement=%s" .) }}
+{{- end }}
 {{- $_ := set $container "args" $args }}
 {{- end }}
 {{- if eq $container.name "ate-api-server" }}

@@ -100,6 +100,8 @@ apiServer:
 clusterIssuer: https://kubernetes.default.svc.cluster.local
 goldenDigest:
   apiServerCidrs: []
+atelet:
+  localhostRegistryReplacement: ""
 store:
   secretName: ate-golden-store
   maxConnections: 64

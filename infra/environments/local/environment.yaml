@@ -236,7 +236,7 @@
       "github-read-cache": false,
       "canary-prober": false,
       "agent-sandbox-runtime-classes": false,
-      "agent-substrate": false,
+      "agent-substrate": true,
       "proof-run-gate": true,
       "verdict-carry": true,
       "judge-close-tickets": false,
@@ -292,6 +292,7 @@
       "otel-collector": ["infra/environments/local/values/otel-collector.yaml"],
       "otel-agent": ["infra/environments/local/values/otel-agent.yaml"],
       "kore-storage": ["infra/environments/local/values/platform-storage.yaml"],
+      "kore-agent-substrate": ["infra/environments/local/values/agent-substrate.yaml"],
       "kore-platform-config":
         ["infra/environments/local/values/platform-config.yaml"],
       "kore-platform-dns":
