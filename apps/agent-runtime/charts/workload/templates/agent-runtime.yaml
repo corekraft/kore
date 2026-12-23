@@ -36,6 +36,15 @@ spec:
               value: "false"
             - name: AGENTRUNTIME_SUBSTRATE_RECORDS
               value: /var/lib/agent-runtime/records
+            {{- with .Values.serviceLimits }}
+            {{- range $name, $limit := . }}
+            {{- if not (has $name (list "sizes" "shape-limits" "warm-pool" "quotas" "quotas-default" "expiry")) }}
+            {{- fail (printf "serviceLimits.%s is not a limit of the service. Set sizes, shape-limits, warm-pool, quotas, quotas-default or expiry under serviceLimits, and take %s out." $name $name) }}
+            {{- end }}
+            {{- end }}
+            - name: SPRING_APPLICATION_JSON
+              value: {{ dict "agent-runtime" . | toJson | quote }}
+            {{- end }}
           livenessProbe:
             httpGet: {path: /actuator/health/liveness, port: http}
             initialDelaySeconds: 10
