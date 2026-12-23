@@ -96,6 +96,10 @@ test("a caller never reads a key of another suborg, of the preview namespace of 
 test("no caller reads a metadata path or writes a key", () => {
   const rules = policyFor("alpha");
   assert.equal(
+    granted(rules, "kore-suborgs/data/alpha/billing/api-key", "read"),
+    true,
+  );
+  assert.equal(
     granted(rules, "kore-suborgs/metadata/alpha/billing/api-key", "read"),
     false,
   );
@@ -122,6 +126,10 @@ test("a policy for namespace kore-workers grants nothing under secret/", () => {
 });
 
 test("a caller in namespace alpha cannot read alpha-x/ or alpha--preview/, because its path ends at the slash", () => {
+  assert.equal(
+    granted(policyFor("alpha"), "kore-suborgs/data/alpha/billing/api-key", "read"),
+    true,
+  );
   assert.equal(
     granted(
       policyFor("alpha"),
