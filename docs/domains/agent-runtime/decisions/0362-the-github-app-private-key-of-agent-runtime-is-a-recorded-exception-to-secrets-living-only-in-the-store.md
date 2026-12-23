@@ -33,8 +33,10 @@ Permit one private key of one GitHub App as a Kubernetes Secret.
 
 - kore-nonprod only.
 - One App, `kore-agent-runtime`, and one private key.
-- One Secret, `agent-runtime-github-app`, in the namespace `agent-runtime`.
-  Its one data key is `private-key.pem`.
+- One Secret, `agent-runtime-github-app`. Its one data key is
+  `private-key.pem`.
+- In kore-nonprod the Secret is in the namespace `agent-runtime--nonprod`, and
+  in no other namespace.
 - Only the pod of the agent-runtime service mounts it.
 - The mount is optional. So the service is ready without the Secret. A call
   that needs the key refuses and names the missing Secret.
@@ -63,37 +65,48 @@ Permit one private key of one GitHub App as a Kubernetes Secret.
 
 ### Entry of the key
 
-Before the entry, the namespace `agent-runtime` exists in kore-nonprod. The
-platform component that installs the service makes it. So the entry comes after
-that install.
+Before the entry, the namespace `agent-runtime--nonprod` exists in kore-nonprod.
+The install of the service makes it. So the entry comes after that install.
+
+The owner does the part in the browser and names the path of the key file. An
+agent session on the workstation of the owner runs one reviewed script for the
+cluster part. No person and no session types a `kubectl` command for the entry.
 
 1. The owner makes the key on GitHub and downloads its file.
-2. The owner makes the Secret from that file with this command:
-   `kubectl --context kore-nonprod create secret generic agent-runtime-github-app --namespace agent-runtime --from-file=private-key.pem=<file>`.
-   The command takes the path of the file. The key is never a command argument.
-3. The owner deletes the downloaded file.
-4. The owner records which key the Secret holds, with this command:
-   `kubectl --context kore-nonprod annotate secret agent-runtime-github-app --namespace agent-runtime platform.kore.dev/key-fingerprint=<fingerprint> platform.kore.dev/key-created=<date>`.
-   GitHub shows the fingerprint and the date of each key on the page of the App.
-   Neither value is secret.
+2. The owner gives the session the path of the file, and nothing else of it.
+3. The session runs the script with that path. The script works on the context
+   `kore-nonprod` only, and stops on each other context.
+4. Before it writes, the script shows the public key fingerprint of the file.
+   It uses the form that GitHub shows. The owner compares it with the page of
+   the App. The script writes only after the owner says that the two are equal.
+5. If the Secret exists, the script stops. It does not overwrite a Secret.
+6. The script makes the Secret from the file. The key is never a command
+   argument.
+7. The script reads the Secret back inside a pipe and compares only the
+   fingerprint. It puts no key text on a screen or a disk.
+8. Only when the two fingerprints are equal, the script deletes the file and
+   says so. When they are not equal, it keeps the file and stops.
 
-The owner can run step 2 again after a failure. When it says that the namespace
-is not found, the service is not installed yet. When it says that the Secret
-exists, the owner follows the [Rotate](#rotate) steps.
+No person and no session makes a backup copy of the key. No agent opens, copies
+or prints the file, and no agent sees the key.
 
-No agent sees the key. The owner makes the App and the repository only after
-this record is on `main`.
+The session can run the script again after a failure. When the script says that
+the namespace is not found, the service is not installed yet. When it says that
+the Secret exists, follow the [Rotate](#rotate) steps.
+
+The owner makes the App and the repository only after this record is on `main`.
 
 ### The downloaded file
 
-This exception also covers the downloaded file, from step 1 to step 3.
+This exception also covers the downloaded file, from the download until the
+script deletes it.
 
 - The file is on the workstation of the owner.
 - The owner, each program of the owner's account and an administrator of that
   workstation can read it.
 - A sync or a backup of its folder can copy it. So the owner saves it in a folder
   that no service syncs or backs up.
-- The owner also deletes it when step 2 fails and the owner stops the work.
+- When the script fails and the owner stops the work, the owner deletes it.
 
 ### Who can read the key
 
@@ -102,8 +115,8 @@ The pod of the service can read it. So can each of these:
 - a cluster administrator, and root on a node of the cluster
 - a platform controller that already holds a read of all Secrets
 - an identity that can get, list or watch Secrets in the namespace
-  `agent-runtime`
-- each identity that can create a pod in the namespace `agent-runtime`
+  `agent-runtime--nonprod`
+- each identity that can create a pod in the namespace `agent-runtime--nonprod`
 - an identity that can run a command in the pod that mounts the Secret
 - an identity that can add a debug container to that pod
 
@@ -134,19 +147,23 @@ On 2026-12-23, git configures no copy of this Secret that leaves kore-nonprod.
 
 ### Rotate
 
-A key is at most 90 days old. Rotate it before that age. Each `kubectl` step
-uses `--context kore-nonprod`.
+These steps are also the way back from a wrong key or a leaked key. The owner
+makes a new key and removes the old one on the page of the App.
 
-1. The owner makes a new key on GitHub.
-2. The owner deletes the Secret and makes it again, as the entry steps say.
-3. The owner restarts the service pod.
-4. The owner confirms that one call with the new key succeeds.
-5. The owner deletes the old key on GitHub.
+A key is at most 90 days old. Rotate it before that age. Each `kubectl` step
+uses `--context kore-nonprod` and `--namespace agent-runtime--nonprod`.
+
+1. The owner makes a new key on GitHub and downloads its file.
+2. The agent runtime lane deletes the Secret, with the approval of owner-main.
+3. A session makes the Secret again, as the entry steps say.
+4. The lane restarts the service pod.
+5. The lane confirms that one call with the new key succeeds.
+6. The owner deletes the old key on the page of the App.
 
 After a leak, the owner makes the new key on GitHub and deletes the old key
-there at once. This ends the leak. Then the owner replaces the Secret and
-restarts the service pod, and does step 4. A copy of the datastore can still
-hold an old key. GitHub refuses a key that the owner deleted.
+there at once. This ends the leak. Then do steps 2 to 5. A copy of the
+datastore can still hold an old key. GitHub refuses a key that the owner
+deleted.
 
 ### When it ends
 
