@@ -130,7 +130,7 @@ class SandboxService(
     }
 
     private fun identify(spec: SandboxSpec, holder: String): SandboxSpec {
-        val port = identity ?: return spec
+        val port = identity?.takeUnless { spec.signIn } ?: return spec
         val hours = minOf(settings.expiry.aliveHours, MAX_IDENTITY_HOURS).toLong()
         val answer = port.issue(
             IdentityRequest(
