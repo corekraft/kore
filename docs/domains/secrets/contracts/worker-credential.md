@@ -34,7 +34,7 @@ The store path is `secret/data/kore-workers/<suborg>/<grant-name>`, in the field
 
 ## The store read
 
-The provider reads one value with `read(suborg, grantName)`. The store adapter of the credential provider makes the store path that the section "The store path" gives.
+The provider reads one value with `read(suborg, grantName)`. The store adapter of the credential provider must make the store path that the section "The store path" gives.
 
 The provider refuses the request when the store holds no value.
 
