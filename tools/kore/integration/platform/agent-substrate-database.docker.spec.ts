@@ -109,7 +109,7 @@ describe.runIf(process.env["KORE_CHECK_SUBSTRATE_DATABASE"] === "1")(
       }
     });
 
-    test("reloads the certificate inside the memory limit of the sidecar", async () => {
+    test("makes its first reload inside the memory limit of the sidecar", async () => {
       expect(await logged(`${id}-reloader`, "reloaded TLS configuration")).toBe(
         true,
       );
