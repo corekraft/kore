@@ -7,7 +7,13 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { App } from './App';
 import { actedEventSource, fakeFetch, heldReply, reply, settle } from './board-test-support';
 import { COCKPIT_FILE_PATH, COCKPIT_SNAPSHOT_PATH, FLAGS_PATH, TILES_PATH } from './api';
-import { COCKPIT_FACTORY_FLAG, COCKPIT_GLANCE_STAGES_FLAG, COCKPIT_LANES_FLAG, COCKPIT_SCREEN_FLAG } from './flags';
+import {
+  COCKPIT_FACTORY_FLAG,
+  COCKPIT_GLANCE_STAGES_FLAG,
+  COCKPIT_LANES_FLAG,
+  COCKPIT_PRODUCT_CARD_FLAG,
+  COCKPIT_SCREEN_FLAG,
+} from './flags';
 
 const TILES_ANSWER = { seq: 1, tiles: [{ x: 0, y: 0, color: 'red' }] };
 const ALL_WELL_FILE_TEXT = readFileSync(join(import.meta.dirname, 'fixtures', 'all-well.json'), 'utf8');
@@ -16,6 +22,7 @@ const COCKPIT_FILE_TEXT = readFileSync(
   'utf8',
 );
 const REFUSED_COCKPIT_TEXT = COCKPIT_FILE_TEXT.replace('Build the cockpit', 'Build ghp_ the cockpit');
+const PRODUCTS_FILE_TEXT = readFileSync(join(import.meta.dirname, 'fixtures', 'products.json'), 'utf8');
 
 function fakePlatform(
   flagsReply: () => Response | Promise<Response> = () => reply(200, {}),
@@ -105,6 +112,21 @@ test('App shows no glance stage dots while only the cockpit flag is on', async (
   render(<App />);
   await settle();
   expect(document.querySelectorAll('.idea-dot')).toHaveLength(0);
+});
+
+test('App shows no product card while the product card flag is off, even with the cockpit flag on', async () => {
+  fakePlatform(() => reply(200, { [COCKPIT_SCREEN_FLAG]: true }), PRODUCTS_FILE_TEXT);
+  render(<App />);
+  await settle();
+  expect(document.body.textContent).not.toContain('Flagger');
+});
+
+test('App shows the product cards while the cockpit flag and the product card flag are both on', async () => {
+  fakePlatform(() => reply(200, { [COCKPIT_SCREEN_FLAG]: true, [COCKPIT_PRODUCT_CARD_FLAG]: true }), PRODUCTS_FILE_TEXT);
+  render(<App />);
+  await settle();
+  expect(document.body.textContent).toContain('Flagger');
+  expect(document.body.textContent).toContain('Undercurrent: the factory view');
 });
 
 test('App shows the current plan step as the big text of the summary while the cockpit flag is on', async () => {
