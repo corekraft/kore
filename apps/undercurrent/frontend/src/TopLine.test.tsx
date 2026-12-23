@@ -16,6 +16,7 @@ const record = (name: string): Factory => ({
 
 const WELL = (read('snapshot-with-factory.json') as Snapshot).factory as Factory;
 const RED = record('factory-main-red.json');
+const OLD_FULL_RUN = record('factory-old-full-run.json');
 const MINIMAL = record('factory-minimal.json');
 const NOW = new Date('2026-12-21T18:45:00Z');
 const NAMES = [
@@ -168,6 +169,39 @@ test('a null run address shows no words for that run', () => {
   const neither = only({ fullRunUrl: null, pushRunUrl: null });
   expect(neither.textContent).toBe('mainred');
   expect(neither.querySelector('a, .top-links')).toBeNull();
+});
+
+const linkAges = (found: HTMLElement) =>
+  [...found.querySelectorAll<HTMLElement>('.top-link')].map((link) => [link.querySelector('a')?.textContent, link.querySelector('.top-link-age')?.textContent ?? null]);
+
+test('an old full run with a new push run shows the age of the full run next to its own link, and no age for the push run', () => {
+  const found = cell(show(OLD_FULL_RUN).container, 'main');
+  expect(linksOf(found)).toStrictEqual([
+    ['full run', OLD_FULL_RUN.main.fullRunUrl],
+    ['push run', OLD_FULL_RUN.main.pushRunUrl],
+  ]);
+  expect(linkAges(found)).toStrictEqual([
+    ['full run', '3 d ago'],
+    ['push run', null],
+  ]);
+});
+
+test('a run with no completion time, or with a null one, shows no age', () => {
+  expect(linkAges(cell(show(RED).container, 'main'))).toStrictEqual([
+    ['full run', null],
+    ['push run', null],
+  ]);
+  cleanup();
+  const nullTime = { ...OLD_FULL_RUN, main: { ...OLD_FULL_RUN.main, fullRunCompletedAt: null } };
+  expect(linkAges(cell(show(nullTime).container, 'main'))).toStrictEqual([
+    ['full run', null],
+    ['push run', null],
+  ]);
+});
+
+test('a full run with no address shows no link and no age', () => {
+  const noAddress = { ...OLD_FULL_RUN, main: { ...OLD_FULL_RUN.main, fullRunUrl: null } };
+  expect(linkAges(cell(show(noAddress).container, 'main'))).toStrictEqual([['push run', null]]);
 });
 
 test('only the main cell links a run', () => {

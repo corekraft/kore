@@ -45,12 +45,15 @@ internal class Walk(private val hidesName: (String) -> Boolean = ::containsRedac
         node: JsonNode,
         pointer: String,
         rules: Map<String, Rule>,
+        optional: Set<String> = emptySet(),
     ) {
         if (!node.isObject) {
             pointers += pointer
             return
         }
-        rules.keys.filterNot { node.has(it) }.forEach { pointers += child(pointer, it) }
+        rules.keys
+            .filterNot { it in optional || node.has(it) }
+            .forEach { pointers += child(pointer, it) }
         node.properties().forEach { (name, value) ->
             val rule = rules[name]
             if (rule == null) {
