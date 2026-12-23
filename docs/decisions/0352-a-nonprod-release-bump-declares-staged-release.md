@@ -10,7 +10,7 @@ last-verified: 2026-12-23
 
 Source: [`infra/plans/23-undercurrent-on-corekraft.md` § The Live Point](../../infra/plans/23-undercurrent-on-corekraft.md#the-live-point)
 
-Refines: [The platform bumps the app record and the judge merges it dark](../domains/app-release/decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md), and [Live proof gates activation, not merge](../decisions/0077-live-proof-gates-activation-not-merge.md). It adds a pattern to the list that 0077 names, and that pattern lets a nonprod release reach nonprod at merge, before any gate of 0077 runs; this record states that gap and leaves its owner decision open.
+Refines: [The platform bumps the app record and the judge merges it dark](../domains/app-release/decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md), and [Live proof gates activation, not merge](../decisions/0077-live-proof-gates-activation-not-merge.md). It adds a pattern to the list that [Live proof gates activation, not merge](../decisions/0077-live-proof-gates-activation-not-merge.md) names, and that pattern lets a nonprod release reach nonprod at merge, before any gate of that record runs. This record states that gap, and two points stay open in it.
 
 ## Context
 
