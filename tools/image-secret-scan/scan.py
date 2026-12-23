@@ -155,7 +155,7 @@ class Batch:
 
 
 def scanner_process(command):
-    done = subprocess.run(command, capture_output=True, timeout=3600)
+    done = subprocess.run(command, capture_output=True, timeout=1200)
     return done.returncode, done.stdout.decode(errors="replace"), done.stderr.decode(errors="replace")
 
 
