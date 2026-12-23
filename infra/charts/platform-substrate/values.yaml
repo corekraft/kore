@@ -14,10 +14,22 @@ images:
     repository: ghcr.io/agent-substrate/substrate/atecontroller
     tag: v1.1.0
     digest: sha256:2ce724f0f04be47eb7bd132fc225226004a9dcef57c43429e6fd060a9858cc5c
+  atelet:
+    repository: ghcr.io/agent-substrate/substrate/atelet
+    tag: v1.1.0
+    digest: sha256:aed639fdf2d89ea5fcbd43ee66892894042ac8e8ed9a49827eb5c7f80dc2b7d9
   objectstore-plugin:
     repository: ghcr.io/agent-substrate/substrate/objectstore-plugin
     tag: v1.1.0
     digest: sha256:de4d9899e9db92e00c54d20df5af0e0dddff19ffc617ce5ba7355346b395cc23
+  atenet:
+    repository: ghcr.io/agent-substrate/substrate/atenet
+    tag: v1.1.0
+    digest: sha256:1e52990f535f54ade5c7a67206471eaf0eb6d3f3789bb64996576e7782c7ab96
+  envoy-dataplane:
+    repository: ghcr.io/agent-substrate/substrate/envoy-dataplane
+    tag: v1.1.0
+    digest: sha256:c9adc883356672d16de1f87b34fbe7814026f4216071fb8de611c44155023f40
   seaweedfs:
     repository: chrislusf/seaweedfs
     tag: "4.58"
