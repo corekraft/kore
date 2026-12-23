@@ -43,10 +43,7 @@ interface CustomResourceDefinition extends Document {
   };
 }
 
-function renderChart(
-  repository: Repository,
-  extra: string[] = [],
-): string {
+function renderChart(repository: Repository, extra: string[] = []): string {
   const component = repository.catalog.components.find(
     (c) => c.name === "kore-platform-config",
   )!;
@@ -119,22 +116,16 @@ test("the BackupRequest schema requires a spec on each object", async () => {
   expect(schema.required).toContain("spec");
 });
 
-test("the BackupRequest spec requires clusters", async () => {
+test("the BackupRequest spec names no field the definition requires, so a request with an empty spec is admitted", async () => {
   const spec = schemaOf(await renderedCrd()).properties?.spec;
-  expect(spec?.required).toContain("clusters");
+  expect(spec?.required).toBeUndefined();
+  expect(spec?.properties).toBeUndefined();
 });
 
-test("the BackupRequest schema refuses an empty clusters list", async () => {
-  const clusters = schemaOf(await renderedCrd()).properties?.spec?.properties
-    ?.clusters;
-  expect(clusters?.minItems).toBe(1);
-});
-
-test("the BackupRequest schema types spec.clusters as an array of strings", async () => {
-  const clusters = schemaOf(await renderedCrd()).properties?.spec?.properties
-    ?.clusters;
-  expect(clusters?.type).toBe("array");
-  expect(clusters?.items?.type).toBe("string");
+test("the BackupRequest spec keeps unknown fields, so the watcher can see and refuse a field that names a cluster", async () => {
+  const spec = schemaOf(await renderedCrd()).properties?.spec as
+    Record<string, unknown> | undefined;
+  expect(spec?.["x-kubernetes-preserve-unknown-fields"]).toBe(true);
 });
 
 test("the BackupRequest schema limits status.phase to Started, Succeeded, Failed and Refused", async () => {

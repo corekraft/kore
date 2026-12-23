@@ -8,7 +8,6 @@ import { backupRequestGroup } from "./backup-request.js";
 export interface ClientOptions {
   namespace: string;
   name: string;
-  clusters: string[];
   request: ApiRequest;
   now: () => number;
   pause: (milliseconds: number) => Promise<void>;
@@ -90,7 +89,7 @@ function failureFix(status: number, isCreate: boolean): string {
     return "The API server is limiting requests: wait, then run the hook again.";
   }
   if (isCreate && (status === 400 || status === 422)) {
-    return "The create body is wrong: check the request name and the clusters the release passes, then run the release again.";
+    return "The create body is wrong: check the request name, then run the release again.";
   }
   if (status === 408 || status >= 500) {
     return "The API server failed: run the hook again after it recovers.";
@@ -105,7 +104,7 @@ export async function createRequest(options: ClientOptions): Promise<void> {
       apiVersion: `${backupRequestGroup}/v1alpha1`,
       kind: "BackupRequest",
       metadata: { name: options.name, namespace: options.namespace },
-      spec: { clusters: options.clusters },
+      spec: {},
     });
   } catch (error) {
     throw new Error(createFailed(options, errorText(error)));
@@ -224,7 +223,7 @@ export async function requestBackupAndWait(
 export async function runClientCommand(
   argv: readonly string[],
   env: NodeJS.ProcessEnv,
-  dependencies: Omit<ClientOptions, "namespace" | "name" | "clusters">,
+  dependencies: Omit<ClientOptions, "namespace" | "name">,
 ): Promise<number> {
   try {
     const inputs = clientInputs(argv, env);
@@ -235,10 +234,7 @@ export async function runClientCommand(
   }
 }
 
-type ClientDependencies = Omit<
-  ClientOptions,
-  "namespace" | "name" | "clusters"
->;
+type ClientDependencies = Omit<ClientOptions, "namespace" | "name">;
 
 function liveDependencies(env: NodeJS.ProcessEnv): ClientDependencies {
   if (env["KUBERNETES_SERVICE_HOST"] === undefined) {
