@@ -115,7 +115,7 @@ test("no prod, vps or common file names the cluster kore-nonprod, because only t
       assert.doesNotMatch(
         await readFile(path, "utf8"),
         koreNonprodClusterSetting,
-        `${directory}/${name} names the cluster kore-nonprod. Only the nonprod server config sets that name, and it must be merged before the first start of the nonprod OpenBao. Remove the setting from this file. The wiring is the issue titled "Wire the OpenBao memory-only seal into the nonprod and prod overlays, behind the openbao flag".`,
+        `${directory}/${name} names the cluster kore-nonprod. Only the nonprod server config sets that name, and it must be merged before the first start of the nonprod OpenBao. Remove the setting from this file.`,
       );
     }
   }
