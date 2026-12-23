@@ -350,8 +350,12 @@ class SandboxService(
         return countedAsWork(id, actions.terminal(id, name, key, rows, cols))
     }
 
-    private fun countedAsWork(id: String, terminal: SandboxTerminal): SandboxTerminal {
-        runCatching { touch(id) }.onFailure { terminal.close() }.getOrThrow()
+    private fun countedAsWork(
+        id: String,
+        terminal: SandboxTerminal,
+        close: () -> Unit = terminal::close,
+    ): SandboxTerminal {
+        runCatching { touch(id) }.onFailure { close() }.getOrThrow()
         return terminal
     }
 
@@ -361,7 +365,8 @@ class SandboxService(
             val record = find(id)
             if (!view(record).signIn) throw NotMarkedForAPerson(id)
             val actions = held(record) { SandboxActionUnavailable(NO_TERMINALS) }
-            countedAsWork(id, persons.open(id) { actions.terminal(id, name, key, rows, cols, person = true) })
+            val terminal = persons.open(id) { actions.terminal(id, name, key, rows, cols, person = true) }
+            countedAsWork(id, terminal) { persons.close(id) }
         }
 
     fun closePersonTerminals() = persons.closeStale(::admitsThePerson)
@@ -373,10 +378,10 @@ class SandboxService(
         false
     } catch (unreadable: RuntimeException) {
         log.warn(
-            "Closed the terminal of the person: the service could not read the agent sandbox {}. " +
-                "Correct the cause below, then attach again.",
+            "Closed the terminal of the person: the service could not read the agent sandbox {}: {}. " +
+                "Correct that cause, then attach again.",
             id,
-            unreadable,
+            withoutOutput(unreadable),
         )
         false
     }
