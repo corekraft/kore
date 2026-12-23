@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { loadRepository } from "../../src/config/index.js";
 import {
+  component,
   digest,
   rendered,
   withService,
@@ -64,6 +65,11 @@ test("with no certificate issuer, the service serves plain HTTP and asks for no 
 });
 
 test("with a certificate issuer, a short-lived certificate names the service", async () => {
+  const { namespace } = component(
+    await loadRepository("nonprod"),
+    "kore-agent-runtime",
+  );
+
   const certificate = (await chart(...issued)).find(
     ({ kind }) => kind === "Certificate",
   )!;
@@ -74,8 +80,8 @@ test("with a certificate issuer, a short-lived certificate names the service", a
     renewBefore: "8h",
     privateKey: { algorithm: "ECDSA", size: 256, rotationPolicy: "Always" },
     dnsNames: [
-      "agent-runtime.agent-runtime--nonprod.svc",
-      "agent-runtime.agent-runtime--nonprod.svc.cluster.local",
+      `agent-runtime.${namespace}.svc`,
+      `agent-runtime.${namespace}.svc.cluster.local`,
     ],
     issuerRef: { kind: "ClusterIssuer", name: "kore-local-ca" },
   });
