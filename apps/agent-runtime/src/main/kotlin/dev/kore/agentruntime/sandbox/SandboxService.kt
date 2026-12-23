@@ -275,10 +275,16 @@ class SandboxService(
 
     fun suspend(id: String) = locked(sandboxLocks, id) { acting(id).suspend(id) }
 
-    fun resume(id: String) = locked(sandboxLocks, id) { acting(id).resume(id) }
+    fun resume(id: String) = locked(sandboxLocks, id) {
+        refuseFaulted(id)
+        acting(id).resume(id)
+    }
 
     fun runCommand(id: String, command: String): CommandResult {
-        val actions = locked(sandboxLocks, id) { acting(id) { SandboxActionUnavailable(NO_COMMANDS) } }
+        val actions = locked(sandboxLocks, id) {
+            refuseFaulted(id)
+            acting(id) { SandboxActionUnavailable(NO_COMMANDS) }
+        }
         val result = actions.run(id, command)
         try {
             touch(id)
@@ -355,8 +361,32 @@ class SandboxService(
             val record = cluster.find(id)?.takeIf { it.spec.signIn } ?: return@locked false
             val fault = cluster.fault(id) ?: return@locked false
             if (fault == ActorFault.SUSPENDED) alarm(record)
-            endAtOnce(merged(record))
+            try {
+                endAtOnce(merged(record))
+            } catch (failed: SandboxActionFailed) {
+                notDeleted(id, failed)
+            } catch (unrevoked: WorkerNotRevoked) {
+                notDeleted(id, unrevoked)
+            }
             true
+        }
+    }
+
+    private fun notDeleted(id: String, failed: RuntimeException) {
+        log.error(
+            "ALARM: the marked agent sandbox {} is not deleted ({}). The next sweep tries again; if this " +
+                "repeats, delete its actor with kubectl-ate.",
+            id,
+            failed.javaClass.simpleName,
+        )
+    }
+
+    private fun refuseFaulted(id: String) {
+        if (cluster.find(id)?.spec?.signIn == true && cluster.fault(id) != null) {
+            throw SandboxActionUnavailable(
+                "blocked: the agent sandbox $id crashed or was suspended, so it runs nothing. The service deletes " +
+                    "it at the next sweep; then start a new one.",
+            )
         }
     }
 

@@ -182,7 +182,8 @@ Substrate suspends or has suspended, because a snapshot can hold its memory.
 For this one it logs an alarm and tells the owner to end the session. The alarm
 and the delete are in the service, and no monitoring tool is in their path. The
 sweep reads the state one time for each run, so it does not see a suspend and a
-resume between two runs.
+resume between two runs. Until the sweep deletes such a sandbox, the service
+refuses a command or a resume of it.
 
 ## The end of a marked agent sandbox
 
