@@ -123,6 +123,8 @@ export const unmirroredImages: Record<string, string> = {
     "no mirror environment runs Agent Substrate while agent-substrate is off; the release's mirror job copies it, and an overlay rewrites it when such an environment turns it on",
   "substrate-objectstore-plugin":
     "no mirror environment runs Agent Substrate while agent-substrate is off; the release's mirror job copies it, and an overlay rewrites it when such an environment turns it on",
+  "substrate-golden-store":
+    "no mirror environment runs Agent Substrate while agent-substrate is off; the release's mirror job copies it, and an overlay rewrites it when such an environment turns it on",
   "substrate-ateworker-gvisor":
     "no mirror environment runs Agent Substrate while agent-substrate is off; admission compares the digest alone, so a mirrored repository passes",
 };

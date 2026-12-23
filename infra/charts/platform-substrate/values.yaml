@@ -15,7 +15,12 @@ images:
     repository: ghcr.io/agent-substrate/substrate/objectstore-plugin
     tag: v1.1.0
     digest: sha256:de4d9899e9db92e00c54d20df5af0e0dddff19ffc617ce5ba7355346b395cc23
+  seaweedfs:
+    repository: chrislusf/seaweedfs
+    tag: "4.58"
+    digest: sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
 memory:
+  ate-golden-store: 512Mi
   ate-api-server: 512Mi
   objectstore-plugin: 256Mi
   ate-controller: 256Mi
@@ -31,3 +36,5 @@ store:
   endpoint: http://ate-golden-store.ate-system.svc:8333
   region: us-east-1
   snapshotLocation: s3://ate-golden/
+  substrateWrites: false
+  size: 10Gi

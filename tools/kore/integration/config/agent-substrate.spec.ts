@@ -89,10 +89,11 @@ test("each part of Agent Substrate has the memory limit that this list gives", a
     },
     { id: "Deployment/ate-api-server/ate-api-server", memory: "512Mi" },
     { id: "Deployment/ate-controller/ate-controller", memory: "256Mi" },
+    { id: "StatefulSet/ate-golden-store/ate-golden-store", memory: "512Mi" },
   ]);
 });
 
-test("each image of Agent Substrate is an approved image of release v1.1.0, pinned by digest", async () => {
+test("each image of Agent Substrate is an approved image pinned by digest, of release v1.1.0 or the object store", async () => {
   const approved = approvedImageList(await loadRepository("local")).map(
     (entry) => entry.image,
   );
@@ -100,7 +101,7 @@ test("each image of Agent Substrate is an approved image of release v1.1.0, pinn
   expect(images.length).toBeGreaterThan(0);
   for (const image of images) {
     expect(image).toMatch(
-      /^ghcr\.io\/agent-substrate\/substrate\/[a-z-]+:v1\.1\.0@sha256:[0-9a-f]{64}$/,
+      /^(ghcr\.io\/agent-substrate\/substrate\/[a-z-]+:v1\.1\.0|chrislusf\/seaweedfs:4\.58)@sha256:[0-9a-f]{64}$/,
     );
     expect(approved).toContain(image);
   }
@@ -113,6 +114,7 @@ test("an environment can point each image at its mirror with no chart change", a
       "images.ateapi",
       "images.atecontroller",
       "images.objectstore-plugin",
+      "images.seaweedfs",
     ].flatMap((key) => ["--set", `${key}.repository=mirror.test/a`]),
   );
   expect(mirrored.map(({ image }) => image)).toEqual(
@@ -154,7 +156,7 @@ test.each(["local", "managed-example", "nonprod", "prod", "vps"])(
       },
     };
     await expect(validateRepository(on)).rejects.toThrow(
-      `flag ${flag} is on in the ${name} overlay but infra/catalog/flags.yaml marks it not applicable to ${name} (nothing creates the Secrets service-dns-ca-pool, pod-identity-ca-pool and postgres-ca-pool that the signer mounts, or the Secrets actor-id-jwt-pool, actor-id-ca-pool and ate-golden-store, the Service ate-golden-store and the database postgres.ate-system.svc that ate-api-server needs; the change that supplies the last of them removes this mark); keep it off there`,
+      `flag ${flag} is on in the ${name} overlay but infra/catalog/flags.yaml marks it not applicable to ${name} (nothing creates the Secrets service-dns-ca-pool, pod-identity-ca-pool and postgres-ca-pool that the signer mounts, or the Secrets actor-id-jwt-pool, actor-id-ca-pool and ate-golden-store and the database postgres.ate-system.svc that ate-api-server and the store of the golden snapshots need; the change that supplies the last of them removes this mark); keep it off there`,
     );
   },
 );

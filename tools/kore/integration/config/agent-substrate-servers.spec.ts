@@ -225,7 +225,8 @@ test("renders each service account, service and disruption budget of the two ser
     ...(await upstream("ate-controller.yaml")),
   ]);
   expect(expected.length).toBeGreaterThan(0);
-  expect(workloadless(await rendered())).toEqual(expected);
+  const installed = (await rendered()).filter((m) => m.metadata.name !== store);
+  expect(workloadless(installed)).toEqual(expected);
 });
 
 test("connects to the database with certificates and no password", async () => {

@@ -51,6 +51,23 @@
           }
       },
       {
+        "image": "chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168",
+        "name": "substrate-golden-store",
+        "component": "kore-agent-substrate",
+        "evidence":
+          {
+            "method": "cosign-keyless",
+            "source": "cosign verify --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity https://github.com/seaweedfs/seaweedfs/.github/workflows/container_release_unified.yml@refs/tags/4.58: verified at this index digest.",
+            "checked": "2026-12-23",
+            "provenance":
+              {
+                "signed": true,
+                "issuer": "https://token.actions.githubusercontent.com",
+                "identity": "https://github.com/seaweedfs/seaweedfs/.github/workflows/container_release_unified.yml@refs/tags/4.58"
+              }
+          }
+      },
+      {
         "image": "ghcr.io/agent-substrate/substrate/objectstore-plugin:v1.1.0@sha256:de4d9899e9db92e00c54d20df5af0e0dddff19ffc617ce5ba7355346b395cc23",
         "name": "substrate-objectstore-plugin",
         "component": "kore-agent-substrate",
