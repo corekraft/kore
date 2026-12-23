@@ -1,0 +1,169 @@
+import io
+import os
+import subprocess
+import tarfile
+import tempfile
+import unittest
+
+import claude_input
+import work
+
+TICKET = "Fix the typo.\n$(touch /tmp/never)\n"
+
+
+def archive(files, top="corekraft-kore-0123456"):
+    stored = io.BytesIO()
+    with tarfile.open(fileobj=stored, mode="w:gz") as tar:
+        for name, content in files.items():
+            member = tarfile.TarInfo(top + "/" + name)
+            member.size = len(content)
+            member.mode = 0o755 if name.endswith(".sh") else 0o644
+            tar.addfile(member, io.BytesIO(content.encode()))
+    return stored.getvalue()
+
+
+SOURCE = archive({"README.md": "read me\n", ".gitignore": "*.log\n", "kept.log": "kept\n", "bin/run.sh": "true\n"})
+
+
+class Claude:
+    def __init__(self):
+        self.works = True
+        self.waits = True
+        self.starts = True
+        self.said = []
+
+    def ensure_waiting(self):
+        if not self.waits:
+            raise claude_input.NotWaiting("No Claude Code waits.")
+
+    def is_working(self):
+        return self.works
+
+    def say(self, sentence):
+        self.ensure_waiting()
+        self.said.append(sentence)
+        if not self.starts:
+            raise claude_input.NotStarted("Claude Code did not start")
+
+
+class WorkCase(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.TemporaryDirectory()
+        self.addCleanup(self.home.cleanup)
+        self.folder = os.path.join(self.home.name, "ticket")
+        self.claude = Claude()
+        self.work = work.Work(self.folder, self.claude)
+
+    def path(self, *parts):
+        return os.path.join(self.folder, *parts)
+
+    def read(self, *parts):
+        with open(self.path(*parts)) as file:
+            return file.read()
+
+    def git(self, *arguments):
+        return subprocess.run(["git", "-C", self.path("source"), *arguments], capture_output=True, text=True, check=True).stdout
+
+    def end(self):
+        open(self.path("done"), "w").close()
+
+
+class WorkTest(WorkCase):
+    def test_puts_the_source_below_its_top_folder_and_the_ticket_text_in_a_file(self):
+        self.assertEqual({"state": "working"}, self.work.start(8519, TICKET, SOURCE))
+        self.assertEqual("read me\n", self.read("source", "README.md"))
+        self.assertTrue(os.access(self.path("source", "bin", "run.sh"), os.X_OK))
+        self.assertEqual(TICKET, self.read("ticket.md"))
+
+    def test_types_one_fixed_sentence_that_names_the_files_and_holds_no_ticket_text(self):
+        self.work.start(8519, TICKET, SOURCE)
+        [sentence] = self.claude.said
+        for name in ("ticket.md", "source", "done"):
+            self.assertIn(self.path(name), sentence)
+        self.assertNotIn("typo", sentence)
+        self.assertNotIn("8519", sentence)
+        self.assertNotIn("\n", sentence)
+
+    def test_makes_one_base_commit_that_holds_each_file_of_the_source(self):
+        self.work.start(8519, TICKET, SOURCE)
+        self.assertEqual([".gitignore", "README.md", "bin/run.sh", "kept.log"], self.git("ls-files").split())
+        self.assertEqual(self.work.base, self.git("rev-parse", "HEAD").strip())
+        self.assertEqual("1", self.git("rev-list", "--count", "HEAD").strip())
+        self.assertEqual("", self.git("status", "--porcelain"))
+
+    def test_lets_the_agent_commit_in_the_source(self):
+        self.work.start(8519, TICKET, SOURCE)
+        self.git("commit", "--allow-empty", "-m", "work")
+
+    def test_changes_nothing_when_claude_code_does_not_wait(self):
+        self.work.start(8519, TICKET, SOURCE)
+        self.end()
+        self.claude.waits = False
+        with self.assertRaises(claude_input.NotWaiting):
+            self.work.start(8520, "other", archive({"other": "x"}))
+        self.assertEqual(TICKET, self.read("ticket.md"))
+        self.assertEqual({"state": "ended"}, self.work.start(8519, TICKET, SOURCE))
+
+    def test_says_that_the_work_did_not_start_and_tries_again_only_when_asked(self):
+        self.claude.starts = False
+        self.assertEqual({"state": "notStarted", "error": "Claude Code did not start. The sentence can be in the input line: read terminal main before another call."}, self.work.start(8519, TICKET, SOURCE))
+        self.assertEqual(1, len(self.claude.said))
+        self.claude.starts = True
+        self.assertEqual({"state": "working"}, self.work.start(8519, TICKET, SOURCE))
+        self.assertEqual(2, len(self.claude.said))
+
+    def test_starts_nothing_again_for_the_same_number(self):
+        self.work.start(8519, TICKET, SOURCE)
+        with open(self.path("source", "README.md"), "w") as file:
+            file.write("changed by the agent\n")
+        self.claude.waits = False
+        self.assertEqual({"state": "working"}, self.work.start(8519, TICKET, SOURCE))
+        self.end()
+        self.assertEqual({"state": "ended"}, self.work.start(8519, TICKET, SOURCE))
+        self.assertEqual("changed by the agent\n", self.read("source", "README.md"))
+        self.assertEqual(1, len(self.claude.said))
+
+    def test_refuses_another_number_while_one_is_open(self):
+        self.work.start(8519, TICKET, SOURCE)
+        with self.assertRaises(work.Busy) as refused:
+            self.work.start(8520, "other", SOURCE)
+        self.assertIn("8519", str(refused.exception))
+        self.assertEqual(TICKET, self.read("ticket.md"))
+
+    def test_replaces_the_source_and_the_marker_for_a_new_number_after_an_end(self):
+        self.work.start(8519, TICKET, SOURCE)
+        os.mkdir(self.path("source", "locked"))
+        open(self.path("source", "locked", "file"), "w").close()
+        os.chmod(self.path("source", "locked"), 0o500)
+        self.end()
+        self.assertEqual({"state": "working"}, self.work.start(8520, "next", archive({"new": "x"})))
+        self.assertEqual(["new"], self.git("ls-files").split())
+        self.assertFalse(os.path.exists(self.path("done")))
+
+    def test_keeps_the_last_ticket_when_a_dialog_opens_before_the_sentence(self):
+        self.work.start(8519, TICKET, SOURCE)
+        self.end()
+
+        def opens(sentence):
+            raise claude_input.NotWaiting("A dialog opened.")
+
+        self.claude.say = opens
+        with self.assertRaises(claude_input.NotWaiting):
+            self.work.start(8520, "other", archive({"other": "x"}))
+        self.assertEqual(TICKET, self.read("ticket.md"))
+        self.assertEqual({"state": "ended"}, self.work.start(8519, TICKET, SOURCE))
+
+    def test_refuses_an_archive_that_it_cannot_unpack_and_types_nothing(self):
+        outside = io.BytesIO()
+        with tarfile.open(fileobj=outside, mode="w:gz") as tar:
+            tar.addfile(tarfile.TarInfo("top/../../outside"))
+        folders = io.BytesIO()
+        with tarfile.open(fileobj=folders, mode="w:gz") as tar:
+            folder = tarfile.TarInfo("top/empty")
+            folder.type, folder.mode = tarfile.DIRTYPE, 0o755
+            tar.addfile(folder)
+        for broken in (b"not a tar", SOURCE[:40], outside.getvalue(), archive({}), folders.getvalue()):
+            with self.subTest(broken=broken[:20]), self.assertRaises(work.BadSource):
+                self.work.start(8519, TICKET, broken)
+        self.assertEqual([], self.claude.said)
+        self.assertFalse(os.path.exists(os.path.join(self.home.name, "outside")))
