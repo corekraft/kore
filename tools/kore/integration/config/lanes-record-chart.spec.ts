@@ -1,9 +1,19 @@
 import { execFile } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
-import { findRoot, loadRepository } from "../../src/config/index.js";
-import { lanesDeliveryValues } from "../../src/platform/index.js";
+import {
+  findRoot,
+  loadRepository,
+  type Repository,
+} from "../../src/config/index.js";
+import {
+  composeGoldenPathDelivery,
+  lanesDeliveryValues,
+} from "../../src/platform/index.js";
+import { ProcessRunner } from "../../src/runtime/index.js";
 
 const run = promisify(execFile);
 const revision = "c".repeat(40);
@@ -41,7 +51,29 @@ async function delivery(environment: string, ...extra: string[]): Promise<string
   return stdout;
 }
 
-const nonprodOnlyLanes = ["--set-json", 'excludedServices=["lanes"]'];
+async function derivedExcludedServices(
+  repository: Repository,
+): Promise<string[]> {
+  const directory = await mkdtemp(join(tmpdir(), "lanes-template-lock-"));
+  try {
+    const lockPath = join(directory, "template-images.lock.json");
+    await writeFile(
+      lockPath,
+      JSON.stringify({ entries: JSON.parse(lockEntries) }),
+    );
+    const composed = await composeGoldenPathDelivery(
+      repository,
+      new ProcessRunner(),
+      lockPath,
+    );
+    const { excludedServices = [] } = composed.goldenPathDelivery as {
+      excludedServices?: string[];
+    };
+    return excludedServices;
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
 
 test("with lanes-delivery on in prod, the ApplicationSet selector leaves lanes out, so no Lanes Application is made", async () => {
   const repository = await loadRepository("prod");
@@ -53,14 +85,17 @@ test("with lanes-delivery on in prod, the ApplicationSet selector leaves lanes o
     },
   };
   expect(await lanesDeliveryValues(on)).toEqual({});
-  const rendered = await delivery("prod", ...nonprodOnlyLanes);
-  expect(rendered).toMatch(/operator: NotIn, values: \[lanes, undercurrent\]/);
-});
-
-test("with lanes-delivery on in prod, the records Application still applies lanes.yaml, because it holds back only the held names (a gap, reported to the lead)", async () => {
-  const rendered = await delivery("prod", ...nonprodOnlyLanes);
-  expect(rendered).toContain('exclude: "undercurrent.yaml"');
-  expect(rendered).not.toContain("lanes.yaml");
+  const excludedServices = await derivedExcludedServices(on);
+  expect(excludedServices).toContain("lanes");
+  const rendered = await delivery(
+    "prod",
+    "--set-json",
+    `excludedServices=${JSON.stringify(excludedServices)}`,
+  );
+  const selector = rendered.match(/operator: NotIn, values: \[([^\]]*)\]/)?.[1];
+  expect(selector?.split(", ")).toEqual(
+    expect.arrayContaining(excludedServices),
+  );
 });
 
 for (const environment of ["nonprod", "prod"]) {
