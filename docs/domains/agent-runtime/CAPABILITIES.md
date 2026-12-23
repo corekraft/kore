@@ -71,7 +71,7 @@ capabilities:
     },
     {
       id: token-path,
-      title: "A token is added to an outgoing request outside the microVM, so no token is readable in the guest.",
+      title: "A token is added to an outgoing request outside the microVM, so that token is not readable in the guest.",
       status: decided,
       flag: none,
       flag-reason: "This entry records a decision and adds no runtime behaviour yet, so no flag gates it.",
