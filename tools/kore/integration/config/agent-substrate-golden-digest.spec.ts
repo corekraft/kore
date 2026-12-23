@@ -128,9 +128,20 @@ test("records nothing for a snapshot file that does not unpack", async () => {
   snapshot.set(`${tags}${first}/pages.img.zstd`, Buffer.from("junk"));
   const world = cluster(snapshot);
   await expect(run("record", world)).rejects.toThrow(
-    `Cannot unpack ${first}/pages.img.zstd`,
+    `Cannot read or unpack ${first}/pages.img.zstd`,
   );
   expect(world.state.writes).toBe(0);
+});
+
+test("says to run again before it says to build again, when a read of the store stops", async () => {
+  const world = cluster(golden(first));
+  world.store.read = async function* () {
+    yield Buffer.from("half");
+    throw new Error("the connection was closed");
+  };
+  await expect(run("record", world)).rejects.toThrow(
+    /: the connection was closed\. Recorded nothing\. Run the Job again\. If the cause repeats, build the golden snapshot again\.$/,
+  );
 });
 
 test("says different for a snapshot file that no longer unpacks", async () => {

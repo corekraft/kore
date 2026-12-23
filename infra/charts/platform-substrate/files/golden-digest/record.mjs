@@ -44,7 +44,7 @@ async function measure(store, uri, objects) {
       measured.push({ name, ...(await digests(name, store.read(key))) });
     } catch (error) {
       throw new Error(
-        `Cannot unpack ${tagOf(uri)}/${name}: ${error.message} Recorded nothing. Build the golden snapshot again.`,
+        `Cannot read or unpack ${tagOf(uri)}/${name}: ${error.message.replace(/\.?$/, ".")} Recorded nothing. Run the Job again. If the cause repeats, build the golden snapshot again.`,
         { cause: error },
       );
     }
