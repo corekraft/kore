@@ -124,9 +124,9 @@ test("counts the component ready only when each server that it renders is availa
     ({ name }) => name === "kore-agent-substrate",
   )!;
   const servers = (await rendered())
-    .filter((m) => m.kind === "Deployment")
-    .map((m) => `deployment/${m.metadata.name}`);
-  expect(servers).toHaveLength(2);
+    .filter((m) => ["Deployment", "DaemonSet"].includes(m.kind))
+    .map((m) => `${m.kind.toLowerCase()}/${m.metadata.name}`);
+  expect(servers).toHaveLength(3);
   expect(component.readiness).toEqual(expect.arrayContaining(servers));
   expect(component.dependencies).toContain("kore-agent-substrate-signer");
 });
@@ -137,9 +137,9 @@ test("refuses an empty list of bootstrap owners, and names the value to set", as
   ).rejects.toThrow("apiServer.bootstrapOwners is empty");
 });
 
-test("gives the writer keys of the store only to the object-store plugin, by reference", async () => {
+test("gives the writer keys of the store only to the object-store plugins, by reference", async () => {
   const uses = (await rendered())
-    .filter((m) => m.kind === "Deployment")
+    .filter((m) => m.spec?.template)
     .flatMap((m) =>
       containersOf(m).flatMap((c) =>
         (c.env ?? [])
@@ -150,9 +150,11 @@ test("gives the writer keys of the store only to the object-store plugin, by ref
           ),
       ),
     );
-  expect(uses).toEqual([
+  expect(uses.sort()).toEqual([
     "ate-api-server/objectstore-plugin AWS_ACCESS_KEY_ID writer-access-key-id",
     "ate-api-server/objectstore-plugin AWS_SECRET_ACCESS_KEY writer-secret-access-key",
+    "atelet/objectstore-plugin AWS_ACCESS_KEY_ID writer-access-key-id",
+    "atelet/objectstore-plugin AWS_SECRET_ACCESS_KEY writer-secret-access-key",
   ]);
 });
 
@@ -237,8 +239,11 @@ test.each([
 test("renders each service account, service and disruption budget of the two servers as upstream wrote them", async () => {
   const workloadless = (manifests: Manifest[]) =>
     manifests
-      .filter((m) =>
-        ["ServiceAccount", "Service", "PodDisruptionBudget"].includes(m.kind),
+      .filter(
+        (m) =>
+          ["ServiceAccount", "Service", "PodDisruptionBudget"].includes(
+            m.kind,
+          ) && m.metadata.name !== "atelet",
       )
       .sort((a, b) =>
         `${a.kind}/${a.metadata.name}`.localeCompare(

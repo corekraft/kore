@@ -4,8 +4,9 @@ checksum of each file. upstream/LICENSE is the licence of these files.
 Copyright 2026 The Agent Substrate Authors. Licensed under the Apache License, Version 2.0.
 
 The chart renders the upstream bindings, the ClusterRole ate-api-server, each Role and the
-admission policy as upstream wrote them. It takes two workloads from these files: ate-api-server and
-ate-controller, with the changes of item 7.
+admission policy as upstream wrote them. It takes three workloads from these files:
+ate-api-server and ate-controller, with the changes of item 7, and atelet, with the changes of
+items 7 and 11.
 
 Each change of Kore is in patches/ or in templates/, beside the unchanged copy.
 The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
@@ -54,6 +55,13 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    reach that port. Thus the log of the store cannot name the address of a caller: each request
    comes from 127.0.0.1. The pod holds each TCP buffer to 512 KiB or less, so that a full load
    stays in the memory limit of the forwarder.
+11. templates/servers.yaml also renders the DaemonSet of atelet, its ServiceAccount and its pod
+   quota. It pins both images and gives each container a memory request and limit from values.yaml.
+   atelet keeps only the host paths /var/lib/ate and /var/lib/atelet. It loses the kubelet plugin
+   folders, /dev and the image credential provider of the node, with their arguments. Thus it
+   pulls only public images, offers no host device and mounts no CSI volume. Its
+   objectstore-plugin gets the store and the writer keys as in item 7. Reason: a sandbox of the
+   class gVisor needs none of these paths, and each one is a way into the node.
 
 Before the flag is on in an environment, no other pod there can mount /var/lib/ate or a folder above
 it, because patches/admission.yaml refuses the pod. The node exporter of Prometheus mounts / by

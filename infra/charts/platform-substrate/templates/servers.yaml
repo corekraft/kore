@@ -3,18 +3,51 @@
 {{- end }}
 {{- $config := .Files.Get "patches/server-config.yaml" }}
 {{- $config = tpl $config . }}
-{{- range $file := list "ate-api-server.yaml" "ate-controller.yaml" }}
+{{- $nodeState := list "/var/lib/ate" "/var/lib/atelet" }}
+{{- range $file := list "ate-api-server.yaml" "ate-controller.yaml" "atelet.yaml" }}
 {{- range $source := splitList "\n---\n" ($.Files.Get (printf "upstream/manifests/ate-install/%s" $file)) }}
 {{- $object := fromYaml $source }}
-{{- if eq $object.kind "Deployment" }}
+{{- if has $object.kind (list "Deployment" "DaemonSet") }}
 {{- $name := $object.metadata.name }}
 {{- $pod := $object.spec.template.spec }}
+{{- $dropped := list }}
+{{- if eq $object.kind "Deployment" }}
 {{- $_ := set $object.spec "replicas" (index $.Values.replicas $name) }}
+{{- else }}
+{{- $volumes := list }}
+{{- range $volume := $pod.volumes }}
+{{- if and (hasKey $volume "hostPath") (not (has (dig "hostPath" "path" "" $volume) $nodeState)) }}
+{{- $dropped = append $dropped $volume.name }}
+{{- else }}
+{{- $volumes = append $volumes $volume }}
+{{- end }}
+{{- end }}
+{{- $_ := set $pod "volumes" $volumes }}
+{{- end }}
 {{- range $container := concat (default list $pod.initContainers) $pod.containers }}
 {{- $image := index $.Values.images (base $container.image) }}
 {{- $_ := set $container "image" (printf "%s:%s@%s" $image.repository $image.tag $image.digest) }}
-{{- $memory := index $.Values.memory $container.name }}
+{{- $own := printf "%s-%s" $name $container.name }}
+{{- $memory := index $.Values.memory (ternary $own $container.name (hasKey $.Values.memory $own)) }}
 {{- $_ := set $container "resources" (dict "requests" (dict "memory" $memory) "limits" (dict "memory" $memory)) }}
+{{- if $dropped }}
+{{- $mounts := list }}
+{{- range $mount := $container.volumeMounts }}
+{{- if not (has $mount.name $dropped) }}
+{{- $mounts = append $mounts $mount }}
+{{- end }}
+{{- end }}
+{{- $_ := set $container "volumeMounts" $mounts }}
+{{- end }}
+{{- if eq $container.name "atelet" }}
+{{- $args := list }}
+{{- range $arg := $container.args }}
+{{- if not (hasPrefix "--image-credential-provider-" $arg) }}
+{{- $args = append $args $arg }}
+{{- end }}
+{{- end }}
+{{- $_ := set $container "args" $args }}
+{{- end }}
 {{- if eq $container.name "ate-api-server" }}
 {{- range $owner := $.Values.apiServer.bootstrapOwners }}
 {{- $_ := set $container "args" (append $container.args (printf "--authz-bootstrap-owners=%s" $owner)) }}
@@ -42,7 +75,7 @@
 {{- $_ := set $metadata "annotations" (merge (dict "checksum/config" (sha256sum $config)) (default dict $metadata.annotations)) }}
 ---
 {{ toYaml $object }}
-{{- else if has $object.kind (list "ServiceAccount" "Service" "PodDisruptionBudget") }}
+{{- else if has $object.kind (list "ServiceAccount" "Service" "PodDisruptionBudget" "ResourceQuota") }}
 ---
 {{ toYaml $object }}
 {{- end }}
