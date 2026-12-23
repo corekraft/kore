@@ -17,14 +17,43 @@ describe("the merge guard judges the harness command by its name, as it judges t
       "the harness command after another command",
     ],
     ["node skills/bin/harness.mjs judge merge 12", "the node launch"],
-    ["node /opt/kore/skills/bin/harness.mjs judge merge 12", "the node launch by an absolute path"],
-    ["node ../kore/skills/bin/harness.mjs judge merge 12", "the node launch by a ../ path"],
-    ["node --no-warnings skills/bin/harness.mjs judge merge 12", "the node launch with an option before the script"],
+    [
+      "node /opt/kore/skills/bin/harness.mjs judge merge 12",
+      "the node launch by an absolute path",
+    ],
+    [
+      "node ../kore/skills/bin/harness.mjs judge merge 12",
+      "the node launch by a ../ path",
+    ],
+    [
+      "node --no-warnings skills/bin/harness.mjs judge merge 12",
+      "the node launch with an option before the script",
+    ],
     ["skills/bin/harness.mjs judge merge 12", "harness.mjs started directly"],
-    ["./.claude/hooks/harness.sh judge merge 12", "harness.sh started directly"],
+    [
+      "./.claude/hooks/harness.sh judge merge 12",
+      "harness.sh started directly",
+    ],
     ["timeout 60 harness judge merge 12", "the harness command behind timeout"],
     ["nice -n 5 harness judge merge 12", "the harness command behind nice"],
-    ["mise exec -- harness judge merge 12", "the harness command behind mise exec"],
+    [
+      "mise exec -- harness judge merge 12",
+      "the harness command behind mise exec",
+    ],
+    ["mise x -- harness judge merge 12", "the harness command behind mise x"],
+    [
+      "timeout 60 env harness judge merge 12",
+      "the harness command behind timeout and env",
+    ],
+    [
+      "timeout 60 bash -c 'harness judge merge 12'",
+      "the harness command behind timeout and bash -c",
+    ],
+    ["sh .claude/hooks/harness.sh judge merge 12", "harness.sh started by sh"],
+    [
+      "bash skills/bin/harness.mjs judge merge 12",
+      "harness.mjs started by bash",
+    ],
   ])("refuses a writer's merge written as %s", async (command) => {
     blocked(await asAgent("writer", command), "role-no-merge");
   });

@@ -148,6 +148,8 @@ const NODE_VALUED = new Set([
 ]);
 const TIMEOUT_VALUED = new Set(["-s", "-k", "--signal", "--kill-after"]);
 const NICE_VALUED = new Set(["-n", "--adjustment"]);
+const MISE_RUNS = new Set(["exec", "x"]);
+const LAUNCHERS = new Set(["node", "bash", "sh", "zsh", "dash", "ksh"]);
 
 function afterOptions(
   words: readonly string[],
@@ -172,33 +174,36 @@ function afterMiseExec(words: readonly string[]): readonly string[] {
   return words.slice(at);
 }
 
-function behindWrappers(
-  words: readonly string[],
-  depth = 0,
-): readonly string[] {
+function behindWrapper(words: readonly string[]): readonly string[] {
   const name = basename(words[0] ?? "");
-  if (depth >= MAX_DEPTH || !["timeout", "nice", "mise"].includes(name)) {
-    return words;
-  }
   if (name === "mise") {
-    return words[1] === "exec"
-      ? behindWrappers(afterMiseExec(words.slice(2)), depth + 1)
+    return MISE_RUNS.has(words[1] ?? "")
+      ? afterMiseExec(words.slice(2))
       : words;
   }
-  const rest = afterOptions(
-    words.slice(1),
-    name === "timeout" ? TIMEOUT_VALUED : NICE_VALUED,
-  );
-  return behindWrappers(name === "timeout" ? rest.slice(1) : rest, depth + 1);
+  if (name === "timeout" || name === "nice") {
+    const rest = afterOptions(
+      words.slice(1),
+      name === "timeout" ? TIMEOUT_VALUED : NICE_VALUED,
+    );
+    return name === "timeout" ? rest.slice(1) : rest;
+  }
+  return words;
 }
 
-function judgeArgs(line: readonly string[]): readonly string[] | undefined {
-  const command = behindWrappers(line);
+function judgeLines(segment: readonly string[]): string[][] {
+  return expand(segment).flatMap((line) => {
+    const rest = behindWrapper(line);
+    return rest === line ? [line] : judgeLines(rest);
+  });
+}
+
+function judgeArgs(command: readonly string[]): readonly string[] | undefined {
   const name = basename(command[0] ?? "");
   if (name === "harness") {
     return command.slice(1);
   }
-  if (name === "node") {
+  if (LAUNCHERS.has(name)) {
     const rest = afterOptions(command.slice(1), NODE_VALUED);
     return JUDGE_SCRIPTS.has(basename(rest[0] ?? ""))
       ? rest.slice(1)
@@ -208,7 +213,7 @@ function judgeArgs(line: readonly string[]): readonly string[] | undefined {
 }
 
 export const runsJudgeTool = (segment: readonly string[]): boolean =>
-  expand(segment).some((line) => {
+  judgeLines(segment).some((line) => {
     const judge = judgeArgs(line);
     return (
       judge !== undefined &&

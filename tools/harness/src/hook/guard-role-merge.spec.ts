@@ -216,7 +216,7 @@ describe("runsJudgeTool: the judge's merge, approve or send-back", () => {
     expect(runsJudgeTool(judge("judge", "merge", "12", "--help"))).toBe(true);
   });
 
-  it("is false when the script is not the harness the caller names", () => {
+  it("is false for a node script that is not named harness.mjs or harness.sh", () => {
     expect(runsJudgeTool(["node", "other.mjs", "judge", "merge"])).toBe(false);
   });
 });
