@@ -248,7 +248,9 @@ test("renders each service account, service and disruption budget of the two ser
     ...(await upstream("ate-controller.yaml")),
   ]);
   expect(expected.length).toBeGreaterThan(0);
-  const installed = (await rendered()).filter((m) => m.metadata.name !== store);
+  const installed = (await rendered()).filter(
+    (m) => ![store, "postgres"].includes(m.metadata.name),
+  );
   expect(workloadless(installed)).toEqual(expected);
 });
 

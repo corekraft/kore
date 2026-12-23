@@ -4,8 +4,8 @@ checksum of each file. upstream/LICENSE is the licence of these files.
 Copyright 2026 The Agent Substrate Authors. Licensed under the Apache License, Version 2.0.
 
 The chart renders the upstream bindings, the ClusterRole ate-api-server, each Role and the
-admission policy as upstream wrote them. It takes two workloads from these files: ate-api-server and
-ate-controller, with the changes of item 7.
+admission policy as upstream wrote them. It takes three workloads from these files: ate-api-server
+and ate-controller, with the changes of item 7, and postgres, with the changes of item 11.
 
 Each change of Kore is in patches/ or in templates/, beside the unchanged copy.
 The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
@@ -24,9 +24,10 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
 4. templates/network-policies.yaml changes two upstream policies of ate-system:
    ate-api-server admits the pods of agent-runtime, and of the setup Job while the bootstrap list
    names it, in place of each namespace with the label ate.dev/api-access=true. atenet-router
-   admits the pods of agent-runtime in place of each source. The setup Job makes the atespace, the access policy and the actor
-   template of agent-runtime, so it needs the API. values.yaml names agent-runtime and the
-   namespace and label of the setup Job.
+   admits the pods of agent-runtime in place of each source. The setup Job makes the atespace,
+   the access policy and the actor template of agent-runtime, so it needs the API. values.yaml
+   names agent-runtime and the setup pods (app=substrate-setup in the namespace
+   agent-runtime-substrate-setup).
 5. patches/admission.yaml is new. It admits in agent-sandbox-workers only the worker pod that
    ate-controller makes: the pinned worker image, the ten capabilities, the host paths
    /var/lib/ate and /dev/net/tun, the pod certificate, and no Secret, ConfigMap or token. In
@@ -36,7 +37,9 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
 7. templates/servers.yaml renders the Deployments of ate-api-server and ate-controller, with their
    ServiceAccounts, Services and disruption budget. It changes these fields of each Deployment: the
    replica count, each image to a pinned one, and each memory request and limit, all from
-   values.yaml. It adds one owner argument for each bootstrap owner to ate-api-server. It gives
+   values.yaml. It adds one owner argument for each bootstrap owner to ate-api-server.
+   The default owner is kore-no-bootstrap-owner, which names nobody, because upstream makes each
+   listed account a global owner. It gives
    objectstore-plugin the s3 backend, the store endpoint and the writer keys of the store. Reason:
    Kore installs from a release, with one store and a memory limit on each container. The flag
    `agent-substrate` keeps these two servers off.
@@ -56,13 +59,28 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    reach that port. Thus the log of the store cannot name the address of a caller: each request
    comes from 127.0.0.1. The pod holds each TCP buffer to 512 KiB or less, so that a full load
    stays in the memory limit of the forwarder.
-11. templates/agent-runtime-sandboxes.yaml is ours. It makes the namespace
+11. templates/postgres.yaml renders the PostgreSQL of upstream from its unchanged manifest. It
+   changes these things. Both containers take the image, the memory request and limit and the CPU
+   request from values.yaml, with no CPU limit. The claim is 10 GiB of the class kore-standard, not
+   500 GiB, and no backup covers it. Both containers drop each capability, and the database adds
+   back the five that its image needs to start. The start of the database waits for the server on
+   TCP, because the temporary server of the image listens only on the socket. It then runs the
+   setup script of upstream, pkg/postgressetup/setup.sql, in one transaction. Reason: Kore does not
+   run the setup program of upstream.
+12. Kore installs no ate-idp-server, and templates/network-policies.yaml leaves out its network
+   policy. The issuer https://idp.ate-system.svc stays in the configuration of ate-api-server and
+   names no server.
+13. templates/agent-runtime-sandboxes.yaml is ours. It makes the namespace
    agent-runtime-substrate-setup with the ConfigMap substrate-setup, which holds the access policy
    and the actor template of agent-runtime. It also makes the WorkerPool agent-runtime in
    agent-sandbox-workers, with one worker that has room for one sandbox. Reason: agent-runtime
    takes these from git. The record "agent-runtime gives its agent sandboxes one worker and one
    actor template that git renders" gives each choice. Before the flag is on in nonprod, a
    readiness check must cover the pool.
+
+To rebuild after the loss of the database, do the steps of decision 11 of the record
+"Kore installs Agent Substrate from unchanged copies of its upstream files". Rebuild the store and
+the database together.
 
 Before the flag is on in an environment, no other pod there can mount /var/lib/ate or a folder above
 it, because patches/admission.yaml refuses the pod. The node exporter of Prometheus mounts / by
