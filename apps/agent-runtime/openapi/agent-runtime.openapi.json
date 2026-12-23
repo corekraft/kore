@@ -573,7 +573,12 @@
                 "holder": { "type": ["string", "null"] },
                 "lane": { "type": "string" },
                 "endedAt": { "type": "string", "format": "date-time" },
-                "signedOut": { "type": "boolean", "description": "False when the sign-out failed." }
+                "signedOut": { "type": "boolean", "description": "False when the sign-out failed." },
+                "endedBecause": {
+                  "type": ["string", "null"],
+                  "enum": ["CRASHED", "SUSPENDED", "LOST", null],
+                  "description": "Set when the service ended the agent sandbox because it crashed, was suspended or was not found."
+                }
               }
             }
           }

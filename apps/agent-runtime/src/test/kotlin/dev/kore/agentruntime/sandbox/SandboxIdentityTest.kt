@@ -129,6 +129,14 @@ class SandboxIdentityTest {
     }
 
     @Test
+    fun `a start with signIn asks for no worker identity and no outbound credential`() {
+        val view = service().start(request.copy(signIn = true))
+
+        assertEquals(emptyList<IdentityRequest>(), identity.asked)
+        assertNull(cluster.find(view.id)?.spec?.workerIdentityId)
+    }
+
+    @Test
     fun `a refused identity creates nothing and releases the admission`() {
         identity.refusal = IdentityAnswer.Refused("GRANT_NOT_APPROVED", "Ask for the approval.")
 

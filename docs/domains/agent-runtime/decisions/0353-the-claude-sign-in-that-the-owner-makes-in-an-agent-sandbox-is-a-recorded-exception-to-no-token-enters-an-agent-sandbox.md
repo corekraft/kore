@@ -204,6 +204,15 @@ A start that did not finish gets no notice, because no command and no terminal
 opens in it. If the service saw a sign-in there, or cannot tell, the owner gets
 the notice.
 
+To find a sign-in, the service looks only for the credential file. It never reads
+that file. If the check cannot run, the service counts that as a sign-in. The
+notice then says that the service could not check. It does not say that the owner
+signed in.
+
+A start can stop before it finishes, and its agent sandbox then does not run. The
+service refuses each command there. The refusal says to start a new one with a
+new key. The next sweep deletes that agent sandbox.
+
 The record
 [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md)
 refines this section. It names the ends with no archive. A model call does not
