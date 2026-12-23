@@ -75,6 +75,7 @@ data class WorkRecord(
     val requestKey: String? = null,
 )
 
+private const val RESULT_UNREADABLE = "RESULT_UNREADABLE"
 private val ENDED_PHASES = setOf(WorkPhase.DONE, WorkPhase.REFUSED, WorkPhase.INTERRUPTED)
 
 class WorkRecords(
@@ -204,6 +205,31 @@ class TicketWork(
             }
         }
 
+    fun readLast(sandboxId: String): Boolean {
+        records.requireReadable()
+        val lock = lockOf(sandboxId)
+        if (!lock.tryLock()) {
+            log.warn("The last results of the agent sandbox {} are not read, because a sweep takes them now.", sandboxId)
+            return false
+        }
+        return try {
+            records.pendingWorks().filter { it.sandboxId == sandboxId }.map(::readOnce).all { it }
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    private fun readOnce(record: WorkRecord): Boolean {
+        when (val state = relay.state(record.sandboxId, record.view.ticket)) {
+            is WorkState.Ended -> settle(record, state.changes)
+            WorkState.TooLarge -> refused(record, ResultRefusal.RESULT_TOO_LARGE.name)
+            WorkState.Unreadable -> refused(record, RESULT_UNREADABLE)
+            WorkState.Busy, WorkState.AskAgain, WorkState.SourceTooLarge -> return false
+            WorkState.Working, is WorkState.Waiting, WorkState.NotStarted, WorkState.Unknown -> Unit
+        }
+        return true
+    }
+
     private fun requireFree(sandbox: SandboxView) {
         if (sandbox.state != SandboxState.HELD) refuse(WorkRefusal.SANDBOX_NOT_HELD)
         if (records.takesNoMore(sandbox.id)) refuse(WorkRefusal.SANDBOX_TAKES_NO_TICKETS)
@@ -288,7 +314,7 @@ class TicketWork(
             }
             is WorkState.Ended -> settle(record, state.changes)
             WorkState.TooLarge -> refused(record, ResultRefusal.RESULT_TOO_LARGE.name)
-            WorkState.Unreadable -> refused(record, "RESULT_UNREADABLE")
+            WorkState.Unreadable -> refused(record, RESULT_UNREADABLE)
             WorkState.NotStarted ->
                 if (running) {
                     interrupt(record, WorkInterruption.RELAY_HOLDS_NO_WORK)
@@ -343,5 +369,7 @@ class TicketWork(
     private fun <T> locked(
         sandboxId: String,
         block: () -> T,
-    ): T = locks.computeIfAbsent(sandboxId) { ReentrantLock() }.withLock(block)
+    ): T = lockOf(sandboxId).withLock(block)
+
+    private fun lockOf(sandboxId: String) = locks.computeIfAbsent(sandboxId) { ReentrantLock() }
 }
