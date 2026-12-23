@@ -16,6 +16,7 @@ import {
   type BackupManifest,
   type BackupTargetKind,
 } from "./backup-manifest.js";
+import { ownTargetOf, type OwnTarget } from "./backup-database-target.js";
 import { backupRecipients } from "./backup-recipients.js";
 import type { ObjectStore } from "./backup-s3.js";
 import type { DumpResult } from "./backup-tools.js";
@@ -54,7 +55,7 @@ export interface BatchDatabase {
   postgresDatabase: string;
   host: string;
   user: string;
-  servicePath?: ServicePath | undefined;
+  ownTarget?: OwnTarget | undefined;
   drillRecipient?: string | undefined;
 }
 
@@ -93,33 +94,6 @@ function drillRecipientOf(entry: unknown, index: number): string | undefined {
   return value;
 }
 
-function servicePathOf(entry: unknown, index: number): ServicePath | undefined {
-  const value: unknown =
-    typeof entry === "object" && entry !== null
-      ? Reflect.get(entry, "servicePath")
-      : undefined;
-  if (value === undefined) {
-    return undefined;
-  }
-  const part = (name: keyof ServicePath): string => {
-    const text: unknown =
-      typeof value === "object" && value !== null
-        ? Reflect.get(value, name)
-        : undefined;
-    if (typeof text !== "string" || text === "") {
-      throw new Error(
-        `--databases entry ${index} has a servicePath with no ${name}: set organization, suborganization and service, or remove servicePath`,
-      );
-    }
-    return text;
-  };
-  return {
-    organization: part("organization"),
-    suborganization: part("suborganization"),
-    service: part("service"),
-  };
-}
-
 function batchDatabaseOf(entry: unknown, index: number): BatchDatabase {
   const field = (name: (typeof batchFields)[number]): string => {
     const value: unknown =
@@ -139,7 +113,7 @@ function batchDatabaseOf(entry: unknown, index: number): BatchDatabase {
     postgresDatabase: field("postgresDatabase"),
     host: field("host"),
     user: field("user"),
-    servicePath: servicePathOf(entry, index),
+    ownTarget: ownTargetOf(entry, index),
     drillRecipient: drillRecipientOf(entry, index),
   };
 }

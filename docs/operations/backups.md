@@ -85,6 +85,13 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   The job's inputs still read the placeholder until that substitution lands,
   so no backup flag turns on before it does. Both backup flags are off in
   every overlay.
+- **A bucket for one database (built, dark).** An entry in
+  `backup.databaseTargets` sends one database to its own bucket, with its own
+  credential Secret and service path. `kore backup write-credential
+--environment <env> --database <claim name>` applies that Secret from stdin. A
+  missing Secret fails the backup of that database only. A restore finds the
+  bucket through the entry, so keep the entry while its backups are needed. No
+  overlay declares an entry yet.
 - **Who holds what.** The box holds only public recipients and a write-only
   credential, so it can write backups and never read or delete them. Restore,
   decryption and deletion run only on the controller, which holds the read and

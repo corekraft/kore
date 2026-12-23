@@ -1,3 +1,8 @@
+import {
+  credentialNameErrors,
+  databaseTargetErrors,
+  databaseTargetsSchema,
+} from "./backup-database-targets.js";
 import { schemaErrors, type SchemaNode } from "./schema-subset.js";
 import { isAgeRecipient, PLACEHOLDER_RECIPIENT } from "./sops-recipients.js";
 import type { BackupDeclaration, Environment, Repository } from "./types.js";
@@ -40,6 +45,7 @@ export const backupSchema: SchemaNode = {
         kind: { enum: ["interim", "off-host"] },
       },
     },
+    databaseTargets: databaseTargetsSchema,
     retention: {
       type: "object",
       required: ["daily"],
@@ -50,18 +56,6 @@ export const backupSchema: SchemaNode = {
 };
 
 const ipv4 = /^\d{1,3}(\.\d{1,3}){3}$/;
-
-const credentialNamePattern = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/;
-
-function credentialsNameErrors(declared: BackupDeclaration): string[] {
-  const secret = declared.target?.credentials?.secret;
-  if (typeof secret !== "string" || credentialNamePattern.test(secret)) {
-    return [];
-  }
-  return [
-    "backup.target.credentials.secret is not a name. Use only the name of the stored credential: lowercase letters, digits and hyphens, at most 63 characters. The credential value never goes in the overlay or in git, and this message does not print it.",
-  ];
-}
 
 function hostOf(endpoint: string): string | undefined {
   try {
@@ -201,7 +195,11 @@ export function backupTargetErrors(repository: Repository): string[] {
   }
   return [
     ...schemaErrors(backupSchema, declared, "backup"),
-    ...credentialsNameErrors(declared),
+    ...credentialNameErrors(
+      declared.target?.credentials?.secret,
+      "backup.target.credentials.secret",
+    ),
+    ...databaseTargetErrors(declared),
     ...offHostErrors(declared, environment.platform?.domain),
     ...recipientErrors(environment, repository.sopsRecipients),
     ...jobInputErrors(repository),

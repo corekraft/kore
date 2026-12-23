@@ -105,21 +105,19 @@ test("a database with a service path is stored under that path, with its cluster
   });
 });
 
-test("an entry may name its service path, and the list keeps it", () => {
-  const entry = { ...LEADS, servicePath: SERVICE_PATH };
-  expect(parseBatchDatabases(listed([entry]))).toEqual([entry]);
+test("an entry keeps its own target: the bucket, the credential Secret and the service path", () => {
+  const ownTarget = {
+    bucket: "kore-flagger-backups",
+    credentialSecret: "flagger-backup-write",
+    servicePath: SERVICE_PATH,
+  };
+  expect(parseBatchDatabases(listed([{ ...LEADS, ...ownTarget }]))).toEqual([
+    { ...LEADS, ownTarget },
+  ]);
 });
 
-test("a service path that misses a part is refused by its index and part, so no backup lands in the wrong place", () => {
-  for (const servicePath of [
-    { ...SERVICE_PATH, service: "" },
-    { organization: "corekraft", suborganization: "platform" },
-  ]) {
-    expect(() =>
-      parseBatchDatabases(listed([{ ...LEADS, servicePath }])),
-    ).toThrow("--databases entry 0 has a servicePath with no service");
-  }
+test("an entry with a service path and no bucket is refused, since a restore looks for that path only in the bucket of its database", () => {
   expect(() =>
-    parseBatchDatabases(listed([{ ...LEADS, servicePath: "flagger" }])),
-  ).toThrow("--databases entry 0 has a servicePath with no organization");
+    parseBatchDatabases(listed([{ ...LEADS, servicePath: SERVICE_PATH }])),
+  ).toThrow("--databases entry 0 has its own target with no bucket");
 });

@@ -135,8 +135,20 @@ export interface BackupFacts {
   >;
 }
 
+export interface BackupDatabaseTarget {
+  database: string;
+  bucket: string;
+  credentials: { secret: string };
+  servicePath: {
+    organization: string;
+    suborganization: string;
+    service: string;
+  };
+}
+
 export interface BackupDeclaration {
   target: BackupTargetDeclaration;
+  databaseTargets?: BackupDatabaseTarget[];
   retention: { daily: number };
   schedule: string;
 }
