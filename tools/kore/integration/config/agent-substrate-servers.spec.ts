@@ -111,6 +111,13 @@ test("starts ate-api-server with each bootstrap owner of the values, and with no
   ).toEqual(["a", "b"]);
 });
 
+test("sets ate-controller to refuse in atunnel each name that no rule allows", async () => {
+  const flags = containersOf(deployment(await rendered(), "ate-controller"))
+    .flatMap(({ args }) => args ?? [])
+    .filter((arg) => arg.startsWith("--dns-egress-policy"));
+  expect(flags).toEqual(["--dns-egress-policy=enforce-in-atunnel"]);
+});
+
 test("refuses an empty list of bootstrap owners, and names the value to set", async () => {
   await expect(
     rendered(["--set-json", "apiServer.bootstrapOwners=[]"]),
