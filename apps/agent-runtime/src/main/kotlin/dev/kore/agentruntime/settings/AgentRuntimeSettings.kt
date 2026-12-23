@@ -57,6 +57,7 @@ class AgentRuntimeSettings(
         val records: String = "",
         val atespace: String = "ate-demo-sandbox",
         val template: String = "sandbox-template",
+        val templateFile: String = "",
         val vcpu: Int = 2,
         val memoryGiB: Int = 1,
         val timeoutSeconds: Long = 120,
