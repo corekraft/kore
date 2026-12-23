@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { test } from "vitest";
+import { parse } from "yaml";
 import { findRoot } from "../../src/config/index.js";
 
 const HOST_DIR = "infra/hosts/vps";
@@ -23,17 +24,23 @@ async function readRoot(path: string): Promise<string> {
 const FLAG_GATE =
   /\{% if not agent_panes_kernel_reboot_in_window \| bool %\}\n([\s\S]*?)\{% endif %\}\n/;
 
-function renderWrapper(template: string, flagOn: boolean): string {
-  return template.replace(FLAG_GATE, (_block, off: string) =>
-    flagOn ? "" : off,
-  );
+const HOST_PLACEHOLDER = "{{ agent_panes_host }}";
+
+function renderWrapper(
+  template: string,
+  flagOn: boolean,
+  host: string,
+): string {
+  return template
+    .replace(FLAG_GATE, (_block, off: string) => (flagOn ? "" : off))
+    .replaceAll(HOST_PLACEHOLDER, host);
 }
 
 const INCUS_STUB = [
   "#!/usr/bin/env bash",
   "printf 'CALL\\0' >> \"$KORE_STUB_LOG\"",
   'printf \'%s\\0\' "$@" >> "$KORE_STUB_LOG"',
-  'if [ "$*" = "exec kore-agents -- true" ]; then',
+  'if [ "$*" = "exec $KORE_STUB_HOST -- true" ]; then',
   '  left="$(cat "$KORE_STUB_PROBE" 2>/dev/null || echo 0)"',
   '  if [ "$left" -gt 0 ]; then',
   '    echo $((left - 1)) > "$KORE_STUB_PROBE"',
@@ -55,7 +62,11 @@ interface Sandbox {
   readonly env: Readonly<Record<string, string>>;
 }
 
-async function sandbox(probeFailures: number, flagOn = true): Promise<Sandbox> {
+async function sandbox(
+  probeFailures: number,
+  flagOn = true,
+  host = "kore-agents",
+): Promise<Sandbox> {
   const root = await findRoot();
   const template = await readFile(join(root, WRAPPER), "utf8");
   const dir = await mkdtemp(join(tmpdir(), "kore-agent-panes-"));
@@ -71,7 +82,7 @@ async function sandbox(probeFailures: number, flagOn = true): Promise<Sandbox> {
     await writeFile(join(bin, name), body);
     await chmod(join(bin, name), 0o755);
   }
-  await writeFile(script, renderWrapper(template, flagOn));
+  await writeFile(script, renderWrapper(template, flagOn, host));
   await writeFile(probe, String(probeFailures));
   return {
     script,
@@ -80,6 +91,7 @@ async function sandbox(probeFailures: number, flagOn = true): Promise<Sandbox> {
       PATH: `${bin}:${process.env["PATH"] ?? ""}`,
       KORE_STUB_LOG: log,
       KORE_STUB_PROBE: probe,
+      KORE_STUB_HOST: host,
     },
   };
 }
@@ -149,8 +161,46 @@ test("the role reads kernel-reboot-in-window from the vps overlay, the flag that
   const defaults = await readRoot(DEFAULTS);
   assert.match(
     defaults,
-    /^agent_panes_kernel_reboot_in_window: >-\n {2}\{\{ \(lookup\('ansible\.builtin\.file', playbook_dir ~ '\/\.\.\/\.\.\/environments\/vps\/environment\.yaml'\)\n {2}\| from_yaml\)\.features\['kernel-reboot-in-window'\] \| default\(false\) \}\}\n$/m,
+    /^agent_panes_kernel_reboot_in_window: >-\n {2}\{\{ \(lookup\('ansible\.builtin\.file', playbook_dir ~ '\/\.\.\/\.\.\/environments\/vps\/environment\.yaml'\)\n {2}\| from_yaml\)\.features\['kernel-reboot-in-window'\] \| default\(false\) \}\}\n/m,
   );
+});
+
+test("the role names the VM the wrapper drives as agent_panes_host, kore-agents by default, and the wrapper names no VM of its own", async () => {
+  const defaults = await readRoot(DEFAULTS);
+  assert.match(defaults, /^agent_panes_host: kore-agents$/m);
+  const wrapper = await readRoot(WRAPPER);
+  assert.match(wrapper, /exec incus exec \{\{ agent_panes_host \}\} -- runuser/);
+  assert.doesNotMatch(wrapper, /kore-agents/);
+});
+
+test("the wrapper drives only the VM that agent_panes_host names, in every incus call", async () => {
+  const box = await sandbox(0, true, "kore-agent-runner");
+  const outcome = await invoke(box, ["restart"]);
+  assert.equal(outcome.code, 0);
+  const vms = outcome.calls
+    .filter((call) => call[0] === "exec")
+    .map((call) => call[1]);
+  assert.ok(vms.length > 0, "the wrapper called incus");
+  assert.deepEqual([...new Set(vms)], ["kore-agent-runner"]);
+});
+
+test("restart names the VM that agent_panes_host names, and no other, when that guest never answers", async () => {
+  const box = await sandbox(1000, true, "kore-agent-runner");
+  const outcome = await invoke(box, ["restart"]);
+  assert.notEqual(outcome.code, 0);
+  assert.match(outcome.stderr, /kore-agent-runner/);
+  assert.match(outcome.stderr, /incus info kore-agent-runner/);
+  assert.doesNotMatch(outcome.stderr, /kore-agents/);
+});
+
+test("epyc.yaml applies the agent-panes role first in the play of kore-agent-runner, with agent_panes_host set to kore-agent-runner", async () => {
+  const plays: { hosts: string; roles: (string | { role: string; vars?: Record<string, unknown> })[] }[] =
+    parse(await readRoot("infra/hosts/vps/epyc.yaml"));
+  const play = plays.find((candidate) => candidate.hosts === "kore-agent-runner");
+  assert.deepEqual(play?.roles[0], {
+    role: "agent-panes",
+    vars: { agent_panes_host: "kore-agent-runner" },
+  });
 });
 
 test("stop --yes reaches the harness inside kore-agents as the agent, with the consent passed on unchanged and no guest-agent wait", async () => {
@@ -220,7 +270,13 @@ test("with kernel-reboot-in-window off, the installed wrapper refuses stop and r
     const outcome = await invoke(box, args);
     assert.equal(outcome.code, 1, args.join(" "));
     assert.match(outcome.stderr, /kernel-reboot-in-window was off/);
-    assert.match(outcome.stderr, /No playbook applies to kore-vps now/);
+    assert.match(outcome.stderr, /kernel-reboot-in-window on in that file/);
+    assert.match(
+      outcome.stderr,
+      /run the play of kore-agent-runner in infra\/hosts\/vps\/epyc\.yaml again/,
+    );
+    assert.doesNotMatch(outcome.stderr, /kore-vps/);
+    assert.doesNotMatch(outcome.stderr, /No playbook applies/);
     assert.doesNotMatch(outcome.stderr, /mise run/);
     assert.deepEqual(outcome.calls, [], args.join(" "));
   }
