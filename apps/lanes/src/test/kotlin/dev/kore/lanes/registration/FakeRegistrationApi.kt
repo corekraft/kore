@@ -17,14 +17,7 @@ import tools.jackson.databind.node.ArrayNode
 import tools.jackson.databind.node.ObjectNode
 import tools.jackson.databind.json.JsonMapper
 
-enum class FakeMode {
-    STORES_WHAT_IT_GETS,
-    DROPS_SPEND_CENTS,
-    LOSES_THE_SUBJECT,
-    REJECTS_EVERY_TOKEN,
-    CHANGES_A_STATION,
-    READS_AS_HTML,
-}
+enum class FakeMode { STORES_WHAT_IT_GETS, DROPS_SPEND_CENTS, LOSES_THE_SUBJECT, REJECTS_EVERY_TOKEN, CHANGES_A_STATION, READS_AS_HTML }
 
 class FakeRegistrationApi(private val mode: FakeMode, private val trusted: RegistrationKeys) : AutoCloseable {
     private val mapper = JsonMapper.builder().build()
