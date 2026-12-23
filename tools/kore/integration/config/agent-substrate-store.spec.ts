@@ -77,7 +77,7 @@ test("lets only a forwarder of the same image listen to the network, with no key
   expect(main!.ports).toBeUndefined();
 });
 
-test("counts the pod ready and alive only through the forwarder", async () => {
+test("probes the readiness and the liveness of the forwarder through its S3 port", async () => {
   const forwarder = (await pod()).containers[1]!;
   expect([forwarder.readinessProbe, forwarder.livenessProbe]).toEqual([
     { httpGet: { path: "/healthz", port: "s3" } },
