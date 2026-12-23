@@ -169,9 +169,10 @@ it("exits 1 on a run that ran no test although each command exits 0, and names i
     profile: { name: "code", from: "shape:impl" },
   } as never);
   vi.mocked(noTestsIn).mockReturnValueOnce(["`npm test` ran no test."]);
-  const context = fixture({});
+  const context = { ...fixture({}), json: true };
+  const stdout = vi.fn<(text: string) => void>();
   const stderr = vi.fn();
-  Object.assign(context.deps, { stderr });
+  Object.assign(context.deps, { stdout, stderr });
 
   expect(await prEvidenceRun(context)).toBe(1);
 
@@ -179,4 +180,7 @@ it("exits 1 on a run that ran no test although each command exits 0, and names i
   expect(stderr).toHaveBeenCalledWith(
     "This evidence run fails: `npm test` ran no test.\n",
   );
+  expect(JSON.parse(stdout.mock.calls[0]?.[0] ?? "")).toMatchObject({
+    noTest: ["`npm test` ran no test."],
+  });
 });
