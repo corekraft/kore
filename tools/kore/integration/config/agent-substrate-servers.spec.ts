@@ -183,7 +183,9 @@ test("gives only ate-api-server the entry pool of the actor CA, and no part the 
   const mounts: string[] = [];
   for (const m of await rendered()) {
     const pod = m.spec?.template?.spec;
-    if (!pod) continue;
+    if (!pod) {
+      continue;
+    }
     for (const volume of pod.volumes ?? []) {
       const secrets = [
         ...(volume.secret?.secretName === actorPool ? [volume.secret] : []),
