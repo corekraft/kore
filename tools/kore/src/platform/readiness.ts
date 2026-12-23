@@ -113,9 +113,7 @@ function nativeCheck(
   return {
     condition,
     run: async (timeout) => {
-      await runner.run("kubectl", [...base, ...args(timeout)], {
-        capture,
-      });
+      await runner.run("kubectl", [...base, ...args(timeout)], { capture });
     },
   };
 }
