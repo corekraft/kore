@@ -9,7 +9,7 @@ const request =
 
 const root = await findRoot();
 
-test.skip(`the suborg store renders an OpenBao provider behind suborg-secret-store-openbao, with role kore-suborgs and the reader ServiceAccount kore-secret-reader, once ${request} lands`, async () => {
+test.skip(`the suborg store renders an OpenBao provider behind suborg-secret-store-openbao, with role kore-suborgs and the reader ServiceAccount suborg-reader, once ${request} lands`, async () => {
   const text = await readFile(
     join(
       root,
@@ -28,8 +28,8 @@ test.skip(`the suborg store renders an OpenBao provider behind suborg-secret-sto
       "the store must authenticate to the role kore-suborgs",
     ],
     [
-      /name: kore-secret-reader/,
-      "the store must authenticate with the ServiceAccount kore-secret-reader",
+      /name: suborg-reader/,
+      "the store must authenticate with the ServiceAccount suborg-reader",
     ],
     [
       /namespaces:\s*\n\s*- \{\{ \$suborg\.metadata\.name \}\}/,
