@@ -63,7 +63,8 @@ class PublicImagesTest(unittest.TestCase):
         self.assertEqual(1, code)
 
     def test_says_how_to_fix_an_images_list_that_it_cannot_read(self):
-        for case, content in {"not JSON": "{", "no name": '[{"visibility": "public"}]', "not a list": "7"}.items():
+        unreadable = {"not JSON": "{", "no name": '[{"visibility": "public"}]', "not a list": "7", "an object": "{}", "a text": '""'}
+        for case, content in unreadable.items():
             with self.subTest(case):
                 (self.app / "images.json").write_text(content)
                 arguments = ["--app", str(self.app), "--jib", "/tar/jib", "--scanner", "trufflehog", "--out", str(self.app / "out")]
