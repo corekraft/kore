@@ -19,6 +19,7 @@ class AgentRuntimeSettings(
     val guestExecStdinChunkBytes: Int = 60000,
     val shapeLimits: ShapeLimits = ShapeLimits(),
     val serviceImageRepository: String = "ghcr.io/cloudnative-pg",
+    val flagger: Flagger = Flagger(),
     val substrate: Substrate = Substrate(),
 ) {
     init {
@@ -41,6 +42,8 @@ class AgentRuntimeSettings(
     class Kubernetes(val baseUrl: String, val tokenFile: String)
 
     class Pod(val namespace: String, val runtimeClassName: String, val image: String)
+
+    class Flagger(val baseUrl: String = "", val keyFile: String = "")
 
     class Substrate(
         val command: String = "kubectl-ate",

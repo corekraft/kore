@@ -35,6 +35,8 @@ data class StartRequest(
 
 data class SandboxList(val suborg: String, val sandboxes: List<SandboxView>)
 
+data class SandboxRunState(val id: String, val runState: String)
+
 private const val REQUEST_KEY_HEADER = "Idempotency-Key"
 private val LABEL_VALUE = Regex("[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?")
 
@@ -68,6 +70,20 @@ class AgentSandboxController(
     fun stop(@PathVariable id: String, request: HttpServletRequest): SandboxView {
         get(id, request)
         return service.stop(id)
+    }
+
+    @PostMapping("/{id}/suspend")
+    fun suspend(@PathVariable id: String, request: HttpServletRequest): SandboxRunState {
+        get(id, request)
+        service.suspend(id)
+        return SandboxRunState(id, "SUSPENDED")
+    }
+
+    @PostMapping("/{id}/resume")
+    fun resume(@PathVariable id: String, request: HttpServletRequest): SandboxRunState {
+        get(id, request)
+        service.resume(id)
+        return SandboxRunState(id, "RUNNING")
     }
 
     @PostMapping

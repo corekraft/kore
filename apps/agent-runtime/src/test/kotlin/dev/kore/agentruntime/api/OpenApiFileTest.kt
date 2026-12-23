@@ -96,7 +96,7 @@ class OpenApiFileTest {
     }
 
     @Test
-    fun `the file holds the four routes with their answers`() {
+    fun `the file holds the routes with their answers`() {
         val answers = file.path("paths").properties().flatMap { (path, operations) ->
             operations.properties().map { (verb, operation) ->
                 "$verb $path" to operation.path("responses").propertyNames().toList()
@@ -105,20 +105,37 @@ class OpenApiFileTest {
 
         val one = "/api/v1/agent-sandboxes/{id}"
         assertEquals(
-            setOf("get /api/v1/agent-sandboxes", "post /api/v1/agent-sandboxes", "get $one", "delete $one"),
+            setOf(
+                "get /api/v1/agent-sandboxes",
+                "post /api/v1/agent-sandboxes",
+                "get $one",
+                "delete $one",
+                "post $one/suspend",
+                "post $one/resume",
+            ),
             answers.keys,
         )
         assertEquals(listOf("200", "400", "401", "502"), answers["get /api/v1/agent-sandboxes"])
         assertEquals(listOf("200", "401", "404", "410", "502"), answers["get $one"])
         assertEquals(listOf("200", "401", "404", "409", "410", "502"), answers["delete $one"])
         assertTrue("502" in answers.getValue("post /api/v1/agent-sandboxes"))
+        listOf("suspend", "resume").forEach {
+            assertEquals(listOf("200", "401", "404", "409", "410", "422", "502"), answers["post $one/$it"])
+        }
+    }
+
+    @Test
+    fun `the file names no engine and no tool of an operator`() {
+        val text = file.toString().lowercase()
+
+        assertEquals(emptyList<String>(), listOf("substrate", "kubectl", "actor").filter { it in text })
     }
 
     @Test
     fun `each route lists the answer 401 CALLER_UNKNOWN`() {
         val routes = file.path("paths").values().flatMap { it.values() }
 
-        assertEquals(4, routes.size)
+        assertEquals(6, routes.size)
         routes.forEach {
             val description = it.path("responses").path("401").path("description").asString("")
             assertTrue("CALLER_UNKNOWN" in description, "${it.path("operationId").asString()} lists no 401")
