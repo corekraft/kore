@@ -2,6 +2,8 @@ import type { Clock, Runner } from "../runtime/index.js";
 
 const REPO = "corekraft/kore";
 const LIVE = ["queued", "in_progress"];
+const CALL_LIMIT_MS = 60_000;
+const TIMED_OUT = 124;
 const POLL_MS = 10_000;
 const POLLS = 60;
 
@@ -22,18 +24,25 @@ async function runsOf(
   runner: Runner,
   workflow: string,
 ): Promise<Run[] | string> {
-  const run = await runner.run("gh", [
-    "run",
-    "list",
-    "--repo",
-    REPO,
-    "--workflow",
-    workflow,
-    "--limit",
-    "5",
-    "--json",
-    "databaseId,status,conclusion,url",
-  ]);
+  const run = await runner.run(
+    "gh",
+    [
+      "run",
+      "list",
+      "--repo",
+      REPO,
+      "--workflow",
+      workflow,
+      "--limit",
+      "5",
+      "--json",
+      "databaseId,status,conclusion,url",
+    ],
+    { timeoutMs: CALL_LIMIT_MS },
+  );
+  if (run.code === TIMED_OUT) {
+    return `gh did not answer in 60 seconds, so the runs of ${workflow} are not known. Run \`gh auth status\`.`;
+  }
   return run.code === 0
     ? (JSON.parse(run.stdout) as Run[])
     : `gh could not list the runs of ${workflow}: ${run.stderr.trim()}. Run \`gh auth status\`.`;
@@ -95,14 +104,17 @@ export async function answerOf(
     input.stderr(`${run}\n`);
     return undefined;
   }
-  const log = await input.runner.run("gh", [
-    "run",
-    "view",
-    String(run.databaseId),
-    "--repo",
-    REPO,
-    "--log",
-  ]);
+  const log = await input.runner.run(
+    "gh",
+    ["run", "view", String(run.databaseId), "--repo", REPO, "--log"],
+    { timeoutMs: CALL_LIMIT_MS },
+  );
+  if (log.code === TIMED_OUT) {
+    input.stderr(
+      `gh did not answer in 60 seconds, so the log of the run ${run.url} is not read. The watch goes on.\n`,
+    );
+    return undefined;
+  }
   if (log.code !== 0) {
     input.stderr(
       `gh could not read the log of the run ${run.url}: ${log.stderr.trim()}. Run \`gh auth status\`. The watch goes on.\n`,
@@ -121,8 +133,9 @@ export async function answerOf(
   if (answer === "202") {
     if (run.conclusion !== "success") {
       input.stderr(
-        `The ingest API answered 202 in ${run.url}, but the run ended with conclusion ${run.conclusion}. Read the failed steps with gh run view ${run.databaseId} --log-failed. The watch goes on.\n`,
+        `The ingest API answered 202 in ${run.url}, but the run ended with conclusion ${run.conclusion}. Read the failed steps with gh run view ${run.databaseId} --log-failed. The watch stops.\n`,
       );
+      return 1;
     }
     return undefined;
   }
