@@ -23,11 +23,11 @@ Three options are open. Each one uses the pinned Keycloak 26.8.2.
 
 ## How the owner removes access
 
-1. The owner removes the grant. The idea expects one call for this.
+1. The owner removes the grant with one call to the Grants API: `POST /api/v1/grants/{id}/revoke`. The idea expects one call for this.
 2. The owner removes the person from the outside group, under option 1. Under options 2 and 3, the owner disables the person.
 3. The access ends within the token lifetime, which is five minutes. See [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](../domains/identity/decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md).
 
-The one-call removal is not built. I did not find an API for it in the repository.
+The revoke call exists in the Grants app. The grant request has a delete call too. I did not read whether that call ends the grant.
 
 ## Recommendation: measure further
 
@@ -50,7 +50,8 @@ Read in this repository:
 - [Share an app with people outside the organization](0259-share-an-app-with-people-outside-the-organization.md);
 - [Apps are private by default](0248-apps-are-private-by-default.md);
 - [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](../domains/identity/decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md);
-- [Give each tenant its own Keycloak with groups mirroring organizations](../domains/identity/decisions/0040-keycloak-human-identity.md).
+- [Give each tenant its own Keycloak with groups mirroring organizations](../domains/identity/decisions/0040-keycloak-human-identity.md);
+- the Grants app: [the decisions controller](../../apps/grants/src/main/kotlin/dev/kore/grants/api/DecisionsController.kt), which holds the revoke call, and [the grant requests controller](../../apps/grants/src/main/kotlin/dev/kore/grants/api/GrantRequestsController.kt), which holds the delete call.
 
 Pinned version, from [the catalog](../../infra/catalog/versions.yaml): Keycloak operator 26.8.2.
 
@@ -58,4 +59,4 @@ Not verified:
 
 - The Keycloak 26.8.2 source and documentation. The GitHub API was rate limited at 08:09Z, so I did not read the Organizations feature.
 - Whether a person outside the organization can sign in to the platform realm.
-- Whether the Grants API removes a grant in one call. I did not find that API in the repository.
+- Whether a grant can name an outside person as its caller. Whether the revoke call ends that person's access. I did not run either check.
