@@ -1,30 +1,15 @@
 import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
-import { parseAllDocuments } from "yaml";
-import {
-  approvedImageList,
-  imageListErrors,
-  loadRepository,
-} from "../../src/config/index.js";
+import { parse, parseAllDocuments } from "yaml";
+import { imageListErrors, loadRepository } from "../../src/config/index.js";
 import { helmTemplateArgs } from "../../src/platform/index.js";
 import { withAbsoluteChart } from "../../src/testing/index.js";
 
 const run = promisify(execFile);
 const mirror = "ghcr.io/corekraft/kore/mirror";
-const parts = [
-  "substrate-ateapi",
-  "substrate-atecontroller",
-  "substrate-atelet",
-  "substrate-atenet",
-  "substrate-ateworker-gvisor",
-  "substrate-database",
-  "substrate-envoy-dataplane",
-  "substrate-golden-store",
-  "substrate-objectstore-plugin",
-  "substrate-podcertcontroller",
-  "substrate-pools-node",
-];
 const releases = [
   "kore-agent-substrate-pools",
   "kore-agent-substrate-signer",
@@ -77,14 +62,6 @@ async function renderedImages(name: string): Promise<string[]> {
   );
 }
 
-test("the release copies each image of Agent Substrate to the mirror", async () => {
-  const approved = approvedImageList(await loadRepository("nonprod"))
-    .map((entry) => entry.name)
-    .filter((name) => name.startsWith("substrate-"));
-
-  expect(approved.sort()).toEqual(parts);
-});
-
 test.each(releases)(
   "with agent substrate on, every image of %s on nonprod comes from the mirror",
   async (release) => {
@@ -119,6 +96,25 @@ test("with agent substrate on, refuses nonprod that names no mirrored copy of an
   expect(errors).toContain(
     `substrate-ateapi: no managed rewrite to ${mirror}/substrate-ateapi; add it to the environment's mirror overlay or record why it is exempt`,
   );
+});
+
+test("nonprod rewrites only the images that the chart of agent substrate declares", async () => {
+  const { root } = await loadRepository("nonprod");
+  const imageKeys = async (path: string) => {
+    const file = parse(await readFile(join(root, path), "utf8")) as {
+      images: Record<string, unknown>;
+    };
+    return Object.keys(file.images);
+  };
+  const declared = await imageKeys(
+    "infra/charts/platform-substrate/values.yaml",
+  );
+
+  const rewritten = await imageKeys(
+    "infra/environments/nonprod/values/mirror/agent-substrate.yaml",
+  );
+
+  expect(rewritten.filter((key) => !declared.includes(key))).toEqual([]);
 });
 
 test("with agent substrate off, nonprod reads no substrate mirror file", async () => {
