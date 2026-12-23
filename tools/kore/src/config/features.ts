@@ -18,6 +18,8 @@ export function featureHelmArgs(
 
 export const renderSkipsFlagOffFlag = "render-skips-flag-off";
 
+export const argocdRegistryTrustFlag = "argocd-registry-trust";
+
 export const ingressFlag = "ingress-agentgateway";
 
 export const recordOrganizationHostFlag = "record-organization-host";

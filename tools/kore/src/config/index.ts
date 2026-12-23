@@ -182,6 +182,7 @@ export {
   registryPruneFlag,
   registryTailnetForwardFlag,
   externalGatewaySuborgRoutesFlag,
+  argocdRegistryTrustFlag,
   revertKeepFlag,
   serviceListenerSetsFlag,
   signinAwaitsPortal,

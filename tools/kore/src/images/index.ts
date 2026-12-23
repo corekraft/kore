@@ -54,6 +54,11 @@ export {
   registryTrustProblem,
 } from "./registry-tls.js";
 export {
+  argocdNamespace,
+  argocdTlsConfigMap,
+  ensureArgocdRegistryTrust,
+} from "./argocd-registry-trust.js";
+export {
   k3dTrustDirectory,
   k3dTrustVolumeArgs,
   writeK3dRegistriesConfig,
