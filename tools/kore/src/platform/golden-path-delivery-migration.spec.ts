@@ -134,7 +134,7 @@ test("with all four flags on, the records are checked with the migration hook on
   );
 });
 
-test("with backup-request-hook off and the other three on, the migration runs as before, with no migrationHook and no backup checked before it", async () => {
+test("with backup-request-hook off and the other three on, the values carry no migrationHook and the records are checked with the migration hook off", async () => {
   const composed = await compose({ ...allOn, "backup-request-hook": false });
   expect(composed.goldenPathDelivery).not.toHaveProperty("migrationHook");
   expect(refuseUnacceptedDatabases).toHaveBeenCalledExactlyOnceWith(
