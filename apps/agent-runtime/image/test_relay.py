@@ -5,7 +5,9 @@ import socket
 import stat
 import tempfile
 import threading
+import time
 import unittest
+from unittest import mock
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -18,13 +20,9 @@ case "$1" in
   exec) while [ "$1" != -- ]; do shift; done; shift; exec "$@" ;;
   get) [ -f "$HC_STATE/$2" ] ;;
   run) [ "$6" != broken ] || { echo "no hc server" >&2; exit 1; }; echo "$*" >> "$HC_STATE/runs"; touch "$HC_STATE/$6" ;;
-  attach) stty size; stty -echo; read line; echo "got:$line in $2"; read line; stty size ;;
+  attach) echo $$ > "$HC_STATE/attached"; stty size; stty -echo; read line; echo "got:$line in $2"; read line; stty size ;;
 esac
 """
-
-
-class Refused(Exception):
-    pass
 
 
 def connect(url):
@@ -44,11 +42,16 @@ def connect(url):
         body = reader.read().decode()
         reader.close()
         stream.close()
-        raise Refused(body)
+        raise ValueError(body)
     assert any(ws.accept_key(key).encode() in line for line in head), head
     connection = ws.Connection(reader, stream.sendall, masks=True)
     connection.close = lambda: (reader.close(), stream.close())
     return connection
+
+
+def ended(path):
+    with open(path) as file:
+        return not os.path.exists("/proc/" + file.read().strip())
 
 
 class RelayTest(unittest.TestCase):
@@ -126,12 +129,19 @@ class RelayTest(unittest.TestCase):
         with open(os.path.join(self.state.name, "runs")) as file:
             self.assertEqual(1, len(file.readlines()))
 
-    def test_says_why_no_shell_started(self):
-        with self.assertRaises(Refused) as refused:
-            connect(self.base + "/terminal?name=broken")
-        self.assertIn("no hc server", str(refused.exception))
+    def test_refuses_a_terminal_that_it_cannot_open_and_says_why(self):
+        for name, why in (("--help", "Send a name"), ("broken", "no hc server")):
+            with self.assertRaises(ValueError) as refused:
+                connect(self.base + "/terminal?name=" + name)
+            self.assertIn(why, str(refused.exception))
 
-    def test_refuses_a_terminal_name_that_hc_could_read_as_an_option(self):
-        with self.assertRaises(Refused) as refused:
-            connect(self.base + "/terminal?name=--help")
-        self.assertIn("Send a name", str(refused.exception))
+    def test_ends_the_attach_when_output_cannot_be_sent_and_keeps_the_shell(self):
+        with mock.patch.object(ws.Connection, "send", side_effect=OSError):
+            connection = connect(self.base + "/terminal?name=proof")
+            path = os.path.join(self.state.name, "attached")
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline and not (os.path.exists(path) and ended(path)):
+                time.sleep(0.05)
+            self.assertTrue(ended(path), "hc attach still runs")
+            connection.close()
+        self.assertTrue(os.path.exists(os.path.join(self.state.name, "proof")))

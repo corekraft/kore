@@ -113,6 +113,7 @@ class Relay(BaseHTTPRequestHandler):
         except OSError:
             pass
         done.set()
+        child.send_signal(signal.SIGHUP)
         child.wait()
         os.close(terminal)
 
