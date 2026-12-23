@@ -52,6 +52,14 @@ describe("the publish of the agent-runtime images is off behind a flag", () => {
     expect(result.output()).toBe("enabled=false\n");
   });
 
+  it("finds the flag declared in the nonprod overlay of the repository, so a push does not fail", async () => {
+    const overlay = JSON.parse(await read(OVERLAY)) as {
+      features: Record<string, unknown>;
+    };
+
+    expect(typeof overlay.features["agent-runtime-images"]).toBe("boolean");
+  });
+
   it("refuses an overlay with no boolean for the flag and publishes nothing", async () => {
     const result = readFlag(await callerText(), `{}`);
 
