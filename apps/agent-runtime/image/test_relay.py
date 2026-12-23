@@ -19,6 +19,7 @@ FAKE_HC = """#!/bin/sh
 case "$1" in
   exec) while [ "$1" != -- ]; do shift; done; shift; exec "$@" ;;
   get) [ -f "$HC_STATE/$2" ] ;;
+  stop|kill) rm -f "$HC_STATE/$2" ;;
   run) [ "$6" != broken ] || { echo "no hc server" >&2; exit 1; }; echo "$*" >> "$HC_STATE/runs"; touch "$HC_STATE/$6" ;;
   attach) echo $$ > "$HC_STATE/attached"; stty size; stty -echo; read line; echo "got:$line in $2"; read line; stty size ;;
 esac
@@ -29,13 +30,9 @@ def connect(url):
     parts = urllib.parse.urlsplit(url)
     stream = socket.create_connection((parts.hostname, parts.port), timeout=60)
     key = base64.b64encode(os.urandom(16)).decode()
-    stream.sendall(
-        (
-            "GET %s?%s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-            "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: %s\r\n\r\n"
-            % (parts.path, parts.query, parts.netloc, key)
-        ).encode()
-    )
+    request = "GET %s?%s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+    request += "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: %s\r\n\r\n"
+    stream.sendall((request % (parts.path, parts.query, parts.netloc, key)).encode())
     reader = stream.makefile("rb")
     head = list(iter(reader.readline, b"\r\n"))
     if b" 101 " not in head[0]:
