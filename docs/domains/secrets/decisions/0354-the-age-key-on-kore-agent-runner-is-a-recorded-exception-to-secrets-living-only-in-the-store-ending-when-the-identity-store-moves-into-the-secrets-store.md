@@ -78,7 +78,7 @@ The first lane App key on this host is a separate request. This record does not 
 
         For kore-writer, paste the App ID and the installation number of the existing App. Do not create a second App. For the judge, enter the username of the existing judge account. Do not create a second account.
 
-        The main run always asks for a judge token. To give the token, copy the keychain item `kore.judge.pat` to the clipboard. Paste it at the judge token prompt, then clear the clipboard.
+        The main run always asks for a judge token. On the first main run after step a, make the new judge token as the wizard directs, then paste it at the prompt. On a repeat main run, copy the keychain item `kore.judge.pat` to the clipboard, paste it at the judge token prompt, then clear the clipboard. Sub-step 1 deleted that item, and the wizard stores the new token only after the prompt.
      4. Check each private key. The wizard prints `✓ stored keychain item` when it stores an item, and `kept keychain item` when the item already exists. Each private-key item that sub-step 1 deleted must print `stored`, the kore-judge private key too.
 
         If the wizard prints `kept` for a private-key item that sub-step 1 deleted, the old key is still in the keychain. Delete that item with its command in sub-step 1. Then do the run that asks for it again. For the other Apps, the App ID and installation number items print `kept`. That output is correct, so keep those items. For kore-writer, its App ID and installation number items print `stored`, because sub-step 3 pastes them again.
