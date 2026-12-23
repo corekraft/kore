@@ -17,7 +17,7 @@ class ClaimStoreEndAndReadTest {
     }
 
     @Test
-    fun `refuses to end a claim that already ended with claim-already-ended`() {
+    fun `refuses to end an ended claim with another reason as claim-already-ended`() {
         val store = storeOn()
         val claim = (store.open(11, "sbx-1", Role.WORKER, "req-1") as ClaimOutcome.Done).claim
         store.end(claim.key, EndReason.MERGED)
