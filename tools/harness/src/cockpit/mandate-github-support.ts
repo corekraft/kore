@@ -73,13 +73,15 @@ export function pullNode(body: string, dates: PullDates = {}) {
   };
 }
 
-export function searchReply(nodes: unknown[], hasNextPage = false): Reply {
+export function searchReply(
+  nodes: unknown[],
+  hasNextPage = false,
+  endCursor: string | null = "cursor-next",
+): Reply {
   return {
     status: 200,
     body: {
-      data: {
-        search: { pageInfo: { hasNextPage, endCursor: "cursor-next" }, nodes },
-      },
+      data: { search: { pageInfo: { hasNextPage, endCursor }, nodes } },
     },
   };
 }
