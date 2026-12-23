@@ -191,17 +191,21 @@ class RelayTest(unittest.TestCase):
             connection.close()
         self.assertTrue(os.path.exists(os.path.join(self.state.name, "proof")))
 
-    def test_ends_the_connection_and_the_attach_on_a_broken_frame(self):
+    def test_ends_the_connection_and_the_attach_on_a_broken_frame_and_types_nothing(self):
         whole = frame(ws.BINARY, b"rm -rf x\n")
         cuts = (whole[:1], bytes([0x82, 0xFE, 0]), bytes([0x82, 0x85, 1]), whole[:-1])
-        for broken in cuts + (frame(0, b"x"), frame(ws.BINARY, b"x", final=False) + frame(ws.BINARY, b"y")):
-            with self.subTest(broken=broken):
+        started = frame(ws.BINARY, b"x", final=False)
+        too_long = started + bytes([0x80, 0xFF]) + ws.MAX_FRAME.to_bytes(8, "big")
+        controls = (frame(ws.PING, b"x", final=False), bytes([0x89, 0xFE, 0, 126]) + bytes(130))
+        for broken in cuts + controls + (too_long, frame(0, b"x"), started + frame(ws.BINARY, b"y")):
+            with self.subTest(broken=broken), mock.patch.object(relay.os, "write", wraps=os.write) as write:
                 connection = self.open_terminal()
                 connection.stream.sendall(broken)
                 if broken in cuts:
                     connection.stream.shutdown(socket.SHUT_WR)
                 self.assert_closed(connection)
                 self.assert_attach_ends()
+                write.assert_not_called()
 
     def test_joins_the_fragments_of_a_message_and_answers_a_ping_between_them(self):
         connection = self.open_terminal()
@@ -293,8 +297,9 @@ class ImageTest(unittest.TestCase):
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "Dockerfile")) as file:
             self.lines = file.read().replace("\\\n", " ").splitlines()
 
-    def test_starts_the_relay_that_it_copies(self):
-        self.assertIn('CMD ["python3", "/usr/local/lib/kore/relay.py"]', self.lines)
+    def test_starts_the_hc_server_and_then_the_relay(self):
+        start = "hc server start && exec python3 /usr/local/lib/kore/relay.py"
+        self.assertIn('CMD ["sh", "-c", "%s"]' % start, self.lines)
 
     def test_keeps_no_git_identity_of_the_base_image(self):
         ran = " ".join(line for line in self.lines if line.startswith("RUN "))
