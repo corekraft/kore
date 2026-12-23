@@ -1,4 +1,4 @@
-import type { BackupDeclaration } from "./backup-types.js";
+import type { BackupDeclaration, BackupFacts } from "./backup-types.js";
 export type {
   BackupDatabaseTarget,
   BackupDeclaration,
