@@ -87,23 +87,29 @@ private fun recordOf(
         )
     }
     if (Instant.parse(latest.observedAt).isAfter(observedAt)) return null
+    val current = currentOf(latest.body)
     val kind =
         when {
-            textOf(latest.body, "title") != textOf(idea, "title") ||
-                textOf(latest.body, "goal") != textOf(idea, "goal") -> CHANGED
-            textOf(latest.body, "state") != textOf(idea, "state") -> STATE_CHANGED
+            textOf(current, "title") != textOf(idea, "title") ||
+                textOf(current, "goal") != textOf(idea, "goal") -> CHANGED
+            textOf(current, "state") != textOf(idea, "state") -> STATE_CHANGED
             else -> return null
         }
     return ChangeRecord(
         subjectKey = latest.subjectKey,
         kind = kind,
-        before = summaryOf(latest.body),
+        before = summaryOf(current),
         after = summaryOf(idea),
         source = source,
         successorKey = null,
         sourceLink = link,
         observedAt = observedAt.toString(),
     )
+}
+
+private fun currentOf(stored: JsonNode): JsonNode {
+    val after = stored.get("after")
+    return if (after == null || after.isNull) stored else after
 }
 
 private fun summaryOf(idea: JsonNode): ObjectNode =

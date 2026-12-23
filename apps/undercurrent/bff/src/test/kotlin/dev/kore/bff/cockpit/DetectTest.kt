@@ -97,6 +97,15 @@ class DetectTest :
                 detectFixture(fixture("unchanged")).records.shouldBeEmpty()
             }
 
+            it("gives no record when the latest record is a change record that matches") {
+                detectFixture(fixture("produced-latest")).records.shouldBeEmpty()
+            }
+
+            it("gives every record of a post the source of that post") {
+                val sources = detectFixture(fixture("title-refusals")).records.map { it.source }
+                sources.distinct() shouldBe listOf(TITLE_REFUSALS_SOURCE)
+            }
+
             it("gives no record for a late post whose subject has a newer record") {
                 detectFixture(fixture("late-retry")).records.shouldBeEmpty()
             }
