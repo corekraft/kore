@@ -74,7 +74,7 @@ async function setupFile<T>(
 }
 
 const template = async (manifests = withImage()) =>
-  (await setupFile<Template>(manifests, "actor-template.yaml"))!;
+  (await setupFile<Template>(manifests, "actor-template.json"))!;
 
 test("makes one worker pool of the agent sandboxes from the pinned worker image", async () => {
   const pool = await one(withImage(), "WorkerPool");
@@ -162,7 +162,7 @@ test("names the template after its content", async () => {
 });
 
 test("lets agent-runtime of the delivery namespace edit, lets the egress gateway and the template reader view, and names nobody else", async () => {
-  expect(await setupFile(rendered(), "access-policy.yaml")).toEqual({
+  expect(await setupFile(rendered(), "access-policy.json")).toEqual({
     bindings: [
       {
         role: "editor",
@@ -180,7 +180,7 @@ test("lets agent-runtime of the delivery namespace edit, lets the egress gateway
 });
 
 test("renders no template while no sandbox image is named", async () => {
-  expect(await setupFile(rendered(), "actor-template.yaml")).toBeUndefined();
+  expect(await setupFile(rendered(), "actor-template.json")).toBeUndefined();
 });
 
 const wanted = `Set sandbox.image to ${repository}@sha256:<digest>, or name the repository of its mirror in sandbox.mirror.`;

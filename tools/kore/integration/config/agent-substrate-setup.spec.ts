@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
+const scripts = "infra/charts/platform-substrate/files/setup";
 const atespace = "agent-runtime";
 const policy = {
   bindings: [
@@ -49,7 +50,9 @@ function substrate() {
   const files = new Map<string, string>();
   const commands: string[] = [];
   const found = (value: unknown, what: string) =>
-    value === undefined ? failure("NotFound", `${what} not found`) : answer(value);
+    value === undefined
+      ? failure("NotFound", `${what} not found`)
+      : answer(value);
   const policyOf = (value: Policy | undefined, scope: string): Reply =>
     value === undefined
       ? { code: 0, stdout: "", stderr: `${scope} has no access policy\n` }
@@ -84,10 +87,7 @@ function substrate() {
       return answer({});
     }
     if (verb === "get" && kind === "access-policy") {
-      return policyOf(
-        state.policies.get(rest[1]!),
-        `atespace "${rest[1]}"`,
-      );
+      return policyOf(state.policies.get(rest[1]!), `atespace "${rest[1]}"`);
     }
     if (verb === "create" && kind === "access-policy") {
       return store(rest[1]!, rest[3]!, 1);
@@ -122,9 +122,7 @@ function substrate() {
   async function run(wanted: object = { atespace, policy, template }) {
     const root = await findRoot();
     const script = await import(
-      pathToFileURL(
-        join(root, "infra/charts/platform-substrate/files/setup/setup.mjs"),
-      ).href
+      pathToFileURL(join(root, scripts, "setup.mjs")).href
     );
     const lines: string[] = [];
     commands.length = 0;
@@ -258,4 +256,62 @@ test("fails with the command and what the program said when a read fails for ano
   await expect(server.run()).rejects.toThrow(
     "kubectl-ate get atespace agent-runtime failed: Error: rpc error: code = PermissionDenied desc = permission denied",
   );
+});
+
+test("runs kubectl-ate against the Substrate API with the projected token, and reads its answer as JSON", async () => {
+  const { client } = await import(
+    pathToFileURL(join(await findRoot(), scripts, "client.mjs")).href
+  );
+  const calls: unknown[] = [];
+  const ate = client(
+    (
+      program: string,
+      args: string[],
+      done: (error: null, stdout: string, stderr: string) => void,
+    ) => {
+      calls.push([program, args]);
+      done(null, "{}", "");
+    },
+  );
+
+  expect(await ate(["get", "atespace", "agent-runtime"])).toEqual({
+    code: 0,
+    stdout: "{}",
+    stderr: "",
+  });
+  expect(calls).toEqual([
+    [
+      "/tools/kubectl-ate",
+      [
+        "--endpoint",
+        "api.ate-system.svc:443",
+        "--token-file",
+        "/var/run/secrets/ate/token",
+        "get",
+        "atespace",
+        "agent-runtime",
+        "-o",
+        "json",
+      ],
+    ],
+  ]);
+});
+
+test("reports why kubectl-ate did not start", async () => {
+  const { client } = await import(
+    pathToFileURL(join(await findRoot(), scripts, "client.mjs")).href
+  );
+  const ate = client(
+    (
+      _: string,
+      __: string[],
+      done: (error: Error, stdout: string, stderr: string) => void,
+    ) => done(new Error("spawn /tools/kubectl-ate ENOENT"), "", ""),
+  );
+
+  expect(await ate(["get", "atespace", "agent-runtime"])).toEqual({
+    code: 1,
+    stdout: "",
+    stderr: "spawn /tools/kubectl-ate ENOENT",
+  });
 });
