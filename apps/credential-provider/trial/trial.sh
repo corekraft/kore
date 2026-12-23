@@ -230,6 +230,24 @@ verify_server_name() {
   echo "verified: the server certificate names $PROVIDER_SERVICE"
 }
 
+wait_single_pod() {
+  local app="$1" tries=0
+  until [[ "$(kc -n "$NS" get pods -l "app=$app" --no-headers 2>/dev/null | grep -c .)" -eq 1 ]]; do
+    tries=$((tries + 1))
+    [[ $tries -lt 120 ]] || die "More than one $app pod is still running. Wait for the old pod to end, then run the command again."
+    sleep 2
+  done
+}
+
+wait_openbao_listening() {
+  local tries=0
+  until bao_exec 'bao status' >/dev/null 2>&1; do
+    tries=$((tries + 1))
+    [[ $tries -lt 120 ]] || die "OpenBao does not answer in its pod. Read its log with kubectl logs deploy/openbao, then run install again."
+    sleep 2
+  done
+}
+
 install() {
   require_kubeconfig
   require_registry
@@ -243,6 +261,8 @@ install() {
   kc apply -f "$MANIFESTS/network-policies.yaml" >/dev/null
   kc -n "$NS" rollout restart deploy/openbao >/dev/null
   kc -n "$NS" rollout status deploy/openbao --timeout=240s
+  wait_single_pod openbao
+  wait_openbao_listening
   configure_openbao
   apply_rendered "$MANIFESTS/grants-launcher.yaml"
   kc -n "$NS" rollout status deploy/credential-grants --timeout=240s
