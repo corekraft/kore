@@ -212,7 +212,7 @@ function undeclaredAppFlagsMismatch(flags: UndeclaredAppFlag[]): string {
 const LIVE_LINES: Partial<Record<Pattern, string>> = {
   "no-behaviour-change": "cluster-facing: live run required before merge",
   "staged-release":
-    "cluster-facing: no flag holds it, so the owner decides the live proof before merge",
+    "cluster-facing: no live run before merge; the judge-staged-release flag gates the pattern",
 };
 
 const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
