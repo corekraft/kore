@@ -22,7 +22,9 @@ interface Manifest {
     name: string;
     namespace?: string;
     labels?: Record<string, string>;
+    annotations?: Record<string, string>;
   };
+  subjects?: { name: string }[];
   spec?: Record<string, unknown>;
   data?: Record<string, string>;
 }
@@ -191,6 +193,38 @@ test("lets agent-runtime of the delivery namespace edit, lets the egress gateway
       },
     ],
   });
+});
+
+test("makes the account that reads the template, with no token in a pod, no Secret and no right in Kubernetes", async () => {
+  const account = {
+    name: "agent-runtime-template-reader",
+    namespace: "agent-runtime-substrate-setup",
+  };
+  const manifests = await rendered(
+    `sandbox.image=${image}`,
+    "apiServer.bootstrapOwners={system:serviceaccount:agent-runtime-substrate-setup:substrate-setup}",
+    `setup.image=ghcr.io/corekraft/agent-runtime/service@sha256:${"b".repeat(64)}`,
+  );
+  const named = ({ metadata }: Manifest) => metadata.name === account.name;
+
+  expect(manifests.filter(named)).toEqual([
+    {
+      apiVersion: "v1",
+      kind: "ServiceAccount",
+      metadata: account,
+      automountServiceAccountToken: false,
+    },
+  ]);
+  expect(
+    manifests.flatMap(({ subjects }) => subjects ?? []),
+  ).not.toContainEqual(expect.objectContaining({ name: account.name }));
+  expect(
+    manifests.filter(
+      ({ metadata }) =>
+        metadata.annotations?.["kubernetes.io/service-account.name"] ===
+        account.name,
+    ),
+  ).toEqual([]);
 });
 
 test("renders no template while no sandbox image is named", async () => {
