@@ -16,6 +16,12 @@ sealed interface NoticeKind {
             "The sign-out of the agent sandbox $sandboxId failed. End its session in the account settings now."
     }
 
+    data object MemoryMayBeCopied : NoticeKind {
+        override fun message(sandboxId: String) =
+            "The agent sandbox $sandboxId was suspended, so a copy of its memory can exist. " +
+                "End its session in the account settings."
+    }
+
     data object DeletedWithNoArchive : NoticeKind {
         override fun message(sandboxId: String) =
             "The agent sandbox $sandboxId is deleted at its last end with no archive."

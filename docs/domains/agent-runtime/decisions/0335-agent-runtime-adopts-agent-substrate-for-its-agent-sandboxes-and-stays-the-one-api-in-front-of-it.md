@@ -177,6 +177,13 @@ A marked agent sandbox needs the adapter for Substrate, because only that
 adapter keeps records through a restart. So without it the service refuses the
 start of a marked agent sandbox.
 
+The sweep deletes a marked agent sandbox that crashed. It also deletes one that
+Substrate suspends or has suspended, because a snapshot can hold its memory.
+For this one it logs an alarm and tells the owner to end the session. The alarm
+and the delete are in the service, and no monitoring tool is in their path. The
+sweep reads the state one time for each run, so it does not see a suspend and a
+resume between two runs.
+
 ## The end of a marked agent sandbox
 
 The 2 hour idle end ends the sign-in of the owner in one night with no work. So a

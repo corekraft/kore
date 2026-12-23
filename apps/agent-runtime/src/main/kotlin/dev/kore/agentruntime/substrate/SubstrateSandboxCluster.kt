@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.substrate
 
+import dev.kore.agentruntime.sandbox.ActorFault
 import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.CommandResult
@@ -49,6 +50,8 @@ private const val NOT_FOUND = "code = NotFound"
 private const val ALREADY_EXISTS = "code = AlreadyExists"
 private const val DEFAULT_SIZE_NAME = "standard"
 private const val CRASHED = "ACTOR_STATE_CRASHED"
+private const val SUSPENDING = "ACTOR_STATE_SUSPENDING"
+private const val SUSPENDED = "ACTOR_STATE_SUSPENDED"
 private val LASTING = listOf("PermissionDenied", "Unauthenticated", "InvalidArgument", "FailedPrecondition", "NotFound")
 
 class SubstrateSandboxCluster(
@@ -196,8 +199,15 @@ class SubstrateSandboxCluster(
         records.remove(id)
     }
 
-    override fun runEnded(id: String): Boolean =
-        actor(id)?.path("status")?.path("state")?.asString("") == CRASHED
+    override fun runEnded(id: String): Boolean = stateOf(id) == CRASHED
+
+    override fun fault(id: String): ActorFault? = when (stateOf(id)) {
+        CRASHED -> ActorFault.CRASHED
+        SUSPENDING, SUSPENDED -> ActorFault.SUSPENDED
+        else -> null
+    }
+
+    private fun stateOf(id: String): String? = actor(id)?.path("status")?.path("state")?.asString("")
 
     private fun requireSupported(spec: SandboxSpec) {
         if (spec.services.isNotEmpty()) {

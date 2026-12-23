@@ -5,6 +5,8 @@ import java.time.Instant
 class SandboxNotFound(id: String) :
     RuntimeException("No agent sandbox with id $id. List the agent sandboxes of the suborg with list to see the ids.")
 
+enum class ActorFault { CRASHED, SUSPENDED }
+
 interface SandboxCluster {
     fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord
 
@@ -17,6 +19,8 @@ interface SandboxCluster {
     fun delete(id: String)
 
     fun runEnded(id: String): Boolean = false
+
+    fun fault(id: String): ActorFault? = null
 
     fun remember(record: SandboxRecord) = Unit
 

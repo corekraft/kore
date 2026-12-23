@@ -338,7 +338,7 @@ class SandboxService(
         cluster.lost(suborg).forEach { candidate ->
             val id = candidate.spec.id
             try {
-                locked(sandboxLocks, id) { stillLost(suborg, id)?.let { endWithoutActor(merged(it)) } }
+                locked(sandboxLocks, id) { stillLost(suborg, id)?.let { endAtOnce(merged(it)) } }
             } catch (failed: SandboxActionFailed) {
                 finishedLater(id, failed)
             } catch (unrevoked: WorkerNotRevoked) {
@@ -350,7 +350,26 @@ class SandboxService(
     private fun stillLost(suborg: String, id: String): SandboxRecord? =
         if (id in history.pendingEnds()) null else cluster.lost(suborg).firstOrNull { it.spec.id == id }
 
-    private fun endWithoutActor(record: SandboxRecord) {
+    internal fun endFaulted(suborg: String, id: String): Boolean = locked(suborgLocks, suborg) {
+        locked(sandboxLocks, id) {
+            val record = cluster.find(id)?.takeIf { it.spec.signIn } ?: return@locked false
+            val fault = cluster.fault(id) ?: return@locked false
+            if (fault == ActorFault.SUSPENDED) alarm(record)
+            endAtOnce(merged(record))
+            true
+        }
+    }
+
+    private fun alarm(record: SandboxRecord) {
+        log.error(
+            "ALARM: Substrate suspended the marked agent sandbox {}. A snapshot can hold its memory. The service " +
+                "deletes its actor now; end its session in the account settings.",
+            record.spec.id,
+        )
+        tell(record, NoticeKind.MemoryMayBeCopied)
+    }
+
+    private fun endAtOnce(record: SandboxRecord) {
         val spec = record.spec
         val id = spec.id
         signOut(record)
