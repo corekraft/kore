@@ -25,6 +25,10 @@ describe("the merge guard judges the harness command by its name, as it judges t
     allowed(await asAgent("judge", "harness judge merge 12"));
   });
 
+  it("lets a writer ask the harness command for help on the merge", async () => {
+    allowed(await asAgent("writer", "harness judge merge --help"));
+  });
+
   it("lets a writer run its ordinary harness commands", async () => {
     allowed(await asAgent("writer", "harness plan active"));
     allowed(await asAgent("writer", "node skills/bin/harness.mjs pr check 12"));

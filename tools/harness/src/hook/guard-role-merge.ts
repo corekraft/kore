@@ -152,6 +152,6 @@ export const runsJudgeTool = (
       judge !== undefined &&
       judge[0] === "judge" &&
       ["merge", "send-back", "approve"].includes(judge[1] ?? "") &&
-      !harnessHelp(name, args)
+      !harnessHelp("node", ["skills/bin/harness.mjs", ...judge])
     );
   });
