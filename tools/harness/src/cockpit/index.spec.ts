@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as cockpit from "./index.js";
 
 describe("cockpit barrel", () => {
-  it("lets other domains reach the cell words, the fake, the secret check, the plan reader, the since-date reader, the publish commands, the mandates run, the uptime commands, the lane record post and the factory record post, and nothing else", () => {
+  it("lets other domains reach the cell words, the fake, the secret check, the plan reader, the since-date reader, the publish commands, the mandates run, the uptime commands, the lane record post, the factory record post and the watch loop, and nothing else", () => {
     expect(Object.keys(cockpit).sort()).toEqual([
       "CELL_WORDS",
       "createFakeActivationSource",
@@ -21,6 +21,7 @@ describe("cockpit barrel", () => {
       "readProductFilesOf",
       "sinceDate",
       "tilesCheckOf",
+      "watchOf",
     ]);
   });
 
