@@ -5,7 +5,7 @@ date: 2026-12-23
 last-verified: 2026-12-23
 ---
 
-# ADR 0372: The registry CA reaches Argo CD with one writer per entry
+# ADR 0382: The registry CA reaches Argo CD with one writer per entry
 
 Accepted by owner-main on 2026-12-23.
 
@@ -32,7 +32,7 @@ The trust must not depend on a Helm run of Argo CD. The CA lives in the cluster.
 
 ## Alternatives not chosen
 
-- **Helm writes the entry through `configs.tls.certificates`.** This gives the release one writer. It puts the registry CA into the release values. It also makes the trust depend on a Helm run of Argo CD, which the owner refused.
+- **Helm writes the entry through `configs.tls.certificates`.** This gives the release one writer. It puts the registry CA into the release values. It also makes the trust depend on a Helm run of Argo CD, which [owner-main did not accept](https://github.com/corekraft/kore/issues/6323#issuecomment-8004037274).
 - **`configs.tls.create` is false behind the flag.** A Helm run would delete the whole ConfigMap, with every entry in it. That breaks the rule that a Helm run keeps the kore entry.
 
 ## Consequences
