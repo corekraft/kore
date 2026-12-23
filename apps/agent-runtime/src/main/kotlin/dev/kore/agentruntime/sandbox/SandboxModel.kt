@@ -103,7 +103,7 @@ internal fun <T> AdmissionPort?.releasingOnFailure(sandboxId: String, cluster: S
     }
 
 internal fun SandboxCluster.confirmsNone(sandboxId: String, failed: RuntimeException): Boolean =
-    try {
+    failed !is SignInChanged && try {
         find(sandboxId) == null
     } catch (unknown: RuntimeException) {
         failed.addSuppressed(unknown)

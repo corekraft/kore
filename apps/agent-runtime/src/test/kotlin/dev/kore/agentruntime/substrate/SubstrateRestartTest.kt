@@ -174,7 +174,10 @@ class SubstrateRestartTest {
         fault = {}
         val actors = ate.actors.toMap()
 
-        assertThrows(SignInChanged::class.java) { started().start(request(key = "key-a").copy(signIn = !first)) }
+        val service = started()
+        repeat(2) {
+            assertThrows(SignInChanged::class.java) { service.start(request(key = "key-a").copy(signIn = !first)) }
+        }
 
         assertEquals(actors, ate.actors)
         assertEquals(actors.map { first }, started().list("factory").map { it.signIn })
