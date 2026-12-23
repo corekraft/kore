@@ -22,6 +22,7 @@ import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 
 data class ApiError(val code: String, val message: String?, val retry: Boolean, val detail: Map<String, Any?>)
 
@@ -169,6 +170,11 @@ class ApiErrors {
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun unreadableBody(request: HttpServletRequest): ResponseEntity<ApiError> = fieldInvalid(
         FieldInvalid("body", if (request.requestURI.endsWith("/commands")) NOT_A_COMMAND else NOT_A_START),
+    )
+
+    @ExceptionHandler
+    fun notANumber(error: MethodArgumentTypeMismatchException): ResponseEntity<ApiError> = fieldInvalid(
+        FieldInvalid(error.name, "The query parameter ${error.name} is not a whole number. Send a whole number."),
     )
 
     private fun refuse(

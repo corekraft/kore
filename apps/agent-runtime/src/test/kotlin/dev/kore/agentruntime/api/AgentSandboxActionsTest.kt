@@ -170,6 +170,16 @@ class AgentSandboxActionsTest {
         }
 
     @Test
+    fun `a terminal size that is not a number names the parameter and opens no terminal`() =
+        withApi(cluster = cluster) {
+            terminal(held(), "?rows=abc").andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.code").value("FIELD_INVALID"))
+                .andExpect(jsonPath("$.message", containsString("rows is not a whole number. Send a whole number")))
+
+            assertEquals(emptyList<String>(), cluster.done)
+        }
+
+    @Test
     fun `a bad terminal name, or a request that is no websocket, opens no terminal`() = withApi(cluster = cluster) {
         val id = held()
 
