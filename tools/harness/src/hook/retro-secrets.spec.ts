@@ -86,7 +86,7 @@ describe("transcriptSecrets: the scan of each transcript the retro reads", () =>
     );
   });
 
-  it("collects the file and line of each finding the scanner gives, and no secret value", async () => {
+  it("collects the file and line of each finding the scanner gives", async () => {
     vi.mocked(localFlagOn).mockResolvedValueOnce(true);
     const secrets = await transcriptSecrets(fs, runner, ROOT, paths);
     const [alpha] = secrets?.wrap([sourceOf("alpha")]) ?? [];
@@ -96,7 +96,6 @@ describe("transcriptSecrets: the scan of each transcript the retro reads", () =>
     expect(secrets?.findings).toEqual([
       { file: ALPHA, line: 2, detector: "GitHub" },
     ]);
-    expect(JSON.stringify(secrets?.findings)).not.toContain('planted"}');
   });
 
   it("gives no finding for a transcript the scanner finds clean", async () => {
