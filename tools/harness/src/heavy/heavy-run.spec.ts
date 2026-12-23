@@ -1,0 +1,151 @@
+import { describe, expect, it } from "vitest";
+import {
+  runUnderLock,
+  type HeavyRunDeps,
+  type LockRequest,
+} from "./heavy-run.js";
+import {
+  EXIT_NOT_RUN,
+  EXIT_REFUSED,
+  EXIT_USAGE,
+  HELD_MARK,
+  HEAVY_LOCK_WAIT_SECONDS,
+} from "./heavy-run-rules.js";
+
+const root =
+  "/home/agent/development/corekraft/kore/.claude/worktrees/heavy-command";
+const lockFolder = "/home/agent/lanes";
+
+function fakes(overrides: Partial<HeavyRunDeps> = {}) {
+  const stderr: string[] = [];
+  const locks: LockRequest[] = [];
+  const judged: string[] = [];
+  const deps: HeavyRunDeps = {
+    env: {},
+    root,
+    lockFolder,
+    judge: (command: string) => {
+      judged.push(command);
+      return Promise.resolve({ action: "allow", message: "" });
+    },
+    canonical: (path: string) => path,
+    takeLock: (request: LockRequest) => {
+      locks.push(request);
+      return Promise.resolve({ started: true, code: 0 });
+    },
+    stderr: (text: string) => stderr.push(text),
+    ...overrides,
+  };
+  return { deps, stderr, locks, judged };
+}
+
+describe("runUnderLock", () => {
+  it("prints the usage and exits 64 when no command follows the separator", async () => {
+    const { deps, stderr, locks } = fakes();
+    expect(await runUnderLock([], deps)).toBe(EXIT_USAGE);
+    expect(stderr.join("")).toMatch(
+      /Run `harness harness heavy-run -- <command>/,
+    );
+    expect(locks).toHaveLength(0);
+  });
+
+  it("refuses a run nested in a heavy run, since the lock is already held", async () => {
+    const { deps, stderr, locks } = fakes({ env: { [HELD_MARK]: "1" } });
+    expect(await runUnderLock(["npm", "test"], deps)).toBe(EXIT_REFUSED);
+    expect(stderr.join("")).toMatch(/already runs under the heavy lock/);
+    expect(locks).toHaveLength(0);
+  });
+
+  it("refuses a shell wrapper before it waits for the lock", async () => {
+    const { deps, stderr, locks } = fakes();
+    expect(await runUnderLock(["bash", "-c", "rm -f x"], deps)).toBe(
+      EXIT_REFUSED,
+    );
+    expect(stderr.join("")).toMatch(/Instead, run the program itself/);
+    expect(locks).toHaveLength(0);
+  });
+
+  it("refuses a word the shell would expand before it waits for the lock", async () => {
+    const { deps, locks } = fakes();
+    expect(await runUnderLock(["rm", "$TARGET"], deps)).toBe(EXIT_REFUSED);
+    expect(locks).toHaveLength(0);
+  });
+
+  it("refuses a word that names the lock folder, even through a link", async () => {
+    const { deps, stderr, locks } = fakes({
+      canonical: (path) =>
+        path === `${root}/link/heavy.lock` ? `${lockFolder}/heavy.lock` : path,
+    });
+    expect(await runUnderLock(["unlink", "link/heavy.lock"], deps)).toBe(
+      EXIT_REFUSED,
+    );
+    expect(stderr.join("")).toMatch(/names the heavy lock folder/);
+    expect(locks).toHaveLength(0);
+  });
+});
+
+describe("runUnderLock after the checks pass", () => {
+  it("refuses a command the guard blocks, before it waits for the lock", async () => {
+    const { deps, stderr, locks, judged } = fakes({
+      judge: (command) => {
+        judged.push(command);
+        return Promise.resolve({
+          action: "block",
+          message: "[guard:role-worktree] reaches outside this worktree",
+        });
+      },
+    });
+    expect(await runUnderLock(["rm", "-f", "/home/agent/zz"], deps)).toBe(
+      EXIT_REFUSED,
+    );
+    expect(judged).toEqual(["rm -f /home/agent/zz"]);
+    expect(stderr.join("")).toMatch(/\[guard:role-worktree\]/);
+    expect(locks).toHaveLength(0);
+  });
+
+  it("prints a guard warning and still runs the command", async () => {
+    const { deps, stderr, locks } = fakes({
+      judge: () =>
+        Promise.resolve({
+          action: "warn",
+          message: "[guard:equals-word] note",
+        }),
+    });
+    expect(await runUnderLock(["make"], deps)).toBe(0);
+    expect(stderr.join("")).toMatch(/\[guard:equals-word\] note/);
+    expect(locks).toHaveLength(1);
+  });
+
+  it("runs the command under the lock file in the lock folder and passes its exit code on", async () => {
+    const { deps, locks } = fakes({
+      takeLock: (request) => {
+        locks.push(request);
+        return Promise.resolve({ started: true, code: 3 });
+      },
+    });
+    expect(await runUnderLock(["make", "test"], deps)).toBe(3);
+    expect(locks).toEqual([
+      expect.objectContaining({
+        argv: ["make", "test"],
+        lockPath: `${lockFolder}/heavy.lock`,
+        waitSeconds: HEAVY_LOCK_WAIT_SECONDS,
+        cwd: root,
+        env: expect.objectContaining({ [HELD_MARK]: "1" }),
+      }),
+    ]);
+  });
+
+  it("exits 75 and says not run when the wait for the lock ends", async () => {
+    const { deps, stderr } = fakes({
+      takeLock: () =>
+        Promise.resolve({
+          started: false,
+          reason: "the wait for the heavy lock ended after 3600 seconds",
+        }),
+    });
+    expect(await runUnderLock(["make"], deps)).toBe(EXIT_NOT_RUN);
+    expect(stderr.join("")).toMatch(
+      /^Not run: the wait for the heavy lock ended/,
+    );
+  });
+});
