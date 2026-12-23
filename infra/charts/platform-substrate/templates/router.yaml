@@ -10,14 +10,14 @@
 {{- $pod := $object.spec.template.spec }}
 {{- $_ := set $object.spec "replicas" (index $.Values.replicas $name) }}
 {{- include "substrate.pin" (dict "pod" $pod "workload" $name "values" $.Values) }}
+{{- $caller := printf "--ingress-allowed-spiffe-ids=spiffe://cluster.local/ns/%s/sa/%s" $namespace $.Values.caller.name }}
 {{- range $container := $pod.containers }}
 {{- if eq $container.name $name }}
-{{- $caller := printf "--ingress-allowed-spiffe-ids=spiffe://cluster.local/ns/%s/sa/%s" $namespace $.Values.caller.name }}
 {{- $_ := set $container "args" (append $container.args $caller) }}
 {{- end }}
 {{- end }}
 {{- $metadata := $object.spec.template.metadata }}
-{{- $_ := set $metadata "annotations" (merge (dict "checksum/config" (sha256sum $source)) (default dict $metadata.annotations)) }}
+{{- $_ := set $metadata "annotations" (merge (dict "checksum/config" (sha256sum (printf "%s%s" $source $caller))) (default dict $metadata.annotations)) }}
 ---
 {{ toYaml $object }}
 {{- else if has $object.kind (list "ServiceAccount" "Service" "ConfigMap") }}
