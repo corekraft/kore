@@ -4,6 +4,7 @@ import {
   type Caller,
   type SecretsRequest,
 } from "./secrets-api.js";
+import { SecretStoreRefusal } from "./secrets-store-refusal.js";
 
 const word = (...parts: string[]) => parts.join("-");
 const value = word("sample", "payload", "5b8e");
@@ -31,13 +32,13 @@ const allFacts = {
 };
 
 function dependencies(
-  options: { deleteFails?: boolean; facts?: Record<string, boolean> } = {},
+  options: { deleteThrows?: Error; facts?: Record<string, boolean> } = {},
 ) {
   const write = vi.fn(async () => ({ version: 1 }));
   const listed = vi.fn(async () => []);
   const deleted = vi.fn(async () => {
-    if (options.deleteFails) {
-      throw new Error(`could not delete ${value}`);
+    if (options.deleteThrows !== undefined) {
+      throw options.deleteThrows;
     }
   });
   const log = vi.fn();
@@ -97,23 +98,38 @@ test("refuses a delete of a name that is not lower-case, and the store is never 
   expect(deleted).not.toHaveBeenCalled();
 });
 
-test("deletes while the first-value facts are missing, so a removal is never blocked by the gate", async () => {
+test("refuses a delete while a first-value fact is missing, and the store is never touched", async () => {
   const { deps, deleted } = dependencies({
     facts: { restoreDrillPassed: false },
   });
   const response = await handleSecretsRequest(remove(writerToken), deps);
-  expect(response.status).toBe(200);
-  expect(deleted).toHaveBeenCalledTimes(1);
+  expect(response.status).toBe(409);
+  expect(JSON.stringify(response.body)).toContain("`restoreDrillPassed`");
+  expect(deleted).not.toHaveBeenCalled();
 });
 
-test("answers 502 when the store fails to delete, and the response and the log hold no value", async () => {
-  const { deps, log } = dependencies({ deleteFails: true });
+test("answers 502 with the store's own refusal, which holds no value", async () => {
+  const { deps, log } = dependencies({
+    deleteThrows: new SecretStoreRefusal(
+      "OpenBao refused the delete of acme/billing/api-key with status 403. Check that the token holds the capability for acme/billing/api-key, then try again.",
+    ),
+  });
   const response = await handleSecretsRequest(remove(writerToken), deps);
   expect(response.status).toBe(502);
+  expect(JSON.stringify(response.body)).toContain("status 403");
   expect(JSON.stringify(response.body)).not.toContain(value);
   for (const call of log.mock.calls) {
     expect(String(call[0])).not.toContain(value);
   }
+});
+
+test("passes on a store failure that is not a refusal, so no store refusal is invented for it", async () => {
+  const { deps } = dependencies({
+    deleteThrows: new Error(`could not delete ${value}`),
+  });
+  await expect(handleSecretsRequest(remove(writerToken), deps)).rejects.toThrow(
+    "could not delete",
+  );
 });
 
 test("answers 404 while the secrets-api flag is off, and deletes nothing", async () => {
