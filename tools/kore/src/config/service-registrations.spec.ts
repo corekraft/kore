@@ -221,9 +221,11 @@ test("a registration that is not a Service manifest fails, naming the file", asy
   );
 });
 
-test("with platform-portal on, the observability chart is handed the names, asking the flag of the environment", () => {
-  vi.mocked(featureEnabled).mockReturnValue(true);
-  const environment = { features: { "platform-portal": true } };
+test("with platform-portal on, the observability chart is handed the names, and no environment while observability-query-data is off", () => {
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag === "platform-portal",
+  );
+  const environment = { name: "nonprod", features: {} };
   expect(
     registeredServiceHelmArgs(environment, "kore-service-observability", [
       "blog",
@@ -233,15 +235,31 @@ test("with platform-portal on, the observability chart is handed the names, aski
   expect(
     registeredServiceHelmArgs(environment, "kore-service-observability", []),
   ).toEqual(["--set-json", "services=[]"]);
-  expect(vi.mocked(featureEnabled).mock.calls).toEqual([
+  expect(vi.mocked(featureEnabled).mock.calls.slice(0, 2)).toEqual([
     [environment, "platform-portal"],
-    [environment, "platform-portal"],
+    [environment, "observability-query-data"],
+  ]);
+});
+
+test("with observability-query-data on, the observability chart is handed the environment too, so an alert queries the namespace where the service runs", () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  expect(
+    registeredServiceHelmArgs(
+      { name: "nonprod", features: {} },
+      "kore-service-observability",
+      ["shop"],
+    ),
+  ).toEqual([
+    "--set-json",
+    'services=["shop"]',
+    "--set-string",
+    "environment=nonprod",
   ]);
 });
 
 test("with platform-portal off, the observability chart is handed no names", () => {
   vi.mocked(featureEnabled).mockReturnValue(false);
-  const environment = { features: { "platform-portal": false } };
+  const environment = { name: "vps", features: { "platform-portal": false } };
   expect(
     registeredServiceHelmArgs(environment, "kore-service-observability", [
       "shop",
@@ -297,7 +315,7 @@ test("any other component gets no names, and the flag is never consulted for it"
   vi.mocked(featureEnabled).mockReturnValue(true);
   expect(
     registeredServiceHelmArgs(
-      { features: { "platform-portal": true } },
+      { name: "vps", features: { "platform-portal": true } },
       "grafana",
       ["shop"],
     ),
