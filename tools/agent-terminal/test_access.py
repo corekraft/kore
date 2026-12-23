@@ -131,8 +131,18 @@ class AccessTest(unittest.TestCase):
             with self.assertRaises(access.Refused) as refused:
                 self.sign_in()
             self.assertEqual(
-                "The sign-in did not finish: %s. Run the command again." % error, str(refused.exception)
+                "The sign-in did not finish: 400 %s. Run the command again." % error, str(refused.exception)
             )
+
+    def test_names_the_status_when_the_issuer_gives_no_error_code(self):
+        self.issuer.answers[EXCHANGE] = [(502, {})]
+
+        with self.assertRaises(access.Refused) as refused:
+            self.sign_in()
+
+        self.assertEqual(
+            "The sign-in did not finish: 502 with no error code. Run the command again.", str(refused.exception)
+        )
 
     def test_opens_only_a_sandbox_that_has_the_mark_for_sign_in(self):
         self.service.answers[SANDBOX] = [(200, {"id": "sbx-1", "signIn": False})]

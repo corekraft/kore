@@ -137,7 +137,9 @@ def sign_in(client, client_id, show, wait):
         if error == "slow_down":
             interval += SLOWER_SECONDS
         elif error != "authorization_pending":
-            raise Refused("The sign-in did not finish: %s. Run the command again." % error)
+            raise Refused(
+                "The sign-in did not finish: %d %s. Run the command again." % (status, error or "with no error code")
+            )
 
 
 def marked(client, sandbox, token):
