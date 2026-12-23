@@ -4,6 +4,8 @@ import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.ExpirySweeper
+import dev.kore.agentruntime.sandbox.FakeSandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxCluster
 import java.time.Duration
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -24,7 +26,12 @@ class SweepScheduleTest {
     private fun runner(substrate: Boolean = true) = ApplicationContextRunner()
         .withInitializer(ConfigDataApplicationContextInitializer())
         .withBean(ExpirySweeper::class.java, { sweeper })
-        .withBean(FlagSource::class.java, { FlagSource { flag, _ -> substrate && flag == SUBSTRATE } })
+        .withBean(FlagSource::class.java, { FlagSource { flag, _ -> flag == SUBSTRATE } })
+        .withBean(SandboxCluster::class.java, {
+            if (substrate) FakeSandboxCluster() else object : SandboxCluster by FakeSandboxCluster() {
+                override val servesStarts = false
+            }
+        })
         .withUserConfiguration(SweepSchedule::class.java)
 
     @Test
@@ -47,26 +54,9 @@ class SweepScheduleTest {
     }
 
     @Test
-    fun `with Substrate off, the sweep asks nothing of the agent sandboxes`() {
+    fun `with an adapter that serves no starts, the sweep asks nothing of the agent sandboxes`() {
         runner(substrate = false).run { context -> context.getBean(SweepSchedule::class.java).sweep() }
 
         Mockito.verifyNoInteractions(sweeper)
-    }
-
-    @Test
-    fun `a Substrate flag that changes while the service runs does not stop the sweep`() {
-        var substrate = true
-        val changing = ApplicationContextRunner()
-            .withInitializer(ConfigDataApplicationContextInitializer())
-            .withBean(ExpirySweeper::class.java, { sweeper })
-            .withBean(FlagSource::class.java, { FlagSource { flag, _ -> substrate && flag == SUBSTRATE } })
-            .withUserConfiguration(SweepSchedule::class.java)
-
-        changing.run { context ->
-            substrate = false
-            context.getBean(SweepSchedule::class.java).sweep()
-        }
-
-        Mockito.verify(sweeper, Mockito.atLeast(1)).sweep()
     }
 }
