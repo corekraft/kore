@@ -57,15 +57,18 @@ metadata:
     argocd.argoproj.io/sync-options: Prune=false
 spec:
   secretStoreRef:
-    kind: ClusterSecretStore
-    name: platform-secrets
+    kind: SecretStore
+    name: keycloak-secrets
+  refreshInterval: 1m
   target:
     name: {{ .name }}-oidc
     creationPolicy: Owner
+    deletionPolicy: Delete
   data:
     - secretKey: client-secret
       remoteRef:
-        key: {{ printf "platform/keycloak/agent-clients/%s/client-secret" .name | quote }}
+        key: {{ printf "keycloak/agent-clients/%s" .name | quote }}
+        property: value
 {{- if .audience }}
 ---
 apiVersion: openidgroup.keycloak.m.crossplane.io/v1alpha1
