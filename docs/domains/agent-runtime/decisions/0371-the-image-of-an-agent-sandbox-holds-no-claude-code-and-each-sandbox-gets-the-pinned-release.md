@@ -29,3 +29,5 @@ The image of the agent sandbox used the agent-writer image as its base, so it he
 - A sandbox needs `downloads.claude.ai` among the hosts that it may reach.
 - No part runs the installer yet. Until one does, an agent sandbox has no Claude Code.
 - A start of a sandbox depends on the download host of Anthropic.
+- A managed settings file in the image turns off the connectors of claude.ai, Artifacts, and the telemetry and other nonessential traffic of Claude Code. Only root can change the file.
+- It is not proved that `DISABLE_TELEMETRY`, which that file sets, leaves a later OpenTelemetry export on. Prove it before a sandbox depends on that export.
