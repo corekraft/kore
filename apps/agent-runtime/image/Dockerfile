@@ -21,7 +21,7 @@ RUN set -eux; \
     ln -s herdr-core /usr/local/bin/hc; \
     rm /tmp/hc.tar.gz; \
     useradd --uid 1000 --create-home --shell /bin/bash agent
-COPY relay.py ws.py install_claude.py claude-release.json /usr/local/lib/kore/
+COPY relay.py ws.py install_claude.py claude-release.json refuse_claude_code.py /usr/local/lib/kore/
 ENV HOME=/home/agent \
     PATH=/home/agent/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     DISABLE_AUTOUPDATER=1 \
@@ -29,4 +29,7 @@ ENV HOME=/home/agent \
 USER 1000:1000
 WORKDIR /home/agent
 RUN hc --version
+USER 0
+RUN python3 /usr/local/lib/kore/refuse_claude_code.py /
+USER 1000:1000
 CMD ["sh", "-c", "hc server start && exec python3 /usr/local/lib/kore/relay.py"]
