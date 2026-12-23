@@ -1,0 +1,31 @@
+package dev.kore.agentruntime.sandbox
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+class NoticeKindTest {
+    @Test
+    fun `each notice is one of these fixed texts, with only the id of the agent sandbox`() {
+        val texts = mapOf(
+            NoticeKind.SignedOut to
+                "The agent sandbox sbx-1 ends and is signed out. End its session in the account settings.",
+            NoticeKind.SignOutFailed to
+                "The sign-out of the agent sandbox sbx-1 failed. End its session in the account settings now.",
+            NoticeKind.DeletedWithNoArchive to "The agent sandbox sbx-1 is deleted at its last end with no archive.",
+            NoticeKind.DeletedWithEarlyArchive to
+                "The agent sandbox sbx-1 is deleted at its last end. Only its archive from before that end is confirmed.",
+        )
+
+        assertEquals(NoticeKind::class.sealedSubclasses.size, texts.size)
+        texts.forEach { (kind, text) -> assertEquals(text, kind.message("sbx-1")) }
+    }
+
+    @Test
+    fun `the same notice told two times is two notices, each with its own id`() {
+        val notices = KeptNotices()
+
+        repeat(2) { notices.tell("factory", "sbx-1", NoticeKind.SignOutFailed) }
+
+        assertEquals(2, notices.of("factory").map { it.id }.filter { it.isNotBlank() }.toSet().size)
+    }
+}
