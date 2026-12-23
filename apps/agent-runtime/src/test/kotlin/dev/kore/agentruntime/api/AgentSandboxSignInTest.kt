@@ -3,6 +3,8 @@ package dev.kore.agentruntime.api
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.EndedSandbox
+import dev.kore.agentruntime.sandbox.HistoryStore
+import dev.kore.agentruntime.sandbox.MemoryHistory
 import dev.kore.agentruntime.sandbox.NoArchiveAdapter
 import dev.kore.agentruntime.sandbox.NoticeKind
 import dev.kore.agentruntime.sandbox.OwnerNotice
@@ -140,5 +142,17 @@ class AgentSandboxSignInTest {
         start().andExpect(status().isCreated).andExpect(jsonPath("$.signIn").value(false))
 
         mvc.perform(post("/api/v1/agent-sandboxes/sbx-1/suspend")).andExpect(status().isOk)
+    }
+
+    @Test
+    fun `the list says that the history is not saved, so a restart loses it`() {
+        val full = object : HistoryStore by MemoryHistory() {
+            override fun unsaved() = true
+        }
+
+        withApi(cluster = cluster(), notices = ServiceHistory(full)) {
+            mvc.perform(get("/api/v1/agent-sandboxes?suborg=factory"))
+                .andExpect(jsonPath("$.historyNote").value(containsString("a restart loses")))
+        }
     }
 }

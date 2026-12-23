@@ -87,4 +87,19 @@ class HistoryFileTest {
         val fix = "Make the directory of agent-runtime.substrate.records writable, with free space."
         assertTrue(fix in output.out, output.out)
     }
+
+    @Test
+    fun `a save that fails leaves the history unsaved until one succeeds`() {
+        val blocking = file.parent
+        Files.writeString(blocking, "a file where the directory belongs")
+        val store = HistoryFile(file)
+
+        store.save(history)
+
+        assertEquals(true, store.unsaved())
+        Files.delete(blocking)
+        store.save(history)
+        assertEquals(false, store.unsaved())
+        assertEquals(history, HistoryFile(file).load())
+    }
 }
