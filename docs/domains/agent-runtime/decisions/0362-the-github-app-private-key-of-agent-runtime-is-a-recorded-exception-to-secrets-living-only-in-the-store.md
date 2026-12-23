@@ -94,7 +94,10 @@ only for the script with that value.
 4. Before it writes, the script shows the public key fingerprint of the file.
    It uses the form that GitHub shows. The owner compares it with the page of
    the App. The script writes only after the owner types that the two are equal.
-5. If the Secret exists, the script stops. It does not overwrite a Secret.
+5. If the Secret exists, the script reads it inside a pipe. It compares only the
+   fingerprint with that of the file. When the two are equal, an earlier run made
+   the Secret, and the script goes on at step 8. When they differ, it stops. It
+   does not overwrite a Secret.
 6. The script makes the Secret from the file. The key is never a command
    argument.
 7. The script reads the Secret back inside a pipe and compares only the
@@ -113,10 +116,12 @@ start the script again. When the script says that the namespace is not found, th
 service is not installed yet.
 
 A run can make the Secret and then stop before it deletes the file. Then the
-agent runtime lane deletes the Secret, with the approval of owner-main. The
 session prepares the command again, and the owner starts the script with the same
-file. A new key is not necessary. When the Secret exists and the file holds a new
-key, follow the [Rotate](#rotate) steps.
+file. At step 5 the fingerprints are equal, so the script finishes the entry. No
+person deletes the Secret, and a new key is not necessary.
+
+When the script stops at step 5, the Secret does not hold the key of the file.
+Then follow the [Rotate](#rotate) steps.
 
 The owner makes the App and the repository only after this record is on `main`.
 
