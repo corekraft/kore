@@ -240,7 +240,9 @@ test("renders each role binding, each other role and the admission policy as ups
         manifest.metadata.namespace !== workers &&
         (rbacKinds.includes(manifest.kind) ||
           manifest.kind.startsWith("ValidatingAdmission")) &&
-        !manifest.metadata.name.startsWith("agent-substrate-"),
+        !["agent-substrate-worker-pod", "agent-substrate-node-state"].includes(
+          manifest.metadata.name,
+        ),
     );
   expect(kept(await rendered("platform-substrate"))).toEqual(
     kept(await upstream("platform-substrate")),
@@ -450,6 +452,33 @@ test("grants one sensitive right: the controller reads the one Secret of the int
       verbs: ["get", "list", "watch"],
     },
   ]);
+});
+
+async function assets(...values: string[]) {
+  const { stdout } = await run("helm", [
+    "template",
+    "platform-substrate",
+    await chartPath("platform-substrate"),
+    ...values.flatMap((value) => ["--set", value]),
+  ]);
+  return stdout.match(/(url|sha256): .*/g)!.map((line) => line.trim());
+}
+
+test("lets an environment serve the gVisor binaries from its own store, with the same checksums", async () => {
+  const upstreamAssets = await assets();
+  const own = await assets("assetBase=s3://mirror/gvisor");
+  expect(upstreamAssets.join()).toContain("url: gs://gvisor/releases/release/");
+  expect(own).toEqual(
+    upstreamAssets.map((line) =>
+      line.replace("gs://gvisor/releases/", "s3://mirror/gvisor/"),
+    ),
+  );
+});
+
+test("refuses a store of gVisor binaries that atelet cannot read", async () => {
+  await expect(assets("assetBase=https://mirror.test/gvisor")).rejects.toThrow(
+    "assetBase is https://mirror.test/gvisor, and atelet reads only gs:// and s3://",
+  );
 });
 
 test("configures only the gVisor class, with no platform or network option", async () => {

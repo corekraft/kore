@@ -1,3 +1,4 @@
+assetBase: gs://gvisor/releases
 caller:
   namespace: agent-runtime
   name: agent-runtime

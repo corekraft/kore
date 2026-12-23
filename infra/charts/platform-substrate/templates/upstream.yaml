@@ -9,5 +9,3 @@
 {{- end }}
 {{- end }}
 {{- end }}
----
-{{ .Files.Get "upstream/manifests/ate-install/sandboxconfig-validation.yaml" }}

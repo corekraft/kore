@@ -15,15 +15,20 @@
           }
       },
       {
-        "image": "ghcr.io/agent-substrate/substrate/ateworker-gvisor:v1.1.0@sha256:f2743fde2cf0a479ea4e0e058c62e4a3ca6ac09b3054384c1b3ce34aced9f6ca",
-        "name": "substrate-ateworker-gvisor",
-        "component": "kore-agent-substrate",
+        "image": "gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1d736cf8b5716c07a245301f92717143215d248fd55771ee1936ef4b3302e531",
+        "name": "substrate-pools-node",
+        "component": "kore-agent-substrate-pools",
         "evidence":
           {
-            "method": "registry-digest",
-            "source": "The registry ghcr.io gives this index digest for the tag v1.1.0 of substrate/ateworker-gvisor. cosign verify was not run, so this is recorded unsigned.",
+            "method": "cosign-keyless",
+            "source": "cosign verify of this index digest with the certificate identity and issuer below passes, and its claims are in the transparency log.",
             "checked": "2026-12-23",
-            "provenance": { "signed": false }
+            "provenance":
+              {
+                "signed": true,
+                "issuer": "https://accounts.google.com",
+                "identity": "keyless@distroless.iam.gserviceaccount.com"
+              }
           }
       },
       {
