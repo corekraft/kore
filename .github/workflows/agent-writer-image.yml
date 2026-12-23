@@ -87,6 +87,28 @@ jobs:
             exit 1
           fi
           echo "No layer of $IMAGE:$KORE_COMMIT holds a secret, a key or a kubeconfig."
+      - name: Refuse an image that holds Claude Code in a layer
+        env:
+          KORE_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          scan="$RUNNER_TEMP/layer-scan"
+          : > "$scan/claude-hits.txt"
+          layers="$(jq -r '.[0].Layers[]' "$scan/manifest.json")"
+          if [[ -z "$layers" ]]; then
+            echo "The manifest of $IMAGE:$KORE_COMMIT names no layer, so nothing is checked, pushed or signed. Read the log of the build and of the layer scan above, fix the build, then run the workflow again." >&2
+            exit 1
+          fi
+          for layer in $layers; do
+            tar -tf "$scan/$layer" > "$scan/paths.txt"
+            grep -E '(^|/)@anthropic-ai/claude|(^|/)claude(\.exe)?$|(^|/)\.claude(\.json$|/)|(^|/)share/claude/' "$scan/paths.txt" >> "$scan/claude-hits.txt" || [[ $? -eq 1 ]]
+          done
+          if [[ -s "$scan/claude-hits.txt" ]]; then
+            sort -u "$scan/claude-hits.txt" | sed -n '1,20p' >&2
+            echo "The built image $IMAGE:$KORE_COMMIT holds Claude Code in a layer, in the paths listed above (at most 20), so nothing is pushed or signed. Kore publishes no image that holds Claude Code. Remove the install or the file from images/agent-writer/Dockerfile or from the tools table of .mise.toml, build again, then run the workflow again." >&2
+            exit 1
+          fi
+          echo "No layer of $IMAGE:$KORE_COMMIT holds Claude Code."
       - name: Push the scanned image
         env:
           KORE_COMMIT: ${{ github.sha }}
