@@ -102,6 +102,7 @@ describe("the probe reports the address up only when it answers a success status
     expect(summaryOf(result)).not.toMatch(/up /);
     expect(outputOf(result)).toMatch(/^result=down$/m);
     expect(outputOf(result)).toMatch(/^line=.* down /m);
+    expect(result.stdout + result.stderr).toMatch(/Restore the public address/);
   });
 
   it("reports down when the address answers a 2xx status but curl exits non-zero", () => {
@@ -116,6 +117,7 @@ describe("the probe reports the address up only when it answers a success status
 
     expect(result.status).toBe(1);
     expect(summaryOf(result)).toMatch(/down 0\.210s HTTP 503/);
+    expect(result.stdout + result.stderr).toMatch(/Restore the public address/);
   });
 
   it("stops with the variable name when the address is not set", () => {

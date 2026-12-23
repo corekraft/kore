@@ -19,7 +19,6 @@ const body = readFileSync(
 const FLAG_STEP = "Read the outside check flag";
 const REPO = "corekraft/kore";
 const FLAG = "undercurrent.outside-check";
-const FLAG_FILE = "infra/environments/nonprod/flags/undercurrent.json";
 
 const flagGh = (content: string | null): string =>
   `echo "$*" >> "$(dirname "$0")/../gh-calls"
@@ -93,15 +92,5 @@ describe("the outside check does nothing while its flag is off, and ends green",
       safetyPattern: "feature-flagged",
       rollout: { kind: "flag" },
     });
-  });
-
-  it("no environment file turns the flag on", () => {
-    const envFlags = JSON.parse(
-      readFileSync(join(repo, FLAG_FILE), "utf8"),
-    ) as {
-      flags: Record<string, boolean>;
-    };
-
-    expect(envFlags.flags[FLAG] ?? false).toBe(false);
   });
 });

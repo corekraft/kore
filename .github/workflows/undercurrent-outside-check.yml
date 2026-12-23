@@ -64,5 +64,6 @@ jobs:
           echo "line=$line" >> "$GITHUB_OUTPUT"
           if [ "$result" = "down" ]; then
             echo "$line"
+            echo "The public address did not answer with a 2xx status in time. Restore the public address of Undercurrent, then run the undercurrent-outside-check workflow again with workflow_dispatch."
             exit 1
           fi
