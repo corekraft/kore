@@ -1,0 +1,31 @@
+---
+status: accepted
+summary: The credential provider serves FetchSecret over TLS 1.3 only, requires a client certificate that names the client SPIFFE ID, stops each fetch at 3.5 seconds, and gives the caller a status with no reason.
+date: 2026-12-23
+last-verified: 2026-12-23
+---
+
+# ADR 0372: The credential provider serves FetchSecret over TLS 1.3 only, requires a client certificate that names the client SPIFFE ID, stops each fetch at 3.5 seconds, and gives the caller no reason
+
+Source: [feat(identity): the credential provider serves FetchSecret over mutual TLS, off by default](https://github.com/corekraft/kore/pull/8509)
+
+## Context
+
+The credential provider serves one call, FetchSecret, to the egress gateway of Agent Substrate. The record that places the provider in its own app is [The credential provider lives in its own small Kotlin app that Identity owns](./0336-the-credential-provider-lives-in-its-own-small-kotlin-app-that-identity-owns.md). This record refines it for the transport, the caller check, the time limit and the errors.
+
+## Decision
+
+1. The server accepts TLS 1.3 only. It requires a client certificate, and it refuses a client that offers any other protocol.
+2. A client certificate must hold a URI name equal to the client SPIFFE ID in the setting `KORE_CREDENTIAL_PROVIDER_CLIENT_SPIFFE_ID`. The server refuses a client without that name before any fetch. The refusal line names that setting.
+3. Each fetch has a limit of 3.5 seconds. When the limit passes, the server cancels the Grants or OpenBao call in progress. It asks no later port. It answers the caller UNAVAILABLE.
+4. The caller gets no reason. The server answers a refused fetch with PERMISSION_DENIED and a fixed text that holds no reason. The server answers a provider fault or a fetch past its limit with UNAVAILABLE and no text. The reason goes only to the decision log, which holds no secret value and no token.
+
+## Consequences
+
+- The provider refuses a client that offers TLS 1.2 or a lower version.
+- A caller cannot tell from the status alone why a fetch failed. The operator reads the decision log.
+- A new port or a slower store must answer within the 3.5 seconds, or the fetch fails.
+
+## Reason
+
+The egress gateway attests each caller with its SPIFFE ID, so the provider checks that ID on the certificate before it reads Grants or OpenBao. A fixed time limit keeps a stalled port from holding a worker's request. A status with no reason keeps internal detail away from the caller, and the log keeps it for the operator.
