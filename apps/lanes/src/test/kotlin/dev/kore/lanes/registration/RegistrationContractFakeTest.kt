@@ -43,6 +43,7 @@ class RegistrationContractFakeTest {
                     .hasMessageContaining("401")
                     .hasMessageContaining(keys.issuer)
                     .hasMessageContaining(keys.keySetAddress)
+                    .hasMessageContaining("10 seconds")
             }
         }
     }
@@ -90,9 +91,13 @@ class RegistrationContractFakeTest {
     }
 
     @Test
-    fun `prints the subject of the token in the settings for the operator`() {
+    fun `names the Undercurrent variables for the issuer, the key set and the subjects in the settings for the operator`() {
         RegistrationKeys().use { keys ->
-            assertThat(keys.settingsForOperator()).contains("sub: lanes")
+            val settings = keys.settingsForOperator()
+            assertThat(settings)
+                .contains("UNDERCURRENT_REGISTRATION_ISSUER=${keys.issuer}")
+                .contains("UNDERCURRENT_REGISTRATION_JWKS=${keys.keySetAddress}")
+                .contains("UNDERCURRENT_REGISTRATION_SUBJECTS=lanes")
         }
     }
 

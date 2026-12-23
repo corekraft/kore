@@ -43,7 +43,8 @@ class RegistrationContract(private val baseUrl: String, private val keys: Regist
                     "audience ${RegistrationKeys.AUDIENCE}. Undercurrent must reach the key set address, " +
                     "and it must read the new key of this run, which changes on every run. " +
                     "Set ${RegistrationTarget.KEY_SET_HOST_VARIABLE} and ${RegistrationTarget.KEY_SET_PORT_VARIABLE} " +
-                    "to keep the address the same between runs. Then run the test again."
+                    "to keep the address the same between runs. Undercurrent does not fetch the key set again " +
+                    "for 10 seconds after a fetch, so wait 10 seconds, then run the test again."
             404 -> "The route or the subject was not found. Check the base address in ${RegistrationTarget.VARIABLE}."
             else -> "Check the base address in ${RegistrationTarget.VARIABLE} and that the registration API is running."
         }

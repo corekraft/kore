@@ -50,11 +50,11 @@ class RegistrationKeys(advertisedHost: String = "127.0.0.1", port: Int = 0) : Au
     }
 
     fun settingsForOperator(): String =
-        "Give Undercurrent these settings for the registration token:\n" +
-            "  issuer: $issuer\n" +
-            "  key set address: $keySetAddress\n" +
+        "Set these variables in Undercurrent for the registration token:\n" +
+            "  UNDERCURRENT_REGISTRATION_ISSUER=$issuer\n" +
+            "  UNDERCURRENT_REGISTRATION_JWKS=$keySetAddress\n" +
+            "  UNDERCURRENT_REGISTRATION_SUBJECTS=$SUBJECT, which is the sub of the token\n" +
             "  audience: $AUDIENCE\n" +
-            "  sub: $SUBJECT\n" +
             "The key set is served only while this run lasts, and its key changes on every run."
 
     override fun close() = server.stop(0)
