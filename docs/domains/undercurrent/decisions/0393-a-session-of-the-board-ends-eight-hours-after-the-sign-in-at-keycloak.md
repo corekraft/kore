@@ -34,11 +34,14 @@ Behind the flag `undercurrent.session-end`:
   `/api` because the gateway sends only that path and the sign-in paths to the
   BFF. The POST needs the CSRF token, so that a foreign page cannot sign a
   person out.
-- The BFF ends the session of the app first. Then it posts the ID token to the
-  end session endpoint of Keycloak. The browser receives no token, as the record
-  above requires, and no Keycloak client changes.
-- When Keycloak does not confirm, the session of the app stays ended, and the
-  screen says that the sign-in at Keycloak can still be there.
+- The BFF posts the ID token to the end session endpoint of Keycloak. Then it
+  ends the session of the app. You can thus send again a request that stopped
+  between the two. The browser receives no token, as the record above requires,
+  and no Keycloak client changes.
+- The BFF trusts the answer of Keycloak to this request. A test holds this
+  against the pinned Keycloak, with an ID token that has expired.
+- When Keycloak does not confirm, the BFF still ends the session of the app. The
+  screen then says that the sign-in at Keycloak can still be there.
 - `/api/whoami` also gives the time that the session has left and the CSRF
   token. This refines the record above, which says that the route gives only the
   sign-in state. The answer still holds no OAuth token, claim or name.
