@@ -53,6 +53,7 @@ class AgentRuntimeSettings(
         val router: String = "",
         val routerCredentials: String = "",
         val routerCa: String = "",
+        val records: String = "",
         val atespace: String = "ate-demo-sandbox",
         val template: String = "sandbox-template",
         val vcpu: Int = 2,
