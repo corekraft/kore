@@ -25,11 +25,15 @@ class ExpirySweeper(
     private fun due(record: SandboxRecord): Boolean =
         record.state == SandboxState.HELD && rules.due(record, clock.instant(), service::hasSignedIn)
 
+    private fun warned(record: SandboxRecord): Boolean =
+        record.state == SandboxState.HELD && !rules.takesNewTickets(record, clock.instant())
+
     private fun sweep(record: SandboxRecord): ArchiveNotConfirmed? = try {
         val id = record.spec.id
         when {
             mustStop(record) -> service.stop(id)
             due(record) -> service.expire(id) { due(it) }
+            warned(record) -> service.archiveAtWarning(id)
         }
         null
     } catch (unconfirmed: ArchiveNotConfirmed) {

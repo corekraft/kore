@@ -18,7 +18,9 @@ import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.ExpirySweeper
+import dev.kore.agentruntime.sandbox.KeptOwnerNotices
 import dev.kore.agentruntime.sandbox.NoSignIn
+import dev.kore.agentruntime.sandbox.OwnerNotices
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxService
@@ -113,6 +115,7 @@ class AgentRuntimeConfiguration {
         admission: AdmissionPort,
         identity: ObjectProvider<WorkerIdentityPort>,
         signIns: ObjectProvider<SignInPort>,
+        owner: ObjectProvider<OwnerNotices>,
     ): SandboxService = SandboxService(
         cluster,
         settings,
@@ -123,6 +126,7 @@ class AgentRuntimeConfiguration {
         admission,
         identity = identity.getIfAvailable(),
         signIns = signIns.getIfAvailable { NoSignIn },
+        owner = owner.getIfAvailable { KeptOwnerNotices() },
     )
 
     @Bean

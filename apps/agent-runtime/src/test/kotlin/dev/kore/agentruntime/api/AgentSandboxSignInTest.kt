@@ -5,9 +5,12 @@ import dev.kore.agentruntime.substrate.FakeAte
 import dev.kore.agentruntime.substrate.SandboxRecordFiles
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import java.nio.file.Path
+import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
@@ -38,6 +41,16 @@ class AgentSandboxSignInTest {
         )
 
         assertEquals(emptyList<String>(), ate.calls.filter { it.startsWith("suspend") })
+    }
+
+    @Test
+    fun `the list tells the caller each owner notice`() = withApi(cluster = cluster()) {
+        start(startBody().dropLast(1) + ""","signIn":true}""").andExpect(status().isCreated)
+        mvc.perform(delete("/api/v1/agent-sandboxes/sbx-1"))
+
+        mvc.perform(get("/api/v1/agent-sandboxes?suborg=factory"))
+            .andExpect(jsonPath("$.notices[0].sandboxId").value("sbx-1"))
+            .andExpect(jsonPath("$.notices[0].message").value(containsString("account settings")))
     }
 
     @Test
