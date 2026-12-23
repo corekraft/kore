@@ -288,6 +288,25 @@ test('accepts the snapshot with a factory block and a factory block with nothing
   })).toStrictEqual([]);
 });
 
+test('accepts an old full run with a new push run, and takes each completion time as a UTC time or null, never required', () => {
+  expect(factoryPaths((factory) => {
+    Object.assign(factory, JSON.parse(fixture('factory/factory-old-full-run.json')) as object);
+  })).toStrictEqual([]);
+  expect(factoryPaths((factory) => {
+    Reflect.deleteProperty(factory.main, 'fullRunCompletedAt');
+    Reflect.deleteProperty(factory.main, 'pushRunCompletedAt');
+  })).toStrictEqual([]);
+  expect(factoryPaths((factory) => {
+    factory.main.fullRunCompletedAt = null;
+  })).toStrictEqual([]);
+  expect(factoryPaths((factory) => {
+    Object.assign(factory, JSON.parse(fixture('factory/refused-factory-completed-offset.json')) as object);
+  })).toStrictEqual(['$.factory.main.fullRunCompletedAt']);
+  expect(factoryPaths((factory) => {
+    factory.main.pushRunCompletedAt = 'yesterday';
+  })).toStrictEqual(['$.factory.main.pushRunCompletedAt']);
+});
+
 test('refuses a factory block that lacks asOf or stale, and names the field', () => {
   for (const field of ['asOf', 'stale']) {
     expect(factoryPaths((factory) => { Reflect.deleteProperty(factory, field); })).toStrictEqual([`$.factory.${field}`]);
