@@ -96,11 +96,11 @@ class SubstrateSignInTest {
 
     private fun suspends() = ate.calls.filter { it.startsWith("suspend") }
 
-    private val mayBeCopied = "The agent sandbox 7 was suspended, so a copy of its memory can exist. " +
-        "End its session in the account settings."
+    private val suspended = "The agent sandbox 7 was suspended, so a copy of its memory can exist. The service " +
+        "deletes it with no archive. End its session in the account settings."
 
-    private val noArchive =
-        "The agent sandbox 7 crashed or was suspended. The service deletes it with no archive."
+    private val crashed = "The agent sandbox 7 crashed and its files are gone. The service deletes it with no " +
+        "archive. End its session in the account settings."
 
     private fun SandboxService.told() = notices("factory").map { it.message }
 
@@ -115,8 +115,8 @@ class SubstrateSignInTest {
         service.sweep()
 
         assertEquals(emptyMap<String, String>(), ate.actors)
-        assertTrue(mayBeCopied in service.told(), service.told().toString())
-        assertTrue(noArchive in service.told(), service.told().toString())
+        assertTrue(suspended in service.told(), service.told().toString())
+        assertThrows(StartEnded::class.java) { service.start(marked) }
         assertTrue("ALARM: Substrate suspended the marked agent sandbox 7" in output.out)
         assertEquals(listOf("7"), service.ended("factory").map { it.id })
         assertEquals(emptyList<String>(), suspends())
@@ -131,7 +131,7 @@ class SubstrateSignInTest {
         service.sweep()
 
         assertEquals(emptyMap<String, String>(), ate.actors)
-        assertTrue(mayBeCopied in service.told(), service.told().toString())
+        assertTrue(suspended in service.told(), service.told().toString())
     }
 
     @Test
@@ -145,8 +145,8 @@ class SubstrateSignInTest {
         assertEquals(emptyMap<String, String>(), ate.actors)
         assertEquals(emptyList<Any>(), unconfirmed)
         assertEquals(listOf("7"), signedOut)
-        assertTrue(mayBeCopied !in service.told(), service.told().toString())
-        assertTrue(noArchive in service.told(), service.told().toString())
+        assertTrue(crashed in service.told(), service.told().toString())
+        assertTrue(suspended !in service.told(), service.told().toString())
     }
 
     @Test
@@ -206,6 +206,17 @@ class SubstrateSignInTest {
         val line = output.out.lines().single { "ERROR" in it && "the marked agent sandbox 7 is not deleted" in it }
         assertTrue("is not revoked" in line, line)
         assertTrue("kubectl-ate" !in line, line)
+    }
+
+    @Test
+    fun `the sweep keeps a crashed agent sandbox with no mark until its archive is confirmed`() {
+        val service = service(archive = ArchivePort { ArchiveResult.Failed("no archive adapter is set") })
+        service.start(marked.copy(signIn = false, requestKey = "key-b"))
+        ate.actors["sandbox-7"] = "ACTOR_STATE_CRASHED"
+
+        service.sweep()
+
+        assertEquals(setOf("sandbox-7"), ate.actors.keys)
     }
 
     @Test
