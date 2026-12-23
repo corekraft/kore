@@ -291,6 +291,28 @@ class SnapshotRouteTest :
                 } shouldBe MAPPER.readTree(laneBody("agent-runtime"))
             }
 
+            it("leaves a stored registration report out of lanes and keeps a hand-posted lane") {
+                val registration =
+                    latest(
+                        11,
+                        "registration/lane/undercurrent",
+                        "lane",
+                        """{"schemaVersion":1,"kind":"lane","product":"undercurrent",""" +
+                            """"observedAt":"2026-12-23T06:00:00Z"}""",
+                        LATER,
+                    )
+                val view =
+                    FakeLatestView(
+                        listOf(PLAN_RECORD, registration, laneRecord(7, "undercurrent-lead")),
+                        blockHeartbeats = heartbeats("undercurrent-lead" to "2026-12-16T11:45:00Z"),
+                    )
+
+                val lanes = lanesAnswer(view).get("lanes")
+
+                lanes.toList().map { it.get("name").asString() } shouldBe
+                    listOf("undercurrent-lead")
+            }
+
             it("calls a lane silent from 30 minutes after its last post, and not before") {
                 val view =
                     FakeLatestView(
