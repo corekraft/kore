@@ -140,12 +140,13 @@ uses `--context kore-nonprod`.
 1. The owner makes a new key on GitHub.
 2. The owner deletes the Secret and makes it again, as the entry steps say.
 3. The owner restarts the service pod.
-4. The owner confirms that the service is ready.
+4. The owner confirms that one call with the new key succeeds.
 5. The owner deletes the old key on GitHub.
 
-After a leak, the owner deletes the key on GitHub first, then does the other
-steps. A copy of the datastore can still hold an old key. GitHub refuses a key
-that the owner deleted.
+After a leak, the owner makes the new key on GitHub and deletes the old key
+there at once. This ends the leak. Then the owner replaces the Secret and
+restarts the service pod, and does step 4. A copy of the datastore can still
+hold an old key. GitHub refuses a key that the owner deleted.
 
 ### When it ends
 
@@ -158,8 +159,11 @@ The exception ends at the first of these events:
 - 2027-03-31. Only owner-main can renew the exception. Without a renewal, this
   end applies on that date.
 
-In each case, the owner deletes the old key on GitHub. The agent runtime lane
-deletes the Secret, with the approval of owner-main.
+In each case, the owner does one of these two things. The owner deletes the App
+on GitHub. Or, if the App lives on, the owner deletes the old key after a new
+key is in its lawful place.
+
+The agent runtime lane deletes the Secret, with the approval of owner-main.
 
 ## Consequences
 
