@@ -28,6 +28,15 @@ class ClaimStoreRequestTest {
     }
 
     @Test
+    fun `refuses an open with a request ID over 64 characters, and runs no SQL`() {
+        val jdbc = mock(JdbcTemplate::class.java)
+        assertThatThrownBy { ClaimStore(jdbc) { true }.open(11, "sbx-1", Role.WORKER, "r".repeat(65)) }
+            .isInstanceOf(IllegalArgumentException::class.java)
+            .hasMessageContaining("64 characters")
+        verifyNoInteractions(jdbc)
+    }
+
+    @Test
     fun `passes on a clash of another constraint in end, with its cause`() {
         val jdbc = mock(JdbcTemplate::class.java)
         val clash = DuplicateKeyException("duplicate key value violates unique constraint \"claims_pkey\"")
