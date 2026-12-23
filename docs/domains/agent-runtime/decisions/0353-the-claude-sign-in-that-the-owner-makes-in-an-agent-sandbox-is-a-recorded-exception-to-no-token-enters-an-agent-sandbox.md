@@ -168,8 +168,9 @@ the owner each time.
 Owner-main ruled these end rules on 2026-12-23. Each agent sandbox without the
 mark keeps the end after 2 hours idle.
 
-1. The sandbox ends after 24 hours with no work. Work is a command or a model
-   call of its lane. An open terminal is not work.
+1. The sandbox ends after 24 hours with no work. Work is a command, an opening
+   of the terminal, or a model call of its lane. A terminal that stays open is not
+   work, and typing in it is not work.
 2. The sandbox ends at most 7 days after its start, with work or without work.
 3. A marked agent sandbox that waits for its first sign-in ends after 24 hours.
 4. The owner can end the sandbox at any time. The list of agent sandboxes warns
