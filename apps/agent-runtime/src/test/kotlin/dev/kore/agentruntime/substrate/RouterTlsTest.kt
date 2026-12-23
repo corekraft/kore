@@ -85,4 +85,24 @@ class RouterTlsTest {
 
         assertTrue("agent-runtime.substrate.router-credentials" in failed.message.orEmpty(), failed.message)
     }
+
+    @Test
+    fun `a bundle with no private key says what the file must hold`() {
+        val bundle = File(folder.toFile(), "bundle.pem").apply { writeText("") }
+
+        val failed = assertThrows(IOException::class.java) {
+            RouterTls("localhost:1", bundle.path, bundle.path).open()
+        }
+
+        assertTrue("agent-runtime.substrate.router-credentials" in failed.message.orEmpty(), failed.message)
+    }
+
+    @Test
+    fun `an address that is not host and port names its setting before it connects`() {
+        listOf("", "router", "router:https").forEach { address ->
+            val failed = assertThrows(IOException::class.java) { RouterTls(address, "none", "none").open() }
+
+            assertTrue("agent-runtime.substrate.router to host:port" in failed.message.orEmpty(), failed.message)
+        }
+    }
 }

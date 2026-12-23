@@ -21,8 +21,11 @@ private const val PRIVATE_KEY = "PRIVATE KEY"
 
 class RouterTls(private val router: String, private val credentials: String, private val authority: String) {
     fun open(): Socket {
-        val host = router.substringBeforeLast(':')
-        val port = router.substringAfterLast(':').toIntOrNull() ?: 443
+        val host = router.substringBeforeLast(':', "")
+        val port = router.substringAfterLast(':').toIntOrNull()
+        if (host.isBlank() || port == null) {
+            throw IOException("'$router' is no address. Set agent-runtime.substrate.router to host:port.")
+        }
         val tls = try {
             context()
         } catch (failure: GeneralSecurityException) {
@@ -48,7 +51,10 @@ class RouterTls(private val router: String, private val credentials: String, pri
     private fun context(): SSLContext {
         val bundle = read(credentials, "agent-runtime.substrate.router-credentials")
         val key = blocks(bundle, PRIVATE_KEY).firstOrNull()
-            ?: throw IOException("$credentials holds no PKCS8 private key")
+            ?: throw IOException(
+                "$credentials holds no PKCS8 private key. Set agent-runtime.substrate.router-credentials " +
+                    "to a PEM file with the key and its certificate chain.",
+            )
         val chain = certificates(bundle).toTypedArray<Certificate>()
         val identity = KeyStore.getInstance("PKCS12").apply { load(null) }
         identity.setKeyEntry("agent-runtime", privateKey(key), CharArray(0), chain)
