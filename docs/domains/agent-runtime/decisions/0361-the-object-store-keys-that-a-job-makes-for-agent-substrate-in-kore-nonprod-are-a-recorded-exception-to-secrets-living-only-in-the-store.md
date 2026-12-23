@@ -40,7 +40,10 @@ Permit the keys of two identities in one Kubernetes Secret.
 
 ### Scope
 
-- kore-nonprod only.
+- kore-nonprod only, and the local proof cluster of the next marked sentence.
+- **Local proof cluster.** A later change can remove this: the exception also
+  covers the store key pairs of one throwaway proof cluster, under
+  [its limits](#the-local-proof-cluster).
 - Two identities: `substrate-writer` and `golden-digest-reader`. There is no
   shared administrator key.
 - No other key gains this exception.
@@ -50,25 +53,49 @@ Permit the keys of two identities in one Kubernetes Secret.
 
 ### The identities
 
-| Identity               | Rights                                                                      |
-| ---------------------- | --------------------------------------------------------------------------- |
-| `substrate-writer`     | `Read`, `Write`, `List` and `Tagging` on `ate-golden`                       |
-| `golden-digest-reader` | `Read` and `List` on `ate-golden/atespaces/<atespace>/tags/*`, and no write |
+| Identity and state                  | Rights                                                                      |
+| ----------------------------------- | --------------------------------------------------------------------------- |
+| `substrate-writer`, writes closed   | `Read` and `List` on `ate-golden`, and no write                             |
+| `substrate-writer`, writes open     | `Read`, `List`, `Write` and `Tagging` on `ate-golden`                       |
+| `golden-digest-reader`, both states | `Read` and `List` on `ate-golden/atespaces/<atespace>/tags/*`, and no write |
+
+The store starts with writes closed. Open them only for a golden build. Open
+them only when no actor has a sign-in, no actor has the state suspended and no
+local snapshot waits for an upload. Close them when the build ends.
+
+Writes stay closed so that the memory of an agent sandbox does not go to the
+store. This does not refuse a suspend. The memory then stays on
+the disk of the node. The three conditions prevent an upload of the memory of a
+signed-in agent sandbox when writes open. While the store takes no writes, the Substrate
+key cannot change a golden snapshot.
 
 ### The Secret and its readers
 
 One Secret, `ate-golden-store`, in the namespace `ate-system`.
 
-| Entries                                            | Holds                                  | Parts that get them                                   |
-| -------------------------------------------------- | -------------------------------------- | ----------------------------------------------------- |
-| `s3.json`                                          | the keys of both identities            | the store pod only                                    |
-| `writer-access-key-id`, `writer-secret-access-key` | the key pair of `substrate-writer`     | `objectstore-plugin` in `atelet` and `ate-api-server` |
-| `reader-access-key-id`, `reader-secret-access-key` | the key pair of `golden-digest-reader` | the digest Job only                                   |
+| Entries                                            | Holds                                           | Parts that get them                                   |
+| -------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------- |
+| `s3-closed.json`                                   | the keys of both identities, with writes closed | the store pod only                                    |
+| `s3-open.json`                                     | the keys of both identities, with writes open   | the store pod only                                    |
+| `writer-access-key-id`, `writer-secret-access-key` | the key pair of `substrate-writer`              | `objectstore-plugin` in `atelet` and `ate-api-server` |
+| `reader-access-key-id`, `reader-secret-access-key` | the key pair of `golden-digest-reader`          | the digest Job only                                   |
 
-Each part gets only its own entries. The store pod mounts `s3.json` with
-`items`. The other parts take `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`
-with `secretKeyRef`. The change that installs the store has a test of the
-render. It shows that no part gets an entry of another part.
+Each part gets only its own entries.
+
+- The store pod mounts one of `s3-closed.json` and `s3-open.json` with `items`,
+  as the file `s3.json`.
+- The chart value `store.substrateWrites` selects the entry. Its default is
+  `false`, which selects `s3-closed.json`.
+- Both entries hold the same key pairs.
+- The other parts take `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` with
+  `secretKeyRef`.
+
+A golden build is a merged change of the value to `true`, the build, and a merged
+change back to `false`.
+
+The change that installs the store has a test of the render. It shows that no
+part gets an entry of another part, and it shows the default. A rehearsal shows
+that the store refuses a write with `s3-closed.json`.
 
 ### Who makes the keys
 
@@ -76,6 +103,7 @@ render. It shows that no part gets an entry of another part.
   runtime. An access key has 20 hexadecimal characters. A secret key has 40.
 - The Job never prints a key. No key goes into git or into a log, and no key
   goes to a runner or a workstation.
+- One create writes each entry of the Secret.
 - The Job can only create a Secret. It cannot read, change or delete one.
 - Kubernetes creates one Secret completely or not at all. So a partial set of
   keys cannot exist.
@@ -117,6 +145,7 @@ These Secrets stay in the same k3s datastore as the signing keys. On
 
 Rotate the keys after a suspected leak. A key pair has no lifetime, so no date
 forces a planned rotation. The keys are in one Secret, so they change together.
+Each `kubectl` step uses `--context kore-nonprod`.
 
 1. Get the approval of owner-main for the work in kore-nonprod.
 2. Confirm that no agent sandbox runs. After a suspected leak, stop each one.
@@ -125,6 +154,10 @@ forces a planned rotation. The keys are in one Secret, so they change together.
 5. Restart the store pod, `atelet` and `ate-api-server`. The digest Job reads
    the new key at its next run.
 6. Confirm that each part is ready and that one actor runs.
+
+A rotation is not yet free of downtime. The change that turns the flag on
+solves this or records it as an exception to
+[It just works](../../../principles/platform/it-just-works.md).
 
 A rotation does not change a copy. An old copy of the datastore still holds the
 old keys.
@@ -142,13 +175,30 @@ The exception ends at the first of these events:
   agent runtime lane removes Agent Substrate from kore-nonprod and deletes the
   Secret before that date, with the approval of owner-main.
 
+### The local proof cluster
+
+Owner-main permits the store key pairs in the throwaway local cluster of a
+recorded proof. Each limit of
+[the local proof cluster of the signing keys](0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md#the-local-proof-cluster)
+applies. Where a run script makes the key pairs, it stands in the place of the
+Job. These limits apply also:
+
+- Each run makes new key pairs, from a random source.
+- The key pairs open only the store inside that cluster.
+- No person or program prints a key.
+- No file in git, and no file outside the state of the cluster, holds a key.
+- The key pairs end with the cluster.
+
+In the run of 2026-12-23, a run script makes the key pairs in three Secrets:
+`ate-system/s3-server`, `ate-system/s3-writer` and `proof-digest/s3-reader`.
+
 ## Consequences
 
 - The principle and [AGENTS.md](../../../../AGENTS.md) name this record as an
   exception.
 - The record turns on no flag and changes no cluster.
-- A person who reads the writer key can change a golden snapshot. So a new
-  agent sandbox can start from changed state.
+- A person who reads the writer key can change a golden snapshot while writes
+  are open. So a new agent sandbox can start from changed state.
 - Owner-main accepts a loss of the volume of the object store. The golden
   snapshot is then made again under a new template name, with a new digest. The
   record names no backup of it.

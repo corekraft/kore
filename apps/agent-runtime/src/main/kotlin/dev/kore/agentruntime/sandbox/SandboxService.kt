@@ -31,6 +31,9 @@ data class StartResult(val view: SandboxView, val replayed: Boolean)
 private const val SHAPE_SIZE_NAME = "shape"
 private const val MAX_IDENTITY_HOURS = 24
 private const val MAX_IDENTITY_ATTEMPTS = 8
+private const val SUSPEND_OFF =
+    "blocked: suspend is off on this service, because a suspend writes the memory of an agent sandbox " +
+        "to a snapshot; leave it running, or stop it"
 
 class SandboxService(
     private val cluster: SandboxCluster,
@@ -228,7 +231,11 @@ class SandboxService(
 
     fun stop(id: String): SandboxView = view(end(id, null))
 
-    fun suspend(id: String) = locked(sandboxLocks, id) { acting(id).suspend(id) }
+    fun suspend(id: String) = locked(sandboxLocks, id) {
+        val actions = acting(id)
+        if (!settings.suspendEnabled) throw SandboxActionUnavailable(SUSPEND_OFF)
+        actions.suspend(id)
+    }
 
     fun resume(id: String) = locked(sandboxLocks, id) { acting(id).resume(id) }
 
