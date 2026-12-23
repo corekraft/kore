@@ -174,7 +174,9 @@ export async function serverIsOpen(id: string): Promise<boolean> {
     "nc -z 127.0.0.1 5432; echo $?",
   ]);
   const status = stdout.trim();
-  if (status === "0" || status === "1") return status === "0";
+  if (status === "0" || status === "1") {
+    return status === "0";
+  }
   throw new Error(
     `nc in ${id}-postgres ended with status ${status}, so the port was not asked. Run \`docker logs ${id}-postgres\` to see the server.`,
   );
@@ -214,7 +216,9 @@ export async function query(
   ]).then(
     ({ stdout }) => stdout.trim(),
     (error: { code?: unknown; stderr: string }) => {
-      if (error.code !== 1 && error.code !== 2) throw error;
+      if (error.code !== 1 && error.code !== 2) {
+        throw error;
+      }
       return /(FATAL|ERROR): +(.*)/.exec(error.stderr)?.[2] ?? error.stderr;
     },
   );
