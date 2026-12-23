@@ -99,11 +99,22 @@ test("reads the cluster name through the vault provider's client, and no other H
   assert.doesNotMatch(await stackFile("versions.tf"), /hashicorp\/http/);
 });
 
-test("the gate replaces on every plan, so the name read always waits for apply and a saved plan cannot skip the check", async () => {
+test("the gate replaces on every plan, and the name read waits for the gate", async () => {
   const main = await stackFile("main.tf");
   assert.match(main, /resource "terraform_data" "apply_gate"/);
   assert.match(main, /depends_on\s*=\s*\[terraform_data\.apply_gate\]/);
   assert.match(main, /triggers_replace\s*=\s*uuid\(\)/);
+});
+
+test("the policy and the role wait for the name read, so no write precedes the check", async () => {
+  const main = await stackFile("main.tf");
+  for (const header of [
+    'resource "vault_policy" "credential_provider"',
+    'resource "vault_kubernetes_auth_backend_role" "credential_provider"',
+  ]) {
+    const block = main.slice(main.indexOf(header)).split(/\nresource /)[0];
+    assert.match(block, /depends_on\s*=\s*\[data\.vault_generic_secret\.target\]/, `${header} must wait for the name read`);
+  }
 });
 
 test("the policy and the role refuse destroy, so a tofu destroy deletes neither", async () => {
