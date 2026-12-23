@@ -1,9 +1,15 @@
 import json
 import os
 import ssl
+import struct
 import subprocess
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "apps", "agent-runtime", "image"))
+
+import ws
 
 KEY = ["-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes"]
 
@@ -33,10 +39,22 @@ class Authority:
         return context
 
 
+def frame(reader):
+    head = reader.read(2)
+    if len(head) < 2:
+        return None, b""
+    size = head[1] & 0x7F
+    if size == 126:
+        size = struct.unpack("!H", reader.read(2))[0]
+    mask = reader.read(4) if head[1] & 0x80 else bytes(4)
+    return head[0] & 0x0F, ws.apply(mask, reader.read(size))
+
+
 class Fake:
     def __init__(self, context):
         self.answers = {}
         self.requests = []
+        self.terminals = []
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -54,7 +72,22 @@ class Fake:
                 self.end_headers()
                 self.wfile.write(data)
 
-            do_GET = serve
+            def upgrade(self):
+                fake.requests.append((self.command, self.path, dict(self.headers), ""))
+                relay = fake.terminals.pop(0)
+                self.send_response(101)
+                self.send_header("Upgrade", "websocket")
+                self.send_header("Connection", "Upgrade")
+                self.send_header("Sec-WebSocket-Accept", ws.accept_key(self.headers["Sec-WebSocket-Key"]))
+                self.end_headers()
+                self.wfile.flush()
+                self.close_connection = True
+                relay(ws.Connection(self.rfile, self.connection.sendall, masks=False), self.rfile)
+
+            def do_GET(self):
+                if self.headers.get("Upgrade") == "websocket" and fake.terminals:
+                    return self.upgrade()
+                return self.serve()
             do_POST = serve
 
         class Server(ThreadingHTTPServer):
