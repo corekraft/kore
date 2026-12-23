@@ -141,7 +141,12 @@ class OpenBaoSecretStore(
             )
         }
         val value = node.asText()
-        if (value.isEmpty()) return null
+        if (value.isEmpty()) {
+            throw StoreFailure(
+                "the stored value is empty",
+                "Write the value again through the secrets API of the Secrets product.",
+            )
+        }
         if (value.any { it.isISOControl() }) {
             throw StoreFailure(
                 "the stored value has a control character",

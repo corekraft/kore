@@ -111,10 +111,9 @@ class CredentialProvider(
                 failure.fix ?: "Check that $name is up, then retry the fetch.",
             )
         } catch (fault: Exception) {
-            throw Outage(
-                "$name failed to answer: ${fault::class.simpleName}",
-                "Check that $name is up, then retry the fetch.",
-            )
+            writeLine("credential decision result=fault port=$name exception=${fault::class.simpleName}")
+            throw ProviderFault("$name failed with ${fault::class.simpleName}. Report this fault of the credential provider to Identity.")
+                .apply { stackTrace = fault.stackTrace }
         }
 
     private class DecisionTrail {
@@ -170,3 +169,5 @@ private fun checkName(value: String, what: String): String {
 internal class Refusal(val reason: String, val fix: String) : RuntimeException(reason)
 
 internal class Outage(val reason: String, val fix: String) : RuntimeException(reason)
+
+class ProviderFault(message: String) : RuntimeException(message)

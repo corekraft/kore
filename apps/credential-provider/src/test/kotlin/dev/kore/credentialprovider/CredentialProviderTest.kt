@@ -1,8 +1,10 @@
 package dev.kore.credentialprovider
 
+import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -96,33 +98,44 @@ class CredentialProviderTest {
     }
 
     @Test
-    fun `reports a runtime fault of the grants port as unavailable, with its class and no message`() {
+    fun `lets a runtime fault of the grants port through, with its port and class and no fault message`() {
         val secret = freshSecret()
-        val grants = FakeGrants("alpha" to identity("alpha")).apply { failure = IllegalStateException("grants said $secret") }
+        val fault = IllegalStateException("grants said $secret")
+        val grants = FakeGrants("alpha" to identity("alpha")).apply { failure = fault }
         val lines = mutableListOf<String>()
         val provider = providerOver(grants, FakeStore(), lines)
 
-        val result = provider.fetch(URI, actorOf("alpha"))
+        val thrown = assertThrows(ProviderFault::class.java) { provider.fetch(URI, actorOf("alpha")) }
 
-        assertInstanceOf(FetchResult.Unavailable::class.java, result)
+        assertFaultOf(thrown, fault, "WorkerGrants", secret)
         val line = lines.single()
-        assertTrue(line.contains("WorkerGrants failed to answer: IllegalStateException"))
+        assertTrue(line.contains("WorkerGrants") && line.contains("IllegalStateException"))
         assertFalse(line.contains(secret))
     }
 
     @Test
-    fun `reports a runtime fault of the store as unavailable, with its class and no message`() {
+    fun `lets a runtime fault of the store through, with its port and class and no fault message`() {
         val secret = freshSecret()
-        val store = FakeStore().apply { failure = IllegalStateException("the store said $secret") }
+        val fault = IllegalStateException("the store said $secret")
+        val store = FakeStore().apply { failure = fault }
         val lines = mutableListOf<String>()
         val provider = providerOver(FakeGrants("alpha" to identity("alpha")), store, lines)
 
-        val result = provider.fetch(URI, actorOf("alpha"))
+        val thrown = assertThrows(ProviderFault::class.java) { provider.fetch(URI, actorOf("alpha")) }
 
-        assertInstanceOf(FetchResult.Unavailable::class.java, result)
+        assertFaultOf(thrown, fault, "SecretStore", secret)
         val line = lines.single()
-        assertTrue(line.contains("SecretStore failed to answer: IllegalStateException"))
+        assertTrue(line.contains("SecretStore") && line.contains("IllegalStateException"))
         assertFalse(line.contains(secret))
+    }
+
+    private fun assertFaultOf(thrown: ProviderFault, fault: Throwable, port: String, secret: String) {
+        val message = thrown.message.orEmpty()
+        assertTrue(message.contains(port) && message.contains("IllegalStateException"), message)
+        assertTrue(message.contains("Identity"), message)
+        assertFalse(message.contains(secret))
+        assertNull(thrown.cause)
+        assertArrayEquals(fault.stackTrace, thrown.stackTrace)
     }
 
     @Test
