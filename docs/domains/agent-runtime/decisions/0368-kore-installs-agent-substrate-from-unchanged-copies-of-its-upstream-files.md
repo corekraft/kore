@@ -213,30 +213,58 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
 
     A change of the sandbox image has these steps, in this order:
 
-    1. Make one pull request that names the setup account in
-       `apiServer.bootstrapOwners` and the new `sandbox.image` together, with
-       `setup.image`. Keep `agent-runtime.sandbox-api` off in it, because a spec
-       refuses the two together. owner-main says yes on its exact head.
+    1. Make one pull request with the new `sandbox.image`. In it, name the setup
+       account in `apiServer.bootstrapOwners`, set `setup.image` and set
+       `store.substrateWrites` to `true`. Keep `agent-runtime.sandbox-api` off,
+       because a spec refuses it with that account.
+
+       You see: the yes of owner-main on the pull request, with its full head.
     2. Run `kore platform up --environment <environment>`. The setup Job makes
        the template. It looks for actors immediately before, and it stops while
        an actor is in the atespace.
-    3. Record the golden digest of the new template and verify it.
-    4. Take the account out in the next pull request on the same day, also when
-       the Job failed. Then run `kore platform up --environment <environment>`.
+
+       You see: `made actor template sandbox-<12 hex>` in the output of
+       `kubectl --context <context> --namespace agent-runtime-substrate-setup logs job/substrate-setup`.
+       If the output names a sandbox, stop that sandbox and run the command
+       again.
+    3. Record the golden digest. Run
+       `kubectl --context <context> --namespace ate-system create job <record-job> --from=cronjob/golden-digest-record`.
+
+       You see: `result equal` at the end of
+       `kubectl --context <context> --namespace ate-system logs job/<record-job>`.
+       If the store holds no golden snapshot, the build is not complete. Run the
+       command again later with a new Job name.
+    4. Make the next pull request on the same day, also when the Job failed.
+       Take the account out and set `store.substrateWrites` to `false`. Then run
+       `kore platform up --environment <environment>`. Wait for
+       `kubectl --context <context> --namespace ate-system rollout status deployment/ate-api-server`.
+
+       You see: only `--authz-bootstrap-owners=kore-no-bootstrap-owner` names an
+       owner in
+       `kubectl --context <context> --namespace ate-system get deployment ate-api-server -o yaml`.
     5. Make sure that Substrate refuses the account. If the ServiceAccount is
        not there, run
        `kubectl --context <context> --namespace agent-runtime-substrate-setup create serviceaccount substrate-setup`.
        Then run
        `kubectl --context <context> --namespace agent-runtime-substrate-setup create token substrate-setup --audience api.ate-system.svc --duration 10m | kubectl ate get atespace agent-runtime --context <context> --token-file -`.
-       The command must fail with `PermissionDenied`. After each result, run
+
+       You see: the command fails with `PermissionDenied`. After each result, run
        `kubectl --context <context> --namespace agent-runtime-substrate-setup delete serviceaccount substrate-setup`.
        A ServiceAccount that a person made stops the next install of the chart
        that lists the account.
-    6. Turn `agent-runtime.sandbox-api` on again only after step 5 succeeds. No
-       marked agent sandbox starts before that.
+    6. Verify the golden digest. Run
+       `kubectl --context <context> --namespace ate-system create job <verify-job> --from=cronjob/golden-digest-verify`.
 
-    No live run has tried these steps. The record and the check of the golden
-    digest are not on `main` yet, so no change of the image runs before them.
+       You see: `result equal` at the end of
+       `kubectl --context <context> --namespace ate-system logs job/<verify-job>`.
+       With `result different`, no sandbox starts.
+    7. Turn `agent-runtime.sandbox-api` on again in one more pull request. No
+       marked agent sandbox starts before steps 5 and 6 show their results.
+
+       You see: the spec of the setup account passes on that pull request.
+
+    No live run has tried these steps. The golden digest Jobs are not on `main`
+    yet, so no change of the image runs before them.
 
 14. Some parts of Substrate have rights without a stored access policy.
     `ate-api-server` gives a system role to a client by the identity in its
