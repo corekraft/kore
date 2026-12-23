@@ -127,6 +127,7 @@ class OpenApiFileTest {
                 "post $one/suspend",
                 "post $one/resume",
                 "post $one/commands",
+                "get $one/terminal",
             ),
             answers.keys,
         )
@@ -140,6 +141,10 @@ class OpenApiFileTest {
         assertEquals(
             listOf("200", "400", "401", "403", "404", "409", "410", "422", "502"),
             answers["post $one/commands"],
+        )
+        assertEquals(
+            listOf("101", "400", "401", "403", "404", "409", "410", "422", "502"),
+            answers["get $one/terminal"],
         )
     }
 

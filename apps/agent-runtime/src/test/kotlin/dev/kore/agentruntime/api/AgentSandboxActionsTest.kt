@@ -11,6 +11,8 @@ import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxActions
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxRequest
+import dev.kore.agentruntime.sandbox.SandboxTerminal
+import java.net.URI
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -22,6 +24,7 @@ import org.hamcrest.Matchers.not
 import org.junit.jupiter.api.Test
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.ResultActions
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
@@ -51,6 +54,11 @@ internal class ActingCluster(
         return CommandResult("out\n", "err\n", 3)
     }
 
+    override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal {
+        record("terminal $id $name")
+        throw SandboxActionFailed("Run kubectl-ate get actor.")
+    }
+
     private fun record(call: String) {
         if (broken) throw SandboxActionFailed("Run kubectl-ate get actor.", mayHaveRun = sends && call.startsWith("run"))
         done += call
@@ -73,12 +81,64 @@ internal fun Api.act(id: String, action: String, body: String? = null): ResultAc
     return mvc.perform(if (body == null) request else request.contentType(MediaType.APPLICATION_JSON).content(body))
 }
 
+private fun Api.terminal(id: String, query: String = ""): ResultActions = mvc.perform(
+    get(URI.create("/api/v1/agent-sandboxes/$id/terminal$query")).header("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ=="),
+)
+
 class AgentSandboxActionsTest {
     private val cluster = ActingCluster()
     private val confirming = ArchivePort { ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b") }
 
     private fun withSuspendOn(check: Api.() -> Unit) =
         withApi(cluster = cluster, suspendEnabled = true, check = check)
+
+    @Test
+    fun `a caller that sees the agent sandbox and does not hold it opens no terminal`() =
+        withApi(cluster = cluster, caller = Caller("lead-1", "factory", setOf("sbx-1"))) {
+            val id = held()
+
+            terminal(id).andExpect(status().isForbidden).andExpect(jsonPath("$.code").value("NOT_THE_HOLDER"))
+
+            assertEquals(emptyList<String>(), cluster.done)
+        }
+
+    @Test
+    fun `a caller that neither holds nor steers gets 404 for the terminal`() =
+        withApi(cluster = cluster, caller = Caller("session-2", "factory", emptySet())) {
+            terminal(held()).andExpect(status().isNotFound)
+
+            assertEquals(emptyList<String>(), cluster.done)
+        }
+
+    @Test
+    fun `the holder's terminal fails with a retry when the sandbox cluster cannot open it`() = withApi(cluster = cluster) {
+        val id = held()
+
+        terminal(id, "?name=build").andExpect(status().isBadGateway).andExpect(jsonPath("$.retry").value(true))
+
+        assertEquals(listOf("terminal $id build"), cluster.done)
+    }
+
+    @Test
+    fun `a terminal size that is not a number names the parameter and opens no terminal`() =
+        withApi(cluster = cluster) {
+            terminal(held(), "?rows=abc").andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.code").value("FIELD_INVALID"))
+                .andExpect(jsonPath("$.message", containsString("rows is not a whole number. Send a whole number")))
+
+            assertEquals(emptyList<String>(), cluster.done)
+        }
+
+    @Test
+    fun `a bad terminal name, or a request that is no websocket, opens no terminal`() = withApi(cluster = cluster) {
+        val id = held()
+
+        terminal(id, "?name=_build").andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.message", containsString("starts with a letter or a digit")))
+        mvc.perform(get(URI.create("/api/v1/agent-sandboxes/$id/terminal"))).andExpect(status().isBadRequest)
+
+        assertEquals(emptyList<String>(), cluster.done)
+    }
 
     @Test
     fun `with suspend off, no agent sandbox is suspended, and resume still works`() = withApi(cluster = cluster) {
@@ -148,8 +208,8 @@ class AgentSandboxActionsTest {
             act(id, "commands", """{"command": "echo out"}""").refuses(
                 403,
                 "NOT_THE_HOLDER",
-                "Only the holder of the agent sandbox $id runs commands in it. " +
-                    "Ask the holder to run the command, or start an agent sandbox that you hold.",
+                "Only the holder of the agent sandbox $id runs commands and opens terminals in it. " +
+                    "Ask the holder, or start an agent sandbox that you hold.",
             )
 
             assertEquals(emptyList<String>(), cluster.done)
