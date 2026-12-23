@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.util.Base64
+import kotlin.concurrent.thread
 
 class TicketWorkTest {
     private val base = "b".repeat(40)
@@ -26,6 +27,7 @@ class TicketWorkTest {
     private val written = mutableListOf<ByteArray>()
     private val gone = mutableSetOf<String>()
     private var pushFails = false
+    private var duringPush: () -> Unit = {}
     private var keyIsMissing = false
     private var ticketBody = "do it"
     private var ticketComments = "[]"
@@ -65,7 +67,10 @@ class TicketWorkTest {
 
     private val repository =
         object : HoldingRepository {
-            override fun head(branch: String): String? = if (pushFails) throw HoldingWriteFailed("down") else null
+            override fun head(branch: String): String? {
+                duringPush()
+                return if (pushFails) throw HoldingWriteFailed("down") else null
+            }
 
             override fun blob(content: ByteArray): String = "blob".also { written += content }
 
@@ -99,11 +104,11 @@ class TicketWorkTest {
         work = service()
     }
 
-    private fun service() =
+    private fun service(to: RelayClient = RelayClient(relay)) =
         TicketWork(
             tickets = TicketReader(github, TrustedAccounts("the-owner")),
             source = SourceReader(github, github),
-            relay = RelayClient(relay),
+            relay = to,
             push = HoldingPush(repository, ResultCheck()),
             notice = { suborg, id, kind -> told += Triple(suborg, id, kind.message(id)) },
             records = records,
@@ -453,6 +458,7 @@ class TicketWorkTest {
         work = service()
 
         assertEquals("WORK_STATE_DAMAGED", refusalOf { give() })
+        assertEquals("WORK_STATE_DAMAGED", refusalOf { work.readLast("s1") })
 
         damaged = false
         records = WorkRecords(failing)
@@ -460,5 +466,57 @@ class TicketWorkTest {
 
         assertEquals("WORK_STATE_NOT_SAVED", refusalOf { give() })
         assertEquals(0, puts.size)
+    }
+
+    @Test
+    fun `reads a finished result a last time and writes it to the holding repository`() {
+        give()
+        onRelay = ended("a", "text")
+
+        assertTrue(work.readLast("s1"))
+
+        assertEquals(WorkPhase.DONE, records.of("s1", 7)!!.view.state)
+    }
+
+    @Test
+    fun `has no result left to read without open work, or while the work is not finished`() {
+        assertTrue(work.readLast("s1"))
+        give()
+        assertTrue(work.readLast("s1"))
+        onRelay = """{"state":"waiting","wait":1}"""
+
+        assertTrue(work.readLast("s1"))
+
+        assertEquals(WorkPhase.WORKING, records.of("s1", 7)!!.view.state)
+        assertEquals(listOf("s1"), started)
+        assertEquals(emptyList<Any>(), told)
+    }
+
+    @Test
+    fun `says that the last result was not read when the sandbox or the holding repository gives no answer`() {
+        give()
+        val down = RelayClient { _, _, _, _, _ -> RelayAnswer(500, ByteArray(0)) }
+        assertFalse(service(down).readLast("s1"))
+        onRelay = ended("a", "text")
+        pushFails = true
+
+        assertThrows(HoldingWriteFailed::class.java) { work.readLast("s1") }
+
+        assertEquals(WorkPhase.WORKING, records.of("s1", 7)!!.view.state)
+    }
+
+    @Test
+    fun `does not wait for a sweep that holds the ticket, and says that the result was not read`() {
+        give()
+        onRelay = ended("a", "text")
+        var read: Boolean? = null
+        duringPush = {
+            duringPush = {}
+            thread { read = work.readLast("s1") }.join(5_000)
+        }
+
+        work.takeResults()
+
+        assertEquals(false, read)
     }
 }
