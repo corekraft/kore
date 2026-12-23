@@ -8,6 +8,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -53,6 +54,19 @@ class HistoryFileTest {
         assertTrue(fix in HistoryFile(file).damaged().orEmpty(), HistoryFile(file).damaged())
         Files.delete(aside)
         assertEquals(null, HistoryFile(file).damaged())
+    }
+
+    @Test
+    fun `a history file that cannot be read stops the start, and the error says how to fix it`() {
+        Files.createDirectories(file)
+
+        val refused = assertThrows(IllegalStateException::class.java) { HistoryFile(file).load() }
+
+        assertEquals(
+            "The history file $file cannot be read, so the service does not start. Make the file and the " +
+                "directory of agent-runtime.substrate.records readable, and start the service again.",
+            refused.message,
+        )
     }
 
     @Test
