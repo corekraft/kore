@@ -331,6 +331,7 @@ class SandboxService(
 
     fun openPersonTerminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal =
         locked(sandboxLocks, id) {
+            refuseFaulted(id)
             val record = find(id)
             if (!view(record).signIn) throw NotMarkedForAPerson(id)
             val actions = held(record) { SandboxActionUnavailable(NO_TERMINALS) }
@@ -488,6 +489,7 @@ class SandboxService(
     private fun endAtOnce(record: SandboxRecord) {
         val spec = record.spec
         val id = spec.id
+        persons.close(id)
         signOut(record)
         revoke(spec)
         val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, clock.instant(), id in signedOut)
