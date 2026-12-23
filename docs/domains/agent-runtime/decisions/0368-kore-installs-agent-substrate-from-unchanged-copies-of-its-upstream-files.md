@@ -112,7 +112,7 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        sandbox can run there, and the rebuild needs the yes above.
 
        Then save each worker pool, because step 7 makes it again:
-       `kubectl --context <context> get workerpools.ate.dev --all-namespaces -o yaml > <pools-file>`.
+       `kubectl --context <context> get workerpools.ate.dev --all-namespaces -o yaml > <pools-file>.new && mv <pools-file>.new <pools-file>`.
        Remove each `resourceVersion`, `uid` and `status` field from the file. If
        `<pools-file>` is there from a run that stopped, keep it and do not write it
        again.
