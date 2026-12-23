@@ -1,9 +1,12 @@
 package dev.kore.agentruntime.sandbox
 
+import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 class NoticeKindTest {
+    private val end = Instant.parse("2026-12-24T08:00:00Z")
+
     @Test
     fun `each notice is one of these fixed texts, with only the id of the agent sandbox`() {
         val texts = mapOf(
@@ -18,6 +21,14 @@ class NoticeKindTest {
                 "so it does not end it. End its session in the account settings. Then restore sbx-1.json in the " +
                 "directory of agent-runtime.substrate.records; the service log names the cause. Only if the file " +
                 "does not parse, delete it and its actor with kubectl-ate.",
+            NoticeKind.DeletedUnarchived(resultsRead = true, signedOut = true) to
+                "The agent sandbox sbx-1 is deleted. No archive of it exists, because no archive adapter is set. " +
+                "End its session in the account settings.",
+            NoticeKind.IdentityNotRevoked(end) to
+                "The worker identity of the agent sandbox sbx-1 is not revoked. It ends at 2026-12-24T08:00:00Z.",
+            NoticeKind.IdentityRevoked to "The worker identity of the agent sandbox sbx-1 is revoked.",
+            NoticeKind.IdentityEnded(end) to "The worker identity of the agent sandbox sbx-1 has ended at " +
+                "2026-12-24T08:00:00Z and was not revoked.",
         )
 
         assertEquals(NoticeKind::class.sealedSubclasses.size, texts.size)
