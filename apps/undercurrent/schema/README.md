@@ -94,6 +94,20 @@ The top-level object `factory` holds the newest factory record. The cockpit adds
 - The block counts in the 64 KiB of the answer. The cockpit puts it in before the lanes, so it leaves out lanes and never the factory block.
 - The snapshot schema holds a copy of each factory record definition, under a name that starts with `factory`, such as `factoryText` and `factoryTerminal`. A test compares each copy with the definition in `factory-record.schema.json`, so the two cannot differ.
 
+## Lane subject
+
+`lane-subject.schema.json` is the body that Lanes pushes for one product to the registration API of Undercurrent. The BFF check, `LaneSubjectCheck`, has the same rules. It also refuses an owner name, a token shape or a tailnet address in a title, a key or a link. The schema refuses only its listed fragments (`ghp_`, `github_pat_`, `-----BEGIN`, `/home/`, `/Users/`, `~/` and `@`) in `key` and `title`, and none of them in `link`. The BFF check is the stricter one. The route that takes the body is not in this layout yet.
+
+- A document is at most 16 KiB (`x-maxFileBytes`). The checker refuses an unknown field, at the root and in each request. The body must hold every field.
+- `product` is a slug of 1 to 40 characters. `observedAt` is a UTC time that ends in `Z`.
+- `stations` holds the true count of each of the five stations: `received`, `grilling`, `specced`, `delivering` and `live`.
+- `requests` holds at most 50 items. A request's `title` holds at most 120 characters, and its `key` at most 60. Neither holds a path, an email or a token.
+- `link` is an issue or a pull of `https://github.com/corekraft/`, at most 80 characters.
+- `station` takes the five stations. `band` takes `normal`, `late`, `old` or `unknown`. `sign` takes `ok`, `late`, `old` or `?`.
+- `spendCents` is a whole number of 0 or more, or `null`. `currency` is three capital letters, or `null`. The two are `null` together. The schema cannot say that, so `LaneSubjectCheck` refuses a spend that is null beside a currency, and the other way round.
+- The snapshot takes the body as the optional list `laneSubjects`. No field of the snapshot holds a station or a request, so the list is new. The body's `schemaVersion` and `observedAt` have the meaning and pattern of the lane record's fields.
+- The fixtures are in `fixtures/lane-subject/`. The checker accepts `subject-undercurrent.json`. It refuses each `refused-subject-` fixture.
+
 ## Lane record
 
 `lane-record.schema.json` is the body that a lane posts to `/api/cockpit/lanes` of Undercurrent. The checker is the same: `check.mjs` reads the schema, and the schema names its own file in `x-schemaFile` for the error of an unknown field. The workflow `.github/workflows/cockpit-lane-post.yml` checks a record with `check-cli.mjs` before it posts the record with its OIDC token.
