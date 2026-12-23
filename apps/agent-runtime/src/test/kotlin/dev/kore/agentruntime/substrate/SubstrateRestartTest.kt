@@ -11,6 +11,7 @@ import dev.kore.agentruntime.sandbox.SandboxNotHeld
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SandboxState
+import dev.kore.agentruntime.sandbox.SignInChanged
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.nio.file.Files
 import java.nio.file.Path
@@ -166,6 +167,29 @@ class SubstrateRestartTest {
 
         assertEquals(SandboxState.ARCHIVING, service.list("factory").single().state)
     }
+
+    private fun repeatWithAnotherMarkIsRefused(cutAt: String, first: Boolean) {
+        fault = { if (it == cutAt) throw Error("the service stops here") }
+        assertThrows(Error::class.java) { started().start(request(key = "key-a").copy(signIn = first)) }
+        fault = {}
+        val actors = ate.actors.toMap()
+
+        val service = started()
+        repeat(2) {
+            assertThrows(SignInChanged::class.java) { service.start(request(key = "key-a").copy(signIn = !first)) }
+        }
+
+        assertEquals(actors, ate.actors)
+        assertEquals(actors.map { first }, started().list("factory").map { it.signIn })
+    }
+
+    @Test
+    fun `a repeat with a mark of a cut-off unmarked start is refused, and the actor is not started`() =
+        repeatWithAnotherMarkIsRefused(cutAt = "resume", first = false)
+
+    @Test
+    fun `a repeat with no mark of a marked start cut off before its actor is refused, and no actor is made`() =
+        repeatWithAnotherMarkIsRefused(cutAt = "create", first = true)
 
     @Test
     fun `a start that a restart cut off is done again by its repeat, not reported as done`() {

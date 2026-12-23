@@ -1467,6 +1467,11 @@
       "home": "agent-runtime",
       "why": "Records the GitHub App key that only the agent-runtime service uses.",
     },
+  "0363":
+    {
+      "home": "agent-runtime",
+      "why": "Sets two temporary exceptions for how kore-nonprod runs the agent runtime service, which only the agent runtime owns.",
+    },
   "0368":
     {
       "home": "agent-runtime",

@@ -249,8 +249,8 @@ class AgentSandboxStartTest {
                 400,
                 "FIELD_INVALID",
                 "The body is not a start request. Send a JSON object with the strings suborg, lane, product, " +
-                    "idea and holder, and the boolean live. The list services, the string preset and the object " +
-                    "shape are optional. A shape has vcpu, memoryGiB, egress, secrets and timeLimitHours. No list holds a null.",
+                    "idea and holder, and the boolean live. The boolean signIn, the list services, the string preset " +
+                    "and the object shape are optional. A shape has vcpu, memoryGiB, egress, secrets and timeLimitHours. No list holds a null.",
             )
         val rule = "Send 1 to 63 characters of letters, digits, -, _ and ., that start and end with a letter or a digit."
         start(requestKey = "-bad")
