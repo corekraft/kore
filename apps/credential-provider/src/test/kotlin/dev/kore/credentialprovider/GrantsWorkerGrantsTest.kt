@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.net.InetSocketAddress
-import java.net.URI
 import java.time.Instant
 
 class GrantsWorkerGrantsTest {
@@ -36,7 +35,7 @@ class GrantsWorkerGrantsTest {
         }
     }
 
-    private fun grants() = GrantsWorkerGrants(URI.create("http://127.0.0.1:${server.address.port}/"))
+    private fun grants() = GrantsWorkerGrants(java.net.URI.create("http://127.0.0.1:${server.address.port}/"))
 
     @Test
     fun `reads the worker identity of an active sandbox`() {

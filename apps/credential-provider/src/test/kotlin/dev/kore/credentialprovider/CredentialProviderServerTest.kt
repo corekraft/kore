@@ -15,6 +15,7 @@ import org.junit.jupiter.api.io.TempDir
 import substrate.credprovider.v1.CredentialProviderGrpc
 import substrate.credprovider.v1.FetchSecretRequest
 import java.nio.file.Path
+import java.time.Instant
 import java.security.PrivateKey
 import java.security.cert.X509Certificate
 
@@ -28,7 +29,7 @@ class CredentialProviderServerTest {
         val wrong = pki.clientCredentials("spiffe://cluster.local/ns/other/sa/other")
 
         val error = assertThrows(StatusRuntimeException::class.java) {
-            withFetch(pki, FakeGrants("alpha" to identity("alpha")), storeHolding(freshSecret()), wrong) {
+            withFetch(pki, FakeGrants("alpha" to identity("alpha", endsAt = Instant.now().plusSeconds(3600))), storeHolding(freshSecret()), wrong) {
                 it.fetchSecret(request("alpha"))
             }
         }
@@ -41,7 +42,7 @@ class CredentialProviderServerTest {
         val pki = TestPki(dir)
 
         val error = assertThrows(StatusRuntimeException::class.java) {
-            withFetch(pki, FakeGrants("alpha" to identity("alpha")), storeHolding(freshSecret()), null) {
+            withFetch(pki, FakeGrants("alpha" to identity("alpha", endsAt = Instant.now().plusSeconds(3600))), storeHolding(freshSecret()), null) {
                 it.fetchSecret(request("alpha"))
             }
         }
@@ -68,7 +69,7 @@ class CredentialProviderServerTest {
         val right = pki.clientCredentials(CLIENT_IDENTITY)
         val secret = freshSecret()
 
-        val response = withFetch(pki, FakeGrants("alpha" to identity("alpha")), storeHolding(secret), right) {
+        val response = withFetch(pki, FakeGrants("alpha" to identity("alpha", endsAt = Instant.now().plusSeconds(3600))), storeHolding(secret), right) {
             it.fetchSecret(request("alpha"))
         }
 
