@@ -7,15 +7,14 @@ class RegistrationSettingsTest :
     DescribeSpec({
         describe("the registration settings") {
             it("reads the issuer, key set address and subjects by their property names") {
-                val settings =
-                    RegistrationSettings.from { name ->
-                        mapOf(
-                                "undercurrent.registration.issuer" to "http://127.0.0.1:9443",
-                                "undercurrent.registration.jwks" to
-                                    "http://127.0.0.1:9443/.well-known/jwks.json",
-                                "undercurrent.registration.subjects" to "lanes, undercurrent",
-                            )[name]
-                    }
+                val settings = RegistrationSettings.from { name ->
+                    mapOf(
+                        "undercurrent.registration.issuer" to "http://127.0.0.1:9443",
+                        "undercurrent.registration.jwks" to
+                            "http://127.0.0.1:9443/.well-known/jwks.json",
+                        "undercurrent.registration.subjects" to "lanes, undercurrent",
+                    )[name]
+                }
                 settings shouldBe
                     RegistrationSettings(
                         issuer = "http://127.0.0.1:9443",

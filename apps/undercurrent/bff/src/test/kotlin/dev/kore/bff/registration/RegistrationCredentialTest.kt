@@ -183,16 +183,20 @@ class RegistrationCredentialTest :
                 }
                 val logged = appender.list.map { it.formattedMessage }
                 logged.any { it.contains("A registration token was refused") } shouldBe true
-                token.split(".").filter { it.isNotEmpty() }.forEach { segment ->
-                    logged.any { it.contains(segment) } shouldBe false
-                }
+                token
+                    .split(".")
+                    .filter { it.isNotEmpty() }
+                    .forEach { segment ->
+                        logged.any { it.contains(segment) } shouldBe false
+                    }
             }
 
             it("logs no segment of a token that its refusal message quotes") {
                 val token = signedWith(key, claims())
                 val segment = token.split(".")[1]
-                val decoder =
-                    JwtDecoder { throw BadJwtException("The payload $segment is malformed.") }
+                val decoder = JwtDecoder {
+                    throw BadJwtException("The payload $segment is malformed.")
+                }
                 val root = LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME) as Logger
                 val appender = ListAppender<ILoggingEvent>().apply { start() }
                 root.addAppender(appender)
@@ -346,9 +350,11 @@ class RegistrationCredentialTest :
             it("reads the key set from a 200 answer") {
                 val answer = KeySetAnswer(200, ByteArrayInputStream(keys.toString().toByteArray()))
                 keySetFetcher(
-                    URI.create("http://127.0.0.1:9443/k"),
-                    send = { CompletableFuture.completedFuture(answer) },
-                )().keys.size shouldBe 1
+                        URI.create("http://127.0.0.1:9443/k"),
+                        send = { CompletableFuture.completedFuture(answer) },
+                    )()
+                    .keys
+                    .size shouldBe 1
             }
 
             it("refuses a key set that answers anything but 200") {

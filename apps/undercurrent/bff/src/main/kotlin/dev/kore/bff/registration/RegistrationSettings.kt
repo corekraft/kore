@@ -37,19 +37,24 @@ fun registrationCredentialFrom(settings: RegistrationSettings): RegistrationCred
     val address = settings.keySetUrl?.let { runCatching { URI.create(it) }.getOrNull() }
     val problem =
         when {
-            issuer == null ->
+            issuer == null -> {
                 "Set UNDERCURRENT_REGISTRATION_ISSUER to the cluster issuer. " +
                     "Every request is refused until then."
+            }
 
-            settings.allowedSubjects.isEmpty() ->
+            settings.allowedSubjects.isEmpty() -> {
                 "Set UNDERCURRENT_REGISTRATION_SUBJECTS to the allowed subjects. " +
                     "Every request is refused until then."
+            }
 
-            address == null || !keySetAddressUsable(address) ->
+            address == null || !keySetAddressUsable(address) -> {
                 "Set UNDERCURRENT_REGISTRATION_JWKS to an https address, or to an http address " +
                     "on a loopback host. Every request is refused until then."
+            }
 
-            else -> null
+            else -> {
+                null
+            }
         }
     if (problem != null || issuer == null || address == null) {
         settingsLog.warn(problem)
