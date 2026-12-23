@@ -9,6 +9,7 @@ import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxActions
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxNotFound
+import dev.kore.agentruntime.sandbox.SandboxNotHeld
 import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
@@ -74,6 +75,7 @@ class SubstrateSandboxCluster(
         val size = SandboxSize(spec.size.name, settings.vcpu, settings.memoryGiB)
         val state = if (holder == null) SandboxState.WARM else SandboxState.HELD
         val record = SandboxRecord(spec.copy(size = size), state, holder, startedAt, startedAt)
+        if (records.get(spec.id)?.state == SandboxState.ARCHIVING) throw SandboxNotHeld(spec.id, SandboxState.ARCHIVING)
         val unfinished = record.copy(spec = record.spec.copy(requestKey = null))
         records.put(unfinished)
         var ours = false

@@ -20,19 +20,13 @@ class SandboxRecordFilesTest {
     lateinit var directory: Path
 
     private val record = SandboxRecord(
-        spec = SandboxSpec(
+        SandboxSpec(
             "7", "factory", "agent-runtime", "agent-runtime", "sandboxes", SandboxSize("standard", 2, 1),
-            requestKey = "key-a",
-            services = listOf("postgresql"),
-            workerIdentityId = "worker-7",
+            "key-a", listOf("postgresql"), "worker-7",
         ),
-        state = SandboxState.ARCHIVING,
-        holder = "session-1",
-        startedAt = Instant.parse("2026-12-23T08:00:00.123456Z"),
-        lastActiveAt = Instant.parse("2026-12-23T09:00:00Z"),
-        endedBy = SandboxEnd.EXPIRY,
-        transcriptUrl = "https://transcripts.example/factory/7",
-        telemetryUrl = "https://telemetry.example/factory/7",
+        SandboxState.ARCHIVING, "session-1",
+        Instant.parse("2026-12-23T08:00:00.123456Z"), Instant.parse("2026-12-23T09:00:00Z"),
+        SandboxEnd.EXPIRY, "https://transcripts.example/factory/7", "https://telemetry.example/factory/7",
     )
 
     @Test

@@ -1,11 +1,13 @@
 package dev.kore.agentruntime.substrate
 
 import dev.kore.agentruntime.admission.LocalAdmission
+import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.ExpirySweeper
 import dev.kore.agentruntime.sandbox.QuotaExceeded
 import dev.kore.agentruntime.sandbox.SandboxExpired
 import dev.kore.agentruntime.sandbox.SandboxIds
+import dev.kore.agentruntime.sandbox.SandboxNotHeld
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SandboxState
@@ -38,10 +40,7 @@ class SubstrateRestartTest {
     private var fault: (String) -> Unit = {}
 
     private val settings = AgentRuntimeSettings(
-        sizes = AgentRuntimeSettings.Sizes(
-            AgentRuntimeSettings.Dimensions(4, 4),
-            AgentRuntimeSettings.Dimensions(4, 6),
-        ),
+        sizes = AgentRuntimeSettings.Sizes(AgentRuntimeSettings.Dimensions(4, 4), AgentRuntimeSettings.Dimensions(4, 6)),
         warmPool = 0,
         quotas = mapOf("factory" to 2, "single" to 1),
         quotasDefault = 0,
@@ -83,6 +82,8 @@ class SubstrateRestartTest {
         val first = before.start(request(key = "key-a"))
         clock.now = clock.now.plusSeconds(60)
         val second = before.start(request())
+        clock.now = clock.now.plusSeconds(60)
+        before.touch(second.id)
 
         val after = started()
 
@@ -91,17 +92,7 @@ class SubstrateRestartTest {
         assertEquals(true, after.startReporting(request(key = "key-a")).replayed)
         assertThrows(QuotaExceeded::class.java) { after.start(request()) }
         assertEquals(2, ate.actors.size)
-    }
-
-    @Test
-    fun `after a restart, an agent sandbox keeps the time of its last use`() {
-        val before = started()
-        val view = before.start(request())
-        clock.now = clock.now.plusSeconds(3600)
-
-        before.touch(view.id)
-
-        assertEquals(clock.now, cluster().find(view.id)?.lastActiveAt)
+        assertEquals(clock.now, cluster().find(second.id)?.lastActiveAt)
     }
 
     @Test
@@ -147,6 +138,19 @@ class SubstrateRestartTest {
         assertEquals(SandboxState.HELD, repeat.view.state)
         assertEquals(listOf("ACTOR_STATE_RUNNING"), ate.actors.values.toList())
         assertEquals(listOf(repeat.view), started().list("single"))
+    }
+
+    @Test
+    fun `a late repeat of a start does not undo a stop that is not done`() {
+        ate.broken += listOf("resume", "delete")
+        assertThrows(SubstrateFailed::class.java) { started().start(request(key = "key-a")) }
+        ate.broken.clear()
+        val stopping = started()
+        assertThrows(ArchiveNotConfirmed::class.java) { stopping.stop(stopping.list("factory").single().id) }
+
+        assertThrows(SandboxNotHeld::class.java) { started().start(request(key = "key-a")) }
+
+        assertEquals(SandboxState.ARCHIVING, started().list("factory").single().state)
     }
 
     @Test
