@@ -1126,7 +1126,10 @@ class JdbcLatestViewTest :
 
         describe("the features of a snapshot") {
             it("gives a flag with activation records in two environments one feature") {
-                val answer = featuresOf(listOf(FLAG_RECORD, NONPROD_ACTIVATION, PROD_ACTIVATION))
+                val answer =
+                    featuresOf(
+                        listOf(PLAN_RECORD, FLAG_RECORD, NONPROD_ACTIVATION, PROD_ACTIVATION)
+                    )
 
                 SchemaCheck.check(answer).shouldBeEmpty()
                 answer.service("undercurrent").get("features") shouldBe
@@ -1140,19 +1143,23 @@ class JdbcLatestViewTest :
                     )
             }
 
-            it("leaves out a flag that has no activation record, and its service") {
-                featuresOf(listOf(FLAG_RECORD)).get("services").size() shouldBe 0
+            it("leaves out a flag that has no activation record") {
+                val answer = featuresOf(listOf(PLAN_RECORD, FLAG_RECORD))
+
+                answer.service("undercurrent").get("features").size() shouldBe 0
             }
 
             it("builds no feature while the feature cells flag is off") {
-                val answer = snapshotOf(listOf(FLAG_RECORD, NONPROD_ACTIVATION))
+                val answer = snapshotOf(listOf(PLAN_RECORD, FLAG_RECORD, NONPROD_ACTIVATION))
 
-                answer.get("services").size() shouldBe 0
+                answer.service("undercurrent").get("features").size() shouldBe 0
             }
 
             it("takes the newest activation record of each environment for the cell") {
                 val answer =
-                    featuresOf(listOf(FLAG_RECORD, NONPROD_ACTIVATION, OLD_NONPROD_ACTIVATION))
+                    featuresOf(
+                        listOf(PLAN_RECORD, FLAG_RECORD, NONPROD_ACTIVATION, OLD_NONPROD_ACTIVATION)
+                    )
 
                 val feature = answer.service("undercurrent").get("features").single()
                 feature.get("cells").size() shouldBe 1
