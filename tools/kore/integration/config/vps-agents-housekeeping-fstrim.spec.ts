@@ -76,9 +76,10 @@ test("a boot inside the quiet hour does not start a missed run, because the time
 });
 
 test("only the kore-agent-runner play applies the agents-housekeeping role", async () => {
-  const plays = parse(
+  type Play = { hosts: string; roles?: (string | { role: string })[] };
+  const plays: Play[] = parse(
     await readFile(join(await findRoot(), epycPlayPath), "utf8"),
-  ) as { hosts: string; roles?: (string | { role: string })[] }[];
+  );
   const applying = plays
     .filter((play) =>
       (play.roles ?? []).some((role) =>
