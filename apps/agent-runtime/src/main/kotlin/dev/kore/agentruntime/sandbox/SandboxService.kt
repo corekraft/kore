@@ -37,6 +37,9 @@ private const val REVOKE_TRIES_BEFORE_ALARM = 10
 private val REVOKE_ALARM_AFTER = Duration.ofHours(1)
 private const val IDENTITIES_USED_UP =
     "blocked: the worker identities of this Idempotency-Key are used up; send a new Idempotency-Key"
+private const val SUSPEND_OFF =
+    "blocked: suspend is off on this service, because a suspend writes the memory of an agent sandbox " +
+        "to a snapshot; leave it running, or stop it"
 
 class SandboxService(
     private val cluster: SandboxCluster,
@@ -290,7 +293,11 @@ class SandboxService(
 
     fun stop(id: String): SandboxView = view(end(id, null))
 
-    fun suspend(id: String) = locked(sandboxLocks, id) { held(find(id)).suspend(id) }
+    fun suspend(id: String) = locked(sandboxLocks, id) {
+        val actions = held(find(id))
+        if (!settings.suspendEnabled) throw SandboxActionUnavailable(SUSPEND_OFF)
+        actions.suspend(id)
+    }
 
     fun resume(id: String) = locked(sandboxLocks, id) {
         refuseFaulted(id)
@@ -603,7 +610,7 @@ class SandboxService(
     private fun readLastResults(id: String): Boolean = try {
         cluster.fault(id) == null && results.readLast(id)
     } catch (failed: RuntimeException) {
-        log.warn("The last read of the agent sandbox {} failed: {}", id, failed.javaClass.simpleName)
+        log.warn("The last read of the agent sandbox {} failed: {}", id, causeOf(failed))
         false
     }
 
@@ -647,7 +654,7 @@ class SandboxService(
             port.revoke(workerIdentityId)
             true
         } catch (failed: RuntimeException) {
-            log.warn("The worker identity of {} is not revoked yet: {}", id, failed.javaClass.simpleName)
+            log.warn("The worker identity of {} is not revoked yet: {}", id, causeOf(failed))
             false
         }
     }
@@ -709,8 +716,11 @@ class SandboxService(
         null
     }
 
-    private fun causeOf(failed: RuntimeException): String? =
-        if (failed is NoSignOutAdapter || failed is SandboxSignInFailed) failed.message else failed.javaClass.simpleName
+    private fun causeOf(failed: RuntimeException): String? = when (failed) {
+        is SandboxActionFailed -> failed.withoutOutput
+        is NoSignOutAdapter, is SandboxSignInFailed -> failed.message
+        else -> failed.javaClass.simpleName
+    }
 
     private fun lastEndOf(early: ArchiveResult.Confirmed?): LastEnd =
         if (early == null) LastEnd.NO_ARCHIVE else LastEnd.EARLY_ARCHIVE

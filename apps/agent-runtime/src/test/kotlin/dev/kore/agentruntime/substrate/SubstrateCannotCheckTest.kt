@@ -17,10 +17,16 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.io.TempDir
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 
+@ExtendWith(OutputCaptureExtension::class)
 class SubstrateCannotCheckTest {
     @TempDir
     lateinit var directory: Path
@@ -29,6 +35,7 @@ class SubstrateCannotCheckTest {
     private val clock = Clock.fixed(Instant.parse("2026-12-23T08:00:00Z"), ZoneOffset.UTC)
     private var issued = 0
     private var checkExit = 1
+    private var routerFailure: SubstrateFailed? = null
 
     private val settings = AgentRuntimeSettings(
         sizes = AgentRuntimeSettings.Sizes(AgentRuntimeSettings.Dimensions(4, 4), AgentRuntimeSettings.Dimensions(4, 6)),
@@ -48,6 +55,7 @@ class SubstrateCannotCheckTest {
             SandboxRecordFiles(directory),
         ) { actor, _ ->
             check(actor in ate.actors) { "no route to $actor" }
+            routerFailure?.let { throw it }
             CommandResult("", "", checkExit)
         }
         val ids = object : SandboxIds {
@@ -131,6 +139,21 @@ class SubstrateCannotCheckTest {
     @Test
     fun `the owner of a cut-off start with no actor is told only that the service could not check`() =
         toldOfACutOffStartAs(null, EndReason.LOST)
+
+    @Test
+    fun `the log of a check that Substrate fails says what to read, and holds no output`(output: CapturedOutput) {
+        val service = service()
+        val id = service.start(request("key-a")).id
+        routerFailure = SubstrateFailed(
+            "atenet-router answered 500: made-up-value",
+            withoutOutput = "atenet-router answered 500. Read the log of atenet-router.",
+        )
+
+        service.stop(id)
+
+        assertTrue("atenet-router answered 500. Read the log of atenet-router." in output.out, output.out)
+        assertFalse("made-up-value" in output.out, output.out)
+    }
 
     @Test
     fun `a stop whose check cannot tell says so in each notice, and claims no sign-out`() {

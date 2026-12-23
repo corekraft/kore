@@ -41,8 +41,11 @@ class AgentSandboxSignInTest {
         SandboxRecordFiles(directory),
     )
 
+    private fun withSuspendOn(check: Api.() -> Unit) =
+        withApi(cluster = cluster(), suspendEnabled = true, check = check)
+
     @Test
-    fun `a start marked for sign-in shows the mark, and a suspend of it is refused`() = withApi(cluster = cluster()) {
+    fun `a start marked for sign-in shows the mark, and a suspend of it is refused`() = withSuspendOn {
         start(startBody().dropLast(1) + ""","signIn":true}""")
             .andExpect(status().isCreated)
             .andExpect(jsonPath("$.signIn").value(true))
@@ -184,7 +187,7 @@ class AgentSandboxSignInTest {
     }
 
     @Test
-    fun `a start with no field signIn is not marked, and its holder suspends it`() = withApi(cluster = cluster()) {
+    fun `a start with no field signIn is not marked, and its holder suspends it`() = withSuspendOn {
         start().andExpect(status().isCreated).andExpect(jsonPath("$.signIn").value(false))
 
         mvc.perform(post("/api/v1/agent-sandboxes/sbx-1/suspend")).andExpect(status().isOk)

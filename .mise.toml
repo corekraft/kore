@@ -506,6 +506,10 @@ run = "npm --prefix tools/kore run test:integration"
 description = "Run the integration tier of tools/harness alone: the integration merge check's integration-harness job"
 run = "mise install yq && mise exec -- npm --prefix tools/harness run test:integration"
 
+[tasks.test-integration-path-filter]
+description = "Run the spec of the integration merge check's path filter, and the tier spec that reads its gates: each job's paths in integration.yml, and the workflow's triggers and jobs. Yq only, no cluster and no build"
+run = "mise install yq && mise exec -- npm --prefix tools/harness run test:integration -- integration/integration-path-filter.spec.ts integration/integration-tier.spec.ts"
+
 [tasks.test-workflow-file]
 description = "Run the workflow test file .claude/hooks/workflow.test.mjs alone, through the harness integration config: the proof for a change to a workflow file. Installs tools/harness and needs no tools/kore package"
 run = ["npm ci --prefix tools/harness", "npm --prefix tools/harness run test:integration -- ../../.claude/hooks/workflow.test.mjs"]

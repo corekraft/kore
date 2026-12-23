@@ -89,6 +89,17 @@ class RouterChannelTest {
     }
 
     @Test
+    fun `the log text of an answer that is not 200 holds the status and none of the answer`() {
+        val channel = channel(answer("500 Internal Server Error", "made-up-value"))
+
+        val failed = assertThrows(SubstrateFailed::class.java) { channel.run("sandbox-7", "true") }
+
+        assertTrue("made-up-value" in failed.message.orEmpty(), failed.message)
+        assertTrue("atenet-router answered 500" in failed.withoutOutput, failed.withoutOutput)
+        assertFalse("made-up-value" in failed.withoutOutput, failed.withoutOutput)
+    }
+
+    @Test
     fun `an answer with no exit code is a failure of a command that may have run`() {
         val channel = channel(answer("200 OK", "{}"))
 

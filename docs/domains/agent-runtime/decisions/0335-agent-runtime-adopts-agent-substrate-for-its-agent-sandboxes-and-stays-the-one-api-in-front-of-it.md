@@ -213,8 +213,11 @@ A start that did not finish gets no notice from these ends. If the service saw a
 sign-in there, or cannot tell, the owner gets the notice. The service runs no
 command in such an agent sandbox, so nobody can sign in to it. The sweep removes
 it if the actor does not exist, or if Substrate reports the actor as suspended or
-crashed. It deletes the actor, the record and the worker identity. A repeat of
-the start then makes the agent sandbox again.
+crashed. It deletes the actor, the record and the worker identity.
+
+No check for a sign-in can run there, so the service counts it as a sign-in. It
+refuses a repeat of the start, and the owner starts a new agent sandbox with a
+new `Idempotency-Key`.
 
 The alarm and the delete are in the service, and no monitoring tool is in their
 path. The sweep reads the state one time for each run, so it does not see a

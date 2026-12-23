@@ -274,10 +274,14 @@ class RouterChannel(
         return answer.rest.readNBytes(minOf(length.coerceAtLeast(0), DETAIL_LIMIT)).decodeToString()
     }
 
-    private fun refused(actor: String, status: Int, detail: String, command: Boolean = true) = SubstrateFailed(
-        "atenet-router answered $status for the actor $actor: ${detail.take(DETAIL_LIMIT)} " +
-            "Run kubectl-ate get actor $actor -a ${settings.atespace} and read the log of atenet-router.",
-        retry = command || status >= 500 || status == 408 || status == 429,
-        mayHaveRun = command,
-    )
+    private fun refused(actor: String, status: Int, detail: String, command: Boolean = true): SubstrateFailed {
+        val answered = "atenet-router answered $status for the actor $actor"
+        val next = "Run kubectl-ate get actor $actor -a ${settings.atespace} and read the log of atenet-router."
+        return SubstrateFailed(
+            "$answered: ${detail.take(DETAIL_LIMIT)} $next",
+            retry = command || status >= 500 || status == 408 || status == 429,
+            mayHaveRun = command,
+            withoutOutput = "$answered. $next",
+        )
+    }
 }
