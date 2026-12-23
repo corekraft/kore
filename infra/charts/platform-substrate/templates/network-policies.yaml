@@ -8,7 +8,7 @@
 }}
 {{- range $source := splitList "\n---\n" (.Files.Get "upstream/manifests/ate-install/ate-system-networkpolicies.yaml") }}
 {{- $policy := fromYaml $source }}
-{{- if ne $policy.metadata.name "ate-idp-server" }}
+{{- if not (has $policy.metadata.name (list "ate-idp-server" "ate-system-observability")) }}
 {{- if eq $policy.metadata.name "ate-api-server" }}
 {{- $rule := index $policy.spec.ingress 0 }}
 {{- $from := list (index $rule.from 0) $caller }}
@@ -18,9 +18,6 @@
 {{- $_ := set $rule "from" $from }}
 {{- else if eq $policy.metadata.name "atenet-router" }}
 {{- $_ := set (index $policy.spec.ingress 0) "from" (list $caller) }}
-{{- else if eq $policy.metadata.name "ate-system-observability" }}
-{{- $excluded := index $policy.spec.podSelector.matchExpressions 0 }}
-{{- $_ := set $excluded "values" (append $excluded.values "atenet-egress") }}
 {{- else if eq $policy.metadata.name "atenet-egress" }}
 {{- $worker := index (index $policy.spec.ingress 0).from 0 }}
 {{- $_ := set $worker "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" "agent-sandbox-workers")) }}

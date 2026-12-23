@@ -122,9 +122,9 @@ test("counts the component ready only when each server that it renders is availa
     ({ name }) => name === "kore-agent-substrate",
   )!;
   const servers = (await rendered())
-    .filter((m) => m.kind === "Deployment")
-    .map((m) => `deployment/${m.metadata.name}`);
-  expect(servers).toHaveLength(4);
+    .filter((m) => ["Deployment", "DaemonSet"].includes(m.kind))
+    .map((m) => `${m.kind.toLowerCase()}/${m.metadata.name}`);
+  expect(servers).toHaveLength(5);
   expect(component.readiness).toEqual(expect.arrayContaining(servers));
   expect(component.dependencies).toContain("kore-agent-substrate-signer");
 });
@@ -233,7 +233,7 @@ test.each([
   },
 );
 
-test("renders each service account, service and disruption budget of the two servers as upstream wrote them", async () => {
+test("renders each service account, service and disruption budget of the servers and atelet as upstream wrote them", async () => {
   const workloadless = (manifests: Manifest[]) =>
     manifests
       .filter((m) =>
@@ -248,6 +248,7 @@ test("renders each service account, service and disruption budget of the two ser
   const expected = workloadless([
     ...(await upstream("ate-api-server.yaml")),
     ...(await upstream("ate-controller.yaml")),
+    ...(await upstream("atelet.yaml")),
   ]);
   expect(expected.length).toBeGreaterThan(0);
   const installed = (await rendered()).filter(

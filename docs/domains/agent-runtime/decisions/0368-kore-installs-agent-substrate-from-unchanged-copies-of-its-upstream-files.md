@@ -54,7 +54,7 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
    each call of the code. Thus each worker pool is in that namespace, and the
    admission rules and the network policies close it. The upstream role could
    change each Deployment, ServiceAccount and NetworkPolicy of the cluster.
-9. Kore makes four network policies of upstream narrower. `ate-api-server` keeps
+9. Kore makes three network policies of upstream narrower. `ate-api-server` keeps
    its first upstream source. It admits the pods of `agent-runtime` in place of
    each labelled namespace. It admits the pods of the setup Job only while the
    bootstrap list names that Job. The Job makes the atespace, the access policy
@@ -62,8 +62,18 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
    pods of `agent-runtime`, in place of each source.
 
    `atenet-egress` admits only the worker pods of `agent-sandbox-workers`, in
-   place of those of each namespace. `ate-system-observability` does not select
-   the egress gateway. A new policy limits where the egress gateway connects.
+   place of those of each namespace. A new policy limits where the egress gateway
+   connects.
+
+   Kore installs no `ate-system-observability` of upstream, because each ingress
+   rule of Kore names its sources. The metrics and health ports then admit only
+   the probes of the node.
+
+   Kore adds a policy for the namespace of the certificate signer. No pod
+   connects to a pod of that namespace. Its pods connect to the cluster DNS, and to port 6443 to any address. That is not
+   only the API server: Kore keeps no address of a node in git. An environment
+   that names the address in `apiServer.cidrs` narrows the rule.
+
 10. The golden snapshots are in a store in the cluster: SeaweedFS, with one
     replica. No cloud store and no cost start with it. Its claim has the class
     `kore-standard`, and no backup covers it, because a golden build makes the
@@ -244,6 +254,19 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     tokens and certificates. `ate-api-server` permits each of these calls only
     from the `atelet` on the node of that worker or actor. Check this list at
     each upgrade of Substrate.
+
+15. No part of Substrate has a system-critical priority class, and Kore renders
+    no pod quota for those classes. Upstream runs `atelet` at
+    `system-cluster-critical`. An environment of Kore can have one node, which
+    also runs databases. On such a node, a critical pod that does not fit
+    preempts another pod. The kubelet also never evicts a critical pod, so it
+    does not apply the size limit of its `emptyDir` volume.
+
+    The cost: the kubelet can evict `atelet`. While a node is under disk
+    pressure, the kubelet then refuses the new `atelet` pod, and only `atelet`
+    removes files below `/var/lib/ate`. So a person may have to free the disk, with
+    the steps in the `NOTICE` of the chart.
+    Owner-main agreed on 2026-12-23.
 
 The certificate signer chart came first. It edits one template, and its
 `NOTICE` lists the edits.

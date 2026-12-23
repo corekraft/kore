@@ -122,9 +122,6 @@ export function callerPolicyTests() {
     expect(api.spec!.ingress![0]!.ports).toEqual([
       { protocol: "TCP", port: 443 },
     ]);
-    expect(api.spec!.ingress![0]!.ports).toEqual([
-      { protocol: "TCP", port: 443 },
-    ]);
   });
 
   test("lets only agent-runtime reach the router of the agent sandboxes", async () => {
@@ -157,13 +154,29 @@ export function callerPolicyTests() {
     },
   );
 
-  test("changes no other network policy of upstream, and leaves out the one of the identity server", async () => {
-    const changed = [
-      "ate-api-server",
-      "atenet-router",
-      "atenet-egress",
-      "ate-system-observability",
-    ];
+  installedPolicyTests();
+}
+
+function installedPolicyTests() {
+  test("admits to atelet only ate-api-server, on its API port, and names a source in each rule", async () => {
+    const policies = Object.values(await installedPolicies());
+    const onAtelet = policies.filter(({ spec }) => {
+      const selector = spec!["podSelector"] as Record<string, unknown>;
+      const labels = selector["matchLabels"] as { app?: string } | undefined;
+      return Object.keys(selector).length === 0 || labels?.app === "atelet";
+    });
+    expect(onAtelet.flatMap(({ spec }) => spec!.ingress ?? [])).toEqual([
+      {
+        from: [{ podSelector: { matchLabels: { app: "ate-api-server" } } }],
+        ports: [{ protocol: "TCP", port: "grpc" }],
+      },
+    ]);
+    const rules = policies.flatMap(({ spec }) => spec!.ingress ?? []);
+    expect(rules.filter(({ from }) => !from?.length)).toEqual([]);
+  });
+
+  test("changes no other network policy of upstream, and leaves out the two that it must not install", async () => {
+    const changed = ["ate-api-server", "atenet-router", "atenet-egress"];
     const added = [
       "ate-golden-store",
       "atenet-egress-outbound",
@@ -172,8 +185,13 @@ export function callerPolicyTests() {
     const others = (all: Record<string, Manifest>) =>
       Object.entries(all).filter(([name]) => !changed.includes(name));
     const installed = await installedPolicies();
-    const { "ate-idp-server": leftOut, ...original } = await upstreamPolicies();
-    expect(leftOut).toBeDefined();
+    const {
+      "ate-idp-server": identity,
+      "ate-system-observability": open,
+      ...original
+    } = await upstreamPolicies();
+    expect(identity).toBeDefined();
+    expect(open!.spec!.ingress![0]).not.toHaveProperty("from");
     expect(Object.keys(installed).sort()).toEqual(
       [...Object.keys(original), ...added].sort(),
     );

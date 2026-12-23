@@ -27,6 +27,10 @@ images:
     repository: ghcr.io/agent-substrate/substrate/atecontroller
     tag: v1.1.0
     digest: sha256:2ce724f0f04be47eb7bd132fc225226004a9dcef57c43429e6fd060a9858cc5c
+  atelet:
+    repository: ghcr.io/agent-substrate/substrate/atelet
+    tag: v1.1.0
+    digest: sha256:aed639fdf2d89ea5fcbd43ee66892894042ac8e8ed9a49827eb5c7f80dc2b7d9
   objectstore-plugin:
     repository: ghcr.io/agent-substrate/substrate/objectstore-plugin
     tag: v1.1.0
@@ -59,9 +63,13 @@ memory:
   atenet-router-envoy: 512Mi
   atenet-egress-envoy: 512Mi
   atenet-egress-ext-proc: 256Mi
+  atelet: 512Mi
+  atelet-objectstore-plugin: 512Mi
 cpu:
   tls-reloader: 10m
   postgres: 250m
+  atelet: 50m
+  atelet-objectstore-plugin: 50m
   atenet-router:
     request: 100m
     limit: 500m
@@ -74,6 +82,10 @@ cpu:
   atenet-egress-ext-proc:
     request: 100m
     limit: 500m
+uploadMemoryBudget: 256Mi
+assetStaging:
+  capacity: 1Gi
+  sizeLimit: 2Gi
 replicas:
   ate-api-server: 1
   ate-controller: 1

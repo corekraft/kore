@@ -42,7 +42,9 @@ export interface Manifest {
   rules?: Rule[];
   roleRef?: { kind: string; name: string };
   subjects?: { kind: string; name: string; namespace?: string }[];
-  spec?: Record<string, unknown> & { ingress?: { from?: unknown[]; ports?: unknown[] }[] };
+  spec?: Record<string, unknown> & {
+    ingress?: { from?: unknown[]; ports?: unknown[] }[];
+  };
 }
 
 export async function chartPath(chart: string): Promise<string> {

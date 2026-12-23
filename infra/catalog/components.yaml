@@ -846,6 +846,7 @@
             "sandboxconfig/gvisor-default",
             "deployment/ate-api-server",
             "deployment/ate-controller",
+            "daemonset/atelet",
             "deployment/atenet-router",
             "deployment/atenet-egress",
             "statefulset/ate-golden-store",
