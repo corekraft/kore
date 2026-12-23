@@ -71,6 +71,8 @@ The parts in the table can read it. So can each of these:
 - a cluster administrator, and root on a node of the cluster
 - a platform controller that already holds a read of all Secrets
 - each identity that can create a pod in the namespace of the Secret
+- an identity that can run a command in a pod that mounts the Secret
+- an identity that can add a debug container to that pod
 
 `ate-idp-server` needs only the public keys. Agent Substrate mounts the full
 pool there.
@@ -78,6 +80,34 @@ pool there.
 ### What the egress gateway may open
 
 The egress gateway never opens the traffic to the hosts of the Claude sign-in and of the model, from any agent sandbox. It passes that traffic on by its host name, still encrypted. No agent sandbox trusts the CA of `egress-mitm-ca-pool` for these hosts. A test with a made-up value shows it, before the first real sign-in. If Agent Substrate runs with no opened traffic at all, kore-nonprod opens none.
+
+### Copies of a key
+
+On 2026-12-23, git configures no copy of these Secrets that leaves kore-nonprod.
+
+- k3s keeps them in the SQLite file
+  `/var/lib/rancher/k3s/server/db/state.db`, on the disk of the VM. k3s encrypts
+  them there, as
+  [its configuration](../../../../infra/hosts/vps/roles/k3s/templates/config.yaml.j2)
+  sets. The key is on the same disk
+  ([the k3s key exception](../../secrets/decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md)).
+- The backup jobs are off in
+  [the kore-nonprod environment](../../../../infra/environments/nonprod/environment.yaml):
+  `database-backups`, `ledger-offsite-copy`, `certificate-capture` and
+  `openbao`.
+- [The k3s role](../../../../infra/hosts/vps/roles/k3s/tasks/main.yaml) copies
+  the datastore before an upgrade only with `k3s_upgrade_window` on.
+  [The play of the host](../../../../infra/hosts/vps/epyc.yaml) sets it off for
+  kore-nonprod.
+- With that setting on, each upgrade leaves a copy in
+  `/var/lib/rancher/k3s/pre-upgrade-snapshots/`, on the same disk. The Secrets
+  stay encrypted in it. root reads it. No task removes it.
+- No task in git takes a snapshot of the VM.
+- root on kore-epyc can read the disk of the VM. root can also take a snapshot
+  by hand.
+- Git does not show whether the host matches these files now. That is not known.
+- Git does not show whether a person or a service copies the disk of the VM or of
+  kore-epyc. That is not known.
 
 ### Rotate
 
@@ -95,6 +125,9 @@ no agent sandbox runs.
 
 A rotation replaces the old key, so certificates and tokens of the old key
 fail until each part restarts.
+
+A rotation does not change a copy. An old copy of the datastore still holds the
+old key.
 
 ### When it ends
 
@@ -118,7 +151,7 @@ limits:
 - Nothing outside the cluster trusts these keys.
 - The cluster holds no real account, token or sign-in.
 - The cluster runs on one machine, which the proof names. Its disk holds the
-  keys. root there, and each user of its container runtime, can read them.
+  keys. root on the host, and each process that can get root, can read them.
 - The API and each port of the cluster listen on the loopback address only.
 - The cluster ends at most 24 hours after its start. The proof shows that no
   cluster, container or volume of the run stays.
