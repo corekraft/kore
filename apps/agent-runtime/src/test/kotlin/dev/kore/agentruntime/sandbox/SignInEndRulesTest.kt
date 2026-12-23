@@ -38,6 +38,7 @@ class SignInEndRulesTest {
     private val done = mutableListOf<String>()
     private var signedIn = true
     private var signOutFails = false
+    private var promptOpen = false
 
     private val signIns = object : SignInPort {
         override fun hasSignedIn(id: String): Boolean = signedIn
@@ -64,7 +65,7 @@ class SignInEndRulesTest {
             override fun next(): String = "7"
         }
         val confirming = ArchivePort { ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b") }
-        return SandboxService(cluster, settings, clock, ids, confirming, signIns = signIns)
+        return SandboxService(cluster, settings, clock, ids, confirming, signIns = signIns, prompts = { promptOpen })
     }
 
     private fun SandboxService.started(signIn: Boolean = true) =
@@ -175,6 +176,39 @@ class SignInEndRulesTest {
         val warning = service.listed().endWarning.orEmpty()
         assertEquals("ends at 2026-12-30T07:00:00Z with no work; a command in it is work", warning)
         assertEquals(false, service.listed().takesNewTickets)
+    }
+
+    @Test
+    fun `the warning before an end with no work says that a prompt is open`() {
+        promptOpen = true
+        val service = service()
+        service.started()
+
+        clock.atHour(21, 59)
+        assertNull(service.listed().endWarning)
+        clock.atHour(22)
+
+        assertEquals(
+            "a prompt is open; ends at 2026-12-24T08:00:00Z with no work; a command in it is work",
+            service.listed().endWarning,
+        )
+    }
+
+    @Test
+    fun `an open prompt does not move the last end of 7 days`() {
+        promptOpen = true
+        val service = service()
+        val id = service.started()
+        (20L..160L step 20).forEach {
+            clock.atHour(it)
+            service.touch(id)
+        }
+
+        clock.atHour(166)
+
+        val warning = service.listed().endWarning.orEmpty()
+        assertTrue(warning.startsWith("a prompt is open; ends at 2026-12-30T08:00:00Z, its last end"), warning)
+        assertEquals(SandboxState.GONE, service.stateAt(168))
     }
 
     @Test

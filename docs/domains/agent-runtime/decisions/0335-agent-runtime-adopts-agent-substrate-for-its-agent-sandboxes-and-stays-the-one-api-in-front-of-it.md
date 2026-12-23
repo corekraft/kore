@@ -178,6 +178,9 @@ sandbox in
 [Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md).
 All other agent sandboxes keep 2 hours idle and 24 hours alive.
 
+The list warns 2 hours before each end. The warning says when a prompt is open,
+which the port `PromptPort` tells. An open prompt moves no end.
+
 - A marked agent sandbox ends after 24 hours with no command.
 - It ends 7 days after its start.
 - With no sign-in, it ends 24 hours after its start.
