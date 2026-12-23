@@ -153,5 +153,20 @@ class DetectTest :
                     .records
                     .map { it.body() } shouldBe fixture.get("expect").toList()
             }
+
+            it("writes a stored change record with exactly the seven fields of the record layout") {
+                val record = detectFixture(fixture("created")).records.first()
+
+                record.body().properties().map { it.key }.toSet() shouldBe
+                    setOf(
+                        "kind",
+                        "subjectKey",
+                        "successorKey",
+                        "before",
+                        "after",
+                        "sourceLink",
+                        "observedAt",
+                    )
+            }
         }
     })
