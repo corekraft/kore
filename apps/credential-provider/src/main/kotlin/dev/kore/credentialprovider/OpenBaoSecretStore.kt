@@ -1,12 +1,13 @@
 package dev.kore.credentialprovider
 
+import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import java.io.IOException
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
-import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -21,7 +22,7 @@ import java.util.concurrent.TimeoutException
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 
-class StoreFailure(message: String) : RuntimeException(message)
+class StoreFailure(message: String, fix: String) : PortFailure(message, fix, message)
 
 data class OpenBaoSettings(
     val address: URI,
@@ -50,18 +51,34 @@ class OpenBaoSecretStore(
     }
 
     private fun login(deadline: Long): String {
-        val jwt = Files.readString(settings.tokenFile).trim()
-        val body = mapper.createObjectNode().put("role", settings.role).put("jwt", jwt).toString()
+        val body = mapper.createObjectNode().put("role", settings.role).put("jwt", jwtOf()).toString()
         val request = HttpRequest.newBuilder(settings.address.resolve("/v1/auth/${settings.authMount}/login"))
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(body))
         val response = send(request, deadline)
         if (response.statusCode() != 200) {
-            throw StoreFailure("OpenBao answered status ${response.statusCode()} to the login")
+            throw StoreFailure(
+                "OpenBao answered status ${response.statusCode()} to the login",
+                "Check that the OpenBao role of the provider accepts its projected token, then retry the fetch.",
+            )
         }
         val token = parse(response.body()).path("auth").path("client_token").asText()
-        if (token.isEmpty()) throw StoreFailure("OpenBao answered the login with no client token")
+        if (token.isEmpty()) {
+            throw StoreFailure(
+                "OpenBao answered the login with no client token",
+                "Check the OpenBao role of the provider and its audience, then retry the fetch.",
+            )
+        }
         return token
+    }
+
+    private fun jwtOf(): String = try {
+        Files.readString(settings.tokenFile).trim()
+    } catch (unreadable: IOException) {
+        throw StoreFailure(
+            "the OpenBao token file cannot be read",
+            "Set KORE_CREDENTIAL_PROVIDER_OPENBAO_TOKEN_FILE to a file that holds the projected token, then retry the fetch.",
+        )
     }
 
     private fun readValue(suborg: String, grantName: String, token: String, deadline: Long): ByteArray? {
@@ -73,18 +90,28 @@ class OpenBaoSecretStore(
         return when (response.statusCode()) {
             200 -> valueOf(response.body())
             404 -> null
-            else -> throw StoreFailure("OpenBao answered status ${response.statusCode()} to the read")
+            else -> throw StoreFailure(
+                "OpenBao answered status ${response.statusCode()} to the read",
+                "Check that the OpenBao policy of the provider reads its worker path, then retry the fetch.",
+            )
         }
     }
 
     private fun valueOf(body: String): ByteArray? {
         val node = parse(body).path("data").path("data").path("value")
         if (node.isMissingNode || node.isNull) return null
-        if (!node.isTextual) throw StoreFailure("OpenBao answered a value that is not a string")
+        if (!node.isTextual) {
+            throw StoreFailure(
+                "OpenBao answered a value that is not a string",
+                "Write the value again through the secrets API of the Secrets product.",
+            )
+        }
         val value = node.asText()
-        if (value.isEmpty()) return null
         if (value.any { it.isISOControl() }) {
-            throw StoreFailure("the stored value has a control character. Write the value again without it.")
+            throw StoreFailure(
+                "the stored value has a control character",
+                "Write the value again without it.",
+            )
         }
         return value.toByteArray(StandardCharsets.UTF_8)
     }
@@ -92,31 +119,40 @@ class OpenBaoSecretStore(
     private fun parse(body: String): JsonNode =
         try {
             mapper.readTree(body)
-        } catch (malformed: Exception) {
-            throw StoreFailure("OpenBao answered a body that is not JSON")
+        } catch (malformed: JsonProcessingException) {
+            throw StoreFailure(
+                "OpenBao answered a body that is not JSON",
+                "Check that KORE_CREDENTIAL_PROVIDER_OPENBAO_ADDRESS names OpenBao, then retry the fetch.",
+            )
         }
 
     private fun send(request: HttpRequest.Builder, deadline: Long): HttpResponse<String> {
         val remaining = Duration.ofNanos(deadline - System.nanoTime())
-        if (remaining.isNegative || remaining.isZero) {
-            throw StoreFailure("OpenBao did not answer within the time limit")
-        }
+        if (remaining.isNegative || remaining.isZero) throw unanswered()
         val exchange = http.sendAsync(request.timeout(remaining).build(), HttpResponse.BodyHandlers.ofString())
         return try {
             exchange.get(remaining.toNanos(), TimeUnit.NANOSECONDS)
         } catch (stalled: TimeoutException) {
             exchange.cancel(true)
-            throw StoreFailure("OpenBao did not answer within the time limit")
+            throw unanswered()
         } catch (interrupted: InterruptedException) {
             exchange.cancel(true)
             Thread.currentThread().interrupt()
-            throw StoreFailure("the request to OpenBao was interrupted")
+            throw StoreFailure("the request to OpenBao was interrupted", "Retry the fetch.")
         } catch (failed: ExecutionException) {
             val cause = failed.cause ?: failed
             if (cause !is IOException) throw cause
-            throw StoreFailure("the request to OpenBao failed with ${cause::class.simpleName}")
+            throw StoreFailure(
+                "the request to OpenBao failed with ${cause::class.simpleName}",
+                "Check that OpenBao is up at the address in KORE_CREDENTIAL_PROVIDER_OPENBAO_ADDRESS, then retry the fetch.",
+            )
         }
     }
+
+    private fun unanswered() = StoreFailure(
+        "OpenBao did not answer within the time limit",
+        "Check that OpenBao answers in time at the address in KORE_CREDENTIAL_PROVIDER_OPENBAO_ADDRESS, then retry the fetch.",
+    )
 }
 
 private fun httpClientOf(settings: OpenBaoSettings): HttpClient {
@@ -129,8 +165,16 @@ private fun httpClientOf(settings: OpenBaoSettings): HttpClient {
 }
 
 private fun sslContextOf(caFile: Path): SSLContext {
+    val pem = try {
+        Files.readString(caFile)
+    } catch (unreadable: IOException) {
+        throw StoreFailure(
+            "the OpenBao CA file cannot be read",
+            "Set KORE_CREDENTIAL_PROVIDER_OPENBAO_CA_FILE to a readable PEM file of the OpenBao CA, then retry the fetch.",
+        )
+    }
     val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null, null) }
-    pemBlocks(Files.readString(caFile)).filter { it.first == "CERTIFICATE" }.forEachIndexed { index, block ->
+    pemBlocks(pem).filter { it.first == "CERTIFICATE" }.forEachIndexed { index, block ->
         store.setCertificateEntry("openbao-ca-$index", certificateOf(block.second))
     }
     val factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(store) }

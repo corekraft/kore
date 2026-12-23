@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -14,7 +15,9 @@ import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Clock
 import java.time.Duration
+import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -144,6 +147,48 @@ class OpenBaoSecretStoreTest {
 
         assertEquals(2, stand.requests.size)
         assertTrue(proxy.requests.isEmpty())
+    }
+
+    @Test
+    fun `gives an empty value for a stored empty string`() {
+        stand.readBody = """{"data":{"data":{"value":""}}}"""
+
+        assertEquals(0, store().read("acme", "payments")!!.size)
+    }
+
+    @Test
+    fun `names the token file setting when the token file cannot be read`() {
+        val failure = assertThrows(StoreFailure::class.java) {
+            store(dir.resolve("missing-token")).read("acme", "payments")
+        }
+
+        assertTrue(failure.message.orEmpty().contains("token file"))
+        assertTrue(failure.fix.orEmpty().contains("KORE_CREDENTIAL_PROVIDER_OPENBAO_TOKEN_FILE"))
+    }
+
+    @Test
+    fun `gives unavailable and one decision line when OpenBao fails the read`() {
+        stand.readStatus = 500
+        val lines = mutableListOf<String>()
+        val grants = object : WorkerGrants {
+            override fun findBySandbox(sandboxId: String): WorkerIdentity = WorkerIdentity(
+                workerIdentityId = "worker-alpha",
+                suborg = "acme",
+                secretNames = setOf("payments"),
+                endsAt = Instant.parse("2099-01-01T00:00:00Z"),
+                revoked = false,
+            )
+        }
+        val provider = CredentialProvider(grants, store(), "ate-demo-sandbox", Clock.systemUTC(), lines::add)
+
+        val result = provider.fetch(
+            "ate-secret://kore/acme/payments",
+            "spiffe://substrate-actor.local/actor/ate-demo-sandbox/sandbox-alpha",
+        )
+
+        assertInstanceOf(FetchResult.Unavailable::class.java, result)
+        assertEquals(1, lines.size)
+        assertTrue(lines.single().contains("SecretStore failed to answer"))
     }
 
     @Test
