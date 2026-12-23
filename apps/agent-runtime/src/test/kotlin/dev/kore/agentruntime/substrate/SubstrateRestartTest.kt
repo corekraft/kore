@@ -401,6 +401,31 @@ class SubstrateRestartTest {
     }
 
     @Test
+    fun `until a revoke works, no new agent sandbox gets the sandbox id of that identity`() {
+        val asked = mutableListOf<String>()
+        val identities = object : WorkerIdentityPort {
+            override fun issue(request: IdentityRequest): IdentityAnswer {
+                asked += request.sandboxId
+                val worker = "worker-${request.sandboxId}"
+                return IdentityAnswer.Issued(worker, emptyList(), emptyList(), request.expiresAt)
+            }
+
+            override fun revoke(workerIdentityId: String) = error("Identity is down.")
+        }
+        fault = { if (it == "resume") throw Error("the service stops here") }
+        assertThrows(Error::class.java) { started(identities).start(request(key = "key-a").copy(signIn = true)) }
+        fault = {}
+        ate.actors.clear()
+        val service = started(identities)
+        ExpirySweeper(service, settings, clock).sweep()
+
+        val again = service.start(request(key = "key-a").copy(signIn = true))
+
+        assertEquals(2, asked.toSet().size, asked.toString())
+        assertEquals(asked.last(), again.id)
+    }
+
+    @Test
     fun `a start that a restart cut off is done again by its repeat, not reported as done`() {
         fault = { if (it == "resume") throw Error("the service stops here") }
         assertThrows(Error::class.java) { started().start(request("single", key = "key-a")) }

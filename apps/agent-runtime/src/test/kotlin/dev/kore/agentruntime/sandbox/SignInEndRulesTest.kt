@@ -541,7 +541,7 @@ class SignInEndRulesTest {
 
         service.stop(service.started())
 
-        val line = "The sign-out of the agent sandbox 7 failed. End its session in the account settings now."
+        val line = "The service could not sign out the agent sandbox 7. End its session in the account settings now."
         assertEquals(1, output.out.lines().count { line in it })
         assertTrue("The sign-out of the agent sandbox 7 failed: IllegalStateException" in output.out, output.out)
         assertTrue("no answer" !in output.out, output.out)
@@ -557,7 +557,7 @@ class SignInEndRulesTest {
         assertThrows(ArchiveNotConfirmed::class.java) { service.stop(id) }
 
         assertEquals(
-            listOf("The sign-out of the agent sandbox 7 failed. End its session in the account settings now."),
+            listOf("The service could not sign out the agent sandbox 7. End its session in the account settings now."),
             service.told(),
         )
     }
@@ -612,7 +612,7 @@ class SignInEndRulesTest {
         assertEquals(3, done.count { it == "sign out 7" })
         assertEquals(
             listOf(
-                "The sign-out of the agent sandbox 7 failed. End its session in the account settings now.",
+                "The service could not sign out the agent sandbox 7. End its session in the account settings now.",
                 "The agent sandbox 7 ends and is signed out. End its session in the account settings.",
             ),
             service.told(),

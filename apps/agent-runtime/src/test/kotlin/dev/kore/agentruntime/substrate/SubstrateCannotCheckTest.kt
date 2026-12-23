@@ -3,6 +3,7 @@ package dev.kore.agentruntime.substrate
 import dev.kore.agentruntime.admission.LocalAdmission
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.CommandSignIn
+import dev.kore.agentruntime.sandbox.EndReason
 import dev.kore.agentruntime.sandbox.ExpirySweeper
 import dev.kore.agentruntime.sandbox.NoArchiveAdapter
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
@@ -73,8 +74,8 @@ class SubstrateCannotCheckTest {
 
     private fun SandboxService.told() = notices("single").map { it.message }
 
-    private fun unchecked(id: String) = "The service could not check for a sign-in in the agent sandbox $id. " +
-        "If you signed in there, end its session in the account settings."
+    private fun unchecked(id: String) = "The service could not check for a sign-in in the agent sandbox $id, " +
+        "and it could not sign out. If you signed in there, end its session in the account settings."
 
     @Test
     fun `a cut-off start that does not run says to start a new one with a new key`() {
@@ -106,7 +107,7 @@ class SubstrateCannotCheckTest {
         assertEquals(1, ate.actors.size)
     }
 
-    private fun toldOfACutOffStartAs(state: String?) {
+    private fun toldOfACutOffStartAs(state: String?, reason: EndReason) {
         val id = cutOffStart()
         val name = ate.actors.keys.single()
         if (state == null) ate.actors.remove(name) else ate.actors[name] = state
@@ -115,20 +116,21 @@ class SubstrateCannotCheckTest {
         service.sweep()
 
         assertEquals(listOf(unchecked(id)), service.told())
+        assertEquals(listOf(reason), service.ended("single").map { it.endedBecause })
         assertEquals(emptyMap<String, String>(), ate.actors)
     }
 
     @Test
     fun `the owner of a suspended cut-off start is told only that the service could not check`() =
-        toldOfACutOffStartAs("ACTOR_STATE_SUSPENDED")
+        toldOfACutOffStartAs("ACTOR_STATE_SUSPENDED", EndReason.SUSPENDED)
 
     @Test
     fun `the owner of a crashed cut-off start is told only that the service could not check`() =
-        toldOfACutOffStartAs("ACTOR_STATE_CRASHED")
+        toldOfACutOffStartAs("ACTOR_STATE_CRASHED", EndReason.CRASHED)
 
     @Test
     fun `the owner of a cut-off start with no actor is told only that the service could not check`() =
-        toldOfACutOffStartAs(null)
+        toldOfACutOffStartAs(null, EndReason.LOST)
 
     @Test
     fun `a stop whose check cannot tell says so in each notice, and claims no sign-out`() {

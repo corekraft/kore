@@ -13,7 +13,7 @@ class NoticeKindTest {
             NoticeKind.SignedOut to
                 "The agent sandbox sbx-1 ends and is signed out. End its session in the account settings.",
             NoticeKind.SignOutFailed to
-                "The sign-out of the agent sandbox sbx-1 failed. End its session in the account settings now.",
+                "The service could not sign out the agent sandbox sbx-1. End its session in the account settings now.",
             NoticeKind.SuspendedAndDeleted to "The agent sandbox sbx-1 was suspended, so a copy of its memory " +
                 "can exist. The service deletes it with no archive. End its session in the account settings.",
             NoticeKind.CrashedAndDeleted to "The agent sandbox sbx-1 crashed and its files are gone. The service " +
@@ -28,8 +28,8 @@ class NoticeKindTest {
             NoticeKind.DeletedUnarchived(resultsRead = true, signedOut = true) to
                 "The agent sandbox sbx-1 is deleted. No archive of it exists, because no archive adapter is set. " +
                 "End its session in the account settings.",
-            NoticeKind.SignInUnchecked to "The service could not check for a sign-in in the agent sandbox sbx-1. " +
-                "If you signed in there, end its session in the account settings.",
+            NoticeKind.SignInUnchecked to "The service could not check for a sign-in in the agent sandbox sbx-1, " +
+                "and it could not sign out. If you signed in there, end its session in the account settings.",
             NoticeKind.IdentityNotRevoked(end) to
                 "The worker identity of the agent sandbox sbx-1 is not revoked. It ends at 2026-12-24T08:00:00Z.",
             NoticeKind.IdentityRevoked to "The worker identity of the agent sandbox sbx-1 is revoked.",

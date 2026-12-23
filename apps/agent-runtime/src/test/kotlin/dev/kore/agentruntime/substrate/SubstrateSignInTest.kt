@@ -5,6 +5,7 @@ import dev.kore.agentruntime.identity.IdentityRequest
 import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
+import dev.kore.agentruntime.sandbox.EndReason
 import dev.kore.agentruntime.sandbox.ExpirySweeper
 import dev.kore.agentruntime.sandbox.NoArchiveAdapter
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
@@ -213,14 +214,17 @@ class SubstrateSignInTest {
     }
 
     @Test
-    fun `a faulted marked agent sandbox whose identity is not revoked is an error that names the Identity remedy`(
-        output: CapturedOutput,
-    ) {
+    fun `a suspended marked agent sandbox is deleted also when its identity is not revoked, and revoked later`() {
+        var down = true
+        val revoked = mutableListOf<String>()
         val identities = object : WorkerIdentityPort {
             override fun issue(request: IdentityRequest) =
                 IdentityAnswer.Issued("worker-${request.sandboxId}", emptyList(), emptyList(), request.expiresAt)
 
-            override fun revoke(workerIdentityId: String) = error("Identity is down.")
+            override fun revoke(workerIdentityId: String) {
+                check(!down) { "Identity is down." }
+                revoked += workerIdentityId
+            }
         }
         val service = service(identity = identities)
         service.start(marked)
@@ -228,9 +232,11 @@ class SubstrateSignInTest {
 
         service.sweep()
 
-        val line = output.out.lines().single { "ERROR" in it && "the marked agent sandbox 7 is not deleted" in it }
-        assertTrue("is not revoked" in line, line)
-        assertTrue("kubectl-ate" !in line, line)
+        assertEquals(emptyMap<String, String>(), ate.actors)
+        assertEquals(listOf(EndReason.SUSPENDED), service.ended("factory").map { it.endedBecause })
+        down = false
+        service.sweep()
+        assertEquals(listOf("worker-7"), revoked)
     }
 
     @Test
@@ -325,7 +331,7 @@ class SubstrateSignInTest {
     }
 
     @Test
-    fun `a stop whose revoke fails is finished with the revoke, also when the actor goes away before the sweep`() {
+    fun `a stop whose revoke fails deletes the marked agent sandbox, and a sweep revokes later`() {
         val revoked = mutableListOf<String>()
         var revokeFails = true
         val identities = object : WorkerIdentityPort {
@@ -339,14 +345,33 @@ class SubstrateSignInTest {
         }
         val service = service(identity = identities)
         service.start(marked)
-        assertThrows(WorkerNotRevoked::class.java) { service.stop("7") }
-        ate.actors.clear()
+
+        service.stop("7")
+
+        assertEquals(emptyMap<String, String>(), ate.actors)
         revokeFails = false
+        service.sweep()
+        assertEquals(listOf("worker-7"), revoked)
+        assertEquals(listOf("7"), service.ended("factory").map { it.id })
+    }
+
+    @Test
+    fun `a lost marked agent sandbox is recorded as ended only after its delete was asked and answered`() {
+        service().start(marked)
+        ate.actors.clear()
+        val endedAtDelete = mutableListOf<Int>()
+        lateinit var service: SandboxService
+        service = service(
+            AteCommand {
+                if (it.first() == "delete") endedAtDelete += service.ended("factory").size
+                ate.run(it)
+            },
+        )
 
         service.sweep()
 
-        assertEquals(listOf("worker-7"), revoked)
-        assertEquals(listOf("7"), service.ended("factory").map { it.id })
+        assertEquals(listOf(0), endedAtDelete)
+        assertEquals(listOf(EndReason.LOST), service.ended("factory").map { it.endedBecause })
     }
 
     private fun startCutOffAtResume() {
