@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: "Two temporary exceptions for agent-runtime on kore-nonprod only: a platform component installs its chart, and it runs one replica that stops before its successor starts."
+summary: "Two temporary exceptions for agent-runtime on kore-nonprod only: a platform component installs its chart, and it runs one replica, with Recreate and no disruption budget."
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
@@ -26,36 +26,63 @@ agent-runtime on kore-nonprod only.
 
 ### A platform component installs the chart
 
-- A platform component behind its own flag installs the chart of agent-runtime.
-  The flag is off.
-- The component has its own namespace. It never installs into `agent-sandboxes`.
-- The image comes by digest. The signature check of each other app image applies
-  to its namespace.
+The component and its flag do not exist yet. The ticket
+[feat(agent-runtime): register the service in kore-nonprod with the flag off](https://github.com/corekraft/kore/issues/7369)
+adds them.
+
+- A platform component behind its own flag will install the chart of
+  agent-runtime. The flag will be off.
+- The component will have its own namespace.
+- At this time the chart also creates the namespace `agent-sandboxes`, with a
+  Role and a RoleBinding in it. The network policy goes there too, when it is on.
+  These three objects leave the chart later. See
+  [fix(agent-runtime): close the four open items of the sandbox namespace and network policy before an environment registers the service](https://github.com/corekraft/kore/issues/8506).
+- The image will come by digest. The signature check of each other app image
+  will apply to its namespace.
 - The exception ends when the golden path can deploy a service component. The
   ticket is [feat(app-release): the golden path deploys a service component with its own chart values, off](https://github.com/corekraft/kore/issues/8569).
 
-### The service runs one replica
+### The service runs one replica, with no rolling update and no budget
 
-- The service runs one replica, and an update stops the old pod before the new
-  pod starts (`Recreate`). The reason is that only one instance can hold the
-  records.
-- At an update, the API and each open terminal stop until the new pod is ready.
-  The agent sandboxes continue to run.
-- Do not update the service while a person is in a sign-in terminal.
-- The exception ends when two instances can share the records. In each case it
-  ends before the second lane moves to an agent sandbox, and before prod.
+The service does not follow three parts of
+[Workloads run two replicas, roll out one surge pod at a time and keep a disruption budget](../../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md):
+
+- It runs one replica, not two.
+- An update stops the old pod before the new pod starts (`Recreate`). No surge
+  pod starts.
+- It has no disruption budget.
+
+The reason is that only one instance can hold the records.
+
+An update has these effects:
+
+- The API stops until the new pod is ready.
+- With Substrate, the new pod does not know the records of the old pod, because
+  they are in memory. The actors continue to run.
+- For these actors, get and stop answer not found, and the quota does not count
+  them.
+- A record directory on a volume that stays prevents this loss. The chart has no
+  such volume at this time.
+
+The service has no terminal route at this time. When it has one, an update
+closes each open terminal. Then do not update the service while a person is in a
+sign-in terminal.
+
+The exception ends when two instances can share the records. In each case it
+ends before the second lane moves to an agent sandbox, and before prod.
 
 The admission policy of the flag `workload-defaults-admission` does not read the
 namespace of this component. The policy matches only a namespace with the label
 `platform.kore.dev/activation-generation`. Only `kore app install` puts that
-label on a namespace. So the policy does not refuse the one replica, and it needs
-no exemption. A change that puts the label on this namespace adds an exemption
-first.
+label on a namespace. So the policy does not refuse the one replica or the
+missing budget, and it needs no exemption. A change that puts the label on
+this namespace adds an exemption first.
 
 ## Consequences
 
 - [It just works](../../../principles/platform/it-just-works.md) and
   [Workloads run two replicas, roll out one surge pod at a time and keep a disruption budget](../../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md)
-  name the replica exception.
-- An update of agent-runtime on kore-nonprod is a short outage of its API.
+  name this exception.
+- An update of agent-runtime on kore-nonprod is a short outage of its API, and
+  it loses the records that are in memory.
 - A later record supersedes this one when both exceptions end.
