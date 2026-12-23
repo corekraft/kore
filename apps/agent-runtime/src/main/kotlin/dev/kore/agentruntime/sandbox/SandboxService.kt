@@ -360,8 +360,10 @@ class SandboxService(
         locked(sandboxLocks, id) {
             val record = cluster.find(id)?.takeIf { it.spec.signIn } ?: return@locked false
             val fault = cluster.fault(id) ?: return@locked false
-            if (fault == ActorFault.SUSPENDED) alarm(record)
-            tell(record, NoticeKind.FaultedAndNotArchived)
+            when (fault) {
+                ActorFault.SUSPENDED -> alarm(record)
+                ActorFault.CRASHED -> tell(record, NoticeKind.CrashedAndDeleted)
+            }
             try {
                 endAtOnce(merged(record))
             } catch (failed: SandboxActionFailed) {
@@ -392,7 +394,7 @@ class SandboxService(
                 "deletes its actor now; end its session in the account settings.",
             record.spec.id,
         )
-        tell(record, NoticeKind.MemoryMayBeCopied)
+        tell(record, NoticeKind.SuspendedAndDeleted)
     }
 
     private fun endAtOnce(record: SandboxRecord) {

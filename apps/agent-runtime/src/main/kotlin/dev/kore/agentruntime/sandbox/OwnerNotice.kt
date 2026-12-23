@@ -16,15 +16,16 @@ sealed interface NoticeKind {
             "The sign-out of the agent sandbox $sandboxId failed. End its session in the account settings now."
     }
 
-    data object MemoryMayBeCopied : NoticeKind {
+    data object SuspendedAndDeleted : NoticeKind {
         override fun message(sandboxId: String) =
-            "The agent sandbox $sandboxId was suspended, so a copy of its memory can exist. " +
-                "End its session in the account settings."
+            "The agent sandbox $sandboxId was suspended, so a copy of its memory can exist. The service " +
+                "deletes it with no archive. End its session in the account settings."
     }
 
-    data object FaultedAndNotArchived : NoticeKind {
+    data object CrashedAndDeleted : NoticeKind {
         override fun message(sandboxId: String) =
-            "The agent sandbox $sandboxId crashed or was suspended. The service deletes it with no archive."
+            "The agent sandbox $sandboxId crashed and its files are gone. The service deletes it with no " +
+                "archive. End its session in the account settings."
     }
 
     data object DeletedWithNoArchive : NoticeKind {

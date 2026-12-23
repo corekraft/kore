@@ -177,13 +177,24 @@ A marked agent sandbox needs the adapter for Substrate, because only that
 adapter keeps records through a restart. So without it the service refuses the
 start of a marked agent sandbox.
 
-The sweep deletes a marked agent sandbox that crashed. It also deletes one that
-Substrate suspends or has suspended, because a snapshot can hold its memory.
-For this one it logs an alarm and tells the owner to end the session. The alarm
-and the delete are in the service, and no monitoring tool is in their path. The
-sweep reads the state one time for each run, so it does not see a suspend and a
-resume between two runs. Until the sweep deletes such a sandbox, the service
-refuses a command or a resume of it.
+The sweep deletes a marked agent sandbox that Substrate suspends or has
+suspended. It does this at once with no archive, because the copy of its memory
+must go. This is an exception to the rule Archive first, and the sweep logs an
+alarm.
+
+The sweep also deletes a marked agent sandbox that crashed. Its files are
+already gone, so there is nothing to archive.
+
+In both cases the owner gets a notice. It says that the service deletes the
+agent sandbox with no archive, and that the owner must end the session. The work
+that the agent sandbox did not send is lost. The service starts no new one by
+itself, and a person decides. An agent sandbox with no mark keeps the rule
+Archive first with no exception.
+
+The alarm and the delete are in the service, and no monitoring tool is in their
+path. The sweep reads the state one time for each run, so it does not see a
+suspend and a resume between two runs. Until the sweep deletes such a sandbox,
+the service refuses a command or a resume of it.
 
 ## The end of a marked agent sandbox
 
@@ -233,8 +244,8 @@ tries the archive again, and also a sign-out that failed. The archive also start
 The rule Archive first has two exceptions. At 7 days the service deletes a marked
 agent sandbox also with no confirmed archive, and tells the owner. The reason is
 that a sign-in must not live longer than 7 days. The other exception is a
-marked agent sandbox that crashed or that something else suspended, as the
-section on the mark for sign-in says.
+marked agent sandbox that Substrate suspends or has suspended, as the section on
+the mark for sign-in says.
 The notices go out through the port `OwnerNotice`, and the list shows them.
 
 ## Consequences

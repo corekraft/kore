@@ -76,8 +76,14 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **No token enters an agent sandbox.** The one exception has its own record. See
   [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](decisions/0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md).
 - **Archive first.** An agent sandbox ends only after its archive is confirmed.
-  The exceptions are a marked agent sandbox at its 7 day limit, and one that
-  crashed or that something else suspended, as the record above gives.
+  An agent sandbox with no mark has no exception. A marked agent sandbox has
+  these exceptions:
+  - At its 7 day limit, as the record above gives.
+  - Substrate suspends it or has suspended it. The service deletes it at once
+    with no archive, because the copy of its memory must go.
+
+  A marked agent sandbox that crashed has no files left to archive. The service
+  deletes it at the next sweep.
 - **No agent sandbox sees another** unless a grant names it.
 - **No downtime.** A change to the agent runtime or its node stops no running
   lane.
