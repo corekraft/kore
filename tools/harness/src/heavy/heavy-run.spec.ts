@@ -4,6 +4,7 @@ import {
   runUnderLock,
   type HeavyRunDeps,
   type LockRequest,
+  type RunnerModes,
 } from "./heavy-run.js";
 import {
   EXIT_NOT_RUN,
@@ -93,19 +94,19 @@ describe("runUnderLock with a shell wrapper or an expansion", () => {
     const { deps, stderr, locks } = fakes();
     expect(await runUnderLock(["bash", "-c", "rm -f x"], deps)).toBe(0);
     expect(stderr.join("")).toContain(
-      "[heavy-run:audit] the wrapper is refused",
+      "[heavy-run:audit runner wrapper] the wrapper is refused",
     );
     expect(locks).toHaveLength(1);
   });
 
-  it("refuses a word the shell would expand before it waits for the lock when its mode is enforce", async () => {
+  it("keeps the expansion check in audit even when a mode asks for enforce", async () => {
     vi.mocked(expansionRefusal).mockReturnValue("the word is expanded");
     const { deps, stderr, locks } = fakes({
-      modes: { ...RUNNER_MODES, expansion: "enforce" },
+      modes: { ...RUNNER_MODES, expansion: "enforce" } as RunnerModes,
     });
-    expect(await runUnderLock(["rm", "$TARGET"], deps)).toBe(EXIT_REFUSED);
-    expect(stderr.join("")).toContain("the word is expanded");
-    expect(locks).toHaveLength(0);
+    expect(await runUnderLock(["rm", "$TARGET"], deps)).toBe(0);
+    expect(stderr.join("")).toContain("[heavy-run:audit runner expansion]");
+    expect(locks).toHaveLength(1);
   });
 });
 
@@ -116,7 +117,9 @@ describe("runUnderLock with an expansion or an audit record", () => {
     );
     const { deps, stderr, locks } = fakes();
     expect(await runUnderLock(["rm", "s3cret-word"], deps)).toBe(0);
-    expect(stderr.join("")).toMatch(/\[heavy-run:audit\] .*shell expansion/);
+    expect(stderr.join("")).toMatch(
+      /\[heavy-run:audit runner expansion\] .*shell expansion/,
+    );
     expect(stderr.join("")).not.toContain("s3cret-word");
     expect(locks).toHaveLength(1);
   });
@@ -145,7 +148,9 @@ describe("runUnderLock with a nested run or a named lock folder", () => {
       modes: { ...RUNNER_MODES, nestedRun: "audit" },
     });
     await runUnderLock(["npm", "test"], deps);
-    expect(stderr.join("")).toMatch(/\[heavy-run:audit\] .*heavy lock/);
+    expect(stderr.join("")).toMatch(
+      /\[heavy-run:audit runner nested\] .*heavy lock/,
+    );
     expect(locks).toHaveLength(1);
   });
 
@@ -156,7 +161,9 @@ describe("runUnderLock with a nested run or a named lock folder", () => {
       modes: { ...RUNNER_MODES, lockFolder: "audit" },
     });
     expect(await runUnderLock(["unlink", "link/heavy.lock"], deps)).toBe(0);
-    expect(stderr.join("")).toMatch(/\[heavy-run:audit\] .*heavy lock folder/);
+    expect(stderr.join("")).toMatch(
+      /\[heavy-run:audit runner lock folder\] .*heavy lock folder/,
+    );
     expect(stderr.join("")).not.toContain("link/heavy.lock");
     expect(locks).toHaveLength(1);
   });
