@@ -16,10 +16,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      issues: write
+      contents: read
     steps:
+      - name: Read the outside check flag
+        id: flag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          content=$(gh api "repos/$GH_REPO/contents/infra/environments/nonprod/flags/undercurrent.json" --jq .content) || {
+            echo "could not read infra/environments/nonprod/flags/undercurrent.json on the default branch, so the outside check cannot tell whether its flag is on. Check that the file exists and that the token can read the repository, then run this job again." >&2
+            exit 1
+          }
+          on=$(printf '%s' "$content" | base64 -d | jq -r '.flags["undercurrent.outside-check"] // false')
+          echo "on=$on" >> "$GITHUB_OUTPUT"
+          if [ "$on" != "true" ]; then
+            echo "undercurrent.outside-check is off, so the outside check does nothing."
+          fi
       - name: Probe the public address
         id: probe
+        if: steps.flag.outputs.on == 'true'
         env:
           UNDERCURRENT_PUBLIC_URL: ${{ vars.UNDERCURRENT_PUBLIC_URL }}
         run: |
@@ -50,45 +66,3 @@ jobs:
             echo "$line"
             exit 1
           fi
-      - name: Write the daily line to the log issue
-        if: always() && steps.probe.outputs.line != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          LINE: ${{ steps.probe.outputs.line }}
-          LOG_TITLE: "Undercurrent outside check log"
-        run: |
-          listed=$(gh issue list --state open --search "in:title \"$LOG_TITLE\"" --json number,title --jq ".[] | select(.title == \"$LOG_TITLE\") | .number") || {
-            echo "could not list the open issues, so the daily line is not written. Check that the token has issues: write, then run this job again." >&2
-            exit 1
-          }
-          number=$(printf '%s\n' "$listed" | head -n 1)
-          if [ -z "$number" ]; then
-            url=$(gh issue create --title "$LOG_TITLE" --body "One line a day: the date, the result and the response time of the public address.") || exit 1
-            number=${url##*/}
-          fi
-          gh issue comment "$number" --body "$LINE"
-          if [ "$(gh issue view "$number" --json isPinned --jq .isPinned)" != "true" ]; then
-            gh issue pin "$number" || echo "the daily line is written to issue $number, but it could not be pinned. GitHub keeps at most three pinned issues per repository: run gh issue unpin on one of them, then gh issue pin $number." >&2
-          fi
-      - name: Open the failure issue
-        if: always() && steps.probe.outputs.result == 'down'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          PROBE_RESULT: ${{ steps.probe.outputs.result }}
-          LINE: ${{ steps.probe.outputs.line }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          FAILED_TITLE: "Undercurrent outside check failed"
-        run: |
-          if [ "$PROBE_RESULT" != "down" ]; then
-            exit 0
-          fi
-          open=$(gh issue list --state open --search "in:title \"$FAILED_TITLE\"" --json title --jq '.[].title') || {
-            echo "could not list the open issues, so no failure issue is opened. Check that the token has issues: write, then run this job again." >&2
-            exit 1
-          }
-          if grep -Fxq "$FAILED_TITLE" <<< "$open"; then
-            exit 0
-          fi
-          gh issue create --title "$FAILED_TITLE" --body "Restore the public address of Undercurrent, run the undercurrent-outside-check workflow with workflow_dispatch, and close this issue when that run reports up. Probe: $LINE. Run: $RUN_URL. The check opens no other failure issue while this one is open."

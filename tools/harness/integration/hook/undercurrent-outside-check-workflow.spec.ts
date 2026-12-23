@@ -19,45 +19,10 @@ const body = readFileSync(
 );
 
 const PROBE = "Probe the public address";
-const LOG = "Write the daily line to the log issue";
-const FAILURE = "Open the failure issue";
 const ADDRESS = "https://undercurrent.example.test";
-const LOG_TITLE = "Undercurrent outside check log";
-const FAILED_TITLE = "Undercurrent outside check failed";
-const LINE = "2026-12-23T06:17Z up 0.142s HTTP 200";
-const RUN_URL = "https://github.com/corekraft/kore/actions/runs/42";
 
 const curl = (output: string, exit: number): string =>
   `printf '%s' '${output}'\nexit ${exit}`;
-
-const gh = (openTitles: string, listExit = 0): string =>
-  `echo "$*" >> "$(dirname "$0")/../gh-calls"
-case "$1 $2" in
-  "issue list") printf '%s\\n' "${openTitles}"; exit ${listExit} ;;
-  *) exit 0 ;;
-esac`;
-
-interface LogGh {
-  readonly list?: string;
-  readonly listExit?: number;
-  readonly pinned?: string;
-  readonly pinExit?: number;
-}
-
-const logGh = ({
-  list = "",
-  listExit = 0,
-  pinned = "false",
-  pinExit = 0,
-}: LogGh): string =>
-  `echo "$*" >> "$(dirname "$0")/../gh-calls"
-case "$1 $2" in
-  "issue list") printf '%s' '${list}'; exit ${listExit} ;;
-  "issue create") echo 'https://github.com/corekraft/kore/issues/99' ;;
-  "issue view") echo '${pinned}' ;;
-  "issue pin") exit ${pinExit} ;;
-  *) exit 0 ;;
-esac`;
 
 interface ProbeCase {
   readonly output?: string;
@@ -88,31 +53,6 @@ function outputOf(result: StepRun): string {
   return readFileSync(join(result.root, "output"), "utf8");
 }
 
-function ghCallsOf(result: StepRun): string {
-  return readFileSync(join(result.root, "gh-calls"), "utf8");
-}
-
-function logStep(stub: LogGh): StepRun {
-  return runStep(body, LOG, {
-    env: () => ({ GH_TOKEN: "test-token", LINE, LOG_TITLE }),
-    stubs: { gh: logGh(stub) },
-  });
-}
-
-function failureStep(openTitles: string, listExit = 0): StepRun {
-  return runStep(body, FAILURE, {
-    env: (root) => ({
-      GH_TOKEN: "test-token",
-      GITHUB_OUTPUT: join(root, "output"),
-      PROBE_RESULT: "down",
-      FAILED_TITLE,
-      LINE,
-      RUN_URL,
-    }),
-    stubs: { gh: gh(openTitles, listExit) },
-  });
-}
-
 describe("the outside check runs once a day from a hosted runner, with no secret", () => {
   it("runs on a daily schedule and on workflow_dispatch", () => {
     expect(body).toMatch(/^on:\n/m);
@@ -128,9 +68,9 @@ describe("the outside check runs once a day from a hosted runner, with no secret
     );
   });
 
-  it("gives the job issues write only, the rest of the token none", () => {
+  it("gives the job contents read only, the rest of the token none", () => {
     expect(body).toMatch(/^permissions: \{\}$/m);
-    expect(permissionsOf(jobText(body, "outside"))).toEqual(["issues: write"]);
+    expect(permissionsOf(jobText(body, "outside"))).toEqual(["contents: read"]);
   });
 
   it("points gh at this repository, since the job checks no code out", () => {
@@ -160,6 +100,15 @@ describe("the probe reports the address up only when it answers a success status
     expect(result.status).toBe(1);
     expect(summaryOf(result)).toMatch(/down/);
     expect(summaryOf(result)).not.toMatch(/up /);
+    expect(outputOf(result)).toMatch(/^result=down$/m);
+    expect(outputOf(result)).toMatch(/^line=.* down /m);
+  });
+
+  it("reports down when the address answers a 2xx status but curl exits non-zero", () => {
+    const result = probe({ output: "200 10.000", exit: 28 });
+
+    expect(result.status).toBe(1);
+    expect(outputOf(result)).toMatch(/^result=down$/m);
   });
 
   it("reports down when the address answers a server error", () => {
@@ -174,108 +123,5 @@ describe("the probe reports the address up only when it answers a success status
 
     expect(result.status).toBe(1);
     expect(result.stdout + result.stderr).toMatch(/UNDERCURRENT_PUBLIC_URL/);
-  });
-});
-
-describe("the log and failure steps run on the probe's result", () => {
-  it("writes the daily line whenever the probe produced one, down days included", () => {
-    expect(body).toMatch(/if: always\(\) && steps\.probe\.outputs\.line != ''/);
-  });
-
-  it("opens the failure issue only on a down result", () => {
-    expect(body).toMatch(
-      /if: always\(\) && steps\.probe\.outputs\.result == 'down'/,
-    );
-  });
-});
-
-describe("the daily line goes to one pinned log issue", () => {
-  it("appends the daily line to the open log issue and creates no second one", () => {
-    const result = logStep({ list: "12" });
-
-    expect(result.status).toBe(0);
-    expect(ghCallsOf(result)).toMatch(
-      /issue comment 12 --body 2026-12-23T06:17Z up/,
-    );
-    expect(ghCallsOf(result)).not.toMatch(/issue create/);
-  });
-
-  it("creates the log issue when none is open, then writes the line to it, then pins it", () => {
-    const result = logStep({ list: "" });
-    const calls = ghCallsOf(result).trim().split("\n");
-    const comment = calls.findIndex((line) =>
-      line.startsWith("issue comment 99 "),
-    );
-    const pin = calls.findIndex((line) => line === "issue pin 99");
-
-    expect(result.status).toBe(0);
-    expect(
-      calls.some((line) =>
-        line.startsWith(`issue create --title ${LOG_TITLE}`),
-      ),
-    ).toBe(true);
-    expect(comment).toBeGreaterThan(-1);
-    expect(pin).toBeGreaterThan(comment);
-  });
-
-  it("pins an open log issue that is not pinned yet", () => {
-    const result = logStep({ list: "12", pinned: "false" });
-
-    expect(ghCallsOf(result)).toMatch(/issue pin 12/);
-  });
-
-  it("leaves an open log issue alone when it is already pinned", () => {
-    const result = logStep({ list: "12", pinned: "true" });
-
-    expect(ghCallsOf(result)).not.toMatch(/issue pin/);
-  });
-
-  it("keeps the day's line and names the fix when the pin is refused", () => {
-    const result = logStep({ list: "12", pinned: "false", pinExit: 1 });
-
-    expect(result.status).toBe(0);
-    expect(ghCallsOf(result)).toMatch(/issue comment 12/);
-    expect(result.stdout + result.stderr).toMatch(/unpin/);
-  });
-
-  it("writes nothing when the log issues cannot be listed", () => {
-    const result = logStep({ list: "", listExit: 1 });
-
-    expect(result.status).not.toBe(0);
-    expect(ghCallsOf(result)).not.toMatch(/issue (create|comment|pin)/);
-  });
-});
-
-describe("a failure opens one failure issue that names the probe and the run", () => {
-  it("opens the failure issue when none is open", () => {
-    const result = failureStep("");
-
-    expect(result.status).toBe(0);
-    expect(ghCallsOf(result)).toMatch(
-      new RegExp(`issue create --title ${FAILED_TITLE}`),
-    );
-  });
-
-  it("names the probe line and the run in the failure issue, so the next reader can act", () => {
-    const result = failureStep("");
-
-    expect(ghCallsOf(result)).toContain(LINE);
-    expect(ghCallsOf(result)).toContain(RUN_URL);
-    expect(ghCallsOf(result)).toContain("Restore the public address");
-    expect(ghCallsOf(result)).toContain("workflow_dispatch");
-  });
-
-  it("does not open a second failure issue while one is open", () => {
-    const result = failureStep(FAILED_TITLE);
-
-    expect(result.status).toBe(0);
-    expect(ghCallsOf(result)).not.toMatch(/issue create/);
-  });
-
-  it("opens no failure issue when the open issues cannot be listed", () => {
-    const result = failureStep("", 1);
-
-    expect(result.status).not.toBe(0);
-    expect(ghCallsOf(result)).not.toMatch(/issue create/);
   });
 });
