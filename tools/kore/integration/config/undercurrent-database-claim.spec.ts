@@ -13,7 +13,7 @@ const databaseEntry = {
   version: 18,
   size: "1Gi",
   retentionPolicy: "Retain",
-  backup: false,
+  backup: true,
 };
 
 interface RecordManifest {
@@ -53,7 +53,7 @@ async function localSpecFile(spec: Record<string, unknown>): Promise<Fixture> {
   });
 }
 
-test("the Undercurrent Service record claims one database, undercurrent-db, that keeps its data and takes no backup", async () => {
+test("the Undercurrent Service record claims one database, undercurrent-db, that keeps its data and is backed up", async () => {
   const { spec } = await committedRecord();
   expect(spec.databases).toEqual([databaseEntry]);
 });
@@ -66,7 +66,10 @@ test("the Undercurrent Service record names its source repository, github.com/co
 test("the committed Undercurrent record passes the Service schema that the chart declares", async () => {
   const { spec } = await committedRecord();
   const f = await localSpecFile(spec);
-  expect(await f.check()).toEqual({ errors: [], warnings: [] });
+  expect(await f.check({ backupTarget: true })).toEqual({
+    errors: [],
+    warnings: [],
+  });
 });
 
 test("a database entry without size fails the Service schema, and the error names size", async () => {
@@ -78,7 +81,7 @@ test("a database entry without size fails the Service schema, and the error name
     backup: databaseEntry.backup,
   };
   const f = await localSpecFile({ ...spec, databases: [withoutSize] });
-  expect((await f.check()).errors).toEqual([
+  expect((await f.check({ backupTarget: true })).errors).toEqual([
     expect.stringContaining("size is required"),
   ]);
 });
