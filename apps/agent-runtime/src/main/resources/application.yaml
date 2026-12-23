@@ -18,6 +18,7 @@ agent-runtime:
       max: 24
     max-names: 20
   warm-pool: 2
+  suspend-enabled: false
   service-image-repository: ghcr.io/cloudnative-pg
   quotas:
     factory: 8

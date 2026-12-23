@@ -77,8 +77,26 @@ class AgentSandboxActionsTest {
     private val cluster = ActingCluster()
     private val confirming = ArchivePort { ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b") }
 
+    private fun withSuspendOn(check: Api.() -> Unit) =
+        withApi(cluster = cluster, suspendEnabled = true, check = check)
+
     @Test
-    fun `the holder suspends and resumes its agent sandbox`() = withApi(cluster = cluster) {
+    fun `with suspend off, no agent sandbox is suspended, and resume still works`() = withApi(cluster = cluster) {
+        val id = held()
+
+        act(id, "suspend").refuses(
+            422,
+            "ACTION_NOT_AVAILABLE",
+            "blocked: suspend is off on this service, because a suspend writes the memory of an agent sandbox " +
+                "to a snapshot; leave it running, or stop it",
+        )
+        act(id, "resume").andExpect(status().isOk)
+
+        assertEquals(listOf("resume $id"), cluster.done)
+    }
+
+    @Test
+    fun `the holder suspends and resumes its agent sandbox`() = withSuspendOn {
         val id = held()
 
         act(id, "suspend").andExpect(status().isOk).andExpect(jsonPath("$.runState").value("SUSPENDED"))
@@ -102,7 +120,7 @@ class AgentSandboxActionsTest {
 
     @Test
     fun `a steerer suspends and resumes an agent sandbox that it does not hold`() =
-        withApi(cluster = cluster, caller = Caller("lead-1", "factory", setOf("sbx-1"))) {
+        withApi(suspendEnabled = true, cluster = cluster, caller = Caller("lead-1", "factory", setOf("sbx-1"))) {
             val id = held()
 
             act(id, "suspend").andExpect(status().isOk)
@@ -223,7 +241,7 @@ class AgentSandboxActionsTest {
         }
 
     @Test
-    fun `a call that the cluster does not do answers 502 and may be sent again`() = withApi(cluster = cluster) {
+    fun `a call that the cluster does not do answers 502 and may be sent again`() = withSuspendOn {
         val id = held()
         cluster.broken = true
 
@@ -256,7 +274,7 @@ class AgentSandboxActionsTest {
     }
 
     @Test
-    fun `a suspend or a resume that is sent two times answers the same both times`() = withApi(cluster = cluster) {
+    fun `a suspend or a resume that is sent two times answers the same both times`() = withSuspendOn {
         val id = held()
 
         listOf("suspend" to "SUSPENDED", "resume" to "RUNNING").forEach { (action, state) ->
