@@ -190,7 +190,7 @@ configure_openbao() {
   bao_exec 'bao auth enable kubernetes' >/dev/null
   bao_exec 'bao write auth/kubernetes/config kubernetes_host=https://kubernetes.default.svc' >/dev/null
   bao_exec 'bao policy write kore-workers-read /dev/stdin' <"$TRIAL/openbao-policy.hcl" >/dev/null
-  bao_exec 'bao write auth/kubernetes/role/kore-credential-provider bound_service_account_names=credential-provider bound_service_account_namespaces=kore-credential-provider token_policies=kore-workers-read token_ttl=60s token_max_ttl=60s token_num_uses=1 token_no_default_policy=true' >/dev/null
+  bao_exec 'bao write auth/kubernetes/role/kore-credential-provider bound_service_account_names=credential-provider bound_service_account_namespaces=kore-credential-provider token_policies=kore-workers-read token_ttl=60s token_max_ttl=60s token_num_uses=1 token_no_default_policy=true audience=openbao' >/dev/null
   local value
   value="$(openssl rand -hex 24)"
   printf '%s' "$value" | bao_exec 'bao kv put secret/kore-workers/acme/payments value=@/dev/stdin' >/dev/null
@@ -307,7 +307,7 @@ forward() {
 
 role_login() {
   local jwt login
-  jwt="$(kc -n "$NS" create token credential-provider --duration=30m)" || return 1
+  jwt="$(kc -n "$NS" create token credential-provider --duration=30m --audience=openbao)" || return 1
   login="$(printf '%s' "$jwt" | kc -n "$NS" exec -i deploy/openbao -- sh -c 'export BAO_ADDR=http://127.0.0.1:8200; bao write -format=json auth/kubernetes/login role=kore-credential-provider jwt=@/dev/stdin')" || return 1
   ROLE_TOKEN="$(jq -r '.auth.client_token // empty' <<<"$login")"
   [[ -n "$ROLE_TOKEN" ]]

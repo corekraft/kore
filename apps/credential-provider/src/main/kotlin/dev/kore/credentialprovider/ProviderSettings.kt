@@ -35,6 +35,7 @@ data class ProviderSettings(
 
         private const val DEFAULT_PORT = 8443
         private const val DEFAULT_CLIENT_SPIFFE_ID = "spiffe://cluster.local/ns/ate-system/sa/atenet-egress"
+        private const val DEFAULT_SERVICE_ACCOUNT_TOKEN = "/var/run/secrets/kubernetes.io/serviceaccount/token"
 
         fun from(env: Map<String, String>): ProviderSettings {
             val enabled = when (val value = env[ENABLED] ?: "false") {
@@ -65,18 +66,25 @@ data class ProviderSettings(
             }
         }
 
-        private fun openBaoOf(env: Map<String, String>): OpenBaoSettings = OpenBaoSettings(
-            address = URI.create(env.getValue(OPENBAO_ADDRESS)),
-            caFile = env[OPENBAO_CA_FILE]?.let { Path.of(it) },
-            authMount = env[OPENBAO_AUTH_MOUNT] ?: "kubernetes",
-            role = env[OPENBAO_ROLE] ?: "kore-credential-provider",
-            tokenFile = Path.of(env.getValue(OPENBAO_TOKEN_FILE)),
-            kvMount = env[OPENBAO_KV_MOUNT] ?: "secret",
-            pathPrefix = env[OPENBAO_PATH_PREFIX] ?: "kore-workers",
-            timeout = Duration.ofSeconds(
-                env[OPENBAO_TIMEOUT_SECONDS]?.let { it.toLongOrNull() ?: throw IllegalArgumentException("$OPENBAO_TIMEOUT_SECONDS is \"$it\". Set it to a number of seconds.") }
-                    ?: 3L,
-            ),
-        )
+        private fun openBaoOf(env: Map<String, String>): OpenBaoSettings {
+            val tokenFile = Path.of(env.getValue(OPENBAO_TOKEN_FILE))
+            require(tokenFile.toString() != DEFAULT_SERVICE_ACCOUNT_TOKEN) {
+                "$OPENBAO_TOKEN_FILE is the default ServiceAccount token, which also works against the Kubernetes API. " +
+                    "Mount a projected token with the audience openbao, and set $OPENBAO_TOKEN_FILE to its path."
+            }
+            return OpenBaoSettings(
+                address = URI.create(env.getValue(OPENBAO_ADDRESS)),
+                caFile = env[OPENBAO_CA_FILE]?.let { Path.of(it) },
+                authMount = env[OPENBAO_AUTH_MOUNT] ?: "kubernetes",
+                role = env[OPENBAO_ROLE] ?: "kore-credential-provider",
+                tokenFile = tokenFile,
+                kvMount = env[OPENBAO_KV_MOUNT] ?: "secret",
+                pathPrefix = env[OPENBAO_PATH_PREFIX] ?: "kore-workers",
+                timeout = Duration.ofSeconds(
+                    env[OPENBAO_TIMEOUT_SECONDS]?.let { it.toLongOrNull() ?: throw IllegalArgumentException("$OPENBAO_TIMEOUT_SECONDS is \"$it\". Set it to a number of seconds.") }
+                        ?: 3L,
+                ),
+            )
+        }
     }
 }
