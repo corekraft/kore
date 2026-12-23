@@ -112,7 +112,7 @@ class Relay(BaseHTTPRequestHandler):
             return self.refuse(400, str(refused))
         except (OSError, subprocess.TimeoutExpired) as failed:
             full = getattr(failed, "errno", None) in FULL_DISK
-            advice = "Free the disk of the sandbox" if full else "Read terminal main, remove that cause"
+            advice = "Free the disk of the sandbox" if full else "Remove the cause that it names, under ~/ticket"
             return self.refuse(500, "The relay cannot start the work: %s. %s, then call again." % (failed, advice))
         self.answer(200, said)
 

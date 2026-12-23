@@ -35,12 +35,14 @@ class Work:
         self.base = None
         self.started = set()
         self.lock = threading.Lock()
+        self.last = folder + ".last"
 
     def path(self, name):
         return os.path.join(self.folder, name)
 
     def start(self, number, ticket, archive):
         with self.lock:
+            self.see_a_start()
             if self.state == "working":
                 ended = os.path.lexists(self.path("done"))
                 if number == self.number:
@@ -51,17 +53,37 @@ class Work:
                 raise Busy("The relay started the work of ticket %d before and holds it no more. It starts no ticket twice: drop this request." % number)
             self.claude.ensure_waiting()
             base = self.place(ticket, archive)
-            self.number, self.base, self.state = number, base, None
             names = {"ticket": self.path("ticket.md"), "source": self.path("source"), "marker": self.path("done")}
             try:
                 self.claude.say(SENTENCE.format(**names))
+            except claude_input.NotWaiting:
+                self.take_back()
+                raise
             except claude_input.NotStarted as failed:
                 sys.stderr.write("%s\n" % failed)
-                self.state = "notStarted"
+                self.number, self.base, self.state = number, base, "notStarted"
                 return {"state": self.state, "error": str(failed)}
-            self.state = "working"
+            self.number, self.base, self.state = number, base, "working"
             self.started.add(number)
+            remove(self.last)
             return {"state": self.state}
+
+    def see_a_start(self):
+        if self.state != "notStarted":
+            return
+        source = self.path("source")
+        if (
+            os.path.lexists(self.path("done"))
+            or git(source, "rev-parse", "HEAD").strip() != self.base
+            or git(source, "status", "--porcelain")
+        ):
+            self.state = "working"
+            self.started.add(self.number)
+
+    def take_back(self):
+        remove(self.folder)
+        if os.path.lexists(self.last):
+            os.rename(self.last, self.folder)
 
     def place(self, ticket, archive):
         staging = self.folder + ".new"
@@ -79,7 +101,9 @@ class Work:
             raise BadSource("The source holds no file below its top folder. Send the archive as GitHub gives it.")
         git(source, "commit", "--quiet", "--message", "base")
         base = git(source, "rev-parse", "HEAD").strip()
-        remove(self.folder)
+        remove(self.last)
+        if os.path.lexists(self.folder):
+            os.rename(self.folder, self.last)
         os.rename(staging, self.folder)
         return base
 

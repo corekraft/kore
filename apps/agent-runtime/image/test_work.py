@@ -142,6 +142,37 @@ class WorkTest(unittest.TestCase):
         self.assertEqual(["new"], self.git("ls-files").split())
         self.assertFalse(os.path.exists(self.path("done")))
 
+    def test_types_nothing_again_when_work_that_looked_not_started_did_start(self):
+        for sign, state in ((self.end, "ended"), (lambda: open(self.path("source", "new"), "w").close(), "working")):
+            with self.subTest(state=state):
+                self.setUp()
+                self.claude.starts = False
+                self.work.start(8519, TICKET, SOURCE)
+                sign()
+                self.claude.starts = True
+                self.assertEqual({"state": state}, self.work.start(8519, TICKET, SOURCE))
+                self.assertEqual(1, len(self.claude.said))
+
+    def test_sees_a_commit_of_the_agent_as_a_start(self):
+        self.claude.starts = False
+        self.work.start(8519, TICKET, SOURCE)
+        self.git("commit", "--allow-empty", "--quiet", "-m", "work")
+        with self.assertRaises(work.Busy):
+            self.work.start(8520, "other", SOURCE)
+
+    def test_keeps_the_last_ticket_when_a_dialog_opens_before_the_sentence(self):
+        self.work.start(8519, TICKET, SOURCE)
+        self.end()
+
+        def opens(sentence):
+            raise claude_input.NotWaiting("A dialog opened.")
+
+        self.claude.say = opens
+        with self.assertRaises(claude_input.NotWaiting):
+            self.work.start(8520, "other", archive({"other": "x"}))
+        self.assertEqual(TICKET, self.read("ticket.md"))
+        self.assertEqual({"state": "ended"}, self.work.start(8519, TICKET, SOURCE))
+
     def test_starts_no_ticket_a_second_time_when_a_late_request_arrives(self):
         self.work.start(8519, TICKET, SOURCE)
         self.end()
@@ -238,7 +269,7 @@ class PutWorkTest(unittest.TestCase):
                 status, answer = self.put()
                 self.assertEqual(500, status)
                 self.assertIn(str(cause), answer["error"])
-                self.assertIn("call again", answer["error"])
+                self.assertIn("~/ticket, then call again", answer["error"])
                 self.assertNotIn("disk", answer["error"])
 
     def test_refuses_a_request_that_is_not_work_and_gives_nothing_to_the_work(self):
