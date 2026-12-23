@@ -68,7 +68,7 @@ async function stub(bin: string, name: string, body: string): Promise<void> {
   await chmod(path, 0o755);
 }
 
-async function startDatabase(
+export async function startDatabase(
   name: string,
   image: string,
   major: number,
@@ -91,15 +91,28 @@ async function startDatabase(
     "-c",
     `export PATH=/usr/lib/postgresql/${major}/bin:$PATH; initdb -D /restore/data -U postgres -E UTF8 --locale=C >/dev/null && exec postgres -D /restore/data -c listen_addresses=`,
   ]);
-  for (let attempt = 0; attempt < 60; attempt++) {
+  await waitForDatabase(name, image);
+}
+
+export async function waitForDatabase(
+  name: string,
+  image: string,
+  attempts = 60,
+): Promise<void> {
+  let lastError = "";
+  for (let attempt = 0; attempt < attempts; attempt++) {
     try {
       await docker(["exec", name, "psql", "-At", "-c", "SELECT 1"]);
       return;
-    } catch {
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error);
       await new Promise((resolve) => setTimeout(resolve, 1000));
     }
   }
-  throw new Error(`the fake database ${name} did not start`);
+  const cause = lastError.replace(/\s+/g, " ").trim() || "no attempt was made";
+  throw new Error(
+    `the fake database ${name} did not start: ${cause}. Next: check that Docker can start the pinned image, then run the spec again.`,
+  );
 }
 
 async function fillDatabase(name: string): Promise<void> {
