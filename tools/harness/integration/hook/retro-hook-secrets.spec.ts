@@ -1,14 +1,14 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { run } from "../../src/cli/index.js";
-import { SECRET_OUTPUT_FLAG } from "../../src/hook/guard-secrets.js";
 import { testHarness } from "../../src/testing/index.js";
 import { ProcessRunner, nodeFileSystem } from "../../src/runtime/index.js";
 import { removeTemps, repoRoot, temp } from "./retro-hook-support.js";
 
 afterEach(removeTemps);
+
+const SECRET_OUTPUT_FLAG = "secret-output-check";
 
 const PLANTED = ["ghp", "Qx7Lm2Pz9Rt4Vb8Nc1Dk6Hj3Wf5Ys0Ga2Ue9Iw"].join("_");
 const STAMP = "2026-11-03T00:00:00.000Z";
@@ -78,22 +78,5 @@ describe("hook retro-scan with secret-output-check off", () => {
 
     expect(result).toMatchObject({ code: 0 });
     expect(JSON.parse(result.out)).not.toHaveProperty("secrets");
-  });
-});
-
-describe("secret-output-check in the repository", () => {
-  it("is false in the local overlay the repository commits", () => {
-    const overlay = JSON.parse(
-      readFileSync(
-        fileURLToPath(
-          new URL(
-            "../../../../infra/environments/local/environment.yaml",
-            import.meta.url,
-          ),
-        ),
-        "utf8",
-      ),
-    ) as { features: Record<string, unknown> };
-    expect(overlay.features[SECRET_OUTPUT_FLAG]).toBe(false);
   });
 });

@@ -12,6 +12,7 @@ export interface SecretFinding {
 export interface TranscriptSecrets {
   wrap(sources: readonly SessionSource[]): SessionSource[];
   readonly findings: SecretFinding[];
+  readonly faults: string[];
 }
 
 export async function transcriptSecrets(
@@ -24,6 +25,7 @@ export async function transcriptSecrets(
     return undefined;
   }
   const findings: SecretFinding[] = [];
+  const faults: string[] = [];
   const scanOf = async (id: string): Promise<void> => {
     const path = paths.get(id);
     if (path === undefined) {
@@ -37,11 +39,20 @@ export async function transcriptSecrets(
   };
   return {
     findings,
+    faults,
     wrap: (sources) =>
       sources.map((source) => ({
         ...source,
         read: async () => {
-          await scanOf(source.id);
+          try {
+            await scanOf(source.id);
+          } catch (error) {
+            const reason =
+              error instanceof Error ? error.message : String(error);
+            faults.push(
+              `The secret scan of session ${source.id} failed, so its findings are missing and the session is still counted: ${reason}`,
+            );
+          }
           return source.read();
         },
       })),

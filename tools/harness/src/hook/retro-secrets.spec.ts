@@ -6,17 +6,19 @@ import { localFlagOn } from "./guard-local-flag.js";
 import { transcriptSecrets } from "./retro-secrets.js";
 import { add, at, sourcesOf, wireSessions } from "./retro-scan-support.js";
 
+const { secretLines } = vi.hoisted(() => ({ secretLines: vi.fn() }));
+
+vi.mock("../evidence/index.js", () => ({ secretLines }));
 vi.mock("./guard-local-flag.js", () => ({ localFlagOn: vi.fn() }));
 vi.mock("./retro-transcript.js", () => ({ parseTranscript: vi.fn() }));
 vi.mock("./retro-session.js", () => ({ SessionAnalysis: vi.fn() }));
 
-const PLANTED = ["ghp", "Qx7Lm2Pz9Rt4Vb8Nc1Dk6Hj3Wf5Ys0Ga2Ue9Iw"].join("_");
-
 const ALPHA = "/transcripts/alpha.jsonl";
 const BRAVO = "/transcripts/bravo.jsonl";
+const ROOT = "/repo";
 
 const texts: Record<string, string> = {
-  [ALPHA]: '{"type":"user"}\n{"token":"' + PLANTED + '"}\n',
+  [ALPHA]: '{"type":"user"}\n{"token":"planted"}\n',
   [BRAVO]: '{"type":"user"}\n{"type":"assistant"}\n',
 };
 
@@ -29,18 +31,7 @@ const fs = {
   readFile: vi.fn(async (path: string) => texts[path] ?? ""),
 } as unknown as FileSystem & { readFile: ReturnType<typeof vi.fn> };
 
-const runner = {
-  run: vi.fn(async (_command: string, _args: readonly string[], options) => {
-    const found = (options?.input ?? "").includes(PLANTED);
-    return {
-      code: found ? 183 : 0,
-      stdout: found
-        ? `${JSON.stringify({ DetectorName: "GitHub", Raw: PLANTED })}\n`
-        : "",
-      stderr: "",
-    };
-  }),
-} as unknown as Runner & { run: ReturnType<typeof vi.fn> };
+const runner = {} as Runner;
 
 const sourceOf = (id: string): SessionSource => ({
   id,
@@ -52,37 +43,52 @@ const sourceOf = (id: string): SessionSource => ({
 beforeEach(() => {
   vi.clearAllMocks();
   wireSessions();
+  secretLines.mockImplementation(async (file: string, text: string) =>
+    text.includes("planted") ? [{ file, line: 2, detector: "GitHub" }] : [],
+  );
 });
 
 describe("transcriptSecrets: when the scan runs", () => {
   it("gives no secret scan while secret-output-check is off in the local overlay, and starts no scanner", async () => {
     vi.mocked(localFlagOn).mockResolvedValueOnce(false);
 
-    const secrets = await transcriptSecrets(fs, runner, "/repo", paths);
+    const secrets = await transcriptSecrets(fs, runner, ROOT, paths);
 
     expect(secrets).toBeUndefined();
-    expect(runner.run).not.toHaveBeenCalled();
+    expect(secretLines).not.toHaveBeenCalled();
   });
 });
 
 describe("transcriptSecrets: the scan of each transcript the retro reads", () => {
   it("runs the scanner once on each transcript's own text, so one process starts per transcript read", async () => {
     vi.mocked(localFlagOn).mockResolvedValueOnce(true);
-    const secrets = await transcriptSecrets(fs, runner, "/repo", paths);
+    const secrets = await transcriptSecrets(fs, runner, ROOT, paths);
     const [alpha, bravo] =
       secrets?.wrap([sourceOf("alpha"), sourceOf("bravo")]) ?? [];
 
     await alpha?.read();
     await bravo?.read();
 
-    expect(runner.run).toHaveBeenCalledTimes(2);
-    expect(runner.run.mock.calls[0]?.[2]?.input).toBe(texts[ALPHA]);
-    expect(runner.run.mock.calls[1]?.[2]?.input).toBe(texts[BRAVO]);
+    expect(secretLines).toHaveBeenCalledTimes(2);
+    expect(secretLines).toHaveBeenNthCalledWith(
+      1,
+      ALPHA,
+      texts[ALPHA],
+      runner,
+      ROOT,
+    );
+    expect(secretLines).toHaveBeenNthCalledWith(
+      2,
+      BRAVO,
+      texts[BRAVO],
+      runner,
+      ROOT,
+    );
   });
 
-  it("names the file and the line of each finding, and holds no value", async () => {
+  it("collects the file and line of each finding the scanner gives, and no secret value", async () => {
     vi.mocked(localFlagOn).mockResolvedValueOnce(true);
-    const secrets = await transcriptSecrets(fs, runner, "/repo", paths);
+    const secrets = await transcriptSecrets(fs, runner, ROOT, paths);
     const [alpha] = secrets?.wrap([sourceOf("alpha")]) ?? [];
 
     await alpha?.read();
@@ -90,40 +96,65 @@ describe("transcriptSecrets: the scan of each transcript the retro reads", () =>
     expect(secrets?.findings).toEqual([
       { file: ALPHA, line: 2, detector: "GitHub" },
     ]);
-    expect(JSON.stringify(secrets?.findings)).not.toContain(PLANTED);
+    expect(JSON.stringify(secrets?.findings)).not.toContain('planted"}');
   });
 
-  it("gives no finding for a transcript with no secret value", async () => {
+  it("gives no finding for a transcript the scanner finds clean", async () => {
     vi.mocked(localFlagOn).mockResolvedValueOnce(true);
-    const secrets = await transcriptSecrets(fs, runner, "/repo", paths);
+    const secrets = await transcriptSecrets(fs, runner, ROOT, paths);
     const [bravo] = secrets?.wrap([sourceOf("bravo")]) ?? [];
 
     await bravo?.read();
 
     expect(secrets?.findings).toEqual([]);
+    expect(secrets?.faults).toEqual([]);
+  });
+});
+
+describe("transcriptSecrets: faults and the window", () => {
+  it("names a session with no transcript file as a fault, and still reads the session", async () => {
+    vi.mocked(localFlagOn).mockResolvedValueOnce(true);
+    const secrets = await transcriptSecrets(fs, runner, ROOT, paths);
+    const charlie = sourceOf("charlie");
+    const [wrapped] = secrets?.wrap([charlie]) ?? [];
+
+    const transcript = await wrapped?.read();
+
+    expect(transcript).toEqual({ id: "charlie", events: [], skipped: 0 });
+    expect(charlie.read).toHaveBeenCalledTimes(1);
+    expect(secrets?.faults).toEqual([
+      expect.stringContaining("No transcript file for session charlie"),
+    ]);
   });
 
-  it("refuses a session with no transcript file, and names the session", async () => {
+  it("keeps the report going when the scanner fails on one transcript: it names the session and the cause, and still scans the next", async () => {
     vi.mocked(localFlagOn).mockResolvedValueOnce(true);
-    const secrets = await transcriptSecrets(fs, runner, "/repo", paths);
-    const [charlie] = secrets?.wrap([sourceOf("charlie")]) ?? [];
+    secretLines.mockRejectedValueOnce(new Error("trufflehog is not installed"));
+    const secrets = await transcriptSecrets(fs, runner, ROOT, paths);
+    const [alpha, bravo] =
+      secrets?.wrap([sourceOf("alpha"), sourceOf("bravo")]) ?? [];
 
-    await expect(charlie?.read()).rejects.toThrow(
-      "No transcript file for session charlie, so its secret scan cannot read it. Pass --dir <transcripts> to name the folder that holds it, then rerun.",
-    );
+    await expect(alpha?.read()).resolves.toMatchObject({ id: "alpha" });
+    await bravo?.read();
+
+    expect(secrets?.faults).toEqual([
+      expect.stringContaining("session alpha failed"),
+    ]);
+    expect(secrets?.faults[0]).toContain("trufflehog is not installed");
+    expect(secretLines).toHaveBeenCalledTimes(2);
   });
 
   it("scans only the transcripts the window keeps, because scan reads only those", async () => {
     vi.mocked(localFlagOn).mockResolvedValueOnce(true);
     add("alpha", {}, [at("08:00:00"), at("08:05:00")]);
     add("bravo");
-    const secrets = await transcriptSecrets(fs, runner, "/repo", paths);
+    const secrets = await transcriptSecrets(fs, runner, ROOT, paths);
 
     await scan(secrets?.wrap(sourcesOf(["alpha", "bravo"])) ?? [], {
       since: "2026-11-03T09:00:00Z",
     });
 
-    expect(fs.readFile).toHaveBeenCalledTimes(1);
-    expect(fs.readFile).toHaveBeenCalledWith(BRAVO);
+    expect(secretLines).toHaveBeenCalledTimes(1);
+    expect(secretLines).toHaveBeenCalledWith(BRAVO, texts[BRAVO], runner, ROOT);
   });
 });

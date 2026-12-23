@@ -116,7 +116,12 @@ async function report(
   const body = {
     since: effective ?? null,
     ...result,
-    ...(found.secrets ? { secrets: found.secrets.findings } : {}),
+    ...(found.secrets
+      ? {
+          secrets: found.secrets.findings,
+          secretFaults: found.secrets.faults,
+        }
+      : {}),
     ...(await agentSection(deps, root, effective, result)),
     peakRssMb: Math.round(process.resourceUsage().maxRSS / 1024),
   };
@@ -125,7 +130,7 @@ async function report(
 
 const retroScanHelp: CommandHelp = {
   purpose:
-    "Scans the session transcripts and prints a JSON report: guard blocks and warnings per rule, failed tools, skills loaded, repeated corrections, unused skills and agents, bare pane sends, and a ready command for each finding. It streams each transcript line by line, and its report ends with peakRssMb, the scan's peak resident memory in MiB. It runs none of those commands; the retro skill reads the report and decides.",
+    "Scans the session transcripts and prints a JSON report: guard blocks and warnings per rule, failed tools, skills loaded, repeated corrections, unused skills and agents, bare pane sends, and a ready command for each finding. It streams each transcript line by line, except that with secret-output-check on in the local overlay it also reads each transcript whole for its secret scan. Its report ends with peakRssMb, the scan's peak resident memory in MiB. It runs none of those commands; the retro skill reads the report and decides.",
   when: "The retro skill runs it first, with --strict, to count the sessions since the plan's Last retrospective date or since --since, before it proposes any change.",
   whenNot:
     "To count one repository's ledger events over a window, use harness flow report; to act on a finding, run the command the report names, such as harness guardrail request.",
@@ -168,7 +173,7 @@ const retroScanHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "reads the transcripts and the ledger. For each pull request that a judge warning names, it runs gh pr view once, to tell whether the warning was heeded; the factory-budget rule reads the ledger only, and runs no gh. A scan of the repository's own transcripts appends one retro.main-session ledger event to the main checkout's ledger, and only when the main-session-figures flag is on in the local overlay; a refused event fails the scan",
+      "reads the transcripts and the ledger. With secret-output-check on in the local overlay, it runs trufflehog once on each transcript it reads, and the report gains secrets (the file, line and detector of each finding, never the value) and secretFaults (each transcript whose secret scan failed; the session still counts). For each pull request that a judge warning names, it runs gh pr view once, to tell whether the warning was heeded; the factory-budget rule reads the ledger only, and runs no gh. A scan of the repository's own transcripts appends one retro.main-session ledger event to the main checkout's ledger, and only when the main-session-figures flag is on in the local overlay; a refused event fails the scan",
   },
   seeAlso: ["retro due", "retro record", "guardrail request"],
 };
