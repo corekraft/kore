@@ -6,9 +6,12 @@ import { localFlagOn } from "./guard-local-flag.js";
 import { transcriptSecrets } from "./retro-secrets.js";
 import { add, at, sourcesOf, wireSessions } from "./retro-scan-support.js";
 
-const { secretLines } = vi.hoisted(() => ({ secretLines: vi.fn() }));
+const { secretLines, SecretScanError } = vi.hoisted(() => {
+  class ScanFailure extends Error {}
+  return { secretLines: vi.fn(), SecretScanError: ScanFailure };
+});
 
-vi.mock("../evidence/index.js", () => ({ secretLines }));
+vi.mock("../evidence/index.js", () => ({ secretLines, SecretScanError }));
 vi.mock("./guard-local-flag.js", () => ({ localFlagOn: vi.fn() }));
 vi.mock("./retro-transcript.js", () => ({ parseTranscript: vi.fn() }));
 vi.mock("./retro-session.js", () => ({ SessionAnalysis: vi.fn() }));
@@ -128,7 +131,9 @@ describe("transcriptSecrets: faults and the window", () => {
 
   it("keeps the report going when the scanner fails on one transcript: it names the session and the cause, and still scans the next", async () => {
     vi.mocked(localFlagOn).mockResolvedValueOnce(true);
-    secretLines.mockRejectedValueOnce(new Error("trufflehog is not installed"));
+    secretLines.mockRejectedValueOnce(
+      new SecretScanError("trufflehog is not installed"),
+    );
     const secrets = await transcriptSecrets(fs, runner, ROOT, paths);
     const [alpha, bravo] =
       secrets?.wrap([sourceOf("alpha"), sourceOf("bravo")]) ?? [];
@@ -141,6 +146,30 @@ describe("transcriptSecrets: faults and the window", () => {
     ]);
     expect(secrets?.faults[0]).toContain("trufflehog is not installed");
     expect(secretLines).toHaveBeenCalledTimes(2);
+  });
+
+  it("rethrows an error that is not an expected scan failure, so a bug is not reported as a fault", async () => {
+    vi.mocked(localFlagOn).mockResolvedValueOnce(true);
+    secretLines.mockRejectedValueOnce(new TypeError("a bug in the scan"));
+    const secrets = await transcriptSecrets(fs, runner, ROOT, paths);
+    const [alpha] = secrets?.wrap([sourceOf("alpha")]) ?? [];
+
+    await expect(alpha?.read()).rejects.toThrow("a bug in the scan");
+    expect(secrets?.faults).toEqual([]);
+  });
+
+  it("names a transcript that cannot be read, with the fix to make", async () => {
+    vi.mocked(localFlagOn).mockResolvedValueOnce(true);
+    fs.readFile.mockRejectedValueOnce(new Error("EACCES: permission denied"));
+    const secrets = await transcriptSecrets(fs, runner, ROOT, paths);
+    const [alpha] = secrets?.wrap([sourceOf("alpha")]) ?? [];
+
+    await expect(alpha?.read()).resolves.toMatchObject({ id: "alpha" });
+    expect(secrets?.faults).toEqual([
+      expect.stringContaining(
+        `Make ${ALPHA} readable, then rerun harness hook retro-scan. Cause: EACCES`,
+      ),
+    ]);
   });
 
   it("scans only the transcripts the window keeps, because scan reads only those", async () => {

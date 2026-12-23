@@ -12,18 +12,27 @@ function lineOf(text: string, raw: string): number | null {
   return at < 0 ? null : text.slice(0, at).split("\n").length;
 }
 
+export class SecretScanError extends Error {}
+
 export async function secretLines(
   file: string,
   text: string,
   runner: Runner,
   root: string,
 ): Promise<SecretLine[]> {
-  const done = await runner.run("trufflehog", [...SCAN_ARGS], {
-    input: text,
-    cwd: root,
-  });
+  let done;
+  try {
+    done = await runner.run("trufflehog", [...SCAN_ARGS], {
+      input: text,
+      cwd: root,
+    });
+  } catch (error) {
+    throw new SecretScanError(
+      `The secret scan could not start trufflehog for ${file}: ${error instanceof Error ? error.message : String(error)}. Install the pinned scanner with mise (mise install), then rerun.`,
+    );
+  }
   if (done.code !== 0 && done.code !== FINDINGS_EXIT) {
-    throw new Error(
+    throw new SecretScanError(
       `The secret scan could not scan ${file} (exit ${done.code}): ${done.stderr.trim() || "no output"}. Install the pinned scanner with mise (mise install), then rerun.`,
     );
   }

@@ -31,4 +31,8 @@ export {
   type MergedEvidenceInput,
 } from "./digest-link.js";
 export { FINDINGS_EXIT, SCAN_ARGS, findingsOf } from "./scan.js";
-export { secretLineMessage, secretLines } from "./secret-lines.js";
+export {
+  SecretScanError,
+  secretLineMessage,
+  secretLines,
+} from "./secret-lines.js";
