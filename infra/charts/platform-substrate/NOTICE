@@ -4,9 +4,10 @@ checksum of each file. upstream/LICENSE is the licence of these files.
 Copyright 2026 The Agent Substrate Authors. Licensed under the Apache License, Version 2.0.
 
 The chart renders the upstream bindings, the ClusterRole ate-api-server, each Role and the
-admission policy as upstream wrote them. It takes four workloads from these files: ate-api-server
-and ate-controller, with the changes of item 7, postgres, with the changes of item 11, and atelet,
-with the changes of items 7 and 13.
+admission policy as upstream wrote them. It takes six workloads from these files: ate-api-server
+and ate-controller, with the changes of item 7, postgres, with the changes of item 11, atelet,
+with the changes of items 7 and 13, atenet-router, with the changes of item 14, and
+atenet-egress, with the changes of item 15.
 
 Each change of Kore is in patches/ or in templates/, beside the unchanged copy.
 The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
@@ -134,6 +135,34 @@ snapshots in the store are then orphans. Rebuild the store and the database toge
 Until step 4 is complete, only the setup pod and the parts of Substrate, which have system
 roles, have a right. The person who turns the component on does each step, and a second person
 checks it.
+
+14. templates/router.yaml renders atenet-router. It changes these fields of the Deployment: the
+   replica count, each image to a pinned one, each memory request and limit, and a CPU request and
+   limit for each container, all from values.yaml. It adds the one caller that the router admits: the ServiceAccount of agent-runtime,
+   in the namespace caller.namespace. Upstream leaves this list to its setup program, and a router
+   with no list serves no call. The flag `agent-substrate` keeps the router off.
+
+15. templates/egress.yaml renders atenet-egress with patches/egress-gateway.yaml. The gateway opens
+   no TLS traffic. It keeps the tunnel and the chain that passes a connection on by its name, and
+   drops the certificate minter, the chains that decrypt or read plain HTTP, their clusters and the
+   certificate authority egress-mitm-ca-pool. It passes a connection on only for a name in
+   egress.hosts, which is empty by default, and dials that name on port 443. It resolves over IPv4 only,
+   refuses the ranges of the patch and of egress.nodeRanges, and refuses the address of its own
+   node, which the pod reads from status.hostIP. The Envoy configuration is an argument of the pod,
+   so that the kubelet can put this address into it. The init container node-address runs first and
+   stops the pod unless this address is an IPv4 address, so no rule matches nothing. Each refusal has
+   its own chain, so Envoy counts it by its reason. No access log holds a destination, and the policy server logs
+   only errors. From the Secret actor-id-ca-pool it mounts only the entry ca.crt. Each container
+   runs as a user that is not root and has a CPU limit, and a change of the Envoy configuration
+   restarts the pod. Reason: a sandbox reaches only the hosts of a list in git, and no part of Kore reads its traffic.
+16. The network policy of atenet-egress admits a worker pod only from agent-sandbox-workers.
+   Kore installs no ate-system-observability, so no other pod reaches any port of the gateway.
+   A new policy lets the gateway reach only kube-dns, ate-api-server and public
+   addresses on port 443.
+17. templates/servers.yaml gives ate-api-server an empty --egress-gateway-spiffe-id, so no identity
+   holds the role that mints actor tokens and certificates. The gateway reads actors and their
+   egress policies with the role viewer of the access policy of the atespace, which the setup Job
+   makes. Without that member the gateway refuses each connection.
 
 Before the flag is on in an environment, no other pod there can mount /var/lib/ate or a folder above
 it, because patches/admission.yaml refuses the pod. The node exporter of Prometheus mounts / by

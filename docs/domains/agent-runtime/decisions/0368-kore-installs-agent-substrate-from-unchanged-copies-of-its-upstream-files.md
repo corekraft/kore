@@ -179,3 +179,20 @@ The certificate signer chart came first. It edits one template, and its
 - To remove the component, a person removes the finalizer with one command.
 - A node drain evicts the one pod of the database and of the API server.
   Agent Substrate does not work until each pod is ready again.
+- The egress gateway trusts the server name of the TLS hello. It can reach
+  another site behind the same address of a provider.
+- Whatever a policy says, the gateway dials only IPv4. It dials no address of
+  its node, the local link, a metadata service or a private network. The nodes,
+  pods and services of the cluster have private addresses.
+- The gateway reads the address of its node from the pod status. An environment
+  gives each other address of a node in `egress.nodeRanges`.
+- The gateway starts only when the address of its node is an IPv4 address.
+- A listed host is still a way out for data. The list limits where a sandbox
+  sends data, not what it sends.
+- `atunnel` keeps the old policy of an actor while `atelet` does not answer. To
+  take a host away from a sandbox, change the list of the gateway or delete the
+  sandbox.
+- The router and the gateway run Envoy v1.40.0. The releases 1.40.1 and 1.40.2
+  only remove compromised root certificates. They change nothing here: the
+  gateway passes the traffic on and verifies no public certificate, and the
+  router verifies only certificates of the cluster.

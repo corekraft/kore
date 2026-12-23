@@ -14,6 +14,7 @@ export const copies: Record<string, string[]> = {
     `${installs}/ate-controller.yaml`,
     `${installs}/ate-system-networkpolicies.yaml`,
     `${installs}/atelet.yaml`,
+    `${installs}/atenet-egress.yaml`,
     `${installs}/atenet-router.yaml`,
     `${installs}/generated/role.yaml`,
     `${installs}/postgres/postgres.yaml`,

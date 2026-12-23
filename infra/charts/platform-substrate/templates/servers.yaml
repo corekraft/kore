@@ -60,6 +60,7 @@
 {{- range $owner := $.Values.apiServer.bootstrapOwners }}
 {{- $_ := set $container "args" (append $container.args (printf "--authz-bootstrap-owners=%s" $owner)) }}
 {{- end }}
+{{- $_ := set $container "args" (append $container.args "--egress-gateway-spiffe-id=") }}
 {{- end }}
 {{- if eq $container.name "objectstore-plugin" }}
 {{- $env := list }}
