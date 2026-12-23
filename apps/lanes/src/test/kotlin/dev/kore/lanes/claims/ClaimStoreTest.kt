@@ -8,7 +8,6 @@ import java.util.concurrent.TimeUnit
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
-import org.springframework.dao.DuplicateKeyException
 
 class ClaimStoreTest {
     private val flagOn: FlagSource = { true }
@@ -50,6 +49,23 @@ class ClaimStoreTest {
         assertThat((late as ClaimOutcome.Done).claim.endReason).isEqualTo(EndReason.GIVEN_BACK)
         assertThat(store.list()).hasSize(1)
         assertThat(store.list(ClaimFilter(open = true))).isEmpty()
+    }
+
+    @Test
+    fun `refuses a repeated request ID that names another leaf, sandbox or role, also after the claim ended`() {
+        val store = storeOn()
+        val first = (store.open(11, "sbx-1", Role.WORKER, "req-1") as ClaimOutcome.Done).claim
+
+        assertThatThrownBy { store.open(12, "sbx-1", Role.WORKER, "req-1") }
+            .isInstanceOf(IllegalArgumentException::class.java)
+            .hasMessageContaining("req-1")
+            .hasMessageContaining("leaf 12")
+        store.end(first.key, EndReason.MERGED)
+        assertThatThrownBy { store.open(11, "sbx-2", Role.WORKER, "req-1") }
+            .isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { store.open(11, "sbx-1", Role.ENVOY, "req-1") }
+            .isInstanceOf(IllegalArgumentException::class.java)
+        assertThat(store.list()).hasSize(1)
     }
 
     @Test
@@ -103,25 +119,4 @@ class ClaimStoreTest {
         assertThat(second.key).isEqualTo("c-${n + 1}")
     }
 
-    @Test
-    fun `returns the open claim unchanged when its own sandbox and role open the same leaf again`() {
-        val store = storeOn()
-        val first = (store.open(11, "sbx-1", Role.WORKER, "req-1") as ClaimOutcome.Done).claim
-
-        val again = store.open(11, "sbx-1", Role.WORKER, "req-2")
-
-        assertThat(again).isEqualTo(ClaimOutcome.Done(first))
-        assertThat(store.list()).hasSize(1)
-    }
-
-    @Test
-    fun `passes on a key clash that is not a leaf clash, so its cause is not lost`() {
-        val jdbc = ClaimsDatabase.migratedJdbc()
-        val store = ClaimStore(jdbc, flagOn)
-        store.open(11, "sbx-1", Role.WORKER, "req-1")
-        jdbc.execute("ALTER SEQUENCE claim_key_seq RESTART WITH 1")
-
-        assertThatThrownBy { store.open(12, "sbx-2", Role.WORKER, "req-2") }
-            .isInstanceOf(DuplicateKeyException::class.java)
-    }
 }

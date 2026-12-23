@@ -13,19 +13,29 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
         require(requestId.isNotBlank()) {
             "The request ID is blank. Send the same request ID on every retry of one open, and a new one for each new open."
         }
-        byRequest(requestId)?.let { return ClaimOutcome.Done(it) }
+        byRequest(requestId)?.let { return sameRequestOrThrow(it, leaf, sandbox, role, requestId) }
         return try {
             val key = jdbc.queryForObject(OPEN_SQL, String::class.java, leaf, leaf, sandbox, role.wire, requestId)!!
             ClaimOutcome.Done(byKey(key)!!)
         } catch (clash: DuplicateKeyException) {
             val message = clash.message.orEmpty()
             when {
-                message.contains(REQUEST_INDEX) -> ClaimOutcome.Done(byRequest(requestId) ?: throw clash)
+                message.contains(REQUEST_INDEX) ->
+                    sameRequestOrThrow(byRequest(requestId) ?: throw clash, leaf, sandbox, role, requestId)
                 message.contains(LEAF_INDEX) -> sameOpenClaim(leaf, sandbox, role)?.let { ClaimOutcome.Done(it) }
                     ?: ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED)
                 else -> throw clash
             }
         }
+    }
+
+    private fun sameRequestOrThrow(stored: Claim, leaf: Int, sandbox: String, role: Role, requestId: String): ClaimOutcome.Done {
+        require(stored.leaf == leaf && stored.sandbox == sandbox && stored.role == role) {
+            "Request ID $requestId already opened claim ${stored.key} for leaf ${stored.leaf}, sandbox ${stored.sandbox} " +
+                "and role ${stored.role.wire}. This open asks for leaf $leaf, sandbox $sandbox and role ${role.wire}. " +
+                "Send a new request ID for a new open."
+        }
+        return ClaimOutcome.Done(stored)
     }
 
     private fun sameOpenClaim(leaf: Int, sandbox: String, role: Role): Claim? =
