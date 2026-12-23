@@ -69,7 +69,8 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    policy. The issuer https://idp.ate-system.svc stays in the configuration of ate-api-server and
    names no server.
 13. templates/servers.yaml also renders the DaemonSet of atelet, its ServiceAccount and its pod
-   quota. It pins both images and gives each container a memory request and limit from values.yaml.
+   quota. It pins both images and gives each container a memory request and limit, and the CPU request of
+   upstream with no CPU limit, from values.yaml.
    atelet keeps only the host paths /var/lib/ate and /var/lib/atelet. It loses the kubelet plugin
    folders, /dev and the image credential provider of the node, with their arguments. Thus it
    pulls only public images, offers no host device and mounts no CSI volume. Its

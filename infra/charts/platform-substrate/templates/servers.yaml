@@ -32,7 +32,11 @@
 {{- $_ := set $container "image" (printf "%s:%s@%s" $image.repository $image.tag $image.digest) }}
 {{- $own := printf "%s-%s" $name $container.name }}
 {{- $memory := index $.Values.memory (ternary $own $container.name (hasKey $.Values.memory $own)) }}
-{{- $_ := set $container "resources" (dict "requests" (dict "memory" $memory) "limits" (dict "memory" $memory)) }}
+{{- $requests := dict "memory" $memory }}
+{{- with index $.Values.cpu (ternary $own $container.name (hasKey $.Values.cpu $own)) }}
+{{- $_ := set $requests "cpu" . }}
+{{- end }}
+{{- $_ := set $container "resources" (dict "requests" $requests "limits" (dict "memory" $memory)) }}
 {{- if $dropped }}
 {{- $mounts := list }}
 {{- range $mount := $container.volumeMounts }}

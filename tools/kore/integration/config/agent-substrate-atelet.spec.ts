@@ -91,6 +91,23 @@ test("gives the writer keys of the store only to atelet's object-store plugin, b
   ]);
 });
 
+test("reserves for atelet and its plugin the CPU that upstream reserves, with no CPU limit", async () => {
+  const cpu = (daemonSet: DaemonSet) =>
+    containersOf(daemonSet).map(({ name, resources }) => {
+      const { requests, limits } = resources as {
+        requests?: { cpu?: string };
+        limits?: { cpu?: string };
+      };
+      return [name, requests?.cpu, limits?.cpu];
+    });
+  const original = ateletOf(await upstream("platform-substrate"));
+  expect(cpu(await atelet())).toEqual(cpu(original));
+  expect(cpu(await atelet()).map(([, request]) => request)).toEqual([
+    "50m",
+    "50m",
+  ]);
+});
+
 test("leaves half of the memory limit of atelet's plugin outside its upload buffers", async () => {
   const [plugin] = podOf(await atelet()).initContainers;
   expect(plugin!.resources).toMatchObject({ limits: { memory: "512Mi" } });

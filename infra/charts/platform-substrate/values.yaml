@@ -43,6 +43,8 @@ memory:
 cpu:
   tls-reloader: 10m
   postgres: 250m
+  atelet: 50m
+  atelet-objectstore-plugin: 50m
 uploadMemoryBudget: 256Mi
 assetStaging:
   capacity: 1Gi
