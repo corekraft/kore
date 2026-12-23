@@ -120,6 +120,18 @@
         "criteria": ["a live run of harness cockpit lane-publish posts one record that the BFF stores on kore-nonprod"],
         "soakHours": 24
       }
+    },
+    {
+      "name": "undercurrent.liveness-route",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod answers 404 from GET /api/liveness with the flag off, and the word up with the flag on"],
+        "soakHours": 24
+      }
     }
   ]
 }

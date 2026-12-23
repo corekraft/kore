@@ -24,10 +24,9 @@ class LivenessRouteTest :
         afterSpec { context.close() }
 
         describe("the liveness route with sign-in on") {
-            it("answers 200 with the word up and no other text, with no session") {
+            it("answers 404 with no session while the liveness flag is absent") {
                 val response = context.get(LIVENESS_PATH)
-                response.statusCode() shouldBe 200
-                response.body() shouldBe "up"
+                response.statusCode() shouldBe 404
             }
 
             it("keeps the whoami route behind sign-in, so an anonymous request goes to sign-in") {
