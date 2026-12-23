@@ -117,9 +117,11 @@ class SayTest(unittest.TestCase):
                 hc.answers.update(broken)
                 self.assert_types_nothing(hc, cause)
 
-    def test_types_nothing_when_hc_refuses_because_a_dialog_opened(self):
+    def test_sends_once_and_says_that_a_dialog_opened_when_hc_refuses(self):
+        hc = Hc(sent=(9, ""))
         with self.assertRaises(claude_input.NotWaiting) as refused:
-            claude_input.say(SENTENCE, run=Hc(sent=(9, "")))
+            claude_input.say(SENTENCE, run=hc)
+        self.assertEqual(1, len(hc.typed))
         self.assertIn("A dialog opened", str(refused.exception))
 
     def test_sees_work_that_hc_did_not_see_start(self):
