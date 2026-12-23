@@ -1,6 +1,6 @@
 ---
 status: proposed
-summary: The one-time copies of the production sign-in database and the Undercurrent database, encrypted to the production recipients and held in private folders on an operator's machine, are a recorded exception to secrets living only in the store, and the exception ends when the daily backup and its restore are proven.
+summary: The one-time copies of the production sign-in database and the Undercurrent database, encrypted to the production recipients and held in one private folder on an operator's machine, are a recorded exception to secrets living only in the store, and the exception ends when the daily backup and its restore are proven.
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
@@ -26,7 +26,7 @@ The ticket [The export leaves out short-lived session rows](https://github.com/c
 ## Decision
 
 - **Scope.** This record covers the three copies made by the runs of 2026-12-23, and one fresh copy, for a one-time restore test. A later run needs its own yes from the owner and one dated line in this record, with no new record.
-- **Fresh copy.** One copy comes from one production run of the final script. Its reason is to prove the script from the repository on production. It has no fixed time. It comes only after the owner says yes and an owner-main line gives the checksum of the script.
+- **Fresh copy.** One copy comes from one production run of the last merged version of the export script. Its reason is to prove the script from the repository on production. It has no fixed time. It comes only after the owner says yes and an owner-main line gives the checksum of the script.
 - **Contents.** The copy holds sign-in sessions, keys and password hashes. age encrypts it for the production recipients.
 - **Where it sits.** One private folder on the machine of the operator who runs the proof.
 - **Copies already made.** The runs of 2026-12-23 made three copies.
@@ -46,7 +46,7 @@ The ticket [The export leaves out short-lived session rows](https://github.com/c
   - No test proves these steps.
   - Without a suspected leak, nothing rotates.
 - **Condition.** No sync tool may take the folder. A read-only check at 21:44Z on 2026-12-23 found that no sync tool takes the folder. An agent checks again before each run. No machine backup takes a copy.
-- **Condition for a later run.**
+- **Condition for the fresh copy and for each later run.**
   - Only the last merged version of the export script may run. That script comes from the ticket [Keep the prod database export with its restore proof in the repository, with a test](https://github.com/corekraft/kore/issues/8824).
   - In that version, the raw error text of the database never reaches the disk. The script keeps one line with the SQLSTATE and the line number. That line holds no row data.
 - **End.** The operator deletes the copies when the daily backup and its restore are proven.
