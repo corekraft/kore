@@ -21,11 +21,18 @@ class Unread(Refused):
 
 
 REMEDIES = {
-    401: "Run the command again to sign in again.",
+    401: "Run the command again and confirm the sign-in in the browser.",
     403: "Check that you signed in as the person that agent-runtime names.",
     404: "Check the id and run the command again.",
 }
 SERVICE_REMEDY = "Read the log of agent-runtime, then run the command again."
+
+
+def remedy(status, view):
+    message = view.get("message")
+    if status == 401 and message is not None:
+        return "%s The service said: %s" % (REMEDIES[status], message)
+    return REMEDIES.get(status, SERVICE_REMEDY) if message is None else message
 
 
 class Client:
@@ -149,9 +156,9 @@ def marked(client, sandbox, token):
     except Refused as failure:
         raise Unread(str(failure)) from None
     if status != 200:
-        remedy = view.get("message", REMEDIES.get(status, SERVICE_REMEDY))
         raise Unread(
-            "The service answered %d %s for the agent sandbox %s. %s" % (status, view.get("code"), sandbox, remedy)
+            "The service answered %d %s for the agent sandbox %s. %s"
+            % (status, view.get("code"), sandbox, remedy(status, view))
         )
     if not view:
         raise Refused("The answer of %s is not an agent sandbox. Check --service and --address." % client.url)
