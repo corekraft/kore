@@ -15,7 +15,7 @@ Refines: [Workloads prove who they are with their platform identity and get shor
 
 The earlier decision is [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](https://github.com/corekraft/kore/blob/main/docs/domains/identity/decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md). It says that SPIRE issues identities to callers outside the cluster, in a later step. [The SPIRE server decision](https://github.com/corekraft/kore/issues/7903) of 2026-12-20 chose no SPIRE server now. Its reopen trigger was the first caller that runs outside the private network, or a new standing client secret for a caller outside the cluster.
 
-On 2026-12-23 a caller on kore-agent-runner met that trigger. It needs one client secret to reach the platform API for kore-nonprod.
+On 2026-12-23 a caller on kore-agent-runner met that trigger. It needs one client secret to reach the platform API for kore-nonprod. Owner-main accepted that secret as a temporary bridge, with the next review as its end point.
 
 ## Decision
 
@@ -23,7 +23,7 @@ On 2026-12-23 a caller on kore-agent-runner met that trigger. It needs one clien
 - Owner-main accepts one temporary client secret for that caller, under these limits:
   - It is for the platform realm of kore-nonprod only, never prod.
   - It is one client, for one role, with only the audience `agent-runtime`.
-  - The secret goes through the Secrets API, in no file.
+  - The secret goes through the Secrets API. It is in no file, unless a recorded exception is accepted first.
   - Owner-main can rotate and delete it. The client and its secret reach owner-main as their own request, with scope, place, undo and proof.
 - The next review comes before the second lane moves to a sandbox. Two lanes of one role would share one client, so the API could not tell them apart. At that review, owner-main compares a SPIRE server with a caller that runs inside the cluster and uses its ServiceAccount token.
 
