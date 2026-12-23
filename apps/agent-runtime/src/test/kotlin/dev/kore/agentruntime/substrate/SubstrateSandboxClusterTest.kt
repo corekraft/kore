@@ -81,6 +81,7 @@ private class FakeAte : AteCommand {
 
 class SubstrateSandboxClusterTest {
     private val ate = FakeAte()
+    private var installed = CommandResult("Claude Code 2.1.357 is at /home/agent/.local/bin/claude.\n", "", 0)
     private val cluster = SubstrateSandboxCluster(
         ate,
         AgentRuntimeSettings.Substrate(
@@ -89,7 +90,11 @@ class SubstrateSandboxClusterTest {
             vcpu = 2,
             memoryGiB = 1,
         ),
-    )
+    ) { actor, command ->
+        ate.calls += "in $actor: $command"
+        installed
+    }
+    private val install = "in sandbox-7: /usr/bin/python3 -I /usr/local/lib/kore/install_claude.py"
     private val started = Instant.parse("2026-12-22T22:00:00Z")
 
     private fun spec(
@@ -157,9 +162,67 @@ class SubstrateSandboxClusterTest {
             val failed = assertThrows(SubstrateFailed::class.java, { cluster.create(spec("7"), "s-1", started) }, live)
 
             assertEquals(false, failed.retry, live)
-            assertTrue(ate.calls.none { it.startsWith("resume") }, live)
+            assertTrue(ate.calls.none { it.startsWith("resume") || it.startsWith("in ") }, live)
             assertTrue(ate.actors.isEmpty(), live)
         }
+    }
+
+    @Test
+    fun `the installer runs only after the policy of the running actor is set and read back`() {
+        cluster.create(spec("7"), "session-1", started)
+
+        val before = ate.calls.takeWhile { it != install }
+        assertTrue(before.containsAll(confined), before.toString())
+        assertEquals(confined.last(), before.last())
+    }
+
+    @Test
+    fun `a start returns only after the installer ran`() {
+        cluster.create(spec("7"), "session-1", started)
+
+        assertEquals(install, ate.calls.last())
+    }
+
+    @Test
+    fun `the installer command takes no input from the caller of the start`() {
+        val hostile = SandboxSpec("7", "a; id", "\$(id)", "`id`", "| id", SandboxSize("standard", 4, 4), "&& id")
+
+        cluster.create(hostile, "; id", started)
+
+        assertEquals(listOf(install), ate.calls.filter { it.startsWith("in ") })
+    }
+
+    @Test
+    fun `a start whose installer refuses or cannot download fails with its reason, and the actor is deleted`() {
+        val reasons = listOf(
+            "The download from https://downloads.claude.ai/claude-code-releases/2.1.357/linux-x64/claude is not the " +
+                "pinned one: its sha256 is ${"a".repeat(64)} and git holds ${"b".repeat(64)}. Nothing is installed. " +
+                "Do not start this agent sandbox; ask the owner of agent-runtime.",
+            "The download host answered 503. Nothing is installed. Start a new agent sandbox later.",
+        )
+        for (reason in reasons) {
+            installed = CommandResult("", "$reason\n", 1)
+
+            val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "s-1", started) }
+
+            val message = failed.message.orEmpty()
+            assertTrue("Claude Code is not installed in the actor sandbox-7" in message, message)
+            assertTrue(reason in message, message)
+            assertTrue(ate.actors.isEmpty(), message)
+            assertNull(cluster.find("7"))
+            ate.policies.clear()
+        }
+    }
+
+    @Test
+    fun `an installer that gives no reason points at the image of the actor template`() {
+        installed = CommandResult("", "", 127)
+
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "session-1", started) }
+
+        val message = failed.message.orEmpty()
+        assertTrue("Check that the image of the actor template shell-template holds" in message, message)
+        assertTrue(ate.actors.isEmpty())
     }
 
     @Test
@@ -202,12 +265,12 @@ class SubstrateSandboxClusterTest {
     }
 
     @Test
-    fun `a start creates an actor from the template and resumes it`() {
+    fun `a start creates an actor, sets its policy, resumes it, then installs Claude Code`() {
         val record = cluster.create(spec("7"), "session-1", started)
 
         assertEquals(
             listOf("create actor sandbox-7 -a trial-space --template shell-template") + confined +
-                "resume actor sandbox-7 -a trial-space",
+                "resume actor sandbox-7 -a trial-space" + confined.last() + install,
             ate.calls.drop(1),
         )
         assertEquals(SandboxState.HELD, record.state)
@@ -431,6 +494,7 @@ class SubstrateSandboxClusterTest {
             CommandResult("hello", "", 0)
         }
         talking.create(spec("7"), "session-1", started)
+        asked.clear()
 
         assertEquals(CommandResult("hello", "", 0), talking.run("7", "echo hello"))
         assertEquals(listOf("sandbox-7" to "echo hello"), asked)
@@ -439,8 +503,9 @@ class SubstrateSandboxClusterTest {
     @Test
     fun `a command with no route to the actor says so and keeps the agent sandbox`() {
         cluster.create(spec("7"), "session-1", started)
+        val routeless = SubstrateSandboxCluster(ate, AgentRuntimeSettings.Substrate(atespace = "trial-space"))
 
-        val refused = assertThrows(SandboxActionUnavailable::class.java) { cluster.run("7", "uname -a") }
+        val refused = assertThrows(SandboxActionUnavailable::class.java) { routeless.run("7", "uname -a") }
 
         assertEquals(
             "blocked: no command route to an agent sandbox is set, so no command runs; ask the owner of agent-runtime",
