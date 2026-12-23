@@ -10,6 +10,7 @@ MAX_DEPTH = 8
 MAX_BYTES = 2 * 1024**3
 NAMES = "(names)"
 CHUNK = 64 * 1024
+STEP = 1024 * 1024
 
 
 class ScanError(Exception):
@@ -39,11 +40,15 @@ def inflate(source, sink, factory, place, max_bytes):
             if not chunk:
                 continue
             unpacker = factory()
-        piece = unpacker.decompress(chunk)
-        written += len(piece)
-        if written > max_bytes:
-            raise unread(place, "it is larger than %d bytes" % max_bytes)
-        sink.write(piece)
+        piece = unpacker.decompress(chunk, STEP)
+        while piece:
+            written += len(piece)
+            if written > max_bytes:
+                raise unread(place, "it is larger than %d bytes" % max_bytes)
+            sink.write(piece)
+            if unpacker.eof:
+                break
+            piece = unpacker.decompress(getattr(unpacker, "unconsumed_tail", b""), STEP)
         if unpacker.eof:
             rest = unpacker.unused_data
     if not unpacker.eof:
@@ -78,10 +83,19 @@ CLOSED = (
     b"070702",
     b"\xed\xab\xee\xdb",
     b"xar!",
+    b"PACK",
     b"\xff\x06\x00\x00sNaPpY",
     *(bytes((first,)) + b"*M\x18" for first in range(0x50, 0x60)),
 )
-BROKEN = (OSError, EOFError, RuntimeError, ValueError, NotImplementedError, tarfile.TarError, zipfile.BadZipFile, lzma.LZMAError, zlib.error, struct.error, MemoryError)
+BROKEN = (OSError, EOFError, RuntimeError, ValueError, NotImplementedError, tarfile.TarError, zipfile.BadZipFile, lzma.LZMAError, zlib.error, struct.error)
+
+
+def is_tar(data):
+    try:
+        tarfile.TarInfo.frombuf(data[:512], "utf-8", "surrogateescape")
+    except tarfile.HeaderError:
+        return False
+    return True
 
 
 def tar_members(stream, place, max_bytes):
@@ -164,7 +178,7 @@ def opened(data, place, max_bytes):
             out = io.BytesIO()
             inflate(io.BytesIO(data), out, factory, place, max_bytes)
             return True, [(None, out.getvalue())]
-        if data[257:262] == b"ustar":
+        if data[257:262] == b"ustar" or is_tar(data):
             return False, list(tar_members(io.BytesIO(data), place + "!", max_bytes))
         if data.startswith(b"!<arch>\n"):
             return False, list(ar_members(data, place))
@@ -172,6 +186,8 @@ def opened(data, place, max_bytes):
             return True, list(zip_members(data[4:], place, max_bytes))
         if data.startswith(b"PK\x03\x04") or zipfile.is_zipfile(io.BytesIO(data)):
             return True, list(zip_members(data, place, max_bytes))
+    except MemoryError:
+        raise unread(place, "it does not fit in memory") from None
     except BROKEN as error:
         raise unread(place, "it is a broken or locked archive (%s)" % type(error).__name__) from None
     return True, None
