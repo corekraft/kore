@@ -9,9 +9,11 @@ import dev.kore.agentruntime.sandbox.Notice
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
+import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SandboxView
 import dev.kore.agentruntime.shape.WorkloadShape
 import jakarta.servlet.http.HttpServletRequest
+import java.time.Instant
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -44,6 +46,17 @@ data class SandboxList(
     val ended: List<EndedSandbox>,
 )
 
+data class MarkedSandbox(val id: String, val signIn: Boolean, val state: SandboxState)
+
+data class EndedMark(val id: String, val signedOut: Boolean, val endedAt: Instant)
+
+data class OwnerNotices(
+    val suborg: String,
+    val sandboxes: List<MarkedSandbox>,
+    val notices: List<Notice>,
+    val ended: List<EndedMark>,
+)
+
 data class CommandRequest(val command: String)
 
 data class SandboxRunState(val id: String, val runState: String)
@@ -66,6 +79,26 @@ class AgentSandboxController(
 ) {
     @GetMapping
     fun list(@RequestParam(required = false) suborg: String?, request: HttpServletRequest): SandboxList {
+        val named = required(suborg)
+        val caller = callers.resolve(request)
+        val notices = service.notices(named) { holder, id -> Visibility.canSee(caller, named, holder, id) }
+        val ended = service.ended(named).filter { Visibility.canSee(caller, named, it.holder, it.id) }
+        return SandboxList(named, Visibility.filter(caller, service.list(named)), notices, ended)
+    }
+
+    @GetMapping("/owner-notices")
+    fun ownerNotices(@RequestParam(required = false) suborg: String?, request: HttpServletRequest): OwnerNotices {
+        val named = required(suborg)
+        if (callers.resolve(request).suborg != named) return OwnerNotices(named, emptyList(), emptyList(), emptyList())
+        return OwnerNotices(
+            named,
+            service.list(named).filter { it.signIn }.map { MarkedSandbox(it.id, it.signIn, it.state) },
+            service.notices(named),
+            service.ended(named).map { EndedMark(it.id, it.signedOut, it.endedAt) },
+        )
+    }
+
+    private fun required(suborg: String?): String {
         if (suborg.isNullOrBlank()) {
             throw FieldInvalid(
                 "suborg",
@@ -73,10 +106,7 @@ class AgentSandboxController(
             )
         }
         requireLabelValue("suborg", suborg)
-        val caller = callers.resolve(request)
-        val notices = service.notices(suborg) { holder, id -> Visibility.canSee(caller, suborg, holder, id) }
-        val ended = service.ended(suborg).filter { Visibility.canSee(caller, suborg, it.holder, it.id) }
-        return SandboxList(suborg, Visibility.filter(caller, service.list(suborg)), notices, ended)
+        return suborg
     }
 
     @GetMapping("/{id}")

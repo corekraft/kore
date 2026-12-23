@@ -177,6 +177,10 @@ A marked agent sandbox needs the adapter for Substrate, because only that
 adapter keeps records through a restart. So without it the service refuses the
 start of a marked agent sandbox.
 
+One route gives the owner notices of a suborg to a caller of that suborg, also
+to a caller that holds no agent sandbox. The reader of the notices needs each of
+them. The answer holds ids, states, times and the fixed texts of the service.
+
 ## The end of a marked agent sandbox
 
 The 2 hour idle end ends the sign-in of the owner in one night with no work. So a
