@@ -30,9 +30,10 @@ class SignOutController(
         request: HttpServletRequest,
     ): ResponseEntity<SignOutRefusal> {
         if (SESSION_END_FLAG !in flags.onNames()) return ResponseEntity.notFound().build()
+        val confirmed = user != null && provider.end(user.idToken.tokenValue)
         request.getSession(false)?.invalidate()
         SecurityContextHolder.clearContext()
-        return if (user != null && provider.end(user.idToken.tokenValue)) {
+        return if (confirmed) {
             ResponseEntity.noContent().build()
         } else {
             ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(SignOutRefusal(NOT_CONFIRMED))

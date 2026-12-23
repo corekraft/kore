@@ -1,7 +1,10 @@
 package dev.kore.bff.signin
 
 import dev.kore.bff.flags.FlagStates
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
@@ -67,6 +70,18 @@ class SignOutControllerTest :
                             "of your sign-in. Close the browser to end it."
                     )
                 session.isInvalid shouldBe true
+            }
+
+            it("can be sent again after a run that stopped partway, and sent twice") {
+                val provider = mockk<IdentityProviderSignOut>()
+                every { provider.end(idToken) } throws IllegalStateException("stop") andThen true
+                val request = requestWith(MockHttpSession())
+                val controller = SignOutController(flags(on = true), provider)
+
+                shouldThrow<IllegalStateException> { controller.signOut(user, request) }
+                request.getSession(false).shouldNotBeNull()
+                repeat(2) { controller.signOut(user, request).statusCode.value() shouldBe 204 }
+                request.getSession(false).shouldBeNull()
             }
 
             it("answers 404 and ends nothing while the session end flag is off") {

@@ -13,6 +13,8 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.time.Duration
+import kotlinx.coroutines.delay
 import org.springframework.context.ConfigurableApplicationContext
 import tools.jackson.databind.json.JsonMapper
 
@@ -42,19 +44,26 @@ class SignOutKeycloakTest :
 
         beforeSpec {
             TestClock.reset()
+            KeycloakForTests.tokensLast(Duration.ofSeconds(5))
             app =
                 startAppWith(
                     SessionEndOn::class.java,
                     *KeycloakForTests.signinProperties().toTypedArray(),
                 )
         }
-        afterSpec { app.close() }
+        afterSpec {
+            KeycloakForTests.tokensLast(Duration.ofMinutes(5))
+            app.close()
+        }
 
         describe("sign-out against the identity provider") {
-            it("ends the session and the sign-in, so the next visit asks for the password") {
+            it(
+                "ends the sign-in after the ID token expired, so the next visit asks for the password"
+            ) {
                 val browser = KeycloakBrowser()
                 val session = browser.signedInTo(app, KeycloakForTests.person())
                 val header = browser.csrfHeader(app, session)
+                delay(7_000)
 
                 val signedOut = app.signOut(session, header)
 
