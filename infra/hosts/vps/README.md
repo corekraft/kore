@@ -157,11 +157,18 @@ stop. Then run `ansible-playbook --diff epyc.yaml --limit kore-nonprod` with
 filesystem and removes the mount unit. It keeps the disk and its data, and the
 directory stays immutable.
 
+The next normal run of the play mounts the disk again, because the inventory sets
+`ate_state_volume` to true. To keep the undo, merge a change that sets it to
+false.
+
 To free the space after the undo, run these two commands on `kore-epyc`. The
 second command removes the data of the disk.
 
 1. `incus config device remove kore-nonprod atestate`
 2. `incus storage volume delete default kore-nonprod-atestate`
+
+While `kore-nonprod` has `state_disk`, the next run of the play makes the volume
+again. To keep the space free, the same change must also remove `state_disk`.
 
 A run on a real VM needs an approval of owner-main.
 
