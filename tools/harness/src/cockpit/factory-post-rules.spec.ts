@@ -97,14 +97,14 @@ describe("the send of the factory record", () => {
 });
 
 describe("the lock and the gap of the factory post", () => {
-  it("dispatches nothing within 10 minutes of the last factory post", async () => {
-    const last = "2026-03-04T09:50:01.000Z";
+  it("dispatches nothing within 4 minutes of the last factory post", async () => {
+    const last = "2026-03-04T09:57:01.000Z";
     const sender = posting({ files: { [STAMP]: last } });
 
     expect(await sender.post()).toEqual({
       ok: false,
       stderr: [
-        `The last factory post was at ${last}. The factory posts at most once in 10 minutes. Run the command again after 2026-03-04T10:00:01.000Z.\n`,
+        `The last factory post was at ${last}. The factory posts at most once in 4 minutes. Run the command again after 2026-03-04T10:01:01.000Z.\n`,
       ],
     });
     expect(sender.dispatches()).toEqual([]);

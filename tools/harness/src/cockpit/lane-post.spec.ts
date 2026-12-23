@@ -157,13 +157,13 @@ describe("the flag that gates the lane post", () => {
 });
 
 describe("a lane post that is refused", () => {
-  it("refuses a second post within 10 minutes", async () => {
-    const lane = posting({ last: "2026-03-04T09:51:00.000Z" });
+  it("refuses a second post within 4 minutes", async () => {
+    const lane = posting({ last: "2026-03-04T09:57:00.000Z" });
 
     expect(await lane.publish()).toEqual({
       ok: false,
       stderr: [
-        "The last lane post was at 2026-03-04T09:51:00.000Z. A lane posts at most once in 10 minutes. Run the command again after 2026-03-04T10:01:00.000Z.\n",
+        "The last lane post was at 2026-03-04T09:57:00.000Z. A lane posts at most once in 4 minutes. Run the command again after 2026-03-04T10:01:00.000Z.\n",
       ],
     });
     expect(lane.dispatches()).toEqual([]);
@@ -177,7 +177,7 @@ describe("a lane post that is refused", () => {
       expect(await lane.publish()).toEqual({
         ok: false,
         stderr: [
-          `Nothing is dispatched: ${STAMP} holds no time, so the age of the last lane post is not known. If the last post is more than 10 minutes old, delete the file and run the command again.\n`,
+          `Nothing is dispatched: ${STAMP} holds no time, so the age of the last lane post is not known. If the last post is more than 4 minutes old, delete the file and run the command again.\n`,
         ],
       });
       expect(lane.dispatches()).toEqual([]);
