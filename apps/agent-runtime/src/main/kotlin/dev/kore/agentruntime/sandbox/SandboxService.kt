@@ -59,6 +59,12 @@ class SandboxService(
     private val signOutFailed = ConcurrentHashMap.newKeySet<String>()
     private val catalog = ServiceCatalog(settings.serviceImageRepository)
     private val shapes = ShapeCheck(settings.shapeLimits)
+    private val noArchive = archive === NoArchiveAdapter
+    val archiveNote: String? = NO_ARCHIVE_NOTE.takeIf { noArchive }
+
+    init {
+        archiveNote?.let(log::warn)
+    }
 
     fun start(request: SandboxRequest): SandboxView = startReporting(request).view
 
@@ -77,6 +83,7 @@ class SandboxService(
         val asked = request.requestKey?.let { "${request.suborg}/$it" }
         if (waitingMarks[asked.orEmpty()] == !request.signIn) throw SignInChanged()
         if (request.requestKey != null && history.hasEnded(request.suborg, request.requestKey)) throw StartEnded()
+        if (!request.signIn && noArchive) throw SandboxActionUnavailable(NO_UNMARKED)
         if (request.signIn) {
             if (!cluster.keepsRecords) throw SandboxActionUnavailable(NO_MARK)
             history.damaged()?.let {
@@ -486,14 +493,14 @@ class SandboxService(
 
     private fun freePlace(spec: SandboxSpec) {
         admission?.release(spec.id)
-        locked(suborgLocks, spec.suborg) { pool.refill(spec.suborg) }
+        if (!noArchive) locked(suborgLocks, spec.suborg) { pool.refill(spec.suborg) }
     }
 
     private fun gone(): List<SandboxRecord> = kept.values.filter { it.state == SandboxState.GONE }
 
     private fun archiveAndDelete(record: SandboxRecord, cause: SandboxEnd?): SandboxRecord {
         val id = record.spec.id
-        val unarchivable = record.spec.signIn && archive === NoArchiveAdapter
+        val unarchivable = record.spec.signIn && noArchive
         val read = unarchivable && readLastResults(id)
         val state = SandboxTransitions.next(record.state, SandboxEvent.BEGIN_ARCHIVE)
         if (record.spec.signIn && id !in signedOut) signOut(record)
@@ -656,6 +663,7 @@ class SandboxService(
         takesNewTickets = ends.takesNewTickets(record, clock.instant()),
         signInEnd = record.takeIf { it.spec.signIn }
             ?.let { "End its session in the account settings by ${ends.lastEnd(it)} in each case." },
+        archiveNote = archiveNote?.takeIf { record.spec.signIn },
     )
 
     private fun linksOf(spec: SandboxSpec): SandboxLinks = SandboxLinks(
@@ -674,6 +682,11 @@ class SandboxService(
             "blocked: this service cannot start an agent sandbox that is marked for sign-in, because it does " +
                 "not keep records through a restart; turn on the flag agent-runtime.substrate, or start with " +
                 "signIn false"
+        const val NO_ARCHIVE_NOTE =
+            "No archive adapter is set, so no transcript is kept, and an agent sandbox with no mark does not start."
+        const val NO_UNMARKED =
+            "blocked: no archive adapter is set, so an agent sandbox with no mark could not end. Start one with " +
+                "signIn true, or ask the owner of agent-runtime to set an archive adapter."
         const val NO_COMMANDS =
             "blocked: this cluster runs no command in an agent sandbox; ask the owner of agent-runtime"
     }
