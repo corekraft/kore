@@ -1,6 +1,9 @@
 package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.access.Caller
+import dev.kore.agentruntime.admission.Admission
+import dev.kore.agentruntime.admission.AdmissionPort
+import dev.kore.agentruntime.admission.AdmissionRequest
 import dev.kore.agentruntime.config.TestArchiveConfig
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
@@ -73,6 +76,14 @@ class RoutedSandboxes {
         override fun resolve(request: HttpServletRequest) = Caller("session-1", "factory", emptySet())
 
         override fun isPerson(request: HttpServletRequest) = request.getHeader(PERSON_HEADER) != null
+    }
+
+    @Bean
+    @Primary
+    fun openAdmission(): AdmissionPort = object : AdmissionPort {
+        override fun admit(request: AdmissionRequest) = Admission.Start
+
+        override fun release(sandboxId: String) = Unit
     }
 }
 
