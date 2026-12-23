@@ -17,8 +17,27 @@ class MountedFlagStatesTest {
         )
     private var now: Instant = Instant.parse("2026-12-23T09:00:00Z")
     private var read: () -> String? = { null }
+    private val logLines = mutableListOf<String>()
 
-    private fun states() = MountedFlagStates(manifest, now = { now }, readStateFile = { read() })
+    private fun states() = MountedFlagStates(manifest, now = { now }, readStateFile = { read() }, log = { logLines += it })
+
+    @Test
+    fun `logs the cause and the fix when the state file cannot be read`() {
+        read = { throw IOException("Permission denied") }
+
+        states().isOn("lanes-view")
+
+        assertThat(logLines.single()).contains("lanes.flags.state-file", "Permission denied", "Every flag reads off")
+    }
+
+    @Test
+    fun `logs the fix when the state file is not a JSON object`() {
+        read = { "[true]" }
+
+        states().isOn("lanes-view")
+
+        assertThat(logLines.single()).contains("lanes.flags.state-file", "JSON object")
+    }
 
     @Test
     fun `turns a flag on when the file gives it the value true`() {

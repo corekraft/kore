@@ -1,5 +1,6 @@
 package dev.kore.lanes.flags
 
+import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.io.IOException
 import java.time.Duration
@@ -9,6 +10,7 @@ class MountedFlagStates(
     private val manifest: FlagManifest,
     private val now: () -> Instant,
     private val readStateFile: () -> String?,
+    private val log: (String) -> Unit,
 ) {
     private var namedOn: Set<String>? = null
     private var readAt: Instant? = null
@@ -34,12 +36,20 @@ class MountedFlagStates(
         try {
             readStateFile()?.let { parseNamedOn(it) }
         } catch (failure: IOException) {
+            log(
+                "The flag state file of $SETTING cannot be read: ${failure.message}. Every flag reads off. Make the file readable at its path, then wait 30 seconds for the next read.",
+            )
             emptySet()
         }
 
     private fun parseNamedOn(text: String): Set<String> {
-        val root = runCatching { MAPPER.readTree(text) }.getOrNull()
-        if (root == null || !root.isObject) return emptySet()
+        val root: JsonNode? = runCatching { MAPPER.readTree(text) }.getOrNull()
+        if (root == null || !root.isObject) {
+            log(
+                "The flag state file of $SETTING is not a JSON object of flag names to booleans. Every flag reads off. Write the file as one JSON object, such as {\"lanes-view\": true}, then wait 30 seconds for the next read.",
+            )
+            return emptySet()
+        }
         return root
             .properties()
             .filter { (_, state) -> state.isBoolean && state.booleanValue() }
@@ -48,6 +58,7 @@ class MountedFlagStates(
     }
 
     private companion object {
+        const val SETTING = "lanes.flags.state-file"
         val REREAD_EVERY: Duration = Duration.ofSeconds(30)
         val MAPPER: JsonMapper = JsonMapper.builder().build()
     }
