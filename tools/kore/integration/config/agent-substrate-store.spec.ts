@@ -1,4 +1,6 @@
 import { execFile } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
@@ -144,6 +146,32 @@ test("makes the bucket of the snapshot location at start, and counts ready only 
   expect(container!.readinessProbe!.exec!.command.join(" ")).toContain(
     "/buckets/ate-golden/",
   );
+});
+
+test("says why the bucket was not made, with the last answer of the store", async () => {
+  const [, , script] = (await pod()).containers[0]!.lifecycle!.postStart.exec
+    .command;
+  const bin = await mkdtemp(join(tmpdir(), "substrate-store-"));
+  const stubs = {
+    wget: "exit 1",
+    sleep: "exit 0",
+    weed: "echo 'error: the master has no leader'; exit 1",
+  };
+  try {
+    for (const [name, body] of Object.entries(stubs)) {
+      await writeFile(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+    }
+    await expect(
+      run("sh", ["-c", script!], { env: { PATH: `${bin}:/usr/bin:/bin` } }),
+    ).rejects.toMatchObject({
+      code: 1,
+      stderr: expect.stringContaining(
+        "The store did not make the bucket ate-golden in 120 seconds. Last answer of weed shell: error: the master has no leader. Read the events of the pod ate-golden-store-0.",
+      ) as string,
+    });
+  } finally {
+    await rm(bin, { recursive: true, force: true });
+  }
 });
 
 test("runs as an unprivileged user with a read-only root, and with no token of the cluster", async () => {
