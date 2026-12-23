@@ -52,7 +52,9 @@ _Avoid_: SLA, backup policy
 **Backup**:
 On vps, one scheduled or on-demand encrypted dump of a backed-up database or
 an OpenBao snapshot, written write-only to the **Backup target** under
-`<environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.dump.age`
+`<environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.sql.age`,
+or under the path of its service,
+`<organization>/<suborganization>/svc/<service>/environment=<environment>/database=<database>/date=<YYYY-MM-DD>/<UTC timestamp>.sql.age`,
 with its **Manifest** ([Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md), accepted). Locally, the **Export** stands in
 for it.
 _Avoid_: Snapshot (for a database), archive
@@ -68,6 +70,12 @@ The S3-compatible store that backups are written to, declared once for an
 environment with a kind, `interim` or `off-host`. The box holds only a
 credential that creates objects; reading and deleting stay on the controller.
 _Avoid_: Backup bucket, backup destination
+
+**Database target**:
+An entry of the overlay that sends one **Backed-up database** to a bucket of its
+own, with its own credential and service path. It shares the endpoint and the
+kind of the **Backup target** ([The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md)).
+_Avoid_: Second backup target, override bucket
 
 **Interim target**:
 A **Backup target** that does not survive the loss of the box: today a pinned

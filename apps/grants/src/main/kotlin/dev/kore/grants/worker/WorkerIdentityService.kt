@@ -111,6 +111,12 @@ class WorkerIdentityService(
     }
 
     @Synchronized
+    fun readBySandbox(sandboxId: String): WorkerIdentityView? {
+        val workerIdentityId = idsBySandbox[sandboxId] ?: return null
+        return read(workerIdentityId)
+    }
+
+    @Synchronized
     fun revoke(workerIdentityId: String) {
         val identity = identitiesById[workerIdentityId] ?: return
         identitiesById[workerIdentityId] = identity.copy(revokedAt = identity.revokedAt ?: clock.instant())

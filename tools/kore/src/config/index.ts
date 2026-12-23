@@ -116,6 +116,7 @@ export {
 export type {
   ApprovedImage,
   ApprovedImageManifest,
+  BackupDatabaseTarget,
   BackupFacts,
   Catalog,
   Component,
@@ -253,6 +254,7 @@ export {
   type ServiceDatabases,
 } from "./database-backup.js";
 export { loadUnprotectedDatabases } from "./backup-facts-load.js";
+export { databaseTargetErrors } from "./backup-database-targets.js";
 export {
   platformOwnedClaims,
   type PlatformOwnedClaim,

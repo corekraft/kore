@@ -4,16 +4,23 @@ import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
+import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
+import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxActions
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxRequest
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.not
 import org.junit.jupiter.api.Test
+import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.ResultActions
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
@@ -25,6 +32,8 @@ private class ActingCluster(
     val done = mutableListOf<String>()
     val suspended = mutableSetOf<String>()
     var broken = false
+    var sends = true
+    var mute = false
 
     override fun suspend(id: String) {
         record("suspend $id")
@@ -36,17 +45,33 @@ private class ActingCluster(
         suspended -= id
     }
 
+    override fun run(id: String, command: String): CommandResult {
+        if (mute) throw SandboxActionUnavailable()
+        record("run $id $command")
+        return CommandResult("out\n", "err\n", 3)
+    }
+
     private fun record(call: String) {
-        if (broken) throw SandboxActionFailed("Run kubectl-ate get actor.")
+        if (broken) throw SandboxActionFailed("Run kubectl-ate get actor.", mayHaveRun = sends && call.startsWith("run"))
         done += call
     }
+}
+
+private class Later(var now: Instant = Instant.parse("2026-12-22T08:00:00Z")) : Clock() {
+    override fun getZone(): ZoneId = ZoneOffset.UTC
+
+    override fun withZone(zone: ZoneId): Clock = this
+
+    override fun instant(): Instant = now
 }
 
 private fun Api.held(holder: String = "session-1") =
     service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", holder, false)).id
 
-private fun Api.act(id: String, action: String): ResultActions =
-    mvc.perform(post("/api/v1/agent-sandboxes/$id/$action"))
+private fun Api.act(id: String, action: String, body: String? = null): ResultActions {
+    val request = post("/api/v1/agent-sandboxes/$id/$action")
+    return mvc.perform(if (body == null) request else request.contentType(MediaType.APPLICATION_JSON).content(body))
+}
 
 class AgentSandboxActionsTest {
     private val cluster = ActingCluster()
@@ -63,6 +88,19 @@ class AgentSandboxActionsTest {
     }
 
     @Test
+    fun `the holder runs a command and gets its output and exit code`() = withApi(cluster = cluster) {
+        val id = held()
+
+        act(id, "commands", """{"command": "echo out"}""")
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.stdout").value("out\n"))
+            .andExpect(jsonPath("$.stderr").value("err\n"))
+            .andExpect(jsonPath("$.exitCode").value(3))
+
+        assertEquals(listOf("run $id echo out"), cluster.done)
+    }
+
+    @Test
     fun `a steerer suspends and resumes an agent sandbox that it does not hold`() =
         withApi(cluster = cluster, caller = Caller("lead-1", "factory", setOf("sbx-1"))) {
             val id = held()
@@ -74,11 +112,27 @@ class AgentSandboxActionsTest {
         }
 
     @Test
-    fun `a caller of the same suborg that neither holds nor steers suspends and resumes nothing`() =
+    fun `a caller of the same suborg that neither holds nor steers does nothing`() =
         withApi(cluster = cluster, caller = Caller("session-2", "factory", emptySet())) {
             val id = held()
 
             listOf("suspend", "resume").forEach { act(id, it).andExpect(status().isNotFound) }
+            act(id, "commands", """{"command": "id"}""").andExpect(status().isNotFound)
+
+            assertEquals(emptyList<String>(), cluster.done)
+        }
+
+    @Test
+    fun `a caller that sees the agent sandbox and does not hold it runs no command`() =
+        withApi(cluster = cluster, caller = Caller("lead-1", "factory", setOf("sbx-1"))) {
+            val id = held()
+
+            act(id, "commands", """{"command": "echo out"}""").refuses(
+                403,
+                "NOT_THE_HOLDER",
+                "Only the holder of the agent sandbox $id runs commands in it. " +
+                    "Ask the holder to run the command, or start an agent sandbox that you hold.",
+            )
 
             assertEquals(emptyList<String>(), cluster.done)
         }
@@ -89,16 +143,26 @@ class AgentSandboxActionsTest {
             val id = held()
 
             listOf("suspend", "resume").forEach { act(id, it).andExpect(status().isNotFound) }
+            act(id, "commands", """{"command": "id"}""").andExpect(status().isNotFound)
 
             assertEquals(emptyList<String>(), cluster.done)
         }
 
     @Test
-    fun `a stopped agent sandbox is not suspended`() = withApi(cluster = cluster, archive = confirming) {
+    fun `a stopped agent sandbox is not suspended and runs no command`() = withApi(cluster = cluster, archive = confirming) {
         val id = held()
         service.stop(id)
 
-        act(id, "suspend").andExpect(status().isConflict).andExpect(jsonPath("$.code").value("SANDBOX_NOT_HELD"))
+        listOf(act(id, "suspend"), act(id, "commands", """{"command": "id"}""")).forEach {
+            it.andExpect(status().isConflict).andExpect(jsonPath("$.code").value("SANDBOX_NOT_HELD"))
+        }
+
+        assertEquals(emptyList<String>(), cluster.done)
+    }
+
+    @Test
+    fun `an empty command is refused`() = withApi(cluster = cluster) {
+        act(held(), "commands", """{"command": " "}""").andExpect(status().isBadRequest)
 
         assertEquals(emptyList<String>(), cluster.done)
     }
@@ -123,7 +187,40 @@ class AgentSandboxActionsTest {
 
         act(id, "suspend").andExpect(status().isUnprocessableContent)
             .andExpect(jsonPath("$.code").value("ACTION_NOT_AVAILABLE"))
+        act(id, "commands", """{"command": "id"}""").andExpect(status().isUnprocessableContent)
+            .andExpect(jsonPath("$.message").value(
+                "blocked: this cluster runs no command in an agent sandbox; ask the owner of agent-runtime",
+            ))
     }
+
+    @Test
+    fun `a body without a command says which field to send`() = withApi(cluster = cluster) {
+        act(held(), "commands", "{}").refuses(
+            400,
+            "FIELD_INVALID",
+            "The body is not a command request. Send a JSON object with the string command, " +
+                "such as {\"command\": \"uname -a\"}.",
+        )
+    }
+
+    private val clock = Later()
+
+    @Test
+    fun `a command that runs postpones the idle expiry, and a refused command does not`() =
+        withApi(cluster = cluster, clock = clock) {
+            val id = held()
+            val lastActive = { service.records("factory").single().lastActiveAt }
+            val started = clock.now
+
+            clock.now = started.plusSeconds(60)
+            cluster.mute = true
+            act(id, "commands", """{"command": "id"}""").andExpect(status().isUnprocessableContent)
+            assertEquals(started, lastActive())
+
+            cluster.mute = false
+            act(id, "commands", """{"command": "id"}""").andExpect(status().isOk)
+            assertEquals(clock.now, lastActive())
+        }
 
     @Test
     fun `a call that the cluster does not do answers 502 and may be sent again`() = withApi(cluster = cluster) {
@@ -134,6 +231,28 @@ class AgentSandboxActionsTest {
             .andExpect(jsonPath("$.code").value("ACTION_FAILED"))
             .andExpect(jsonPath("$.retry").value(true))
             .andExpect(jsonPath("$.message", not(containsString("kubectl"))))
+    }
+
+    @Test
+    fun `a command that the cluster does not confirm answers that it may have run`() = withApi(cluster = cluster) {
+        val id = held()
+        cluster.broken = true
+
+        act(id, "commands", """{"command": "id"}""").refuses(
+            502,
+            "ACTION_FAILED",
+            "The sandbox cluster did not confirm the command, and it may have run. Look at its effect before " +
+                "you send it again; the service log names the cause.",
+        )
+    }
+
+    @Test
+    fun `a command that was not sent may be sent again`() = withApi(cluster = cluster) {
+        val id = held()
+        cluster.broken = true
+        cluster.sends = false
+
+        act(id, "commands", """{"command": "id"}""").andExpect(jsonPath("$.retry").value(true))
     }
 
     @Test

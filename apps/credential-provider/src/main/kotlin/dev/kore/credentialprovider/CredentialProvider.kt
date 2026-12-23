@@ -5,7 +5,7 @@ import java.time.Clock
 private const val MAX_URI_LENGTH = 1024
 private val CREDENTIAL_FORM = Regex("ate-secret://kore/([^/]+)/([^/]+)")
 private val ACTOR_FORM = Regex("spiffe://substrate-actor\\.local/actor/([^/]+)/sandbox-([^/]+)")
-private val NAME_FORM = Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
+internal val NAME_FORM = Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
 private val LINE_BREAKS = setOf('\r'.code.toByte(), '\n'.code.toByte())
 
 class CredentialProvider(
@@ -29,8 +29,13 @@ class CredentialProvider(
             FetchResult.Refused(refusal.reason, refusal.fix)
         } catch (outage: Outage) {
             FetchResult.Unavailable(outage.reason, outage.fix)
+        } catch (unexpected: UnexpectedPortFault) {
+            val exception = unexpected.fault::class.simpleName
+            writeLine(trail.line("fault port=${unexpected.port} exception=$exception"))
+            throw ProviderFault("${unexpected.port} failed with $exception. Report this fault of the credential provider to Identity.")
+                .apply { stackTrace = unexpected.fault.stackTrace }
         }
-        writeLine(trail.line(result))
+        writeLine(trail.line(outcomeOf(result)))
         return result
     }
 
@@ -107,9 +112,11 @@ class CredentialProvider(
             call()
         } catch (failure: PortFailure) {
             throw Outage(
-                "$name failed to answer",
-                "Check that $name is up, then retry the fetch.",
+                failure.safeReason?.let { "$name failed to answer: $it" } ?: "$name failed to answer",
+                failure.fix ?: "Check that $name is up, then retry the fetch.",
             )
+        } catch (fault: Exception) {
+            throw UnexpectedPortFault(name, fault)
         }
 
     private class DecisionTrail {
@@ -118,15 +125,9 @@ class CredentialProvider(
         var suborg = "none"
         var grantName = "none"
 
-        fun line(result: FetchResult): String {
-            val outcome = when (result) {
-                is FetchResult.Value -> "value"
-                is FetchResult.Refused -> "refused reason=\"${escaped(result.reason)}\" fix=\"${escaped(result.fix)}\""
-                is FetchResult.Unavailable -> "unavailable reason=\"${escaped(result.reason)}\" fix=\"${escaped(result.fix)}\""
-            }
-            return "credential decision sandboxId=$sandboxId workerIdentityId=$workerIdentityId " +
+        fun line(outcome: String): String =
+            "credential decision sandboxId=$sandboxId workerIdentityId=$workerIdentityId " +
                 "suborg=$suborg grant=$grantName result=$outcome"
-        }
     }
 }
 
@@ -149,6 +150,12 @@ private class CredentialUri(val suborg: String, val grantName: String) {
     }
 }
 
+private fun outcomeOf(result: FetchResult): String = when (result) {
+    is FetchResult.Value -> "value"
+    is FetchResult.Refused -> "refused reason=\"${escaped(result.reason)}\" fix=\"${escaped(result.fix)}\""
+    is FetchResult.Unavailable -> "unavailable reason=\"${escaped(result.reason)}\" fix=\"${escaped(result.fix)}\""
+}
+
 private fun escaped(text: String): String =
     text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")
 
@@ -165,3 +172,7 @@ private fun checkName(value: String, what: String): String {
 internal class Refusal(val reason: String, val fix: String) : RuntimeException(reason)
 
 internal class Outage(val reason: String, val fix: String) : RuntimeException(reason)
+
+class ProviderFault(message: String) : RuntimeException(message)
+
+private class UnexpectedPortFault(val port: String, val fault: Exception) : RuntimeException(port)

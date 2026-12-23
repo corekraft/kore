@@ -1,8 +1,10 @@
 package dev.kore.credentialprovider
 
+import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -96,11 +98,50 @@ class CredentialProviderTest {
     }
 
     @Test
-    fun `lets a programming error through instead of calling it an outage`() {
-        val grants = FakeGrants("alpha" to identity("alpha")).apply { failure = IllegalStateException("a bug") }
-        val provider = providerOver(grants, FakeStore(), mutableListOf())
+    fun `lets a runtime fault of the grants port through, with its port and class and no fault message`() {
+        val secret = freshSecret()
+        val fault = IllegalStateException("grants said $secret")
+        val grants = FakeGrants("alpha" to identity("alpha")).apply { failure = fault }
+        val lines = mutableListOf<String>()
+        val provider = providerOver(grants, FakeStore(), lines)
 
-        assertThrows(IllegalStateException::class.java) { provider.fetch(URI, actorOf("alpha")) }
+        val thrown = assertThrows(ProviderFault::class.java) { provider.fetch(URI, actorOf("alpha")) }
+
+        assertFaultOf(thrown, fault, "WorkerGrants", secret)
+        val line = lines.single()
+        assertEquals(
+            "credential decision sandboxId=alpha workerIdentityId=none suborg=acme grant=payments result=fault port=WorkerGrants exception=IllegalStateException",
+            line,
+        )
+        assertFalse(line.contains(secret))
+    }
+
+    @Test
+    fun `lets a runtime fault of the store through, with its port and class and no fault message`() {
+        val secret = freshSecret()
+        val fault = IllegalStateException("the store said $secret")
+        val store = FakeStore().apply { failure = fault }
+        val lines = mutableListOf<String>()
+        val provider = providerOver(FakeGrants("alpha" to identity("alpha")), store, lines)
+
+        val thrown = assertThrows(ProviderFault::class.java) { provider.fetch(URI, actorOf("alpha")) }
+
+        assertFaultOf(thrown, fault, "SecretStore", secret)
+        val line = lines.single()
+        assertEquals(
+            "credential decision sandboxId=alpha workerIdentityId=worker-alpha suborg=acme grant=payments result=fault port=SecretStore exception=IllegalStateException",
+            line,
+        )
+        assertFalse(line.contains(secret))
+    }
+
+    private fun assertFaultOf(thrown: ProviderFault, fault: Throwable, port: String, secret: String) {
+        val message = thrown.message.orEmpty()
+        assertTrue(message.contains(port) && message.contains("IllegalStateException"), message)
+        assertTrue(message.contains("Identity"), message)
+        assertFalse(message.contains(secret))
+        assertNull(thrown.cause)
+        assertArrayEquals(fault.stackTrace, thrown.stackTrace)
     }
 
     @Test
@@ -180,6 +221,20 @@ class CredentialProviderTest {
         val provider = providerOver(grants, FakeStore(), mutableListOf())
 
         assertInstanceOf(FetchResult.Unavailable::class.java, provider.fetch(URI, actorOf("alpha")))
+    }
+
+    @Test
+    fun `gives the fix of a port failure to the caller`() {
+        val grants = FakeGrants().apply {
+            failure = PortFailure("grants are down", "Set the token variable, then retry.", "Grants refused the token")
+        }
+        val provider = providerOver(grants, FakeStore(), mutableListOf())
+
+        val result = provider.fetch(URI, actorOf("alpha"))
+
+        val unavailable = assertInstanceOf(FetchResult.Unavailable::class.java, result)
+        assertEquals("Set the token variable, then retry.", unavailable.fix)
+        assertTrue(unavailable.reason.contains("Grants refused the token"))
     }
 
     @Test

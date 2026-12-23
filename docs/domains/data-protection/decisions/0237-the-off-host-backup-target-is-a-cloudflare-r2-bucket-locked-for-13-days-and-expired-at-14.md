@@ -106,12 +106,41 @@ second database backup bucket exists" for Flagger only. The bucket uses the same
 rules as `kore-backups`: a 13-day lock, a 14-day expiry, no jurisdiction and
 `prevent_destroy`. It has its own key.
 
+This section also refines the point "Layout and manifest" of [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md). The reason is that the owner wants the bucket to show which organization, suborganization and service own a backup.
+
 The owner set the path as `org/suborg/svc/svc-name/` and then a Hive-style part.
 For the Flagger database, an object has this path:
 
 `corekraft/platform/svc/flagger/environment=<env>/database=<db>/date=<YYYY-MM-DD>/<UTC timestamp>.sql.age`
 
-R2 has no folders, so the path exists when the first object is written. The
-backup code does not write this path yet. It writes
-`<environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.sql.age`. No
-backup may write to this bucket before the code uses the new path.
+R2 has no folders, so the path exists when the first object is written.
+`database=` is the name of the database claim, which is the CloudNativePG
+cluster. The PostgreSQL database is always `app`, so its name would tell
+nothing. The path does not name the namespace. The manifest beside the object
+names it, and a restore reads it there.
+
+The backup job uses this path for a database whose entry in the job names a
+`servicePath`: an organization, a suborganization and a service. Each other
+database keeps
+`<environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.sql.age`.
+`kore data restore --from` accepts both paths. `kore backup prune` lists only the
+keys that start with the environment, so it does not find a service path. R2
+expires those objects at 14 days, so they need no prune.
+
+The overlay gives a database its own bucket with an entry in
+`backup.databaseTargets`. The entry names the database claim, the bucket, the
+Secret that holds the key of that bucket, and the service path. The endpoint,
+the region, the path style and the kind come from `backup.target`. So a service
+path and an own bucket always go together.
+
+- **The key.** The job mounts the Secret of each entry as files. The key is in no
+  argument and in no log. When the Secret is missing, the backup of that database
+  fails by name, and the other databases are still backed up. The job never
+  writes that database to the shared bucket instead.
+- **Restore.** `kore data restore` finds the bucket of a service path through the
+  entry. It reads with the credential `<Secret name>-read` of the controller, as
+  it does for the shared bucket. A service path with no entry is refused.
+- **The write key.** `kore backup write-credential --database <claim name>`
+  applies the Secret of the entry from stdin.
+
+No environment declares an entry yet, and `database-backups` is off.
