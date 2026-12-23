@@ -34,6 +34,9 @@ private const val MAX_IDENTITY_ATTEMPTS = 8
 private const val SUSPEND_OFF =
     "blocked: suspend is off on this service, because a suspend writes the memory of an agent sandbox " +
         "to a snapshot; leave it running, or stop it"
+private const val RESUME_OFF =
+    "blocked: suspend is off on this service, so it resumes no agent sandbox either; leave a running " +
+        "one as it is, or stop it"
 
 class SandboxService(
     private val cluster: SandboxCluster,
@@ -237,7 +240,11 @@ class SandboxService(
         actions.suspend(id)
     }
 
-    fun resume(id: String) = locked(sandboxLocks, id) { acting(id).resume(id) }
+    fun resume(id: String) = locked(sandboxLocks, id) {
+        val actions = acting(id)
+        if (!settings.suspendEnabled) throw SandboxActionUnavailable(RESUME_OFF)
+        actions.resume(id)
+    }
 
     fun runCommand(id: String, command: String): CommandResult {
         val actions = locked(sandboxLocks, id) { acting(id) { SandboxActionUnavailable(NO_COMMANDS) } }
