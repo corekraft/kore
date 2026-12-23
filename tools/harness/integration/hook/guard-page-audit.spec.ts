@@ -199,3 +199,21 @@ describe("the writer and the judge stay blocked on the same calls", () => {
     },
   );
 });
+
+describe("a decision-page heavy run keeps the outer warning beside the inner one", () => {
+  it("warns with both rule names and records a guard.audit for each", async () => {
+    const result = await guardAs("decision-page", "Bash", {
+      command:
+        "git push origin main && harness harness heavy-run -- rm -f /home/agent/zz",
+    });
+
+    expect(result.code).toBe(0);
+    expect(result.out).toContain("[guard:role-no-merge]");
+    expect(result.out).toContain("[guard:role-worktree]");
+    expect(
+      result.events
+        .filter((e) => e["kind"] === "guard.audit")
+        .map((e) => e["label"]),
+    ).toEqual(expect.arrayContaining(["role-no-merge", "role-worktree"]));
+  });
+});

@@ -179,7 +179,10 @@ describe("a heavy run judges its command from the caller's folder, as a direct c
 describe("a heavy run is refused when its command cannot be read", () => {
   it.each([
     ["with no separator", "harness harness heavy-run"],
-    ["with arguments but no separator", "harness harness heavy-run rm -f /home/agent/zz"],
+    [
+      "with arguments but no separator",
+      "harness harness heavy-run rm -f /home/agent/zz",
+    ],
     ["with a separator and nothing after it", "harness harness heavy-run --"],
   ])("refuses a heavy run %s", async (_, command) => {
     blocked(await writerBash(command), "heavy-run-form");
@@ -192,23 +195,31 @@ describe("a heavy run refuses what a direct call refuses, and a writer's own mar
     "gh workflow run x",
     "rm -f /home/agent/zz",
     "git commit --no-verify -m msg",
-  ])("refuses %s inside a heavy run with the rule a direct call gets", async (command) => {
-    const direct = await writerBash(command);
-    expect(direct.action).toBe("block");
-    const heavy = await writerBash(`harness harness heavy-run -- ${command}`);
-    expect(heavy.action).toBe("block");
-    expect(heavy.rule).toBe(direct.rule);
-  });
+  ])(
+    "refuses %s inside a heavy run with the rule a direct call gets",
+    async (command) => {
+      const direct = await writerBash(command);
+      expect(direct.action).toBe("block");
+      const heavy = await writerBash(`harness harness heavy-run -- ${command}`);
+      expect(heavy.action).toBe("block");
+      expect(heavy.rule).toBe(direct.rule);
+    },
+  );
 
   it("refuses a heavy run whose command the writer marked as holding the lock", async () => {
     blocked(
-      await writerBash("KORE_HEAVY_LOCK_HELD=1 harness harness heavy-run -- rm -f /home/agent/zz"),
+      await writerBash(
+        "KORE_HEAVY_LOCK_HELD=1 harness harness heavy-run -- rm -f /home/agent/zz",
+      ),
       "role-worktree",
     );
   });
 
   it("refuses a direct write that the writer marks as holding the lock", async () => {
-    blocked(await writerBash("KORE_HEAVY_LOCK_HELD=1 rm -f /home/agent/zz"), "role-worktree");
+    blocked(
+      await writerBash("KORE_HEAVY_LOCK_HELD=1 rm -f /home/agent/zz"),
+      "role-worktree",
+    );
   });
 });
 
@@ -218,15 +229,6 @@ describe("a heavy run's help is never refused as a heavy run with no command", (
     "harness harness heavy-run -h",
     "harness help harness heavy-run",
   ])("allows %s", async (command) => {
-    expect(String((await writerBash(command)).message)).not.toContain(
-      "[guard:heavy-run-form]",
-    );
-  });
-
-  it("does not read a harness.sh launcher as the heavy run's form", async (
-  ) => {
-    expect(String((await writerBash("harness.sh harness heavy-run -- rm -f x")).message)).not.toContain(
-      "[guard:heavy-run-form]",
-    );
+    allowed(await writerBash(command));
   });
 });

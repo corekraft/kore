@@ -162,14 +162,14 @@ describe("checkRole: the audit role hands its two role findings to weigh", () =>
       rules: ["role-no-merge"],
     };
     vi.mocked(checkDelivery).mockReturnValue(hit("role-no-merge", "a merge"));
-    vi.mocked(weigh).mockReturnValueOnce(verdict);
+    vi.mocked(weigh).mockReturnValue(verdict);
 
     expect(call("decision-page", "Bash", compound)).toBe(verdict);
   });
 
   it("returns null when weigh allows", () => {
     vi.mocked(checkDelivery).mockReturnValue(hit("role-no-merge", "a merge"));
-    vi.mocked(weigh).mockReturnValueOnce({ action: "allow" });
+    vi.mocked(weigh).mockReturnValue({ action: "allow" });
 
     expect(call("decision-page", "Bash", compound)).toBeNull();
   });

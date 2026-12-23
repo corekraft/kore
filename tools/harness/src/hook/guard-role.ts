@@ -127,7 +127,8 @@ function roleFinding(
   if (own !== null && own.action === "block") {
     return own;
   }
-  return heavyFinding(role, tool, input, place) ?? own;
+  const verdict = weigh([own, heavyFinding(role, tool, input, place)]);
+  return verdict.action === "allow" ? null : verdict;
 }
 
 export function checkRole(
