@@ -550,7 +550,7 @@ class SandboxService(
     private fun readLastResults(id: String): Boolean = try {
         cluster.fault(id) == null && results.readLast(id)
     } catch (failed: RuntimeException) {
-        log.warn("The last read of the agent sandbox {} failed: {}", id, failed.javaClass.simpleName)
+        log.warn("The last read of the agent sandbox {} failed: {}", id, causeOf(failed))
         false
     }
 
@@ -594,7 +594,7 @@ class SandboxService(
             port.revoke(workerIdentityId)
             true
         } catch (failed: RuntimeException) {
-            log.warn("The worker identity of {} is not revoked yet: {}", id, failed.javaClass.simpleName)
+            log.warn("The worker identity of {} is not revoked yet: {}", id, causeOf(failed))
             false
         }
     }
@@ -656,8 +656,11 @@ class SandboxService(
         null
     }
 
-    private fun causeOf(failed: RuntimeException): String? =
-        if (failed is NoSignOutAdapter || failed is SandboxSignInFailed) failed.message else failed.javaClass.simpleName
+    private fun causeOf(failed: RuntimeException): String? = when (failed) {
+        is SandboxActionFailed -> failed.withoutOutput
+        is NoSignOutAdapter, is SandboxSignInFailed -> failed.message
+        else -> failed.javaClass.simpleName
+    }
 
     private fun lastEndOf(early: ArchiveResult.Confirmed?): LastEnd =
         if (early == null) LastEnd.NO_ARCHIVE else LastEnd.EARLY_ARCHIVE

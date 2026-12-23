@@ -8,7 +8,9 @@ import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.CommandResult
+import dev.kore.agentruntime.sandbox.EndReason
 import dev.kore.agentruntime.sandbox.ExpirySweeper
+import dev.kore.agentruntime.sandbox.NoSignIn
 import dev.kore.agentruntime.sandbox.QuotaExceeded
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxActions
@@ -20,9 +22,11 @@ import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.holdingOlderIdentities
+import dev.kore.agentruntime.sandbox.signInFor
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SignInChanged
 import dev.kore.agentruntime.sandbox.SignInPort
+import dev.kore.agentruntime.sandbox.StartEnded
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.nio.file.Files
 import java.nio.file.Path
@@ -71,16 +75,23 @@ class SubstrateRestartTest {
         SandboxRecordFiles(directory),
     ) { _, _ -> CommandResult("hello", "", 0) }
 
-    private fun started(identity: WorkerIdentityPort? = null): SandboxService = SandboxService(
-        if (identity == null) cluster() else cluster().holdingOlderIdentities(),
-        settings,
-        clock,
-        object : SandboxIds {
-            override fun next(): String = "sbx-${++issued}"
-        },
-        admission = LocalAdmission(),
-        identity = identity,
-    )
+    private fun started(
+        identity: WorkerIdentityPort? = null,
+        signIn: (SandboxCluster) -> SignInPort = { NoSignIn },
+    ): SandboxService {
+        val cluster = if (identity == null) cluster() else cluster().holdingOlderIdentities()
+        return SandboxService(
+            cluster,
+            settings,
+            clock,
+            object : SandboxIds {
+                override fun next(): String = "sbx-${++issued}"
+            },
+            admission = LocalAdmission(),
+            identity = identity,
+            signIns = signIn(cluster),
+        )
+    }
 
     private fun request(suborg: String = "factory", key: String? = null) = SandboxRequest(
         suborg = suborg,
@@ -335,34 +346,39 @@ class SubstrateRestartTest {
     fun `a repeat with no mark of a marked start cut off before its actor is refused, and no actor is made`() =
         repeatWithAnotherMarkIsRefused(cutAt = "create", first = true)
 
-    private fun aSweepBeforeTheRepeatEndsNothing(cutAt: String, leftAs: String? = null) {
+    private fun aSweepEndsTheCutOffStart(cutAt: String, reason: EndReason, leftAs: String? = null) {
         val marked = request(key = "key-a").copy(signIn = true)
         fault = { if (it == cutAt) throw Error("the service stops here") }
-        assertThrows(Error::class.java) { started().start(marked) }
+        assertThrows(Error::class.java) { started(signIn = ::signInFor).start(marked) }
         fault = {}
         leftAs?.let { state -> ate.actors.keys.toList().forEach { ate.actors[it] = state } }
-        val service = started()
+        val service = started(signIn = ::signInFor)
 
         ExpirySweeper(service, settings, clock).sweep()
 
         assertEquals(emptyMap<String, String>(), ate.actors)
-        assertEquals(emptyList<String>(), service.notices("factory").map { it.message })
-        assertEquals(emptyList<String>(), service.ended("factory").map { it.id })
-        assertEquals(SandboxState.HELD, service.startReporting(marked).view.state)
-        assertEquals(listOf("ACTOR_STATE_RUNNING"), ate.actors.values.toList())
+        assertEquals(listOf(reason), service.ended("factory").map { it.endedBecause })
+        assertEquals(
+            listOf(
+                "The service could not check for a sign-in in the agent sandbox sbx-1, and it could not sign " +
+                    "out. If you signed in there, end its session in the account settings.",
+            ),
+            service.notices("factory").map { it.message },
+        )
+        assertThrows(StartEnded::class.java) { service.start(marked) }
     }
 
     @Test
-    fun `a sweep after a marked start cut off before its actor ends nothing, and the repeat starts it`() =
-        aSweepBeforeTheRepeatEndsNothing(cutAt = "create")
+    fun `a sweep ends a marked start cut off before its actor, and its repeat is refused`() =
+        aSweepEndsTheCutOffStart(cutAt = "create", reason = EndReason.LOST)
 
     @Test
-    fun `a sweep after a marked start cut off before its resume ends nothing, and the repeat starts it`() =
-        aSweepBeforeTheRepeatEndsNothing(cutAt = "resume")
+    fun `a sweep ends a marked start cut off before its resume, and its repeat is refused`() =
+        aSweepEndsTheCutOffStart(cutAt = "resume", reason = EndReason.SUSPENDED)
 
     @Test
-    fun `a sweep after a cut-off marked start whose actor crashed ends nothing, and the repeat starts it`() =
-        aSweepBeforeTheRepeatEndsNothing(cutAt = "resume", leftAs = "ACTOR_STATE_CRASHED")
+    fun `a sweep ends a cut-off marked start whose actor crashed, and its repeat is refused`() =
+        aSweepEndsTheCutOffStart(cutAt = "resume", reason = EndReason.CRASHED, leftAs = "ACTOR_STATE_CRASHED")
 
     @Test
     fun `a sweep revokes the worker identity of a marked start cut off before its actor`() {
