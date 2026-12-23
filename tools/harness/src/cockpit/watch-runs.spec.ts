@@ -141,6 +141,16 @@ describe("the ingest answer of a finished run", () => {
     );
   });
 
+  it("says that no new run appeared in 10 minutes, and does not say it did not finish", async () => {
+    const reader = fake({ snapshots: [[run(5, "completed")]] });
+
+    expect(await answerOf(reader.input, LANE, 5)).toBeUndefined();
+    expect(reader.sleeps()).toBe(60);
+    expect(reader.stderr.join("")).toContain(
+      `No new run of ${LANE} appeared in 10 minutes. Read the runs with gh run list --workflow ${LANE}. The post is tried again at its next turn.`,
+    );
+  });
+
   it("says that a finished run has no answer line, with its conclusion, and goes on", async () => {
     const reader = fake({
       snapshots: [[run(6, "completed", "failure")]],

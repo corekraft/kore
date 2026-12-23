@@ -65,6 +65,7 @@ async function finishedRunOf(
   workflow: string,
   before: number | undefined,
 ): Promise<Run | string> {
+  let appeared = false;
   for (let poll = 0; poll < POLLS; poll += 1) {
     await input.clock.sleep(POLL_MS);
     const runs = await runsOf(input.runner, workflow);
@@ -72,15 +73,16 @@ async function finishedRunOf(
       return runs;
     }
     const [newest] = runs;
-    if (
-      newest !== undefined &&
-      newest.databaseId !== before &&
-      newest.status === "completed"
-    ) {
-      return newest;
+    if (newest !== undefined && newest.databaseId !== before) {
+      appeared = true;
+      if (newest.status === "completed") {
+        return newest;
+      }
     }
   }
-  return `The ${workflow} run did not finish in 10 minutes. Read its status with gh run list --workflow ${workflow}. No post starts while it is queued or in progress.`;
+  return appeared
+    ? `The ${workflow} run did not finish in 10 minutes. Read its status with gh run list --workflow ${workflow}. No post starts while it is queued or in progress.`
+    : `No new run of ${workflow} appeared in 10 minutes. Read the runs with gh run list --workflow ${workflow}. The post is tried again at its next turn.`;
 }
 
 export async function answerOf(
