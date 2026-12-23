@@ -833,6 +833,7 @@
             "sandboxconfig/gvisor-default",
             "deployment/ate-api-server",
             "deployment/ate-controller",
+            "deployment/atenet-router",
             "statefulset/ate-golden-store"
           ]
       },

@@ -126,7 +126,7 @@ test("counts the component ready only when each server that it renders is availa
   const servers = (await rendered())
     .filter((m) => m.kind === "Deployment")
     .map((m) => `deployment/${m.metadata.name}`);
-  expect(servers).toHaveLength(2);
+  expect(servers).toHaveLength(3);
   expect(component.readiness).toEqual(expect.arrayContaining(servers));
   expect(component.dependencies).toContain("kore-agent-substrate-signer");
 });
@@ -250,7 +250,9 @@ test("renders each service account, service and disruption budget of the two ser
     ...(await upstream("ate-controller.yaml")),
   ]);
   expect(expected.length).toBeGreaterThan(0);
-  const installed = (await rendered()).filter((m) => m.metadata.name !== store);
+  const installed = (await rendered()).filter(
+    (m) => ![store, "atenet-router"].includes(m.metadata.name),
+  );
   expect(workloadless(installed)).toEqual(expected);
 });
 
