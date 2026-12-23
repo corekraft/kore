@@ -41,7 +41,8 @@ class SubstrateFailed(
     retry: Boolean = true,
     leftBehind: String? = null,
     mayHaveRun: Boolean = false,
-) : SandboxActionFailed(message, retry, leftBehind, mayHaveRun)
+    withoutOutput: String = message,
+) : SandboxActionFailed(message, retry, leftBehind, mayHaveRun, withoutOutput)
 
 private const val DETAIL_LIMIT = 300
 private const val NO_ROUTE =
@@ -252,7 +253,11 @@ class SubstrateSandboxCluster(
     private fun failed(action: String, name: String, answer: AteResult): SubstrateFailed {
         val detail = answer.stderr.lines().lastOrNull { it.isNotBlank() }.orEmpty().take(DETAIL_LIMIT)
         val retry = LASTING.none { "code = $it" in answer.stderr }
-        return SubstrateFailed("Substrate did not $action: $detail. ${lookAt(name)}", retry)
+        return SubstrateFailed(
+            "Substrate did not $action: $detail. ${lookAt(name)}",
+            retry,
+            withoutOutput = "Substrate did not $action. ${lookAt(name)}",
+        )
     }
 
     private fun lookAt(name: String): String {

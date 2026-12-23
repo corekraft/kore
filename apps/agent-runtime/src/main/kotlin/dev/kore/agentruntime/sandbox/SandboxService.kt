@@ -389,7 +389,7 @@ class SandboxService(
             try {
                 endAtOnce(merged(record))
             } catch (failed: SandboxActionFailed) {
-                notDeleted(id, "If this repeats, delete its actor with kubectl-ate.")
+                notDeleted(id, failed.withoutOutput)
             } catch (unrevoked: WorkerNotRevoked) {
                 notDeleted(id, unrevoked.message.orEmpty())
             }
