@@ -173,6 +173,10 @@ A repeat of a start cannot change the mark: the service refuses it. A start that
 waits has no record, so the service keeps its mark in memory. A restart loses
 that memory.
 
+A marked agent sandbox needs the adapter for Substrate, because only that
+adapter keeps records through a restart. So without it the service refuses the
+start of a marked agent sandbox.
+
 ## The end of a marked agent sandbox
 
 The 2 hour idle end ends the sign-in of the owner in one night with no work. So a

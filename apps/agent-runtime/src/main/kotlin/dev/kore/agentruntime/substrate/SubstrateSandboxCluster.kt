@@ -135,18 +135,31 @@ class SubstrateSandboxCluster(
     override fun find(id: String): SandboxRecord? {
         val record = records.get(id) ?: return null
         if (actor(id) != null) return record
-        records.remove(id)
+        if (!record.spec.signIn) records.remove(id)
         return null
     }
 
+    override val keepsRecords = true
+
     override fun list(suborg: String): List<SandboxRecord> {
+        val present = actors()
+        return records.all().filter { it.spec.suborg == suborg && actorOf(it.spec.id) in present }
+    }
+
+    override fun lost(suborg: String): List<SandboxRecord> {
+        val marked = records.all().filter { it.spec.suborg == suborg && it.spec.signIn }
+        if (marked.isEmpty()) return emptyList()
+        val present = actors()
+        return marked.filter { actorOf(it.spec.id) !in present }
+    }
+
+    private fun actors(): Set<String> {
         val name = "every actor"
         val answer = ask("get", null, "-o", "json")
         if (answer.exit != 0) throw failed("list the actors", name, answer)
-        val present = parsed(answer, name).path("actors").values()
+        return parsed(answer, name).path("actors").values()
             .map { it.path("metadata").path("name").asString("") }
             .toSet()
-        return records.all().filter { it.spec.suborg == suborg && actorOf(it.spec.id) in present }
     }
 
     override fun unreadable(): List<String> = records.unreadable()

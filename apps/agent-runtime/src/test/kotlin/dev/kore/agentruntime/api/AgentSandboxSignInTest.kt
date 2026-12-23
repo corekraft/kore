@@ -2,14 +2,17 @@ package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
+import dev.kore.agentruntime.sandbox.EndedSandbox
 import dev.kore.agentruntime.sandbox.NoticeKind
 import dev.kore.agentruntime.sandbox.OwnerNotice
+import dev.kore.agentruntime.sandbox.PendingEnd
 import dev.kore.agentruntime.sandbox.ServiceHistory
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.substrate.FakeAte
 import dev.kore.agentruntime.substrate.SandboxRecordFiles
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import java.nio.file.Path
+import java.time.Instant
 import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -83,6 +86,18 @@ class AgentSandboxSignInTest {
             .andExpect(jsonPath("$.notices[0].message").value(containsString("account settings")))
             .andExpect(jsonPath("$.ended[0].id").value("sbx-1"))
             .andExpect(jsonPath("$.ended[0].signedOut").value(false))
+    }
+
+    @Test
+    fun `the list shows no ended agent sandbox to a caller who neither holds nor steers it`() {
+        val history = ServiceHistory()
+        val ended = EndedSandbox("sbx-9", "factory", "session-9", "a6", Instant.parse("2026-12-22T07:00:00Z"), true)
+        history.ending(PendingEnd(ended, null, null))
+        history.finishEnd("sbx-9")
+
+        withApi(cluster = cluster(), notices = history) {
+            mvc.perform(get("/api/v1/agent-sandboxes?suborg=factory")).andExpect(jsonPath("$.ended.length()").value(0))
+        }
     }
 
     @Test

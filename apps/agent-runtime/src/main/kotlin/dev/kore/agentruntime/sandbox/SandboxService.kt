@@ -76,6 +76,7 @@ class SandboxService(
         if (waitingMarks[asked.orEmpty()] == !request.signIn) throw SignInChanged()
         if (request.requestKey != null && history.hasEnded(request.suborg, request.requestKey)) throw StartEnded()
         if (request.signIn) {
+            if (!cluster.keepsRecords) throw SandboxActionUnavailable(NO_MARK)
             history.damaged()?.let { throw SandboxActionFailed("blocked: $it", retry = false) }
         }
         requireStartsOn()
@@ -307,10 +308,45 @@ class SandboxService(
 
     internal fun finishEnds() = history.pendingEnds().forEach { id ->
         try {
-            locked(sandboxLocks, id) { if (cluster.find(id) == null) history.finishEnd(id) }
-        } catch (failed: RuntimeException) {
-            log.warn("The end of the agent sandbox {} is finished later: {}", id, failed.message, failed)
+            locked(sandboxLocks, id) {
+                if (cluster.find(id) == null) {
+                    cluster.delete(id)
+                    history.finishEnd(id)
+                }
+            }
+        } catch (failed: SandboxActionFailed) {
+            finishedLater(id, failed)
         }
+    }
+
+    internal fun endLost(suborg: String) = locked(suborgLocks, suborg) {
+        val ending = history.pendingEnds()
+        cluster.lost(suborg).filter { it.spec.id !in ending }.forEach { record ->
+            try {
+                endWithoutActor(merged(record))
+            } catch (failed: SandboxActionFailed) {
+                finishedLater(record.spec.id, failed)
+            } catch (unrevoked: WorkerNotRevoked) {
+                finishedLater(record.spec.id, unrevoked)
+            }
+        }
+    }
+
+    private fun endWithoutActor(record: SandboxRecord) {
+        val spec = record.spec
+        val id = spec.id
+        signOut(record)
+        revoke(spec)
+        val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, clock.instant(), id in signedOut)
+        history.ending(PendingEnd(ended, spec.requestKey, null))
+        cluster.delete(id)
+        history.finishEnd(id)
+        kept.remove(id)
+        admission?.release(id)
+    }
+
+    private fun finishedLater(id: String, failed: RuntimeException) {
+        log.warn("The end of the agent sandbox {} is finished later: {}", id, failed.message, failed)
     }
 
     internal fun tellUnreadable(suborgs: Collection<String>) {
@@ -466,6 +502,10 @@ class SandboxService(
 
     private companion object {
         val ENDING = setOf(SandboxState.ARCHIVING, SandboxState.GONE)
+        const val NO_MARK =
+            "blocked: this service cannot start an agent sandbox that is marked for sign-in, because it does " +
+                "not keep records through a restart; turn on the flag agent-runtime.substrate, or start with " +
+                "signIn false"
         const val NO_COMMANDS =
             "blocked: this cluster runs no command in an agent sandbox; ask the owner of agent-runtime"
     }

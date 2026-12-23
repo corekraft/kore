@@ -16,6 +16,7 @@ class ExpirySweeper(
         val suborgs = settings.quotas.keys + service.startedSuborgs()
         service.tellUnreadable(suborgs)
         service.finishEnds()
+        suborgs.forEach(service::endLost)
         val defects = mutableListOf<RuntimeException>()
         val unconfirmed = suborgs.flatMap { service.records(it) }.mapNotNull { sweep(it, defects) }
         defects.firstOrNull()?.let { first ->

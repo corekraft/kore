@@ -24,7 +24,8 @@ class HistoryFile(private val file: Path) : HistoryStore {
         null
     } else {
         "The history of the ended agent sandboxes does not parse, so a marked start can repeat an ended one. " +
-            "Repair $aside and move it back to $file, or delete $aside."
+            "Stop the service, add the repaired entries of $aside to $file, delete $aside, " +
+            "and start the service again."
     }
 
     override fun load(): History {
