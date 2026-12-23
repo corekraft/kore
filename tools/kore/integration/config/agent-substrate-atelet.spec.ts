@@ -108,6 +108,21 @@ test("reserves for atelet and its plugin the CPU that upstream reserves, with no
   ]);
 });
 
+test("gives no part of the chart a system-critical priority class, so that no pod of it preempts as critical", async () => {
+  const original = ateletOf(await upstream("platform-substrate"));
+  expect(podOf(original)).toHaveProperty(
+    "priorityClassName",
+    "system-cluster-critical",
+  );
+  const manifests = await rendered("platform-substrate");
+  const pod = podOf(ateletOf(manifests));
+  expect(pod).not.toHaveProperty("priorityClassName");
+  expect(pod).not.toHaveProperty("priority");
+  expect(JSON.stringify(manifests)).not.toMatch(
+    /system-(cluster|node)-critical/,
+  );
+});
+
 test("leaves half of the memory limit of atelet's plugin outside its upload buffers", async () => {
   const [plugin] = podOf(await atelet()).initContainers;
   expect(plugin!.resources).toMatchObject({ limits: { memory: "512Mi" } });
@@ -184,11 +199,12 @@ test("binds atelet to no role that reads a Secret", async () => {
   expect(resources.filter((name) => /^(\*|secrets)$/.test(name))).toEqual([]);
 });
 
-test("changes in the upstream atelet only the images, the memory, the host paths, the credential provider and the store", async () => {
+test("changes in the upstream atelet only the images, the memory, the host paths, the credential provider, the priority class and the store", async () => {
   const kept = (daemonSet: DaemonSet) => {
     const copy = structuredClone(daemonSet);
     const pod = podOf(copy);
     delete (copy.spec.template as { metadata?: unknown }).metadata;
+    delete (pod as { priorityClassName?: string }).priorityClassName;
     const removed = pod.volumes
       .filter(
         ({ hostPath }) =>
@@ -229,14 +245,15 @@ test("changes in the upstream atelet only the images, the memory, the host paths
   expect(kept(await atelet())).toEqual(kept(original));
 });
 
-test("renders the ServiceAccount and the pod quota of atelet as upstream wrote them", async () => {
+test("renders the ServiceAccount of atelet as upstream wrote it, and no pod quota", async () => {
   const own = (manifests: Manifest[]) =>
     manifests.filter(
       ({ kind, metadata }) =>
-        ["ServiceAccount", "ResourceQuota"].includes(kind) &&
-        metadata.name.startsWith("atelet"),
+        kind === "ServiceAccount" && metadata.name === "atelet",
     );
   const expected = own(await upstream("platform-substrate"));
-  expect(expected).toHaveLength(2);
-  expect(own(await rendered("platform-substrate"))).toEqual(expected);
+  expect(expected).toHaveLength(1);
+  const manifests = await rendered("platform-substrate");
+  expect(own(manifests)).toEqual(expected);
+  expect(manifests.filter(({ kind }) => kind === "ResourceQuota")).toEqual([]);
 });

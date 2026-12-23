@@ -68,8 +68,7 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
 12. Kore installs no ate-idp-server, and templates/network-policies.yaml leaves out its network
    policy. The issuer https://idp.ate-system.svc stays in the configuration of ate-api-server and
    names no server.
-13. templates/servers.yaml also renders the DaemonSet of atelet, its ServiceAccount and its pod
-   quota. It pins both images and gives each container a memory request and limit, and the CPU request of
+13. templates/servers.yaml also renders the DaemonSet of atelet and its ServiceAccount. It pins both images and gives each container a memory request and limit, and the CPU request of
    upstream with no CPU limit, from values.yaml.
    atelet keeps only the host paths /var/lib/ate and /var/lib/atelet. It loses the kubelet plugin
    folders, /dev and the image credential provider of the node, with their arguments. Thus it
@@ -80,6 +79,14 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    where upstream allows 8 GiB and sets no limit: a node of Kore has one disk for all its data.
    Reason: a sandbox of the class gVisor needs none of these paths, and each one is a way into the
    node.
+   atelet also loses the priority class system-cluster-critical of upstream, and the chart renders
+   no pod quota for the critical classes, because no pod of the chart has one. Reason: on a node
+   with no room for its memory request, a pod of that class preempts another pod, which can be a
+   database. The kubelet also never evicts such a pod, so it does not apply the size limit of its
+   volume. The cost: the kubelet can evict atelet. While a node is under disk pressure, the
+   kubelet then refuses the new atelet pod, and only atelet removes files below /var/lib/ate. So a
+   person may have to free the disk. On a full node atelet stays Pending. No sandbox starts or
+   stops on that node until atelet runs again.
 
 To rebuild after the loss of the database: the golden tags are in the database, so the golden
 snapshots in the store are then orphans. Rebuild the store and the database together.

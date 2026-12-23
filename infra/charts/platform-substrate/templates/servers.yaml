@@ -14,6 +14,7 @@
 {{- if eq $object.kind "Deployment" }}
 {{- $_ := set $object.spec "replicas" (index $.Values.replicas $name) }}
 {{- else }}
+{{- $_ := unset $pod "priorityClassName" }}
 {{- $volumes := list }}
 {{- range $volume := $pod.volumes }}
 {{- if and (hasKey $volume "hostPath") (not (has (dig "hostPath" "path" "" $volume) $nodeState)) }}
@@ -92,7 +93,7 @@
 {{- $_ := set $metadata "annotations" (merge (dict "checksum/config" (sha256sum $config)) (default dict $metadata.annotations)) }}
 ---
 {{ toYaml $object }}
-{{- else if has $object.kind (list "ServiceAccount" "Service" "PodDisruptionBudget" "ResourceQuota") }}
+{{- else if has $object.kind (list "ServiceAccount" "Service" "PodDisruptionBudget") }}
 ---
 {{ toYaml $object }}
 {{- end }}
