@@ -57,4 +57,24 @@ class LinkedPullRequestsTest {
 
         assertThat(answer.single().title).isEqualTo("[refused text]")
     }
+
+    @Test
+    fun `replaces the title of a linked issue that the redaction check refuses with refused text`() {
+        val joinedToken = listOf("ghp_", "TESTONLY0123456789abcdef").joinToString("")
+        val issue = LinkedIssue(11, joinedToken, "https://github.com/corekraft/kore/issues/11", listOf("product-alpha"))
+
+        val answer = LinkedPullRequests(null).answer(listOf(pullRequest(issues = listOf(issue))))
+
+        assertThat(answer.single().issues.single().title).isEqualTo("[refused text]")
+    }
+
+    @Test
+    fun `cuts the title of a linked issue of 100 characters to 80 characters`() {
+        val title = "Make the claim of the issue. ".repeat(4).take(100)
+        val issue = LinkedIssue(11, title, "https://github.com/corekraft/kore/issues/11", listOf("product-alpha"))
+
+        val answer = LinkedPullRequests(null).answer(listOf(pullRequest(issues = listOf(issue))))
+
+        assertThat(answer.single().issues.single().title).isEqualTo(title.take(80)).hasSize(80)
+    }
 }
