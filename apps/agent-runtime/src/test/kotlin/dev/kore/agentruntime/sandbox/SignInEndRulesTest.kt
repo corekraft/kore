@@ -46,6 +46,44 @@ private class StopsAfterDelete(private val inner: FakeSandboxCluster) : SandboxC
     }
 }
 
+private class LosesActors(private val inner: FakeSandboxCluster) : SandboxCluster by inner {
+    val gone = mutableSetOf<String>()
+
+    override fun list(suborg: String) = inner.list(suborg).filter { it.spec.id !in gone }
+
+    override fun find(id: String) = inner.find(id)?.takeIf { id !in gone }
+
+    override fun lost(suborg: String) = inner.list(suborg).filter { it.spec.id in gone }
+}
+
+private class LosesDeleteAnswer(private val inner: FakeSandboxCluster) : SandboxCluster by inner {
+    override fun delete(id: String) {
+        val there = inner.find(id) != null
+        inner.delete(id)
+        if (there) throw SandboxActionFailed("no answer")
+    }
+}
+
+private class CutOffBeforeKey(private val inner: FakeSandboxCluster) : SandboxCluster by inner {
+    var cutsOff = true
+
+    override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord {
+        if (!cutsOff) return inner.create(spec, holder, startedAt)
+        inner.create(spec.copy(requestKey = null), holder, startedAt)
+        throw Error("the service stops here")
+    }
+}
+
+private class OpenAdmission : AdmissionPort {
+    val released = mutableListOf<String>()
+
+    override fun admit(request: AdmissionRequest): Admission = Admission.Start
+
+    override fun release(sandboxId: String) {
+        released += sandboxId
+    }
+}
+
 @ExtendWith(OutputCaptureExtension::class)
 class SignInEndRulesTest {
     private val clock = HandClock()
@@ -55,10 +93,14 @@ class SignInEndRulesTest {
     private var stopsInSignOut = false
     private var archives = true
     private var deleteFails = false
+    private var signInUnknown = false
     private var stored = MemoryHistory()
 
     private val signIns = object : SignInPort {
-        override fun hasSignedIn(id: String): Boolean = signedIn
+        override fun hasSignedIn(id: String): Boolean {
+            check(!signInUnknown) { "no answer" }
+            return signedIn
+        }
 
         override fun signOut(id: String) {
             done += "sign out $id"
@@ -81,7 +123,10 @@ class SignInEndRulesTest {
         pod = AgentRuntimeSettings.Pod("agent-sandboxes", "", ""),
     )
 
-    private fun service(cluster: SandboxCluster = LoggedCluster(FakeSandboxCluster(), done) { deleteFails }): SandboxService {
+    private fun service(
+        cluster: SandboxCluster = LoggedCluster(FakeSandboxCluster(), done) { deleteFails },
+        admission: AdmissionPort? = null,
+    ): SandboxService {
         val ids = object : SandboxIds {
             override fun next(): String = "7"
         }
@@ -91,7 +136,9 @@ class SignInEndRulesTest {
             else ArchiveResult.Failed("no answer")
         }
         val history = ServiceHistory(stored)
-        return SandboxService(cluster, settings, clock, ids, archive, signIns = signIns, history = history)
+        return SandboxService(
+            cluster, settings, clock, ids, archive, admission = admission, signIns = signIns, history = history,
+        )
     }
 
     private fun SandboxService.told() = notices("factory").map { it.message }
@@ -385,6 +432,56 @@ class SignInEndRulesTest {
         assertEquals(emptyList<SandboxView>(), service(inner).list("factory"))
     }
 
+    private val keyed = SandboxRequest(
+        "factory", "a6", "agent-runtime", "trial", "session-1", false, requestKey = "key-a", signIn = true,
+    )
+
+    @Test
+    fun `a repeat of a marked start whose actor is gone makes no new one before the sweep ends it`() {
+        val cluster = LosesActors(FakeSandboxCluster())
+        val service = service(cluster)
+        cluster.gone += service.start(keyed).id
+
+        assertThrows(StartEnded::class.java) { service.start(keyed) }
+    }
+
+    @Test
+    fun `a repeat of a cut-off marked start that was stopped makes no new agent sandbox`() {
+        val cluster = CutOffBeforeKey(FakeSandboxCluster())
+        val service = service(cluster, OpenAdmission())
+        assertThrows(Error::class.java) { service.start(keyed) }
+        cluster.cutsOff = false
+        service.stop(service.list("factory").single().id)
+
+        assertThrows(StartEnded::class.java) { service.start(keyed) }
+
+        assertEquals(emptyList<SandboxView>(), service.list("factory"))
+    }
+
+    @Test
+    fun `an end whose delete lost its answer is finished by the sweep, and frees its place`() {
+        val admission = OpenAdmission()
+        val service = service(LosesDeleteAnswer(FakeSandboxCluster()), admission)
+        val id = service.started()
+        assertThrows(SandboxActionFailed::class.java) { service.stop(id) }
+
+        ExpirySweeper(service, settings, clock).sweep()
+
+        assertEquals(listOf(id), admission.released)
+        assertEquals(SandboxState.GONE, service.stop(id).state)
+    }
+
+    @Test
+    fun `a marked agent sandbox is signed out also when the service cannot tell if a sign-in was made`() {
+        val service = service()
+        val id = service.started()
+        signInUnknown = true
+
+        service.stop(id)
+
+        assertTrue("sign out $id" in done, done.toString())
+    }
+
     @Test
     fun `with a damaged history, no marked agent sandbox starts, and one with no mark does`() {
         val damaged = object : HistoryStore by MemoryHistory() {
@@ -396,9 +493,13 @@ class SignInEndRulesTest {
         val history = ServiceHistory(damaged)
         val service = SandboxService(FakeSandboxCluster(), settings, clock, ids, history = history)
 
-        val refused = assertThrows(SandboxActionFailed::class.java) { service.started() }
+        val refused = assertThrows(SandboxActionUnavailable::class.java) { service.started() }
 
-        assertEquals("blocked: The history is damaged. Restore it.", refused.message)
+        assertEquals(
+            "blocked: the history of the marked agent sandboxes of this service is damaged, so it starts no " +
+                "marked one. Ask the owner of the service to repair it; the service log names the file.",
+            refused.message,
+        )
         service.started(signIn = false)
     }
 

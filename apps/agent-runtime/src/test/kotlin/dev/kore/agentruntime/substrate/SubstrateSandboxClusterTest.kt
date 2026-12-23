@@ -25,6 +25,7 @@ internal class FakeAte : AteCommand {
     val lostAnswers = mutableSetOf<String>()
     var garbled = false
     var refused = false
+    val unanswered = mutableSetOf<String>()
 
     override fun run(arguments: List<String>): AteResult {
         calls += arguments.joinToString(" ")
@@ -34,6 +35,7 @@ internal class FakeAte : AteCommand {
         val name = arguments[2].takeUnless { it == "-a" }
         if (refused) return failed("failed to $verb actor: rpc error: code = PermissionDenied desc = no")
         if (garbled && verb == "get") return AteResult(0, "not json", "")
+        if (verb == "get" && name in unanswered) return failed("failed to get actor: rpc error: code = Unavailable")
         if (verb in broken) return failed("failed to $verb actor: rpc error: code = Unavailable desc = no answer")
         if (verb == "create") {
             if (actors.containsKey(name)) {
@@ -289,6 +291,15 @@ class SubstrateSandboxClusterTest {
         assertEquals("SERVICES_NOT_AVAILABLE", services.code)
         assertEquals("SHAPE_NOT_AVAILABLE", shape.code)
         assertTrue(ate.calls.isEmpty())
+    }
+
+    @Test
+    fun `one marked actor that cannot be asked for does not hide the other lost ones`() {
+        listOf("7", "8").forEach { cluster.create(spec(it).copy(signIn = true), "session-1", started) }
+        ate.actors.clear()
+        ate.unanswered += "sandbox-7"
+
+        assertEquals(listOf("8"), cluster.lost("factory").map { it.spec.id })
     }
 
     @Test
