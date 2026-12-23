@@ -8,18 +8,30 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 
 class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) {
-    fun open(leaf: Int, sandbox: String, role: Role): ClaimOutcome {
+    fun open(leaf: Int, sandbox: String, role: Role, requestId: String): ClaimOutcome {
         requireFlagOn()
+        require(requestId.isNotBlank()) {
+            "The request ID is blank. Send the same request ID on every retry of one open, and a new one for each new open."
+        }
+        byRequest(requestId)?.let { return ClaimOutcome.Done(it) }
         return try {
-            val key = jdbc.queryForObject(OPEN_SQL, String::class.java, leaf, leaf, sandbox, role.wire)!!
+            val key = jdbc.queryForObject(OPEN_SQL, String::class.java, leaf, leaf, sandbox, role.wire, requestId)!!
             ClaimOutcome.Done(byKey(key)!!)
         } catch (clash: DuplicateKeyException) {
-            list(ClaimFilter(open = true, leaf = leaf))
-                .singleOrNull { it.sandbox == sandbox && it.role == role }
-                ?.let { ClaimOutcome.Done(it) }
-                ?: ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED)
+            val message = clash.message.orEmpty()
+            when {
+                message.contains(REQUEST_INDEX) -> ClaimOutcome.Done(byRequest(requestId) ?: throw clash)
+                message.contains(LEAF_INDEX) -> sameOpenClaim(leaf, sandbox, role)?.let { ClaimOutcome.Done(it) }
+                    ?: ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED)
+                else -> throw clash
+            }
         }
     }
+
+    private fun sameOpenClaim(leaf: Int, sandbox: String, role: Role): Claim? =
+        list(ClaimFilter(open = true, leaf = leaf)).singleOrNull { it.sandbox == sandbox && it.role == role }
+
+    private fun byRequest(requestId: String): Claim? = select(" AND o.request_id = ?", requestId).singleOrNull()
 
     fun end(key: String, reason: EndReason): ClaimOutcome {
         requireFlagOn()
@@ -70,13 +82,15 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
 
     private companion object {
         const val CLAIMS_FLAG = "lanes-claims"
+        const val LEAF_INDEX = "claims_one_open_claim_per_leaf"
+        const val REQUEST_INDEX = "claims_one_open_row_per_request"
 
         const val OPEN_SQL =
             """
-            INSERT INTO claims (kind, claim_key, leaf, generation, sandbox, role)
+            INSERT INTO claims (kind, claim_key, leaf, generation, sandbox, role, request_id)
             SELECT 'open', 'c-' || nextval('claim_key_seq'), CAST(? AS integer),
                    (SELECT count(*) FROM claims WHERE kind = 'end' AND leaf = CAST(? AS integer)) + 1,
-                   CAST(? AS text), CAST(? AS text)
+                   CAST(? AS text), CAST(? AS text), CAST(? AS text)
             RETURNING claim_key
             """
 
