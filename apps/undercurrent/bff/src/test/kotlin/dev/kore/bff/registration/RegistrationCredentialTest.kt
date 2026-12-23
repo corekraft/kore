@@ -100,8 +100,7 @@ class RegistrationCredentialTest :
             }
 
             it("refuses a token that is not yet valid") {
-                val token =
-                    signedWith(key, claims(notBefore = Instant.now().plusSeconds(3600)))
+                val token = signedWith(key, claims(notBefore = Instant.now().plusSeconds(3600)))
                 checkServing(keys).accepts(bearer(token)) shouldBe false
             }
 
@@ -147,10 +146,12 @@ class RegistrationCredentialTest :
                 val check =
                     RegistrationCredentialCheck(
                         registrationJwtDecoder(
-                            CachedKeySet(fetch = {
-                                fetches += 1
-                                keys
-                            }),
+                            CachedKeySet(
+                                fetch = {
+                                    fetches += 1
+                                    keys
+                                }
+                            ),
                             ISSUER,
                             ALLOWED,
                         )
@@ -267,17 +268,19 @@ class RegistrationCredentialTest :
 
             it("reads the key set from a 200 answer") {
                 val answer = KeySetAnswer(200, ByteArrayInputStream(keys.toString().toByteArray()))
-                keySetFetcher(URI.create("http://127.0.0.1:9443/k"), send = {
-                    CompletableFuture.completedFuture(answer)
-                })().keys.size shouldBe 1
+                keySetFetcher(
+                    URI.create("http://127.0.0.1:9443/k"),
+                    send = { CompletableFuture.completedFuture(answer) },
+                )().keys.size shouldBe 1
             }
 
             it("refuses a key set that answers anything but 200") {
                 val answer = KeySetAnswer(404, ByteArrayInputStream(ByteArray(0)))
                 shouldThrow<IllegalStateException> {
-                    keySetFetcher(URI.create("http://127.0.0.1:9443/k"), send = {
-                        CompletableFuture.completedFuture(answer)
-                    })()
+                    keySetFetcher(
+                        URI.create("http://127.0.0.1:9443/k"),
+                        send = { CompletableFuture.completedFuture(answer) },
+                    )()
                 }
             }
 
@@ -285,9 +288,10 @@ class RegistrationCredentialTest :
                 val oversized = ByteArray(KEY_SET_MAX_BYTES + 1)
                 val answer = KeySetAnswer(200, ByteArrayInputStream(oversized))
                 shouldThrow<IllegalStateException> {
-                    keySetFetcher(URI.create("http://127.0.0.1:9443/k"), send = {
-                        CompletableFuture.completedFuture(answer)
-                    })()
+                    keySetFetcher(
+                        URI.create("http://127.0.0.1:9443/k"),
+                        send = { CompletableFuture.completedFuture(answer) },
+                    )()
                 }
             }
 
