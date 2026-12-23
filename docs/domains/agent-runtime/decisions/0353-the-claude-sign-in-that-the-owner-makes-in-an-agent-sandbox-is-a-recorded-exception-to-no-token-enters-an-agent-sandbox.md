@@ -193,6 +193,10 @@ the session.
 A marked agent sandbox that crashed has no files left to archive. The service
 deletes it at the next sweep and tells the owner to end the session.
 
+A start that did not finish gets no notice, because no command and no terminal
+opens in it. If the service saw a sign-in there, or cannot tell, the owner gets
+the notice.
+
 The record
 [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md)
 refines this section. It names the ends with no archive. Only a command counts as
