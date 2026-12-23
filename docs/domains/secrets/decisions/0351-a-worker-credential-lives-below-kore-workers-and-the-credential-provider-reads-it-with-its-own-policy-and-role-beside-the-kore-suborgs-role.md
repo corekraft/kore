@@ -34,8 +34,10 @@ If a worker credential sat below the suborg's own path, a reader of that suborg 
 5. The role binds only the ServiceAccount `credential-provider` in the namespace `kore-credential-provider`. No ServiceAccount of a suborg reader gets the role.
 6. One provider role reads every suborg under `kore-workers`. The role reaches one thing: the read of each listed suborg's grant names, each directly below that suborg. The provider's check of the worker record in Grants is the only separation between suborgs and between grants. OpenBao does not separate them.
 7. The stack applies only to the OpenBao that reports the cluster name `kore-nonprod`. The stack holds that name in its own code. The stack reads the name from the health endpoint at `vault_address`. The address does not identify the target. A run refuses before it changes anything when the target reports another name, or no name.
-9. Only a nonprod server config sets the name `kore-nonprod`. That config is the wiring of [Wire the OpenBao memory-only seal into the nonprod and prod overlays, behind the openbao flag](https://github.com/corekraft/kore/issues/6645). The owner of that wiring merges the name before the first start of the nonprod OpenBao. The `openbao` flag is on at that start. An apply of this stack is too late. An OpenBao that started earlier can keep its old name. No prod, vps or common values file sets the name, and a spec test fails if one does.
 8. To revoke one suborg, the person removes it from the list and applies. To revoke every suborg, the person sets the list to empty and applies. A token with the policy then gets permission denied on its next read.
+9. Only a nonprod server config sets the name `kore-nonprod`. Its wiring is [Wire the OpenBao memory-only seal into the nonprod and prod overlays, behind the openbao flag](https://github.com/corekraft/kore/issues/6645).
+10. The owner of that wiring merges the name before the first start of the nonprod OpenBao. The owner turns on the `openbao` flag before that start. An apply of this stack is too late. An OpenBao that started earlier can keep its old name.
+11. No prod, vps or common values file sets the name. A spec test fails if one does.
 
 ## Why
 
