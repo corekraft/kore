@@ -1,0 +1,35 @@
+---
+status: accepted
+summary: Before a public image is pushed, Kore reads each file of the image for secrets with its own reader and TruffleHog, and a file that it cannot read stops the push.
+date: 2026-12-23
+last-verified: 2026-12-23
+---
+
+# ADR 0370: The image workflow reads each file of an image for secrets before the push
+
+Source: [The image workflow scans each public image for secrets before the push, and a finding stops the run](https://github.com/corekraft/kore/issues/8693)
+
+Refines: [Security and quality scans](../../../decisions/0030-security-and-quality-scans.md)
+
+## Context
+
+Anybody can pull a public image. The plaintext scan of the image workflow reads only the files that git tracks. It does not read the image.
+
+TruffleHog can scan a folder of files, but it does not read each file. It skips an executable file and a picture, and it logs nothing. It skips a file for its size, its depth or its time, and it ends with exit code 0.
+
+[Image scanning uses Syft and Grype, audit first](0258-image-scanning-uses-syft-and-grype-audit-first.md) finds vulnerabilities. It does not find secrets.
+
+## Decision
+
+1. `tools/image-scan` reads the file of each image before the push. It reads each layer, also a deleted file, and the configuration.
+2. It opens each archive itself. It gives TruffleHog the printable text of each file, so TruffleHog skips no file for its type.
+3. The push stops when the step cannot read a file. It also stops when TruffleHog is missing, fails or logs a skip.
+4. TruffleHog has the version that `.mise.toml` pins. Kore adds rules for an age secret key, a Claude token and a private key in PEM form.
+5. A finding passes only with a written entry. The entry names the image, the path, the rule and the sha256 of the file. A new entry needs the yes of owner-main or of the lead of the images domain. No flag turns the scan off.
+6. The step sends no finding to the service of the secret to verify it.
+
+## Consequences
+
+- An image with a packed format that the step cannot open is not published. The image must drop the file, or the step must learn the format.
+- A secret with no known form passes. An encrypted secret and a key in binary form also pass.
+- The secret scan of the writer image of agent-runtime uses Trivy and a list of paths. This record changes nothing there.

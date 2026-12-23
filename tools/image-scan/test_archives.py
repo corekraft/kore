@@ -1,0 +1,116 @@
+import bz2
+import gzip
+import io
+import lzma
+import tarfile
+import unittest
+import zipfile
+import zlib
+
+import archives
+
+VALUE = b"made-up-text"
+
+
+def tar_of(files, mode="w", links=()):
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode=mode) as archive:
+        for name, data in files:
+            member = tarfile.TarInfo(name)
+            member.size = len(data)
+            archive.addfile(member, io.BytesIO(data))
+        for name, target in links:
+            member = tarfile.TarInfo(name)
+            member.type = tarfile.SYMTYPE
+            member.linkname = target
+            archive.addfile(member)
+    return buffer.getvalue()
+
+
+def zip_of(name, data):
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(name, data)
+    return buffer.getvalue()
+
+
+def ar_of(name, data):
+    header = b"%-16s%-12s%-6s%-6s%-8s%-10d`\n" % (name.encode(), b"0", b"0", b"0", b"644", len(data))
+    return b"!<arch>\n" + header + data + b"\n" * (len(data) % 2)
+
+
+def walked(data, **limits):
+    return dict(archives.walk("f", data, "layer 1: ", **limits))
+
+
+class OpensTest(unittest.TestCase):
+    def test_gives_a_plain_file_as_it_is(self):
+        self.assertEqual({"f": VALUE}, walked(VALUE))
+
+    def test_gives_each_member_of_an_archive_inside_an_archive(self):
+        jar = zip_of("lib/inner.jar", zip_of("App.class", VALUE))
+
+        self.assertEqual(VALUE, walked(jar)["f!lib/inner.jar!App.class"])
+
+    def test_gives_the_content_of_each_packed_stream(self):
+        packed = {
+            "gzip": gzip.compress(VALUE),
+            "xz": lzma.compress(VALUE),
+            "lzma": lzma.compress(VALUE, format=lzma.FORMAT_ALONE),
+            "bzip2": bz2.compress(VALUE),
+            "zlib": zlib.compress(VALUE),
+        }
+        for kind, data in packed.items():
+            with self.subTest(kind):
+                self.assertIn(("f", VALUE), list(archives.walk("f", data, "")))
+
+    def test_gives_the_members_of_an_ar_archive(self):
+        self.assertEqual(VALUE, walked(ar_of("control", VALUE))["f!control"])
+
+    def test_gives_the_names_and_link_targets_of_a_tar_archive(self):
+        data = tar_of([("name-in-archive", b"x")], links=[("link", "target-of-link")])
+
+        names = walked(data)["f!(names)"]
+
+        self.assertIn(b"name-in-archive", names)
+        self.assertIn(b"target-of-link", names)
+
+
+class StopsTest(unittest.TestCase):
+    def refused(self, data, **limits):
+        with self.assertRaises(archives.ScanError) as raised:
+            walked(data, **limits)
+        self.assertIn("layer 1: f", str(raised.exception))
+        return str(raised.exception)
+
+    def test_stops_at_data_after_the_end_of_a_tar_archive(self):
+        self.refused(tar_of([("a", b"x")]) + VALUE)
+
+    def test_stops_at_a_broken_header_after_the_first_member_of_a_tar_archive(self):
+        whole = tar_of([("a", b"x"), ("b", VALUE)])
+
+        self.refused(whole[:1024] + b"\xff" * 512 + whole[1536:])
+
+    def test_stops_at_a_tar_member_that_is_cut_off(self):
+        self.refused(tar_of([("a", b"x" * 4000)])[:2048])
+
+    def test_stops_at_an_ar_member_that_is_cut_off(self):
+        self.refused(ar_of("control", VALUE)[:-4])
+
+    def test_stops_at_a_broken_packed_stream(self):
+        self.refused(b"\x1f\x8b\x08\x00broken")
+
+    def test_stops_at_a_packed_format_that_it_cannot_open(self):
+        for magic in (b"\x28\xb5\x2f\xfd", b"LZIP", b"\x1f\x9d", b"\x89LZO\x00", b"MSCF", b"hsqs", b"\x02\x21\x4c\x18"):
+            with self.subTest(magic):
+                self.refused(magic + b"\x00" * 8)
+
+    def test_stops_at_an_archive_deeper_than_the_limit(self):
+        self.assertIn("deep", self.refused(zip_of("b.zip", zip_of("c", VALUE)), max_depth=1))
+
+    def test_stops_at_a_member_larger_than_the_limit(self):
+        self.assertIn("larger", self.refused(zip_of("c", b"x" * 5000), max_bytes=4000))
+
+
+if __name__ == "__main__":
+    unittest.main()
