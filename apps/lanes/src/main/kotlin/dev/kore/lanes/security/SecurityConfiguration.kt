@@ -13,7 +13,16 @@ class SecurityConfiguration {
         http
             .csrf { it.ignoringRequestMatchers("/weights", "/weights/*", "/admissions/*") }
             .authorizeHttpRequests {
-                it.requestMatchers("/health", ProbeController.PATH, "/weights", "/weights/*", "/admissions/*").permitAll().anyRequest().denyAll()
+                it.requestMatchers(
+                    "/health",
+                    ProbeController.PATH,
+                    "/weights",
+                    "/weights/*",
+                    "/admissions/*",
+                    "/actuator/health",
+                    "/actuator/health/readiness",
+                    "/actuator/health/liveness",
+                ).permitAll().anyRequest().denyAll()
             }
             .build()
 
