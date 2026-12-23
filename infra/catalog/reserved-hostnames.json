@@ -35,6 +35,7 @@
     "opentelemetry-operator-system",
     "platform",
     "platform-configuration",
+    "podcertificate-controller-system",
     "reference",
     "sealed-secrets",
     "smtp",
