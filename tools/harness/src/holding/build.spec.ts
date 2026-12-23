@@ -8,6 +8,7 @@ const BASE = "a".repeat(40);
 const BLOB = "d".repeat(40);
 const TREE = "1".repeat(40);
 const BUILT = "2".repeat(40);
+const TITLE = "Add the work routes of the relay";
 
 const checked: Checked = {
   commit: COMMIT,
@@ -74,7 +75,7 @@ describe("HoldingBuild.commit", () => {
   it("commits on the base, adds a worktree and only then merges main", async () => {
     const { build, ran } = world();
 
-    expect(await build.commit(checked, "/repo/w")).toEqual({
+    expect(await build.commit(checked, TITLE, "/repo/w")).toEqual({
       commit: BUILT,
       branch: "holding/ticket-7",
       worktree: "/repo/w",
@@ -82,7 +83,7 @@ describe("HoldingBuild.commit", () => {
     expect(ran()).toEqual([
       "rev-parse --verify --quiet refs/heads/holding/ticket-7",
       ...TREE_STEPS,
-      `commit-tree ${TREE} -p ${BASE} -m chore: apply the result of sandbox ticket 7 -m Holding commit: ${COMMIT}`,
+      `commit-tree ${TREE} -p ${BASE} -m chore: apply the sandbox result of ${TITLE} -m Refs #7 -m Holding commit: ${COMMIT}`,
       `worktree add -b holding/ticket-7 /repo/w ${BUILT}`,
       "-C /repo/w merge --no-edit origin/main",
     ]);
@@ -96,7 +97,7 @@ describe("HoldingBuild.commit", () => {
       },
     });
 
-    expect(await build.commit(checked, "/repo/w")).toMatchObject({
+    expect(await build.commit(checked, TITLE, "/repo/w")).toMatchObject({
       commit: BUILT,
       mergeProblem: "CONFLICT in a",
     });
@@ -110,7 +111,7 @@ describe("HoldingBuild.commit", () => {
       },
     });
 
-    await expect(build.commit(checked, "/repo/w")).rejects.toThrow(
+    await expect(build.commit(checked, TITLE, "/repo/w")).rejects.toThrow(
       "`git -C /repo/w merge --no-edit origin/main` failed: fatal: no memory.",
     );
   });
@@ -120,7 +121,7 @@ describe("HoldingBuild.commit", () => {
       "write-tree": { stderr: "fatal: unmerged\n", code: 128 },
     });
 
-    await expect(build.commit(checked, "/repo/w")).rejects.toThrow(
+    await expect(build.commit(checked, TITLE, "/repo/w")).rejects.toThrow(
       "`git write-tree` failed: fatal: unmerged.",
     );
     expect(ran().at(-1)).toBe("write-tree");
@@ -145,7 +146,7 @@ describe("HoldingBuild.commit after a run that stopped partway", () => {
   it("adds the missing worktree to the commit of the earlier run and merges", async () => {
     const { build, ran } = earlierRun();
 
-    expect(await build.commit(checked, "/repo/w")).toEqual({
+    expect(await build.commit(checked, TITLE, "/repo/w")).toEqual({
       commit: BUILT,
       branch: "holding/ticket-7",
       worktree: "/repo/w",
@@ -158,7 +159,7 @@ describe("HoldingBuild.commit after a run that stopped partway", () => {
   it("merges in the worktree that already holds the branch", async () => {
     const { build, ran } = earlierRun({ [LIST]: { stdout: at("/old") } });
 
-    expect(await build.commit(checked, "/repo/w")).toMatchObject({
+    expect(await build.commit(checked, TITLE, "/repo/w")).toMatchObject({
       worktree: "/old",
     });
     expect(ran().join("\n")).not.toContain("worktree add");
@@ -171,7 +172,7 @@ describe("HoldingBuild.commit after a run that stopped partway", () => {
       "-C /old rev-parse --verify --quiet MERGE_HEAD": { code: 0 },
     });
 
-    expect(await build.commit(checked, "/repo/w")).toMatchObject({
+    expect(await build.commit(checked, TITLE, "/repo/w")).toMatchObject({
       mergeProblem: "A merge is open in /old. Resolve it and commit it there.",
     });
     expect(ran().join("\n")).not.toContain(" merge --no-edit");
@@ -191,7 +192,7 @@ describe("HoldingBuild.commit after a run that stopped partway", () => {
         [LIST]: { stdout: listed },
       });
 
-      await expect(build.commit(checked, "/repo/w")).rejects.toThrow(
+      await expect(build.commit(checked, TITLE, "/repo/w")).rejects.toThrow(
         `The branch holding/ticket-7 does not hold this holding commit. ${fix}`,
       );
       expect(ran().join("\n")).not.toContain("worktree add");

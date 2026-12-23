@@ -42,7 +42,11 @@ export class HoldingBuild {
     ]);
   }
 
-  async commit(checked: Checked, worktree: string): Promise<Built> {
+  async commit(
+    checked: Checked,
+    title: string,
+    worktree: string,
+  ): Promise<Built> {
     const branch = `holding/ticket-${checked.ticket}`;
     const exists = await this.answers([
       "rev-parse",
@@ -61,7 +65,9 @@ export class HoldingBuild {
         "-p",
         checked.base,
         "-m",
-        `chore: apply the result of sandbox ticket ${checked.ticket}`,
+        `chore: apply the sandbox result of ${title}`,
+        "-m",
+        `Refs #${checked.ticket}`,
         "-m",
         `Holding commit: ${checked.commit}`,
       ])
