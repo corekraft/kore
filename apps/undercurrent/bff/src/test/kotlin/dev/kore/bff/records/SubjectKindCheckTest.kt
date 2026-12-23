@@ -12,10 +12,21 @@ private val mapper = ObjectMapper()
 private val fixtureFolder = File("src/test/resources/subject-kinds")
 
 private val closedListWires =
-    listOf("service", "agent", "lane", "feature", "idea", "plan", "step", "database", "backup", "drill")
+    listOf(
+        "service",
+        "agent",
+        "lane",
+        "feature",
+        "idea",
+        "plan",
+        "step",
+        "database",
+        "backup",
+        "drill",
+    )
 
 private fun fixtureKind(wire: String): String =
-    mapper.readTree(File(fixtureFolder, "$wire.json")).get("kind").asText()
+    mapper.readTree(File(fixtureFolder, "$wire.json")).get("kind").asString()
 
 class SubjectKindCheckTest :
     DescribeSpec({
@@ -29,18 +40,20 @@ class SubjectKindCheckTest :
 
             closedListWires.forEach { wire ->
                 it("accepts the kind $wire from its fixture") {
-                    SubjectKindCheck.kindOf(fixtureKind(wire)) shouldBe SubjectKind.valueOf(wire.uppercase())
+                    SubjectKindCheck.kindOf(fixtureKind(wire)) shouldBe
+                        SubjectKind.valueOf(wire.uppercase())
                 }
             }
         }
 
         describe("SubjectKindCheck.kindOf on a kind outside the closed list") {
             it("refuses an unknown kind and its message names the ten kinds") {
-                val error = shouldThrow<IllegalArgumentException> { SubjectKindCheck.kindOf("colour") }
+                val error =
+                    shouldThrow<IllegalArgumentException> { SubjectKindCheck.kindOf("colour") }
 
                 error.message shouldBe
                     "No subject kind named `colour`. Use one of: service, agent, lane, feature, " +
-                    "idea, plan, step, database, backup, drill."
+                        "idea, plan, step, database, backup, drill."
             }
 
             it("refuses a kind that stored records use but the closed list leaves out") {
@@ -56,16 +69,17 @@ class SubjectKindCheckTest :
         describe("SubjectKind wire values") {
             it("keeps the wire value of each kind that stored records already use") {
                 mapOf(
-                    SubjectKind.IDEA to "idea",
-                    SubjectKind.PLAN to "plan",
-                    SubjectKind.PLANSTEP to "planstep",
-                    SubjectKind.FLAG to "flag",
-                    SubjectKind.UPTIMEDAY to "uptimeday",
-                    SubjectKind.ACTIVATION to "activation",
-                    SubjectKind.MANDATES to "mandates",
-                    SubjectKind.LANE to "lane",
-                    SubjectKind.FACTORY to "factory",
-                ).forEach { (kind, wire) -> kind.wire shouldBe wire }
+                        SubjectKind.IDEA to "idea",
+                        SubjectKind.PLAN to "plan",
+                        SubjectKind.PLANSTEP to "planstep",
+                        SubjectKind.FLAG to "flag",
+                        SubjectKind.UPTIMEDAY to "uptimeday",
+                        SubjectKind.ACTIVATION to "activation",
+                        SubjectKind.MANDATES to "mandates",
+                        SubjectKind.LANE to "lane",
+                        SubjectKind.FACTORY to "factory",
+                    )
+                    .forEach { (kind, wire) -> kind.wire shouldBe wire }
             }
         }
     })
