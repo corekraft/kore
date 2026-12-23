@@ -1,0 +1,5 @@
+FROM eclipse-temurin@sha256:daac5882d913911e9e6a8636545b89fa774963a97a2f18f57825d288246ff15a
+COPY --chmod=0755 kubectl-ate /app/kubectl-ate
+COPY --chmod=0644 agent-runtime.jar /app/agent-runtime.jar
+USER 1000:1000
+ENTRYPOINT ["java", "-jar", "/app/agent-runtime.jar"]

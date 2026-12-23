@@ -1,0 +1,120 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agent-runtime
+  labels:
+    ate.dev/api-access: "true"
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: agent-runtime
+  namespace: agent-runtime
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agent-runtime-kubeconfig
+  namespace: agent-runtime
+data:
+  kubeconfig: |
+    apiVersion: v1
+    kind: Config
+    current-context: in-cluster
+    contexts:
+    - name: in-cluster
+      context:
+        cluster: in-cluster
+        user: agent-runtime
+    clusters:
+    - name: in-cluster
+      cluster:
+        server: https://kubernetes.default.svc
+        certificate-authority: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+    users:
+    - name: agent-runtime
+      user:
+        tokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-runtime
+  namespace: agent-runtime
+spec:
+  replicas: 1
+  minReadySeconds: 20
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: agent-runtime
+  template:
+    metadata:
+      labels:
+        app: agent-runtime
+    spec:
+      serviceAccountName: agent-runtime
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+      - name: agent-runtime
+        image: IMAGE
+        args:
+        - --server.address=127.0.0.1
+        - --server.port=8080
+        - --agent-runtime.substrate.command=/app/kubectl-ate
+        - --agent-runtime.substrate.kubeconfig=/etc/agent-runtime/kubeconfig
+        - --agent-runtime.substrate.endpoint=api.ate-system.svc:443
+        - --agent-runtime.substrate.token-file=/run/substrate/token
+        - --agent-runtime.substrate.router=atenet-router.ate-system.svc:443
+        - --agent-runtime.substrate.router-credentials=/run/router/credential-bundle.pem
+        - --agent-runtime.substrate.router-ca=/run/router/router-ca.pem
+        - --agent-runtime.substrate.atespace=ate-demo-sandbox
+        - --agent-runtime.substrate.template=TEMPLATE
+        - --agent-runtime.quotas.factory=2
+        - --agent-runtime.warm-pool=0
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 100m
+            memory: 384Mi
+          limits:
+            memory: 768Mi
+        volumeMounts:
+        - name: kubeconfig
+          mountPath: /etc/agent-runtime
+        - name: substrate-token
+          mountPath: /run/substrate
+        - name: router-client
+          mountPath: /run/router
+      volumes:
+      - name: kubeconfig
+        configMap:
+          name: agent-runtime-kubeconfig
+      - name: substrate-token
+        projected:
+          defaultMode: 0444
+          sources:
+          - serviceAccountToken:
+              audience: api.ate-system.svc
+              path: token
+      - name: router-client
+        projected:
+          defaultMode: 0444
+          sources:
+          - podCertificate:
+              signerName: podidentity.podcert.ate.dev/identity
+              keyType: ECDSAP256
+              credentialBundlePath: credential-bundle.pem
+          - clusterTrustBundle:
+              signerName: servicedns.podcert.ate.dev/identity
+              labelSelector:
+                matchLabels:
+                  podcert.ate.dev/canarying: live
+              path: router-ca.pem
