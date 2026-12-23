@@ -1,5 +1,8 @@
 package dev.kore.bff.registration
 
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.nimbusds.jose.JWSAlgorithm
 import com.nimbusds.jose.JWSHeader
 import com.nimbusds.jose.crypto.RSASSASigner
@@ -22,6 +25,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
+import org.slf4j.LoggerFactory
 
 private const val ISSUER = "http://127.0.0.1:9443"
 private const val SUBJECT = "lanes"
@@ -127,6 +131,26 @@ class RegistrationCredentialTest :
             it("refuses every token when no subject is allowed") {
                 val token = signedWith(key, claims())
                 checkServing(keys, allowed = emptySet()).accepts(bearer(token)) shouldBe false
+            }
+
+            it("refuses a valid token while the settings are incomplete") {
+                val token = signedWith(key, claims())
+                RegistrationCredentialCheck(null).accepts(bearer(token)) shouldBe false
+            }
+
+            it("logs no part of a refused token") {
+                val token = signedWith(key, claims(audience = "undercurrent-publisher"))
+                val root = LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME) as Logger
+                val appender = ListAppender<ILoggingEvent>().apply { start() }
+                root.addAppender(appender)
+                try {
+                    checkServing(keys).accepts(bearer(token)) shouldBe false
+                } finally {
+                    root.detachAppender(appender)
+                }
+                val logged = appender.list.map { it.formattedMessage }
+                logged.any { it.contains("A registration token was refused") } shouldBe true
+                logged.any { it.contains(token) } shouldBe false
             }
 
             it("refuses every token when the key set cannot be fetched") {
