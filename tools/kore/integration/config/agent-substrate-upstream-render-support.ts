@@ -16,8 +16,10 @@ export const copies: Record<string, string[]> = {
     `${installs}/atelet.yaml`,
     `${installs}/atenet-router.yaml`,
     `${installs}/generated/role.yaml`,
+    `${installs}/postgres/postgres.yaml`,
     `${installs}/sandboxconfig-gvisor.yaml`,
     `${installs}/sandboxconfig-validation.yaml`,
+    "pkg/postgressetup/setup.sql",
   ],
   "platform-substrate-crds": [
     "LICENSE",
