@@ -38,7 +38,7 @@ async function parts() {
   );
 }
 
-async function containers() {
+async function containers(values: string[] = []) {
   const root = await findRoot();
   const rendered = await Promise.all(
     (await parts()).map(async ({ name, chart, namespace }) => {
@@ -48,6 +48,7 @@ async function containers() {
         join(root, chart!),
         "--namespace",
         namespace,
+        ...values,
       ]);
       return parseAllDocuments(stdout).map((d) => d.toJS() as Manifest | null);
     }),
@@ -97,6 +98,18 @@ test("each image of Agent Substrate is an approved image of release v1.1.0, pinn
     );
     expect(approved).toContain(image);
   }
+});
+
+test("an environment can point each image at its mirror with no chart change", async () => {
+  const mirrored = await containers([
+    "--set",
+    "image.repository=mirror.test/a",
+  ]);
+  expect(mirrored.map(({ image }) => image)).toEqual(
+    (await containers()).map(({ image }) =>
+      image.replace(/^[^:]+/, "mirror.test/a"),
+    ),
+  );
 });
 
 test("no environment turns Agent Substrate on", async () => {

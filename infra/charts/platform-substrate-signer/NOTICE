@@ -3,5 +3,5 @@ https://github.com/agent-substrate/substrate at v1.1.0, commit 16a64bfcacc70d0c1
 Copyright 2026 The Agent Substrate Authors. Licensed under the Apache License, Version 2.0:
 http://www.apache.org/licenses/LICENSE-2.0
 
-Changes: the image is pinned by digest, the container has a memory limit, and the Namespace object
+Changes: the image comes from values.yaml, pinned by digest, the container has a memory limit, and the Namespace object
 and the comments are removed.
