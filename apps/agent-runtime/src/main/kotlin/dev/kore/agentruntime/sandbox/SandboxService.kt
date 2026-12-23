@@ -21,6 +21,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
+import org.slf4j.LoggerFactory
 
 interface SandboxIds {
     fun next(): String
@@ -31,6 +32,9 @@ data class StartResult(val view: SandboxView, val replayed: Boolean)
 private const val SHAPE_SIZE_NAME = "shape"
 private const val MAX_IDENTITY_HOURS = 24
 private const val MAX_IDENTITY_ATTEMPTS = 8
+private const val SUSPEND_OFF =
+    "blocked: suspend is off on this service, because a suspend writes the memory of an agent sandbox " +
+        "to a snapshot; leave it running, or stop it"
 
 class SandboxService(
     private val cluster: SandboxCluster,
@@ -42,11 +46,13 @@ class SandboxService(
     private val admission: AdmissionPort? = null,
     private val identity: WorkerIdentityPort? = null,
 ) {
+    private val log = LoggerFactory.getLogger(SandboxService::class.java)
     private val pool = pool ?: WarmPool(cluster, settings, clock, ids, admission)
     private val suborgLocks = ConcurrentHashMap<String, ReentrantLock>()
     private val sandboxLocks = ConcurrentHashMap<String, ReentrantLock>()
     private val kept = ConcurrentHashMap<String, SandboxRecord>()
     private val issueEnds = ConcurrentHashMap<String, Instant>()
+    private val waitingMarks = ConcurrentHashMap<String, Boolean>()
     private val catalog = ServiceCatalog(settings.serviceImageRepository)
     private val shapes = ShapeCheck(settings.shapeLimits)
 
@@ -60,12 +66,21 @@ class SandboxService(
         val repeated = request.requestKey?.let { key ->
             (gone() + existing).firstOrNull { it.spec.suborg == request.suborg && it.spec.requestKey == key }
         }
-        if (repeated != null) return StartResult(view(repeated), true)
+        if (repeated != null) {
+            if (repeated.spec.signIn != request.signIn) throw SignInChanged()
+            return StartResult(view(repeated), true)
+        }
+        val asked = request.requestKey?.let { "${request.suborg}/$it" }
+        if (waitingMarks[asked.orEmpty()] == !request.signIn) throw SignInChanged()
         requireStartsOn()
         val services = knownServices(request.services)
         val size = sizeOf(request)
         val quota = settings.quotaOf(request.suborg)
-        val counted = existing.count { it.spec.suborg == request.suborg && it.state != SandboxState.GONE }
+        val leftOfThisStart = request.requestKey?.let { keyedIds(request.suborg, it) }.orEmpty()
+        val counted = existing.count {
+            it.spec.suborg == request.suborg && it.state != SandboxState.GONE &&
+                !(it.state == SandboxState.HELD && it.spec.id in leftOfThisStart)
+        }
         if (counted >= quota) throw QuotaExceeded(request.suborg, quota)
         val spec = SandboxSpec(
             idFor(request),
@@ -76,8 +91,16 @@ class SandboxService(
             size,
             request.requestKey,
             services,
+            signIn = request.signIn,
         )
-        return StartResult(view(createAdmitted(spec, request.holder)), false)
+        val created = try {
+            createAdmitted(spec, request.holder)
+        } catch (waiting: SandboxWaiting) {
+            asked?.let { waitingMarks[it] = request.signIn }
+            throw waiting
+        }
+        asked?.let(waitingMarks::remove)
+        return StartResult(view(created), false)
     }
 
     private fun createAdmitted(spec: SandboxSpec, holder: String, attempt: Int = 1): SandboxRecord {
@@ -93,7 +116,7 @@ class SandboxService(
                     "blocked: the worker identities of this Idempotency-Key are used up; send a new Idempotency-Key",
                 )
             }
-            createAdmitted(spec.copy(id = derivedId("attempt-$attempt\n${spec.suborg}/$key")), holder, attempt + 1)
+            createAdmitted(spec.copy(id = keyedIds(spec.suborg, key)[attempt]), holder, attempt + 1)
         }
     }
 
@@ -110,7 +133,7 @@ class SandboxService(
     }
 
     private fun identify(spec: SandboxSpec, holder: String): SandboxSpec {
-        val port = identity ?: return spec
+        val port = identity?.takeUnless { spec.signIn } ?: return spec
         val hours = minOf(settings.expiry.aliveHours, MAX_IDENTITY_HOURS).toLong()
         val answer = port.issue(
             IdentityRequest(
@@ -159,7 +182,11 @@ class SandboxService(
     private fun idFor(request: SandboxRequest): String {
         val key = request.requestKey
         if (admission == null || key == null) return ids.next()
-        return derivedId("${request.suborg}/$key")
+        return keyedIds(request.suborg, key).first()
+    }
+
+    private fun keyedIds(suborg: String, key: String): List<String> = List(MAX_IDENTITY_ATTEMPTS) { attempt ->
+        derivedId(if (attempt == 0) "$suborg/$key" else "attempt-$attempt\n$suborg/$key")
     }
 
     private fun derivedId(name: String): String = UUID.nameUUIDFromBytes(name.toByteArray()).toString()
@@ -228,13 +255,23 @@ class SandboxService(
 
     fun stop(id: String): SandboxView = view(end(id, null))
 
-    fun suspend(id: String) = locked(sandboxLocks, id) { acting(id).suspend(id) }
+    fun suspend(id: String) = locked(sandboxLocks, id) {
+        val actions = acting(id)
+        if (!settings.suspendEnabled) throw SandboxActionUnavailable(SUSPEND_OFF)
+        actions.suspend(id)
+    }
 
     fun resume(id: String) = locked(sandboxLocks, id) { acting(id).resume(id) }
 
     fun runCommand(id: String, command: String): CommandResult {
         val actions = locked(sandboxLocks, id) { acting(id) { SandboxActionUnavailable(NO_COMMANDS) } }
-        return actions.run(id, command).also { touch(id) }
+        val result = actions.run(id, command)
+        try {
+            touch(id)
+        } catch (failed: RuntimeException) {
+            log.warn("The command ran in the agent sandbox {}, and its time of use is not stored.", id, failed)
+        }
+        return result
     }
 
     private fun acting(
@@ -321,7 +358,7 @@ class SandboxService(
 
     private fun keep(record: SandboxRecord, change: (SandboxRecord) -> SandboxRecord): SandboxRecord {
         val changed = kept.compute(record.spec.id) { _, own -> change(own?.let { over(record, it) } ?: record) }
-        return checkNotNull(changed)
+        return checkNotNull(changed).also(cluster::remember)
     }
 
     private fun view(record: SandboxRecord): SandboxView = SandboxView(
@@ -335,6 +372,7 @@ class SandboxService(
         size = record.spec.size,
         startedAt = record.startedAt,
         links = linksOf(record.spec),
+        signIn = record.spec.signIn,
     )
 
     private fun linksOf(spec: SandboxSpec): SandboxLinks = SandboxLinks(
