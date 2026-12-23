@@ -5,6 +5,7 @@ import {
   assertCredentialReachesWorkload,
   breaksRepositoryStand,
   breaksWorkloadStand,
+  breaksWorkloadValueStand,
   databaseCredentialStand,
   type DatabaseCredentialStandFactory,
 } from "./attachment-database-credential-support.js";
@@ -35,6 +36,13 @@ describe("attachment database credential: Secrets wrote this test for the absent
   test("the rule model fails against a stand whose workload never receives the credential", () => {
     assert.throws(
       () => assertCredentialReachesWorkload(breaksWorkloadStand),
+      /workload/,
+    );
+  });
+
+  test("the rule model fails against a stand whose workload gets a different value than the secrets store holds", () => {
+    assert.throws(
+      () => assertCredentialReachesWorkload(breaksWorkloadValueStand),
       /workload/,
     );
   });
