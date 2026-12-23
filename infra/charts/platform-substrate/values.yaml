@@ -52,7 +52,7 @@ replicas:
   ate-controller: 1
 apiServer:
   bootstrapOwners:
-    - system:serviceaccount:agent-runtime-substrate-setup:substrate-setup
+    - kore-no-bootstrap-owner
 clusterIssuer: https://kubernetes.default.svc.cluster.local
 store:
   secretName: ate-golden-store

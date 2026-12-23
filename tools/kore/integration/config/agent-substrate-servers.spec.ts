@@ -102,10 +102,8 @@ function ownerFlags(manifests: Manifest[]) {
     .map((arg) => arg.slice(arg.indexOf("=") + 1));
 }
 
-test("starts ate-api-server with each bootstrap owner of the values, and with no other", async () => {
-  expect(ownerFlags(await rendered())).toEqual([
-    "system:serviceaccount:agent-runtime-substrate-setup:substrate-setup",
-  ]);
+test("starts ate-api-server with each bootstrap owner of the values and no other, by default no ServiceAccount", async () => {
+  expect(ownerFlags(await rendered())).toEqual(["kore-no-bootstrap-owner"]);
   expect(
     ownerFlags(await rendered(["--set", "apiServer.bootstrapOwners={a,b}"])),
   ).toEqual(["a", "b"]);
