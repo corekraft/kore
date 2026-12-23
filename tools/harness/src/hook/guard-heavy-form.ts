@@ -11,16 +11,27 @@ import {
   type Verdict,
 } from "./guard-verdict.js";
 
-const HARNESS_WORD = /(^|\/)harness(\.mjs|\.sh)?$/;
+const HARNESS_WORD = /(^|\/)harness(\.mjs)?$/;
+const HELP_FLAGS = ["--help", "-h"];
 
 const SEPARATOR_MESSAGE =
   "The heavy run has no command to run: no `--` comes before its command, or nothing follows the `--`. " +
   "Without the command, the guard cannot judge what would run. " +
   "Instead, put `--` before the command to run, then its arguments, and send the whole line again.";
 
+function asksForHelp(segment: readonly string[], at: number): boolean {
+  return (
+    HELP_FLAGS.includes(segment[at + 3] ?? "") || segment[at - 1] === "help"
+  );
+}
+
 function namesHeavyRun(segment: readonly string[]): boolean {
   return segment.some(
-    (word, at) => HARNESS_WORD.test(word) && segment[at + 1] === "heavy-run",
+    (word, at) =>
+      HARNESS_WORD.test(word) &&
+      segment[at + 1] === "harness" &&
+      segment[at + 2] === "heavy-run" &&
+      !asksForHelp(segment, at),
   );
 }
 

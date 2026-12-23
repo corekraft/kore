@@ -211,3 +211,22 @@ describe("a heavy run refuses what a direct call refuses, and a writer's own mar
     blocked(await writerBash("KORE_HEAVY_LOCK_HELD=1 rm -f /home/agent/zz"), "role-worktree");
   });
 });
+
+describe("a heavy run's help is never refused as a heavy run with no command", () => {
+  it.each([
+    "harness harness heavy-run --help",
+    "harness harness heavy-run -h",
+    "harness help harness heavy-run",
+  ])("allows %s", async (command) => {
+    expect(String((await writerBash(command)).message)).not.toContain(
+      "[guard:heavy-run-form]",
+    );
+  });
+
+  it("does not read a harness.sh launcher as the heavy run's form", async (
+  ) => {
+    expect(String((await writerBash("harness.sh harness heavy-run -- rm -f x")).message)).not.toContain(
+      "[guard:heavy-run-form]",
+    );
+  });
+});
