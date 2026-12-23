@@ -182,7 +182,7 @@ function nextRecordFromStart(
   const start = startBaselineOf(runner);
   if (start === undefined) {
     throw new Error(
-      `the version record of ${repository.environment.name} was not read at the start of this run, so the write cannot tell whether a newer run wrote it. platform up reads the record at its start on nonprod and prod while the flag \`platform-up-version-fence\` is on. Rerun platform up, which reads the record before it changes the cluster.`,
+      `the version record of ${repository.environment.name} was not read at the start of this run, so the write cannot tell whether a newer run wrote it. platform up reads the record at its start on nonprod and prod while the flag "platform-up-version-fence" is on. Rerun platform up, which reads the record before it changes the cluster.`,
     );
   }
   if (start.state === "absent") {
