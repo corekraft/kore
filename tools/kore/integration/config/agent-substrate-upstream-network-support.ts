@@ -126,6 +126,10 @@ export function callerPolicyTests() {
     ]);
   });
 
+  installedPolicyTests();
+}
+
+function installedPolicyTests() {
   test("admits to atelet only ate-api-server, on its API port, and names a source in each rule", async () => {
     const policies = Object.values(await installedPolicies());
     const onAtelet = policies.filter(({ spec }) => {
