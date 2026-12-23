@@ -19,6 +19,7 @@ export function CardList({
   activation = null,
   lanes = null,
   topLine = null,
+  uptimeStrip = false,
 }: {
   readonly snapshot: Snapshot;
   readonly source: SnapshotSource;
@@ -28,6 +29,7 @@ export function CardList({
   readonly activation?: ActivationStage[] | null;
   readonly lanes?: { readonly failed: boolean } | null;
   readonly topLine?: { readonly failed: boolean } | null;
+  readonly uptimeStrip?: boolean;
 }) {
   const shown = availability !== null && heartbeat !== null ? withHeartbeat(availability, heartbeat) : availability;
   const stale = isPageGrey(snapshot.observedAt, now);
@@ -58,6 +60,7 @@ export function CardList({
               availabilityWord={shown !== null && service.name === APP_NAME ? availabilityWord(shown) : null}
               availabilityMark={service.name === APP_NAME ? markOf(shown) : undefined}
               activation={service.name === APP_NAME ? (activation ?? undefined) : undefined}
+              uptimeStrip={uptimeStrip}
             />
           </div>
         ))}

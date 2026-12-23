@@ -26,6 +26,16 @@ function minutesAfter(observedAt: string, minutes: number): Date {
   return new Date(Date.parse(observedAt) + minutes * 60_000);
 }
 
+test('the list shows the worst day caption of the uptime strip only while the uptime strip flag is on', () => {
+  const off = render(<CardList snapshot={ALL_WELL} source="file" now={NOW} />).container;
+  expect(off.textContent).toContain('worst 12-10: 3 min');
+  expect(off.textContent).not.toContain('worst day:');
+  cleanup();
+  const on = render(<CardList snapshot={ALL_WELL} source="file" now={NOW} uptimeStrip />).container;
+  expect(on.textContent).toContain('worst day: 3 down min on 2026-12-10');
+  expect(on.textContent).not.toContain('worst 12-10');
+});
+
 test('the list greys the cockpit when the snapshot is more than 30 minutes old', () => {
   const snapshot = { ...ALL_WELL, observedAt: '2026-12-16T08:55:00Z' };
   const section = renderList(snapshot, minutesAfter(snapshot.observedAt, 31)).querySelector('section.cockpit');

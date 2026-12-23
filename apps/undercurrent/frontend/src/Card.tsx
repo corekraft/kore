@@ -62,7 +62,28 @@ function rowFreshness(kind: FieldKind, asOf: string | null | undefined, now: Dat
   return { freshness, fresh: String(!pageGrey && freshness === 'fresh') };
 }
 
-function UptimeRow({ environment, reading, now, pageGrey }: { readonly environment: string; readonly reading: Uptime; readonly now: Date; readonly pageGrey: boolean }) {
+function worstDayCaption(worst: { readonly date: string; readonly downMinutes: number }, uptimeStrip: boolean): string {
+  if (!uptimeStrip) return `worst ${worst.date.slice(5)}: ${String(worst.downMinutes)} min`;
+  return `worst day: ${String(worst.downMinutes)} down min on ${worst.date}`;
+}
+
+function lastRecordCaption(reading: Uptime): string {
+  return reading.lastRecord === null ? 'no record reported' : `last record ${reading.lastRecord}`;
+}
+
+function UptimeRow({
+  environment,
+  reading,
+  now,
+  pageGrey,
+  uptimeStrip,
+}: {
+  readonly environment: string;
+  readonly reading: Uptime;
+  readonly now: Date;
+  readonly pageGrey: boolean;
+  readonly uptimeStrip: boolean;
+}) {
   const { freshness, fresh } = rowFreshness('uptime', reading.asOf, now, pageGrey);
   return (
     <li data-fresh={fresh}>
@@ -76,9 +97,12 @@ function UptimeRow({ environment, reading, now, pageGrey }: { readonly environme
         ))}
       </span>
       {reading.worstDay === null ? null : (
-        <span className="chip meta">{`worst ${reading.worstDay.date.slice(5)}: ${String(reading.worstDay.downMinutes)} min`}</span>
+        <span className="chip meta">{worstDayCaption(reading.worstDay, uptimeStrip)}</span>
       )}
       {reading.deploys === null ? null : <span className="chip meta">{`${String(reading.deploys.count)} deploys`}</span>}
+      {uptimeStrip && reading.state === 'unknown' ? (
+        <span className="chip meta">{lastRecordCaption(reading)}</span>
+      ) : null}
       <Stamp asOf={reading.asOf} freshness={freshness} now={now} />
     </li>
   );
@@ -179,6 +203,7 @@ export function Card({
   availabilityWord = null,
   availabilityMark,
   activation = [],
+  uptimeStrip = false,
 }: {
   readonly service: Service;
   readonly plan?: Plan;
@@ -190,6 +215,7 @@ export function Card({
   readonly availabilityWord?: string | null;
   readonly availabilityMark?: string;
   readonly activation?: ActivationStage[];
+  readonly uptimeStrip?: boolean;
 }) {
   const readings = Object.entries(service.uptime).flatMap(([environment, reading]) =>
     reading === undefined ? [] : [{ environment, reading }],
@@ -228,7 +254,14 @@ export function Card({
               <h3>Uptime</h3>
               <ul className="uptime">
                 {readings.map(({ environment, reading }) => (
-                  <UptimeRow key={environment} environment={environment} reading={reading} now={now} pageGrey={pageGrey} />
+                  <UptimeRow
+                    key={environment}
+                    environment={environment}
+                    reading={reading}
+                    now={now}
+                    pageGrey={pageGrey}
+                    uptimeStrip={uptimeStrip}
+                  />
                 ))}
               </ul>
             </section>

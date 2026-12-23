@@ -28,6 +28,7 @@ function renderCard(
   kind: ServiceKind = 'ok',
   pageGrey = false,
   activation?: ActivationStage[],
+  uptimeStrip = false,
 ): HTMLElement {
   render(
     <Card
@@ -39,6 +40,7 @@ function renderCard(
       kind={kind}
       pageGrey={pageGrey}
       activation={activation}
+      uptimeStrip={uptimeStrip}
     />,
   );
   return must(document.querySelector<HTMLElement>('article.cockpit-card'), 'article');
@@ -201,6 +203,52 @@ test('a strip day with null minutes is drawn as not measured, never as down, and
 test('the strip of a service with no downtime says so', () => {
   const row = uptimeRow(renderCard(allWellService()), 'kore-nonprod');
   expect(row.querySelector('.strip')?.getAttribute('aria-label')).toBe('Last 14 days: no downtime');
+});
+
+function renderUptimeStrip(service: Service): HTMLElement {
+  return renderCard(service, undefined, 'file', 'ok', false, undefined, true);
+}
+
+function unknownUptime(lastRecord: string | null): Service {
+  const source = allWellService();
+  const reading = must(source.uptime['kore-prod'], 'prod reading');
+  return { ...source, uptime: { 'kore-prod': { ...reading, state: 'unknown', lastRecord, worstDay: null, deploys: null } } };
+}
+
+test('with the uptime strip flag on, the worst day reads as a caption with its minutes and its date', () => {
+  const row = uptimeRow(renderUptimeStrip(allWellService()), 'kore-prod');
+  expect([...row.querySelectorAll('.meta')].map((chip) => chip.textContent)).toStrictEqual([
+    'worst day: 3 down min on 2026-12-10',
+    '2 deploys',
+  ]);
+});
+
+test('a past down minute never makes the uptime chip read down', () => {
+  const source = allWellService();
+  const reading = must(source.uptime['kore-prod'], 'prod reading');
+  const up = { ...reading, state: 'up' as const, strip: [{ date: '2026-12-10', upMinutes: 1437, downMinutes: 3 }] };
+  const row = uptimeRow(renderUptimeStrip({ ...source, uptime: { 'kore-prod': up } }), 'kore-prod');
+  expect(row.querySelector('.chip[data-state]')?.textContent).toBe('up');
+});
+
+test('with the uptime strip flag on, an unknown uptime reading shows the time of its last record', () => {
+  const row = uptimeRow(renderUptimeStrip(unknownUptime('2026-12-16T08:40:00Z')), 'kore-prod');
+  expect([...row.querySelectorAll('.meta')].map((chip) => chip.textContent)).toStrictEqual([
+    'last record 2026-12-16T08:40:00Z',
+  ]);
+});
+
+test('with the uptime strip flag on, an unknown uptime reading with no record says so', () => {
+  const row = uptimeRow(renderUptimeStrip(unknownUptime(null)), 'kore-prod');
+  expect([...row.querySelectorAll('.meta')].map((chip) => chip.textContent)).toStrictEqual(['no record reported']);
+});
+
+test('with the uptime strip flag off, the worst day keeps its short caption and an unknown reading shows no last record', () => {
+  const worst = uptimeRow(renderCard(allWellService()), 'kore-prod');
+  expect([...worst.querySelectorAll('.meta')].map((chip) => chip.textContent)).toStrictEqual(['worst 12-10: 3 min', '2 deploys']);
+  cleanup();
+  const unknown = uptimeRow(renderCard(unknownUptime('2026-12-16T08:40:00Z')), 'kore-prod');
+  expect([...unknown.querySelectorAll('.meta')].map((chip) => chip.textContent)).toStrictEqual([]);
 });
 
 test('an uptime reading shows its worst day and its deploys as chips, when it has them', () => {

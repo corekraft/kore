@@ -110,6 +110,18 @@
       }
     },
     {
+      "name": "undercurrent.cockpit-uptime-strip",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod shows the uptime state chip and the worst day caption of the strip"],
+        "soakHours": 24
+      }
+    },
+    {
       "name": "undercurrent.cockpit-lane-publish",
       "default": false,
       "owner": "undercurrent-lead",

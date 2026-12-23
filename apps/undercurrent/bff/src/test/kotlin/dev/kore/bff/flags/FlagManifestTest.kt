@@ -40,6 +40,7 @@ class FlagManifestTest :
                         "undercurrent.cockpit-activation-source",
                         "undercurrent.cockpit-lanes",
                         "undercurrent.cockpit-factory",
+                        "undercurrent.cockpit-uptime-strip",
                         "undercurrent.cockpit-lane-publish",
                     )
             }
