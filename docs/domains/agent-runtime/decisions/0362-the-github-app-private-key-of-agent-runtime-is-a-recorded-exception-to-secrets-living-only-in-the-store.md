@@ -72,6 +72,11 @@ The owner does the part in the browser and names the path of the key file. An
 agent session on the workstation of the owner runs one reviewed script for the
 cluster part. No person and no session types a `kubectl` command for the entry.
 
+Owner-main chose the script on 2026-12-23. The script compares the fingerprints
+at each entry, and a typed command does not. The Secret has no annotation for the
+fingerprint or the date of the key. Only one key stays after each rotation, so
+the page of the App shows both.
+
 1. The owner makes the key on GitHub and downloads its file.
 2. The owner gives the session the path of the file, and nothing else of it.
 3. The session runs the script with that path. The script works on the context
@@ -91,8 +96,13 @@ No person and no session makes a backup copy of the key. No agent opens, copies
 or prints the file, and no agent sees the key.
 
 The session can run the script again after a failure. When the script says that
-the namespace is not found, the service is not installed yet. When it says that
-the Secret exists, follow the [Rotate](#rotate) steps.
+the namespace is not found, the service is not installed yet.
+
+A run can make the Secret and then stop before it deletes the file. Then the
+agent runtime lane deletes the Secret, with the approval of owner-main. The
+session runs the script again with the same file. A new key is not necessary.
+When the Secret exists and the file holds a new key, follow the
+[Rotate](#rotate) steps.
 
 The owner makes the App and the repository only after this record is on `main`.
 
