@@ -61,6 +61,25 @@ class ResultCheckTest {
     }
 
     @Test
+    fun `refuses a path with a character outside ASCII`() {
+        assertEachPathRefused(ResultRefusal.RESULT_PATH, "a/\u00e9.txt", "\uff0egithub/a.yml", "docs/\ufb01le.md")
+    }
+
+    @Test
+    fun `gives a verdict for a text or a name that repeats one part many times`() {
+        val begin = "-----BEGIN " + "PRIVATE KEY-----"
+        val parts = ".a".repeat(100_000)
+
+        listOf("\n", "\\n").forEach {
+            assertEquals(accepted(), check.check(listOf(written("a", begin + it.repeat(100_000)))))
+        }
+        assertEachPathRefused(ResultRefusal.RESULT_PROTECTED_FILE, "mise$parts.toml")
+        listOf("tsconfig$parts.json", "vite$parts.config.ts", "vitest$parts.config.ts").forEach {
+            assertEquals(accepted(it), check.check(listOf(written(it))))
+        }
+    }
+
+    @Test
     fun `refuses one path that the result gives two times`() {
         assertEquals(
             refused(ResultRefusal.RESULT_PATH),
