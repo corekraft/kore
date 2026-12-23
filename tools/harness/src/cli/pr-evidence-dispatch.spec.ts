@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   evidenceArguments,
+  noTestLine,
   noTestsIn,
   reachesCluster,
   writeEvidence,
@@ -11,13 +12,14 @@ import type { CommandContext } from "../runtime/index.js";
 import { signedBody, withoutSender } from "../sender/index.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 import { prEvidenceRun } from "./pr-evidence-command.js";
-import { onActionsWhenOn } from "./pr-evidence-route.js";
+import { evidenceNoTestFailsOn, onActionsWhenOn } from "./pr-evidence-route.js";
 
 vi.mock("./outcome-provenance.js", () => ({
   liveProofReaders: vi.fn(() => ({})),
 }));
 vi.mock("../evidence/index.js", () => ({
   evidenceArguments: vi.fn(),
+  noTestLine: vi.fn(),
   noTestsIn: vi.fn(() => []),
   reachesCluster: vi.fn(),
   writeEvidence: vi.fn(),
@@ -44,7 +46,7 @@ vi.mock("./judge-shared.js", () => ({
   prNumber: vi.fn(),
   repoOf: vi.fn(),
 }));
-vi.mock("./pr-evidence-route.js", () => ({ onActionsWhenOn: vi.fn() }));
+vi.mock("./pr-evidence-route.js");
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 
@@ -169,6 +171,9 @@ it("names a run that ran no test on stderr and in the JSON, and keeps its exit c
     profile: { name: "code", from: "shape:impl" },
   } as never);
   vi.mocked(noTestsIn).mockReturnValueOnce(["`npm test` ran no test."]);
+  vi.mocked(noTestLine).mockImplementation(
+    (why) => `Ran no test (report only): ${why}`,
+  );
   const context = { ...fixture({}), json: true };
   const stdout = vi.fn<(text: string) => void>();
   const stderr = vi.fn();
@@ -183,4 +188,31 @@ it("names a run that ran no test on stderr and in the JSON, and keeps its exit c
   expect(JSON.parse(stdout.mock.calls[0]?.[0] ?? "")).toMatchObject({
     noTest: ["`npm test` ran no test."],
   });
+});
+
+it("exits 1 on a run that ran no test when the flag says such a run fails", async () => {
+  vi.mocked(evidenceNoTestFailsOn).mockResolvedValue(true);
+  vi.mocked(writeEvidence).mockResolvedValue({
+    head: HEAD,
+    runs: [{ command: "npm test", code: 0, output: "none\n" }],
+    profile: {
+      name: "code",
+      from: "shape:impl",
+      diagram: true,
+      proof: "tests",
+    },
+  });
+  vi.mocked(noTestsIn).mockReturnValueOnce(["why"]);
+  vi.mocked(noTestLine).mockReturnValueOnce("fails: why");
+  const context = fixture({});
+  const stderr = vi.fn();
+  Object.assign(context.deps, { stderr });
+
+  expect(await prEvidenceRun(context)).toBe(1);
+
+  expect(vi.mocked(writeEvidence).mock.calls[0]?.[1]).toMatchObject({
+    noTestFails: true,
+  });
+  expect(noTestLine).toHaveBeenCalledWith("why", true);
+  expect(stderr).toHaveBeenCalledWith("fails: why\n");
 });

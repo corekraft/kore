@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { noTestOf } from "./no-test.js";
+import { noTestLine, noTestOf } from "./no-test.js";
 import { inlineCode, renderOutput } from "./output.js";
 import { missingCommandOf } from "./proof.js";
 import { renderSection } from "./section.js";
 
-vi.mock("./no-test.js", () => ({ noTestOf: vi.fn() }));
+vi.mock("./no-test.js", () => ({ noTestLine: vi.fn(), noTestOf: vi.fn() }));
 
 vi.mock("./output.js", () => ({
   inlineCode: vi.fn(),
@@ -23,6 +23,9 @@ const DIAGRAM =
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(noTestLine).mockImplementation((why, fails) =>
+    fails ? `fails: ${why}` : `Ran no test (report only): ${why}`,
+  );
   vi.mocked(inlineCode).mockImplementation((text) => `<code ${text}>`);
   vi.mocked(renderOutput).mockImplementation((output) => `<output ${output}>`);
   vi.mocked(missingCommandOf).mockReturnValue("vitest");
@@ -69,4 +72,17 @@ it("says under a run and a named test that ran no test which command ran none", 
     "Ran no test (report only): `empty` ran no test.\n\n<output none\n>";
   expect(section).toContain(`<code empty> exits 0\n\n${why}`);
   expect(section).toContain(`so it does not prove the change.\n\n${why}`);
+});
+
+it("says the evidence run fails, in place of the report, when a run that ran no test fails it", () => {
+  vi.mocked(noTestOf).mockReturnValue("`empty` ran no test.");
+  const section = renderSection({
+    head: HEAD,
+    runs: [{ command: "empty", code: 0, output: "none\n" }],
+    noTestFails: true,
+  });
+  expect(noTestLine).toHaveBeenCalledWith("`empty` ran no test.", true);
+  expect(section).toContain(
+    "<code empty> exits 0\n\nfails: `empty` ran no test.",
+  );
 });

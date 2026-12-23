@@ -167,6 +167,7 @@
       "unit-spec-mock-lint": true,
       "flag-proof-kube-context": true,
       "judge-evidence-valid": true,
+      "evidence-no-test-fails": false,
       "pr-declaration-blocks": true,
       "capability-line-blocks": false,
       "evidence-on-actions": true,

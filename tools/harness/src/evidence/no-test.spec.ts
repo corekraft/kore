@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { noTestOf, noTestsIn } from "./no-test.js";
+import { noTestLine, noTestOf, noTestsIn } from "./no-test.js";
 import { inlineCode, plainText } from "./output.js";
 
 vi.mock("./output.js", () => ({ inlineCode: vi.fn(), plainText: vi.fn() }));
@@ -93,5 +93,15 @@ describe("noTestsIn gives each reason once", () => {
     const empty = { command: "npx vitest run x", code: 1, output: NONE_FOUND };
     const ran = { command: "npm test", code: 0, output: RAN };
     expect(noTestsIn([empty, ran, empty])).toEqual([noTestOf(empty)]);
+  });
+});
+
+describe("noTestLine says whether the run only reports or fails", () => {
+  it.each([
+    [undefined, "Ran no test (report only): why"],
+    [false, "Ran no test (report only): why"],
+    [true, "This evidence run fails: why"],
+  ])("with failing %s writes %s", (fails, line) => {
+    expect(noTestLine("why", fails)).toBe(line);
   });
 });

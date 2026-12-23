@@ -1,4 +1,5 @@
-import { dirname, resolve } from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { run } from "../../src/cli/index.js";
@@ -15,10 +16,22 @@ const specFile = fileURLToPath(import.meta.url);
 const harness = resolve(dirname(specFile), "../..");
 const SCRIPT = resolve(harness, "../kore/.husky/test-related.mjs");
 const UNIT_SPEC = resolve(harness, "src/evidence/output.spec.ts");
-const TWO_TYPECHECKED_RUNS_MS = 300_000;
+const TYPECHECKED_RUNS_MS = 300_000;
 
-async function evidenceOfTestRelated(spec: string) {
+function turnOn(root: string, flag: string): void {
+  const overlay = join(root, "infra/environments/local");
+  mkdirSync(overlay, { recursive: true });
+  writeFileSync(
+    join(overlay, "environment.yaml"),
+    JSON.stringify({ features: { [flag]: true } }),
+  );
+}
+
+async function evidenceOfTestRelated(spec: string, flags: string[] = []) {
   const fixture = await makeFixture();
+  for (const flag of flags) {
+    turnOn(fixture.root, flag);
+  }
   const gh = new FakeGh({
     head: fixture.head,
     base: fixture.base,
@@ -44,20 +57,32 @@ async function evidenceOfTestRelated(spec: string) {
 }
 
 it(
-  "reports an integration spec that test-related itself exits 0 on, names both commands, and says nothing of a unit spec",
+  "only reports an integration spec that test-related itself exits 0 on, while evidence-no-test-fails is off",
   async () => {
     const integration = await evidenceOfTestRelated(specFile);
-    const unit = await evidenceOfTestRelated(UNIT_SPEC);
+
+    expect([integration.code, integration.state]).toEqual([0, "success"]);
+    expect(integration.errors).toContain("Ran no test (report only): ");
+  },
+  TYPECHECKED_RUNS_MS,
+);
+
+it(
+  "fails that integration spec with the flag on, names both commands, and passes a unit spec",
+  async () => {
+    const flags = ["evidence-no-test-fails"];
+    const integration = await evidenceOfTestRelated(specFile, flags);
+    const unit = await evidenceOfTestRelated(UNIT_SPEC, flags);
 
     expect(integration.body).toContain(`\`${integration.command}\` exits 0`);
-    expect([integration.code, integration.state]).toEqual([0, "success"]);
+    expect([integration.code, integration.state]).toEqual([1, "failure"]);
     expect(integration.errors).toContain(
-      `Ran no test (report only): \`${integration.command}\` ran no test`,
+      `This evidence run fails: \`${integration.command}\` ran no test`,
     );
     expect(integration.errors).toContain(
       `npm --prefix ${harness} run test:integration -- integration/evidence/evidence-no-test.spec.ts`,
     );
     expect([unit.code, unit.state, unit.errors]).toEqual([0, "success", ""]);
   },
-  TWO_TYPECHECKED_RUNS_MS,
+  TYPECHECKED_RUNS_MS,
 );

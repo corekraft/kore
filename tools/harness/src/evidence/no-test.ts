@@ -68,6 +68,10 @@ function showsNoTest(run: Run): boolean {
   );
 }
 
+export function noTestLine(why: string, fails: boolean | undefined): string {
+  return `${fails === true ? "This evidence run fails: " : "Ran no test (report only): "}${why}`;
+}
+
 export function noTestsIn(runs: readonly Run[]): string[] {
   return [...new Set(runs.flatMap((run) => noTestOf(run) ?? []))];
 }

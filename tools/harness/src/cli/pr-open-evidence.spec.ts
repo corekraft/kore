@@ -8,7 +8,10 @@ import { onActionsWhenOn } from "./pr-evidence-route.js";
 import { evidenceAfterOpen } from "./pr-open-evidence.js";
 import { fixture } from "./pr-open-support.js";
 
-vi.mock("../evidence/index.js", () => ({ noTestsIn: vi.fn() }));
+vi.mock("../evidence/index.js", () => ({
+  noTestLine: vi.fn((why: string) => `Ran no test (report only): ${why}`),
+  noTestsIn: vi.fn(),
+}));
 vi.mock("./evidence-in-ci-flag.js", () => ({
   evidenceInCiOn: vi.fn<(context: CommandContext) => Promise<boolean>>(),
 }));

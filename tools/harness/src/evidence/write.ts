@@ -8,7 +8,6 @@ import {
   missingPartsOf,
   profileOf,
   type LiveProof,
-  type OutcomeReader,
   type Profile,
 } from "./profile.js";
 import {
@@ -18,7 +17,6 @@ import {
   hasDeclaration,
   spliceSection,
   type Proof,
-  type Run,
 } from "./section.js";
 import { postEvidenceStatus, stateOf } from "./status.js";
 import {
@@ -27,29 +25,15 @@ import {
   findingMessage,
   findingsOf,
 } from "./scan.js";
-import { runsOf } from "./write-runs.js";
+import {
+  runsOf,
+  type EvidenceInput,
+  type EvidenceResult,
+} from "./write-runs.js";
+
+export type { EvidenceInput, EvidenceResult } from "./write-runs.js";
 
 export const BODY_LIMIT = 65_536;
-
-export interface EvidenceInput {
-  pr: number;
-  repo: string;
-  root: string;
-  commands: readonly string[];
-  tests?: readonly string[];
-  diagram?: { path: string; read: (path: string) => Promise<string> };
-  env: Readonly<Record<string, string | undefined>>;
-  recordedOutcome?: OutcomeReader;
-  provenance?: () => Promise<boolean>;
-  sign(body: string): { body: string } | { error: string };
-}
-
-export interface EvidenceResult {
-  head: string;
-  runs: Run[];
-  proof?: Proof;
-  profile: Profile;
-}
 
 interface View {
   headRefOid: string;
@@ -190,6 +174,12 @@ function proofPartOf(
   return profile.proof === "outcome" ? { proofSkip: OUTCOME_SKIP } : {};
 }
 
+const failingTests = (input: EvidenceInput, proof?: Proof) =>
+  input.noTestFails === true ? (proof?.runs ?? []) : undefined;
+
+const withRule = <T>(input: EvidenceInput, part: T) =>
+  input.noTestFails === true ? { ...part, noTestFails: true } : part;
+
 async function proofOf(
   runner: Runner,
   input: EvidenceInput,
@@ -271,7 +261,7 @@ export async function writeEvidence(
     ...(diagram === undefined ? {} : { diagram }),
     ...(proof === undefined ? {} : { proof }),
     ...(live?.ok === true ? { outcome: live.outcome } : {}),
-    ...proofPartOf(profile, view.body),
+    ...withRule(input, proofPartOf(profile, view.body)),
   });
   const spliced = spliceSection(view.body, section);
   if ("error" in spliced) {
@@ -302,7 +292,7 @@ export async function writeEvidence(
     repo: input.repo,
     root: input.root,
     head: view.headRefOid,
-    state: stateOf(runs),
+    state: stateOf(runs, failingTests(input, proof)),
     digest: digestOf(section),
   });
   return {

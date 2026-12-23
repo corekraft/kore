@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { RecordedOutcome } from "../outcome/index.js";
-import { noTestOf } from "./no-test.js";
+import { noTestLine, noTestOf } from "./no-test.js";
 import { inlineCode, mermaid, renderOutput } from "./output.js";
 import { missingCommandOf, type ProofVerdict } from "./proof.js";
 
@@ -44,11 +44,9 @@ export const MAX_LISTED_TEST_FILES = 50;
 
 const PROOF_LINE_WIDTH = 500;
 
-function withFailure(line: string, run: Run): string {
+function withNoTest(line: string, run: Run, fails?: boolean): string {
   const why = noTestOf(run);
-  return why === undefined
-    ? line
-    : `${line}\n\nRan no test (report only): ${why}`;
+  return why === undefined ? line : `${line}\n\n${noTestLine(why, fails)}`;
 }
 
 function listedTestFiles(applied: readonly string[]): string {
@@ -60,7 +58,8 @@ function listedTestFiles(applied: readonly string[]): string {
   return hidden > 0 ? `${listed}, and ${hidden} more` : listed;
 }
 
-function renderProof({ base, applied, runs }: Proof): string[] {
+function renderProof(proof: Proof, fails?: boolean): string[] {
+  const { base, applied, runs } = proof;
   const files =
     applied.length === 0
       ? `No test file changed, so each named test runs unchanged at the merge base ${inlineCode(base)}.`
@@ -69,7 +68,7 @@ function renderProof({ base, applied, runs }: Proof): string[] {
     files,
     ...runs.map(
       (run) =>
-        `${withFailure(lineOf(run, base), run)}\n\n${renderOutput(run.output, PROOF_LINE_WIDTH)}`,
+        `${withNoTest(lineOf(run, base), run, fails)}\n\n${renderOutput(run.output, PROOF_LINE_WIDTH)}`,
     ),
   ];
 }
@@ -101,9 +100,10 @@ function proofBlocksOf(
   brief: number | undefined,
   proofSkip: string,
   outcome: RecordedOutcome | undefined,
+  fails: boolean | undefined,
 ): string[] {
   if (proof !== undefined) {
-    return renderProof(proof);
+    return renderProof(proof, fails);
   }
   if (outcome !== undefined) {
     return [renderOutcome(outcome)];
@@ -123,6 +123,7 @@ export interface Parts {
   brief?: number;
   outcome?: RecordedOutcome;
   proofSkip?: string;
+  noTestFails?: boolean;
 }
 
 export function renderSection({
@@ -134,6 +135,7 @@ export function renderSection({
   brief,
   outcome,
   proofSkip = PROOF_SKIP,
+  noTestFails,
 }: Parts): string {
   const blocks = [
     "## Evidence",
@@ -141,12 +143,12 @@ export function renderSection({
     "### Run",
     ...runs.map(
       (run) =>
-        `${withFailure(`${inlineCode(run.command)} exits ${run.code}`, run)}\n\n${renderOutput(run.output)}`,
+        `${withNoTest(`${inlineCode(run.command)} exits ${run.code}`, run, noTestFails)}\n\n${renderOutput(run.output)}`,
     ),
     "### Diagram",
     diagram === undefined ? diagramSkip : mermaid(diagram),
     "### Proof",
-    ...proofBlocksOf(proof, brief, proofSkip, outcome),
+    ...proofBlocksOf(proof, brief, proofSkip, outcome, noTestFails),
   ];
   return `${blocks.join("\n\n")}\n`;
 }

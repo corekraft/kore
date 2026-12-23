@@ -1,4 +1,4 @@
-import { noTestsIn } from "../evidence/index.js";
+import { noTestLine, noTestsIn } from "../evidence/index.js";
 import { JudgeError } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { evidenceInCiOn } from "./evidence-in-ci-flag.js";
@@ -50,8 +50,8 @@ export async function evidenceAfterOpen(
     }
     const result = await writeEvidenceFor(context, pr, commands);
     const failures = result.runs.filter((run) => run.code !== 0).length;
-    const empty = noTestsIn(result.runs).map(
-      (why) => `Ran no test (report only): ${why}`,
+    const empty = noTestsIn(result.runs).map((why) =>
+      noTestLine(why, result.noTestFails),
     );
     return failures === 0
       ? empty

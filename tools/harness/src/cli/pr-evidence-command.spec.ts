@@ -8,7 +8,7 @@ import { JudgeError } from "../judge/index.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 import { evidenceSigned, writerAuthorOf } from "./pr-author-marker.js";
 
-vi.mock("./pr-evidence-route.js", () => ({ onActionsWhenOn: vi.fn() }));
+vi.mock("./pr-evidence-route.js");
 vi.mock("./pr-author-marker.js");
 vi.mock("../evidence/index.js", () => ({
   noTestsIn: vi.fn(() => []),

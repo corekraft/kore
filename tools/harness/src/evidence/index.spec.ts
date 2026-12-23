@@ -20,6 +20,7 @@ describe("the evidence barrel exposes the cluster check and the writer", () => {
       "findingsOf",
       "isDeclarationLine",
       "judgeEvidence",
+      "noTestLine",
       "noTestsIn",
       "profileOf",
       "reachesCluster",

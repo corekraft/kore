@@ -15,7 +15,7 @@ export {
   type EvidenceResult,
 } from "./write.js";
 export { isDeclarationLine, splitSummary, type Run } from "./section.js";
-export { noTestsIn } from "./no-test.js";
+export { noTestLine, noTestsIn } from "./no-test.js";
 export { changeOf, profileOf, type Profile } from "./profile.js";
 export {
   evidenceAudits,
