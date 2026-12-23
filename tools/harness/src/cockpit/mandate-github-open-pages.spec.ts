@@ -8,6 +8,8 @@ import {
   searchReply,
   sourceWith,
 } from "./mandate-github-support.js";
+import { githubMandateSourceOf } from "./mandate-github.js";
+import type { Fetch } from "./ingest.js";
 import { mandatesOf } from "./mandates.js";
 
 const SECOND_OPEN_PAGE = '"after":"open-page-2"';
@@ -71,6 +73,51 @@ describe("more than 100 open pull requests", () => {
       requested.filter((call) => call.body.includes(ISSUE_LABELS)),
     ).toHaveLength(1);
     expect(warnings).toEqual([]);
+  });
+});
+
+function openingBetweenPages(pulls: ReturnType<typeof open>): Fetch {
+  const list = [...pulls];
+  return async (_url, init) => {
+    const body = String(init?.body);
+    let reply = searchReply([]);
+    if (body.includes(ISSUE_LABELS)) {
+      reply = LABELS;
+    } else if (body.includes("is:open")) {
+      const second = body.includes(SECOND_OPEN_PAGE);
+      const oldestFirst = body.includes("sort:created-asc");
+      const sorted = list.toSorted(
+        (a, b) =>
+          (oldestFirst ? 1 : -1) * a.createdAt.localeCompare(b.createdAt),
+      );
+      reply = searchReply(
+        sorted.slice(second ? 100 : 0, second ? 200 : 100),
+        !second,
+        "open-page-2",
+      );
+      if (!second) {
+        list.push(...open(1, 7170, "2026-12-22T00:00:00Z"));
+      }
+    }
+    return new Response(JSON.stringify(reply.body));
+  };
+}
+
+describe("a pull request that opens between two page reads", () => {
+  it("counts each open pull request once", async () => {
+    const source = githubMandateSourceOf({
+      token: undefined,
+      fetch: openingBetweenPages([
+        ...open(50, 7000, "2026-12-21T00:00:00Z"),
+        ...open(1, 7165, "2026-12-20T00:00:00Z"),
+        ...open(99, 7000, "2026-12-19T00:00:00Z"),
+      ]),
+    });
+
+    expect(await source.openPulls("tier:now-1")).toMatchObject({ count: 1 });
+    expect(await source.openPulls("product-app-flags")).toMatchObject({
+      count: 1,
+    });
   });
 });
 
