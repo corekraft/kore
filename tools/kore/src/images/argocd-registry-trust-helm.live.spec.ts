@@ -17,7 +17,7 @@ import { ensureArgocdRegistryTrust } from "./argocd-registry-trust.js";
 
 const run = promisify(execFile);
 const context = process.env["KORE_TRUST_PROOF_CONTEXT"];
-const live = process.env["KORE_RUN_LIVE"] === "1" && context !== undefined;
+const live = process.env["KORE_RUN_LIVE"] === "1" && Boolean(context);
 const entryHost = "10.43.0.50";
 const entryPem =
   "-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----\n";
