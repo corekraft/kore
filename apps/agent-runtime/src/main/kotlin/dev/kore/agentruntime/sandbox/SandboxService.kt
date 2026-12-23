@@ -63,7 +63,7 @@ class SandboxService(
     val archiveNote: String? = NO_ARCHIVE_NOTE.takeIf { noArchive }
 
     init {
-        archiveNote?.let(log::warn)
+        archiveNote?.let { log.warn(it) }
     }
 
     fun start(request: SandboxRequest): SandboxView = startReporting(request).view
