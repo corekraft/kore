@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { readAppFlags } from "./app-flag-declarations.js";
+import { readAppFlags, REFUSAL } from "./app-flag-declarations.js";
 import type { ChangedFile } from "./diff.js";
 import { appFlagChanges } from "./feature-flags.js";
 import { fileAt } from "./hostname-claims-tree.js";
@@ -11,6 +11,8 @@ vi.mock("./hostname-claims-tree.js");
 vi.mock("./manifest-source.js");
 
 const FLAG = "undercurrent.cockpit-product-card";
+
+const HELD = "the owner's hold all stands";
 
 const turnOn = (app: string, environment = "nonprod") =>
   file(`infra/environments/${environment}/flags/${app}.json`, [
@@ -32,6 +34,7 @@ const TEXTS: Record<string, string> = {
 
 const reading = (
   files: ChangedFile[],
+  stop?: () => Promise<string>,
   features: Record<string, unknown> = {},
 ) => {
   vi.mocked(mergeBaseOf).mockResolvedValue("merge");
@@ -50,6 +53,7 @@ const reading = (
     headSha: "head",
     files,
     overlays: [{ environment: "prod", features }],
+    stop,
   });
 };
 
@@ -58,20 +62,25 @@ const refusedFor = (reason: string) => ({
   refused: [{ flag: FLAG, environment: "nonprod", reason }],
 });
 
-describe("readAppFlags refuses only what the app's declaration and prod's value say", () => {
-  it("reads a turn-on the same beside its activation entry", async () => {
-    const files = [turnOn("undercurrent"), file("infra/activations.yaml")];
-    expect(await reading(files)).toEqual({
-      off: [{ flag: FLAG, environment: "nonprod" }],
-      refused: [],
-    });
-  });
+describe("readAppFlags counts nothing off that reaches past the app's flag file", () => {
+  it.each([
+    "infra/environments/prod/flags/undercurrent.json",
+    "infra/environments/nonprod/environment.yaml",
+    "infra/environments/nonprod/services/undercurrent.release.json",
+    "apps/undercurrent/bff/src/main/kotlin/Cockpit.kt",
+  ])(
+    "refuses a nonprod turn-on when the diff also changes %s",
+    async (path) => {
+      expect(await reading([turnOn("undercurrent"), file(path)])).toEqual(
+        refusedFor(REFUSAL.diffHoldsMore),
+      );
+    },
+  );
 
-  it("reads no turn-on outside nonprod", async () => {
-    expect(await reading([turnOn("undercurrent", "prod")])).toEqual({
-      off: [],
-      refused: [],
-    });
+  it("refuses a nonprod turn-on while the owner's stop stands, and gives the stop's reason", async () => {
+    expect(await reading([turnOn("undercurrent")], async () => HELD)).toEqual(
+      refusedFor(HELD),
+    );
   });
 
   it.each([
@@ -86,8 +95,22 @@ describe("readAppFlags refuses only what the app's declaration and prod's value 
     },
   );
 
+  it.each([
+    ["covers nonprod only", "vps", {}],
+    ["covers nonprod only", "prod", {}],
+  ])(
+    "says that %s, and names the activation entry as the next step, in %s",
+    async (cause, environment, prod) => {
+      const files = [turnOn("undercurrent", environment)];
+      const { refused } = await reading(files, undefined, prod);
+      expect(refused[0]?.reason).toContain(cause);
+      expect(refused[0]?.reason).toContain("entry to infra/activations.yaml");
+    },
+  );
+
   it("says that prod has the flag on, and to take the turn-on out", async () => {
-    expect(await reading([turnOn("undercurrent")], { [FLAG]: true })).toEqual(
+    const prod = { [FLAG]: true };
+    expect(await reading([turnOn("undercurrent")], undefined, prod)).toEqual(
       refusedFor("prod has it on. Take the turn-on out of this pull request"),
     );
   });

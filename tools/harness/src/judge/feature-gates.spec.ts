@@ -1,60 +1,65 @@
 import { describe, expect, it, vi } from "vitest";
 import { readAppFlags } from "./app-flag-declarations.js";
 import { featureGatesOf } from "./feature-gates.js";
-import type { BaseOverlay } from "./hints.js";
-import { gateTextsOf } from "./manifest-source.js";
 import { overlayEditGatesOf } from "./overlay-edit-sources.js";
+import { overlayLayersOn } from "./overlay-layers-flag.js";
+import { file } from "./tooling.fixtures.js";
 
 vi.mock("./app-flag-declarations.js");
-vi.mock("./manifest-source.js");
 vi.mock("./overlay-edit-sources.js");
+vi.mock("./overlay-layers-flag.js");
 
-const TEXTS = { before: new Map(), after: new Map() };
+const OVERLAYS = [{ environment: "local", features: {} }];
+const NONPROD = file("infra/environments/nonprod/flags/shop.json");
+const OTHERS = [
+  file("infra/activations.yaml"),
+  file("infra/environments/prod/flags/shop.json"),
+  file("tools/harness/src/judge/shop.spec.ts"),
+];
 const refusal = (app: string) => ({
   flag: `${app}.cart`,
   environment: "nonprod",
   reason: "no",
 });
 
-const gatesWith = (
-  environment: string,
-  features: BaseOverlay["features"],
-  refused = [refusal("shop"), refusal("desk")],
-) => {
-  vi.mocked(gateTextsOf).mockResolvedValue(TEXTS);
+const gates = (on: boolean, refused = [refusal("shop"), refusal("desk")]) => {
   vi.mocked(overlayEditGatesOf).mockResolvedValue({});
+  vi.mocked(overlayLayersOn).mockReturnValue(on);
   vi.mocked(readAppFlags).mockResolvedValue({ off: [], refused });
   return featureGatesOf(
-    [{ environment, features }],
+    OVERLAYS,
     vi.fn(),
     "corekraft/kore",
     { baseSha: "base", headSha: "head" },
-    [],
+    [NONPROD, ...OTHERS],
   );
 };
 
-const ON = { "judge-app-flag-refusals": true };
-
 describe("featureGatesOf refuses app flags only while judge-app-flag-refusals is on", () => {
-  it.each([
-    ["is off", "local", { "judge-app-flag-refusals": false }],
-    ["is not declared", "local", {}],
-    ["cannot be read", "local", null],
-    ["is on in another environment only", "nonprod", ON],
-  ])("reads no app flag when the flag %s", async (_, environment, features) => {
-    expect(await gatesWith(environment, features)).toEqual(TEXTS);
+  it("reads no app flag while the harness flag is off", async () => {
+    expect(await gates(false)).toEqual({});
     expect(readAppFlags).not.toHaveBeenCalled();
+    expect(overlayLayersOn).toHaveBeenCalledWith(
+      OVERLAYS,
+      "judge-app-flag-refusals",
+    );
   });
 
-  it("names each refused flag and its reason when the flag is on in the local overlay", async () => {
-    expect(await gatesWith("local", ON)).toEqual({
-      ...TEXTS,
+  it("gives the reading the nonprod app flag files only, so the activation entry and other files stay as they are", async () => {
+    await gates(true);
+    expect(readAppFlags).toHaveBeenCalledWith(
+      expect.objectContaining({ files: [NONPROD] }),
+    );
+  });
+
+  it("names each refused flag and its reason", async () => {
+    expect(await gates(true)).toEqual({
       appFlagRefusal:
         "shop.cart in nonprod is refused: no; desk.cart in nonprod is refused: no",
     });
   });
 
   it("adds nothing when the reading refuses no flag", async () => {
-    expect(await gatesWith("local", ON, [])).toEqual(TEXTS);
+    expect(await gates(true, [])).toEqual({});
   });
 });

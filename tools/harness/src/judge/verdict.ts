@@ -285,7 +285,10 @@ export function assess(
   const excused = expandProven && pattern === "expand-contract";
   const effective = afterIdentity(pattern, hints, identityProven);
   const found = excused ? undefined : MISMATCH[pattern](effective);
-  const gates = pattern === "feature-flagged" ? upstreamGatesOf(effective) : [];
+  const gates =
+    pattern === "feature-flagged" && effective["appFlagRefusal"] === undefined
+      ? upstreamGatesOf(effective)
+      : [];
   const held = found !== undefined && gates.length > 0;
   const enforced = effective["upstreamMode"] === "enforce";
   const mismatch = held && enforced ? undefined : found;

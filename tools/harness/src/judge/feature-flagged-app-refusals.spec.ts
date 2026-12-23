@@ -71,6 +71,15 @@ describe("assess feature-flagged only refuses more when the app flag reading ref
     },
   );
 
+  it("keeps the refusal when an upstream gate would clear a mismatch in enforce mode", () => {
+    const hints = {
+      upstreamGates: [{ path: "a.ts", name: "gate", flags: [FLAG] }],
+      upstreamMode: "enforce",
+      appFlagRefusal: refused,
+    };
+    expect(assess("feature-flagged", hints, turnOn).patternMatches).toBe(false);
+  });
+
   it("refuses a turn-on with its entry that the reading refuses, and says why", () => {
     expect(assessed(turnOn, refused)).toMatchObject({
       patternMatches: false,

@@ -18,6 +18,9 @@ export interface AppFlagReading {
   refused: AppFlagRefusal[];
 }
 
+const ENTRY_ROUTE =
+  "Turn on this one flag in its own pull request: main must hold it as false in this flag file, and the diff adds its entry to infra/activations.yaml, with the proof that an activation needs";
+
 export const REFUSAL = {
   prodOn: "prod has it on. Take the turn-on out of this pull request",
   declaredUnreadable:
@@ -26,6 +29,9 @@ export const REFUSAL = {
     "the tool cannot read prod's value at the merge base. Repair a prod value that is not true or false, or move prod's release to a commit whose flags.yaml gives the flag a true or false default",
   prodOverlayUnreadable:
     "the tool cannot read the prod overlay. Repair infra/environments/prod/environment.yaml on main",
+  diffHoldsMore:
+    "the diff holds more than nonprod app flag files. Put the turn-on in its own pull request",
+  notNonprod: `this reading covers nonprod only. ${ENTRY_ROUTE}`,
   undeclared: (app: string) =>
     `${app}'s flags.yaml does not declare it at nonprod's release commit. Declare it there with the default false and release the app, or take it out of ${app}'s flag file`,
 } as const;
@@ -130,6 +136,11 @@ function turnsOnIn(files: readonly ChangedFile[]): TurnOnIn[] {
   });
 }
 
+const reachesPastFlagFiles = (file: ChangedFile): boolean =>
+  [file.path, file.previousPath].some(
+    (path) => FLAG_FILE.exec(path)?.[1] !== TURNED_ON_IN,
+  );
+
 const refuseAll = (
   candidates: readonly TurnOnIn[],
   reason: string,
@@ -147,14 +158,36 @@ interface AppFlagRead {
   headSha: string;
   files: readonly ChangedFile[];
   overlays: readonly BaseOverlay[];
+  stop?: (() => Promise<string | undefined>) | undefined;
 }
 
 export async function readAppFlags(read: AppFlagRead): Promise<AppFlagReading> {
-  const candidates = turnsOnIn(read.files).filter(
-    (turnOn) => turnOn.environment === TURNED_ON_IN,
-  );
+  const turnOns = turnsOnIn(read.files);
+  const covered = turnOns.filter((t) => t.environment === TURNED_ON_IN);
+  const elsewhere = turnOns.filter((t) => t.environment !== TURNED_ON_IN);
+  const reading = await readCovered(read, covered);
+  return {
+    off: reading.off,
+    refused: [
+      ...refuseAll(elsewhere, REFUSAL.notNonprod).refused,
+      ...reading.refused,
+    ],
+  };
+}
+
+async function readCovered(
+  read: AppFlagRead,
+  candidates: readonly TurnOnIn[],
+): Promise<AppFlagReading> {
   if (candidates.length === 0) {
     return { off: [], refused: [] };
+  }
+  if (read.files.some(reachesPastFlagFiles)) {
+    return refuseAll(candidates, REFUSAL.diffHoldsMore);
+  }
+  const held = await read.stop?.();
+  if (held !== undefined) {
+    return refuseAll(candidates, held);
   }
   const prodOverlay = read.overlays.find(
     (o) => o.environment === PROD,
