@@ -1,0 +1,89 @@
+{{- if .Values.agentRuntimeOwnerClient.enabled }}
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: Client
+metadata:
+  name: kore-terminal
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  deletionPolicy: Orphan
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientId: kore-terminal
+    name: Kore terminal
+    enabled: true
+    accessType: PUBLIC
+    standardFlowEnabled: false
+    implicitFlowEnabled: false
+    directAccessGrantsEnabled: false
+    serviceAccountsEnabled: false
+    oauth2DeviceAuthorizationGrantEnabled: true
+    standardTokenExchangeEnabled: false
+    accessTokenLifespan: 5m
+    useRefreshTokens: true
+---
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: AudienceProtocolMapper
+metadata:
+  name: kore-terminal-audience
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  deletionPolicy: Orphan
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientIdRef:
+      name: kore-terminal
+    name: agent-runtime audience
+    includedClientAudience: agent-runtime
+    addToAccessToken: true
+    addToIdToken: false
+---
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: ClientDefaultScopes
+metadata:
+  name: kore-terminal-default-scopes
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  deletionPolicy: Orphan
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientIdRef:
+      name: kore-terminal
+    defaultScopes:
+      - basic
+---
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: ClientOptionalScopes
+metadata:
+  name: kore-terminal-optional-scopes
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  deletionPolicy: Orphan
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientIdRef:
+      name: kore-terminal
+    optionalScopes:
+      - address
+      - phone
+      - microprofile-jwt
+{{- end }}

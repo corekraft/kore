@@ -167,6 +167,16 @@
           "minLength": 1
         }
       }
+    },
+    "agentRuntimeOwnerClient": {
+      "description": "The public Keycloak client kore-terminal in the platform realm, which gives a person a token for agent-runtime: the device grant only, an access token of five minutes, one audience mapper, and the default scopes of basic only. The chart renders it, with its mapper and scopes, while enabled is true. The default is false, and the render holds no kore-terminal object while it is false.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      }
     }
   }
 }

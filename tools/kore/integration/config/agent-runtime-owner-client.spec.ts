@@ -43,7 +43,9 @@ async function resources(set: string[] = enabled): Promise<Resource[]> {
   const documents = parseAllDocuments(await render(set)).map(
     (document) => document.toJS() as Resource | null,
   );
-  return documents.filter((document): document is Resource => document !== null);
+  return documents.filter(
+    (document): document is Resource => document !== null,
+  );
 }
 
 async function ownerResources(set: string[] = enabled): Promise<Resource[]> {
@@ -198,15 +200,12 @@ test("the kore-terminal objects add no kore_suborg claim, so the token of a pers
 
 test("each kore-terminal object orphans on delete and is never pruned by a sync, like the other Keycloak clients", async () => {
   const owned = await ownerResources();
-  assert.deepEqual(
-    owned.map((resource) => resource.kind).sort(),
-    [
-      "AudienceProtocolMapper",
-      "Client",
-      "ClientDefaultScopes",
-      "ClientOptionalScopes",
-    ],
-  );
+  assert.deepEqual(owned.map((resource) => resource.kind).sort(), [
+    "AudienceProtocolMapper",
+    "Client",
+    "ClientDefaultScopes",
+    "ClientOptionalScopes",
+  ]);
   for (const resource of owned) {
     assert.equal(
       resource.spec.deletionPolicy,
