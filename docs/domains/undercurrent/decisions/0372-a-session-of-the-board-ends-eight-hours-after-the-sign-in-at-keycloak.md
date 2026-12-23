@@ -30,8 +30,8 @@ Behind the flag `undercurrent.session-end`:
 - A session with no `auth_time` ends at once.
 - The screen signs a person out with a POST to `/api/logout`. The path is under
   `/api` because the gateway sends only that path and the sign-in paths to the
-  BFF. The
-  POST needs the CSRF token, so that a foreign page cannot sign a person out.
+  BFF. The POST needs the CSRF token, so that a foreign page cannot sign a
+  person out.
 - The BFF ends the session of the app first. Then it posts the ID token to the
   end session endpoint of Keycloak. The browser receives no token, as the record
   above requires, and no Keycloak client changes.

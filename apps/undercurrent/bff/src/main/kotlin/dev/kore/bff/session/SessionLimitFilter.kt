@@ -54,7 +54,7 @@ class SessionLimitFilter(
     }
 
     private fun isOverdue(principal: Any?): Boolean {
-        val signedInAt = (principal as? OidcUser)?.authenticatedAt
+        val signedInAt: Instant? = (principal as? OidcUser)?.authenticatedAt
         if (signedInAt == null) {
             LOG.warn(
                 "A signed-in session has no auth_time claim, so it ends now. Give the Keycloak " +

@@ -1,5 +1,6 @@
 package dev.kore.bff
 
+import dev.kore.bff.flags.FlagStates
 import java.net.URI
 import java.net.URLEncoder
 import java.net.http.HttpClient
@@ -41,13 +42,16 @@ internal object TestClock : Clock() {
 internal class SessionEndOn {
     @Bean
     @Primary
-    fun sessionEndFlags(): dev.kore.bff.flags.FlagStates =
-        dev.kore.bff.flags.FlagStates(readStateFile = { """{"undercurrent.session-end":true}""" })
+    fun sessionEndFlags(): FlagStates =
+        FlagStates(readStateFile = { """{"undercurrent.session-end":true}""" })
 
     @Bean @Primary fun testClock(): Clock = TestClock
 }
 
 internal class Person(val name: String, val password: String)
+
+private class KeycloakContainer(image: DockerImageName) :
+    GenericContainer<KeycloakContainer>(image)
 
 internal object KeycloakForTests {
     private const val IMAGE =
@@ -62,8 +66,8 @@ internal object KeycloakForTests {
     private val json = JsonMapper.builder().build()
     private val http = HttpClient.newHttpClient()
 
-    private val container: GenericContainer<*> by lazy {
-        GenericContainer(DockerImageName.parse(IMAGE))
+    private val container: KeycloakContainer by lazy {
+        KeycloakContainer(DockerImageName.parse(IMAGE))
             .withExposedPorts(PORT)
             .withEnv("KC_BOOTSTRAP_ADMIN_USERNAME", "admin")
             .withEnv("KC_BOOTSTRAP_ADMIN_PASSWORD", adminPassword)
