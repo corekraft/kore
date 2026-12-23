@@ -209,7 +209,9 @@ class ServiceHistory(private val store: HistoryStore = MemoryHistory()) : OwnerN
     fun unsaved(): Boolean = store.unsaved()
 
     @Synchronized
-    fun saveAgain() = store.save(history)
+    fun saveAgain() {
+        if (store.unsaved()) store.save(history)
+    }
 
     private fun keep(changed: History) {
         history = changed
