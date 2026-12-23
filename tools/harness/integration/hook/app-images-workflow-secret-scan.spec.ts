@@ -86,6 +86,10 @@ describe("the scan job reads the public images with no right but contents read",
     },
   );
 
+  it("never writes draft entries, which are for a person's computer", async () => {
+    expect(await text()).not.toContain("--draft");
+  });
+
   it("runs no scan in sign", async () => {
     expect(jobText(await text(), "sign")).not.toContain(SCRIPT);
   });
