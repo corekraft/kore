@@ -77,6 +77,27 @@ label on a namespace. So the policy does not refuse the one replica or the
 missing budget, and it needs no exemption. A change that puts the label on
 this namespace adds an exemption first.
 
+## The service reaches GitHub by address
+
+owner-main approved this design on 2026-12-23, for kore-nonprod and one agent
+sandbox.
+
+- The network policy of the service pod lets it send TCP 443 to four IPv4
+  ranges of GitHub. The ranges are in
+  `infra/environments/nonprod/values/agent-runtime.yaml`.
+- The policy limits addresses, not host names. GitHub holds content of other
+  persons in these ranges. So the list of host names in the service is the real
+  limit.
+- The token issuer gets no public route. The service reads its key set from
+  Keycloak in the cluster, on port 8080.
+- Run `mise run github-ranges-compare` before each `platform up`. It fails when
+  GitHub no longer names a range.
+- Before a person signs in, a proof from the service pod on kore-nonprod shows
+  that GitHub answers. It also shows no answer from a public address outside the
+  ranges, a node address, `169.254.169.254` and a different namespace.
+- When GitHub does not answer through the four ranges, report the address. Do
+  not widen a range.
+
 ## Consequences
 
 - [It just works](../../../principles/platform/it-just-works.md) and
