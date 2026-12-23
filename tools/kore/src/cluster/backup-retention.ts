@@ -2,6 +2,8 @@ export const DAILY_RETENTION = 14;
 
 const BACKUP_NAME = /^(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z)\.sql\.age$/;
 
+const DAY_PARTITION = /\/date=\d{4}-\d{2}-\d{2}$/;
+
 export function prunableBackups(
   keys: readonly string[],
   keep: number = DAILY_RETENTION,
@@ -13,7 +15,7 @@ export function prunableBackups(
     if (slash === -1 || match === null) {
       continue;
     }
-    const prefix = key.slice(0, slash);
+    const prefix = key.slice(0, slash).replace(DAY_PARTITION, "");
     const group = groups.get(prefix) ?? [];
     group.push({ key, stamp: match[1]! });
     groups.set(prefix, group);

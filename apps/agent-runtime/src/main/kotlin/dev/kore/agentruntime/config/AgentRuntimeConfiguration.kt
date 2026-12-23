@@ -10,6 +10,7 @@ import dev.kore.agentruntime.cluster.RestKubernetesApi
 import dev.kore.agentruntime.flags.CLUSTER_SUBJECT
 import dev.kore.agentruntime.flags.FlagManifest
 import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.flags.FlaggerSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.flags.WARM_POOL_SUBJECT
@@ -36,7 +37,12 @@ class AgentRuntimeConfiguration {
     fun clock(): Clock = Clock.systemUTC()
 
     @Bean
-    fun flagSource(): FlagSource = FlagManifest.bundled()
+    fun flagSource(settings: AgentRuntimeSettings): FlagSource =
+        if (settings.flagger.baseUrl.isBlank()) {
+            FlagManifest.bundled()
+        } else {
+            FlaggerSource(settings.flagger.baseUrl, settings.flagger.keyFile)
+        }
 
     @Bean
     fun sandboxIds(): SandboxIds = object : SandboxIds {

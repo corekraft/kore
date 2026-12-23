@@ -29,6 +29,9 @@ agent-runtime:
   links:
     telemetry-base: https://telemetry.invalid
     transcript-base: https://transcripts.invalid
+  flagger:
+    base-url: ""
+    key-file: /var/run/secrets/flagger/key
   kubernetes:
     base-url: https://kubernetes.default.svc
     token-file: /var/run/secrets/kubernetes.io/serviceaccount/token
