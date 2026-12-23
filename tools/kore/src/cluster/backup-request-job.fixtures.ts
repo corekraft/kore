@@ -9,6 +9,8 @@ export const jobName = "kore-backup-daily-request-auth--nonprod";
 export const requestName = "auth-backup";
 export const namespace = "auth--nonprod";
 export const requestLabel = "kore.dev/backup-request";
+export const requestUIDLabel = "kore.dev/backup-request-uid";
+export const requestUID = "uid-request";
 export const digest = `sha256:${"a".repeat(64)}`;
 export const pinnedImage = `ghcr.io/corekraft/kore-backup@${digest}`;
 
@@ -62,7 +64,12 @@ export function fakeApi(responses: Record<string, ApiResponse>) {
 
 export function requestObject() {
   return {
-    metadata: { name: requestName, namespace, resourceVersion: "7" },
+    metadata: {
+      name: requestName,
+      namespace,
+      resourceVersion: "7",
+      uid: requestUID,
+    },
   };
 }
 
@@ -76,6 +83,7 @@ export function jobFor(
   labels: Record<string, string> = {
     [runLabel]: namespace,
     [requestLabel]: holder,
+    [requestUIDLabel]: requestUID,
   },
   uid = "uid-current",
 ): ApiResponse {

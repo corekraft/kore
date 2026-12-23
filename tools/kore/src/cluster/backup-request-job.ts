@@ -10,7 +10,9 @@ import {
   type JobSummary,
   Refusal,
   type StartedRun,
+  Unrecorded,
   requestLabel,
+  requestUIDLabel,
   runLabel,
 } from "./backup-request.js";
 
@@ -162,7 +164,7 @@ async function refuseWhileResultPending(
   job: JobSummary,
 ): Promise<void> {
   const holder = job.metadata.labels?.[requestLabel];
-  if (holder === undefined) {
+  if (holder === undefined || holder === item.metadata.name) {
     return;
   }
   const path = `/apis/${backupRequestGroup}/v1alpha1/namespaces/${item.metadata.namespace}/backuprequests/${holder}`;
@@ -187,19 +189,26 @@ async function clearFinishedJob(
   request: ApiRequest,
   item: BackupRequestObject,
   path: string,
-): Promise<StartedRun | undefined> {
+): Promise<void> {
   const existing = await readJob(request, path);
   if (existing === undefined) {
-    return undefined;
-  }
-  if (isOwnRun(item, existing)) {
-    return { job: existing.metadata.name, uid: existing.metadata.uid };
+    return;
   }
   if (isActive(existing)) {
+    if (isOwnRun(item, existing)) {
+      throw new Unrecorded(
+        `the backup job ${existing.metadata.name} is this request's run, but no status records it, so it is not proven: the next pass checks it again`,
+      );
+    }
     const holder =
       existing.metadata.labels?.[requestLabel] ?? "named on no label";
     throw new Refusal(
       `the backup job ${existing.metadata.name} is still running for the request ${holder}, so this request waits: request again once it finishes`,
+    );
+  }
+  if (isOwnRun(item, existing)) {
+    throw new Error(
+      `the backup job ${existing.metadata.name} finished for this request, but no status records its run, so the run is not proven and this request fails: request again`,
     );
   }
   await refuseWhileResultPending(request, item, existing);
@@ -240,10 +249,7 @@ export async function startBackupRun(
   const { namespace, name } = item.metadata;
   const job = jobNameOf(item);
   const path = `${jobsPath}/${job}`;
-  const own = await clearFinishedJob(request, item, path);
-  if (own !== undefined) {
-    return own;
-  }
+  await clearFinishedJob(request, item, path);
   const template = await readJobTemplate(request);
   refuseUnpinnedTemplate(template);
   const spec = claimedTemplate(template, namespace);
@@ -253,7 +259,13 @@ export async function startBackupRun(
     metadata: {
       name: job,
       namespace: backupJobNamespace,
-      labels: { [runLabel]: namespace, [requestLabel]: name },
+      labels: {
+        [runLabel]: namespace,
+        [requestLabel]: name,
+        ...(item.metadata.uid === undefined
+          ? {}
+          : { [requestUIDLabel]: item.metadata.uid }),
+      },
     },
     spec,
   });
@@ -263,7 +275,9 @@ export async function startBackupRun(
   }
   const holder = await readJob(request, path);
   if (holder !== undefined && isOwnRun(item, holder)) {
-    return { job, uid: holder.metadata.uid };
+    throw new Unrecorded(
+      `the backup job ${job} was created for this request at the same time, but no status records it, so it is not proven: the next pass checks it again`,
+    );
   }
   const holderName =
     holder?.metadata.labels?.[requestLabel] ?? "named on no label";

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { Refusal } from "./backup-request.js";
+import { Refusal, runLabel, Unrecorded } from "./backup-request.js";
 import { startBackupRun } from "./backup-request-job.js";
 import {
   cronJob,
@@ -15,19 +15,60 @@ import {
   requestLabel,
   requestName,
   requestObject,
+  requestUIDLabel,
 } from "./backup-request-job.fixtures.js";
 
-test("returns the existing Job when both its labels name this request, so a retry starts no second dump", async () => {
+test("clears a finished Job of an earlier request object with the same name, then starts a new run", async () => {
+  const earlier = {
+    [runLabel]: namespace,
+    [requestLabel]: requestName,
+    [requestUIDLabel]: "uid-earlier",
+  };
   const { request: api, calls } = fakeApi({
-    [`GET ${jobsPath}/${jobName}`]: jobFor(requestName, { succeeded: 1 }),
+    [`GET ${jobsPath}/${jobName}`]: jobFor(requestName, finished, earlier),
+    [`DELETE ${jobsPath}/${jobName}`]: json(200, {}),
+    [`GET ${cronJobPath}`]: cronJob(),
+    [`POST ${jobsPath}`]: json(201, { metadata: { uid: "uid-new" } }),
   });
 
   await expect(startBackupRun(api, requestObject())).resolves.toEqual({
     job: jobName,
-    uid: "uid-current",
+    uid: "uid-new",
+    created: true,
   });
-  expect(calls.some((call) => call.method === "POST")).toBe(false);
+  expect(calls.find((call) => call.method === "DELETE")?.body).toMatchObject({
+    preconditions: { uid: "uid-current" },
+  });
+  expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
+});
+
+test("refuses an active Job of an earlier request object with the same name, because it is still running", async () => {
+  const earlier = {
+    [runLabel]: namespace,
+    [requestLabel]: requestName,
+    [requestUIDLabel]: "uid-earlier",
+  };
+  const { request: api, calls } = fakeApi({
+    [`GET ${jobsPath}/${jobName}`]: jobFor(requestName, { active: 1 }, earlier),
+  });
+
+  await expect(startBackupRun(api, requestObject())).rejects.toThrow(Refusal);
   expect(calls.some((call) => call.method === "DELETE")).toBe(false);
+});
+
+test("fails the request, and deletes and creates nothing, when a finished Job carries its labels but no status records its run", async () => {
+  const { request: api, calls } = fakeApi({
+    [`GET ${jobsPath}/${jobName}`]: jobFor(requestName, finished),
+    [`DELETE ${jobsPath}/${jobName}`]: json(200, {}),
+    [`POST ${jobsPath}`]: json(201, { metadata: { uid: "uid-new" } }),
+  });
+
+  const outcome = startBackupRun(api, requestObject());
+
+  await expect(outcome).rejects.toThrow("is not proven");
+  await expect(outcome).rejects.toThrow("request again");
+  expect(calls.some((call) => call.method === "DELETE")).toBe(false);
+  expect(calls.some((call) => call.method === "POST")).toBe(false);
 });
 
 test("does not treat a Job that carries only the request label as this request's run", async () => {
@@ -110,13 +151,14 @@ test("refuses while another request's Job of the same name is active", async () 
   expect(calls.some((call) => call.method === "POST")).toBe(false);
 });
 
-test("returns the name when the create loses to this request's own Job", async () => {
-  await expect(
-    startBackupRun(
-      lostRace(jobFor(requestName, { active: 1 })),
-      requestObject(),
-    ),
-  ).resolves.toEqual({ job: jobName, uid: "uid-current" });
+test("refuses to adopt the own Job when the create loses to it, so the next pass decides with the Job in view", async () => {
+  const outcome = startBackupRun(
+    lostRace(jobFor(requestName, { active: 1 })),
+    requestObject(),
+  );
+
+  await expect(outcome).rejects.toThrow(Unrecorded);
+  await expect(outcome).rejects.toThrow("is not proven");
 });
 
 test("refuses, naming the holder and the fix, when the create loses to another request's Job", async () => {

@@ -12,6 +12,8 @@ import {
   jobsPath,
   namespace,
   requestLabel,
+  requestUID,
+  requestUIDLabel,
   requestName,
   requestObject,
   template,
@@ -50,7 +52,11 @@ test("names the Job once per namespace and labels it with the request, so a seco
   expect(claimedJob(calls).metadata).toEqual({
     name: jobName,
     namespace: "kore-backup",
-    labels: { [runLabel]: namespace, [requestLabel]: requestName },
+    labels: {
+      [runLabel]: namespace,
+      [requestLabel]: requestName,
+      [requestUIDLabel]: requestUID,
+    },
   });
 });
 

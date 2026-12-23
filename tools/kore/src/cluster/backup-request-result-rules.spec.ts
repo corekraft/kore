@@ -13,7 +13,7 @@ const databases = JSON.stringify([
 ]);
 const request: BackupRequestObject = {
   metadata: { name, namespace, resourceVersion: "5" },
-  status: { phase: "Started" },
+  status: { phase: "Started", jobUID: "uid-run" },
 };
 const now = new Date("2026-12-18T10:20:00Z");
 const noRecord = async () => undefined;
@@ -22,10 +22,12 @@ function jobWith(
   status: NonNullable<ResultJob["status"]>,
   holder = name,
   args = ["kore-backup", "--databases", databases],
+  uid = "uid-run",
 ): ResultJob {
   return {
     metadata: {
       name: jobName,
+      uid,
       creationTimestamp: created,
       labels: { [requestLabel]: holder },
     },
@@ -38,6 +40,38 @@ const complete = {
   conditions: [{ type: "Complete", status: "True" }],
   completionTime: completed,
 };
+
+test("fails when the Job is a different run from the one the request recorded, so a replaced Job is never a success", async () => {
+  const verdict = await verdictOf(
+    request,
+    jobWith({ ...complete }, name, undefined, "uid-replaced"),
+    noRecord,
+    now,
+  );
+
+  expect(verdict).toMatchObject({
+    phase: "Failed",
+    message: expect.stringContaining("is not the run this request recorded"),
+  });
+});
+
+test("fails when the request records no uid, so no Job can be proven to be its run", async () => {
+  const unrecorded: BackupRequestObject = {
+    metadata: request.metadata,
+    status: { phase: "Started" },
+  };
+  const verdict = await verdictOf(
+    unrecorded,
+    jobWith({ ...complete }),
+    noRecord,
+    now,
+  );
+
+  expect(verdict).toMatchObject({
+    phase: "Failed",
+    message: expect.stringContaining("is not the run this request recorded"),
+  });
+});
 
 test("fails with the result unknown when the Job is missing", async () => {
   const verdict = await verdictOf(request, undefined, noRecord, now);
