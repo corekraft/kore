@@ -5,6 +5,8 @@ TRIAL="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$TRIAL/../../.." && pwd)"
 MANIFESTS="$TRIAL/manifests"
 NS=kore-credential-provider
+ATESPACE=ate-demo-sandbox
+ACTOR_TEMPLATE=kore-credential-trial
 CONTEXT=kind-substrate-trial
 REGISTRY=localhost:5001
 JAVA=temurin-25.0.2+10.0.LTS
@@ -14,9 +16,24 @@ OPENBAO_TAG=2.5.1
 OPENBAO_DIGEST=sha256:87d715029a47328172774638cabfeb04d5b356678d660621b796b6a671f93581
 PROVIDER_SERVICE=credential-provider.kore-credential-provider.svc
 PROVIDER_ADDRESS="$PROVIDER_SERVICE:8443"
+RECORDING_HOST=recording-api.kore-credential-provider.svc
+RECORDING_URL=""
+SUBORG=acme
+GRANT=payments
 KUBECTL="${KORE_TRIAL_KUBECTL:-kubectl}"
 WORK=""
 PORT_FORWARD_PID=""
+FORWARD_PIDS=()
+ACTORS=()
+FAILED=0
+ROLE_TOKEN=""
+VALUE=""
+OPENBAO_IMAGE=""
+PROVIDER_IMAGE=""
+LAUNCHER_IMAGE=""
+RECORDER_IMAGE=""
+ACTOR_IMAGE=""
+KUBECTL_ATE=""
 
 die() {
   printf '%s\n' "$1" >&2
@@ -24,9 +41,15 @@ die() {
 }
 
 cleanup() {
-  if [[ -n "$PORT_FORWARD_PID" ]]; then
-    kill "$PORT_FORWARD_PID" 2>/dev/null || true
+  if [[ -n "$KUBECTL_ATE" ]]; then
+    delete_trial_actors || true
   fi
+  local pid
+  for pid in ${FORWARD_PIDS[@]+"${FORWARD_PIDS[@]}"} "$PORT_FORWARD_PID"; do
+    if [[ -n "$pid" ]]; then
+      kill "$pid" 2>/dev/null || true
+    fi
+  done
   if [[ -n "$WORK" ]]; then
     rm -rf "$WORK"
   fi
@@ -43,8 +66,19 @@ require_kubeconfig() {
   [[ -r "$KORE_TRIAL_KUBECONFIG" ]] || die "KORE_TRIAL_KUBECONFIG names no readable file. Set it to the path of the trial kubeconfig."
 }
 
+require_ate() {
+  [[ -n "${KORE_TRIAL_KUBECTL_ATE:-}" && -x "$KORE_TRIAL_KUBECTL_ATE" ]] || die "KORE_TRIAL_KUBECTL_ATE is not set to an executable kubectl-ate. Set it to the trial kubectl-ate binary and run prove again."
+  KUBECTL_ATE="$KORE_TRIAL_KUBECTL_ATE"
+  PATH="$(dirname "$(command -v "$KUBECTL")"):$PATH"
+  export PATH
+}
+
 kc() {
   "$KUBECTL" --kubeconfig "$KORE_TRIAL_KUBECONFIG" --context "$CONTEXT" "$@"
+}
+
+ate() {
+  "$KUBECTL_ATE" --kubeconfig "$KORE_TRIAL_KUBECONFIG" --context "$CONTEXT" "$@" 2> >(grep -v "no --token-file given" >&2)
 }
 
 require_registry() {
@@ -64,7 +98,7 @@ copy_lib() {
   mkdir -p "$out"
   TRIAL_LIB_DIR="$out" mise_exec gradle --no-daemon -q -p "$ROOT/$app" -I "$TRIAL/copy-lib.init.gradle.kts" copyTrialLib >"$WORK/$(basename "$app")-gradle.log" 2>&1 || {
     tail -n 40 "$WORK/$(basename "$app")-gradle.log" >&2
-    die "The build of $app failed. The last lines of its log are above. Fix the build, then run install again."
+    die "The build of $app failed. The last lines of its log are above. Fix the build, then run the command again."
   }
 }
 
@@ -75,9 +109,9 @@ push_image() {
     tail -n 40 "$log" >&2
     die "The image $name did not build. The last lines of its log are above."
   }
-  pushed="$(docker push "$REGISTRY/$name:build" 2>&1)" || die "The image $name did not push to $REGISTRY. Check the registry, then run install again."
+  pushed="$(docker push "$REGISTRY/$name:build" 2>&1)" || die "The image $name did not push to $REGISTRY. Check the registry, then run the command again."
   digest="$(printf '%s\n' "$pushed" | grep -o 'sha256:[0-9a-f]\{64\}' | tail -n 1)"
-  [[ -n "$digest" ]] || die "The push of $name printed no digest. Run install again."
+  [[ -n "$digest" ]] || die "The push of $name printed no digest. Run the command again."
   printf '%s@%s\n' "$REGISTRY/$name" "$digest"
 }
 
@@ -98,6 +132,7 @@ render() {
     -e "s|__PROVIDER_IMAGE__|$PROVIDER_IMAGE|g" \
     -e "s|__LAUNCHER_IMAGE__|$LAUNCHER_IMAGE|g" \
     -e "s|__RECORDER_IMAGE__|$RECORDER_IMAGE|g" \
+    -e "s|__ACTOR_IMAGE__|$ACTOR_IMAGE|g" \
     "$source" >"$target"
 }
 
@@ -106,6 +141,7 @@ build_images() {
   copy_lib apps/credential-provider "$WORK/provider"
   echo "build: runtime libraries and classes of the Grants launcher"
   copy_lib apps/grants "$WORK/grants"
+  (cd "$ROOT" && mise exec "java@$JAVA" -- javac -d "$WORK/grants/classes" "$TRIAL/TcpRelay.java")
   echo "build: classes of the recording test server"
   mkdir -p "$WORK/recorder/classes" "$WORK/recorder/lib"
   (cd "$ROOT" && mise exec "java@$JAVA" -- javac -d "$WORK/recorder/classes" "$TRIAL/RecordingServer.java")
@@ -114,6 +150,13 @@ build_images() {
   PROVIDER_IMAGE="$(push_image kore-credential-provider "$WORK/provider")"
   LAUNCHER_IMAGE="$(push_image kore-credential-grants "$WORK/grants")"
   RECORDER_IMAGE="$(push_image kore-recording-api "$WORK/recorder")"
+}
+
+build_actor() {
+  echo "build: the test actor image"
+  mkdir -p "$WORK/actor/classes" "$WORK/actor/lib"
+  (cd "$ROOT" && mise exec "java@$JAVA" -- javac -d "$WORK/actor/classes" "$TRIAL/RecordingServer.java" "$TRIAL/TrialClient.java")
+  ACTOR_IMAGE="$(push_image kore-trial-actor "$WORK/actor")"
 }
 
 apply_rendered() {
@@ -148,6 +191,11 @@ configure_openbao() {
   printf '%s' "$value" | bao_exec 'bao kv put secret/kore-workers/acme/payments value=@/dev/stdin' >/dev/null
   unset value
   echo "configured: the worker secret of suborg acme and grant payments (value not printed)"
+  bao_exec 'bao token revoke -self' >/dev/null
+  if kc -n "$NS" exec deploy/openbao -- sh -c 'export BAO_ADDR=http://127.0.0.1:8200 BAO_TOKEN="$BAO_DEV_ROOT_TOKEN_ID"; bao token lookup' >/dev/null 2>&1; then
+    die "The OpenBao root token still works after the revoke. Stop, and check the OpenBao pod before anything else."
+  fi
+  echo "revoked: the OpenBao root token is rejected (value not printed)"
 }
 
 verify_server_name() {
@@ -187,8 +235,7 @@ install() {
   apply_rendered "$MANIFESTS/credential-provider.yaml"
   kc -n "$NS" rollout status deploy/credential-provider --timeout=240s
   verify_server_name
-  echo "install: ready for the gateway step"
-  echo "gateway command: KORE_TRIAL_KUBECONFIG=<the trial kubeconfig> bash $TRIAL/trial.sh gateway"
+  echo "install: ready"
 }
 
 gateway() {
@@ -218,13 +265,261 @@ gateway() {
   echo "gateway: ready"
 }
 
-prove() {
-  die "The prove command is not written yet. It follows the gateway step. Run install and gateway first."
+forward() {
+  kc -n "$NS" port-forward "$1" "$2:$3" >"$WORK/forward-$2.log" 2>&1 &
+  FORWARD_PIDS+=("$!")
 }
 
-case "${1:-}" in
-  install) install ;;
-  gateway) gateway ;;
-  prove) prove ;;
-  *) die "Usage: trial.sh install | gateway | prove. Run install first, then gateway when agent-runtime-lead agrees the time." ;;
-esac
+role_login() {
+  local jwt login
+  jwt="$(kc -n "$NS" create token credential-provider --duration=30m)" || return 1
+  login="$(printf '%s' "$jwt" | kc -n "$NS" exec -i deploy/openbao -- sh -c 'export BAO_ADDR=http://127.0.0.1:8200; bao write -format=json auth/kubernetes/login role=kore-credential-provider jwt=@/dev/stdin')" || return 1
+  ROLE_TOKEN="$(jq -r '.auth.client_token // empty' <<<"$login")"
+  [[ -n "$ROLE_TOKEN" ]]
+}
+
+role_bao() {
+  printf '%s\n' "$ROLE_TOKEN" | kc -n "$NS" exec -i deploy/openbao -- sh -c "read -r BAO_TOKEN; export BAO_ADDR=http://127.0.0.1:8200 BAO_TOKEN; $1" 2>&1
+}
+
+actor_json() {
+  ate get actor "$1" -a "$ATESPACE" -o json
+}
+
+actor_ip() {
+  jq -r '.status.workerAssignment.workerPodIps[0] // empty' <<<"$(actor_json "$1")"
+}
+
+actor_exec() {
+  local actor="$1" command="$2" json pod node uid sandboxes matching root runsc
+  json="$(actor_json "$actor")"
+  pod="$(jq -r '.status.workerAssignment.workerPod // empty' <<<"$json")"
+  node="$(jq -r '.status.workerAssignment.nodeName // empty' <<<"$json")"
+  uid="$(jq -r '.metadata.uid // empty' <<<"$json")"
+  [[ -n "$pod" && -n "$node" ]] || { echo "the actor $actor has no worker"; return 1; }
+  sandboxes="$(docker exec "$node" sh -c 'for p in /proc/[0-9]*; do c=$(tr "\0" " " <$p/cmdline 2>/dev/null); case "$c" in runsc-sandbox*) echo "$c";; esac; done')"
+  matching="$(grep -F -- "$uid" <<<"$sandboxes" || true)"
+  if [[ -z "$matching" ]]; then
+    matching="$sandboxes"
+  fi
+  if [[ "$(grep -c . <<<"$matching")" -ne 1 ]]; then
+    echo "the sandbox of the actor $actor on $node is not single or not found"
+    return 1
+  fi
+  root="$(grep -o -- '--root=[^ ]*' <<<"$matching" | cut -d= -f2)"
+  runsc="$(docker exec "$node" sh -c 'find /var/lib/ate -maxdepth 8 -type f -name runsc 2>/dev/null | head -n 1')"
+  kc -n "$ATESPACE" exec "$pod" -c worker -- "$runsc" --root="$root" exec --user 1000:1000 --cwd /tmp trial sh -c "$command"
+}
+
+actor_request() {
+  actor_exec "$1" "java -Djdk.httpclient.allowRestrictedHeaders=host -cp /app/classes TrialClient '$2' '$3' '${4:-}'" 2>&1 | grep -E '^(status|unreachable) ' | tail -n 1 || true
+}
+
+create_actor() {
+  ate create actor "$1" -a "$ATESPACE" --template "$ACTOR_TEMPLATE" >/dev/null || die "The actor $1 was not created. Read the error above, then run prove again."
+  ACTORS+=("$1")
+  ate resume actor "$1" -a "$ATESPACE" >/dev/null || die "The actor $1 did not resume. Read the error above, then run prove again."
+}
+
+create_policy() {
+  local file="$WORK/policy-$1.json"
+  jq -n --arg uri "$2" '{rules: [{http: {hostnames: ["recording-api.kore-credential-provider.svc"], ports: {numbers: [80]}, effects: {replaceHeaders: [{header: "Authorization", prefix: "Bearer ", credentialUri: $uri}]}}}]}' >"$file"
+  ate create egress-policy "$1" -a "$ATESPACE" -f "$file" >/dev/null || die "The egress policy of $1 was not created. Read the error above, then run prove again."
+}
+
+issue_identity() {
+  local sandbox="$1" body response id state expires
+  expires="$(date -u -d '+1 hour' +%Y-%m-%dT%H:%M:%SZ)"
+  body="$WORK/identity-$sandbox.json"
+  jq -n --arg sandbox "$sandbox" --arg suborg "$SUBORG" --arg grant "$GRANT" --arg expires "$expires" '{sandboxId: $sandbox, suborg: $suborg, product: "kore", lane: "lane-trial", idea: "idea-trial", requestedBy: "agent-trial", egress: ["api-example"], secrets: [$grant], expiresAt: $expires}' >"$body"
+  response="$(curl -sS --retry 10 --retry-all-errors --retry-delay 1 -H 'Content-Type: application/json' --data-binary @"$body" http://127.0.0.1:38081/api/v1/worker-identities)"
+  id="$(jq -r '.workerIdentityId // empty' <<<"$response")"
+  state="$(jq -r '.state // empty' <<<"$response")"
+  [[ -n "$id" && "$state" == active ]] || die "The Grants launcher did not issue an active identity for a trial sandbox. Its answer: $(jq -c '.message // .' <<<"$response" 2>/dev/null || echo unreadable)"
+  printf '%s\n' "$id"
+}
+
+revoke_identity() {
+  curl -sS -o /dev/null -w '%{http_code}' --retry 10 --retry-all-errors --retry-delay 1 -X DELETE "http://127.0.0.1:38081/api/v1/worker-identities/$1"
+}
+
+search_nodes() {
+  local file="$1" node matches found=1
+  for node in $(kc get nodes -o jsonpath='{.items[*].metadata.name}'); do
+    matches="$(docker exec -i "$node" sh -c 'cat >/tmp/kore-trial-pattern; find /var/lib/ate -type f -exec grep -laF -f /tmp/kore-trial-pattern {} + 2>/dev/null; rm -f /tmp/kore-trial-pattern; true' <"$file")" || return 2
+    if [[ -n "$matches" ]]; then
+      found=0
+    fi
+  done
+  return "$found"
+}
+
+delete_trial_actors() {
+  [[ ${#ACTORS[@]} -gt 0 ]] || return 0
+  local actor
+  for actor in "${ACTORS[@]}"; do
+    ate delete egress-policy "$actor" -a "$ATESPACE" >/dev/null 2>&1 || true
+    ate delete actor "$actor" -a "$ATESPACE" >/dev/null 2>&1 || true
+  done
+  ACTORS=()
+}
+
+proof_grant_gets_value() {
+  local status recorded expected
+  status="$(actor_request "$ACTOR_A" "$RECORDING_URL" placeholder "$RECORDING_HOST")"
+  [[ "$status" == "status 200" ]] || { echo "actor A's request answered: ${status:-no answer}. Check the provider log line for the sandbox id, and that the actor's SPIFFE id ends in sandbox-$UUID_A"; return 1; }
+  recorded="$WORK/recorded"
+  curl -sS --retry 5 --retry-all-errors --retry-delay 1 http://127.0.0.1:38082/recorded >"$recorded"
+  expected="$WORK/expected"
+  printf 'Bearer %s\n' "$VALUE" >"$expected"
+  grep -qxFf "$expected" "$recorded" || { echo "the test server did not record the made-up value in the Authorization header"; return 1; }
+  echo "actor A got status 200 and the test server recorded the made-up value"
+}
+
+proof_no_grant_refused() {
+  local status
+  status="$(actor_request "$ACTOR_B" "$RECORDING_URL" placeholder "$RECORDING_HOST")"
+  [[ "$status" == "status 403" ]] || { echo "actor B, with no grant, answered: ${status:-no answer}, not 403"; return 1; }
+  echo "actor B, with no grant, got 403"
+}
+
+proof_revoke_refuses() {
+  local code start status elapsed
+  code="$(revoke_identity "$ID_A")"
+  [[ "$code" == 204 ]] || { echo "the revoke of actor A's identity answered $code, not 204"; return 1; }
+  start="$(date +%s)"
+  while true; do
+    status="$(actor_request "$ACTOR_A" "$RECORDING_URL" placeholder "$RECORDING_HOST")"
+    if [[ "$status" == "status 403" ]]; then
+      break
+    fi
+    elapsed=$(( $(date +%s) - start ))
+    if [[ $elapsed -gt 120 ]]; then
+      echo "actor A still gets an answer of ${status:-none} 120 seconds after the revoke"
+      return 1
+    fi
+    sleep 1
+  done
+  echo "actor A got 403 $(( $(date +%s) - start )) seconds after the revoke"
+}
+
+proof_other_suborg_refused() {
+  local status
+  status="$(actor_request "$ACTOR_D" "$RECORDING_URL" placeholder "$RECORDING_HOST")"
+  [[ "$status" == "status 403" ]] || { echo "actor D, whose URI names another suborg, answered: ${status:-no answer}, not 403"; return 1; }
+  echo "actor D, whose URI names suborg globex, got 403"
+}
+
+proof_actor_isolation() {
+  local ip_b status
+  ip_b="$(actor_ip "$ACTOR_B")"
+  [[ -n "$ip_b" ]] || { echo "actor B has no worker IP, so the reach test cannot run"; return 1; }
+  status="$(actor_request "$ACTOR_B" "http://127.0.0.1:8080/" "")"
+  [[ "$status" == "status 200" ]] || { echo "control failed: actor B cannot reach its own listener on loopback ($status)"; return 1; }
+  status="$(actor_request "$ACTOR_A" "http://$ip_b:8080/" "")"
+  [[ "$status" != "status 200" && -n "$status" ]] || { echo "actor A reached actor B: $status"; return 1; }
+  echo "actor A cannot reach actor B (answer: $status); actor B's own listener answers 200 on loopback"
+}
+
+proof_no_value_in_files() {
+  local marker pattern_marker pattern_value rc
+  marker="marker-$(openssl rand -hex 12)"
+  pattern_marker="$WORK/pattern-marker"
+  pattern_value="$WORK/pattern-value"
+  printf '%s\n' "$marker" >"$pattern_marker"
+  printf '%s\n' "$VALUE" >"$pattern_value"
+  actor_exec "$ACTOR_A" "printf '%s\n' $marker > /tmp/trial-marker" >/dev/null 2>&1 || { echo "the control marker could not be written into actor A"; return 1; }
+  for actor in "$ACTOR_A" "$ACTOR_B" "$ACTOR_D"; do
+    ate suspend actor "$actor" -a "$ATESPACE" --mode=sync >/dev/null || { echo "actor $actor did not suspend, so no snapshot exists to search"; return 1; }
+  done
+  rc=0
+  search_nodes "$pattern_marker" || rc=$?
+  [[ $rc -eq 0 ]] || { echo "control failed: the marker was not found in the actor files or snapshots (search status $rc)"; return 1; }
+  rc=0
+  search_nodes "$pattern_value" || rc=$?
+  [[ $rc -ne 2 ]] || { echo "the search for the value had errors"; return 1; }
+  [[ $rc -eq 1 ]] || { echo "the made-up value was found in an actor file or snapshot"; return 1; }
+  echo "the marker control was found, and the made-up value was not found in the worker nodes"
+}
+
+proof_role_scope() {
+  role_login || { echo "the provider role could not log in"; return 1; }
+  role_bao 'bao kv get -field=value secret/kore-workers/acme/payments' >/dev/null || { echo "the role cannot read its own worker path"; return 1; }
+  if role_bao 'bao kv get secret/kore-admin/other' >"$WORK/read-other"; then
+    echo "the role read a path outside kore-workers"
+    return 1
+  fi
+  grep -qi 'permission denied' "$WORK/read-other" || { echo "the read outside kore-workers failed without permission denied"; return 1; }
+  if role_bao 'bao kv put secret/kore-workers/acme/probe value=probe' >"$WORK/write-probe"; then
+    echo "the role wrote a secret"
+    return 1
+  fi
+  grep -qi 'permission denied' "$WORK/write-probe" || { echo "the write failed without permission denied"; return 1; }
+  echo "the role reads below kore-workers, and a read elsewhere and a write each got permission denied"
+}
+
+run_proof() {
+  local number="$1" name="$2" fn="$3" detail
+  if detail="$("$fn" 2>&1)"; then
+    echo "proof $number $name: pass. $detail"
+  else
+    echo "proof $number $name: fail. $detail"
+    FAILED=$((FAILED + 1))
+  fi
+}
+
+prove() {
+  require_kubeconfig
+  require_ate
+  require_registry
+  new_work
+  require_cluster
+  build_actor
+  echo "template: create the test actor template (the old one is replaced)"
+  ate delete actor-template "$ACTOR_TEMPLATE" -a "$ATESPACE" >/dev/null 2>&1 || true
+  render "$MANIFESTS/actor-template.yaml" "$WORK/actor-template.yaml"
+  ate create actor-template -f "$WORK/actor-template.yaml" >/dev/null || die "The actor template was not created. Read the error above, then run prove again."
+  forward deploy/credential-grants 38081 8080
+  forward deploy/recording-api 38082 8080
+  RECORDING_URL="http://$(kc -n "$NS" get svc recording-api -o jsonpath='{.spec.clusterIP}')/"
+  sleep 2
+  role_login || die "The provider role could not log in. Check the OpenBao role of kore-credential-provider, then run prove again."
+  VALUE="$(role_bao 'bao kv get -field=value secret/kore-workers/acme/payments')" || die "The provider role could not read the worker secret. Check the OpenBao policy, then run prove again."
+  UUID_A="$(cat /proc/sys/kernel/random/uuid)"
+  UUID_B="$(cat /proc/sys/kernel/random/uuid)"
+  UUID_D="$(cat /proc/sys/kernel/random/uuid)"
+  ACTOR_A="sandbox-$UUID_A"
+  ACTOR_B="sandbox-$UUID_B"
+  ACTOR_D="sandbox-$UUID_D"
+  create_actor "$ACTOR_A"
+  create_actor "$ACTOR_B"
+  create_actor "$ACTOR_D"
+  create_policy "$ACTOR_A" "ate-secret://kore/$SUBORG/$GRANT"
+  create_policy "$ACTOR_B" "ate-secret://kore/$SUBORG/$GRANT"
+  create_policy "$ACTOR_D" "ate-secret://kore/globex/$GRANT"
+  ID_A="$(issue_identity "$UUID_A")"
+  ID_D="$(issue_identity "$UUID_D")"
+  run_proof 1 "the actor with the grant gets a value" proof_grant_gets_value
+  run_proof 2 "a second actor with no grant is refused" proof_no_grant_refused
+  run_proof 3 "a revoke makes the first actor refused" proof_revoke_refuses
+  run_proof 4 "a URI that names another suborg is refused" proof_other_suborg_refused
+  run_proof 7 "one test actor cannot reach the other" proof_actor_isolation
+  run_proof 5 "the value is not in the actor files or snapshots" proof_no_value_in_files
+  run_proof 6 "the provider role reads only below kore-workers" proof_role_scope
+  revoke_identity "$ID_D" >/dev/null || true
+  delete_trial_actors
+  if [[ $FAILED -gt 0 ]]; then
+    echo "prove: $FAILED of 7 proofs failed"
+    exit 1
+  fi
+  echo "prove: all 7 proofs passed"
+}
+
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  case "${1:-}" in
+    install) install ;;
+    gateway) gateway ;;
+    prove) prove ;;
+    *) die "Usage: trial.sh install | gateway | prove. Run install, then prove once the gateway is ready. The gateway step is run only by the identity lead." ;;
+  esac
+fi

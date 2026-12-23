@@ -1,0 +1,20 @@
+metadata:
+  atespace: ate-demo-sandbox
+  name: kore-credential-trial
+workerSelector:
+  matchLabels:
+    workload: sandbox
+containers:
+- name: trial
+  image: __ACTOR_IMAGE__
+  command: ["java", "-cp", "/app/classes", "RecordingServer", "8080"]
+  wakeupProbe:
+    httpGet:
+      path: /
+      port: 8080
+resources:
+  limits:
+    cpuMillicores: 1000
+    memoryBytes: 536870912
+snapshotConfig:
+  preferredFidelity: SNAPSHOT_FIDELITY_MEMORY
