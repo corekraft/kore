@@ -10,15 +10,19 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import substrate.credprovider.v1.CredentialProviderGrpc
 import substrate.credprovider.v1.FetchSecretRequest
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Duration
 import java.time.Instant
 import java.security.PrivateKey
 import java.security.cert.X509Certificate
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class CredentialProviderServerTest {
     @TempDir
@@ -79,6 +83,86 @@ class CredentialProviderServerTest {
     }
 
     @Test
+    fun `refuses a client certificate from another CA, so it gets no value`() {
+        val pki = TestPki(dir)
+        val other = TestPki(Files.createDirectory(dir.resolve("other-ca")))
+        val foreign = other.clientCredentials(CLIENT_IDENTITY)
+
+        val error = assertThrows(StatusRuntimeException::class.java) {
+            withFetch(pki, FakeGrants("alpha" to identity("alpha", endsAt = Instant.now().plusSeconds(3600))), storeHolding(freshSecret()), foreign) {
+                it.fetchSecret(request("alpha"))
+            }
+        }
+
+        assertNotEquals(Status.Code.OK, error.status.code)
+    }
+
+    @Test
+    fun `writes a line that names the client SPIFFE ID setting when the client identity is wrong`() {
+        val pki = TestPki(dir)
+        val wrong = pki.clientCredentials("spiffe://cluster.local/ns/other/sa/other")
+        val lines = mutableListOf<String>()
+
+        assertThrows(StatusRuntimeException::class.java) {
+            withFetch(pki, FakeGrants(), storeHolding(freshSecret()), wrong, lines) { it.fetchSecret(request("alpha")) }
+        }
+
+        assertTrue(lines.any { it.contains(ProviderSettings.CLIENT_SPIFFE_ID) }, lines.toString())
+    }
+
+    @Test
+    fun `answers UNAVAILABLE within the fetch limit when a port stalls, and writes that the caller got no value`() {
+        val pki = TestPki(dir)
+        val right = pki.clientCredentials(CLIENT_IDENTITY)
+        val release = CountDownLatch(1)
+        val stalled = object : WorkerGrants {
+            override fun findBySandbox(sandboxId: String): WorkerIdentity? {
+                release.await(10, TimeUnit.SECONDS)
+                return null
+            }
+        }
+        val lines = mutableListOf<String>()
+        val started = System.nanoTime()
+
+        try {
+            val error = assertThrows(StatusRuntimeException::class.java) {
+                withFetch(pki, stalled, storeHolding(freshSecret()), right, lines) { it.fetchSecret(request("alpha")) }
+            }
+
+            assertEquals(Status.Code.UNAVAILABLE, error.status.code)
+            assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(8))
+            assertTrue(lines.any { it.contains("got no value") }, lines.toString())
+        } finally {
+            release.countDown()
+        }
+    }
+
+    @Test
+    fun `refuses to start when the TLS bundle file is missing, and names the setting`() {
+        val pki = TestPki(dir)
+        val env = serverEnv(pki) + (ProviderSettings.TLS_BUNDLE to dir.resolve("no-such-bundle.pem").toString())
+
+        val failure = assertThrows(IllegalStateException::class.java) {
+            startIfEnabled(ProviderSettings.from(env), FakeGrants(), FakeStore()) {}
+        }
+
+        assertTrue(failure.message!!.contains(ProviderSettings.TLS_BUNDLE), failure.message)
+    }
+
+    @Test
+    fun `refuses to start when the client CA file holds no certificate, and names the setting`() {
+        val pki = TestPki(dir)
+        val emptyCa = Files.writeString(dir.resolve("empty-ca.pem"), "not a certificate")
+        val env = serverEnv(pki) + (ProviderSettings.CLIENT_CA to emptyCa.toString())
+
+        val failure = assertThrows(IllegalStateException::class.java) {
+            startIfEnabled(ProviderSettings.from(env), FakeGrants(), FakeStore()) {}
+        }
+
+        assertTrue(failure.message!!.contains(ProviderSettings.CLIENT_CA), failure.message)
+    }
+
+    @Test
     fun `answers the value to a client with the right identity`() {
         val pki = TestPki(dir)
         val right = pki.clientCredentials(CLIENT_IDENTITY)
@@ -116,9 +200,10 @@ class CredentialProviderServerTest {
         grants: WorkerGrants,
         store: SecretStore,
         client: Pair<PrivateKey, Array<X509Certificate>>?,
+        lines: MutableList<String> = mutableListOf(),
         block: (CredentialProviderGrpc.CredentialProviderBlockingStub) -> T,
     ): T {
-        val running = startIfEnabled(ProviderSettings.from(serverEnv(pki)), grants, store) {}!!
+        val running = startIfEnabled(ProviderSettings.from(serverEnv(pki)), grants, store) { lines.add(it) }!!
         val channel = channel(running.port, pki, client)
         try {
             return block(CredentialProviderGrpc.newBlockingStub(channel))

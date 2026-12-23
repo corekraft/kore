@@ -14,11 +14,14 @@ import io.grpc.stub.StreamObserver
 import substrate.credprovider.v1.CredentialProviderGrpc
 import substrate.credprovider.v1.FetchSecretRequest
 import substrate.credprovider.v1.FetchSecretResponse
+import java.nio.file.Path
 import java.security.cert.X509Certificate
 import java.time.Clock
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import javax.net.ssl.SSLPeerUnverifiedException
 
 private const val FETCH_LIMIT_MILLIS = 3500L
@@ -45,29 +48,57 @@ fun startIfEnabled(
     writeLine: (String) -> Unit,
 ): RunningServer? {
     if (!settings.enabled) return null
+    val bundle = settings.bundlePath!!
+    val clientCa = settings.clientCaPath!!
+    checkTlsFile(ProviderSettings.TLS_BUNDLE, bundle, "a PEM file that holds the server certificate and its key") {
+        BundleKeyManager(bundle).getCertificateChain(null)
+        BundleKeyManager(bundle).getPrivateKey(null)
+    }
+    checkTlsFile(ProviderSettings.CLIENT_CA, clientCa, "a PEM file of the CA that signs client certificates") {
+        ClientCaTrustManager(clientCa).acceptedIssuers
+    }
     val provider = CredentialProvider(grants, store, settings.atespace, Clock.systemUTC(), writeLine)
     val service = ServerInterceptors.intercept(
-        CredentialProviderService(provider),
-        ClientIdentityInterceptor(settings.clientSpiffeId),
+        CredentialProviderService(provider, writeLine),
+        ClientIdentityInterceptor(settings.clientSpiffeId, writeLine),
     )
     val server = NettyServerBuilder.forPort(settings.port)
-        .sslContext(serverSslContext(settings.bundlePath!!, settings.clientCaPath!!))
+        .sslContext(serverSslContext(bundle, clientCa))
         .addService(service)
         .build()
         .start()
     return RunningServer(server)
 }
 
-internal class CredentialProviderService(private val provider: CredentialProvider) :
-    CredentialProviderGrpc.CredentialProviderImplBase() {
+private fun checkTlsFile(variable: String, path: Path, whatItHolds: String, load: () -> Unit) {
+    try {
+        load()
+    } catch (failure: Exception) {
+        throw IllegalStateException(
+            "$variable is \"$path\", which cannot be read as a TLS file: ${failure.message}. Set $variable to $whatItHolds.",
+            failure,
+        )
+    }
+}
+
+internal class CredentialProviderService(
+    private val provider: CredentialProvider,
+    private val writeLine: (String) -> Unit,
+) : CredentialProviderGrpc.CredentialProviderImplBase() {
     private val fetches = Executors.newCachedThreadPool { task -> Thread(task).apply { isDaemon = true } }
 
     override fun fetchSecret(request: FetchSecretRequest, responder: StreamObserver<FetchSecretResponse>) {
         val result = try {
             CompletableFuture.supplyAsync({ provider.fetch(request.uri, request.actorSpiffeId) }, fetches)
                 .get(FETCH_LIMIT_MILLIS, TimeUnit.MILLISECONDS)
-        } catch (failure: Exception) {
+        } catch (limit: TimeoutException) {
+            writeLine(
+                "credential fetch: the fetch did not finish within $FETCH_LIMIT_MILLIS milliseconds, " +
+                    "so the caller got no value. Check that Grants and OpenBao answer in time.",
+            )
             null
+        } catch (failed: ExecutionException) {
+            if (failed.cause is ProviderFault) null else throw failed
         }
         when (result) {
             is FetchResult.Value -> {
@@ -83,13 +114,21 @@ internal class CredentialProviderService(private val provider: CredentialProvide
     }
 }
 
-internal class ClientIdentityInterceptor(private val expected: String) : ServerInterceptor {
+internal class ClientIdentityInterceptor(
+    private val expected: String,
+    private val writeLine: (String) -> Unit,
+) : ServerInterceptor {
     override fun <Req, Resp> interceptCall(
         call: ServerCall<Req, Resp>,
         headers: Metadata,
         next: ServerCallHandler<Req, Resp>,
     ): ServerCall.Listener<Req> {
         if (!carries(call)) {
+            writeLine(
+                "client refused: the client certificate holds no URI name equal to $expected. " +
+                    "Set ${ProviderSettings.CLIENT_SPIFFE_ID} to the SPIFFE ID of the client, " +
+                    "or give the client a certificate with that SPIFFE ID.",
+            )
             call.close(
                 Status.PERMISSION_DENIED.withDescription("the client certificate names another identity"),
                 Metadata(),
