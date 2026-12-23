@@ -56,6 +56,9 @@ class LanesPagesTest {
 
         assertThat(response.status).isEqualTo(200)
         assertThat(response.contentAsString).contains("/lanes/alpha").contains("/lanes/beta")
+        assertThat(response.contentAsString)
+            .contains("<div class=\"line\" data-product=\"alpha\">")
+            .contains("<div class=\"line\" data-product=\"beta\">")
     }
 
     @Test

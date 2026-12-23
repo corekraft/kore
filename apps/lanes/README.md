@@ -26,10 +26,10 @@ The service follows the decision [Run the BFF on the JVM with the Java agent and
 |---|---|---|---|
 | GET | `/health` | none | 200 with the body `{"status":"ok"}` |
 | GET | `/probe/read` | bearer token with the scope `read` | 200 with the body `{"status":"ok"}`; 401 with the code `unauthorized` when the token is missing or unknown; 403 with the code `forbidden` when the token lacks `read`; 404 while the flag `lanes-claims` is off |
-| GET | `/lanes` | a signed-in session | 200 with the title and the product names; 302 to `/login` with no session; 404 while the flag `lanes-view` is off, with or without a session |
+| GET | `/lanes` | a signed-in session | 200 with the title, the product names and one line per product, with five stations and a dot for each request; 302 to `/login` with no session; 404 while the flag `lanes-view` is off, with or without a session |
 | GET | `/lanes/{product}` | a signed-in session | 200 with the page of the product; 404 with the code `product-unknown` when the catalog does not hold the product; 302 to `/login` with no session; 404 while the flag `lanes-view` is off, with or without a session |
 
-The product names come from the keys of the current weights, so a product whose weight is zero stays listed. The weights live in memory, so the names are gone after a restart until a weight is set again. The redirect leads to `/login`, which no route serves yet: the sign-in client waits for an answer from Identity.
+The product names come from the keys of the current weights, so a product whose weight is zero stays listed. The weights live in memory, so the names are gone after a restart until a weight is set again. The redirect leads to `/login`, which no route serves yet: the sign-in client waits for an answer from Identity. No request source is connected yet, so every line on `/lanes` is empty.
 
 ## GitHub credential
 

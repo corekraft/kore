@@ -18,7 +18,8 @@ class LineDrawing(
     fun linesOf(products: List<String>): Map<String, String> =
         when (val read = source.read()) {
             is RequestRead.Refused -> {
-                val message = "<p class=\"refused\">${HtmlUtils.htmlEscape(read.message)}</p>"
+                val message = "<p class=\"refused\"><code>${HtmlUtils.htmlEscape(read.code)}</code> " +
+                    "${HtmlUtils.htmlEscape(read.message)}</p>"
                 products.associateWith { message }
             }
 

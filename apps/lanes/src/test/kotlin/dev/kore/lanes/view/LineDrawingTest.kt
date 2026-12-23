@@ -1,6 +1,8 @@
 package dev.kore.lanes.view
 
 import dev.kore.lanes.line.FakeRequestSource
+import dev.kore.lanes.line.RequestRead
+import dev.kore.lanes.line.RequestSource
 import dev.kore.lanes.line.SourceRequest
 import dev.kore.lanes.line.Station
 import org.assertj.core.api.Assertions.assertThat
@@ -58,6 +60,19 @@ class LineDrawingTest {
 
         assertThat(html).contains("aria-label=\"Grill the spend limit\"")
         assertThat(html).contains("href=\"/lanes/alpha#a-1\"")
+    }
+
+    @Test
+    fun `shows the code and the message of a refused read, and draws no dot`() {
+        val refusing = object : RequestSource {
+            override fun read(): RequestRead =
+                RequestRead.Refused("source-down", "The request source is down. Retry the page in a minute.")
+        }
+
+        val html = LineDrawing(refusing, Clock.fixed(now, ZoneOffset.UTC)).linesOf(listOf("alpha")).getValue("alpha")
+
+        assertThat(html).contains("source-down").contains("The request source is down. Retry the page in a minute.")
+        assertThat(dotsIn(html)).isZero()
     }
 
     private fun request(
