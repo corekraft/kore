@@ -111,14 +111,20 @@ internal class ClientCaTrustManager(caFile: Path, private val writeLine: (String
         ::trustManagerOf,
     )
 
-    override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?, socket: Socket?) =
-        refusedWith(writeLine) { current.get().checkClientTrusted(chain, authType, socket) }
+    override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?, socket: Socket?) {
+        val manager = current.get()
+        refusedWith(writeLine) { manager.checkClientTrusted(chain, authType, socket) }
+    }
 
-    override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?, engine: SSLEngine?) =
-        refusedWith(writeLine) { current.get().checkClientTrusted(chain, authType, engine) }
+    override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?, engine: SSLEngine?) {
+        val manager = current.get()
+        refusedWith(writeLine) { manager.checkClientTrusted(chain, authType, engine) }
+    }
 
-    override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?) =
-        refusedWith(writeLine) { current.get().checkClientTrusted(chain, authType) }
+    override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?) {
+        val manager = current.get()
+        refusedWith(writeLine) { manager.checkClientTrusted(chain, authType) }
+    }
 
     override fun checkServerTrusted(chain: Array<X509Certificate>?, authType: String?, socket: Socket?) =
         current.get().checkServerTrusted(chain, authType, socket)
