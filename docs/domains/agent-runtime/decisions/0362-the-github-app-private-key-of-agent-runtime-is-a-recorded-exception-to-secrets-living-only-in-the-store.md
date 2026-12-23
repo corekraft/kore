@@ -61,17 +61,33 @@ Permit one private key of one GitHub App as a Kubernetes Secret.
 
 ### Entry of the key
 
+Before the entry, the namespace `agent-runtime` exists in kore-nonprod. The
+platform component that installs the service makes it. So the entry comes after
+that install.
+
 1. The owner makes the key on GitHub and downloads its file.
 2. The owner makes the Secret from that file with this command:
-   `kubectl create secret generic agent-runtime-github-app --namespace agent-runtime --from-file=private-key.pem=<file>`.
+   `kubectl --context kore-nonprod create secret generic agent-runtime-github-app --namespace agent-runtime --from-file=private-key.pem=<file>`.
    The command takes the path of the file. The key is never a command argument.
 3. The owner deletes the downloaded file.
 
-If the command fails, the owner runs it again. When it says that the Secret
+The owner can run step 2 again after a failure. When it says that the namespace
+is not found, the service is not installed yet. When it says that the Secret
 exists, the owner follows the [Rotate](#rotate) steps.
 
 No agent sees the key. The owner makes the App and the repository only after
 this record is on `main`.
+
+### The downloaded file
+
+This exception also covers the downloaded file, from step 1 to step 3.
+
+- The file is on the workstation of the owner.
+- The owner, each program of the owner's account and an administrator of that
+  workstation can read it.
+- A sync or a backup of its folder can copy it. So the owner saves it in a folder
+  that no service syncs or backs up.
+- The owner also deletes it when step 2 fails and the owner stops the work.
 
 ### Who can read the key
 
@@ -79,6 +95,8 @@ The pod of the service can read it. So can each of these:
 
 - a cluster administrator, and root on a node of the cluster
 - a platform controller that already holds a read of all Secrets
+- an identity that can get, list or watch Secrets in the namespace
+  `agent-runtime`
 - each identity that can create a pod in the namespace `agent-runtime`
 - an identity that can run a command in the pod that mounts the Secret
 - an identity that can add a debug container to that pod
@@ -91,7 +109,7 @@ On 2026-12-23, git configures no copy of this Secret that leaves kore-nonprod.
   the disk of the VM. k3s encrypts it there, as
   [its configuration](../../../../infra/hosts/vps/roles/k3s/templates/config.yaml.j2)
   sets. The key of that encryption is on the same disk
-  ([the k3s key exception](../../secrets/decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md)).
+  ([The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](../../secrets/decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md)).
 - The backup jobs are off in
   [the kore-nonprod environment](../../../../infra/environments/nonprod/environment.yaml).
 - [The k3s role](../../../../infra/hosts/vps/roles/k3s/tasks/main.yaml) copies
@@ -110,7 +128,8 @@ On 2026-12-23, git configures no copy of this Secret that leaves kore-nonprod.
 
 ### Rotate
 
-A key is at most 90 days old. Rotate it before that age.
+A key is at most 90 days old. Rotate it before that age. Each `kubectl` step
+uses `--context kore-nonprod`.
 
 1. The owner makes a new key on GitHub.
 2. The owner deletes the Secret and makes it again, as the entry steps say.
