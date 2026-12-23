@@ -23,6 +23,14 @@ describe("declarationOf refuses staged-release while judge-staged-release is off
     });
   });
 
+  it("says the flag turns on through harness flag activate, never by a hand edit", async () => {
+    vi.mocked(stagedReleaseOn).mockResolvedValue(false);
+    expect(await declarationOf(deps, BODY)).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining("harness flag activate"),
+    });
+  });
+
   it("reads judge-staged-release from the main checkout, not the session's", async () => {
     vi.mocked(stagedReleaseOn).mockResolvedValue(false);
     await declarationOf(deps, BODY);
