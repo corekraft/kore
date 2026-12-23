@@ -6,7 +6,7 @@ import { findRoot, parseRecord } from "./index.js";
 const ALLOWED_SECRETS: readonly string[] = [];
 
 const FIX =
-  "The Undercurrent app holds no GitHub token (https://github.com/corekraft/kore/issues/5181): the publisher job holds it.";
+  "The Undercurrent app holds no GitHub token, a criterion of \"show every lane's goal, blockers and open asks in the app as an owner monitor\" (https://github.com/corekraft/kore/issues/5181): the publisher job holds it.";
 
 const CREDENTIALS = [
   {
@@ -80,20 +80,18 @@ function keyPaths(node: unknown, prefix: string): string[] {
   );
 }
 
-async function keyPathsOf(path: string, text: string): Promise<string> {
-  if (!STRUCTURED.test(path)) {
-    return "";
-  }
-  const parsed = await parseRecord(path, text).catch(() => {
+async function parsedQuietly(path: string, text: string): Promise<unknown> {
+  return parseRecord(path, text).catch(() => {
     throw new Error(
-      `${path} is not valid YAML or JSON, so its keys cannot be searched. Repair the file, then run the test again.`,
+      `${path} is not valid YAML or JSON, so it cannot be searched. Repair the file, then run the test again.`,
     );
   });
-  return keyPaths(parsed, "").join("\n");
 }
 
 async function namedCredentials(path: string, text: string): Promise<string[]> {
-  const keys = await keyPathsOf(path, text);
+  const keys = STRUCTURED.test(path)
+    ? keyPaths(await parsedQuietly(path, text), "").join("\n")
+    : "";
   return CREDENTIALS.flatMap(({ kind, shape }) => {
     const line = text.split("\n").findIndex((each) => shape.test(each)) + 1;
     if (line === 0 && !shape.test(keys)) {
@@ -110,7 +108,7 @@ interface ServiceSpec {
 }
 
 async function fedSecrets(path: string, text: string): Promise<string[]> {
-  const { spec } = (await parseRecord(path, text)) as { spec: ServiceSpec };
+  const { spec } = (await parsedQuietly(path, text)) as { spec: ServiceSpec };
   return [
     ...(spec.secrets ?? []),
     ...(spec.envSecrets ?? []).map((secret) => secret.env),
@@ -201,6 +199,18 @@ describe("an added GitHub credential", () => {
     ["a nested JSON key", "flags.json", '{"github":{"client":{"secret":"x"}}}'],
   ])("is found as %s", async (_case, path, text) => {
     expect(await namedCredentials(path, text)).not.toEqual([]);
+  });
+
+  it("is reported without the text of a Service record that does not parse", async () => {
+    const value = ["ghp", "Zq7".repeat(12)].join("_");
+
+    const failure = await fedSecrets(
+      "infra/services/undercurrent.yaml",
+      `spec: ${value}: [\n`,
+    ).catch((error: unknown) => String(error));
+
+    expect(failure).toContain("undercurrent.yaml is not valid YAML or JSON");
+    expect(failure).not.toContain(value.slice(0, 8));
   });
 
   it.each([
