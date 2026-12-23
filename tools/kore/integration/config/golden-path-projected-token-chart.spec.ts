@@ -70,7 +70,7 @@ test("a render with no projectedToken mounts no projected token in any workload"
 test("the BFF mounts the projected token at the directory of the path, read-only", async () => {
   const docs = await render(...both, ...identityOn, ...tokenWith(undercurrent));
   expect(bffDeployment(docs)).toContain(
-    "            - {name: service-token, mountPath: /var/run/secrets/undercurrent, readOnly: true}\n",
+    '            - {name: service-token, mountPath: "/var/run/secrets/undercurrent", readOnly: true}\n',
   );
 });
 
@@ -114,7 +114,7 @@ test("the BFF keeps its flag mount beside the projected token, in one volumes li
     [
       "          volumeMounts:",
       "            - {name: flags, mountPath: /etc/kore/flags, readOnly: true}",
-      "            - {name: service-token, mountPath: /var/run/secrets/undercurrent, readOnly: true}\n",
+      '            - {name: service-token, mountPath: "/var/run/secrets/undercurrent", readOnly: true}\n',
     ].join("\n"),
   );
 });
@@ -180,6 +180,7 @@ test.each([
   "kubernetes.default.svc",
   "https://kubernetes.default.svc",
   "https://kubernetes.default.svc.cluster.local",
+  "k3s",
 ])(
   "the Kubernetes API audience %s is refused, since it is not the audience of a service",
   async (audience) => {
@@ -224,18 +225,63 @@ test.each([600, 3600])(
   },
 );
 
-test("a path under the default ServiceAccount token directory is refused, so the default token is never replaced", async () => {
+test("an empty projectedToken is refused for its empty audience, not rendered as if it were absent", async () => {
+  await expect(
+    render(...both, ...identityOn, ...tokenWith({})),
+  ).rejects.toThrow(
+    "projectedToken.audience is empty: name the one audience the token is for, such as undercurrent-registration",
+  );
+});
+
+test.each([
+  "/var/run/secrets/kubernetes.io/serviceaccount/token",
+  "/run/secrets/kubernetes.io/serviceaccount/token",
+])(
+  "the default ServiceAccount token directory %s is refused, so the default token is never replaced",
+  async (path) => {
+    await expect(
+      render(...both, ...identityOn, ...tokenWith({ ...undercurrent, path })),
+    ).rejects.toThrow(
+      "projectedToken.path is under the default ServiceAccount token directory, /var/run/secrets/kubernetes.io; choose another path, such as /var/run/secrets/undercurrent/token",
+    );
+  },
+);
+
+test.each([
+  "/var/run/secrets/x/../kubernetes.io/serviceaccount/token",
+  "/var/run//secrets/kubernetes.io/serviceaccount/token",
+  "/var/run/secrets/undercurrent/",
+])(
+  "the path %s is refused unless it is clean, so no ../ or repeated slash reaches the default token directory",
+  async (path) => {
+    await expect(
+      render(...both, ...identityOn, ...tokenWith({ ...undercurrent, path })),
+    ).rejects.toThrow(
+      `projectedToken.path "${path}" is not a clean absolute path`,
+    );
+  },
+);
+
+test("a path directly under the root is refused, since its mount would be the root directory", async () => {
   await expect(
     render(
       ...both,
       ...identityOn,
-      ...tokenWith({
-        ...undercurrent,
-        path: "/var/run/secrets/kubernetes.io/serviceaccount/token",
-      }),
+      ...tokenWith({ ...undercurrent, path: "/token" }),
     ),
   ).rejects.toThrow(
-    "projectedToken.path is under /var/run/secrets/kubernetes.io, where the default ServiceAccount token is mounted; choose another path, such as /var/run/secrets/undercurrent/token",
+    "projectedToken.path must name a file inside a directory, such as /var/run/secrets/undercurrent/token",
+  );
+});
+
+test("a path with a comma is mounted as one quoted mountPath", async () => {
+  const docs = await render(
+    ...both,
+    ...identityOn,
+    ...tokenWith({ ...undercurrent, path: "/var/run/secrets/a,b/token" }),
+  );
+  expect(bffDeployment(docs)).toContain(
+    '            - {name: service-token, mountPath: "/var/run/secrets/a,b", readOnly: true}\n',
   );
 });
 
