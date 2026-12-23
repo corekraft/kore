@@ -1,5 +1,18 @@
 package dev.kore.agentruntime.sandbox
 
+import java.io.Closeable
+import java.io.InputStream
+import java.io.OutputStream
+
+const val NO_TERMINALS =
+    "blocked: this cluster opens no terminal in an agent sandbox; ask the owner of agent-runtime"
+
+interface ActorTerminal : Closeable {
+    val accept: String
+    val fromActor: InputStream
+    val toActor: OutputStream
+}
+
 data class CommandResult(val stdout: String, val stderr: String, val exitCode: Int)
 
 interface SandboxActions {

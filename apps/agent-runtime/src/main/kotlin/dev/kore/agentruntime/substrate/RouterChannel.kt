@@ -1,11 +1,13 @@
 package dev.kore.agentruntime.substrate
 
+import dev.kore.agentruntime.sandbox.ActorTerminal
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.io.BufferedInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.net.Socket
 import java.time.Duration
 import java.util.concurrent.ExecutionException
@@ -25,6 +27,16 @@ private const val HEADER_LINE_LIMIT = 8192
 
 private class Answer(val status: Int, val headers: Map<String, String>, val rest: InputStream)
 
+private class RoutedTerminal(
+    override val accept: String,
+    override val fromActor: InputStream,
+    private val socket: Socket,
+) : ActorTerminal {
+    override val toActor: OutputStream = socket.getOutputStream()
+
+    override fun close() = socket.close()
+}
+
 class RouterChannel(
     private val open: () -> Socket,
     private val host: String,
@@ -42,7 +54,7 @@ class RouterChannel(
             "Content-Length: ${body.size}",
             "Connection: close",
         )
-        return reach(actor) { socket ->
+        return reach(actor, command = true) { socket ->
             socket.use {
                 val answer = ask(it, "POST /commands", actor, headers, body)
                 if ("transfer-encoding" in answer.headers) throw refused(actor, answer.status, "a chunked answer.")
@@ -62,7 +74,30 @@ class RouterChannel(
         }
     }
 
-    private fun <T> reach(actor: String, call: (Socket) -> T): T {
+    override fun terminal(actor: String, name: String, key: String, rows: Int, cols: Int): ActorTerminal {
+        val headers = listOf(
+            "Upgrade: websocket",
+            "Connection: Upgrade",
+            "Sec-WebSocket-Version: 13",
+            "Sec-WebSocket-Key: $key",
+        )
+        return reach(actor, command = false) { socket ->
+            try {
+                val answer = ask(socket, "GET /terminal?name=$name&rows=$rows&cols=$cols", actor, headers)
+                val accept = answer.headers["sec-websocket-accept"]
+                if (answer.status != 101 || accept == null) {
+                    throw refused(actor, answer.status, reason(answer), command = false)
+                }
+                socket.soTimeout = 0
+                RoutedTerminal(accept, answer.rest, socket)
+            } catch (failure: Exception) {
+                socket.close()
+                throw failure
+            }
+        }
+    }
+
+    private fun <T> reach(actor: String, command: Boolean, call: (Socket) -> T): T {
         val held = AtomicReference<Socket>()
         val exchange = FutureTask {
             val socket = open()
@@ -82,14 +117,14 @@ class RouterChannel(
                 "The exchange with atenet-router for the actor $actor did not end in " +
                     "${settings.timeoutSeconds} seconds. Read the log of atenet-router, or raise " +
                     "agent-runtime.substrate.timeout-seconds.",
-                mayHaveRun = socket != null,
+                mayHaveRun = command && socket != null,
             )
         } catch (failure: ExecutionException) {
-            throw failed(actor, failure.cause ?: failure, held.get() != null)
+            throw failed(actor, failure.cause ?: failure, held.get() != null, command)
         }
     }
 
-    private fun failed(actor: String, cause: Throwable, connected: Boolean): Throwable = when {
+    private fun failed(actor: String, cause: Throwable, connected: Boolean, command: Boolean): Throwable = when {
         cause is IOException && !connected -> SubstrateFailed(
             "No connection to atenet-router for the actor $actor: ${cause.message}. " +
                 "Check agent-runtime.substrate.router, router-credentials and router-ca.",
@@ -97,12 +132,12 @@ class RouterChannel(
         cause is IOException -> SubstrateFailed(
             "atenet-router did not answer for the actor $actor: ${cause.message}. " +
                 "Check that the router allows the identity of agent-runtime.",
-            mayHaveRun = true,
+            mayHaveRun = command,
         )
         cause is JacksonException ->
             SubstrateFailed(
                 "The actor $actor answered with text that is not JSON. Read the log of atenet-router.",
-                mayHaveRun = true,
+                mayHaveRun = command,
             )
         else -> cause
     }
@@ -142,9 +177,15 @@ class RouterChannel(
         mayHaveRun = true,
     )
 
-    private fun refused(actor: String, status: Int, detail: String) = SubstrateFailed(
+    private fun reason(answer: Answer): String {
+        val length = answer.headers["content-length"]?.toIntOrNull() ?: return ""
+        return answer.rest.readNBytes(minOf(length.coerceAtLeast(0), DETAIL_LIMIT)).decodeToString()
+    }
+
+    private fun refused(actor: String, status: Int, detail: String, command: Boolean = true) = SubstrateFailed(
         "atenet-router answered $status for the actor $actor: ${detail.take(DETAIL_LIMIT)} " +
             "Run kubectl-ate get actor $actor -a ${settings.atespace} and read the log of atenet-router.",
-        mayHaveRun = true,
+        retry = command || status >= 500,
+        mayHaveRun = command,
     )
 }
