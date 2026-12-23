@@ -17,7 +17,7 @@ Refines: [Secrets live only in the secrets store](../../../principles/platform/s
 
 ## Context
 
-A restore test of the production databases needs a copy of their data. The copy holds secret values: sign-in sessions, keys and password hashes. The principle allows a secret value outside the store only when a recorded exception names it. This record is that exception, and it covers one copy only.
+A restore test of the production databases needs a copy of their data. The copy holds secret values: sign-in sessions, keys and password hashes. The principle allows a secret value outside the store only when a recorded exception names it. This record is that exception. It covers only the three copies that the Decision section lists.
 
 A run on 2026-12-23 made copies of the databases already. They stay, because they are the only copies off the server.
 
