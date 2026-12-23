@@ -13,7 +13,7 @@ class BuildSubjectTest {
         key: String,
         station: Station,
         title: String = "Request $key",
-        link: String = "https://github.com/corekraft/kore/issues/$key",
+        link: String = "https://github.com/corekraft/kore/issues/8291",
     ) = SourceRequest(
         product = "undercurrent",
         key = key,
@@ -78,6 +78,7 @@ class BuildSubjectTest {
 
         assertThat(subject.toJson().toByteArray().size).isLessThanOrEqualTo(16 * 1024)
         assertThat(subject.requests.size).isLessThan(50)
+        assertThat(subject.requests.map { it.key }).containsExactlyElementsOf(big.take(subject.requests.size).map { it.key })
     }
 
     @Test
@@ -93,6 +94,30 @@ class BuildSubjectTest {
 
         assertThat(refusal.code).isEqualTo("subject-refused")
         assertThat(refusal.message).contains("`7`")
+    }
+
+    @Test
+    fun `refuses the whole subject when a request title holds an at sign, as the subject schema does`() {
+        val refusal = refusedOf(listOf(request("9", Station.LIVE, title = "Bump @types/node")))
+
+        assertThat(refusal.code).isEqualTo("subject-refused")
+        assertThat(refusal.message).contains("`9`")
+    }
+
+    @Test
+    fun `refuses the whole subject when a request title holds a PEM begin marker`() {
+        val refusal = refusedOf(listOf(request("10", Station.LIVE, title = "Paste -----BEGIN KEY----- here")))
+
+        assertThat(refusal.code).isEqualTo("subject-refused")
+    }
+
+    @Test
+    fun `refuses the whole subject when a request key is longer than 60 characters, without echoing the key`() {
+        val longKey = "k".repeat(61)
+        val refusal = refusedOf(listOf(request(longKey, Station.LIVE)))
+
+        assertThat(refusal.code).isEqualTo("subject-refused")
+        assertThat(refusal.message).doesNotContain(longKey)
     }
 
     @Test

@@ -16,7 +16,10 @@ const val MAX_SUBJECT_BYTES = 16 * 1024
 const val MAX_TITLE_CHARACTERS = 120
 const val MAX_LINK_CHARACTERS = 80
 
+private const val MAX_KEY_CHARACTERS = 60
 private const val SUBJECT_REFUSED = "subject-refused"
+private val LINK_PATTERN = Regex("https://github\\.com/corekraft/[A-Za-z0-9._-]+/(issues|pull)/[0-9]+")
+private val SCHEMA_MARKERS = listOf("ghp_", "github_pat_", "-----BEGIN", "/home/", "/Users/", "~/", "@")
 
 sealed interface SubjectBuild {
     data class Built(val subject: LaneSubject) : SubjectBuild
@@ -66,23 +69,30 @@ fun buildSubject(product: String, requests: List<SourceRequest>, now: Instant): 
 
 private fun refusalOf(candidate: Candidate): SubjectBuild.Refused? {
     val source = candidate.line.request
-    refusal(source.title)?.let { reason ->
-        return SubjectBuild.Refused(
-            SUBJECT_REFUSED,
-            "The title of the request `${source.key}` fails the redaction check ($reason), so Lanes does not push the subject. " +
-                "Remove the text from the title, then push again.",
+    if (source.key.isEmpty() || source.key.length > MAX_KEY_CHARACTERS || problemIn(source.key) != null) {
+        return refused(
+            "A request key is empty, longer than $MAX_KEY_CHARACTERS characters, or holds text that the subject refuses. " +
+                "Give that request a shorter key with no token, path or @ sign, then push again. The key is not shown, because it may hold a secret.",
         )
     }
-    if (source.link.length > MAX_LINK_CHARACTERS) {
-        return SubjectBuild.Refused(
-            SUBJECT_REFUSED,
-            "The link of the request `${source.key}` is ${source.link.length} characters, and a subject allows at most " +
-                "$MAX_LINK_CHARACTERS. Link the issue by its short address, such as https://github.com/corekraft/kore/issues/8291, " +
-                "then push again.",
+    problemIn(source.title)?.let { problem ->
+        return refused(
+            "The title of the request `${source.key}` holds text that Lanes refuses ($problem). Remove it from the title, then push again.",
+        )
+    }
+    if (source.link.length > MAX_LINK_CHARACTERS || !LINK_PATTERN.matches(source.link)) {
+        return refused(
+            "The link of the request `${source.key}` must be at most $MAX_LINK_CHARACTERS characters and match " +
+                "https://github.com/corekraft/<repo>/issues/<number> or .../pull/<number>. Link the issue by that address, then push again.",
         )
     }
     return null
 }
+
+private fun problemIn(text: String): String? =
+    refusal(text) ?: SCHEMA_MARKERS.firstOrNull { text.contains(it) }?.let { "the marker `$it`" }
+
+private fun refused(message: String): SubjectBuild.Refused = SubjectBuild.Refused(SUBJECT_REFUSED, message)
 
 private fun bandRank(band: Band): Int =
     when (band) {
