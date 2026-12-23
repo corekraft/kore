@@ -97,6 +97,22 @@ describe("checkPattern refuses staged-release while judge-staged-release is off"
     expect(patternCheckOf).not.toHaveBeenCalled();
   });
 
+  it("tells the agent the owner turns the flag on by an activation, never by a hand edit", async () => {
+    vi.mocked(stagedReleaseOn).mockResolvedValue(false);
+    expect(
+      await checkPattern(
+        context,
+        "/repo",
+        "corekraft/kore",
+        "staged-release",
+        "",
+      ),
+    ).toStrictEqual({
+      status: "fails",
+      reason: expect.stringContaining("never by a hand edit"),
+    });
+  });
+
   it("runs the diff check for staged-release once the flag is on", async () => {
     vi.mocked(stagedReleaseOn).mockResolvedValue(true);
     await checkPattern(

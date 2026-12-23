@@ -9,7 +9,7 @@ import { upstreamGateMode } from "./judge-modes.js";
 const FEATURE_FLAGGED = "feature-flagged";
 const STAGED_RELEASE = "staged-release";
 const STAGED_RELEASE_OFF =
-  "the staged-release pattern is off: the judge-staged-release flag is off in the local overlay. Declare a pattern that fits the diff, or ask the owner to turn the flag on in infra/environments/local/environment.yaml";
+  "the staged-release pattern is off: the judge-staged-release flag is off in the local overlay. Declare a pattern that fits the diff. The flag turns on only through a harness flag activation by the owner, never by a hand edit of the overlay.";
 
 export async function checkPattern(
   context: CommandContext,
