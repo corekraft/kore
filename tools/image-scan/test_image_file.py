@@ -1,3 +1,4 @@
+import errno
 import gzip
 import io
 import json
@@ -87,6 +88,15 @@ class WhatStopsItTest(ImageCase):
 
         with mock.patch.object(archives, "tar_members", one_short):
             self.assertIn("2 files, and the step read 1", self.refused(image))
+
+    def test_stops_with_the_error_of_the_host_when_the_disk_is_full(self):
+        image = self.image([("a", b"x")])
+        full = OSError(errno.ENOSPC, "No space left on device")
+
+        with mock.patch.object(image_file.shutil, "copyfileobj", side_effect=full), self.assertRaises(OSError) as raised:
+            list(image_file.files(image[1]))
+
+        self.assertIs(full, raised.exception)
 
     def test_stops_at_a_broken_image_file(self):
         path = self.folder / "broken.tar"

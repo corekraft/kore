@@ -19,6 +19,12 @@ def configuration(data):
     yield "configuration", json.dumps(config).encode()
 
 
+def stop(label, error):
+    if getattr(error, "errno", None):
+        raise error
+    raise archives.unread(label, "it is broken (%s)" % type(error).__name__) from error
+
+
 def unpacked(stream, plain, label):
     head = stream.read(8)
     stream.seek(0)
@@ -30,7 +36,7 @@ def unpacked(stream, plain, label):
         else:
             shutil.copyfileobj(stream, plain)
     except archives.BROKEN as error:
-        raise archives.unread(label, "it is broken (%s)" % type(error).__name__) from None
+        stop(label, error)
     if plain.tell() > LAYER_BYTES:
         raise archives.unread(label, "it is larger than %d bytes" % LAYER_BYTES)
     plain.seek(0)
@@ -78,5 +84,5 @@ def files(path, max_depth=archives.MAX_DEPTH, max_bytes=archives.MAX_BYTES):
                 yield place, name, data
             for number, layer in enumerate(listed[0]["Layers"], start=1):
                 yield from layer_files(image.extractfile(layer), "layer %d: " % number, max_depth, max_bytes)
-    except (*archives.BROKEN, KeyError, TypeError, AttributeError) as error:
-        raise archives.unread("the image file %s" % path, "it is broken (%s)" % type(error).__name__) from None
+    except (*archives.BROKEN, KeyError) as error:
+        stop("the image file %s" % path, error)
