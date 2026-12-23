@@ -105,7 +105,7 @@ export async function answerOf(
   ]);
   if (log.code !== 0) {
     input.stderr(
-      `gh could not read the log of run ${run.databaseId}: ${log.stderr.trim()}. Run \`gh auth status\`. The watch goes on.\n`,
+      `gh could not read the log of the run ${run.url}: ${log.stderr.trim()}. Run \`gh auth status\`. The watch goes on.\n`,
     );
     return undefined;
   }
