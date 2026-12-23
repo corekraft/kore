@@ -20,13 +20,14 @@ class Releases(BaseHTTPRequestHandler):
     served = []
     body = RELEASE
     missing = 0
+    failure = None
 
     def log_message(self, format, *args):
         pass
 
     def do_GET(self):
         self.served.append(self.path)
-        status = 200 if self.path == "/1.2.3/linux-x64/claude" else 404
+        status = self.failure or (200 if self.path == "/1.2.3/linux-x64/claude" else 404)
         self.send_response(status)
         self.send_header("Content-Length", str(len(self.body) + self.missing))
         self.end_headers()
@@ -43,6 +44,7 @@ class InstallClaudeTest(unittest.TestCase):
         Releases.served = []
         Releases.body = RELEASE
         Releases.missing = 0
+        Releases.failure = None
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Releases)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
@@ -92,14 +94,27 @@ class InstallClaudeTest(unittest.TestCase):
 
         self.assertEqual(1, len(Releases.served))
 
-    def test_says_what_the_download_host_answered(self):
+    def test_sends_a_404_to_the_pin_in_git_and_not_to_the_egress_list(self):
         self.pin["version"] = "9.9.9"
 
         with self.assertRaises(install_claude.Refused) as refused:
             self.install()
 
         self.assertIn("404", str(refused.exception))
+        self.assertIn("claude-release.json", str(refused.exception))
+        self.assertNotIn("egress", str(refused.exception))
         self.assertEqual([], self.left_behind())
+
+    def test_says_to_try_later_when_the_download_host_has_a_fault(self):
+        Releases.failure = 503
+
+        with self.assertRaises(install_claude.Refused) as refused:
+            self.install()
+
+        self.assertIn("503", str(refused.exception))
+        self.assertIn("later", str(refused.exception))
+        self.assertNotIn("egress", str(refused.exception))
+        self.assertNotIn("claude-release.json", str(refused.exception))
 
     def test_says_that_a_download_that_stopped_early_can_be_tried_again(self):
         Releases.missing = 10
@@ -110,6 +125,18 @@ class InstallClaudeTest(unittest.TestCase):
         self.assertIn("stopped 10 bytes early", str(refused.exception))
         self.assertIn("Start a new agent sandbox", str(refused.exception))
         self.assertEqual([], self.left_behind())
+
+    def test_installs_at_the_next_try_after_a_download_that_stopped_early(self):
+        Releases.missing = 10
+        with self.assertRaises(install_claude.Refused):
+            self.install()
+        Releases.missing = 0
+
+        self.install()
+
+        with open(self.target, "rb") as file:
+            self.assertEqual(RELEASE, file.read())
+        self.assertEqual(["claude"], self.left_behind())
 
     def test_names_the_file_it_cannot_write_and_does_not_blame_the_egress_list(self):
         with open(os.path.dirname(self.target), "w"):

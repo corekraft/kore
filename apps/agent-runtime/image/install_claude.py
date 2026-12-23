@@ -4,6 +4,7 @@ import json
 import os
 import sys
 import tempfile
+import urllib.error
 import urllib.request
 
 RELEASES = "https://downloads.claude.ai/claude-code-releases"
@@ -36,6 +37,18 @@ def download(url):
                     "The download from %s stopped %d bytes early. Nothing is installed. "
                     "Start a new agent sandbox." % (url, answer.length)
                 )
+    except urllib.error.HTTPError as answer:
+        later = answer.code == 429 or answer.code >= 500
+        raise Refused(
+            "The download host answered %d for %s. Nothing is installed. %s"
+            % (
+                answer.code,
+                url,
+                "Start a new agent sandbox later."
+                if later
+                else "Check version and platform in claude-release.json against the releases of Claude Code.",
+            )
+        ) from None
     except (OSError, http.client.HTTPException) as failure:
         raise Refused(
             "The download from %s failed: %s. Nothing is installed. "
