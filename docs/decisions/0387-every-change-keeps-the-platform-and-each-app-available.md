@@ -6,7 +6,7 @@ date: 2026-12-23
 last-verified: 2026-12-23
 ---
 
-# ADR 0373: Every change keeps the platform and each app available
+# ADR 0387: Every change keeps the platform and each app available
 
 Source: [`docs/principles/platform/it-just-works.md` § It just works](../principles/platform/it-just-works.md#it-just-works)
 
