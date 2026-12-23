@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { declaredOffInProd } from "./app-flag-declarations.js";
+import { readAppFlags, REFUSAL } from "./app-flag-declarations.js";
 import type { BaseOverlay } from "./hints.js";
 import type { Api } from "./manifest-source.js";
 import { add, file } from "./tooling.fixtures.js";
@@ -63,12 +63,12 @@ const turnOn = (environment: string, flag = FLAG) =>
 
 const PROD_OFF: BaseOverlay[] = [{ environment: "prod", features: {} }];
 
-const read = (
+const reading = (
   files: ReturnType<typeof turnOn>[],
   overlays: BaseOverlay[] = PROD_OFF,
   routes = ROUTES,
 ) =>
-  declaredOffInProd({
+  readAppFlags({
     api: apiWith(routes),
     repo: REPO,
     baseSha: BASE,
@@ -77,7 +77,13 @@ const read = (
     overlays,
   });
 
-describe("declaredOffInProd names each app flag that the app declares and prod leaves off", () => {
+const read = async (
+  files: ReturnType<typeof turnOn>[],
+  overlays: BaseOverlay[] = PROD_OFF,
+  routes = ROUTES,
+) => (await reading(files, overlays, routes)).off;
+
+describe("readAppFlags names each app flag that the app declares and prod leaves off", () => {
   it("names a turn-on in nonprod of a flag the app declares, when prod leaves it off", async () => {
     expect(await read([turnOn("nonprod")])).toEqual([
       { flag: FLAG, environment: "nonprod" },
@@ -133,7 +139,7 @@ describe("declaredOffInProd names each app flag that the app declares and prod l
   });
 });
 
-describe("declaredOffInProd reads each environment's release file at the merge base", () => {
+describe("readAppFlags reads each environment's release file at the merge base", () => {
   it("names no flag when the environment has no release file at the merge base, so the refusal stays", async () => {
     const routes = { ...ROUTES };
     delete routes[
@@ -181,7 +187,7 @@ describe("declaredOffInProd reads each environment's release file at the merge b
 
   it("reads nothing when the diff turns on no app flag", async () => {
     const api = apiWith(ROUTES);
-    await declaredOffInProd({
+    await readAppFlags({
       api,
       repo: REPO,
       baseSha: BASE,
@@ -193,10 +199,68 @@ describe("declaredOffInProd reads each environment's release file at the merge b
   });
 });
 
+describe("readAppFlags says why a turned-on flag that the app declares is not counted off", () => {
+  it("refuses a declared flag that prod has on, and says prod has it on", async () => {
+    const result = await reading(
+      [turnOn("nonprod")],
+      [{ environment: "prod", features: { [FLAG]: true } }],
+    );
+    expect(result.refused).toEqual([
+      { flag: FLAG, environment: "nonprod", reason: REFUSAL.prodOn },
+    ]);
+  });
+
+  it("refuses a flag when the environment's release file cannot be read at the merge base", async () => {
+    const routes = { ...ROUTES };
+    delete routes[
+      contents(
+        "infra/environments/nonprod/services/undercurrent.release.json",
+        MERGE,
+      )
+    ];
+    const result = await reading([turnOn("nonprod")], PROD_OFF, routes);
+    expect(result.refused).toEqual([
+      {
+        flag: FLAG,
+        environment: "nonprod",
+        reason: REFUSAL.declaredUnreadable,
+      },
+    ]);
+  });
+
+  it("refuses a flag when prod's value cannot be read at the merge base", async () => {
+    const routes = { ...ROUTES };
+    delete routes[
+      contents(
+        "infra/environments/prod/services/undercurrent.release.json",
+        MERGE,
+      )
+    ];
+    const result = await reading([turnOn("nonprod")], PROD_OFF, routes);
+    expect(result.refused).toEqual([
+      { flag: FLAG, environment: "nonprod", reason: REFUSAL.prodUnreadable },
+    ]);
+  });
+
+  it("refuses each flag when the prod overlay's features cannot be read, and says so", async () => {
+    const result = await reading(
+      [turnOn("nonprod")],
+      [{ environment: "prod", features: null }],
+    );
+    expect(result.refused).toEqual([
+      {
+        flag: FLAG,
+        environment: "nonprod",
+        reason: REFUSAL.prodOverlayUnreadable,
+      },
+    ]);
+  });
+});
+
 const flagsYaml = (...flags: unknown[]) =>
   JSON.stringify({ service: "undercurrent", flags });
 
-describe("declaredOffInProd refuses a flag whose prod value it cannot read as a boolean", () => {
+describe("readAppFlags refuses a flag whose prod value it cannot read as a boolean", () => {
   it("refuses a flag that prod's flags.yaml does not list", async () => {
     const routes = {
       ...ROUTES,
