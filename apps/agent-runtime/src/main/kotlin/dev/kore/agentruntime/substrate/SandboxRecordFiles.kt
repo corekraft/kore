@@ -70,12 +70,12 @@ class SandboxRecordFiles(private val directory: Path) {
     private fun read(file: Path): SandboxRecord =
         try {
             io(file) { json.readValue<SandboxRecord>(Files.readString(file)) }
-        } catch (_: JacksonException) {
+        } catch (unparsed: JacksonException) {
             throw SubstrateFailed(
                 "The record file $file is not a record of an agent sandbox. Restore the file, or delete it " +
-                    "and delete its actor with kubectl-ate.",
+                    "and delete its actor with kubectl-ate. The parser says: ${unparsed.originalMessage}",
                 retry = false,
-            )
+            ).apply { initCause(unparsed) }
         }
 
     private fun <T> io(path: Path, block: () -> T): T =

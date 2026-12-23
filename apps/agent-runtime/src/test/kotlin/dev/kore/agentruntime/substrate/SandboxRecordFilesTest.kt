@@ -64,6 +64,7 @@ class SandboxRecordFilesTest {
         val refused = assertThrows(SubstrateFailed::class.java) { files.get("8") }
         val named = "${directory.resolve("8.json")} is not a record of an agent sandbox. Restore the file"
         assertTrue(named in refused.message.orEmpty(), refused.message)
+        assertTrue("The parser says: Unrecognized token 'not'" in refused.message.orEmpty(), refused.message)
     }
 
     @Test
