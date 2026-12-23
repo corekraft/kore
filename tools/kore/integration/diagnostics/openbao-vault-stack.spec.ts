@@ -5,6 +5,7 @@ import { test } from "vitest";
 import {
   initialised,
   nonprodName,
+  runnerEnvironment,
   stackDirectory,
   tofu,
 } from "./openbao-vault-stack-runner.js";
@@ -44,6 +45,15 @@ function granted(rules: Rule[], path: string, capability: string): boolean {
         : path === rule.path),
   );
 }
+
+test("a run drops each VAULT_ variable that the shell passes, so only the fake target's address reaches the provider", () => {
+  const environment = runnerEnvironment({
+    VAULT_AGENT_ADDR: "http://agent.example",
+    VAULT_ADDR: "http://vault.example",
+    HOME: "/home/runner",
+  });
+  assert.deepEqual(environment, { HOME: "/home/runner" });
+});
 
 test("the policy gives a caller one read path below its own namespace, and reads its own suborg's keys", () => {
   assert.deepEqual(policyFor("alpha"), [

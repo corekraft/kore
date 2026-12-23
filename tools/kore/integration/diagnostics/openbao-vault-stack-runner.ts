@@ -33,6 +33,14 @@ export async function workdir(): Promise<string> {
   return directory;
 }
 
+export function runnerEnvironment(
+  inherited: NodeJS.ProcessEnv,
+): NodeJS.ProcessEnv {
+  return Object.fromEntries(
+    Object.entries(inherited).filter(([key]) => !key.startsWith("VAULT_")),
+  );
+}
+
 export async function tofu(
   directory: string,
   targetAddress: string,
@@ -44,7 +52,7 @@ export async function tofu(
       [`-chdir=${directory}`, ...args, "-no-color"],
       {
         env: {
-          ...process.env,
+          ...runnerEnvironment(process.env),
           VAULT_TOKEN: token,
           TF_VAR_vault_address: targetAddress,
           TF_VAR_kubernetes_host: "https://kubernetes.default.svc",

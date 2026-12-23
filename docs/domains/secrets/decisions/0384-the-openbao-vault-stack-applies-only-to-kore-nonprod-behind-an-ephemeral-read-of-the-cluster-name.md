@@ -5,7 +5,7 @@ date: 2026-12-23
 last-verified: 2026-12-23
 ---
 
-# ADR 0372: The OpenBao vault stack applies only to kore-nonprod, behind an ephemeral read of the cluster name
+# ADR 0384: The OpenBao vault stack applies only to kore-nonprod, behind an ephemeral read of the cluster name
 
 Refines: [The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md). That record names a vps OpenBao for the first apply.
 
@@ -22,7 +22,8 @@ The stack's writes include the mount that holds every application secret. A writ
 
 - An ephemeral resource opens again at apply, so a saved plan stops before its first write when the target's name is wrong. A data source is not read again for a saved plan.
 - A gate resource that is replaced on each plan breaks the empty second plan that the pinned OpenTofu vault config record requires.
-- Only the nonprod server config sets the name `kore-nonprod`.
+- The first apply moves from the vps OpenBao that the refined record names to kore-nonprod. A vps apply waits behind the `openbao` flag and its own live proof, a separate gate that the refined record already names. The gate on kore-nonprod was decided on [issue 6265](https://github.com/corekraft/kore/issues/6265).
+- No OpenBao reports the name `kore-nonprod` until the nonprod server config sets it. That config is owned by [Wire the OpenBao memory-only seal into the nonprod and prod overlays, behind the openbao flag](https://github.com/corekraft/kore/issues/6645). It must merge before the nonprod OpenBao starts for the first time, because an OpenBao that started earlier can keep its old name. Until it merges, every apply refuses.
 
 ## Consequences
 
