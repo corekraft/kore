@@ -29,10 +29,11 @@ const declared = (...entries: { flag: string; environment: string }[]) => ({
 const judged = (
   files: ReturnType<typeof turnOn>[],
   gates: ReturnType<typeof declared>,
+  overlays = OVERLAYS,
 ) =>
   assess(
     "feature-flagged",
-    hintsFor("feature-flagged", files, OVERLAYS, [], gates),
+    hintsFor("feature-flagged", files, overlays, [], gates),
     files,
   );
 
@@ -65,18 +66,6 @@ describe("assess feature-flagged passes a turn-on of an app flag that the app de
     });
   });
 
-  it("refuses a turn-on in nonprod's environment.yaml of the flag that the flag file turns on", () => {
-    const overlay = file("infra/environments/nonprod/environment.yaml", [
-      [add(`  "features": { "${FLAG}": true },`)],
-    ]);
-    expect(
-      judged(
-        [turnOn(NONPROD_FLAGS), overlay],
-        declared({ flag: FLAG, environment: "nonprod" }),
-      ),
-    ).toMatchObject({ patternMatches: false });
-  });
-
   it("refuses a turn-on of one declared flag beside an undeclared flag in the same file", () => {
     const both = file(NONPROD_FLAGS, [
       [add(JSON.stringify({ flags: { [FLAG]: true, [OTHER]: true } }))],
@@ -99,7 +88,12 @@ describe("assess feature-flagged says why a declared app flag is not counted off
         { flag: FLAG, environment: "nonprod", reason: "prod has it on" },
       ],
     };
-    expect(judged([turnOn(NONPROD_FLAGS)], gates)).toMatchObject({
+    const declaredOffInNonprod = [
+      { environment: "nonprod", features: { [FLAG]: false } },
+    ];
+    expect(
+      judged([turnOn(NONPROD_FLAGS)], gates, declaredOffInNonprod),
+    ).toMatchObject({
       patternMatches: false,
       patternMismatch: expect.stringContaining(
         `${FLAG} in nonprod is not counted off: prod has it on`,

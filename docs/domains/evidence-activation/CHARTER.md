@@ -114,6 +114,10 @@ exception.
   [The platform turns an app flag on under a controlled rollout](decisions/0173-the-platform-turns-an-app-flag-on-under-a-controlled-rollout.md).
   Revised by
   [App delivery answers revise the bump judge, app flag activation and the copy transport](../../decisions/0211-app-delivery-answers-revise-the-bump-judge-app-flag-activation-and-the-copy-transport.md).
+- **A declared app flag in `nonprod`.** A pull request can turn it on with no
+  activation entry while prod leaves it off, when the diff holds only `nonprod`
+  app flag files. Decided by
+  [A flag turned on outside local is an activation the judge checks with its proof](../factory/decisions/0242-a-flag-turned-on-outside-local-is-an-activation-the-judge-checks-with-its-proof.md#refinement-2026-12-23-a-declared-app-flag-turned-on-in-nonprod-needs-no-activation-entry).
 - **A cluster-facing `no-behaviour-change`.** It has no flag, so it needs a
   live run before merge. A green identity check that proves its output
   identical replaces the live run. Decided by

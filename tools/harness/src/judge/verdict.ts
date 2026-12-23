@@ -3,6 +3,7 @@ import type { Pattern } from "./declaration.js";
 import { NONE_PROVEN, type ProvenPaths } from "./identity.js";
 import { clusterFacing, type FlagChange, type Hints } from "./hints.js";
 import type { UndeclaredAppFlag } from "./feature-flags.js";
+import type { AppFlagRefusal } from "./app-flag-declarations.js";
 import type { ClosedIssue } from "./none-evidence.js";
 import {
   addedFailures,
@@ -197,16 +198,15 @@ function overlayEditSuffix(hints: Hints): string {
     : "";
 }
 
-function undeclaredAppFlagsMismatch(flags: UndeclaredAppFlag[]): string {
-  const undeclared = flags.filter((f) => f.reason === undefined);
-  const refused = flags.filter((f) => f.reason !== undefined);
-  const parts = refused.map(
-    (f) => `${f.flag} in ${f.environment} is not counted off: ${f.reason}`,
-  );
-  if (undeclared.length > 0) {
-    parts.unshift(undeclaredText(undeclared));
-  }
-  return `feature-flagged, but ${parts.join(". ")}`;
+function appFlagMismatches(hints: Hints): string[] {
+  const undeclared = (hints["undeclaredAppFlags"] ?? []) as UndeclaredAppFlag[];
+  const refused = (hints["appFlagRefusals"] ?? []) as AppFlagRefusal[];
+  return [
+    ...(undeclared.length > 0 ? [undeclaredText(undeclared)] : []),
+    ...refused.map(
+      (f) => `${f.flag} in ${f.environment} is not counted off: ${f.reason}`,
+    ),
+  ];
 }
 
 function undeclaredText(flags: UndeclaredAppFlag[]): string {
@@ -227,11 +227,10 @@ const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
     if (h["flagPresentAndOff"] === true) {
       return undefined;
     }
-    const undeclared = h["undeclaredAppFlags"] as
-      UndeclaredAppFlag[] | undefined;
-    return undeclared === undefined || undeclared.length === 0
+    const appFlags = appFlagMismatches(h);
+    return appFlags.length === 0
       ? `feature-flagged, but the diff adds no flag that is off in an environment overlay, and reads no declared flag that is off in every overlay${overlayEditSuffix(h)}`
-      : undeclaredAppFlagsMismatch(undeclared);
+      : `feature-flagged, but ${appFlags.join(". ")}`;
   },
   "dark-launched": (h) => {
     if (h["flagOnlyInLocal"] === true) {

@@ -11,6 +11,7 @@ export async function featureGatesOf(
   view: { baseSha: string; headSha: string },
   overlays: readonly BaseOverlay[],
   files: readonly ChangedFile[],
+  stop: (() => Promise<string | undefined>) | undefined,
 ): Promise<FeatureGates> {
   const apps = await readAppFlags({
     api,
@@ -19,6 +20,7 @@ export async function featureGatesOf(
     headSha: view.headSha,
     files,
     overlays,
+    stop,
   });
   return {
     ...(await gateTextsOf(api, repo, view.baseSha, view.headSha, files)),

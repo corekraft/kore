@@ -21,6 +21,7 @@ import { gatheredOf } from "./precheck-checks.js";
 import { precheck } from "./precheck.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
 import { readPr } from "./pr-read.js";
+import { add, file } from "./tooling.fixtures.js";
 import { assess } from "./verdict.js";
 
 vi.mock("./precheck-checks.js");
@@ -130,6 +131,29 @@ describe("precheck gives a feature-flagged diff its base overlays and flag const
       false,
       undefined,
     );
+  });
+
+  it("refuses an app flag turn-on while the owner's stop that the precheck reads stands", async () => {
+    ready();
+    const turnOn = file("infra/environments/nonprod/flags/shop.json", [
+      [add('{"flags":{"shop.cart":true}}')],
+    ]);
+    vi.mocked(gatheredOf).mockResolvedValue({
+      api: API,
+      files: [turnOn],
+      base: PASSING,
+      light: false,
+    });
+    vi.mocked(flagSources).mockResolvedValue({ overlays: [], constants: [] });
+    vi.mocked(gateTextsOf).mockResolvedValue(GATE_TEXTS);
+    await precheck(context(), ROOT, REPO, 42, ["reviewer-bot"], {
+      ownerStop: async () => "held",
+    });
+    expect(vi.mocked(hintsFor).mock.lastCall?.[4]).toMatchObject({
+      appFlagRefusals: [
+        { flag: "shop.cart", environment: "nonprod", reason: "held" },
+      ],
+    });
   });
 
   it("reads no flag source for a pattern other than feature-flagged", async () => {

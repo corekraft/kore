@@ -206,32 +206,28 @@ const BUILDERS: Record<Pattern, Builder> = {
     };
   },
   "feature-flagged": (files, overlays, constants, gates) => {
-    const overlayChanges = flagChanges(files);
-    const appChanges = appFlagChanges(files);
-    const flags = [...overlayChanges, ...appChanges];
+    const flags = [...flagChanges(files), ...appFlagChanges(files)];
     if (flags.length > 0) {
       const declared = gates.appDeclaredOff ?? [];
-      const isDeclaredOff = (f: { flag: string; environment: string }) =>
-        declared.some(
-          (d) => d.flag === f.flag && d.environment === f.environment,
-        );
-      const refusals = gates.appFlagRefusals ?? [];
-      const undeclared = undeclaredAppFlags(files, overlays)
-        .filter((u) => !isDeclaredOff(u))
-        .map((u) => {
-          const refusal = refusals.find(
-            (r) => r.flag === u.flag && r.environment === u.environment,
+      const among =
+        (list: readonly { flag: string; environment: string }[]) =>
+        (f: { flag: string; environment: string }) =>
+          list.some(
+            (d) => d.flag === f.flag && d.environment === f.environment,
           );
-          return refusal === undefined ? u : { ...u, reason: refusal.reason };
-        });
+      const isDeclaredOff = among(declared);
+      const refusals = gates.appFlagRefusals ?? [];
+      const isRefused = among(refusals);
+      const undeclared = undeclaredAppFlags(files, overlays).filter(
+        (u) => !isDeclaredOff(u) && !isRefused(u),
+      );
       return {
         flags,
         flagPresentAndOff:
-          [
-            ...overlayChanges,
-            ...appChanges.filter((f) => !isDeclaredOff(f)),
-          ].every((f) => !f.value) || flipEntered(files, flags, overlays),
+          flags.every((f) => !f.value || isDeclaredOff(f)) ||
+          flipEntered(files, flags, overlays),
         ...(undeclared.length > 0 ? { undeclaredAppFlags: undeclared } : {}),
+        ...(refusals.length > 0 ? { appFlagRefusals: refusals } : {}),
       };
     }
     const edit = overlayEditOf(files, overlays, constants, gates.overlayEdit);

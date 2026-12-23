@@ -24,11 +24,11 @@ export const REFUSAL = {
   declaredUnreadable:
     "the tool cannot read what the app declares at the merge base. Make the nonprod release file on main name a commit that holds the app's flags.yaml",
   prodUnreadable:
-    "the tool cannot read prod's value at the merge base. Give the flag a true or false default in the app's flags.yaml at prod's release commit",
+    "the tool cannot read prod's value at the merge base. Repair a prod value that is not true or false, or move prod's release to a commit whose flags.yaml gives the flag a true or false default",
   prodOverlayUnreadable:
     "the tool cannot read the prod overlay. Repair infra/environments/prod/environment.yaml on main",
-  diffChangesProd:
-    "the diff also changes prod. Move each change under infra/environments/prod to its own pull request",
+  diffHoldsMore:
+    "the diff holds more than nonprod app flag files. Put the turn-on in its own pull request",
 } as const;
 
 type Defaults = Map<string, boolean | undefined>;
@@ -36,7 +36,6 @@ type Defaults = Map<string, boolean | undefined>;
 const FLAG_FILE = /^infra\/environments\/([^/]+)\/flags\/([^/]+)\.json$/;
 const TURNED_ON_IN = "nonprod";
 const PROD = "prod";
-const PROD_ROOT = `infra/environments/${PROD}/`;
 
 const releasePath = (environment: string, app: string): string =>
   `infra/environments/${environment}/services/${app}.release.json`;
@@ -136,8 +135,10 @@ function turnsOnIn(files: readonly ChangedFile[]): TurnOnIn[] {
   });
 }
 
-const changesProd = (file: ChangedFile): boolean =>
-  [file.path, file.previousPath].some((path) => path.startsWith(PROD_ROOT));
+const reachesPastFlagFiles = (file: ChangedFile): boolean =>
+  [file.path, file.previousPath].some(
+    (path) => FLAG_FILE.exec(path)?.[1] !== TURNED_ON_IN,
+  );
 
 const refuseAll = (
   candidates: readonly TurnOnIn[],
@@ -156,13 +157,18 @@ export async function readAppFlags(read: {
   headSha: string;
   files: readonly ChangedFile[];
   overlays: readonly BaseOverlay[];
+  stop?: (() => Promise<string | undefined>) | undefined;
 }): Promise<AppFlagReading> {
   const candidates = turnsOnIn(read.files);
   if (candidates.length === 0) {
     return { off: [], refused: [] };
   }
-  if (read.files.some(changesProd)) {
-    return refuseAll(candidates, REFUSAL.diffChangesProd);
+  if (read.files.some(reachesPastFlagFiles)) {
+    return refuseAll(candidates, REFUSAL.diffHoldsMore);
+  }
+  const held = await read.stop?.();
+  if (held !== undefined) {
+    return refuseAll(candidates, held);
   }
   const prodOverlay = read.overlays.find(
     (o) => o.environment === PROD,
