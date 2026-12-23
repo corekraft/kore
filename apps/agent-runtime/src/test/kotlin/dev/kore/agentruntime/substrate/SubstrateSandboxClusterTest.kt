@@ -265,11 +265,20 @@ class SubstrateSandboxClusterTest {
         cluster.list("factory")
         cluster.suspend("7")
         cluster.resume("7")
+        cluster.run("7", "uname -a")
         cluster.runEnded("7")
         cluster.delete("7")
 
         assertEquals(
-            setOf("create actor", "get actor", "resume actor", "suspend actor", "delete actor"),
+            setOf(
+                "create actor",
+                "get actor",
+                "resume actor",
+                "suspend actor",
+                "delete actor",
+                "create egress-policy",
+                "get egress-policy",
+            ),
             ate.calls.map { call -> call.split(" ").take(2).joinToString(" ") }.toSet(),
         )
     }
