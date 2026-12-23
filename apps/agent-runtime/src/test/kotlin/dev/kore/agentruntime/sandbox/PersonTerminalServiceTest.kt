@@ -36,6 +36,7 @@ private class Screens(private val pods: FakeSandboxCluster = FakeSandboxCluster(
     var crashed = false
     var unreadableAfterOpen = false
     var undeletable = false
+    var unattachable = false
 
     override fun delete(id: String) =
         if (undeletable) throw SandboxActionFailed("made-up delete failure") else pods.delete(id)
@@ -59,6 +60,7 @@ private class Screens(private val pods: FakeSandboxCluster = FakeSandboxCluster(
         cols: Int,
         person: Boolean,
     ): SandboxTerminal {
+        if (unattachable) throw SandboxActionFailed("made-up attach failure")
         done += "open $id $name person=$person"
         unreadable = unreadableAfterOpen
         return object : SandboxTerminal {
@@ -143,6 +145,17 @@ class PersonTerminalServiceTest {
         later()
 
         attach(id)
+
+        assertEquals(clock.now, lastWork())
+    }
+
+    @Test
+    fun `an opening of the terminal by the person counts as work from its start, also when it fails`() {
+        val id = sandbox()
+        later()
+        cluster.unattachable = true
+
+        assertThrows(SandboxActionFailed::class.java) { attach(id) }
 
         assertEquals(clock.now, lastWork())
     }
