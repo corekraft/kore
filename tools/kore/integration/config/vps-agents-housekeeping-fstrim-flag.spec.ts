@@ -17,11 +17,14 @@ const newTasks = [
   "Restart the fstrim timer, so its loaded schedule matches the drop-in",
 ];
 const flagOffWhen = `not ${flagVariable} | bool`;
-const drainTasks = [
-  "Remove the fstrim timer drop-in while the flag is off",
-  "Reload systemd after the fstrim timer drop-in is removed",
-  "Restart the fstrim timer while the flag is off, so it returns to its weekly schedule",
-];
+const readLoadedTask =
+  "Read the loaded drop-ins of the fstrim timer while the flag is off";
+const removeTask = "Remove the fstrim timer drop-in while the flag is off";
+const reloadAfterRemoval =
+  "Reload systemd after the fstrim timer drop-in is removed";
+const restartWhileOff =
+  "Restart the fstrim timer while the flag is off, so it returns to its weekly schedule";
+const drainWhen = `${flagOffWhen} and (agents_housekeeping_fstrim_drop_in_removal.changed or agents_housekeeping_loaded_drop_ins.stdout is search('/etc/systemd/system/fstrim.timer.d/override.conf'))`;
 const dropInPath = "/etc/systemd/system/fstrim.timer.d/override.conf";
 
 type Task = {
@@ -117,16 +120,25 @@ test("with the flag off, every new drop-in task in the role is skipped", async (
 
 test("with the flag off, the role removes the drop-in, reloads systemd and restarts fstrim.timer, so the weekly schedule returns", async () => {
   const tasks = (await readParsed(`${roleDir}/tasks/main.yaml`)) as Task[];
-  for (const name of drainTasks) {
-    assert.equal(
-      taskNamed(tasks, name).when,
-      flagOffWhen,
-      `the task "${name}" must run only when ${flagOffWhen}`,
-    );
-  }
-  const removal = taskNamed(tasks, drainTasks[0] ?? "");
+  assert.equal(taskNamed(tasks, readLoadedTask).when, flagOffWhen);
+  const removal = taskNamed(tasks, removeTask);
+  assert.equal(removal.when, flagOffWhen);
   assert.equal(removal["ansible.builtin.file"]?.path, dropInPath);
   assert.equal(removal["ansible.builtin.file"]?.state, "absent");
+});
+
+test("with the flag off on a host with no drop-in loaded, the role neither reloads systemd nor restarts fstrim.timer", async () => {
+  const tasks = (await readParsed(`${roleDir}/tasks/main.yaml`)) as Task[];
+  assert.equal(
+    taskNamed(tasks, reloadAfterRemoval).when,
+    drainWhen,
+    "the reload must wait for a removal or for a drop-in the timer still has loaded",
+  );
+  assert.equal(
+    taskNamed(tasks, restartWhileOff).when,
+    drainWhen,
+    "the restart must wait for a removal or for a drop-in the timer still has loaded",
+  );
 });
 
 test("with the flag off, the role still enables and starts fstrim.timer, which keeps its weekly schedule", async () => {
