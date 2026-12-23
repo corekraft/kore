@@ -21,6 +21,7 @@ class AgentRuntimeSettings(
     val serviceImageRepository: String = "ghcr.io/cloudnative-pg",
     val flagger: Flagger = Flagger(),
     val substrate: Substrate = Substrate(),
+    val suspendEnabled: Boolean = false,
 ) {
     init {
         require(guestExecStdinChunkBytes in 1..65535) {
