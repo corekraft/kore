@@ -42,6 +42,17 @@ test("a directory that already holds files is refused and stays writable", async
   expect(await node.calls()).toEqual([]);
 });
 
+test("a directory that a filesystem covers keeps its actor files, and nothing locks it", async () => {
+  const node = await host();
+  await fs.mkdir(node.path("state"));
+  await node.write("state/actor", "kept");
+  await node.write("mounted", "");
+  const result = await node.run();
+  expect(result.code, result.output).toBe(0);
+  expect(await node.calls()).toEqual([]);
+  expect(await node.read("state/actor")).toBe("kept");
+});
+
 test("check mode changes nothing", async () => {
   const node = await host();
   const result = await node.run({}, { check: true });
