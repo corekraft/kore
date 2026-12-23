@@ -31,7 +31,7 @@ const storedChangeRecordFiles = new Set([
 
 const buildsStoredChangeRecord = /ChangeRecord|LatestLookup|Detect/;
 
-const buildsSnapshotHeader = /["']?\b(schemaVersion|generatedAt)\b["']?\s*(:(?!\s*(string|number|boolean)\b)|=(?!=))/;
+const buildsSnapshotHeader = /\b(schemaVersion|generatedAt)\b/;
 
 function walk(directory, found) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
