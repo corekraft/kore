@@ -252,3 +252,18 @@ test("fails the render for an audience other than agent-runtime, and names the a
     /The agent client "agent-nonprod-billing" names the audience "account", which the chart does not map/,
   );
 });
+
+test("an agent client with the audience has token exchange off", async () => {
+  const [client] = clientDocuments(await renderWith(withAudience));
+  assert.equal(fieldOf(client!, "standardTokenExchangeEnabled"), "false");
+});
+
+test("a disabled agent client renders enabled false", async () => {
+  const [client] = clientDocuments(
+    await renderWith({
+      enabled: true,
+      clients: [{ ...twoRoles.clients[0], disabled: true }],
+    }),
+  );
+  assert.equal(fieldOf(client!, "enabled"), "false");
+});

@@ -157,6 +157,10 @@
                 "description": "The home suborg of the client. The token carries it in the fixed claim kore_suborg, which a caller cannot set.",
                 "type": "string",
                 "minLength": 1
+              },
+              "disabled": {
+                "description": "true ends the client: the chart renders enabled false. Removing the client from values does not end it, because the object is orphaned.",
+                "type": "boolean"
               }
             }
           }
