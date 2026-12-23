@@ -92,12 +92,13 @@ test("accepts one target name, committed in main.tf, and no variable can change 
   assert.doesNotMatch(await stackFile("variables.tf"), /cluster_name/);
 });
 
-const koreNonprodClusterSetting = /cluster_name\s*[=:]\s*"?kore-nonprod"?/;
+const koreNonprodClusterSetting = /cluster_name\s*[=:]\s*\\?"?kore-nonprod"?/;
 
 test("recognises the cluster name setting in a YAML values file and in a server config", () => {
   assert.match(`cluster_name: kore-nonprod`, koreNonprodClusterSetting);
   assert.match(`cluster_name = "kore-nonprod"`, koreNonprodClusterSetting);
   assert.doesNotMatch(`cluster_name = "scratch-probe"`, koreNonprodClusterSetting);
+  assert.match(String.raw`"config": "cluster_name = \"kore-nonprod\"\n"`, koreNonprodClusterSetting);
 });
 
 test("no prod, vps or common file names the cluster kore-nonprod, because only the nonprod server config may", async () => {
@@ -114,7 +115,7 @@ test("no prod, vps or common file names the cluster kore-nonprod, because only t
       assert.doesNotMatch(
         await readFile(path, "utf8"),
         koreNonprodClusterSetting,
-        `${directory}/${name} names the cluster kore-nonprod. Only the nonprod server config sets that name, and it must be merged before the first start of the nonprod OpenBao. Remove the setting from this file. The wiring is issue 6645.`,
+        `${directory}/${name} names the cluster kore-nonprod. Only the nonprod server config sets that name, and it must be merged before the first start of the nonprod OpenBao. Remove the setting from this file. The wiring is the issue titled "Wire the OpenBao memory-only seal into the nonprod and prod overlays, behind the openbao flag".`,
       );
     }
   }

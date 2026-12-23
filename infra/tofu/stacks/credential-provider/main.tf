@@ -12,7 +12,7 @@ data "http" "target" {
   lifecycle {
     postcondition {
       condition     = self.status_code == 200 && try(jsondecode(self.response_body).cluster_name, "") == local.kore_nonprod_cluster_name
-      error_message = "This stack applies only to kore-nonprod. The OpenBao at vault_address answered with HTTP status ${self.status_code} and reports the cluster name \"${try(jsondecode(self.response_body).cluster_name, "")}\", where the name must be \"${local.kore_nonprod_cluster_name}\". Only the nonprod server config sets that name, and the config must be merged before the first start of the nonprod OpenBao: an OpenBao that started earlier can keep its old name, so initialising it does not help. The wiring is issue 6645, https://github.com/corekraft/kore/issues/6645. Set vault_address to the OpenBao of kore-nonprod. Never set it to prod: prod has no approval for this role."
+      error_message = "This stack applies only to kore-nonprod. The OpenBao at vault_address answered with HTTP status ${self.status_code} and reports the cluster name \"${try(jsondecode(self.response_body).cluster_name, "")}\", where the name must be \"${local.kore_nonprod_cluster_name}\". Only the nonprod server config sets that name, and the config must be merged before the first start of the nonprod OpenBao: an OpenBao that started earlier can keep its old name, so initialising it does not help. The wiring is the issue titled \"Wire the OpenBao memory-only seal into the nonprod and prod overlays, behind the openbao flag\", https://github.com/corekraft/kore/issues/6645. Set vault_address to the OpenBao of kore-nonprod. Never set it to prod: prod has no approval for this role."
     }
   }
 }
