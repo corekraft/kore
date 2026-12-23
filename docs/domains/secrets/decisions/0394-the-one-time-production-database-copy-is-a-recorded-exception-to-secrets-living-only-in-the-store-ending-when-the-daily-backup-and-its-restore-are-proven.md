@@ -19,7 +19,7 @@ Refines: [Secrets live only in the secrets store](../../../principles/platform/s
 
 A restore test of the production databases needs a copy of their data. The copy holds secret values: sign-in sessions, keys and password hashes. The principle allows a secret value outside the store only when a recorded exception names it. This record is that exception. It covers only the three copies that the Decision section lists.
 
-A run on 2026-12-23 made copies of the databases already. They stay, because they are the only copies off the server.
+The runs of 2026-12-23 made copies already. They stay. owner-main holds the limits of the protection in a private record.
 
 The ticket [The export leaves out short-lived session rows](https://github.com/corekraft/kore/issues/8875) would make this exception smaller, because a copy without the short-lived session rows holds less.
 
@@ -28,10 +28,7 @@ The ticket [The export leaves out short-lived session rows](https://github.com/c
 - **Scope.** The three copies listed below, made by the runs of 2026-12-23 for a one-time restore test. This record covers those copies. It does not cover a later run.
 - **Contents.** The copy holds sign-in sessions, keys and password hashes. age encrypts it for the production recipients.
 - **Where it sits.** One private folder on the machine of the operator who runs the proof.
-- **Copies already made.** The runs of 2026-12-23 made these copies, named by database and UTC time:
-  - the Undercurrent database at 18:56Z,
-  - the Undercurrent database at 19:05Z,
-  - the sign-in database at 19:06Z.
+- **Copies already made.** The runs of 2026-12-23 made three copies.
 - **Who can read.** Only the holder of a production recipient identity can read a copy.
 - **At rest.** Disk encryption also covers the disk of the operator's machine, the disk of the Docker machine and the swap. An agent session made a read-only check of this at 21:43Z on 2026-12-23. The same check read that no machine backup takes a copy. No person has checked the encryption.
 - **Files of the runs of 2026-12-23.** The operator's machine still holds two kinds of file from those runs. This record names each kind by its kind only.
@@ -48,8 +45,7 @@ The ticket [The export leaves out short-lived session rows](https://github.com/c
 
 ## Consequences
 
-- Disk encryption protects a copy only while its machine is off. The key that opens the copy is on the same machine. A person who gets into a running machine can read the copy.
-- Until someone deletes the copies, the exception stands. The copies are the only copies off the server, so deleting them also removes that copy of the data.
+- Until someone deletes the copies, the exception stands. owner-main holds the limits of the protection in a private record.
 - Ticket [The export leaves out short-lived session rows](https://github.com/corekraft/kore/issues/8875) is the way to make this exception smaller.
 - This record does not change the list of recorded exceptions in [AGENTS.md](../../../../AGENTS.md) or in the principle.
 
