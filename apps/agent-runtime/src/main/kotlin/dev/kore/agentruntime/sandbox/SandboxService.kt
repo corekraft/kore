@@ -406,7 +406,7 @@ class SandboxService(
 
     private fun refuseFaulted(id: String) {
         val record = cluster.find(id)?.takeIf { it.spec.signIn } ?: return
-        if (neverRan(record)) {
+        if (record.unfinished) {
             throw SandboxActionUnavailable(
                 "blocked: the start of the agent sandbox $id did not finish, so it runs nothing. Send the start " +
                     "again with its Idempotency-Key, or stop it.",
