@@ -11,6 +11,7 @@ import { evidenceSigned, writerAuthorOf } from "./pr-author-marker.js";
 vi.mock("./pr-evidence-route.js", () => ({ onActionsWhenOn: vi.fn() }));
 vi.mock("./pr-author-marker.js");
 vi.mock("../evidence/index.js", () => ({
+  noTestsIn: vi.fn(() => []),
   reachesCluster: vi.fn(),
   writeEvidence: vi.fn(),
 }));

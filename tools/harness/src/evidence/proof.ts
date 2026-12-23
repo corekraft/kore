@@ -1,3 +1,4 @@
+import { noTestOf } from "./no-test.js";
 import type { Run } from "./section.js";
 
 const TEST_FILE = /\.(spec|test)\.[cm]?[jt]sx?$/;
@@ -32,7 +33,10 @@ export type ProofVerdict =
   "no-match" | "passes" | "not-run" | "not-enough" | "proves";
 
 export function verdictOf(run: Run): ProofVerdict {
-  if (NO_MATCH.some((pattern) => pattern.test(run.output))) {
+  if (
+    noTestOf(run) !== undefined ||
+    NO_MATCH.some((pattern) => pattern.test(run.output))
+  ) {
     return "no-match";
   }
   if (run.code === 0) {

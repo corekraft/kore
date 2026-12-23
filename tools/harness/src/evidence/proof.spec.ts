@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { noTestOf } from "./no-test.js";
 import { missingCommandOf, testFilesOf, verdictOf } from "./proof.js";
+
+vi.mock("./no-test.js", () => ({ noTestOf: vi.fn() }));
 
 const run = (code: number, output: string) => ({
   command: "npx vitest run a.spec.ts",
@@ -73,9 +76,7 @@ describe("testFilesOf keeps only the test files a change touches", () => {
       testFilesOf([
         "apps/flagger/src/test/kotlin/dev/kore/flagger/AdvanceTest.kt",
       ]),
-    ).toEqual([
-      "apps/flagger/src/test/kotlin/dev/kore/flagger/AdvanceTest.kt",
-    ]);
+    ).toEqual(["apps/flagger/src/test/kotlin/dev/kore/flagger/AdvanceTest.kt"]);
   });
 
   it("keeps a Kotlin file named Tests.kt or Spec.kt beside its source", () => {
@@ -176,6 +177,14 @@ describe("verdictOf says what a named test proves at the merge base", () => {
 });
 
 describe("verdictOf says a named test that matched no test never proves the change", () => {
+  it.each([0, 1])(
+    "says a run that ran no test matched none, although it exits %i",
+    (code) => {
+      vi.mocked(noTestOf).mockReturnValueOnce("ran no test");
+      expect(verdictOf(run(code, "lint failed\n"))).toBe("no-match");
+    },
+  );
+
   it("says a name that matches no test file never proves the change, whatever the exit code", () => {
     expect(
       verdictOf(

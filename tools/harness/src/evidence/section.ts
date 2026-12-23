@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { RecordedOutcome } from "../outcome/index.js";
+import { noTestOf } from "./no-test.js";
 import { inlineCode, mermaid, renderOutput } from "./output.js";
 import { missingCommandOf, type ProofVerdict } from "./proof.js";
 
@@ -43,6 +44,13 @@ export const MAX_LISTED_TEST_FILES = 50;
 
 const PROOF_LINE_WIDTH = 500;
 
+function withFailure(line: string, run: Run): string {
+  const why = noTestOf(run);
+  return why === undefined
+    ? line
+    : `${line}\n\nThis evidence run fails: ${why}`;
+}
+
 function listedTestFiles(applied: readonly string[]): string {
   const listed = applied
     .slice(0, MAX_LISTED_TEST_FILES)
@@ -61,7 +69,7 @@ function renderProof({ base, applied, runs }: Proof): string[] {
     files,
     ...runs.map(
       (run) =>
-        `${lineOf(run, base)}\n\n${renderOutput(run.output, PROOF_LINE_WIDTH)}`,
+        `${withFailure(lineOf(run, base), run)}\n\n${renderOutput(run.output, PROOF_LINE_WIDTH)}`,
     ),
   ];
 }
@@ -133,7 +141,7 @@ export function renderSection({
     "### Run",
     ...runs.map(
       (run) =>
-        `${inlineCode(run.command)} exits ${run.code}\n\n${renderOutput(run.output)}`,
+        `${withFailure(`${inlineCode(run.command)} exits ${run.code}`, run)}\n\n${renderOutput(run.output)}`,
     ),
     "### Diagram",
     diagram === undefined ? diagramSkip : mermaid(diagram),

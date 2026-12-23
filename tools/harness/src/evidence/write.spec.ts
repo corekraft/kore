@@ -187,7 +187,7 @@ describe("writeEvidence hands the section and the body to their owners", () => {
         runs: [failing],
       }),
     );
-    expect(vi.mocked(stateOf)).toHaveBeenCalledWith(result.runs);
+    expect(vi.mocked(stateOf)).toHaveBeenCalledWith(result.runs, []);
     expect(postedBodies(runner)).toHaveLength(1);
   });
 });

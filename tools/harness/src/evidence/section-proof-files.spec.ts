@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { inlineCode, renderOutput } from "./output.js";
 import { MAX_LISTED_TEST_FILES, renderSection } from "./section.js";
 
+vi.mock("./no-test.js", () => ({ noTestOf: vi.fn() }));
+
 vi.mock("./output.js", () => ({
   inlineCode: vi.fn(),
   mermaid: vi.fn(),

@@ -302,7 +302,7 @@ export async function writeEvidence(
     repo: input.repo,
     root: input.root,
     head: view.headRefOid,
-    state: stateOf(runs),
+    state: stateOf(runs, proof?.runs ?? []),
     digest: digestOf(section),
   });
   return {

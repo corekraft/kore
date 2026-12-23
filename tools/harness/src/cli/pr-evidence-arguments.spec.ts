@@ -16,6 +16,7 @@ vi.mock("./outcome-provenance.js", () => ({
 }));
 vi.mock("../evidence/index.js", () => ({
   evidenceArguments: vi.fn(),
+  noTestsIn: vi.fn(() => []),
   reachesCluster: vi.fn(),
   writeEvidence: vi.fn(),
 }));

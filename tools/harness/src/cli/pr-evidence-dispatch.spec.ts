@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   evidenceArguments,
+  noTestsIn,
   reachesCluster,
   writeEvidence,
 } from "../evidence/index.js";
@@ -17,6 +18,7 @@ vi.mock("./outcome-provenance.js", () => ({
 }));
 vi.mock("../evidence/index.js", () => ({
   evidenceArguments: vi.fn(),
+  noTestsIn: vi.fn(() => []),
   reachesCluster: vi.fn(),
   writeEvidence: vi.fn(),
 }));
@@ -64,6 +66,7 @@ function fixture(
       fs: { readFile: vi.fn(), hasGlobMatch: vi.fn() },
       env: {},
       stdout: vi.fn(),
+      stderr: vi.fn(),
     },
   } as unknown as CommandContext;
 }
@@ -154,4 +157,26 @@ describe("pr evidence offers the run to the workflow route first", () => {
     expect(onActionsWhenOn).not.toHaveBeenCalled();
     expect(writeEvidence).toHaveBeenCalled();
   });
+});
+
+it("exits 1 on a run that ran no test although each command exits 0, and names it on stderr", async () => {
+  const empty = { command: "npm test", code: 0, output: "none\n" };
+  const named = { ...empty, verdict: "no-match" };
+  vi.mocked(writeEvidence).mockResolvedValue({
+    head: HEAD,
+    runs: [empty],
+    proof: { base: "base1", applied: [], runs: [named] },
+    profile: { name: "code", from: "shape:impl" },
+  } as never);
+  vi.mocked(noTestsIn).mockReturnValueOnce(["`npm test` ran no test."]);
+  const context = fixture({});
+  const stderr = vi.fn();
+  Object.assign(context.deps, { stderr });
+
+  expect(await prEvidenceRun(context)).toBe(1);
+
+  expect(noTestsIn).toHaveBeenCalledWith([empty, named]);
+  expect(stderr).toHaveBeenCalledWith(
+    "This evidence run fails: `npm test` ran no test.\n",
+  );
 });
