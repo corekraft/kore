@@ -256,3 +256,13 @@ describe("a heavy run judges its command in the folder that an earlier cd in the
     );
   });
 });
+
+describe("a heavy run's words inside a data heredoc are text, not a command", () => {
+  it("allows a data heredoc whose body names a heavy run", async () => {
+    allowed(
+      await writerBash(
+        "cat <<'EOF'\nharness harness heavy-run -- rm -f /home/agent/zz\nEOF",
+      ),
+    );
+  });
+});

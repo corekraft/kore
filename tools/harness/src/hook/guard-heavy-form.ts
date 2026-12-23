@@ -4,6 +4,8 @@ import {
   joinWords,
   wrapperRefusal,
 } from "../heavy/index.js";
+import { withoutDataHeredocs } from "./guard-role-heredoc.js";
+import { splitSegments } from "./guard-shell.js";
 import {
   block,
   type Finding,
@@ -36,6 +38,18 @@ function namesHeavyRun(segment: readonly string[]): boolean {
 }
 
 export async function heavyRunFindings(
+  command: string,
+  ctx: GuardContext,
+  judge: (command: string, ctx: GuardContext) => Promise<Verdict>,
+): Promise<Finding[]> {
+  const found: Finding[] = [];
+  for (const segment of splitSegments(withoutDataHeredocs(command))) {
+    found.push(...(await segmentFindings(segment, ctx, judge)));
+  }
+  return found;
+}
+
+async function segmentFindings(
   segment: readonly string[],
   ctx: GuardContext,
   judge: (command: string, ctx: GuardContext) => Promise<Verdict>,
