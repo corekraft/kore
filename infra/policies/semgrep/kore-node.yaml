@@ -93,7 +93,6 @@ rules:
         - /tools/harness/src/kb/findings.ts
         - /tools/kore/src/config/image-trust.ts
         - /tools/kore/src/config/schema-subset.ts
-        - /apps/undercurrent/schema/check.mjs
     metadata:
       category: security
       cwe: "CWE-1333"

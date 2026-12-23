@@ -26,6 +26,31 @@ const KEYWORDS = new Set([
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 
+const PATTERNS = new Map([
+  ['^(?![\\s\\S]*(ghp_|github_pat_|-----BEGIN|/home/|/Users/|~/))', /^(?![\s\S]*(ghp_|github_pat_|-----BEGIN|\/home\/|\/Users\/|~\/))/u],
+  ['^(?![\\s\\S]*(ghp_|github_pat_|-----BEGIN|/home/|/Users/|~/|@))', /^(?![\s\S]*(ghp_|github_pat_|-----BEGIN|\/home\/|\/Users\/|~\/|@))/u],
+  ['^([0-9a-f]{40}|unknown)$', /^([0-9a-f]{40}|unknown)$/u],
+  ['^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z|none|unknown)$', /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z|none|unknown)$/u],
+  ['^(none|unknown)$', /^(none|unknown)$/u],
+  ['^[0-9]+$', /^[0-9]+$/u],
+  ['^[0-9a-f]{8}$', /^[0-9a-f]{8}$/u],
+  ['^[A-Z]{3}$', /^[A-Z]{3}$/u],
+  ['^[^/]+$', /^[^/]+$/u],
+  ['^[a-z0-9-]{1,40}$', /^[a-z0-9-]{1,40}$/u],
+  ['^[a-z][a-z0-9-]{0,39}$', /^[a-z][a-z0-9-]{0,39}$/u],
+  ['^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$', /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/u],
+  ['^https://github\\.com/[^\\s]+/(issues|pull)/[0-9]+$', /^https:\/\/github\.com\/[^\s]+\/(issues|pull)\/[0-9]+$/u],
+  ['^https://github\\.com/corekraft/[^/\\s]+/(issues|pull)/[0-9]+$', /^https:\/\/github\.com\/corekraft\/[^/\s]+\/(issues|pull)\/[0-9]+$/u],
+  ['^https://github\\.com/corekraft/kore/(issues|pull)/[0-9]+$', /^https:\/\/github\.com\/corekraft\/kore\/(issues|pull)\/[0-9]+$/u],
+  ['^https://github\\.com/corekraft/kore/actions/runs/[0-9]+$', /^https:\/\/github\.com\/corekraft\/kore\/actions\/runs\/[0-9]+$/u],
+  ['^https://github\\.com/corekraft/kore/pull/[0-9]+$', /^https:\/\/github\.com\/corekraft\/kore\/pull\/[0-9]+$/u],
+  ['^unknown$', /^unknown$/u],
+]);
+
+export function literalFor(pattern) {
+  return PATTERNS.get(pattern);
+}
+
 const FORMATS = {
   date: (value) => isCalendarDate(value),
   'date-time': (value) => DATE_TIME.test(value) && isCalendarDate(value.slice(0, 10)) && !Number.isNaN(Date.parse(value)),
@@ -126,8 +151,13 @@ function checkString(node, value, path, errors) {
   if (node.maxLength !== undefined && length > node.maxLength) {
     errors.push({ path, message: `${path} is ${length} characters, over the ${node.maxLength}-character limit. Shorten it.` });
   }
-  if (node.pattern !== undefined && !new RegExp(node.pattern, 'u').test(value)) {
-    errors.push({ path, message: `${path} does not match ${node.pattern}.` });
+  if (node.pattern !== undefined) {
+    const literal = literalFor(node.pattern);
+    if (literal === undefined) {
+      errors.push({ path, message: `${path} uses the schema pattern ${node.pattern}, which check.mjs has no literal for. Add the pattern and its regular expression literal to PATTERNS in schema/check.mjs.` });
+    } else if (!literal.test(value)) {
+      errors.push({ path, message: `${path} does not match ${node.pattern}.` });
+    }
   }
   if (node.format !== undefined && !FORMATS[node.format](value)) {
     errors.push({ path, message: `${path} is not a ${node.format} string.` });
