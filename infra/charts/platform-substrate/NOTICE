@@ -155,10 +155,9 @@ checks it.
    only errors. From the Secret actor-id-ca-pool it mounts only the entry ca.crt. Each container
    runs as a user that is not root and has a CPU limit, and a change of the Envoy configuration
    restarts the pod. Reason: a sandbox reaches only the hosts of a list in git, and no part of Kore reads its traffic.
-16. The network policy of atenet-egress admits a worker pod only from agent-sandbox-workers.
-   Kore installs no ate-system-observability, so no other pod reaches any port of the gateway.
-   A new policy lets the gateway reach only kube-dns, ate-api-server and public
-   addresses on port 443.
+16. The network policy of atenet-egress admits a worker pod only from agent-sandbox-workers, so no
+   other pod reaches any of its ports. A new policy lets the gateway reach only kube-dns,
+   ate-api-server and public addresses on port 443.
 17. templates/servers.yaml gives ate-api-server an empty --egress-gateway-spiffe-id, so no identity
    holds the role that mints actor tokens and certificates. The gateway reads actors and their
    egress policies with the role viewer of the access policy of the atespace, which the setup Job
