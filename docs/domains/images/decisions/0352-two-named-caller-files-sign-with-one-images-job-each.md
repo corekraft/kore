@@ -7,7 +7,7 @@ last-verified: 2026-12-23
 
 # ADR 0352: Two named caller files each sign with one images job at a full commit
 
-Source: [the workflow layout decision on the publish ticket](https://github.com/corekraft/kore/issues/8378#issuecomment-7968897013)
+Source: [the workflow layout decision on Publish the agent-runtime image from main behind the flag agent-runtime-images](https://github.com/corekraft/kore/issues/8378#issuecomment-7968897013)
 
 Refines: [Managed platform images from the mirror](0044-managed-platform-images-from-the-mirror.md). That record's signer guard admits one named nightly job and the tag-gated release jobs. This record adds one images job in each of two named caller files.
 

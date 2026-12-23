@@ -9,6 +9,7 @@ import {
   imagesTriggerProblems,
   namedSignerProblems,
   onValueProblems,
+  pushKeyProblems,
   triggers,
 } from "./workflow-permissions-on.js";
 
@@ -240,8 +241,10 @@ function fileProblems(
     );
   }
   if (IMAGES_CALLERS.includes(file)) {
+    const raw = workflow["on"] ?? workflow["true"];
     problems.push(
-      ...imagesTriggerProblems(file, on, workflow["on"] ?? workflow["true"]),
+      ...imagesTriggerProblems(file, on, raw),
+      ...pushKeyProblems(file, raw),
     );
   }
   if (file === RELEASE && on !== null) {
