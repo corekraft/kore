@@ -1,32 +1,51 @@
 package dev.kore.bff.tiles
 
+import com.zaxxer.hikari.HikariConfig
+import com.zaxxer.hikari.HikariDataSource
+import dev.kore.bff.cockpit.RateDecision
+import dev.kore.bff.cockpit.RateLimit
+import dev.kore.bff.events.EventDatabaseCondition
 import dev.kore.bff.flags.FlagStates
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.stereotype.Component
+import dev.kore.bff.session.SessionStoreSettings
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Conditional
+import org.springframework.context.annotation.Configuration
+import org.springframework.core.env.Environment
 
 internal const val PROBE_LIMIT_FLAG = "undercurrent.tile-probe-rate-limit"
-private const val PROBE_WRITES_PER_MINUTE = 60
-private const val MINUTE_MILLIS = 60_000L
+internal const val PROBE_LIMITED =
+    "The probe tile write is limited per minute. Wait 60 seconds, then write again."
+internal const val RETRY_AFTER_SECONDS = "60"
+private const val PROBE_CREDENTIAL = "tile-probe-signed-out"
 
-@Component
-class ProbeWriteLimit internal constructor(
+class ProbeWriteLimit(
     private val states: FlagStates,
-    private val clock: () -> Long,
+    private val limit: RateLimit,
 ) {
-    @Autowired
-    constructor(states: FlagStates) : this(states, System::currentTimeMillis)
-
-    private val admittedAt = ArrayDeque<Long>()
-
-    @Synchronized
     fun admit(): Boolean {
         if (PROBE_LIMIT_FLAG !in states.onNames()) return true
-        val now = clock()
-        while (admittedAt.isNotEmpty() && now - admittedAt.first() >= MINUTE_MILLIS) {
-            admittedAt.removeFirst()
-        }
-        if (admittedAt.size >= PROBE_WRITES_PER_MINUTE) return false
-        admittedAt.addLast(now)
-        return true
+        return limit.admit(PROBE_CREDENTIAL) == RateDecision.Admitted
+    }
+}
+
+@Configuration(proxyBeanMethods = false)
+class ProbeWriteLimitConfiguration {
+    @Bean
+    @Conditional(EventDatabaseCondition::class)
+    fun probeWriteLimit(
+        environment: Environment,
+        hikariSettings: HikariConfig,
+        states: FlagStates,
+    ): ProbeWriteLimit {
+        val settings = SessionStoreSettings.from { environment.getProperty(it) }
+        val pool =
+            HikariDataSource().apply {
+                hikariSettings.copyStateTo(this)
+                poolName = "tile-probe-limit"
+                jdbcUrl = settings.url
+                username = settings.username
+                password = settings.password()
+            }
+        return ProbeWriteLimit(states, RateLimit(pool))
     }
 }

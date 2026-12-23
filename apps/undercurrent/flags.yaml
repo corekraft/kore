@@ -129,7 +129,7 @@
       "expiry": "2027-06-30",
       "rollout": {
         "kind": "flag",
-        "criteria": ["a live run on prod answers 429 to the 61st signed-out probe tile write in a minute, and 201 to a board cell write"],
+        "criteria": ["a live run on kore-nonprod, with the flag turned on there, answers 429 to the 61st signed-out probe tile write in a minute and 201 to a board cell write"],
         "soakHours": 24
       }
     }

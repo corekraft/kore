@@ -1,5 +1,7 @@
 package dev.kore.bff.tiles
 
+import dev.kore.bff.cockpit.RateDecision
+import dev.kore.bff.cockpit.RateLimit
 import dev.kore.bff.events.EventRepository
 import dev.kore.bff.events.EventSettings
 import dev.kore.bff.flags.FlagStates
@@ -41,7 +43,7 @@ private fun mockMvcFor(
     repository: EventRepository,
     signin: SigninSettings = SigninSettings.Disabled,
     prober: ProberCredentialCheck = ProberCredentialCheck(null),
-    probeLimit: ProbeWriteLimit = ProbeWriteLimit(FlagStates { null }) { 0L },
+    probeLimit: ProbeWriteLimit = ProbeWriteLimit(FlagStates { null }, mockk<RateLimit>()),
 ): MockMvc {
     val mapper = JsonMapper.builder().build()
     val controller =
@@ -107,25 +109,35 @@ class TileControllerTest :
                 verify(exactly = 1) { repository.append("tile", RED_TILE, 10000L) }
             }
 
-            it("answers 429 to a signed-out probe write past the limit, and stores nothing") {
+            it("answers 429 with Retry-After to a signed-out probe write past the limit") {
                 val repository = mockk<EventRepository>()
                 every { repository.append(any(), any(), any()) } returns 1L
-                val limit = ProbeWriteLimit(FlagStates { PROBE_LIMIT_ON }) { 0L }
+                val rateLimit = mockk<RateLimit>()
+                val decisions: List<RateDecision> =
+                    List(60) { RateDecision.Admitted } + RateDecision.Refused
+                every { rateLimit.admit(any()) } returnsMany decisions
+                val limit = ProbeWriteLimit(FlagStates { PROBE_LIMIT_ON }, rateLimit)
                 val routes = mockMvcFor(repository, probeLimit = limit)
 
                 repeat(60) { routes.writeTile(cellBody(-1, -1)).status shouldBe 201 }
 
-                routes.writeTile(cellBody(-1, -1)).status shouldBe 429
+                val refused = routes.writeTile(cellBody(-1, -1))
+                refused.status shouldBe 429
+                refused.getHeader("Retry-After") shouldBe "60"
+                refused.contentAsString shouldContain "limited per minute"
                 verify(exactly = 60) { repository.append(any(), any(), any()) }
             }
 
             it("leaves a signed-out board cell unlimited while the probe limit is on") {
                 val repository = mockk<EventRepository>()
                 every { repository.append(any(), any(), any()) } returns 1L
-                val limit = ProbeWriteLimit(FlagStates { PROBE_LIMIT_ON }) { 0L }
+                val rateLimit = mockk<RateLimit>()
+                val limit = ProbeWriteLimit(FlagStates { PROBE_LIMIT_ON }, rateLimit)
                 val routes = mockMvcFor(repository, probeLimit = limit)
 
                 repeat(61) { routes.writeTile(cellBody(0, 0)).status shouldBe 201 }
+
+                verify(exactly = 0) { rateLimit.admit(any()) }
             }
 
             it("answers 400 naming the color field and stores nothing when color is missing") {

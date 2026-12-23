@@ -1,43 +1,41 @@
 package dev.kore.bff.tiles
 
+import dev.kore.bff.cockpit.RateDecision
+import dev.kore.bff.cockpit.RateLimit
 import dev.kore.bff.flags.FlagStates
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
 
 private const val LIMIT_ON = """{"undercurrent.tile-probe-rate-limit":true}"""
 private const val LIMIT_OFF = """{"undercurrent.tile-probe-rate-limit":false}"""
-private const val ONE_MINUTE = 60_000L
-
-private fun limitWith(
-    flags: String,
-    clock: () -> Long,
-): ProbeWriteLimit = ProbeWriteLimit(FlagStates { flags }, clock)
 
 class ProbeWriteLimitTest :
     DescribeSpec({
         describe("the probe write limit") {
-            it("admits every probe write while the limit flag is off") {
-                val limit = limitWith(LIMIT_OFF) { 0L }
+            it("admits every probe write without asking the rate limit while the flag is off") {
+                val rateLimit = mockk<RateLimit>()
+                val limit = ProbeWriteLimit(FlagStates { LIMIT_OFF }, rateLimit)
 
                 (1..61).all { limit.admit() } shouldBe true
+
+                verify(exactly = 0) { rateLimit.admit(any()) }
             }
 
-            it("admits the first 60 probe writes of a minute and refuses the 61st") {
-                val limit = limitWith(LIMIT_ON) { 0L }
+            it("admits a probe write the rate limit admits while the flag is on") {
+                val rateLimit = mockk<RateLimit>()
+                every { rateLimit.admit(any()) } returns RateDecision.Admitted
 
-                (1..60).all { limit.admit() } shouldBe true
-                limit.admit() shouldBe false
+                ProbeWriteLimit(FlagStates { LIMIT_ON }, rateLimit).admit() shouldBe true
             }
 
-            it("admits probe writes again once a minute has passed since the first of them") {
-                var now = 0L
-                val limit = limitWith(LIMIT_ON) { now }
-                (1..60).forEach { limit.admit() }
-                limit.admit() shouldBe false
+            it("refuses a probe write the rate limit refuses while the flag is on") {
+                val rateLimit = mockk<RateLimit>()
+                every { rateLimit.admit(any()) } returns RateDecision.Refused
 
-                now = ONE_MINUTE
-
-                limit.admit() shouldBe true
+                ProbeWriteLimit(FlagStates { LIMIT_ON }, rateLimit).admit() shouldBe false
             }
         }
     })

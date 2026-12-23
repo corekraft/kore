@@ -39,7 +39,7 @@ class TileController(
     fun write(
         @RequestBody body: Map<String, Any?>,
         request: HttpServletRequest,
-    ): ResponseEntity<WriteResponse> {
+    ): ResponseEntity<*> {
         val authorization = request.getHeader(HttpHeaders.AUTHORIZATION)
         return if (isBearer(authorization)) {
             proberWrite(authorization, body)
@@ -51,7 +51,7 @@ class TileController(
     private fun proberWrite(
         authorization: String?,
         body: Map<String, Any?>,
-    ): ResponseEntity<WriteResponse> =
+    ): ResponseEntity<*> =
         if (prober.accepts(authorization)) {
             store(tileFrom(body))
         } else {
@@ -61,7 +61,7 @@ class TileController(
     private fun sessionWrite(
         body: Map<String, Any?>,
         request: HttpServletRequest,
-    ): ResponseEntity<WriteResponse> {
+    ): ResponseEntity<*> {
         val signedIn = request.userPrincipal != null
         val writeHeader = request.getHeader(WRITE_HEADER)
         val unmarked = headerRefusal(signin, signedIn, writeHeader)
@@ -70,13 +70,16 @@ class TileController(
         val refusal = writeRefusal(signin, signedIn, tile, writeHeader)
         return when {
             refusal != null -> ResponseEntity.status(refusal).build()
-            !signedIn && isProbe(tile) && !probeLimit.admit() -> {
-                ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build()
-            }
+            !signedIn && isProbe(tile) && !probeLimit.admit() -> probeLimited()
 
             else -> store(tile)
         }
     }
+
+    private fun probeLimited(): ResponseEntity<ErrorResponse> =
+        ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+            .header(HttpHeaders.RETRY_AFTER, RETRY_AFTER_SECONDS)
+            .body(ErrorResponse(PROBE_LIMITED))
 
     private fun store(tile: Tile): ResponseEntity<WriteResponse> {
         val seq =
