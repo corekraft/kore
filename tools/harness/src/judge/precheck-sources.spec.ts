@@ -121,7 +121,7 @@ describe("precheck gives a feature-flagged diff its base overlays and flag const
       FILES,
       OVERLAYS,
       CONSTANTS,
-      GATE_TEXTS,
+      { ...GATE_TEXTS, appDeclaredOff: [] },
     );
     expect(assess).toHaveBeenCalledExactlyOnceWith(
       "feature-flagged",
