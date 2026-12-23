@@ -124,7 +124,7 @@ test("names the flag to turn on when a create is refused because the definition 
   const message = await createRequest(optionsWith(request)).catch(
     (error: unknown) => String(error),
   );
-  expect(message).toContain("turn backup-request-hook on in this environment");
+  expect(message).toContain("it turns on only through harness flag activate");
 });
 
 describe("deleteRequest", () => {

@@ -79,7 +79,7 @@ function createFixOf(response: ApiResponse): string {
     (response.status === 400 || response.status === 422) &&
     response.body.includes("clusters")
   ) {
-    return "The definition still requires spec.clusters, so it is the old one: turn backup-request-hook on in this environment and apply the platform config, then run the release again.";
+    return "The definition still requires spec.clusters, so it is the old one: backup-request-hook is off here, and it turns on only through harness flag activate, after its live-run outcome is recorded. Do not run this request until then.";
   }
   return failureFix(response.status, true);
 }
