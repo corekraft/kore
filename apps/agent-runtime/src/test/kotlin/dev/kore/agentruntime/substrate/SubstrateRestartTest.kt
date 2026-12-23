@@ -21,12 +21,12 @@ import dev.kore.agentruntime.sandbox.SandboxNotHeld
 import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
-import dev.kore.agentruntime.sandbox.holdingOlderIdentities
-import dev.kore.agentruntime.sandbox.signInFor
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SignInChanged
 import dev.kore.agentruntime.sandbox.SignInPort
 import dev.kore.agentruntime.sandbox.StartEnded
+import dev.kore.agentruntime.sandbox.holdingOlderIdentities
+import dev.kore.agentruntime.sandbox.signInFor
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.nio.file.Files
 import java.nio.file.Path
@@ -39,7 +39,10 @@ import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.io.TempDir
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 
 private class MovingClock(var now: Instant = Instant.parse("2026-12-23T08:00:00Z")) : Clock() {
     override fun instant(): Instant = now
@@ -47,6 +50,7 @@ private class MovingClock(var now: Instant = Instant.parse("2026-12-23T08:00:00Z
     override fun withZone(zone: ZoneId): Clock = this
 }
 
+@ExtendWith(OutputCaptureExtension::class)
 class SubstrateRestartTest {
     @TempDir
     lateinit var directory: Path
@@ -462,5 +466,38 @@ class SubstrateRestartTest {
 
         assertEquals(false, repeat.replayed)
         assertEquals(listOf("ACTOR_STATE_RUNNING"), ate.actors.values.toList())
+    }
+
+    @Test
+    fun `a sweep raises an alarm one time for an actor that no record names, and keeps it`(output: CapturedOutput) {
+        ate.actors["sandbox-left"] = "ACTOR_STATE_SUSPENDED"
+        val service = started()
+        service.start(request())
+
+        repeat(2) { ExpirySweeper(service, settings, clock).sweep() }
+
+        val alarm = output.out.lines().single { "ALARM" in it && "no record names it" in it }
+        assertTrue("sandbox-left" in alarm, alarm)
+        assertTrue("end that session in the account settings" in alarm, alarm)
+        assertTrue("sandbox-left" in ate.actors, ate.actors.toString())
+    }
+
+    @Test
+    fun `an actor whose record cannot be read raises no alarm for a missing record`(output: CapturedOutput) {
+        Files.writeString(directory.resolve("bad.json"), "not a record")
+        ate.actors["sandbox-bad"] = "ACTOR_STATE_RUNNING"
+
+        ExpirySweeper(started(), settings, clock).sweep()
+
+        assertEquals(emptyList<String>(), output.out.lines().filter { "no record names it" in it })
+    }
+
+    @Test
+    fun `an actor that is deleted while the sweep looks for records raises no alarm`() {
+        ate.actors["sandbox-left"] = "ACTOR_STATE_RUNNING"
+        var listings = 0
+        fault = { if (it == "get" && ++listings == 2) ate.actors.remove("sandbox-left") }
+
+        assertEquals(emptyList<String>(), cluster().unrecorded())
     }
 }

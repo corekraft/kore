@@ -6,17 +6,27 @@ import dev.kore.agentruntime.flags.FlagManifest
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.sandbox.SandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxRecord
+import dev.kore.agentruntime.sandbox.SandboxSize
+import dev.kore.agentruntime.sandbox.SandboxSpec
+import dev.kore.agentruntime.sandbox.SandboxState
+import dev.kore.agentruntime.substrate.SandboxRecordFiles
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
+import java.nio.file.Files
+import java.nio.file.Path
+import java.time.Instant
+import java.util.concurrent.atomic.AtomicInteger
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
-import java.nio.file.Path
-import java.util.concurrent.atomic.AtomicInteger
-import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.io.TempDir
 import org.springframework.boot.builder.SpringApplicationBuilder
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Primary
@@ -40,6 +50,7 @@ class SubstrateCounted {
     }
 }
 
+@ExtendWith(OutputCaptureExtension::class)
 class SubstrateWiringTest {
     @TempDir
     lateinit var directory: Path
@@ -127,5 +138,42 @@ class SubstrateWiringTest {
 
         val cause = generateSequence(refused as Throwable) { it.cause }.last()
         assertTrue("agent-runtime.substrate.kubeconfig is not set" in cause.message.orEmpty(), cause.message)
+    }
+
+    private fun left(id: String, signIn: Boolean) {
+        val size = SandboxSize("standard", 2, 1)
+        val spec = SandboxSpec(id, "factory", "a6", "agent-runtime", "trial", size, signIn = signIn)
+        val at = Instant.parse("2026-12-23T08:00:00Z")
+        SandboxRecordFiles(directory).put(SandboxRecord(spec, SandboxState.HELD, "session-1", at, at))
+    }
+
+    private fun startedWithTheFlagOff() =
+        started(settings = listOf("--agent-runtime.substrate.records=$directory")).use { }
+
+    @Test
+    fun `with the flag off, the records of marked agent sandboxes raise an alarm at the start`(
+        output: CapturedOutput,
+    ) {
+        left("marked", signIn = true)
+        left("plain", signIn = false)
+        Files.writeString(directory.resolve("bad.json"), "not a record")
+
+        startedWithTheFlagOff()
+
+        val alarm = output.out.lines().single { "ALARM" in it }
+        assertTrue("marked" in alarm && "bad" in alarm, alarm)
+        assertFalse("plain" in alarm, alarm)
+        assertTrue("agent-runtime.substrate is off" in alarm, alarm)
+    }
+
+    @Test
+    fun `with the flag off and no record of a marked agent sandbox, the start raises no alarm`(
+        output: CapturedOutput,
+    ) {
+        left("plain", signIn = false)
+
+        startedWithTheFlagOff()
+
+        assertEquals(emptyList<String>(), output.out.lines().filter { "ALARM" in it })
     }
 }
