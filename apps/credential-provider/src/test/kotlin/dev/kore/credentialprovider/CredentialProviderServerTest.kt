@@ -35,28 +35,36 @@ class CredentialProviderServerTest {
     fun `refuses a client with a different SPIFFE identity`() {
         val pki = TestPki(dir)
         val wrong = pki.clientCredentials("spiffe://cluster.local/ns/other/sa/other")
+        val grants = FakeGrants("alpha" to identity("alpha", endsAt = Instant.now().plusSeconds(3600)))
+        val store = storeHolding(freshSecret())
 
         val error = assertThrows(StatusRuntimeException::class.java) {
-            withFetch(pki, FakeGrants("alpha" to identity("alpha", endsAt = Instant.now().plusSeconds(3600))), storeHolding(freshSecret()), wrong) {
+            withFetch(pki, grants, store, wrong) {
                 it.fetchSecret(request("alpha"))
             }
         }
 
         assertEquals(Status.Code.PERMISSION_DENIED, error.status.code)
         assertNull(error.status.description)
+        assertTrue(grants.asked.isEmpty(), grants.asked.toString())
+        assertTrue(store.reads.isEmpty(), store.reads.toString())
     }
 
     @Test
-    fun `refuses a client with no certificate`() {
+    fun `refuses a client with no certificate, before any fetch`() {
         val pki = TestPki(dir)
+        val grants = FakeGrants("alpha" to identity("alpha", endsAt = Instant.now().plusSeconds(3600)))
+        val store = storeHolding(freshSecret())
 
         val error = assertThrows(StatusRuntimeException::class.java) {
-            withFetch(pki, FakeGrants("alpha" to identity("alpha", endsAt = Instant.now().plusSeconds(3600))), storeHolding(freshSecret()), null) {
+            withFetch(pki, grants, store, null) {
                 it.fetchSecret(request("alpha"))
             }
         }
 
         assertNotEquals(Status.Code.OK, error.status.code)
+        assertTrue(grants.asked.isEmpty(), grants.asked.toString())
+        assertTrue(store.reads.isEmpty(), store.reads.toString())
     }
 
     @Test
@@ -94,7 +102,7 @@ class CredentialProviderServerTest {
         }
 
         assertEquals(Status.Code.PERMISSION_DENIED, error.status.code)
-        assertFalse(error.status.description.orEmpty().contains("sandbox"))
+        assertEquals("the fetch is refused", error.status.description)
     }
 
     @Test
@@ -167,6 +175,7 @@ class CredentialProviderServerTest {
             }
 
             assertEquals(Status.Code.UNAVAILABLE, error.status.code)
+            assertNull(error.status.description)
             assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(4))
             assertTrue(lines.any { it.contains("got no value") }, lines.toString())
             assertFalse(lines.any { it.contains("result=value") }, lines.toString())
@@ -268,7 +277,8 @@ class CredentialProviderServerTest {
         val pki = TestPki(dir)
         val right = pki.clientCredentials(CLIENT_IDENTITY)
         val grants = FakeGrants("alpha" to identity("alpha", endsAt = Instant.now().plusSeconds(3600)))
-        val running = startIfEnabled(settingsOf(serverEnv(pki)), grants, storeHolding(freshSecret())) {}!!
+        val store = storeHolding(freshSecret())
+        val running = startIfEnabled(settingsOf(serverEnv(pki)), grants, store) {}!!
         val builder = GrpcSslContexts.forClient().trustManager(pki.caCert).protocols("TLSv1.2")
         builder.keyManager(right.first, *right.second)
         val channel = NettyChannelBuilder.forAddress("localhost", running.port).sslContext(builder.build()).build()
@@ -279,6 +289,8 @@ class CredentialProviderServerTest {
             }
 
             assertEquals(Status.Code.UNAVAILABLE, error.status.code)
+            assertTrue(grants.asked.isEmpty(), grants.asked.toString())
+            assertTrue(store.reads.isEmpty(), store.reads.toString())
         } finally {
             channel.shutdownNow()
             running.close()
@@ -302,6 +314,26 @@ class CredentialProviderServerTest {
 
             assertEquals(secret, fetchOn(running.port, pki, newClient).opaqueBytes.toStringUtf8())
             assertThrows(StatusRuntimeException::class.java) { fetchOn(running.port, pki, oldClient) }
+        } finally {
+            running.close()
+        }
+    }
+
+    @Test
+    fun `names the client CA setting when the CA file goes bad after start, and writes no refusal line for it`() {
+        val pki = TestPki(dir)
+        val client = pki.clientCredentials(CLIENT_IDENTITY)
+        val grants = FakeGrants("alpha" to identity("alpha", endsAt = Instant.now().plusSeconds(3600)))
+        val lines = mutableListOf<String>()
+        val running = startIfEnabled(settingsOf(serverEnv(pki)), grants, storeHolding(freshSecret())) { lines += it }!!
+
+        try {
+            Files.writeString(pki.caFile, "-----BEGIN CERTIFICATE-----\nQUFBQQ==\n-----END CERTIFICATE-----\n")
+
+            assertThrows(StatusRuntimeException::class.java) { fetchOn(running.port, pki, client) }
+
+            assertTrue(lines.any { it.contains(ProviderSettings.CLIENT_CA) }, lines.toString())
+            assertFalse(lines.any { it.startsWith("A client certificate was refused") }, lines.toString())
         } finally {
             running.close()
         }
