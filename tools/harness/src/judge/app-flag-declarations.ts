@@ -9,6 +9,8 @@ export interface AppFlagDeclaration {
   environment: string;
 }
 
+type Defaults = Map<string, boolean | undefined>;
+
 const FLAG_FILE = /^infra\/environments\/([^/]+)\/flags\/([^/]+)\.json$/;
 const TURNED_ON_IN = "nonprod";
 const PROD = "prod";
@@ -32,17 +34,22 @@ function commitOf(release: string | undefined): string | undefined {
   }
 }
 
-function defaultsOf(text: string): Map<string, boolean> | undefined {
+function defaultsOf(text: string): Defaults | undefined {
   try {
     const list: unknown = (JSON.parse(text) as { flags?: unknown }).flags;
     if (!Array.isArray(list)) {
       return undefined;
     }
     return new Map(
-      list.map((entry: { name?: unknown; default?: unknown }) => [
-        String(entry.name),
-        entry.default === true,
-      ]),
+      list.flatMap((entry: unknown) => {
+        const { name, default: value } = (entry ?? {}) as {
+          name?: unknown;
+          default?: unknown;
+        };
+        return typeof name === "string"
+          ? [[name, typeof value === "boolean" ? value : undefined] as const]
+          : [];
+      }),
     );
   } catch (error) {
     if (error instanceof SyntaxError) {
@@ -58,7 +65,7 @@ async function defaultsAt(
   mergeBase: string,
   environment: string,
   app: string,
-): Promise<Map<string, boolean> | undefined> {
+): Promise<Defaults | undefined> {
   const commit = commitOf(
     await fileAt(api, repo, releasePath(environment, app), mergeBase),
   );
@@ -72,15 +79,13 @@ async function defaultsAt(
 function prodValue(
   flag: string,
   prodOverlay: Record<string, unknown>,
-  prodDefaults: Map<string, boolean> | undefined,
+  prodDefaults: Defaults | undefined,
 ): boolean | undefined {
-  const set = prodOverlay[flag];
-  if (typeof set === "boolean") {
-    return set;
+  if (Object.hasOwn(prodOverlay, flag)) {
+    const set = prodOverlay[flag];
+    return typeof set === "boolean" ? set : undefined;
   }
-  return prodDefaults === undefined
-    ? undefined
-    : (prodDefaults.get(flag) ?? false);
+  return prodDefaults?.get(flag);
 }
 
 interface TurnOnIn {
