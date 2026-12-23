@@ -1,5 +1,10 @@
 package dev.kore.lanes.mcp
 
+import com.sun.net.httpserver.HttpHandler
+import com.sun.net.httpserver.HttpServer
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.util.concurrent.atomic.AtomicReference
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -42,6 +47,32 @@ class HttpLanesApiTest {
             .isInstanceOf(LanesMcpException::class.java)
             .hasMessageContaining("Authorization")
             .hasMessageNotContaining("secret-7f3a")
+    }
+
+    @Test
+    fun `send returns the status and body of the API answer, and the server receives the method and the Authorization header`() {
+        val received = AtomicReference<Pair<String, String?>>()
+        val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+        server.createContext(
+            "/claims/7",
+            HttpHandler { exchange ->
+                received.set(exchange.requestMethod to exchange.requestHeaders.getFirst("Authorization"))
+                val bytes = FakeLanesApi.UNAUTHORIZED_BODY.toByteArray(Charsets.UTF_8)
+                exchange.sendResponseHeaders(401, bytes.size.toLong())
+                exchange.responseBody.use { it.write(bytes) }
+            },
+        )
+        server.start()
+        try {
+            val base = "http://127.0.0.1:${server.address.port}"
+
+            val answer = HttpLanesApi(base).send(route, authorizationHeaders("tok-1"))
+
+            assertThat(answer).isEqualTo(ApiAnswer(401, FakeLanesApi.UNAUTHORIZED_BODY))
+            assertThat(received.get()).isEqualTo("GET" to "Bearer tok-1")
+        } finally {
+            server.stop(0)
+        }
     }
 
     @Test
