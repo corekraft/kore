@@ -39,8 +39,13 @@ test("a preview namespace refuses a key of another suborg, in both directions, a
     namespace: "globex--preview",
     path: "acme/billing/api-key",
   });
+  const acmePreviewReadsAcme = await stub.read({
+    namespace: "acme--preview",
+    path: "acme/billing/api-key",
+  });
   expect(acmePreviewReadsGlobex.status).toBe(403);
   expect(globexPreviewReadsAcme.status).toBe(403);
+  expect(acmePreviewReadsAcme.status).toBe(403);
 });
 
 test("a namespace refuses a key of a suborg whose name only starts with its own", async () => {
