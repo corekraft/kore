@@ -70,7 +70,7 @@ jobs:
             exit 0
           fi
           open=$(gh issue list --state open --search "in:title \"$FAILED_TITLE\"" --json title --jq '.[].title')
-          if printf '%s\n' "$open" | grep -Fxq "$FAILED_TITLE"; then
+          if grep -Fxq "$FAILED_TITLE" <<< "$open"; then
             exit 0
           fi
           gh issue create --title "$FAILED_TITLE" --body "The daily outside check of the public address of Undercurrent found it down. This issue stays open until someone closes it; the check does not open another while it is open."
