@@ -28,7 +28,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import org.slf4j.LoggerFactory
 
 private const val ISSUER = "http://127.0.0.1:9443"
-private const val SUBJECT = "lanes"
+private const val SUBJECT = "system:serviceaccount:undercurrent-lanes:lanes"
 private val ALLOWED = setOf(SUBJECT)
 private val COOLDOWN: Duration = Duration.ofSeconds(10)
 private val MAX_AGE: Duration = Duration.ofMinutes(5)
@@ -37,7 +37,7 @@ private fun keyWithId(kid: String): RSAKey = RSAKeyGenerator(2048).keyID(kid).ge
 
 private fun claims(
     issuer: String = ISSUER,
-    audience: String = REGISTRATION_AUDIENCE,
+    audience: List<String> = listOf(REGISTRATION_AUDIENCE),
     subject: String = SUBJECT,
     expiresAt: Instant? = Instant.now().plusSeconds(300),
     notBefore: Instant? = null,
@@ -89,7 +89,35 @@ class RegistrationCredentialTest :
             }
 
             it("refuses a token for another audience") {
-                val token = signedWith(key, claims(audience = "undercurrent-publisher"))
+                val token = signedWith(key, claims(audience = listOf("undercurrent-publisher")))
+                checkServing(keys).accepts(bearer(token)) shouldBe false
+            }
+
+            it("refuses a token that names the registration audience and another audience") {
+                val audiences = listOf(REGISTRATION_AUDIENCE, "undercurrent-publisher")
+                val token = signedWith(key, claims(audience = audiences))
+                checkServing(keys).accepts(bearer(token)) shouldBe false
+            }
+
+            it("refuses a token from another service account in the same namespace") {
+                val subject = "system:serviceaccount:undercurrent-lanes:other"
+                val token = signedWith(key, claims(subject = subject))
+                checkServing(keys).accepts(bearer(token)) shouldBe false
+            }
+
+            it("refuses a token from the same service account name in another namespace") {
+                val subject = "system:serviceaccount:other-namespace:lanes"
+                val token = signedWith(key, claims(subject = subject))
+                checkServing(keys).accepts(bearer(token)) shouldBe false
+            }
+
+            it("refuses a subject that only starts with an allowed subject") {
+                val token = signedWith(key, claims(subject = "$SUBJECT-extra"))
+                checkServing(keys).accepts(bearer(token)) shouldBe false
+            }
+
+            it("refuses a subject that only ends with an allowed subject") {
+                val token = signedWith(key, claims(subject = "extra-$SUBJECT"))
                 checkServing(keys).accepts(bearer(token)) shouldBe false
             }
 
@@ -139,7 +167,7 @@ class RegistrationCredentialTest :
             }
 
             it("logs no part of a refused token") {
-                val token = signedWith(key, claims(audience = "undercurrent-publisher"))
+                val token = signedWith(key, claims(audience = listOf("undercurrent-publisher")))
                 val root = LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME) as Logger
                 val appender = ListAppender<ILoggingEvent>().apply { start() }
                 root.addAppender(appender)
