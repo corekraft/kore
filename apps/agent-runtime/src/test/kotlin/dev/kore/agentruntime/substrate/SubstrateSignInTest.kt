@@ -99,6 +99,9 @@ class SubstrateSignInTest {
     private val mayBeCopied = "The agent sandbox 7 was suspended, so a copy of its memory can exist. " +
         "End its session in the account settings."
 
+    private val noArchive =
+        "The agent sandbox 7 crashed or was suspended. The service deletes it with no archive."
+
     private fun SandboxService.told() = notices("factory").map { it.message }
 
     @Test
@@ -113,6 +116,7 @@ class SubstrateSignInTest {
 
         assertEquals(emptyMap<String, String>(), ate.actors)
         assertTrue(mayBeCopied in service.told(), service.told().toString())
+        assertTrue(noArchive in service.told(), service.told().toString())
         assertTrue("ALARM: Substrate suspended the marked agent sandbox 7" in output.out)
         assertEquals(listOf("7"), service.ended("factory").map { it.id })
         assertEquals(emptyList<String>(), suspends())
@@ -142,6 +146,7 @@ class SubstrateSignInTest {
         assertEquals(emptyList<Any>(), unconfirmed)
         assertEquals(listOf("7"), signedOut)
         assertTrue(mayBeCopied !in service.told(), service.told().toString())
+        assertTrue(noArchive in service.told(), service.told().toString())
     }
 
     @Test
@@ -180,6 +185,27 @@ class SubstrateSignInTest {
         service.sweep()
 
         assertEquals(emptyMap<String, String>(), ate.actors)
+    }
+
+    @Test
+    fun `a faulted marked agent sandbox whose identity is not revoked is an error that names the Identity remedy`(
+        output: CapturedOutput,
+    ) {
+        val identities = object : WorkerIdentityPort {
+            override fun issue(request: IdentityRequest) =
+                IdentityAnswer.Issued("worker-${request.sandboxId}", emptyList(), emptyList(), request.expiresAt)
+
+            override fun revoke(workerIdentityId: String) = error("Identity is down.")
+        }
+        val service = service(identity = identities)
+        service.start(marked)
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+
+        service.sweep()
+
+        val line = output.out.lines().single { "ERROR" in it && "the marked agent sandbox 7 is not deleted" in it }
+        assertTrue("is not revoked" in line, line)
+        assertTrue("kubectl-ate" !in line, line)
     }
 
     @Test
