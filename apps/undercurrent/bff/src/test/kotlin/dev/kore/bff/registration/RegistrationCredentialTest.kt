@@ -44,7 +44,10 @@ private fun signedWith(key: RSAKey, claims: JWTClaimsSet): String {
 
 private fun bearer(token: String): String = "Bearer $token"
 
-private fun checkServing(keys: JWKSet, allowed: Set<String> = ALLOWED): RegistrationCredentialCheck =
+private fun checkServing(
+    keys: JWKSet,
+    allowed: Set<String> = ALLOWED,
+): RegistrationCredentialCheck =
     RegistrationCredentialCheck(
         registrationJwtDecoder(
             CachedKeySet(fetch = { keys }, cooldown = Duration.ZERO),
@@ -59,7 +62,7 @@ class RegistrationCredentialTest :
         val keys = JWKSet(listOf(key.toPublicJWK()))
 
         describe("the registration credential") {
-            it("accepts a token from an allowed subject with the audience, the issuer and the signature") {
+            it("accepts a token from an allowed subject with the right audience and issuer") {
                 checkServing(keys).accepts(bearer(signedWith(key, claims()))) shouldBe true
             }
 

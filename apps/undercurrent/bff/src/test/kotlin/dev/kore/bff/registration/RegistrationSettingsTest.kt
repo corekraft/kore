@@ -6,7 +6,7 @@ import io.kotest.matchers.shouldBe
 class RegistrationSettingsTest :
     DescribeSpec({
         describe("the registration settings") {
-            it("reads the issuer, the key set address and the allowed subjects by their property names") {
+            it("reads the issuer, key set address and subjects by their property names") {
                 val settings =
                     RegistrationSettings.from { name ->
                         mapOf(
@@ -24,7 +24,7 @@ class RegistrationSettingsTest :
                     )
             }
 
-            it("allows no subject when the subjects setting is unset, so every request is refused") {
+            it("allows no subject when the subjects setting is unset") {
                 val settings = RegistrationSettings.from { null }
                 settings.allowedSubjects shouldBe emptySet()
             }
