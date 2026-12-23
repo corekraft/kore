@@ -18,13 +18,15 @@ enum class SubjectKind(
     DATABASE("database", onClosedList = true),
     BACKUP("backup", onClosedList = true),
     DRILL("drill", onClosedList = true),
+    PRODUCT("product", onClosedList = true),
+    DOMAIN("domain", onClosedList = true),
+    CAPABILITY("capability", onClosedList = true),
     PLANSTEP("planstep"),
     FLAG("flag"),
     UPTIMEDAY("uptimeday"),
     ACTIVATION("activation"),
     MANDATES("mandates"),
     FACTORY("factory"),
-    PRODUCT("product"),
 }
 
 enum class AliasKind(val wire: String) {
