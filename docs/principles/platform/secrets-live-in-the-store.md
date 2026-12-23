@@ -50,6 +50,7 @@ are:
 - [The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store](../../domains/agent-runtime/decisions/0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md)
 - [The object store keys that a Job makes for Agent Substrate in kore-nonprod are a recorded exception to secrets living only in the store](../../domains/agent-runtime/decisions/0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md)
 - [The GitHub App private key of agent-runtime is a recorded exception to secrets living only in the store](../../domains/agent-runtime/decisions/0362-the-github-app-private-key-of-agent-runtime-is-a-recorded-exception-to-secrets-living-only-in-the-store.md)
+- [The one-time production database copy is a recorded exception to secrets living only in the store, ending when the daily backup and its restore are proven](../../domains/secrets/decisions/0394-the-one-time-production-database-copy-is-a-recorded-exception-to-secrets-living-only-in-the-store-ending-when-the-daily-backup-and-its-restore-are-proven.md)
 
 _Enforced: `secret-path`, `sops-plaintext`._
 

@@ -1,6 +1,6 @@
 ---
 status: proposed
-summary: The one-time copy of the production sign-in database and the Undercurrent database, encrypted to the production recipients and held in one private folder on an operator's machine, is a recorded exception to secrets living only in the store, and it ends when the daily backup and its restore are proven.
+summary: The one-time copies of the production sign-in database and the Undercurrent database, encrypted to the production recipients and held in private folders on an operator's machine, are a recorded exception to secrets living only in the store, and the exception ends when the daily backup and its restore are proven.
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
@@ -13,11 +13,11 @@ Source: [Keep the prod database export with its restore proof in the repository,
 
 Refs #8824
 
-Refines: [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md). The principle says that a secret value does not exist outside the store, in plaintext or encrypted. This record names one copy that breaks that rule. The principle's list of recorded exceptions does not yet name this record.
+Refines: [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md). The principle says that a secret value does not exist outside the store, in plaintext or encrypted. This record is the recorded exception that the principle needs for these copies. The principle's list of recorded exceptions names this record.
 
 ## Context
 
-A restore test of the production databases needs a copy of their data. The copy holds secret values: sign-in sessions, keys and password hashes. The principle allows a secret value outside the store only when a recorded exception names it. This record is that exception. It covers only the three copies that the Decision section lists.
+A restore test of the production databases needs a copy of their data. The copy holds secret values: sign-in sessions, keys and password hashes. The principle allows a secret value outside the store only when a recorded exception names it. This record is that exception. It covers only the copies that the Decision section lists.
 
 The runs of 2026-12-23 made copies already. They stay. owner-main holds the limits of the protection in a private record.
 
@@ -25,7 +25,8 @@ The ticket [The export leaves out short-lived session rows](https://github.com/c
 
 ## Decision
 
-- **Scope.** The three copies listed below, made by the runs of 2026-12-23 for a one-time restore test. This record covers those copies. It does not cover a later run.
+- **Scope.** This record covers the three copies made by the runs of 2026-12-23, and one fresh copy, for a one-time restore test. A later run needs its own yes from the owner and one dated line in this record, with no new record.
+- **Fresh copy.** One copy comes from one production run of the final script. Its reason is to prove the script from the repository on production. It has no fixed time. It comes only after the owner says yes and an owner-main line gives the checksum of the script.
 - **Contents.** The copy holds sign-in sessions, keys and password hashes. age encrypts it for the production recipients.
 - **Where it sits.** One private folder on the machine of the operator who runs the proof.
 - **Copies already made.** The runs of 2026-12-23 made three copies.
@@ -36,23 +37,30 @@ The ticket [The export leaves out short-lived session rows](https://github.com/c
   - Their manifests. A manifest is plain text. It holds names, the date, the public recipient, the size and a checksum. It holds no row data.
 - **Proof folder.** The proof folder of the runs of 2026-12-23 no longer exists. Someone deleted it after the passed run. A later run writes a proof folder again. That folder holds plain files with no row data.
 - **Clear text.** Clear text exists only in memory, for the minutes of the restore test, in the restore pipe and in a local container with no network. No error file exists. No run had a failed restore.
-- **Rotation.** This record has no rotation rule. It names no rule for the secrets in the copy, for replacing the copy, or for a suspected leak. The copies already exist. A yes to this record needs a rotation rule first, and the owner decides that rule.
-- **Condition.** No sync tool may take the folder. No machine backup takes a copy. Nobody has checked any sync tool yet.
-- **Condition for a later run.** This record permits no later run. A later run needs its own record and its own yes from the owner.
+- **Rotation, on a suspected leak of a copy or of its key.**
+  - End each sign-in session.
+  - Replace each key that the databases hold. The client keys of applications in the sign-in system count as such keys.
+  - Require a new password for each password account.
+  - Each account with a one-time code enrols again.
+  - If someone suspects the key, make a new age key pair for the backups.
+  - No test proves these steps.
+  - Without a suspected leak, nothing rotates.
+- **Condition.** No sync tool may take the folder. A read-only check at 21:44Z on 2026-12-23 found that no sync tool takes the folder. An agent checks again before each run. No machine backup takes a copy.
+- **Condition for a later run.**
   - Only the last merged version of the export script may run. That script comes from the ticket [Keep the prod database export with its restore proof in the repository, with a test](https://github.com/corekraft/kore/issues/8824).
   - In that version, the raw error text of the database never reaches the disk. The script keeps one line with the SQLSTATE and the line number. That line holds no row data.
-- **End.** Someone deletes the copies when the daily backup and its restore are proven. This record does not yet name who deletes the copies, what counts as proven, or how someone logs the deletion. The owner decides these.
+- **End.** The operator deletes the copies when the daily backup and its restore are proven.
+  - "Proven" means a passed restore drill on a daily backup of both databases.
+  - A comment on [Keep the prod database export with its restore proof in the repository, with a test](https://github.com/corekraft/kore/issues/8824) logs the deletion.
+  - The latest date is 2027-03-31. If the daily backup is not proven by then, the owner decides again.
+  - After the fresh copy passes its proof, someone asks the owner about deletion of the three older copies.
 
 ## Consequences
 
-- Until someone deletes the copies, the exception stands. owner-main holds the limits of the protection in a private record.
+- Until the operator deletes the copies, the exception stands. owner-main holds the limits of the protection in a private record.
 - Ticket [The export leaves out short-lived session rows](https://github.com/corekraft/kore/issues/8875) is the way to make this exception smaller.
-- This record does not change the list of recorded exceptions in [AGENTS.md](../../../../AGENTS.md) or in the principle.
+- This record adds itself to the list of recorded exceptions in [AGENTS.md](../../../../AGENTS.md) and in the principle.
 
 ## Open for the owner
 
-- Yes or no to this record. The status stays proposed until the owner says yes.
-- Who checks the sync tools, and before which run. The condition above stays until someone does.
-- A rotation rule for the secrets in the copy, including after a suspected leak. A yes to this record needs it.
-- Who deletes the copies, what counts as proven, and how someone logs the deletion.
-- Whether the principle's list of recorded exceptions and [AGENTS.md](../../../../AGENTS.md) name this record.
+- Yes or no to this record. The status stays proposed.
