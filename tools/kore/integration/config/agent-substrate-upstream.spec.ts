@@ -33,7 +33,7 @@ const copies: Record<string, string[]> = {
 interface Manifest {
   kind: string;
   metadata: { name: string; namespace?: string; finalizers?: string[] };
-  spec?: Record<string, unknown>;
+  spec?: Record<string, unknown> & { ingress?: { from?: unknown[] }[] };
 }
 
 async function chartPath(chart: string): Promise<string> {
@@ -155,16 +155,14 @@ test("renders each custom resource definition as upstream wrote it", async () =>
 });
 
 test("renders the admission policy of the sandbox configuration as upstream wrote it, and no role", async () => {
-  const installed = (await rendered("platform-substrate")).filter(
-    ({ metadata }) => metadata.name !== "agent-substrate-worker-pod",
-  );
-  expect(installed.map(({ kind }) => kind)).toEqual([
-    "SandboxConfig",
-    "ValidatingAdmissionPolicy",
-    "ValidatingAdmissionPolicyBinding",
-  ]);
+  const installed = await rendered("platform-substrate");
+  expect(installed.filter(({ kind }) => /Role/.test(kind))).toEqual([]);
   const policy = (manifests: Manifest[]) =>
-    manifests.filter(({ kind }) => kind.startsWith("ValidatingAdmission"));
+    manifests.filter(
+      ({ kind, metadata }) =>
+        kind.startsWith("ValidatingAdmission") &&
+        !metadata.name.startsWith("agent-substrate-"),
+    );
   expect(policy(installed)).toEqual(
     policy(await upstream("platform-substrate")),
   );
@@ -265,5 +263,122 @@ test("configures only the gVisor class, with no platform or network option", asy
   const versions = configuration!.spec!["versions"] as object[];
   expect(versions.map((version) => Object.keys(version).sort())).toEqual(
     versions.map(() => ["assets", "name", "state"]),
+  );
+});
+
+const workers = "agent-sandbox-workers";
+
+const agentRuntime = {
+  namespaceSelector: {
+    matchLabels: { "kubernetes.io/metadata.name": "agent-runtime" },
+  },
+  podSelector: {
+    matchLabels: { "app.kubernetes.io/name": "agent-runtime" },
+  },
+};
+
+async function networkPolicies(
+  manifests: Promise<Manifest[]>,
+  namespace = "ate-system",
+): Promise<Record<string, Manifest>> {
+  return Object.fromEntries(
+    (await manifests)
+      .filter(
+        ({ kind, metadata }) =>
+          kind === "NetworkPolicy" && metadata.namespace === namespace,
+      )
+      .map((policy) => [policy.metadata.name, policy]),
+  );
+}
+
+const installedPolicies = (namespace?: string) =>
+  networkPolicies(rendered("platform-substrate"), namespace);
+const upstreamPolicies = () => networkPolicies(upstream("platform-substrate"));
+
+test("lets a worker pod reach only the egress gateway and the cluster names, and be reached only by the router", async () => {
+  const gateway = (app: string) => ({
+    namespaceSelector: {
+      matchLabels: { "kubernetes.io/metadata.name": "ate-system" },
+    },
+    podSelector: { matchLabels: { app } },
+  });
+  const tcp = (port: number) => ({ protocol: "TCP", port });
+  const installed = Object.values(await installedPolicies(workers));
+  expect(installed.map(({ metadata, spec }) => [metadata.name, spec])).toEqual([
+    ["default-deny", { podSelector: {}, policyTypes: ["Ingress", "Egress"] }],
+    [
+      "worker-pods",
+      {
+        podSelector: {
+          matchExpressions: [
+            { key: "ate.dev/worker-pool", operator: "Exists" },
+          ],
+        },
+        policyTypes: ["Ingress", "Egress"],
+        ingress: [
+          { from: [gateway("atenet-router")], ports: [tcp(443), tcp(8443)] },
+        ],
+        egress: [
+          { to: [gateway("atenet-egress")], ports: [tcp(443), tcp(8443)] },
+          {
+            to: [
+              {
+                namespaceSelector: {
+                  matchLabels: {
+                    "kubernetes.io/metadata.name": "kube-system",
+                  },
+                },
+                podSelector: { matchLabels: { "k8s-app": "kube-dns" } },
+              },
+            ],
+            ports: [{ protocol: "UDP", port: 53 }, tcp(53)],
+          },
+        ],
+      },
+    ],
+  ]);
+});
+
+test("lets only agent-runtime, beside the parts of Substrate, reach the Substrate API", async () => {
+  const api = (await installedPolicies())["ate-api-server"]!;
+  expect(api.spec!.ingress![0]!.from).toEqual([
+    {
+      podSelector: {
+        matchExpressions: [
+          {
+            key: "app",
+            operator: "In",
+            values: [
+              "ate-controller",
+              "atelet",
+              "atenet-egress",
+              "atenet-router",
+            ],
+          },
+        ],
+      },
+    },
+    agentRuntime,
+  ]);
+});
+
+test("lets only agent-runtime reach the router of the agent sandboxes", async () => {
+  const router = (await installedPolicies())["atenet-router"]!;
+  const original = (await upstreamPolicies())["atenet-router"]!;
+  expect(router.spec!.ingress).toEqual([
+    { ...original.spec!.ingress![0], from: [agentRuntime] },
+  ]);
+});
+
+test("changes no other network policy of upstream", async () => {
+  const changed = ["ate-api-server", "atenet-router"];
+  const others = (all: Record<string, Manifest>) =>
+    Object.entries(all).filter(([name]) => !changed.includes(name));
+  const installed = await installedPolicies();
+  const original = await upstreamPolicies();
+  expect(Object.keys(installed)).toEqual(Object.keys(original));
+  expect(others(installed)).toEqual(others(original));
+  expect(installed["ate-api-server"]!.spec!.ingress!.slice(1)).toEqual(
+    original["ate-api-server"]!.spec!.ingress!.slice(1),
   );
 });

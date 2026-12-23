@@ -110,3 +110,47 @@ spec:
     namespaceSelector:
       matchLabels:
         kubernetes.io/metadata.name: agent-sandbox-workers
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: agent-substrate-node-state
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods", "persistentvolumes"]
+  variables:
+    - name: paths
+      expression: >-
+        (request.resource.resource == 'pods' ?
+        object.spec.?volumes.orValue([]).filter(v, has(v.hostPath)).map(v,
+        v.hostPath.path) :
+        [object.spec.?hostPath.?path, object.spec.?local.?path].filter(p,
+        p.hasValue()).map(p, p.value())).map(path,
+        path.split('/').filter(s, s != '' && s != '.'))
+    - name: substrate
+      expression: >-
+        (request.namespace == 'ate-system' &&
+        object.spec.?serviceAccountName.orValue('') == 'atelet') ||
+        (request.namespace == 'agent-sandbox-workers' &&
+        object.spec.?serviceAccountName.orValue('') == 'ateworker')
+  validations:
+    - expression: >-
+        variables.substrate || variables.paths.all(p,
+        !(p.size() == 0 || (p[0] == 'var' && (p.size() == 1 ||
+        (p[1] == 'lib' && (p.size() == 2 || p[2] == 'ate'))))))
+      message: >-
+        Only atelet and the worker pods of Agent Substrate mount /var/lib/ate or
+        a folder above it. Mount another host path.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: agent-substrate-node-state
+spec:
+  policyName: agent-substrate-node-state
+  validationActions: ["Deny"]

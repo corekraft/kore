@@ -209,6 +209,22 @@ describe.skipIf(!enabled)(
       );
     }
 
+    const mounted = (
+      namespace: string,
+      serviceAccountName: string,
+      path: string,
+    ) =>
+      kubectl(["create", "--dry-run=server", "-f", "-"], {
+        apiVersion: "v1",
+        kind: "Pod",
+        metadata: { name: "probe", namespace },
+        spec: {
+          serviceAccountName,
+          containers: [{ name: "probe", image: "alpine:3" }],
+          volumes: [{ name: "host", hostPath: { path } }],
+        },
+      });
+
     beforeAll(async () => {
       await run("docker", [
         ..."run -d --memory 1500m --privileged --name".split(" "),
@@ -232,8 +248,12 @@ describe.skipIf(!enabled)(
         ...object("List", "setup"),
         items: [
           object("Namespace", "agent-sandbox-workers"),
+          object("Namespace", "ate-system"),
           object("ServiceAccount", "ateworker", "agent-sandbox-workers"),
           object("ServiceAccount", "other", "agent-sandbox-workers"),
+          object("ServiceAccount", "atelet", "ate-system"),
+          object("ServiceAccount", "other", "ate-system"),
+          object("ServiceAccount", "other", "default"),
         ],
       });
       expect(made.code, made.output).toBe(0);
@@ -250,6 +270,10 @@ describe.skipIf(!enabled)(
         (await changed(spec({ hostNetwork: true }))).output.includes(
           "agent-substrate-worker-pod",
         ),
+      );
+      await eventually(
+        "the refusal of the node state",
+        async () => (await mounted("default", "other", "/")).code !== 0,
       );
       await sleep(5000);
     }, 600_000);
@@ -288,6 +312,75 @@ describe.skipIf(!enabled)(
       expect(answer.code, answer.output).not.toBe(0);
       expect(answer.output).toContain("agent-substrate-worker-pod");
     });
+
+    test.each([
+      ["refuses the node state", "default", "other", "/var/lib/ate", false],
+      [
+        "refuses a folder below the node state",
+        "default",
+        "other",
+        "/var/lib/ate/actors",
+        false,
+      ],
+      ["refuses a parent of the node state", "default", "other", "/var", false],
+      ["refuses the root of the node", "default", "other", "/", false],
+      [
+        "refuses another part of ate-system",
+        "ate-system",
+        "other",
+        "/var/lib/ate",
+        false,
+      ],
+      ["admits atelet", "ate-system", "atelet", "/var/lib/ate", true],
+      ["admits another folder", "default", "other", "/var/lib/rancher", true],
+    ] as const)(
+      "%s for a host path mount",
+      async (_, namespace, account, path, admitted) => {
+        const answer = await mounted(namespace, account, path);
+        expect(answer.code === 0, answer.output).toBe(admitted);
+      },
+    );
+
+    const onNode = {
+      required: {
+        nodeSelectorTerms: [
+          {
+            matchExpressions: [
+              { key: "kubernetes.io/hostname", operator: "Exists" },
+            ],
+          },
+        ],
+      },
+    };
+
+    test.each([
+      ["refuses a hostPath", { hostPath: { path: "/var/lib/ate" } }, false],
+      ["refuses a parent hostPath", { hostPath: { path: "/var/lib" } }, false],
+      [
+        "refuses a local",
+        { local: { path: "/var/lib/ate/actors" }, nodeAffinity: onNode },
+        false,
+      ],
+      ["admits another hostPath", { hostPath: { path: "/srv/data" } }, true],
+    ])(
+      "%s persistent volume for the node state rule",
+      async (_, source, admitted) => {
+        const answer = await kubectl(
+          ["create", "--dry-run=server", "-f", "-"],
+          {
+            apiVersion: "v1",
+            kind: "PersistentVolume",
+            metadata: { name: "probe" },
+            spec: {
+              capacity: { storage: "1Gi" },
+              accessModes: ["ReadWriteOnce"],
+              ...source,
+            },
+          },
+        );
+        expect(answer.code === 0, answer.output).toBe(admitted);
+      },
+    );
   },
 );
 
