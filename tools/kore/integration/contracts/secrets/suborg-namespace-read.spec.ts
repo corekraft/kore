@@ -1,4 +1,3 @@
-import assert from "node:assert/strict";
 import { expect, test } from "vitest";
 import {
   brokenReadRules,
@@ -43,7 +42,12 @@ test("a preview namespace refuses a key of another suborg, in both directions, a
     namespace: "acme--preview",
     path: "acme/billing/api-key",
   });
-  expect(acmePreviewReadsGlobex.status).toBe(403);
+  expect(acmePreviewReadsGlobex).toMatchObject({
+    status: 403,
+    error: expect.stringContaining(
+      "Read a key under `acme/<service>/<name>` from the namespace `acme`",
+    ),
+  });
   expect(globexPreviewReadsAcme.status).toBe(403);
   expect(acmePreviewReadsAcme).toMatchObject({
     status: 403,
@@ -103,14 +107,10 @@ test.each(brokenReadRules)(
 const livePolicy =
   "the templated read policy of the kore-suborgs role in the OpenTofu vault config";
 
-test.skip(`a namespace refuses a key of another suborg from OpenBao, once ${livePolicy} exists`, () => {
-  assert.fail(
-    "The templated read policy does not exist yet, so OpenBao cannot refuse a read. Expect a read from namespace acme of the key acme-2/billing/api-key to return 403 from OpenBao, then remove this skip.",
-  );
-});
+test.todo(
+  `a namespace refuses a key of another suborg from OpenBao, once ${livePolicy} exists`,
+);
 
-test.skip(`a preview namespace refuses a key of another suborg from OpenBao, once ${livePolicy} exists`, () => {
-  assert.fail(
-    "The templated read policy does not exist yet, so OpenBao cannot refuse a read. Expect a read from namespace globex--preview of the key acme/billing/api-key to return 403 from OpenBao, then remove this skip.",
-  );
-});
+test.todo(
+  `a preview namespace refuses a key of another suborg from OpenBao, once ${livePolicy} exists`,
+);
