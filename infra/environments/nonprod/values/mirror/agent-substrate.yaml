@@ -1,11 +1,5 @@
 {
   "images": {
-    "substrate-setup": {
-      "repository": "ghcr.io/corekraft/kore/mirror/substrate-pools-node"
-    },
-    "ateworker-gvisor": {
-      "repository": "ghcr.io/corekraft/kore/mirror/substrate-ateworker-gvisor"
-    },
     "ateapi": {
       "repository": "ghcr.io/corekraft/kore/mirror/substrate-ateapi"
     },
