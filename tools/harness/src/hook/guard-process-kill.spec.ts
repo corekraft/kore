@@ -1,0 +1,171 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { checkProcessKill } from "./guard-process-kill.js";
+import type { Hit } from "./guard-verdict.js";
+
+vi.mock("./guard-verdict.js", () => ({ block: vi.fn() }));
+
+const { block } =
+  await vi.importMock<typeof import("./guard-verdict.js")>(
+    "./guard-verdict.js",
+  );
+
+beforeEach(() => {
+  vi.mocked(block).mockImplementation((rule, message): Hit => ({
+    action: "block",
+    rule,
+    message,
+  }));
+});
+
+const rule = (command: string) => checkProcessKill(command)?.rule;
+
+describe("a stop by name", () => {
+  it.each([
+    "pkill node",
+    "pkill -f loadavg",
+    "killall node",
+    "killall -9 node",
+    "/usr/bin/pkill x",
+    "\\pkill x",
+    "cd /tmp; pkill x",
+    "true && pkill x",
+    "false || killall x",
+    "echo y | pkill x",
+    "sleep 1 & pkill x",
+    "echo a\npkill x",
+    "(pkill x)",
+    "{ pkill x; }",
+    "if pkill x; then echo done; fi",
+    "for n in a b; do pkill $n; done",
+    "! pkill x",
+    "A=1 sudo -n pkill x",
+    "timeout -s KILL 5 pkill x",
+    "nice -n 5 pkill x",
+    "nohup setsid pkill x",
+    "echo x | xargs pkill",
+    "echo $(pkill x)",
+    'echo "`killall x`"',
+    "ssh host 'pkill -f x'",
+    'ssh -o BatchMode=yes -p 22 me@host "cd /srv && killall x"',
+    "ssh host pkill x",
+    "bash -c 'pkill x'",
+    "bash -lc 'true; pkill x'",
+    "eval pkill x",
+    "su -c 'pkill x' agent",
+    "ssh host 'bash -s' <<'EOF'\npkill x\nEOF",
+    "bash <<EOF\npkill x\nEOF",
+    "cat <<EOF\n$(pkill x)\nEOF",
+    "ssh host bash <<< 'pkill x'",
+    "echo $( (true); pkill x )",
+  ])("is refused: %s", (command) => {
+    expect(rule(command)).toBe("process-kill");
+  });
+});
+
+describe("a kill that a process search feeds", () => {
+  it.each([
+    "kill $(pgrep -f x)",
+    "kill -9 `pgrep x`",
+    'kill -TERM "$(pidof node)"',
+    "kill $(ps aux | grep '[h]arness' | awk '{print $2}')",
+    "kill $(lsof -t -i:3000)",
+    "kill $(bash -c 'pgrep x')",
+    "pgrep -f x | xargs kill",
+    "pgrep x | xargs -r -n1 kill -9",
+    "pgrep x | xargs -I{} sh -c 'kill {}'",
+    "ps aux | grep x | awk '{print $2}' | xargs kill",
+    "(pgrep a; pgrep b) | xargs kill",
+    "{ pgrep a; } | xargs kill",
+    "xargs kill < <(pgrep x)",
+    "xargs -a <(pgrep x) kill",
+    'for p in $(pgrep -f "harness.mjs pr evidence"); do kill $p; done',
+    'pids=$(pgrep x); kill "$pids"',
+    "pids=$(pgrep x)\nfor p in $pids; do kill -9 ${p}; done",
+    'local pids=($(pgrep x)); kill "${pids[@]}"',
+    'mapfile -t pids < <(pgrep x); kill "${pids[@]}"',
+    'read -r p <<< "$(pgrep x)"; kill $p',
+    'pgrep x | while read -r p; do kill "$p"; done',
+    "ps -eo pid,cmd | while read pid cmd; do kill $pid; done",
+    'while read p; do kill "$p"; done < <(pgrep x)',
+    "pgrep x | while read; do kill $REPLY; done",
+    'set -- $(pgrep x); kill "$1"',
+    "ssh host 'kill $(pgrep x)'",
+    'ssh host "kill \\$(pgrep x)"',
+    'ssh host "kill $(pgrep x)"',
+    'echo "$(kill $(pgrep x))"',
+  ])("is refused: %s", (command) => {
+    expect(rule(command)).toBe("process-kill");
+  });
+});
+
+describe("a kill of an unnamed process beside a process search", () => {
+  it.each([
+    "kill $PID && pgrep -f server",
+    "server & pid=$!; pgrep -f server; kill $pid",
+    "pgrep x > pids; kill $(cat pids)",
+    "pgrep x; kill -TERM -$(cat pgid)",
+    "ps aux; echo 12 | xargs kill",
+  ])("is refused: %s", (command) => {
+    expect(rule(command)).toBe("process-kill");
+  });
+});
+
+describe("a stop by a process id", () => {
+  it.each([
+    "kill 1234",
+    "kill -9 1234 5678",
+    "kill -s TERM 1234",
+    "kill %1",
+    "kill $!",
+    "sleep 60 & pid=$!; kill $pid",
+    "kill $(cat server.pid)",
+    "pgrep -f x",
+    "pgrep -f x; ps aux | grep x",
+    "pgrep -f x; kill 1234 2>/dev/null || true",
+    "pgrep -f x; kill -9 %1 > /tmp/log 2>&1",
+    "sleep 9 & pgrep sleep; kill $!",
+    "kill $pid; ps -p $pid",
+    "kill -0 $(pgrep x)",
+    "while kill -0 $pid; do pgrep -P $pid; done",
+  ])("is allowed: %s", (command) => {
+    expect(rule(command)).toBeUndefined();
+  });
+});
+
+describe("a command that only holds the word as text", () => {
+  it.each([
+    "grep pkill file",
+    "grep -E 'pkill|killall' file",
+    "echo pkill",
+    'echo "never run; pkill x"',
+    "echo 'kill $(pgrep x)'",
+    "man pkill",
+    "which killall",
+    "command -v pkill",
+    "git log --grep=pkill",
+    "ls # then pkill x",
+    "cat > notes.md <<'EOF'\npkill x\nEOF",
+    "git commit -m \"$(cat <<'EOF'\nfix: don't pkill (or `killall`)\nEOF\n)\"",
+    "ssh host 'grep pkill /var/log/x'",
+    "echo $((1 + 2)) pkill",
+    "echo $( (true) ) killall",
+  ])("is allowed: %s", (command) => {
+    expect(rule(command)).toBeUndefined();
+  });
+});
+
+describe("the refusal", () => {
+  it("says to stop the agent's own background command by its process id", () => {
+    expect(checkProcessKill("pkill x")?.message).toBe(
+      "`pkill` stops each process that matches, also the sessions of other lanes. " +
+        "Instead, stop your own background command by its task id, or run `kill <pid>` with the pid that you started (`pid=$!`). " +
+        "If you do not know the pid, ask your lead.",
+    );
+  });
+
+  it("names a kill that a search feeds", () => {
+    expect(checkProcessKill("kill $(pgrep x)")?.message).toMatch(
+      /^`kill` fed by a process search stops /,
+    );
+  });
+});
