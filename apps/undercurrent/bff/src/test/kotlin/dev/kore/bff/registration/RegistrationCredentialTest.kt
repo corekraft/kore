@@ -26,6 +26,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 import org.slf4j.LoggerFactory
+import org.springframework.security.oauth2.jwt.BadJwtException
+import org.springframework.security.oauth2.jwt.JwtDecoder
 
 private const val ISSUER = "http://127.0.0.1:9443"
 private const val SUBJECT = "system:serviceaccount:undercurrent-lanes:lanes"
@@ -181,6 +183,24 @@ class RegistrationCredentialTest :
                 token.split(".").filter { it.isNotEmpty() }.forEach { segment ->
                     logged.any { it.contains(segment) } shouldBe false
                 }
+            }
+
+            it("logs no segment of a token that its refusal message quotes") {
+                val token = signedWith(key, claims())
+                val segment = token.split(".")[1]
+                val decoder =
+                    JwtDecoder { throw BadJwtException("The payload $segment is malformed.") }
+                val root = LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME) as Logger
+                val appender = ListAppender<ILoggingEvent>().apply { start() }
+                root.addAppender(appender)
+                try {
+                    RegistrationCredentialCheck(decoder).accepts(bearer(token)) shouldBe false
+                } finally {
+                    root.detachAppender(appender)
+                }
+                val logged = appender.list.map { it.formattedMessage }
+                logged.any { it.contains("A registration token was refused") } shouldBe true
+                logged.any { it.contains(segment) } shouldBe false
             }
 
             it("refuses every token when the key set cannot be fetched") {
