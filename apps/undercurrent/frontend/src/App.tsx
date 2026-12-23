@@ -3,7 +3,15 @@ import { useState } from 'react';
 import { BoardView } from './BoardView';
 import { CardList } from './CardList';
 import { readActivation, readAvailability, readCockpitSnapshot, readOnFlags, type CockpitReading } from './api';
-import { COCKPIT_FACTORY_FLAG, COCKPIT_LANES_FLAG, COCKPIT_SCREEN_FLAG, COCKPIT_UPTIME_STRIP_FLAG, FLAGS_KEY } from './flags';
+import {
+  COCKPIT_FACTORY_FLAG,
+  COCKPIT_GLANCE_STAGES_FLAG,
+  COCKPIT_LANES_FLAG,
+  COCKPIT_PRODUCT_CARD_FLAG,
+  COCKPIT_SCREEN_FLAG,
+  COCKPIT_UPTIME_STRIP_FLAG,
+  FLAGS_KEY,
+} from './flags';
 import { LaneRows } from './LaneRows';
 import { Ribbon } from './Ribbon';
 import { TopLine } from './TopLine';
@@ -61,6 +69,8 @@ function useCockpit() {
     lanes: cockpitOn && onFlags.includes(COCKPIT_LANES_FLAG) ? loadState : null,
     topLine: cockpitOn && onFlags.includes(COCKPIT_FACTORY_FLAG) ? loadState : null,
     uptimeStrip: cockpitOn && onFlags.includes(COCKPIT_UPTIME_STRIP_FLAG),
+    glanceStages: cockpitOn && onFlags.includes(COCKPIT_GLANCE_STAGES_FLAG),
+    productCards: cockpitOn && onFlags.includes(COCKPIT_PRODUCT_CARD_FLAG),
     heartbeat,
     availability: availabilityOn ? (availability ?? PENDING_AVAILABILITY) : null,
     activation: cockpitOn && activationOn ? (activation ?? []) : null,
@@ -83,7 +93,18 @@ function FailedBlocks({ topLine, lanes }: { readonly topLine: boolean; readonly 
 }
 
 function Page() {
-  const { cockpitOn, reading, availability, heartbeat, activation, lanes, topLine, uptimeStrip } = useCockpit();
+  const {
+    cockpitOn,
+    reading,
+    availability,
+    heartbeat,
+    activation,
+    lanes,
+    topLine,
+    uptimeStrip,
+    glanceStages,
+    productCards,
+  } = useCockpit();
   if (cockpitOn && reading?.kind === 'shown') {
     return (
       <CardList
@@ -96,6 +117,8 @@ function Page() {
         lanes={lanes}
         topLine={topLine}
         uptimeStrip={uptimeStrip}
+        glanceStages={glanceStages}
+        productCards={productCards}
       />
     );
   }
