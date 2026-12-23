@@ -81,6 +81,12 @@ class OpensTest(unittest.TestCase):
 
         self.assertEqual(VALUE, walked(buffer.getvalue())["f!b"])
 
+    def test_gives_the_members_of_a_java_module_file(self):
+        self.assertEqual(VALUE, walked(b"JM\x01\x00" + zip_of("a", VALUE))["f!a"])
+
+    def test_gives_the_content_of_a_zip_entry_that_is_named_as_a_folder(self):
+        self.assertEqual(VALUE, walked(zip_of("abc_", VALUE).replace(b"abc_", b"abc/"))["f!abc/"])
+
     def test_gives_the_members_of_an_ar_archive(self):
         self.assertEqual(VALUE, walked(ar_of("control", VALUE))["f!control"])
 
@@ -139,8 +145,15 @@ class StopsTest(unittest.TestCase):
             with self.subTest(case):
                 self.refused(data)
 
+    def test_stops_at_a_zip_entry_that_is_not_what_its_directory_declares(self):
+        whole = zip_of("a", VALUE * 4)
+        size_at = whole.index(b"PK\x01\x02") + 24
+        for case, at, written in (("a shorter size", size_at, (4).to_bytes(4, "little")), ("another method", 8, bytes(2))):
+            with self.subTest(case):
+                self.refused(whole[:at] + written + whole[at + len(written) :])
+
     def test_stops_at_a_packed_format_that_it_cannot_open(self):
-        for magic in (b"\x28\xb5\x2f\xfd", b"LZIP", b"\x1f\x9d", b"\x89LZO\x00", b"MSCF", b"hsqs", b"\x02\x21\x4c\x18"):
+        for magic in (b"\x28\xb5\x2f\xfd", b"LZIP", b"\x1f\x9d", b"\x89LZO\x00", b"MSCF", b"hsqs", b"\x02\x21\x4c\x18", b"P*M\x18", b"_*M\x18"):
             with self.subTest(magic):
                 self.refused(magic + b"\x00" * 8)
 
