@@ -20,6 +20,8 @@ On a pass it writes one line to `--out` for each image: the name and the sha256 
 - The content of each archive and packed stream: `zip`, `jar`, `tar`, `ar`, `gzip`, `xz`, `lzma`, `bzip2` and `zlib`.
 - The names and link targets of each `tar` archive.
 
+It also finds a private key that a file holds as base64 of its PEM text, as a kubeconfig and a Kubernetes Secret do.
+
 It gives TruffleHog the printable text of each file, also the text that a file holds as UTF-16. So TruffleHog skips no file by its type. A `trufflehog:ignore` comment in a file does not turn a finding off.
 
 It stops when it cannot read a file: an archive that is broken, cut off, locked, too large or too deep, data after the end of an archive or of a packed stream, bytes of a zip archive that no entry of its directory accounts for, a tar entry of an unknown type, two members of the image file with one name, a key that stands twice in the manifest or the configuration, a format that it cannot open (`zstd`, `7z`, `rar`, `lz4`, `lzip`, `lzop`, `compress`, `cab`, `squashfs`, `cpio`, `rpm`, `xar`, framed `snappy`, a git pack file), or a skip that TruffleHog logs.
@@ -32,7 +34,7 @@ It stops when it cannot read a file: an archive that is broken, cut off, locked,
 - A secret in a packed stream in the middle of a file of an unknown type.
 - A secret in a compressed entry of a Java image file, such as `lib/modules` made with compression.
 - A key in a binary form, such as DER.
-- A key that a file holds as base64 of its whole PEM text, as a kubeconfig does.
+- A key that a file holds in base64 that does not start at the `BEGIN` line of the key.
 
 ## A false finding
 

@@ -99,6 +99,27 @@ class FindingsTest(ScanCase):
             with self.subTest(form):
                 self.assertEqual([("layer 1: a", "pem-private-key")], self.found(self.image([("a", content)])))
 
+    def test_finds_a_private_key_that_a_file_holds_as_base64_as_a_kubeconfig_does(self):
+        key = base64.b64encode(pem_key("RSA PRIVATE KEY", 1190))
+        certificate = base64.b64encode(pem_key("CERTIFICATE", 900))
+        wrapped = [key[at : at + 76] for at in range(0, len(key), 76)]
+        cases = {
+            "client-key-data": (b"client-certificate-data: %s\nclient-key-data: %s\n" % (certificate, key), 2),
+            "wrapped at 76": (b"key: |\n  " + b"\n  ".join(wrapped), 2),
+            "wrapped with escaped line breaks": (b'{"key": "%s"}' % b"\\n".join(wrapped), 1),
+        }
+        for case, (content, line) in cases.items():
+            with self.subTest(case):
+                findings = self.scan(self.image([("app/config", content)]))
+
+                self.assertEqual([("pem-private-key", line)], [(finding["rule"], finding["line"]) for finding in findings])
+
+    def test_passes_a_certificate_held_as_base64_and_text_that_only_starts_like_base64(self):
+        certificate = base64.b64encode(pem_key("CERTIFICATE", 900))
+        content = b"certificate-authority-data: %s\nbroken: LS0tLS1CRUdJTi!=\nshort: LS0tLS1CRUdJTiBQ\\" % certificate
+
+        self.assertEqual([], self.found(self.image([("app/config", content)])))
+
     def test_reads_a_long_blank_run_after_a_header_name_in_a_short_time(self):
         content = pem_key("PRIVATE KEY", 0).split(b"\n")[0] + b"\nName:" + b" " * 300000
         started = time.monotonic()

@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import json
 import os
@@ -19,6 +20,8 @@ PEM = re.compile(
     + rb"(?:[A-Za-z0-9-]{1,40}:[^\r\n\\]{0,200}(?:\r?\n|\\+[rn])" + GAP + rb")*"
     + rb"""[A-Za-z0-9+/]{40}(?:[A-Za-z0-9+/=\s"',]|\\+[rnt"'])*-----END [A-Z0-9 ]{0,40}PRIVATE KEY"""
 )
+WRAPPED = re.compile(rb"LS0tLS1CRUdJTi(?:[A-Za-z0-9+/\s]|\\+[rn])*")
+BREAKS = re.compile(rb"\s|\\+[rn]")
 FOUND = 183
 RULES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rules.yaml")
 
@@ -52,6 +55,15 @@ def refuse_a_skip(log, pending):
         )
 
 
+def private_keys(text):
+    for match in PEM.finditer(text):
+        yield match.start()
+    for match in WRAPPED.finditer(text):
+        packed = BREAKS.sub(b"", match.group())
+        if PEM.search(base64.b64decode(packed[: len(packed) // 4 * 4])):
+            yield match.start()
+
+
 class Batch:
     def __init__(self, folder, run, scanner, options):
         self.folder = folder
@@ -71,8 +83,8 @@ class Batch:
             file.write(text)
         source = {"place": place, "path": path, "sha256": hashlib.sha256(data).hexdigest()}
         self.pending[name] = source
-        for match in PEM.finditer(text):
-            self.keep({**source, "line": text.count(b"\n", 0, match.start()) - TEXT_LINES + 1, "rule": "pem-private-key"})
+        for start in private_keys(text):
+            self.keep({**source, "line": text.count(b"\n", 0, start) - TEXT_LINES + 1, "rule": "pem-private-key"})
         self.size += len(data)
         if self.size >= BATCH_BYTES:
             self.flush()
