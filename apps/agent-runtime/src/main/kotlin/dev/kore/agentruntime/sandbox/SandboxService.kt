@@ -228,6 +228,24 @@ class SandboxService(
 
     fun stop(id: String): SandboxView = view(end(id, null))
 
+    fun suspend(id: String) = locked(sandboxLocks, id) { acting(id).suspend(id) }
+
+    fun resume(id: String) = locked(sandboxLocks, id) { acting(id).resume(id) }
+
+    fun runCommand(id: String, command: String): CommandResult {
+        val actions = locked(sandboxLocks, id) { acting(id) { SandboxActionUnavailable(NO_COMMANDS) } }
+        return actions.run(id, command).also { touch(id) }
+    }
+
+    private fun acting(
+        id: String,
+        unavailable: () -> SandboxActionUnavailable = { SandboxActionUnavailable() },
+    ): SandboxActions {
+        val state = find(id).state
+        if (state != SandboxState.HELD) throw SandboxNotHeld(id, state)
+        return cluster as? SandboxActions ?: throw unavailable()
+    }
+
     internal fun expire(id: String, stillDue: (SandboxRecord) -> Boolean) {
         end(id, SandboxEnd.EXPIRY, stillDue)
     }
@@ -328,5 +346,7 @@ class SandboxService(
 
     private companion object {
         val ENDING = setOf(SandboxState.ARCHIVING, SandboxState.GONE)
+        const val NO_COMMANDS =
+            "blocked: this cluster runs no command in an agent sandbox; ask the owner of agent-runtime"
     }
 }

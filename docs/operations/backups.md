@@ -73,7 +73,8 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   it does not survive the loss of the box. Every report names it "mechanics proven,
   not off-host". The off-host target is an S3-compatible bucket outside the box's
   failure domain: the Cloudflare R2 buckets `kore-backups` for the database
-  backups and `kore-stage-ledger` for the stage-ledger copy, made by
+  backups, `kore-stage-ledger` for the stage-ledger copy and
+  `kore-flagger-backups` for the Flagger backups, made by
   `infra/tofu/stacks/backup-bucket`, each locked for 13 days and expired at 14
   ([The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](../domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md)).
   `kore validate` checks the declaration: its fields, an off-host endpoint that
@@ -84,6 +85,13 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   The job's inputs still read the placeholder until that substitution lands,
   so no backup flag turns on before it does. Both backup flags are off in
   every overlay.
+- **A bucket for one database (built, dark).** An entry in
+  `backup.databaseTargets` sends one database to its own bucket, with its own
+  credential Secret and service path. `kore backup write-credential
+--environment <env> --database <claim name>` applies that Secret from stdin. A
+  missing Secret fails the backup of that database only. A restore finds the
+  bucket through the entry, so keep the entry while its backups are needed. No
+  overlay declares an entry yet.
 - **Who holds what.** The box holds only public recipients and a write-only
   credential, so it can write backups and never read or delete them. Restore,
   decryption and deletion run only on the controller, which holds the read and

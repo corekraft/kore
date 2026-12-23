@@ -15,6 +15,10 @@
           "401": {
             "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "502": {
+            "description": "ACTION_FAILED: The sandbox cluster did not do the call. The field retry of the answer tells if the call may be sent again.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }
       },
@@ -71,6 +75,10 @@
           "429": {
             "description": "QUOTA_EXCEEDED: the suborg holds as many agent sandboxes as its quota.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "502": {
+            "description": "ACTION_FAILED: The sandbox cluster did not do the call. The field retry of the answer tells if the call may be sent again.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }
       }
@@ -94,6 +102,10 @@
           },
           "410": {
             "description": "SANDBOX_EXPIRED: the agent sandbox that the caller can see expired.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "502": {
+            "description": "ACTION_FAILED: The sandbox cluster did not do the call. The field retry of the answer tells if the call may be sent again.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }
@@ -121,6 +133,130 @@
           "410": {
             "description": "SANDBOX_EXPIRED: the agent sandbox that the caller can see expired.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "502": {
+            "description": "ACTION_FAILED: The sandbox cluster did not do the call. The field retry of the answer tells if the call may be sent again.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/agent-sandboxes/{id}/suspend": {
+      "post": {
+        "operationId": "suspendAgentSandbox",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": {
+            "description": "The agent sandbox is suspended.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SandboxRunState" } } }
+          },
+          "401": {
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "404": {
+            "description": "SANDBOX_NOT_FOUND: no agent sandbox with this id that the caller can see.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "409": {
+            "description": "SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "410": {
+            "description": "SANDBOX_EXPIRED: the agent sandbox ended because it expired.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "422": {
+            "description": "ACTION_NOT_AVAILABLE: this cluster cannot do this call.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "502": {
+            "description": "ACTION_FAILED: the sandbox cluster did not do the call. The service log names the cause. The field retry of the answer tells if the call may be sent again.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/agent-sandboxes/{id}/resume": {
+      "post": {
+        "operationId": "resumeAgentSandbox",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": {
+            "description": "The agent sandbox runs.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SandboxRunState" } } }
+          },
+          "401": {
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "404": {
+            "description": "SANDBOX_NOT_FOUND: no agent sandbox with this id that the caller can see.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "409": {
+            "description": "SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "410": {
+            "description": "SANDBOX_EXPIRED: the agent sandbox ended because it expired.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "422": {
+            "description": "ACTION_NOT_AVAILABLE: this cluster cannot do this call.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "502": {
+            "description": "ACTION_FAILED: the sandbox cluster did not do the call. The service log names the cause. The field retry of the answer tells if the call may be sent again.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/agent-sandboxes/{id}/commands": {
+      "post": {
+        "operationId": "runCommandInAgentSandbox",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommandRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "The output and the exit code of one shell command. The call answers 422 with ACTION_NOT_AVAILABLE while no command route is set.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommandResult" } } }
+          },
+          "400": {
+            "description": "FIELD_INVALID: the command is empty.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "401": {
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "403": {
+            "description": "NOT_THE_HOLDER: the caller does not hold the agent sandbox.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "404": {
+            "description": "SANDBOX_NOT_FOUND: no agent sandbox with this id that the caller can see.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "409": {
+            "description": "SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "410": {
+            "description": "SANDBOX_EXPIRED: the agent sandbox ended because it expired.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "422": {
+            "description": "ACTION_NOT_AVAILABLE: this cluster cannot do this call.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "502": {
+            "description": "ACTION_FAILED: the sandbox cluster did not do the call. The service log names the cause. The field retry of the answer tells if the call may be sent again.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }
       }
@@ -134,6 +270,24 @@
       }
     },
     "schemas": {
+      "SandboxRunState": {
+        "type": "object",
+        "required": ["id", "runState"],
+        "properties": {
+          "id": { "type": "string" },
+          "runState": { "type": "string", "enum": ["RUNNING", "SUSPENDED"] }
+        }
+      },
+      "CommandRequest": {
+        "type": "object",
+        "required": ["command"],
+        "properties": { "command": { "type": "string", "description": "A shell command, run with sh -c." } }
+      },
+      "CommandResult": {
+        "type": "object",
+        "required": ["stdout", "stderr", "exitCode"],
+        "properties": { "stdout": { "type": "string" }, "stderr": { "type": "string" }, "exitCode": { "type": "integer" } }
+      },
       "LabelValue": { "type": "string", "maxLength": 63, "pattern": "^[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$" },
       "StartRequest": {
         "type": "object",

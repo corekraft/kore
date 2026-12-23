@@ -1,0 +1,167 @@
+package dev.kore.credentialprovider
+
+import java.time.Clock
+
+private const val MAX_URI_LENGTH = 1024
+private val CREDENTIAL_FORM = Regex("ate-secret://kore/([^/]+)/([^/]+)")
+private val ACTOR_FORM = Regex("spiffe://substrate-actor\\.local/actor/([^/]+)/sandbox-([^/]+)")
+private val NAME_FORM = Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
+private val LINE_BREAKS = setOf('\r'.code.toByte(), '\n'.code.toByte())
+
+class CredentialProvider(
+    private val grants: WorkerGrants,
+    private val store: SecretStore,
+    private val atespace: String,
+    private val clock: Clock,
+    private val writeLine: (String) -> Unit,
+) {
+    init {
+        require(NAME_FORM.matches(atespace)) {
+            "The atespace \"$atespace\" is not a valid name. Set the atespace to the name of this Agent Substrate install, with lowercase letters, digits and hyphens."
+        }
+    }
+
+    fun fetch(credentialUri: String, actor: String): FetchResult {
+        val trail = DecisionTrail()
+        val result = try {
+            decide(credentialUri, actor, trail)
+        } catch (refusal: Refusal) {
+            FetchResult.Refused(refusal.reason, refusal.fix)
+        } catch (outage: Outage) {
+            FetchResult.Unavailable(outage.reason, outage.fix)
+        }
+        writeLine(trail.line(result))
+        return result
+    }
+
+    private fun decide(credentialUri: String, actor: String, trail: DecisionTrail): FetchResult {
+        val uri = CredentialUri.parse(credentialUri)
+        trail.suborg = uri.suborg
+        trail.grantName = uri.grantName
+        val sandboxId = sandboxIdOf(actor)
+        trail.sandboxId = sandboxId
+
+        val identity = port("WorkerGrants") { grants.findBySandbox(sandboxId) }
+            ?: throw Refusal(
+                "no worker identity holds sandbox-$sandboxId",
+                "Ask Identity to issue a worker identity for sandbox-$sandboxId.",
+            )
+        trail.workerIdentityId = identity.workerIdentityId
+
+        if (identity.revoked) {
+            throw Refusal(
+                "worker identity ${identity.workerIdentityId} was revoked",
+                "Start a new sandbox with a new sandbox id, which gets a new worker identity.",
+            )
+        }
+        if (!clock.instant().isBefore(identity.endsAt)) {
+            throw Refusal(
+                "worker identity ${identity.workerIdentityId} ended at ${identity.endsAt}",
+                "Start a new sandbox with a new sandbox id, which gets a new worker identity.",
+            )
+        }
+        if (identity.suborg != uri.suborg) {
+            throw Refusal(
+                "the URI names suborg ${uri.suborg}, but worker identity ${identity.workerIdentityId} belongs to suborg ${identity.suborg}",
+                "Use a URI whose suborg is ${identity.suborg}.",
+            )
+        }
+        if (uri.grantName !in identity.secretNames) {
+            throw Refusal(
+                "worker identity ${identity.workerIdentityId} holds no grant named ${uri.grantName}",
+                "Start a new sandbox that asks for ${uri.grantName}, which the suborg ${uri.suborg} must approve.",
+            )
+        }
+
+        val bytes = port("SecretStore") { store.read(uri.suborg, uri.grantName) }
+            ?: throw Refusal(
+                "the secret store holds no value for grant ${uri.grantName} in suborg ${uri.suborg}",
+                "Write the value through the secrets API of the Secrets product.",
+            )
+        if (bytes.isEmpty() || bytes.any { it in LINE_BREAKS }) {
+            throw Outage(
+                "the stored value for grant ${uri.grantName} is empty or has a line break",
+                "Write the value again through the secrets API, with no line break.",
+            )
+        }
+        return FetchResult.Value(bytes)
+    }
+
+    private fun sandboxIdOf(actor: String): String {
+        val match = ACTOR_FORM.matchEntire(actor) ?: throw Refusal(
+            "the actor is not spiffe://substrate-actor.local/actor/<atespace>/sandbox-<sandboxId>",
+            "Pass the SPIFFE ID of the sandbox in that form.",
+        )
+        val (actorAtespace, sandbox) = match.destructured
+        if (actorAtespace != atespace) {
+            throw Refusal(
+                "the actor names atespace $actorAtespace, but this provider serves atespace $atespace",
+                "Run the provider for atespace $actorAtespace, or pass an actor of atespace $atespace.",
+            )
+        }
+        return checkName(sandbox, "sandbox ID")
+    }
+
+    private fun <T> port(name: String, call: () -> T): T =
+        try {
+            call()
+        } catch (failure: PortFailure) {
+            throw Outage(
+                failure.safeReason?.let { "$name failed to answer: $it" } ?: "$name failed to answer",
+                failure.fix ?: "Check that $name is up, then retry the fetch.",
+            )
+        }
+
+    private class DecisionTrail {
+        var sandboxId = "none"
+        var workerIdentityId = "none"
+        var suborg = "none"
+        var grantName = "none"
+
+        fun line(result: FetchResult): String {
+            val outcome = when (result) {
+                is FetchResult.Value -> "value"
+                is FetchResult.Refused -> "refused reason=\"${escaped(result.reason)}\" fix=\"${escaped(result.fix)}\""
+                is FetchResult.Unavailable -> "unavailable reason=\"${escaped(result.reason)}\" fix=\"${escaped(result.fix)}\""
+            }
+            return "credential decision sandboxId=$sandboxId workerIdentityId=$workerIdentityId " +
+                "suborg=$suborg grant=$grantName result=$outcome"
+        }
+    }
+}
+
+private class CredentialUri(val suborg: String, val grantName: String) {
+    companion object {
+        fun parse(text: String): CredentialUri {
+            if (text.length > MAX_URI_LENGTH) {
+                throw Refusal(
+                    "the URI has ${text.length} characters, more than $MAX_URI_LENGTH",
+                    "Write the URI as ate-secret://kore/<suborg>/<grant-name>.",
+                )
+            }
+            val match = CREDENTIAL_FORM.matchEntire(text) ?: throw Refusal(
+                "the URI is not ate-secret://kore/<suborg>/<grant-name>",
+                "Write the URI with that scheme, that host and exactly two path segments, and no port, user data, query, fragment or percent encoding.",
+            )
+            val (suborg, grantName) = match.destructured
+            return CredentialUri(checkName(suborg, "suborg"), checkName(grantName, "grant name"))
+        }
+    }
+}
+
+private fun escaped(text: String): String =
+    text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")
+
+private fun checkName(value: String, what: String): String {
+    if (!NAME_FORM.matches(value)) {
+        throw Refusal(
+            "the $what \"$value\" is not a valid name",
+            "Use lowercase letters, digits and hyphens, at most 63 characters, starting and ending with a letter or digit.",
+        )
+    }
+    return value
+}
+
+internal class Refusal(val reason: String, val fix: String) : RuntimeException(reason)
+
+internal class Outage(val reason: String, val fix: String) : RuntimeException(reason)

@@ -3,6 +3,7 @@ package dev.kore.agentruntime.api
 import dev.kore.agentruntime.access.Visibility
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
+import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
@@ -34,6 +35,16 @@ data class StartRequest(
 )
 
 data class SandboxList(val suborg: String, val sandboxes: List<SandboxView>)
+
+data class CommandRequest(val command: String)
+
+data class SandboxRunState(val id: String, val runState: String)
+
+class NotTheHolder(id: String) :
+    RuntimeException(
+        "Only the holder of the agent sandbox $id runs commands in it. " +
+            "Ask the holder to run the command, or start an agent sandbox that you hold.",
+    )
 
 private const val REQUEST_KEY_HEADER = "Idempotency-Key"
 private val LABEL_VALUE = Regex("[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?")
@@ -68,6 +79,33 @@ class AgentSandboxController(
     fun stop(@PathVariable id: String, request: HttpServletRequest): SandboxView {
         get(id, request)
         return service.stop(id)
+    }
+
+    @PostMapping("/{id}/suspend")
+    fun suspend(@PathVariable id: String, request: HttpServletRequest): SandboxRunState {
+        get(id, request)
+        service.suspend(id)
+        return SandboxRunState(id, "SUSPENDED")
+    }
+
+    @PostMapping("/{id}/resume")
+    fun resume(@PathVariable id: String, request: HttpServletRequest): SandboxRunState {
+        get(id, request)
+        service.resume(id)
+        return SandboxRunState(id, "RUNNING")
+    }
+
+    @PostMapping("/{id}/commands")
+    fun run(
+        @PathVariable id: String,
+        @RequestBody body: CommandRequest,
+        request: HttpServletRequest,
+    ): CommandResult {
+        if (get(id, request).holder != callers.resolve(request).id) throw NotTheHolder(id)
+        if (body.command.isBlank()) {
+            throw FieldInvalid("command", "The field command is empty. Send a shell command, such as uname -a.")
+        }
+        return service.runCommand(id, body.command)
     }
 
     @PostMapping

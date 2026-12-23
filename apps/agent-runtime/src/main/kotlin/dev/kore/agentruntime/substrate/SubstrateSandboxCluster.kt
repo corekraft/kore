@@ -1,6 +1,10 @@
 package dev.kore.agentruntime.substrate
 
 import dev.kore.agentruntime.sandbox.AdmissionRefused
+import dev.kore.agentruntime.sandbox.CommandResult
+import dev.kore.agentruntime.sandbox.SandboxActionFailed
+import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
+import dev.kore.agentruntime.sandbox.SandboxActions
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxRecord
@@ -20,18 +24,39 @@ fun interface AteCommand {
     fun run(arguments: List<String>): AteResult
 }
 
-class SubstrateFailed(message: String) : RuntimeException(message)
+fun interface ActorChannel {
+    fun run(actor: String, command: String): CommandResult
+}
+
+class SubstrateFailed(message: String, retry: Boolean = true, leftBehind: String? = null) :
+    SandboxActionFailed(message, retry, leftBehind)
 
 private const val DETAIL_LIMIT = 300
+private const val NO_ROUTE =
+    "blocked: no command route to an agent sandbox is set, so no command runs; ask the owner of agent-runtime"
 private const val NOT_FOUND = "code = NotFound"
 private const val ALREADY_EXISTS = "code = AlreadyExists"
 private const val DEFAULT_SIZE_NAME = "standard"
 private const val CRASHED = "ACTOR_STATE_CRASHED"
+private val LASTING = listOf("PermissionDenied", "Unauthenticated", "InvalidArgument", "FailedPrecondition", "NotFound")
 
 class SubstrateSandboxCluster(
     private val ate: AteCommand,
     private val settings: AgentRuntimeSettings.Substrate,
-) : SandboxCluster {
+    private val channel: ActorChannel = ActorChannel { _, _ -> throw SandboxActionUnavailable(NO_ROUTE) },
+) : SandboxCluster, SandboxActions {
+    override fun suspend(id: String) = change("suspend", "suspend the actor", id)
+
+    override fun resume(id: String) = change("resume", "start the actor", id)
+
+    override fun run(id: String, command: String): CommandResult = channel.run(actorOf(id), command)
+
+    private fun change(verb: String, action: String, id: String) {
+        val name = actorOf(id)
+        val answer = ask(verb, name)
+        if (answer.exit != 0) throw failed(action, name, answer)
+    }
+
     private val records = ConcurrentHashMap<String, SandboxRecord>()
     private val json = JsonMapper.builder().build()
 
@@ -77,7 +102,7 @@ class SubstrateSandboxCluster(
         }
         val left = "${failure.message} Substrate did not confirm that the actor $name is deleted; it can still " +
             "be there. Stop the agent sandbox $id; SandboxNotFound then means that no actor remains."
-        throw SubstrateFailed(left).apply { addSuppressed(failure) }
+        throw SubstrateFailed(left, retry = false, leftBehind = id).apply { addSuppressed(failure) }
     }
 
     override fun find(id: String): SandboxRecord? {
@@ -151,7 +176,8 @@ class SubstrateSandboxCluster(
 
     private fun failed(action: String, name: String, answer: AteResult): SubstrateFailed {
         val detail = answer.stderr.lines().lastOrNull { it.isNotBlank() }.orEmpty().take(DETAIL_LIMIT)
-        return SubstrateFailed("Substrate did not $action: $detail. ${lookAt(name)}")
+        val retry = LASTING.none { "code = $it" in answer.stderr }
+        return SubstrateFailed("Substrate did not $action: $detail. ${lookAt(name)}", retry)
     }
 
     private fun lookAt(name: String): String {

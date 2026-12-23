@@ -1,6 +1,8 @@
 package dev.kore.agentruntime.substrate
 
 import dev.kore.agentruntime.sandbox.AdmissionRefused
+import dev.kore.agentruntime.sandbox.CommandResult
+import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
@@ -19,6 +21,7 @@ private class FakeAte : AteCommand {
     val broken = mutableSetOf<String>()
     val lostAnswers = mutableSetOf<String>()
     var garbled = false
+    var refused = false
 
     override fun run(arguments: List<String>): AteResult {
         calls += arguments.joinToString(" ")
@@ -26,6 +29,7 @@ private class FakeAte : AteCommand {
         assertEquals("actor", kind)
         assertEquals(listOf("-a", "trial-space"), arguments.dropWhile { it != "-a" }.take(2))
         val name = arguments[2].takeUnless { it == "-a" }
+        if (refused) return failed("failed to $verb actor: rpc error: code = PermissionDenied desc = no")
         if (garbled && verb == "get") return AteResult(0, "not json", "")
         if (verb in broken) return failed("failed to $verb actor: rpc error: code = Unavailable desc = no answer")
         if (verb == "create") {
@@ -41,6 +45,7 @@ private class FakeAte : AteCommand {
         }
         return when (verb) {
             "resume" -> AteResult(0, "ATESPACE  NAME\n", "").also { actors[checkNotNull(name)] = "ACTOR_STATE_RUNNING" }
+            "suspend" -> AteResult(0, "ATESPACE  NAME\n", "").also { actors[checkNotNull(name)] = "ACTOR_STATE_SUSPENDED" }
             "delete" -> AteResult(0, "actor \"$name\" deleted\n", "").also { actors.remove(name) }
             else -> AteResult(0, if (name == null) listed() else json(name), "")
         }
@@ -128,6 +133,8 @@ class SubstrateSandboxClusterTest {
         val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "session-1", started) }
 
         assertTrue("did not confirm that the actor sandbox-7 is deleted" in failed.message.orEmpty(), failed.message)
+        assertEquals(false, failed.retry)
+        assertEquals("7", failed.leftBehind)
         assertEquals(listOf("7"), cluster.list("factory").map { it.spec.id })
         ate.broken.clear()
         cluster.delete("7")
@@ -207,6 +214,18 @@ class SubstrateSandboxClusterTest {
     }
 
     @Test
+    fun `a failure that a retry cannot fix says so`() {
+        cluster.create(spec("7"), "session-1", started)
+        ate.broken += "get"
+        assertTrue(assertThrows(SubstrateFailed::class.java) { cluster.find("7") }.retry)
+
+        ate.broken.clear()
+        ate.refused = true
+
+        assertEquals(false, assertThrows(SubstrateFailed::class.java) { cluster.find("7") }.retry)
+    }
+
+    @Test
     fun `a new state and holder are kept, and an unknown id is refused`() {
         cluster.create(spec("7"), "session-1", started)
 
@@ -264,5 +283,44 @@ class SubstrateSandboxClusterTest {
         assertEquals("SERVICES_NOT_AVAILABLE", services.code)
         assertEquals("SHAPE_NOT_AVAILABLE", shape.code)
         assertTrue(ate.calls.isEmpty())
+    }
+
+    @Test
+    fun `suspend and resume are calls on the actor, and a refusal says what Substrate answered`() {
+        cluster.create(spec("7"), "session-1", started)
+        ate.calls.clear()
+
+        cluster.suspend("7")
+        cluster.resume("7")
+
+        assertEquals(listOf("suspend actor sandbox-7 -a trial-space", "resume actor sandbox-7 -a trial-space"), ate.calls)
+        ate.broken += "suspend"
+        assertTrue("code = Unavailable" in assertThrows(SubstrateFailed::class.java) { cluster.suspend("7") }.message.orEmpty())
+    }
+
+    @Test
+    fun `a command goes to the actor of the agent sandbox`() {
+        val asked = mutableListOf<Pair<String, String>>()
+        val talking = SubstrateSandboxCluster(ate, AgentRuntimeSettings.Substrate(atespace = "trial-space")) { actor, command ->
+            asked += actor to command
+            CommandResult("hello", "", 0)
+        }
+
+        assertEquals(CommandResult("hello", "", 0), talking.run("7", "echo hello"))
+        assertEquals(listOf("sandbox-7" to "echo hello"), asked)
+    }
+
+    @Test
+    fun `a command with no route to the actor says so and keeps the agent sandbox`() {
+        cluster.create(spec("7"), "session-1", started)
+
+        val refused = assertThrows(SandboxActionUnavailable::class.java) { cluster.run("7", "uname -a") }
+
+        assertEquals(
+            "blocked: no command route to an agent sandbox is set, so no command runs; ask the owner of agent-runtime",
+            refused.message,
+        )
+        assertEquals("session-1", cluster.find("7")?.holder)
+        assertTrue(ate.calls.none { it.startsWith("delete") })
     }
 }

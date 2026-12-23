@@ -8,6 +8,10 @@ import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxActionFailed
+import dev.kore.agentruntime.sandbox.SandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxRecord
+import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
@@ -18,7 +22,11 @@ import java.time.ZoneOffset
 import java.util.UUID
 import java.util.function.Supplier
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.autoconfigure.AutoConfigurations
 import org.springframework.boot.http.converter.autoconfigure.HttpMessageConvertersAutoConfiguration
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration
@@ -51,14 +59,15 @@ fun withApi(
     archive: ArchivePort = ArchivePort { ArchiveResult.Failed("no archive adapter is set") },
     admission: AdmissionPort? = null,
     identity: WorkerIdentityPort? = null,
+    cluster: SandboxCluster = FakeSandboxCluster(),
+    clock: Clock = Clock.fixed(Instant.parse("2026-12-22T08:00:00Z"), ZoneOffset.UTC),
     check: Api.() -> Unit,
 ) {
     var issued = 0
     val ids = object : SandboxIds {
         override fun next() = "sbx-${++issued}"
     }
-    val clock = Clock.fixed(Instant.parse("2026-12-22T08:00:00Z"), ZoneOffset.UTC)
-    val service = SandboxService(FakeSandboxCluster(), settings, clock, ids, archive, admission = admission, identity = identity)
+    val service = SandboxService(cluster, settings, clock, ids, archive, admission = admission, identity = identity)
     WebApplicationContextRunner()
         .withConfiguration(
             AutoConfigurations.of(
@@ -92,7 +101,56 @@ fun ResultActions.refuses(status: Int, code: String, message: String, retry: Boo
         .andExpect(jsonPath("$.retry").value(retry))
         .andExpect(jsonPath("$.detail").isMap)
 
+@ExtendWith(OutputCaptureExtension::class)
 class AgentSandboxStartTest {
+    @Test
+    fun `a start that the cluster does not do answers 502 with a next step for the caller`(output: CapturedOutput) {
+        withApi(cluster = failing(retry = true)) {
+            start().refuses(
+                502,
+                "ACTION_FAILED",
+                "The sandbox cluster did not do the call. Send the call again. If it fails again, " +
+                    "ask the owner of agent-runtime; the service log names the cause.",
+                retry = true,
+            )
+        }
+
+        assertTrue("Run kubectl-ate get actor." in output.out, "the log does not name the cause")
+    }
+
+    @Test
+    fun `a start that fails for good says that the same call gets the same answer`() {
+        withApi(cluster = failing(retry = false)) {
+            start().refuses(
+                502,
+                "ACTION_FAILED",
+                "The sandbox cluster did not do the call, and the same call gets the same answer. " +
+                    "Ask the owner of agent-runtime; the service log names the cause. " +
+                    "If the list of agent sandboxes shows one that you do not want, stop it.",
+            )
+        }
+    }
+
+    @Test
+    fun `a failed start that left an agent sandbox behind names it, so that the caller can stop it`() =
+        withApi(cluster = failing(retry = false, leftBehind = "sbx-1")) {
+            start()
+                .refuses(
+                    502,
+                    "ACTION_FAILED",
+                    "The sandbox cluster did not do the call, and it did not confirm that it removed the agent " +
+                        "sandbox sbx-1. Stop the agent sandbox sbx-1, then ask the owner of agent-runtime; " +
+                        "the service log names the cause.",
+                )
+                .andExpect(jsonPath("$.detail.id").value("sbx-1"))
+        }
+
+    private fun failing(retry: Boolean, leftBehind: String? = null) =
+        object : SandboxCluster by FakeSandboxCluster() {
+            override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord =
+                throw SandboxActionFailed("Run kubectl-ate get actor.", retry, leftBehind)
+        }
+
     @Test
     fun `with the flag off, a start answers 404 with the code STARTS_OFF and creates nothing`() = withApi(flags = off) {
         start().refuses(
