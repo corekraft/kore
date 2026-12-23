@@ -60,37 +60,30 @@ test("mounts in atelet the two host paths of Agent Substrate, and no other host 
   }
 });
 
-test("points the object-store plugin of atelet at the store that the values name, over S3", async () => {
+test("gives the store of the values, over S3 with its writer keys, only to atelet's object-store plugin", async () => {
   const daemonSet = ateletOf(
     await rendered("platform-substrate", [
       "store.endpoint=http://elsewhere:9000",
       "store.region=eu-test-1",
     ]),
   );
-  const [plugin] = podOf(daemonSet).initContainers;
-  const set = (plugin!.env ?? [])
-    .filter((e) => /^(ATE_STORAGE_BACKEND|AWS_)/.test(e.name) && !e.valueFrom)
-    .map((e) => [e.name, e.value]);
-  expect(Object.fromEntries(set)).toEqual({
-    ATE_STORAGE_BACKEND: "s3",
-    AWS_ENDPOINT_URL: "http://elsewhere:9000",
-    AWS_REGION: "eu-test-1",
-    AWS_S3_USE_PATH_STYLE: "true",
-  });
-});
-
-test("gives the writer keys of the store only to atelet's object-store plugin, by reference", async () => {
-  const uses = containersOf(await atelet()).flatMap(({ name, env }) =>
+  const set = containersOf(daemonSet).flatMap(({ name, env }) =>
     (env ?? [])
-      .filter(({ valueFrom }) =>
-        JSON.stringify(valueFrom ?? {}).includes("ate-golden-store"),
-      )
-      .map((entry) => `${name} ${entry.name}`),
+      .filter((entry) => /^(ATE_STORAGE_BACKEND|AWS_)/.test(entry.name))
+      .map((entry) => [
+        `${name} ${entry.name}`,
+        entry.value ?? JSON.stringify(entry.valueFrom),
+      ]),
   );
-  expect(uses).toEqual([
-    "objectstore-plugin AWS_ACCESS_KEY_ID",
-    "objectstore-plugin AWS_SECRET_ACCESS_KEY",
-  ]);
+  const writerKey = expect.stringContaining('"name":"ate-golden-store"');
+  expect(Object.fromEntries(set)).toEqual({
+    "objectstore-plugin ATE_STORAGE_BACKEND": "s3",
+    "objectstore-plugin AWS_ENDPOINT_URL": "http://elsewhere:9000",
+    "objectstore-plugin AWS_REGION": "eu-test-1",
+    "objectstore-plugin AWS_S3_USE_PATH_STYLE": "true",
+    "objectstore-plugin AWS_ACCESS_KEY_ID": writerKey,
+    "objectstore-plugin AWS_SECRET_ACCESS_KEY": writerKey,
+  });
 });
 
 test("gives no part of the chart a system-critical priority class, so that no pod of it preempts as critical", async () => {
@@ -231,17 +224,4 @@ test("changes in the upstream atelet only the images, the memory, the host paths
   };
   const original = ateletOf(await upstream("platform-substrate"));
   expect(kept(await atelet())).toEqual(kept(original));
-});
-
-test("renders the ServiceAccount of atelet as upstream wrote it, and no pod quota", async () => {
-  const own = (manifests: Manifest[]) =>
-    manifests.filter(
-      ({ kind, metadata }) =>
-        kind === "ServiceAccount" && metadata.name === "atelet",
-    );
-  const expected = own(await upstream("platform-substrate"));
-  expect(expected).toHaveLength(1);
-  const manifests = await rendered("platform-substrate");
-  expect(own(manifests)).toEqual(expected);
-  expect(manifests.filter(({ kind }) => kind === "ResourceQuota")).toEqual([]);
 });

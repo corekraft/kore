@@ -232,14 +232,11 @@ test.each([
   },
 );
 
-test("renders each service account, service and disruption budget of the two servers as upstream wrote them", async () => {
+test("renders each service account, service and disruption budget of the servers and atelet as upstream wrote them", async () => {
   const workloadless = (manifests: Manifest[]) =>
     manifests
-      .filter(
-        (m) =>
-          ["ServiceAccount", "Service", "PodDisruptionBudget"].includes(
-            m.kind,
-          ) && m.metadata.name !== "atelet",
+      .filter((m) =>
+        ["ServiceAccount", "Service", "PodDisruptionBudget"].includes(m.kind),
       )
       .sort((a, b) =>
         `${a.kind}/${a.metadata.name}`.localeCompare(
@@ -249,6 +246,7 @@ test("renders each service account, service and disruption budget of the two ser
   const expected = workloadless([
     ...(await upstream("ate-api-server.yaml")),
     ...(await upstream("ate-controller.yaml")),
+    ...(await upstream("atelet.yaml")),
   ]);
   expect(expected.length).toBeGreaterThan(0);
   const installed = (await rendered()).filter(
