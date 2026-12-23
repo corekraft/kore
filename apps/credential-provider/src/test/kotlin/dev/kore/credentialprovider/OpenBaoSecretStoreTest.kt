@@ -402,6 +402,20 @@ class OpenBaoSecretStoreTest {
         assertTrue(failure.message.orEmpty().contains("did not answer within the time limit"))
     }
 
+    @Test
+    fun `gives up at the caller's deadline when the login stalls, and sends no read`() {
+        stand.stalled = "login"
+        val store = store()
+        val deadline = Deadline.afterMillis(500)
+
+        val started = System.nanoTime()
+        val failure = assertThrows(StoreFailure::class.java) { store.read("acme", "payments", deadline) }
+
+        assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(2))
+        assertTrue(failure.message.orEmpty().contains("did not answer within the time limit"))
+        assertTrue(stand.requests.none { it.startsWith("GET") }, stand.requests.toString())
+    }
+
 }
 
 private class HttpsStandIn(bundle: Path) : AutoCloseable {

@@ -210,6 +210,25 @@ class GrantsWorkerGrantsTest {
     }
 
     @Test
+    fun `gives up at the caller's deadline when the answer stalls, before its own limit`() {
+        server.createContext("/api/v1/worker-identities") { exchange ->
+            exchange.sendResponseHeaders(200, 1000)
+            exchange.responseBody.write("{".toByteArray())
+            exchange.responseBody.flush()
+            release.await(10, TimeUnit.SECONDS)
+            exchange.close()
+        }
+        val grants = grants()
+        val deadline = Deadline.afterMillis(500)
+        val started = System.nanoTime()
+
+        val failure = assertThrows(GrantsFailure::class.java) { grants.findBySandbox("alpha", deadline) }
+
+        assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(2))
+        assertTrue(failure.message!!.contains("did not finish answering"))
+    }
+
+    @Test
     fun `passes a runtime fault of the exchange on, so it never gives an identity`() {
         val client = FaultingClient()
 
