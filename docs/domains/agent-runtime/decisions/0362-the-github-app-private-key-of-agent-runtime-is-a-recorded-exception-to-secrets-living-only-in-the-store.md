@@ -36,7 +36,9 @@ Permit one private key of one GitHub App as a Kubernetes Secret.
 - One Secret, `agent-runtime-github-app`. Its one data key is
   `private-key.pem`.
 - In kore-nonprod the Secret is in the namespace `agent-runtime--nonprod`, and
-  in no other namespace.
+  in no other namespace. Owner-main chose this delivery namespace of
+  kore-nonprod for the service. It is the namespace of the component in
+  [agent-runtime runs on kore-nonprod as a platform component with one replica, for a limited time](0363-agent-runtime-runs-on-kore-nonprod-as-a-platform-component-with-one-replica-for-a-limited-time.md).
 - Only the pod of the agent-runtime service mounts it.
 - The mount is optional. So the service is ready without the Secret. A call
   that needs the key refuses and names the missing Secret.
@@ -67,6 +69,9 @@ Permit one private key of one GitHub App as a Kubernetes Secret.
 
 Before the entry, the namespace `agent-runtime--nonprod` exists in kore-nonprod.
 The install of the service makes it. So the entry comes after that install.
+The install also sets the value `caller.namespace` of
+[the Substrate chart](../../../../infra/charts/platform-substrate/values.yaml) to
+this name. The default of the chart is `agent-runtime`.
 
 The owner does the part in the browser and names the path of the key file. An
 agent session on the workstation of the owner prepares the command of one
@@ -82,10 +87,11 @@ Owner-main chose the script on 2026-12-23. The script compares the fingerprints
 at each entry, and a typed command does not.
 
 The script is not a file of this repository. Before the first entry, owner-main
-approves it. Then the agent runtime lane records it on the ticket that requests
-the owner sitting. The record holds its name, its SHA-256 value and the place
-that keeps that file. The session prepares the command only for the script with
-that value.
+approves it. Then the agent runtime lane records it on the ticket of the owner
+sittings,
+[`feat(agent-runtime): a person signs in to Claude Code from the terminal of an agent sandbox, and a list shows each sandbox that waits for it`](https://github.com/corekraft/kore/issues/8474).
+The record holds its name, its SHA-256 value and the place that keeps that file.
+The session prepares the command only for the script with that value.
 
 1. The owner makes the key on GitHub and downloads its file.
 2. The owner gives the session the path of the file, and nothing else of it. The
@@ -96,9 +102,10 @@ that value.
    It uses the form that GitHub shows. The owner compares it with the page of
    the App. The script writes only after the owner types that the two are equal.
 5. If the Secret exists, the script reads it inside a pipe. It compares only the
-   fingerprint with that of the file. When the two are equal, an earlier run made
-   the Secret, and the script goes on at step 8. When they differ, it stops. It
-   does not overwrite a Secret.
+   fingerprint with that of the file. When the two differ, it stops. It also
+   stops when the two are equal and the annotation of step 8 holds another value.
+   In each other case, an earlier run made the Secret, and the script goes on at
+   step 8. It does not overwrite a Secret.
 6. The script makes the Secret from the file. The key is never a command
    argument.
 7. The script reads the Secret back inside a pipe and compares only the
@@ -121,9 +128,8 @@ session prepares the command again, and the owner starts the script with the sam
 file. At step 5 the fingerprints are equal, so the script finishes the entry. No
 person deletes the Secret, and a new key is not necessary.
 
-When the script stops at step 5, the Secret does not hold the key of the file.
-Then follow the [Rotate](#rotate) steps. Their step 6 removes the unused file and
-its key.
+When the script stops at step 5, the Secret does not match the file. Then follow
+the [Rotate](#rotate) steps. Their step 6 removes the unused file and its key.
 
 The owner makes the App and the repository only after this record is on `main`.
 
