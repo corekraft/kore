@@ -1,6 +1,7 @@
 package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.access.Caller
+import dev.kore.agentruntime.config.TestArchiveConfig
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
@@ -88,7 +89,7 @@ private fun readHead(input: InputStream): String {
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ExtendWith(OutputCaptureExtension::class)
-@Import(RoutedSandboxes::class)
+@Import(RoutedSandboxes::class, TestArchiveConfig::class)
 class TerminalSocketPortTest {
     @LocalServerPort
     var port = 0
