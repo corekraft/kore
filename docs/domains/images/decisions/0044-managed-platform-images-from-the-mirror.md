@@ -11,6 +11,8 @@ Source: [`infra/plans/2-implementation.md` § Step 7](../../../../infra/plans/2-
 
 Refines: [Platform image mirror](0033-platform-image-mirror.md) (it left workloads and admission unchanged and the lock unconsumed; this rolls a managed environment onto the mirror and decides how the lock reaches the repository), [The registry address is a per-environment platform variable](0031-registry-address-platform-variable.md) (a second, path-bearing location is declared once, beside `registry.address`).
 
+Refined by: [Two named caller files each sign with one images job at a full commit](0352-two-named-caller-files-sign-with-one-images-job-each.md).
+
 ## Context
 
 Tag `v0.3.1` proved the mirror job: every approved image is copied bit-identically to `ghcr.io/corekraft/kore/mirror/<name>` and signed keylessly by `release.yaml@refs/tags/<tag>`. Because the copy is bit-identical, the mirror digest equals the upstream digest that charts already pin. Nothing consumes the mirror, so a managed environment still runs upstream (or seed) references, and nothing says how the lock reaches the repository.
