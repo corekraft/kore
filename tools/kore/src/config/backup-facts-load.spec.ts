@@ -4,12 +4,13 @@ const fs = vi.hoisted(() => ({ readdir: vi.fn(), readFile: vi.fn() }));
 vi.mock("node:fs/promises", () => fs);
 const path = vi.hoisted(() => ({ join: vi.fn() }));
 vi.mock("node:path", () => path);
-vi.mock("./backup-facts.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./backup-facts.js")>()),
+vi.mock("./backup-facts.js", () => ({
   backupFacts: vi.fn(),
+  backupGaps: vi.fn(),
+  unprotectedDatabaseNames: vi.fn(),
 }));
 
-import { backupFacts } from "./backup-facts.js";
+import { backupFacts, backupGaps } from "./backup-facts.js";
 import { loadBackupFacts } from "./backup-facts-load.js";
 import type { BackupFacts, Environment } from "./types.js";
 
@@ -39,6 +40,8 @@ beforeEach(() => {
   path.join.mockImplementation((...parts: string[]) => parts.join("/"));
   vi.mocked(backupFacts).mockReset();
   vi.mocked(backupFacts).mockReturnValue(facts);
+  vi.mocked(backupGaps).mockReset();
+  vi.mocked(backupGaps).mockReturnValue([]);
 });
 
 test("with database-backups off nothing is read and no facts are built", async () => {
@@ -140,20 +143,30 @@ test("a missing services directory is an environment with no records, built as s
   expect(result).toBe(facts);
 });
 
-test("with database-backups on, a delivered record that sets backup true on a database the facts do not hold refuses the load, naming the service and the database", async () => {
-  fs.readdir.mockResolvedValue(["leads.json"]);
-  fs.readFile.mockResolvedValue(
-    JSON.stringify({
-      spec: { databases: [{ name: "leads-db", backup: true }] },
-    }),
+test("an infra/services record that cannot be read is refused, naming the file and the fix", async () => {
+  fs.readdir.mockImplementation(async (directory: string) =>
+    directory === "/repo/infra/services" ? ["undercurrent.yaml"] : [],
   );
-  vi.mocked(backupFacts).mockReturnValue({
-    targetKind: "interim",
-    services: { leads: { hasData: true, backedUpDatabases: [] } },
-  });
+  fs.readFile.mockRejectedValue(
+    Object.assign(new Error("denied"), { code: "EACCES", syscall: "open" }),
+  );
   await expect(
     loadBackupFacts(root, environment({ on: true, kind: "interim" })),
   ).rejects.toThrow(
-    "the backup facts do not hold database leads-db of service leads",
+    /\/repo\/infra\/services\/undercurrent\.yaml is unreadable.*restore read access/,
+  );
+  expect(backupFacts).not.toHaveBeenCalled();
+});
+
+test("with database-backups on, the gaps the backup rule reports refuse the load, one line each, and the rule is given the delivered records and the facts", async () => {
+  fs.readdir.mockResolvedValue(["leads.json"]);
+  fs.readFile.mockResolvedValue(leads);
+  vi.mocked(backupGaps).mockReturnValue(["first gap", "second gap"]);
+  await expect(
+    loadBackupFacts(root, environment({ on: true, kind: "interim" })),
+  ).rejects.toThrow("first gap\nsecond gap");
+  expect(backupGaps).toHaveBeenCalledWith(
+    [{ name: "leads", manifest: leadsManifest }],
+    facts,
   );
 });

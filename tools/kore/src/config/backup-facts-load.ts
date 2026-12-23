@@ -73,13 +73,27 @@ async function readRegistrations(
       continue;
     }
     const relative = `${serviceRegistrationsDirectory}/${entry}`;
-    const manifest = await registrationManifest(root, relative);
+    const manifest = await readRegistrationManifest(root, relative);
     if (!namesEnvironment(manifest, environment)) {
       continue;
     }
     records.push({ name: serviceNameOf(manifest, relative), manifest });
   }
   return records;
+}
+
+async function readRegistrationManifest(
+  root: string,
+  relative: string,
+): Promise<unknown> {
+  try {
+    return await registrationManifest(root, relative);
+  } catch (error) {
+    if (isRecord(error) && typeof error.syscall === "string") {
+      throw unreadable(join(root, relative), error);
+    }
+    throw error;
+  }
 }
 
 function namesEnvironment(manifest: unknown, environment: string): boolean {

@@ -179,3 +179,36 @@ test("a record in infra/services that names only other environments is not deliv
     services: {},
   });
 });
+
+test("the environment's own record of a service replaces its infra/services record, so the facts and the unprotected list hold the environment's database and not the registration's", async () => {
+  const root = await repository({
+    "undercurrent.json": service({
+      databases: [{ name: "env-db", backup: true, retentionPolicy: "Retain" }],
+    }),
+  });
+  await registrations(root, {
+    "undercurrent.yaml": registration({ backup: false }),
+  });
+  expect(await loadBackupFacts(root, environment(true, "interim"))).toEqual({
+    targetKind: "interim",
+    services: {
+      undercurrent: { hasData: true, backedUpDatabases: ["env-db"] },
+    },
+  });
+  expect(
+    await loadUnprotectedDatabases(root, environment(true, "interim")),
+  ).toEqual([]);
+
+  await writeFile(
+    join(root, "infra/environments/vps/services/undercurrent.json"),
+    service({
+      databases: [{ name: "env-db", backup: false, retentionPolicy: "Retain" }],
+    }),
+  );
+  await registrations(root, {
+    "undercurrent.yaml": registration({ backup: true }),
+  });
+  expect(
+    await loadUnprotectedDatabases(root, environment(true, "interim")),
+  ).toEqual(["env-db"]);
+});
