@@ -15,6 +15,8 @@ class LaneSubjectConfiguration {
         @Value("\${lanes.undercurrent.token-file:}") tokenFile: String,
     ): LaneSubjectPort {
         val log = LoggerFactory.getLogger("dev.kore.lanes.push")
-        return UndercurrentLaneSubjectAdapter(baseUrl, tokenFile, flags, log = { message -> log.info(message) })
+        return FlagGatedLaneSubjectPort(flags) {
+            UndercurrentLaneSubjectAdapter(baseUrl, tokenFile, flags, log = { message -> log.info(message) })
+        }
     }
 }
