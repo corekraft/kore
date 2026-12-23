@@ -75,14 +75,13 @@ These can read it:
 4. No terminal recording, transcript, log or telemetry holds terminal input or
    output during the sign-in. A test with a made-up marker text looks in each
    of these places.
-5. Egress is default-deny. The sandbox reaches only these destinations:
+5. Egress is default-deny. The sandbox reaches only the four hosts that
+   owner-main approved. The list is in git. It holds no GitHub host and no
+   package source. A new name needs the approval of owner-main. A recorded run
+   shows that a connection to a destination outside the list fails.
 
-   - the hosts of the sign-in and the model
-   - GitHub
-   - the package sources that the work needs.
-
-   The list is in git. A recorded run shows that a connection to a destination
-   outside the list fails.
+   A settings file that root owns turns off the claude.ai connectors and the
+   Artifact tool.
 
 6. Kore puts the credential into no copy, no shared volume and no backup. At
    each end, the sandbox runs the sign-out of Claude Code. Then the service
@@ -100,14 +99,46 @@ Each limit has a test on a made-up value.
    filter before storage. The filter knows the forms of a Claude credential. A
    hit removes the value and warns the owner without the value.
 2. Only the owner and the service can read the archive. It is never public.
-3. The secret scan before a push or a comment from the sandbox also knows these
-   forms.
+3. The scan of each result, and of each copy from the holding repository to
+   `kore`, also knows these forms.
 
 The filter and the scan work on the form of a value. They never read the
 credential file. On a hit, the lane stops, and the owner ends the session at
 once.
 
-### Limits of the exception
+### How work goes in and comes out
+
+The sandbox has no GitHub access and holds no GitHub credential. The service is
+the only door.
+
+- In: the service reads the ticket and the source. It puts them into the sandbox
+  through the router, as one compressed archive of at most 32 MiB. The archive
+  holds no secret and no private note. The sandbox makes a local git repository
+  with no remote.
+- Out: the service reads the changed files only. The limits are 200 files, 1 MiB
+  for each file and 5 MiB in total. They count the bytes after unpacking. The
+  service checks them again.
+- The service treats the answer as hostile. It refuses a link, a device, an
+  absolute path, a path with `..` and a path into `.git`. A change in `.github`,
+  in a hook or in an agent instruction file goes through only with a mark for
+  the reader.
+- Only the service writes into the private holding repository.
+
+The filter on the result knows the forms of a Claude credential, a GitHub token,
+an AWS key and a private key. It decodes each value one time from base64,
+base64url, hexadecimal and URL encoding, and it joins split lines. A hit writes
+nothing and warns the owner without the value. The sandbox then takes no more
+tickets. The filter marks an unknown long string that looks random for the
+reader, and it does not stop it.
+
+The limit of the filter: it knows forms only. A credential that the agent encodes
+two times, encrypts or splits in another way passes. Then only the private
+repository and its reader remain.
+
+The second door is from the holding repository to `kore`. A change goes through
+only after a second scan and after a reader who did not write it reads it. The
+reader also reads the file names, the commit texts and the pull request texts.
+No automatic copy does this.
 
 - kore-nonprod only.
 - One sandbox first. More sandboxes come only after a report.
@@ -145,8 +176,8 @@ mark keeps the end after 2 hours idle.
    that the archive is missing.
 
 These rules have a cost. Suspend is off, so an idle marked agent sandbox holds
-about 6 GiB of kore-nonprod and a live credential. This is acceptable for one sandbox.
-Look again before the second one.
+the memory of its worker, 2304 MiB of kore-nonprod, and a live credential. This
+is acceptable for one sandbox. Look again before the second one.
 
 ### Snapshots that Substrate can still make
 
@@ -177,14 +208,22 @@ kore-nonprod. These conditions also hold before the first real sign-in:
 
 1. The chart pins each image of Substrate by digest.
 2. The admission rules of the worker pods are on.
-3. A golden build runs only while no marked agent sandbox runs.
-4. The service deletes a crashed marked agent sandbox at once, and tells the
-   owner to end the session.
-5. An alarm finds a suspend or a snapshot of a marked agent sandbox. Then the
-   service deletes the sandbox and tells the owner to end the session.
-6. The stored access policy gives the editor role to the service only.
-7. A test from inside an agent sandbox shows that it cannot reach the socket of
-   `atelet`.
+3. A golden build runs only while no marked agent sandbox runs. The setup Job
+   enforces this.
+4. The service deletes a crashed marked agent sandbox at its next sweep, at most
+   60 seconds later. Until then it refuses each command and each terminal. It
+   tells the owner to end the session.
+5. The service itself finds a suspend or a snapshot of a marked agent sandbox. No
+   alert system is in this path. It deletes the sandbox at its next sweep, at
+   most 60 seconds later. Until then it refuses each command and each terminal.
+   It tells the owner to end the session. A test shows that the delete removes
+   the memory files on the node and each object in the store.
+6. The stored access policy gives the editor role to the service only. It gives
+   the viewer role only to the egress gateway and to the compare Job, which only
+   reads. The compare runs before the first sign-in.
+7. A test from inside an agent sandbox tries as the user of the sandbox and as
+   root in it. Neither one reaches a port or the socket of `atelet`, or reads the
+   certificate of the worker. If one of them can, this acceptance ends.
 
 A person with the disk of the node, or with root on the host, can read the
 memory of a sandbox. A snapshot is not necessary for this. These conditions do
@@ -197,10 +236,11 @@ word of owner-main.
 
 ### The risk that stays
 
-After the sign-in, the agent can read the credential. GitHub is an allowed
-host. So the credential can reach a transcript, telemetry, the archive or
-GitHub. No test can exclude this. The three limits on what leaves the sandbox
-lower the risk, and they do not remove it.
+After the sign-in, the agent can read the credential. A listed host is still a
+way out. The agent can also put the credential into its result in a form that the
+filter does not know. So the credential can reach a listed host, a transcript,
+telemetry, the archive or the private holding repository. No test can exclude
+this. The limits lower the risk, and they do not remove it.
 
 A copied credential can stay valid after the sign-out. Owner-main accepts this risk for the first sandbox.
 
@@ -213,10 +253,9 @@ stays on hold. Kore buys no API key.
 
 ## Consequences
 
-- No person signs in with a real account before each of the seven conditions
-  and each of the three output limits is in place. Each condition of the snapshot
-  risk must also be in place. This record builds none of the conditions, limits
-  or end rules.
+- No person signs in with a real account before each condition and each limit of
+  this record is in place. This record builds none of the conditions, limits or
+  end rules.
 - Each other agent sandbox keeps the rule: no token enters it.
 - Git holds no copy of the sign-in, not even encrypted.
 - Another credential in a sandbox is a violation of this record. A copy of the
