@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   runUnderLock,
   type HeavyRunDeps,
@@ -10,7 +10,23 @@ import {
   EXIT_USAGE,
   HELD_MARK,
   HEAVY_LOCK_WAIT_SECONDS,
+  expansionRefusal,
+  joinWords,
+  wrapperRefusal,
 } from "./heavy-run-rules.js";
+
+vi.mock("./heavy-run-rules.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./heavy-run-rules.js")>()),
+  wrapperRefusal: vi.fn(),
+  expansionRefusal: vi.fn(),
+  joinWords: vi.fn(),
+}));
+
+beforeEach(() => {
+  vi.mocked(wrapperRefusal).mockReturnValue(undefined);
+  vi.mocked(expansionRefusal).mockReturnValue(undefined);
+  vi.mocked(joinWords).mockImplementation((words) => words.join(" "));
+});
 
 const root =
   "/home/agent/development/corekraft/kore/.claude/worktrees/heavy-command";
@@ -23,6 +39,7 @@ function fakes(overrides: Partial<HeavyRunDeps> = {}) {
   const deps: HeavyRunDeps = {
     env: {},
     root,
+    cwd: root,
     lockFolder,
     judge: (command: string) => {
       judged.push(command);
@@ -57,17 +74,20 @@ describe("runUnderLock", () => {
   });
 
   it("refuses a shell wrapper before it waits for the lock", async () => {
+    vi.mocked(wrapperRefusal).mockReturnValue("the wrapper is refused");
     const { deps, stderr, locks } = fakes();
     expect(await runUnderLock(["bash", "-c", "rm -f x"], deps)).toBe(
       EXIT_REFUSED,
     );
-    expect(stderr.join("")).toMatch(/Instead, run the program itself/);
+    expect(stderr.join("")).toContain("the wrapper is refused");
     expect(locks).toHaveLength(0);
   });
 
   it("refuses a word the shell would expand before it waits for the lock", async () => {
-    const { deps, locks } = fakes();
+    vi.mocked(expansionRefusal).mockReturnValue("the word is expanded");
+    const { deps, stderr, locks } = fakes();
     expect(await runUnderLock(["rm", "$TARGET"], deps)).toBe(EXIT_REFUSED);
+    expect(stderr.join("")).toContain("the word is expanded");
     expect(locks).toHaveLength(0);
   });
 
@@ -147,5 +167,35 @@ describe("runUnderLock after the checks pass", () => {
     expect(stderr.join("")).toMatch(
       /^Not run: the wait for the heavy lock ended/,
     );
+  });
+});
+
+describe("runUnderLock runs in the caller's folder", () => {
+  it("runs the command in the caller's folder, which the judgement reads too", async () => {
+    const folder = `${root}/tools/harness`;
+    const { deps, locks } = fakes({
+      cwd: folder,
+      takeLock: (request) => {
+        locks.push(request);
+        return Promise.resolve({ started: true, code: 0 });
+      },
+    });
+    await runUnderLock(["make", "test"], deps);
+    expect(locks).toEqual([expect.objectContaining({ cwd: folder })]);
+  });
+});
+
+describe("runUnderLock checks the lock folder from the caller's folder", () => {
+  it("refuses a relative path that names the lock folder from a subfolder", async () => {
+    const { deps, stderr, locks } = fakes({
+      cwd: `${root}/tools/harness`,
+      lockFolder: `${root}/lanes`,
+    });
+
+    expect(
+      await runUnderLock(["cp", "../../lanes/heavy.lock", "x"], deps),
+    ).toBe(EXIT_REFUSED);
+    expect(stderr.join("")).toContain("names the heavy lock folder");
+    expect(locks).toEqual([]);
   });
 });

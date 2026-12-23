@@ -10,7 +10,11 @@ import {
 } from "./guard-role-reach.js";
 import { harnessAllowed, writes } from "./guard-role-writes.js";
 import { commandOf, splitSegments } from "./guard-shell.js";
-import { checkDeliveryBash, runsInline } from "./guard-role-delivery.js";
+import {
+  checkDeliveryBash,
+  runsInline,
+  segmentFolders,
+} from "./guard-role-delivery.js";
 import { isAbsolute, relative, resolve } from "node:path";
 import { block } from "./guard-verdict.js";
 import { REPORTING_ROLES } from "./guard-roles.js";
@@ -226,5 +230,25 @@ describe("checkDeliveryBash: a writer's shell and the worktree", () => {
     vi.mocked(splitSegments).mockReturnValue([message]);
 
     expect(bash("writer", "git commit")).toBeNull();
+  });
+});
+
+describe("segmentFolders: each segment gets the folder that the segments before it leave", () => {
+  it("moves with each cd, ignores cd -, and starts from the root for a relative cwd", () => {
+    expect(
+      segmentFolders(
+        [["cd", "tools"], ["ls"], ["cd", "-"], ["ls"], ["cd", "sub"], ["ls"]],
+        ROOT,
+        ROOT,
+      ),
+    ).toEqual([
+      ROOT,
+      `${ROOT}/tools`,
+      `${ROOT}/tools`,
+      `${ROOT}/tools`,
+      `${ROOT}/tools`,
+      `${ROOT}/tools/sub`,
+    ]);
+    expect(segmentFolders([["ls"]], ROOT, "tools")).toEqual([ROOT]);
   });
 });

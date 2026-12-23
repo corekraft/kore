@@ -134,6 +134,7 @@ owns:
     "tools/harness/integration/build-atomic.spec.ts",
     "tools/harness/integration/guard-role-protected-links.ts",
     "tools/harness/integration/integration-tier.spec.ts",
+    "tools/harness/integration/integration-path-filter.spec.ts",
     "tools/harness/integration/live-workflow.spec.ts",
     "tools/harness/integration/release-gate.spec.ts",
     "tools/harness/integration/role-tokens-local.spec.ts",
