@@ -190,7 +190,9 @@ describe("the daily line goes to one pinned log issue", () => {
 
     expect(result.status).toBe(0);
     expect(
-      calls.some((line) => line.startsWith(`issue create --title ${LOG_TITLE}`)),
+      calls.some((line) =>
+        line.startsWith(`issue create --title ${LOG_TITLE}`),
+      ),
     ).toBe(true);
     expect(comment).toBeGreaterThan(-1);
     expect(pin).toBeGreaterThan(comment);
