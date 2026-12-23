@@ -3,46 +3,30 @@ import type { PullPage } from "./mandate-pulls.js";
 const OPEN_PAGE_LIMIT = 5;
 const OPEN_QUALIFIERS = "is:open sort:created-asc";
 
-export interface OpenReadContext {
-  repo: string;
-  pullPage: (
-    qualifiers: string,
-    what: string,
-    after: string | null,
-  ) => Promise<PullPage | null>;
-  warn: (line: string) => void;
-}
+export type OpenStop = "unread" | "no-cursor" | "past-limit";
 
 export async function openPagesOf(
-  context: OpenReadContext,
-): Promise<PullPage[] | null> {
-  const what = `The open pull requests of ${context.repo}`;
+  readPage: (
+    qualifiers: string,
+    after: string | null,
+  ) => Promise<PullPage | null>,
+): Promise<PullPage[] | OpenStop> {
   const pages: PullPage[] = [];
   let after: string | null = null;
   for (;;) {
-    const page: PullPage | null = await context.pullPage(
-      OPEN_QUALIFIERS,
-      what,
-      after,
-    );
+    const page: PullPage | null = await readPage(OPEN_QUALIFIERS, after);
     if (page === null) {
-      return null;
+      return "unread";
     }
     pages.push(page);
     if (!page.hasNextPage) {
       return pages;
     }
     if (page.endCursor === null) {
-      context.warn(
-        `${what} could not be counted: GitHub reported a next page without an end cursor, so the reader cannot read it. Run the command again. If it repeats, check the query in tools/harness/src/cockpit/mandate-github-open.ts.`,
-      );
-      return null;
+      return "no-cursor";
     }
     if (pages.length >= OPEN_PAGE_LIMIT) {
-      context.warn(
-        `${what} run past five pages of 100, so their counts are unknown. The reader stops at five pages to keep within the GitHub rate limit. Close open pull requests, or change the page cap in tools/harness/src/cockpit/mandate-github-open.ts after a rate-limit check, then run the command again.`,
-      );
-      return null;
+      return "past-limit";
     }
     after = page.endCursor;
   }

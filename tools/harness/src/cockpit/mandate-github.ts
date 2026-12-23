@@ -211,8 +211,22 @@ async function snapshotOf(
   learn: (pages: (PullPage | null)[]) => Promise<boolean>,
 ): Promise<Snapshot> {
   const qualifiers = `is:merged merged:>=${sinceDate()} sort:updated-desc`;
-  const open = await openPagesOf({ repo, pullPage: reads.pullPage, warn });
+  const what = `The open pull requests of ${repo}`;
+  const read = await openPagesOf((openQualifiers, after) =>
+    reads.pullPage(openQualifiers, what, after),
+  );
   const first = await reads.pullPage(qualifiers, mergedWhatOf(repo));
+  if (read === "no-cursor") {
+    warn(
+      `${what} could not be counted: GitHub reported a next page without an end cursor, so the reader cannot read it. Run the command again. If it repeats, check the query in tools/harness/src/cockpit/mandate-pulls.ts.`,
+    );
+  }
+  if (read === "past-limit") {
+    warn(
+      `${what} run past five pages of 100, so their counts are unknown. The reader stops at five pages to keep within the GitHub rate limit. Close open pull requests, or change the page cap in tools/harness/src/cockpit/mandate-github-open.ts after a rate-limit check, then run the command again.`,
+    );
+  }
+  const open = typeof read === "string" ? null : read;
   const labelsReady = await learn([...(open ?? []), first]);
   return {
     open: open === null ? null : open.flatMap((page) => page.pulls),

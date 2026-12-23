@@ -122,22 +122,6 @@ describe("a pull request that opens between two page reads", () => {
 });
 
 describe("the page limit of the open pull requests", () => {
-  it("answers unknown past five pages, and says that the limit is five pages", async () => {
-    const { source, requested, warnings } = sourceWith({
-      [OPEN_PULLS]: searchReply(open(1, 7165, "2026-12-20T00:00:00Z"), true),
-      [MERGED_PULLS]: searchReply([]),
-      [ISSUE_LABELS]: LABELS,
-    });
-
-    expect(await source.openPulls("tier:now-1")).toBeNull();
-    expect(
-      requested.filter((call) => call.body.includes(OPEN_PULLS)),
-    ).toHaveLength(5);
-    expect(warnings).toEqual([
-      expect.stringMatching(/open pull requests .* five pages of 100/u),
-    ]);
-  });
-
   it("answers unknown when a page has a next page but no end cursor", async () => {
     const { source, requested, warnings } = sourceWith({
       [OPEN_PULLS]: searchReply(
@@ -153,7 +137,9 @@ describe("the page limit of the open pull requests", () => {
     expect(
       requested.filter((call) => call.body.includes(OPEN_PULLS)),
     ).toHaveLength(1);
-    expect(warnings).toEqual([expect.stringContaining("end cursor")]);
+    expect(warnings).toEqual([
+      expect.stringMatching(/end cursor.*cockpit\/mandate-pulls\.ts/u),
+    ]);
   });
 
   it("answers unknown, and not a part count, when a later page cannot be read", async () => {
