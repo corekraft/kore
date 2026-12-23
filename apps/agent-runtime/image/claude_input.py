@@ -20,37 +20,51 @@ class NotWaiting(Exception):
     pass
 
 
+class NotStarted(Exception):
+    def __init__(self, cause):
+        super().__init__("%s. The sentence can be in the input line: read terminal main before another call." % cause)
+
+
+class HcFailed(Exception):
+    pass
+
+
 def say(sentence, run=subprocess.run):
-    before = terminal(run)
-    refuse_unless_waiting(before, run)
     try:
-        sent = hc(run, SEND_SECONDS, "send", "--json", TERMINAL, sentence)
+        before = terminal(run)
+        refuse_unless_waiting(before, run)
+    except HcFailed as failed:
+        raise NotWaiting("%s. Run hc server status in the sandbox, open terminal main, then call again." % failed) from None
+    try:
+        sent = hc(run, SEND_SECONDS, "send", "--json", TERMINAL, sentence, shown=2)
+        if not said_started(sent) and not began_after(terminal(run), before):
+            raise NotStarted("Claude Code did not start")
+    except HcFailed as failed:
+        raise NotStarted(failed) from None
+
+
+def hc(run, seconds, *arguments, shown=None):
+    command = " ".join(["hc", *arguments[:shown]])
+    try:
+        done = run(["hc", *arguments], stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace", timeout=seconds)
     except subprocess.TimeoutExpired:
-        return False
-    if sent.returncode == BLOCKED_EXIT:
+        raise HcFailed("%s did not answer in %d seconds" % (command, seconds)) from None
+    if done.returncode == BLOCKED_EXIT and arguments[0] == "send":
         raise NotWaiting("A dialog opened in terminal main. The owner answers it, then call again.")
-    return sent.returncode == 0 and (said_started(sent.stdout) or began_after(terminal(run), before))
-
-
-def hc(run, seconds, *arguments):
-    return run(["hc", *arguments], stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace", timeout=seconds)
+    if done.returncode:
+        raise HcFailed("%s exited %d: %s" % (command, done.returncode, done.stderr.strip()[-300:]))
+    return done.stdout
 
 
 def terminal(run):
+    answer = hc(run, HC_SECONDS, "get", TERMINAL, "--json")
     try:
-        got = hc(run, HC_SECONDS, "get", TERMINAL, "--json")
-        found = json.loads(got.stdout) if got.returncode == 0 else {}
-    except (subprocess.TimeoutExpired, ValueError):
-        return {}
-    return found if isinstance(found, dict) else {}
-
-
-def screen(run):
-    try:
-        read = hc(run, HC_SECONDS, "read", TERMINAL, "--lines", "0")
-    except subprocess.TimeoutExpired:
-        return ""
-    return read.stdout if read.returncode == 0 else ""
+        found = json.loads(answer)
+    except ValueError:
+        found = None
+    if not isinstance(found, dict):
+        raise HcFailed("hc get %s --json answered no JSON object" % TERMINAL)
+    return found
 
 
 def refuse_unless_waiting(found, run):
@@ -60,7 +74,7 @@ def refuse_unless_waiting(found, run):
             "No Claude Code waits for input in terminal main. The owner signs in to Claude Code there, answers "
             "each dialog and leaves it open. Then call again."
         )
-    if not shows_an_empty_input_line(screen(run)):
+    if not shows_an_empty_input_line(hc(run, HC_SECONDS, "read", TERMINAL, "--lines", "0")):
         raise NotWaiting(
             "The screen of terminal main does not show an empty input line. The owner closes each menu and "
             "clears the line. Then call again."

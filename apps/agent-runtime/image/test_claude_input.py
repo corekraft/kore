@@ -68,7 +68,7 @@ class Hc:
     def done(self, argv, answer):
         if isinstance(answer, BaseException):
             raise answer
-        return subprocess.CompletedProcess(argv, answer[0], answer[1], "")
+        return subprocess.CompletedProcess(argv, answer[0], answer[1], "no such terminal\n" if answer[0] else "")
 
 
 class SayTest(unittest.TestCase):
@@ -83,7 +83,7 @@ class SayTest(unittest.TestCase):
         for name, status in WAITS.items():
             with self.subTest(screen=name):
                 hc = Hc(status, screen(name))
-                self.assertTrue(claude_input.say(SENTENCE, run=hc))
+                claude_input.say(SENTENCE, run=hc)
                 self.assertEqual([["--json", "main", SENTENCE]], hc.typed)
 
     def test_types_nothing_in_each_other_state(self):
@@ -102,39 +102,62 @@ class SayTest(unittest.TestCase):
             with self.subTest(status=status):
                 self.assert_types_nothing(Hc(status), "terminal main")
 
-    def test_types_nothing_when_hc_cannot_say_what_the_terminal_shows(self):
+    def test_types_nothing_and_names_the_cause_when_hc_cannot_say_what_the_terminal_shows(self):
         late = subprocess.TimeoutExpired("hc", 30)
-        for broken in ({"get": (3, "")}, {"get": late}, {"get": (0, "not json")}, {"read": (1, "")}, {"read": late}):
+        causes = (
+            ({"get": (3, "")}, "hc get main --json exited 3: no such terminal"),
+            ({"get": late}, "hc get main --json did not answer in 30 seconds"),
+            ({"get": (0, "not json")}, "hc get main --json answered no JSON object"),
+            ({"read": (1, "")}, "hc read main --lines 0 exited 1: no such terminal"),
+            ({"read": late}, "hc read main --lines 0 did not answer in 30 seconds"),
+        )
+        for broken, cause in causes:
             with self.subTest(broken=broken):
                 hc = Hc()
                 hc.answers.update(broken)
-                self.assert_types_nothing(hc, "terminal main")
+                self.assert_types_nothing(hc, cause)
 
     def test_types_nothing_when_hc_refuses_because_a_dialog_opened(self):
-        with self.assertRaises(claude_input.NotWaiting):
+        with self.assertRaises(claude_input.NotWaiting) as refused:
             claude_input.say(SENTENCE, run=Hc(sent=(9, "")))
+        self.assertIn("A dialog opened", str(refused.exception))
 
     def test_sees_work_that_hc_did_not_see_start(self):
         answered = (0, '{"started":false,"status":"idle","turn":3}')
         for after in ((WORKING, 3), (QUESTION, 3), (DONE, 4)):
             with self.subTest(after=after):
                 hc = Hc(sent=answered, after=after)
-                self.assertTrue(claude_input.say(SENTENCE, run=hc))
+                claude_input.say(SENTENCE, run=hc)
                 self.assertEqual(1, len(hc.typed))
 
-    def test_says_that_the_work_did_not_start_and_does_not_type_again(self):
-        unsure = (
-            (0, '{"started":false,"status":"idle","turn":0}'),
-            (0, '{"started":null,"status":null,"turn":0}'),
-            (0, "not json"),
-            (1, ""),
-            subprocess.TimeoutExpired("hc", 90),
+    def assert_not_started(self, hc, cause):
+        with self.assertRaises(claude_input.NotStarted) as failed:
+            claude_input.say(SENTENCE, run=hc)
+        self.assertEqual(1, len(hc.typed))
+        self.assertIn(cause, str(failed.exception))
+        self.assertIn("read terminal main before another call", str(failed.exception))
+
+    def test_says_why_the_work_did_not_start_and_does_not_type_again(self):
+        causes = (
+            ((0, '{"started":false,"status":"idle","turn":3}'), "Claude Code did not start"),
+            ((0, '{"started":null,"status":null,"turn":3}'), "Claude Code did not start"),
+            ((0, "not json"), "Claude Code did not start"),
+            ((1, ""), "hc send --json exited 1: no such terminal"),
+            (subprocess.TimeoutExpired("hc", 90), "hc send --json did not answer in 90 seconds"),
         )
-        for sent in unsure:
+        for sent, cause in causes:
             with self.subTest(sent=sent):
-                hc = Hc(sent=sent)
-                self.assertFalse(claude_input.say(SENTENCE, run=hc))
-                self.assertEqual(1, len(hc.typed))
+                self.assert_not_started(Hc(sent=sent), cause)
+
+    def test_says_that_the_work_did_not_start_when_hc_cannot_be_read_after_the_sentence(self):
+        class Lost(Hc):
+            def __call__(self, argv, **options):
+                if argv[1] == "get" and self.typed:
+                    raise subprocess.TimeoutExpired("hc", 30)
+                return super().__call__(argv, **options)
+
+        hc = Lost(sent=(0, '{"started":false,"status":"idle","turn":3}'))
+        self.assert_not_started(hc, "hc get main --json did not answer in 30 seconds")
 
 
 if __name__ == "__main__":
