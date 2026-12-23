@@ -6,3 +6,4 @@ export {
   type Entry,
 } from "./holding.js";
 export { HoldingError } from "./manifest.js";
+export { secretIn } from "./secrets.js";

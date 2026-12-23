@@ -2,6 +2,7 @@ import type { Runner } from "../runtime/index.js";
 import type { Checked } from "./holding.js";
 import { HoldingError } from "./manifest.js";
 import { gitFailed, SafeGit } from "./safe-git.js";
+import { requireClean } from "./secrets.js";
 
 export interface Built {
   commit: string;
@@ -19,8 +20,8 @@ export class HoldingBuild {
   private readonly git: SafeGit;
 
   constructor(
-    runner: Runner,
-    root: string,
+    private readonly runner: Runner,
+    private readonly root: string,
     private readonly env: Record<string, string>,
     private readonly index: string,
   ) {
@@ -47,6 +48,14 @@ export class HoldingBuild {
     title: string,
     worktree: string,
   ): Promise<Built> {
+    const paragraphs = [
+      `chore: apply the sandbox result of ${title}`,
+      `Refs #${checked.ticket}`,
+      `Holding commit: ${checked.commit}`,
+    ];
+    await requireClean(this.runner, this.root, [
+      { where: "The commit message", text: paragraphs.join("\n\n") },
+    ]);
     const branch = `holding/ticket-${checked.ticket}`;
     const exists = await this.answers([
       "rev-parse",
@@ -64,12 +73,7 @@ export class HoldingBuild {
         tree,
         "-p",
         checked.base,
-        "-m",
-        `chore: apply the sandbox result of ${title}`,
-        "-m",
-        `Refs #${checked.ticket}`,
-        "-m",
-        `Holding commit: ${checked.commit}`,
+        ...paragraphs.flatMap((paragraph) => ["-m", paragraph]),
       ])
     ).trim();
     await this.git.out(["worktree", "add", "-b", branch, worktree, commit]);

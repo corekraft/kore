@@ -3,7 +3,7 @@ import type { CommandContext } from "../runtime/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
 import { activationOn } from "../judge/index.js";
 import { checklistModes, repoOf } from "./judge-shared.js";
-import { openedBody } from "./pr-author-marker.js";
+import { checkedOpenedBody } from "./pr-open-holding.js";
 import { checkPattern, refusalOf, reportOf } from "./pr-open-pattern.js";
 import { gatedBody } from "./pr-open-prepare.js";
 import { flagNamesModeOfContext } from "./pr-open-flag-mode.js";
@@ -27,8 +27,8 @@ vi.mock("./judge-shared.js", () => ({
 type Modes = Awaited<ReturnType<typeof checklistModes>>;
 const modes = (mode: "audit" | "enforce") =>
   ({ "pattern-match": mode }) as unknown as Modes;
-vi.mock("./pr-author-marker.js", () => ({
-  openedBody: vi.fn(),
+vi.mock("./pr-open-holding.js", () => ({
+  checkedOpenedBody: vi.fn(),
 }));
 vi.mock("./pr-open-pattern.js", () => ({
   checkPattern: vi.fn(),
@@ -68,8 +68,8 @@ beforeEach(() => {
   vi.mocked(refusalOf).mockReturnValue(undefined);
   vi.mocked(reportOf).mockReset();
   vi.mocked(reportOf).mockReturnValue("pattern check: report\n");
-  vi.mocked(openedBody).mockReset();
-  vi.mocked(openedBody).mockImplementation((_context, body) =>
+  vi.mocked(checkedOpenedBody).mockReset();
+  vi.mocked(checkedOpenedBody).mockImplementation((_context, body) =>
     Promise.resolve(`SIGNED\n${body}`),
   );
   vi.mocked(ticketGate).mockReset();
@@ -126,7 +126,7 @@ describe("gatedBody checks the ticket's pattern only when the PR names an issue"
     const { context, stderr } = contextOf();
     await gatedBody(context, { ...INPUT, issue: 4361 });
     expect(stderr).toHaveBeenCalledWith("warning: pattern mismatch: T.\n");
-    expect(openedBody).toHaveBeenCalled();
+    expect(checkedOpenedBody).toHaveBeenCalled();
   });
 
   it("runs no ticket gate when the PR names no issue", async () => {
@@ -141,7 +141,7 @@ describe("gatedBody checks the ticket's pattern only when the PR names an issue"
     await expect(gatedBody(context, { ...INPUT, issue: 4361 })).rejects.toThrow(
       "pattern mismatch: T.",
     );
-    expect(openedBody).not.toHaveBeenCalled();
+    expect(checkedOpenedBody).not.toHaveBeenCalled();
   });
 });
 
@@ -165,16 +165,24 @@ describe("gatedBody signs the body and returns the repository it targets", () =>
     );
   });
 
-  it("hands openedBody the idea it was given", async () => {
+  it("hands checkedOpenedBody the idea it was given", async () => {
     const { context } = contextOf();
     await gatedBody(context, INPUT);
-    expect(openedBody).toHaveBeenCalledWith(context, "Summary.\n", "0030");
+    expect(checkedOpenedBody).toHaveBeenCalledWith(
+      context,
+      "Summary.\n",
+      "0030",
+    );
   });
 
-  it("hands openedBody no idea for an explicit none", async () => {
+  it("hands checkedOpenedBody no idea for an explicit none", async () => {
     const { context } = contextOf();
     await gatedBody(context, { ...INPUT, idea: "none" });
-    expect(openedBody).toHaveBeenCalledWith(context, "Summary.\n", undefined);
+    expect(checkedOpenedBody).toHaveBeenCalledWith(
+      context,
+      "Summary.\n",
+      undefined,
+    );
   });
 });
 
@@ -185,7 +193,7 @@ describe("gatedBody refuses a failing check before the body is signed", () => {
     await expect(gatedBody(context, INPUT)).rejects.toThrow(
       "pattern mismatch: R. Fix it.",
     );
-    expect(openedBody).not.toHaveBeenCalled();
+    expect(checkedOpenedBody).not.toHaveBeenCalled();
   });
 });
 
@@ -207,7 +215,7 @@ describe("gatedBody runs the check only on the diff the checkout holds", () => {
     const { context } = contextOf({ base: "main" });
     await gatedBody(context, INPUT);
     expect(checkPattern).not.toHaveBeenCalled();
-    expect(openedBody).toHaveBeenCalled();
+    expect(checkedOpenedBody).toHaveBeenCalled();
   });
 
   it("reports under --dry-run that the check was not run when --head names a head", async () => {
@@ -286,7 +294,7 @@ describe("gatedBody refuses a body that names a file or flag HEAD does not have,
     await expect(gatedBody(context, INPUT)).rejects.toThrow(
       "docs/gone.md: no such file at HEAD",
     );
-    expect(openedBody).not.toHaveBeenCalled();
+    expect(checkedOpenedBody).not.toHaveBeenCalled();
   });
 
   it("refuses under --dry-run the same way", async () => {
@@ -295,6 +303,6 @@ describe("gatedBody refuses a body that names a file or flag HEAD does not have,
     );
     const { context } = contextOf({ "dry-run": true });
     await expect(gatedBody(context, INPUT)).rejects.toThrow("`loop-missing`");
-    expect(openedBody).not.toHaveBeenCalled();
+    expect(checkedOpenedBody).not.toHaveBeenCalled();
   });
 });

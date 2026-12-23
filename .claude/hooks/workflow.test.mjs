@@ -408,6 +408,7 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run lint:yaml-flow",
     "mise run lint:yaml-scalars",
     "mise run scan",
+    "mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/image-secret-scan",
     "mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent",
     "mise run test-flagger",
     "mise run test-session-mapper",
@@ -2648,9 +2649,16 @@ test("the guard job runs on a schedule and on a push to main, checks out the rep
     false,
   );
   assert.match(guard.text, /^ {4}permissions:\n {6}actions: write\n {6}contents: read\n/m);
-  assert.match(guard.text, /^ {4}concurrency:\n {6}group: release-tag-guard\n {6}cancel-in-progress: false\n/m);
+  assert.match(guard.text, /^ {4}concurrency:\n {6}group: release-tag-guard\n {6}cancel-in-progress: false\n {6}queue: max\n/m);
   assert.match(guard.text, /^ {6}- uses: actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n {8}with:\n {10}persist-credentials: false\n/m);
   assert.match(guard.text, /^ {8}run: \.github\/scripts\/release-tag-guard\.sh\n/m);
+});
+
+test("each release job that all commits share a group for keeps the pending request of each commit", () => {
+  for (const [name, group] of [["release-please", "release-please"], ["guard", "release-tag-guard"]]) {
+    const block = jobText(name).match(/^ {4}concurrency:\n((?: {6}.*\n)+)/m)[1];
+    assert.equal(block, `      group: ${group}\n      cancel-in-progress: false\n      queue: max\n`);
+  }
 });
 
 test("the dispatch job keeps its gate and its tag dispatch, so the guard adds nothing to it", () => {

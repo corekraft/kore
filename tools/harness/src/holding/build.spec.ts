@@ -35,7 +35,10 @@ function world(answers: Record<string, Partial<RunResult>> = {}) {
     ...answers,
   };
   const runner: Runner = {
-    run(_, args, options) {
+    run(command, args, options) {
+      if (command !== "git") {
+        return Promise.resolve({ stdout: "", stderr: "", code: 0 });
+      }
       const git = args.slice(args.indexOf("--literal-pathspecs") + 1).join(" ");
       calls.push({ git, options });
       const found =
@@ -78,6 +81,16 @@ describe("HoldingBuild.diff", () => {
 });
 
 describe("HoldingBuild.commit", () => {
+  it("refuses a title that holds a credential, and commits nothing", async () => {
+    const { build, ran } = world();
+    const madeUp = `${["sk", "ant", ""].join("-")}${"made-up-".repeat(4)}`;
+
+    await expect(build.commit(checked, `see ${madeUp}`, "/w")).rejects.toThrow(
+      "The commit message holds a secret",
+    );
+    expect(ran()).toEqual([]);
+  });
+
   it("commits on the base, adds a worktree and only then merges main", async () => {
     const { build, ran } = world();
 

@@ -8,6 +8,7 @@ import {
   type ManifestFile,
 } from "./manifest.js";
 import { gitFailed, SafeGit } from "./safe-git.js";
+import { requireClean } from "./secrets.js";
 
 export const HOLDING_REPOSITORY =
   "https://github.com/corekraft/agent-runtime-holding.git";
@@ -30,7 +31,10 @@ type Held = Map<string, { mode: string; type: string; blob: string }>;
 export class Holding {
   private readonly git: SafeGit;
 
-  constructor(runner: Runner, root: string) {
+  constructor(
+    private readonly runner: Runner,
+    private readonly root: string,
+  ) {
     this.git = new SafeGit(runner, root);
   }
 
@@ -41,14 +45,18 @@ export class Holding {
       );
     }
     await this.git.out(["fetch", "--no-tags", HOLDING_REPOSITORY, commit]);
+    const about = await this.git.out(["cat-file", "commit", commit]);
+    await this.clean("The text of the holding commit", about);
     const held = await this.listed(["-r", "-z", "--full-tree", commit]);
     const manifest = held.get("manifest.json");
     if (manifest === undefined) {
       throw refusal("The commit holds no manifest.json.");
     }
-    const { ticket, base, files } = parseManifest(
-      await this.git.out(["cat-file", "blob", manifest.blob]),
-    );
+    const named = await this.git.out(["cat-file", "blob", manifest.blob]);
+    await this.clean("manifest.json", named);
+    const { ticket, base, files } = parseManifest(named);
+    const names = [...held.keys(), ...files.map(({ path }) => path)];
+    await this.clean("A file name", names.join("\n"));
     await this.unmoved(commit, ticket);
     await this.onMain(base);
     this.allNamed(held, files);
@@ -57,6 +65,10 @@ export class Holding {
       entries.push(await this.entry(base, held, file));
     }
     return { commit, ticket, base, entries };
+  }
+
+  private async clean(where: string, text: string): Promise<void> {
+    await requireClean(this.runner, this.root, [{ where, text }]);
   }
 
   private async listed(args: string[]): Promise<Held> {
@@ -135,12 +147,12 @@ export class Holding {
     const raw = await this.git.out(["cat-file", "blob", found.blob], {
       binary: true,
     });
-    const digest = createHash("sha256")
-      .update(Buffer.from(raw, "base64"))
-      .digest("hex");
+    const content = Buffer.from(raw, "base64");
+    const digest = createHash("sha256").update(content).digest("hex");
     if (digest !== file.sha256) {
       throw refusal(`\`${path}\` differs from its digest in manifest.json.`);
     }
+    await this.clean(`\`${path}\``, content.toString());
     return { path, mode: found.mode, blob: found.blob };
   }
 }
