@@ -6,12 +6,14 @@ import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
+import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -26,14 +28,17 @@ internal class FakeAte : AteCommand {
     var garbled = false
     var refused = false
     val unanswered = mutableSetOf<String>()
+    val policies = linkedMapOf<String, String>()
+    var livePolicy: String? = null
 
     override fun run(arguments: List<String>): AteResult {
-        calls += arguments.joinToString(" ")
+        calls += arguments.joinToString(" ").replace(Regex("-f \\S+"), "-f <manifest>")
         val (verb, kind) = arguments
-        assertEquals("actor", kind)
         assertEquals(listOf("-a", "trial-space"), arguments.dropWhile { it != "-a" }.take(2))
         val name = arguments[2].takeUnless { it == "-a" }
         if (refused) return failed("failed to $verb actor: rpc error: code = PermissionDenied desc = no")
+        if (kind == "egress-policy") return policy(verb, checkNotNull(name), arguments)
+        assertEquals("actor", kind)
         if (garbled && verb == "get") return AteResult(0, "not json", "")
         if (verb == "get" && name in unanswered) return failed("failed to get actor: rpc error: code = Unavailable")
         if (verb in broken) return failed("failed to $verb actor: rpc error: code = Unavailable desc = no answer")
@@ -57,6 +62,20 @@ internal class FakeAte : AteCommand {
     }
 
     private fun failed(message: String) = AteResult(1, "", "Error: $message\n")
+
+    private fun policy(verb: String, name: String, arguments: List<String>): AteResult {
+        val call = "failed to $verb egress policy for actor \"$name\": rpc error: code ="
+        if ("$verb egress-policy" in broken) return failed("$call Unavailable desc = no answer")
+        if (verb == "create") {
+            if (name !in actors) return failed("$call FailedPrecondition desc = parent Actor does not exist")
+            if (name in policies) return failed("$call AlreadyExists desc = EgressPolicy already exists")
+            policies[name] = Files.readString(Path.of(arguments[arguments.indexOf("-f") + 1]))
+            return AteResult(0, "", "")
+        }
+        val live = livePolicy ?: policies[name].orEmpty()
+        val none = "actor \"$name\" in atespace \"trial-space\" has no egress policy\n"
+        return AteResult(0, live, if (live.isEmpty()) none else "")
+    }
 
     private fun listed() =
         if (actors.isEmpty()) "{}" else """{"actors": [${actors.keys.joinToString { json(it) }}]}"""
@@ -88,12 +107,201 @@ class SubstrateSandboxClusterTest {
         services: List<String> = emptyList(),
     ) = SandboxSpec(id, suborg, "agent-runtime", "agent-runtime", "trial", SandboxSize(size, 4, 4), services = services)
 
+    private val confined = listOf(
+        "create egress-policy sandbox-7 -a trial-space -f <manifest>",
+        "get egress-policy sandbox-7 -a trial-space -o json",
+    )
+
+    private val hosts = listOf("api.anthropic.com", "claude.ai", "platform.claude.com", "downloads.claude.ai")
+
+    private fun rule(names: List<String> = hosts, kind: String = "tlsPassthrough", ports: String = "\"numbers\":[443]") =
+        """{"$kind":{"hostnames":[${names.joinToString(",") { "\"$it\"" }}],"ports":{$ports}}}"""
+
+    private fun policyOf(vararg rules: String) =
+        """{"metadata":{"atespace":"trial-space","name":"default"},"rules":[${rules.joinToString(",")}]}"""
+
+    private val others = listOf(
+        "",
+        policyOf(),
+        policyOf(rule(hosts + "example.com")),
+        policyOf(rule(hosts.drop(1))),
+        policyOf(rule(listOf("*"))),
+        policyOf(rule(ports = "\"numbers\":[443,80]")),
+        policyOf(rule(ports = "\"numbers\":[8443]")),
+        policyOf(rule(ports = "\"all\":{}")),
+        policyOf(rule(kind = "https")),
+        policyOf(rule(), rule(listOf("example.com"))),
+    )
+
+    @Test
+    fun `the actor gets a policy for exactly the listed hosts on port 443`() {
+        cluster.create(spec("7"), "session-1", started)
+
+        assertEquals(policyOf(rule()), ate.policies["sandbox-7"])
+    }
+
+    @Test
+    fun `a start that cannot set or read the policy fails, and the actor never runs`() {
+        for (call in listOf("create egress-policy", "get egress-policy")) {
+            ate.broken += call
+
+            val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "session-1", started) }
+
+            val message = failed.message.orEmpty()
+            assertTrue("may create and get egress policies in the atespace trial-space" in message, message)
+            assertFalse("kubectl-ate get" in message, message)
+            assertTrue(ate.calls.none { it.startsWith("resume") }, call)
+            assertTrue(ate.actors.isEmpty(), call)
+            ate.broken.clear()
+            ate.policies.clear()
+        }
+    }
+
+    @Test
+    fun `a start whose live policy is absent, empty or different fails, and the actor never runs`() {
+        for (live in others) {
+            ate.livePolicy = live
+
+            val failed = assertThrows(SubstrateFailed::class.java, { cluster.create(spec("7"), "s-1", started) }, live)
+
+            assertEquals(false, failed.retry, live)
+            assertTrue(ate.calls.none { it.startsWith("resume") }, live)
+            assertTrue(ate.actors.isEmpty(), live)
+        }
+    }
+
+    @Test
+    fun `a suspended agent sandbox whose policy changed does not resume`() {
+        cluster.create(spec("7"), "session-1", started)
+        cluster.suspend("7")
+        ate.livePolicy = policyOf(rule(hosts + "example.com"))
+
+        assertThrows(SubstrateFailed::class.java) { cluster.resume("7") }
+
+        assertEquals("ACTOR_STATE_SUSPENDED", ate.actors["sandbox-7"])
+    }
+
+    @Test
+    fun `a command reaches no actor whose policy is absent, empty or different`() {
+        val asked = mutableListOf<String>()
+        val settings = AgentRuntimeSettings.Substrate(atespace = "trial-space")
+        val talking = SubstrateSandboxCluster(ate, settings, records) { actor, _ ->
+            asked += actor
+            CommandResult("", "", 0)
+        }
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+
+        for (live in others) {
+            ate.livePolicy = live
+
+            assertThrows(SubstrateFailed::class.java, { talking.run("7", "uname -a") }, live)
+        }
+        assertEquals(emptyList<String>(), asked)
+    }
+
+    private fun attaching(asked: MutableList<String>) = SubstrateSandboxCluster(
+        ate,
+        AgentRuntimeSettings.Substrate(atespace = "trial-space"),
+        records,
+        object : ActorChannel {
+            override fun run(actor: String, command: String) = CommandResult("", "", 0)
+
+            override fun terminal(
+                actor: String,
+                name: String,
+                key: String,
+                rows: Int,
+                cols: Int,
+                person: Boolean,
+            ): SandboxTerminal {
+                asked += actor
+                throw SandboxActionUnavailable()
+            }
+        },
+    )
+
+    @Test
+    fun `no terminal opens in an actor whose policy is absent, empty or different`() {
+        val asked = mutableListOf<String>()
+        val talking = attaching(asked)
+        ate.actors["sandbox-7"] = "ACTOR_STATE_RUNNING"
+
+        for (live in others) {
+            ate.livePolicy = live
+
+            for (person in listOf(false, true)) {
+                assertThrows(SubstrateFailed::class.java, { talking.terminal("7", "main", "k", 24, 80, person) }, live)
+            }
+        }
+        assertEquals(emptyList<String>(), asked)
+    }
+
+    @Test
+    fun `a terminal goes to an actor that has the listed policy`() {
+        val asked = mutableListOf<String>()
+        val talking = attaching(asked)
+        talking.create(spec("7"), "session-1", started)
+
+        assertThrows(SandboxActionUnavailable::class.java) { talking.terminal("7", "main", "k", 24, 80, false) }
+
+        assertEquals(listOf("sandbox-7"), asked)
+    }
+
+    @Test
+    fun `a policy answer that is not JSON names the command that reads the policy`() {
+        cluster.create(spec("7"), "session-1", started)
+        ate.livePolicy = "not json"
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.run("7", "uname -a") }
+        assertTrue("kubectl-ate get egress-policy sandbox-7 -a trial-space" in failed.message.orEmpty(), failed.message)
+    }
+
+    @Test
+    fun `a failed start names the missing policy and a step that works after the actor is deleted`() {
+        ate.livePolicy = ""
+
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "session-1", started) }
+
+        val message = failed.message.orEmpty()
+        assertTrue("sandbox-7 has no egress policy" in message, message)
+        assertTrue("what else writes egress policies in the atespace trial-space" in message, message)
+        assertTrue("send the start again" in message, message)
+        assertFalse("kubectl-ate get" in message, message)
+        assertFalse("stop the agent sandbox" in message, message)
+    }
+
+    @Test
+    fun `a start that fails on an actor it did not make keeps the command that reads its policy`() {
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+        ate.livePolicy = ""
+
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "session-1", started) }
+
+        val message = failed.message.orEmpty()
+        assertTrue("kubectl-ate get egress-policy sandbox-7 -a trial-space" in message, message)
+        assertTrue("stop the agent sandbox and start a new one" in message, message)
+        assertEquals("ACTOR_STATE_SUSPENDED", ate.actors["sandbox-7"])
+    }
+
+    @Test
+    fun `a refused resume or command says how to read the policy and to replace the agent sandbox`() {
+        cluster.create(spec("7"), "session-1", started)
+        ate.livePolicy = ""
+
+        for (refused in listOf<() -> Unit>({ cluster.resume("7") }, { cluster.run("7", "uname -a") })) {
+            val message = assertThrows(SubstrateFailed::class.java) { refused() }.message.orEmpty()
+
+            assertTrue("kubectl-ate get egress-policy sandbox-7 -a trial-space" in message, message)
+            assertTrue("stop the agent sandbox and start a new one" in message, message)
+        }
+    }
+
     @Test
     fun `a start creates an actor from the template and resumes it`() {
         val record = cluster.create(spec("7"), "session-1", started)
 
         assertEquals(
-            listOf("create actor sandbox-7 -a trial-space --template shell-template", "resume actor sandbox-7 -a trial-space"),
+            listOf("create actor sandbox-7 -a trial-space --template shell-template") + confined +
+                "resume actor sandbox-7 -a trial-space",
             ate.calls.drop(1),
         )
         assertEquals(SandboxState.HELD, record.state)
@@ -310,7 +518,10 @@ class SubstrateSandboxClusterTest {
         cluster.suspend("7")
         cluster.resume("7")
 
-        assertEquals(listOf("suspend actor sandbox-7 -a trial-space", "resume actor sandbox-7 -a trial-space"), ate.calls)
+        assertEquals(
+            listOf("suspend actor sandbox-7 -a trial-space") + confined + "resume actor sandbox-7 -a trial-space",
+            ate.calls,
+        )
         ate.broken += "suspend"
         assertTrue("code = Unavailable" in assertThrows(SubstrateFailed::class.java) { cluster.suspend("7") }.message.orEmpty())
     }
@@ -322,6 +533,7 @@ class SubstrateSandboxClusterTest {
             asked += actor to command
             CommandResult("hello", "", 0)
         }
+        talking.create(spec("7"), "session-1", started)
 
         assertEquals(CommandResult("hello", "", 0), talking.run("7", "echo hello"))
         assertEquals(listOf("sandbox-7" to "echo hello"), asked)
