@@ -48,7 +48,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   outside the microVM. The one exception is the sign-in that the record above
   permits.
 - **An agent sandbox that lives on.** An agent sandbox is never used twice. A held agent sandbox
-  ends after 2 hours idle or 24 hours alive. A signed-in agent sandbox takes
+  ends after 2 hours idle or 24 hours alive. A marked agent sandbox takes
   many tickets of one lane. It has its own end rules, which the record above
   gives.
 - **Its own access model.** An agent sandbox is a caller, and its access is the set of
@@ -72,7 +72,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 ## Invariants
 
 - **One session, one agent sandbox.** No agent sandbox runs two sessions or runs
-  again. The one exception is a signed-in agent sandbox.
+  again. The one exception is a marked agent sandbox.
 - **No token enters an agent sandbox.** The one exception has its own record. See
   [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](decisions/0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md).
 - **Archive first.** An agent sandbox ends only after its archive is confirmed.

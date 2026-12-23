@@ -56,8 +56,8 @@ root on the node.
    and
    [agent-runtime adopts Agent Substrate](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md).
    It says who can read the credential. Owner-main approves its exact head.
-2. Suspend stays off for a sandbox with the mark for sign-in. The start of the
-   sandbox sets the mark. The service refuses the suspend call. The service
+2. Suspend stays off for a marked agent sandbox, which is an agent sandbox with
+   the mark for sign-in. The start of the sandbox sets the mark. The service refuses the suspend call. The service
    makes no golden snapshot from such a sandbox. A test shows each refusal.
 3. The relay hardening reaches `main`
    ([`fix(agent-runtime): harden the terminal relay before the image is published or runs outside the trial`](https://github.com/corekraft/kore/issues/8424)).
@@ -86,18 +86,18 @@ root on the node.
 
 - kore-nonprod only.
 - One sandbox first. More sandboxes come only after a report.
-- One signed-in sandbox can take many tickets of one lane, each from a clean
-  worktree. It never serves two lanes.
+- One marked agent sandbox can take many tickets of one lane, each from a
+  clean worktree. It never serves two lanes.
 - The sandbox ends after 7 days at most.
 
 [Agents run in throwaway Kata Containers agent sandboxes](../../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md)
 gives each session its own agent sandbox. It ends a held agent sandbox after
-2 hours idle or 24 hours alive. For an agent sandbox with the mark for sign-in,
-and for no other, this record replaces these rules. The reason for many tickets
+2 hours idle or 24 hours alive. For a marked agent sandbox, and for no
+other, this record replaces these rules. The reason for many tickets
 is that only the owner can sign in. A new agent sandbox for each session needs
 the owner each time.
 
-### When an agent sandbox with the mark ends
+### When a marked agent sandbox ends
 
 Owner-main ruled these end rules on 2026-12-23. Each agent sandbox without the
 mark keeps the end after 2 hours idle.
@@ -105,15 +105,17 @@ mark keeps the end after 2 hours idle.
 1. The sandbox ends after 24 hours with no work. Work is a command or a model
    call of its lane. An open terminal is not work.
 2. The sandbox ends at most 7 days after its start, with work or without work.
-3. A sandbox that waits for its first sign-in ends after 24 hours.
+3. A marked agent sandbox that waits for its first sign-in ends after 24 hours.
 4. The owner can end the sandbox at any time. The list of agent sandboxes warns
    2 hours before an end by rule 1 or rule 2.
-5. Each end runs the sign-out first. Then the service deletes the sandbox and
-   its disk. Rule 2 stops no ticket in its middle. So the
-   lane takes no new ticket in the last 2 hours.
+5. Each end runs the sign-out first. Then the service confirms the archive,
+   and then it deletes the sandbox and its disk. The archive holds no copy of
+   the credential. The lane takes no new ticket in the last 2 hours. So rule 2
+   stops no ticket in its middle. A ticket that still runs after 7 days
+   stops with the sandbox.
 
-These rules have a cost. Suspend is off, so an idle marked sandbox holds about
-6 GiB of kore-nonprod and a live credential. This is acceptable for one sandbox.
+These rules have a cost. Suspend is off, so an idle marked agent sandbox holds
+about 6 GiB of kore-nonprod and a live credential. This is acceptable for one sandbox.
 Look again before the second one.
 
 ### The risk that stays
