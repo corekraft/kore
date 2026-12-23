@@ -106,6 +106,25 @@ class UndercurrentLaneSubjectAdapterTest {
     }
 
     @Test
+    fun `names the base setting and its route when Undercurrent answers 404`() {
+        UndercurrentStub(status = 404).use { stub ->
+            val result = adapter(stub.baseUrl).push(sampleSubject())
+
+            assertThat((result as PushResult.Failed).message)
+                .contains("lanes.undercurrent.base", "/api/registration/subjects")
+        }
+    }
+
+    @Test
+    fun `gives a fix for a status that the message does not name`() {
+        UndercurrentStub(status = 500).use { stub ->
+            val result = adapter(stub.baseUrl).push(sampleSubject())
+
+            assertThat((result as PushResult.Failed).message).contains("the Undercurrent log", "500")
+        }
+    }
+
+    @Test
     fun `fails without a crash when Undercurrent answers 500`() {
         UndercurrentStub(status = 500).use { stub ->
             val result = adapter(stub.baseUrl).push(sampleSubject())

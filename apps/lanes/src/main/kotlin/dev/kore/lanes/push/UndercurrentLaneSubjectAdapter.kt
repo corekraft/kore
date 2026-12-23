@@ -57,9 +57,17 @@ class UndercurrentLaneSubjectAdapter(
         if (status == ACCEPTED) return PushResult.Accepted
         log("undercurrent-refused $status")
         return PushResult.Failed(
-            "Undercurrent refused the push with status $status. A 401 means it refused the token. A 404 means its flag undercurrent-registration is off. A 422 means it refused the body. Fix the cause, then push again.",
+            "Undercurrent refused the push with status $status. ${fixFor(status)} Then push again.",
         )
     }
+
+    private fun fixFor(status: Int): String =
+        when (status) {
+            401 -> "A 401 means Undercurrent refused the token. Check the token in the file of $TOKEN_SETTING."
+            404 -> "A 404 means the address of $BASE_SETTING serves no $PATH route. Check $BASE_SETTING, and that the deployed Undercurrent has the route."
+            422 -> "A 422 means Undercurrent refused the body. Read the Undercurrent log for the field it names."
+            else -> "Read the Undercurrent log for status $status."
+        }
 
     private fun readToken(): String? =
         try {
