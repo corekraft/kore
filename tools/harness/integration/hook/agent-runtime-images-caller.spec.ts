@@ -11,6 +11,7 @@ afterEach(removeStepRoots);
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const READ = "Read the agent-runtime-images flag from the nonprod overlay";
 const OVERLAY = "infra/environments/nonprod/environment.yaml";
+const SIGNERS_THAT_SCAN_NO_IMAGE = ["b0cf702dce033b19dff40c4dfa73359fc1606c2c"];
 
 const read = (path: string): Promise<string> =>
   nodeFileSystem.readFile(join(REPO, path));
@@ -112,6 +113,27 @@ describe("the images of agent-runtime are signed as each other app image", () =>
       `"https://github.com/corekraft/kore/${called}"`,
     );
     expect(images).toContain("images-folder: apps/agent-runtime\n");
+  });
+
+  it("names the public package after the application, because a public package cannot become private again", async () => {
+    const images = callerJobText(await callerText(), "images");
+
+    expect(images).toContain(
+      "      image-namespace: corekraft/agent-runtime\n",
+    );
+  });
+
+  it("keeps the publish off while the call pins a signer that scans no image", async () => {
+    const images = callerJobText(await callerText(), "images");
+    const pinned = /app-images\.yml@([0-9a-f]{40})\n/.exec(images)?.[1];
+    const overlay = JSON.parse(await read(OVERLAY)) as {
+      features: Record<string, unknown>;
+    };
+
+    const on = overlay.features["agent-runtime-images"] === true;
+
+    expect(pinned).toBeDefined();
+    expect(on && SIGNERS_THAT_SCAN_NO_IMAGE.includes(pinned ?? "")).toBe(false);
   });
 
   it("publishes the service image alone, so the flag makes no sandbox image public", async () => {

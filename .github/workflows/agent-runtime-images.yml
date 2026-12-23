@@ -40,6 +40,7 @@ jobs:
     uses: corekraft/kore/.github/workflows/app-images.yml@b0cf702dce033b19dff40c4dfa73359fc1606c2c
     with:
       images-folder: apps/agent-runtime
+      image-namespace: corekraft/agent-runtime
     permissions:
       contents: read
       id-token: write
