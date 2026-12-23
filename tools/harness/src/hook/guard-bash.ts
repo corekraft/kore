@@ -68,14 +68,13 @@ async function heavyFindings(
     return [];
   }
   const refusal = wrapperRefusal(tail) ?? expansionRefusal(tail);
-  if (refusal !== undefined) {
-    return [block("heavy-run", refusal)];
-  }
   const verdict = await evaluateBash(joinWords(tail), {
     ...ctx,
     cwd: ctx.root,
   });
-  return verdict.action === "allow" ? [] : [verdict];
+  const found: Finding[] =
+    refusal === undefined ? [] : [block("heavy-run", refusal)];
+  return verdict.action === "allow" ? found : [...found, verdict];
 }
 
 export async function evaluateBash(
