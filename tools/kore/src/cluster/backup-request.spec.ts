@@ -140,15 +140,14 @@ test.each([
   },
 );
 
-test("records a retry as started and starts nothing when its own run is already active", async () => {
-  const { outcome, calls, start } = serve(
+test("hands its own active run to the start, which decides whether the run is proven", async () => {
+  const { outcome, start } = serve(
     [request()],
     [ownRun("auth-backup", "auth--nonprod", 1)],
   );
 
-  expect((await outcome).served[0]!.phase).toBe("Started");
-  expect(start).not.toHaveBeenCalled();
-  expect(written(calls).phase).toBe("Started");
+  await outcome;
+  expect(start).toHaveBeenCalledTimes(1);
 });
 
 test("refuses a second request of the same namespace while the first request's run holds the fixed Job name", async () => {
@@ -192,18 +191,6 @@ test("does not treat a run of another namespace that has the same request name a
   expect(written(calls).message).toContain(
     "wait for it to finish, then request again",
   );
-});
-
-test("records its own fixed Job as started when the Job already carries its request label", async () => {
-  const { outcome, start } = serve(
-    [request()],
-    [],
-    json(200, {}),
-    json(200, ownRun("auth-backup", "auth--nonprod", 0)),
-  );
-
-  expect((await outcome).served[0]!.phase).toBe("Started");
-  expect(start).not.toHaveBeenCalled();
 });
 
 test("refuses when the fixed Job is running for another request, without reading its request label as its own", async () => {

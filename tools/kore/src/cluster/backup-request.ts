@@ -24,7 +24,7 @@ export interface BackupRequestObject {
     creationTimestamp?: string;
   };
   spec?: Record<string, unknown>;
-  status?: { phase?: string };
+  status?: { phase?: string; jobUID?: string };
 }
 
 export interface StartedRun {
@@ -249,14 +249,6 @@ async function decide(
     refuseFixedJob(item, fixed);
     if (item.metadata.resourceVersion === undefined) {
       throw new Error(versionText(item));
-    }
-    const own = active.concat(fixed ?? []).find((run) => isOwnRun(item, run));
-    if (own !== undefined) {
-      return {
-        phase: "Started",
-        message: `the backup job ${jobNameOf(item)} is this request's run, so no second run starts`,
-        jobUID: own.metadata.uid,
-      };
     }
     const started = await options.start(options.request, item);
     if (started.created && started.uid === undefined) {

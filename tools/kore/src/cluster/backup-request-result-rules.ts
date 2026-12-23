@@ -7,6 +7,7 @@ import {
 export interface ResultJob {
   metadata: {
     name: string;
+    uid?: string;
     creationTimestamp?: string;
     labels?: Record<string, string>;
   };
@@ -143,6 +144,14 @@ export async function verdictOf(
   if (holder !== item.metadata.name) {
     return failed(
       `the backup job ${name} belongs to the request ${holder ?? "named on no label"}, not this one, so the result is unknown: request again`,
+    );
+  }
+  if (
+    job.metadata.uid === undefined ||
+    job.metadata.uid !== item.status?.jobUID
+  ) {
+    return failed(
+      `the backup job ${name} is not the run this request recorded, so the result is unknown: request again`,
     );
   }
   const broken = conditionTrue(job, "Failed");
