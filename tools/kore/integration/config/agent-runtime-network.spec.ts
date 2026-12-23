@@ -294,26 +294,12 @@ test("refuses a range that overlaps a cloud metadata address of IPv6", async () 
   );
 });
 
-test("a setting cannot lower the shortest prefix that the chart permits", async () => {
+test("refuses a shortest prefix setting below the floor of the chart or above the address length", async () => {
   await Promise.all(
     [
       ["0.0.0.0/1", "ipv4=1"],
       ["10.0.0.0/8", "ipv4=-1"],
       ["fd00::/16", "ipv6=16"],
-    ].map(([cidr, setting]) =>
-      refuses(
-        [cidr!],
-        /must be a whole number from (16 to 32|48 to 128)/,
-        "--set",
-        `egressAllowMinPrefix.${setting}`,
-      ),
-    ),
-  );
-});
-
-test("refuses a shortest prefix below 1 or above the length of an address", async () => {
-  await Promise.all(
-    [
       ["10.0.0.0/32", "ipv4=33"],
       ["fd00::/128", "ipv6=129"],
       ["10.0.0.0/32", "ipv4=0"],
