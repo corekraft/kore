@@ -1,5 +1,7 @@
 package dev.kore.agentruntime.substrate
 
+import dev.kore.agentruntime.sandbox.Run
+import dev.kore.agentruntime.sandbox.RunState
 import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.CommandResult
@@ -87,14 +89,17 @@ class SubstrateSandboxCluster(
         if (before?.state == SandboxState.ARCHIVING) throw SandboxNotHeld(spec.id, SandboxState.ARCHIVING)
         if (before != null && before.spec.signIn != spec.signIn) throw SignInChanged()
         val record = SandboxRecord(spec.copy(size = size), state, holder, startedAt, startedAt)
+            .copy(run = before?.run ?: Run())
         val unfinished = record.copy(spec = record.spec.copy(requestKey = null))
         records.put(unfinished)
         var ours = false
         try {
             ours = actor(spec.id) == null
             if (ours) ours = make(name)
-            val resumed = ask("resume", name)
-            if (resumed.exit != 0) throw failed("start the actor", name, resumed)
+            if (record.run.state == RunState.RUNNING) {
+                val resumed = ask("resume", name)
+                if (resumed.exit != 0) throw failed("start the actor", name, resumed)
+            }
             records.update(spec.id) { it.copy(spec = it.spec.copy(requestKey = spec.requestKey)) } ?: records.put(record)
         } catch (failure: RuntimeException) {
             if (ours) discard(spec.id, failure)

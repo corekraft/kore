@@ -144,6 +144,22 @@ class SubstrateRestartTest {
     }
 
     @Test
+    fun `a repeat of an unfinished start keeps a suspend that came after it`() {
+        ate.broken += listOf("resume", "delete")
+        assertThrows(SubstrateFailed::class.java) { started().start(request(key = "key-a")) }
+        ate.broken.clear()
+        val id = started().list("factory").single().id
+        started().suspend(id, 0, "suspend-a")
+        val stored = ate.actors.values.toList()
+
+        val repeated = started().start(request(key = "key-a"))
+
+        assertEquals(RunState.SUSPENDED, repeated.runState)
+        assertEquals(1, repeated.runVersion)
+        assertEquals(stored, ate.actors.values.toList())
+    }
+
+    @Test
     fun `a late repeat of a start does not undo a stop that is not done`() {
         ate.broken += listOf("resume", "delete")
         assertThrows(SubstrateFailed::class.java) { started().start(request(key = "key-a")) }
