@@ -13,6 +13,8 @@ RUN set -eux; \
       util-linux=2.41.5-0+deb13u1 \
       procps=2:4.0.4-9 \
       python3=3.13.5-1; \
+    rm /usr/lib/python3.13/__pycache__/zipimport.cpython-313.pyc; \
+    python3 -B -c 'import zipimport'; \
     rm -rf /var/lib/apt/lists/*; \
     curl -fsSLo /tmp/hc.tar.gz "https://releases.herdr.dev/core/${HC_VERSION}/herdr-core-linux-x86_64.tar.gz"; \
     echo "${HC_SHA256}  /tmp/hc.tar.gz" | sha256sum --check -; \
@@ -30,6 +32,6 @@ USER 1000:1000
 WORKDIR /home/agent
 RUN hc --version
 USER 0
-RUN python3 /usr/local/lib/kore/refuse_claude_code.py /
+RUN python3 -B /usr/local/lib/kore/refuse_claude_code.py /
 USER 1000:1000
 CMD ["sh", "-c", "hc server start && exec python3 /usr/local/lib/kore/relay.py"]

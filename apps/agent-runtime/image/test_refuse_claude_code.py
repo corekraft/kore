@@ -60,7 +60,7 @@ class RefuseClaudeCodeTest(unittest.TestCase):
             text = file.read().replace("\\\n", " ")
         steps = [line for line in text.splitlines() if re.match(r"(RUN|COPY|ADD)\s", line)]
 
-        self.assertEqual("RUN python3 /usr/local/lib/kore/refuse_claude_code.py /", steps[-1])
+        self.assertEqual("RUN python3 -B /usr/local/lib/kore/refuse_claude_code.py /", steps[-1])
         self.assertIn("refuse_claude_code.py", " ".join(line for line in steps if line.startswith("COPY")))
         self.assertEqual("USER 1000:1000", re.findall(r"^USER .*$", text, re.MULTILINE)[-1])
 

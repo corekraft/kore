@@ -32,6 +32,25 @@ class ImageTest(unittest.TestCase):
         self.assertEqual("1", settings.get("DISABLE_AUTOUPDATER"))
         self.assertEqual("1", settings.get("DISABLE_UPDATES"))
 
+    def steps(self):
+        return [line for line in self.text.replace("\\\n", " ").splitlines() if line.startswith("RUN ")]
+
+    def test_deletes_the_compiled_zipimport_where_python_is_installed_and_still_imports_it(self):
+        [step] = [line for line in self.steps() if "python3=" in line]
+        commands = [command.strip() for command in step[len("RUN ") :].split(";")]
+        install = next(at for at, command in enumerate(commands) if "python3=" in command)
+        delete = commands.index("rm /usr/lib/python3.13/__pycache__/zipimport.cpython-313.pyc")
+
+        self.assertLess(install, delete)
+        self.assertEqual("python3 -B -c 'import zipimport'", commands[delete + 1])
+
+    def test_starts_python_at_build_time_without_writing_compiled_files(self):
+        steps = self.steps()
+        install = next(at for at, line in enumerate(steps) if "python3=" in line)
+        starts = [start for line in steps[install + 1 :] for start in re.findall(r"\bpython3\b(?: -B)?", line)]
+
+        self.assertEqual(["python3 -B"], starts)
+
     def test_holds_the_installer_and_the_pin_that_it_reads(self):
         copied = " ".join(re.findall(r"^COPY\s+(.+)$", self.text, re.MULTILINE)).split()
 
