@@ -48,7 +48,7 @@ export const publishHelp: CommandHelp = {
 
 export const uptimeHelp: CommandHelp = {
   purpose:
-    "Reads the canary log day files in the folder named by COCKPIT_LOG_DIR and classifies the newest record as up, down, unknown or not-measured. The environment is the folder's name. It prints the uptime field, or with no --dry-run it posts the field of the service undercurrent to COCKPIT_INGEST_URL with COCKPIT_INGEST_TOKEN as the bearer credential, and only when COCKPIT_PUBLISH is 1. The strip, the worst day and the deploys are empty until the 14-day strip is built.",
+    "Reads the canary log day files in the folder named by COCKPIT_LOG_DIR and classifies the newest record as up, down, unknown or not-measured. The environment is the folder's name. It prints the uptime field, or with no --dry-run it posts the field of the service undercurrent to the ingest address of COCKPIT_TARGET (nonprod when it is unset) with COCKPIT_INGEST_TOKEN as the bearer credential, and only when COCKPIT_PUBLISH is 1. The strip, the worst day and the deploys are empty until the 14-day strip is built.",
   when: "To see the uptime field of one environment's canary log before it is posted, or to post it from the uptime CronJob.",
   whenNot:
     "To read the canary report by day. The canary report reads the canary log through kubectl.",
