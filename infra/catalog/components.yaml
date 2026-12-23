@@ -794,6 +794,10 @@
         "chart": "infra/charts/platform-substrate-pools",
         "version": "local",
         "featureFlag": "agent-substrate",
+        "valuesFlags":
+          {
+            "infra/environments/nonprod/values/mirror/agent-substrate-pools.yaml": "agent-substrate"
+          },
         "ownsCRDs": [],
         "dependencies": [],
         "timeout": "5m",
@@ -807,6 +811,10 @@
         "chart": "infra/charts/platform-substrate-signer",
         "version": "local",
         "featureFlag": "agent-substrate",
+        "valuesFlags":
+          {
+            "infra/environments/nonprod/values/mirror/agent-substrate-signer.yaml": "agent-substrate"
+          },
         "ownsCRDs": [],
         "dependencies": ["kore-agent-substrate-pools"],
         "timeout": "5m",
@@ -833,6 +841,10 @@
         "chart": "infra/charts/platform-substrate",
         "version": "local",
         "featureFlag": "agent-substrate",
+        "valuesFlags":
+          {
+            "infra/environments/nonprod/values/mirror/agent-substrate.yaml": "agent-substrate"
+          },
         "ownsCRDs": [],
         "dependencies":
           [
