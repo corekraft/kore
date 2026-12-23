@@ -45,9 +45,36 @@ class UndercurrentLaneSubjectAdapterTest {
             val result = adapter(stub.baseUrl).push(sampleSubject())
 
             assertThat(stub.requests.single().authorization).isEqualTo("Bearer $credential")
+            assertThat(stub.requests.single().body).doesNotContain(credential)
+            assertThat(stub.requests.single().path).doesNotContain(credential)
             assertThat(result.toString()).doesNotContain(credential)
             assertThat(logLines.joinToString("\n")).doesNotContain(credential)
         }
+    }
+
+    @Test
+    fun `refuses a push that names the token setting when the token file holds two lines`() {
+        val result = adapter(UndercurrentStub().baseUrl, tokenFile = tokenFile("first\nsecond")).push(sampleSubject())
+
+        assertThat((result as PushResult.Failed).message).contains("lanes.undercurrent.token-file").doesNotContain("first")
+    }
+
+    @Test
+    fun `refuses a push that names the base setting when the base address is not a web address`() {
+        val result = adapter(baseUrl = "http://not a host").push(sampleSubject())
+
+        assertThat((result as PushResult.Failed).message).contains("lanes.undercurrent.base")
+    }
+
+    @Test
+    fun `refuses a push that names the base setting when Undercurrent does not answer`() {
+        val stub = UndercurrentStub()
+        val baseUrl = stub.baseUrl
+        stub.close()
+
+        val result = adapter(baseUrl).push(sampleSubject())
+
+        assertThat((result as PushResult.Failed).message).contains("lanes.undercurrent.base")
     }
 
     @Test

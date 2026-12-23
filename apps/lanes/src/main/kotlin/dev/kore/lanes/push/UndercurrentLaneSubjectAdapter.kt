@@ -32,7 +32,7 @@ class UndercurrentLaneSubjectAdapter(
         val token =
             readToken()
                 ?: return PushResult.Failed(
-                    "The token file of $TOKEN_SETTING could not be read, or it holds no token. Check that the chart mounts the file and that it is not empty, then push again.",
+                    "The token file of $TOKEN_SETTING could not be read, or it does not hold one line with a token. Check that the chart mounts the file and that it holds one line, then push again.",
                 )
         val request =
             try {
@@ -63,7 +63,7 @@ class UndercurrentLaneSubjectAdapter(
 
     private fun readToken(): String? =
         try {
-            readTokenFile(tokenFile).trim().ifBlank { null }
+            readTokenFile(tokenFile).trim().ifBlank { null }?.takeIf { token -> token.none { it.isWhitespace() || it.isISOControl() } }
         } catch (failure: IOException) {
             null
         }
