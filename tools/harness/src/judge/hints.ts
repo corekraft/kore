@@ -24,7 +24,7 @@ import {
   undeclaredAppFlags,
 } from "./feature-flags.js";
 export { NOT_BEHAVIOUR };
-export type { FlagConstant };
+export type { ChangedFile, FlagConstant };
 
 export interface FlagChange {
   flag: string;
