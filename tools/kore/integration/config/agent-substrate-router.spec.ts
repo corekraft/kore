@@ -20,6 +20,11 @@ interface Container {
   image: string;
   args?: string[];
   resources?: { requests?: unknown; limits?: unknown };
+  securityContext?: {
+    allowPrivilegeEscalation?: boolean;
+    runAsNonRoot?: boolean;
+    capabilities?: { drop?: string[] };
+  };
 }
 
 interface Manifest {
@@ -101,7 +106,7 @@ test("installs the service account, the service and the Envoy configuration of t
   );
 });
 
-test("runs each container of the router from an approved image pinned by digest, with equal memory request and limit", async () => {
+test("runs each container of the router from an approved image pinned by digest, with equal memory request and limit and a CPU limit", async () => {
   const approved = approvedImageList(await loadRepository("local")).map(
     (entry) => entry.image,
   );
@@ -117,22 +122,50 @@ test("runs each container of the router from an approved image pinned by digest,
       name: router,
       image: "ghcr.io/agent-substrate/substrate/atenet:v1.1.0@sha256",
       resources: {
-        requests: { memory: "256Mi" },
-        limits: { memory: "256Mi" },
+        requests: { cpu: "100m", memory: "256Mi" },
+        limits: { cpu: "500m", memory: "256Mi" },
       },
     },
     {
       name: "envoy",
       image: "ghcr.io/agent-substrate/substrate/envoy-dataplane:v1.1.0@sha256",
       resources: {
-        requests: { memory: "512Mi" },
-        limits: { memory: "512Mi" },
+        requests: { cpu: "100m", memory: "512Mi" },
+        limits: { cpu: "1", memory: "512Mi" },
       },
     },
   ]);
   for (const { image } of containers) {
     expect(approved).toContain(image);
   }
+});
+
+test("runs each container of the router as a user that is not root, with no capability and no escalation", async () => {
+  const { containers } = (await deployment()).spec!.template!.spec;
+  expect(
+    containers.map(({ name, securityContext }) => ({
+      name,
+      escalation: securityContext!.allowPrivilegeEscalation,
+      nonRoot: securityContext!.runAsNonRoot,
+      dropped: securityContext!.capabilities!.drop,
+    })),
+  ).toEqual(
+    [router, "envoy"].map((name) => ({
+      name,
+      escalation: false,
+      nonRoot: true,
+      dropped: ["ALL"],
+    })),
+  );
+});
+
+test("restarts the router when the caller that it admits changes, and only then", async () => {
+  const stamp = async (namespace?: string) =>
+    (await deployment(namespace)).spec!.template!.metadata.annotations![
+      checksum
+    ];
+  expect(await stamp("agent-runtime--nonprod")).not.toBe(await stamp());
+  expect(await stamp()).toBe(await stamp("agent-runtime"));
 });
 
 test("lets the router carry the calls of agent-runtime and of no other identity", async () => {
