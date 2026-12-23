@@ -34,6 +34,7 @@ SOURCE = archive({"README.md": "read me\n", ".gitignore": "*.log\n", "kept.log":
 
 class Claude:
     def __init__(self):
+        self.works = True
         self.waits = True
         self.starts = True
         self.said = []
@@ -42,6 +43,9 @@ class Claude:
         if not self.waits:
             raise claude_input.NotWaiting("No Claude Code waits.")
 
+    def is_working(self):
+        return self.works
+
     def say(self, sentence):
         self.ensure_waiting()
         self.said.append(sentence)
@@ -49,7 +53,7 @@ class Claude:
             raise claude_input.NotStarted("Claude Code did not start")
 
 
-class WorkTest(unittest.TestCase):
+class WorkCase(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.TemporaryDirectory()
         self.addCleanup(self.home.cleanup)
@@ -70,6 +74,8 @@ class WorkTest(unittest.TestCase):
     def end(self):
         open(self.path("done"), "w").close()
 
+
+class WorkTest(WorkCase):
     def test_puts_the_source_below_its_top_folder_and_the_ticket_text_in_a_file(self):
         self.assertEqual("working", self.work.start(8519, TICKET, SOURCE))
         self.assertEqual("read me\n", self.read("source", "README.md"))
@@ -152,10 +158,125 @@ class WorkTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.home.name, "outside")))
 
 
+class ReadWorkTest(WorkCase):
+    def setUp(self):
+        super().setUp()
+        self.work.start(8519, TICKET, SOURCE)
+
+    def write(self, name, content):
+        with open(self.path("source", name), "wb") as file:
+            file.write(content)
+
+    def changes(self):
+        self.end()
+        result = self.work.read(8519)
+        self.assertEqual("ended", result["state"])
+        return {change.pop("path"): change for change in result["changes"]}
+
+    def written(self, content, mode="100644"):
+        return {"mode": mode, "content": base64.b64encode(content).decode()}
+
+    def test_holds_no_work_of_another_number(self):
+        self.assertIsNone(self.work.read(8520))
+
+    def test_holds_no_work_when_a_dialog_opens_before_the_sentence(self):
+        self.end()
+
+        def opens(sentence):
+            raise claude_input.NotWaiting("A dialog opened.")
+
+        self.claude.say = opens
+        with self.assertRaises(claude_input.NotWaiting):
+            self.work.start(8520, TICKET, SOURCE)
+        self.assertIsNone(self.work.read(8520))
+        self.assertIsNone(self.work.read(8519))
+
+    def test_numbers_each_new_wait_for_the_owner_and_never_twice(self):
+        seen = []
+        for works in (True, False, False, True, False):
+            self.claude.works = works
+            seen.append(self.work.read(8519))
+        working, first, second = {"state": "working"}, {"state": "waiting", "wait": 1}, {"state": "waiting", "wait": 2}
+        self.assertEqual([working, first, first, working, second], seen)
+        self.end()
+        self.work.start(8520, TICKET, SOURCE)
+        self.assertEqual({"state": "waiting", "wait": 3}, self.work.read(8520))
+
+    def test_says_that_the_work_did_not_start_also_when_a_marker_exists(self):
+        self.end()
+        self.claude.starts = False
+        self.work.start(8520, TICKET, SOURCE)
+        self.end()
+        self.assertEqual({"state": "notStarted"}, self.work.read(8520))
+
+    def test_gives_no_change_for_an_untouched_source(self):
+        self.assertEqual({}, self.changes())
+
+    def test_gives_each_change_since_the_base_commit_also_after_the_agent_commits(self):
+        self.write("README.md", b"new\n")
+        self.git("commit", "--quiet", "--all", "--message", "work")
+        self.write("added.sh", b"\x00\xff")
+        os.chmod(self.path("source", "added.sh"), 0o755)
+        os.remove(self.path("source", "bin", "run.sh"))
+        self.assertEqual(
+            {"README.md": self.written(b"new\n"), "added.sh": self.written(b"\x00\xff", "100755"), "bin/run.sh": {"deleted": True}},
+            self.changes(),
+        )
+
+    def test_gives_a_change_of_an_ignored_file_of_the_source_and_no_new_ignored_file(self):
+        self.write("kept.log", b"changed\n")
+        self.write("build.log", b"output\n")
+        self.assertEqual({"kept.log": self.written(b"changed\n")}, self.changes())
+
+    def test_reports_a_link_and_a_repository_inside_and_follows_neither(self):
+        os.symlink("/etc/hostname", self.path("source", "link"))
+        inner = self.path("source", "inner")
+        subprocess.run(["git", "init", "--quiet", inner], check=True)
+        self.git("-C", inner, "-c", "user.name=a", "-c", "user.email=a@b.invalid", "commit", "-qm", "x", "--allow-empty")
+        self.assertEqual({"link": self.written(b"/etc/hostname", "120000"), "inner": self.written(b"", "160000")}, self.changes())
+
+    def test_gives_the_same_changes_after_the_end_whatever_happens_to_the_source(self):
+        self.write("README.md", b"new\n")
+        self.end()
+        first = self.work.read(8519)
+        self.write("README.md", b"later\n")
+        self.assertEqual(first, self.work.read(8519))
+
+    def test_gives_no_file_of_a_result_over_a_limit(self):
+        def many():
+            for index in range(201):
+                self.write("file%d" % index, b"")
+
+        def one_large():
+            self.write("large", bytes(1024 * 1024 + 1))
+
+        def large_in_total():
+            for index in range(6):
+                self.write("file%d" % index, bytes([index]) * (1000 * 1000))
+
+        for number, fill in enumerate((many, one_large, large_in_total), 8520):
+            with self.subTest(fill=fill.__name__):
+                fill()
+                self.end()
+                self.assertEqual({"state": "tooLarge"}, self.work.read(number - 1))
+                self.work.start(number, TICKET, SOURCE)
+
+    def test_says_that_a_name_that_is_not_utf_8_cannot_be_read(self):
+        with open(os.path.join(os.fsencode(self.path("source")), b"caf\xe9"), "wb"):
+            pass
+        self.end()
+        self.assertEqual({"state": "unreadable"}, self.work.read(8519))
+
+
 class Started:
     def __init__(self):
         self.answer = "working"
         self.started = []
+
+    def read(self, number):
+        if isinstance(self.answer, BaseException):
+            raise self.answer
+        return self.answer
 
     def start(self, number, ticket, archive):
         self.started.append((number, ticket, archive))
@@ -224,6 +345,31 @@ class PutWorkTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(400, self.put(path=path, body=json.dumps(whole).encode())[0])
         self.assertEqual([], self.work.started)
+
+    def get(self, path="/work/8519"):
+        try:
+            with urllib.request.urlopen(self.base + path, timeout=10) as answer:
+                return answer.status, json.load(answer)
+        except urllib.error.HTTPError as refused:
+            with refused:
+                return refused.code, json.load(refused)
+
+    def test_gives_out_the_state_that_the_work_reads(self):
+        self.work.answer = {"state": "ended", "changes": []}
+        self.assertEqual((200, {"state": "ended", "changes": []}), self.get())
+
+    def test_says_how_to_start_work_that_it_does_not_hold(self):
+        self.work.answer = None
+        status, answer = self.get("/work/7")
+        self.assertEqual(404, status)
+        self.assertIn("PUT /work/7", answer["error"])
+
+    def test_says_to_call_again_when_it_cannot_read_the_result(self):
+        self.work.answer = OSError("git add exited 128")
+        status, answer = self.get()
+        self.assertEqual(500, status)
+        self.assertIn("git add exited 128", answer["error"])
+        self.assertIn("call again", answer["error"])
 
     def test_takes_a_source_over_the_limit_of_a_command_and_refuses_one_over_its_own(self):
         large = json.dumps({"ticket": "text", "source": "A" * 1000000}).encode()

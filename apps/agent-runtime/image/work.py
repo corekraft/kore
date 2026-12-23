@@ -1,5 +1,7 @@
+import base64
 import gzip
 import io
+import json
 import os
 import shutil
 import stat
@@ -16,6 +18,11 @@ SENTENCE = (
     "When the work is complete, create the empty file {marker}."
 )
 GIT_SECONDS = 120
+CHANGE_LIMIT = 200
+FILE_LIMIT = 1024 * 1024
+TOTAL_LIMIT = 5 * 1024 * 1024
+ANSWER_LIMIT = 8 * 1024 * 1024
+SUBMODULE = "160000"
 
 
 class Busy(Exception):
@@ -33,6 +40,9 @@ class Work:
         self.number = None
         self.state = None
         self.base = None
+        self.result = None
+        self.waiting = False
+        self.waits = 0
         self.lock = threading.Lock()
 
     def path(self, name):
@@ -47,16 +57,33 @@ class Work:
                 if not ended:
                     raise Busy("The work of ticket %d is open. Read it with GET /work/%d until it ends." % (self.number, self.number))
             self.claude.ensure_waiting()
+            self.number = self.state = None
             base = self.place(ticket, archive)
-            self.number, self.base, self.state = number, base, None
             names = {"ticket": self.path("ticket.md"), "source": self.path("source"), "marker": self.path("done")}
             try:
                 self.claude.say(SENTENCE.format(**names))
-                self.state = "working"
+                state = "working"
             except claude_input.NotStarted as failed:
                 sys.stderr.write("%s\n" % failed)
-                self.state = "notStarted"
-            return self.state
+                state = "notStarted"
+            self.number, self.base, self.state = number, base, state
+            self.result, self.waiting = None, False
+            return state
+
+    def read(self, number):
+        with self.lock:
+            if number != self.number:
+                return None
+            if self.state == "notStarted":
+                return {"state": "notStarted"}
+            if self.result is None and os.path.lexists(self.path("done")):
+                self.result = result(self.path("source"), self.base, self.path("changes.index"))
+            if self.result is not None:
+                return self.result
+            waiting = not self.claude.is_working()
+            self.waits += waiting and not self.waiting
+            self.waiting = waiting
+            return {"state": "waiting", "wait": self.waits} if waiting else {"state": "working"}
 
     def place(self, ticket, archive):
         staging = self.folder + ".new"
@@ -102,15 +129,43 @@ def remove(folder):
         shutil.rmtree(folder, onexc=write_and_try_again)
 
 
-def git(folder, *arguments):
+def result(source, base, index):
+    environment = {**os.environ, "GIT_INDEX_FILE": index}
+    git(source, "read-tree", base, env=environment)
+    git(source, "add", "--all", env=environment)
+    fields = git(source, "diff-index", "--cached", "--raw", "--no-renames", "--no-abbrev", "-z", base, env=environment, text=False).split(b"\0")
+    entries = list(zip(fields[::2], fields[1::2]))
+    if len(entries) > CHANGE_LIMIT:
+        return {"state": "tooLarge"}
+    changes, total = [], 0
+    for facts, name in entries:
+        _, mode, _, blob, status = facts.decode().split()
+        try:
+            change = {"path": name.decode()}
+        except UnicodeDecodeError:
+            return {"state": "unreadable"}
+        if status == "D":
+            changes.append({**change, "deleted": True})
+            continue
+        size = 0 if mode == SUBMODULE else int(git(source, "cat-file", "-s", blob))
+        total += size
+        if size > FILE_LIMIT or total > TOTAL_LIMIT:
+            return {"state": "tooLarge"}
+        content = git(source, "cat-file", "blob", blob, text=False) if size else b""
+        changes.append({**change, "mode": mode, "content": base64.b64encode(content).decode()})
+    answer = {"state": "ended", "changes": changes}
+    return answer if len(json.dumps(answer)) <= ANSWER_LIMIT else {"state": "tooLarge"}
+
+
+def git(folder, *arguments, env=None, text=True):
     done = subprocess.run(
         ["git", "-C", folder, *arguments],
         stdin=subprocess.DEVNULL,
         capture_output=True,
-        encoding="utf-8",
-        errors="replace",
+        env=env,
         timeout=GIT_SECONDS,
     )
     if done.returncode:
-        raise OSError("git %s exited %d: %s" % (arguments[0], done.returncode, done.stderr.strip()[-300:]))
-    return done.stdout
+        cause = done.stderr.decode(errors="replace").strip()[-300:]
+        raise OSError("git %s exited %d: %s" % (arguments[0], done.returncode, cause))
+    return done.stdout.decode(errors="replace") if text else done.stdout

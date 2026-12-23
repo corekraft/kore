@@ -113,6 +113,9 @@ class Relay(BaseHTTPRequestHandler):
         self.answer(200, {"state": state})
 
     def do_GET(self):
+        route = WORK_PATH.fullmatch(self.path)
+        if route:
+            return self.give_work(int(route[1]))
         url = urllib.parse.urlsplit(self.path)
         query = dict(urllib.parse.parse_qsl(url.query))
         name = query.get("name", "main")
@@ -131,6 +134,15 @@ class Relay(BaseHTTPRequestHandler):
         self.end_headers()
         self.close_connection = True
         self.attach(name, number(query.get("rows"), 24), number(query.get("cols"), 80))
+
+    def give_work(self, number):
+        try:
+            found = self.work.read(number)
+        except (OSError, subprocess.TimeoutExpired) as failed:
+            return self.refuse(500, "The relay cannot read the result: %s. Read terminal main, then call again." % failed)
+        if found is None:
+            return self.refuse(404, "The relay holds no work of ticket %d. Start it with PUT /work/%d." % (number, number))
+        self.answer(200, found)
 
     def ensure(self, name):
         quiet = {"stdin": subprocess.DEVNULL, "capture_output": True, "timeout": HC_SECONDS}
