@@ -113,7 +113,9 @@ test("opens no port of the node: no pod of the chart sets a host port or the hos
   const pods = (await rendered("platform-substrate")).flatMap(
     ({ metadata, spec }) => {
       const template = spec?.["template"] as { spec?: PodSpec } | undefined;
-      return template?.spec ? [{ name: metadata.name, pod: template.spec }] : [];
+      return template?.spec
+        ? [{ name: metadata.name, pod: template.spec }]
+        : [];
     },
   );
   expect(pods.map(({ name }) => name)).toEqual(
