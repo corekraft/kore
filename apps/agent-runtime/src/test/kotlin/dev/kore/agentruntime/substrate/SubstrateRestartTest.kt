@@ -73,7 +73,10 @@ class SubstrateRestartTest {
         { arguments -> ate.run(arguments.also { fault(it.first()) }) },
         AgentRuntimeSettings.Substrate(atespace = "trial-space"),
         SandboxRecordFiles(directory),
-    ) { _, _ -> CommandResult("hello", "", 0) }
+    ) { actor, _ ->
+        check(actor in ate.actors) { "no route to $actor" }
+        CommandResult("hello", "", 0)
+    }
 
     private fun started(
         identity: WorkerIdentityPort? = null,
@@ -358,9 +361,10 @@ class SubstrateRestartTest {
 
         assertEquals(emptyMap<String, String>(), ate.actors)
         assertEquals(listOf(reason), service.ended("factory").map { it.endedBecause })
+        val id = service.ended("factory").single().id
         assertEquals(
             listOf(
-                "The service could not check for a sign-in in the agent sandbox sbx-1, and it could not sign " +
+                "The service could not check for a sign-in in the agent sandbox $id, and it could not sign " +
                     "out. If you signed in there, end its session in the account settings.",
             ),
             service.notices("factory").map { it.message },
