@@ -37,6 +37,7 @@ class WatcherTest(unittest.TestCase):
         self.inbox = []
         self.sent = []
         self.inbox_fails = False
+        self.inbox_fails_after = None
         self.failing_sends = set()
 
     def read(self):
@@ -45,7 +46,7 @@ class WatcherTest(unittest.TestCase):
         return self.answer
 
     def append(self, line):
-        if self.inbox_fails:
+        if self.inbox_fails or len(self.inbox) == self.inbox_fails_after:
             raise OSError("no space")
         self.inbox.append(line)
 
@@ -80,6 +81,50 @@ class WatcherTest(unittest.TestCase):
         self.check(listing(told=told, ended=[("sbx-1", False)]))
 
         self.assertEqual([f"2026-12-23T10:00:00Z agent sandbox sbx-1: {FAILED}"], self.inbox)
+
+    def test_a_restart_of_the_service_between_the_failure_and_the_read_gives_exactly_one_entry(self):
+        self.check(listing([sandbox("sbx-1")]))
+        self.check(None)
+        self.check(listing(told=[("sbx-1", FAILED)], ended=[("sbx-1", False)]))
+        self.check()
+
+        self.assertEqual(1, len(self.inbox), self.inbox)
+
+    def test_a_service_that_does_not_answer_gives_exactly_one_entry_after_15_minutes(self):
+        self.check(listing([sandbox("sbx-1"), sandbox("sbx-2", sign_in=False)]))
+        for _ in range(3):
+            self.check(None)
+        self.assertEqual([], self.inbox)
+
+        for _ in range(4):
+            self.check()
+
+        self.assertEqual(
+            [
+                "2026-12-23T10:20:00Z agent sandbox sbx-1: the sign-out is not confirmed, because the list "
+                "cannot be read. End the session in the account settings."
+            ],
+            self.inbox,
+        )
+
+    def test_a_marked_sandbox_that_is_gone_with_no_recorded_sign_out_gives_one_entry(self):
+        self.check(listing([sandbox("sbx-1")]))
+        self.check(listing())
+        self.check()
+
+        self.assertEqual(
+            [
+                "2026-12-23T10:05:00Z agent sandbox sbx-1: the list no longer holds it and no sign-out is confirmed. "
+                "End the session in the account settings."
+            ],
+            self.inbox,
+        )
+
+    def test_a_marked_sandbox_that_ended_with_its_sign_out_gives_no_entry(self):
+        self.check(listing([sandbox("sbx-1")]))
+        self.check(listing(ended=[("sbx-1", True)]))
+
+        self.assertEqual([], self.inbox)
 
     def test_each_entry_goes_to_each_sink_on_one_line(self):
         self.check(listing(told=[("sbx-1", "Two\nlines.")]))
@@ -119,13 +164,31 @@ class WatcherTest(unittest.TestCase):
         self.assertEqual(["second", "first"], [name for name, _ in self.sent])
         self.assertEqual(1, len(self.inbox))
 
+    def test_an_earlier_notice_hides_no_sandbox_that_is_gone_with_no_recorded_sign_out(self):
+        self.check(listing([sandbox("sbx-1")], told=[("sbx-1", "Sign in again.")]))
+        self.check(listing())
+
+        self.assertEqual(2, len(self.inbox), self.inbox)
+        self.assertIn("no sign-out is confirmed", self.inbox[1])
+
     def test_an_answer_that_is_not_the_list_is_reported_with_its_cause(self):
-        for answer in ["<html>", "{}"]:
+        for answer in ["<html>", listing([{"id": "sbx-1"}])]:
             failed = self.check(answer)
 
             self.assertEqual(1, len(failed), failed)
             self.assertIn("not the list of agent sandboxes", failed[0])
             self.assertIn("Check the command of --list.", failed[0])
+
+    def test_a_run_that_stops_between_two_lost_sandboxes_writes_neither_of_them_twice(self):
+        self.check(listing([sandbox("sbx-1"), sandbox("sbx-2")]))
+        self.inbox_fails_after = 1
+        with self.assertRaises(notices.InboxFailed):
+            self.check(listing())
+
+        self.inbox_fails_after = None
+        self.check()
+
+        self.assertEqual(["sbx-1:", "sbx-2:"], [line.split()[3] for line in self.inbox])
 
     def test_only_its_user_reads_the_file_of_the_last_list(self):
         self.check(listing([sandbox("sbx-1")]))

@@ -6,11 +6,13 @@ import shlex
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
+UNREADABLE_LIMIT = timedelta(minutes=15)
 COMMAND_SECONDS = 60
 LINE_LIMIT = 500
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}")
+ACT = "End the session in the account settings."
 DEFAULT_SENDS = ["hc send owner-main", "hc send owner-relay"]
 
 
@@ -46,19 +48,45 @@ class Watcher:
             listed = self._parse(self.read())
         except ListUnreadable as failure:
             cause = f"The list cannot be read: {failure}. Check the command of --list."
-            return [cause, *failed]
+            return [cause, *failed, *self._unreadable(state, now)]
+        state["unreadableSince"] = None
+        state["outageWritten"] = False
         for notice in listed["notices"]:
             told = [notice["sandboxId"], notice["message"]]
             if told not in state["written"]:
                 failed += self._write(state, now, notice["sandboxId"], notice["message"])
                 state["written"].append(told)
                 self._save(state)
+        present = {one["id"] for one in listed["sandboxes"]}
+        ended = {one["id"]: one["signedOut"] for one in listed["ended"]}
+        noticed = {one["sandboxId"] for one in listed["notices"]}
+        for name in state["marked"]:
+            failure_is_told = ended.get(name) is False and name in noticed
+            if name not in present and not ended.get(name) and not failure_is_told:
+                message = f"the list no longer holds it and no sign-out is confirmed. {ACT}"
+                if [name, message] not in state["written"]:
+                    failed += self._write(state, now, name, message)
+                    state["written"].append([name, message])
+                    self._save(state)
+        state["marked"] = sorted(one["id"] for one in listed["sandboxes"] if one["signIn"])
         state["list"] = listed
         self._save(state)
         return failed
 
-    def _write(self, state, now, name, message):
-        if not NAME.fullmatch(name):
+    def _unreadable(self, state, now):
+        since = state["unreadableSince"] or now.isoformat()
+        state["unreadableSince"] = since
+        failed = []
+        if not state["outageWritten"] and now - datetime.fromisoformat(since) >= UNREADABLE_LIMIT:
+            names = ", ".join(state["marked"]) or "of each marked one"
+            message = f"the sign-out is not confirmed, because the list cannot be read. {ACT}"
+            failed = self._write(state, now, names, message, checked=True)
+            state["outageWritten"] = True
+        self._save(state)
+        return failed
+
+    def _write(self, state, now, name, message, checked=False):
+        if not checked and not NAME.fullmatch(name):
             name = "with a name that is not valid"
         line = f"{now.strftime('%Y-%m-%dT%H:%M:%SZ')} agent sandbox {name}: {' '.join(message.split())}"
         line = line[:LINE_LIMIT]
@@ -98,15 +126,17 @@ class Watcher:
         try:
             listed = json.loads(text)
             return {
+                "sandboxes": [{"id": str(one["id"]), "signIn": bool(one["signIn"])} for one in listed["sandboxes"]],
                 "notices": [
                     {"sandboxId": str(one["sandboxId"]), "message": str(one["message"])} for one in listed["notices"]
                 ],
+                "ended": [{"id": str(one["id"]), "signedOut": bool(one["signedOut"])} for one in listed["ended"]],
             }
         except (ValueError, KeyError, TypeError, AttributeError) as failure:
             raise ListUnreadable(f"the answer is not the list of agent sandboxes: {failure}") from failure
 
     def _load(self):
-        empty = {"written": [], "unsent": [], "list": None}
+        empty = {"marked": [], "written": [], "unsent": [], "unreadableSince": None, "outageWritten": False, "list": None}
         try:
             with open(self.state_path, encoding="utf-8") as state:
                 return {**empty, **json.load(state)}

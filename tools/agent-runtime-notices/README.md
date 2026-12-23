@@ -13,7 +13,7 @@ mise exec python@3.13.5 -- python3 tools/agent-runtime-notices/notices.py \
 ```
 
 - `--list` runs as one command, without a shell. Its caller must see each marked
-  agent sandbox, or the script misses its notices.
+  agent sandbox, or the script reports a sandbox that it cannot see as gone.
 - `--inbox` gets one line for each entry. The script writes this file first. If
   the write fails, the script stops with exit code 1.
 - `--send` names a command that takes the line as its last argument. Give it one
@@ -25,7 +25,9 @@ mise exec python@3.13.5 -- python3 tools/agent-runtime-notices/notices.py \
 - `--every` gives the seconds between two reads. With no `--every`, the script
   reads one time.
 
-The script writes an entry for each new notice.
+The script writes an entry for each new notice. It also writes an entry when the
+list loses a marked agent sandbox with no recorded sign-out. It writes one entry when
+it cannot read the list for 15 minutes.
 
 Run the tests from the root of the repository:
 
