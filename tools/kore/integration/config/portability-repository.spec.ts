@@ -3,10 +3,10 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "vitest";
-import { loadRepository } from "../config/index.js";
-import type { Repository } from "../config/index.js";
-import type { Runner } from "../runtime/index.js";
-import { validatePortability } from "./portability.js";
+import { loadRepository } from "../../src/config/index.js";
+import type { Repository } from "../../src/config/index.js";
+import { validatePortability } from "../../src/diagnostics/index.js";
+import type { Runner } from "../../src/runtime/index.js";
 
 const flagOn = { features: { "platform-chart-portability": true } };
 const rendersNothing: Runner = {
