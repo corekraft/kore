@@ -181,6 +181,26 @@ class TerminalTest(unittest.TestCase):
 
         self.assertEqual([1, 2], self.requests_at_each_question)
 
+    def test_asks_again_while_the_service_still_holds_the_cut_terminal_open(self):
+        held = (409, {"code": "PERSON_TERMINAL_OPEN", "message": "Wait 2 minutes."})
+        self.service.answers[SANDBOX + "/terminal?name=main&rows=31&cols=101"] = [held]
+
+        def ask(message):
+            if terminal.ASK in message and len(self.presses) == 1:
+                self.service.terminals = [ends]
+            self.say(message)
+
+        self.service.terminals = [cut]
+        self.presses = [b"\r", b"\r"]
+
+        terminal.session(self.client, "sbx-1", TOKEN, self.keys, self.screen, ask, self.clock)
+
+        self.assertEqual([1, 2], self.requests_at_each_question)
+        self.assertEqual(3, len(self.service.requests))
+        self.assertIn("409 PERSON_TERMINAL_OPEN", self.said[1])
+        self.assertIn("Wait 2 minutes.", self.said[1])
+        self.assert_normal_again()
+
     def test_a_key_typed_before_the_question_does_not_connect_again(self):
         real = self.client.open
         attempts = []
