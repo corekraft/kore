@@ -33,7 +33,6 @@ data class ProviderSettings(
         private const val OPENBAO_EXAMPLE = "https://openbao.kore-credential-provider.svc:8200"
         private const val DEFAULT_PORT = 8443
         private const val DEFAULT_CLIENT_SPIFFE_ID = "spiffe://cluster.local/ns/ate-system/sa/atenet-egress"
-        private const val DEFAULT_SERVICE_ACCOUNT_TOKEN = "/var/run/secrets/kubernetes.io/serviceaccount/token"
 
         fun from(env: Map<String, String>): ProviderSettings {
             val enabled = when (val value = env[ENABLED] ?: "false") {
@@ -44,8 +43,7 @@ data class ProviderSettings(
             if (enabled) requireSet(env)
             return ProviderSettings(
                 enabled = enabled,
-                port = env[PORT]?.let { it.toIntOrNull() ?: throw IllegalArgumentException("$PORT is \"$it\". Set it to a port number.") }
-                    ?: DEFAULT_PORT,
+                port = env[PORT]?.let(::portOf) ?: DEFAULT_PORT,
                 bundlePath = env[TLS_BUNDLE]?.let { Path.of(it) },
                 clientCaPath = env[CLIENT_CA]?.let { Path.of(it) },
                 clientSpiffeId = env[CLIENT_SPIFFE_ID] ?: DEFAULT_CLIENT_SPIFFE_ID,
@@ -55,12 +53,36 @@ data class ProviderSettings(
             )
         }
 
+        private val REQUIRED_WHEN_ON = mapOf(
+            TLS_BUNDLE to "a PEM file that holds the server certificate and its key, such as /run/servicedns/credential-bundle.pem",
+            CLIENT_CA to "a PEM file of the CA that signs client certificates, such as /run/podidentity/trust-bundle.pem",
+            ATESPACE to "the name of this Agent Substrate install, such as ate-demo-sandbox",
+            OPENBAO_ADDRESS to "the address of OpenBao, such as $OPENBAO_EXAMPLE",
+            OPENBAO_TOKEN_FILE to "a file that holds a projected token with the audience openbao, such as /var/run/secrets/openbao/token",
+        )
+
         private fun requireSet(env: Map<String, String>) {
-            for (name in listOf(TLS_BUNDLE, CLIENT_CA, ATESPACE, OPENBAO_ADDRESS, OPENBAO_TOKEN_FILE)) {
+            for ((name, whatItHolds) in REQUIRED_WHEN_ON) {
                 require(!env[name].isNullOrBlank()) {
-                    "$name is not set, and the credential provider is on. Set $name to its value."
+                    "$name is not set, and the credential provider is on. Set $name to $whatItHolds."
                 }
             }
+        }
+
+        private fun portOf(text: String): Int {
+            val port = text.toIntOrNull()
+            require(port != null && port in 1..65535) {
+                "$PORT is \"$text\". Set it to a port number from 1 to 65535."
+            }
+            return port
+        }
+
+        private fun timeoutSecondsOf(text: String): Long {
+            val seconds = text.toLongOrNull()
+            require(seconds != null && seconds > 0) {
+                "$OPENBAO_TIMEOUT_SECONDS is \"$text\". Set it to a whole number of seconds above 0."
+            }
+            return seconds
         }
 
         private fun openBaoAddressOf(text: String): URI {
@@ -77,7 +99,7 @@ data class ProviderSettings(
 
         private fun openBaoOf(env: Map<String, String>): OpenBaoSettings {
             val tokenFile = Path.of(env.getValue(OPENBAO_TOKEN_FILE))
-            require(tokenFile.toString() != DEFAULT_SERVICE_ACCOUNT_TOKEN) {
+            require(OpenBaoSecretStore.SERVICE_ACCOUNT_DIRS.none { tokenFile.normalize().startsWith(it) }) {
                 "$OPENBAO_TOKEN_FILE is the default ServiceAccount token, which also works against the Kubernetes API. " +
                     "Mount a projected token with the audience openbao, and set $OPENBAO_TOKEN_FILE to its path."
             }
@@ -89,10 +111,7 @@ data class ProviderSettings(
                 tokenFile = tokenFile,
                 kvMount = env[OPENBAO_KV_MOUNT] ?: "secret",
                 pathPrefix = env[OPENBAO_PATH_PREFIX] ?: "kore-workers",
-                timeout = Duration.ofSeconds(
-                    env[OPENBAO_TIMEOUT_SECONDS]?.let { it.toLongOrNull() ?: throw IllegalArgumentException("$OPENBAO_TIMEOUT_SECONDS is \"$it\". Set it to a number of seconds.") }
-                        ?: 3L,
-                ),
+                timeout = Duration.ofSeconds(env[OPENBAO_TIMEOUT_SECONDS]?.let(::timeoutSecondsOf) ?: 3L),
             )
         }
     }

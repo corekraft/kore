@@ -68,6 +68,43 @@ class ProviderSettingsTest {
     }
 
     @Test
+    fun `refuses the service account token under its directory, however the path is written`() {
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            ProviderSettings.from(env("/run/secrets/kubernetes.io/serviceaccount/token"))
+        }
+
+        assertEquals(true, failure.message!!.contains(ProviderSettings.OPENBAO_TOKEN_FILE))
+    }
+
+    @Test
+    fun `refuses a timeout of zero seconds, and names the variable`() {
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            ProviderSettings.from(env(projectedToken) + (ProviderSettings.OPENBAO_TIMEOUT_SECONDS to "0"))
+        }
+
+        assertEquals(true, failure.message!!.contains(ProviderSettings.OPENBAO_TIMEOUT_SECONDS))
+    }
+
+    @Test
+    fun `refuses a port outside 1 to 65535, and names the variable`() {
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            ProviderSettings.from(env(projectedToken) + (ProviderSettings.PORT to "70000"))
+        }
+
+        assertEquals(true, failure.message!!.contains(ProviderSettings.PORT))
+    }
+
+    @Test
+    fun `names what an unset required variable holds, so the reader knows the value to set`() {
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            ProviderSettings.from(env(projectedToken) - ProviderSettings.TLS_BUNDLE)
+        }
+
+        assertEquals(true, failure.message!!.contains(ProviderSettings.TLS_BUNDLE))
+        assertEquals(true, failure.message!!.contains("PEM file"))
+    }
+
+    @Test
     fun `refuses an OpenBao address with no http or https scheme, and names the variable`() {
         val failure = assertThrows(IllegalArgumentException::class.java) {
             ProviderSettings.from(env(projectedToken) + (ProviderSettings.OPENBAO_ADDRESS to "openbao:8200"))
