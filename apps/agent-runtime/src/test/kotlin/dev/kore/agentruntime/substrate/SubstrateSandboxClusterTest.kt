@@ -85,16 +85,13 @@ class SubstrateSandboxClusterTest {
     private val ate = FakeAte()
 
     private val records = SandboxRecordFiles(Files.createTempDirectory(shared, "records"))
-    private val cluster = SubstrateSandboxCluster(
-        ate,
-        AgentRuntimeSettings.Substrate(
-            atespace = "trial-space",
-            template = "shell-template",
-            vcpu = 2,
-            memoryGiB = 1,
-        ),
-        records,
+    private val settings = AgentRuntimeSettings.Substrate(
+        atespace = "trial-space",
+        template = "shell-template",
+        vcpu = 2,
+        memoryGiB = 1,
     )
+    private val cluster = SubstrateSandboxCluster(ate, settings, records)
     private val started = Instant.parse("2026-12-22T22:00:00Z")
 
     private fun spec(
@@ -261,14 +258,16 @@ class SubstrateSandboxClusterTest {
 
     @Test
     fun `the service makes only these Substrate calls, each on an actor of its atespace`() {
-        cluster.create(spec("7"), "session-1", started)
-        cluster.find("7")
-        cluster.list("factory")
-        cluster.suspend("7")
-        cluster.resume("7")
-        cluster.run("7", "uname -a")
-        cluster.runEnded("7")
-        cluster.delete("7")
+        val talking = SubstrateSandboxCluster(ate, settings, records) { _, _ -> CommandResult("", "", 0) }
+
+        talking.create(spec("7"), "session-1", started)
+        talking.find("7")
+        talking.list("factory")
+        talking.suspend("7")
+        talking.resume("7")
+        talking.run("7", "uname -a")
+        talking.runEnded("7")
+        talking.delete("7")
 
         assertEquals(
             setOf(
