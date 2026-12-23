@@ -1,0 +1,4 @@
+image:
+  repository: ghcr.io/agent-substrate/substrate/podcertcontroller
+  tag: v1.1.0
+  digest: sha256:01871f613942b12b8a91a5887b10f00fa04e2c2dbefdc0a280458523b81d9573
