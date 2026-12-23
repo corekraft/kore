@@ -4,7 +4,6 @@ import java.time.Instant
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.node.ObjectNode
 
-private const val IDEA_FILE_ALIAS = "ideafile"
 private const val TITLE_ALIAS = "title"
 private val STRONG_ALIAS_KINDS = setOf("ideafile", "planfile", "flagname", "ticket")
 private const val CREATED = "created"
@@ -46,6 +45,7 @@ private fun recordOf(
             source = source,
             successorKey = null,
             sourceLink = link,
+            observedAt = observedAt.toString(),
         )
     }
     if (Instant.parse(latest.observedAt).isAfter(observedAt)) return null
@@ -64,23 +64,30 @@ private fun recordOf(
         source = source,
         successorKey = null,
         sourceLink = link,
+        observedAt = observedAt.toString(),
     )
 }
 
 private fun latestOf(service: String, idea: JsonNode, lookup: LatestLookup): LatestIdeaRecord? {
-    val aliases = idea.get("aliases")?.toList().orEmpty()
-    for (alias in aliases.filter { it.get("kind").asString() == IDEA_FILE_ALIAS }) {
-        lookup.byAlias(IDEA_FILE_ALIAS, alias.get("name").asString())?.let { return it }
+    val aliases =
+        idea.get("aliases")?.toList().orEmpty().filter {
+            it.get("kind").asString() in STRONG_ALIAS_KINDS
+        }
+    for (alias in aliases) {
+        lookup
+            .byAlias(service, alias.get("kind").asString(), alias.get("name").asString())
+            ?.let { return it }
     }
-    if (aliases.any { it.get("kind").asString() in STRONG_ALIAS_KINDS }) return null
+    if (aliases.isNotEmpty()) return null
     val title = textOf(idea, "title") ?: return null
-    return lookup.byAlias(TITLE_ALIAS, title)?.takeIf { it.subjectKey.startsWith("$service:") }
+    return lookup.byAlias(service, TITLE_ALIAS, title)
 }
 
 private fun summaryOf(idea: JsonNode): ObjectNode =
     CHANGE_MAPPER
         .createObjectNode()
         .put("title", textOf(idea, "title"))
+        .put("goal", textOf(idea, "goal"))
         .put("state", textOf(idea, "state"))
 
 private fun textOf(node: JsonNode, field: String): String? = node.get(field)?.asString()

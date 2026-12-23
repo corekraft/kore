@@ -15,6 +15,7 @@ data class ChangeRecord(
     val source: Source,
     val successorKey: String?,
     val sourceLink: String,
+    val observedAt: String,
 ) {
     fun body(): ObjectNode =
         CHANGE_MAPPER.createObjectNode().apply {
@@ -24,5 +25,6 @@ data class ChangeRecord(
             set("before", before ?: NullNode.instance)
             set("after", after ?: NullNode.instance)
             put("sourceLink", sourceLink)
+            put("observedAt", observedAt)
         }
 }

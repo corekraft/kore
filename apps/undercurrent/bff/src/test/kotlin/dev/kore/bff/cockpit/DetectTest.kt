@@ -16,10 +16,11 @@ private fun fixture(name: String): JsonNode =
     )
 
 private class FakeLatestLookup(
-    private val records: Map<Pair<String, String>, LatestIdeaRecord>,
+    private val records: Map<Triple<String, String, String>, LatestIdeaRecord>,
     private val storedVersions: Set<String>,
 ) : LatestLookup {
-    override fun byAlias(kind: String, name: String): LatestIdeaRecord? = records[kind to name]
+    override fun byAlias(service: String, kind: String, name: String): LatestIdeaRecord? =
+        records[Triple(service, kind, name)]
 
     override fun hasChangeSet(version: String): Boolean = version in storedVersions
 }
@@ -31,7 +32,11 @@ private fun detectFixture(
     val source = fixture.get("source")
     val latest =
         fixture.get("latest").associate { entry ->
-            (entry.get("aliasKind").asString() to entry.get("aliasName").asString()) to
+            Triple(
+                entry.get("service").asString(),
+                entry.get("aliasKind").asString(),
+                entry.get("aliasName").asString(),
+            ) to
                 LatestIdeaRecord(
                     recordId = entry.get("recordId").asLong(),
                     subjectKey = entry.get("subjectKey").asString(),
@@ -63,8 +68,20 @@ class DetectTest :
                 detectFixture(fixture).map { it.body() } shouldBe fixture.get("expect").toList()
             }
 
+            it("gives a changed record when only the goal differs from the latest record") {
+                val fixture = fixture("goal-changed")
+
+                detectFixture(fixture).map { it.body() } shouldBe fixture.get("expect").toList()
+            }
+
             it("gives a stateChanged record when only the state differs from the latest record") {
                 val fixture = fixture("state-changed")
+
+                detectFixture(fixture).map { it.body() } shouldBe fixture.get("expect").toList()
+            }
+
+            it("finds the latest record of an idea by a ticket alias") {
+                val fixture = fixture("ticket-alias")
 
                 detectFixture(fixture).map { it.body() } shouldBe fixture.get("expect").toList()
             }
@@ -83,14 +100,9 @@ class DetectTest :
                 detectFixture(fixture).map { it.body() } shouldBe fixture.get("expect").toList()
             }
 
-            it("puts the records of one source version into one change set") {
-                val records = detectFixture(fixture("title-refusals"))
-
-                records.map { it.source.version }.distinct() shouldBe listOf("8f1c2a4")
-            }
-
-            it("gives no record when the change set of the source version is already stored") {
-                detectFixture(fixture("created"), storedVersions = setOf("8f1c2a4")).shouldBeEmpty()
+            it("gives no record for any idea of a source version whose change set is stored") {
+                detectFixture(fixture("title-refusals"), storedVersions = setOf("8f1c2a4"))
+                    .shouldBeEmpty()
             }
 
             it("keeps the text of each change record free of redacted fragments") {
