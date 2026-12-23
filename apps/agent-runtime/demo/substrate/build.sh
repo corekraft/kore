@@ -16,8 +16,8 @@ stop() {
 export KUBECONFIG
 
 kubectl -n ate-system rollout status deploy atenet-router --timeout=60s >&2 ||
-  stop "the rollout of atenet-router is not done, so an old pod can admit more callers." \
-    "Run kubectl -n ate-system describe deploy atenet-router, then run this again when the rollout is done."
+  stop "atenet-router is not ready or its rollout is not done, so an old pod can admit more callers." \
+    "Run kubectl -n ate-system describe deploy atenet-router, then run this again when it is ready."
 args="$(kubectl -n ate-system get deploy atenet-router -o jsonpath='{.spec.template.spec.containers[*].args}')"
 [ "$(grep -o -- '--ingress-allowed-spiffe-ids' <<<"$args" | wc -l)" -eq 1 ] && grep -qF "\"$only\"" <<<"$args" ||
   stop "atenet-router admits more than agent-runtime, and the actor image opens a shell." \
@@ -36,7 +36,10 @@ if found="$(kubectl-ate get actor-template "$template" -a "$space" 2>&1)"; then
   echo "The actor template $template holds this image and these settings, so nothing changes." \
     "To make it again, run kubectl-ate delete actor-template $template -a $space first." >&2
 else
-  grep -qF "code = NotFound" <<<"$found" || stop "kubectl-ate cannot read the actor template $template: $found"
+  grep -qF "code = NotFound" <<<"$found" ||
+    stop "kubectl-ate cannot read the actor template $template: $found." \
+      "Check that KUBECONFIG names the trial cluster and that kubectl-ate get actor-template -a $space answers," \
+      "then run this again."
   sed "s|NAME|$template|" <<<"$manifest" | kubectl-ate create actor-template -f - >&2
 fi
 echo "$template"

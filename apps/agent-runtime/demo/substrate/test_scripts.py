@@ -122,6 +122,7 @@ class BuildTest(Scripts):
 
         self.assertEqual(1, ran.returncode)
         self.assertIn("code = Unavailable", ran.stderr)
+        self.assertIn("Check that KUBECONFIG names the trial cluster", ran.stderr)
         self.assertEqual([], self.changes())
 
     def test_says_how_to_set_the_registry_when_docker_holds_no_digest_for_it(self):
@@ -137,6 +138,7 @@ class BuildTest(Scripts):
         ran = self.run_script("build.sh")
 
         self.assertEqual(1, ran.returncode)
+        self.assertIn("atenet-router is not ready or its rollout is not done", ran.stderr)
         self.assertIn("kubectl -n ate-system describe deploy atenet-router", ran.stderr)
         self.assertFalse([c for c in self.calls() if not c.startswith("kubectl ")])
 
