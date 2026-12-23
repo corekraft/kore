@@ -6,6 +6,7 @@ measurement: Read the Argo CD kore-config revision and the Grafana dashboard sea
 safety-pattern: feature-flagged
 date: 2026-12-17
 parent: 0339
+issue: https://github.com/corekraft/kore/issues/8417
 ---
 
 # Idea 0340: Follow up: Prove observability-record-filter on kore-nonprod
