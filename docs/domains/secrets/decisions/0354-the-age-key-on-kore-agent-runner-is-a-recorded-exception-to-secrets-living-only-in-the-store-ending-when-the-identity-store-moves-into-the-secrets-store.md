@@ -35,21 +35,28 @@ The first lane App key on this host is a separate request. This record does not 
 
 - **Scope.** This record covers the key in its use of today: it opens the identity store of the harness on kore-agent-runner. It does not cover a lane App key, nor any other use of the key.
 - **Who can read it.** The user `agent`, root, and each process that can get root.
-- **What the key opens.** The identity store `~/.config/kore/identities.sops.json` on kore-agent-runner. The store holds the App ID, installation ID and private key of the Apps `kore-writer`, `kore-reviewer`, `kore-orchestrator` and `kore-reader`. It also holds the judge items (the machine-user token and the App items of `kore-judge`), unless the transfer omits them. The key is not known to open any other sops file, and the decrypt of the local secrets failed with it. The request is [Decide the key file of the agent host: record an exception for it or remove it](https://github.com/corekraft/kore/issues/8006).
+- **What the key opens:** The key opens the identity store `~/.config/kore/identities.sops.json` on kore-agent-runner. The store holds the App ID, installation ID and private key of the Apps `kore-writer`, `kore-reviewer`, `kore-orchestrator` and `kore-reader`. The store also holds the judge items, the machine-user token and the App items of `kore-judge`, unless the transfer omitted them. This record does not approve the judge items on this host. The decision that says where that key must live is [The judge runs on its own virtual machine that no agent pane can reach](../../factory/decisions/0246-the-judge-runs-on-its-own-virtual-machine-that-no-agent-pane-can-reach.md). The key is not known to open any other sops file, and the decrypt of the local secrets failed with it.
 - **Readers.** Each tool that reads the key on kore-agent-runner:
   - The identity store of the harness. [`tools/harness/src/session/identity-store.ts`](../../../../tools/harness/src/session/identity-store.ts) runs `sops decrypt` on the store, and [`tools/harness/src/session/role-token.ts`](../../../../tools/harness/src/session/role-token.ts) reads each role identity through it.
   - The kore CLI. [`tools/kore/src/security/sops-age-identity.ts`](../../../../tools/kore/src/security/sops-age-identity.ts) reads the key at its default path only in the secrets sync of `kore local up` ([`secrets.ts`](../../../../tools/kore/src/security/secrets.ts)), and only while the flag `local-up-skip-without-identity` is on. No overlay sets that flag, so this read does not run today.
   - The identity wizard. [`tools/harness/wizards/identities.sh`](../../../../tools/harness/wizards/identities.sh), in its transfer step, runs `age-keygen -y` on the host, which reads the private key to print the public key.
   - Sops itself. When the user `agent` runs sops with no other key set, sops reads the key at its default path. This record covers that read only when it opens the identity store. Any other sops read with this key is not covered by this record.
-  - The judge role does not read this key. The judge role does not run on kore-agent-runner ([`infra/hosts/vps/epyc.yaml`](../../../../infra/hosts/vps/epyc.yaml) names the roles of that host). Its template [`judge-converge.sh.j2`](../../../../infra/hosts/vps/roles/judge/templates/judge-converge.sh.j2) makes a separate key for the user `judge` on the judge VM.
-- **Steps to replace the key.** secrets-lead proposes steps 2 and 5. Owner-main approves them with this record. Steps 1, 3 and 4 come from the Linux steps of [`tools/harness/wizards/identities.sh`](../../../../tools/harness/wizards/identities.sh). The wizard has no one command for these steps. Use them after a suspected leak:
-  1. Converge kore-agent-runner with Ansible, which installs `age` and `sops`: `ansible-playbook --diff epyc.yaml --limit kore-agent-runner`, run in `infra/hosts/vps`.
-  2. Delete the old key file `~/.config/sops/age/keys.txt` on the host.
-  3. Make a new key on the host: `age-keygen -o ~/.config/sops/age/keys.txt`.
-  4. On the Mac that holds the keychain items, run `bash tools/harness/wizards/identities.sh --transfer agent@kore-agent-runner --dry-run`, then the same command without `--dry-run`. The transfer reads the host's new public key and replaces the identity store whole, encrypted to that key. Add `--no-judge` to keep the judge items off the host.
-  5. Rotate each GitHub App private key that the old identity store can hold. The Apps are `kore-writer`, `kore-reviewer`, `kore-orchestrator`, `kore-reader` and, unless the transfer omitted the judge items, `kore-judge`. Delete each old key in the App's settings. Store each new key in the keychain, then run step 4 again. If the transfer sent the judge items, revoke and reissue the judge token (`kore.judge.pat`). Store the new token in the keychain before you run step 4 again.
+  - The Ansible role `judge` does not read this key. The Ansible role `judge` does not run on kore-agent-runner ([`infra/hosts/vps/epyc.yaml`](../../../../infra/hosts/vps/epyc.yaml) names the roles of that host). Its template [`judge-converge.sh.j2`](../../../../infra/hosts/vps/roles/judge/templates/judge-converge.sh.j2) makes a separate key for the user `judge` on the judge VM.
+- **Steps to replace the key after a suspected leak.** The owner does all these steps. No agent session does them. secrets-lead proposes these steps, and owner-main approves them with this record. The identity wizard, [`tools/harness/wizards/identities.sh`](../../../../tools/harness/wizards/identities.sh), has no one command for them.
 
-  After you rotate any item on the Mac, run step 4 again. The wizard gives that rule.
+  a) At once, make each App private key that the store holds worthless. In the settings of each App, make a new key, then delete the old key. [GitHub refuses to delete the only key](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps). Revoke the judge token if the store holds it. The lanes stop until step e ends. A deleted App key does not end a token that exists already, which lives up to 1 hour.
+
+  b) Find and close the way in before a new key goes on the host. If a person reached root, build the host again.
+
+  c) Converge kore-agent-runner with Ansible, which installs `age` and `sops`: `ansible-playbook --diff epyc.yaml --limit kore-agent-runner`, run in `infra/hosts/vps`. Delete the old key file `~/.config/sops/age/keys.txt`. Make a new age key: `age-keygen -o ~/.config/sops/age/keys.txt`.
+
+  d) Store the new App keys in the keychain. If you revoked the judge token, make a new one and store it.
+
+     On the Mac that holds the keychain items, run `bash tools/harness/wizards/identities.sh --transfer agent@kore-agent-runner --dry-run` first. Then run the same command without `--dry-run`. The transfer replaces the identity store whole, encrypted to the new public key. Add `--no-judge` to keep the judge items off the host.
+
+  e) Prove one token for each role whose App key is in the store: writer, reviewer and orchestrator. Each role's session start mints its token inside the wrapper: `harness session exec --role <role> --name <session> --model <model> --effort <effort> <brief>`, in [`tools/harness/src/session/exec.ts`](../../../../tools/harness/src/session/exec.ts). A start that cannot mint a token refuses and names the reason.
+
+     The kore-reader token comes from the gh wrapper, not from a session start. `harness gh-reader token` prints that token on stdout, so this record does not use it as the proof.
 - **Handling.** The key is never printed, logged or committed. Git holds no copy of it, not even encrypted.
 
 ## Consequences
@@ -60,4 +67,4 @@ The first lane App key on this host is a separate request. This record does not 
 
 ## When this record ends
 
-The exception ends when the identity store moves into the secrets store. The route for that move is the one in [Application secrets never enter git, not even encrypted](0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md).
+The exception ends with [Move the identity store of the harness on kore-agent-runner into the secrets store](https://github.com/corekraft/kore/issues/8505). The exception ends when the identity store moves into the secrets store. The route for that move is the one in [Application secrets never enter git, not even encrypted](0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md).
