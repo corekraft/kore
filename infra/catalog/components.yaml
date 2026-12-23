@@ -848,7 +848,8 @@
             "deployment/ate-controller",
             "deployment/atenet-router",
             "deployment/atenet-egress",
-            "statefulset/ate-golden-store"
+            "statefulset/ate-golden-store",
+            "agent-sandbox-workers:deployment/agent-runtime"
           ]
       },
       {

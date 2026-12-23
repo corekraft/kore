@@ -61,6 +61,17 @@ export function platformDnsOn(
   return !componentGatedOff(environment, { name: platformDnsComponent });
 }
 
+const NAMESPACED_ENTRY = /^([a-z0-9-]+):(deployment\/[a-z0-9.-]+)$/;
+
+export function namespacedEntry(
+  entry: string,
+): { namespace: string; resource: string } | undefined {
+  const [, namespace, resource] = NAMESPACED_ENTRY.exec(entry) ?? [];
+  return namespace === undefined || resource === undefined
+    ? undefined
+    : { namespace, resource };
+}
+
 export function readinessGatedOff(
   environment: Pick<Environment, "features">,
   component: { readinessFlags?: Record<string, string> | undefined },
