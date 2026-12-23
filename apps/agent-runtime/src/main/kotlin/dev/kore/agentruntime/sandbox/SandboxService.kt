@@ -368,8 +368,10 @@ class SandboxService(
         if (own.state == SandboxState.GONE) own else live.copy(lastActiveAt = own.lastActiveAt, endedBy = own.endedBy, run = own.run)
 
     private fun keep(record: SandboxRecord, change: (SandboxRecord) -> SandboxRecord): SandboxRecord {
-        val changed = kept.compute(record.spec.id) { _, own -> change(own?.let { over(record, it) } ?: record) }
-        return checkNotNull(changed).also(cluster::remember)
+        val changed = kept.compute(record.spec.id) { _, own ->
+            change(own?.let { over(record, it) } ?: record).also(cluster::remember)
+        }
+        return checkNotNull(changed)
     }
 
     private fun view(record: SandboxRecord): SandboxView = SandboxView(

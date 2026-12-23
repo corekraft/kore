@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.api
 
+import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxService
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import java.util.UUID
@@ -37,6 +38,13 @@ private class ActingCluster(
     var broken = false
     var sends = true
     var mute = false
+    var unwritable = false
+    val written = mutableListOf<Int>()
+
+    override fun remember(record: SandboxRecord) {
+        if (unwritable) throw SandboxActionFailed("The record cannot be written.")
+        written += record.run.version
+    }
 
     override fun suspend(id: String) {
         record("suspend $id")
@@ -170,6 +178,19 @@ class AgentSandboxActionsTest {
         cluster.broken = false
 
         turn(id, "suspend", 0, "key-a").andExpect(jsonPath("$.version").value(1))
+    }
+
+    @Test
+    fun `a suspend whose record cannot be written is not shown as done, and its repeat writes it`() = withSuspendOn {
+        val id = held()
+        cluster.unwritable = true
+        turn(id, "suspend", 0, "key-a").andExpect(status().isBadGateway)
+        mvc.perform(get("/api/v1/agent-sandboxes/$id")).andExpect(jsonPath("$.runVersion").value(0))
+        cluster.unwritable = false
+
+        turn(id, "suspend", 0, "key-a").andExpect(jsonPath("$.version").value(1))
+
+        assertEquals(listOf(1), cluster.written)
     }
 
     @Test
