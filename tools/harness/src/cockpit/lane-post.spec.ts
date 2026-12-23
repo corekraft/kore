@@ -29,6 +29,8 @@ interface Fake {
   flagFile?: string | null;
   main?: string;
   mainError?: string;
+  lastActivityAt?: string;
+  staleMs?: number;
 }
 
 const answer = (stdout: string, stderr?: string) => ({
@@ -40,7 +42,9 @@ const answer = (stdout: string, stderr?: string) => ({
 function posting(fake: Fake = {}) {
   vi.mocked(checkedLaneRecordOf).mockResolvedValue({
     ok: true,
-    record: RECORD as never,
+    record: (fake.lastActivityAt === undefined
+      ? RECORD
+      : { ...RECORD, lastActivityAt: fake.lastActivityAt }) as never,
   });
   const { flagFile = flags(true), main = flags(true) } = fake;
   const files = new Map(fake.last === undefined ? [] : [[STAMP, fake.last]]);
@@ -74,6 +78,7 @@ function posting(fake: Fake = {}) {
     env: { HOME: "/host" },
     root: "/repo",
     dryRun: fake.dryRun ?? false,
+    staleMs: fake.staleMs,
   } as unknown as LanePublishInput;
   const dispatches = () =>
     run.mock.calls.filter(([, args]) => args[0] === "workflow");
@@ -151,6 +156,32 @@ describe("the flag that gates the lane post", () => {
 
   it("prints the record on a dry run while the flag is off", async () => {
     const lane = posting({ dryRun: true, flagFile: flags(false) });
+
+    expect((await lane.publish()).ok).toBe(true);
+  });
+});
+
+describe("a lane row whose last activity is old", () => {
+  it("refuses a row whose last activity is 30 minutes old", async () => {
+    const lane = posting({
+      lastActivityAt: "2026-03-04T09:30:00.000Z",
+      staleMs: 1_800_000,
+    });
+
+    expect(await lane.publish()).toEqual({
+      ok: false,
+      stderr: [
+        "Nothing is dispatched: the last activity of the lane, 2026-03-04T09:30:00.000Z, is 30 minutes old or older, so the post is withheld and the screen marks the row silent. If the lane is active, update undercurrent-lead.state or handoff/undercurrent-lead.md, then run the command again.\n",
+      ],
+    });
+    expect(lane.dispatches()).toEqual([]);
+  });
+
+  it("posts a row whose last activity is 29 minutes old", async () => {
+    const lane = posting({
+      lastActivityAt: "2026-03-04T09:31:00.000Z",
+      staleMs: 1_800_000,
+    });
 
     expect((await lane.publish()).ok).toBe(true);
   });
