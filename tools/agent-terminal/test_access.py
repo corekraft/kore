@@ -164,6 +164,32 @@ class AccessTest(unittest.TestCase):
 
         self.assertIn("404 SANDBOX_NOT_FOUND", str(refused.exception))
 
+    def test_names_a_remedy_that_fits_the_answer_when_the_service_gives_no_message(self):
+        for status, remedy in (
+            (401, "Run the command again to sign in again."),
+            (404, "Check the id and run the command again."),
+            (503, "Read the log of agent-runtime, then run the command again."),
+        ):
+            self.service.answers[SANDBOX] = [(status, {"code": "MADE_UP"})]
+            with self.assertRaises(access.Refused) as refused:
+                access.marked(self.reach_service(), "sbx-1", TOKEN)
+            self.assertEqual(
+                "The service answered %d MADE_UP for the agent sandbox sbx-1. %s" % (status, remedy),
+                str(refused.exception),
+            )
+
+    def test_refuses_an_answer_that_is_no_agent_sandbox_and_says_what_to_check(self):
+        self.service.answers[SANDBOX] = [(200, "<html>")]
+        client = self.reach_service()
+
+        with self.assertRaises(access.Refused) as refused:
+            access.marked(client, "sbx-1", TOKEN)
+
+        self.assertEqual(
+            "The answer of %s is not an agent sandbox. Check --service and --address." % client.url,
+            str(refused.exception),
+        )
+
     def test_writes_no_file_and_starts_no_program_so_it_changes_no_trust_store_and_no_hosts_file(self):
         global watched
         output = io.StringIO()

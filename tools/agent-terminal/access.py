@@ -16,6 +16,14 @@ class Refused(Exception):
     pass
 
 
+REMEDIES = {
+    401: "Run the command again to sign in again.",
+    403: "Check that you signed in as the person that agent-runtime names.",
+    404: "Check the id and run the command again.",
+}
+SERVICE_REMEDY = "Read the log of agent-runtime, then run the command again."
+
+
 class Client:
     def __init__(self, url, context, hint, address=None):
         parts = urllib.parse.urlsplit(url)
@@ -127,10 +135,12 @@ def marked(client, sandbox, token):
     path = client.path + "/api/v1/agent-sandboxes/" + urllib.parse.quote(sandbox, safe="")
     status, view = client.request("GET", path, {"Authorization": "Bearer " + token})
     if status != 200:
+        remedy = view.get("message", REMEDIES.get(status, SERVICE_REMEDY))
         raise Refused(
-            "The service answered %d %s for the agent sandbox %s. %s"
-            % (status, view.get("code"), sandbox, view.get("message", "Check the id and run the command again."))
+            "The service answered %d %s for the agent sandbox %s. %s" % (status, view.get("code"), sandbox, remedy)
         )
+    if not view:
+        raise Refused("The answer of %s is not an agent sandbox. Check --service and --address." % client.url)
     if "signIn" not in view:
         raise Refused(
             "The service does not know the mark for sign-in yet, so this command can open no agent sandbox. "
