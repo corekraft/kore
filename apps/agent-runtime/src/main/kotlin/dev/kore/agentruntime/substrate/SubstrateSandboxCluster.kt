@@ -1,7 +1,9 @@
 package dev.kore.agentruntime.substrate
 
+import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.CommandResult
+import dev.kore.agentruntime.sandbox.NO_TERMINALS
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxActions
@@ -26,6 +28,9 @@ fun interface AteCommand {
 
 fun interface ActorChannel {
     fun run(actor: String, command: String): CommandResult
+
+    fun terminal(actor: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal =
+        throw SandboxActionUnavailable(NO_TERMINALS)
 }
 
 class SubstrateFailed(
