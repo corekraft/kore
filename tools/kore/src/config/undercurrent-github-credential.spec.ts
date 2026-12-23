@@ -19,6 +19,8 @@ const CREDENTIALS = [
 const NOT_DECLARED =
   /(?:^|\/)(?:node_modules|build|dist|coverage|\.gradle|\.kotlin|tests?|docs|fixtures)\/|\.test\.|\.(?:md|jar|png)$|package-lock\.json$/u;
 
+const STRUCTURED = /\.(?:json|ya?ml)$/u;
+
 const SERVICE_RECORD = /(?:^|\/)services\/undercurrent\.(?:json|yaml)$/u;
 
 async function declaredFiles(): Promise<Map<string, string>> {
@@ -49,9 +51,24 @@ async function declaredFiles(): Promise<Map<string, string>> {
   );
 }
 
-function namedCredentials(path: string, text: string): string[] {
+function keyPaths(node: unknown, prefix: string): string[] {
+  if (Array.isArray(node)) {
+    return node.flatMap((each) => keyPaths(each, prefix));
+  }
+  if (typeof node !== "object" || node === null) {
+    return [prefix];
+  }
+  return Object.entries(node).flatMap(([key, value]) =>
+    keyPaths(value, prefix === "" ? key : `${prefix}.${key}`),
+  );
+}
+
+async function namedCredentials(path: string, text: string): Promise<string[]> {
+  const searched = STRUCTURED.test(path)
+    ? [text, ...keyPaths(await parseRecord(path, text), "")].join("\n")
+    : text;
   return CREDENTIALS.flatMap((shape) => {
-    const found = shape.exec(text);
+    const found = shape.exec(searched);
     return found === null
       ? []
       : [
@@ -90,9 +107,10 @@ describe("the GitHub credentials of the Undercurrent app", () => {
         "infra/environments/nonprod/flags/undercurrent.json",
       ]),
     );
-    expect(
-      [...files].flatMap(([path, text]) => namedCredentials(path, text)),
-    ).toEqual([]);
+    const named = await Promise.all(
+      [...files].map(([path, text]) => namedCredentials(path, text)),
+    );
+    expect(named.flat()).toEqual([]);
   });
 
   it("cannot arrive as a secret, since no Service record feeds the app one", async () => {
@@ -124,8 +142,20 @@ describe("an added GitHub credential", () => {
     ["a classic token", ["ghp", "x".repeat(36)].join("_")],
     ["a fine-grained token", ["github", "pat", "x".repeat(22)].join("_")],
     ["a private key", ["-----BEGIN RSA", "PRIVATE KEY-----"].join(" ")],
-  ])("is found as %s", (_case, text) => {
-    expect(namedCredentials("added.txt", text)).not.toEqual([]);
+  ])("is found as %s", async (_case, text) => {
+    expect(await namedCredentials("added.txt", text)).not.toEqual([]);
+  });
+
+  it.each([
+    ["a nested token key", "application.yaml", "github:\n  token: ${X}\n"],
+    [
+      "a nested app key",
+      "application.yaml",
+      "kore:\n  github:\n    app:\n      private-key: ${X}\n",
+    ],
+    ["a nested JSON key", "flags.json", '{"github":{"client":{"secret":"x"}}}'],
+  ])("is found as %s", async (_case, path, text) => {
+    expect(await namedCredentials(path, text)).not.toEqual([]);
   });
 
   it.each([
