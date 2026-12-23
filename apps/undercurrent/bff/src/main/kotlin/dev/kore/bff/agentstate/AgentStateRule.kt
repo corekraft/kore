@@ -19,7 +19,10 @@ object AgentStateRule {
         now: Instant,
     ): AgentState {
         val telemetry =
-            events.filter { it.source == EventSource.TELEMETRY }.sortedBy { it.sequence }
+            events
+                .filter { it.source == EventSource.TELEMETRY }
+                .distinctBy { it.sequence }
+                .sortedBy { it.sequence }
         val outcome = latestOf(telemetry, EventKind.SUCCEEDED, EventKind.FAILED)?.kind
         val blockState = latestOf(telemetry, EventKind.BLOCKED, EventKind.UNBLOCKED)?.kind
         return when {
