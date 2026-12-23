@@ -2,6 +2,7 @@ import { join } from "node:path";
 
 const CREDENTIAL = "agent-runtime-client-secret";
 const TIMEOUT_MS = 10_000;
+const CLIENT_REFUSED = [400, 401, 403];
 
 export interface TokenClient {
   tokenUrl: string;
@@ -55,9 +56,14 @@ export async function tokenAnswer(
         client_secret: secret,
       }),
     });
-    if (!response.ok) {
+    if (CLIENT_REFUSED.includes(response.status)) {
       return {
         error: `The token endpoint refused the client with status ${response.status}. Check that the client is on and that the credential holds its current secret.`,
+      };
+    }
+    if (!response.ok) {
+      return {
+        error: `The token endpoint answered with status ${response.status}. Check the token URL and the endpoint, then ask again.`,
       };
     }
     const body = (await response.json()) as Record<string, unknown>;

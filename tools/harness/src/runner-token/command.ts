@@ -2,7 +2,7 @@ import type { Server, Socket } from "node:net";
 import { parseArgs } from "node:util";
 import { readOverlay } from "../flag/index.js";
 import type { FileSystem } from "../runtime/index.js";
-import { tokenAnswer } from "./token-answer.js";
+import { tokenAnswer, type TokenAnswer } from "./token-answer.js";
 
 const FLAG = "runner-access-token";
 const CALLER_MODE = 0o660;
@@ -21,6 +21,35 @@ export interface RunnerTokenDeps {
 
 type Options = NonNullable<ReturnType<typeof optionsOf>>;
 
+async function flagOn(deps: RunnerTokenDeps, flagsRoot: string) {
+  const overlay = await readOverlay(deps.fs, flagsRoot, "local");
+  return overlay.features[FLAG] === true;
+}
+
+const unread = (error: unknown) =>
+  `The flag ${FLAG} was not read: ${(error as Error).message}`;
+
+async function answerFor(
+  options: Options,
+  deps: RunnerTokenDeps,
+  credentials: string,
+): Promise<TokenAnswer> {
+  try {
+    if (!(await flagOn(deps, options.flagsRoot))) {
+      return {
+        error: `The flag ${FLAG} is off, so this program gives no token.`,
+      };
+    }
+  } catch (error) {
+    return { error: unread(error) };
+  }
+  return tokenAnswer(
+    { readFile: (path) => deps.fs.readFile(path), fetch: deps.fetch },
+    { tokenUrl: options.tokenUrl, clientId: options.clientId },
+    credentials,
+  );
+}
+
 function callerServer(
   options: Options,
   deps: RunnerTokenDeps,
@@ -28,11 +57,7 @@ function callerServer(
 ): Server {
   return deps.createServer((connection) => {
     connection.on("error", () => connection.destroy());
-    void tokenAnswer(
-      { readFile: (path) => deps.fs.readFile(path), fetch: deps.fetch },
-      { tokenUrl: options.tokenUrl, clientId: options.clientId },
-      credentials,
-    ).then((answer) => {
+    void answerFor(options, deps, credentials).then((answer) => {
       if ("error" in answer) {
         deps.writeError(`${answer.error}\n`);
       }
@@ -79,10 +104,9 @@ export async function runnerTokenCommand(
   }
   let on: boolean;
   try {
-    const overlay = await readOverlay(deps.fs, options.flagsRoot, "local");
-    on = overlay.features[FLAG] === true;
+    on = await flagOn(deps, options.flagsRoot);
   } catch (error) {
-    return refuse(`The flag ${FLAG} was not read: ${(error as Error).message}`);
+    return refuse(unread(error));
   }
   if (!on) {
     deps.write(

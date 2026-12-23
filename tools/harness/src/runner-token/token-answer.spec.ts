@@ -90,6 +90,13 @@ describe("tokenAnswer endpoint failures", () => {
     });
   });
 
+  it("points to the URL and the endpoint when the endpoint itself fails", async () => {
+    expect(await ask(endpoint(503, {}))).toEqual({
+      error:
+        "The token endpoint answered with status 503. Check the token URL and the endpoint, then ask again.",
+    });
+  });
+
   it("names the kind and code of a failed request and never its text", async () => {
     const error = Object.assign(new TypeError(`cannot send ${SECRET}`), {
       cause: failed("ENOTFOUND"),

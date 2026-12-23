@@ -134,6 +134,33 @@ describe("runnerTokenCommand", () => {
   });
 });
 
+describe("runnerTokenCommand after a flag change", () => {
+  it.each([
+    [
+      "the flag is turned off",
+      () => flag(false),
+      "The flag runner-access-token is off, so this program gives no token.",
+    ],
+    [
+      "the flag cannot be read",
+      () => vi.mocked(readOverlay).mockRejectedValue(new Error("Fix it.")),
+      "The flag runner-access-token was not read: Fix it.",
+    ],
+  ])("gives a caller no token when %s", async (_name, change, error) => {
+    const { deps, call } = harness();
+    await runnerTokenCommand(ARGS, deps);
+
+    change();
+    const connection = await call();
+
+    expect(connection.end).toHaveBeenCalledWith(
+      `${JSON.stringify({ error })}\n`,
+    );
+    expect(deps.writeError).toHaveBeenCalledWith(`${error}\n`);
+    expect(tokenAnswer).not.toHaveBeenCalled();
+  });
+});
+
 describe("runnerTokenCommand refusals", () => {
   it.each([
     ["an unknown option", [...ARGS, "--secret", "x"]],
