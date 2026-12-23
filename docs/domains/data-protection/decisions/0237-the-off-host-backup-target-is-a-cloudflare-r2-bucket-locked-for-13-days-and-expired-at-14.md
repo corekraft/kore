@@ -96,3 +96,21 @@ a 13-day lock, a 14-day expiry, no jurisdiction and `prevent_destroy`. The
 ticket's first draft asked for 30-day rules and the `eu` jurisdiction. The
 advisor kept the 13-day lock and the 14-day expiry, and no jurisdiction. The
 30-day rules and the `eu` jurisdiction do not apply.
+
+## Refinement, 2026-12-23: Flagger has its own backup bucket
+
+The owner asked on 2026-12-23 for an R2 bucket for Flagger. So a second database
+backup bucket exists: `kore-flagger-backups`. This replaces the sentence "No
+second database backup bucket exists" for Flagger only. The bucket uses the same
+rules as `kore-backups`: a 13-day lock, a 14-day expiry, no jurisdiction and
+`prevent_destroy`. It has its own key.
+
+The owner set the path as `org/suborg/svc/svc-name/` and then a Hive-style part.
+For the Flagger database, an object has this path:
+
+`corekraft/platform/svc/flagger/environment=<env>/database=<db>/date=<YYYY-MM-DD>/<UTC timestamp>.sql.age`
+
+R2 has no folders, so the path exists when the first object is written. The
+backup code does not write this path yet. It writes
+`<environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.sql.age`. No
+backup may write to this bucket before the code uses the new path.
