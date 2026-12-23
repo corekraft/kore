@@ -1,5 +1,5 @@
 {{- $features := .Values.features | default dict }}
-{{- if and .Values.migration.enabled (index $features "app-delivery") (index $features "database-backups") (index $features "backup-request-hook") }}
+{{- if and .Values.migration.enabled (index $features "database-backups") (index $features "backup-request-hook") }}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

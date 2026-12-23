@@ -223,7 +223,22 @@ test("with backup-request-hook on and no backup image, the render names migratio
   ).rejects.toThrow("migration.backup.image");
 });
 
-test("the hook's Role gives exactly the four verbs of ADR 0155 on BackupRequest objects, and no other right", async () => {
+test("refuses a render with the migration on, app-delivery off and both backup flags on, naming the app-delivery feature", async () => {
+  await expect(
+    render(
+      ...workloadValues,
+      ...flagsOn,
+      "--set",
+      "features.app-delivery=false",
+      "--set",
+      "features.backup-request-hook=true",
+      "--set",
+      `migration.backup.image=${backupImage}`,
+    ),
+  ).rejects.toThrow("migration.enabled needs the app-delivery feature");
+});
+
+test("the hook's Role gives only create, get, watch and delete on BackupRequest objects, and no other right", async () => {
   const docs = parseDocuments(await render(...hookOn));
   const roles = docs.filter(
     (doc) =>
