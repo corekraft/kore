@@ -154,7 +154,7 @@ test.each(["local", "managed-example", "nonprod", "prod", "vps"])(
       },
     };
     await expect(validateRepository(on)).rejects.toThrow(
-      `flag ${flag} is on in the ${name} overlay but infra/catalog/flags.yaml marks it not applicable to ${name} (nothing creates the Secrets service-dns-ca-pool, pod-identity-ca-pool and postgres-ca-pool that the signer mounts; the change that creates them removes this mark); keep it off there`,
+      `flag ${flag} is on in the ${name} overlay but infra/catalog/flags.yaml marks it not applicable to ${name} (nothing creates the Secrets service-dns-ca-pool, pod-identity-ca-pool and postgres-ca-pool that the signer mounts, or the Secrets actor-id-jwt-pool, actor-id-ca-pool and ate-golden-store, the Service ate-golden-store and the database postgres.ate-system.svc that ate-api-server needs; the change that supplies the last of them removes this mark); keep it off there`,
     );
   },
 );
