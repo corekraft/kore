@@ -22,6 +22,11 @@ sealed interface NoticeKind {
                 "End its session in the account settings."
     }
 
+    data object FaultedAndNotArchived : NoticeKind {
+        override fun message(sandboxId: String) =
+            "The agent sandbox $sandboxId crashed or was suspended. The service deletes it with no archive."
+    }
+
     data object DeletedWithNoArchive : NoticeKind {
         override fun message(sandboxId: String) =
             "The agent sandbox $sandboxId is deleted at its last end with no archive."

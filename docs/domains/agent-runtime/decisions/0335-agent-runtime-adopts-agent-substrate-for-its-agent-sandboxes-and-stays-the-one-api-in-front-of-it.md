@@ -230,9 +230,11 @@ With no confirmed archive, a marked agent sandbox takes no work. The service
 tries the archive again, and also a sign-out that failed. The archive also starts
 2 hours before the end at 7 days.
 
-The rule Archive first has one exception. At 7 days the service deletes a marked
+The rule Archive first has two exceptions. At 7 days the service deletes a marked
 agent sandbox also with no confirmed archive, and tells the owner. The reason is
-that a sign-in must not live longer than 7 days.
+that a sign-in must not live longer than 7 days. The other exception is a
+marked agent sandbox that crashed or that something else suspended, as the
+section on the mark for sign-in says.
 The notices go out through the port `OwnerNotice`, and the list shows them.
 
 ## Consequences

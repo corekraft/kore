@@ -361,24 +361,20 @@ class SandboxService(
             val record = cluster.find(id)?.takeIf { it.spec.signIn } ?: return@locked false
             val fault = cluster.fault(id) ?: return@locked false
             if (fault == ActorFault.SUSPENDED) alarm(record)
+            tell(record, NoticeKind.FaultedAndNotArchived)
             try {
                 endAtOnce(merged(record))
             } catch (failed: SandboxActionFailed) {
-                notDeleted(id, failed)
+                notDeleted(id, "If this repeats, delete its actor with kubectl-ate.")
             } catch (unrevoked: WorkerNotRevoked) {
-                notDeleted(id, unrevoked)
+                notDeleted(id, unrevoked.message.orEmpty())
             }
             true
         }
     }
 
-    private fun notDeleted(id: String, failed: RuntimeException) {
-        log.error(
-            "ALARM: the marked agent sandbox {} is not deleted ({}). The next sweep tries again; if this " +
-                "repeats, delete its actor with kubectl-ate.",
-            id,
-            failed.javaClass.simpleName,
-        )
+    private fun notDeleted(id: String, remedy: String) {
+        log.error("ALARM: the marked agent sandbox {} is not deleted. The next sweep tries again. {}", id, remedy)
     }
 
     private fun refuseFaulted(id: String) {

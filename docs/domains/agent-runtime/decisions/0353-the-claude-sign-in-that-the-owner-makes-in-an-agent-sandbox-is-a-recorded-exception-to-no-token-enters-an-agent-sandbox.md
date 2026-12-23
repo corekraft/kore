@@ -141,8 +141,13 @@ mark keeps the end after 2 hours idle.
    If the archive is not confirmed, the sandbox stays signed out, takes no work,
    and the service tries the archive again. If the sign-out fails, the service
    tells the owner at once to end the session. In both cases the service deletes
-   the sandbox at the 7 day limit, also with no archive, and tells the owner that
-   the archive is missing.
+   the sandbox at the 7 day limit, also with no archive. It then
+   tells the owner that the archive is missing.
+
+Owner-main set one more end on 2026-12-23. The service deletes a marked agent
+sandbox that crashed, or that something other than the service suspends. It
+does this at once and with no archive, and it tells the owner. A snapshot can
+hold the memory of a suspended one.
 
 These rules have a cost. Suspend is off, so an idle marked agent sandbox holds
 about 6 GiB of kore-nonprod and a live credential. This is acceptable for one sandbox.
