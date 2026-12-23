@@ -62,8 +62,9 @@ async function launch(): Promise<Browser> {
   try {
     return await chromium.launch();
   } catch (cause) {
+    if (!(cause instanceof Error) || !cause.message.includes("Executable doesn't exist")) throw cause;
     throw new Error(
-      'No browser started for the layout test. Run `npm run pretest` in apps/undercurrent/frontend to install the pinned Chromium, then run `npm test` again.',
+      'No Chromium is installed for the layout test. Run `npm run pretest` in apps/undercurrent/frontend to install the pinned one, then run `npm test` again.',
       { cause },
     );
   }
