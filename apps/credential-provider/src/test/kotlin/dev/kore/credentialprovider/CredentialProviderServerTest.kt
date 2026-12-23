@@ -246,6 +246,25 @@ class CredentialProviderServerTest {
     }
 
     @Test
+    fun `refuses to start when the TLS bundle holds a key that does not match its certificate, and names the setting`() {
+        val pki = TestPki(dir)
+        val other = TestPki(Files.createDirectory(dir.resolve("other-bundle")))
+        val mixed = Files.writeString(
+            dir.resolve("mixed-bundle.pem"),
+            Files.readString(pki.bundle).substringBefore("-----BEGIN PRIVATE KEY-----") +
+                "-----BEGIN PRIVATE KEY-----" + Files.readString(other.bundle).substringAfter("-----BEGIN PRIVATE KEY-----"),
+        )
+        val env = serverEnv(pki) + (ProviderSettings.TLS_BUNDLE to mixed.toString())
+
+        val failure = assertThrows(IllegalStateException::class.java) {
+            startIfEnabled(settingsOf(env), FakeGrants(), FakeStore()) {}
+        }
+
+        assertTrue(failure.message!!.contains(ProviderSettings.TLS_BUNDLE), failure.message)
+        assertTrue(failure.message!!.contains("does not match"), failure.message)
+    }
+
+    @Test
     fun `refuses to start when the client CA file holds no certificate, and names the setting`() {
         val pki = TestPki(dir)
         val emptyCa = Files.writeString(dir.resolve("empty-ca.pem"), "not a certificate")

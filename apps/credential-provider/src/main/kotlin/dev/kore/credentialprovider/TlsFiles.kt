@@ -12,6 +12,7 @@ import java.security.KeyStore
 import java.security.Principal
 import java.security.PrivateKey
 import java.security.Security
+import java.security.Signature
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
 import java.security.spec.InvalidKeySpecException
@@ -148,7 +149,25 @@ private fun identityOf(text: String): Identity {
     }
     val keyBlock = blocks.firstOrNull { it.first == "PRIVATE KEY" }
         ?: throw IllegalStateException("the TLS bundle has no PRIVATE KEY block. Write the key into the bundle file in PKCS 8 PEM form.")
-    return Identity(chain.toTypedArray(), privateKeyOf(keyBlock.second))
+    val key = privateKeyOf(keyBlock.second)
+    requireMatching(chain.first(), key)
+    return Identity(chain.toTypedArray(), key)
+}
+
+private fun requireMatching(leaf: X509Certificate, key: PrivateKey) {
+    val algorithm = when (key.algorithm) {
+        "EC" -> "SHA256withECDSA"
+        "RSA" -> "SHA256withRSA"
+        else -> throw IllegalStateException(
+            "the TLS bundle holds a ${key.algorithm} key, which the provider cannot check against its certificate. Write an EC or RSA key in PKCS 8 PEM form into the bundle file.",
+        )
+    }
+    val probe = "kore-bundle-check".toByteArray()
+    val signed = Signature.getInstance(algorithm).apply { initSign(key); update(probe) }.sign()
+    val verified = Signature.getInstance(algorithm).apply { initVerify(leaf.publicKey); update(probe) }.verify(signed)
+    check(verified) {
+        "the TLS bundle holds a private key that does not match its server certificate. Write the certificate and the key of one pair into the bundle file."
+    }
 }
 
 private fun trustManagerOf(text: String): X509ExtendedTrustManager {
