@@ -70,6 +70,8 @@ The first lane App key on this host is a separate request. This record does not 
         security delete-generic-password -s kore.judge.pat -a kore
         ```
 
+        Then check each deleted private key. Run `security find-generic-password -s <item> -a kore >/dev/null` for each of these items: kore.writer.private-key, kore.reviewer.private-key, kore.orchestrator.private-key, kore.reader.private-key and kore.judge.private-key. Each command must fail. If one succeeds, the old key is still in the keychain. Run its delete command again.
+
         Keep the App ID and installation number items. They name the same Apps. If you delete one, the wizard walks you through creating a new App.
 
      2. Run the reader run: `bash tools/harness/wizards/identities.sh --reader`. It asks for the path of the new kore-reader .pem file. Run it, because the main run does not reach the kore-reader App.
@@ -78,12 +80,12 @@ The first lane App key on this host is a separate request. This record does not 
 
         For kore-writer, paste the App ID and the installation number of the existing App. Do not create a second App. For the judge, enter the username of the existing judge account. Do not create a second account.
 
-        The main run always asks for a judge token. On the first main run after step a, make the new judge token as the wizard directs, then paste it at the prompt. On a repeat main run, copy the keychain item `kore.judge.pat` to the clipboard, paste it at the judge token prompt, then clear the clipboard. Sub-step 1 deleted that item, and the wizard stores the new token only after the prompt.
+        The main run always asks for a judge token. On the first main run after step a, make the new judge token as the wizard directs, then paste it at the prompt. On a repeat main run, copy the keychain item `kore.judge.pat` to the clipboard, paste it at the judge token prompt, then clear the clipboard. Run `security find-generic-password -s kore.judge.pat -a kore -w | pbcopy` to copy it. If the item does not exist, make a new judge token as the wizard directs, then paste it at the prompt. Sub-step 1 deleted that item, and the wizard stores the new token only after the prompt.
 
         A repeat main run asks for a kore-writer .pem file again, and sub-step 5 deleted the last one. Before each repeat main run, make a new private key in the settings of the kore-writer App. Give the new file to the wizard, and delete the file as sub-step 5 says. After the wizard prints `✓ stored keychain item kore.writer.private-key`, delete each older kore-writer key in the App settings, so that only the newest key stays.
-     4. Check each private key. The wizard prints `✓ stored keychain item` when it stores an item, and `kept keychain item` when the item already exists. Each private-key item that sub-step 1 deleted must print `stored`, the kore-judge private key too.
+     4. Check each private key after the main run. Run `security find-generic-password -s <item> -a kore >/dev/null` for each of kore.writer.private-key, kore.reviewer.private-key, kore.orchestrator.private-key and kore.judge.private-key. Each command must succeed. The wizard clears the screen between stages. You cannot read its `stored` and `kept` lines on the screen. Do not use them as the check.
 
-        If the wizard prints `kept` for a private-key item that sub-step 1 deleted, the old key is still in the keychain. Delete that item with its command in sub-step 1. Then do the run that asks for it again. For the other Apps, the App ID and installation number items print `kept`. That output is correct, so keep those items. For kore-writer, its App ID and installation number items print `stored`, because sub-step 3 pastes them again.
+        If a command fails, the main run did not store that key. Do sub-step 3 again.
 
      5. Delete each .pem file. Step a downloaded each file. The wizard deletes a file at the prompt `Delete <path> now? (rm -P overwrites it)`. That prompt defaults to no, so answer `y`. If you answer no, or the wizard stops before that prompt, the file stays on disk.
 
