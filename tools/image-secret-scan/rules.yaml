@@ -1,0 +1,11 @@
+detectors:
+  - name: claude-token
+    keywords:
+      - sk-ant-
+    regex:
+      token: 'sk-ant-[A-Za-z0-9_-]{20,}'
+  - name: age-secret-key
+    keywords:
+      - AGE-SECRET-KEY-1
+    regex:
+      key: 'AGE-SECRET-KEY-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58}'
