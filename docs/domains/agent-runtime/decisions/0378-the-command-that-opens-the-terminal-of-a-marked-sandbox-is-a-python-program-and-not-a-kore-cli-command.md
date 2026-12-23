@@ -37,8 +37,9 @@ of the Kore CLI.
 
 The reasons are these two:
 
-- The program uses the Python standard library only. The Mac of the owner has
-  Python 3, so the owner installs no package.
+- The program uses the Python standard library only, so the owner installs no
+  Python package. It runs on Python 3.13.5, which `mise exec python@3.13.5`
+  gives.
 - The program reuses `ws.py`, the frame code of the relay in the agent image. So
   the two ends of the terminal share one frame code.
 
