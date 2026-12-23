@@ -4,9 +4,9 @@ checksum of each file. upstream/LICENSE is the licence of these files.
 Copyright 2026 The Agent Substrate Authors. Licensed under the Apache License, Version 2.0.
 
 The chart renders the upstream bindings, the ClusterRole ate-api-server, each Role and the
-admission policy as upstream wrote them. It takes four workloads from these files: ate-api-server and
-ate-controller, with the changes of item 7, atenet-router, with the changes of item 14, and
-atenet-egress, with the changes of item 15.
+admission policy as upstream wrote them. It takes five workloads from these files: ate-api-server and
+ate-controller, with the changes of item 7, atenet-router, with the changes of item 14,
+atenet-egress, with the changes of item 15, and postgres, with the changes of item 11.
 
 Each change of Kore is in patches/ or in templates/, beside the unchanged copy.
 The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
@@ -38,7 +38,9 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
 7. templates/servers.yaml renders the Deployments of ate-api-server and ate-controller, with their
    ServiceAccounts, Services and disruption budget. It changes these fields of each Deployment: the
    replica count, each image to a pinned one, and each memory request and limit, all from
-   values.yaml. It adds one owner argument for each bootstrap owner to ate-api-server. It gives
+   values.yaml. It adds one owner argument for each bootstrap owner to ate-api-server.
+   The default owner is kore-no-bootstrap-owner, which names nobody, because upstream makes each
+   listed account a global owner. It gives
    objectstore-plugin the s3 backend, the store endpoint and the writer keys of the store. Reason:
    Kore installs from a release, with one store and a memory limit on each container. The flag
    `agent-substrate` keeps these two servers off.
@@ -58,6 +60,36 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    the golden digest Job reach that port. Thus the log of the store cannot name the address of a caller: each request
    comes from 127.0.0.1. The pod holds each TCP buffer to 512 KiB or less, so that a full load
    stays in the memory limit of the forwarder.
+11. templates/postgres.yaml renders the PostgreSQL of upstream from its unchanged manifest. It
+   changes these things. Both containers take the image, the memory request and limit and the CPU
+   request from values.yaml, with no CPU limit. The claim is 10 GiB of the class kore-standard, not
+   500 GiB, and no backup covers it. Both containers drop each capability, and the database adds
+   back the five that its image needs to start. The start of the database waits for the server on
+   TCP, because the temporary server of the image listens only on the socket. It then runs the
+   setup script of upstream, pkg/postgressetup/setup.sql, in one transaction. Reason: Kore does not
+   run the setup program of upstream.
+12. Kore installs no ate-idp-server, and templates/network-policies.yaml leaves out its network
+   policy. The issuer https://idp.ate-system.svc stays in the configuration of ate-api-server and
+   names no server.
+
+To rebuild after the loss of the database: the golden tags are in the database, so the golden
+snapshots in the store are then orphans. Rebuild the store and the database together.
+
+1. Delete each worker pod and the actor state below /var/lib/ate. Check that no actor state stays.
+2. Make a new database and an empty store. The start of the database makes the roles and the
+   schema.
+3. In the environment, set apiServer.bootstrapOwners to the ServiceAccount of the setup pod.
+   While an account is in that list, it is a global owner.
+4. Put the access policies back.
+5. Make the atespaces and the actor templates again. Then do a golden build for each actor
+   template.
+6. Check that an agent sandbox starts.
+7. Take the ServiceAccount out in the next change, so that apiServer.bootstrapOwners is
+   kore-no-bootstrap-owner again.
+
+Until step 4 is complete, only the setup pod and the parts of Substrate, which have system
+roles, have a right. The person who turns the component on does each step, and a second person
+checks it.
 
 14. templates/router.yaml renders atenet-router. It changes these fields of the Deployment: the
    replica count, each image to a pinned one, each memory request and limit, and a CPU request and

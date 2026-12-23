@@ -122,6 +122,9 @@ export function callerPolicyTests() {
     expect(api.spec!.ingress![0]!.ports).toEqual([
       { protocol: "TCP", port: 443 },
     ]);
+    expect(api.spec!.ingress![0]!.ports).toEqual([
+      { protocol: "TCP", port: 443 },
+    ]);
   });
 
   test("lets only agent-runtime reach the router of the agent sandboxes", async () => {
@@ -154,7 +157,7 @@ export function callerPolicyTests() {
     },
   );
 
-  test("changes no other network policy of upstream", async () => {
+  test("changes no other network policy of upstream, and leaves out the one of the identity server", async () => {
     const changed = [
       "ate-api-server",
       "atenet-router",
@@ -169,7 +172,8 @@ export function callerPolicyTests() {
     const others = (all: Record<string, Manifest>) =>
       Object.entries(all).filter(([name]) => !changed.includes(name));
     const installed = await installedPolicies();
-    const original = await upstreamPolicies();
+    const { "ate-idp-server": leftOut, ...original } = await upstreamPolicies();
+    expect(leftOut).toBeDefined();
     expect(Object.keys(installed).sort()).toEqual(
       [...Object.keys(original), ...added].sort(),
     );

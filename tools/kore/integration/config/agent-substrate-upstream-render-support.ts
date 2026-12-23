@@ -17,8 +17,10 @@ export const copies: Record<string, string[]> = {
     `${installs}/atenet-egress.yaml`,
     `${installs}/atenet-router.yaml`,
     `${installs}/generated/role.yaml`,
+    `${installs}/postgres/postgres.yaml`,
     `${installs}/sandboxconfig-gvisor.yaml`,
     `${installs}/sandboxconfig-validation.yaml`,
+    "pkg/postgressetup/setup.sql",
   ],
   "platform-substrate-crds": [
     "LICENSE",
@@ -40,9 +42,7 @@ export interface Manifest {
   rules?: Rule[];
   roleRef?: { kind: string; name: string };
   subjects?: { kind: string; name: string; namespace?: string }[];
-  spec?: Record<string, unknown> & {
-    ingress?: { from?: unknown[]; ports?: unknown[] }[];
-  };
+  spec?: Record<string, unknown> & { ingress?: { from?: unknown[]; ports?: unknown[] }[] };
 }
 
 export async function chartPath(chart: string): Promise<string> {

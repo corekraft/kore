@@ -252,7 +252,7 @@ test("renders each service account, service and disruption budget of the two ser
   expect(expected.length).toBeGreaterThan(0);
   const installed = (await rendered()).filter(
     (m) =>
-      ![store, "golden-digest"].includes(m.metadata.name) &&
+      ![store, "golden-digest", "postgres"].includes(m.metadata.name) &&
       !m.metadata.name.startsWith("atenet-"),
   );
   expect(workloadless(installed)).toEqual(expected);

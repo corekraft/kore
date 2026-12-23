@@ -109,6 +109,18 @@
           }
       },
       {
+        "image": "postgres:18-alpine@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15",
+        "name": "substrate-database",
+        "component": "kore-agent-substrate",
+        "evidence":
+          {
+            "method": "registry-digest",
+            "source": "The image that the upstream database manifest of v1.1.0 names. crane digest resolves this index digest on docker.io. cosign tree finds no signature for it. The tag 18-alpine has moved to another digest since.",
+            "checked": "2026-12-23",
+            "provenance": { "signed": false }
+          }
+      },
+      {
         "image": "ghcr.io/agent-substrate/substrate/objectstore-plugin:v1.1.0@sha256:de4d9899e9db92e00c54d20df5af0e0dddff19ffc617ce5ba7355346b395cc23",
         "name": "substrate-objectstore-plugin",
         "component": "kore-agent-substrate",
