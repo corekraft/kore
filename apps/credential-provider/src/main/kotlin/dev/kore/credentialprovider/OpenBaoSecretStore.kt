@@ -40,8 +40,16 @@ data class OpenBaoSettings(
 class OpenBaoSecretStore(
     private val settings: OpenBaoSettings,
     private val http: HttpClient = httpClientOf(settings),
+    private val refusedTokenDirs: List<Path> = SERVICE_ACCOUNT_DIRS,
 ) : SecretStore {
     private val mapper = ObjectMapper()
+
+    companion object {
+        val SERVICE_ACCOUNT_DIRS: List<Path> = listOf(
+            Path.of("/run/secrets/kubernetes.io/serviceaccount"),
+            Path.of("/var/run/secrets/kubernetes.io/serviceaccount"),
+        )
+    }
 
     override fun read(suborg: String, grantName: String): ByteArray? {
         require(NAME_FORM.matches(suborg) && NAME_FORM.matches(grantName)) {
@@ -71,16 +79,40 @@ class OpenBaoSecretStore(
                 "Check the OpenBao role of the provider and its audience, then retry the fetch.",
             )
         }
+        if (!token.all { it in ' '..'~' }) {
+            throw StoreFailure(
+                "OpenBao answered a client token that is not printable ASCII",
+                "Check the OpenBao role of the provider and its audience, then retry the fetch.",
+            )
+        }
         return token
     }
 
-    private fun jwtOf(): String = try {
-        Files.readString(settings.tokenFile).trim()
-    } catch (unreadable: IOException) {
-        throw StoreFailure(
-            "the OpenBao token file cannot be read",
-            "Set KORE_CREDENTIAL_PROVIDER_OPENBAO_TOKEN_FILE to a file that holds the projected token, then retry the fetch.",
-        )
+    private fun jwtOf(): String {
+        refuseServiceAccountToken()
+        return try {
+            Files.readString(settings.tokenFile).trim()
+        } catch (unreadable: IOException) {
+            throw StoreFailure(
+                "the OpenBao token file cannot be read",
+                "Set KORE_CREDENTIAL_PROVIDER_OPENBAO_TOKEN_FILE to a file that holds the projected token, then retry the fetch.",
+            )
+        }
+    }
+
+    private fun refuseServiceAccountToken() {
+        val given = settings.tokenFile.toAbsolutePath().normalize()
+        val resolved = try {
+            settings.tokenFile.toRealPath()
+        } catch (missing: IOException) {
+            given
+        }
+        if (refusedTokenDirs.any { given.startsWith(it) || resolved.startsWith(it) }) {
+            throw StoreFailure(
+                "the OpenBao token file is the ServiceAccount token of the pod, which also works against the Kubernetes API",
+                "Mount a projected token with the audience openbao, and set KORE_CREDENTIAL_PROVIDER_OPENBAO_TOKEN_FILE to its path, then retry the fetch.",
+            )
+        }
     }
 
     private fun readValue(suborg: String, grantName: String, token: String, deadline: Long): ByteArray? {

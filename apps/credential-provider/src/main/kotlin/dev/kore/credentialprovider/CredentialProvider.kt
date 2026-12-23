@@ -110,6 +110,11 @@ class CredentialProvider(
                 failure.safeReason?.let { "$name failed to answer: $it" } ?: "$name failed to answer",
                 failure.fix ?: "Check that $name is up, then retry the fetch.",
             )
+        } catch (fault: Exception) {
+            throw Outage(
+                "$name failed to answer: ${fault::class.simpleName}",
+                "Check that $name is up, then retry the fetch.",
+            )
         }
 
     private class DecisionTrail {

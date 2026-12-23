@@ -96,11 +96,33 @@ class CredentialProviderTest {
     }
 
     @Test
-    fun `lets a programming error through instead of calling it an outage`() {
-        val grants = FakeGrants("alpha" to identity("alpha")).apply { failure = IllegalStateException("a bug") }
-        val provider = providerOver(grants, FakeStore(), mutableListOf())
+    fun `reports a runtime fault of the grants port as unavailable, with its class and no message`() {
+        val secret = freshSecret()
+        val grants = FakeGrants("alpha" to identity("alpha")).apply { failure = IllegalStateException("grants said $secret") }
+        val lines = mutableListOf<String>()
+        val provider = providerOver(grants, FakeStore(), lines)
 
-        assertThrows(IllegalStateException::class.java) { provider.fetch(URI, actorOf("alpha")) }
+        val result = provider.fetch(URI, actorOf("alpha"))
+
+        assertInstanceOf(FetchResult.Unavailable::class.java, result)
+        val line = lines.single()
+        assertTrue(line.contains("WorkerGrants failed to answer: IllegalStateException"))
+        assertFalse(line.contains(secret))
+    }
+
+    @Test
+    fun `reports a runtime fault of the store as unavailable, with its class and no message`() {
+        val secret = freshSecret()
+        val store = FakeStore().apply { failure = IllegalStateException("the store said $secret") }
+        val lines = mutableListOf<String>()
+        val provider = providerOver(FakeGrants("alpha" to identity("alpha")), store, lines)
+
+        val result = provider.fetch(URI, actorOf("alpha"))
+
+        assertInstanceOf(FetchResult.Unavailable::class.java, result)
+        val line = lines.single()
+        assertTrue(line.contains("SecretStore failed to answer: IllegalStateException"))
+        assertFalse(line.contains(secret))
     }
 
     @Test

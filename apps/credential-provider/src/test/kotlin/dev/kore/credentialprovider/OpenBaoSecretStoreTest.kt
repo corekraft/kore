@@ -1,5 +1,6 @@
 package dev.kore.credentialprovider
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import com.sun.net.httpserver.HttpServer
 import com.sun.net.httpserver.HttpsConfigurator
 import com.sun.net.httpserver.HttpsServer
@@ -272,6 +273,96 @@ class OpenBaoSecretStoreTest {
     }
 
     @Test
+    fun `refuses a client token that is not printable ASCII, and names no token`() {
+        val secret = "tok-${java.util.UUID.randomUUID()}"
+        for (bad in listOf("\r", "\n", "\u0001", "\u20ac")) {
+            stand.loginToken = secret + bad
+
+            val failure = assertThrows(StoreFailure::class.java) { store().read("acme", "payments") }
+
+            assertNull(failure.cause)
+            assertFalse(failure.message.orEmpty().contains(secret))
+            assertFalse(failure.fix.orEmpty().contains(secret))
+        }
+    }
+
+    @Test
+    fun `refuses a token file under the ServiceAccount directory, by its real path`() {
+        val serviceAccount = Files.createDirectories(dir.resolve("serviceaccount"))
+        val tokenFile = Files.writeString(serviceAccount.resolve("token"), freshSecret())
+
+        val failure = assertThrows(StoreFailure::class.java) {
+            storeRefusing(tokenFile, listOf(serviceAccount)).read("acme", "payments")
+        }
+
+        assertTrue(failure.message.orEmpty().contains("ServiceAccount"))
+    }
+
+    @Test
+    fun `refuses a symlink that leads into the ServiceAccount directory`() {
+        val serviceAccount = Files.createDirectories(dir.resolve("serviceaccount"))
+        val target = Files.writeString(serviceAccount.resolve("token"), freshSecret())
+        val link = Files.createSymbolicLink(dir.resolve("link-token"), target)
+
+        val failure = assertThrows(StoreFailure::class.java) {
+            storeRefusing(link, listOf(serviceAccount)).read("acme", "payments")
+        }
+
+        assertTrue(failure.message.orEmpty().contains("ServiceAccount"))
+    }
+
+    @Test
+    fun `refuses the default ServiceAccount token paths, before it reads the file`() {
+        for (path in listOf("/run/secrets/kubernetes.io/serviceaccount/token", "/var/run/secrets/kubernetes.io/serviceaccount/token")) {
+            val failure = assertThrows(StoreFailure::class.java) {
+                storeRefusing(Path.of(path)).read("acme", "payments")
+            }
+            assertTrue(failure.message.orEmpty().contains("ServiceAccount"))
+        }
+    }
+
+    @Test
+    fun `reports an empty value as unavailable, and gives no value`() {
+        stand.readBody = """{"data":{"data":{"value":""}}}"""
+        val grants = object : WorkerGrants {
+            override fun findBySandbox(sandboxId: String): WorkerIdentity = WorkerIdentity(
+                workerIdentityId = "worker-alpha",
+                suborg = "acme",
+                secretNames = setOf("payments"),
+                endsAt = Instant.parse("2099-01-01T00:00:00Z"),
+                revoked = false,
+            )
+        }
+        val lines = mutableListOf<String>()
+        val provider = CredentialProvider(grants, store(), "ate-demo-sandbox", Clock.systemUTC(), lines::add)
+
+        val result = provider.fetch(
+            "ate-secret://kore/acme/payments",
+            "spiffe://substrate-actor.local/actor/ate-demo-sandbox/sandbox-alpha",
+        )
+
+        assertInstanceOf(FetchResult.Unavailable::class.java, result)
+        assertTrue(lines.single().contains("result=unavailable"))
+    }
+
+    private fun storeRefusing(
+        tokenFile: Path,
+        refusedDirs: List<Path> = OpenBaoSecretStore.SERVICE_ACCOUNT_DIRS,
+    ): OpenBaoSecretStore = OpenBaoSecretStore(
+        OpenBaoSettings(
+            address = java.net.URI.create(stand.url),
+            caFile = null,
+            authMount = "kubernetes",
+            role = "kore-credential-provider",
+            tokenFile = tokenFile,
+            kvMount = "secret",
+            pathPrefix = "kore-workers",
+            timeout = Duration.ofSeconds(3),
+        ),
+        refusedTokenDirs = refusedDirs,
+    )
+
+    @Test
     fun `reads the service account token again for each login`() {
         val tokenFile = writeToken(freshSecret())
         val store = store(tokenFile)
@@ -399,6 +490,7 @@ private class OpenBaoStandIn : AutoCloseable {
     @Volatile var readBody = ""
     @Volatile var readLocation: String? = null
     @Volatile var stalled = ""
+    @Volatile var loginToken: String? = null
     private val release = CountDownLatch(1)
 
     val url: String
@@ -424,7 +516,7 @@ private class OpenBaoStandIn : AutoCloseable {
             val answer: Triple<Int, String, String?> = when {
                 exchange.requestMethod == "POST" && path == "/v1/auth/kubernetes/login" -> {
                     logins += String(exchange.requestBody.readBytes(), StandardCharsets.UTF_8)
-                    Triple(200, """{"auth":{"client_token":"$token"}}""", null)
+                    Triple(200, ObjectMapper().writeValueAsString(mapOf("auth" to mapOf("client_token" to (loginToken ?: token)))), null)
                 }
                 exchange.requestMethod == "GET" && path.startsWith("/v1/secret/data/kore-workers/") ->
                     if (exchange.requestHeaders.getFirst("X-Vault-Token") == token) {
