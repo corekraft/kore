@@ -84,6 +84,19 @@ describe("reading the post runs", () => {
     );
   });
 
+  it("names a call to gh that did not answer in 60 seconds, and limits each call to 60 seconds", async () => {
+    const runner = {
+      run: vi.fn(async () => ({ code: 124, stdout: "", stderr: "" })),
+    };
+
+    expect(await listingsOf(runner, [FACTORY])).toBe(
+      `gh did not answer in 60 seconds, so the runs of ${FACTORY} are not known. Run \`gh auth status\`. The post is tried again at its next turn.`,
+    );
+    expect(runner.run).toHaveBeenCalledWith("gh", expect.any(Array), {
+      timeoutMs: 60_000,
+    });
+  });
+
   it("finds the queued and in-progress runs of every listed workflow", () => {
     expect(
       liveRunsOf({
@@ -105,15 +118,15 @@ describe("the ingest answer of a finished run", () => {
     expect(reader.stderr).toEqual([]);
   });
 
-  it("prints a run that logs 202 but ends with a failure, and goes on", async () => {
+  it("prints a run that logs 202 but ends with a failure, and stops", async () => {
     const reader = fake({
       snapshots: [[run(6, "completed", "failure")]],
       log: ACCEPTED("202"),
     });
 
-    expect(await answerOf(reader.input, LANE, 5)).toBeUndefined();
+    expect(await answerOf(reader.input, LANE, 5)).toBe(1);
     expect(reader.stderr.join("")).toContain(
-      "The ingest API answered 202 in https://github.com/corekraft/kore/actions/runs/6, but the run ended with conclusion failure. Read the failed steps with gh run view 6 --log-failed.",
+      "The ingest API answered 202 in https://github.com/corekraft/kore/actions/runs/6, but the run ended with conclusion failure. Read the failed steps with gh run view 6 --log-failed. The watch stops.",
     );
   });
 
