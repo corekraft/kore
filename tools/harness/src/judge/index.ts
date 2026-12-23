@@ -3,10 +3,12 @@ export {
   NONE,
   PATTERNS,
   parseDeclaration,
+  STAGED_RELEASE,
   type Pattern,
 } from "./declaration.js";
 export { PATTERN_NONE_FLAG, patternNoneOn } from "./pattern-none-flag.js";
 export { ACTIVATION_FLAG, activationOn } from "./activation-flag.js";
+export { stagedReleaseOn } from "./staged-release-flag.js";
 export { activationGate, type ProofTarget } from "./activation-gate.js";
 export { activationCheck, type ActivationInput } from "./activation.js";
 export type { OverlayPair } from "./activation-rule.js";

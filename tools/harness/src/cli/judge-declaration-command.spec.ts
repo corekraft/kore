@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  activationOn,
   auditDeclaration,
   movedDeclaration,
   parseDeclaration,
   patternNoneOn,
+  stagedReleaseOn,
 } from "../judge/index.js";
+import { bundleMainRoot } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
 import {
   declarationCommands,
@@ -19,10 +22,13 @@ vi.mock("../judge/index.js", async (original) => ({
   movedDeclaration: vi.fn(),
   parseDeclaration: vi.fn(),
   patternNoneOn: vi.fn(),
+  activationOn: vi.fn(),
+  stagedReleaseOn: vi.fn(),
 }));
 vi.mock("../runtime/index.js", async (original) => ({
   ...(await original<typeof import("../runtime/index.js")>()),
   readRepository: vi.fn(() => ({ ok: true, value: undefined })),
+  bundleMainRoot: vi.fn(),
 }));
 vi.mock("./judge-shared.js");
 vi.mock("./pr-declaration-blocks-flag.js", () => ({
@@ -50,6 +56,8 @@ const DECLARES_NONE = {
 beforeEach(() => {
   vi.mocked(parseDeclaration).mockReturnValue({ ok: false, reason: "no" });
   vi.mocked(patternNoneOn).mockResolvedValue(false);
+  vi.mocked(activationOn).mockResolvedValue(false);
+  vi.mocked(stagedReleaseOn).mockResolvedValue(false);
   vi.mocked(prDeclarationBlocksOn).mockResolvedValue(false);
 });
 
@@ -58,7 +66,7 @@ describe("harness judge declaration", () => {
     const { context, stdout, stderr } = contextOf("BODY");
     vi.mocked(auditDeclaration).mockReturnValue({ ok: true });
     expect(await declarationCommands.declaration?.run(context)).toBe(0);
-    expect(auditDeclaration).toHaveBeenCalledWith("BODY", false, false);
+    expect(auditDeclaration).toHaveBeenCalledWith("BODY", false, false, false);
     expect(stdout).toHaveBeenCalledWith("PR body declaration: ok\n");
     expect(stderr).not.toHaveBeenCalled();
   });
@@ -97,7 +105,7 @@ describe("harness judge declaration", () => {
     vi.mocked(auditDeclaration).mockReturnValue({ ok: true });
     await declarationCommands.declaration?.run(context);
     expect(patternNoneOn).toHaveBeenCalled();
-    expect(auditDeclaration).toHaveBeenCalledWith("BODY", true, false);
+    expect(auditDeclaration).toHaveBeenCalledWith("BODY", true, false, false);
   });
 
   it("reads no flag for a body that declares another pattern", async () => {
@@ -140,7 +148,7 @@ describe("harness judge declaration --move", () => {
     const { context, stdout, stderr } = moveContext();
     vi.mocked(movedDeclaration).mockReturnValue({ ok: true, body: "MOVED\n" });
     expect(await declarationCommands.declaration?.run(context)).toBe(0);
-    expect(movedDeclaration).toHaveBeenCalledWith("BODY", false, false);
+    expect(movedDeclaration).toHaveBeenCalledWith("BODY", false, false, false);
     expect(stdout).toHaveBeenCalledWith("MOVED\n");
     expect(stderr).not.toHaveBeenCalled();
   });
@@ -204,5 +212,17 @@ describe("recordDeclaration writes the declaration friction", () => {
     await expect(
       recordDeclaration(recordingContext(), REPORT(["none-declared"])),
     ).rejects.toThrow("harness judge precheck 42");
+  });
+});
+
+describe("harness judge declaration reads the staged-release flag", () => {
+  it("reads the judge-staged-release flag from the main checkout, not the session's worktree", async () => {
+    const { context } = contextOf("BODY");
+    vi.mocked(bundleMainRoot).mockResolvedValue("/main");
+    vi.mocked(stagedReleaseOn).mockResolvedValue(true);
+    vi.mocked(auditDeclaration).mockReturnValue({ ok: true });
+    await declarationCommands.declaration?.run(context);
+    expect(stagedReleaseOn).toHaveBeenCalledWith(context.deps.fs, "/main");
+    expect(auditDeclaration).toHaveBeenCalledWith("BODY", false, false, true);
   });
 });

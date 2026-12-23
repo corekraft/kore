@@ -4,7 +4,7 @@ import { parseDeclaration, PATTERNS } from "./declaration.js";
 const body = (...lines: string[]) => lines.join("\n");
 
 describe("parseDeclaration", () => {
-  it("accepts each of the six patterns and reads the linked idea", () => {
+  it("accepts each of the five patterns and reads the linked idea", () => {
     for (const pattern of PATTERNS) {
       expect(
         parseDeclaration(
@@ -18,7 +18,6 @@ describe("parseDeclaration", () => {
       "dark-launched",
       "branch-by-abstraction",
       "expand-contract",
-      "staged-release",
     ]);
   });
 
