@@ -59,6 +59,7 @@ class LineDrawingTest {
         val html = drawing.linesOf(listOf("alpha")).getValue("alpha")
 
         assertThat(html).contains("aria-label=\"Grill the spend limit\"")
+        assertThat(html).contains("title=\"Grill the spend limit\"")
         assertThat(html).contains("href=\"/lanes/alpha#a-1\"")
     }
 

@@ -46,7 +46,7 @@ class LineDrawing(
         val title = HtmlUtils.htmlEscape(line.request.title)
         val classes = "dot size-${dot.size.name.lowercase()} colour-${dot.colour.name.lowercase()} " +
             "ring-${dot.ring.name.lowercase()}"
-        return "<span class=\"dot-cell\"><a class=\"$classes\" href=\"$href\" aria-label=\"$title\"></a>" +
+        return "<span class=\"dot-cell\"><a class=\"$classes\" href=\"$href\" aria-label=\"$title\" title=\"$title\"></a>" +
             "<span class=\"sign\">${HtmlUtils.htmlEscape(dot.sign)}</span></span>"
     }
 }
