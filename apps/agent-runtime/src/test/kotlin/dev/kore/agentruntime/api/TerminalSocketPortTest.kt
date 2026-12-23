@@ -1,6 +1,10 @@
 package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.access.Caller
+import dev.kore.agentruntime.admission.Admission
+import dev.kore.agentruntime.admission.AdmissionPort
+import dev.kore.agentruntime.admission.AdmissionRequest
+import dev.kore.agentruntime.config.TestArchiveConfig
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
@@ -73,6 +77,14 @@ class RoutedSandboxes {
 
         override fun isPerson(request: HttpServletRequest) = request.getHeader(PERSON_HEADER) != null
     }
+
+    @Bean
+    @Primary
+    fun openAdmission(): AdmissionPort = object : AdmissionPort {
+        override fun admit(request: AdmissionRequest) = Admission.Start
+
+        override fun release(sandboxId: String) = Unit
+    }
 }
 
 private const val SWITCHED = "HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept: $ACCEPT\r\n\r\n"
@@ -88,7 +100,7 @@ private fun readHead(input: InputStream): String {
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ExtendWith(OutputCaptureExtension::class)
-@Import(RoutedSandboxes::class)
+@Import(RoutedSandboxes::class, TestArchiveConfig::class)
 class TerminalSocketPortTest {
     @LocalServerPort
     var port = 0
