@@ -16,7 +16,7 @@ Can agentgateway and Keycloak carry the identity of the user on each call from a
 - The gateway gets the user token by token exchange. agentgateway v1.7.0 has the policy `backendAuth.oauthTokenExchange`. It sends the inbound user token to Keycloak, gets a token for the backend audience, and forwards that token.
 - The backend reads the claims of the exchanged token. `sub` names the user. `azp` names the requester client. `aud` names the backend client.
 - The OPA authorizer cannot yet decide with the permissions of the user. Its policy in git decides on the source workload and on request context. It reads no user claim.
-- Two gaps block a build. The example puts a client secret in the gateway config. The repository keeps secrets out of git. A second gap is the missing user claim in the authorizer.
+- Three gaps block a build. The example puts a client secret in the gateway config. The repository keeps secrets out of git. The authorizer reads no user claim. The gateways check no token.
 - Recommendation: measure further.
 
 ## Pinned versions and sources
@@ -78,7 +78,7 @@ The mesh checks native identity first. OPA decides only on request context. See 
 
 ## Gaps
 
-1. The gateway's client secret. The v1.7.0 example writes `clientSecret` into the config file. The repository keeps application secrets out of git, and keeps them only in the secrets store ([AGENTS.md](../../AGENTS.md)). An in-cluster workload exchanges its ServiceAccount token as a JWT client assertion. No client secret exists. See [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](../domains/identity/decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md).
+1. The gateway's client secret. The v1.7.0 example writes `clientSecret` into the config file. The repository keeps application secrets out of git, and keeps them only in the secrets store ([AGENTS.md](../../AGENTS.md)). The decision is that an in-cluster workload exchanges its ServiceAccount token as a JWT client assertion, with no client secret. That decision is not built yet. See [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](../domains/identity/decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md).
 
 The v1.7.0 example shows only `clientSecretBasic` and `clientSecretPost`. I did not check whether `clientAuth` accepts a JWT assertion.
 2. The authorizer reads no user claim. A decision with the permissions of the user needs two steps. The authorizer reads `sub` and the groups. Then it checks a grant. The repository has no code for either step.
@@ -95,7 +95,7 @@ The v1.7.0 example shows only `clientSecretBasic` and `clientSecretPost`. I did 
 
 ## Recommendation
 
-Measure further. Token exchange is a stable feature in the pinned Keycloak, and agentgateway v1.7.0 has a documented policy for it. Two gaps block a build: the gateway's client authentication without a stored secret, and the authorizer's lack of a user claim. Measure these first:
+Measure further. Token exchange is a stable feature in the pinned Keycloak, and agentgateway v1.7.0 has a documented policy for it. Three gaps block a build. They are the gateway's client authentication without a stored secret, the authorizer's lack of a user claim, and the missing token check at the gateway. Measure these first:
 
 1. In nonprod, run one exchange with a confidential requester client, a user token and a backend audience. Decode the result. Check `sub`, `azp` and `aud`, and check that `act` is absent.
 2. Run agentgateway v1.7.0 with `oauthTokenExchange`, and a requester client that authenticates without a stored secret. If v1.7.0 cannot do this, record that.
