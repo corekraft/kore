@@ -1,21 +1,37 @@
+ARG DEBIAN_SNAPSHOT=20261223T000000Z
+
+FROM scratch AS roots
+ARG DEBIAN_SNAPSHOT
+ADD --checksum=sha256:c10585ac22c7f617a73d394eea29ba71d0356f350ae973b19043d1b017f80f54 \
+    https://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT}/pool/main/c/ca-certificates/ca-certificates_20250419+deb13u1_all.deb /roots.deb
+
 FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
+ARG DEBIAN_SNAPSHOT
 ARG HC_VERSION=0.1.23
 ARG HC_SHA256=c2779a183d8dae5183e08a3492b7fcb24e95d5da26386428365a884a9c02066d
 ENV DEBIAN_FRONTEND=noninteractive
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-RUN set -eux; \
-    apt-get update; \
-    apt-get install --no-install-recommends --yes \
-      git=1:2.47.3-0+deb13u1 \
-      ca-certificates=20250419+deb13u1 \
-      curl=8.14.1-2+deb13u7 \
-      jq=1.7.1-6+deb13u4 \
-      util-linux=2.41.5-0+deb13u1 \
-      procps=2:4.0.4-9 \
-      python3=3.13.5-1; \
+RUN --mount=type=bind,from=roots,source=/roots.deb,target=/tmp/roots.deb set -eux; \
+    dpkg-deb --extract /tmp/roots.deb /tmp/roots; \
+    cat /tmp/roots/usr/share/ca-certificates/mozilla/*.crt > /tmp/roots.pem; \
+    signed="deb [signed-by=/usr/share/keyrings/debian-archive-keyring.pgp check-valid-until=no] https://snapshot.debian.org/archive"; \
+    printf '%s\n' \
+      "$signed/debian/$DEBIAN_SNAPSHOT trixie main" \
+      "$signed/debian/$DEBIAN_SNAPSHOT trixie-updates main" \
+      "$signed/debian-security/$DEBIAN_SNAPSHOT trixie-security main" > /tmp/snapshot.list; \
+    snapshot=(-o Dir::Etc::SourceList=/tmp/snapshot.list -o Dir::Etc::SourceParts=- -o Acquire::https::CAInfo=/tmp/roots.pem -o Acquire::Retries=3); \
+    apt-get "${snapshot[@]}" update --error-on=any; \
+    apt-get "${snapshot[@]}" install --no-install-recommends --yes \
+      git \
+      ca-certificates \
+      curl \
+      jq \
+      util-linux \
+      procps \
+      python3; \
     rm /usr/lib/python3.13/__pycache__/zipimport.cpython-313.pyc; \
     python3 -B -c 'import zipimport'; \
-    rm -rf /var/lib/apt/lists/*; \
+    rm -rf /var/lib/apt/lists/* /tmp/roots /tmp/roots.pem /tmp/snapshot.list; \
     curl -fsSLo /tmp/hc.tar.gz "https://releases.herdr.dev/core/${HC_VERSION}/herdr-core-linux-x86_64.tar.gz"; \
     echo "${HC_SHA256}  /tmp/hc.tar.gz" | sha256sum --check -; \
     tar -xzf /tmp/hc.tar.gz -C /usr/local/bin herdr-core; \
