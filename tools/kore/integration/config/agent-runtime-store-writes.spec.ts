@@ -17,10 +17,23 @@ interface Source {
 const flag = "agent-runtime.sandbox-api";
 
 function openStoreRefusal(
-  _store: readonly Source[],
-  _service: readonly Source[],
+  store: readonly Source[],
+  service: readonly Source[],
 ): string | undefined {
-  return undefined;
+  const writes = store.findLast(
+    ({ values }) => values.store?.substrateWrites !== undefined,
+  );
+  const api = service.findLast(({ values }) => values.flags?.[flag] !== undefined);
+  if (
+    writes?.values.store?.substrateWrites !== true ||
+    api?.values.flags?.[flag] !== true
+  ) {
+    return undefined;
+  }
+  return (
+    `kore-nonprod has the store writes open and ${flag} on, so a sandbox can start and be written to the store. ` +
+    `Set store.substrateWrites to false in ${writes.path}, or set ${flag} to false in ${api.path}.`
+  );
 }
 
 async function applied(...paths: string[]): Promise<Source[]> {
