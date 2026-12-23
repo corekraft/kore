@@ -2,6 +2,7 @@ package dev.kore.agentruntime.substrate
 
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
+import dev.kore.agentruntime.sandbox.TerminalsFull
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -236,7 +237,7 @@ class RouterChannelTest {
         )
         val first = channel.terminal("sandbox-7", "main", RFC_KEY, 24, 80)
 
-        assertThrows(SandboxActionUnavailable::class.java) { channel.terminal("sandbox-8", "main", RFC_KEY, 24, 80) }
+        assertThrows(TerminalsFull::class.java) { channel.terminal("sandbox-8", "main", RFC_KEY, 24, 80) }
         assertEquals(1, opened)
 
         first.close()
@@ -268,7 +269,7 @@ class RouterChannelTest {
         first.close()
 
         channel.terminal("sandbox-8", "main", RFC_KEY, 24, 80)
-        assertThrows(SandboxActionUnavailable::class.java) { channel.terminal("sandbox-9", "main", RFC_KEY, 24, 80) }
+        assertThrows(TerminalsFull::class.java) { channel.terminal("sandbox-9", "main", RFC_KEY, 24, 80) }
     }
 
     @Test

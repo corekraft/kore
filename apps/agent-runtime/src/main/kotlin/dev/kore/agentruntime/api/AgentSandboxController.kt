@@ -142,7 +142,7 @@ class AgentSandboxController(
         response.setHeader("Upgrade", "websocket")
         response.setHeader("Connection", "Upgrade")
         response.setHeader("Sec-WebSocket-Accept", terminal.accept)
-        request.upgrade(TerminalUpgrade::class.java).carry(terminal)
+        request.upgrade(TerminalUpgrade::class.java).carry(terminal, "terminal $name of the agent sandbox $id")
     }
 
     private fun requireHolder(id: String, request: HttpServletRequest) {

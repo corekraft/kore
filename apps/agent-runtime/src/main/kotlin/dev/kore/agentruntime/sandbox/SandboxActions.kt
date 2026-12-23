@@ -37,6 +37,11 @@ class SandboxActionUnavailable(
     message: String = "blocked: this cluster cannot suspend or resume an agent sandbox; stop the agent sandbox instead",
 ) : RuntimeException(message)
 
+class TerminalsFull(val limit: Int) : RuntimeException(
+    "blocked: this service has $limit terminals open, for all callers. Send the call again after a terminal " +
+        "of the service closes, or ask the owner of agent-runtime to raise agent-runtime.substrate.terminal-sessions.",
+)
+
 class SandboxNotHeld(val id: String, state: SandboxState) : RuntimeException(
     if (state == SandboxState.ARCHIVING) {
         "blocked: the agent sandbox $id is not stopped yet, because its archive is not confirmed; send the stop again"
