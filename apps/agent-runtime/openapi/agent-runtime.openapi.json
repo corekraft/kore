@@ -410,10 +410,11 @@
             "description": "Messages to the owner about the end of a marked agent sandbox that this caller can see. A notice about a record that the service cannot read goes to each caller of the suborg. The service keeps them on disk when it has a records directory, so a restart keeps them.",
             "items": {
               "type": "object",
-              "required": ["sandboxId", "message"],
+              "required": ["id", "sandboxId", "message"],
               "properties": {
+                "id": { "type": "string", "description": "The id of this notice. Each new notice has a new id." },
                 "sandboxId": { "type": "string" },
-                "message": { "type": "string" }
+                "message": { "type": "string", "description": "One of the fixed texts of the service, with the id of the agent sandbox." }
               }
             }
           },

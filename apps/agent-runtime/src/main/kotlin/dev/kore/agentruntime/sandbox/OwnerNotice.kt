@@ -1,23 +1,63 @@
 package dev.kore.agentruntime.sandbox
 
+import java.util.UUID
 import org.slf4j.LoggerFactory
 
-fun interface OwnerNotice {
-    fun tell(suborg: String, sandboxId: String, message: String)
+sealed interface NoticeKind {
+    fun message(sandboxId: String): String
+
+    data object SignedOut : NoticeKind {
+        override fun message(sandboxId: String) = "The agent sandbox $sandboxId ends and is signed out. End its session in the account settings."
+    }
+
+    data object SignOutFailed : NoticeKind {
+        override fun message(sandboxId: String) = "The sign-out of the agent sandbox $sandboxId failed. End its session in the account settings now."
+    }
+
+    data object DeletedWithNoArchive : NoticeKind {
+        override fun message(sandboxId: String) = "The agent sandbox $sandboxId is deleted at its last end with no archive."
+    }
+
+    data object DeletedWithEarlyArchive : NoticeKind {
+        override fun message(sandboxId: String) = "The agent sandbox $sandboxId is deleted at its last end. " +
+            "Only its archive from before that end is confirmed."
+    }
+
+    data object UnreadableRecord : NoticeKind {
+        override fun message(sandboxId: String) =
+            "The service cannot read the record of the agent sandbox $sandboxId, so it does not end it. " +
+                "End its session in the account settings. Then restore $sandboxId.json in the directory of " +
+                "agent-runtime.substrate.records; the service log names the cause. Only if the file does not " +
+                "parse, delete it and its actor with kubectl-ate."
+    }
 }
 
-data class Notice(val sandboxId: String, val message: String)
+fun interface OwnerNotice {
+    fun tell(suborg: String, sandboxId: String, kind: NoticeKind)
+}
+
+data class Notice(val id: String, val sandboxId: String, val message: String)
 
 class ServiceHistory(private val store: HistoryStore = MemoryHistory()) : OwnerNotice {
     private val log = LoggerFactory.getLogger(ServiceHistory::class.java)
     private var history = store.load()
 
     @Synchronized
-    override fun tell(suborg: String, sandboxId: String, message: String) {
-        val told = SuborgNotice(suborg, Notice(sandboxId, message))
-        if (told in history.notices) return
+    override fun tell(suborg: String, sandboxId: String, kind: NoticeKind) {
+        val message = kind.message(sandboxId)
+        if (history.notices.any { !it.over && it.suborg == suborg && it.notice.message == message }) return
+        val told = SuborgNotice(suborg, Notice(UUID.randomUUID().toString(), sandboxId, message))
         keep(history.copy(notices = history.notices + told))
         log.warn("Notice to the owner: {}", message)
+    }
+
+    @Synchronized
+    fun overUnless(kind: NoticeKind, sandboxIds: Collection<String>) {
+        val notices = history.notices.map {
+            val id = it.notice.sandboxId
+            if (id in sandboxIds || it.notice.message != kind.message(id)) it else it.copy(over = true)
+        }
+        if (notices != history.notices) keep(history.copy(notices = notices))
     }
 
     @Synchronized

@@ -2,7 +2,7 @@ package dev.kore.agentruntime.sandbox
 
 import java.time.Instant
 
-data class SuborgNotice(val suborg: String, val notice: Notice)
+data class SuborgNotice(val suborg: String, val notice: Notice, val over: Boolean = false)
 
 data class EndedSandbox(
     val id: String,

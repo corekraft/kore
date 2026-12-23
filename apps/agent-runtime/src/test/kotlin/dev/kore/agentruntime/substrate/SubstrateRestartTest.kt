@@ -203,6 +203,27 @@ class SubstrateRestartTest {
     }
 
     @Test
+    fun `a record that cannot be read again after its repair is a new notice with a new id`() {
+        var service = started()
+        service.start(request())
+        val bad = directory.resolve("bad.json")
+        fun sweep() = ExpirySweeper(service, settings, clock).sweep()
+        Files.writeString(bad, "not a record")
+        sweep()
+        service = started()
+        sweep()
+        Files.delete(bad)
+        sweep()
+        Files.writeString(bad, "not a record")
+
+        sweep()
+
+        val told = service.notices("factory") { _, _ -> false }
+        assertEquals(2, told.size)
+        assertEquals(2, told.map { it.id }.toSet().size)
+    }
+
+    @Test
     fun `a late repeat of a cut-off start does not move its start time`() {
         fault = { if (it == "resume") throw Error("the service stops here") }
         assertThrows(Error::class.java) { started().start(request(key = "key-a")) }
