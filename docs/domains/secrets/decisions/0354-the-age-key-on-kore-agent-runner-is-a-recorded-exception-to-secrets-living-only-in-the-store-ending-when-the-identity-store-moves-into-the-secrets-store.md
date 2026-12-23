@@ -80,9 +80,9 @@ The first lane App key on this host is a separate request. This record does not 
 
         If step a did not rotate the judge items, the main run still asks for a judge token. It does not ask for the kore-judge .pem, because its kept key item stays. This record does not yet name the token to give there.
 
-        That point is open for the owner.
+        To give the token, copy the keychain item `kore.judge.pat` to the clipboard. Paste it at the judge token prompt, then clear the clipboard. Whether to rotate the judge items is open for the owner.
 
-     4. Check each private key. The wizard prints `✓ stored keychain item` when it stores an item, and `kept keychain item` when the item already exists. Each private-key item must print `stored`. If one prints `kept`, an old item survived. Delete it with the command in sub-step 1, then run the run that asks for it again.
+     4. Check each private key. The wizard prints `✓ stored keychain item` when it stores an item, and `kept keychain item` when the item already exists. Each private-key item that sub-step 1 deleted must print `stored`. The kore-judge private key prints `kept` when step a did not rotate the judge items. That output is correct. If any other item prints `kept`, an old item survived. Delete it with the command in sub-step 1, then run the run that asks for it again.
 
      5. Delete each .pem file. Step a downloaded each file. The wizard deletes a file at the prompt `Delete <path> now? (rm -P overwrites it)`. That prompt defaults to no, so answer `y`. If you answer no, or the wizard stops before that prompt, the file stays on disk.
 
@@ -94,13 +94,15 @@ The first lane App key on this host is a separate request. This record does not 
 
         The transfer replaces the identity store whole, encrypted to the new public key. Keep `--no-judge` in both runs, so the judge items stay off this host.
 
-     8. If step a rotated the judge items, send them to the judge VM. Run `bash tools/harness/wizards/identities.sh --judge <user@vps>`, where `<user@vps>` reaches the host of the judge VM.
+     8. Do not send the judge items yet. No judge host answers `identities.sh --judge` until a playbook makes one, as [Role identities on a Linux delivery host](../../../operations/role-identities.md) states. If step a rotated the judge items, they stay in the Mac keychain until then.
 
-        This record does not yet name the proof that the judge uses the new items. That point is open for the owner.
+  e) Prove one token for each App key that the store holds. Each session start mints its token inside the wrapper: `harness session exec --role <role> --name <session> --model <model> --effort <effort> <brief>`, in [`tools/harness/src/session/exec.ts`](../../../../tools/harness/src/session/exec.ts). A start that cannot mint a token refuses and names the reason.
 
-  e) Prove one token for each role whose App key is in the store: writer, reviewer and orchestrator. Each role's session start mints its token inside the wrapper: `harness session exec --role <role> --name <session> --model <model> --effort <effort> <brief>`, in [`tools/harness/src/session/exec.ts`](../../../../tools/harness/src/session/exec.ts). A start that cannot mint a token refuses and names the reason.
+     Use `--role principles-review` to prove kore-reviewer, and `--role advisor` to prove kore-orchestrator. The roles `reviewer` and `orchestrator` have no role file, so `session exec` refuses them.
 
-     The kore-reader token comes from the gh wrapper, not from a session start. `harness gh-reader token` prints that token on stdout, so this record does not use it as the proof.
+     The writer key has no proof yet. The local overlay turns on `owner-writer`, so the writer role takes the owner's login, not the kore-writer key. Whether to change that for the proof is open for the owner.
+
+     Prove the kore-reader key with `harness gh-reader token >/dev/null && echo minted`. The command exits 0 only when it mints a token, and the token stays off the screen.
 - **Handling.** The key is never printed, logged or committed. Git holds no copy of it, not even encrypted.
 
 ## Consequences
