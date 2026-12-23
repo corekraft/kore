@@ -35,6 +35,7 @@ vi.mock("../plan/index.js", () => ({ readPlans: vi.fn() }));
 vi.mock("./retro-transcripts.js", () => ({
   defaultDirs: vi.fn(),
   indexTranscripts: vi.fn(),
+  transcriptSecrets: vi.fn(async () => undefined),
   transcriptSource: vi.fn(),
 }));
 vi.mock("./retro-agents.js", () => ({

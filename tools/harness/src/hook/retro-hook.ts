@@ -16,6 +16,7 @@ import { agentSection, sessionRoles, skillNames } from "./retro-agents.js";
 import {
   defaultDirs,
   indexTranscripts,
+  transcriptSecrets,
   transcriptSource,
 } from "./retro-transcripts.js";
 
@@ -32,7 +33,13 @@ async function transcripts(
   deps: CliDeps,
   root: string,
   dir: string | undefined,
-): Promise<{ sources: SessionSource[] } | string> {
+): Promise<
+  | {
+      sources: SessionSource[];
+      secrets: Awaited<ReturnType<typeof transcriptSecrets>>;
+    }
+  | string
+> {
   let dirs: string[] = [];
   try {
     dirs = dir
@@ -47,7 +54,17 @@ async function transcripts(
     if (!dir && files.length === 0) {
       return `No transcripts found for this repository or its worktrees. Pass --dir <transcripts>.\n${USAGE}\n`;
     }
-    return { sources: files.map((file) => transcriptSource(deps.fs, file)) };
+    const sources = files.map((file) => transcriptSource(deps.fs, file));
+    const secrets = await transcriptSecrets(
+      deps.fs,
+      deps.runner,
+      root,
+      new Map(files.map((file) => [file.id, file.path])),
+    );
+    return {
+      sources: secrets ? secrets.wrap(sources) : sources,
+      secrets,
+    };
   } catch {
     return `Cannot read transcripts in ${dirs.join(", ") || "any project directory"}. Pass --dir <transcripts>.\n${USAGE}\n`;
   }
@@ -99,6 +116,7 @@ async function report(
   const body = {
     since: effective ?? null,
     ...result,
+    ...(found.secrets ? { secrets: found.secrets.findings } : {}),
     ...(await agentSection(deps, root, effective, result)),
     peakRssMb: Math.round(process.resourceUsage().maxRSS / 1024),
   };
