@@ -13,10 +13,16 @@ FAKE = """#!/bin/sh
 tool="${0##*/}"
 echo "$tool $*" >> "$FAKES/calls"
 case "$tool $*" in
+  "kubectl "*"rollout status"*)
+    [ ! -f "$FAKES/stuck" ] || { echo "error: timed out waiting for the condition" >&2; exit 1; } ;;
   "kubectl "*"get deploy atenet-router"*) cat "$FAKES/router-args" ;;
   "docker image inspect"*) echo "$DIGEST" ;;
-  "kubectl-ate get actor-template"*) [ -f "$FAKES/template" ] ;;
-  "kubectl-ate create actor-template"*) cat > "$FAKES/template" ;;
+  "kubectl-ate get actor-template "*)
+    [ ! -f "$FAKES/down" ] || { echo "Error: rpc error: code = Unavailable desc = no connection" >&2; exit 1; }
+    [ -f "$FAKES/template-$3" ] || { echo "Error: rpc error: code = NotFound desc = not found" >&2; exit 1; } ;;
+  "kubectl-ate create actor-template"*)
+    cat > "$FAKES/manifest"
+    cp "$FAKES/manifest" "$FAKES/template-$(sed -n 's/^  name: //p' "$FAKES/manifest")" ;;
 esac
 """
 
@@ -58,18 +64,31 @@ class Scripts(unittest.TestCase):
         with open(path) as file:
             return file.read().splitlines()
 
-    def template(self):
-        with open(os.path.join(self.fakes.name, "template")) as file:
-            return file.read()
+    def flag(self, name):
+        with open(os.path.join(self.fakes.name, name), "w"):
+            pass
+
+    def templates(self):
+        found = {}
+        for name in os.listdir(self.fakes.name):
+            if name.startswith("template-"):
+                with open(os.path.join(self.fakes.name, name)) as file:
+                    found[name[len("template-") :]] = file.read()
+        return found
+
+    def changes(self):
+        return [c for c in self.calls() if c.startswith(("kubectl-ate create", "kubectl-ate delete"))]
 
 
 class BuildTest(Scripts):
-    def test_creates_the_actor_template_from_the_digest_of_the_pushed_image(self):
+    def test_creates_the_actor_template_from_the_digest_and_prints_its_name(self):
         ran = self.run_script("build.sh")
 
         self.assertEqual(0, ran.returncode, ran.stderr)
-        self.assertIn("image: " + DIGEST, self.template())
-        self.assertNotIn("IMAGE", self.template())
+        [(name, manifest)] = self.templates().items()
+        self.assertRegex(name, "^agent-template-[0-9a-f]{12}$")
+        self.assertEqual(name + "\n", ran.stdout)
+        self.assertIn("image: " + DIGEST, manifest)
 
     def test_builds_the_image_that_holds_the_relay(self):
         self.run_script("build.sh")
@@ -78,12 +97,48 @@ class BuildTest(Scripts):
         context = build.split()[-1]
         self.assertTrue(os.path.isfile(os.path.join(context, "relay.py")), build)
 
-    def test_replaces_an_actor_template_that_exists(self):
-        self.run_script("build.sh")
+    def test_a_second_run_with_the_same_image_changes_nothing(self):
+        first = self.run_script("build.sh")
+
+        second = self.run_script("build.sh")
+
+        self.assertEqual(0, second.returncode, second.stderr)
+        self.assertEqual(first.stdout, second.stdout)
+        self.assertEqual(1, len(self.changes()))
+
+    def test_a_new_image_gets_a_new_template_and_keeps_the_old_one(self):
+        first = self.run_script("build.sh")
+
+        second = self.run_script("build.sh", DIGEST="localhost:5001/kore-agent@sha256:" + "cd" * 32)
+
+        self.assertNotEqual(first.stdout, second.stdout)
+        self.assertEqual(2, len(self.templates()))
+        self.assertFalse([c for c in self.changes() if "delete" in c])
+
+    def test_stops_with_the_cause_when_the_template_cannot_be_read(self):
+        self.flag("down")
+
         ran = self.run_script("build.sh")
 
-        self.assertEqual(0, ran.returncode, ran.stderr)
-        self.assertEqual(1, len([c for c in self.calls() if c.startswith("kubectl-ate delete actor-template")]))
+        self.assertEqual(1, ran.returncode)
+        self.assertIn("code = Unavailable", ran.stderr)
+        self.assertEqual([], self.changes())
+
+    def test_says_how_to_set_the_registry_when_docker_holds_no_digest_for_it(self):
+        ran = self.run_script("build.sh", REGISTRY="docker.io/kore")
+
+        self.assertEqual(1, ran.returncode)
+        self.assertIn("Set REGISTRY to the registry name as docker image inspect shows it", ran.stderr)
+        self.assertEqual([], self.changes())
+
+    def test_builds_nothing_while_the_router_rollout_is_not_done(self):
+        self.flag("stuck")
+
+        ran = self.run_script("build.sh")
+
+        self.assertEqual(1, ran.returncode)
+        self.assertIn("kubectl -n ate-system describe deploy atenet-router", ran.stderr)
+        self.assertFalse([c for c in self.calls() if not c.startswith("kubectl ")])
 
     def test_builds_nothing_when_the_router_admits_another_caller(self):
         other = ONLY + ",spiffe://cluster.local/ns/other/sa/other"

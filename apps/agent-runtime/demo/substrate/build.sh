@@ -3,29 +3,40 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 registry="${REGISTRY:-localhost:5001}"
 space=ate-demo-sandbox
-template=agent-template
 only="--ingress-allowed-spiffe-ids=spiffe://cluster.local/ns/agent-runtime/sa/agent-runtime"
 
-[ -n "${KUBECONFIG:-}" ] || {
-  echo "STOPPED: no kubeconfig is named. Set KUBECONFIG to the kubeconfig of the trial cluster;" \
-    "the default kubeconfig is never used." >&2
+stop() {
+  echo "STOPPED: $*" >&2
   exit 1
 }
+
+[ -n "${KUBECONFIG:-}" ] ||
+  stop "no kubeconfig is named. Set KUBECONFIG to the kubeconfig of the trial cluster;" \
+    "the default kubeconfig is never used."
 export KUBECONFIG
 
+kubectl -n ate-system rollout status deploy atenet-router --timeout=60s >&2 ||
+  stop "the rollout of atenet-router is not done, so an old pod can admit more callers." \
+    "Run kubectl -n ate-system describe deploy atenet-router, then run this again when the rollout is done."
 args="$(kubectl -n ate-system get deploy atenet-router -o jsonpath='{.spec.template.spec.containers[*].args}')"
-[ "$(grep -o -- '--ingress-allowed-spiffe-ids' <<<"$args" | wc -l)" -eq 1 ] && grep -qF "\"$only\"" <<<"$args" || {
-  echo "STOPPED: atenet-router admits more than agent-runtime, and the actor image opens a shell." \
-    "Set $only on the deployment atenet-router, then run this again." >&2
-  exit 1
-}
+[ "$(grep -o -- '--ingress-allowed-spiffe-ids' <<<"$args" | wc -l)" -eq 1 ] && grep -qF "\"$only\"" <<<"$args" ||
+  stop "atenet-router admits more than agent-runtime, and the actor image opens a shell." \
+    "Set $only on the deployment atenet-router, then run this again."
 
-docker build -q -t "$registry/kore-agent:trial" "$here/../../image"
-docker push -q "$registry/kore-agent:trial"
+docker build -q -t "$registry/kore-agent:trial" "$here/../../image" >&2
+docker push -q "$registry/kore-agent:trial" >&2
 image="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$registry/kore-agent:trial" |
-  grep "^$registry/kore-agent@")"
-echo "image $image"
-if kubectl-ate get actor-template "$template" -a "$space" >/dev/null 2>&1; then
-  kubectl-ate delete actor-template "$template" -a "$space"
+  grep "^$registry/kore-agent@")" ||
+  stop "docker holds no digest for $registry/kore-agent." \
+    "Set REGISTRY to the registry name as docker image inspect shows it."
+
+manifest="$(sed "s|IMAGE|$image|" "$here/actor-template.yaml")"
+template="agent-template-$(sha256sum <<<"$manifest" | cut -c1-12)"
+if found="$(kubectl-ate get actor-template "$template" -a "$space" 2>&1)"; then
+  echo "The actor template $template holds this image and these settings, so nothing changes." \
+    "To make it again, run kubectl-ate delete actor-template $template -a $space first." >&2
+else
+  grep -qF "code = NotFound" <<<"$found" || stop "kubectl-ate cannot read the actor template $template: $found"
+  sed "s|NAME|$template|" <<<"$manifest" | kubectl-ate create actor-template -f - >&2
 fi
-sed "s|IMAGE|$image|" "$here/actor-template.yaml" | kubectl-ate create actor-template -f -
+echo "$template"

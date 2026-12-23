@@ -1,6 +1,6 @@
 metadata:
   atespace: ate-demo-sandbox
-  name: agent-template
+  name: NAME
 workerSelector:
   matchLabels:
     workload: sandbox
