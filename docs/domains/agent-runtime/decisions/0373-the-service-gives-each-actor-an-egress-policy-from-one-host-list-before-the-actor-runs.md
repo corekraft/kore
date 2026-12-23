@@ -18,6 +18,10 @@ Refines:
   credential can reach. The policy permits no connection from the sandbox to
   GitHub.
 
+  This record also adds `downloads.claude.ai` to that condition. The installer
+  runs in each sandbox and gets the program from that host. See
+  [The image of an agent sandbox holds no Claude Code, and each sandbox gets the pinned release](0371-the-image-of-an-agent-sandbox-holds-no-claude-code-and-each-sandbox-gets-the-pinned-release.md).
+
 ## Context
 
 An agent controls the code that runs in an agent sandbox. A person signs in to
