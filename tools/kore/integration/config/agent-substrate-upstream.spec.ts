@@ -209,6 +209,21 @@ test("names the procMount rule and each capability when it refuses the security 
   }
 });
 
+test("ends each refusal message of the admission rules of Kore with what to do", async () => {
+  const messages = (await rendered("platform-substrate"))
+    .filter(
+      ({ kind, metadata }) =>
+        kind === "ValidatingAdmissionPolicy" &&
+        metadata.name.startsWith("agent-substrate-"),
+    )
+    .flatMap(({ spec }) => spec!["validations"] as { message: string }[])
+    .map(({ message }) => message);
+  expect(messages.length).toBeGreaterThan(0);
+  for (const message of messages) {
+    expect(message.split(/(?<=\.)\s+/).at(-1)).toMatch(/^(Set|Remove|Mount) /);
+  }
+});
+
 test("renders the sandbox configuration as upstream wrote it, with the protection finalizer of atecontroller", async () => {
   const find = (manifests: Manifest[]) =>
     manifests.find(({ kind }) => kind === "SandboxConfig")!;

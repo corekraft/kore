@@ -72,8 +72,8 @@ spec:
         variables.volumes.all(v,
         has(v.hostPath) || has(v.downwardAPI) || has(v.projected))
       message: >-
-        A worker pod takes only hostPath, downwardAPI and projected volumes. A
-        Secret, a ConfigMap and each other volume are refused.
+        A worker pod takes only hostPath, downwardAPI and projected volumes, not
+        a Secret, a ConfigMap or another volume. Remove that volume.
     - expression: >-
         variables.volumes.all(v, !has(v.hostPath) ||
         v.hostPath.path in ['/var/lib/ate', '/dev/net/tun']) &&
@@ -81,7 +81,7 @@ spec:
         !has(m.subPath) && !has(m.subPathExpr)))
       message: >-
         A worker pod mounts only the exact host paths /var/lib/ate and
-        /dev/net/tun, with no subPath.
+        /dev/net/tun, with no subPath. Remove that mount or that subPath.
     - expression: >-
         variables.volumes.all(v, !has(v.projected) ||
         v.projected.?sources.orValue([]).all(s, has(s.clusterTrustBundle) ||
@@ -89,15 +89,16 @@ spec:
         s.podCertificate.signerName == 'podidentity.podcert.ate.dev/identity')))
       message: >-
         A worker pod projects only the pod certificate of
-        podidentity.podcert.ate.dev/identity and trust bundles. A token, a
-        Secret and a ConfigMap are refused.
+        podidentity.podcert.ate.dev/identity and trust bundles, not a token, a
+        Secret or a ConfigMap. Remove that projected source.
     - expression: >-
         variables.containers.all(c, !has(c.envFrom) &&
         c.?env.orValue([]).all(e, !has(e.valueFrom) ||
         has(e.valueFrom.fieldRef) || has(e.valueFrom.resourceFieldRef)))
       message: >-
         A worker container takes variables only as values, fieldRef or
-        resourceFieldRef. A Secret and a ConfigMap are refused.
+        resourceFieldRef, not from a Secret or a ConfigMap. Remove that
+        variable or that envFrom.
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
