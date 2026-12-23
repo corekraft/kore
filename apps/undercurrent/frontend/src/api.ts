@@ -7,6 +7,7 @@ export const FLAGS_PATH = '/api/flags';
 export const COCKPIT_SNAPSHOT_PATH = '/api/cockpit/snapshot';
 export const COCKPIT_FILE_PATH = '/cockpit-snapshot.json';
 export const WHOAMI_PATH = '/api/whoami';
+export const SIGN_OUT_PATH = '/api/logout';
 export const SIGN_IN_ADDRESS = '/oauth2/authorization/golden-path';
 export const SIGN_IN_TRIED_KEY = 'undercurrent.sign-in-tried';
 
@@ -236,16 +237,27 @@ export async function needsSignIn(fetchFn: FetchFn, pathname: string): Promise<b
   return true;
 }
 
+export interface WriteToken {
+  header: string;
+  token: string;
+}
+
 export type SessionReading =
   | { kind: 'ended' }
-  | { kind: 'open'; secondsLeft: number | null }
+  | { kind: 'open'; secondsLeft: number | null; csrf: WriteToken | null }
   | { kind: 'unknown' };
+
+function writeTokenIn(value: unknown): WriteToken | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { header, token } = value as Partial<Record<keyof WriteToken, unknown>>;
+  return typeof header === 'string' && typeof token === 'string' ? { header, token } : null;
+}
 
 async function openSessionIn(answer: Response): Promise<SessionReading> {
   try {
-    const body = (await answer.json()) as { secondsLeft?: unknown };
+    const body = (await answer.json()) as { secondsLeft?: unknown; csrf?: unknown };
     const secondsLeft = typeof body.secondsLeft === 'number' ? body.secondsLeft : null;
-    return { kind: 'open', secondsLeft };
+    return { kind: 'open', secondsLeft, csrf: writeTokenIn(body.csrf) };
   } catch {
     return { kind: 'unknown' };
   }
@@ -257,4 +269,21 @@ export async function readSession(fetchFn: FetchFn): Promise<SessionReading> {
   if (answer.type === 'opaqueredirect' || answer.status === 401) return { kind: 'ended' };
   if (!answer.ok) return { kind: 'unknown' };
   return openSessionIn(answer);
+}
+
+export type SignOutAnswer = { kind: 'signed-out' } | { kind: 'not-confirmed'; message: string } | { kind: 'refused' };
+
+const NOT_CONFIRMED_STATUS = 502;
+
+export async function postSignOut(fetchFn: FetchFn, csrf: WriteToken): Promise<SignOutAnswer> {
+  noteSessionRequest();
+  try {
+    const answer = await fetchFn(SIGN_OUT_PATH, { method: 'POST', headers: { [csrf.header]: csrf.token } });
+    if (answer.ok) return { kind: 'signed-out' };
+    if (answer.status !== NOT_CONFIRMED_STATUS) return { kind: 'refused' };
+    const { message } = (await answer.json()) as { message: string };
+    return { kind: 'not-confirmed', message };
+  } catch {
+    return { kind: 'refused' };
+  }
 }
