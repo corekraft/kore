@@ -13,6 +13,8 @@ import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.sandbox.TerminalsFull
+import java.io.InputStream
+import java.io.OutputStream
 import java.net.URI
 import java.time.Clock
 import java.time.Instant
@@ -39,6 +41,7 @@ internal class ActingCluster(
     var sends = true
     var mute = false
     var full = false
+    var opens = false
 
     override fun suspend(id: String) {
         record("suspend $id")
@@ -59,7 +62,16 @@ internal class ActingCluster(
     override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal {
         record("terminal $id $name")
         if (full) throw TerminalsFull(8)
-        throw SandboxActionFailed("Run kubectl-ate get actor.")
+        if (!opens) throw SandboxActionFailed("Run kubectl-ate get actor.")
+        return object : SandboxTerminal {
+            override val accept = "abc"
+            override val fromSandbox = InputStream.nullInputStream()
+            override val toSandbox = OutputStream.nullOutputStream()
+
+            override fun close() {
+                done += "closed $id"
+            }
+        }
     }
 
     private fun record(call: String) {
@@ -121,6 +133,17 @@ class AgentSandboxActionsTest {
 
         assertEquals(listOf("terminal $id build"), cluster.done)
     }
+
+    @Test
+    fun `a terminal whose connection cannot be upgraded is closed, so its place is free again`() =
+        withApi(cluster = cluster) {
+            cluster.opens = true
+            val id = held()
+
+            runCatching { terminal(id) }
+
+            assertEquals(listOf("terminal $id main", "closed $id"), cluster.done)
+        }
 
     @Test
     fun `a terminal past the cap answers 429, and says when to send the call again`() = withApi(cluster = cluster) {
