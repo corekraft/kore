@@ -1,4 +1,5 @@
 import base64
+import errno
 import contextlib
 import fcntl
 import io
@@ -29,6 +30,7 @@ COMMAND_DEADLINE = COMMAND_SECONDS + 30
 HC_SECONDS = 30
 STOP_SECONDS = 5
 BODY_LIMIT = 65536
+FULL_DISK = (errno.ENOSPC, errno.EDQUOT, errno.EROFS)
 WORK_LIMIT = 32 * 1024 * 1024
 WORK_PATH = re.compile(r"/work/([1-9][0-9]{0,9})")
 OUTPUT_LIMIT = 512 * 1024
@@ -103,14 +105,16 @@ class Relay(BaseHTTPRequestHandler):
         if route is None or given is None:
             return self.refuse(400, 'Send {"ticket": "<text>", "source": "<base64 of a tar.gz with one top folder>"} to PUT /work/<number>.')
         try:
-            state = self.work.start(int(route[1]), *given)
+            said = self.work.start(int(route[1]), *given)
         except (work.Busy, claude_input.NotWaiting) as refused:
             return self.refuse(409, str(refused))
         except work.BadSource as refused:
             return self.refuse(400, str(refused))
         except (OSError, subprocess.TimeoutExpired) as failed:
-            return self.refuse(500, "The relay cannot write the source: %s. Free the disk of the sandbox, then call again." % failed)
-        self.answer(200, {"state": state})
+            full = getattr(failed, "errno", None) in FULL_DISK
+            advice = "Free the disk of the sandbox" if full else "Read terminal main, remove that cause"
+            return self.refuse(500, "The relay cannot start the work: %s. %s, then call again." % (failed, advice))
+        self.answer(200, said)
 
     def do_GET(self):
         route = WORK_PATH.fullmatch(self.path)
