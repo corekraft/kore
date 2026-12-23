@@ -31,6 +31,8 @@ const storedChangeRecordFiles = new Set([
 
 const buildsStoredChangeRecord = /ChangeRecord|LatestLookup|Detect/;
 
+const buildsSnapshotHeader = /["']?\b(schemaVersion|generatedAt)\b["']?\s*(:(?!\s*(string|number|boolean)\b)|=(?!=))/;
+
 function walk(directory, found) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     if (skippedDirectories.has(entry.name)) continue;
@@ -84,6 +86,12 @@ test('the stored change record files build a stored change record, not a snapsho
   for (const file of storedChangeRecordFiles) {
     assert.match(read(file), buildsStoredChangeRecord, `${file} no longer builds a stored change record; remove it from the stored change record set`);
     assert.ok(!readerFixtures.has(file), `${file} is a reader fixture, so it cannot also be a stored change record`);
+  }
+});
+
+test('the stored change record files build no schemaVersion or generatedAt, so they match only the record observedAt', () => {
+  for (const file of storedChangeRecordFiles) {
+    assert.ok(!buildsSnapshotHeader.test(read(file)), `${file} builds a snapshot header field, so it is a snapshot body and cannot stay in the stored change record set`);
   }
 });
 
