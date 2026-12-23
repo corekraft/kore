@@ -145,3 +145,14 @@ describe("a heavy run applies the writer's own refusals to its command", () => {
     },
   );
 });
+
+describe("a heavy run judges its command with each rule a direct call meets", () => {
+  it("blocks a commit that skips the hooks when a heavy run wraps it", async () => {
+    blocked(
+      await writerBash(
+        'harness harness heavy-run -- git commit --no-verify -m "$M"',
+      ),
+      "no-verify",
+    );
+  });
+});
