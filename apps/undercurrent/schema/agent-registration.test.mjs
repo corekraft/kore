@@ -56,6 +56,12 @@ test('refuses each forbidden value in the work item link, at the path of the lin
   }
 });
 
+test('refuses each forbidden value in the repository segment of the link, at the path of the link', () => {
+  for (const value of FORBIDDEN_VALUES) {
+    assert.deepEqual(pathsWith((copy) => { copy.workItem.link = `https://github.com/corekraft/${value}/issues/1`; }), ['$.workItem.link'], `${value} in the repository segment was not refused`);
+  }
+});
+
 test('refuses a capability with no slash, with two slashes, or with a path', () => {
   assert.deepEqual(pathsWith((copy) => { copy.workItem.capability = 'undercurrent'; }), ['$.workItem.capability']);
   assert.deepEqual(pathsWith((copy) => { copy.workItem.capability = 'undercurrent/product/card'; }), ['$.workItem.capability']);

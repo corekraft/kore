@@ -28,7 +28,7 @@
     "link": {
       "type": "string",
       "maxLength": 80,
-      "pattern": "^https://github\\.com/corekraft/[^/\\s]+/(issues|pull)/[0-9]+$"
+      "pattern": "^https://github\\.com/corekraft/[a-z0-9-]{1,40}/(issues|pull)/[0-9]+$"
     },
     "workItem": {
       "type": "object",
