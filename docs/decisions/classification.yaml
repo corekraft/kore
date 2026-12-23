@@ -1467,4 +1467,9 @@
       "home": "agent-runtime",
       "why": "Sets how Kore installs Agent Substrate, the sandbox platform that only the agent runtime owns.",
     },
+  "0378":
+    {
+      "home": "agent-runtime",
+      "why": "Sets the form of one command of Agent runtime, which only the agent runtime decides.",
+    },
 }
