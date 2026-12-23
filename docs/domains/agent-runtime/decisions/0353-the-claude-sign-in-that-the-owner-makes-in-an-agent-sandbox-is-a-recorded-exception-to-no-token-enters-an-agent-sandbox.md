@@ -143,7 +143,11 @@ mark keeps the end after 2 hours idle.
    makes a notice at once to end the session.
    [The script of the notices](../../../../tools/agent-runtime-notices/README.md)
    sends it to the owner within about 10 minutes, or 20 minutes if the service
-   does not answer. In both cases the service deletes
+   does not answer.
+
+   The earlier rule was that the service tells the owner at
+   once. No push channel to the owner exists, so a script reads the list on a
+   timer. Owner-main ruled this route on 2026-12-23. In both cases the service deletes
    the sandbox at the 7 day limit, also with no archive. It then tells the owner
    that the archive is missing.
 

@@ -5,7 +5,7 @@ notice about it. This script reads the list and gives each new notice to the
 owner. It uses no model.
 
 ```sh
-python3 notices.py \
+mise exec python@3.13.5 -- python3 tools/agent-runtime-notices/notices.py \
   --list 'the command that prints the list of agent sandboxes as JSON' \
   --inbox /path/to/the/inbox/of/the/owner \
   --state /path/to/the/state.json \
@@ -19,6 +19,7 @@ python3 notices.py \
 - `--send` names a command that takes the line as its last argument. Give it one
   time for each receiver. With no `--send`, the script runs `hc send owner-main`
   and then `hc send owner-relay`. A failed send does not stop the next one.
+  The next read sends it again, with no second line in the inbox.
 - `--state` keeps the last list and the written entries. Only its user can read
   it.
 - `--every` gives the seconds between two reads. With no `--every`, the script

@@ -28,6 +28,10 @@ class InboxFailed(Exception):
     pass
 
 
+class StateDamaged(Exception):
+    pass
+
+
 class Watcher:
     def __init__(self, read, append, senders, state_path, clock):
         self.read = read
@@ -39,13 +43,14 @@ class Watcher:
     def check(self):
         state = self._load()
         now = self.clock()
+        failed = self._send_again(state)
         try:
             listed = self._parse(self.read())
-        except ListUnreadable:
-            return self._unreadable(state, now)
+        except ListUnreadable as failure:
+            cause = f"The list cannot be read: {failure}. Check the command of --list."
+            return [cause, *failed, *self._unreadable(state, now)]
         state["unreadableSince"] = None
         state["outageWritten"] = False
-        failed = []
         for notice in listed["notices"]:
             told = [notice["sandboxId"], notice["message"]]
             if told not in state["written"]:
@@ -53,11 +58,12 @@ class Watcher:
                 state["written"].append(told)
                 self._save(state)
         present = {one["id"] for one in listed["sandboxes"]}
-        signed_out = {one["id"] for one in listed["ended"] if one["signedOut"]}
-        named = {name for name, _ in state["written"]}
+        ended = {one["id"]: one["signedOut"] for one in listed["ended"]}
+        noticed = {one["sandboxId"] for one in listed["notices"]}
         for name in state["marked"]:
-            if name not in present and name not in signed_out and name not in named:
-                message = f"it is gone and its sign-out is not confirmed. {ACT}"
+            failure_is_told = ended.get(name) is False and name in noticed
+            if name not in present and not ended.get(name) and not failure_is_told:
+                message = f"the list no longer holds it and no sign-out is confirmed. {ACT}"
                 failed += self._write(state, now, name, message)
                 state["written"].append([name, message])
                 self._save(state)
@@ -90,19 +96,36 @@ class Watcher:
                 f"The entry was not written to the inbox file: {failure}. "
                 "Make the file of --inbox writable, then run this again."
             ) from failure
+        return self._send(state, line, [sender for sender, _ in self.senders])
+
+    def _send_again(self, state):
+        waiting, state["unsent"] = state["unsent"], []
         failed = []
+        for line, names in waiting:
+            failed += self._send(state, line, names)
+        self._save(state)
+        return failed
+
+    def _send(self, state, line, names):
+        failed = []
+        unsent = []
         for sender, send in self.senders:
+            if sender not in names:
+                continue
             try:
                 send(line)
             except SendFailed as failure:
-                failed.append(f"{sender}: {failure}")
+                unsent.append(sender)
+                failed.append(f"{sender}: {failure}. Check that --send names a session that runs.")
+        if unsent:
+            state["unsent"].append([line, unsent])
         return failed
 
     def _parse(self, text):
         try:
             listed = json.loads(text)
             return {
-                "sandboxes": [{"id": str(one["id"]), "signIn": bool(one.get("signIn"))} for one in listed["sandboxes"]],
+                "sandboxes": [{"id": str(one["id"]), "signIn": bool(one["signIn"])} for one in listed["sandboxes"]],
                 "notices": [
                     {"sandboxId": str(one["sandboxId"]), "message": str(one["message"])} for one in listed["notices"]
                 ],
@@ -112,12 +135,17 @@ class Watcher:
             raise ListUnreadable(f"the answer is not the list of agent sandboxes: {failure}") from failure
 
     def _load(self):
-        empty = {"marked": [], "written": [], "unreadableSince": None, "outageWritten": False, "list": None}
+        empty = {"marked": [], "written": [], "unsent": [], "unreadableSince": None, "outageWritten": False, "list": None}
         try:
             with open(self.state_path, encoding="utf-8") as state:
                 return {**empty, **json.load(state)}
         except FileNotFoundError:
             return empty
+        except (ValueError, TypeError) as failure:
+            raise StateDamaged(
+                f"The state file {self.state_path} is not valid: {failure}. "
+                "Move it aside, then run this again; the script then writes each notice again."
+            ) from failure
 
     def _save(self, state):
         partial = f"{self.state_path}.partial"
@@ -141,7 +169,6 @@ def _watcher(options, run):
     def read():
         answer, failure = _command(run, options.list)
         if failure:
-            print(f"The list cannot be read with --list: {failure}", file=sys.stderr)
             raise ListUnreadable(failure)
         return answer
 
@@ -173,11 +200,11 @@ def main(argv, run=subprocess.run):
     while True:
         try:
             failed = watcher.check()
-        except InboxFailed as failure:
+        except (InboxFailed, StateDamaged) as failure:
             print(failure, file=sys.stderr)
             return 1
         for one in failed:
-            print(f"The entry is in the inbox file, but this send failed: {one}", file=sys.stderr)
+            print(one, file=sys.stderr)
         if not options.every:
             return 1 if failed else 0
         time.sleep(options.every)

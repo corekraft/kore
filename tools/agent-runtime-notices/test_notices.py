@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import os
 import stat
@@ -111,7 +113,7 @@ class WatcherTest(unittest.TestCase):
 
         self.assertEqual(
             [
-                "2026-12-23T10:05:00Z agent sandbox sbx-1: it is gone and its sign-out is not confirmed. "
+                "2026-12-23T10:05:00Z agent sandbox sbx-1: the list no longer holds it and no sign-out is confirmed. "
                 "End the session in the account settings."
             ],
             self.inbox,
@@ -146,9 +148,35 @@ class WatcherTest(unittest.TestCase):
 
         failed = self.check(listing(told=[("sbx-1", FAILED)]))
 
-        self.assertEqual(["first: no such session"], failed)
+        self.assertEqual(["first: no such session. Check that --send names a session that runs."], failed)
         self.assertEqual(["second"], [name for name, _ in self.sent])
         self.assertEqual(1, len(self.inbox))
+
+    def test_a_failed_send_is_sent_again_on_the_next_read_with_no_second_inbox_line(self):
+        self.failing_sends = {"first"}
+        self.check(listing(told=[("sbx-1", FAILED)]))
+        self.failing_sends = set()
+
+        self.assertEqual([], self.check())
+        self.check()
+
+        self.assertEqual(["second", "first"], [name for name, _ in self.sent])
+        self.assertEqual(1, len(self.inbox))
+
+    def test_an_earlier_notice_hides_no_sandbox_that_is_gone_with_no_recorded_sign_out(self):
+        self.check(listing([sandbox("sbx-1")], told=[("sbx-1", "Sign in again.")]))
+        self.check(listing())
+
+        self.assertEqual(2, len(self.inbox), self.inbox)
+        self.assertIn("no sign-out is confirmed", self.inbox[1])
+
+    def test_an_answer_that_is_not_the_list_is_reported_with_its_cause(self):
+        for answer in ["<html>", listing([{"id": "sbx-1"}])]:
+            failed = self.check(answer)
+
+            self.assertEqual(1, len(failed), failed)
+            self.assertIn("not the list of agent sandboxes", failed[0])
+            self.assertIn("Check the command of --list.", failed[0])
 
     def test_only_its_user_reads_the_file_of_the_last_list(self):
         self.check(listing([sandbox("sbx-1")]))
@@ -180,6 +208,20 @@ class CommandLineTest(unittest.TestCase):
             line = written.read()
         self.assertTrue(line.endswith(f"agent sandbox sbx-1: {FAILED}\n"), line)
         self.assertEqual([["list-it", "now"], ["tell", "someone", line.rstrip("\n")]], self.ran)
+
+    def test_a_damaged_state_file_ends_with_an_error_that_names_it_and_the_fix(self):
+        with open(self.state, "w", encoding="utf-8") as state:
+            state.write("{")
+        errors = io.StringIO()
+
+        with contextlib.redirect_stderr(errors):
+            status = notices.main(
+                ["--list", "list-it", "--inbox", self.inbox, "--state", self.state], run=self.run_command
+            )
+
+        self.assertEqual(1, status)
+        self.assertIn(f"The state file {self.state} is not valid", errors.getvalue())
+        self.assertIn("Move it aside", errors.getvalue())
 
 
 if __name__ == "__main__":
