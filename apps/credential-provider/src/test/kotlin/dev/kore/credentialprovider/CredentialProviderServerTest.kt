@@ -183,7 +183,8 @@ class CredentialProviderServerTest {
     fun `refuses a client that offers only TLS 1.2`() {
         val pki = TestPki(dir)
         val right = pki.clientCredentials(CLIENT_IDENTITY)
-        val running = startIfEnabled(settingsOf(serverEnv(pki)), FakeGrants(), FakeStore()) {}!!
+        val grants = FakeGrants("alpha" to identity("alpha", endsAt = Instant.now().plusSeconds(3600)))
+        val running = startIfEnabled(settingsOf(serverEnv(pki)), grants, storeHolding(freshSecret())) {}!!
         val builder = GrpcSslContexts.forClient().trustManager(pki.caCert).protocols("TLSv1.2")
         builder.keyManager(right.first, *right.second)
         val channel = NettyChannelBuilder.forAddress("localhost", running.port).sslContext(builder.build()).build()
@@ -193,7 +194,7 @@ class CredentialProviderServerTest {
                 CredentialProviderGrpc.newBlockingStub(channel).fetchSecret(request("alpha"))
             }
 
-            assertNotEquals(Status.Code.OK, error.status.code)
+            assertEquals(Status.Code.UNAVAILABLE, error.status.code)
         } finally {
             channel.shutdownNow()
             running.close()

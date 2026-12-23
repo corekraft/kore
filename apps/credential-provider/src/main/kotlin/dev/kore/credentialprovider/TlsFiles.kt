@@ -12,10 +12,8 @@ import java.security.KeyStore
 import java.security.Principal
 import java.security.PrivateKey
 import java.security.Security
-import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.security.spec.PKCS8EncodedKeySpec
-import java.util.Base64
 import javax.net.ssl.KeyManager
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.KeyManagerFactorySpi
@@ -27,7 +25,6 @@ import javax.net.ssl.TrustManagerFactorySpi
 import javax.net.ssl.X509ExtendedKeyManager
 import javax.net.ssl.X509ExtendedTrustManager
 
-private val PEM_BLOCK = Regex("-----BEGIN ([A-Z ]+)-----([A-Za-z0-9+/=\\s]+?)-----END \\1-----")
 private const val SERVER_ALIAS = "credential-provider"
 
 internal fun serverSslContext(bundle: Path, clientCa: Path, writeLine: (String) -> Unit): SslContext =
@@ -145,14 +142,6 @@ private fun trustManagerOf(text: String): X509ExtendedTrustManager {
     val factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(store) }
     return factory.trustManagers.filterIsInstance<X509ExtendedTrustManager>().first()
 }
-
-internal fun pemBlocks(text: String): List<Pair<String, ByteArray>> =
-    PEM_BLOCK.findAll(text).map { match ->
-        match.groupValues[1] to Base64.getMimeDecoder().decode(match.groupValues[2])
-    }.toList()
-
-internal fun certificateOf(der: ByteArray): X509Certificate =
-    CertificateFactory.getInstance("X.509").generateCertificate(der.inputStream()) as X509Certificate
 
 private fun privateKeyOf(der: ByteArray): PrivateKey {
     val spec = PKCS8EncodedKeySpec(der)
