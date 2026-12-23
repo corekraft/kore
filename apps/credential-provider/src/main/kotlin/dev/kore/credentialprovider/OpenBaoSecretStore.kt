@@ -21,6 +21,7 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLException
 import javax.net.ssl.TrustManagerFactory
 
 class StoreFailure(message: String, fix: String) : PortFailure(message, fix, message)
@@ -60,7 +61,7 @@ class OpenBaoSecretStore(
         if (response.statusCode() != 200) {
             throw StoreFailure(
                 "OpenBao answered status ${response.statusCode()} to the login",
-                "Check that the OpenBao role of the provider accepts its projected token, then retry the fetch.",
+                answerFix(response.statusCode(), "Check that the OpenBao role of the provider accepts its projected token, then retry the fetch."),
             )
         }
         val token = parse(response.body()).path("auth").path("client_token").asText()
@@ -93,7 +94,7 @@ class OpenBaoSecretStore(
             404 -> null
             else -> throw StoreFailure(
                 "OpenBao answered status ${response.statusCode()} to the read",
-                "Check that the OpenBao policy of the provider reads its worker path, then retry the fetch.",
+                answerFix(response.statusCode(), "Check that the OpenBao policy of the provider reads its worker path, then retry the fetch."),
             )
         }
     }
@@ -142,6 +143,12 @@ class OpenBaoSecretStore(
             throw StoreFailure("the request to OpenBao was interrupted", "Retry the fetch.")
         } catch (failed: ExecutionException) {
             val cause = failed.cause ?: failed
+            if (cause is SSLException) {
+                throw StoreFailure(
+                    "the TLS connection to OpenBao failed its trust check",
+                    "Set KORE_CREDENTIAL_PROVIDER_OPENBAO_CA_FILE to the PEM file of the CA that signed OpenBao, then start the provider again.",
+                )
+            }
             if (cause !is IOException) throw cause
             throw StoreFailure(
                 "the request to OpenBao failed with ${cause::class.simpleName}",
@@ -149,6 +156,13 @@ class OpenBaoSecretStore(
             )
         }
     }
+
+    private fun answerFix(status: Int, roleOrPolicyFix: String): String =
+        if (status == 400 || status == 403) {
+            roleOrPolicyFix
+        } else {
+            "Check that OpenBao is unsealed and healthy at the address in KORE_CREDENTIAL_PROVIDER_OPENBAO_ADDRESS, then retry the fetch."
+        }
 
     private fun unanswered() = StoreFailure(
         "OpenBao did not answer within the time limit",
@@ -187,7 +201,7 @@ private fun sslContextOf(caFile: Path): SSLContext {
 
 private fun caFailure(reason: String) = StoreFailure(
     reason,
-    "Set KORE_CREDENTIAL_PROVIDER_OPENBAO_CA_FILE to a readable PEM file of the OpenBao CA, then retry the fetch.",
+    "Set KORE_CREDENTIAL_PROVIDER_OPENBAO_CA_FILE to a readable PEM file of the OpenBao CA, then start the provider again.",
 )
 
 private val PEM_BLOCK = Regex("-----BEGIN ([A-Z ]+)-----([A-Za-z0-9+/=\\s]+?)-----END \\1-----")

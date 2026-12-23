@@ -99,6 +99,24 @@ class OpenBaoSecretStoreTest {
     }
 
     @Test
+    fun `names the health of OpenBao for a status that is not a refusal`() {
+        stand.readStatus = 503
+
+        val failure = assertThrows(StoreFailure::class.java) { store().read("acme", "payments") }
+
+        assertTrue(failure.fix.orEmpty().contains("unsealed and healthy"))
+    }
+
+    @Test
+    fun `names the policy for a refusal of the read`() {
+        stand.readStatus = 403
+
+        val failure = assertThrows(StoreFailure::class.java) { store().read("acme", "payments") }
+
+        assertTrue(failure.fix.orEmpty().contains("policy of the provider"))
+    }
+
+    @Test
     fun `names the CA file setting when the CA file holds no certificate`() {
         val caFile = Files.writeString(dir.resolve("ca.pem"), "not a certificate")
 
