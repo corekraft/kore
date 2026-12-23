@@ -232,3 +232,27 @@ describe("a heavy run's help is never refused as a heavy run with no command", (
     allowed(await writerBash(command));
   });
 });
+
+describe("a heavy run judges its command in the folder that an earlier cd in the same command leaves", () => {
+  it("allows a relative copy in a heavy run after a cd into a subfolder, as the direct call is allowed", async () => {
+    allowed(await writerBash("cd tools/harness && cp ../x.txt y.txt"));
+    allowed(
+      await writerBash(
+        "cd tools/harness && harness harness heavy-run -- cp ../x.txt y.txt",
+      ),
+    );
+  });
+
+  it("refuses a relative removal in a heavy run that a cd leaves the worktree to reach", async () => {
+    blocked(
+      await decideFrom("/repo/tools/harness")({
+        tool_name: "Bash",
+        tool_input: {
+          command: "cd ../.. && harness harness heavy-run -- rm -f ../x",
+        },
+        agent_type: "writer",
+      }),
+      "role-worktree",
+    );
+  });
+});

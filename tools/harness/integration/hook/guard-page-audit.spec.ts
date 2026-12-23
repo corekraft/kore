@@ -217,3 +217,21 @@ describe("a decision-page heavy run keeps the outer warning beside the inner one
     ).toEqual(expect.arrayContaining(["role-no-merge", "role-worktree"]));
   });
 });
+
+describe("a decision-page command with two heavy runs keeps the warning of each run", () => {
+  it("records a guard.audit for the rule of each heavy run", async () => {
+    const result = await guardAs("decision-page", "Bash", {
+      command:
+        "harness harness heavy-run -- git push origin main && harness harness heavy-run -- rm -f /home/agent/zz",
+    });
+
+    expect(result.code).toBe(0);
+    expect(result.out).toContain("[guard:role-no-merge]");
+    expect(result.out).toContain("[guard:role-worktree]");
+    expect(
+      result.events
+        .filter((e) => e["kind"] === "guard.audit")
+        .map((e) => e["label"]),
+    ).toEqual(expect.arrayContaining(["role-no-merge", "role-worktree"]));
+  });
+});

@@ -1,4 +1,4 @@
-import { checkDelivery } from "./guard-role-delivery.js";
+import { checkDelivery, segmentFolders } from "./guard-role-delivery.js";
 import { heavyRunTail, joinWords } from "../heavy/index.js";
 import { splitSegments } from "./guard-shell.js";
 import {
@@ -103,17 +103,29 @@ function heavyFinding(
   if (tool !== "Bash" || typeof input["command"] !== "string") {
     return null;
   }
-  for (const segment of splitSegments(input["command"])) {
+  const segments = splitSegments(input["command"]);
+  const folders = segmentFolders(segments, place.root, place.cwd);
+  const found: Finding[] = [];
+  segments.forEach((segment, at) => {
     const tail = heavyRunTail(segment);
     if (tail !== undefined) {
       const inner = { command: joinWords(tail) };
-      const found = roleFinding(role, "Bash", inner, place, false);
-      if (found !== null) {
-        return found;
-      }
+      found.push(
+        roleFinding(
+          role,
+          "Bash",
+          inner,
+          { root: place.root, cwd: folders[at] ?? place.root },
+          false,
+        ),
+      );
     }
+  });
+  if (found.length === 0) {
+    return null;
   }
-  return null;
+  const verdict = weigh(found);
+  return verdict.action === "allow" ? null : verdict;
 }
 
 function roleFinding(
