@@ -1,7 +1,11 @@
 package dev.kore.agentruntime.result
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.util.Base64
+import java.util.HexFormat
+import kotlin.random.Random
 
 class ResultCheckTest {
     private val check = ResultCheck()
@@ -310,6 +314,61 @@ class ResultCheckTest {
         assertEachRefused(
             ResultRefusal.RESULT_SECRET,
             listOf(classic, fine, aws, key, escaped).map { written("a", it) },
+        )
+    }
+
+    @Test
+    fun `refuses a secret that one decoding or a broken line hides`() {
+        val token = "gh" + "s_" + "a".repeat(36)
+        val bytes = token.toByteArray()
+        val base64 = Base64.getEncoder().encodeToString(bytes)
+        val hidden =
+            listOf(
+                base64,
+                "x/$base64",
+                Base64.getUrlEncoder().withoutPadding().encodeToString(claudeToken.toByteArray()),
+                Base64.getMimeEncoder(16, "\n".toByteArray()).encodeToString(bytes),
+                HexFormat.of().formatHex(bytes),
+                HexFormat.of().withUpperCase().formatHex(bytes),
+                bytes.joinToString("") { "%%%02X".format(it) },
+                token.chunked(10).joinToString("\n"),
+                token.chunked(10).joinToString("\\\r\n  "),
+            )
+
+        assertEachRefused(ResultRefusal.RESULT_SECRET, hidden.map { written("a", "value: $it") })
+    }
+
+    @Test
+    fun `accepts encoded text and broken lines that hide no secret`() {
+        val plain = "nothing here is a credential ".repeat(4).toByteArray()
+        val texts =
+            listOf(
+                Base64.getEncoder().encodeToString(plain),
+                HexFormat.of().formatHex(plain),
+                "100%25 sure, 50% done",
+                "one\ntwo\n  three",
+            )
+
+        val verdict = check.check(texts.mapIndexed { at, text -> written("f$at", text) })
+
+        assertTrue(verdict is ResultVerdict.Accepted, verdict.toString())
+    }
+
+    @Test
+    fun `names to the reader each file that holds a random-looking string, and refuses none for it`() {
+        val alphabet = ('a'..'z') + ('A'..'Z') + ('0'..'9')
+        val random = Random(7).let { seeded -> String(CharArray(40) { alphabet.random(seeded) }) }
+        val plain =
+            listOf(
+                "apps/agent-runtime/src/main/kotlin/dev/kore/agentruntime/result",
+                "AgentSandboxControllerRefusesEachCommand",
+                "0123456789abcdef".repeat(4),
+                "A1" + "a".repeat(40),
+            )
+
+        assertEquals(
+            ResultVerdict.Accepted(emptyList(), listOf("b")),
+            check.check(plain.mapIndexed { at, text -> written("p$at", text) } + written("b", "key: $random")),
         )
     }
 
