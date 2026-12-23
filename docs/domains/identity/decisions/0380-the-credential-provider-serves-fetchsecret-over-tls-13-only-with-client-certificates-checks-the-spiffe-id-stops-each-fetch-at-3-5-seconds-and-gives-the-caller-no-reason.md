@@ -11,7 +11,7 @@ Source: [feat(identity): the credential provider serves FetchSecret over mutual 
 
 ## Context
 
-The credential provider serves one call, FetchSecret, to the egress gateway of Agent Substrate. The record that places the provider in its own app is [The credential provider lives in its own small Kotlin app that Identity owns](./0336-the-credential-provider-lives-in-its-own-small-kotlin-app-that-identity-owns.md). This record refines it for the transport, the caller check, the time limit and the errors.
+The credential provider serves one call, FetchSecret, to the egress gateway of [Agent Substrate](https://github.com/agent-substrate/substrate). The record that places the provider in its own app is [The credential provider lives in its own small Kotlin app that Identity owns](./0336-the-credential-provider-lives-in-its-own-small-kotlin-app-that-identity-owns.md). This record refines it for the transport, the caller check, the time limit and the errors.
 
 ## Decision
 
@@ -24,7 +24,7 @@ The credential provider serves one call, FetchSecret, to the egress gateway of A
 
 The provider writes no line of its own for two refusals. The first is a client that offers TLS 1.2 or an older version. The second is a client that presents no client certificate. Both clients are still refused. Only the provider's line that names the cause is missing. A certificate that the client CA refuses does get a line of the provider's own.
 
-The reason is that the one intended client, the egress gateway of Agent Substrate, dials with TLS 1.3 as its minimum version. The provider is off by default. The advisor accepted this exception in [the advisor's decision on logging](https://github.com/corekraft/kore/issues/8390#issuecomment-8002186739), as [Fail closed](https://github.com/corekraft/kore/blob/main/docs/principles/platform/fail-closed.md) asks.
+The reason is that the one intended client, the egress gateway of [Agent Substrate](https://github.com/agent-substrate/substrate), dials with TLS 1.3 as its minimum version. The provider is off by default. The advisor accepted this exception in [the advisor's decision on logging](https://github.com/corekraft/kore/issues/8390#issuecomment-8002186739), as [Fail closed](https://github.com/corekraft/kore/blob/main/docs/principles/platform/fail-closed.md) asks.
 
 This record does not say that nothing logs these two refusals. Whether gRPC or Netty writes a line for them was not checked. The team reviews this exception again when a second client connects, or when an operator cannot find the cause of a failed connection.
 
@@ -38,6 +38,6 @@ This record does not say that nothing logs these two refusals. Whether gRPC or N
 
 The egress gateway attests each caller with its SPIFFE ID, so the provider checks that ID on the certificate before it reads Grants or OpenBao. A fixed time limit keeps a stalled port from holding a worker's request. A status with no reason keeps internal detail away from the caller, and the log keeps it for the operator.
 
-The egress gateway of Agent Substrate is the only intended client of the provider. It dials the provider with TLS 1.3 as the minimum version. Its client code, in internal/ateapiauth/client.go at commit 16a64bfc, shows this. So a refusal of TLS 1.2 and older versions blocks no intended client.
+The egress gateway of [Agent Substrate](https://github.com/agent-substrate/substrate) is the only intended client of the provider. It dials the provider with TLS 1.3 as the minimum version. Its client code, in [internal/ateapiauth/client.go at commit 16a64bfc](https://github.com/agent-substrate/substrate/blob/16a64bfc/internal/ateapiauth/client.go), shows this. So a refusal of TLS 1.2 and older versions blocks no intended client.
 
 The advisor decided to keep TLS 1.3 only. The decision is [the advisor's decision on TLS 1.3 only](https://github.com/corekraft/kore/issues/8390#issuecomment-8000190613).
