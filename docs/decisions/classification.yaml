@@ -1472,7 +1472,7 @@
       "home": "host-node",
       "why": "Sets the memory and vCPU sizes of the kore-epyc VMs, which the host owns.",
     },
-  "0373":
+  "0388":
     {
       "home": "app-release",
       "why": "Sets the app test agent that runs the spec.md paths of each published app, which the app-release domain owns.",

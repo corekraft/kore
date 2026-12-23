@@ -5,7 +5,7 @@ date: 2026-12-23
 last-verified: 2026-12-23
 ---
 
-# ADR 0373: An app test agent runs the spec.md paths of each published app on kore-nonprod
+# ADR 0388: An app test agent runs the spec.md paths of each published app on kore-nonprod
 
 Source: [`docs/ideas/0261-agents-use-each-app-like-a-person-all-the-time.md` § Context](../../../ideas/0261-agents-use-each-app-like-a-person-all-the-time.md#context)
 
