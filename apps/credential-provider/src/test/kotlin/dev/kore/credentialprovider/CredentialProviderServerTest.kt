@@ -74,8 +74,14 @@ class CredentialProviderServerTest {
 
         val refusals = lines.filter { it.startsWith("A client certificate was refused") }
         assertTrue(refusals.isNotEmpty(), lines.toString())
-        assertEquals(1, refusals.toSet().size, lines.toString())
-        assertFalse(refusals.any { it.contains("CERTIFICATE") }, lines.toString())
+        val refusal = refusals.distinct().single()
+        val fixedText = Regex(
+            "A client certificate was refused by the client CA: [A-Za-z]+\\. " +
+                "Check that the client certificate is signed by the CA in " +
+                Regex.escape(ProviderSettings.CLIENT_CA) +
+                " and has not expired\\.",
+        )
+        assertTrue(fixedText.matches(refusal), refusal)
     }
 
     @Test
