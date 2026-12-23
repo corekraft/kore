@@ -174,6 +174,39 @@ describe("AotTrainingRuns reads flags only from the docker run options", () => {
   });
 });
 
+describe("AotTrainingRuns refuses a docker run argument that is not a string literal", () => {
+  test("refuses a spread of a list into the docker run arguments, which hides what it adds", async () => {
+    const check = await checkOf({
+      [APP]: buildFileWith("*trainingEnv,"),
+    });
+    expect(check.findings).toEqual([
+      expect.stringContaining(
+        `${APP} passes *trainingEnv as a docker run argument, which is not a string literal`,
+      ),
+    ]);
+    expect(check.findings[0]).toContain(
+      "Write each docker run argument as a string literal",
+    );
+  });
+
+  test("refuses an appended list in the docker run arguments", async () => {
+    const bad = BUILD_FILE.replace(APP_MOUNT, `${APP_MOUNT} + envArgs`);
+    const check = await checkOf({ [APP]: bad });
+    expect(check.findings).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          `${APP} passes envArgs as a docker run argument`,
+        ),
+      ]),
+    );
+  });
+
+  test("passes a docker run whose arguments are all string literals and the image", async () => {
+    const check = await checkOf({ [APP]: BUILD_FILE });
+    expect(check.findings).toEqual([]);
+  });
+});
+
 describe("AotTrainingRuns refuses an appMount that is not the app folder", () => {
   test("refuses appMount set to a folder other than the app folder", async () => {
     const bad = BUILD_FILE.replace(
