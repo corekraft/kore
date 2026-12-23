@@ -189,7 +189,7 @@ test.each(["*", "agent-runtime*", "a,spiffe://cluster.local/ns/b", ""])(
   },
 );
 
-test("changes in the upstream router only the replicas, the images, the memory, the allowed caller and the configuration checksum", async () => {
+test("changes in the upstream router only the replicas, the images, the memory and CPU resources, the allowed caller and the configuration checksum", async () => {
   const kept = (manifest: Manifest) => {
     const copy = structuredClone(manifest);
     delete copy.spec!.replicas;
