@@ -55,7 +55,7 @@ const ACCEPTED = (answer: string) => ({
 });
 
 describe("reading the post runs", () => {
-  it("lists the runs of each post workflow, newest first", async () => {
+  it("lists the runs of each post workflow", async () => {
     const reader = fake({ snapshots: [[run(7, "completed")]] });
 
     expect(await listingsOf(reader.input.runner, [FACTORY, LANE])).toEqual({
@@ -191,6 +191,11 @@ describe("a run that cannot be read cleanly", () => {
     expect(await answerOf(reader.input, LANE, 5)).toBeUndefined();
     expect(reader.stderr.join("")).toContain(
       "gh did not answer in 60 seconds, so the log of the run https://github.com/corekraft/kore/actions/runs/6 is not read. Run `gh auth status`, then read the answer with `gh run view 6 --log`. The watch goes on.",
+    );
+    expect(reader.runner.run).toHaveBeenCalledWith(
+      "gh",
+      expect.arrayContaining(["--log"]),
+      { timeoutMs: 60_000 },
     );
   });
 
