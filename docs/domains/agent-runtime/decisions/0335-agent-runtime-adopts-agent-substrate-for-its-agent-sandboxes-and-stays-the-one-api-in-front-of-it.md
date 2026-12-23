@@ -225,7 +225,7 @@ The rules are in
 - It ends 7 days after its start.
 - With no sign-in, it ends 24 hours after its start.
 
-The service does not see a model call yet, so only a command counts as work.
+The service does not see a model call yet, so a model call does not count as work.
 This refines the first end rule of that record, which also counts a model call.
 
 A worker identity ends at most 24 hours after the service asks for it. The record
