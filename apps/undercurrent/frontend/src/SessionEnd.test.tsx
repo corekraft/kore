@@ -170,3 +170,14 @@ test('a screen asks nothing about the session while the session end flag is off'
   expect(screen.asked()).toBe(0);
   expect(cards()).toBe(1);
 });
+
+test('a hidden cockpit sends nothing that could keep its session alive for 30 minutes', async () => {
+  const screen = await openScreen(COCKPIT);
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+  const asked = screen.asked();
+
+  await passTime(30 * MINUTE);
+
+  expect(screen.asked()).toBe(asked);
+  visibility.mockRestore();
+});

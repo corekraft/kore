@@ -32,7 +32,8 @@ export function useSession(enabled: boolean, screenKeepsSession: boolean, source
       }
     }
     function tick(): void {
-      if (screenKeepsSession || Date.now() >= endsAt || msSinceSessionRequest() >= AFTER_IDLE_END_MS) void check();
+      const readsGoOn = screenKeepsSession && document.visibilityState === 'visible';
+      if (readsGoOn || Date.now() >= endsAt || msSinceSessionRequest() >= AFTER_IDLE_END_MS) void check();
     }
     function follow(): void {
       if (document.visibilityState === 'visible') void check();
