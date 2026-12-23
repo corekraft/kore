@@ -5,7 +5,7 @@ import { actedEventSource, reply, settle } from './board-test-support';
 import { FLAGS_PATH, SIGN_IN_ADDRESS, SIGN_OUT_PATH, TILES_PATH, WHOAMI_PATH } from './api';
 import { SESSION_END_FLAG } from './flags';
 
-const CSRF = { header: 'X-CSRF-TOKEN', token: 'csrf-probe' };
+const CSRF = { header: 'X-CSRF-TOKEN', token: crypto.randomUUID() };
 const OPEN = { signedIn: true, secondsLeft: 8 * 60 * 60, csrf: CSRF };
 const NOT_CONFIRMED = 'This app signed you out, but the sign-in service did not confirm the end of your sign-in. Close the browser to end it.';
 

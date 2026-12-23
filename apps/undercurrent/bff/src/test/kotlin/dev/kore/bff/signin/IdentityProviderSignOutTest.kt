@@ -7,6 +7,7 @@ import io.mockk.every
 import io.mockk.mockk
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.util.UUID
 import org.springframework.security.oauth2.client.registration.ClientRegistration
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository
 import org.springframework.security.oauth2.core.AuthorizationGrantType
@@ -46,6 +47,8 @@ private fun signOutAt(endSessionEndpoint: String?): IdentityProviderSignOut {
     return IdentityProviderSignOut(registrations)
 }
 
+private fun anyHint() = UUID.randomUUID().toString()
+
 class IdentityProviderSignOutTest :
     DescribeSpec({
         lateinit var provider: Provider
@@ -55,26 +58,28 @@ class IdentityProviderSignOutTest :
 
         describe("the end of a sign-in at the identity provider") {
             it("posts the ID token to the end session endpoint and confirms on 200") {
-                signOutAt(provider.address).end("a.b+c") shouldBe true
+                val (head, tail) = UUID.randomUUID().toString() to UUID.randomUUID().toString()
 
-                provider.received shouldBe ("POST" to "id_token_hint=a.b%2Bc")
+                signOutAt(provider.address).end("$head+$tail") shouldBe true
+
+                provider.received shouldBe ("POST" to "id_token_hint=$head%2B$tail")
             }
 
             it("does not confirm when the provider refuses") {
                 provider.status = 400
 
-                signOutAt(provider.address).end("probe") shouldBe false
+                signOutAt(provider.address).end(anyHint()) shouldBe false
             }
 
             it("does not confirm when the provider cannot be reached") {
                 val address = provider.address
                 provider.stop()
 
-                signOutAt(address).end("probe") shouldBe false
+                signOutAt(address).end(anyHint()) shouldBe false
             }
 
             it("does not confirm when the provider names no end session endpoint") {
-                signOutAt(null).end("probe") shouldBe false
+                signOutAt(null).end(anyHint()) shouldBe false
             }
         }
     })

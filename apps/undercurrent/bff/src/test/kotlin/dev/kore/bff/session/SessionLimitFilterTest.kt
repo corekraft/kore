@@ -7,6 +7,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import java.time.Duration
 import java.time.Instant
+import java.util.UUID
 import org.springframework.mock.web.MockFilterChain
 import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.mock.web.MockHttpServletResponse
@@ -24,7 +25,7 @@ private val ACTIVE_EVERY: Duration = Duration.ofMinutes(10)
 private fun signedIn(authenticatedAt: Instant?) {
     val claims = mutableMapOf<String, Any>("sub" to "probe-subject")
     if (authenticatedAt != null) claims["auth_time"] = authenticatedAt
-    val token = OidcIdToken("probe", SIGNED_IN_AT, SIGNED_IN_AT.plusSeconds(300), claims)
+    val token = OidcIdToken(UUID.randomUUID().toString(), SIGNED_IN_AT, SIGNED_IN_AT.plusSeconds(300), claims)
     val authorities = listOf(SimpleGrantedAuthority("ROLE_USER"))
     val user = DefaultOidcUser(authorities, token)
     SecurityContextHolder.setContext(

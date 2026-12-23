@@ -43,7 +43,7 @@ private val signinProperties: Array<String> =
 private fun signedInSession(): MockHttpSession {
     val token =
         OidcIdToken(
-            "probe",
+            UUID.randomUUID().toString(),
             SIGNED_IN_AT,
             SIGNED_IN_AT.plusSeconds(300),
             mapOf("sub" to "probe-subject", "auth_time" to SIGNED_IN_AT),

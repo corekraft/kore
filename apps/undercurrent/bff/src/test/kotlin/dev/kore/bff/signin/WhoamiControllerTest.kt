@@ -6,6 +6,7 @@ import io.kotest.matchers.shouldBe
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.UUID
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.oauth2.core.oidc.OidcIdToken
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser
@@ -17,14 +18,16 @@ private val user =
     DefaultOidcUser(
         listOf(SimpleGrantedAuthority("ROLE_USER")),
         OidcIdToken(
-            "probe",
+            UUID.randomUUID().toString(),
             SIGNED_IN_AT,
             SIGNED_IN_AT.plusSeconds(300),
             mapOf("sub" to "probe-subject", "auth_time" to SIGNED_IN_AT),
         ),
     )
 
-private val csrf = DefaultCsrfToken("X-CSRF-TOKEN", "_csrf", "probe")
+private val written = UUID.randomUUID().toString()
+
+private val csrf = DefaultCsrfToken("X-CSRF-TOKEN", "_csrf", written)
 
 private fun controller(flags: String) =
     WhoamiController(
@@ -44,7 +47,7 @@ class WhoamiControllerTest :
                     WhoamiResponse(
                         signedIn = true,
                         secondsLeft = 8 * 60 * 60 - 60,
-                        csrf = CsrfAnswer("X-CSRF-TOKEN", "probe"),
+                        csrf = CsrfAnswer("X-CSRF-TOKEN", written),
                     )
             }
         }
