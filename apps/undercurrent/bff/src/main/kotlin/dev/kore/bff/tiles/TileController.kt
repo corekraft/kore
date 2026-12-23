@@ -55,7 +55,7 @@ class TileController(
         if (prober.accepts(authorization)) {
             store(tileFrom(body))
         } else {
-            ResponseEntity.status(HttpStatus.UNAUTHORIZED).build()
+            ResponseEntity.status(HttpStatus.UNAUTHORIZED).build<Any>()
         }
 
     private fun sessionWrite(
@@ -65,11 +65,11 @@ class TileController(
         val signedIn = request.userPrincipal != null
         val writeHeader = request.getHeader(WRITE_HEADER)
         val unmarked = headerRefusal(signin, signedIn, writeHeader)
-        if (unmarked != null) return ResponseEntity.status(unmarked).build()
+        if (unmarked != null) return ResponseEntity.status(unmarked).build<Any>()
         val tile = tileFrom(body)
         val refusal = writeRefusal(signin, signedIn, tile, writeHeader)
         return when {
-            refusal != null -> ResponseEntity.status(refusal).build()
+            refusal != null -> ResponseEntity.status(refusal).build<Any>()
             !signedIn && isProbe(tile) && !probeLimit.admit() -> probeLimited()
 
             else -> store(tile)
