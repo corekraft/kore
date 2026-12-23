@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { checkSnapshot, unsupportedKeywords } from './check.mjs';
 
 const subjectSchema = JSON.parse(readFileSync(new URL('./lane-subject.schema.json', import.meta.url), 'utf8'));
@@ -38,6 +38,27 @@ test('refuses each fixture named refused-subject-, and the error names the field
   assert.deepEqual(checkSnapshot(subjectSchema, fixtureText('refused-subject-path-in-title.json')).map((error) => error.path), ['$.requests[0].title']);
   assert.deepEqual(checkSnapshot(subjectSchema, fixtureText('refused-subject-long-title.json')).map((error) => error.path), ['$.requests[0].title']);
 });
+
+test('refuses each fixture in the folder that is named refused-subject-, and accepts every other fixture', () => {
+  for (const name of readdirSync(fixturesDir).filter((file) => file.endsWith('.json')).sort()) {
+    const errors = checkSnapshot(subjectSchema, fixtureText(name));
+    if (name.startsWith('refused-subject-')) {
+      assert.notDeepEqual(errors, [], `${name} was accepted`);
+    } else {
+      assert.deepEqual(errors, [], `${name} was refused`);
+    }
+  }
+});
+
+const FORBIDDEN_FORMS = ['ghp_', 'github_pat_', '-----BEGIN', '/home/', '/Users/', '~/', '@'];
+
+for (const field of ['key', 'title']) {
+  test(`refuses each forbidden form in ${field}, at the path of ${field}`, () => {
+    for (const form of FORBIDDEN_FORMS) {
+      assert.deepEqual(pathsWith((copy) => { copy.requests[0][field] = `note ${form} here`; }), [`$.requests[0].${field}`], `${form} in ${field} was not refused`);
+    }
+  });
+}
 
 test('refuses a title of 121 characters and accepts one of 120', () => {
   assert.deepEqual(pathsWith((copy) => { copy.requests[0].title = 'x'.repeat(121); }), ['$.requests[0].title']);
