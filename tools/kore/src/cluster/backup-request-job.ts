@@ -11,6 +11,7 @@ import {
   Refusal,
   requestLabel,
   runLabel,
+  Unchecked,
 } from "./backup-request.js";
 
 const jobsPath = `/apis/batch/v1/namespaces/${backupJobNamespace}/jobs`;
@@ -210,6 +211,23 @@ export async function refuseForeignRun(
   );
 }
 
+export async function checkOwnRun(
+  request: ApiRequest,
+  run: JobSummary,
+): Promise<void> {
+  try {
+    await refuseForeignRun(request, run);
+  } catch (error) {
+    if (error instanceof Refusal) {
+      throw error;
+    }
+    const cause = error instanceof Error ? error.message : String(error);
+    throw new Unchecked(
+      `${cause}. No result is recorded, so the next pass checks this request again while its run is in progress.`,
+    );
+  }
+}
+
 async function clearFinishedJob(
   request: ApiRequest,
   item: BackupRequestObject,
@@ -220,7 +238,7 @@ async function clearFinishedJob(
     return undefined;
   }
   if (isOwnRun(item, existing)) {
-    await refuseForeignRun(request, existing);
+    await checkOwnRun(request, existing);
     return existing.metadata.name;
   }
   if (isActive(existing)) {
@@ -282,7 +300,7 @@ export async function startBackupRun(
   }
   const holder = await readJob(request, path);
   if (holder !== undefined && isOwnRun(item, holder)) {
-    await refuseForeignRun(request, holder);
+    await checkOwnRun(request, holder);
     return job;
   }
   const holderName =

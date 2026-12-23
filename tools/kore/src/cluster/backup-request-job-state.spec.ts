@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { Refusal, runLabel } from "./backup-request.js";
+import type { ApiRequest } from "./backup-freshness-store.js";
+import { Refusal, runLabel, Unchecked } from "./backup-request.js";
 import { startBackupRun } from "./backup-request-job.js";
 import {
   cronJob,
@@ -149,6 +150,31 @@ test("refuses when the create loses to a Job that holds this request's labels bu
 
   await expect(outcome).rejects.toThrow(Refusal);
   await expect(outcome).rejects.toThrow("does not declare");
+});
+
+test("leaves the request unchecked, not refused, when the create loses to its own Job and the CronJob read fails", async () => {
+  const jobReads = [
+    json(404, {}),
+    json(200, {
+      metadata: { name: jobName, labels: labelsOfRequest },
+      spec: template(),
+      status: { active: 1 },
+    }),
+  ];
+  const cronReads = [cronJob(), json(503, { message: "unavailable" })];
+  const api: ApiRequest = async (method, path) => {
+    if (method === "GET" && path === `${jobsPath}/${jobName}`) {
+      return jobReads.shift()!;
+    }
+    if (method === "GET" && path === cronJobPath) {
+      return cronReads.shift()!;
+    }
+    return json(409, {});
+  };
+
+  await expect(startBackupRun(api, requestObject())).rejects.toBeInstanceOf(
+    Unchecked,
+  );
 });
 
 test("refuses, naming the holder and the fix, when the create loses to another request's Job", async () => {

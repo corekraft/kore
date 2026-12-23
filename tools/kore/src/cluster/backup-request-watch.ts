@@ -1,6 +1,6 @@
 import { inClusterApiRequest } from "./backup-freshness-api.js";
 import type { ApiRequest } from "./backup-freshness-store.js";
-import { refuseForeignRun, startBackupRun } from "./backup-request-job.js";
+import { checkOwnRun, startBackupRun } from "./backup-request-job.js";
 import {
   type OwnRunCheck,
   serveBackupRequests,
@@ -31,7 +31,7 @@ export async function watchBackupRequests(
     const { served } = await serveBackupRequests({
       request: options.request,
       start: options.start,
-      confirmOwn: options.confirmOwn ?? refuseForeignRun,
+      confirmOwn: options.confirmOwn ?? checkOwnRun,
       signal: options.signal,
     });
     for (const entry of served) {
