@@ -1,13 +1,14 @@
 package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.access.Visibility
+import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SandboxView
 import dev.kore.agentruntime.shape.WorkloadShape
 import jakarta.servlet.http.HttpServletRequest
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -39,8 +40,11 @@ private val LABEL_VALUE = Regex("[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?")
 
 @RestController
 @RequestMapping("/api/v1/agent-sandboxes")
-@ConditionalOnProperty(name = ["agent-runtime.api.enabled"], havingValue = "true")
-class AgentSandboxController(private val service: SandboxService, private val callers: CallerResolver) {
+class AgentSandboxController(
+    private val service: SandboxService,
+    private val callers: CallerResolver,
+    private val flags: FlagSource,
+) {
     @GetMapping
     fun list(@RequestParam(required = false) suborg: String?, request: HttpServletRequest): SandboxList {
         if (suborg.isNullOrBlank()) {
@@ -73,6 +77,7 @@ class AgentSandboxController(private val service: SandboxService, private val ca
         @RequestHeader(REQUEST_KEY_HEADER, required = false) requestKey: String?,
         request: HttpServletRequest,
     ): SandboxView {
+        val caller = callers.resolve(request)
         if (requestKey == null) {
             throw FieldInvalid(
                 REQUEST_KEY_HEADER,
@@ -93,7 +98,6 @@ class AgentSandboxController(private val service: SandboxService, private val ca
                     "or leave services out.",
             )
         }
-        val caller = callers.resolve(request)
         if (body.suborg != caller.suborg) {
             throw FieldInvalid(
                 "suborg",
@@ -114,7 +118,7 @@ class AgentSandboxController(private val service: SandboxService, private val ca
                 body.preset,
                 body.shape,
             ),
-        )
+        ) { if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff() }
         if (result.replayed && !Visibility.canSee(caller, result.view)) throw RequestKeyHidden()
         return result.view
     }
