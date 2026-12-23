@@ -93,6 +93,20 @@ function logStep(stub: LogGh): StepRun {
   });
 }
 
+function failureStep(openTitles: string, listExit = 0): StepRun {
+  return runStep(body, FAILURE, {
+    env: (root) => ({
+      GH_TOKEN: "test-token",
+      GITHUB_OUTPUT: join(root, "output"),
+      PROBE_RESULT: "down",
+      FAILED_TITLE,
+      LINE,
+      RUN_URL,
+    }),
+    stubs: { gh: gh(openTitles, listExit) },
+  });
+}
+
 describe("the outside check runs once a day from a hosted runner, with no secret", () => {
   it("runs on a daily schedule and on workflow_dispatch", () => {
     expect(body).toMatch(/^on:\n/m);
@@ -155,23 +169,29 @@ describe("the probe reports the address up only when it answers a success status
   });
 });
 
-describe("the daily line goes to one pinned log issue, and a failure opens one failure issue", () => {
+describe("the daily line goes to one pinned log issue", () => {
   it("appends the daily line to the open log issue and creates no second one", () => {
     const result = logStep({ list: "12" });
 
     expect(result.status).toBe(0);
-    expect(ghCallsOf(result)).toMatch(/issue comment 12 --body 2026-12-23T06:17Z up/);
+    expect(ghCallsOf(result)).toMatch(
+      /issue comment 12 --body 2026-12-23T06:17Z up/,
+    );
     expect(ghCallsOf(result)).not.toMatch(/issue create/);
   });
 
   it("creates the log issue when none is open, then writes the line to it, then pins it", () => {
     const result = logStep({ list: "" });
     const calls = ghCallsOf(result).trim().split("\n");
-    const comment = calls.findIndex((line) => line.startsWith("issue comment 99 "));
+    const comment = calls.findIndex((line) =>
+      line.startsWith("issue comment 99 "),
+    );
     const pin = calls.findIndex((line) => line === "issue pin 99");
 
     expect(result.status).toBe(0);
-    expect(calls.some((line) => line.startsWith(`issue create --title ${LOG_TITLE}`))).toBe(true);
+    expect(
+      calls.some((line) => line.startsWith(`issue create --title ${LOG_TITLE}`)),
+    ).toBe(true);
     expect(comment).toBeGreaterThan(-1);
     expect(pin).toBeGreaterThan(comment);
   });
@@ -202,19 +222,11 @@ describe("the daily line goes to one pinned log issue, and a failure opens one f
     expect(result.status).not.toBe(0);
     expect(ghCallsOf(result)).not.toMatch(/issue (create|comment|pin)/);
   });
+});
 
+describe("a failure opens one failure issue that names the probe and the run", () => {
   it("opens the failure issue when none is open", () => {
-    const result = runStep(body, FAILURE, {
-      env: (root) => ({
-        GH_TOKEN: "test-token",
-        GITHUB_OUTPUT: join(root, "output"),
-        PROBE_RESULT: "down",
-        FAILED_TITLE,
-        LINE,
-        RUN_URL,
-      }),
-      stubs: { gh: gh("") },
-    });
+    const result = failureStep("");
 
     expect(result.status).toBe(0);
     expect(ghCallsOf(result)).toMatch(
@@ -223,51 +235,21 @@ describe("the daily line goes to one pinned log issue, and a failure opens one f
   });
 
   it("names the probe line and the run in the failure issue, so the next reader can act", () => {
-    const result = runStep(body, FAILURE, {
-      env: (root) => ({
-        GH_TOKEN: "test-token",
-        GITHUB_OUTPUT: join(root, "output"),
-        PROBE_RESULT: "down",
-        FAILED_TITLE,
-        LINE,
-        RUN_URL,
-      }),
-      stubs: { gh: gh("") },
-    });
+    const result = failureStep("");
 
     expect(ghCallsOf(result)).toContain(LINE);
     expect(ghCallsOf(result)).toContain(RUN_URL);
   });
 
   it("does not open a second failure issue while one is open", () => {
-    const result = runStep(body, FAILURE, {
-      env: (root) => ({
-        GH_TOKEN: "test-token",
-        GITHUB_OUTPUT: join(root, "output"),
-        PROBE_RESULT: "down",
-        FAILED_TITLE,
-        LINE,
-        RUN_URL,
-      }),
-      stubs: { gh: gh(FAILED_TITLE) },
-    });
+    const result = failureStep(FAILED_TITLE);
 
     expect(result.status).toBe(0);
     expect(ghCallsOf(result)).not.toMatch(/issue create/);
   });
 
   it("opens no failure issue when the open issues cannot be listed", () => {
-    const result = runStep(body, FAILURE, {
-      env: (root) => ({
-        GH_TOKEN: "test-token",
-        GITHUB_OUTPUT: join(root, "output"),
-        PROBE_RESULT: "down",
-        FAILED_TITLE,
-        LINE,
-        RUN_URL,
-      }),
-      stubs: { gh: gh("", 1) },
-    });
+    const result = failureStep("", 1);
 
     expect(result.status).not.toBe(0);
     expect(ghCallsOf(result)).not.toMatch(/issue create/);
