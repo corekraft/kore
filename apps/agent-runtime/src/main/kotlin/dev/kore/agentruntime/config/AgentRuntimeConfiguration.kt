@@ -7,6 +7,13 @@ import dev.kore.agentruntime.api.CallerUnknown
 import dev.kore.agentruntime.cluster.KubernetesApi
 import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
 import dev.kore.agentruntime.cluster.RestKubernetesApi
+import dev.kore.agentruntime.flags.CLUSTER_SUBJECT
+import dev.kore.agentruntime.flags.FlagManifest
+import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.flags.SANDBOX_API
+import dev.kore.agentruntime.flags.SUBSTRATE
+import dev.kore.agentruntime.flags.WARM_POOL_SUBJECT
+import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.ExpirySweeper
@@ -15,18 +22,21 @@ import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.WarmPool
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.substrate.AteProcess
+import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import java.time.Clock
 import java.util.UUID
 import org.springframework.beans.factory.ObjectProvider
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 
 @Configuration(proxyBeanMethods = false)
-@ConditionalOnProperty(name = ["agent-runtime.api.enabled"], havingValue = "true")
 class AgentRuntimeConfiguration {
     @Bean
     fun clock(): Clock = Clock.systemUTC()
+
+    @Bean
+    fun flagSource(): FlagSource = FlagManifest.bundled()
 
     @Bean
     fun sandboxIds(): SandboxIds = object : SandboxIds {
@@ -38,8 +48,15 @@ class AgentRuntimeConfiguration {
         RestKubernetesApi(settings.kubernetes.baseUrl, settings.kubernetes.tokenFile)
 
     @Bean
-    fun sandboxCluster(api: KubernetesApi, settings: AgentRuntimeSettings): SandboxCluster =
-        KubernetesSandboxCluster(api, settings)
+    fun sandboxCluster(api: KubernetesApi, settings: AgentRuntimeSettings, flags: FlagSource): SandboxCluster {
+        if (!flags.isOn(SUBSTRATE, CLUSTER_SUBJECT)) return KubernetesSandboxCluster(api, settings)
+        val substrate = settings.substrate
+        check(substrate.kubeconfig.isNotBlank()) {
+            "The flag $SUBSTRATE is on and agent-runtime.substrate.kubeconfig is not set. " +
+                "Set it to a kubeconfig of the cluster that runs Substrate; the default kubeconfig is never used."
+        }
+        return SubstrateSandboxCluster(AteProcess(substrate), substrate)
+    }
 
     @Bean
     fun admissionPort(): AdmissionPort = LocalAdmission()
@@ -51,7 +68,8 @@ class AgentRuntimeConfiguration {
         clock: Clock,
         ids: SandboxIds,
         admission: AdmissionPort,
-    ): WarmPool = WarmPool(cluster, settings, clock, ids, admission)
+        flags: FlagSource,
+    ): WarmPool = WarmPool(cluster, settings, clock, ids, admission) { flags.isOn(SANDBOX_API, WARM_POOL_SUBJECT) }
 
     @Bean
     fun sandboxService(
@@ -62,6 +80,7 @@ class AgentRuntimeConfiguration {
         archive: ObjectProvider<ArchivePort>,
         pool: WarmPool,
         admission: AdmissionPort,
+        identity: ObjectProvider<WorkerIdentityPort>,
     ): SandboxService = SandboxService(
         cluster,
         settings,
@@ -70,6 +89,7 @@ class AgentRuntimeConfiguration {
         archive.getIfAvailable { ArchivePort { ArchiveResult.Failed("no archive adapter is set") } },
         pool,
         admission,
+        identity = identity.getIfAvailable(),
     )
 
     @Bean

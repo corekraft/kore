@@ -2,9 +2,16 @@ package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.admission.AdmissionPort
+import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.flags.SANDBOX_API
+import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxActionFailed
+import dev.kore.agentruntime.sandbox.SandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxRecord
+import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
@@ -43,10 +50,12 @@ private val settings = AgentRuntimeSettings(
 class Api(val mvc: MockMvc, val service: SandboxService)
 
 fun withApi(
-    enabled: Boolean = true,
+    flags: FlagSource = FlagSource { flag, _ -> flag == SANDBOX_API },
     caller: Caller = Caller("session-1", "factory", emptySet()),
     archive: ArchivePort = ArchivePort { ArchiveResult.Failed("no archive adapter is set") },
     admission: AdmissionPort? = null,
+    identity: WorkerIdentityPort? = null,
+    cluster: SandboxCluster = FakeSandboxCluster(),
     check: Api.() -> Unit,
 ) {
     var issued = 0
@@ -54,7 +63,7 @@ fun withApi(
         override fun next() = "sbx-${++issued}"
     }
     val clock = Clock.fixed(Instant.parse("2026-12-22T08:00:00Z"), ZoneOffset.UTC)
-    val service = SandboxService(FakeSandboxCluster(), settings, clock, ids, archive, admission = admission)
+    val service = SandboxService(cluster, settings, clock, ids, archive, admission = admission, identity = identity)
     WebApplicationContextRunner()
         .withConfiguration(
             AutoConfigurations.of(
@@ -65,10 +74,12 @@ fun withApi(
         )
         .withBean(SandboxService::class.java, Supplier { service })
         .withBean(CallerResolver::class.java, Supplier { CallerResolver { caller } })
+        .withBean(FlagSource::class.java, Supplier { flags })
         .withUserConfiguration(AgentSandboxController::class.java, ApiErrors::class.java)
-        .withPropertyValues("agent-runtime.api.enabled=$enabled")
         .run { context -> Api(MockMvcBuilders.webAppContextSetup(context).build(), service).check() }
 }
+
+val off = FlagSource { _, _ -> false }
 
 fun startBody(suborg: String = "factory", holder: String = "session-1", lane: String = "a6") =
     """{"suborg":"$suborg","lane":"$lane","product":"agent-runtime","idea":"sandboxes","holder":"$holder","live":false}"""
@@ -88,8 +99,60 @@ fun ResultActions.refuses(status: Int, code: String, message: String, retry: Boo
 
 class AgentSandboxStartTest {
     @Test
-    fun `with agent-runtime api enabled false, POST of api v1 agent-sandboxes answers 404`() = withApi(enabled = false) {
-        start().andExpect(status().isNotFound)
+    fun `a start that the cluster does not do answers 502 with the cause and may be sent again`() {
+        val broken = object : SandboxCluster by FakeSandboxCluster() {
+            override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord =
+                throw SandboxActionFailed("Substrate did not create the actor. Run kubectl-ate get actor.")
+        }
+
+        withApi(cluster = broken) {
+            start().refuses(502, "ACTION_FAILED", "Substrate did not create the actor. Run kubectl-ate get actor.", retry = true)
+        }
+    }
+
+    @Test
+    fun `with the flag off, a start answers 404 with the code STARTS_OFF and creates nothing`() = withApi(flags = off) {
+        start().refuses(
+            404,
+            "STARTS_OFF",
+            "The flag agent-runtime.sandbox-api is off for this caller, so no agent sandbox starts. " +
+                "Ask the owner of agent-runtime to turn the flag on. You can still get, list and stop agent sandboxes.",
+        )
+
+        assertEquals(0, service.list("factory").size)
+    }
+
+    @Test
+    fun `with the flag off, a repeat of a start that succeeded still answers with its agent sandbox`() {
+        var on = true
+        withApi(flags = FlagSource { _, _ -> on }) {
+            start(requestKey = "key-a").andExpect(status().isCreated)
+            on = false
+
+            start(requestKey = "key-a").andExpect(status().isCreated).andExpect(jsonPath("$.id").value("sbx-1"))
+            start(requestKey = "key-b").andExpect(status().isNotFound).andExpect(jsonPath("$.code").value("STARTS_OFF"))
+
+            assertEquals(1, service.list("factory").size)
+        }
+    }
+
+    @Test
+    fun `each start reads the flag again, for the caller that starts`() {
+        var on = false
+        val asked = mutableListOf<Pair<String, String>>()
+        val flags = FlagSource { flag, subject ->
+            asked += flag to subject
+            on
+        }
+        withApi(flags = flags) {
+            start().andExpect(status().isNotFound)
+            on = true
+            start().andExpect(status().isCreated)
+            on = false
+            start().andExpect(status().isNotFound)
+        }
+
+        assertEquals(List(3) { SANDBOX_API to "session-1" }, asked)
     }
 
     @Test

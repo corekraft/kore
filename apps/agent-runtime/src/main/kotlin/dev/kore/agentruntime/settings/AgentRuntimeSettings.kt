@@ -19,6 +19,7 @@ class AgentRuntimeSettings(
     val guestExecStdinChunkBytes: Int = 60000,
     val shapeLimits: ShapeLimits = ShapeLimits(),
     val serviceImageRepository: String = "ghcr.io/cloudnative-pg",
+    val substrate: Substrate = Substrate(),
 ) {
     init {
         require(guestExecStdinChunkBytes in 1..65535) {
@@ -40,6 +41,18 @@ class AgentRuntimeSettings(
     class Kubernetes(val baseUrl: String, val tokenFile: String)
 
     class Pod(val namespace: String, val runtimeClassName: String, val image: String)
+
+    class Substrate(
+        val command: String = "kubectl-ate",
+        val kubeconfig: String = "",
+        val endpoint: String = "",
+        val tokenFile: String = "",
+        val atespace: String = "ate-demo-sandbox",
+        val template: String = "sandbox-template",
+        val vcpu: Int = 2,
+        val memoryGiB: Int = 1,
+        val timeoutSeconds: Long = 120,
+    )
 
     data class Bounds(val min: Int, val max: Int)
 

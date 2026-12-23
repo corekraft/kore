@@ -14,10 +14,10 @@ private fun unknown(id: String) =
 
 class AgentSandboxGetTest {
     @Test
-    fun `with agent-runtime api enabled false, GET of one id answers 404`() = withApi(enabled = false) {
+    fun `with the flag off, GET of one id still answers 200`() = withApi(flags = off) {
         service.start(SandboxRequest("factory", "a6", "agent-runtime", "sandboxes", "session-1", false))
 
-        mvc.perform(get("/api/v1/agent-sandboxes/sbx-1")).andExpect(status().isNotFound)
+        mvc.perform(get("/api/v1/agent-sandboxes/sbx-1")).andExpect(status().isOk)
     }
 
     @Test

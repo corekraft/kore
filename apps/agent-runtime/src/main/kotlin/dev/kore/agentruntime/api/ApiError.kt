@@ -1,13 +1,17 @@
 package dev.kore.agentruntime.api
 
+import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
+import dev.kore.agentruntime.sandbox.IdentityRefused
 import dev.kore.agentruntime.sandbox.QuotaExceeded
 import dev.kore.agentruntime.sandbox.SandboxExpired
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxWaiting
+import dev.kore.agentruntime.sandbox.WorkerNotRevoked
 import dev.kore.agentruntime.sandbox.ShapeRefused
 import dev.kore.agentruntime.sandbox.UnknownService
+import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
@@ -30,6 +34,11 @@ class HolderForbidden(val holder: String, caller: String) : RuntimeException(
         "which a start cannot take yet. Send $caller as holder.",
 )
 
+class StartsOff : RuntimeException(
+    "The flag $SANDBOX_API is off for this caller, so no agent sandbox starts. " +
+        "Ask the owner of agent-runtime to turn the flag on. You can still get, list and stop agent sandboxes.",
+)
+
 class RequestKeyHidden : RuntimeException(
     "The Idempotency-Key belongs to an agent sandbox that this caller cannot see. Send a new Idempotency-Key.",
 )
@@ -47,6 +56,14 @@ class ApiErrors {
     @ExceptionHandler
     fun holderForbidden(error: HolderForbidden): ResponseEntity<ApiError> =
         refuse(HttpStatus.FORBIDDEN, "HOLDER_FORBIDDEN", error, mapOf("holder" to error.holder))
+
+    @ExceptionHandler
+    fun startsOff(error: StartsOff): ResponseEntity<ApiError> =
+        refuse(HttpStatus.NOT_FOUND, "STARTS_OFF", error, mapOf("flag" to SANDBOX_API))
+
+    @ExceptionHandler
+    fun actionFailed(error: SandboxActionFailed): ResponseEntity<ApiError> =
+        refuse(HttpStatus.BAD_GATEWAY, "ACTION_FAILED", error, emptyMap(), retry = error.retry)
 
     @ExceptionHandler
     fun requestKeyHidden(error: RequestKeyHidden): ResponseEntity<ApiError> =
@@ -87,6 +104,14 @@ class ApiErrors {
     @ExceptionHandler
     fun callerUnknown(error: CallerUnknown): ResponseEntity<ApiError> =
         refuse(HttpStatus.UNAUTHORIZED, "CALLER_UNKNOWN", error, emptyMap())
+
+    @ExceptionHandler
+    fun identityRefused(error: IdentityRefused): ResponseEntity<ApiError> =
+        refuse(HttpStatus.UNPROCESSABLE_CONTENT, error.code, error, emptyMap())
+
+    @ExceptionHandler
+    fun workerNotRevoked(error: WorkerNotRevoked): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "WORKER_NOT_REVOKED", error, mapOf("id" to error.id), retry = true)
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun unreadableBody(): ResponseEntity<ApiError> = fieldInvalid(

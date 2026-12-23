@@ -1,0 +1,164 @@
+package dev.kore.agentruntime.substrate
+
+import dev.kore.agentruntime.sandbox.AdmissionRefused
+import dev.kore.agentruntime.sandbox.SandboxActionFailed
+import dev.kore.agentruntime.sandbox.SandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxNotFound
+import dev.kore.agentruntime.sandbox.SandboxRecord
+import dev.kore.agentruntime.sandbox.SandboxSpec
+import dev.kore.agentruntime.sandbox.SandboxState
+import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.settings.SandboxSize
+import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
+import tools.jackson.core.JacksonException
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
+
+data class AteResult(val exit: Int, val stdout: String, val stderr: String)
+
+fun interface AteCommand {
+    fun run(arguments: List<String>): AteResult
+}
+
+class SubstrateFailed(message: String, retry: Boolean = true) : SandboxActionFailed(message, retry)
+
+private const val DETAIL_LIMIT = 300
+private const val NOT_FOUND = "code = NotFound"
+private const val ALREADY_EXISTS = "code = AlreadyExists"
+private const val DEFAULT_SIZE_NAME = "standard"
+private const val CRASHED = "ACTOR_STATE_CRASHED"
+private val LASTING = listOf("PermissionDenied", "Unauthenticated", "InvalidArgument", "FailedPrecondition", "NotFound")
+
+class SubstrateSandboxCluster(
+    private val ate: AteCommand,
+    private val settings: AgentRuntimeSettings.Substrate,
+) : SandboxCluster {
+    private val records = ConcurrentHashMap<String, SandboxRecord>()
+    private val json = JsonMapper.builder().build()
+
+    override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord {
+        requireSupported(spec)
+        val name = actorOf(spec.id)
+        val size = SandboxSize(spec.size.name, settings.vcpu, settings.memoryGiB)
+        val state = if (holder == null) SandboxState.WARM else SandboxState.HELD
+        val record = SandboxRecord(spec.copy(size = size), state, holder, startedAt, startedAt)
+        records[spec.id] = record
+        var ours = false
+        try {
+            ours = actor(spec.id) == null
+            if (ours) ours = make(name)
+            val resumed = ask("resume", name)
+            if (resumed.exit != 0) throw failed("start the actor", name, resumed)
+        } catch (failure: RuntimeException) {
+            records[spec.id] = record.copy(spec = record.spec.copy(requestKey = null))
+            if (ours) discard(spec.id, failure)
+            throw failure
+        }
+        return record
+    }
+
+    private fun make(name: String): Boolean {
+        val made = ask("create", name, "--template", settings.template)
+        if (made.exit == 0) return true
+        if (ALREADY_EXISTS in made.stderr) return false
+        throw failed("create the actor", name, made)
+    }
+
+    private fun discard(id: String, failure: RuntimeException) {
+        val name = actorOf(id)
+        val answer = try {
+            ask("delete", name)
+        } catch (lost: RuntimeException) {
+            failure.addSuppressed(lost)
+            null
+        }
+        if (answer != null && (answer.exit == 0 || NOT_FOUND in answer.stderr)) {
+            records.remove(id)
+            return
+        }
+        val left = "${failure.message} Substrate did not confirm that the actor $name is deleted; it can still " +
+            "be there. Stop the agent sandbox $id; SandboxNotFound then means that no actor remains."
+        throw SubstrateFailed(left, retry = false).apply { addSuppressed(failure) }
+    }
+
+    override fun find(id: String): SandboxRecord? {
+        val record = records[id] ?: return null
+        if (actor(id) != null) return record
+        records.remove(id)
+        return null
+    }
+
+    override fun list(suborg: String): List<SandboxRecord> {
+        val name = "every actor"
+        val answer = ask("get", null, "-o", "json")
+        if (answer.exit != 0) throw failed("list the actors", name, answer)
+        val present = parsed(answer, name).path("actors").values()
+            .map { it.path("metadata").path("name").asString("") }
+            .toSet()
+        return records.values.filter { it.spec.suborg == suborg && actorOf(it.spec.id) in present }
+    }
+
+    override fun setState(id: String, state: SandboxState, holder: String?): SandboxRecord =
+        records.computeIfPresent(id) { _, record -> record.copy(state = state, holder = holder) }
+            ?: throw SandboxNotFound(id)
+
+    override fun delete(id: String) {
+        val name = actorOf(id)
+        val answer = ask("delete", name)
+        if (answer.exit != 0 && NOT_FOUND !in answer.stderr) throw failed("delete the actor", name, answer)
+        records.remove(id)
+    }
+
+    override fun runEnded(id: String): Boolean =
+        actor(id)?.path("status")?.path("state")?.asString("") == CRASHED
+
+    private fun requireSupported(spec: SandboxSpec) {
+        if (spec.services.isNotEmpty()) {
+            throw AdmissionRefused(
+                "SERVICES_NOT_AVAILABLE",
+                "blocked: an agent sandbox on Substrate has no services yet; send the start with no services",
+            )
+        }
+        val asked = spec.size
+        val template = asked.vcpu == settings.vcpu && asked.memoryGiB == settings.memoryGiB
+        if (asked.name != DEFAULT_SIZE_NAME && !template) {
+            throw AdmissionRefused(
+                "SHAPE_NOT_AVAILABLE",
+                "blocked: an agent sandbox on Substrate has the size of its actor template; send the start " +
+                    "with no preset, no shape and live false",
+            )
+        }
+    }
+
+    private fun actorOf(id: String): String = "sandbox-$id"
+
+    private fun actor(id: String): JsonNode? {
+        val name = actorOf(id)
+        val answer = ask("get", name, "-o", "json")
+        if (answer.exit == 0) return parsed(answer, name)
+        if (NOT_FOUND in answer.stderr) return null
+        throw failed("report the actor", name, answer)
+    }
+
+    private fun ask(verb: String, name: String?, vararg rest: String): AteResult =
+        ate.run(listOfNotNull(verb, "actor", name) + listOf("-a", settings.atespace) + rest)
+
+    private fun parsed(answer: AteResult, name: String): JsonNode =
+        try {
+            json.readTree(answer.stdout)
+        } catch (_: JacksonException) {
+            throw SubstrateFailed("kubectl-ate answered with text that is not JSON. ${lookAt(name)}")
+        }
+
+    private fun failed(action: String, name: String, answer: AteResult): SubstrateFailed {
+        val detail = answer.stderr.lines().lastOrNull { it.isNotBlank() }.orEmpty().take(DETAIL_LIMIT)
+        val retry = LASTING.none { "code = $it" in answer.stderr }
+        return SubstrateFailed("Substrate did not $action: $detail. ${lookAt(name)}", retry)
+    }
+
+    private fun lookAt(name: String): String {
+        val target = if (name.startsWith("sandbox-")) " $name" else ""
+        return "Run kubectl-ate get actor$target -a ${settings.atespace} to see what is there."
+    }
+}

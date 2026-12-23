@@ -1,6 +1,4 @@
 agent-runtime:
-  api:
-    enabled: false
   sizes:
     standard:
       vcpu: 4

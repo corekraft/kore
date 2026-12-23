@@ -61,6 +61,11 @@ class OpenApiFileTest {
     }
 
     @Test
+    fun `the answer 404 of a start names the code STARTS_OFF`() {
+        assertTrue("STARTS_OFF" in start().path("responses").path("404").path("description").asString())
+    }
+
+    @Test
     fun `the answer 422 names each code of a refused shape`() {
         val description = start().path("responses").path("422").path("description").asString()
         val codes = listOf(
@@ -103,9 +108,10 @@ class OpenApiFileTest {
             setOf("get /api/v1/agent-sandboxes", "post /api/v1/agent-sandboxes", "get $one", "delete $one"),
             answers.keys,
         )
-        assertEquals(listOf("200", "400", "401"), answers["get /api/v1/agent-sandboxes"])
-        assertEquals(listOf("200", "401", "404", "410"), answers["get $one"])
-        assertEquals(listOf("200", "401", "404", "409", "410"), answers["delete $one"])
+        assertEquals(listOf("200", "400", "401", "502"), answers["get /api/v1/agent-sandboxes"])
+        assertEquals(listOf("200", "401", "404", "410", "502"), answers["get $one"])
+        assertEquals(listOf("200", "401", "404", "409", "410", "502"), answers["delete $one"])
+        assertTrue("502" in answers.getValue("post /api/v1/agent-sandboxes"))
     }
 
     @Test
