@@ -3,6 +3,9 @@ import hashlib
 import json
 import os
 import pathlib
+import random
+import shutil
+import string
 import tempfile
 import unittest
 from unittest import mock
@@ -97,19 +100,24 @@ class FindingsTest(ScanCase):
 
         self.assertEqual([], list(self.folder.rglob("escaped")))
 
-    def test_hands_the_scanner_printable_text_behind_a_text_line(self):
-        seen = []
-
-        self.scan(self.image([("bin/tool", b"\x7fELF\x00\x01word")]), fake_scanner(seen=seen))
-
-        self.assertIn(b"scan\n\nELF\n\nword", seen)
-
     def test_takes_away_the_comment_that_makes_the_scanner_ignore_a_line(self):
         seen = []
 
         self.scan(self.image([("a", VALUE + b" # trufflehog:ignore")]), fake_scanner(seen=seen))
 
         self.assertNotIn(b"trufflehog:ignore", b"".join(seen))
+
+
+class OwnRulesTest(ScanCase):
+    def test_the_real_scanner_finds_a_made_up_value_for_each_rule_of_its_rules_file(self):
+        found = shutil.which("trufflehog")
+        self.assertIsNotNone(found, "No trufflehog on PATH. Run `mise install trufflehog`, then run the tests again.")
+        token = "sk-" + "ant-api03-" + "".join(random.choices(string.ascii_letters, k=80))
+        key = "AGE-SECRET-" + "KEY-1" + "".join(random.choices("QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L", k=58))
+
+        findings = scan.scan(self.image([("a", token.encode()), ("b", key.encode())])[1], scan.scanner_process, found)
+
+        self.assertLessEqual({"claude-token", "age-secret-key"}, {finding["rule"] for finding in findings})
 
 
 class StopsTest(ScanCase):

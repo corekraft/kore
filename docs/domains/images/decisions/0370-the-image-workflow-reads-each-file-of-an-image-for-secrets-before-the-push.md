@@ -25,11 +25,17 @@ TruffleHog can scan a folder of files, but it does not read each file. It skips 
 2. It opens each archive itself. It gives TruffleHog the printable text of each file, so TruffleHog skips no file for its type.
 3. The push stops when the step cannot read a file. It also stops when TruffleHog is missing, fails or logs a skip.
 4. TruffleHog has the version that `.mise.toml` pins. Kore adds rules for an age secret key, a Claude token and a private key in PEM form.
-5. A finding passes only with a written entry. The entry names the image, the path, the rule and the sha256 of the file. A new entry needs the yes of owner-main or of the lead of the images domain. No flag turns the scan off.
+5. A finding passes only with a written entry. The entry names the image, the path, the rule and the sha256 of the file. A new entry needs the yes of owner-main or of the lead of the images domain. No flag turns the scan off. The scan refuses from its first run, with no stage that only reports. This is an exception to staged activation, because nobody can take back a secret in a public image.
 6. The step sends no finding to the service of the secret to verify it.
+7. The scan runs in its own job, with `contents: read`, no `id-token` and no right on the registry.
+8. It also runs in each build job before the upload.
+9. The sign job only compares the sha256 of each image file with the sha256 that the scan job gave.
 
 ## Consequences
 
-- An image with a packed format that the step cannot open is not published. The image must drop the file, or the step must learn the format.
+- An image with a packed format that the step knows and cannot open is not published. The image must drop the file, or the step must learn the format.
 - A secret with no known form passes. An encrypted secret and a key in binary form also pass.
+- The step does not find a packed stream in the middle of a file of an unknown type.
+- The step does not open a Brotli stream, because it has no marker. A web asset that Brotli packed passes.
+- The step does not open a compressed entry of a Java image file, such as `lib/modules` made with compression.
 - The secret scan of the writer image of agent-runtime uses Trivy and a list of paths. This record changes nothing there.

@@ -8,15 +8,30 @@ import archives
 LAYER_BYTES = 20 * 1024**3
 
 
+def parsed(data, label):
+    def once(pairs):
+        found = dict(pairs)
+        if len(found) != len(pairs):
+            raise archives.unread(label, "a key stands twice in it, and only one of the two would be read")
+        return found
+
+    return json.loads(data, object_pairs_hook=once)
+
+
 def configuration(data):
-    config = json.loads(data)
+    config = parsed(data, "the configuration of the image")
     settings = config.get("config") or {}
     for variable in settings.pop("Env", None) or []:
-        name, _, value = variable.partition("=")
-        yield "env/" + name, value.encode()
+        yield "env/" + variable.partition("=")[0], variable.encode()
     for name, value in (settings.pop("Labels", None) or {}).items():
-        yield "label/" + name, value.encode()
+        yield "label/" + name, ("%s=%s" % (name, value)).encode()
     yield "configuration", json.dumps(config).encode()
+
+
+def stop(label, error):
+    if getattr(error, "errno", None):
+        raise error
+    raise archives.unread(label, "it is broken (%s)" % type(error).__name__) from error
 
 
 def unpacked(stream, plain, label):
@@ -29,8 +44,10 @@ def unpacked(stream, plain, label):
             archives.inflate(stream, plain, factory, label, LAYER_BYTES)
         else:
             shutil.copyfileobj(stream, plain)
+    except MemoryError:
+        raise archives.unread(label, "it does not fit in memory") from None
     except archives.BROKEN as error:
-        raise archives.unread(label, "it is broken (%s)" % type(error).__name__) from None
+        stop(label, error)
     if plain.tell() > LAYER_BYTES:
         raise archives.unread(label, "it is larger than %d bytes" % LAYER_BYTES)
     plain.seek(0)
@@ -59,14 +76,25 @@ def layer_files(stream, label, max_depth, max_bytes):
             )
 
 
+def checked_members(image, file, label):
+    members = image.getmembers()
+    if len({member.name for member in members}) != len(members):
+        raise archives.unread(label, "two of its members have the same name")
+    if any(member.type not in tarfile.SUPPORTED_TYPES for member in members):
+        raise archives.unread(label, "it holds an entry of a type that the step does not know")
+    archives.only_zeros(file, image.offset, label)
+    return members
+
+
 def files(path, max_depth=archives.MAX_DEPTH, max_bytes=archives.MAX_BYTES):
     try:
-        with tarfile.open(path) as image:
+        with open(path, "rb") as file, tarfile.open(fileobj=file, mode="r:") as image:
             def blob(name):
                 return archives.bounded(image.extractfile(name), name, max_bytes)
 
+            members = checked_members(image, file, "the image file %s" % path)
             manifest = blob("manifest.json")
-            listed = json.loads(manifest)
+            listed = parsed(manifest, "the manifest of the image")
             if len(listed) != 1:
                 raise archives.ScanError(
                     "The image file %s holds %d images, and the push sends one, so nothing is pushed. Build each image "
@@ -78,5 +106,12 @@ def files(path, max_depth=archives.MAX_DEPTH, max_bytes=archives.MAX_BYTES):
                 yield place, name, data
             for number, layer in enumerate(listed[0]["Layers"], start=1):
                 yield from layer_files(image.extractfile(layer), "layer %d: " % number, max_depth, max_bytes)
-    except (*archives.BROKEN, KeyError, TypeError, AttributeError) as error:
-        raise archives.unread("the image file %s" % path, "it is broken (%s)" % type(error).__name__) from None
+            named = {"manifest.json", listed[0]["Config"], *listed[0]["Layers"]}
+            for member in members:
+                if member.isreg() and member.name not in named:
+                    for name, inner in archives.walk(member.name, blob(member.name), "image file: ", max_depth, max_bytes):
+                        yield "image file: " + name, name, inner
+            names = [text for member in members for text in (member.name, member.linkname, *member.pax_headers.values())]
+            yield "image file: names", archives.NAMES, "\n".join(names).encode(errors="surrogateescape")
+    except (*archives.BROKEN, KeyError) as error:
+        stop("the image file %s" % path, error)
