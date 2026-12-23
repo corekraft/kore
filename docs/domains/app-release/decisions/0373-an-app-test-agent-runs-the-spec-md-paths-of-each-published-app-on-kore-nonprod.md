@@ -11,7 +11,7 @@ Source: [`docs/ideas/0261-agents-use-each-app-like-a-person-all-the-time.md` § 
 
 ## Context
 
-An app passes a [check before it publishes](../../../ideas/0246-tenant-apps-pass-a-check-before-they-publish.md). That check runs once, before the publish. [Agents use each app like a person, all the time](https://github.com/corekraft/kore/issues/5485) asks for the same paths to run again after the publish, and for stress paths too.
+The idea [A tenant app passes a check before it publishes](../../../ideas/0246-tenant-apps-pass-a-check-before-they-publish.md) runs one check, before the publish. [Agents use each app like a person, all the time](https://github.com/corekraft/kore/issues/5485) asks for the same paths to run again after the publish, and for stress paths too.
 
 [Decide how a test agent keeps running the spec.md paths of each published app on kore-nonprod](https://github.com/corekraft/kore/issues/5494) asked for the rules. An advisor decided them on that ticket, in its [decision comment](https://github.com/corekraft/kore/issues/5494#issuecomment-8008421865). This record writes that decision down. The cost limit and the identity are not decided here. The Not decided section names where each one stays open.
 
