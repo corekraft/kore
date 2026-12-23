@@ -62,7 +62,7 @@ The spike shows what is missing:
   holds the rule for the chunks.
 - **The lane record of the spike is a host job.** The job reads the notes of
   the lead and the writers that run. It refuses a record that holds a path, an
-  email address or a token. It posts at most once in 10 minutes through a
+  email address or a token. It posts at most once in 4 minutes through a
   workflow dispatch with the GitHub token of the host. A lead in a sandbox has no
   token and no `gh` for this.
 
@@ -198,7 +198,9 @@ asks and the pull requests of the lead, as a small JSON. The service adds the
 rows of the writers from the cluster, so a lead cannot invent a writer row. The
 service runs the checks of the spike job: a size limit, and a refusal of a path,
 an email address and a token. It posts through the helper outside, at most once
-in 10 minutes for each lane. A refusal names the field and says what to remove.
+in 4 minutes for each lane, the same gap as the lane job. The gap moves to 4
+minutes because the lane job's gap is now 4 minutes, and the service posts the
+same record to the same screen. A refusal names the field and says what to remove.
 
 This follows the decision
 [Undercurrent shows each service as a cockpit of progress, activation and uptime, and a publisher sends it redacted snapshots](../../../decisions/0281-undercurrent-shows-each-service-as-a-cockpit-of-progress-activation-and-uptime-and-a-publisher-sends-it-redacted-snapshots.md).

@@ -115,6 +115,42 @@ export const lanePublishHelp: CommandHelp = {
   seeAlso: ["cockpit publish"],
 };
 
+export const watchHelp: CommandHelp = {
+  purpose:
+    "Posts the cockpit top line and the lane row in turn, each one 4 minutes apart: the factory record with the workflow cockpit-factory-post.yml, then the record of the lane undercurrent with cockpit-lane-post.yml. It prints its process id at the start and runs until the file cockpit-post.hold or merge.hold is in the lanes folder. Before each post it lists the runs of both workflows, and it skips the post while a run is queued or in progress. It waits for each dispatched run to finish, and it reads the ingest answer in that run's log. A lane row whose last activity is 30 minutes old or older is not posted. A refusal or a failed command prints its reason, and the watch goes on. An ingest answer other than 202 ends the watch, and the run URL is printed.",
+  when: "To keep the top line and the lane row of the Undercurrent screen no older than 4 minutes, on the agent host, until the watch is stopped.",
+  whenNot:
+    "To post one record by hand: use cockpit factory-publish or cockpit lane-publish. This command posts again and again until a hold file is in the lanes folder.",
+  flags: {
+    "lanes-dir":
+      "The folder that holds the lane files and the hold files. The default is HOME/lanes.",
+  },
+  examples: [
+    {
+      command: "harness cockpit watch",
+      shows:
+        "the process id, then one post of each kind every 4 minutes, until cockpit-post.hold is in HOME/lanes",
+    },
+  ],
+  exits: [
+    {
+      code: 0,
+      meaning: "a hold file is in the lanes folder, and the watch stopped",
+    },
+    {
+      code: 1,
+      meaning:
+        "HOME is not set and no --lanes-dir is given, or the ingest answered other than 202 in a finished post run; the reason and the run URL are printed to stderr",
+    },
+  ],
+  effects: {
+    kind: "mutates",
+    detail:
+      "Dispatches one run of cockpit-factory-post.yml and one run of cockpit-lane-post.yml on main, each at most once in 4 minutes, while the flags undercurrent.cockpit-factory and undercurrent.cockpit-lane-publish are true on main and in this checkout. Keeps the lock files and the times of the last posts in ~/.kore/locks, as the two publish commands do.",
+  },
+  seeAlso: ["cockpit lane-publish", "cockpit factory-publish"],
+};
+
 export const factoryPublishHelp: CommandHelp = {
   purpose:
     "Builds the cockpit record of the factory and posts it with the workflow cockpit-factory-post.yml: the state of main, the two environments, the latest release, the open issues and pull requests of corekraft/kore with the label `ready-for-human`, and the totals. The wait on the owner comes from no other source. Of the host names of hc, only kore-agent-runner leaves the host. Before it prints or posts, it runs the redaction check and the factory record schema check. The workflow reads the two public names again from its GitHub runner and writes its own reading into `envs`, so the posted `envs` can differ from the dry run.",
