@@ -14,12 +14,14 @@ import java.security.KeyPairGenerator
 import java.security.interfaces.RSAPublicKey
 import java.time.Instant
 import java.util.Date
+import java.util.UUID
 
-class RegistrationKeys : AutoCloseable {
+class RegistrationKeys(advertisedHost: String = "127.0.0.1", port: Int = 0) : AutoCloseable {
     private val pair: KeyPair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
-    private val keySetJson: String = JWKSet(RSAKey.Builder(pair.public as RSAPublicKey).keyID(KEY_ID).build()).toString()
-    private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-    val issuer: String = "http://127.0.0.1:${server.address.port}"
+    private val keyId: String = "lanes-" + UUID.randomUUID()
+    private val keySetJson: String = JWKSet(RSAKey.Builder(pair.public as RSAPublicKey).keyID(keyId).build()).toString()
+    private val server = HttpServer.create(InetSocketAddress("0.0.0.0", port), 0)
+    val issuer: String = "http://$advertisedHost:${server.address.port}"
     val keySetAddress: String = issuer + KEY_SET_PATH
 
     init {
@@ -42,7 +44,7 @@ class RegistrationKeys : AutoCloseable {
                 .issueTime(Date.from(now))
                 .expirationTime(Date.from(now.plusSeconds(TOKEN_SECONDS)))
                 .build()
-        val token = SignedJWT(JWSHeader.Builder(JWSAlgorithm.RS256).keyID(KEY_ID).build(), claims)
+        val token = SignedJWT(JWSHeader.Builder(JWSAlgorithm.RS256).keyID(keyId).build(), claims)
         token.sign(RSASSASigner(pair.private))
         return token.serialize()
     }
@@ -52,13 +54,12 @@ class RegistrationKeys : AutoCloseable {
             "  issuer: $issuer\n" +
             "  key set address: $keySetAddress\n" +
             "  audience: $AUDIENCE\n" +
-            "The key set address is served on 127.0.0.1 for this run only."
+            "The key set is served only while this run lasts, and its key changes on every run."
 
     override fun close() = server.stop(0)
 
     companion object {
         const val AUDIENCE = "undercurrent-registration"
-        private const val KEY_ID = "lanes-registration-contract"
         private const val KEY_SET_PATH = "/.well-known/jwks.json"
         private const val TOKEN_SECONDS = 300L
     }

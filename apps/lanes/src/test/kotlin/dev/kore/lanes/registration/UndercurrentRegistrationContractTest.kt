@@ -8,7 +8,11 @@ class UndercurrentRegistrationContractTest {
     fun `checks a lane subject against the Undercurrent registration API that the variable names`() {
         val baseUrl = RegistrationTarget.baseAddressOf(System.getenv())
         assumeTrue(baseUrl != null, RegistrationTarget.skipMessage())
-        RegistrationKeys().use { keys ->
+        val environment = System.getenv()
+        RegistrationKeys(
+            advertisedHost = RegistrationTarget.keySetHostOf(environment),
+            port = RegistrationTarget.keySetPortOf(environment),
+        ).use { keys ->
             println(keys.settingsForOperator())
             RegistrationContract(checkNotNull(baseUrl), keys).verify(RegistrationFixture.text())
         }

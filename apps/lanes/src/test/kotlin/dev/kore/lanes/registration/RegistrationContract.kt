@@ -40,7 +40,10 @@ class RegistrationContract(private val baseUrl: String, private val keys: Regist
             401, 403 ->
                 "Undercurrent refused the token. Give Undercurrent this issuer, key set address and audience, " +
                     "as the run printed them: issuer ${keys.issuer}, key set address ${keys.keySetAddress}, " +
-                    "audience ${RegistrationKeys.AUDIENCE}. Then run the test again."
+                    "audience ${RegistrationKeys.AUDIENCE}. Undercurrent must reach the key set address, " +
+                    "and it must read the new key of this run, which changes on every run. " +
+                    "Set ${RegistrationTarget.KEY_SET_HOST_VARIABLE} and ${RegistrationTarget.KEY_SET_PORT_VARIABLE} " +
+                    "to keep the address the same between runs. Then run the test again."
             404 -> "The route or the subject was not found. Check the base address in ${RegistrationTarget.VARIABLE}."
             else -> "Check the base address in ${RegistrationTarget.VARIABLE} and that the registration API is running."
         }

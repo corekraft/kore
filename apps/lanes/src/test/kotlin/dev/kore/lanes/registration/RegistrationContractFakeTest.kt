@@ -54,6 +54,25 @@ class RegistrationContractFakeTest {
     }
 
     @Test
+    fun `prints the advertised host and the fixed port in the settings for the operator`() {
+        val port = java.net.ServerSocket(0).use { it.localPort }
+        RegistrationKeys(advertisedHost = "lanes-contract.example", port = port).use { keys ->
+            assertThat(keys.issuer).isEqualTo("http://lanes-contract.example:$port")
+            assertThat(keys.keySetAddress).isEqualTo("http://lanes-contract.example:$port/.well-known/jwks.json")
+            assertThat(keys.settingsForOperator()).contains(keys.keySetAddress)
+        }
+    }
+
+    @Test
+    fun `reads the key set host and port from the environment, with loopback and a free port as defaults`() {
+        assertThat(RegistrationTarget.keySetHostOf(emptyMap())).isEqualTo("127.0.0.1")
+        assertThat(RegistrationTarget.keySetPortOf(emptyMap())).isEqualTo(0)
+        assertThat(
+            RegistrationTarget.keySetPortOf(mapOf(RegistrationTarget.KEY_SET_PORT_VARIABLE to "8790")),
+        ).isEqualTo(8790)
+    }
+
+    @Test
     fun `treats a blank base address as no base address`() {
         assertThat(RegistrationTarget.baseAddressOf(mapOf(RegistrationTarget.VARIABLE to "  "))).isNull()
     }
