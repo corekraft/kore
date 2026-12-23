@@ -256,6 +256,9 @@ test("fails with the command and what the program said when a read fails for ano
   await expect(server.run()).rejects.toThrow(
     "kubectl-ate get atespace agent-runtime failed: Error: rpc error: code = PermissionDenied desc = permission denied",
   );
+  await expect(server.run()).rejects.toThrow(
+    "Check that the pods of ate-api-server are ready and that apiServer.bootstrapOwners names the setup Job. Then run `kore platform up` again.",
+  );
 });
 
 test("runs kubectl-ate against the Substrate API with the projected token, and reads its answer as JSON", async () => {
