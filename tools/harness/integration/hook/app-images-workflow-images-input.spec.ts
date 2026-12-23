@@ -85,7 +85,10 @@ describe("the images input of app-images", () => {
     const kept = fileOf(await keep('["service"]'), "images.json");
 
     const run = runStep(await text(), READ_NON_JIB, {
-      env: (root) => ({ APP: root, GITHUB_OUTPUT: join(root, "github-output") }),
+      env: (root) => ({
+        APP: root,
+        GITHUB_OUTPUT: join(root, "github-output"),
+      }),
       setup: (root) => {
         writeFileSync(join(root, "images.json"), kept);
       },
@@ -95,6 +98,27 @@ describe("the images input of app-images", () => {
     expect(fileOf(run, "image-entries.ndjson")).toBe("");
   });
 
+  it("is applied in each job that reads the image list, before its first read", async () => {
+    const body = await text();
+    const readers = jobIds(body).filter((id) => READS.test(jobText(body, id)));
+
+    expect([...readers].sort()).toEqual([
+      "base",
+      "build-image",
+      "build-jib",
+      "n1",
+      "scan",
+      "sign",
+    ]);
+    for (const id of readers) {
+      const job = jobText(body, id);
+      expect(job).toContain(`- name: ${KEEP}`);
+      expect(job.indexOf(`- name: ${KEEP}`)).toBeLessThan(job.search(READS));
+    }
+  });
+});
+
+describe("the image list of each later job of app-images", () => {
   it("overwrites the image list of each later job with the kept list, so no job builds or pushes a left-out image", async () => {
     const body = await text();
     const base = jobText(body, "base");
@@ -117,25 +141,6 @@ describe("the images input of app-images", () => {
         SERVICE,
         SANDBOX,
       ]);
-    }
-  });
-
-  it("is applied in each job that reads the image list, before its first read", async () => {
-    const body = await text();
-    const readers = jobIds(body).filter((id) => READS.test(jobText(body, id)));
-
-    expect([...readers].sort()).toEqual([
-      "base",
-      "build-image",
-      "build-jib",
-      "n1",
-      "scan",
-      "sign",
-    ]);
-    for (const id of readers) {
-      const job = jobText(body, id);
-      expect(job).toContain(`- name: ${KEEP}`);
-      expect(job.indexOf(`- name: ${KEEP}`)).toBeLessThan(job.search(READS));
     }
   });
 });
