@@ -69,23 +69,34 @@ Before the entry, the namespace `agent-runtime--nonprod` exists in kore-nonprod.
 The install of the service makes it. So the entry comes after that install.
 
 The owner does the part in the browser and names the path of the key file. An
-agent session on the workstation of the owner runs one reviewed script for the
-cluster part. No person and no session types a `kubectl` command for the entry.
+agent session on the workstation of the owner prepares the command of one
+reviewed script for the cluster part. It gives the command to the owner. The
+owner starts the script in a terminal window of their own and types the answers
+there.
+
+No session drives that window or records its input. The session hears only
+`Done` or the `STOPPED` line. No person and no session types a `kubectl` command
+for the entry.
 
 Owner-main chose the script on 2026-12-23. The script compares the fingerprints
 at each entry, and a typed command does not.
 
 The script is not a file of this repository. Before the first entry, owner-main
-gets its path and its SHA-256 value. The session runs only the script with that
-value.
+approves it. Then the agent runtime lane writes its name and its SHA-256 value
+on the ticket that requests the owner sitting. The session prepares the command
+only for the script with that value.
+
+The script reads the Keycloak admin Secret of kore-nonprod one time per run, to
+find the subject of the owner. It shows no value of that Secret.
 
 1. The owner makes the key on GitHub and downloads its file.
-2. The owner gives the session the path of the file, and nothing else of it.
-3. The session runs the script with that path. The script works on the context
-   `kore-nonprod` only, and stops on each other context.
+2. The owner gives the session the path of the file, and nothing else of it. The
+   session prepares the command with that path and gives it to the owner.
+3. The owner starts the script in a terminal window of their own. The script
+   works on the context `kore-nonprod` only, and stops on each other context.
 4. Before it writes, the script shows the public key fingerprint of the file.
    It uses the form that GitHub shows. The owner compares it with the page of
-   the App. The script writes only after the owner says that the two are equal.
+   the App. The script writes only after the owner types that the two are equal.
 5. If the Secret exists, the script stops. It does not overwrite a Secret.
 6. The script makes the Secret from the file. The key is never a command
    argument.
@@ -93,21 +104,22 @@ value.
    fingerprint. It puts no key text on a screen or a disk.
 8. When the two fingerprints are equal, the script writes the fingerprint on the
    Secret, as the annotation `platform.kore.dev/key-fingerprint`. The value is
-   not secret.
+   not secret. When that write fails, the script stops and keeps the file.
 9. Only then the script deletes the file and says so. When the fingerprints are
    not equal, it keeps the file and stops.
 
 No person and no session makes a backup copy of the key. No agent opens, copies
 or prints the file, and no agent sees the key.
 
-The session can run the script again after a failure. When the script says that
-the namespace is not found, the service is not installed yet.
+After a failure, the session can prepare the command again, and the owner can
+start the script again. When the script says that the namespace is not found, the
+service is not installed yet.
 
 A run can make the Secret and then stop before it deletes the file. Then the
 agent runtime lane deletes the Secret, with the approval of owner-main. The
-session runs the script again with the same file. A new key is not necessary.
-When the Secret exists and the file holds a new key, follow the
-[Rotate](#rotate) steps.
+session prepares the command again, and the owner starts the script with the same
+file. A new key is not necessary. When the Secret exists and the file holds a new
+key, follow the [Rotate](#rotate) steps.
 
 The owner makes the App and the repository only after this record is on `main`.
 
@@ -170,7 +182,8 @@ uses `--context kore-nonprod` and `--namespace agent-runtime--nonprod`.
 
 1. The owner makes a new key on GitHub and downloads its file.
 2. The agent runtime lane deletes the Secret, with the approval of owner-main.
-3. A session makes the Secret again, as the entry steps say.
+3. A session prepares the command of the script, and the owner starts it, as the
+   entry steps say.
 4. The lane restarts the service pod.
 5. The lane confirms that one call with the new key succeeds.
 6. The owner deletes the old key on the page of the App.
