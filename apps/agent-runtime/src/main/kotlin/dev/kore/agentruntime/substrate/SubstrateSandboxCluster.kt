@@ -96,7 +96,7 @@ class SubstrateSandboxCluster(
             confine(name, kept = !ours)
             val resumed = ask("resume", name)
             if (resumed.exit != 0) throw failed("start the actor", name, resumed)
-            install(spec.id)
+            install(spec.id, kept = !ours)
         } catch (failure: RuntimeException) {
             records[spec.id] = record.copy(spec = record.spec.copy(requestKey = null))
             if (ours) discard(spec.id, failure)
@@ -112,8 +112,8 @@ class SubstrateSandboxCluster(
         throw failed("create the actor", name, made)
     }
 
-    private fun install(id: String) {
-        requirePolicy(actorOf(id), kept = false)
+    private fun install(id: String, kept: Boolean) {
+        requirePolicy(actorOf(id), kept)
         val done = channel.install(actorOf(id), INSTALL)
         if (done.exitCode == 0) return
         val said = done.stderr.ifBlank { done.stdout }.lines().lastOrNull { it.isNotBlank() }
