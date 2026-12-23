@@ -212,18 +212,34 @@ async function manifests() {
   return parseAllDocuments(stdout).map((d) => d.toJS());
 }
 
-test("the chart carries each script of the Job in one ConfigMap", async () => {
-  const [configMap, ...others] = await manifests();
-  expect(others).toEqual([]);
-  expect(configMap.metadata).toEqual({
-    name: "substrate-pools-script",
-    namespace: signer,
-  });
+test("the Job can only create Secrets, and only where a pool lives", async () => {
+  const rendered = await manifests();
+  const roles = rendered.filter((m) => m.kind.endsWith("Role"));
+  expect(roles.map((r) => [r.kind, r.metadata.namespace, r.rules])).toEqual(
+    [signer, "ate-system"].map((namespace) => [
+      "Role",
+      namespace,
+      [{ apiGroups: [""], resources: ["secrets"], verbs: ["create"] }],
+    ]),
+  );
+});
+
+test("the Job runs the scripts of the chart after each install and upgrade", async () => {
+  const rendered = await manifests();
   const root = await findRoot();
-  expect(Object.keys(configMap.data).sort()).toEqual(["main.mjs", "pools.mjs"]);
-  for (const [file, text] of Object.entries(configMap.data)) {
+  const { data } = rendered.find((m) => m.kind === "ConfigMap");
+  expect(Object.keys(data).sort()).toEqual(["main.mjs", "pools.mjs"]);
+  for (const [file, text] of Object.entries(data)) {
     expect((text as string).trim()).toBe(
       (await readFile(join(root, chart, "files", file), "utf8")).trim(),
     );
   }
+  const job = rendered.find((m) => m.kind === "Job");
+  expect(job.metadata.name).toBe("substrate-pools");
+  expect(job.metadata.annotations["helm.sh/hook"]).toBe(
+    "post-install,post-upgrade",
+  );
+  expect(job.spec.template.spec.containers[0].args).toEqual([
+    "/script/main.mjs",
+  ]);
 });

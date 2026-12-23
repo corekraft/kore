@@ -777,6 +777,19 @@
         "readiness": ["clusterrole/crossplane-postgresql-composition"]
       },
       {
+        "name": "kore-agent-substrate-pools",
+        "phase": "core",
+        "namespace": "podcertificate-controller-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-substrate-pools",
+        "version": "local",
+        "featureFlag": "agent-substrate",
+        "ownsCRDs": [],
+        "dependencies": [],
+        "timeout": "5m",
+        "readiness": ["configmap/substrate-pools-script"]
+      },
+      {
         "name": "kore-agent-substrate-signer",
         "phase": "core",
         "namespace": "podcertificate-controller-system",
@@ -785,7 +798,7 @@
         "version": "local",
         "featureFlag": "agent-substrate",
         "ownsCRDs": [],
-        "dependencies": [],
+        "dependencies": ["kore-agent-substrate-pools"],
         "timeout": "5m",
         "readiness": ["deployment/podcertificate-controller"]
       },
@@ -1305,10 +1318,11 @@
         "repository": "oci://registry-1.docker.io/bitnamicharts/sealed-secrets",
         "chart": "sealed-secrets",
         "version": "sealed-secrets",
-        "archive": {
-          "path": "infra/catalog/charts/sealed-secrets-2.22.0.tgz",
-          "sha256": "500d28a71d372a1a91ca3d4d66336f702129807bb377c39f67335579411fb5c8"
-        },
+        "archive":
+          {
+            "path": "infra/catalog/charts/sealed-secrets-2.22.0.tgz",
+            "sha256": "500d28a71d372a1a91ca3d4d66336f702129807bb377c39f67335579411fb5c8"
+          },
         "featureFlag": "sealed-secrets",
         "ownsCRDs": [],
         "dependencies": [],

@@ -79,6 +79,7 @@ test("each part of Agent Substrate has the memory limit that this list gives", a
   expect(
     (await containers()).map(({ id, memory }) => ({ id, memory })),
   ).toEqual([
+    { id: "Job/substrate-pools/pools", memory: "128Mi" },
     {
       id: "Deployment/podcertificate-controller/controller",
       memory: "128Mi",
@@ -86,7 +87,7 @@ test("each part of Agent Substrate has the memory limit that this list gives", a
   ]);
 });
 
-test("each image of Agent Substrate is an approved image of release v1.1.0, pinned by digest", async () => {
+test("each image of Agent Substrate is approved and pinned by digest: release v1.1.0, and the Node runtime of the pool Job", async () => {
   const approved = approvedImageList(await loadRepository("local")).map(
     (entry) => entry.image,
   );
@@ -94,7 +95,7 @@ test("each image of Agent Substrate is an approved image of release v1.1.0, pinn
   expect(images.length).toBeGreaterThan(0);
   for (const image of images) {
     expect(image).toMatch(
-      /^ghcr\.io\/agent-substrate\/substrate\/[a-z-]+:v1\.1\.0@sha256:[0-9a-f]{64}$/,
+      /^(ghcr\.io\/agent-substrate\/substrate\/[a-z-]+:v1\.1\.0|gcr\.io\/distroless\/nodejs26-debian13:nonroot)@sha256:[0-9a-f]{64}$/,
     );
     expect(approved).toContain(image);
   }
@@ -112,11 +113,21 @@ test("an environment can point each image at its mirror with no chart change", a
   );
 });
 
+test("the signer is installed only after the Job that makes its pools", async () => {
+  const signer = (await parts()).find(
+    ({ name }) => name === "kore-agent-substrate-signer",
+  );
+  expect(signer?.dependencies).toEqual(["kore-agent-substrate-pools"]);
+});
+
 test("no environment turns Agent Substrate on", async () => {
   const names = await environments();
   expect(names).toEqual(["local", "managed-example", "nonprod", "prod", "vps"]);
   const components = (await parts()).map(({ name }) => name);
-  expect(components).toEqual(["kore-agent-substrate-signer"]);
+  expect(components).toEqual([
+    "kore-agent-substrate-pools",
+    "kore-agent-substrate-signer",
+  ]);
   for (const name of names) {
     const repository = await loadRepository(name);
     expect(repository.environment.features?.[flag], name).toBe(false);
@@ -129,7 +140,7 @@ test("no environment turns Agent Substrate on", async () => {
 });
 
 test.each(["local", "managed-example", "nonprod", "prod", "vps"])(
-  "refuses the flag turned on in %s, and names the Secrets that nothing creates",
+  "refuses the flag turned on in %s, and names the proof and the exception that it lacks",
   async (name) => {
     const repository = await loadRepository(name);
     const on = {
@@ -140,7 +151,7 @@ test.each(["local", "managed-example", "nonprod", "prod", "vps"])(
       },
     };
     await expect(validateRepository(on)).rejects.toThrow(
-      `flag ${flag} is on in the ${name} overlay but infra/catalog/flags.yaml marks it not applicable to ${name} (nothing creates the Secrets service-dns-ca-pool, pod-identity-ca-pool and postgres-ca-pool that the signer mounts; the change that creates them removes this mark); keep it off there`,
+      `flag ${flag} is on in the ${name} overlay but infra/catalog/flags.yaml marks it not applicable to ${name} (no recorded run proved the parts of Agent Substrate, and the recorded exception for their signing keys covers kore-nonprod only; the change that brings the proof removes nonprod from this mark); keep it off there`,
     );
   },
 );
