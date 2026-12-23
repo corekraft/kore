@@ -16,6 +16,8 @@ const penultimateAppSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@17c325a7249ac73e60e6964dd2a2e4fd2eef0147";
 const newestAppSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@b0cf702dce033b19dff40c4dfa73359fc1606c2c";
+const scanningAppSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@b5e4e12e7aae9a466664c3e5f0e2e6e2b025365b";
 
 const appSubjectsByEnvironment = {
   nonprod: [
@@ -26,6 +28,7 @@ const appSubjectsByEnvironment = {
     antepenultimateAppSubject,
     penultimateAppSubject,
     newestAppSubject,
+    scanningAppSubject,
   ],
   prod: [
     previousAppSubject,
@@ -34,6 +37,7 @@ const appSubjectsByEnvironment = {
     antepenultimateAppSubject,
     penultimateAppSubject,
     newestAppSubject,
+    scanningAppSubject,
   ],
 };
 
