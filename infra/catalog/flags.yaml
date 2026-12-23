@@ -776,7 +776,7 @@
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "notApplicable": ["local", "vps", "managed-example", "nonprod", "prod"],
-        "reason": "nothing creates the Secrets service-dns-ca-pool, pod-identity-ca-pool and postgres-ca-pool that the signer mounts, or the Secrets actor-id-jwt-pool, actor-id-ca-pool and ate-golden-store that ate-api-server and the store of the golden snapshots need; the change that supplies the last of them removes this mark"
+        "reason": "this mark stays until a k3s run proves the parts of Agent Substrate and shows that the certificate signer cannot delete a trust bundle of another name; the record that permits their signing keys as a secrets-store exception, The Agent Substrate signing keys that a Job makes in kore-nonprod (https://github.com/corekraft/kore/pull/8542), covers only kore-nonprod and one local proof cluster"
       },
       {
         "name": "signin-test-user-proof",

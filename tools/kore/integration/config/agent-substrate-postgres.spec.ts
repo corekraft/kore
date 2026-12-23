@@ -112,6 +112,22 @@ test("keeps the data on a claim of 10 GiB that no backup covers", async () => {
   ]);
 });
 
+test("admits only ate-api-server to the database, on its port", async () => {
+  const policy = (await installed("NetworkPolicy", "postgres")) as {
+    spec: unknown;
+  };
+  expect(policy.spec).toEqual({
+    podSelector: { matchLabels: { app: "postgres" } },
+    policyTypes: ["Ingress"],
+    ingress: [
+      {
+        from: [{ podSelector: { matchLabels: { app: "ate-api-server" } } }],
+        ports: [{ protocol: "TCP", port: "postgres" }],
+      },
+    ],
+  });
+});
+
 test("gives each container only the rights that its own start needs", async () => {
   const hardened = {
     allowPrivilegeEscalation: false,

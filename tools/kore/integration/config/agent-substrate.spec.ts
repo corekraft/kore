@@ -152,7 +152,7 @@ test("no environment turns Agent Substrate on", async () => {
 });
 
 test.each(["local", "managed-example", "nonprod", "prod", "vps"])(
-  "refuses the flag turned on in %s, and names the Secrets that nothing creates",
+  "refuses the flag turned on in %s, and names the proof and the exception that it lacks",
   async (name) => {
     const repository = await loadRepository(name);
     const on = {
@@ -163,7 +163,7 @@ test.each(["local", "managed-example", "nonprod", "prod", "vps"])(
       },
     };
     await expect(validateRepository(on)).rejects.toThrow(
-      `flag ${flag} is on in the ${name} overlay but infra/catalog/flags.yaml marks it not applicable to ${name} (nothing creates the Secrets service-dns-ca-pool, pod-identity-ca-pool and postgres-ca-pool that the signer mounts, or the Secrets actor-id-jwt-pool, actor-id-ca-pool and ate-golden-store that ate-api-server and the store of the golden snapshots need; the change that supplies the last of them removes this mark); keep it off there`,
+      `flag ${flag} is on in the ${name} overlay but infra/catalog/flags.yaml marks it not applicable to ${name} (this mark stays until a k3s run proves the parts of Agent Substrate and shows that the certificate signer cannot delete a trust bundle of another name; the record that permits their signing keys as a secrets-store exception, The Agent Substrate signing keys that a Job makes in kore-nonprod (https://github.com/corekraft/kore/pull/8542), covers only kore-nonprod and one local proof cluster); keep it off there`,
     );
   },
 );
