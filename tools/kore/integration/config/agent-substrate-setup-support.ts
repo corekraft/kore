@@ -56,6 +56,7 @@ function emptyState() {
     actors: [] as { metadata: { name: string } }[],
     global: undefined as Policy | undefined,
     broken: new Map<string, Reply>(),
+    afterPolicyRead: undefined as (() => void) | undefined,
   };
 }
 
@@ -86,8 +87,14 @@ function policyHandlers(state: State, manifest: Manifest): Handlers {
     return answer({});
   };
   return {
-    "get access-policy": (rest) =>
-      policyOf(state.policies.get(rest[1]!), `atespace "${rest[1]}"`),
+    "get access-policy": (rest) => {
+      const reply = policyOf(
+        state.policies.get(rest[1]!),
+        `atespace "${rest[1]}"`,
+      );
+      state.afterPolicyRead?.();
+      return reply;
+    },
     "create access-policy": (rest) => store(rest[1]!, rest[3]!, 1),
     "update access-policy": (rest) => {
       const stored = state.policies.get(rest[1]!)!.metadata!;

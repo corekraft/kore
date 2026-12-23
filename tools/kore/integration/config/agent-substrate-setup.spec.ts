@@ -71,6 +71,21 @@ test("sets a policy that differs from git back, and writes that in its result", 
   );
 });
 
+test("keeps a newer access policy that somebody writes between the read and the update", async () => {
+  const server = substrate();
+  await server.run();
+  server.state.policies.get(atespace)!.bindings = [];
+  const newer = {
+    metadata: { uid: "policy-uid", version: "2" },
+    bindings: [{ role: "viewer", members: ["user:someone"] }],
+  };
+  server.state.afterPolicyRead = () =>
+    server.state.policies.set(atespace, newer);
+
+  await expect(server.run()).rejects.toThrow("version conflict");
+  expect(server.state.policies.get(atespace)).toBe(newer);
+});
+
 test("refuses to make a template while the atespace holds a sandbox, and names the sandbox to stop", async () => {
   const server = substrate();
   server.state.actors.push({ metadata: { name: "sandbox-of-a-person" } });
