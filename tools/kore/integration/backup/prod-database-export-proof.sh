@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+usage() {
+  echo "usage: prod-database-export-proof.sh <identity-file> check|run. Run it from the root of a kore checkout with tools/kore built (npm --prefix tools/kore run build). check tests the identity and the container runtime only. run also reads prod and exports it." >&2
+  exit 2
+}
+[ $# -eq 2 ] || usage
+IDENTITY=$1
+MODE=$2
+case "$MODE" in
+  check|run) ;;
+  *) usage ;;
+esac
+RECIPIENTS="age1h6uwxh4zzme5z7zan66wzwhhevxn8uqa2mvuavsuswk50z8afpaq8m9ncx age1fj5rf7qrnp2l90fauyh3fqkj5kanezt5ap8d8vkrnwc677pd8gqsk40hcz"
+IMG17=ghcr.io/cloudnative-pg/postgresql:17.4@sha256:3c0ba08ea353c9705a755c113e4ae395be76553e0ed68076e5410cb09b9d17d9
+IMG18=ghcr.io/cloudnative-pg/postgresql:18.4@sha256:6138f19539304b585c6cafd1af82ca407f184139459a8e06f0880df4556d3588
+NS_UC=${NS_UC:-undercurrent--prod}
+NS_KC=${NS_KC:-keycloak}
+COPY=kore-restore-proof-$$
+OUT=$PWD/.kore/proof-backup/$(date -u +%Y%m%dT%H%M%SZ)
+
+t() { mise exec -- "$@"; }
+kore() { t node tools/kore/dist/src/cli/cli.js "$@"; }
+K() { t kubectl --context kore-prod "$@"; }
+
+opened=0
+for r in $RECIPIENTS; do
+  if echo probe | t age -r "$r" | t age -d -i "$IDENTITY" >/dev/null 2>&1; then
+    echo "identity opens a prod recipient: ${r:0:10}"; opened=1
+  fi
+done
+[ "$opened" = 1 ] || { echo "STOP: the identity opens no prod recipient. Next: pass the identity file of a prod recipient listed in .sops.yaml, then run check again."; exit 1; }
+docker info >/dev/null || { echo "STOP: no container runtime. Next: start Docker, then run check again."; exit 1; }
+names=$(docker ps -a --format '{{.Names}}') || { echo "STOP: docker ps failed. Next: check that docker ps answers on this host, then run again."; exit 1; }
+while read -r left; do
+  echo "WARNING: another copy is still present: $left. It was not stopped. Next: remove it by hand once its run has ended."
+done < <(grep -E '^kore-restore-proof(-[0-9]+)?$' <<< "$names" | grep -vx "$COPY" || true)
+docker pull -q "$IMG17" >/dev/null && docker pull -q "$IMG18" >/dev/null
+echo "check passed"
+[ "$MODE" = run ] || exit 0
+
+mkdir -p "$OUT"
+cleanup() { docker stop "$COPY" >/dev/null 2>&1 || true; }
+trap cleanup EXIT
+
+cat > "$OUT/counts.sql" <<'SQL'
+SELECT format('%I.%I', schemaname, tablename) || ' ' ||
+  (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', schemaname, tablename), false, true, '')))[1]::text
+FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema') ORDER BY 1;
+SQL
+ROLES_SQL="SELECT format('CREATE ROLE %I;', rolname) FROM pg_roles WHERE rolname !~ '^pg_' AND rolname <> 'postgres' ORDER BY 1"
+
+primary() { K -n "$1" get cluster.postgresql.cnpg.io "$2" -o 'jsonpath={.status.currentPrimary}'; }
+prod_exec() { local ns=$1 cluster=$2; shift 2; K -n "$ns" exec -i "$(primary "$ns" "$cluster")" -c postgres -- "$@"; }
+copy_exec() { docker exec -i "$COPY" "$@"; }
+schema_digest() { grep -v -e '^--' -e '^\\restrict ' -e '^\\unrestrict ' -e '^$' | perl -MDigest::SHA=sha256_hex -ne 'chomp; print sha256_hex($_), "\n"'; }
+different_lines() { { diff "$1" "$2" || true; } | awk '/^[0-9]/{n+=(l>r?l:r); l=0; r=0} /^</{l++} /^>/{r++} END{n+=(l>r?l:r); print n}'; }
+copy_gone() {
+  local names
+  for _ in 1 2 3 4 5; do
+    names=$(docker ps -a --format '{{.Names}}') || { echo "STOP: docker ps failed. Next: check that docker ps answers on this host, then run again."; exit 1; }
+    grep -qx "$COPY" <<< "$names" || return 0
+    sleep 1
+  done
+  echo "STOP: the copy container $COPY is still present after the run. Next: remove it with docker rm -f $COPY, then run again."; exit 1
+}
+
+echo "== what an export would meet (names of clusters and volumes only)"
+K get clusters.postgresql.cnpg.io -A -L platform.kore.dev/retention
+echo "retained volumes outside a database cluster:"
+K get pvc -A -l 'platform.kore.dev/retention=Retain,!cnpg.io/cluster' -o name
+
+prove() {
+  local ns=$1 cluster=$2 image=$3 tag=$4 file
+  echo "== $cluster"
+  local encoding
+  encoding=$(prod_exec "$ns" "$cluster" psql -d app -At -v ON_ERROR_STOP=1 -c "SHOW server_encoding")
+  [ "$encoding" = UTF8 ] || { echo "STOP: the encoding of the prod database is not UTF8. Next: have the database owner convert it to UTF8, then run again. Nothing was exported."; exit 1; }
+  prod_exec "$ns" "$cluster" psql -d app -At -v ON_ERROR_STOP=1 -f - < "$OUT/counts.sql" > "$OUT/$tag.before"
+  if ! kore data export --environment prod --namespace "$ns" --json > "$OUT/$tag.export.json" 2>/dev/null; then
+    echo "STOP: export failed. Its error text is not kept, because it can quote dump data. Next: check that each database cluster in namespace $ns has a primary and the retain policy, fix the cause, then run again."; exit 1
+  fi
+  prod_exec "$ns" "$cluster" psql -d app -At -v ON_ERROR_STOP=1 -f - < "$OUT/counts.sql" > "$OUT/$tag.after"
+  prod_exec "$ns" "$cluster" pg_dump -d app --schema-only | schema_digest > "$OUT/$tag.schema.prod"
+  prod_exec "$ns" "$cluster" psql -d app -At -v ON_ERROR_STOP=1 -c "$ROLES_SQL" > "$OUT/$tag.roles.sql"
+  prod_exec "$ns" "$cluster" psql -d app -At -v ON_ERROR_STOP=1 -c "$5" > "$OUT/$tag.version.prod"
+  file=$(ls -t .kore/exports/prod/"$cluster"-*.sql.age | head -1)
+  echo "encrypted export: $(wc -c < "$file" | tr -d ' ') bytes"
+
+  docker run -d --rm --name "$COPY" --log-driver none --network none --tmpfs /restore:rw,mode=1777 "$image" \
+    sh -c 'export PATH=/usr/lib/postgresql/'"${tag##*-}"'/bin:$PATH; initdb -D /restore/data -U postgres >/dev/null && exec postgres -D /restore/data -k /restore -c listen_addresses=' >/dev/null
+  local ready=0
+  for _ in $(seq 1 60); do
+    if copy_exec pg_isready -h /restore -U postgres >/dev/null 2>&1; then ready=1; break; fi
+    sleep 1
+  done
+  [ "$ready" = 1 ] || { echo "STOP: the copy server did not start. Next: check that Docker can run the pinned image of this database, then run again."; exit 1; }
+  copy_exec psql -h /restore -U postgres -q -v ON_ERROR_STOP=1 -f - < "$OUT/$tag.roles.sql"
+  copy_exec createdb -h /restore -U postgres -O app -E UTF8 -T template0 --locale=C app
+  if t age --decrypt --identity "$IDENTITY" "$file" \
+    | copy_exec psql -h /restore -U postgres -d app -q -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -v SHOW_CONTEXT=never --single-transaction -f - >/dev/null 2>"$OUT/$tag.restore.err"; then
+    rm "$OUT/$tag.restore.err"; echo "restore: passed"
+  else
+    grep -oE 'psql:[^:]*:[0-9]+: ERROR: +[0-9A-Z]{5}' "$OUT/$tag.restore.err" > "$OUT/$tag.restore.kept" || true
+    mv "$OUT/$tag.restore.kept" "$OUT/$tag.restore.err"
+    echo "STOP: restore failed. Only the SQLSTATE and the line of the error are kept, in $OUT/$tag.restore.err. Next: fix the dump or the schema it restores into, then run again."; exit 1
+  fi
+  copy_exec psql -h /restore -U postgres -d app -At -v ON_ERROR_STOP=1 -f - < "$OUT/counts.sql" > "$OUT/$tag.copy"
+  copy_exec pg_dump -h /restore -U postgres -d app --schema-only | schema_digest > "$OUT/$tag.schema.copy"
+  copy_exec psql -h /restore -U postgres -d app -At -v ON_ERROR_STOP=1 -c "$5" > "$OUT/$tag.version.copy"
+  docker stop "$COPY" >/dev/null
+  copy_gone
+
+  if ! awk 'FILENAME==ARGV[1]{b[$1]=$2;next} FILENAME==ARGV[2]{a[$1]=$2;next} {c[$1]=$2}
+    END{n=0; bad=0; moved=0
+      for(k in a){n++; if(!(k in c)){bad++; continue}
+        x=((k in b)?b[k]:0)+0; y=a[k]+0; lo=x<y?x:y; hi=x<y?y:x; if(x!=y)moved++
+        if(c[k]+0<lo||c[k]+0>hi)bad++}
+      for(k in c) if(!(k in a))bad++
+      printf "tables %d, changed during the export %d, outside the range %d\n", n, moved, bad
+      exit (n==0||bad>0)}' "$OUT/$tag.before" "$OUT/$tag.after" "$OUT/$tag.copy"; then
+    echo "STOP: a row count is outside the range read before and after the export, or no table was read. Next: compare $OUT/$tag.before, $OUT/$tag.after and $OUT/$tag.copy, find the table that differs, fix it, then run again."; exit 1
+  fi
+  if cmp -s "$OUT/$tag.schema.prod" "$OUT/$tag.schema.copy"; then echo "schema: the same"; else echo "STOP: schema differs in $(different_lines "$OUT/$tag.schema.prod" "$OUT/$tag.schema.copy") lines. Next: find the schema change that differs between prod and the copy, fix the migration, then run again."; exit 1; fi
+  local onprod=$(<"$OUT/$tag.version.prod") oncopy=$(<"$OUT/$tag.version.copy")
+  [ -n "$onprod" ] && [ "$onprod" = "$oncopy" ] || { echo "STOP: schema version differs. Next: check the newest migration version on prod and on the copy, fix the migration that differs, then run again."; exit 1; }
+  echo "schema version: the same ($oncopy)"
+}
+
+prove "$NS_UC" undercurrent-db "$IMG18" uc-18 \
+  "SELECT version FROM schema_migrations WHERE success ORDER BY installed_rank DESC LIMIT 1"
+prove "$NS_KC" keycloak-db "$IMG17" kc-17 \
+  "SELECT id FROM databasechangelog ORDER BY orderexecuted DESC LIMIT 1"
+
+echo "exports kept (encrypted, mode 0600): $(ls .kore/exports/prod | wc -l | tr -d ' ') files in $PWD/.kore/exports/prod"
+copy_gone
+echo "copy removed"
+echo "PASSED $(date -u +%Y-%m-%dT%H:%MZ)"
