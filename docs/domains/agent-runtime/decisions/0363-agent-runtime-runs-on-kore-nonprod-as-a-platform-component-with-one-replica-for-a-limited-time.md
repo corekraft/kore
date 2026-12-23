@@ -52,7 +52,8 @@ first.
 
 ## Consequences
 
-- [It just works](../../../principles/platform/it-just-works.md) and record 0154
+- [It just works](../../../principles/platform/it-just-works.md) and
+  [Workloads run two replicas, roll out one surge pod at a time and keep a disruption budget](../../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md)
   name the replica exception.
 - An update of agent-runtime on kore-nonprod is a short outage of its API.
 - A later record supersedes this one when both exceptions end.
