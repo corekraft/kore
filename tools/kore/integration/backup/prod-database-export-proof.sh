@@ -33,6 +33,28 @@ for r in $RECIPIENTS; do
   fi
 done
 [ "$opened" = 1 ] || { echo "STOP: the identity opens no prod recipient. Next: pass the identity file of a prod recipient listed in .sops.yaml, then run check again."; exit 1; }
+if [ -n "${DOCKER_HOST:-}" ]; then
+  host=$DOCKER_HOST
+  from=DOCKER_HOST
+else
+  host=$(docker context inspect --format '{{.Endpoints.docker.Host}}' 2>/dev/null) || { echo "STOP: the active docker context cannot be read. Next: select a local docker context or set DOCKER_HOST to the local unix socket, then run again."; exit 1; }
+  from=context
+fi
+case "$host" in
+  unix://?*) ;;
+  *)
+    scheme=${host%%://*}
+    [ "$scheme" != "$host" ] || scheme=unknown
+    if [ "$from" = DOCKER_HOST ]; then
+      echo "STOP: DOCKER_HOST uses a remote endpoint (scheme $scheme), not a local unix socket. Next: set DOCKER_HOST to the local unix socket, or unset it and select a local docker context, then run again."
+    else
+      echo "STOP: the active docker context uses a remote endpoint (scheme $scheme), not a local unix socket. Next: select a local docker context, then run again."
+    fi
+    exit 1 ;;
+esac
+export DOCKER_HOST=$host
+unset DOCKER_CONTEXT
+echo "docker endpoint: $host"
 docker info >/dev/null || { echo "STOP: no container runtime. Next: start Docker, then run check again."; exit 1; }
 names=$(docker ps -a --format '{{.Names}}') || { echo "STOP: docker ps failed. Next: check that docker ps answers on this host, then run again."; exit 1; }
 while read -r left; do
@@ -113,11 +135,12 @@ prove() {
   encoding=$(prod_exec "$ns" "$cluster" psql -d app -At -v ON_ERROR_STOP=1 -c "SHOW server_encoding")
   [ "$encoding" = UTF8 ] || { echo "STOP: the encoding of the prod database is not UTF8. Next: have the database owner convert it to UTF8, then run again. Nothing was exported from $cluster; exports of earlier databases in this run are kept in $PWD/.kore/exports/prod."; exit 1; }
   prod_exec "$ns" "$cluster" psql -d app -At -v ON_ERROR_STOP=1 -f - < "$OUT/counts.sql" > "$OUT/$tag.before"
-  local rc=0
-  kore data export --environment prod --namespace "$ns" --json > "$OUT/$tag.export.json" 2>/dev/null || rc=$?
+  local rc=0 exported
+  exported=$(kore data export --environment prod --namespace "$ns" --json 2>/dev/null) || rc=$?
   if [ "$rc" != 0 ]; then
     echo "STOP: export of namespace $ns failed with exit status $rc. Its error text is not kept, because it can quote dump data. Next: read the cluster and volume lists printed at the start. Each database cluster needs a primary and the retain policy, and no retained volume may sit outside a cluster. Also check that the kore CLI is built (npm --prefix tools/kore run build), that the kore-prod context answers, and that each recipient in .sops.yaml is a real key, not the placeholder. Fix it, then run again."; exit 1
   fi
+  printf '%s\n' "$exported" > "$OUT/$tag.export.json"
   prod_exec "$ns" "$cluster" psql -d app -At -v ON_ERROR_STOP=1 -f - < "$OUT/counts.sql" > "$OUT/$tag.after"
   prod_exec "$ns" "$cluster" pg_dump -d app --schema-only | schema_digest > "$OUT/$tag.schema.prod"
   prod_exec "$ns" "$cluster" psql -d app -At -v ON_ERROR_STOP=1 -c "$ROLES_SQL" > "$OUT/$tag.roles.sql"
@@ -140,15 +163,17 @@ prove() {
   [ "$ready" = 1 ] || { echo "STOP: the copy server did not start. Next: check that Docker can run the pinned image of this database, then run again."; exit 1; }
   copy_exec psql -h /restore -U postgres -q -v ON_ERROR_STOP=1 -f - < "$OUT/$tag.roles.sql"
   copy_exec createdb -h /restore -U postgres -O app -E UTF8 -T template0 --locale=C app
-  if t age --decrypt --identity "$IDENTITY" "$file" \
-    | copy_exec psql -h /restore -U postgres -d app -q -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -v SHOW_CONTEXT=never --single-transaction -f - >/dev/null 2>"$OUT/$tag.restore.err"; then
-    rm "$OUT/$tag.restore.err"; echo "restore: passed"
+  local restored=0 restore_err kept
+  restore_err=$(t age --decrypt --identity "$IDENTITY" "$file" \
+    | copy_exec psql -h /restore -U postgres -d app -q -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -v SHOW_CONTEXT=never --single-transaction -f - 2>&1 >/dev/null) || restored=$?
+  if [ "$restored" = 0 ]; then
+    echo "restore: passed"
   else
-    grep -oE 'psql:[^:]*:[0-9]+: ERROR: +[0-9A-Z]{5}' "$OUT/$tag.restore.err" > "$OUT/$tag.restore.kept" || true
-    mv "$OUT/$tag.restore.kept" "$OUT/$tag.restore.err"
-    if [ ! -s "$OUT/$tag.restore.err" ]; then
+    kept=$(grep -oE 'psql:[^:]*:[0-9]+: ERROR: +[0-9A-Z]{5}' <<< "$restore_err" || true)
+    if [ -z "$kept" ]; then
       echo "STOP: restore failed before psql read any SQL error, so the decryption or the connection to the copy failed. Next: check the age error above, the identity file, and that docker exec reaches the copy container, then run again."; exit 1
     fi
+    printf '%s\n' "$kept" > "$OUT/$tag.restore.err"
     echo "STOP: restore failed. Only the SQLSTATE and the line of the error are kept, in $OUT/$tag.restore.err. Next: fix the dump or the schema it restores into, then run again."; exit 1
   fi
   copy_exec psql -h /restore -U postgres -d app -At -v ON_ERROR_STOP=1 -f - < "$OUT/counts.sql" > "$OUT/$tag.copy"
