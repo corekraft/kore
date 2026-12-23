@@ -50,7 +50,7 @@ The first lane App key on this host is a separate request. This record does not 
 
   b) Find and close the way in before a new key goes on the host. If a person reached root, build the host again.
 
-  c) Converge kore-agent-runner with Ansible, which installs `age` and `sops`: `ansible-playbook --diff epyc.yaml --limit kore-agent-runner`, run in `infra/hosts/vps`. Delete the old key file `~/.config/sops/age/keys.txt`. Run `mkdir -p -m 700 ~/.config/sops/age`. Make a new age key: `mise exec -- age-keygen -o ~/.config/sops/age/keys.txt`.
+  c) Converge kore-agent-runner with Ansible, which installs `age` and `sops`: `ansible-playbook --diff epyc.yaml --limit kore-agent-runner`, run in `infra/hosts/vps`. On kore-agent-runner, as the user agent: delete the old key file `~/.config/sops/age/keys.txt`. Run `mkdir -p -m 700 ~/.config/sops/age`. Make a new age key: `mise exec -- age-keygen -o ~/.config/sops/age/keys.txt`.
 
   d) Store the new App keys in the keychain, then send them to the host. Do this on the Mac that holds the keychain items. Run sub-steps 1 to 5 right after step a, before step b. Run sub-steps 6 to 8 after step c, when the host has its new age key.
 
@@ -89,7 +89,11 @@ The first lane App key on this host is a separate request. This record does not 
 
      6. Run the dry run first: `bash tools/harness/wizards/identities.sh --transfer agent@kore-agent-runner --no-judge --dry-run`. The dry run reads no keychain item, so it cannot show a missing key.
 
-     7. Run the same command without `--dry-run`. Before you answer the prompt, check the output. It must show `✓ read keychain item` for twelve items: kore.writer, kore.reviewer, kore.orchestrator and kore.reader, each with app-id, installation-id and private-key. The prompt must say 12 identity items. If one line says `is not in the keychain, so it is not sent`, or the count is not 12, answer no. Answer yes only when the check passes.
+     7. Run the same command without `--dry-run`. The screen clears before the prompt, so you cannot see the read lines when you answer.
+
+        Check the prompt. It must say `Send 12 identity item(s)`. If it says another count, answer no.
+
+        Check each item: kore.writer, kore.reviewer, kore.orchestrator and kore.reader, each with app-id, installation-id and private-key. Run `security find-generic-password -s <item> -a kore >/dev/null` for each. A missing item makes the command fail. Answer yes only when the prompt says 12 and no item is missing.
 
         If a kore.reader item is missing, return to sub-step 2. If any other item is missing, return to sub-step 3.
 
