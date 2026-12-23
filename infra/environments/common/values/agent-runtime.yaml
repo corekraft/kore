@@ -1,0 +1,3 @@
+image:
+  repository: ghcr.io/corekraft/kore/agent-runtime/service
+requireImageDigest: true

@@ -27,13 +27,16 @@ agent-runtime on kore-nonprod only.
 
 ### A platform component installs the chart
 
-The component and its flag do not exist yet. The ticket
+The component is `kore-agent-runtime`, and its flag is `agent-runtime-service`.
+The ticket
 [feat(agent-runtime): register the service in kore-nonprod with the flag off](https://github.com/corekraft/kore/issues/7369)
 adds them.
 
-- A platform component behind its own flag will install the chart of
-  agent-runtime. The flag will be off.
-- The component will have its own namespace.
+- The platform component installs the chart of agent-runtime. Its flag is off.
+- The component has its own namespace, `agent-runtime--nonprod`.
+- The chart renders nothing while the image has no digest. The signature policy
+  of kore-nonprod refuses an agent-runtime image with no signature of the app
+  image workflow.
 - The chart creates no namespace `agent-sandboxes` and grants no right on pods
   or Secrets. Its one network policy is for the pod of the service.
 - The image will come by digest. The signature check of each other app image
