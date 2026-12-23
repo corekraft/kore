@@ -126,10 +126,13 @@ describe("a feature-flagged change behind a flag that an app declares in its fla
     expect(verdict.patternMismatch).toContain("reads no declared flag");
   });
 
-  it("is refused when only a test or the flag file names the flag", async () => {
+  it.each([
+    ["a test of an app", TEST_SOURCE],
+    ["a Python test of an app", "apps/agent-runtime/image/test_relay.py"],
+    ["the flag file", MANIFEST],
+  ])("is refused when only %s names the flag", async (_case, path) => {
     const verdict = await judged({ base: { [MANIFEST]: manifest(FLAG) } }, [
-      naming(TEST_SOURCE, FLAG),
-      file(MANIFEST, [[add(`      "name": "${FLAG}",`)]]),
+      naming(path, FLAG),
     ]);
     expect(verdict.patternMismatch).toContain("reads no declared flag");
   });
@@ -161,13 +164,24 @@ describe("a feature-flagged change behind a flag that an app declares in its fla
     expect(verdict.patternMismatch).toContain("reads no declared flag");
   });
 
-  it("names the flag file that it cannot read, and the fix", async () => {
+  it("says to fix an unreadable flag file on the base branch first", async () => {
     await expect(
       judged({ base: { [MANIFEST]: "service: agent-runtime" } }, [
         naming(SOURCE, FLAG),
       ]),
     ).rejects.toThrow(
-      `${MANIFEST} is not a JSON object with a flags list, so its flags cannot be read. Write the file in JSON syntax with a flags list, then rerun.`,
+      `${MANIFEST} at ${MERGE_BASE}, the merge base, is not a JSON object with a flags list, so its flags cannot be read. Write it in JSON syntax with a flags list on the base branch first, then merge that branch and rerun.`,
+    );
+  });
+
+  it("says to fix an unreadable flag file of the change in the change", async () => {
+    await expect(
+      judged({ base: {}, head: { [MANIFEST]: "{}" } }, [
+        naming(SOURCE, FLAG),
+        file(MANIFEST, [[add("{}")]]),
+      ]),
+    ).rejects.toThrow(
+      `${MANIFEST} at ${HEAD}, the head of the change, is not a JSON object with a flags list, so its flags cannot be read. Write it in JSON syntax with a flags list, commit, then rerun.`,
     );
   });
 });

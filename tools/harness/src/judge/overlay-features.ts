@@ -187,14 +187,24 @@ function flagList(text: string): unknown[] | undefined {
   }
 }
 
-function declaredIn(text: string | undefined, path: string): Declared[] {
+const BASE_SIDE_FIX =
+  "Write it in JSON syntax with a flags list on the base branch first, then merge that branch and rerun.";
+const HEAD_SIDE_FIX =
+  "Write it in JSON syntax with a flags list, commit, then rerun.";
+
+function declaredIn(
+  text: string | undefined,
+  path: string,
+  where: string,
+  fix: string,
+): Declared[] {
   if (text === undefined) {
     return [];
   }
   const flags = flagList(text);
   if (flags === undefined) {
     throw new JudgeError(
-      `${path} is not a JSON object with a flags list, so its flags cannot be read. Write the file in JSON syntax with a flags list, then rerun.`,
+      `${path} at ${where}, is not a JSON object with a flags list, so its flags cannot be read. ${fix}`,
     );
   }
   return flags.flatMap((entry) => {
@@ -223,9 +233,19 @@ export async function appDeclarations(
   ]);
   const manifests = await Promise.all(
     [...paths].map(async (path) => {
-      const before = declaredIn(await fileAt(api, repo, path, mergeBase), path);
+      const before = declaredIn(
+        await fileAt(api, repo, path, mergeBase),
+        path,
+        `${mergeBase}, the merge base`,
+        BASE_SIDE_FIX,
+      );
       const after = touched.has(path)
-        ? declaredIn(await fileAt(api, repo, path, headSha), path)
+        ? declaredIn(
+            await fileAt(api, repo, path, headSha),
+            path,
+            `${headSha}, the head of the change`,
+            HEAD_SIDE_FIX,
+          )
         : before;
       return { before, after };
     }),

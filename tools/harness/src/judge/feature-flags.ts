@@ -14,7 +14,7 @@ import {
   APP_MANIFEST,
 } from "./overlay-features.js";
 
-const APP_TEST = /^apps\/[^/]+\/src\/test\//;
+const APP_TEST = /^apps\/.*\/(?:src\/test\/|test_[^/]*\.py$)/;
 
 export function existingFlags(
   files: readonly ChangedFile[],

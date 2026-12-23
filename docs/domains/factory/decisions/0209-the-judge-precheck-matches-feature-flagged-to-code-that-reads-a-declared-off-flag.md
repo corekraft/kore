@@ -87,3 +87,16 @@ diff adds an overlay flag line, the existing overlay-line rule decides alone, as
 Behind the `judge-overlay-layers` harness flag, which is off in local, rule 1 relaxes for one edit. The relaxation is needed because a change that adds a flag-gated `componentValues` layer must edit an overlay, as [the pull request that reloads Prometheus for the disk rules](https://github.com/corekraft/kore/pull/4458) does. An overlay edit passes when it only adds `componentValues` layers, and each added layer is gated by a `valuesFlags` entry of the component catalog that is off in every overlay and that the diff reads. The catalog and the overlays are read at the merge base. An edit that changes any other value, or that pairs with a catalog edit in the same diff, stays a mismatch, and its reason is named in the mismatch text. With the flag off, the match is the one this record describes.
 
 A layer stays a mismatch unless its component declares `layersFilteredByValuesFlags` in the [component catalog](../../../../infra/catalog/components.yaml). That declaration is the data source for this rule, and the judge reads it at the merge base. A component with no declaration is refused by default, so a component added later cannot pass a layer by being left off a list. A component gets the declaration only when kore reads its cluster-facing layers through the `valuesFlags` filter, and the declaration merges to main before any layer that relies on it. Some validation and preflight checks also read a layer of any component without the flag. The match does not refuse a layer for those checks, because they change nothing in a cluster.
+
+## Refinement, 2026-12-23: a flag that an app declares
+
+The match also reads `apps/<app>/flags.yaml` as a place that declares a flag. Before this refinement, the match refused a change behind an app flag that was off, because no overlay declares such a flag ([the ticket](https://github.com/corekraft/kore/issues/8688)). The rules above stay in force, with these additions.
+
+- The match reads each app flag file at the merge base. It also reads each app flag file that the diff changes at the head.
+- A file declares a flag when the flag is in the file at the head. So a change can declare a flag and name it in one diff. A change that removes the declaration does not match.
+- The flag is off when `default` is `false` at the merge base and at the head, and no environment flag file turns it on.
+- A line in an app flag file does not name a flag.
+- A line in a test of an app does not name a flag of an app. A test of an app is a file under a `src/test/` directory, or a Python file whose name starts with `test_`.
+- An app flag file that is not a JSON object with a flags list stops the check. The message names the file, the commit and the fix.
+
+App code often names its flag through its own constant. A change that uses only the constant stays a mismatch.
