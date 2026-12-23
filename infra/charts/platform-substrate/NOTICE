@@ -61,8 +61,8 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    and the actor template of agent-runtime. It also makes the WorkerPool agent-runtime in
    agent-sandbox-workers, with one worker that has room for one sandbox. Reason: agent-runtime
    takes these from git. The record "agent-runtime gives its agent sandboxes one worker and one
-   actor template that git renders" gives each choice. Before the flag is on in nonprod, a
-   readiness check must cover the pool.
+   actor template that git renders" gives each choice. The readiness check of the component
+   covers the pool.
 
 Before the flag is on in an environment, no other pod there can mount /var/lib/ate or a folder above
 it, because patches/admission.yaml refuses the pod. The node exporter of Prometheus mounts / by
