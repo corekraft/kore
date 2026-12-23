@@ -10,6 +10,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.nio.charset.StandardCharsets
 import java.time.Duration
+import java.io.IOException
 import java.time.Instant
 import java.time.format.DateTimeParseException
 import java.util.concurrent.ExecutionException
@@ -69,6 +70,8 @@ class GrantsWorkerGrants(
                 "Check that Grants answers in time at the address in ${GrantsSettings.URL}, then retry the fetch.",
             )
         } catch (failed: ExecutionException) {
+            val cause = failed.cause ?: failed
+            if (cause !is IOException) throw cause
             throw GrantsFailure(
                 "Grants could not be reached",
                 "Check that Grants is up at the address in ${GrantsSettings.URL}, then retry the fetch.",

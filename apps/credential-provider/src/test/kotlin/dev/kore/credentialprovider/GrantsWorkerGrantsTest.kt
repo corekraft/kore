@@ -9,13 +9,52 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.net.Authenticator
+import java.net.CookieHandler
 import java.net.InetSocketAddress
+import java.net.ProxySelector
 import java.net.ServerSocket
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 import java.time.Duration
 import java.time.Instant
+import java.util.Optional
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLParameters
+
+private class ClientFault : RuntimeException("the client has a fault")
+
+private class FaultingClient : HttpClient() {
+    override fun cookieHandler(): Optional<CookieHandler> = Optional.empty()
+    override fun connectTimeout(): Optional<Duration> = Optional.empty()
+    override fun followRedirects(): HttpClient.Redirect = HttpClient.Redirect.NEVER
+    override fun proxy(): Optional<ProxySelector> = Optional.empty()
+    override fun sslContext(): SSLContext = SSLContext.getDefault()
+    override fun sslParameters(): SSLParameters = SSLParameters()
+    override fun authenticator(): Optional<Authenticator> = Optional.empty()
+    override fun version(): HttpClient.Version = HttpClient.Version.HTTP_1_1
+    override fun executor(): Optional<Executor> = Optional.empty()
+
+    override fun <T> send(request: HttpRequest, responseBodyHandler: HttpResponse.BodyHandler<T>): HttpResponse<T> =
+        throw ClientFault()
+
+    override fun <T> sendAsync(
+        request: HttpRequest,
+        responseBodyHandler: HttpResponse.BodyHandler<T>,
+    ): CompletableFuture<HttpResponse<T>> = CompletableFuture.failedFuture(ClientFault())
+
+    override fun <T> sendAsync(
+        request: HttpRequest,
+        responseBodyHandler: HttpResponse.BodyHandler<T>,
+        pushPromiseHandler: HttpResponse.PushPromiseHandler<T>?,
+    ): CompletableFuture<HttpResponse<T>> = CompletableFuture.failedFuture(ClientFault())
+}
 
 class GrantsWorkerGrantsTest {
     private lateinit var server: HttpServer
@@ -167,6 +206,15 @@ class GrantsWorkerGrantsTest {
 
         assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(8))
         assertTrue(failure.message!!.contains("did not finish answering"))
+    }
+
+    @Test
+    fun `passes a runtime fault of the exchange on, so it never gives an identity`() {
+        val client = FaultingClient()
+
+        assertThrows(ClientFault::class.java) {
+            GrantsWorkerGrants(java.net.URI.create("http://127.0.0.1:9/"), http = client).findBySandbox("alpha")
+        }
     }
 
     @Test
