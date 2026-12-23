@@ -73,7 +73,7 @@ export async function startDatabase(
   image: string,
   major: number,
 ): Promise<void> {
-  await docker(["rm", "-f", name]).catch(() => "");
+  await removeContainer(name);
   await docker([
     "run",
     "-d",
@@ -169,7 +169,8 @@ export async function resetDatabase(name: string): Promise<void> {
 }
 
 export async function destroyFixture(fixture: Fixture): Promise<void> {
-  await docker(["rm", "-f", undercurrent, keycloak]).catch(() => "");
+  await removeContainer(undercurrent);
+  await removeContainer(keycloak);
   await rm(fixture.root, { recursive: true, force: true });
 }
 
@@ -236,7 +237,22 @@ export async function filesUnder(dir: string): Promise<string[]> {
 }
 
 export async function dockerLog(runDir: string): Promise<string> {
-  return readFile(join(runDir, "docker.log"), "utf8").catch(() => "");
+  return readFile(join(runDir, "docker.log"), "utf8").catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") {
+        return "";
+      }
+      throw error;
+    },
+  );
+}
+
+async function removeContainer(name: string): Promise<void> {
+  await docker(["rm", "-f", name]).catch((error: Error) => {
+    if (!/No such container/.test(error.message)) {
+      throw error;
+    }
+  });
 }
 
 export function startLeftover(fixture: Fixture, name: string): Promise<string> {
@@ -281,6 +297,6 @@ export async function removeCopiesOf(runDir: string): Promise<void> {
     (await dockerLog(runDir)).match(/kore-restore-proof-\d+/g) ?? [],
   );
   for (const name of names) {
-    await docker(["rm", "-f", name]).catch(() => "");
+    await removeContainer(name);
   }
 }
