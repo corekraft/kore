@@ -170,6 +170,10 @@ A repeat of a start cannot change the mark: the service refuses it. A start that
 waits has no record, so the service keeps its mark in memory. A restart loses
 that memory.
 
+A start with `signIn` true asks for no worker identity, so that agent sandbox
+gets no outbound credential. The sandbox holds the sign-in of the owner, so it
+gets no other credential.
+
 ## Consequences
 
 - Worker pods run as uid 0. They are not privileged. They have no seccomp
