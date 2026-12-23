@@ -70,6 +70,14 @@ describe("the publish of the agent-runtime images is off behind a flag", () => {
     expect(result.stderr).toContain("nothing is published");
   });
 
+  it("tells the reader to merge the fix into main, because a rerun reads the same commit", async () => {
+    const result = readFlag(await callerText(), `{}`);
+
+    expect(result.stderr).toContain("merge that change into main");
+    expect(result.stderr).toContain("starts a new run");
+    expect(result.stderr).not.toContain("rerun the workflow");
+  });
+
   it("runs on a push to main only", async () => {
     const body = await callerText();
 

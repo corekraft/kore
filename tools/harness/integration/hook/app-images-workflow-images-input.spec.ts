@@ -95,6 +95,31 @@ describe("the images input of app-images", () => {
     expect(fileOf(run, "image-entries.ndjson")).toBe("");
   });
 
+  it("overwrites the image list of each later job with the kept list, so no job builds or pushes a left-out image", async () => {
+    const body = await text();
+    const base = jobText(body, "base");
+
+    expect(base).toContain("        id: kept\n");
+    expect(base).toContain("      images: ${{ steps.kept.outputs.images }}\n");
+    for (const id of ["build-image", "build-jib", "n1", "scan", "sign"]) {
+      const job = jobText(body, id);
+      const run = runStep(job, KEEP, {
+        env: (root) => ({ APP: root, KEPT: JSON.stringify([SERVICE]) }),
+        setup: (root) => {
+          writeFileSync(join(root, "images.json"), LIST);
+        },
+      });
+
+      expect(job, id).toContain("KEPT: ${{ needs.base.outputs.images }}\n");
+      expect(run.status, `${id}: ${run.stderr}`).toBe(0);
+      expect(JSON.parse(fileOf(run, "images.json")), id).toEqual([SERVICE]);
+      expect(JSON.parse(fileOf(run, "images-all.json")), id).toEqual([
+        SERVICE,
+        SANDBOX,
+      ]);
+    }
+  });
+
   it("is applied in each job that reads the image list, before its first read", async () => {
     const body = await text();
     const readers = jobIds(body).filter((id) => READS.test(jobText(body, id)));
