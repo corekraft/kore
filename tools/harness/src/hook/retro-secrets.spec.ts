@@ -36,11 +36,14 @@ const fs = {
 
 const runner = {} as Runner;
 
-const sourceOf = (id: string): SessionSource => ({
+const readerOf = (id: string) =>
+  vi.fn(async () => ({ id, events: [], skipped: 0 }));
+
+const sourceOf = (id: string, read = readerOf(id)): SessionSource => ({
   id,
   first: null,
   last: null,
-  read: vi.fn(async () => ({ id, events: [], skipped: 0 })),
+  read,
 });
 
 beforeEach(() => {
@@ -117,13 +120,14 @@ describe("transcriptSecrets: faults and the window", () => {
   it("names a session with no transcript file as a fault, and still reads the session", async () => {
     vi.mocked(localFlagOn).mockResolvedValueOnce(true);
     const secrets = await transcriptSecrets(fs, runner, ROOT, paths);
-    const charlie = sourceOf("charlie");
+    const charlieRead = readerOf("charlie");
+    const charlie = sourceOf("charlie", charlieRead);
     const [wrapped] = secrets?.wrap([charlie]) ?? [];
 
     const transcript = await wrapped?.read();
 
     expect(transcript).toEqual({ id: "charlie", events: [], skipped: 0 });
-    expect(charlie.read).toHaveBeenCalledTimes(1);
+    expect(charlieRead).toHaveBeenCalledTimes(1);
     expect(secrets?.faults).toEqual([
       expect.stringContaining("No transcript file for session charlie"),
     ]);
