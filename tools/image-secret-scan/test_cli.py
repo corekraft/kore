@@ -81,6 +81,15 @@ class AcceptedEntryTest(CommandCase):
         self.assertIn("accepted: service: app/env: planted: A made-up value of a test.", printed)
         self.assertIn("service ", digests)
 
+    def test_stops_at_a_second_finding_that_no_entry_names(self):
+        image = self.image([("app/env", VALUE), ("app/other", VALUE)])
+
+        code, printed, digests = self.main(image, accepted=[entry()])
+
+        self.assertEqual(1, code)
+        self.assertIn("service: layer 1: app/other:1: planted", printed)
+        self.assertEqual("", digests)
+
     def test_stops_at_an_entry_that_matches_nothing_after_its_file_changed(self):
         code, printed, _ = self.main(self.image([("app/env", VALUE + b"9")]), accepted=[entry()])
 
