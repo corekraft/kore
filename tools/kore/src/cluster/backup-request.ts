@@ -60,8 +60,6 @@ export interface JobSummary {
 
 export class Refusal extends Error {}
 
-export class Unchecked extends Error {}
-
 export function isActive(job: JobSummary): boolean {
   const finished = (job.status?.conditions ?? []).some(
     (condition) =>
@@ -263,9 +261,6 @@ async function decide(
     const job = await options.start(options.request, item);
     return { phase: "Started", message: `started the backup job ${job}` };
   } catch (error) {
-    if (error instanceof Unchecked) {
-      return { phase: undefined, message: errorText(error) };
-    }
     return {
       phase: error instanceof Refusal ? "Refused" : "Failed",
       message: errorText(error),
