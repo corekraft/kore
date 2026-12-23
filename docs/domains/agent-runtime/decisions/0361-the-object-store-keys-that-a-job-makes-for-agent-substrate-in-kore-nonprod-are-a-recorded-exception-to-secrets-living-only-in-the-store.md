@@ -136,6 +136,7 @@ These Secrets stay in the same k3s datastore as the signing keys. On
 
 Rotate the keys after a suspected leak. A key pair has no lifetime, so no date
 forces a planned rotation. The keys are in one Secret, so they change together.
+Each `kubectl` step uses `--context kore-nonprod`.
 
 1. Get the approval of owner-main for the work in kore-nonprod.
 2. Confirm that no agent sandbox runs. After a suspected leak, stop each one.
@@ -144,6 +145,10 @@ forces a planned rotation. The keys are in one Secret, so they change together.
 5. Restart the store pod, `atelet` and `ate-api-server`. The digest Job reads
    the new key at its next run.
 6. Confirm that each part is ready and that one actor runs.
+
+A rotation is not yet free of downtime. The change that turns the flag on
+solves this or records it as an exception to
+[It just works](../../../principles/platform/it-just-works.md).
 
 A rotation does not change a copy. An old copy of the datastore still holds the
 old keys.
