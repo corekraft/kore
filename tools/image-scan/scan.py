@@ -26,18 +26,27 @@ def view(data):
     return TEXT_LINE + text.replace(b"trufflehog:ignore", b"trufflehog_ignore")
 
 
-def refuse_a_skip(log):
+def refuse_a_skip(log, pending):
+    read = False
     for line in log.splitlines():
         try:
             entry = json.loads(line)
             level, message = entry.get("level", ""), entry.get("msg", "")
         except (ValueError, AttributeError):
             continue
+        read = True
         if level.startswith("error") or "skipping file" in message or message.startswith("non-critical error"):
+            places = [source["place"] for name, source in pending.items() if name in line]
             raise ScanError(
-                "The scanner did not read each file: it logged \"%s\", so nothing is pushed. Run the scan on this image "
-                "file with the same scanner version to find the file." % message
+                "The scanner did not read %s: it logged \"%s\", so nothing is pushed. Take that file out of the image, or "
+                "ask the images lead to teach tools/image-scan to read it."
+                % (", ".join(places) or "one of %d files of the image" % len(pending), message)
             )
+    if not read:
+        raise ScanError(
+            "The scanner wrote no log that the step can read, so a skipped file would not show, and nothing is pushed. "
+            "Check the version of the scanner in .mise.toml."
+        )
 
 
 class Batch:
@@ -99,7 +108,7 @@ class Batch:
                 "The scanner failed with exit %d, so nothing is pushed. Its output is not printed, because it can hold "
                 "a value. Rerun the workflow." % code
             )
-        refuse_a_skip(log)
+        refuse_a_skip(log, self.pending)
         for finding in results:
             self.keep(finding)
         for name in self.pending:

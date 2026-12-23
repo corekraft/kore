@@ -13,6 +13,7 @@ from unittest import mock
 import scan
 from test_image_file import ImageCase
 
+FINISHED = {"level": "info-0", "msg": "finished scanning"}
 MARK = b"PLANTED-SECRET"
 VALUE = MARK + b"-7f3a"
 
@@ -31,18 +32,12 @@ def fake_scanner(exit_code=None, log=(), seen=None):
                     result = {"SourceMetadata": {"Data": source}, "DetectorName": "CustomRegex", "ExtraData": {"name": "planted"}, "Raw": VALUE.decode()}
                     results.append(json.dumps(result))
         code = exit_code if exit_code is not None else 183 if results else 0
-        return code, "\n".join(results), "\n".join(["a banner", *(json.dumps(entry) for entry in log)])
+        return code, "\n".join(results), "\n".join(["a banner", *(json.dumps(entry) for entry in (FINISHED, *log))])
 
     return run
 
 
-PEM_KINDS = {
-    "RSA 4096": ("PRIVATE KEY", 2375),
-    "RSA 4096 in its old form": ("RSA PRIVATE KEY", 2349),
-    "EC": ("EC PRIVATE KEY", 121),
-    "ed25519": ("PRIVATE KEY", 48),
-    "ed25519 for SSH": ("OPENSSH PRIVATE KEY", 330),
-}
+PEM_KINDS = (("PRIVATE KEY", 2375), ("RSA PRIVATE KEY", 2349), ("EC PRIVATE KEY", 121), ("PRIVATE KEY", 48), ("OPENSSH PRIVATE KEY", 330))
 
 
 def pem_key(label, size):
@@ -79,9 +74,9 @@ class FindingsTest(ScanCase):
                 self.assertIn(("layer 1: app/strings", "planted"), self.found(image))
 
     def test_finds_a_private_key_of_each_kind_in_lines_in_crlf_lines_and_in_one_escaped_line(self):
-        for kind, (label, size) in PEM_KINDS.items():
+        for label, size in PEM_KINDS:
             for line_end in (b"\n", b"\r\n", b"\\n"):
-                with self.subTest(kind=kind, line_end=line_end):
+                with self.subTest(label=label, size=size, line_end=line_end):
                     content = b"note\n" + pem_key(label, size).replace(b"\n", line_end)
 
                     findings = self.scan(self.image([("app/key.pem", content)]))
@@ -148,12 +143,22 @@ class StopsTest(ScanCase):
             with self.subTest(entry["msg"]):
                 self.assertIn(entry["msg"], self.refused(fake_scanner(log=[entry])))
 
+    def test_names_the_file_that_the_scanner_says_it_skipped(self):
+        def run(command):
+            skipped = next(path for path in pathlib.Path(command[-1]).iterdir() if VALUE in path.read_bytes())
+            return 0, "", json.dumps({"level": "info-2", "msg": "skipping file: size exceeds max allowed", "path": str(skipped)})
+
+        self.assertIn("did not read layer 1: a:", self.refused(run))
+
+    def test_stops_when_the_scanner_writes_no_log_that_it_can_read(self):
+        self.assertIn("no log", self.refused(lambda command: (0, "", "a banner")))
+
     def test_asks_the_scanner_for_its_debug_log_to_fail_on_a_finding_and_to_use_the_own_rules(self):
         commands = []
 
         def run(command):
             commands.append(command)
-            return 0, "", ""
+            return 0, "", json.dumps(FINISHED)
 
         self.scan(self.image([("a", b"")]), run)
 
