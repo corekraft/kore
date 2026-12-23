@@ -28,7 +28,7 @@ function harness(overrides: Partial<RunnerTokenDeps> = {}) {
   };
   const deps = {
     env: ENV,
-    fs: {} as RunnerTokenDeps["fs"],
+    fs: { remove: vi.fn(async () => {}) },
     fetch: vi.fn<typeof fetch>(),
     createServer: vi.fn((listener: (connection: unknown) => void) => {
       accept = listener;
@@ -101,6 +101,25 @@ describe("runnerTokenCommand", () => {
     ]);
     expect(deps.writeError).not.toHaveBeenCalled();
     expect(deps.env).toEqual({ CREDENTIALS_DIRECTORY: "/run/credentials" });
+  });
+
+  it("starts over a leftover socket file and answers a caller", async () => {
+    vi.mocked(tokenAnswer).mockResolvedValue({ error: "No token." });
+    let leftover = true;
+    const { deps, server, call } = harness();
+    vi.mocked(deps.fs.remove).mockImplementation(async () => {
+      leftover = false;
+    });
+    server.listen.mockImplementation((_path, ready) => {
+      if (!leftover) {
+        ready();
+      }
+    });
+
+    expect(await runnerTokenCommand(ARGS, deps)).toBe(0);
+
+    expect(deps.fs.remove).toHaveBeenCalledWith("/tmp/caller");
+    expect((await call()).end).toHaveBeenCalled();
   });
 
   it("logs why a caller got no token", async () => {

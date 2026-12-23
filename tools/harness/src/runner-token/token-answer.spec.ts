@@ -4,8 +4,10 @@ import { tokenAnswer } from "./token-answer.js";
 const SECRET = ["made", "up", "secret"].join("-");
 const TOKEN = ["made", "up", "token"].join("-");
 const CLIENT = { tokenUrl: "https://issuer.test/token", clientId: "lane" };
-const SILENT =
-  "The token endpoint gave no token answer. Check the token URL and the network, then ask again.";
+const silent = (cause: string) =>
+  `The token endpoint gave no token answer (${cause}). Check the token URL and the network, then ask again.`;
+const failed = (code: string) =>
+  Object.assign(new Error(`cannot send ${SECRET}`), { code });
 const ABSENT =
   "The credential agent-runtime-client-secret is absent or empty. A person seals the client secret on this host, then restarts the unit.";
 
@@ -46,7 +48,7 @@ describe("tokenAnswer", () => {
 
   it("gives no token and asks no endpoint when the credential is absent", async () => {
     const fetcher = endpoint(200, {});
-    const readFile = vi.fn(async () => Promise.reject(new Error("ENOENT")));
+    const readFile = vi.fn(async () => Promise.reject(failed("ENOENT")));
 
     const answer = await tokenAnswer(
       { readFile, fetch: fetcher },
@@ -58,10 +60,27 @@ describe("tokenAnswer", () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
+  it("names the code of a credential that it cannot read", async () => {
+    const readFile = vi.fn(async () => Promise.reject(failed("EACCES")));
+
+    const answer = await tokenAnswer(
+      { readFile, fetch: endpoint(200, {}) },
+      CLIENT,
+      "/run/credentials",
+    );
+
+    expect(answer).toEqual({
+      error:
+        "Cannot read the credential agent-runtime-client-secret: EACCES. Check the credential settings of the unit, then restart it.",
+    });
+  });
+
   it("gives no token when the credential is empty", async () => {
     expect(await ask(endpoint(200, {}), "\n")).toEqual({ error: ABSENT });
   });
+});
 
+describe("tokenAnswer endpoint failures", () => {
   it("gives no token and repeats no endpoint text when the endpoint refuses the client", async () => {
     const answer = await ask(endpoint(401, { error_description: SECRET }));
 
@@ -71,17 +90,27 @@ describe("tokenAnswer", () => {
     });
   });
 
-  it("gives no token when the request fails", async () => {
-    const fetcher = vi.fn<typeof fetch>(async () =>
-      Promise.reject(new Error(`cannot send ${SECRET}`)),
-    );
+  it("names the kind and code of a failed request and never its text", async () => {
+    const error = Object.assign(new TypeError(`cannot send ${SECRET}`), {
+      cause: failed("ENOTFOUND"),
+    });
+    const fetcher = vi.fn<typeof fetch>(async () => Promise.reject(error));
 
-    expect(await ask(fetcher)).toEqual({ error: SILENT });
+    expect(await ask(fetcher)).toEqual({
+      error: silent("TypeError ENOTFOUND"),
+    });
+  });
+
+  it("names the kind of an answer that is not JSON", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => new Response("<html>"));
+
+    expect(await ask(fetcher)).toEqual({ error: silent("SyntaxError") });
   });
 
   it("gives no token when the answer holds no access token", async () => {
     expect(await ask(endpoint(200, { expires_in: 300 }))).toEqual({
-      error: SILENT,
+      error:
+        "The token endpoint answered with no access token. Check the token URL, then ask again.",
     });
   });
 });

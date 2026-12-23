@@ -16,15 +16,29 @@ export interface AnswerDeps {
 export type TokenAnswer =
   { accessToken: string; expiresIn: number } | { error: string };
 
+const codeOf = (error: unknown) =>
+  (error as NodeJS.ErrnoException | undefined)?.code;
+
+const kindOf = (error: unknown) => {
+  const { name: kind, cause } = error as Error;
+  return [kind, codeOf(cause)].filter(Boolean).join(" ");
+};
+
 export async function tokenAnswer(
   deps: AnswerDeps,
   client: TokenClient,
   credentials: string,
 ): Promise<TokenAnswer> {
-  const secret = await deps.readFile(join(credentials, CREDENTIAL)).then(
-    (text) => text.trim(),
-    () => "",
-  );
+  let secret = "";
+  try {
+    secret = (await deps.readFile(join(credentials, CREDENTIAL))).trim();
+  } catch (error) {
+    if (codeOf(error) !== "ENOENT") {
+      return {
+        error: `Cannot read the credential ${CREDENTIAL}: ${codeOf(error)}. Check the credential settings of the unit, then restart it.`,
+      };
+    }
+  }
   if (secret === "") {
     return {
       error: `The credential ${CREDENTIAL} is absent or empty. A person seals the client secret on this host, then restarts the unit.`,
@@ -51,9 +65,13 @@ export async function tokenAnswer(
     if (typeof accessToken === "string" && typeof expiresIn === "number") {
       return { accessToken, expiresIn };
     }
-  } catch {}
+  } catch (error) {
+    return {
+      error: `The token endpoint gave no token answer (${kindOf(error)}). Check the token URL and the network, then ask again.`,
+    };
+  }
   return {
     error:
-      "The token endpoint gave no token answer. Check the token URL and the network, then ask again.",
+      "The token endpoint answered with no access token. Check the token URL, then ask again.",
   };
 }

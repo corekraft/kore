@@ -103,6 +103,7 @@ export async function runnerTokenCommand(
   }
   const server = callerServer(options, deps, credentials);
   try {
+    await deps.fs.remove(options.socket);
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
       server.listen(options.socket, () => resolve());
