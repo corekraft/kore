@@ -9,6 +9,7 @@ import java.security.Signature
 import java.security.spec.PKCS8EncodedKeySpec
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
 import java.util.Base64
 import kotlin.io.path.exists
 import kotlin.io.path.readText
@@ -27,6 +28,19 @@ class AppToken(
     private val connect: (bearer: String) -> GitHubTransport,
     private val clock: Clock,
 ) {
+    private var kept: Pair<String, Instant>? = null
+
+    fun requireKey() {
+        key()
+    }
+
+    @Synchronized
+    fun current(): String {
+        val now = clock.instant()
+        kept?.let { (token, until) -> if (now < until) return token }
+        return mint().also { kept = it to now.plus(KEPT) }
+    }
+
     fun mint(): String {
         val request =
             mapOf(
@@ -111,6 +125,7 @@ class AppToken(
         const val LONG_FORM = 0x80
         val CLOCK_DRIFT: Duration = Duration.ofSeconds(60)
         val LIFETIME: Duration = Duration.ofMinutes(9)
+        val KEPT: Duration = Duration.ofMinutes(45)
         val RSA_VERSION_AND_ALGORITHM =
             "020100300d06092a864886f70d0101010500".chunked(2).map { it.toInt(16).toByte() }.toByteArray()
         val base64Url: Base64.Encoder = Base64.getUrlEncoder().withoutPadding()

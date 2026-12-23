@@ -11,6 +11,7 @@ import java.security.KeyPairGenerator
 import java.security.Signature
 import java.time.Clock
 import java.time.Instant
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.Base64
 import kotlin.io.path.writeText
@@ -21,7 +22,15 @@ class AppTokenTest {
 
     private val mapper = JsonMapper.builder().build()
     private val pair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
-    private val clock = Clock.fixed(Instant.ofEpochSecond(1_000_000), ZoneOffset.UTC)
+    private class MovableClock(var now: Instant) : Clock() {
+        override fun instant(): Instant = now
+
+        override fun getZone(): ZoneId = ZoneOffset.UTC
+
+        override fun withZone(zone: ZoneId): Clock = this
+    }
+
+    private val clock = MovableClock(Instant.ofEpochSecond(1_000_000))
     private val sent = mutableListOf<Triple<String, String, String>>()
     private var answer = GitHubResponse(201, """{"token":"installation"}""".toByteArray())
 
@@ -126,5 +135,18 @@ class AppTokenTest {
                 "repository. Check the App id, the installation id and the key, then send the call again.",
             error.message,
         )
+    }
+
+    @Test
+    fun `keeps one token while it lives and asks for a new one after that`() {
+        mountAsGitHubGivesIt()
+
+        repeat(2) { assertEquals("installation", token.current()) }
+        assertEquals(1, sent.size)
+
+        clock.now = clock.now.plusSeconds(3_000)
+        token.current()
+
+        assertEquals(2, sent.size)
     }
 }
