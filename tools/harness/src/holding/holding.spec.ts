@@ -21,6 +21,13 @@ interface World {
   content?: Buffer;
   ancestor?: number;
   held?: string;
+  message?: string;
+  escaped?: boolean;
+}
+
+function manifestText(files: unknown[], escaped: boolean): string {
+  const text = JSON.stringify({ ticket: 7, base: BASE, files });
+  return escaped ? text.replaceAll("-", "\\u002d") : text;
 }
 
 function answersOf({
@@ -29,15 +36,14 @@ function answersOf({
   head = COMMIT,
   content = CONTENT,
   held = listed("100644", BLOB, "old.txt"),
+  message = "ticket 7\n",
+  escaped = false,
 }: World): Record<string, string> {
   return {
+    [`cat-file commit ${COMMIT}`]: message,
     [`ls-tree -r -z --full-tree ${COMMIT}`]:
       listed("100644", MANIFEST_BLOB, "manifest.json") + tree,
-    [`cat-file blob ${MANIFEST_BLOB}`]: JSON.stringify({
-      ticket: 7,
-      base: BASE,
-      files,
-    }),
+    [`cat-file blob ${MANIFEST_BLOB}`]: manifestText(files, escaped),
     [`ls-remote ${HOLDING_REPOSITORY} refs/heads/ticket/7`]: `${head}\trefs/heads/ticket/7\n`,
     [`ls-tree -z ${BASE} -- old.txt`]: held,
     [`cat-file blob ${BLOB}`]: content.toString("base64"),
@@ -48,7 +54,10 @@ function world(given: World = {}) {
   const calls: { args: string[]; options: RunOptions | undefined }[] = [];
   const answers = answersOf(given);
   const runner: Runner = {
-    run(_, args, options) {
+    run(command, args, options) {
+      if (command !== "git") {
+        return Promise.resolve({ stdout: "", stderr: "", code: 0 });
+      }
       const git = args.slice(args.indexOf("--literal-pathspecs") + 1);
       calls.push({ args: [...args], options });
       const code = git[0] === "merge-base" ? (given.ancestor ?? 0) : 0;
@@ -172,5 +181,44 @@ describe("Holding.check: what stops it", () => {
     await expect(new Holding(runner, "/repo").check(COMMIT)).rejects.toThrow(
       `\`git fetch --no-tags ${HOLDING_REPOSITORY} ${COMMIT}\` failed: not found. Fix the cause that git names (\`gh auth status\` shows the access to a private repository), then run it again.`,
     );
+  });
+});
+
+describe("Holding.check: the second secret scan", () => {
+  const madeUp = `${["sk", "ant", ""].join("-")}${"made-up-".repeat(4)}`;
+  const content = Buffer.from(`token = ${madeUp}\n`);
+  const holdsIt = createHash("sha256").update(content).digest("hex");
+
+  it.each<[string, World, string]>([
+    [
+      "the text of the holding commit",
+      { message: `ticket 7\n\n${madeUp}\n` },
+      "The text of the holding commit",
+    ],
+    [
+      "manifest.json",
+      { files: [{ ...written, note: madeUp }, gone] },
+      "manifest.json",
+    ],
+    [
+      "the name of a held file",
+      { tree: listed("100644", BLOB, `files/${madeUp}`) },
+      "A file name",
+    ],
+    [
+      "a name that manifest.json writes with escapes",
+      { files: [written, { path: madeUp, deleted: true }], escaped: true },
+      "A file name",
+    ],
+    [
+      "a file",
+      { content, files: [{ ...written, sha256: holdsIt }, gone] },
+      "`bin/run`",
+    ],
+  ])("refuses a credential in %s, without showing it", async (_, given, at) => {
+    const refused = world(given).holding.check(COMMIT);
+
+    await expect(refused).rejects.toThrow(`${at} holds a secret`);
+    await expect(refused).rejects.not.toThrow(madeUp);
   });
 });
