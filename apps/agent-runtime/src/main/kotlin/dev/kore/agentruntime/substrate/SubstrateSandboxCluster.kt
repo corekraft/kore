@@ -148,7 +148,7 @@ class SubstrateSandboxCluster(
         records.update(id) { it.copy(state = state, holder = holder) } ?: throw SandboxNotFound(id)
 
     override fun remember(record: SandboxRecord) {
-        records.update(record.spec.id) { it.copy(lastActiveAt = record.lastActiveAt, endedBy = record.endedBy) }
+        records.update(record.spec.id) { it.copy(lastActiveAt = record.lastActiveAt, endedBy = record.endedBy, run = record.run) }
     }
 
     override fun delete(id: String) {

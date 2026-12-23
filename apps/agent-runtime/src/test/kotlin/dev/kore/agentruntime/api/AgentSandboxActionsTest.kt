@@ -1,5 +1,8 @@
 package dev.kore.agentruntime.api
 
+import dev.kore.agentruntime.sandbox.SandboxService
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import java.util.UUID
 import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.ArchivePort
@@ -70,8 +73,20 @@ private fun Api.held(holder: String = "session-1") =
 
 private fun Api.act(id: String, action: String, body: String? = null): ResultActions {
     val request = post("/api/v1/agent-sandboxes/$id/$action")
-    return mvc.perform(if (body == null) request else request.contentType(MediaType.APPLICATION_JSON).content(body))
+    if (body == null) request.header("Idempotency-Key", UUID.randomUUID().toString())
+    val sent = body ?: """{"version": ${service.runVersion(id)}}"""
+    return mvc.perform(request.contentType(MediaType.APPLICATION_JSON).content(sent))
 }
+
+private fun SandboxService.runVersion(id: String): Int =
+    list("factory").firstOrNull { it.id == id }?.runVersion ?: 0
+
+private fun Api.turn(id: String, action: String, version: Int, key: String): ResultActions = mvc.perform(
+    post("/api/v1/agent-sandboxes/$id/$action")
+        .header("Idempotency-Key", key)
+        .contentType(MediaType.APPLICATION_JSON)
+        .content("""{"version": $version}"""),
+)
 
 class AgentSandboxActionsTest {
     private val cluster = ActingCluster()
@@ -103,6 +118,71 @@ class AgentSandboxActionsTest {
         act(id, "resume").andExpect(status().isOk).andExpect(jsonPath("$.runState").value("RUNNING"))
 
         assertEquals(listOf("suspend $id", "resume $id"), cluster.done)
+    }
+
+    @Test
+    fun `a late suspend after a resume changes nothing, and the answer gives the current run state`() = withSuspendOn {
+        val id = held()
+        turn(id, "suspend", 0, "key-a").andExpect(jsonPath("$.version").value(1))
+        turn(id, "resume", 1, "key-b").andExpect(jsonPath("$.version").value(2))
+
+        turn(id, "suspend", 0, "key-a").refuses(
+            409,
+            "RUN_STATE_CHANGED",
+            "blocked: the run state of the agent sandbox $id changed: it is RUNNING at version 2; read it " +
+                "again and send the call with that version",
+        ).andExpect(jsonPath("$.detail.runState").value("RUNNING")).andExpect(jsonPath("$.detail.version").value(2))
+
+        assertEquals(listOf("suspend $id", "resume $id"), cluster.done)
+    }
+
+    @Test
+    fun `a repeat of the last suspend gives the same answer and suspends nothing again`() = withSuspendOn {
+        val id = held()
+        turn(id, "suspend", 0, "key-a")
+
+        turn(id, "suspend", 0, "key-a")
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.runState").value("SUSPENDED"))
+            .andExpect(jsonPath("$.version").value(1))
+
+        assertEquals(listOf("suspend $id"), cluster.done)
+    }
+
+    @Test
+    fun `get and list give the run state of a suspended agent sandbox`() = withSuspendOn {
+        val id = held()
+
+        turn(id, "suspend", 0, "key-a")
+
+        mvc.perform(get("/api/v1/agent-sandboxes/$id"))
+            .andExpect(jsonPath("$.runState").value("SUSPENDED"))
+            .andExpect(jsonPath("$.runVersion").value(1))
+        mvc.perform(get("/api/v1/agent-sandboxes?suborg=factory"))
+            .andExpect(jsonPath("$.sandboxes[0].runState").value("SUSPENDED"))
+    }
+
+    @Test
+    fun `a suspend that fails changes no run state`() = withSuspendOn {
+        val id = held()
+        cluster.broken = true
+        turn(id, "suspend", 0, "key-a").andExpect(status().isBadGateway)
+        cluster.broken = false
+
+        turn(id, "suspend", 0, "key-a").andExpect(jsonPath("$.version").value(1))
+    }
+
+    @Test
+    fun `a call with no key or no version is refused, and says how to send them`() = withSuspendOn {
+        val id = held()
+
+        act(id, "suspend", """{"version": 0}""").andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.message").value(containsString("Send a new Idempotency-Key")))
+        mvc.perform(post("/api/v1/agent-sandboxes/$id/resume").header("Idempotency-Key", "key-a"))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.message").value(containsString("runVersion")))
+
+        assertEquals(emptyList<String>(), cluster.done)
     }
 
     @Test

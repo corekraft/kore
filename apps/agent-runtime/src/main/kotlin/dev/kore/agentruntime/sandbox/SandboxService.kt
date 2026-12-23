@@ -255,13 +255,24 @@ class SandboxService(
 
     fun stop(id: String): SandboxView = view(end(id, null))
 
-    fun suspend(id: String) = locked(sandboxLocks, id) {
+    fun suspend(id: String, version: Int, request: String): Run = locked(sandboxLocks, id) {
         val actions = acting(id)
         if (!settings.suspendEnabled) throw SandboxActionUnavailable(SUSPEND_OFF)
-        actions.suspend(id)
+        turn(id, RunState.SUSPENDED, version, request) { actions.suspend(id) }
     }
 
-    fun resume(id: String) = locked(sandboxLocks, id) { acting(id).resume(id) }
+    fun resume(id: String, version: Int, request: String): Run = locked(sandboxLocks, id) {
+        val actions = acting(id)
+        turn(id, RunState.RUNNING, version, request) { actions.resume(id) }
+    }
+
+    private fun turn(id: String, to: RunState, version: Int, request: String, act: () -> Unit): Run {
+        val record = find(id)
+        if (record.run.request == request && record.run.state == to) return record.run
+        if (record.run.version != version) throw RunStateChanged(id, record.run)
+        act()
+        return keep(record) { it.copy(run = Run(to, version + 1, request)) }.run
+    }
 
     fun runCommand(id: String, command: String): CommandResult {
         val actions = locked(sandboxLocks, id) { acting(id) { SandboxActionUnavailable(NO_COMMANDS) } }
@@ -342,7 +353,7 @@ class SandboxService(
     fun list(suborg: String): List<SandboxView> = cluster.list(suborg)
         .filter { it.spec.suborg == suborg }
         .sortedWith(compareBy<SandboxRecord> { it.startedAt }.thenBy { it.spec.id })
-        .map { view(it) }
+        .map { view(merged(it)) }
 
     private fun <T> locked(locks: ConcurrentHashMap<String, ReentrantLock>, key: String, block: () -> T): T =
         locks.computeIfAbsent(key) { ReentrantLock() }.withLock(block)
@@ -354,7 +365,7 @@ class SandboxService(
     private fun merged(live: SandboxRecord): SandboxRecord = kept[live.spec.id]?.let { over(live, it) } ?: live
 
     private fun over(live: SandboxRecord, own: SandboxRecord): SandboxRecord =
-        if (own.state == SandboxState.GONE) own else live.copy(lastActiveAt = own.lastActiveAt, endedBy = own.endedBy)
+        if (own.state == SandboxState.GONE) own else live.copy(lastActiveAt = own.lastActiveAt, endedBy = own.endedBy, run = own.run)
 
     private fun keep(record: SandboxRecord, change: (SandboxRecord) -> SandboxRecord): SandboxRecord {
         val changed = kept.compute(record.spec.id) { _, own -> change(own?.let { over(record, it) } ?: record) }
@@ -373,6 +384,8 @@ class SandboxService(
         startedAt = record.startedAt,
         links = linksOf(record.spec),
         signIn = record.spec.signIn,
+        runState = record.run.state,
+        runVersion = record.run.version,
     )
 
     private fun linksOf(spec: SandboxSpec): SandboxLinks = SandboxLinks(

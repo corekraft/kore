@@ -23,6 +23,10 @@ data class SandboxSpec(
 
 enum class SandboxEnd { EXPIRY }
 
+enum class RunState { RUNNING, SUSPENDED }
+
+data class Run(val state: RunState = RunState.RUNNING, val version: Int = 0, val request: String? = null)
+
 data class SandboxRecord(
     val spec: SandboxSpec,
     val state: SandboxState,
@@ -32,6 +36,7 @@ data class SandboxRecord(
     val endedBy: SandboxEnd? = null,
     val transcriptUrl: String? = null,
     val telemetryUrl: String? = null,
+    val run: Run = Run(),
 )
 
 data class SandboxRequest(
@@ -74,6 +79,8 @@ data class SandboxView(
     val startedAt: Instant,
     val links: SandboxLinks,
     val signIn: Boolean = false,
+    val runState: RunState = RunState.RUNNING,
+    val runVersion: Int = 0,
 )
 
 private const val OVERHEAD_MIB = 1224

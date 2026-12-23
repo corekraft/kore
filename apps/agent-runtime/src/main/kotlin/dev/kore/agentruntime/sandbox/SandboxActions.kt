@@ -41,3 +41,8 @@ class SandboxNotHeld(val id: String, state: SandboxState) : RuntimeException(
         "blocked: the agent sandbox $id is not held by a caller any more; start a new one"
     },
 )
+
+class RunStateChanged(val id: String, val run: Run) : RuntimeException(
+    "blocked: the run state of the agent sandbox $id changed: it is ${run.state} at version ${run.version}; " +
+        "read it again and send the call with that version",
+)

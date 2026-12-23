@@ -13,6 +13,7 @@ import dev.kore.agentruntime.sandbox.ShapeRefused
 import dev.kore.agentruntime.sandbox.UnknownService
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
+import dev.kore.agentruntime.sandbox.RunStateChanged
 import dev.kore.agentruntime.sandbox.SandboxNotHeld
 import dev.kore.agentruntime.sandbox.SignInChanged
 import jakarta.servlet.http.HttpServletRequest
@@ -113,6 +114,14 @@ class ApiErrors {
     @ExceptionHandler
     fun signInChanged(error: SignInChanged): ResponseEntity<ApiError> =
         refuse(HttpStatus.CONFLICT, "REQUEST_KEY_CONFLICT", error, emptyMap())
+
+    @ExceptionHandler
+    fun runStateChanged(error: RunStateChanged): ResponseEntity<ApiError> = refuse(
+        HttpStatus.CONFLICT,
+        "RUN_STATE_CHANGED",
+        error,
+        mapOf("id" to error.id, "runState" to error.run.state.name, "version" to error.run.version),
+    )
 
     @ExceptionHandler
     fun actionUnavailable(error: SandboxActionUnavailable): ResponseEntity<ApiError> =

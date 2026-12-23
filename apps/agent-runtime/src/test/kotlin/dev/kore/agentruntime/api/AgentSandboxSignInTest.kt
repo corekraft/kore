@@ -5,6 +5,7 @@ import dev.kore.agentruntime.substrate.FakeAte
 import dev.kore.agentruntime.substrate.SandboxRecordFiles
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import java.nio.file.Path
+import org.springframework.http.MediaType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -13,6 +14,11 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPat
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
 class AgentSandboxSignInTest {
+    private fun suspend(id: String) = post("/api/v1/agent-sandboxes/$id/suspend")
+        .header("Idempotency-Key", "key-a")
+        .contentType(MediaType.APPLICATION_JSON)
+        .content("""{"version": 0}""")
+
     @TempDir
     lateinit var directory: Path
 
@@ -33,7 +39,7 @@ class AgentSandboxSignInTest {
             .andExpect(status().isCreated)
             .andExpect(jsonPath("$.signIn").value(true))
 
-        mvc.perform(post("/api/v1/agent-sandboxes/sbx-1/suspend")).refuses(
+        mvc.perform(suspend("sbx-1")).refuses(
             422,
             "ACTION_NOT_AVAILABLE",
             "blocked: the agent sandbox sbx-1 is marked for sign-in, and a suspend writes its memory to a " +
@@ -73,6 +79,6 @@ class AgentSandboxSignInTest {
     ) {
         start().andExpect(status().isCreated).andExpect(jsonPath("$.signIn").value(false))
 
-        mvc.perform(post("/api/v1/agent-sandboxes/sbx-1/suspend")).andExpect(status().isOk)
+        mvc.perform(suspend("sbx-1")).andExpect(status().isOk)
     }
 }

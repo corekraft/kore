@@ -148,11 +148,22 @@
     "/api/v1/agent-sandboxes/{id}/suspend": {
       "post": {
         "operationId": "suspendAgentSandbox",
-        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "Idempotency-Key", "in": "header", "required": true, "schema": { "type": "string" }, "description": "A new key for each new call, and the same key to repeat one." }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RunStateRequest" } } }
+        },
         "responses": {
           "200": {
             "description": "The agent sandbox is suspended.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SandboxRunState" } } }
+          },
+          "400": {
+            "description": "FIELD_INVALID: the header Idempotency-Key or the field version is missing.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "401": {
             "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
@@ -163,7 +174,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more.",
+            "description": "SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more. RUN_STATE_CHANGED: the version is old, and nothing is changed. The detail gives the current runState and version.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {
@@ -184,11 +195,22 @@
     "/api/v1/agent-sandboxes/{id}/resume": {
       "post": {
         "operationId": "resumeAgentSandbox",
-        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "Idempotency-Key", "in": "header", "required": true, "schema": { "type": "string" }, "description": "A new key for each new call, and the same key to repeat one." }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RunStateRequest" } } }
+        },
         "responses": {
           "200": {
             "description": "The agent sandbox runs.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SandboxRunState" } } }
+          },
+          "400": {
+            "description": "FIELD_INVALID: the header Idempotency-Key or the field version is missing.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "401": {
             "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
@@ -199,7 +221,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more.",
+            "description": "SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more. RUN_STATE_CHANGED: the version is old, and nothing is changed. The detail gives the current runState and version.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {
@@ -276,11 +298,17 @@
     "schemas": {
       "SandboxRunState": {
         "type": "object",
-        "required": ["id", "runState"],
+        "required": ["id", "runState", "version"],
         "properties": {
           "id": { "type": "string" },
-          "runState": { "type": "string", "enum": ["RUNNING", "SUSPENDED"] }
+          "runState": { "type": "string", "enum": ["RUNNING", "SUSPENDED"] },
+          "version": { "type": "integer", "description": "The version of the run state. Send it with the next suspend or resume." }
         }
+      },
+      "RunStateRequest": {
+        "type": "object",
+        "required": ["version"],
+        "properties": { "version": { "type": "integer", "description": "The runVersion that the call starts from." } }
       },
       "CommandRequest": {
         "type": "object",
@@ -363,6 +391,8 @@
           "idea": { "type": "string" },
           "holder": { "type": ["string", "null"] },
           "signIn": { "type": "boolean", "description": "True when the agent sandbox is marked for sign-in." },
+          "runState": { "type": "string", "enum": ["RUNNING", "SUSPENDED"] },
+          "runVersion": { "type": "integer", "description": "The version of the run state. A suspend or a resume starts from it." },
           "state": { "type": "string", "enum": ["WARM", "HELD", "ARCHIVING", "GONE"] },
           "step": {
             "type": "string",

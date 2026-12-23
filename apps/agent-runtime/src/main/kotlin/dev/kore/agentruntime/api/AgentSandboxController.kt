@@ -39,7 +39,9 @@ data class SandboxList(val suborg: String, val sandboxes: List<SandboxView>)
 
 data class CommandRequest(val command: String)
 
-data class SandboxRunState(val id: String, val runState: String)
+data class SandboxRunState(val id: String, val runState: String, val version: Int)
+
+data class RunStateRequest(val version: Int? = null)
 
 class NotTheHolder(id: String) :
     RuntimeException(
@@ -83,17 +85,44 @@ class AgentSandboxController(
     }
 
     @PostMapping("/{id}/suspend")
-    fun suspend(@PathVariable id: String, request: HttpServletRequest): SandboxRunState {
+    fun suspend(
+        @PathVariable id: String,
+        @RequestBody(required = false) body: RunStateRequest?,
+        @RequestHeader(REQUEST_KEY_HEADER, required = false) requestKey: String?,
+        request: HttpServletRequest,
+    ): SandboxRunState {
         get(id, request)
-        service.suspend(id)
-        return SandboxRunState(id, "SUSPENDED")
+        val (key, version) = turnOf(requestKey, body)
+        val run = service.suspend(id, version, key)
+        return SandboxRunState(id, run.state.name, run.version)
     }
 
     @PostMapping("/{id}/resume")
-    fun resume(@PathVariable id: String, request: HttpServletRequest): SandboxRunState {
+    fun resume(
+        @PathVariable id: String,
+        @RequestBody(required = false) body: RunStateRequest?,
+        @RequestHeader(REQUEST_KEY_HEADER, required = false) requestKey: String?,
+        request: HttpServletRequest,
+    ): SandboxRunState {
         get(id, request)
-        service.resume(id)
-        return SandboxRunState(id, "RUNNING")
+        val (key, version) = turnOf(requestKey, body)
+        val run = service.resume(id, version, key)
+        return SandboxRunState(id, run.state.name, run.version)
+    }
+
+    private fun turnOf(requestKey: String?, body: RunStateRequest?): Pair<String, Int> {
+        if (requestKey.isNullOrBlank()) {
+            throw FieldInvalid(
+                REQUEST_KEY_HEADER,
+                "The header $REQUEST_KEY_HEADER is missing. Send a new $REQUEST_KEY_HEADER for each new call, " +
+                    "and the same one to repeat a call.",
+            )
+        }
+        val version = body?.version ?: throw FieldInvalid(
+            "version",
+            "The field version is missing. Read runVersion of the agent sandbox and send it as {\"version\": n}.",
+        )
+        return requestKey to version
     }
 
     @PostMapping("/{id}/commands")

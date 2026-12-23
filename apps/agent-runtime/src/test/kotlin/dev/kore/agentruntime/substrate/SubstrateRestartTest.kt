@@ -5,6 +5,7 @@ import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.ExpirySweeper
 import dev.kore.agentruntime.sandbox.QuotaExceeded
+import dev.kore.agentruntime.sandbox.RunState
 import dev.kore.agentruntime.sandbox.SandboxExpired
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxNotHeld
@@ -44,6 +45,7 @@ class SubstrateRestartTest {
         sizes = AgentRuntimeSettings.Sizes(AgentRuntimeSettings.Dimensions(4, 4), AgentRuntimeSettings.Dimensions(4, 6)),
         warmPool = 0,
         quotas = mapOf("factory" to 2, "single" to 1),
+        suspendEnabled = true,
         quotasDefault = 0,
         expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 24),
         links = AgentRuntimeSettings.Links("https://telemetry.example", "https://transcripts.example"),
@@ -152,6 +154,16 @@ class SubstrateRestartTest {
         assertThrows(SandboxNotHeld::class.java) { started().start(request(key = "key-a")) }
 
         assertEquals(SandboxState.ARCHIVING, started().list("factory").single().state)
+    }
+
+    @Test
+    fun `the run state of a suspended agent sandbox stays through a restart`() {
+        val id = started().start(request()).id
+        started().suspend(id, 0, "key-a")
+
+        val listed = started().list("factory").single()
+
+        assertEquals(RunState.SUSPENDED to 1, listed.runState to listed.runVersion)
     }
 
     @Test
