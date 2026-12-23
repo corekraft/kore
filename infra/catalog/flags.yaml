@@ -774,7 +774,9 @@
       {
         "name": "agent-substrate",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "reason": "nothing creates the Secrets service-dns-ca-pool, pod-identity-ca-pool and postgres-ca-pool that the signer mounts; the change that creates them removes this mark"
       },
       {
         "name": "signin-test-user-proof",

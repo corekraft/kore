@@ -115,17 +115,19 @@ test("no environment turns Agent Substrate on", async () => {
   }
 });
 
-test("a local overlay with the flag on validates, so a proof on a local cluster can turn it on", async () => {
-  const repository = await loadRepository("local");
-  const on = {
-    ...repository,
-    environment: {
-      ...repository.environment,
-      features: { ...repository.environment.features, [flag]: true },
-    },
-  };
-  await expect(validateRepository(on)).resolves.not.toThrow();
-  expect(enabledComponents(on).map(({ name }) => name)).toContain(
-    "kore-agent-substrate-signer",
-  );
-});
+test.each(["local", "managed-example", "nonprod", "prod", "vps"])(
+  "refuses the flag turned on in %s, and names the Secrets that nothing creates",
+  async (name) => {
+    const repository = await loadRepository(name);
+    const on = {
+      ...repository,
+      environment: {
+        ...repository.environment,
+        features: { ...repository.environment.features, [flag]: true },
+      },
+    };
+    await expect(validateRepository(on)).rejects.toThrow(
+      `flag ${flag} is on in the ${name} overlay but infra/catalog/flags.yaml marks it not applicable to ${name} (nothing creates the Secrets service-dns-ca-pool, pod-identity-ca-pool and postgres-ca-pool that the signer mounts; the change that creates them removes this mark); keep it off there`,
+    );
+  },
+);
