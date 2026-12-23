@@ -156,11 +156,31 @@ async function withStubs<T>(
   }
 }
 
-test("makes the bucket of the snapshot location at start", async () => {
-  const [container] = (await pod()).containers;
-  const script = container!.lifecycle!.postStart.exec.command.join(" ");
-  expect(script).toContain("s3.bucket.create -name ate-golden");
-  expect(script).toContain("/buckets/ate-golden/");
+const bucketAfterWeed =
+  'test -f "$(dirname "$0")/asked" && cat "$(dirname "$0")/asked"';
+
+test.each([
+  [
+    "makes a missing bucket of the snapshot location",
+    bucketAfterWeed,
+    "s3.bucket.create -name ate-golden\n",
+  ],
+  [
+    "asks the store for no new bucket when it is there, so that a restart is safe",
+    'test -f "$(dirname "$0")/asked" && echo asked; exit 0',
+    "",
+  ],
+])("%s at start", async (_case, wget, created) => {
+  const command = (await pod()).containers[0]!.lifecycle!.postStart.exec
+    .command;
+  const stubs = {
+    wget,
+    sleep: "exit 0",
+    weed: 'cat > "$(dirname "$0")/asked"',
+  };
+  await expect(withStubs(stubs, command)).resolves.toMatchObject({
+    stdout: created,
+  });
 });
 
 test.each([
