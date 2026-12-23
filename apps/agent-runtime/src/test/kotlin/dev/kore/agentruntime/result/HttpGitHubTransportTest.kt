@@ -73,6 +73,8 @@ class HttpGitHubTransportTest {
     fun `permits GitHub and its source host over TLS, and no other host`() {
         assertEquals("https://api.github.com", GitHubHosts.PUBLIC.api.toString())
         assertEquals("https://codeload.github.com", GitHubHosts.PUBLIC.source.toString())
+        val listed = javaClass.getResource("/github-hosts.txt")?.readText().orEmpty()
+        assertEquals("api.github.com\ncodeload.github.com\n", listed)
     }
 
     @Test
