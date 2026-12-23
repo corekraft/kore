@@ -190,12 +190,14 @@ configure_openbao() {
   bao_exec 'bao auth enable kubernetes' >/dev/null
   bao_exec 'bao write auth/kubernetes/config kubernetes_host=https://kubernetes.default.svc' >/dev/null
   bao_exec 'bao policy write kore-workers-read /dev/stdin' <"$TRIAL/openbao-policy.hcl" >/dev/null
-  bao_exec 'bao write auth/kubernetes/role/kore-credential-provider bound_service_account_names=credential-provider bound_service_account_namespaces=kore-credential-provider token_policies=kore-workers-read token_ttl=10m token_max_ttl=30m' >/dev/null
+  bao_exec 'bao write auth/kubernetes/role/kore-credential-provider bound_service_account_names=credential-provider bound_service_account_namespaces=kore-credential-provider token_policies=kore-workers-read token_ttl=60s token_max_ttl=60s token_num_uses=1 token_no_default_policy=true' >/dev/null
   local value
   value="$(openssl rand -hex 24)"
   printf '%s' "$value" | bao_exec 'bao kv put secret/kore-workers/acme/payments value=@/dev/stdin' >/dev/null
+  value="$(openssl rand -hex 24)"
+  printf '%s' "$value" | bao_exec 'bao kv put secret/kore-workers/globex/payments value=@/dev/stdin' >/dev/null
   unset value
-  echo "configured: the worker secret of suborg acme and grant payments (value not printed)"
+  echo "configured: the worker secrets of suborgs acme and globex, grant payments (values not printed)"
   bao_exec 'bao token revoke -self' >/dev/null
   if kc -n "$NS" exec deploy/openbao -- sh -c 'export BAO_ADDR=http://127.0.0.1:8200 BAO_TOKEN="$BAO_DEV_ROOT_TOKEN_ID"; bao token lookup' >/dev/null 2>&1; then
     die "The OpenBao root token still works after the revoke. Stop, and check the OpenBao pod before anything else."
@@ -292,6 +294,7 @@ role_login() {
 }
 
 role_bao() {
+  role_login || return 1
   printf '%s\n' "$ROLE_TOKEN" | kc -n "$NS" exec -i deploy/openbao -- sh -c "read -r BAO_TOKEN; export BAO_ADDR=http://127.0.0.1:8200 BAO_TOKEN; $1" 2>&1
 }
 
@@ -530,20 +533,23 @@ proof_no_value_in_files() {
   echo "the marker was found in snapshot object(s) $found_in, and the made-up value was not found in $total snapshot objects of the three test actors or in the worker node files"
 }
 
+expect_denied() {
+  local label="$1" command="$2" out
+  if out="$(role_bao "$command")"; then
+    echo "$label was allowed"
+    return 1
+  fi
+  grep -qi 'permission denied' <<<"$out" || { echo "$label failed, but not with permission denied"; return 1; }
+}
+
 proof_role_scope() {
-  role_login || { echo "the provider role could not log in"; return 1; }
-  role_bao 'bao kv get -field=value secret/kore-workers/acme/payments' >/dev/null || { echo "the role cannot read its own worker path"; return 1; }
-  if role_bao 'bao kv get secret/kore-admin/other' >"$WORK/read-other"; then
-    echo "the role read a path outside kore-workers"
-    return 1
-  fi
-  grep -qi 'permission denied' "$WORK/read-other" || { echo "the read outside kore-workers failed without permission denied"; return 1; }
-  if role_bao 'bao kv put secret/kore-workers/acme/probe value=probe' >"$WORK/write-probe"; then
-    echo "the role wrote a secret"
-    return 1
-  fi
-  grep -qi 'permission denied' "$WORK/write-probe" || { echo "the write failed without permission denied"; return 1; }
-  echo "the role reads below kore-workers, and a read elsewhere and a write each got permission denied"
+  local out
+  out="$(role_bao 'bao read -format=json secret/data/kore-workers/acme/payments')" || { echo "the role, after a fresh login, cannot read the acme worker path"; return 1; }
+  grep -q '"value"' <<<"$out" || { echo "the role's read of the acme worker path returned no value"; return 1; }
+  expect_denied "the read of secret/data/acme/probe" 'bao read secret/data/acme/probe' || return 1
+  expect_denied "the read of the globex worker path" 'bao read secret/data/kore-workers/globex/payments' || return 1
+  expect_denied "the write to the acme worker path" 'bao write secret/data/kore-workers/acme/probe data=probe' || return 1
+  echo "after a fresh login each time, the role read the acme worker path, and the read of secret/data/acme/probe, the read of the globex worker path and the write each got permission denied"
 }
 
 run_proof() {
@@ -571,8 +577,10 @@ prove() {
   forward deploy/recording-api 38082 8080
   RECORDING_URL="http://$(kc -n "$NS" get svc recording-api -o jsonpath='{.spec.clusterIP}')/"
   sleep 2
-  role_login || die "The provider role could not log in. Check the OpenBao role of kore-credential-provider, then run prove again."
-  VALUE="$(role_bao 'bao kv get -field=value secret/kore-workers/acme/payments')" || die "The provider role could not read the worker secret. Check the OpenBao policy, then run prove again."
+  local value_json
+  value_json="$(role_bao 'bao read -format=json secret/data/kore-workers/acme/payments')" || die "The provider role could not read the worker secret after a fresh login. Check the OpenBao policy, then run prove again."
+  VALUE="$(jq -r '.data.data.value // empty' <<<"$value_json")"
+  [[ -n "$VALUE" ]] || die "The worker secret read by the provider role has no value field. Check the OpenBao path, then run prove again."
   UUID_A="$(cat /proc/sys/kernel/random/uuid)"
   UUID_B="$(cat /proc/sys/kernel/random/uuid)"
   UUID_D="$(cat /proc/sys/kernel/random/uuid)"
