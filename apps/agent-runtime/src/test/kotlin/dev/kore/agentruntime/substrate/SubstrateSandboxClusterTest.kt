@@ -27,6 +27,7 @@ private class FakeAte : AteCommand {
     var refused = false
     val policies = linkedMapOf<String, String>()
     var livePolicy: String? = null
+    var policyAfterResume: String? = null
 
     override fun run(arguments: List<String>): AteResult {
         calls += arguments.joinToString(" ").replace(Regex("-f \\S+"), "-f <manifest>")
@@ -50,7 +51,10 @@ private class FakeAte : AteCommand {
             return failed("failed to $verb actor: rpc error: code = NotFound desc = Actor trial-space/$name not found")
         }
         return when (verb) {
-            "resume" -> AteResult(0, "ATESPACE  NAME\n", "").also { actors[checkNotNull(name)] = "ACTOR_STATE_RUNNING" }
+            "resume" -> AteResult(0, "ATESPACE  NAME\n", "").also {
+                actors[checkNotNull(name)] = "ACTOR_STATE_RUNNING"
+                livePolicy = policyAfterResume ?: livePolicy
+            }
             "suspend" -> AteResult(0, "ATESPACE  NAME\n", "").also { actors[checkNotNull(name)] = "ACTOR_STATE_SUSPENDED" }
             "delete" -> AteResult(0, "actor \"$name\" deleted\n", "").also { actors.remove(name) }
             else -> AteResult(0, if (name == null) listed() else json(name), "")
@@ -175,6 +179,19 @@ class SubstrateSandboxClusterTest {
         val before = ate.calls.takeWhile { it != install }
         assertTrue(before.containsAll(confined), before.toString())
         assertEquals(confined.last(), before.last())
+    }
+
+    @Test
+    fun `no installer runs when the policy is gone after the resume, and an actor the start did not make stays`() {
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+        ate.policyAfterResume = ""
+
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "session-1", started) }
+
+        val message = failed.message.orEmpty()
+        assertTrue("stop the agent sandbox and start a new one" in message, message)
+        assertTrue(ate.calls.none { it == install }, ate.calls.toString())
+        assertTrue("sandbox-7" in ate.actors)
     }
 
     @Test
