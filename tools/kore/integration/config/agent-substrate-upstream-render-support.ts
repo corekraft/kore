@@ -1,0 +1,89 @@
+import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { parseAllDocuments } from "yaml";
+import { findRoot } from "../../src/config/index.js";
+
+const run = promisify(execFile);
+const installs = "manifests/ate-install";
+export const copies: Record<string, string[]> = {
+  "platform-substrate": [
+    "LICENSE",
+    `${installs}/ate-api-server.yaml`,
+    `${installs}/ate-controller.yaml`,
+    `${installs}/ate-system-networkpolicies.yaml`,
+    `${installs}/atelet.yaml`,
+    `${installs}/atenet-router.yaml`,
+    `${installs}/generated/role.yaml`,
+    `${installs}/sandboxconfig-gvisor.yaml`,
+    `${installs}/sandboxconfig-validation.yaml`,
+  ],
+  "platform-substrate-crds": [
+    "LICENSE",
+    `${installs}/generated/ate.dev_sandboxconfigs.yaml`,
+    `${installs}/generated/ate.dev_workerpools.yaml`,
+  ],
+};
+
+export interface Rule {
+  apiGroups?: string[];
+  resources?: string[];
+  resourceNames?: string[];
+  verbs: string[];
+}
+
+export interface Manifest {
+  kind: string;
+  metadata: { name: string; namespace?: string; finalizers?: string[] };
+  rules?: Rule[];
+  roleRef?: { kind: string; name: string };
+  subjects?: { kind: string; name: string; namespace?: string }[];
+  spec?: Record<string, unknown> & { ingress?: { from?: unknown[] }[] };
+}
+
+export async function chartPath(chart: string): Promise<string> {
+  return join(await findRoot(), "infra/charts", chart);
+}
+
+export function documents(source: string): Manifest[] {
+  return parseAllDocuments(source)
+    .map((document) => document.toJS() as Manifest | null)
+    .filter((manifest): manifest is Manifest => manifest !== null);
+}
+
+export async function rendered(chart: string): Promise<Manifest[]> {
+  const { stdout } = await run("helm", [
+    "template",
+    chart,
+    await chartPath(chart),
+    "--namespace",
+    "ate-system",
+  ]);
+  return byName(documents(stdout));
+}
+
+export async function upstream(chart: string): Promise<Manifest[]> {
+  const folder = join(await chartPath(chart), "upstream");
+  const manifests = copies[chart]!.filter((path) => path.endsWith(".yaml"));
+  const sources = await Promise.all(
+    manifests.map((path) => readFile(join(folder, path), "utf8")),
+  );
+  return byName(sources.flatMap(documents));
+}
+
+export function byName(manifests: Manifest[]): Manifest[] {
+  const key = ({ kind, metadata }: Manifest) =>
+    `${kind}/${metadata.namespace}/${metadata.name}`;
+  return [...manifests].sort((a, b) => key(a).localeCompare(key(b)));
+}
+
+export const workers = "agent-sandbox-workers";
+
+export const roleKinds = ["Role", "ClusterRole"];
+
+export const rbacKinds = [...roleKinds, "RoleBinding", "ClusterRoleBinding"];
+
+export const narrowed = ["ClusterRole/ate-controller", "ClusterRole/atelet"];
+
+export const id = ({ kind, metadata }: Manifest) => `${kind}/${metadata.name}`;

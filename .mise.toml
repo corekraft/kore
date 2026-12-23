@@ -109,6 +109,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/agent-
 description = "Compare each copied Agent Substrate file with the pinned upstream commit. Needs access to github.com"
 run = "KORE_CHECK_SUBSTRATE_UPSTREAM=1 npm --prefix tools/kore run test:integration -- integration/config/agent-substrate-upstream.spec.ts -t 'pinned upstream commit' --reporter=verbose"
 
+[tasks.test-integration-agent-substrate-admission]
+description = "Run the refusals of the Agent Substrate admission rules on the pinned k3s API server, in one throwaway container. Needs Docker"
+run = "KORE_CHECK_SUBSTRATE_ADMISSION=1 npm --prefix tools/kore run test:integration -- integration/platform/agent-substrate-admission.docker.spec.ts"
+
+[tasks.test-integration-agent-substrate-store]
+description = "Run the store of the golden snapshots and its forwarder as rendered, with no network policy: only S3 answers, a request with no right is refused, and connections have a time limit and a count limit. Needs Docker"
+run = "KORE_CHECK_SUBSTRATE_STORE=1 npm --prefix tools/kore run test:integration -- integration/platform/agent-substrate-store.docker.spec.ts"
+
 [tasks.test-integration-flag-service-image]
 description = "Run the config spec of the flag service image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-image.spec.ts"
@@ -325,6 +333,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/enviro
 description = "Run the integration spec of the kore-cockpit-mandates feature flag alone: its catalog entry, and its on value in the nonprod overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/kore-cockpit-mandates-flag.spec.ts"
 
+[tasks.test-integration-agent-runtime-images-flag]
+description = "Run the integration spec of the agent-runtime-images feature flag alone: its catalog entry, and its false value in every overlay, so the agent-runtime image publish stays dark. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-images-flag.spec.ts"
+
+[tasks.test-integration-flag-manifest-vps]
+description = "Run the flag manifest and vps overlay specs alone: every flag the vps overlay lists is declared in the manifest as applying to vps, and every flag that applies to vps is listed. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/flag-manifest.spec.ts integration/config/vps-environment.spec.ts"
+
 [tasks.test-integration-gateway-overlays]
 description = "Run the integration spec of the local, vps and managed-example overlays alone: each loads with no gateway key, still answers kore-gateway as its internal Gateway with the same arguments, and passes the gateway checks. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/gateway-overlays.spec.ts"
@@ -389,6 +405,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/contracts/hos
 [tasks.test-integration-vps-host-ports]
 description = "Run the integration spec of the host port table alone: the port table's node ports and no address literal appear in no role or playbook, and host-published-ports is on in the vps overlay. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-host-ports.spec.ts"
+
+[tasks.test-integration-vps-epyc-state-disk]
+description = "Drive the state disk tasks of the role epyc-vms with ansible-playbook against a fake incus: only kore-nonprod gets the 30 GiB block volume. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-epyc-state-disk.spec.ts"
+
+[tasks.test-integration-vps-ate-state]
+description = "Drive the role ate-state with ansible-playbook on a scratch folder, and prove with one Docker container that root cannot write into its locked directory until a filesystem covers it. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ate-state.spec.ts integration/config/vps-ate-state-closed.spec.ts"
 
 [tasks.test-integration-vps-agent-runner-spike-writer-image]
 description = "Drive the agent-writer image import of the role agent-runner-spike with ansible-playbook against fake mise, cosign and k3s: a failed or missing verify imports nothing. No cluster and no host"
@@ -481,6 +505,14 @@ run = "npm --prefix tools/kore run test:integration"
 [tasks.test-integration-harness]
 description = "Run the integration tier of tools/harness alone: the integration merge check's integration-harness job"
 run = "mise install yq && mise exec -- npm --prefix tools/harness run test:integration"
+
+[tasks.test-integration-path-filter]
+description = "Run the spec of the integration merge check's path filter, and the tier spec that reads its gates: each job's paths in integration.yml, and the workflow's triggers and jobs. Yq only, no cluster and no build"
+run = "mise install yq && mise exec -- npm --prefix tools/harness run test:integration -- integration/integration-path-filter.spec.ts integration/integration-tier.spec.ts"
+
+[tasks.test-workflow-file]
+description = "Run the workflow test file .claude/hooks/workflow.test.mjs alone, through the harness integration config: the proof for a change to a workflow file. Installs tools/harness and needs no tools/kore package"
+run = ["npm ci --prefix tools/harness", "npm --prefix tools/harness run test:integration -- ../../.claude/hooks/workflow.test.mjs"]
 
 [tasks.render-workload-identity]
 description = "Render the golden-path workload chart offline with real helm for the local, vps and managed-example issuers, with golden-path-bff-shared-session off, and print a SHA-256 of each render, so the merge base and the head can be compared. Read-only: it writes no file"
@@ -647,7 +679,7 @@ run = "semgrep --test --metrics=off --disable-version-check infra/policies/semgr
 
 [tasks.scan-workflows]
 description = "Lint GitHub workflows with actionlint and audit them for security issues with zizmor (offline)"
-run = ["actionlint .github/workflows/check.yml .github/workflows/evidence.yml .github/workflows/full.yml .github/workflows/nightly.yml .github/workflows/outside-check.yml .github/workflows/release.yaml .github/workflows/two-source-probe.yml","zizmor --offline --no-progress .github/workflows"]
+run = ["actionlint .github/workflows/check.yml .github/workflows/evidence.yml .github/workflows/full.yml .github/workflows/nightly.yml .github/workflows/outside-check.yml .github/workflows/two-source-probe.yml","actionlint -ignore 'unexpected key \"queue\" for \"concurrency\" section' .github/workflows/release.yaml","zizmor --offline --no-progress .github/workflows"]
 
 [tasks.scan-dockerfiles]
 description = "Lint Dockerfiles with hadolint"

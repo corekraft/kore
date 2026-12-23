@@ -5,76 +5,32 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
-import { parseAllDocuments } from "yaml";
-import { findRoot } from "../../src/config/index.js";
+import {
+  callerPolicyTests,
+  workerPolicyTests,
+} from "./agent-substrate-upstream-network-support.js";
+import {
+  type Manifest,
+  chartPath,
+  copies,
+  id,
+  narrowed,
+  rbacKinds,
+  rendered,
+  upstream,
+  workers,
+} from "./agent-substrate-upstream-render-support.js";
+import {
+  grantedRightTests,
+  sensitiveRightTests,
+  workerRightTests,
+} from "./agent-substrate-upstream-roles-support.js";
 
 const run = promisify(execFile);
-const installs = "manifests/ate-install";
 const withoutGit = () =>
   Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
   );
-
-const copies: Record<string, string[]> = {
-  "platform-substrate": [
-    "LICENSE",
-    `${installs}/ate-api-server.yaml`,
-    `${installs}/ate-controller.yaml`,
-    `${installs}/ate-system-networkpolicies.yaml`,
-    `${installs}/atelet.yaml`,
-    `${installs}/atenet-router.yaml`,
-    `${installs}/generated/role.yaml`,
-    `${installs}/sandboxconfig-gvisor.yaml`,
-    `${installs}/sandboxconfig-validation.yaml`,
-  ],
-  "platform-substrate-crds": [
-    "LICENSE",
-    `${installs}/generated/ate.dev_sandboxconfigs.yaml`,
-    `${installs}/generated/ate.dev_workerpools.yaml`,
-  ],
-};
-
-interface Manifest {
-  kind: string;
-  metadata: { name: string; namespace?: string; finalizers?: string[] };
-  spec?: Record<string, unknown>;
-}
-
-async function chartPath(chart: string): Promise<string> {
-  return join(await findRoot(), "infra/charts", chart);
-}
-
-function documents(source: string): Manifest[] {
-  return parseAllDocuments(source)
-    .map((document) => document.toJS() as Manifest | null)
-    .filter((manifest): manifest is Manifest => manifest !== null);
-}
-
-async function rendered(chart: string): Promise<Manifest[]> {
-  const { stdout } = await run("helm", [
-    "template",
-    chart,
-    await chartPath(chart),
-    "--namespace",
-    "ate-system",
-  ]);
-  return byName(documents(stdout));
-}
-
-async function upstream(chart: string): Promise<Manifest[]> {
-  const folder = join(await chartPath(chart), "upstream");
-  const manifests = copies[chart]!.filter((path) => path.endsWith(".yaml"));
-  const sources = await Promise.all(
-    manifests.map((path) => readFile(join(folder, path), "utf8")),
-  );
-  return byName(sources.flatMap(documents));
-}
-
-function byName(manifests: Manifest[]): Manifest[] {
-  const key = ({ kind, metadata }: Manifest) =>
-    `${kind}/${metadata.namespace}/${metadata.name}`;
-  return [...manifests].sort((a, b) => key(a).localeCompare(key(b)));
-}
 
 test.each(Object.keys(copies))(
   "%s holds only the upstream files of release v1.1.0 that upstream.json names, each with its checksum",
@@ -163,18 +119,77 @@ test("renders each custom resource definition as upstream wrote it", async () =>
   expect(definitions).toEqual(await upstream("platform-substrate-crds"));
 });
 
-test("renders the admission policy of the sandbox configuration as upstream wrote it, and no role", async () => {
-  const installed = await rendered("platform-substrate");
-  expect(installed.map(({ kind }) => kind)).toEqual([
-    "SandboxConfig",
-    "ValidatingAdmissionPolicy",
-    "ValidatingAdmissionPolicyBinding",
-  ]);
-  const policy = (manifests: Manifest[]) =>
-    manifests.filter(({ kind }) => kind.startsWith("ValidatingAdmission"));
-  expect(policy(installed)).toEqual(
-    policy(await upstream("platform-substrate")),
+test("renders each role binding, each other role and the admission policy as upstream wrote them", async () => {
+  const kept = (manifests: Manifest[]) =>
+    manifests.filter(
+      (manifest) =>
+        ![...narrowed, "SandboxConfig/gvisor-default"].includes(id(manifest)) &&
+        manifest.metadata.namespace !== workers &&
+        (rbacKinds.includes(manifest.kind) ||
+          manifest.kind.startsWith("ValidatingAdmission")) &&
+        !["agent-substrate-worker-pod", "agent-substrate-node-state"].includes(
+          manifest.metadata.name,
+        ),
+    );
+  expect(kept(await rendered("platform-substrate"))).toEqual(
+    kept(await upstream("platform-substrate")),
   );
+});
+
+test("renders the admission rule of the worker pod, which refuses in the worker namespace", async () => {
+  const [policy, binding, ...more] = (
+    await rendered("platform-substrate")
+  ).filter(({ metadata }) => metadata.name === "agent-substrate-worker-pod");
+  expect(more).toEqual([]);
+  expect(policy!.kind).toBe("ValidatingAdmissionPolicy");
+  expect(policy!.spec!["failurePolicy"]).toBe("Fail");
+  expect(binding!.spec).toEqual({
+    policyName: "agent-substrate-worker-pod",
+    validationActions: ["Deny"],
+    matchResources: {
+      namespaceSelector: {
+        matchLabels: {
+          "kubernetes.io/metadata.name": "agent-sandbox-workers",
+        },
+      },
+    },
+  });
+});
+
+test("names the procMount rule and each capability when it refuses the security context of a worker", async () => {
+  const policy = (await rendered("platform-substrate")).find(
+    ({ kind, metadata }) =>
+      kind === "ValidatingAdmissionPolicy" &&
+      metadata.name === "agent-substrate-worker-pod",
+  )!.spec as {
+    variables: { name: string; expression: string }[];
+    validations: { expression: string; message: string }[];
+  };
+  const capabilities = policy.variables
+    .find(({ name }) => name === "capabilities")!
+    .expression.match(/[A-Z_]+/g)!;
+  expect(capabilities).toHaveLength(10);
+  const { message } = policy.validations.find(({ expression }) =>
+    expression.includes("procMount"),
+  )!;
+  for (const needed of [...capabilities, "procMount Default"]) {
+    expect(message).toContain(needed);
+  }
+});
+
+test("ends each refusal message of the admission rules of Kore with what to do", async () => {
+  const messages = (await rendered("platform-substrate"))
+    .filter(
+      ({ kind, metadata }) =>
+        kind === "ValidatingAdmissionPolicy" &&
+        metadata.name.startsWith("agent-substrate-"),
+    )
+    .flatMap(({ spec }) => spec!["validations"] as { message: string }[])
+    .map(({ message }) => message);
+  expect(messages.length).toBeGreaterThan(0);
+  for (const message of messages) {
+    expect(message.split(/(?<=\.)\s+/).at(-1)).toMatch(/^(Set|Remove|Mount) /);
+  }
 });
 
 test("renders the sandbox configuration as upstream wrote it, with the protection finalizer of atecontroller", async () => {
@@ -233,3 +248,10 @@ test("configures only the gVisor class, with no platform or network option", asy
     versions.map(() => ["assets", "name", "state"]),
   );
 });
+
+workerPolicyTests();
+callerPolicyTests();
+
+grantedRightTests();
+workerRightTests();
+sensitiveRightTests();

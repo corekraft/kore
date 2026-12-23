@@ -1,6 +1,6 @@
 apiVersion: v2
 name: platform-substrate
-description: The sandbox configuration of Agent Substrate and the admission policy that checks it
+description: The roles, network policies and sandbox configuration of Agent Substrate
 type: application
 version: 0.1.0
 appVersion: v1.1.0
