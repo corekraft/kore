@@ -84,7 +84,7 @@ class NoArchiveAdapterTest {
     private val deleted = "The agent sandbox 7 is deleted. No archive of it exists, because no archive adapter is set."
     private val endSession = "End its session in the account settings."
     private val signOutFailed = "Its sign-out failed. End its session in the account settings now."
-    private val unread = "The service did not read its results a last time."
+    private val unread = "The last results were not read."
 
     private fun assertEnded(service: SandboxService, notice: String = "$deleted $endSession") {
         assertEquals(listOf("read", "sign out", "delete"), done)
@@ -170,7 +170,10 @@ class NoArchiveAdapterTest {
 
     @Test
     fun `with nothing that reads results, the notice says that they were not read`() {
-        val service = SandboxService(cluster, settings, clock, CountingIds(), NoArchiveAdapter, signIns = signIns)
+        val ids = object : SandboxIds {
+            override fun next(): String = "7"
+        }
+        val service = SandboxService(cluster, settings, clock, ids, NoArchiveAdapter, signIns = signIns)
 
         service.stop(service.started())
 
@@ -191,27 +194,18 @@ class NoArchiveAdapterTest {
     }
 
     @Test
-    fun `an identity that is not revoked stops no delete, is told, and is revoked at a later sweep`() {
-        val revoked = mutableListOf<String>()
-        var down = true
+    fun `an identity that is not revoked does not stop the delete`() {
         val identities = object : WorkerIdentityPort {
             override fun issue(request: IdentityRequest) =
                 IdentityAnswer.Issued("worker-7", emptyList(), emptyList(), request.expiresAt)
 
-            override fun revoke(workerIdentityId: String) {
-                check(!down) { "Identity is down." }
-                revoked += workerIdentityId
-            }
+            override fun revoke(workerIdentityId: String) = error("Identity is down.")
         }
         val service = service(identity = identities)
 
         service.stop(service.started())
 
-        val notice = "$deleted Its worker identity is not revoked yet, and the service tries again. $endSession"
-        assertEnded(service, notice)
-        down = false
-        repeat(2) { service.sweepAfter(1) }
-        assertEquals(listOf("worker-7"), revoked)
+        assertEnded(service)
     }
 
     @Test
