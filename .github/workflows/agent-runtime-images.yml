@@ -29,7 +29,7 @@ jobs:
           set -euo pipefail
           overlay="infra/environments/nonprod/environment.yaml"
           if ! value="$(jq -r '.features["agent-runtime-images"] | if type == "boolean" then tostring else error("not a boolean") end' "$overlay")"; then
-            echo "agent-runtime-images cannot read agent-runtime-images from $overlay: the file is missing, unreadable, not JSON, or has no JSON boolean there, so nothing is published. Set features.agent-runtime-images in $overlay to true or false on main, then rerun the workflow." >&2
+            echo "agent-runtime-images cannot read agent-runtime-images from $overlay: the file is missing, unreadable, not JSON, or has no JSON boolean there, so nothing is published. Set features.agent-runtime-images in $overlay to true or false and merge that change into main. The overlay is in the paths of this workflow, so the merge starts a new run. A rerun reads the same commit again." >&2
             exit 1
           fi
           echo "enabled=$value" >> "$GITHUB_OUTPUT"
