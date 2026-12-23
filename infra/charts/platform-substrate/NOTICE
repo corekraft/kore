@@ -62,7 +62,10 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    agent-sandbox-workers, with one worker that has room for one sandbox. Reason: agent-runtime
    takes these from git. The record "agent-runtime gives its agent sandboxes one worker and one
    actor template that git renders" gives each choice. Before the flag is on in nonprod, a
-   readiness check must cover the pool.
+   readiness check must cover the pool. It also makes the ServiceAccount
+   agent-runtime-template-reader, which the access policy names as a viewer. It has no Secret, no
+   token in a pod and no right in Kubernetes. A person makes a token for it for 10 minutes, with the
+   audience api.ate-system.svc, to read the template that runs.
 
 Before the flag is on in an environment, no other pod there can mount /var/lib/ate or a folder above
 it, because patches/admission.yaml refuses the pod. The node exporter of Prometheus mounts / by
