@@ -1,5 +1,5 @@
 {{- if and .Values.requireImageDigest (not (regexMatch "^sha256:[0-9a-f]{64}$" (toString .Values.image.digest))) }}
-{{- fail "The service runs only an image with a pinned digest. Set image.digest in infra/environments/<environment>/values/agent-runtime.yaml to the sha256 digest of the published agent-runtime service image, or keep the flag agent-runtime-service off." }}
+{{- fail "The service runs only an image with a pinned digest. Set image.digest to the sha256 digest of the published agent-runtime service image, in the values file that componentValues lists for kore-agent-runtime in the environment, or keep the flag agent-runtime-service off." }}
 {{- end }}
 apiVersion: v1
 kind: ServiceAccount

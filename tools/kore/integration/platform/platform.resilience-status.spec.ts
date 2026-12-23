@@ -128,6 +128,7 @@ test("the same status run is fully ready once the controller is back", async () 
       "kore-external-gateway-admission",
       "kore-hostname-ownership-listener-sets-templates",
       "kore-hostname-ownership-templates",
+      "kore-agent-runtime",
       "kore-policy-sync",
       "kore-hostname-ownership",
       "kore-hostname-ownership-listener-sets",
