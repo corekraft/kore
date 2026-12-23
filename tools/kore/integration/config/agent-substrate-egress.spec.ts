@@ -4,7 +4,6 @@ import {
   connect,
   envoy,
   hostList,
-  rendered,
   tunnelled,
   type Cluster,
   type FilterChain,
