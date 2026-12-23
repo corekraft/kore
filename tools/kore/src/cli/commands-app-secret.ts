@@ -1,43 +1,6 @@
-import { readFile } from "node:fs/promises";
-import { writeAppSecret } from "../security/index.js";
-import type { CommandContext } from "./context.js";
-import { stringFlag } from "./flags.js";
-import { print } from "./output.js";
+const refusal =
+  "kore app-secret refuses to write. No route exists yet for an application secret, because the secrets API has no route. An application secret never enters git, not even encrypted: read the decision Application secrets never enter git, not even encrypted at https://github.com/corekraft/kore/blob/main/docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md. The secrets API route is tracked in the ticket Build the secrets API in front of OpenBao: a value in the body and a least-role token for each caller, behind a dark flag (https://github.com/corekraft/kore/issues/6369). Do not write a file and do not commit a value. Stop and report to the owner of the Secrets product, and name the ticket that needs the value; see the runbook Enter an application secret at https://github.com/corekraft/kore/blob/main/docs/domains/secrets/runbooks/enter-an-application-secret.md.";
 
-const usage =
-  "kore app-secret --environment <name> --service <name> --entry <org>/<service>/<key> --name <file name>";
-
-const requiredFlags = ["environment", "service", "entry", "name"] as const;
-
-export async function appSecretCommand(
-  context: CommandContext,
-): Promise<number> {
-  const { parsed, repository, runner } = context;
-  if (parsed.positional.length > 0 || parsed.flags.has("value")) {
-    throw new Error(
-      `kore app-secret takes no value in argv: pipe the value on stdin, for example printf '%s' "$VALUE" | ${usage}`,
-    );
-  }
-  const values = Object.fromEntries(
-    requiredFlags.map((flag) => [flag, stringFlag(parsed, flag)]),
-  );
-  for (const flag of requiredFlags) {
-    if (values[flag] === undefined) {
-      throw new Error(`kore app-secret needs --${flag}. Usage: ${usage}`);
-    }
-  }
-  if (process.stdin.isTTY) {
-    throw new Error(
-      "stdin is a terminal, so the value would show on screen: pipe the value on stdin, for example printf '%s' \"$VALUE\" | kore app-secret ...",
-    );
-  }
-  const text = await readFile("/dev/stdin", "utf8");
-  const written = await writeAppSecret(repository, runner, {
-    service: values.service!,
-    entry: values.entry!,
-    name: values.name!,
-    value: text.replace(/\r?\n$/, ""),
-  });
-  print(written, false);
-  return 0;
+export async function appSecretCommand(): Promise<number> {
+  throw new Error(refusal);
 }
