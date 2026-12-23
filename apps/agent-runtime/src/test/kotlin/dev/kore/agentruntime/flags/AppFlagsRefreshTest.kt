@@ -1,7 +1,9 @@
 package dev.kore.agentruntime.flags
 
+import dev.openfeature.sdk.FeatureProvider
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
@@ -53,6 +55,27 @@ class AppFlagsRefreshTest {
             task.run()
             assertTrue(flags.isOn(flag, "user-1"))
         }
+    }
+
+    @Test
+    fun `a 503 with a body that is not JSON drops the last good answer, because the provider hides the status`() {
+        StubOfrepServer().use { stub ->
+            stub.record(flag, 200, answer(true))
+            val flags = AppFlags.withOfrep(stub.baseUrl, "key-1")
+            assertTrue(flags.isOn(flag, "user-1"))
+
+            stub.record(flag, 503, "<html>Service Unavailable</html>")
+            flags.refresh()
+
+            assertFalse(flags.isOn(flag, "user-1"))
+        }
+    }
+
+    @Test
+    fun `an error that is not of OpenFeature passes to the caller`() {
+        val provider = Mockito.mock(FeatureProvider::class.java) { throw IllegalStateException("a defect") }
+
+        assertThrows(IllegalStateException::class.java) { AppFlags(provider).isOn(flag, "user-1") }
     }
 
     private fun scheduledTask(flags: AppFlags): Runnable {

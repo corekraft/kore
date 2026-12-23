@@ -102,9 +102,8 @@ class AppFlags(
     private fun call(answer: Answer): Outcome {
         val evaluation = try {
             provider.getBooleanEvaluation(answer.flag, OFF, ImmutableContext(answer.targetingKey))
-        } catch (unreadable: RuntimeException) {
-            val thrown = (unreadable as? OpenFeatureError)?.errorCode ?: ErrorCode.PARSE_ERROR
-            logOnce(answer.flag, causeOf(thrown, null))
+        } catch (unreadable: OpenFeatureError) {
+            logOnce(answer.flag, causeOf(unreadable.errorCode, null))
             return Outcome.Refused
         }
         val code = evaluation.errorCode
@@ -184,6 +183,7 @@ class AppFlags(
         private val OPEN_FOR: Duration = Duration.ofSeconds(10)
         private const val KEY_REFUSED = "authentication/authorization error for flag: "
         private const val RATE_LIMITED = "Rate limit exceeded for flag: "
+        private const val RATE_LIMIT_WAIT = "Rate limit exceeded. Please wait"
         private const val TRANSPORT_FAILURE = "general error for flag: "
         private val CONNECT_TIMEOUT: Duration = Duration.ofMillis(300)
         private val READ_TIMEOUT: Duration = Duration.ofMillis(500)
@@ -201,6 +201,10 @@ class AppFlags(
         }
 
         private fun causeOf(code: ErrorCode, message: String?): String = when {
+            message.orEmpty().let { it.startsWith(RATE_LIMITED) || RATE_LIMIT_WAIT in it } ->
+                "Flagger limits the rate of the reads, so a read with no last good answer is off. " +
+                    "The service asks again after the Retry-After time that Flagger gave. " +
+                    "If this line comes back, raise the limit in front of Flagger."
             isTransient(code, message) ->
                 "Flagger gives no answer, so a last good answer stays for 15 minutes and any other read is off. " +
                     "Check that Flagger runs at agent-runtime.flagger.base-url."
@@ -209,9 +213,9 @@ class AppFlags(
                     "Check the key in agent-runtime.flagger.key-file and the row of agent-runtime in the roles file of Flagger."
             code == ErrorCode.FLAG_NOT_FOUND ->
                 "Flagger holds no flag of this name for this app, so the flag reads off. Declare the flag in Flagger."
-            message.orEmpty().startsWith(RATE_LIMITED) ->
-                "Flagger limits the rate of the reads, so the flag reads off. " +
-                    "The service asks again in 10 seconds. If this line comes back, raise the limit in front of Flagger."
+            code == ErrorCode.PARSE_ERROR ->
+                "The answer is not JSON, so the flag reads off. A 5xx error page of Flagger or of a proxy also gives this. " +
+                    "Check that Flagger runs, and that agent-runtime.flagger.base-url is its address."
             code == ErrorCode.TYPE_MISMATCH ->
                 "Flagger answered with a value that is not true or false, so the flag reads off. " +
                     "Declare the flag in Flagger as a flag of true and false."

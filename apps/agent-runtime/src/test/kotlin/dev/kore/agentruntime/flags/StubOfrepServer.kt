@@ -30,8 +30,8 @@ class StubOfrepServer : AutoCloseable {
         server.start()
     }
 
-    fun record(flag: String, status: Int, body: String, delayMillis: Long = 0L) {
-        recorded[flag] = Recorded(status, body, delayMillis)
+    fun record(flag: String, status: Int, body: String, delayMillis: Long = 0L, retryAfter: String? = null) {
+        recorded[flag] = Recorded(status, body, delayMillis, retryAfter)
     }
 
     private fun answer(exchange: HttpExchange) {
@@ -45,6 +45,7 @@ class StubOfrepServer : AutoCloseable {
         }
         val bytes = reply.body.toByteArray(Charsets.UTF_8)
         exchange.responseHeaders.add("Content-Type", "application/json")
+        reply.retryAfter?.let { exchange.responseHeaders.add("Retry-After", it) }
         exchange.sendResponseHeaders(reply.status, bytes.size.toLong())
         exchange.responseBody.use { it.write(bytes) }
     }
@@ -53,7 +54,7 @@ class StubOfrepServer : AutoCloseable {
         server.stop(0)
     }
 
-    private data class Recorded(val status: Int, val body: String, val delayMillis: Long)
+    private data class Recorded(val status: Int, val body: String, val delayMillis: Long, val retryAfter: String? = null)
 
     companion object {
         const val EVALUATE_PREFIX = "/ofrep/v1/evaluate/flags/"

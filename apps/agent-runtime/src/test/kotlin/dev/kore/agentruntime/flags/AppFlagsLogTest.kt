@@ -25,7 +25,8 @@ class AppFlagsLogTest {
             Triple(400, "{}", "use the same version of OFREP"),
             Triple(429, "{}", "raise the limit in front of Flagger"),
             Triple(200, notBoolean, "Declare the flag in Flagger as a flag of true and false"),
-            Triple(200, "not json", "is the address of Flagger, and read the log of Flagger"),
+            Triple(200, "not json", "A 5xx error page of Flagger or of a proxy also gives this"),
+            Triple(503, "", "A 5xx error page of Flagger or of a proxy also gives this"),
             Triple(503, "{}", "Check that Flagger runs at agent-runtime.flagger.base-url"),
         )
         fixes.forEach { (status, body, text) ->
@@ -42,6 +43,21 @@ class AppFlagsLogTest {
         }
         assertFalse("subject-" in output.all)
         assertFalse("secret-key" in output.all)
+    }
+
+    @Test
+    fun `a read in the Retry-After time sends no request and still names the rate limit`(output: CapturedOutput) {
+        StubOfrepServer().use { stub ->
+            stub.record(SANDBOX_API, 429, "{}", retryAfter = "60")
+            val flags = AppFlags.withOfrep(stub.baseUrl, "secret-key")
+
+            assertFalse(flags.isOn(SANDBOX_API, "subject-1"))
+            assertFalse(flags.isOn(SANDBOX_API, "subject-2"))
+
+            assertEquals(1, stub.calls)
+            assertEquals(1, output.count("Flagger limits the rate of the reads"))
+            assertEquals(0, output.count("Flagger gives no answer"))
+        }
     }
 
     @Test
