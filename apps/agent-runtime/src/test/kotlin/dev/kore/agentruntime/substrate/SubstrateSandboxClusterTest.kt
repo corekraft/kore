@@ -123,6 +123,8 @@ class SubstrateSandboxClusterTest {
         val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "session-1", started) }
 
         assertTrue("egress policy" in failed.message.orEmpty(), failed.message)
+        assertTrue("kubectl-ate get egress-policy sandbox-7 -a trial-space" in failed.message.orEmpty(), failed.message)
+        assertTrue("may create and get egress policies" in failed.message.orEmpty(), failed.message)
         assertTrue(ate.calls.none { it.startsWith("resume") })
         assertTrue(ate.actors.isEmpty())
     }

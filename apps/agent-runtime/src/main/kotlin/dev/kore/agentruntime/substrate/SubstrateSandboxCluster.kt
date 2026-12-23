@@ -109,13 +109,13 @@ class SubstrateSandboxCluster(
             Files.writeString(manifest, egress.manifest(settings.atespace))
             val made = askPolicy("create", name, "-f", manifest.toString())
             if (made.exit != 0 && ALREADY_EXISTS !in made.stderr) {
-                throw failed("create the egress policy of the actor", name, made)
+                throw failed("create the egress policy of the actor", name, made, lookAtPolicy(name))
             }
         } finally {
             Files.deleteIfExists(manifest)
         }
         val live = askPolicy("get", name, "-o", "json")
-        if (live.exit != 0) throw failed("report the egress policy of the actor", name, live)
+        if (live.exit != 0) throw failed("report the egress policy of the actor", name, live, lookAtPolicy(name))
         if (!egress.isHeldBy(parsed(live, name))) {
             throw SubstrateFailed(
                 "The egress policy of the actor $name is not the one that sandbox-egress-hosts.txt gives, so the " +
@@ -214,10 +214,14 @@ class SubstrateSandboxCluster(
             throw SubstrateFailed("kubectl-ate answered with text that is not JSON. ${lookAt(name)}")
         }
 
-    private fun failed(action: String, name: String, answer: AteResult): SubstrateFailed {
+    private fun lookAtPolicy(name: String): String =
+        "Run kubectl-ate get egress-policy $name -a ${settings.atespace}, and check that the service may create " +
+            "and get egress policies there."
+
+    private fun failed(action: String, name: String, answer: AteResult, next: String = lookAt(name)): SubstrateFailed {
         val detail = answer.stderr.lines().lastOrNull { it.isNotBlank() }.orEmpty().take(DETAIL_LIMIT)
         val retry = LASTING.none { "code = $it" in answer.stderr }
-        return SubstrateFailed("Substrate did not $action: $detail. ${lookAt(name)}", retry)
+        return SubstrateFailed("Substrate did not $action: $detail. $next", retry)
     }
 
     private fun lookAt(name: String): String {
