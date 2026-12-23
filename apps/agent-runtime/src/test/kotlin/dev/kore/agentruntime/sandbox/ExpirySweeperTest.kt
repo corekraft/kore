@@ -56,6 +56,34 @@ class ExpirySweeperTest {
         assertEquals(SandboxState.ARCHIVING, state())
     }
 
+    private fun sweepWithFirstFailing(failure: RuntimeException) {
+        val failing = object : SandboxCluster by cluster {
+            override fun runEnded(id: String): Boolean = if (id == "sbx-1") throw failure else false
+        }
+        sandbox(Duration.ofHours(2), id = "sbx-1")
+        sandbox(Duration.ofHours(2), id = "sbx-2")
+
+        ExpirySweeper(SandboxService(failing, settings, clock, CountingIds()), settings, clock).sweep()
+    }
+
+    @Test
+    fun `sweep ends the other agent sandboxes when the cluster fails for one of them`() {
+        sweepWithFirstFailing(SandboxActionFailed("no answer"))
+
+        assertEquals(SandboxState.HELD, state("sbx-1"))
+        assertEquals(SandboxState.ARCHIVING, state("sbx-2"))
+    }
+
+    @Test
+    fun `sweep throws an error that it does not expect, after it ended the other agent sandboxes`() {
+        val refused = assertThrows(IllegalStateException::class.java) {
+            sweepWithFirstFailing(IllegalStateException("a defect"))
+        }
+
+        assertEquals("a defect", refused.message)
+        assertEquals(SandboxState.ARCHIVING, state("sbx-2"))
+    }
+
     @Test
     fun `sweep leaves a held agent sandbox that was idle for 1 hour 59 minutes`() {
         sandbox(Duration.ofHours(1).plusMinutes(59))

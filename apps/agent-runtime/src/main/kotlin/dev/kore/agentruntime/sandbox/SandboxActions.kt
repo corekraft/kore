@@ -31,6 +31,7 @@ open class SandboxActionFailed(
     val retry: Boolean = true,
     val leftBehind: String? = null,
     val mayHaveRun: Boolean = false,
+    val withoutOutput: String = message,
 ) : RuntimeException(message)
 
 class SandboxActionUnavailable(

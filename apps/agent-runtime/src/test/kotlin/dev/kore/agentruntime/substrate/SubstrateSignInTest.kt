@@ -1,25 +1,39 @@
 package dev.kore.agentruntime.substrate
 
+import dev.kore.agentruntime.identity.IdentityAnswer
+import dev.kore.agentruntime.identity.IdentityRequest
+import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.ExpirySweeper
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxIds
+import dev.kore.agentruntime.sandbox.SandboxNotFound
+import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
+import dev.kore.agentruntime.sandbox.SignInPort
+import dev.kore.agentruntime.sandbox.StartEnded
+import dev.kore.agentruntime.sandbox.WorkerNotRevoked
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
+import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.io.TempDir
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 
+@ExtendWith(OutputCaptureExtension::class)
 class SubstrateSignInTest {
     @TempDir
     lateinit var directory: Path
@@ -27,17 +41,218 @@ class SubstrateSignInTest {
     private val ate = FakeAte()
     private val started = Instant.parse("2026-12-23T08:00:00Z")
 
-    private fun cluster() = SubstrateSandboxCluster(
-        ate,
+    private val settings = AgentRuntimeSettings(
+        sizes = AgentRuntimeSettings.Sizes(AgentRuntimeSettings.Dimensions(4, 4), AgentRuntimeSettings.Dimensions(4, 6)),
+        warmPool = 0,
+        quotas = mapOf("factory" to 2),
+        quotasDefault = 0,
+        expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 24),
+        links = AgentRuntimeSettings.Links("https://telemetry.example", "https://transcripts.example"),
+        kubernetes = AgentRuntimeSettings.Kubernetes("https://kubernetes.example", "/nonexistent/token"),
+        pod = AgentRuntimeSettings.Pod("agent-sandboxes", "", ""),
+    )
+    private val ids = object : SandboxIds {
+        override fun next(): String = "7"
+    }
+    private val confirming = ArchivePort { ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b") }
+    private val signedOut = mutableListOf<String>()
+    private val signIns = object : SignInPort {
+        override fun hasSignedIn(id: String) = true
+
+        override fun signOut(id: String) {
+            signedOut += id
+        }
+    }
+    private val marked = SandboxRequest(
+        "factory", "a6", "agent-runtime", "trial", "session-1", false, requestKey = "key-a", signIn = true,
+    )
+
+    private fun cluster(command: AteCommand = ate) = SubstrateSandboxCluster(
+        command,
         AgentRuntimeSettings.Substrate(atespace = "trial-space"),
         SandboxRecordFiles(directory),
     )
+
+    private fun service(
+        command: AteCommand = ate,
+        identity: WorkerIdentityPort? = null,
+        archive: ArchivePort = confirming,
+    ) = SandboxService(
+        cluster(command),
+        settings,
+        Clock.fixed(started, ZoneOffset.UTC),
+        ids,
+        archive,
+        identity = identity,
+        signIns = signIns,
+    )
+
+    private fun SandboxService.sweep() = ExpirySweeper(this, settings, Clock.fixed(started, ZoneOffset.UTC)).sweep()
+
+    private fun listsActors(arguments: List<String>) = arguments[2] == "-a"
 
     private fun spec(signIn: Boolean) = SandboxSpec(
         "7", "factory", "agent-runtime", "agent-runtime", "trial", SandboxSize("standard", 4, 4), signIn = signIn,
     )
 
     private fun suspends() = ate.calls.filter { it.startsWith("suspend") }
+
+    private val suspended = "The agent sandbox 7 was suspended, so a copy of its memory can exist. The service " +
+        "deletes it with no archive. End its session in the account settings."
+
+    private val crashed = "The agent sandbox 7 crashed and its files are gone. The service deletes it with no " +
+        "archive. End its session in the account settings."
+
+    private fun SandboxService.told() = notices("factory").map { it.message }
+
+    @Test
+    fun `the sweep deletes a marked agent sandbox that Substrate suspended, raises the alarm and tells the owner`(
+        output: CapturedOutput,
+    ) {
+        val service = service()
+        service.start(marked)
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+
+        service.sweep()
+
+        assertEquals(emptyMap<String, String>(), ate.actors)
+        assertTrue(suspended in service.told(), service.told().toString())
+        assertThrows(StartEnded::class.java) { service.start(marked) }
+        assertTrue("ALARM: Substrate suspended the marked agent sandbox 7" in output.out)
+        assertEquals(listOf("7"), service.ended("factory").map { it.id })
+        assertEquals(emptyList<String>(), suspends())
+    }
+
+    @Test
+    fun `the sweep deletes a marked agent sandbox that is suspending, also with no confirmed archive`() {
+        val service = service(archive = ArchivePort { ArchiveResult.Failed("no archive adapter is set") })
+        service.start(marked)
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDING"
+
+        service.sweep()
+
+        assertEquals(emptyMap<String, String>(), ate.actors)
+        assertTrue(suspended in service.told(), service.told().toString())
+    }
+
+    @Test
+    fun `the sweep deletes a crashed marked agent sandbox at once, with a sign-out and no wait for an archive`() {
+        val service = service(archive = ArchivePort { ArchiveResult.Failed("no archive adapter is set") })
+        service.start(marked)
+        ate.actors["sandbox-7"] = "ACTOR_STATE_CRASHED"
+
+        val unconfirmed = service.sweep()
+
+        assertEquals(emptyMap<String, String>(), ate.actors)
+        assertEquals(emptyList<Any>(), unconfirmed)
+        assertEquals(listOf("7"), signedOut)
+        assertTrue(crashed in service.told(), service.told().toString())
+        assertTrue(suspended !in service.told(), service.told().toString())
+    }
+
+    @Test
+    fun `before the sweep deletes it, a suspended marked agent sandbox runs no command and no resume`() {
+        val service = service()
+        service.start(marked)
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+        val before = ate.calls.count { it.startsWith("resume") }
+
+        val command = assertThrows(SandboxActionUnavailable::class.java) { service.runCommand("7", "uname") }
+        assertThrows(SandboxActionUnavailable::class.java) { service.resume("7") }
+
+        assertEquals(
+            "blocked: the agent sandbox 7 crashed or was suspended, so it runs nothing. The service deletes it " +
+                "at the next sweep; then start a new one.",
+            command.message,
+        )
+        assertEquals(before, ate.calls.count { it.startsWith("resume") })
+    }
+
+    @Test
+    fun `a delete that fails is an error line with no answer of Substrate, and the next sweep deletes it`(
+        output: CapturedOutput,
+    ) {
+        val service = service()
+        service.start(marked)
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+        ate.broken += "delete"
+
+        service.sweep()
+
+        val line = output.out.lines().single { "ERROR" in it && "the marked agent sandbox 7 is not deleted" in it }
+        val cause = "Substrate did not delete the actor. Run kubectl-ate get actor sandbox-7 -a trial-space"
+        assertTrue(cause in line, line)
+        assertTrue("code = Unavailable" !in output.out, output.out)
+
+        ate.broken -= "delete"
+        service.sweep()
+
+        assertEquals(emptyMap<String, String>(), ate.actors)
+    }
+
+    @Test
+    fun `a faulted marked agent sandbox whose record is not removed is an error that names the records directory`(
+        output: CapturedOutput,
+    ) {
+        val service = service({
+            if (it.first() == "delete") {
+                Files.delete(directory.resolve("7.json"))
+                Files.createDirectories(directory.resolve("7.json/in-the-way"))
+            }
+            ate.run(it)
+        })
+        service.start(marked)
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+
+        service.sweep()
+
+        val line = output.out.lines().single { "ERROR" in it && "the marked agent sandbox 7 is not deleted" in it }
+        assertTrue("agent-runtime.substrate.records" in line, line)
+        assertTrue("kubectl-ate" !in line, line)
+    }
+
+    @Test
+    fun `a faulted marked agent sandbox whose identity is not revoked is an error that names the Identity remedy`(
+        output: CapturedOutput,
+    ) {
+        val identities = object : WorkerIdentityPort {
+            override fun issue(request: IdentityRequest) =
+                IdentityAnswer.Issued("worker-${request.sandboxId}", emptyList(), emptyList(), request.expiresAt)
+
+            override fun revoke(workerIdentityId: String) = error("Identity is down.")
+        }
+        val service = service(identity = identities)
+        service.start(marked)
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+
+        service.sweep()
+
+        val line = output.out.lines().single { "ERROR" in it && "the marked agent sandbox 7 is not deleted" in it }
+        assertTrue("is not revoked" in line, line)
+        assertTrue("kubectl-ate" !in line, line)
+    }
+
+    @Test
+    fun `the sweep keeps a crashed agent sandbox with no mark until its archive is confirmed`() {
+        val service = service(archive = ArchivePort { ArchiveResult.Failed("no archive adapter is set") })
+        service.start(marked.copy(signIn = false, requestKey = "key-b"))
+        ate.actors["sandbox-7"] = "ACTOR_STATE_CRASHED"
+
+        service.sweep()
+
+        assertEquals(setOf("sandbox-7"), ate.actors.keys)
+    }
+
+    @Test
+    fun `the sweep leaves a suspended agent sandbox with no mark`() {
+        val service = service()
+        service.start(marked.copy(signIn = false, requestKey = "key-b"))
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+
+        service.sweep()
+
+        assertEquals(setOf("sandbox-7"), ate.actors.keys)
+    }
 
     @Test
     fun `the mark stays after a restart, and a suspend is still refused`() {
@@ -66,25 +281,105 @@ class SubstrateSignInTest {
     }
 
     @Test
-    fun `no automatic path suspends a marked agent sandbox`() {
-        val settings = AgentRuntimeSettings(
-            sizes = AgentRuntimeSettings.Sizes(AgentRuntimeSettings.Dimensions(4, 4), AgentRuntimeSettings.Dimensions(4, 6)),
-            warmPool = 0,
-            quotas = mapOf("factory" to 2),
-            quotasDefault = 0,
-            expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 24),
-            links = AgentRuntimeSettings.Links("https://telemetry.example", "https://transcripts.example"),
-            kubernetes = AgentRuntimeSettings.Kubernetes("https://kubernetes.example", "/nonexistent/token"),
-            pod = AgentRuntimeSettings.Pod("agent-sandboxes", "", ""),
-        )
-        val ids = object : SandboxIds {
-            override fun next(): String = "7"
+    fun `a marked agent sandbox whose actor is gone ends with its sign-out, and its start does not run again`() {
+        val service = service()
+        service.start(marked)
+        ate.actors.clear()
+        assertThrows(SandboxNotFound::class.java) { service.get("7") }
+
+        repeat(2) { service.sweep() }
+
+        assertEquals(listOf("7"), signedOut)
+        assertEquals(listOf("7"), service.ended("factory").map { it.id })
+        assertEquals(1, service.notices("factory").size)
+        assertThrows(StartEnded::class.java) { service.start(marked) }
+        assertEquals(emptyList<SandboxRecord>(), SandboxRecordFiles(directory).all())
+    }
+
+    @Test
+    fun `a list of actors that leaves one out ends no marked agent sandbox`() {
+        val service = service({ if (listsActors(it)) AteResult(0, """{"actors":[]}""", "") else ate.run(it) })
+        service.start(marked)
+
+        service.sweep()
+
+        assertEquals(emptyList<String>(), signedOut)
+        assertEquals(listOf("7"), SandboxRecordFiles(directory).all().map { it.spec.id })
+    }
+
+    @Test
+    fun `a stop that ends a marked agent sandbox during the sweep is not run a second time by it`() {
+        var duringList: () -> Unit = {}
+        val service = service({
+            if (listsActors(it)) duringList.also { duringList = {} }()
+            ate.run(it)
+        })
+        service.start(marked)
+        duringList = { service.stop("7") }
+
+        service.sweep()
+
+        assertEquals(listOf("7"), signedOut)
+        assertEquals(listOf("7"), service.ended("factory").map { it.id })
+    }
+
+    @Test
+    fun `a stop whose revoke fails is finished with the revoke, also when the actor goes away before the sweep`() {
+        val revoked = mutableListOf<String>()
+        var revokeFails = true
+        val identities = object : WorkerIdentityPort {
+            override fun issue(request: IdentityRequest) =
+                IdentityAnswer.Issued("worker-${request.sandboxId}", emptyList(), emptyList(), request.expiresAt)
+
+            override fun revoke(workerIdentityId: String) {
+                check(!revokeFails) { "Identity is down." }
+                revoked += workerIdentityId
+            }
         }
-        val confirming = ArchivePort { ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b") }
+        val service = service(identity = identities)
+        service.start(marked)
+        assertThrows(WorkerNotRevoked::class.java) { service.stop("7") }
+        ate.actors.clear()
+        revokeFails = false
+
+        service.sweep()
+
+        assertEquals(listOf("worker-7"), revoked)
+        assertEquals(listOf("7"), service.ended("factory").map { it.id })
+    }
+
+    private fun startCutOffAtResume() {
+        val cutOff = AteCommand { if (it.first() == "resume") throw Error("the service stops here") else ate.run(it) }
+        assertThrows(Error::class.java) { service(cutOff).start(marked) }
+    }
+
+    @Test
+    fun `a suspended marked agent sandbox with a sign-in ends with the alarm, also when its start did not finish`() {
+        startCutOffAtResume()
+        val service = service()
+
+        service.sweep()
+
+        assertEquals(emptyMap<String, String>(), ate.actors)
+        assertTrue(suspended in service.told(), service.told().toString())
+    }
+
+    @Test
+    fun `a marked agent sandbox with a sign-in and no actor is signed out, also when its start did not finish`() {
+        startCutOffAtResume()
+        ate.actors.clear()
+
+        service().sweep()
+
+        assertEquals(listOf("7"), signedOut)
+    }
+
+    @Test
+    fun `no automatic path suspends a marked agent sandbox`() {
         val service = SandboxService(cluster(), settings, Clock.fixed(started, ZoneOffset.UTC), ids, confirming)
         service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-1", false, signIn = true))
 
-        val later = Clock.fixed(started.plusSeconds(3 * 3600), ZoneOffset.UTC)
+        val later = Clock.fixed(started.plusSeconds(25 * 3600), ZoneOffset.UTC)
         ExpirySweeper(service, settings, later).sweep()
 
         assertEquals(emptyList<String>(), ate.actors.keys.toList())
