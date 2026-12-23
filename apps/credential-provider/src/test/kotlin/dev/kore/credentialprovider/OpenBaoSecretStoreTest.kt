@@ -231,10 +231,10 @@ class OpenBaoSecretStoreTest {
     }
 
     @Test
-    fun `gives an empty value for a stored empty string`() {
+    fun `gives no value for a stored empty string`() {
         stand.readBody = """{"data":{"data":{"value":""}}}"""
 
-        assertEquals(0, store().read("acme", "payments")!!.size)
+        assertNull(store().read("acme", "payments"))
     }
 
     @Test
@@ -322,7 +322,7 @@ class OpenBaoSecretStoreTest {
     }
 
     @Test
-    fun `reports an empty value as unavailable, and gives no value`() {
+    fun `refuses an empty stored value as a missing value, and gives no value`() {
         stand.readBody = """{"data":{"data":{"value":""}}}"""
         val grants = object : WorkerGrants {
             override fun findBySandbox(sandboxId: String): WorkerIdentity = WorkerIdentity(
@@ -341,8 +341,8 @@ class OpenBaoSecretStoreTest {
             "spiffe://substrate-actor.local/actor/ate-demo-sandbox/sandbox-alpha",
         )
 
-        assertInstanceOf(FetchResult.Unavailable::class.java, result)
-        assertTrue(lines.single().contains("result=unavailable"))
+        assertInstanceOf(FetchResult.Refused::class.java, result)
+        assertTrue(lines.single().contains("result=refused"))
     }
 
     private fun storeRefusing(

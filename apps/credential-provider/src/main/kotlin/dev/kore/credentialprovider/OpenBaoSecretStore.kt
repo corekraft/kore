@@ -141,6 +141,7 @@ class OpenBaoSecretStore(
             )
         }
         val value = node.asText()
+        if (value.isEmpty()) return null
         if (value.any { it.isISOControl() }) {
             throw StoreFailure(
                 "the stored value has a control character",
