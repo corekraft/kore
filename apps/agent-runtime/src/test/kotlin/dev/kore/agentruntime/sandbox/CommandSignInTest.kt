@@ -7,13 +7,14 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 
 private const val CHECK = "test -f \"\${CLAUDE_CONFIG_DIR:-\$HOME/.claude}/.credentials.json\""
-private const val SIGN_OUT = "claude auth logout >/dev/null 2>&1"
+private const val SIGN_OUT = "timeout 60 claude auth logout >/dev/null 2>&1"
 
 class CommandSignInTest {
     private val sent = mutableListOf<String>()
@@ -105,6 +106,25 @@ class CommandSignInTest {
             "The sign-out in the agent sandbox 7 ended with exit code 1. End its session in the account settings.",
             failed.message,
         )
+    }
+
+    @Test
+    fun `a cluster that runs commands and keeps records signs out in the sandbox`() {
+        val running = object : SandboxCluster by records, SandboxActions by actions {}
+
+        assertInstanceOf(CommandSignIn::class.java, signInFor(running)).signOut("7")
+
+        assertEquals(listOf(CHECK, SIGN_OUT), sent)
+    }
+
+    @Test
+    fun `a cluster that runs no command, or keeps no records, has no sign-in adapter`() {
+        val forgetful = object : SandboxCluster by records, SandboxActions by actions {
+            override val keepsRecords = false
+        }
+
+        assertEquals(NoSignIn, signInFor(records))
+        assertEquals(NoSignIn, signInFor(forgetful))
     }
 
     private var now = Instant.parse("2026-12-23T08:00:00Z")
