@@ -101,6 +101,26 @@ class AccessTest(unittest.TestCase):
 
         self.assertIn("404 SANDBOX_NOT_FOUND", str(refused.exception))
 
+    def test_refuses_a_port_that_no_computer_has_and_says_what_to_send(self):
+        for url in ("https://agents.test:abc", "https://agents.test:99999"):
+            with self.assertRaises(access.Refused) as refused:
+                access.service(url, self.internal.ca)
+            self.assertIn("Send https://<host>[:<port>].", str(refused.exception))
+        with self.assertRaises(access.Refused) as refused:
+            access.service("https://agents.test", self.internal.ca, "127.0.0.1:99999")
+        self.assertIn("Send --address <host>:<port>.", str(refused.exception))
+
+    def test_gives_the_message_of_the_service_in_place_of_its_own_remedy(self):
+        self.service.answers[SANDBOX] = [(403, {"code": "MADE_UP", "message": "Sign in as the named person."})]
+
+        with self.assertRaises(access.Refused) as refused:
+            access.marked(self.reach_service(), "sbx-1", TOKEN)
+
+        self.assertEqual(
+            "The service answered 403 MADE_UP for the agent sandbox sbx-1. Sign in as the named person.",
+            str(refused.exception),
+        )
+
     def test_names_a_remedy_that_fits_the_answer_when_the_service_gives_no_message(self):
         for status, remedy in (
             (401, "Run the command again to sign in again."),
