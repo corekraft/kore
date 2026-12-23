@@ -142,11 +142,16 @@ export const runsJudgeTool = (
 ): boolean =>
   expand(segment).some((line) => {
     const { name, args } = commandOf(line);
+    const launched =
+      name === "node" && harness.test(args[0] ?? "")
+        ? args.slice(1)
+        : undefined;
+    const named = name === "harness" ? args : undefined;
+    const judge = launched ?? named;
     return (
-      name === "node" &&
-      harness.test(args[0] ?? "") &&
-      args[1] === "judge" &&
-      ["merge", "send-back", "approve"].includes(args[2] ?? "") &&
+      judge !== undefined &&
+      judge[0] === "judge" &&
+      ["merge", "send-back", "approve"].includes(judge[1] ?? "") &&
       !harnessHelp(name, args)
     );
   });
