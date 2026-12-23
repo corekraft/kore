@@ -57,7 +57,8 @@ spec:
             capabilities: {drop: [ALL]}
       volumes:
         - {name: tmp, emptyDir: {}}
-        - {name: records, persistentVolumeClaim: {claimName: agent-runtime-records}}
+        - name: records
+          persistentVolumeClaim: {claimName: agent-runtime-records}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
