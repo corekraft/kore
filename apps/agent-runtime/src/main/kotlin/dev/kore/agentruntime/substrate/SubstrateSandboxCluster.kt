@@ -14,6 +14,7 @@ import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
+import java.nio.file.Files
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import tools.jackson.core.JacksonException
@@ -53,10 +54,14 @@ class SubstrateSandboxCluster(
     private val ate: AteCommand,
     private val settings: AgentRuntimeSettings.Substrate,
     private val channel: ActorChannel = ActorChannel { _, _ -> throw SandboxActionUnavailable(NO_ROUTE) },
+    private val egress: EgressPolicy = EgressPolicy.listed(),
 ) : SandboxCluster, SandboxActions {
     override fun suspend(id: String) = change("suspend", "suspend the actor", id)
 
-    override fun resume(id: String) = change("resume", "start the actor", id)
+    override fun resume(id: String) {
+        confine(actorOf(id))
+        change("resume", "start the actor", id)
+    }
 
     override fun run(id: String, command: String): CommandResult = channel.run(actorOf(id), command)
 
@@ -80,6 +85,7 @@ class SubstrateSandboxCluster(
         try {
             ours = actor(spec.id) == null
             if (ours) ours = make(name)
+            confine(name)
             val resumed = ask("resume", name)
             if (resumed.exit != 0) throw failed("start the actor", name, resumed)
         } catch (failure: RuntimeException) {
@@ -96,6 +102,31 @@ class SubstrateSandboxCluster(
         if (ALREADY_EXISTS in made.stderr) return false
         throw failed("create the actor", name, made)
     }
+
+    private fun confine(name: String) {
+        val manifest = Files.createTempFile("egress-", ".json")
+        try {
+            Files.writeString(manifest, egress.manifest(settings.atespace))
+            val made = askPolicy("create", name, "-f", manifest.toString())
+            if (made.exit != 0 && ALREADY_EXISTS !in made.stderr) {
+                throw failed("create the egress policy of the actor", name, made)
+            }
+        } finally {
+            Files.deleteIfExists(manifest)
+        }
+        val live = askPolicy("get", name, "-o", "json")
+        if (live.exit != 0) throw failed("report the egress policy of the actor", name, live)
+        if (!egress.isHeldBy(parsed(live, name))) {
+            throw SubstrateFailed(
+                "The egress policy of the actor $name is not the one that sandbox-egress-hosts.txt gives, so the " +
+                    "actor does not run. Stop the agent sandbox, then start a new one.",
+                retry = false,
+            )
+        }
+    }
+
+    private fun askPolicy(verb: String, name: String, vararg rest: String): AteResult =
+        ate.run(listOf(verb, "egress-policy", name, "-a", settings.atespace) + rest)
 
     private fun discard(id: String, failure: RuntimeException) {
         val name = actorOf(id)
