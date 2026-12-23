@@ -30,6 +30,10 @@ secrets, not application secrets, and they never go into git.
 "The object store" in this record is the SeaweedFS store. "The secrets store"
 is the store of the principle.
 
+Owner-main ruled that the rules for copies, rotation and end of these keys
+follow the rules of the signing keys. This pull request adds that record:
+[docs(agent-runtime): record the exception for the Substrate signing keys that a Job makes in kore-nonprod](https://github.com/corekraft/kore/pull/8542).
+
 ## Decision
 
 Permit the keys of two identities in three Kubernetes Secrets.
@@ -136,10 +140,6 @@ The exception ends at the first of these events:
 - 2027-03-31. Only owner-main can renew the exception. Without a renewal, the
   agent runtime lane removes Agent Substrate from kore-nonprod and deletes the
   three Secrets before that date, with the approval of owner-main.
-
-The same rules, in full, are in this record:
-
-- [The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store](https://github.com/corekraft/kore/pull/8542)
 
 ## Consequences
 
