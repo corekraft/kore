@@ -36,6 +36,7 @@ export type { ChartLockRow } from "./chart-lock-drift.js";
 export { composeGoldenPathDelivery } from "./golden-path-delivery.js";
 export { goldenPathArgs } from "./golden-path-args.js";
 export { recordOrganizationHostValues } from "./golden-path-delivery-derived.js";
+export { lanesDeliveryValues } from "./golden-path-delivery-lanes.js";
 export { composeSuborgDelivery } from "./suborg-delivery.js";
 export { composePlatformDelivery } from "./platform-delivery.js";
 export type { DeliveryLocks } from "./platform-delivery.js";

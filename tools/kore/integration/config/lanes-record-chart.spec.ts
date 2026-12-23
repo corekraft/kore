@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { findRoot, loadRepository } from "../../src/config/index.js";
-import { lanesDeliveryValues } from "../../src/platform/golden-path-delivery-lanes.js";
+import { lanesDeliveryValues } from "../../src/platform/index.js";
 
 const run = promisify(execFile);
 const revision = "c".repeat(40);
