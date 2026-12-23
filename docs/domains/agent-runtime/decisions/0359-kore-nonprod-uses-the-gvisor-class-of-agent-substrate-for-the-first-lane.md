@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: kore-nonprod uses the gVisor class of Agent Substrate for one lane on one node, the first sign-in there has eight conditions, and three gaps of Substrate v1.1.0 stay as accepted risks.
+summary: kore-nonprod uses the gVisor class of Agent Substrate for one lane on one node and opens no egress traffic, the first sign-in there has nine conditions, and three gaps of Substrate v1.1.0 stay as accepted risks.
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
@@ -12,16 +12,18 @@ Source: [`docs/domains/agent-runtime/CHARTER.md` § What it offers](../CHARTER.m
 Refines:
 
 - [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md)
+- [docs(agent-runtime): record the exception for the Substrate signing keys that a Job makes in kore-nonprod](https://github.com/corekraft/kore/pull/8542).
+  Its record says what the egress gateway can open.
+- [docs(agent-runtime): record the one exception for the owner's Claude sign-in inside an agent sandbox](https://github.com/corekraft/kore/pull/8498).
+  GitHub leaves its list of hosts.
 
 ## Context
 
 The record above keeps the choice between the gVisor class and the microVM
 class open. The first sign-in of the owner needs one class.
 
-The pull request
-[docs(agent-runtime): record the one exception for the owner's Claude sign-in inside an agent sandbox](https://github.com/corekraft/kore/pull/8498)
-permits that sign-in in one marked agent sandbox. That record is not on `main`
-yet. Owner-main decided the points below on 2026-12-23.
+The second pull request above holds the record that permits that sign-in in one
+marked agent sandbox. That record is not on `main` yet. Owner-main decided the points below on 2026-12-23.
 
 ## Decision
 
@@ -37,9 +39,9 @@ The reasons are:
 - The microVM class has no result at all.
 
 A marked agent sandbox is an agent sandbox with the mark for sign-in. It does
-hold one credential: the Claude sign-in of the
-owner. Its agent also reads text from a public repository. So hostile text can
-reach an agent that holds the sign-in.
+hold one credential: the Claude sign-in of the owner. Its agent also reads text
+from a public repository. So hostile text can reach an agent that holds the
+sign-in.
 
 One risk of the gVisor class stays. A gVisor escape reaches the node. So it also
 reaches the other workloads and the Secrets of kore-nonprod.
@@ -71,6 +73,32 @@ conditions and the output limits of the sign-in exception. All of them must hold
 8. The first sign-in uses a new actor template with a new name. A person makes it
    directly before the sign-in. So the node holds no old copy of its golden
    snapshot.
+9. A rehearsal run shows three things. The sandbox sees the public certificate
+   of a Claude host. The gateway refuses a host that is not on the list. An
+   `https` rule opens nothing. A test with a made-up value shows that the
+   gateway cannot read the traffic.
+
+### The traffic that leaves an agent sandbox
+
+kore-nonprod opens no traffic. Substrate v1.1.0 can pass TLS on by host name,
+still encrypted. `api/ateapi/v1/ateapi.proto` has the rule `tls_passthrough`,
+and the chain `egress_passthrough` of `manifests/ate-install/atenet-egress.yaml`
+does not decrypt it.
+
+- Each egress policy holds only `tls_passthrough` rules with exact host names.
+- A patch of Kore removes the chain that opens TLS from the egress gateway. So an
+  `https` rule opens nothing.
+- No actor template mounts the trust bundle of `egress-mitm-ca-pool`.
+- The list holds the hosts of the sign-in, `claude.ai` and
+  `platform.claude.com`, and the model host `api.anthropic.com`.
+- It holds one package source, `downloads.claude.ai`, for the download of Claude
+  Code. Each other tool is in the image.
+- `github.com` is not on the list. agent-runtime does the GitHub work.
+
+The gateway sees the host name and the port, and no content. So it does not stop
+data that the sandbox sends to an allowed host. Each host on the list is a way
+out, the package source also. For example, hostile text can tell the agent to
+send data to `api.anthropic.com` with a foreign account.
 
 ### The golden snapshot
 
@@ -82,8 +110,8 @@ The store is the object store that kore-nonprod already has. Substrate has its
 own bucket and its own identity there. Only the platform part holds that
 identity. Kore adds no new store.
 
-A start checks the digest of the golden snapshot. Substrate cannot do this, so
-Kore does it outside the code of Substrate:
+Each start of a marked agent sandbox checks the digest of the golden snapshot.
+Substrate cannot do this, so Kore does it outside the code of Substrate:
 
 - A Job of Kore records the digest of each golden snapshot object when Substrate
   makes the snapshot.
@@ -101,18 +129,18 @@ Kore does it outside the code of Substrate:
 This check does not close the gap between the check and the read. A writer of
 the bucket can change an object after the check and before Substrate reads it.
 
-Kore also tries a store identity that can only read for the parts that run. The
-source of Substrate v1.1.0 shows that the parts that run write the store when
-they make a golden snapshot:
+The parts that run keep one identity that can write. Owner-main asked for an
+identity for them that can only read. The source of Substrate v1.1.0 shows that
+these parts write the store when they make a golden snapshot:
 
 - atelet uploads the snapshot (`cmd/atelet/main.go`,
   `uploadExternalCheckpoint`).
 - ate-api-server copies it for the golden tag
   (`cmd/ateapi/internal/controlapi/workflow.go`, `CopySnapshot`).
 
-So Substrate does not run with a read-only identity, and the platform part keeps
-one identity that can write. This comes from the source, and no run shows it
-yet.
+No run tested an identity that can only read. The recorded run on the local
+cluster of the ticket tests it. If Substrate works with it, a change to this
+record uses it.
 
 ### Three gaps of Substrate v1.1.0
 
@@ -146,6 +174,9 @@ lane, or before untrusted work.
 ## Consequences
 
 - This record permits no install, no flag and no `platform up`.
+- On kore-nonprod the egress gateway adds no credential to a request. This
+  changes the record of Agent Substrate for kore-nonprod.
+- With the patch, no part needs the Secret `egress-mitm-ca-pool` to start.
 - On kore-nonprod an agent sandbox is not a microVM. The glossary changes with
   the result of the microVM test.
 - The actor template of agent-runtime sets a user and a group that are not root
