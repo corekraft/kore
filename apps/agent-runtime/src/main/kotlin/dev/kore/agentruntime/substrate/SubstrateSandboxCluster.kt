@@ -17,6 +17,7 @@ import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SignInChanged
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
+import java.nio.file.Files
 import java.time.Instant
 import org.slf4j.LoggerFactory
 import tools.jackson.core.JacksonException
@@ -79,9 +80,16 @@ class SubstrateSandboxCluster(
         change("suspend", "suspend the actor", id)
     }
 
-    override fun resume(id: String) = change("resume", "start the actor", id)
+    override fun resume(id: String) {
+        confine(actorOf(id))
+        change("resume", "start the actor", id)
+    }
 
-    override fun run(id: String, command: String): CommandResult = channel.run(actorOf(id), command)
+    override fun run(id: String, command: String): CommandResult {
+        val name = actorOf(id)
+        requirePolicy(name)
+        return channel.run(name, command)
+    }
 
     override fun terminal(
         id: String,
@@ -99,6 +107,7 @@ class SubstrateSandboxCluster(
     }
 
     private val json = JsonMapper.builder().build()
+    private val egress = EgressPolicy.listed()
 
     override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord {
         requireSupported(spec)
@@ -121,6 +130,7 @@ class SubstrateSandboxCluster(
         try {
             ours = actor(spec.id) == null
             if (ours) ours = make(name)
+            confine(name, kept = false)
             val resumed = ask("resume", name)
             if (resumed.exit != 0) throw failed("start the actor", name, resumed)
             records.update(spec.id) { it.copy(spec = it.spec.copy(requestKey = spec.requestKey), unfinished = false) }
@@ -138,6 +148,35 @@ class SubstrateSandboxCluster(
         if (ALREADY_EXISTS in made.stderr) return false
         throw failed("create the actor", name, made)
     }
+
+    private fun confine(name: String, kept: Boolean = true) {
+        val manifest = Files.createTempFile("egress-", ".json")
+        try {
+            Files.writeString(manifest, egress.manifest(settings.atespace))
+            val made = askPolicy("create", name, "-f", manifest.toString())
+            if (made.exit != 0 && ALREADY_EXISTS !in made.stderr) {
+                throw failed("create the egress policy of the actor", name, made, lookAtPolicy(name))
+            }
+        } finally {
+            Files.deleteIfExists(manifest)
+        }
+        requirePolicy(name, kept)
+    }
+
+    private fun requirePolicy(name: String, kept: Boolean = true) {
+        val live = askPolicy("get", name, "-o", "json")
+        if (live.exit != 0) throw failed("report the egress policy of the actor", name, live, lookAtPolicy(name))
+        val wrong = when {
+            live.stdout.isBlank() -> "The actor $name has no egress policy"
+            egress.isHeldBy(parsed(live, name)) -> return
+            else -> "The egress policy of the actor $name is not the one that sandbox-egress-hosts.txt gives"
+        }
+        val replace = if (kept) " Then stop the agent sandbox and start a new one." else ""
+        throw SubstrateFailed("$wrong, so the service starts nothing in it. ${lookAtPolicy(name)}$replace", retry = false)
+    }
+
+    private fun askPolicy(verb: String, name: String, vararg rest: String): AteResult =
+        ate.run(listOf(verb, "egress-policy", name, "-a", settings.atespace) + rest)
 
     private fun discard(id: String, failure: RuntimeException) {
         val name = actorOf(id)
@@ -265,13 +304,17 @@ class SubstrateSandboxCluster(
             throw SubstrateFailed("kubectl-ate answered with text that is not JSON. ${lookAt(name)}")
         }
 
-    private fun failed(action: String, name: String, answer: AteResult): SubstrateFailed {
+    private fun lookAtPolicy(name: String): String =
+        "Run kubectl-ate get egress-policy $name -a ${settings.atespace}, and check that the service may create " +
+            "and get egress policies there."
+
+    private fun failed(action: String, name: String, answer: AteResult, next: String = lookAt(name)): SubstrateFailed {
         val detail = answer.stderr.lines().lastOrNull { it.isNotBlank() }.orEmpty().take(DETAIL_LIMIT)
         val retry = LASTING.none { "code = $it" in answer.stderr }
         return SubstrateFailed(
-            "Substrate did not $action: $detail. ${lookAt(name)}",
+            "Substrate did not $action: $detail. $next",
             retry,
-            withoutOutput = "Substrate did not $action. ${lookAt(name)}",
+            withoutOutput = "Substrate did not $action. $next",
         )
     }
 

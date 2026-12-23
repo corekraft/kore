@@ -297,8 +297,11 @@ class SubstrateSignInTest {
         cluster.runEnded("7")
         cluster.delete("7")
 
-        assertEquals(setOf("get", "create", "resume", "delete"), ate.calls.map { it.substringBefore(' ') }.toSet())
-        assertEquals(setOf("actor"), ate.calls.map { it.split(' ')[1] }.toSet())
+        val ofActor = ate.calls.filter { it.split(' ')[1] == "actor" }
+        assertEquals(setOf("get", "create", "resume", "delete"), ofActor.map { it.substringBefore(' ') }.toSet())
+        val others = ate.calls - ofActor.toSet()
+        val ofPolicy = others.map { it.split(' ').take(2).joinToString(" ") }.toSet()
+        assertEquals(setOf("create egress-policy", "get egress-policy"), ofPolicy)
         assertEquals(1, ate.calls.count { it.endsWith("--template sandbox-template") })
     }
 
