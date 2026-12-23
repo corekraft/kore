@@ -12,6 +12,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -191,14 +192,28 @@ class SubstrateSandboxClusterTest {
     }
 
     @Test
-    fun `an actor with no policy is named as such, with the next step`() {
+    fun `a failed start names the missing policy and how to read it, with no agent sandbox to stop`() {
         ate.livePolicy = ""
 
         val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "session-1", started) }
 
         val message = failed.message.orEmpty()
         assertTrue("sandbox-7 has no egress policy" in message, message)
-        assertTrue("Stop the agent sandbox, then start a new one." in message, message)
+        assertTrue("kubectl-ate get egress-policy sandbox-7 -a trial-space" in message, message)
+        assertFalse("stop the agent sandbox" in message, message)
+    }
+
+    @Test
+    fun `a refused resume or command says how to read the policy and to replace the agent sandbox`() {
+        cluster.create(spec("7"), "session-1", started)
+        ate.livePolicy = ""
+
+        for (refused in listOf<() -> Unit>({ cluster.resume("7") }, { cluster.run("7", "uname -a") })) {
+            val message = assertThrows(SubstrateFailed::class.java) { refused() }.message.orEmpty()
+
+            assertTrue("kubectl-ate get egress-policy sandbox-7 -a trial-space" in message, message)
+            assertTrue("stop the agent sandbox and start a new one" in message, message)
+        }
     }
 
     @Test
