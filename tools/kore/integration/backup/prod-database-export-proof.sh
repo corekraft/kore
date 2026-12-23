@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 usage() {
-  echo "usage: prod-database-export-proof.sh <identity-file> check|run. Run it from the root of a kore checkout with tools/kore built (npm --prefix tools/kore run build). check tests the identity and the container runtime only. run also reads prod and exports it." >&2
+  echo "usage: prod-database-export-proof.sh <identity-file> check|run. Run it from the root of a kore checkout with tools/kore built (npm --prefix tools/kore run build). check tests the identity and the container runtime only. run also reads prod and exports it. Each run needs a recorded approval of the owner first." >&2
   exit 2
 }
 [ $# -eq 2 ] || usage
@@ -78,11 +78,12 @@ copy_gone() {
 verify_export() {
   t node -e '
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
-const [json, cluster, dir] = process.argv.slice(1);
-const fail = (reason) => console.log("FAIL " + reason);
+const [json, cluster, dir, ns] = process.argv.slice(1);
+const fail = (reason, next = `run the export of namespace ${ns} again, then run this proof again.`) => console.log("FAIL " + reason + " Next: " + next);
 try {
   const listed = JSON.parse(fs.readFileSync(json, "utf8")).exports.filter((entry) => entry.cluster === cluster);
-  if (listed.length !== 1) fail(`the export lists ${listed.length} files for ${cluster}.`);
+  if (listed.length === 0) fail(`the export lists 0 files for ${cluster}, so the cluster lacks the label platform.kore.dev/retention=Retain.`, "check the retention column of the cluster list printed at the start; have the owner of the cluster set platform.kore.dev/retention=Retain on it, then run this proof again.");
+  else if (listed.length !== 1) fail(`the export lists ${listed.length} files for ${cluster}.`);
   else {
     const { artifact, manifest } = listed[0];
     const made = JSON.parse(fs.readFileSync(path.join(dir, manifest), "utf8"));
@@ -94,7 +95,7 @@ try {
 } catch (error) {
   fail(`the export or its manifest cannot be read: ${error.message}.`);
 }
-' "$1" "$2" "$3"
+' "$1" "$2" "$3" "$4"
 }
 
 echo "== what an export would meet (names of clusters and volumes only)"
@@ -122,10 +123,10 @@ prove() {
   prod_exec "$ns" "$cluster" psql -d app -At -v ON_ERROR_STOP=1 -c "$ROLES_SQL" > "$OUT/$tag.roles.sql"
   prod_exec "$ns" "$cluster" psql -d app -At -v ON_ERROR_STOP=1 -c "$5" > "$OUT/$tag.version.prod"
   local verified
-  verified=$(verify_export "$OUT/$tag.export.json" "$cluster" "$PWD/.kore/exports/prod")
+  verified=$(verify_export "$OUT/$tag.export.json" "$cluster" "$PWD/.kore/exports/prod" "$ns")
   case "$verified" in
     "OK "*) file=${verified#OK } ;;
-    *) echo "STOP: ${verified#FAIL } Next: run the export of namespace $ns again, then run this proof again."; exit 1 ;;
+    *) echo "STOP: ${verified#FAIL }"; exit 1 ;;
   esac
   echo "encrypted export: $(wc -c < "$file" | tr -d ' ') bytes"
 
