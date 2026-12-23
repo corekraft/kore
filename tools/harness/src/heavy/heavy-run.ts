@@ -33,14 +33,12 @@ export interface RunnerModes {
   nestedRun: RunnerMode;
   lockFolder: RunnerMode;
   wrapper: RunnerMode;
-  expansion: RunnerMode;
 }
 
 export const RUNNER_MODES: RunnerModes = {
   nestedRun: "enforce",
   lockFolder: "enforce",
   wrapper: "audit",
-  expansion: "audit",
 };
 
 export interface HeavyRunDeps {
@@ -69,11 +67,12 @@ const AUDIT_LOCK_FOLDER =
   "an argument names the heavy lock folder, so the command could move or delete the lock. The command still runs.";
 
 const AUDIT_EXPANSION =
-  "an argument has a shell expansion, so the check cannot see the word it becomes. The command still runs.";
+  "an argument has a shell expansion, so the check cannot see the word it becomes. The runner cannot see quotes, so it cannot tell a quoted literal from an open one. The command still runs.";
 
 function gate(
   deps: HeavyRunDeps,
   mode: RunnerMode,
+  kind: string,
   reason: string,
   auditText = reason,
 ): number | undefined {
@@ -81,7 +80,7 @@ function gate(
     deps.stderr(`Not run: ${reason}\n`);
     return EXIT_REFUSED;
   }
-  deps.stderr(`[heavy-run:audit] ${auditText}\n`);
+  deps.stderr(`[heavy-run:audit runner ${kind}] ${auditText}\n`);
   return undefined;
 }
 
@@ -100,15 +99,15 @@ function shapeGate(
   modes: RunnerModes,
 ): number | undefined {
   if (deps.env[HELD_MARK] !== undefined) {
-    return gate(deps, modes.nestedRun, NESTED, AUDIT_NESTED);
+    return gate(deps, modes.nestedRun, "nested", NESTED, AUDIT_NESTED);
   }
   const wrapper = wrapperRefusal(argv);
   if (wrapper !== undefined) {
-    return gate(deps, modes.wrapper, wrapper);
+    return gate(deps, modes.wrapper, "wrapper", wrapper);
   }
   const expansion = expansionRefusal(argv);
   if (expansion !== undefined) {
-    return gate(deps, modes.expansion, expansion, AUDIT_EXPANSION);
+    return gate(deps, "audit", "expansion", expansion, AUDIT_EXPANSION);
   }
   return undefined;
 }
@@ -126,6 +125,7 @@ function lockFolderGate(
   return gate(
     deps,
     modes.lockFolder,
+    "lock folder",
     `\`${named}\` names the heavy lock folder, so the command could move or delete the lock. Instead, run the command without naming that folder.`,
     AUDIT_LOCK_FOLDER,
   );
