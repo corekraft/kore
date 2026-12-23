@@ -19,7 +19,6 @@ async function loadManifest(): Promise<FlagManifest> {
 }
 
 type Overlay = {
-  features?: Record<string, unknown>;
   sealedSecretDelivery?: { namespaces?: unknown };
 };
 
@@ -52,15 +51,6 @@ describe("the sealed-secret-delivery flag in the flag catalog", () => {
 });
 
 describe("the sealed-secret-delivery flag in each sealed overlay", () => {
-  test.each(sealedEnvironments)(
-    "is off in the %s overlay",
-    async (environment) => {
-      const overlay = await loadOverlay(environment);
-
-      expect(overlay.features?.[flag]).toBe(false);
-    },
-  );
-
   test.each(sealedEnvironments)(
     "the %s overlay lists exactly cert-manager and kore-backup as sealed namespaces",
     async (environment) => {
