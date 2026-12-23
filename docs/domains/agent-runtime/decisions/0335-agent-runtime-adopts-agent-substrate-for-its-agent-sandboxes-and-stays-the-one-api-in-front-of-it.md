@@ -151,6 +151,14 @@ A switch at a start of the service does the same. The new adapter does not list,
 stop or expire the agent sandboxes of the other one. So switch the flag only when
 no agent sandbox runs in the adapter that the switch leaves.
 
+## The store of the records
+
+Substrate keeps no data of Kore with an actor. So agent-runtime keeps one JSON
+file for each agent sandbox in the directory `agent-runtime.substrate.records`,
+on a volume that stays when the service stops. A record holds no token. A
+database or a Kubernetes object needs one more thing to run or one more right.
+The limit: only one instance of the service can use the directory.
+
 ## Consequences
 
 - Worker pods run as uid 0. They are not privileged. They have no seccomp
