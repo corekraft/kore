@@ -10,6 +10,7 @@ import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.ExpirySweeper
 import dev.kore.agentruntime.sandbox.QuotaExceeded
+import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxActions
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxExpired
@@ -372,6 +373,23 @@ class SubstrateRestartTest {
         ExpirySweeper(started(identities), settings, clock).sweep()
 
         assertEquals(1, revoked.size, revoked.toString())
+    }
+
+    @Test
+    fun `a marked agent sandbox whose start did not finish runs nothing, and says to send the start again`() {
+        fault = { if (it == "resume") throw Error("the service stops here") }
+        assertThrows(Error::class.java) { started().start(request(key = "key-a").copy(signIn = true)) }
+        fault = {}
+        val service = started()
+        val id = service.list("factory").single().id
+
+        val refused = assertThrows(SandboxActionUnavailable::class.java) { service.runCommand(id, "uname") }
+
+        assertEquals(
+            "blocked: the start of the agent sandbox $id did not finish, so it runs nothing. Send the start " +
+                "again with its Idempotency-Key, or stop it.",
+            refused.message,
+        )
     }
 
     @Test

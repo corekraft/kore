@@ -324,6 +324,32 @@ class SubstrateSignInTest {
         assertEquals(listOf("7"), service.ended("factory").map { it.id })
     }
 
+    private fun startCutOffAtResume() {
+        val cutOff = AteCommand { if (it.first() == "resume") throw Error("the service stops here") else ate.run(it) }
+        assertThrows(Error::class.java) { service(cutOff).start(marked) }
+    }
+
+    @Test
+    fun `a suspended marked agent sandbox with a sign-in ends with the alarm, also when its start did not finish`() {
+        startCutOffAtResume()
+        val service = service()
+
+        service.sweep()
+
+        assertEquals(emptyMap<String, String>(), ate.actors)
+        assertTrue(suspended in service.told(), service.told().toString())
+    }
+
+    @Test
+    fun `a marked agent sandbox with a sign-in and no actor is signed out, also when its start did not finish`() {
+        startCutOffAtResume()
+        ate.actors.clear()
+
+        service().sweep()
+
+        assertEquals(listOf("7"), signedOut)
+    }
+
     @Test
     fun `no automatic path suspends a marked agent sandbox`() {
         val service = SandboxService(cluster(), settings, Clock.fixed(started, ZoneOffset.UTC), ids, confirming)
