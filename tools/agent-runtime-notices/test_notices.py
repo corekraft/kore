@@ -18,7 +18,10 @@ def listing(sandboxes=(), told=(), ended=()):
     return json.dumps(
         {
             "sandboxes": list(sandboxes),
-            "notices": [{"sandboxId": name, "message": message} for name, message in told],
+            "notices": [
+                {"id": given[0] if given else f"{name}/{message}", "sandboxId": name, "message": message}
+                for name, message, *given in told
+            ],
             "ended": [{"id": name, "signedOut": signed_out} for name, signed_out in ended],
         }
     )
@@ -61,16 +64,20 @@ class WatcherTest(unittest.TestCase):
 
         return name, send
 
+    def watcher(self):
+        senders = [self.sender("first"), self.sender("second")]
+        return notices.Watcher(self.read, self.append, senders, self.state, lambda: self.now)
+
+    def watch(self, minutes=5):
+        try:
+            return self.watcher().watch()
+        finally:
+            self.now += timedelta(minutes=minutes)
+
     def check(self, answer="unchanged", minutes=5):
         if answer != "unchanged":
             self.answer = answer
-        watcher = notices.Watcher(
-            self.read,
-            self.append,
-            [self.sender("first"), self.sender("second")],
-            self.state,
-            lambda: self.now,
-        )
+        watcher = self.watcher()
         try:
             return watcher.check()
         finally:
@@ -212,6 +219,46 @@ class WatcherTest(unittest.TestCase):
         self.assertEqual(1, len(self.inbox), self.inbox)
         self.assertEqual(["first", "second"], [name for name, _ in self.sent])
 
+    def test_a_new_notice_with_the_text_of_an_earlier_one_gives_its_own_entry(self):
+        self.check(listing(told=[("sbx-1", FAILED, "n1")]))
+        self.check(listing(told=[("sbx-1", FAILED, "n1"), ("sbx-1", FAILED, "n2")]))
+        self.check()
+
+        self.assertEqual(2, len(self.inbox), self.inbox)
+
+    def test_the_watchdog_says_nothing_while_the_script_reads_also_a_list_that_fails(self):
+        self.check(listing(), minutes=20)
+        self.watch()
+        self.check(None, minutes=20)
+        self.watch()
+
+        self.assertEqual([], self.sent)
+
+    def test_the_watchdog_says_one_time_that_the_script_stopped_and_again_after_the_next_stop(self):
+        self.check(listing(), minutes=26)
+        self.watch()
+        self.watch()
+        self.check(minutes=26)
+        self.watch()
+
+        line = (
+            "2026-12-23T10:26:00Z the script of the notices has not read the list since 2026-12-23T10:00:00Z. "
+            "Start it again; until then no notice reaches the owner."
+        )
+        self.assertEqual([("first", line), ("second", line)], self.sent[:2])
+        self.assertEqual(4, len(self.sent), self.sent)
+
+    def test_the_watchdog_reports_a_script_that_never_read_and_sends_again_only_to_a_failed_sink(self):
+        self.failing_sends = {"first"}
+        failed = self.watch()
+        self.failing_sends = set()
+        self.watch()
+        self.watch()
+
+        self.assertEqual(["first: no such session. Check that --send names a session that runs."], failed)
+        self.assertEqual(["second", "first"], [name for name, _ in self.sent])
+        self.assertIn("has no record of a read of the list", self.sent[0][1])
+
     def test_only_its_user_reads_the_file_of_the_last_list(self):
         self.check(listing([sandbox("sbx-1")]))
 
@@ -242,6 +289,20 @@ class CommandLineTest(unittest.TestCase):
             line = written.read()
         self.assertTrue(line.endswith(f"agent sandbox sbx-1: {FAILED}\n"), line)
         self.assertEqual([["list-it", "now"], ["tell", "someone", line.rstrip("\n")]], self.ran)
+
+    def test_the_watchdog_runs_only_its_send_commands_and_tells_owner_relay_by_default(self):
+        status = notices.main(["--watchdog", "--state", self.state], run=self.run_command)
+
+        self.assertEqual(0, status)
+        self.assertEqual([["hc", "send", "owner-relay"]], [command[:3] for command in self.ran])
+
+    def test_a_read_with_no_inbox_is_refused_and_names_the_two_ways(self):
+        errors = io.StringIO()
+
+        with contextlib.redirect_stderr(errors), self.assertRaises(SystemExit):
+            notices.main(["--list", "list-it", "--state", self.state], run=self.run_command)
+
+        self.assertIn("Give --list and --inbox, or give --watchdog.", errors.getvalue())
 
     def test_a_damaged_state_file_ends_with_an_error_that_names_it_and_the_fix(self):
         with open(self.state, "w", encoding="utf-8") as state:

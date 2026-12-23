@@ -9,11 +9,13 @@ import time
 from datetime import datetime, timedelta, timezone
 
 UNREADABLE_LIMIT = timedelta(minutes=15)
+STALE_LIMIT = timedelta(minutes=25)
 COMMAND_SECONDS = 60
 LINE_LIMIT = 500
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}")
 ACT = "End the session in the account settings."
 DEFAULT_SENDS = ["hc send owner-main", "hc send owner-relay"]
+DEFAULT_WATCHDOG_SENDS = ["hc send owner-relay"]
 
 
 class ListUnreadable(Exception):
@@ -36,6 +38,19 @@ def _named(name):
     return name if NAME.fullmatch(name) else "with a name that is not valid"
 
 
+def _stamp(moment):
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _stored(path):
+    try:
+        with open(path, encoding="utf-8") as stored:
+            found = json.load(stored)
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
 class Watcher:
     def __init__(self, read, append, senders, state_path, clock):
         self.read = read
@@ -56,9 +71,9 @@ class Watcher:
         state["unreadableSince"] = None
         state["outageWritten"] = False
         for notice in listed["notices"]:
-            told = [notice["sandboxId"], notice["message"]]
-            if told not in state["written"]:
-                written = lambda: state["written"].append(told)
+            told = notice["id"]
+            if told not in state["writtenIds"]:
+                written = lambda: state["writtenIds"].append(told)
                 failed += self._write(state, now, notice["sandboxId"], notice["message"], written)
         present = {one["id"] for one in listed["sandboxes"]}
         ended = {one["id"]: one["signedOut"] for one in listed["ended"]}
@@ -72,6 +87,7 @@ class Watcher:
                     failed += self._write(state, now, name, message, written)
         state["marked"] = sorted(one["id"] for one in listed["sandboxes"] if one["signIn"])
         state["list"] = listed
+        state["checkedAt"] = now.isoformat()
         self._save(state)
         return failed
 
@@ -84,13 +100,14 @@ class Watcher:
             message = f"the sign-out is not confirmed, because the list cannot be read. {ACT}"
             written = lambda: state.update(outageWritten=True)
             failed = self._write(state, now, names, message, written, checked=True)
+        state["checkedAt"] = now.isoformat()
         self._save(state)
         return failed
 
     def _write(self, state, now, name, message, written, checked=False):
         if not checked:
             name = _named(name)
-        line = f"{now.strftime('%Y-%m-%dT%H:%M:%SZ')} agent sandbox {name}: {' '.join(message.split())}"
+        line = f"{_stamp(now)} agent sandbox {name}: {' '.join(message.split())}"
         line = line[:LINE_LIMIT]
         try:
             self.append(line)
@@ -113,6 +130,13 @@ class Watcher:
 
     def _send(self, state, entry):
         line, waiting = entry
+        failed = self._deliver(line, waiting, lambda: self._save(state))
+        if not waiting:
+            state["unsent"].remove(entry)
+            self._save(state)
+        return failed
+
+    def _deliver(self, line, waiting, delivered):
         failed = []
         for sender, send in self.senders:
             if sender not in waiting:
@@ -123,10 +147,7 @@ class Watcher:
                 failed.append(f"{sender}: {failure}. Check that --send names a session that runs.")
             else:
                 waiting.remove(sender)
-                self._save(state)
-        if not waiting:
-            state["unsent"].remove(entry)
-            self._save(state)
+                delivered()
         return failed
 
     def _parse(self, text):
@@ -135,15 +156,34 @@ class Watcher:
             return {
                 "sandboxes": [{"id": str(one["id"]), "signIn": bool(one["signIn"])} for one in listed["sandboxes"]],
                 "notices": [
-                    {"sandboxId": str(one["sandboxId"]), "message": str(one["message"])} for one in listed["notices"]
+                    {key: str(one[key]) for key in ("id", "sandboxId", "message")} for one in listed["notices"]
                 ],
                 "ended": [{"id": str(one["id"]), "signedOut": bool(one["signedOut"])} for one in listed["ended"]],
             }
         except (ValueError, KeyError, TypeError, AttributeError) as failure:
             raise ListUnreadable(f"the answer is not the list of agent sandboxes: {failure}") from failure
 
+    def watch(self):
+        since = _stored(self.state_path).get("checkedAt")
+        now = self.clock()
+        if since and now - datetime.fromisoformat(since) < STALE_LIMIT:
+            return []
+        marker = f"{self.state_path}.stale"
+        told = _stored(marker)
+        outage = {"since": since, "waiting": [sender for sender, _ in self.senders]}
+        if told.get("since", "") == since:
+            outage = told
+        last = f"has not read the list since {_stamp(datetime.fromisoformat(since))}" if since else (
+            "has no record of a read of the list"
+        )
+        line = f"{_stamp(now)} the script of the notices {last}. Start it again; until then no notice reaches the owner."
+        failed = self._deliver(line, outage["waiting"], lambda: self._store(marker, outage))
+        self._store(marker, outage)
+        return failed
+
     def _load(self):
-        empty = {"marked": [], "written": [], "unsent": [], "unreadableSince": None, "outageWritten": False, "list": None}
+        empty = {"marked": [], "written": [], "writtenIds": [], "unsent": [], "unreadableSince": None,
+                 "outageWritten": False, "checkedAt": None, "list": None}
         try:
             with open(self.state_path, encoding="utf-8") as state:
                 return {**empty, **json.load(state)}
@@ -158,11 +198,14 @@ class Watcher:
             ) from failure
 
     def _save(self, state):
-        partial = f"{self.state_path}.partial"
+        self._store(self.state_path, state)
+
+    def _store(self, path, content):
+        partial = f"{path}.partial"
         descriptor = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(descriptor, "w", encoding="utf-8") as written:
-            json.dump(state, written)
-        os.replace(partial, self.state_path)
+            json.dump(content, written)
+        os.replace(partial, path)
 
 
 def _command(run, command, *arguments):
@@ -194,22 +237,26 @@ def _watcher(options, run):
 
         return command, send
 
-    senders = [sender(command) for command in options.send or DEFAULT_SENDS]
+    defaults = DEFAULT_WATCHDOG_SENDS if options.watchdog else DEFAULT_SENDS
+    senders = [sender(command) for command in options.send or defaults]
     return Watcher(read, append, senders, os.path.expanduser(options.state), lambda: datetime.now(timezone.utc))
 
 
 def main(argv, run=subprocess.run):
     parser = argparse.ArgumentParser(description="Writes each new notice of a marked agent sandbox to the owner.")
-    parser.add_argument("--list", required=True, help="command that prints the list of agent sandboxes as JSON")
-    parser.add_argument("--inbox", required=True, help="file that gets one line for each entry")
+    parser.add_argument("--list", help="command that prints the list of agent sandboxes as JSON")
+    parser.add_argument("--inbox", help="file that gets one line for each entry")
     parser.add_argument("--state", required=True, help="file that keeps the last list, readable by its user only")
     parser.add_argument("--send", action="append", help="command that takes the line as its last argument")
     parser.add_argument("--every", type=int, help="seconds between two reads; with no value, one read")
+    parser.add_argument("--watchdog", action="store_true", help="say so when the script stopped to read the list")
     options = parser.parse_args(argv)
+    if not options.watchdog and not (options.list and options.inbox):
+        parser.error("Give --list and --inbox, or give --watchdog.")
     watcher = _watcher(options, run)
     while True:
         try:
-            failed = watcher.check()
+            failed = watcher.watch() if options.watchdog else watcher.check()
         except (InboxFailed, StateDamaged) as failure:
             print(failure, file=sys.stderr)
             return 1

@@ -29,6 +29,20 @@ The script writes an entry for each new notice. It also writes an entry when the
 list loses a marked agent sandbox with no recorded sign-out. It writes one entry when
 it cannot read the list for 15 minutes.
 
+## The watchdog
+
+The script cannot report that it stopped. Run a second command for this, on a
+timer each 5 minutes:
+
+```sh
+mise exec python@3.13.5 -- python3 tools/agent-runtime-notices/notices.py \
+  --watchdog --state /path/to/the/state.json
+```
+
+It says nothing while the script reads the list. When the last read is 25 minutes
+old, it sends one line to each `--send` command, one time for that stop. With no
+`--send`, it runs `hc send owner-relay`. A failed send goes again at the next run.
+
 Run the tests from the root of the repository:
 
 ```sh
