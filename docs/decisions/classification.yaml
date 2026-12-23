@@ -1447,6 +1447,11 @@
       "home": "secrets",
       "why": "Records the age key of kore-agent-runner as an exception to secrets living only in the store, which only the secrets domain decides.",
     },
+  "0356":
+    {
+      "home": "agent-runtime",
+      "why": "Sets who the caller of the agent-runtime API is, which only the agent runtime decides.",
+    },
   "0358":
     {
       "home": "agent-runtime",
@@ -1466,5 +1471,10 @@
     {
       "home": "agent-runtime",
       "why": "Sets how Kore installs Agent Substrate, the sandbox platform that only the agent runtime owns.",
+    },
+  "0375":
+    {
+      "home": "agent-runtime",
+      "why": "Sets how an agent sandbox ends and starts while the agent runtime has no archive adapter.",
     },
 }

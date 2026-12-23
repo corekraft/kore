@@ -21,6 +21,15 @@ interface SandboxActions {
     fun resume(id: String)
 
     fun run(id: String, command: String): CommandResult
+
+    fun terminal(
+        id: String,
+        name: String,
+        key: String,
+        rows: Int,
+        cols: Int,
+        person: Boolean = false,
+    ): SandboxTerminal = throw SandboxActionUnavailable(NO_TERMINALS)
 }
 
 open class SandboxActionFailed(
@@ -28,11 +37,27 @@ open class SandboxActionFailed(
     val retry: Boolean = true,
     val leftBehind: String? = null,
     val mayHaveRun: Boolean = false,
+    val withoutOutput: String = message,
 ) : RuntimeException(message)
 
 class SandboxActionUnavailable(
     message: String = "blocked: this cluster cannot suspend or resume an agent sandbox; stop the agent sandbox instead",
 ) : RuntimeException(message)
+
+class SandboxMarked(val id: String) : RuntimeException(
+    "blocked: the agent sandbox $id is marked for sign-in, so no agent client runs a command or opens a " +
+        "terminal in it; start an agent sandbox without signIn to run commands, or get, list or stop this one",
+)
+
+class NotMarkedForAPerson(val id: String) : RuntimeException(
+    "The agent sandbox $id is not marked for sign-in, so a person has no right in it. " +
+        "Send the id of a marked agent sandbox.",
+)
+
+class TerminalsFull(val limit: Int) : RuntimeException(
+    "blocked: this service has $limit terminals open, for all callers. Send the call again after a terminal " +
+        "of the service closes, or ask the owner of agent-runtime to raise agent-runtime.substrate.terminal-sessions.",
+)
 
 class SandboxNotHeld(val id: String, state: SandboxState) : RuntimeException(
     if (state == SandboxState.ARCHIVING) {

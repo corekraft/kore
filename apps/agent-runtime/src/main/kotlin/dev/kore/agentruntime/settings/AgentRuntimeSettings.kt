@@ -35,7 +35,12 @@ class AgentRuntimeSettings(
 
     class Dimensions(val vcpu: Int, val memoryGiB: Int)
 
-    class Expiry(val idleHours: Int, val aliveHours: Int)
+    class Expiry(
+        val idleHours: Int,
+        val aliveHours: Int,
+        val signInIdleHours: Int = 24,
+        val signInAliveHours: Int = 168,
+    )
 
     class Links(val telemetryBase: String, val transcriptBase: String)
 
@@ -53,11 +58,14 @@ class AgentRuntimeSettings(
         val router: String = "",
         val routerCredentials: String = "",
         val routerCa: String = "",
+        val records: String = "",
         val atespace: String = "ate-demo-sandbox",
         val template: String = "sandbox-template",
         val vcpu: Int = 2,
         val memoryGiB: Int = 1,
         val timeoutSeconds: Long = 120,
+        val terminalIdleSeconds: Long = 900,
+        val terminalSessions: Int = 8,
     )
 
     data class Bounds(val min: Int, val max: Int)

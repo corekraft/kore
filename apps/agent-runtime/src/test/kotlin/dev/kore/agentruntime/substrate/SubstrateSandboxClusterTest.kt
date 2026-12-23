@@ -8,20 +8,24 @@ import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
+import java.nio.file.Files
+import java.nio.file.Path
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 
-private class FakeAte : AteCommand {
+internal class FakeAte : AteCommand {
     val actors = linkedMapOf<String, String>()
     val calls = mutableListOf<String>()
     val broken = mutableSetOf<String>()
     val lostAnswers = mutableSetOf<String>()
     var garbled = false
     var refused = false
+    val unanswered = mutableSetOf<String>()
 
     override fun run(arguments: List<String>): AteResult {
         calls += arguments.joinToString(" ")
@@ -31,6 +35,7 @@ private class FakeAte : AteCommand {
         val name = arguments[2].takeUnless { it == "-a" }
         if (refused) return failed("failed to $verb actor: rpc error: code = PermissionDenied desc = no")
         if (garbled && verb == "get") return AteResult(0, "not json", "")
+        if (verb == "get" && name in unanswered) return failed("failed to get actor: rpc error: code = Unavailable")
         if (verb in broken) return failed("failed to $verb actor: rpc error: code = Unavailable desc = no answer")
         if (verb == "create") {
             if (actors.containsKey(name)) {
@@ -62,6 +67,8 @@ private class FakeAte : AteCommand {
 
 class SubstrateSandboxClusterTest {
     private val ate = FakeAte()
+
+    private val records = SandboxRecordFiles(Files.createTempDirectory(shared, "records"))
     private val cluster = SubstrateSandboxCluster(
         ate,
         AgentRuntimeSettings.Substrate(
@@ -70,6 +77,7 @@ class SubstrateSandboxClusterTest {
             vcpu = 2,
             memoryGiB = 1,
         ),
+        records,
     )
     private val started = Instant.parse("2026-12-22T22:00:00Z")
 
@@ -286,6 +294,15 @@ class SubstrateSandboxClusterTest {
     }
 
     @Test
+    fun `one marked actor that cannot be asked for does not hide the other lost ones`() {
+        listOf("7", "8").forEach { cluster.create(spec(it).copy(signIn = true), "session-1", started) }
+        ate.actors.clear()
+        ate.unanswered += "sandbox-7"
+
+        assertEquals(listOf("8"), cluster.lost("factory").map { it.spec.id })
+    }
+
+    @Test
     fun `suspend and resume are calls on the actor, and a refusal says what Substrate answered`() {
         cluster.create(spec("7"), "session-1", started)
         ate.calls.clear()
@@ -301,7 +318,7 @@ class SubstrateSandboxClusterTest {
     @Test
     fun `a command goes to the actor of the agent sandbox`() {
         val asked = mutableListOf<Pair<String, String>>()
-        val talking = SubstrateSandboxCluster(ate, AgentRuntimeSettings.Substrate(atespace = "trial-space")) { actor, command ->
+        val talking = SubstrateSandboxCluster(ate, AgentRuntimeSettings.Substrate(atespace = "trial-space"), records) { actor, command ->
             asked += actor to command
             CommandResult("hello", "", 0)
         }
@@ -322,5 +339,11 @@ class SubstrateSandboxClusterTest {
         )
         assertEquals("session-1", cluster.find("7")?.holder)
         assertTrue(ate.calls.none { it.startsWith("delete") })
+    }
+
+    companion object {
+        @TempDir
+        @JvmStatic
+        lateinit var shared: Path
     }
 }
