@@ -53,7 +53,7 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    port, which asks for no right, on the same address as S3 and has no flag to turn it off. A
    second container of the same image forwards only port 8333 of the pod address to S3, with a
    limit on the number of connections and on the life of each one. Only ate-api-server, atelet and
-   the Job of item 11 reach that port. Thus the log of the store cannot name the address of a caller: each request
+   the golden digest Job reach that port. Thus the log of the store cannot name the address of a caller: each request
    comes from 127.0.0.1. The pod holds each TCP buffer to 512 KiB or less, so that a full load
    stays in the memory limit of the forwarder.
 11. templates/agent-runtime-golden-digest.yaml is ours: a Job that records the size and SHA-256
