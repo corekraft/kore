@@ -27,6 +27,7 @@ class NoArchiveAdapterTest {
     private var signedIn = true
     private var signOutFails = false
     private var readFails = false
+    private var readThrows = false
 
     private val signIns = object : SignInPort {
         override fun hasSignedIn(id: String) = signedIn
@@ -52,6 +53,11 @@ class NoArchiveAdapterTest {
         on: SandboxCluster = cluster,
         archive: ArchivePort = NoArchiveAdapter,
         identity: WorkerIdentityPort? = null,
+        results: ResultsPort = ResultsPort {
+            done += "read"
+            check(!readThrows) { "no answer" }
+            !readFails
+        },
     ): SandboxService {
         val logged = object : SandboxCluster by on {
             override fun delete(id: String) {
@@ -61,10 +67,6 @@ class NoArchiveAdapterTest {
         }
         val ids = object : SandboxIds {
             override fun next(): String = "7"
-        }
-        val results = ResultsPort {
-            done += "read"
-            check(!readFails) { "no answer" }
         }
         return SandboxService(logged, settings, clock, ids, archive, identity = identity, signIns = signIns, results = results)
     }
@@ -82,6 +84,7 @@ class NoArchiveAdapterTest {
     private val deleted = "The agent sandbox 7 is deleted. No archive of it exists, because no archive adapter is set."
     private val endSession = "End its session in the account settings."
     private val signOutFailed = "Its sign-out failed. End its session in the account settings now."
+    private val unread = "The service did not read its results a last time."
 
     private fun assertEnded(service: SandboxService, notice: String = "$deleted $endSession") {
         assertEquals(listOf("read", "sign out", "delete"), done)
@@ -152,7 +155,26 @@ class NoArchiveAdapterTest {
 
         service.stop(service.started())
 
-        assertEnded(service, "$deleted The last read of its results failed. $endSession")
+        assertEnded(service, "$deleted $unread $endSession")
+    }
+
+    @Test
+    fun `a last read that throws still deletes, and the notice says so`() {
+        readThrows = true
+        val service = service()
+
+        service.stop(service.started())
+
+        assertEnded(service, "$deleted $unread $endSession")
+    }
+
+    @Test
+    fun `with nothing that reads results, the notice says that they were not read`() {
+        val service = SandboxService(cluster, settings, clock, CountingIds(), NoArchiveAdapter, signIns = signIns)
+
+        service.stop(service.started())
+
+        assertEquals("$deleted $unread $endSession", service.told().last())
     }
 
     @Test
@@ -165,22 +187,31 @@ class NoArchiveAdapterTest {
         service.stop(service.started())
 
         assertEquals(listOf("sign out", "delete"), done)
-        assertEquals("$deleted The last read of its results failed. $endSession", service.told().last())
+        assertEquals("$deleted $unread $endSession", service.told().last())
     }
 
     @Test
-    fun `an identity that is not revoked does not stop the delete`() {
+    fun `an identity that is not revoked stops no delete, is told, and is revoked at a later sweep`() {
+        val revoked = mutableListOf<String>()
+        var down = true
         val identities = object : WorkerIdentityPort {
             override fun issue(request: IdentityRequest) =
-                IdentityAnswer.Issued("worker-${request.sandboxId}", emptyList(), emptyList(), request.expiresAt)
+                IdentityAnswer.Issued("worker-7", emptyList(), emptyList(), request.expiresAt)
 
-            override fun revoke(workerIdentityId: String) = error("Identity is down.")
+            override fun revoke(workerIdentityId: String) {
+                check(!down) { "Identity is down." }
+                revoked += workerIdentityId
+            }
         }
         val service = service(identity = identities)
 
         service.stop(service.started())
 
-        assertEnded(service)
+        val notice = "$deleted Its worker identity is not revoked yet, and the service tries again. $endSession"
+        assertEnded(service, notice)
+        down = false
+        repeat(2) { service.sweepAfter(1) }
+        assertEquals(listOf("worker-7"), revoked)
     }
 
     @Test
