@@ -118,7 +118,7 @@ export const lanePublishHelp: CommandHelp = {
 export const watchHelp: CommandHelp = {
   purpose:
     "Posts the cockpit top line and the lane row in turn, each one 4 minutes apart: the factory record with the workflow cockpit-factory-post.yml, then the record of the lane undercurrent with cockpit-lane-post.yml. It prints its process id at the start and runs until the file cockpit-post.hold or merge.hold is in the lanes folder. Before each post it lists the runs of both workflows, and it skips the post while a run is queued or in progress. It waits for each dispatched run to finish, and it reads the ingest answer in that run's log. A lane row whose last activity is 30 minutes old or older is not posted. A refusal or a failed command prints its reason, and the watch goes on. An ingest answer other than 202, or a run that answered 202 and then ended without success, ends the watch, and the run URL is printed.",
-  when: "To keep the top line and the lane row of the Undercurrent screen no older than 4 minutes, on the agent host, until the watch is stopped.",
+  when: "To keep the top line and the lane row of the Undercurrent screen no older than 5 minutes, on the agent host, until the watch is stopped.",
   whenNot:
     "To post one record by hand: use cockpit factory-publish or cockpit lane-publish. This command posts again and again until a hold file is in the lanes folder.",
   flags: {
