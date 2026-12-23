@@ -65,6 +65,7 @@ fun withApi(
     cluster: SandboxCluster = FakeSandboxCluster(),
     clock: Clock = Clock.fixed(Instant.parse("2026-12-22T08:00:00Z"), ZoneOffset.UTC),
     notices: ServiceHistory = ServiceHistory(),
+    callers: CallerResolver = CallerResolver { caller },
     suspendEnabled: Boolean = false,
     check: Api.() -> Unit,
 ) {
@@ -85,7 +86,7 @@ fun withApi(
             ),
         )
         .withBean(SandboxService::class.java, Supplier { service })
-        .withBean(CallerResolver::class.java, Supplier { CallerResolver { caller } })
+        .withBean(CallerResolver::class.java, Supplier { callers })
         .withBean(FlagSource::class.java, Supplier { flags })
         .withUserConfiguration(AgentSandboxController::class.java, ApiErrors::class.java)
         .run { context -> Api(MockMvcBuilders.webAppContextSetup(context).build(), service).check() }
