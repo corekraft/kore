@@ -67,11 +67,11 @@
     that:
       - k3s_installed_version != ''
     fail_msg:
-      "k3s is installed at {{ k3s_binary_path }}, but `k3s --version` printed
+      "k3s is installed at {{ k3s_binary_path }} on {{ inventory_hostname }}, but `k3s --version` printed
       '{{ (k3s_window_installed.stdout | default('')) | trim }}', which is not a version
       the upgrade window can read (vX.Y.Z+k3sN). The window cannot tell whether this run
-      upgrades k3s, so nothing changes. Run `k3s --version` on kore-vps to see the output,
-      or turn k3s-upgrade-window off in infra/environments/vps/environment.yaml."
+      upgrades k3s, so nothing changes. Run `k3s --version` on {{ inventory_hostname }} to see the output,
+      or set k3s_upgrade_window false in the VM play of infra/hosts/vps/epyc.yaml."
     quiet: true
   when: k3s_upgrade_window | bool and k3s_binary.stat.exists
 

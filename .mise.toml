@@ -390,7 +390,7 @@ description = "Run the integration spec of the host-update removal alone: the ta
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-host-update-removal.spec.ts"
 
 [tasks.test-integration-vps-k3s-epyc-vms]
-description = "Run the integration spec of the kore-prod and kore-nonprod play alone: the k3s maintenance window is held weekly on Sunday at 03:00 UTC and marked unconfirmed, and the upgrade window stays off. No cluster and no host"
+description = "Run the integration spec of the kore-prod and kore-nonprod play alone: the k3s maintenance window is held weekly on Sunday at 03:00 UTC and marked confirmed, and the upgrade window stays off. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-k3s-epyc-vms.spec.ts"
 
 [tasks.test-integration-vps-k3s-upgrade-window]
