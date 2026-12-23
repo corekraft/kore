@@ -161,6 +161,18 @@ class AccessTest(unittest.TestCase):
             str(refused.exception),
         )
 
+    def test_says_that_a_service_with_no_mark_at_all_cannot_be_used_yet(self):
+        self.service.answers[SANDBOX] = [(200, {"id": "sbx-1"})]
+
+        with self.assertRaises(access.Refused) as refused:
+            access.marked(self.reach_service(), "sbx-1", TOKEN)
+
+        self.assertEqual(
+            "The service does not know the mark for sign-in yet, so this command can open no agent sandbox. "
+            "Ask the owner of agent-runtime to update the service.",
+            str(refused.exception),
+        )
+
     def test_says_what_the_service_answered_when_it_gives_no_sandbox(self):
         with self.assertRaises(access.Refused) as refused:
             access.marked(self.reach_service(), "sbx-9", TOKEN)

@@ -131,6 +131,11 @@ def marked(client, sandbox, token):
             "The service answered %d %s for the agent sandbox %s. %s"
             % (status, view.get("code"), sandbox, view.get("message", "Check the id and run the command again."))
         )
+    if "signIn" not in view:
+        raise Refused(
+            "The service does not know the mark for sign-in yet, so this command can open no agent sandbox. "
+            "Ask the owner of agent-runtime to update the service."
+        )
     if view.get("signIn") is not True:
         raise Refused(
             "The agent sandbox %s has no mark for sign-in, so this command does not open it. "
