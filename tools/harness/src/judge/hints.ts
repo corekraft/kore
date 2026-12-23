@@ -8,7 +8,11 @@ import {
   touchesCharter,
   unreadable,
 } from "./none-files.js";
-import { readsFlag, type FlagConstant } from "./hints-reads.js";
+import {
+  readsFlag,
+  type AppDeclarations,
+  type FlagConstant,
+} from "./hints-reads.js";
 import {
   featureFlaggedGates,
   NO_GATE_TEXTS,
@@ -24,7 +28,7 @@ import {
   undeclaredAppFlags,
 } from "./feature-flags.js";
 export { NOT_BEHAVIOUR };
-export type { FlagConstant };
+export type { AppDeclarations, FlagConstant };
 
 export interface FlagChange {
   flag: string;
@@ -217,14 +221,7 @@ const BUILDERS: Record<Pattern, Builder> = {
       };
     }
     const edit = overlayEditOf(files, overlays, constants, gates.overlayEdit);
-    const read = existingFlags(
-      files,
-      overlays,
-      constants,
-      edit,
-      gates.overlayEdit !== undefined,
-      gates.appDeclared,
-    );
+    const read = existingFlags(files, overlays, constants, edit, gates);
     if (read.length > 0) {
       return { flags, flagPresentAndOff: true, existingFlags: read };
     }

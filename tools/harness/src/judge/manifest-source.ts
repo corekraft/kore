@@ -1,11 +1,14 @@
 import type { ChangedFile } from "./diff.js";
-import type { BaseOverlay, FlagConstant } from "./hints.js";
+import type { AppDeclarations, BaseOverlay, FlagConstant } from "./hints.js";
 import { nonTestSources } from "./source-kind.js";
 import type { GateTexts } from "./upstream-gate.js";
 import { fileAt } from "./hostname-claims-tree.js";
-import { featuresOf, withAppFlags } from "./overlay-features.js";
+import {
+  appDeclarations,
+  featuresOf,
+  withAppFlags,
+} from "./overlay-features.js";
 import { flagConstants, harnessFlagConstantsOf } from "./flag-constants.js";
-import { appDeclarations, type AppDeclarations } from "./app-declarations.js";
 import { MANIFEST, VERSIONS } from "./tooling.js";
 
 export type Api = (args: readonly string[]) => Promise<string>;

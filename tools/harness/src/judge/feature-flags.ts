@@ -5,11 +5,11 @@ import { prereqSplit } from "./hints-prereq.js";
 import {
   editsOverlay,
   overlaysReadable,
+  type FeatureGates,
   type OverlayEditReading,
 } from "./hints-feature.js";
 import { ACTIVATION_RECORDS } from "../flag/index.js";
-import { APP_FLAG_FILE } from "./overlay-features.js";
-import { APP_MANIFEST, type AppDeclarations } from "./app-declarations.js";
+import { APP_FLAG_FILE, APP_MANIFEST } from "./overlay-features.js";
 
 const APP_TEST = /^apps\/[^/]+\/src\/test\//;
 
@@ -18,8 +18,7 @@ export function existingFlags(
   overlays: readonly BaseOverlay[],
   constants: readonly FlagConstant[],
   edit: OverlayEditReading,
-  gated: boolean,
-  declared: AppDeclarations = new Map(),
+  gates: Pick<FeatureGates, "overlayEdit" | "appDeclared">,
 ): string[] {
   if (!overlaysReadable(files, overlays, edit)) {
     return [];
@@ -30,13 +29,16 @@ export function existingFlags(
       values.set(name, [...(values.get(name) ?? []), value]);
     }
   }
+  const declared = gates.appDeclared ?? new Map<string, unknown[]>();
   for (const [name, defaults] of declared) {
     values.set(name, [...(values.get(name) ?? []), ...defaults]);
   }
   const { kept, owners } = prereqSplit(files);
-  const code = (gated ? kept.filter((f) => !editsOverlay(f)) : kept).filter(
-    (f) => !APP_MANIFEST.test(f.path),
-  );
+  const code = (
+    gates.overlayEdit === undefined
+      ? kept
+      : kept.filter((f) => !editsOverlay(f))
+  ).filter((f) => !APP_MANIFEST.test(f.path));
   const reads = readsFlag(code, constants, true);
   const readsOutsideTests = readsFlag(
     code.filter((f) => !APP_TEST.test(f.path)),

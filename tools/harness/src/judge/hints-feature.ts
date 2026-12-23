@@ -7,9 +7,12 @@ import {
   type ComponentReader,
 } from "./component-reach.js";
 import { nonTestSources } from "./source-kind.js";
-import type { AppDeclarations } from "./app-declarations.js";
 import { CATALOG_PATH } from "./hostname-claims-tree.js";
-import { readsFlag, type FlagConstant } from "./hints-reads.js";
+import {
+  readsFlag,
+  type AppDeclarations,
+  type FlagConstant,
+} from "./hints-reads.js";
 import {
   editsOverlay,
   gatedOverlayEdits,

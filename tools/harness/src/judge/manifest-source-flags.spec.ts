@@ -7,6 +7,7 @@ import { add, ctx, file } from "./tooling.fixtures.js";
 vi.mock("./overlay-features.js", () => ({
   featuresOf: vi.fn(() => ({})),
   withAppFlags: vi.fn(async (overlays: unknown[]) => overlays),
+  appDeclarations: vi.fn(async () => new Map()),
 }));
 vi.mock("./flag-constants.js", () => ({
   flagConstants: vi.fn(),
