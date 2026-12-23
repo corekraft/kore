@@ -105,7 +105,7 @@ test.each(["", "latest", "sha256:abc"])(
     await expect(
       rendered(repository, release, "--set-string", `image.digest=${value}`),
     ).rejects.toThrow(
-      /Set image\.digest in infra\/environments\/<environment>\/values\/agent-runtime\.yaml .* keep the flag agent-runtime-service off/,
+      /Set image\.digest to .* in the values file that componentValues lists for kore-agent-runtime .* keep the flag agent-runtime-service off/,
     );
   },
 );

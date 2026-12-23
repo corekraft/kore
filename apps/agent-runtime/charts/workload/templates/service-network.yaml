@@ -89,3 +89,15 @@ spec:
   {{- end }}
     - {{ toJson $entry }}
   {{- end }}
+  {{- if index (.Values.features | default dict) "agent-substrate" }}
+  {{- range (lookup "v1" "Endpoints" "default" "kubernetes").subsets }}
+    - to:
+        {{- range .addresses }}
+        - ipBlock: {cidr: "{{ .ip }}/{{ ternary 128 32 (contains ":" .ip) }}"}
+        {{- end }}
+      ports:
+        {{- range .ports }}
+        - {protocol: TCP, port: {{ .port }}}
+        {{- end }}
+  {{- end }}
+  {{- end }}
