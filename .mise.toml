@@ -101,6 +101,14 @@ run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon
 description = "Run the config spec of the Grants image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/grants-image.spec.ts"
 
+[tasks.test-integration-grants-image-lock]
+description = "Run the config spec of the local image lock's grants entry: its image, signer and sha256 digest, and that no other entry changed. Reads infra/catalog/images.lock.json. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/grants-image-lock.spec.ts"
+
+[tasks.test-integration-grants-release-refusal]
+description = "Run the config spec that the local grants entry is refused on a release path: kore app up without --image-lock refuses a signer that is not release automation. Reads infra/catalog/images.lock.json. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/grants-release-refusal.spec.ts"
+
 [tasks.test-integration-flag-service-image]
 description = "Run the config spec of the flag service image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-image.spec.ts"

@@ -6,6 +6,11 @@
       "image": "registry.kore.local:30500/reference",
       "digest": "sha256:76eae6c0774b5292f70e3541e57bd8f2b4df2e5f74aacaba258fed9fa894b3bc",
       "signer": "local-kore-key"
+    },
+    "grants": {
+      "image": "registry.kore.local:30500/grants",
+      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "signer": "local-kore-key"
     }
   }
 }
