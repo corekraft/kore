@@ -1,10 +1,24 @@
 # Permissions of a signed-in agent sandbox
 
-This list is for the owner. The owner types it into Claude Code after the sign-in. No program of Kore writes a file that accepts a prompt.
+**The first ticket uses no list. The owner answers each prompt.** No program of Kore writes a file that accepts a prompt.
 
-## The list
+## What protects the sign-in
 
-Start `claude` in the work folder. The home folder must not be in the work folder. Keep the default permission mode. Type `/permissions` and add each rule.
+A prompt gives the owner control over the work. A prompt does **not** protect the sign-in. A test run that the owner permits can read the sign-in file, and the prompt does not show the test code. A deny rule only stops an accident.
+
+These protect the sign-in:
+
+- the list of permitted hosts
+- the check of the result before it goes into kore
+- the reader session that accepts the result
+- the short life of the sandbox
+- the end of the Claude Code session in the account settings
+
+The list of permitted hosts is in git, but nothing enforces it today. Each of these must work before the first real sign-in.
+
+## A list for a later ticket
+
+The owner chooses after the first ticket. Start `claude` in the work folder. The home folder must not be in the work folder. Keep the default permission mode. Type `/permissions` and add each rule.
 
 ```json
 {
@@ -43,9 +57,7 @@ With no list, `ls` in the work folder ran. Each other call stopped.
 - It does not protect the sign-in from the agent. A named test command runs the code in the work folder, and the agent can edit that code. Then the code reads the sign-in file, and no prompt appears.
 - It does not make each other tool call ask. Claude Code runs some commands that only read, such as `ls`, with no prompt.
 
-Without the two named commands, each test run stops for the owner. The owner then answers a prompt that does not show the test code. A block that the operating system applies was not tried in this sandbox.
-
-The owner chooses after the first ticket.
+A block that the operating system applies was not tried in this sandbox.
 
 ## Record of the first ticket
 

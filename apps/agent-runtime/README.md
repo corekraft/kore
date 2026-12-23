@@ -12,4 +12,4 @@ The flag `agent-runtime.substrate` is off. With it on, each agent sandbox is an 
 
 The decision [Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../docs/decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md) sets the design.
 
-[permissions.md](permissions.md) is the list of permissions that the owner types into a signed-in agent sandbox, and what a rehearsal showed that the list holds.
+[permissions.md](permissions.md) says what protects a sign-in from the agent, and what a rehearsal showed that a permission list holds. The first ticket uses no list.
