@@ -81,7 +81,7 @@ fun checkRequestFilter(product: String?, state: String?) {
 
 private fun JsonNode.textOf(field: String): String? = get(field)?.takeIf { it.isString }?.asString()
 
-private val commitHash = Regex("/(commit|blob|tree)/[0-9a-fA-F]{40}")
+private val commitHash = Regex("/(commit|blob|tree)/[0-9a-fA-F]{40}(?![0-9a-fA-F])")
 
 private fun isPlainLink(sourceLink: String): Boolean =
     try {

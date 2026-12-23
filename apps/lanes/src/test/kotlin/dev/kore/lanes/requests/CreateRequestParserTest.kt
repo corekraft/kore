@@ -55,6 +55,8 @@ class CreateRequestParserTest {
             .contains("token-shape")
         val commit = "https://github.com/corekraft/kore/commit/" + hex.take(40)
         assertThat(parseCreateRequest(body(sourceLink = commit)).sourceLink).isEqualTo(commit)
+        assertThat(assertThrows<RequestRefused> { parseCreateRequest(body(sourceLink = "https://example.test/commit/$hex")) }.error.message)
+            .contains("token-shape")
     }
 
     @Test
