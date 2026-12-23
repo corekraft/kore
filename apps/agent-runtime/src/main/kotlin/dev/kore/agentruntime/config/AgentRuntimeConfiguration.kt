@@ -28,8 +28,10 @@ import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.substrate.AteProcess
 import dev.kore.agentruntime.substrate.RouterChannel
 import dev.kore.agentruntime.substrate.RouterTls
+import dev.kore.agentruntime.substrate.SandboxRecordFiles
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import java.io.File
+import java.nio.file.Path
 import java.time.Clock
 import java.util.UUID
 import org.springframework.beans.factory.ObjectProvider
@@ -82,9 +84,14 @@ class AgentRuntimeConfiguration {
                     "Set it to the PEM file of the mounted volume."
             }
         }
+        check(substrate.records.isNotBlank() && File(substrate.records).let { it.isDirectory && it.canWrite() }) {
+            "The flag $SUBSTRATE is on and agent-runtime.substrate.records names no writable directory. " +
+                "Set it to a directory on a volume that stays when the service stops."
+        }
         val tls = RouterTls(substrate.router, substrate.routerCredentials, substrate.routerCa)
         val channel = RouterChannel(tls::open, substrate.router.substringBeforeLast(':'), substrate)
-        return SubstrateSandboxCluster(AteProcess(substrate), substrate, channel)
+        val records = SandboxRecordFiles(Path.of(substrate.records))
+        return SubstrateSandboxCluster(AteProcess(substrate), substrate, records, channel)
     }
 
     @Bean

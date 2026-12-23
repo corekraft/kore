@@ -33,6 +33,7 @@ data class StartRequest(
     val services: List<String?> = emptyList(),
     val preset: String? = null,
     val shape: WorkloadShape? = null,
+    val signIn: Boolean = false,
 )
 
 data class SandboxList(val suborg: String, val sandboxes: List<SandboxView>)
@@ -100,7 +101,11 @@ class AgentSandboxController(
         request: HttpServletRequest,
     ): CommandResult {
         val caller = callers.resolve(request)
-        if (visible(id, caller).holder != caller.id) throw NotTheHolder(id)
+        val sandbox = visible(id, caller)
+        if (sandbox.holder != caller.id) {
+            service.requireUnmarked(sandbox)
+            throw NotTheHolder(id)
+        }
         if (body.command.isBlank()) {
             throw FieldInvalid("command", "The field command is empty. Send a shell command, such as uname -a.")
         }
@@ -154,6 +159,7 @@ class AgentSandboxController(
                 services,
                 body.preset,
                 body.shape,
+                body.signIn,
             ),
         ) { if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff() }
         if (result.replayed && !Visibility.canSee(caller, result.view)) throw RequestKeyHidden()

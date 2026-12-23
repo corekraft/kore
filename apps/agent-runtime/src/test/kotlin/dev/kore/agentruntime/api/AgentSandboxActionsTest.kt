@@ -26,7 +26,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
-private class ActingCluster(
+internal class ActingCluster(
     private val pods: FakeSandboxCluster = FakeSandboxCluster(),
 ) : SandboxCluster by pods, SandboxActions {
     val done = mutableListOf<String>()
@@ -68,7 +68,7 @@ private class Later(var now: Instant = Instant.parse("2026-12-22T08:00:00Z")) : 
 private fun Api.held(holder: String = "session-1") =
     service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", holder, false)).id
 
-private fun Api.act(id: String, action: String, body: String? = null): ResultActions {
+internal fun Api.act(id: String, action: String, body: String? = null): ResultActions {
     val request = post("/api/v1/agent-sandboxes/$id/$action")
     return mvc.perform(if (body == null) request else request.contentType(MediaType.APPLICATION_JSON).content(body))
 }
