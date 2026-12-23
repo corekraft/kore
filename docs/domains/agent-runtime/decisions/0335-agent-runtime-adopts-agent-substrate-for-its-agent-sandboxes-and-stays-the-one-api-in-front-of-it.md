@@ -151,6 +151,77 @@ A switch at a start of the service does the same. The new adapter does not list,
 stop or expire the agent sandboxes of the other one. So switch the flag only when
 no agent sandbox runs in the adapter that the switch leaves.
 
+## The store of the records
+
+Substrate keeps no data of Kore with an actor. So agent-runtime keeps one JSON
+file for each agent sandbox in the directory `agent-runtime.substrate.records`,
+on a volume that stays when the service stops. A record holds no token. A
+database or a Kubernetes object needs one more thing to run or one more right.
+The limit: only one instance of the service can use the directory.
+
+A record file that the service cannot read stops no end of another agent
+sandbox. The service tells the owner of that file.
+
+## The mark for sign-in
+
+A suspend writes the memory of an agent sandbox to a snapshot. A snapshot of a
+signed-in agent sandbox holds the sign-in of the owner. So a start can set a mark
+for sign-in, before the sign-in. No call removes the mark. The service refuses to
+suspend a marked agent sandbox. The adapter makes no golden snapshot from it.
+
+A repeat of a start cannot change the mark: the service refuses it. A start that
+waits has no record, so the service keeps its mark in memory. A restart loses
+that memory.
+
+## The end of a marked agent sandbox
+
+The 2 hour idle end ends the sign-in of the owner in one night with no work. So a
+marked agent sandbox has its own end rules. This refines the end of an agent
+sandbox in
+[Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md).
+All other agent sandboxes keep 2 hours idle and 24 hours alive.
+The rules are in
+[The Claude sign-in that the owner makes in an agent sandbox is a recorded exception](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md#when-a-marked-agent-sandbox-ends).
+
+The list warns 2 hours before each end. The warning says when a prompt is open,
+which the port `PromptPort` tells. An open prompt moves no end.
+
+- A marked agent sandbox ends after 24 hours with no command.
+- It ends 7 days after its start.
+- With no sign-in, it ends 24 hours after its start.
+
+The service does not see a model call yet, so only a command counts as work.
+
+A worker identity ends at most 24 hours after the service asks for it. The record
+[A worker identity is a grants record that ends with its sandbox](../../identity/decisions/0333-a-worker-identity-is-a-grants-record-that-ends-with-its-sandbox.md)
+describes that identity.
+A marked agent sandbox can live longer.
+[A live agent sandbox gets a new worker identity before the old one ends](https://github.com/corekraft/kore/issues/8593)
+closes that gap. A shape with `timeLimitHours` 24 does not shorten these rules.
+On Substrate, the service refuses a start with a shape.
+
+Each end signs out before the delete. A sign-out that fails does not stop the
+delete, because the delete removes the disk that holds the sign-in. The service
+tells the owner to end the session in the account settings.
+
+A restart must lose no notice. So the service keeps each notice, each ended
+marked agent sandbox and the archive of a warning. It keeps them in the file
+`history/history.json` of the directory for the records.
+
+The service writes each end there before the delete. So a stop between the
+delete and the notice loses nothing, and the next sweep finishes that end. The
+file also keeps the key of each ended start, so a late repeat makes no new
+sandbox.
+
+With no confirmed archive, a marked agent sandbox takes no work. The service
+tries the archive again, and also a sign-out that failed. The archive also starts
+2 hours before the end at 7 days.
+
+The rule Archive first has one exception. At 7 days the service deletes a marked
+agent sandbox also with no confirmed archive, and tells the owner. The reason is
+that a sign-in must not live longer than 7 days.
+The notices go out through the port `OwnerNotice`, and the list shows them.
+
 ## Consequences
 
 - Worker pods run as uid 0. They are not privileged. They have no seccomp

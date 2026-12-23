@@ -64,6 +64,10 @@
             "description": "SANDBOX_NOT_FOUND: the request key belongs to an agent sandbox that the caller cannot see. STARTS_OFF: the flag agent-runtime.sandbox-api is off for the caller, and nothing is created.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
+          "409": {
+            "description": "SANDBOX_NOT_HELD: an earlier start with this Idempotency-Key left a stop that is not done. Send the stop of the agent sandbox again, then repeat the start. REQUEST_KEY_CONFLICT: the first start with this Idempotency-Key has another value of signIn, or its marked agent sandbox has ended before a restart, and nothing is created. Send a new Idempotency-Key.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
           "410": {
             "description": "The agent sandbox expired. The route does not give this answer yet.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
@@ -167,7 +171,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "422": {
-            "description": "ACTION_NOT_AVAILABLE: this cluster cannot do this call.",
+            "description": "ACTION_NOT_AVAILABLE: this cluster cannot do this call, or the agent sandbox is marked for sign-in.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "502": {
@@ -303,6 +307,11 @@
             "type": "boolean",
             "description": "Selects the size only when the request has no preset and no shape."
           },
+          "signIn": {
+            "type": "boolean",
+            "default": false,
+            "description": "Marks the agent sandbox for sign-in. No call removes the mark, and the service does not suspend a marked agent sandbox."
+          },
           "preset": { "type": "string", "description": "The name of a tested shape: writer-4gi. Send preset or shape, not both." },
           "shape": { "$ref": "#/components/schemas/WorkloadShape", "description": "Send preset or shape, not both." },
           "services": {
@@ -353,6 +362,19 @@
           "product": { "type": "string" },
           "idea": { "type": "string" },
           "holder": { "type": ["string", "null"] },
+          "signIn": { "type": "boolean", "description": "True when the agent sandbox is marked for sign-in." },
+          "endWarning": {
+            "type": ["string", "null"],
+            "description": "Set for a marked agent sandbox 2 hours before it ends: with no work, with no sign-in, or 7 days after its start. It starts with 'a prompt is open' when the agent sandbox waits for the owner."
+          },
+          "signInEnd": {
+            "type": "string",
+            "description": "Set for a marked agent sandbox: the last possible end, date and time, and the act of the owner."
+          },
+          "takesNewTickets": {
+            "type": "boolean",
+            "description": "False in the last 2 hours before the last end of a marked agent sandbox. Its lane then takes no new ticket."
+          },
           "state": { "type": "string", "enum": ["WARM", "HELD", "ARCHIVING", "GONE"] },
           "step": {
             "type": "string",
@@ -379,10 +401,38 @@
       },
       "AgentSandboxList": {
         "type": "object",
-        "required": ["suborg", "sandboxes"],
+        "required": ["suborg", "sandboxes", "notices", "ended"],
         "properties": {
           "suborg": { "type": "string" },
-          "sandboxes": { "type": "array", "items": { "$ref": "#/components/schemas/AgentSandbox" } }
+          "sandboxes": { "type": "array", "items": { "$ref": "#/components/schemas/AgentSandbox" } },
+          "notices": {
+            "type": "array",
+            "description": "Messages to the owner about the end of a marked agent sandbox that this caller can see. A notice about a record that the service cannot read goes to each caller of the suborg. The service keeps them on disk when it has a records directory, so a restart keeps them.",
+            "items": {
+              "type": "object",
+              "required": ["sandboxId", "message"],
+              "properties": {
+                "sandboxId": { "type": "string" },
+                "message": { "type": "string" }
+              }
+            }
+          },
+          "ended": {
+            "type": "array",
+            "description": "Each ended marked agent sandbox that this caller can see, with the result of its sign-out.",
+            "items": {
+              "type": "object",
+              "required": ["id", "suborg", "lane", "endedAt", "signedOut"],
+              "properties": {
+                "id": { "type": "string" },
+                "suborg": { "type": "string" },
+                "holder": { "type": ["string", "null"] },
+                "lane": { "type": "string" },
+                "endedAt": { "type": "string", "format": "date-time" },
+                "signedOut": { "type": "boolean", "description": "False when the sign-out failed." }
+              }
+            }
+          }
         }
       },
       "Refusal": {

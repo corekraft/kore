@@ -18,16 +18,23 @@ import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.ExpirySweeper
+import dev.kore.agentruntime.sandbox.ServiceHistory
+import dev.kore.agentruntime.sandbox.NoSignIn
+import dev.kore.agentruntime.sandbox.PromptPort
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxService
+import dev.kore.agentruntime.sandbox.SignInPort
 import dev.kore.agentruntime.sandbox.WarmPool
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.substrate.AteProcess
+import dev.kore.agentruntime.substrate.HistoryFile
 import dev.kore.agentruntime.substrate.RouterChannel
 import dev.kore.agentruntime.substrate.RouterTls
+import dev.kore.agentruntime.substrate.SandboxRecordFiles
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import java.io.File
+import java.nio.file.Path
 import java.time.Clock
 import java.util.UUID
 import org.springframework.beans.factory.ObjectProvider
@@ -75,9 +82,14 @@ class AgentRuntimeConfiguration {
                     "Set it to the PEM file of the mounted volume."
             }
         }
+        check(substrate.records.isNotBlank() && File(substrate.records).let { it.isDirectory && it.canWrite() }) {
+            "The flag $SUBSTRATE is on and agent-runtime.substrate.records names no writable directory. " +
+                "Set it to a directory on a volume that stays when the service stops."
+        }
         val tls = RouterTls(substrate.router, substrate.routerCredentials, substrate.routerCa)
         val channel = RouterChannel(tls::open, substrate.router.substringBeforeLast(':'), substrate)
-        return SubstrateSandboxCluster(AteProcess(substrate), substrate, channel)
+        val records = SandboxRecordFiles(Path.of(substrate.records))
+        return SubstrateSandboxCluster(AteProcess(substrate), substrate, records, channel)
     }
 
     @Bean
@@ -94,6 +106,12 @@ class AgentRuntimeConfiguration {
     ): WarmPool = WarmPool(cluster, settings, clock, ids, admission) { flags.isOn(SANDBOX_API, WARM_POOL_SUBJECT) }
 
     @Bean
+    fun serviceHistory(settings: AgentRuntimeSettings, flags: FlagSource): ServiceHistory {
+        if (!flags.isOn(SUBSTRATE, CLUSTER_SUBJECT)) return ServiceHistory()
+        return ServiceHistory(HistoryFile(Path.of(settings.substrate.records, "history", "history.json")))
+    }
+
+    @Bean
     fun sandboxService(
         cluster: SandboxCluster,
         settings: AgentRuntimeSettings,
@@ -103,6 +121,9 @@ class AgentRuntimeConfiguration {
         pool: WarmPool,
         admission: AdmissionPort,
         identity: ObjectProvider<WorkerIdentityPort>,
+        signIns: ObjectProvider<SignInPort>,
+        notices: ServiceHistory,
+        prompts: ObjectProvider<PromptPort>,
     ): SandboxService = SandboxService(
         cluster,
         settings,
@@ -112,6 +133,9 @@ class AgentRuntimeConfiguration {
         pool,
         admission,
         identity = identity.getIfAvailable(),
+        signIns = signIns.getIfAvailable { NoSignIn },
+        history = notices,
+        prompts = prompts.getIfAvailable { PromptPort { false } },
     )
 
     @Bean

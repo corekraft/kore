@@ -4,6 +4,8 @@ import dev.kore.agentruntime.access.Visibility
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.sandbox.CommandResult
+import dev.kore.agentruntime.sandbox.EndedSandbox
+import dev.kore.agentruntime.sandbox.Notice
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
@@ -32,9 +34,15 @@ data class StartRequest(
     val services: List<String?> = emptyList(),
     val preset: String? = null,
     val shape: WorkloadShape? = null,
+    val signIn: Boolean = false,
 )
 
-data class SandboxList(val suborg: String, val sandboxes: List<SandboxView>)
+data class SandboxList(
+    val suborg: String,
+    val sandboxes: List<SandboxView>,
+    val notices: List<Notice>,
+    val ended: List<EndedSandbox>,
+)
 
 data class CommandRequest(val command: String)
 
@@ -65,7 +73,10 @@ class AgentSandboxController(
             )
         }
         requireLabelValue("suborg", suborg)
-        return SandboxList(suborg, Visibility.filter(callers.resolve(request), service.list(suborg)))
+        val caller = callers.resolve(request)
+        val notices = service.notices(suborg) { holder, id -> Visibility.canSee(caller, suborg, holder, id) }
+        val ended = service.ended(suborg).filter { Visibility.canSee(caller, suborg, it.holder, it.id) }
+        return SandboxList(suborg, Visibility.filter(caller, service.list(suborg)), notices, ended)
     }
 
     @GetMapping("/{id}")
@@ -155,6 +166,7 @@ class AgentSandboxController(
                 services,
                 body.preset,
                 body.shape,
+                body.signIn,
             ),
         ) { if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff() }
         if (result.replayed && !Visibility.canSee(caller, result.view)) throw RequestKeyHidden()

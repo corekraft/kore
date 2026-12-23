@@ -17,4 +17,10 @@ interface SandboxCluster {
     fun delete(id: String)
 
     fun runEnded(id: String): Boolean = false
+
+    fun remember(record: SandboxRecord) = Unit
+
+    fun unreadable(): List<String> = emptyList()
+
+    fun suborgs(): Set<String> = emptySet()
 }

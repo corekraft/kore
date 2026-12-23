@@ -57,6 +57,20 @@ class ExpirySweeperTest {
     }
 
     @Test
+    fun `sweep ends the other agent sandboxes when one of them fails`() {
+        val failing = object : SandboxCluster by cluster {
+            override fun runEnded(id: String): Boolean = check(id != "sbx-1") { "no answer" }.let { false }
+        }
+        sandbox(Duration.ofHours(2), id = "sbx-1")
+        sandbox(Duration.ofHours(2), id = "sbx-2")
+
+        ExpirySweeper(SandboxService(failing, settings, clock, CountingIds()), settings, clock).sweep()
+
+        assertEquals(SandboxState.HELD, state("sbx-1"))
+        assertEquals(SandboxState.ARCHIVING, state("sbx-2"))
+    }
+
+    @Test
     fun `sweep leaves a held agent sandbox that was idle for 1 hour 59 minutes`() {
         sandbox(Duration.ofHours(1).plusMinutes(59))
 

@@ -8,6 +8,7 @@ import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
+import dev.kore.agentruntime.sandbox.ServiceHistory
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxRecord
@@ -61,13 +62,16 @@ fun withApi(
     identity: WorkerIdentityPort? = null,
     cluster: SandboxCluster = FakeSandboxCluster(),
     clock: Clock = Clock.fixed(Instant.parse("2026-12-22T08:00:00Z"), ZoneOffset.UTC),
+    notices: ServiceHistory = ServiceHistory(),
     check: Api.() -> Unit,
 ) {
     var issued = 0
     val ids = object : SandboxIds {
         override fun next() = "sbx-${++issued}"
     }
-    val service = SandboxService(cluster, settings, clock, ids, archive, admission = admission, identity = identity)
+    val service = SandboxService(
+        cluster, settings, clock, ids, archive, admission = admission, identity = identity, history = notices,
+    )
     WebApplicationContextRunner()
         .withConfiguration(
             AutoConfigurations.of(
@@ -245,8 +249,8 @@ class AgentSandboxStartTest {
                 400,
                 "FIELD_INVALID",
                 "The body is not a start request. Send a JSON object with the strings suborg, lane, product, " +
-                    "idea and holder, and the boolean live. The list services, the string preset and the object " +
-                    "shape are optional. A shape has vcpu, memoryGiB, egress, secrets and timeLimitHours. No list holds a null.",
+                    "idea and holder, and the boolean live. The boolean signIn, the list services, the string preset " +
+                    "and the object shape are optional. A shape has vcpu, memoryGiB, egress, secrets and timeLimitHours. No list holds a null.",
             )
         val rule = "Send 1 to 63 characters of letters, digits, -, _ and ., that start and end with a letter or a digit."
         start(requestKey = "-bad")
