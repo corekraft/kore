@@ -65,13 +65,17 @@ function itsRights(on: () => Database) {
 
   test("keeps the data and the rights when the start runs again", async () => {
     await postStart(on().id, on().server);
-    expect(
-      await query(
-        on(),
-        writer,
-        "SET ROLE substrate_readwrite; SELECT id FROM substrate.actor",
-      ),
-    ).toBe("7");
+    const used = await query(
+      on(),
+      writer,
+      "SET ROLE substrate_readwrite; INSERT INTO substrate.actor VALUES (8); SELECT id FROM substrate.actor ORDER BY id",
+    );
+    const dropped = await query(
+      on(),
+      writer,
+      "SET ROLE substrate_readwrite; DROP TABLE substrate.actor",
+    );
+    expect([used, dropped]).toEqual(["7\n8", "must be owner of table actor"]);
   });
 }
 
