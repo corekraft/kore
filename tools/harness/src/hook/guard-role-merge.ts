@@ -136,18 +136,80 @@ function ghMerges(line: readonly string[]): boolean {
 export const mergesPr = (segment: readonly string[]): boolean =>
   expand(segment).some(ghMerges);
 
-export const runsJudgeTool = (
-  segment: readonly string[],
-  harness: RegExp,
-): boolean =>
+const JUDGE_SCRIPTS = new Set(["harness.mjs", "harness.sh"]);
+const NODE_VALUED = new Set([
+  "-r",
+  "--require",
+  "--import",
+  "--loader",
+  "--experimental-loader",
+  "-C",
+  "--conditions",
+]);
+const TIMEOUT_VALUED = new Set(["-s", "-k", "--signal", "--kill-after"]);
+const NICE_VALUED = new Set(["-n", "--adjustment"]);
+
+function afterOptions(
+  words: readonly string[],
+  valued: ReadonlySet<string>,
+): readonly string[] {
+  let at = 0;
+  while (isDash(words[at])) {
+    at += valued.has(words[at] ?? "") ? 2 : 1;
+  }
+  return words.slice(at);
+}
+
+function afterMiseExec(words: readonly string[]): readonly string[] {
+  const dashes = words.indexOf("--");
+  if (dashes >= 0) {
+    return words.slice(dashes + 1);
+  }
+  let at = 0;
+  while (isDash(words[at]) || (words[at] ?? "").includes("@")) {
+    at++;
+  }
+  return words.slice(at);
+}
+
+function behindWrappers(
+  words: readonly string[],
+  depth = 0,
+): readonly string[] {
+  const name = basename(words[0] ?? "");
+  if (depth >= MAX_DEPTH || !["timeout", "nice", "mise"].includes(name)) {
+    return words;
+  }
+  if (name === "mise") {
+    return words[1] === "exec"
+      ? behindWrappers(afterMiseExec(words.slice(2)), depth + 1)
+      : words;
+  }
+  const rest = afterOptions(
+    words.slice(1),
+    name === "timeout" ? TIMEOUT_VALUED : NICE_VALUED,
+  );
+  return behindWrappers(name === "timeout" ? rest.slice(1) : rest, depth + 1);
+}
+
+function judgeArgs(line: readonly string[]): readonly string[] | undefined {
+  const command = behindWrappers(line);
+  const name = basename(command[0] ?? "");
+  if (name === "harness") {
+    return command.slice(1);
+  }
+  if (name === "node") {
+    const rest = afterOptions(command.slice(1), NODE_VALUED);
+    return JUDGE_SCRIPTS.has(basename(rest[0] ?? ""))
+      ? rest.slice(1)
+      : undefined;
+  }
+  return JUDGE_SCRIPTS.has(name) ? command.slice(1) : undefined;
+}
+
+export const runsJudgeTool = (segment: readonly string[]): boolean =>
   expand(segment).some((line) => {
-    const { name, args } = commandOf(line);
-    const launched =
-      name === "node" && harness.test(args[0] ?? "")
-        ? args.slice(1)
-        : undefined;
-    const named = name === "harness" ? args : undefined;
-    const judge = launched ?? named;
+    const judge = judgeArgs(line);
     return (
       judge !== undefined &&
       judge[0] === "judge" &&
