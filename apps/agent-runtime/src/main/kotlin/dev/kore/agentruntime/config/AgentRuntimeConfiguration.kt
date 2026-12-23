@@ -64,7 +64,7 @@ class AgentRuntimeConfiguration {
                     "$SANDBOX_API off. Without Substrate an agent sandbox is a pod, and the service must have no " +
                     "right to make pods."
             }
-            return KubernetesSandboxCluster(api, settings)
+            return KubernetesSandboxCluster(api, settings, startsSandboxes = false)
         }
         val substrate = settings.substrate
         check(substrate.kubeconfig.isNotBlank()) {

@@ -62,6 +62,7 @@ class SandboxService(
         }
         if (repeated != null) return StartResult(view(repeated), true)
         requireStartsOn()
+        if (!cluster.startsSandboxes) throw PodStartsRefused()
         val services = knownServices(request.services)
         val size = sizeOf(request)
         val quota = settings.quotaOf(request.suborg)

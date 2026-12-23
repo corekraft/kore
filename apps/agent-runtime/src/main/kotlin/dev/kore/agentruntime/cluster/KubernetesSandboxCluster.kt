@@ -12,8 +12,11 @@ import java.nio.charset.StandardCharsets
 import java.time.Instant
 import java.time.format.DateTimeParseException
 
-class KubernetesSandboxCluster(private val api: KubernetesApi, private val settings: AgentRuntimeSettings) :
-    SandboxCluster {
+class KubernetesSandboxCluster(
+    private val api: KubernetesApi,
+    private val settings: AgentRuntimeSettings,
+    override val startsSandboxes: Boolean = true,
+) : SandboxCluster {
     override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord {
         val state = if (holder == null) SandboxState.WARM else SandboxState.HELD
         val manifest = PodManifests.forSandbox(spec, settings)

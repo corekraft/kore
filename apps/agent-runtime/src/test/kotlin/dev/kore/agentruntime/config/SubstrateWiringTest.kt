@@ -1,13 +1,20 @@
 package dev.kore.agentruntime.config
 
 import dev.kore.agentruntime.Application
+import dev.kore.agentruntime.cluster.KubernetesApi
 import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
+import dev.kore.agentruntime.cluster.RecordingKubernetesApi
+import dev.kore.agentruntime.flags.CLUSTER_SUBJECT
 import dev.kore.agentruntime.flags.FlagManifest
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.sandbox.SandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxRequest
+import dev.kore.agentruntime.sandbox.SandboxService
+import dev.kore.agentruntime.sandbox.WarmPool
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -28,6 +35,12 @@ class ApiOnWithoutSubstrate {
     @Bean
     @Primary
     fun apiOnFlags(): FlagSource = FlagSource { flag, _ -> flag == SANDBOX_API }
+}
+
+class ApiOnForCallersOnly {
+    @Bean
+    @Primary
+    fun callerFlags(): FlagSource = FlagSource { flag, subject -> flag == SANDBOX_API && subject != CLUSTER_SUBJECT }
 }
 
 class SubstrateWiringTest {
@@ -112,5 +125,24 @@ class SubstrateWiringTest {
         val message = generateSequence(refused as Throwable) { it.cause }.last().message.orEmpty()
         assertTrue("flag $SANDBOX_API is on" in message, message)
         assertTrue("flag $SUBSTRATE is off" in message, message)
+    }
+
+    @Test
+    fun `with the API on for a caller and Substrate off, no agent sandbox starts as a pod`() {
+        val image = listOf("--agent-runtime.pod.image=sandbox.invalid/agent-sandbox:1")
+
+        started(ApiOnForCallersOnly::class.java, FakeClusterConfig::class.java, settings = image).use { context ->
+            val request = SandboxRequest("factory", "a6", "agent-runtime", "sandboxes", "session-1", false)
+
+            val refused = assertThrows(RuntimeException::class.java) {
+                context.getBean(SandboxService::class.java).start(request)
+            }
+            val warm = context.getBean(WarmPool::class.java).refill("factory")
+
+            assertTrue("flag $SUBSTRATE is off" in refused.message.orEmpty(), refused.message)
+            assertEquals(0, warm.size)
+            val api = context.getBean(KubernetesApi::class.java) as RecordingKubernetesApi
+            assertTrue(api.calls.none { it.verb == "POST" }, api.calls.toString())
+        }
     }
 }

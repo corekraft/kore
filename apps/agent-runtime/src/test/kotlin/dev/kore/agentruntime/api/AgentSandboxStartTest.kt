@@ -104,6 +104,23 @@ fun ResultActions.refuses(status: Int, code: String, message: String, retry: Boo
 @ExtendWith(OutputCaptureExtension::class)
 class AgentSandboxStartTest {
     @Test
+    fun `on a cluster that starts no agent sandbox, a start is refused and names the flag of Substrate`() {
+        val cluster = object : SandboxCluster by FakeSandboxCluster() {
+            override val startsSandboxes = false
+        }
+
+        withApi(cluster = cluster) {
+            start().refuses(
+                404,
+                "STARTS_OFF",
+                "The flag agent-runtime.sandbox-api is on for this caller and the flag agent-runtime.substrate " +
+                    "is off, so no agent sandbox starts. Turn agent-runtime.substrate on and restart the " +
+                    "service. You can still get, list and stop agent sandboxes.",
+            )
+        }
+    }
+
+    @Test
     fun `a start that the cluster does not do answers 502 with a next step for the caller`(output: CapturedOutput) {
         withApi(cluster = failing(retry = true)) {
             start().refuses(

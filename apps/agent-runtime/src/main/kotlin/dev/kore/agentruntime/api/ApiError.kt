@@ -1,6 +1,8 @@
 package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.flags.SANDBOX_API
+import dev.kore.agentruntime.flags.SUBSTRATE
+import dev.kore.agentruntime.sandbox.PodStartsRefused
 import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.IdentityRefused
@@ -82,6 +84,10 @@ class ApiErrors {
     @ExceptionHandler
     fun startsOff(error: StartsOff): ResponseEntity<ApiError> =
         refuse(HttpStatus.NOT_FOUND, "STARTS_OFF", error, mapOf("flag" to SANDBOX_API))
+
+    @ExceptionHandler
+    fun podStartsRefused(error: PodStartsRefused): ResponseEntity<ApiError> =
+        refuse(HttpStatus.NOT_FOUND, "STARTS_OFF", error, mapOf("flag" to SUBSTRATE))
 
     @ExceptionHandler
     fun actionFailed(error: SandboxActionFailed): ResponseEntity<ApiError> {
