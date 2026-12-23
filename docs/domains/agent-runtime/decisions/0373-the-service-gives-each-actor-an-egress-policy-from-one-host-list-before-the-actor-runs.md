@@ -9,6 +9,15 @@ last-verified: 2026-12-23
 
 Source: [`infra/plans/28-agent-runner-migration.md` § Stage 1](../../../../infra/plans/28-agent-runner-migration.md#stage-1-spike)
 
+Refines:
+
+- [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md).
+  Condition 5 of that record permits GitHub and package sources. This record
+  removes both from the destinations, because owner-main ruled so on
+  2026-12-23. The risk section of that record names GitHub as a place that a
+  credential can reach. The policy permits no connection from the sandbox to
+  GitHub.
+
 ## Context
 
 An agent controls the code that runs in an agent sandbox. A person signs in to
@@ -21,8 +30,7 @@ install need.
 
 1. [`sandbox-egress-hosts.txt`](../../../../apps/agent-runtime/src/main/resources/sandbox-egress-hosts.txt)
    is the only source of the hosts. No API of the service takes a host.
-2. GitHub and package sources are not on the list. owner-main ruled this on
-   2026-12-23.
+2. GitHub and package sources are not on the list.
 3. The service creates the egress policy of an actor after it creates the actor
    and before it resumes it.
 4. Before each resume and each command, the service reads the policy back and
@@ -37,6 +45,7 @@ install need.
 ## Consequences
 
 - A new host needs a change in git and a new image of the service.
+- The work in a sandbox gets no code from GitHub and installs no package.
 - A policy that a person changed stops the next resume and the next command of
   that sandbox.
 - Each command needs one more call to the Substrate API.
