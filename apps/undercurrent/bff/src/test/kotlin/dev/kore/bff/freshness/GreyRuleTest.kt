@@ -39,7 +39,8 @@ class GreyRuleTest :
             it(
                 "shows grey when the same report is read two hours later, because the clock is passed in"
             ) {
-                colourOf(healthyAgo(10), at = now.plus(Duration.ofHours(2))) shouldBe SubjectColour.GREY
+                colourOf(healthyAgo(10), at = now.plus(Duration.ofHours(2))) shouldBe
+                    SubjectColour.GREY
             }
 
             it(
