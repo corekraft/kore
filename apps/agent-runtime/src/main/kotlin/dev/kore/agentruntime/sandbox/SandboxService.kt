@@ -626,8 +626,7 @@ class SandboxService(
                 tell(record, NoticeKind.SignedOut)
             }
         } catch (failed: RuntimeException) {
-            val cause = if (failed is NoSignOutAdapter) failed.message else failed.javaClass.simpleName
-            log.warn("The sign-out of the agent sandbox {} failed: {}", id, cause)
+            log.warn("The sign-out of the agent sandbox {} failed: {}", id, causeOf(failed))
             if (signIn == null) signInUnchecked += id
             if (signOutFailed.add(id)) {
                 tell(record, if (signIn == null) NoticeKind.SignInUnchecked else NoticeKind.SignOutFailed)
@@ -645,10 +644,13 @@ class SandboxService(
         log.warn(
             "The service cannot tell if a sign-in was made in the agent sandbox {}, so it takes it as made: {}",
             id,
-            unknown.javaClass.simpleName,
+            causeOf(unknown),
         )
         null
     }
+
+    private fun causeOf(failed: RuntimeException): String? =
+        if (failed is NoSignOutAdapter || failed is SandboxSignInFailed) failed.message else failed.javaClass.simpleName
 
     private fun lastEndOf(early: ArchiveResult.Confirmed?): LastEnd =
         if (early == null) LastEnd.NO_ARCHIVE else LastEnd.EARLY_ARCHIVE
