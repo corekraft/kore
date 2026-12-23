@@ -109,6 +109,12 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        `ls -A /var/lib/ate/actors` on each node. If a list is not empty, an agent
        sandbox can run there, and the rebuild needs the yes above.
 
+       Then save each worker pool, because step 7 makes it again:
+       `kubectl --context <context> get workerpools.ate.dev --all-namespaces -o yaml > <pools-file>`.
+       Remove each `resourceVersion`, `uid` and `status` field from the file. If
+       `<pools-file>` is there from a run that stopped, keep it and do not write it
+       again.
+
        Then delete the worker pools:
        `kubectl --context <context> delete workerpools.ate.dev --all --all-namespaces`.
        Make sure that
@@ -148,9 +154,13 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        `kubectl ate create atespace <atespace> --context <context> --token-file <token-file>`
        and
        `kubectl ate create access-policy -a <atespace> -f <manifest> --context <context> --token-file <token-file>`.
-       Git declares no atespace, access policy or actor template yet. Declare
-       each before the flag is on in an environment.
-    7. Make each actor template again, which starts its golden build:
+       Git declares no worker pool, atespace, access policy or actor template yet.
+       Declare each before the flag is on in an environment.
+    7. Make each worker pool again with
+       `kubectl --context <context> apply -f <pools-file>`, and wait until each pod
+       of `kubectl --context <context> get pods --all-namespaces -l ate.dev/worker-pool`
+       is ready. Then make each actor template again, which starts its golden
+       build:
        `kubectl ate create actor-template -f <manifest> --context <context> --token-file <token-file>`.
     8. Check that an agent sandbox starts. Run
        `kubectl ate create actor <name> --template <atespace>/<template> -a <atespace> --context <context> --token-file <token-file>`
@@ -162,6 +172,10 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        Then take the two values of step 2 out again, and run
        `kore platform up --env <environment>`. The store is then closed, and the
        list of owners is `kore-no-bootstrap-owner` again.
+
+    A run that stopped can go on. In steps 6 to 8, skip each atespace, access
+    policy, actor template and actor that is there already. Do not do step 3
+    again after step 6 started, because it deletes what the rebuild made.
 
     Until step 6 is complete, only the setup account and the parts of Substrate
     in item 14 have a right. The full run must test this rebuild.
