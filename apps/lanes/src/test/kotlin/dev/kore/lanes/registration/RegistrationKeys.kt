@@ -26,8 +26,9 @@ class RegistrationKeys(advertisedHost: String = "127.0.0.1", port: Int = 0) : Au
             HttpServer.create(InetSocketAddress("0.0.0.0", port), 0)
         } catch (failure: BindException) {
             throw IllegalStateException(
-                "The key set port $port is already in use. Free the port, or set " +
-                    "${RegistrationTarget.KEY_SET_PORT_VARIABLE} to another number from 1 to 65535, or unset it for a free port.",
+                "Cannot bind the key set port $port: ${failure.message}. The port may be in use, or a port below 1024 " +
+                    "may need privileges. Free the port, or set ${RegistrationTarget.KEY_SET_PORT_VARIABLE} to another " +
+                    "number from 1 to 65535, or unset it for a free port.",
                 failure,
             )
         }
