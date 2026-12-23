@@ -19,7 +19,7 @@ const signer = "podcertificate-controller-system";
 
 interface Secret {
   metadata: { name: string; namespace: string };
-  data: { pool: string };
+  data: { pool: string; [entry: string]: string };
 }
 
 type Reply = (secret: Secret) => { status: number; message?: string };
@@ -78,7 +78,7 @@ const privateKeyOf = (pkcs8: string) =>
 const spki = (key: ReturnType<typeof createPublicKey>) =>
   key.export({ format: "der", type: "spki" });
 
-test("creates the three signer pools and the actor JWT pool with the token of the Job", async () => {
+test("creates the three signer pools and the two actor identity pools with the token of the Job", async () => {
   const { sent, lines } = await createPools();
   const secrets = (namespace: string) =>
     `https://kubernetes.default.svc/api/v1/namespaces/${namespace}/secrets`;
@@ -87,6 +87,7 @@ test("creates the three signer pools and the actor JWT pool with the token of th
     [secrets(signer), "pod-identity-ca-pool"],
     [secrets(signer), "postgres-ca-pool"],
     [secrets("ate-system"), "actor-id-jwt-pool"],
+    [secrets("ate-system"), "actor-id-ca-pool"],
   ]);
   expect(new Set(sent.map((s) => s.authorization))).toEqual(
     new Set(["Bearer sa-token"]),
@@ -96,6 +97,7 @@ test("creates the three signer pools and the actor JWT pool with the token of th
     `created ${signer}/pod-identity-ca-pool`,
     `created ${signer}/postgres-ca-pool`,
     "created ate-system/actor-id-jwt-pool",
+    "created ate-system/actor-id-ca-pool",
   ]);
 });
 
@@ -138,14 +140,43 @@ test("the JWT pool holds one active ES256 key, named by the SHA-256 of its publi
   expect(pool.Authorities).toHaveLength(1);
 });
 
-test("keeps each Secret that exists, and sends no request but the four creates", async () => {
+test("the actor identity CA Secret holds an ECDSA P-256 CA pool and, apart from it, the root certificate alone", async () => {
+  const { sent } = await createPools();
+  const { data } = sent[4]!.secret;
+  expect(Object.keys(data).sort()).toEqual(["ca.crt", "pool"]);
+  const pool = poolOf(sent[4]!.secret);
+  expect(pool.ActiveForSigning).toBe("1");
+  expect(pool.CAs).toHaveLength(1);
+  const [ca] = pool.CAs;
+  const root = new X509Certificate(
+    Buffer.from(ca.RootCertificateDER, "base64"),
+  );
+  expect(root.ca).toBe(true);
+  expect(root.publicKey.asymmetricKeyDetails?.namedCurve).toBe("prime256v1");
+  expect(root.verify(root.publicKey)).toBe(true);
+  expect(spki(root.publicKey)).toEqual(
+    spki(createPublicKey(privateKeyOf(ca.SigningKeyPKCS8))),
+  );
+  const days =
+    (Date.parse(root.validTo) - Date.parse(root.validFrom)) / 86_400_000;
+  expect(days).toBe(365);
+  const published = Buffer.from(data["ca.crt"]!, "base64").toString();
+  expect(published).toBe(root.toString());
+  expect(published).not.toContain("PRIVATE KEY");
+  expect(sent.slice(0, 4).map((s) => Object.keys(s.secret.data))).toEqual(
+    Array(4).fill(["pool"]),
+  );
+});
+
+test("keeps each Secret that exists, and sends no request but the five creates", async () => {
   const { sent, lines } = await createPools(() => ({ status: 409 }));
-  expect(sent.map(({ method }) => method)).toEqual(Array(4).fill("POST"));
+  expect(sent.map(({ method }) => method)).toEqual(Array(5).fill("POST"));
   expect(lines).toEqual([
     `kept ${signer}/service-dns-ca-pool`,
     `kept ${signer}/pod-identity-ca-pool`,
     `kept ${signer}/postgres-ca-pool`,
     "kept ate-system/actor-id-jwt-pool",
+    "kept ate-system/actor-id-ca-pool",
   ]);
 });
 
@@ -170,6 +201,7 @@ test("a run after a partial run keeps what it made and creates the rest", async 
     "kept",
     "created",
     "created",
+    "created",
   ]);
   for (const [name, pool] of first) {
     expect(cluster.get(name)).toBe(pool);
@@ -190,7 +222,7 @@ test.each([
   async (status, step) => {
     const { error } = await createPools(() => ({ status, message: "why" }));
     expect(error).toBe(
-      `${refused} ${status}: why; ${step}, then run the Job again, which keeps each Secret that exists`,
+      `${refused} ${status}: why; ${step}, then run \`kore platform up --environment <environment>\` again, which keeps each Secret that exists`,
     );
   },
 );
@@ -216,18 +248,41 @@ async function manifests() {
   return parseAllDocuments(stdout).map((d) => d.toJS());
 }
 
-test("the chart carries each script of the Job in one ConfigMap", async () => {
-  const [configMap, ...others] = await manifests();
-  expect(others).toEqual([]);
-  expect(configMap.metadata).toEqual({
-    name: "substrate-pools-script",
-    namespace: signer,
-  });
+test("the Job can only create Secrets, and only where a pool lives", async () => {
+  const rendered = await manifests();
+  const roles = rendered.filter((m) => m.kind.endsWith("Role"));
+  expect(roles.map((r) => [r.kind, r.metadata.namespace, r.rules])).toEqual(
+    [signer, "ate-system"].map((namespace) => [
+      "Role",
+      namespace,
+      [{ apiGroups: [""], resources: ["secrets"], verbs: ["create"] }],
+    ]),
+  );
+});
+
+test("the Job runs the scripts of the chart after each install and upgrade", async () => {
+  const rendered = await manifests();
   const root = await findRoot();
-  expect(Object.keys(configMap.data).sort()).toEqual(["main.mjs", "pools.mjs"]);
-  for (const [file, text] of Object.entries(configMap.data)) {
+  const { data } = rendered.find((m) => m.kind === "ConfigMap");
+  expect(Object.keys(data).sort()).toEqual(["main.mjs", "pools.mjs"]);
+  for (const [file, text] of Object.entries(data)) {
     expect((text as string).trim()).toBe(
       (await readFile(join(root, chart, "files", file), "utf8")).trim(),
     );
   }
+  const job = rendered.find((m) => m.kind === "Job");
+  expect(job.metadata.name).toBe("substrate-pools");
+  expect(job.metadata.annotations["helm.sh/hook"]).toBe(
+    "post-install,post-upgrade",
+  );
+  expect(job.metadata.annotations["helm.sh/hook-output-log-policy"]).toBe(
+    "hook-failed",
+  );
+  const { backoffLimit, activeDeadlineSeconds } = job.spec;
+  const delays = 10 * (2 ** backoffLimit - 1);
+  expect(delays).toBeLessThan(activeDeadlineSeconds / 2);
+  expect(activeDeadlineSeconds).toBeLessThan(5 * 60);
+  expect(job.spec.template.spec.containers[0].args).toEqual([
+    "/script/main.mjs",
+  ]);
 });

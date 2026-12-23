@@ -238,7 +238,13 @@
         "name": "agent-substrate",
         "step": 11,
         "capability": "controller",
-        "components": ["kore-agent-substrate-signer"]
+        "components":
+          [
+            "kore-agent-substrate-pools",
+            "kore-agent-substrate-signer",
+            "kore-agent-substrate-crds",
+            "kore-agent-substrate"
+          ]
       },
       {
         "name": "service-probes",

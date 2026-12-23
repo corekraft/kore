@@ -1,0 +1,52 @@
+{{- if not .Values.apiServer.bootstrapOwners }}
+{{- fail "apiServer.bootstrapOwners is empty. ate-api-server does not start without an owner. Name the ServiceAccount that does the first setup, as system:serviceaccount:<namespace>:<name>." }}
+{{- end }}
+{{- $config := .Files.Get "patches/server-config.yaml" }}
+{{- $config = tpl $config . }}
+{{- range $file := list "ate-api-server.yaml" "ate-controller.yaml" }}
+{{- range $source := splitList "\n---\n" ($.Files.Get (printf "upstream/manifests/ate-install/%s" $file)) }}
+{{- $object := fromYaml $source }}
+{{- if eq $object.kind "Deployment" }}
+{{- $name := $object.metadata.name }}
+{{- $pod := $object.spec.template.spec }}
+{{- $_ := set $object.spec "replicas" (index $.Values.replicas $name) }}
+{{- range $container := concat (default list $pod.initContainers) $pod.containers }}
+{{- $image := index $.Values.images (base $container.image) }}
+{{- $_ := set $container "image" (printf "%s:%s@%s" $image.repository $image.tag $image.digest) }}
+{{- $memory := index $.Values.memory $container.name }}
+{{- $_ := set $container "resources" (dict "requests" (dict "memory" $memory) "limits" (dict "memory" $memory)) }}
+{{- if eq $container.name "ate-api-server" }}
+{{- range $owner := $.Values.apiServer.bootstrapOwners }}
+{{- $_ := set $container "args" (append $container.args (printf "--authz-bootstrap-owners=%s" $owner)) }}
+{{- end }}
+{{- end }}
+{{- if eq $container.name "objectstore-plugin" }}
+{{- $env := list }}
+{{- range $entry := $container.env }}
+{{- if eq $entry.name "ATE_STORAGE_BACKEND" }}
+{{- $env = append $env (dict "name" "ATE_STORAGE_BACKEND" "value" "s3") }}
+{{- else }}
+{{- $env = append $env $entry }}
+{{- end }}
+{{- end }}
+{{- range $key, $value := dict "AWS_ENDPOINT_URL" $.Values.store.endpoint "AWS_REGION" $.Values.store.region "AWS_S3_USE_PATH_STYLE" "true" }}
+{{- $env = append $env (dict "name" $key "value" $value) }}
+{{- end }}
+{{- range $entry := list (list "AWS_ACCESS_KEY_ID" "writer-access-key-id") (list "AWS_SECRET_ACCESS_KEY" "writer-secret-access-key") }}
+{{- $env = append $env (dict "name" (index $entry 0) "valueFrom" (dict "secretKeyRef" (dict "name" $.Values.store.secretName "key" (index $entry 1)))) }}
+{{- end }}
+{{- $_ := set $container "env" $env }}
+{{- end }}
+{{- end }}
+{{- $metadata := $object.spec.template.metadata }}
+{{- $_ := set $metadata "annotations" (merge (dict "checksum/config" (sha256sum $config)) (default dict $metadata.annotations)) }}
+---
+{{ toYaml $object }}
+{{- else if has $object.kind (list "ServiceAccount" "Service" "PodDisruptionBudget") }}
+---
+{{ toYaml $object }}
+{{- end }}
+{{- end }}
+{{- end }}
+---
+{{ $config }}
