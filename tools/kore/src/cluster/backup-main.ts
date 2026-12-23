@@ -137,6 +137,7 @@ async function backupDatabases(
         namespace: database.namespace,
         cluster: database.cluster,
         database: database.postgresDatabase,
+        servicePath: database.servicePath,
         kind: config.kind,
         canary: database.drillRecipient !== undefined,
         recipients: values.recipient ?? [],

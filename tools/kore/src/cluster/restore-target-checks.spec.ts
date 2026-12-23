@@ -185,3 +185,45 @@ test("a manifest that names another environment, file, cluster or database is re
     );
   }
 });
+
+const SERVICE_OBJECT = {
+  organization: "corekraft",
+  suborganization: "platform",
+  service: "flagger",
+  environment: "nonprod",
+  database: "flag-service-db",
+  file: "2026-11-23T04-05-06Z.sql.age",
+  object: "service-key",
+  manifest: "service-key.manifest.json",
+};
+
+function serviceManifest(cluster: string): BackupManifest {
+  return {
+    environment: "nonprod",
+    artifact: { file: SERVICE_OBJECT.file },
+    contents: { namespace: "flag-service--nonprod", cluster, database: "app" },
+  } as unknown as BackupManifest;
+}
+
+test("a manifest beside a service path describes the object when its cluster is the database that the path names", () => {
+  expect(() =>
+    assertManifestDescribes(serviceManifest("flag-service-db"), SERVICE_OBJECT),
+  ).not.toThrow();
+});
+
+test("a manifest of another database beside a service path is refused", () => {
+  expect(() =>
+    assertManifestDescribes(serviceManifest("other-db"), SERVICE_OBJECT),
+  ).toThrow(
+    "the manifest at service-key.manifest.json does not describe service-key",
+  );
+});
+
+test("a service path names a cluster, not the live PostgreSQL database, so --into may use that name", () => {
+  enabled();
+  vi.mocked(parseBackupObject).mockReturnValue(SERVICE_OBJECT);
+  expect(
+    checkTargetRestore(repository(), options({ into: "flag-service-db" }))
+      .object,
+  ).toEqual(SERVICE_OBJECT);
+});

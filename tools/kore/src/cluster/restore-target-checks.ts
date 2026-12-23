@@ -1,9 +1,9 @@
 import { featureEnabled, type Repository } from "../config/index.js";
 import {
   parseBackupObject,
+  hasServicePath,
   SEGMENT,
-  type BackupObject,
-  type BackupTarget,
+  type ParsedObject,
 } from "./backup-layout.js";
 import type { BackupManifest } from "./backup-manifest.js";
 
@@ -12,8 +12,6 @@ const RESTORE = "kore data restore";
 type BackupTargetDeclaration = NonNullable<
   Repository["environment"]["backup"]
 >["target"];
-
-export type ParsedObject = BackupTarget & BackupObject;
 
 export interface TargetRestoreOptions {
   from: string;
@@ -58,7 +56,11 @@ export function checkTargetRestore(
       `--into "${options.into}" is not a database name: use lower-case letters, digits, "-" or "_", starting with a letter or digit`,
     );
   }
-  if (options.into !== undefined && options.into === object.database) {
+  if (
+    options.into !== undefined &&
+    !hasServicePath(object) &&
+    options.into === object.database
+  ) {
     throw new Error(
       `--into "${options.into}" names the live database ${object.database}, which CloudNativePG owns: pass a different scratch name, or drop --into to restore into ${object.database} itself; nothing was read, decrypted or written`,
     );
@@ -78,6 +80,20 @@ export function checkTargetRestore(
   return { object, identity, target: declared.target };
 }
 
+function sameDatabase(
+  contents: BackupManifest["contents"],
+  object: ParsedObject,
+): boolean {
+  if (hasServicePath(object)) {
+    return contents.cluster === object.database;
+  }
+  return (
+    contents.namespace === object.namespace &&
+    contents.cluster === object.cluster &&
+    contents.database === object.database
+  );
+}
+
 export function assertManifestDescribes(
   manifest: BackupManifest,
   object: ParsedObject,
@@ -86,9 +102,7 @@ export function assertManifestDescribes(
   if (
     manifest.environment !== object.environment ||
     manifest.artifact.file !== object.file ||
-    contents.namespace !== object.namespace ||
-    contents.cluster !== object.cluster ||
-    contents.database !== object.database
+    !sameDatabase(contents, object)
   ) {
     throw new Error(
       `the manifest at ${object.manifest} does not describe ${object.object}; nothing was decrypted. Pass the object key of a backup whose manifest matches it: the backup job writes each manifest beside its object under the same name`,
