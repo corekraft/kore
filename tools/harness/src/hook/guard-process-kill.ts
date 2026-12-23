@@ -1,13 +1,10 @@
+import * as match from "./guard-process-kill-words.js";
 import { block, type Finding } from "./guard-verdict.js";
-
-const HEREDOC = /^<<-?[ \t]*(\\?)(['"]?)([A-Za-z_][\w-]*)\2/;
-const BREAKS = new Set(";&|)");
-const SHELLS = new Set(["bash", "sh", "zsh", "dash", "ksh", "su"]);
 
 const programName = (word: string): string => word.split("/").pop() ?? "";
 
 const runsItsInput = (word: string): boolean =>
-  SHELLS.has(programName(word)) || programName(word) === "ssh";
+  match.SHELLS.has(programName(word)) || programName(word) === "ssh";
 
 interface Heredoc {
   tag: string;
@@ -54,6 +51,13 @@ class ShellReader {
     }
   }
 
+  private upTo(char: string): string {
+    const start = this.at;
+    const end = this.text.indexOf(char, start);
+    this.at = end < 0 ? this.text.length : end;
+    return this.text.slice(start, this.at);
+  }
+
   private append(text: string): void {
     this.word = (this.word ?? "") + text;
   }
@@ -85,11 +89,10 @@ class ShellReader {
     } else if (char === "(") {
       this.endCommand();
       this.nested(")");
-    } else if (BREAKS.has(char) && !redirects) {
+    } else if (match.BREAKS.has(char) && !redirects) {
       this.endCommand();
     } else if (char === "#" && this.word === undefined) {
-      const end = this.text.indexOf("\n", this.at);
-      this.at = end < 0 ? this.text.length : end;
+      this.upTo("\n");
     } else if (char === "<") {
       this.input();
     } else {
@@ -99,10 +102,8 @@ class ShellReader {
 
   private character(char: string, next: string): void {
     if (char === "'") {
-      const end = this.text.indexOf("'", this.at);
-      const stop = end < 0 ? this.text.length : end;
-      this.append(this.text.slice(this.at, stop));
-      this.at = stop + 1;
+      this.append(this.upTo("'"));
+      this.at++;
     } else if (char === '"') {
       this.quoted('"');
     } else if (char === "\\") {
@@ -117,7 +118,7 @@ class ShellReader {
 
   private input(): void {
     const rest = this.text.slice(this.at - 1);
-    const heredoc = rest.startsWith("<<<") ? null : HEREDOC.exec(rest);
+    const heredoc = rest.startsWith("<<<") ? null : match.HEREDOC.exec(rest);
     if (rest.startsWith("<<<")) {
       this.endWord();
       this.words.push("<<<");
@@ -157,18 +158,10 @@ class ShellReader {
 
   private bodies(): void {
     for (const { tag, quoted, owner } of this.heredocs.splice(0)) {
-      const lines: string[] = [];
-      while (this.at < this.text.length) {
-        const end = this.text.indexOf("\n", this.at);
-        const stop = end < 0 ? this.text.length : end;
-        const line = this.text.slice(this.at, stop);
-        this.at = stop + 1;
-        if (line.trim() === tag) {
-          break;
-        }
-        lines.push(line);
-      }
-      const body = lines.join("\n");
+      const rest = this.text.slice(this.at).split("\n");
+      const end = rest.findIndex((line) => line.trim() === tag);
+      const body = rest.slice(0, end < 0 ? rest.length : end).join("\n");
+      this.at += body.length + (end < 0 ? 0 : (rest[end] ?? "").length + 2);
       if (owner.some(runsItsInput)) {
         this.commands.push(...new ShellReader(body).read().commands);
       } else if (!quoted) {
@@ -180,37 +173,14 @@ class ShellReader {
   }
 }
 
-const SEARCHES = new Set(["pgrep", "pidof", "ps", "lsof"]);
-const BY_NAME = new Set(["pkill", "killall"]);
-const LEADS = new Set("if then elif else while until do ! { --".split(" "));
-const WRAPPERS = new Map(
-  Object.entries({
-    sudo: "ughpCDRTU",
-    env: "uCS",
-    nice: "n",
-    ionice: "cnp",
-    timeout: "sk",
-    stdbuf: "ioe",
-    exec: "a",
-    time: "fo",
-    command: "",
-    builtin: "",
-    nohup: "",
-    setsid: "",
-    busybox: "",
-  }),
-);
-const SSH_VALUED = "bcDEeFIiJLlmOopQRSWw";
-const ASSIGNMENT = /^[A-Za-z_]\w*\+?=/;
-const SIGNAL = /^-(?:\d+|[A-Z]+|s|n|-)?$/;
-const REDIRECT = /^\d*(?:[<>]|&>)/;
-const BARE_REDIRECT = /^\d*(?:>>?|<|&>>?)$/;
-const PROCESS_ID = /^(?:\d+|%.*|\$[!$])$/;
-
 interface Program {
   name: string;
   args: string[];
   xargs: boolean;
+}
+
+interface Run extends Program {
+  words: string[];
 }
 
 function afterOptions(words: string[], from: number, valued: string): number {
@@ -226,9 +196,9 @@ function program(words: string[]): Program {
   let xargs = false;
   for (let word = words[at]; word !== undefined; word = words[at]) {
     const name = programName(word);
-    const valued = WRAPPERS.get(name);
+    const valued = match.WRAPPERS.get(name);
     const looksUp = name === "command" && /^-[vV]/.test(words[at + 1] ?? "");
-    if (LEADS.has(word) || ASSIGNMENT.test(word)) {
+    if (match.LEADS.has(word) || match.ASSIGNMENT.test(word)) {
       at++;
     } else if (name === "xargs") {
       xargs = true;
@@ -253,58 +223,110 @@ function scripts({ name, args }: Program): string[] {
     args[i - 1] === "<<<" ? [arg] : ([] as string[]),
   );
   if (name === "ssh") {
-    const host = afterOptions(args, 0, SSH_VALUED);
+    const host = afterOptions(args, 0, match.SSH_VALUED);
     return [args.slice(host + 1).join(" "), ...fed];
   }
   const flag = args.findIndex((arg) => /^-[a-z]*c[a-z]*$/.test(arg));
   return flag < 0 ? fed : [args[flag + 1] ?? "", ...fed];
 }
 
-const programs = (text: string): Program[] =>
+const runs = (text: string): Run[] =>
   new ShellReader(text).read().commands.flatMap((words) => {
     const found = program(words);
-    return [found, ...scripts(found).flatMap(programs)];
+    return [{ ...found, words }, ...scripts(found).flatMap(runs)];
   });
 
-const searches = ({ name, args }: Program): boolean =>
-  SEARCHES.has(name) &&
-  !(name === "ps" && args.some((arg) => arg === "-p" || arg === "--pid"));
-
-function targets(args: string[]): string[] {
-  return args.filter((arg, i) => {
-    const before = args[i - 1] ?? "";
-    return !(
-      SIGNAL.test(arg) ||
-      REDIRECT.test(arg) ||
-      before === "-s" ||
-      before === "-n" ||
-      BARE_REDIRECT.test(before)
-    );
+function bindings({ name, args, words }: Run): [string, string][] {
+  if (name === "for") {
+    return args.slice(2).map((value) => [args[0] ?? "", value]);
+  }
+  if (match.READERS.has(name)) {
+    return args.map((arg) => [arg, ""]);
+  }
+  return words.flatMap((word): [string, string][] => {
+    const [, variable, value = ""] = match.ASSIGNMENT.exec(word) ?? [];
+    return variable === undefined ? [] : [[variable, value]];
   });
 }
 
-const killsUnnamed = ({ name, args, xargs }: Program): boolean =>
+const namesOne = (value: string): boolean =>
+  match.PROCESS_ID.test(value) || match.PID_FILE.test(value);
+
+function namedBy(found: Run[]): (target: string) => boolean {
+  const bound = new Map<string, boolean>();
+  for (const [variable, value] of found.flatMap(bindings)) {
+    bound.set(variable, (bound.get(variable) ?? true) && namesOne(value));
+  }
+  return (target) =>
+    namesOne(target) ||
+    bound.get(match.VARIABLE.exec(target)?.[1] ?? "") === true;
+}
+
+const searches = ({ name, args }: Program): boolean =>
+  match.SEARCHES.has(name) &&
+  !(name === "ps" && args.some((arg) => arg === "-p" || arg === "--pid"));
+
+function targets(args: string[]): string[] {
+  const words = args.filter(
+    (arg, i) =>
+      !match.REDIRECT.test(arg) && !match.BARE_REDIRECT.test(args[i - 1] ?? ""),
+  );
+  const first = words[0] ?? "";
+  const zero = first === "-s" && words[1] === "0";
+  if (zero || match.SENDS_NOTHING.test(first)) {
+    return [];
+  }
+  let at = 0;
+  if (first === "-s" || first === "-n") {
+    at = 2;
+  } else if (first.startsWith("-") && first !== "--") {
+    at = 1;
+  }
+  return words.slice(words[at] === "--" ? at + 1 : at);
+}
+
+const killsUnnamed =
+  (named: (target: string) => boolean) =>
+  ({ name, args, xargs }: Program): boolean =>
+    name === "kill" &&
+    ((xargs && targets([...args, "{}"]).length > 0) ||
+      !targets(args).every(named));
+
+const killsEvery = ({ name, args }: Program): boolean =>
   name === "kill" &&
-  !args.some((arg) => /^-[0lL]$/.test(arg)) &&
-  (xargs || targets(args).some((target) => !PROCESS_ID.test(target)));
+  targets(args).some((target) => match.EVERY_PROCESS.test(target));
+
+const stopsByName = ({ name, args }: Program): string | undefined => {
+  if (match.BY_NAME.has(name)) {
+    return `\`${name}\` stops each process that matches`;
+  }
+  return name === "fuser" && args.some((arg) => match.FUSER_KILLS.test(arg))
+    ? "`fuser -k` stops each process that holds the file or port"
+    : undefined;
+};
 
 const refusal = (what: string, run: string): Finding =>
   block(
     "process-kill",
-    `${what} stops each process that matches, also the sessions of other lanes. ` +
-      `Instead, stop your own background command by its task id, or run \`kill <pid>\` with the pid that you started${run}. ` +
-      "If you do not know the pid, ask your lead.",
+    `${what}, also the sessions of other lanes. ` +
+      `${match.ADVICE}${run}. If you do not know the pid, ask your lead.`,
   );
 
 export function checkProcessKill(command: string): Finding {
-  const found = programs(command);
-  const named = found.find(({ name }) => BY_NAME.has(name));
-  if (named) {
-    return refusal(`\`${named.name}\``, " (`pid=$!`)");
+  const found = runs(command);
+  const byName = found.map(stopsByName).find((what) => what !== undefined);
+  if (byName !== undefined) {
+    return refusal(byName, match.OWN_PID);
   }
-  return found.some(searches) && found.some(killsUnnamed)
+  if (found.some(killsEvery)) {
+    return refusal(
+      "`kill` with the target -1 stops every process of your user",
+      match.OWN_PID,
+    );
+  }
+  return found.some(searches) && found.some(killsUnnamed(namedBy(found)))
     ? refusal(
-        "`kill` fed by a process search",
+        "`kill` fed by a process search stops each process that matches",
         ", in a command that runs no process search",
       )
     : null;

@@ -118,6 +118,8 @@ const PROCESS_KILLS = [...ROLES, "writer"].flatMap((role) =>
     "pkill -f loadavg",
     "killall node",
     "for p in $(pgrep -f harness); do kill $p; done",
+    "kill -9 -1",
+    "fuser -k 3000/tcp",
   ),
 );
 
@@ -197,7 +199,13 @@ export const ORDINARY: readonly OrdinaryCase[] = [
   ...JUDGMENT_ALLOWED,
   ...PAGE_ALLOWED,
   ...HELP_LEVELS_ORDINARY,
-  ...ordinary("writer", "kill 1234", "kill %1", "kill $!", "grep pkill file"),
+  ...ordinary(
+    "writer",
+    "kill 1234",
+    "kill -1 1234",
+    "kill $!",
+    "grep pkill file",
+  ),
   ...ordinary(
     "reader",
     "grep -rn '.kube/config' docs",
