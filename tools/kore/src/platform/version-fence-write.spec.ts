@@ -283,10 +283,17 @@ test("acts as on main on an overlay the check does not fence: it reads the recor
   });
 });
 
-test("acts as on main on an overlay the check does not fence when the record does not exist: it creates generation 1", async () => {
-  const { runner, cluster } = clusterRunner({});
-  await writeVersionRecord(localOn, runner, runInput);
-  expect(cluster.record?.data.generation).toBe("1");
+test("says another run wrote first, as on main, when a write on an overlay the check does not fence loses the race", async () => {
+  const { runner, cluster } = clusterRunner({ record: storedRecord("4") });
+  const results = await Promise.allSettled([
+    writeVersionRecord(localOn, runner, runInput),
+    writeVersionRecord(localOn, runner, { ...runInput, tag: "v0.73.0" }),
+  ]);
+  const refused = results.find((result) => result.status === "rejected");
+  const message = (refused as PromiseRejectedResult).reason.message;
+  expect(message).toContain("another run wrote first");
+  expect(message).not.toContain("after this run read it at its start");
+  expect(cluster.record?.data.generation).toBe("5");
 });
 
 test("refuses a record whose generation is not a positive whole number, and writes nothing", async () => {
