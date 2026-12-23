@@ -13,12 +13,15 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import java.io.ByteArrayInputStream
+import java.io.InputStream
 import java.net.URI
 import java.time.Duration
 import java.time.Instant
 import java.util.Date
 import java.util.concurrent.CompletableFuture
-import java.util.concurrent.ExecutionException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicBoolean
 
 private const val ISSUER = "http://127.0.0.1:9443"
 private const val SUBJECT = "lanes"
@@ -259,13 +262,38 @@ class RegistrationCredentialTest :
             }
 
             it("gives up on a key set that stalls past the deadline") {
-                shouldThrow<ExecutionException> {
+                shouldThrow<TimeoutException> {
                     keySetFetcher(
                         URI.create("http://127.0.0.1:9443/k"),
                         deadline = Duration.ofMillis(50),
                         send = { CompletableFuture<KeySetAnswer>() },
                     )()
                 }
+            }
+
+            it("gives up on a body that never ends, and closes it") {
+                val closed = AtomicBoolean(false)
+                val release = CountDownLatch(1)
+                val endless =
+                    object : InputStream() {
+                        override fun read(): Int {
+                            release.await()
+                            return -1
+                        }
+
+                        override fun close() {
+                            closed.set(true)
+                            release.countDown()
+                        }
+                    }
+                shouldThrow<TimeoutException> {
+                    keySetFetcher(
+                        URI.create("http://127.0.0.1:9443/k"),
+                        deadline = Duration.ofMillis(50),
+                        send = { CompletableFuture.completedFuture(KeySetAnswer(200, endless)) },
+                    )()
+                }
+                closed.get() shouldBe true
             }
 
             it("accepts plain http only for a loopback host, and https for any host") {

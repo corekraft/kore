@@ -18,7 +18,10 @@ import java.time.Instant
 import java.text.ParseException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import org.slf4j.LoggerFactory
 import org.springframework.security.oauth2.core.OAuth2Error
 import org.springframework.security.oauth2.core.OAuth2TokenValidator
@@ -39,6 +42,8 @@ private val KEY_SET_COOLDOWN: Duration = Duration.ofSeconds(10)
 private val LOOPBACK_HOSTS = setOf("127.0.0.1", "[::1]", "localhost")
 private val keySetLog = LoggerFactory.getLogger("dev.kore.bff.registration.KeySet")
 private val KEY_SET_CLIENT: HttpClient by lazy { HttpClient.newHttpClient() }
+private val KEY_SET_READER: Executor by lazy { Executors.newVirtualThreadPerTaskExecutor() }
+private val refusalLog = LoggerFactory.getLogger("dev.kore.bff.registration.Refusal")
 
 class CachedKeySet(
     private val fetch: () -> JWKSet,
@@ -79,6 +84,8 @@ class CachedKeySet(
                 return unreachable(failure)
             } catch (failure: ParseException) {
                 return unreachable(failure)
+            } catch (timeout: TimeoutException) {
+                return unreachable(timeout)
             }
         snapshot = Snapshot(keys, clock())
         return jwkSelector.select(keys)
@@ -149,22 +156,30 @@ internal fun keySetFetcher(
     send: (HttpRequest) -> CompletableFuture<KeySetAnswer> = ::sendKeySetRequest,
 ): () -> JWKSet =
     {
+        val started = System.nanoTime()
         val request = HttpRequest.newBuilder(address).timeout(deadline).GET().build()
-        val body: ByteArray =
-            send(request)
-                .thenApply { answer ->
-                    check(answer.status == 200) {
-                        "The key set answered ${answer.status}, not 200."
-                    }
-                    answer.body.use { it.readNBytes(KEY_SET_MAX_BYTES + 1) }
-                }
-                .orTimeout(deadline.toMillis(), TimeUnit.MILLISECONDS)
-                .get()
-        check(body.size <= KEY_SET_MAX_BYTES) {
-            "The key set is larger than $KEY_SET_MAX_BYTES bytes."
+        val answer = send(request).get(deadline.toMillis(), TimeUnit.MILLISECONDS)
+        answer.body.use { body ->
+            check(answer.status == 200) { "The key set answered ${answer.status}, not 200." }
+            val left = deadline.minusNanos(System.nanoTime() - started)
+            val bytes = readWithin(body, left)
+            check(bytes.size <= KEY_SET_MAX_BYTES) {
+                "The key set is larger than $KEY_SET_MAX_BYTES bytes."
+            }
+            JWKSet.parse(String(bytes, Charsets.UTF_8))
         }
-        JWKSet.parse(String(body, Charsets.UTF_8))
     }
+
+private fun readWithin(body: InputStream, limit: Duration): ByteArray {
+    val reading =
+        CompletableFuture.supplyAsync({ body.readNBytes(KEY_SET_MAX_BYTES + 1) }, KEY_SET_READER)
+    return try {
+        reading.get(limit.toMillis().coerceAtLeast(1), TimeUnit.MILLISECONDS)
+    } catch (timeout: TimeoutException) {
+        body.close()
+        throw timeout
+    }
+}
 
 private fun sendKeySetRequest(request: HttpRequest): CompletableFuture<KeySetAnswer> =
     KEY_SET_CLIENT
@@ -173,12 +188,26 @@ private fun sendKeySetRequest(request: HttpRequest): CompletableFuture<KeySetAns
 
 class RegistrationCredentialCheck(private val decoder: JwtDecoder?) {
     fun accepts(authorization: String?): Boolean {
-        if (decoder == null || authorization == null) return false
+        if (decoder == null) {
+            refusalLog.warn(
+                "Every registration request is refused: the registration settings are not " +
+                    "complete. Read the earlier warning for the setting to set."
+            )
+            return false
+        }
+        if (authorization == null) return false
         if (!authorization.startsWith(BEARER, ignoreCase = true)) return false
+        val token = authorization.substring(BEARER.length)
         return try {
-            decoder.decode(authorization.substring(BEARER.length))
+            decoder.decode(token)
             true
-        } catch (_: JwtException) {
+        } catch (refused: JwtException) {
+            val reason = refused.message.orEmpty().takeIf { !it.contains(token) }.orEmpty()
+            refusalLog.info(
+                "A registration token was refused: {}. {}",
+                refused.javaClass.simpleName,
+                reason,
+            )
             false
         }
     }
