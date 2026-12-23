@@ -16,7 +16,7 @@ Can agentgateway and Keycloak carry the identity of the user on each call from a
 - The gateway gets the user token by token exchange. agentgateway v1.7.0 has the policy `backendAuth.oauthTokenExchange`. It sends the inbound user token to Keycloak, gets a token for the backend audience, and forwards that token.
 - The backend reads the claims of the exchanged token. `sub` names the user. `azp` names the requester client. `aud` names the backend client.
 - The OPA authorizer cannot yet decide with the permissions of the user. Its policy in git decides on the source workload and on request context. It reads no user claim.
-- Three gaps block a build. The example puts a client secret in the gateway config. The repository keeps secrets out of git. The authorizer reads no user claim. The gateways check no token.
+- Three gaps block a build. The example puts a client secret in the gateway config. The repository keeps secrets out of git. The authorizer reads no user claim. The platform gateway templates check no token.
 - Recommendation: measure further.
 
 ## Pinned versions and sources
@@ -80,7 +80,7 @@ The mesh checks native identity first. OPA decides only on request context. See 
 
 1. The gateway's client secret. The v1.7.0 example writes `clientSecret` into the config file. The repository keeps application secrets out of git, and keeps them only in the secrets store ([AGENTS.md](../../AGENTS.md)). The decision is that an in-cluster workload exchanges its ServiceAccount token as a JWT client assertion, with no client secret. That decision is not built yet. See [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](../domains/identity/decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md).
 
-The v1.7.0 example shows only `clientSecretBasic` and `clientSecretPost`. I did not check whether `clientAuth` accepts a JWT assertion.
+   The v1.7.0 example shows only `clientSecretBasic` and `clientSecretPost`. I did not check whether `clientAuth` accepts a JWT assertion.
 2. The authorizer reads no user claim. A decision with the permissions of the user needs two steps. The authorizer reads `sub` and the groups. Then it checks a grant. The repository has no code for either step.
 3. The platform gateway templates do not check tokens. The gateway templates in [the platform config chart](../../infra/charts/platform-config/templates/) contain no JWT or ext_authz policy. My search found none. The decision makes the ingress Gateways check tokens. See [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](../domains/identity/decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md).
 
@@ -88,7 +88,6 @@ The v1.7.0 example shows only `clientSecretBasic` and `clientSecretPost`. I did 
 
 - No live exchange ran against Keycloak 26.8.2. The Keycloak claims rest on the spike. See [Standard token exchange goes ahead, and the session claim comes from a custom mapper in nonprod and prod](../domains/identity/decisions/0320-standard-token-exchange-goes-ahead-and-the-session-claim-comes-from-a-custom-mapper-in-nonprod-and-prod.md).
 - I read the agentgateway v1.7.0 examples and README, not its Rust source.
-- I did not check whether agentgateway v1.7.0 accepts a JWT client assertion.
 - I did not check whether the platform gateway applies any token policy at runtime.
 - I read the Istio comments in the authorizer policy, not the Istio documentation.
 - I did not check a group claim in a token of the platform realm.
