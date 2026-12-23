@@ -273,8 +273,7 @@ class SandboxService(
 
     private fun acting(id: String, unavailable: () -> SandboxActionUnavailable): SandboxActions {
         val record = find(id)
-        requireUnmarked(view(record))
-        return held(record, unavailable)
+        return held(record, unavailable).also { requireUnmarked(view(record)) }
     }
 
     private fun held(
