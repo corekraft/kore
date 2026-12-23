@@ -50,6 +50,10 @@ data class SandboxRequest(
 
 class SandboxWaiting(val reason: String) : RuntimeException(reason)
 
+class SignInChanged : RuntimeException(
+    "blocked: an earlier start with this Idempotency-Key has another value of signIn; send a new Idempotency-Key",
+)
+
 class AdmissionRefused(val code: String, message: String) : RuntimeException(message)
 
 class IdentityRefused(val code: String, message: String) : RuntimeException(message)

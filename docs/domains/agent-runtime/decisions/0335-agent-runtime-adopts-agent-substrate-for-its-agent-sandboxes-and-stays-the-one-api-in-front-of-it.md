@@ -166,6 +166,8 @@ signed-in agent sandbox holds the sign-in of the owner. So a start can set a mar
 for sign-in, before the sign-in. No call removes the mark. The service refuses to
 suspend a marked agent sandbox. The adapter makes no golden snapshot from it.
 
+A repeat of a start cannot change the mark: the service refuses it.
+
 ## Consequences
 
 - Worker pods run as uid 0. They are not privileged. They have no seccomp
