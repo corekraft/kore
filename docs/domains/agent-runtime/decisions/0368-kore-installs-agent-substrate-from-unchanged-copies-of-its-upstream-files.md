@@ -21,7 +21,7 @@ release.
 
 A person must also see each change that Kore makes to a file of another project.
 Owner-main set the conditions for the copies on 2026-12-23. They are in the
-[ticket that installs a pinned Agent Substrate](https://github.com/corekraft/kore/issues/8479).
+ticket [feat(agent-runtime): a platform component installs a pinned Agent Substrate with a memory limit for each part, off](https://github.com/corekraft/kore/issues/8479).
 
 ## Decision
 
@@ -34,7 +34,8 @@ Owner-main set the conditions for the copies on 2026-12-23. They are in the
 4. A spec checks each checksum with no network. The task
    `substrate-upstream-compare` compares each copy with the pinned commit.
 5. Values of the chart hold each vendor choice, such as the store of the gVisor
-   binaries.
+   binaries. An environment sets such a value with a values file of the
+   component. No environment sets the store now.
 6. The chart puts the protection finalizer on the sandbox configuration. Thus
    `ate-controller` needs no write of that object.
 7. The admission rules of Kore for Agent Substrate refuse from their first
@@ -46,6 +47,15 @@ Owner-main set the conditions for the copies on 2026-12-23. They are in the
    A run on a local
    cluster must first show that the rules admit the worker pod. Only then can an
    environment turn the component on.
+8. `ate-controller` and `atelet` get no write for the whole cluster. Their
+   writes are in Roles of the namespace `agent-sandbox-workers`, one verb for
+   each call of the code. Thus each worker pool is in that namespace, and the
+   admission rules and the network policies close it. The upstream role could
+   change each Deployment, ServiceAccount and NetworkPolicy of the cluster.
+9. Kore makes two network policies of upstream narrower. `ate-api-server` keeps
+   its first upstream source and admits the pods of `agent-runtime` in place of
+   each labelled namespace. `atenet-router` admits only the pods of
+   `agent-runtime`, in place of each source.
 
 The certificate signer chart came first. It edits one template, and its
 `NOTICE` lists the edits.
