@@ -73,6 +73,7 @@ async function startDatabase(
   image: string,
   major: number,
 ): Promise<void> {
+  await docker(["rm", "-f", name]).catch(() => "");
   await docker([
     "run",
     "-d",
