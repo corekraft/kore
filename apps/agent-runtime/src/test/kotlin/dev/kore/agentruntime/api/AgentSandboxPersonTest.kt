@@ -6,6 +6,7 @@ import dev.kore.agentruntime.sandbox.SandboxRequest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
@@ -80,7 +81,7 @@ class AgentSandboxPersonTest {
 
     @ParameterizedTest(name = "refuses the token of the person to {0}")
     @ValueSource(strings = ["list", "start", "stop", "suspend", "resume", "run a command", "open a terminal"])
-    fun onlyRead(action: String) = withRealm(person = person, cluster = cluster) {
+    fun onlyRead(action: String, output: CapturedOutput) = withRealm(person = person, cluster = cluster) {
         val id = sandbox()
         val one = "$SANDBOXES/$id"
         val request = when (action) {
@@ -104,11 +105,14 @@ class AgentSandboxPersonTest {
         assertEquals(emptyList<String>(), cluster.done)
         assertEquals(listOf(id), service.list("factory").map { it.id })
         assertEquals("HELD", service.get(id) {}.state.name)
+        assertTrue("caller=person refused call=" in output.all, output.all)
+        assertTrue("cause=not-a-read-call" in output.all, output.all)
+        assertFalse(PERSON in output.all, output.all)
     }
 
     @ParameterizedTest(name = "refuses a token of the client of the person with {0}")
     @ValueSource(strings = ["another sub", "no sub", "a kore_suborg"])
-    fun notThePerson(case: String) = withRealm(person = person, cluster = cluster) {
+    fun notThePerson(case: String, output: CapturedOutput) = withRealm(person = person, cluster = cluster) {
         val id = sandbox()
         val sent = when (case) {
             "another sub" -> personToken { subject("made-up-second-person") }
@@ -124,6 +128,10 @@ class AgentSandboxPersonTest {
         }
 
         with(sent, get("$SANDBOXES/$id")).refuses(403, "PERSON_REFUSED", message)
+        val cause = if (case == "a kore_suborg") "kore_suborg" else "not-the-person"
+        assertTrue("caller=person refused call=GET $SANDBOXES/$id cause=$cause" in output.all, output.all)
+        assertFalse("made-up-second-person" in output.all, output.all)
+        assertFalse(PERSON in output.all, output.all)
     }
 
     @Test
@@ -166,12 +174,16 @@ class AgentSandboxPersonTest {
         }
 
     @Test
-    fun `with the caller check off for the client of the person, the person is refused`() =
+    fun `with the caller check off for the client of the person, the person is refused`(output: CapturedOutput) =
         withRealm(onlyFor = "lane-writer", person = person, cluster = cluster) {
             val id = sandbox()
 
             with(personToken(), get("$SANDBOXES/$id"))
                 .andExpect(status().isUnauthorized)
                 .andExpect(jsonPath("$.code").value("CALLER_UNKNOWN"))
+
+            assertTrue("caller=person refused call=GET $SANDBOXES/$id cause=caller-check-off" in output.all, output.all)
+            assertFalse("caller=person call=" in output.all, output.all)
+            assertFalse(PERSON in output.all, output.all)
         }
 }
