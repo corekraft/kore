@@ -65,6 +65,10 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     `kore-standard`, and no backup covers it, because a golden build makes the
     snapshots again.
 
+    The network policy of the store admits `ate-api-server` and `atelet`. It
+    also admits, by its own label, the Job that records the digests of the
+    golden snapshots and compares the store with them.
+
     The store mounts one of two identities files of one Secret. The writer has
     a write right only while `store.substrateWrites` is true, for one golden
     build. No part of Agent Substrate refuses a suspend, and actor snapshots
@@ -76,6 +80,22 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     Each port of the store listens only on loopback, and a forwarder lets only
     the S3 port out. If a later SeaweedFS can bind or switch off its S3 gRPC
     port, the forwarder goes.
+11. A Job of Kore keeps a record of the golden snapshots. Each agent sandbox
+    starts from such a snapshot. No part of Agent Substrate compares it with an
+    older digest. The record is one ConfigMap,
+    `golden-snapshot-digests`. It holds the size and SHA-256 of each object and
+    of the file that the object unpacks to. So a person can compare the store,
+    and also the copy on a node.
+
+    The `record` mode adds a snapshot and never changes an entry. The `verify`
+    mode fails on each difference.
+
+    A person starts each run from a suspended
+    CronJob. `record` runs directly after the golden build, while the writes
+    are open. `verify` runs after the writes close. When `verify` does not
+    pass, no sandbox starts. A run by the service is a
+    condition before a second agent sandbox, because it needs the reader key
+    beside `agent-runtime`.
 
 The certificate signer chart came first. It edits one template, and its
 `NOTICE` lists the edits.

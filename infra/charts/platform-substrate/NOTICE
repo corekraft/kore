@@ -52,8 +52,8 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
 10. Each port of the store listens only on loopback, because SeaweedFS 4.58 opens its S3 gRPC
    port, which asks for no right, on the same address as S3 and has no flag to turn it off. A
    second container of the same image forwards only port 8333 of the pod address to S3, with a
-   limit on the number of connections and on the life of each one. Only ate-api-server and atelet
-   reach that port. Thus the log of the store cannot name the address of a caller: each request
+   limit on the number of connections and on the life of each one. Only ate-api-server, atelet and
+   the golden digest Job reach that port. Thus the log of the store cannot name the address of a caller: each request
    comes from 127.0.0.1. The pod holds each TCP buffer to 512 KiB or less, so that a full load
    stays in the memory limit of the forwarder.
 11. templates/agent-runtime-sandboxes.yaml is ours. It makes the namespace
@@ -63,6 +63,22 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    takes these from git. The record "agent-runtime gives its agent sandboxes one worker and one
    actor template that git renders" gives each choice. Before the flag is on in nonprod, a
    readiness check must cover the pool.
+12. templates/agent-runtime-golden-digest.yaml is ours: a Job that records the size and SHA-256
+   of each golden snapshot object, and of the file that the object unpacks to, in the ConfigMap
+   golden-snapshot-digests. In verify mode it fails when the store and the record differ. It never
+   changes an entry. Reason: the store holds the snapshot that each sandbox starts from. A person
+   starts it from the CronJob golden-digest-record or golden-digest-verify:
+
+       kubectl --context <context> --namespace ate-system create job <name> --from=cronjob/golden-digest-record
+
+   Do these steps in this order: open the writes of the store, build the golden snapshot, run
+   record, close the writes, run verify. store.substrateWrites opens and closes the writes. When
+   verify does not end with result equal, start no sandbox. The Job reads the store with the reader keys.
+   Its own ServiceAccount can only get and update that ConfigMap. Its network policy lets it reach
+   the store and, at the addresses of goldenDigest.apiServerCidrs, the Kubernetes API. With no
+   address it cannot reach the API, and it says so. goldenDigest.apiServerCidrs takes only
+   private IPv4 addresses with /32. The removal of the release removes the record, so a later
+   install does these steps again.
 
 Before the flag is on in an environment, no other pod there can mount /var/lib/ate or a folder above
 it, because patches/admission.yaml refuses the pod. The node exporter of Prometheus mounts / by
@@ -103,7 +119,17 @@ one that is still there:
 
     kubectl --context <context> delete namespace agent-runtime-substrate-setup agent-sandbox-workers --ignore-not-found
 
-The removal keeps the volumes in ate-system and their data, so a later install finds them. This
-command lists them:
+The removal keeps the volumes in ate-system and their data. This command lists them:
 
     kubectl --context <context> --namespace ate-system get persistentvolumeclaim
+
+Do not install again on these volumes. Before a later install, delete them. This deletes the data
+of the database and the golden snapshots, and nothing brings it back. On kore-nonprod this step
+needs its own approval of owner-main.
+
+    kubectl --context <context> --namespace ate-system delete persistentvolumeclaim --all
+
+Delete all the volumes or none, because the database names snapshots that are in the store. Then
+install as for a first install, with apiServer.bootstrapOwners set to the setup Job for its first
+run. The setup Job makes the atespace, the access policy and the actor template again, and a golden
+build makes the snapshot again. Then record its digests. No run proved this way back yet.

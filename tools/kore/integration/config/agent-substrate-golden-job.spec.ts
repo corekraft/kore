@@ -1,9 +1,15 @@
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { zstdCompressSync } from "node:zlib";
 import { expect, test } from "vitest";
+import { findRoot } from "../../src/config/index.js";
 import { rendered } from "./agent-substrate-store-render-support.js";
 
+const scripts = "infra/charts/platform-substrate/files/golden-digest";
 const name = "golden-digest";
 const ledger = "golden-snapshot-digests";
 const setup = "agent-runtime-substrate-setup";
+const tag = "6b1f2c9e-4d7a-4f0b-9a3e-2c8d5e1f7a90";
 
 interface Pod {
   metadata: { labels: Record<string, string> };
@@ -152,4 +158,93 @@ test("lets the store admit the Job by the label of its pod", async () => {
   expect(policy.spec.ingress[0]!.from).toContainEqual({
     podSelector: { matchLabels: { app: name } },
   });
+});
+
+async function given(mode: string) {
+  const { pod } = await job(mode);
+  const env: Record<string, string> = {
+    KUBERNETES_SERVICE_HOST: "10.43.0.1",
+    KUBERNETES_SERVICE_PORT: "443",
+    ATE_GOLDEN_STORE_SERVICE_HOST: "10.43.7.7",
+    ATE_GOLDEN_STORE_SERVICE_PORT: "8333",
+  };
+  const secretKeys: string[] = [];
+  for (const entry of pod.spec.containers[0]!.env) {
+    if (entry.value !== undefined) env[entry.name] = entry.value;
+    else {
+      const ref = entry.valueFrom!.secretKeyRef;
+      secretKeys.push(`${ref.name}/${ref.key}`);
+      env[entry.name] = `made-up ${ref.key}`;
+    }
+  }
+  return { env, secretKeys };
+}
+
+const files: Record<string, Buffer> = {
+  "manifest.json": Buffer.from("{}"),
+  "pages.img.zstd": zstdCompressSync(Buffer.from("made-up pages")),
+};
+const prefix = `atespaces/agent-runtime/tags/${tag}/`;
+
+async function run(mode: string, fail?: (url: URL) => boolean) {
+  const { env } = await given(mode);
+  const file = join(await findRoot(), scripts, "job.mjs");
+  const { digestJob } = await import(pathToFileURL(file).href);
+  const written: { data: Record<string, string> }[] = [];
+  const outcome = await digestJob({
+    mode,
+    env,
+    token: "a made-up token",
+    now: () => new Date("2026-12-30T10:00:00Z"),
+    fetch: async (asked: string | URL, init: RequestInit = {}) => {
+      const url = new URL(asked);
+      if (fail?.(url)) {
+        throw new TypeError("fetch failed", { cause: { code: "ETIMEDOUT" } });
+      }
+      if (url.host === "10.43.7.7:8333") {
+        if (url.searchParams.has("list-type")) {
+          const keys = Object.keys(files).map(
+            (file) => `<Contents><Key>${prefix}${file}</Key></Contents>`,
+          );
+          return new Response(
+            `<ListBucketResult>${keys.join("")}</ListBucketResult>`,
+          );
+        }
+        const file = files[url.pathname.split("/").at(-1)!]!;
+        return new Response(new Uint8Array(file));
+      }
+      expect(url.href).toBe(
+        `https://10.43.0.1/api/v1/namespaces/${setup}/configmaps/${ledger}`,
+      );
+      if (init.method === "PUT") written.push(JSON.parse(String(init.body)));
+      return new Response(JSON.stringify({ metadata: { name: ledger } }));
+    },
+  });
+  return { outcome, written };
+}
+
+test("records the store into the ConfigMap with the settings that the chart gives", async () => {
+  const { outcome, written } = await run("record");
+  expect(outcome.passed).toBe(true);
+  const record = JSON.parse(written[0]!.data["digests.json"]!);
+  expect(record.snapshots[0].snapshotUri).toBe(
+    `s3://ate-golden/atespaces/agent-runtime/tags/${tag}`,
+  );
+  expect(record.snapshots[0].recordedAt).toBe("2026-12-30T10:00:00.000Z");
+});
+
+test("reads the store with the reader keys of the Secret", async () => {
+  expect((await given("verify")).secretKeys).toEqual([
+    "ate-golden-store/reader-access-key-id",
+    "ate-golden-store/reader-secret-access-key",
+  ]);
+});
+
+test.each([
+  ["10.43.0.1", "Set goldenDigest.apiServerCidrs"],
+  ["10.43.7.7:8333", "Check that the pod of ate-golden-store is ready"],
+])("says what to do when it cannot reach %s", async (host, action) => {
+  await expect(run("record", (url) => url.host === host)).rejects.toThrow(
+    new RegExp(`at ${host} \\(ETIMEDOUT\\)\\. .*${action}`),
+  );
 });
