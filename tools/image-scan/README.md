@@ -19,7 +19,7 @@ On a pass it writes one line to `--out` for each image: the name and the sha256 
 
 It gives TruffleHog the printable text of each file, also the text that a file holds as UTF-16. So TruffleHog skips no file by its type. A `trufflehog:ignore` comment in a file does not turn a finding off.
 
-It stops when it cannot read a file: an archive that is broken, cut off, locked, too large or too deep, data after the end of an archive, a format that it cannot open (`zstd`, `7z`, `rar`, `lz4`, `lzip`, `lzop`, `compress`, `cab`, `squashfs`, `cpio`, `rpm`), or a skip that TruffleHog logs.
+It stops when it cannot read a file: an archive that is broken, cut off, locked, too large or too deep, data after the end of an archive or of a packed stream, bytes of a zip archive that no entry of its directory accounts for, a tar entry of an unknown type, a format that it cannot open (`zstd`, `7z`, `rar`, `lz4`, `lzip`, `lzop`, `compress`, `cab`, `squashfs`, `cpio`, `rpm`), or a skip that TruffleHog logs.
 
 ## What it cannot find
 
