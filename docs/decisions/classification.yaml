@@ -1477,4 +1477,9 @@
       "home": "host-node",
       "why": "Sets the memory and vCPU sizes of the kore-epyc VMs, which the host owns.",
     },
+  "0373":
+    {
+      "home": "agent-runtime",
+      "why": "Sets the hosts that an agent sandbox may reach, a policy that only the agent runtime service writes.",
+    },
 }
