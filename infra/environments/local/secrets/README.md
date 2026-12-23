@@ -5,8 +5,7 @@ The token persists outside the cluster at `.kore/state/environments/<environment
 with owner-only file permissions, so it survives a local prune and is reused on
 the next setup. Keep `.kore/` private and out of backups or shared artifacts.
 
-Optional additional local secrets may be supplied as `*.enc.yaml` SOPS
-documents. Never pass plaintext values through Helm.
+Never pass plaintext values through Helm.
 
 Local documents are encrypted to the local age recipients in `.sops.yaml`, which
 are separate from any managed environment's. Each machine that runs
