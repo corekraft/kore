@@ -798,6 +798,7 @@
           {
             "infra/environments/nonprod/values/mirror/agent-substrate-pools.yaml": "agent-substrate"
           },
+        "layersFilteredByValuesFlags": true,
         "ownsCRDs": [],
         "dependencies": [],
         "timeout": "5m",
@@ -815,6 +816,7 @@
           {
             "infra/environments/nonprod/values/mirror/agent-substrate-signer.yaml": "agent-substrate"
           },
+        "layersFilteredByValuesFlags": true,
         "ownsCRDs": [],
         "dependencies": ["kore-agent-substrate-pools"],
         "timeout": "5m",
@@ -845,6 +847,7 @@
           {
             "infra/environments/nonprod/values/mirror/agent-substrate.yaml": "agent-substrate"
           },
+        "layersFilteredByValuesFlags": true,
         "ownsCRDs": [],
         "dependencies":
           [
