@@ -6,25 +6,16 @@ import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.sandbox.ArchivePort
-import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.SandboxCluster
-import dev.kore.agentruntime.sandbox.SandboxRecord
-import dev.kore.agentruntime.sandbox.SandboxSpec
-import dev.kore.agentruntime.sandbox.SandboxState
-import dev.kore.agentruntime.settings.SandboxSize
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import jakarta.servlet.http.HttpServletRequest
-import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mockito
-import org.springframework.boot.test.system.CapturedOutput
-import org.springframework.boot.test.system.OutputCaptureExtension
 
 private val SETTINGS = arrayOf(
     "--server.port=0",
@@ -35,7 +26,6 @@ private val SETTINGS = arrayOf(
     "--agent-runtime.substrate.router-ca=build.gradle.kts",
 )
 
-@ExtendWith(OutputCaptureExtension::class)
 class DemoApplicationTest {
     private fun started() = demo().run("--server.address=127.0.0.1", *SETTINGS)
 
@@ -62,15 +52,10 @@ class DemoApplicationTest {
     }
 
     @Test
-    fun `the demo archive confirms, and the log says that nothing is archived`(output: CapturedOutput) {
-        val spec = SandboxSpec("sandbox-7", "factory", "a6", "agent-runtime", "demo", SandboxSize("standard", 2, 1))
-        val record = SandboxRecord(spec, SandboxState.ARCHIVING, "demo", Instant.EPOCH, Instant.EPOCH)
-
+    fun `the demo confirms no archive, so it ends no agent sandbox`() {
         started().use {
-            assertInstanceOf(ArchiveResult.Confirmed::class.java, it.getBean(ArchivePort::class.java).archive(record))
+            assertTrue(it.getBeansOfType(ArchivePort::class.java).isEmpty())
         }
-
-        assertTrue("Nothing is archived for the agent sandbox sandbox-7." in output.all)
     }
 
     @Test
