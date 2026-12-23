@@ -102,8 +102,12 @@ description = "Run the config spec of the Grants image: its Jib plugin, base ima
 run = "npm --prefix tools/kore run test:integration -- integration/config/grants-image.spec.ts"
 
 [tasks.test-integration-agent-substrate]
-description = "Run the config spec of the Agent Substrate component: each part has a memory limit and an approved image pinned by digest, and no environment turns it on. Helm only, no cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/agent-substrate.spec.ts"
+description = "Run the config specs of Agent Substrate: the pool Job, a memory limit and a pinned approved image for each part, the copied upstream files, and no environment turns it on. Needs Helm"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-substrate"
+
+[tasks.substrate-upstream-compare]
+description = "Compare each copied Agent Substrate file with the pinned upstream commit. Needs access to github.com"
+run = "KORE_CHECK_SUBSTRATE_UPSTREAM=1 npm --prefix tools/kore run test:integration -- integration/config/agent-substrate-upstream.spec.ts -t 'pinned upstream commit' --reporter=verbose"
 
 [tasks.test-integration-flag-service-image]
 description = "Run the config spec of the flag service image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"

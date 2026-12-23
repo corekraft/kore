@@ -5,6 +5,7 @@
     "agent-sandboxes",
     "agentgateway-system",
     "argocd",
+    "ate-system",
     "autodiscover",
     "backstage",
     "backup-canary",

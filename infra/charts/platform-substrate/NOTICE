@@ -1,0 +1,24 @@
+The folder upstream/ holds files of https://github.com/agent-substrate/substrate
+at v1.1.0, commit 16a64bfcacc70d0c151d3a4be810fe87632f34a5, copied with no change. upstream.json gives the
+checksum of each file. upstream/LICENSE is the licence of these files.
+Copyright 2026 The Agent Substrate Authors. Licensed under the Apache License, Version 2.0.
+
+The chart renders the admission policy of the sandbox configuration as upstream wrote it, and
+the gVisor sandbox configuration with one change. It takes no role, network policy or workload
+from these files.
+
+Each change of Kore is in patches/ or in templates/, beside the unchanged copy.
+
+1. patches/sandboxconfig-finalizer.yaml puts the protection finalizer of ate-controller on the
+   sandbox configuration. Reason: ate-controller then needs no write of this cluster object.
+2. templates/sandbox-config.yaml puts assetBase from values.yaml in the place of
+   gs://gvisor/releases in each asset URL. The checksums stay. Reason: an environment can serve
+   the gVisor binaries from its own store.
+
+To remove the component: first delete each WorkerPool while ate-controller still runs. Then
+remove the protection finalizer from the sandbox configuration by hand. <context> is the
+kubeContext of the environment, in infra/environments/<environment>/environment.yaml:
+
+    kubectl --context <context> patch sandboxconfig gvisor-default --type merge -p '{"metadata":{"finalizers":null}}'
+
+Without this step the sandbox configuration and its definition stay in Terminating.

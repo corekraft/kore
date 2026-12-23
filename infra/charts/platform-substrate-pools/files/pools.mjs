@@ -135,7 +135,7 @@ export async function createPools({ fetch, token, log }) {
         .catch(() => ({}));
       const cause = message.replaceAll(pool, "<redacted>");
       throw new Error(
-        `the cluster refused the create of Secret ${namespace}/${name} with status ${status}: ${cause}; ${nextStep(status, namespace)}, then run the Job again, which keeps each Secret that exists`,
+        `the cluster refused the create of Secret ${namespace}/${name} with status ${status}: ${cause}; ${nextStep(status, namespace)}, then run \`kore platform up --environment <environment>\` again, which keeps each Secret that exists`,
       );
     }
     log(`${exists ? "kept" : "created"} ${namespace}/${name}`);
