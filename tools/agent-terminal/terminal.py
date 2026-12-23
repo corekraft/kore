@@ -22,6 +22,7 @@ CHUNK = 65536
 POLL_SECONDS = 0.1
 SILENT_SECONDS = 90
 NOT_REACHED = (502, 503, 504)
+HELD = "PERSON_TERMINAL_OPEN"
 CUT = "The connection was cut."
 SILENT = "The terminal ended: nothing came from the service for %d seconds." % SILENT_SECONDS
 ASK = "Press Enter to connect to the same agent sandbox again, or Ctrl+C to stop."
@@ -116,7 +117,8 @@ def connect(client, sandbox, token, size, clock):
         stream.close()
         raise Unanswered("%s did not open the terminal: %s. Run the command again." % (client.host, failure)) from None
     stream.close()
-    refusal = Unanswered if answer.status in NOT_REACHED else access.Refused
+    held = view.get("code") == HELD
+    refusal = Unanswered if held or answer.status in NOT_REACHED else access.Refused
     raise refusal(
         "The service answered %d %s and opened no terminal. %s"
         % (answer.status, view.get("code"), view.get("message", access.REMEDIES.get(answer.status, access.SERVICE_REMEDY)))
