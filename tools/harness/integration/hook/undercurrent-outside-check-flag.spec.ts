@@ -16,7 +16,7 @@ const body = readFileSync(
   "utf8",
 );
 
-const FLAG_STEP = "Read the outside check flag";
+const FLAG_STEP = "Read the Undercurrent outside check flag";
 const REPO = "corekraft/kore";
 const FLAG = "undercurrent.outside-check";
 

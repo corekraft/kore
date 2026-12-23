@@ -18,20 +18,20 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Read the outside check flag
+      - name: Read the Undercurrent outside check flag
         id: flag
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           content=$(gh api "repos/$GH_REPO/contents/infra/environments/nonprod/flags/undercurrent.json" --jq .content) || {
-            echo "could not read infra/environments/nonprod/flags/undercurrent.json on the default branch, so the outside check cannot tell whether its flag is on. Check that the file exists and that the token can read the repository, then run this job again." >&2
+            echo "could not read infra/environments/nonprod/flags/undercurrent.json on the default branch, so the Undercurrent outside check cannot tell whether its flag is on. Check that the file exists and that the token can read the repository, then run this job again." >&2
             exit 1
           }
           on=$(printf '%s' "$content" | base64 -d | jq -r '.flags["undercurrent.outside-check"] // false')
           echo "on=$on" >> "$GITHUB_OUTPUT"
           if [ "$on" != "true" ]; then
-            echo "undercurrent.outside-check is off, so the outside check does nothing."
+            echo "undercurrent.outside-check is off, so the Undercurrent outside check does nothing."
           fi
       - name: Probe the public address
         id: probe

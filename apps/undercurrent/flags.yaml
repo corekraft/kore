@@ -129,7 +129,7 @@
       "expiry": "2027-06-30",
       "rollout": {
         "kind": "flag",
-        "criteria": ["a workflow_dispatch run of the outside check on main writes one line to the job summary and reads the public address up"],
+        "criteria": ["a workflow_dispatch run of the Undercurrent outside check on main writes one line to the job summary and reads the public address up"],
         "soakHours": 24
       }
     }
