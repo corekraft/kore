@@ -24,8 +24,16 @@ spec:
     directory:
       recurse: false
       include: "*.yaml"
+{{- $held := .Values.heldServices | default list }}
 {{- if not .Values.undercurrentDelivery }}
-      exclude: "undercurrent.yaml"
+{{- $held = append $held "undercurrent" }}
+{{- end }}
+{{- $files := list }}
+{{- range $held }}
+{{- $files = append $files (printf "%s.yaml" .) }}
+{{- end }}
+{{- if $files }}
+      exclude: {{ if eq (len $files) 1 }}{{ index $files 0 | quote }}{{ else }}{{ printf "{%s}" (join "," $files) | quote }}{{ end }}
 {{- end }}
 {{- end }}
   destination:
