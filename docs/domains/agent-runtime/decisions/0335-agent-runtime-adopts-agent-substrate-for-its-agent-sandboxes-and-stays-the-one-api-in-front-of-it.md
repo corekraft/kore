@@ -166,6 +166,12 @@ signed-in agent sandbox holds the sign-in of the owner. So a start can set a mar
 for sign-in, before the sign-in. No call removes the mark. The service refuses to
 suspend a marked agent sandbox. The adapter makes no golden snapshot from it.
 
+No agent client runs a command in a marked agent sandbox or opens its terminal.
+The sessions on one host share one agent client. So without this rule, each
+session can read the sign-in. The rule refines
+[The route for commands and the terminal](#the-route-for-commands-and-the-terminal):
+the holder of a marked agent sandbox gets a refusal too.
+
 ## Consequences
 
 - Worker pods run as uid 0. They are not privileged. They have no seccomp
