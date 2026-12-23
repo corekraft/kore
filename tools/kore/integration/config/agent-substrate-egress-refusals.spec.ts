@@ -5,7 +5,6 @@ import { expect, test } from "vitest";
 import {
   containers,
   envoy,
-  envoyConfig,
   gateway,
   hostList,
   object,
@@ -142,11 +141,6 @@ test("refuses the address of its own node, which it takes from the pod status an
     address_prefix: nodeAddress,
     prefix_len: 32,
   });
-});
-
-test("gives Envoy an address range with no address when the node address is empty, which Envoy does not accept", async () => {
-  const empty = (await envoyConfig()).replaceAll(nodeAddress, "");
-  expect(empty).toContain('{"address_prefix":"","prefix_len":32}');
 });
 
 test("holds its Envoy configuration in the pod template, where the kubelet puts in the node address", async () => {
@@ -299,3 +293,14 @@ test("refuses an egress.hosts that is not a list, and says what to write", async
     "egress.hosts is not a list. Write a list of full host names, or [] to let nothing out.",
   );
 });
+
+test.each(["203.0.113.7/32", null])(
+  "refuses an egress.nodeRanges of %j, which is not a list, and says what to write",
+  async (ranges) => {
+    await expect(
+      rendered(["--set-json", `egress.nodeRanges=${JSON.stringify(ranges)}`]),
+    ).rejects.toThrow(
+      "egress.nodeRanges is not a list. Write a list of IPv4 ranges, such as [203.0.113.7/32], or [].",
+    );
+  },
+);
