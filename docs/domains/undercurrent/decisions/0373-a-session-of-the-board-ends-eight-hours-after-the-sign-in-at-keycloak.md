@@ -5,7 +5,7 @@ date: 2026-12-23
 last-verified: 2026-12-23
 ---
 
-# ADR 0372: A session of the board ends eight hours after the sign-in at Keycloak
+# ADR 0373: A session of the board ends eight hours after the sign-in at Keycloak
 
 Source: [`infra/plans/24-undercurrent-cockpit.md`](../../../../infra/plans/24-undercurrent-cockpit.md)
 
