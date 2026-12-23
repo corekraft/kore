@@ -14,7 +14,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.format.DateTimeParseException
 
-class GrantsFailure(message: String, fix: String) : PortFailure(message, fix)
+class GrantsFailure(message: String, fix: String) : PortFailure(message, fix, message)
 
 class GrantsWorkerGrants(
     private val baseUrl: URI,
@@ -75,7 +75,7 @@ class GrantsWorkerGrants(
         } catch (malformed: JsonProcessingException) {
             throw unreadable("the answer is not JSON")
         }
-        val active = node.get("state")?.asText() == "active"
+        val active = textField(node, "state") == "active"
         return WorkerIdentity(
             workerIdentityId = textField(node, "workerIdentityId"),
             suborg = textField(node, "suborg"),

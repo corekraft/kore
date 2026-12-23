@@ -10,7 +10,7 @@ data class WorkerIdentity(
     val revoked: Boolean,
 )
 
-open class PortFailure(message: String, val fix: String? = null) : RuntimeException(message)
+open class PortFailure(message: String, val fix: String? = null, val safeReason: String? = null) : RuntimeException(message)
 
 interface WorkerGrants {
     fun findBySandbox(sandboxId: String): WorkerIdentity?
