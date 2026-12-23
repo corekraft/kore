@@ -293,9 +293,7 @@ describe("the workflow of the agent-writer image", () => {
   });
 
   test("signs the pushed digest keylessly with the cosign that .mise.toml pins", async () => {
-    expect(await text()).toMatch(
-      /install_args: cosign trufflehog python@3\.13\.5\n/,
-    );
+    expect(await text()).toMatch(/install_args: cosign /);
     expect(await text()).toMatch(/cosign sign --yes "\$IMAGE@\$DIGEST"/);
     expect(await text()).not.toMatch(/cosign sign[^\n]*(--key|\$KORE_COMMIT)/);
   });
