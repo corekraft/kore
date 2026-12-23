@@ -548,7 +548,7 @@ proof_role_scope() {
   grep -q '"value"' <<<"$out" || { echo "the role's read of the acme worker path returned no value"; return 1; }
   expect_denied "the read of secret/data/acme/probe" 'bao read secret/data/acme/probe' || return 1
   expect_denied "the read of the globex worker path" 'bao read secret/data/kore-workers/globex/payments' || return 1
-  expect_denied "the write to the acme worker path" 'bao write secret/data/kore-workers/acme/probe data=probe' || return 1
+  expect_denied "the write to the acme worker path" 'printf "%s" "{\"data\":{\"value\":\"probe\"}}" >/tmp/probe.json && bao write secret/data/kore-workers/acme/probe @/tmp/probe.json' || return 1
   echo "after a fresh login each time, the role read the acme worker path, and the read of secret/data/acme/probe, the read of the globex worker path and the write each got permission denied"
 }
 
