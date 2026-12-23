@@ -32,7 +32,10 @@ _Avoid_: Signed-in sandbox
 
 **Holder**:
 The session or person that uses an agent sandbox at the moment, and so may
-steer it through a grant. An agent sandbox in the warm pool has no holder.
+steer it through a grant. An agent sandbox in the warm pool has no holder. A
+holder that is an agent client does not steer a marked agent sandbox. It gives
+work by ticket number only. See
+[agent-runtime does all of GitHub for a marked agent sandbox, and a result reaches kore only after a reader accepts it](decisions/0360-agent-runtime-does-all-of-github-for-a-marked-agent-sandbox-and-a-result-reaches-kore-only-after-a-reader-accepts-it.md).
 _Avoid_: Owner, tenant, user
 
 **Warm pool**:
