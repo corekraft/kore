@@ -341,15 +341,18 @@ const environmentState = oneOf(['up', 'down', 'unknown']);
 const factory = record({
   schemaVersion: guard((value) => value === 1, 'should be the integer 1.'),
   observedAt: utcDateTime,
-  main: record({
-    state: oneOf(['green', 'red', 'unknown']),
-    fullRun: runId,
-    pushRun: runId,
-    fullRunUrl: runUrl,
-    pushRunUrl: runUrl,
-    headSha,
-    checkedAt: utcDateTime,
-  }),
+  main: record(
+    {
+      state: oneOf(['green', 'red', 'unknown']),
+      fullRun: runId,
+      pushRun: runId,
+      fullRunUrl: runUrl,
+      pushRunUrl: runUrl,
+      headSha,
+      checkedAt: utcDateTime,
+    },
+    { fullRunCompletedAt: optionalUtcDateTime, pushRunCompletedAt: optionalUtcDateTime },
+  ),
   envs: record({ nonprod: environmentState, prod: environmentState }),
   release: nullable(factoryText),
   owner: list(record({ text: factoryText, url: ownerUrl }), 10),
