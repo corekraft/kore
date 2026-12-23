@@ -77,4 +77,9 @@ run "token_limits" {
     condition     = vault_kubernetes_auth_backend_role.credential_provider.token_num_uses == 1 && vault_kubernetes_auth_backend_role.credential_provider.token_no_default_policy == true
     error_message = "The role's tokens must work for one use and carry no default policy."
   }
+
+  assert {
+    condition     = length(vault_kubernetes_auth_backend_role.credential_provider.token_policies) == 1 && contains(vault_kubernetes_auth_backend_role.credential_provider.token_policies, vault_policy.credential_provider.name)
+    error_message = "The role's tokens must carry exactly the credential provider's policy, and no other."
+  }
 }
