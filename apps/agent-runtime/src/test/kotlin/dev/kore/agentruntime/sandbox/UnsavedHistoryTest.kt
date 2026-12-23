@@ -50,4 +50,27 @@ class UnsavedHistoryTest {
         assertEquals(1, store.load().notices.size)
         assertNull(service.historyNote)
     }
+
+    @Test
+    fun `a sweep with a saved history writes nothing`() {
+        var saves = 0
+        val disk = MemoryHistory()
+        val store = object : HistoryStore by disk {
+            override fun save(history: History) {
+                saves++
+                disk.save(history)
+            }
+        }
+        val history = ServiceHistory(store)
+        val ids = object : SandboxIds {
+            override fun next(): String = "7"
+        }
+        val service = SandboxService(FakeSandboxCluster(), settings, clock, ids, history = history)
+        history.tell("factory", "7", NoticeKind.SignOutFailed)
+        saves = 0
+
+        ExpirySweeper(service, settings, clock).sweep()
+
+        assertEquals(0, saves)
+    }
 }
