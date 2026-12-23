@@ -83,12 +83,50 @@ class OpenBaoSecretStoreTest {
     }
 
     @Test
-    fun `gives a store failure for a redirect`() {
-        stand.readStatus = 302
-        stand.readLocation = "http://127.0.0.1:9/elsewhere"
+    fun `gives a store failure for a redirect, and sends no token to the target`() {
+        val target = RecordingServer()
+        target.start()
+        try {
+            stand.readStatus = 302
+            stand.readLocation = "http://127.0.0.1:${target.port}/elsewhere"
 
-        assertThrows(StoreFailure::class.java) { store().read("acme", "payments") }
+            assertThrows(StoreFailure::class.java) { store().read("acme", "payments") }
+
+            assertTrue(target.requests.isEmpty())
+        } finally {
+            target.close()
+        }
     }
+
+    @Test
+    fun `names the CA file setting when the CA file holds no certificate`() {
+        val caFile = Files.writeString(dir.resolve("ca.pem"), "not a certificate")
+
+        val failure = assertThrows(StoreFailure::class.java) { OpenBaoSecretStore(settingsWithCa(caFile)) }
+
+        assertTrue(failure.message.orEmpty().contains("CA file"))
+        assertTrue(failure.fix.orEmpty().contains("KORE_CREDENTIAL_PROVIDER_OPENBAO_CA_FILE"))
+    }
+
+    @Test
+    fun `names the CA file setting when the CA file holds a block that is not a certificate`() {
+        val caFile = Files.writeString(dir.resolve("ca.pem"), "-----BEGIN CERTIFICATE-----\nQUFBQQ==\n-----END CERTIFICATE-----\n")
+
+        val failure = assertThrows(StoreFailure::class.java) { OpenBaoSecretStore(settingsWithCa(caFile)) }
+
+        assertTrue(failure.fix.orEmpty().contains("KORE_CREDENTIAL_PROVIDER_OPENBAO_CA_FILE"))
+    }
+
+    private fun settingsWithCa(caFile: Path): OpenBaoSettings = OpenBaoSettings(
+        address = java.net.URI.create(stand.url),
+        caFile = caFile,
+        authMount = "kubernetes",
+        role = "kore-credential-provider",
+        tokenFile = writeToken(freshSecret()),
+        kvMount = "secret",
+        pathPrefix = "kore-workers",
+        timeout = Duration.ofSeconds(3),
+    )
 
     @Test
     fun `keeps the value and the token out of each error message`() {
@@ -130,7 +168,7 @@ class OpenBaoSecretStoreTest {
 
     @Test
     fun `sends the login and the read to OpenBao with no proxy, even when the JVM names one`() {
-        val proxy = RecordingProxy()
+        val proxy = RecordingServer()
         proxy.start()
         stand.readBody = """{"data":{"data":{"value":"${freshSecret()}"}}}"""
         System.setProperty("http.proxyHost", "127.0.0.1")
@@ -230,7 +268,7 @@ class OpenBaoSecretStoreTest {
 
 }
 
-private class RecordingProxy : AutoCloseable {
+private class RecordingServer : AutoCloseable {
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     val requests = CopyOnWriteArrayList<String>()
     val port: Int

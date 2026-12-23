@@ -11,6 +11,7 @@ import java.net.http.HttpResponse
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
+import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
@@ -168,18 +169,26 @@ private fun sslContextOf(caFile: Path): SSLContext {
     val pem = try {
         Files.readString(caFile)
     } catch (unreadable: IOException) {
-        throw StoreFailure(
-            "the OpenBao CA file cannot be read",
-            "Set KORE_CREDENTIAL_PROVIDER_OPENBAO_CA_FILE to a readable PEM file of the OpenBao CA, then retry the fetch.",
-        )
+        throw caFailure("the OpenBao CA file cannot be read")
     }
+    val certificates = try {
+        pemBlocks(pem).filter { it.first == "CERTIFICATE" }.map { certificateOf(it.second) }
+    } catch (malformed: IllegalArgumentException) {
+        throw caFailure("the OpenBao CA file holds a block that is not base64")
+    } catch (unparsable: GeneralSecurityException) {
+        throw caFailure("the OpenBao CA file holds a certificate that cannot be read")
+    }
+    if (certificates.isEmpty()) throw caFailure("the OpenBao CA file holds no certificate")
     val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null, null) }
-    pemBlocks(pem).filter { it.first == "CERTIFICATE" }.forEachIndexed { index, block ->
-        store.setCertificateEntry("openbao-ca-$index", certificateOf(block.second))
-    }
+    certificates.forEachIndexed { index, certificate -> store.setCertificateEntry("openbao-ca-$index", certificate) }
     val factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(store) }
     return SSLContext.getInstance("TLS").apply { init(null, factory.trustManagers, null) }
 }
+
+private fun caFailure(reason: String) = StoreFailure(
+    reason,
+    "Set KORE_CREDENTIAL_PROVIDER_OPENBAO_CA_FILE to a readable PEM file of the OpenBao CA, then retry the fetch.",
+)
 
 private val PEM_BLOCK = Regex("-----BEGIN ([A-Z ]+)-----([A-Za-z0-9+/=\\s]+?)-----END \\1-----")
 
