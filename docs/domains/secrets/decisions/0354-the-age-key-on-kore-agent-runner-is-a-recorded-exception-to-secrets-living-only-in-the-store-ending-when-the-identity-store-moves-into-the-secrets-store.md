@@ -78,13 +78,11 @@ The first lane App key on this host is a separate request. This record does not 
 
         For kore-writer, paste the App ID and the installation number of the existing App. Do not create a second App. For the judge, enter the username of the existing judge account. Do not create a second account.
 
-        If step a did not rotate the judge items, the main run still asks for a judge token. It does not ask for the kore-judge .pem, because its kept key item stays. This record does not yet name the token to give there.
-
-        To give the token, copy the keychain item `kore.judge.pat` to the clipboard. Paste it at the judge token prompt, then clear the clipboard. Whether to rotate the judge items is open for the owner.
-
+        If step a did not rotate the judge items, the main run still asks for a judge token. It does not ask for the kore-judge .pem, because its kept key item stays.
+        To give the token, copy the keychain item `kore.judge.pat` to the clipboard. Paste it at the judge token prompt, then clear the clipboard.
      4. Check each private key. The wizard prints `✓ stored keychain item` when it stores an item, and `kept keychain item` when the item already exists. Each private-key item that sub-step 1 deleted must print `stored`. The kore-judge private key prints `kept` when step a did not rotate the judge items. That output is correct.
 
-        If any other item prints `kept`, an old item survived. Delete it with the command in sub-step 1, then run the run that asks for it again.
+        If any other private-key item that sub-step 1 deleted, or `kore.judge.pat`, prints `kept`, an old item survived. The App ID and installation number items print `kept` correctly, so keep them. Delete it with the command in sub-step 1, then run the run that asks for it again.
 
      5. Delete each .pem file. Step a downloaded each file. The wizard deletes a file at the prompt `Delete <path> now? (rm -P overwrites it)`. That prompt defaults to no, so answer `y`. If you answer no, or the wizard stops before that prompt, the file stays on disk.
 
@@ -92,7 +90,9 @@ The first lane App key on this host is a separate request. This record does not 
 
      6. Run the dry run first: `bash tools/harness/wizards/identities.sh --transfer agent@kore-agent-runner --no-judge --dry-run`. The dry run reads no keychain item, so it cannot show a missing key.
 
-     7. Run the same command without `--dry-run`. Before you answer the prompt, check the output. It must show `✓ read keychain item` for twelve items: kore.writer, kore.reviewer, kore.orchestrator and kore.reader, each with app-id, installation-id and private-key. The prompt must say 12 identity items. If one line says `is not in the keychain, so it is not sent`, or the count is not 12, answer no and return to sub-step 3. Answer yes only when the check passes.
+     7. Run the same command without `--dry-run`. Before you answer the prompt, check the output. It must show `✓ read keychain item` for twelve items: kore.writer, kore.reviewer, kore.orchestrator and kore.reader, each with app-id, installation-id and private-key. The prompt must say 12 identity items. If one line says `is not in the keychain, so it is not sent`, or the count is not 12, answer no. Answer yes only when the check passes.
+
+        If a kore.reader item is missing, return to sub-step 2. If any other item is missing, return to sub-step 3.
 
         The transfer replaces the identity store whole, encrypted to the new public key. Keep `--no-judge` in both runs, so the judge items stay off this host.
 
