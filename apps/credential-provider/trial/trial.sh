@@ -213,6 +213,7 @@ verify_server_name() {
     sleep 2
   done
   pod="$(kc -n "$NS" get pods -l app=credential-provider -o jsonpath='{.items[0].metadata.name}')"
+  kc -n "$NS" wait --for=condition=Ready "pod/$pod" --timeout=120s >/dev/null || die "The credential provider pod $pod is not Ready. Read its log with kubectl logs, then run install again."
   kc -n "$NS" port-forward "pod/$pod" 18443:8443 >"$WORK/port-forward.log" 2>&1 &
   PORT_FORWARD_PID=$!
   tries=0
