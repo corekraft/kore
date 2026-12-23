@@ -3,7 +3,6 @@ import type { Pattern } from "./declaration.js";
 import { NONE_PROVEN, type ProvenPaths } from "./identity.js";
 import { clusterFacing, type FlagChange, type Hints } from "./hints.js";
 import type { UndeclaredAppFlag } from "./feature-flags.js";
-import type { AppFlagRefusal } from "./app-flag-declarations.js";
 import type { ClosedIssue } from "./none-evidence.js";
 import {
   addedFailures,
@@ -200,7 +199,11 @@ function overlayEditSuffix(hints: Hints): string {
 
 function appFlagMismatches(hints: Hints): string[] {
   const undeclared = (hints["undeclaredAppFlags"] ?? []) as UndeclaredAppFlag[];
-  const refused = (hints["appFlagRefusals"] ?? []) as AppFlagRefusal[];
+  const refused = (hints["appFlagRefusals"] ?? []) as {
+    flag: string;
+    environment: string;
+    reason: string;
+  }[];
   return [
     ...(undeclared.length > 0 ? [undeclaredText(undeclared)] : []),
     ...refused.map(

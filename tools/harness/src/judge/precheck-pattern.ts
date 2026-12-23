@@ -57,14 +57,7 @@ export async function hintsOf(
       : { overlays: [], constants: [], unreadable: [] };
   const gates =
     pattern === "feature-flagged"
-      ? await featureGatesOf(
-          api,
-          repo,
-          view,
-          overlays,
-          files,
-          view.activation?.stop,
-        )
+      ? await featureGatesOf(api, repo, view, overlays, files)
       : NO_GATES;
   const hints = hintsFor(pattern, files, overlays, constants, gates);
   if (pattern !== NONE) {

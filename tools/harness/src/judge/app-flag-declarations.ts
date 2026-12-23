@@ -29,6 +29,10 @@ export const REFUSAL = {
     "the tool cannot read the prod overlay. Repair infra/environments/prod/environment.yaml on main",
   diffHoldsMore:
     "the diff holds more than nonprod app flag files. Put the turn-on in its own pull request",
+  notNonprod:
+    "the exception covers nonprod only. If no file declares the flag, declare it with the value off first. Then turn it on with `Safety pattern: activation` and its proof",
+  undeclared: (app: string) =>
+    `${app}'s flags.yaml does not declare it at nonprod's release commit. Declare it there with the default false and release the app, or take it out of ${app}'s flag file`,
 } as const;
 
 type Defaults = Map<string, boolean | undefined>;
@@ -124,11 +128,7 @@ function turnsOnIn(files: readonly ChangedFile[]): TurnOnIn[] {
     const flags = appFlagChanges([file])
       .filter((f) => f.value)
       .map((f) => f.flag);
-    if (
-      environment !== TURNED_ON_IN ||
-      app === undefined ||
-      flags.length === 0
-    ) {
+    if (environment === undefined || app === undefined || flags.length === 0) {
       return [];
     }
     return [{ environment, app, flags }];
@@ -150,7 +150,7 @@ const refuseAll = (
   ),
 });
 
-export async function readAppFlags(read: {
+interface AppFlagRead {
   api: Api;
   repo: string;
   baseSha: string;
@@ -158,8 +158,26 @@ export async function readAppFlags(read: {
   files: readonly ChangedFile[];
   overlays: readonly BaseOverlay[];
   stop?: (() => Promise<string | undefined>) | undefined;
-}): Promise<AppFlagReading> {
-  const candidates = turnsOnIn(read.files);
+}
+
+export async function readAppFlags(read: AppFlagRead): Promise<AppFlagReading> {
+  const turnOns = turnsOnIn(read.files);
+  const covered = turnOns.filter((t) => t.environment === TURNED_ON_IN);
+  const elsewhere = turnOns.filter((t) => t.environment !== TURNED_ON_IN);
+  const reading = await readCovered(read, covered);
+  return {
+    off: reading.off,
+    refused: [
+      ...refuseAll(elsewhere, REFUSAL.notNonprod).refused,
+      ...reading.refused,
+    ],
+  };
+}
+
+async function readCovered(
+  read: AppFlagRead,
+  candidates: readonly TurnOnIn[],
+): Promise<AppFlagReading> {
   if (candidates.length === 0) {
     return { off: [], refused: [] };
   }
@@ -238,6 +256,12 @@ async function readCandidate(
       } else {
         reading.off.push({ flag, environment });
       }
+    } else {
+      reading.refused.push({
+        flag,
+        environment,
+        reason: REFUSAL.undeclared(app),
+      });
     }
   }
   return reading;

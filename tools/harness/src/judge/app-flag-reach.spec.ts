@@ -5,10 +5,11 @@ import type { Api } from "./manifest-source.js";
 import { add, file } from "./tooling.fixtures.js";
 
 const FLAG = "undercurrent.cockpit-product-card";
+
 const HELD = "the owner's hold all stands";
 
-const turnOn = (app: string) =>
-  file(`infra/environments/nonprod/flags/${app}.json`, [
+const turnOn = (app: string, environment = "nonprod") =>
+  file(`infra/environments/${environment}/flags/${app}.json`, [
     [add(JSON.stringify({ flags: { [FLAG]: true } }))],
   ]);
 
@@ -74,8 +75,28 @@ describe("readAppFlags counts nothing off that reaches past the app's flag file"
     );
   });
 
-  it("does not count a flag that a second flag file turns on for an app that does not declare it", async () => {
-    const both = [turnOn("undercurrent"), turnOn("ledger")];
-    expect((await reading(both)).off).toEqual([]);
+  it.each([
+    ["one app's flag file", ["ledger"]],
+    ["a second app's flag file", ["undercurrent", "ledger"]],
+  ])(
+    "counts nothing off and names the app that does not declare the flag, for %s",
+    async (_, apps) => {
+      expect(await reading(apps.map((app) => turnOn(app)))).toEqual(
+        refusedFor(expect.stringContaining("ledger's flags.yaml")),
+      );
+    },
+  );
+
+  it("says that the exception covers nonprod only, for a turn-on in another environment", async () => {
+    expect(await reading([turnOn("undercurrent", "vps")])).toEqual({
+      off: [],
+      refused: [
+        {
+          flag: FLAG,
+          environment: "vps",
+          reason: expect.stringContaining("covers nonprod only"),
+        },
+      ],
+    });
   });
 });
