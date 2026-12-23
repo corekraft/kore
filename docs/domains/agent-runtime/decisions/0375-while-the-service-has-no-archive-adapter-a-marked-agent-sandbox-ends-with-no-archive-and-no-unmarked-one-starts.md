@@ -5,7 +5,7 @@ date: 2026-12-23
 last-verified: 2026-12-23
 ---
 
-# ADR 0374: While the service has no archive adapter, a marked agent sandbox ends with no archive and no unmarked one starts
+# ADR 0375: While the service has no archive adapter, a marked agent sandbox ends with no archive and no unmarked one starts
 
 Source: [`docs/domains/agent-runtime/CHARTER.md` § Invariants](../CHARTER.md#invariants)
 

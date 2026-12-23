@@ -187,7 +187,7 @@ mark keeps the end after 2 hours idle.
    that the archive is missing.
 
 While the service has no archive adapter, rule 5 does not apply.
-See [While the service has no archive adapter, a marked agent sandbox ends with no archive and no unmarked one starts](0374-while-the-service-has-no-archive-adapter-a-marked-agent-sandbox-ends-with-no-archive-and-no-unmarked-one-starts.md).
+See [While the service has no archive adapter, a marked agent sandbox ends with no archive and no unmarked one starts](0375-while-the-service-has-no-archive-adapter-a-marked-agent-sandbox-ends-with-no-archive-and-no-unmarked-one-starts.md).
 The service reads the last results, runs the
 sign-out, deletes the sandbox and tells the owner that no archive exists. No step
 stops the delete.

@@ -80,7 +80,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   has no archive adapter. A marked agent sandbox has these exceptions:
   - The service has no archive adapter. Each end reads the last results, signs
     out, deletes and tells the owner. See
-    [While the service has no archive adapter, a marked agent sandbox ends with no archive and no unmarked one starts](decisions/0374-while-the-service-has-no-archive-adapter-a-marked-agent-sandbox-ends-with-no-archive-and-no-unmarked-one-starts.md).
+    [While the service has no archive adapter, a marked agent sandbox ends with no archive and no unmarked one starts](decisions/0375-while-the-service-has-no-archive-adapter-a-marked-agent-sandbox-ends-with-no-archive-and-no-unmarked-one-starts.md).
   - At its 7 day limit, as the record above gives.
   - Substrate suspends it or has suspended it. The service deletes it at its next
     sweep, at most 60 seconds later, with no archive, because the copy of its
