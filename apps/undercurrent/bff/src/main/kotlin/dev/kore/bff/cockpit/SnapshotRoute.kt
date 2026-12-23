@@ -278,9 +278,13 @@ class SnapshotController(
             latest.records.filterNot {
                 it.kind == SubjectKind.LANE.wire || it.kind == SubjectKind.FACTORY.wire
             }
+        val handPostedLanes =
+            byKind[SubjectKind.LANE.wire].orEmpty().filter {
+                it.subjectKey.startsWith(LANE_SOURCE_PREFIX)
+            }
         val extras =
             SnapshotExtras(
-                lanes = byKind[SubjectKind.LANE.wire].orEmpty().takeIf { LANE_FLAG in onFlags },
+                lanes = handPostedLanes.takeIf { LANE_FLAG in onFlags },
                 factory =
                     byKind[SubjectKind.FACTORY.wire]?.singleOrNull()?.takeIf {
                         FACTORY_FLAG in onFlags
