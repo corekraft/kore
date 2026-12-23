@@ -49,11 +49,10 @@ Permit the keys in the table as Kubernetes Secrets.
 | `postgres-ca-pool`     | `podcertificate-controller-system` | CA          | `podcertificate-controller`        |
 | `actor-id-jwt-pool`    | `ate-system`                       | JWT signing | `ate-api-server`, `ate-idp-server` |
 | `actor-id-ca-pool`     | `ate-system`                       | CA          | `ate-api-server`                   |
-| `egress-mitm-ca-pool`  | `ate-system`                       | CA          | `atenet-egress`, `ate-controller`  |
 
 A part gets a key only when the table names it. Each part mounts its Secret.
-Only `ate-controller` reads one through the Kubernetes API, and only
-`egress-mitm-ca-pool` by its name.
+`ate-controller` keeps the right to read the name `egress-mitm-ca-pool`, but
+nobody makes this Secret, and a new decision is necessary to make it.
 
 ### Who makes the keys
 
@@ -78,10 +77,6 @@ The parts in the table can read it. So can each of these:
 
 `ate-idp-server` needs only the public keys. Agent Substrate mounts the full
 pool there.
-
-### What the egress gateway may open
-
-The egress gateway never opens the traffic to the hosts of the Claude sign-in and of the model, from any agent sandbox. It passes that traffic on by its host name, still encrypted. No agent sandbox trusts the CA of `egress-mitm-ca-pool` for these hosts. A test with a made-up value shows it, before the first real sign-in. If Agent Substrate runs with no opened traffic at all, kore-nonprod opens none.
 
 ### Copies of a key
 
@@ -170,8 +165,6 @@ limits:
   exception.
 - The record turns on no flag and changes no cluster.
 - A person who can read a CA key can issue a certificate that the parts trust.
-  The key of `egress-mitm-ca-pool` can read the traffic of an agent sandbox to
-  the hosts that the egress gateway inspects.
 - A later change that installs a part of the table adds its key to the Job. A
   key or a reader that the table does not name needs a new record.
 - A rotation is not yet free of downtime. The change that turns the flag on
