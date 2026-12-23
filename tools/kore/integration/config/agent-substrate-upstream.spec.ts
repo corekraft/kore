@@ -156,7 +156,7 @@ test("renders each custom resource definition as upstream wrote it", async () =>
 
 test("renders the admission policy of the sandbox configuration as upstream wrote it, and no role", async () => {
   const installed = (await rendered("platform-substrate")).filter(
-    ({ metadata }) => !metadata.name.startsWith("agent-substrate-"),
+    ({ metadata }) => metadata.name !== "agent-substrate-worker-pod",
   );
   expect(installed.map(({ kind }) => kind)).toEqual([
     "SandboxConfig",
@@ -168,6 +168,26 @@ test("renders the admission policy of the sandbox configuration as upstream wrot
   expect(policy(installed)).toEqual(
     policy(await upstream("platform-substrate")),
   );
+});
+
+test("renders the admission rule of the worker pod, which refuses in the worker namespace", async () => {
+  const [policy, binding, ...more] = (
+    await rendered("platform-substrate")
+  ).filter(({ metadata }) => metadata.name === "agent-substrate-worker-pod");
+  expect(more).toEqual([]);
+  expect(policy!.kind).toBe("ValidatingAdmissionPolicy");
+  expect(policy!.spec!["failurePolicy"]).toBe("Fail");
+  expect(binding!.spec).toEqual({
+    policyName: "agent-substrate-worker-pod",
+    validationActions: ["Deny"],
+    matchResources: {
+      namespaceSelector: {
+        matchLabels: {
+          "kubernetes.io/metadata.name": "agent-sandbox-workers",
+        },
+      },
+    },
+  });
 });
 
 test("renders the sandbox configuration as upstream wrote it, with the protection finalizer of atecontroller", async () => {

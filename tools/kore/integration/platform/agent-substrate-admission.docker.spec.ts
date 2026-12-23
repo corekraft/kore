@@ -152,6 +152,10 @@ const refused: [string, Change][] = [
   ["its own command", has({ command: ["sh"] })],
   ["a command probe", has({ livenessProbe: { exec: { command: ["sh"] } } })],
   [
+    "a lifecycle hook",
+    has({ lifecycle: { preStop: { httpGet: { path: "/", port: 80 } } } }),
+  ],
+  [
     "a second container before the worker",
     (p) => (p.spec.initContainers = [{ name: "first", image: worker }]),
   ],
@@ -199,8 +203,9 @@ describe.skipIf(!enabled)(
         if (await check()) return;
         await sleep(1000);
       }
+      const log = await run("docker", ["logs", "--tail", "40", cluster]);
       throw new Error(
-        `${what} did not happen in 180 s. Read the log with: docker logs ${cluster}`,
+        `${what} did not happen in 180 s. Correct the cause that the API server log names, then run the test again. The log ends with:\n${log.stderr}`,
       );
     }
 
@@ -256,6 +261,26 @@ describe.skipIf(!enabled)(
     test.each(admitted)("admits the worker pod %s", async (_, change) => {
       const answer = await changed(change);
       expect(answer.code, answer.output).toBe(0);
+    });
+
+    test("refuses an ephemeral container in a worker pod that runs", async () => {
+      const created = await kubectl(["create", "-f", "-"], workerPod());
+      expect(created.code, created.output).toBe(0);
+      const path = "/api/v1/namespaces/agent-sandbox-workers/pods/pool-worker";
+      const pod = JSON.parse((await kubectl(["get", "--raw", path])).output);
+      pod.spec.ephemeralContainers = [{ name: "debug", image: worker }];
+      const answer = await kubectl(
+        [
+          "replace",
+          "--raw",
+          `${path}/ephemeralcontainers?dryRun=All`,
+          "-f",
+          "-",
+        ],
+        pod,
+      );
+      expect(answer.code, answer.output).not.toBe(0);
+      expect(answer.output).toContain("agent-substrate-worker-pod");
     });
 
     test.each(refused)("refuses a worker pod with %s", async (_, change) => {
