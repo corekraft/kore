@@ -8,6 +8,9 @@ const BASE = "a".repeat(40);
 const BLOB = "d".repeat(40);
 const TREE = "1".repeat(40);
 const BUILT = "2".repeat(40);
+const MAIN = "3".repeat(40);
+const RECORDED = "config --get branch.holding/ticket-7.holdingMain";
+const HOLDS_MAIN = `merge-base --is-ancestor ${MAIN} refs/heads/holding/ticket-7`;
 const TITLE = "Add the work routes of the relay";
 
 const checked: Checked = {
@@ -25,6 +28,9 @@ function world(answers: Record<string, Partial<RunResult>> = {}) {
   const known: Record<string, Partial<RunResult>> = {
     "rev-parse --verify --quiet refs/heads/holding/ticket-7": { code: 1 },
     "write-tree": { stdout: `${TREE}\n` },
+    [RECORDED]: { code: 1 },
+    "rev-parse origin/main": { stdout: `${MAIN}\n` },
+    [HOLDS_MAIN]: { code: 1 },
     "commit-tree": { stdout: `${BUILT}\n` },
     ...answers,
   };
@@ -85,13 +91,17 @@ describe("HoldingBuild.commit", () => {
       ...TREE_STEPS,
       `commit-tree ${TREE} -p ${BASE} -m chore: apply the sandbox result of ${TITLE} -m Refs #7 -m Holding commit: ${COMMIT}`,
       `worktree add -b holding/ticket-7 /repo/w ${BUILT}`,
-      "-C /repo/w merge --no-edit origin/main",
+      RECORDED,
+      "rev-parse origin/main",
+      `config branch.holding/ticket-7.holdingMain ${MAIN}`,
+      HOLDS_MAIN,
+      `-C /repo/w merge --no-edit ${MAIN}`,
     ]);
   });
 
   it("keeps the commit and says why when main does not merge", async () => {
     const { build } = world({
-      "-C /repo/w merge --no-edit origin/main": {
+      [`-C /repo/w merge --no-edit ${MAIN}`]: {
         stdout: "CONFLICT in a\n",
         code: 1,
       },
@@ -105,14 +115,14 @@ describe("HoldingBuild.commit", () => {
 
   it("does not take a fatal merge error for a conflict", async () => {
     const { build } = world({
-      "-C /repo/w merge --no-edit origin/main": {
+      [`-C /repo/w merge --no-edit ${MAIN}`]: {
         stderr: "fatal: no memory\n",
         code: 128,
       },
     });
 
     await expect(build.commit(checked, TITLE, "/repo/w")).rejects.toThrow(
-      "`git -C /repo/w merge --no-edit origin/main` failed: fatal: no memory.",
+      `\`git -C /repo/w merge --no-edit ${MAIN}\` failed: fatal: no memory.`,
     );
   });
 
@@ -153,7 +163,7 @@ describe("HoldingBuild.commit after a run that stopped partway", () => {
     });
     expect(ran()).toContain("worktree add /repo/w holding/ticket-7");
     expect(ran().join("\n")).not.toContain("commit-tree");
-    expect(ran().at(-1)).toBe("-C /repo/w merge --no-edit origin/main");
+    expect(ran().at(-1)).toBe(`-C /repo/w merge --no-edit ${MAIN}`);
   });
 
   it("merges in the worktree that already holds the branch", async () => {
@@ -163,22 +173,7 @@ describe("HoldingBuild.commit after a run that stopped partway", () => {
       worktree: "/old",
     });
     expect(ran().join("\n")).not.toContain("worktree add");
-    expect(ran().at(-1)).toBe("-C /old merge --no-edit origin/main");
-  });
-
-  it("does not merge main again into a branch that already merged it", async () => {
-    const { build, ran } = earlierRun({
-      [LIST]: { stdout: at("/old") },
-      [`rev-list --merges --max-count=1 ${BUILT}..refs/heads/holding/ticket-7`]:
-        { stdout: `${TREE}\n` },
-    });
-
-    expect(await build.commit(checked, TITLE, "/repo/w")).toEqual({
-      commit: BUILT,
-      branch: "holding/ticket-7",
-      worktree: "/old",
-    });
-    expect(ran().join("\n")).not.toContain(" merge --no-edit");
+    expect(ran().at(-1)).toBe(`-C /old merge --no-edit ${MAIN}`);
   });
 
   it("leaves an open merge as it is and says to resolve it", async () => {
@@ -213,4 +208,30 @@ describe("HoldingBuild.commit after a run that stopped partway", () => {
       expect(ran().join("\n")).not.toContain("worktree add");
     },
   );
+});
+
+describe("HoldingBuild.commit and the main that the first run merged", () => {
+  const recorded = { [RECORDED]: { stdout: `${MAIN}\n` } };
+
+  it("does not merge again when the branch holds it, so a rerun adds nothing", async () => {
+    const { build, ran } = earlierRun({
+      ...recorded,
+      [HOLDS_MAIN]: { code: 0 },
+    });
+
+    expect(await build.commit(checked, TITLE, "/repo/w")).toMatchObject({
+      commit: BUILT,
+    });
+    expect(ran().join("\n")).not.toContain(" merge --no-edit");
+    expect(ran()).not.toContain("rev-parse origin/main");
+  });
+
+  it("merges that one, not a newer one, when the branch does not hold it yet", async () => {
+    const { build, ran } = earlierRun(recorded);
+
+    await build.commit(checked, TITLE, "/repo/w");
+
+    expect(ran().at(-1)).toBe(`-C /repo/w merge --no-edit ${MAIN}`);
+    expect(ran()).not.toContain("rev-parse origin/main");
+  });
 });
