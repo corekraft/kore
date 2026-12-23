@@ -102,15 +102,17 @@ describe("HoldingBuild.commit", () => {
     });
   });
 
-  it("builds nothing over the branch of an earlier run and says how to remove it", async () => {
-    const { build, ran } = world({
-      "rev-parse --verify --quiet refs/heads/holding/ticket-7": { code: 0 },
+  it("does not take a fatal merge error for a conflict", async () => {
+    const { build } = world({
+      "-C /repo/w merge --no-edit origin/main": {
+        stderr: "fatal: no memory\n",
+        code: 128,
+      },
     });
 
     await expect(build.commit(checked, "/repo/w")).rejects.toThrow(
-      "`git worktree remove /repo/w` and `git branch -D holding/ticket-7`",
+      "`git -C /repo/w merge --no-edit origin/main` failed: fatal: no memory.",
     );
-    expect(ran()).toHaveLength(1);
   });
 
   it("stops at a git command that fails", async () => {
@@ -123,4 +125,76 @@ describe("HoldingBuild.commit", () => {
     );
     expect(ran().at(-1)).toBe("write-tree");
   });
+});
+
+const EXISTS = "rev-parse --verify --quiet refs/heads/holding/ticket-7";
+const EARLIER = `log --format=%H %T %P --grep=^Holding commit: ${COMMIT}$ ${BASE}..refs/heads/holding/ticket-7`;
+const LIST = "worktree list --porcelain";
+const at = (path: string) =>
+  `worktree /repo\nbranch refs/heads/main\n\nworktree ${path}\nbranch refs/heads/holding/ticket-7\n`;
+const earlierRun = (more: Record<string, Partial<RunResult>> = {}) =>
+  world({
+    [EXISTS]: { code: 0 },
+    [EARLIER]: { stdout: `${BUILT} ${TREE} ${BASE}\n` },
+    "-C /old rev-parse --verify --quiet MERGE_HEAD": { code: 1 },
+    "-C /repo/w rev-parse --verify --quiet MERGE_HEAD": { code: 1 },
+    ...more,
+  });
+
+describe("HoldingBuild.commit after a run that stopped partway", () => {
+  it("adds the missing worktree to the commit of the earlier run and merges", async () => {
+    const { build, ran } = earlierRun();
+
+    expect(await build.commit(checked, "/repo/w")).toEqual({
+      commit: BUILT,
+      branch: "holding/ticket-7",
+      worktree: "/repo/w",
+    });
+    expect(ran()).toContain("worktree add /repo/w holding/ticket-7");
+    expect(ran().join("\n")).not.toContain("commit-tree");
+    expect(ran().at(-1)).toBe("-C /repo/w merge --no-edit origin/main");
+  });
+
+  it("merges in the worktree that already holds the branch", async () => {
+    const { build, ran } = earlierRun({ [LIST]: { stdout: at("/old") } });
+
+    expect(await build.commit(checked, "/repo/w")).toMatchObject({
+      worktree: "/old",
+    });
+    expect(ran().join("\n")).not.toContain("worktree add");
+    expect(ran().at(-1)).toBe("-C /old merge --no-edit origin/main");
+  });
+
+  it("leaves an open merge as it is and says to resolve it", async () => {
+    const { build, ran } = earlierRun({
+      [LIST]: { stdout: at("/old") },
+      "-C /old rev-parse --verify --quiet MERGE_HEAD": { code: 0 },
+    });
+
+    expect(await build.commit(checked, "/repo/w")).toMatchObject({
+      mergeProblem: "A merge is open in /old. Resolve it and commit it there.",
+    });
+    expect(ran().join("\n")).not.toContain(" merge --no-edit");
+  });
+
+  it.each([
+    [
+      at("/old"),
+      "Keep the work in /old, or remove it with `git worktree remove /old` (add `--force` to drop its changes). Then run `git branch -D holding/ticket-7` and run this again.",
+    ],
+    ["", "Run `git branch -D holding/ticket-7` and run this again."],
+  ])(
+    "builds nothing over a branch that holds another commit",
+    async (listed, fix) => {
+      const { build, ran } = earlierRun({
+        [EARLIER]: { stdout: `${BUILT} ${BLOB} ${BASE}\n` },
+        [LIST]: { stdout: listed },
+      });
+
+      await expect(build.commit(checked, "/repo/w")).rejects.toThrow(
+        `The branch holding/ticket-7 does not hold this holding commit. ${fix}`,
+      );
+      expect(ran().join("\n")).not.toContain("worktree add");
+    },
+  );
 });

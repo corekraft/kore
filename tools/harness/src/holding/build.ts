@@ -10,6 +10,11 @@ export interface Built {
   mergeProblem?: string;
 }
 
+const removal = (branch: string, held: string | undefined): string =>
+  held === undefined
+    ? `Run \`git branch -D ${branch}\` and run this again.`
+    : `Keep the work in ${held}, or remove it with \`git worktree remove ${held}\` (add \`--force\` to drop its changes). Then run \`git branch -D ${branch}\` and run this again.`;
+
 export class HoldingBuild {
   private readonly git: SafeGit;
 
@@ -39,8 +44,16 @@ export class HoldingBuild {
 
   async commit(checked: Checked, worktree: string): Promise<Built> {
     const branch = `holding/ticket-${checked.ticket}`;
-    await this.unused(branch, worktree);
+    const exists = await this.answers([
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      `refs/heads/${branch}`,
+    ]);
     const tree = await this.tree(checked);
+    if (exists) {
+      return await this.resume(checked, tree, branch, worktree);
+    }
     const commit = (
       await this.git.out([
         "commit-tree",
@@ -54,34 +67,78 @@ export class HoldingBuild {
       ])
     ).trim();
     await this.git.out(["worktree", "add", "-b", branch, worktree, commit]);
-    const merged = await this.git.run([
-      "-C",
-      worktree,
-      "merge",
-      "--no-edit",
-      "origin/main",
-    ]);
-    return {
-      commit,
-      branch,
-      worktree,
-      ...(merged.code === 0
-        ? {}
-        : { mergeProblem: `${merged.stdout}${merged.stderr}`.trim() }),
-    };
+    return await this.merge({ commit, branch, worktree });
   }
 
-  private async unused(branch: string, worktree: string): Promise<void> {
-    const args = ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`];
+  private async resume(
+    checked: Checked,
+    tree: string,
+    branch: string,
+    worktree: string,
+  ): Promise<Built> {
+    const log = await this.git.out([
+      "log",
+      "--format=%H %T %P",
+      `--grep=^Holding commit: ${checked.commit}$`,
+      `${checked.base}..refs/heads/${branch}`,
+    ]);
+    const commit = log
+      .split("\n")
+      .map((line) => line.split(" "))
+      .find(
+        ([, held, parent]) => held === tree && parent === checked.base,
+      )?.[0];
+    const held = await this.checkedOutAt(branch);
+    if (commit === undefined) {
+      throw new HoldingError(
+        `The branch ${branch} does not hold this holding commit. ${removal(branch, held)}`,
+      );
+    }
+    if (held === undefined) {
+      await this.git.out(["worktree", "add", worktree, branch]);
+      return await this.merge({ commit, branch, worktree });
+    }
+    const open = ["-C", held, "rev-parse", "--verify", "--quiet", "MERGE_HEAD"];
+    if (await this.answers(open)) {
+      return {
+        commit,
+        branch,
+        worktree: held,
+        mergeProblem: `A merge is open in ${held}. Resolve it and commit it there.`,
+      };
+    }
+    return await this.merge({ commit, branch, worktree: held });
+  }
+
+  private async merge(built: Built): Promise<Built> {
+    const args = ["-C", built.worktree, "merge", "--no-edit", "origin/main"];
     const done = await this.git.run(args);
     if (done.code === 0) {
-      throw new HoldingError(
-        `The branch ${branch} is left from an earlier run. Remove it with \`git worktree remove ${worktree}\` and \`git branch -D ${branch}\`, then run this again.`,
-      );
+      return built;
     }
     if (done.code !== 1) {
       throw gitFailed(args, done);
     }
+    return { ...built, mergeProblem: `${done.stdout}${done.stderr}`.trim() };
+  }
+
+  private async answers(args: string[]): Promise<boolean> {
+    const done = await this.git.run(args);
+    if (done.code !== 0 && done.code !== 1) {
+      throw gitFailed(args, done);
+    }
+    return done.code === 0;
+  }
+
+  private async checkedOutAt(branch: string): Promise<string | undefined> {
+    const listed = await this.git.out(["worktree", "list", "--porcelain"]);
+    return listed
+      .split("\n\n")
+      .find((entry) =>
+        entry.split("\n").includes(`branch refs/heads/${branch}`),
+      )
+      ?.split("\n")[0]
+      ?.replace("worktree ", "");
   }
 
   private async tree({ base, entries }: Checked): Promise<string> {
