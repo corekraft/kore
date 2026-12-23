@@ -5,6 +5,7 @@ import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SandboxView
 import dev.kore.agentruntime.settings.SandboxSize
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -26,6 +27,8 @@ class TicketWorkTest {
     private val gone = mutableSetOf<String>()
     private var pushFails = false
     private var keyIsMissing = false
+    private var ticketBody = "do it"
+    private var ticketComments = "[]"
 
     private val github =
         GitHubTransport { _, path, _ ->
@@ -33,9 +36,9 @@ class TicketWorkTest {
                 when {
                     path.endsWith("/commits/main") -> """{"sha":"$mainHead"}"""
                     "/legacy.tar.gz/" in path -> "source"
-                    "/comments" in path -> "[]"
+                    "/comments" in path -> ticketComments
                     else ->
-                        """{"title":"t","body":"do it","state":"open","labels":[{"name":"product-agent-runtime"}],""" +
+                        """{"title":"t","body":"$ticketBody","state":"open","labels":[{"name":"product-agent-runtime"}],""" +
                             """"user":{"login":"the-owner","type":"User"}}"""
                 }
             GitHubResponse(ticketStatus, body.toByteArray())
@@ -201,6 +204,20 @@ class TicketWorkTest {
         assertThrows(AppKeyMissing::class.java) { give() }
 
         assertEquals(0, puts.size)
+    }
+
+    @Test
+    fun `starts no work for a ticket whose body or comment holds a secret`() {
+        val token = "gh" + "s_" + "a".repeat(36)
+        ticketBody = "use $token"
+        assertEquals("TICKET_HOLDS_SECRET", refusalOf { give() })
+
+        ticketBody = "do it"
+        ticketComments = """[{"body":"use $token","user":{"login":"the-owner","type":"User"}}]"""
+        assertEquals("TICKET_HOLDS_SECRET", refusalOf { give() })
+
+        assertEquals(emptyList<String>(), puts)
+        assertNull(records.of("s1", 7))
     }
 
     @Test

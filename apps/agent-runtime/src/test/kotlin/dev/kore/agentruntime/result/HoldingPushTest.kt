@@ -108,7 +108,7 @@ class HoldingPushTest {
                "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"},
               {"path": "z/run.sh", "mode": "100755",
                "sha256": "acba25512100f80b56fc3ccd14c65be55d94800cda77585c5f41a887e398f9be"}
-            ], "namedToReader": ["package.json"]}
+            ], "namedToReader": ["package.json"], "randomStrings": []}
             """
         val mapper = JsonMapper.builder().build()
 
