@@ -29,12 +29,17 @@ class HcFailed(Exception):
     pass
 
 
-def say(sentence, run=subprocess.run):
+def ensure_waiting(run=subprocess.run):
     try:
-        before = terminal(run)
-        refuse_unless_waiting(before, run)
+        found = terminal(run)
+        refuse_unless_waiting(found, run)
     except HcFailed as failed:
         raise NotWaiting("%s. Run hc server status in the sandbox, open terminal main, then call again." % failed) from None
+    return found
+
+
+def say(sentence, run=subprocess.run):
+    before = ensure_waiting(run)
     try:
         sent = hc(run, SEND_SECONDS, "send", "--json", TERMINAL, sentence, shown=2)
         if not said_started(sent) and not began_after(terminal(run), before):
