@@ -3,7 +3,6 @@ package dev.kore.credentialprovider
 import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
-import java.io.IOException
 import java.net.URI
 import java.net.URLEncoder
 import java.net.http.HttpClient
@@ -13,6 +12,9 @@ import java.nio.charset.StandardCharsets
 import java.time.Duration
 import java.time.Instant
 import java.time.format.DateTimeParseException
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 class GrantsFailure(message: String, fix: String) : PortFailure(message, fix, message)
 
@@ -56,18 +58,27 @@ class GrantsWorkerGrants(
         }
     }
 
-    private fun send(request: HttpRequest): HttpResponse<String> =
+    private fun send(request: HttpRequest): HttpResponse<String> {
+        val exchange = http.sendAsync(request, HttpResponse.BodyHandlers.ofString())
         try {
-            http.send(request, HttpResponse.BodyHandlers.ofString())
-        } catch (unreachable: IOException) {
+            return exchange.get(TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)
+        } catch (stalled: TimeoutException) {
+            exchange.cancel(true)
+            throw GrantsFailure(
+                "Grants did not finish answering within ${TIMEOUT.toMillis()} ms",
+                "Check that Grants answers in time at the address in ${GrantsSettings.URL}, then retry the fetch.",
+            )
+        } catch (failed: ExecutionException) {
             throw GrantsFailure(
                 "Grants could not be reached",
                 "Check that Grants is up at the address in ${GrantsSettings.URL}, then retry the fetch.",
             )
         } catch (interrupted: InterruptedException) {
+            exchange.cancel(true)
             Thread.currentThread().interrupt()
             throw GrantsFailure("the read of Grants was interrupted", "Retry the fetch.")
         }
+    }
 
     private fun readIdentity(body: String): WorkerIdentity {
         val node = try {

@@ -11,8 +11,11 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.net.InetSocketAddress
 import java.net.ServerSocket
+import java.time.Duration
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class GrantsWorkerGrantsTest {
     private lateinit var server: HttpServer
@@ -23,6 +26,8 @@ class GrantsWorkerGrantsTest {
     @Volatile
     private var askedAuthorization: String? = null
 
+    private val release = CountDownLatch(1)
+
     @BeforeEach
     fun start() {
         server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -31,6 +36,7 @@ class GrantsWorkerGrantsTest {
 
     @AfterEach
     fun stop() {
+        release.countDown()
         server.stop(0)
     }
 
@@ -144,6 +150,23 @@ class GrantsWorkerGrantsTest {
         )
 
         assertThrows(GrantsFailure::class.java) { grants().findBySandbox("alpha") }
+    }
+
+    @Test
+    fun `fails as a port failure when the answer stalls after its headers`() {
+        server.createContext("/api/v1/worker-identities") { exchange ->
+            exchange.sendResponseHeaders(200, 1000)
+            exchange.responseBody.write("{".toByteArray())
+            exchange.responseBody.flush()
+            release.await(10, TimeUnit.SECONDS)
+            exchange.close()
+        }
+        val started = System.nanoTime()
+
+        val failure = assertThrows(GrantsFailure::class.java) { grants().findBySandbox("alpha") }
+
+        assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(8))
+        assertTrue(failure.message!!.contains("did not finish answering"))
     }
 
     @Test
