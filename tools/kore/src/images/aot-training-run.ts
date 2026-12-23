@@ -14,6 +14,7 @@ interface FlagOccurrence {
 }
 
 const AOT_MARKER = "AOTCacheOutput";
+const DOCKER_IMAGE = "graalvmBase";
 const APP_FOLDER_SOURCE = 'imageStage.get().dir("app").asFile';
 const APP_FOLDER_MOUNT = "$appMount:/app";
 const APP_FOLDER_MOUNT_ARGS = `"--volume", "${APP_FOLDER_MOUNT}"`;
@@ -43,11 +44,21 @@ export class AotTrainingRuns {
 
 function refusalsOf(path: string, text: string): string[] {
   const options = dockerRunOptions(quotedTokens(text));
-  const refusals = [
-    ...occurrencesOf(options, ENVIRONMENT_LONG_FLAGS, ENVIRONMENT_SHORT_FLAG),
-  ].map(
-    ({ flag }) =>
-      `${path} passes an environment value into the AOT training container with ${flag}. Remove ${flag} and its value from the docker run arguments: the training run gets no environment, only the app folder.`,
+  const refusals = dockerRunRegions(text)
+    .flatMap(nonLiteralArguments)
+    .map(
+      (argument) =>
+        `${path} passes ${argument} as a docker run argument, which is not a string literal. Write each docker run argument as a string literal: the check reads only literals, so a spread or an appended list can hide an environment value or a mount.`,
+    );
+  refusals.push(
+    ...occurrencesOf(
+      options,
+      ENVIRONMENT_LONG_FLAGS,
+      ENVIRONMENT_SHORT_FLAG,
+    ).map(
+      ({ flag }) =>
+        `${path} passes an environment value into the AOT training container with ${flag}. Remove ${flag} and its value from the docker run arguments: the training run gets no environment, only the app folder.`,
+    ),
   );
   const mounts = occurrencesOf(options, MOUNT_LONG_FLAGS, MOUNT_SHORT_FLAG);
   const [onlyMount] = mounts;
@@ -87,6 +98,21 @@ function quotedTokens(text: string): string[] {
   return [...text.matchAll(/"((?:\\.|[^"\\\n])*)"/g)].map(
     (match) => match[1] ?? "",
   );
+}
+
+function dockerRunRegions(text: string): string[] {
+  return [...text.matchAll(/"docker"\s*,\s*"run"/g)].map((match) => {
+    const rest = text.slice((match.index ?? 0) + match[0].length);
+    const java = rest.search(/"java"/);
+    return java === -1 ? rest : rest.slice(0, java);
+  });
+}
+
+function nonLiteralArguments(region: string): string[] {
+  return region
+    .replace(/"(?:\\.|[^"\\\n])*"/g, " ")
+    .split(/[\s,]+/)
+    .filter((token) => token !== "" && token !== DOCKER_IMAGE);
 }
 
 function dockerRunOptions(tokens: readonly string[]): string[] {
