@@ -11,6 +11,8 @@ kind: ServiceAccount
 metadata:
   name: agent-runtime
 automountServiceAccountToken: false
+imagePullSecrets:
+  - name: kore-registry-read
 ---
 apiVersion: apps/v1
 kind: Deployment

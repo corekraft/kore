@@ -1432,7 +1432,7 @@
       {
         "name": "kore-agent-runtime",
         "phase": "configuration",
-        "namespace": "agent-runtime--nonprod",
+        "namespace": "agent-runtime",
         "kind": "local-chart",
         "chart": "apps/agent-runtime/charts/workload",
         "version": "local",

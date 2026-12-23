@@ -236,10 +236,10 @@
       "gh-reader-wrapper": true,
       "github-read-cache": false,
       "canary-prober": false,
-      "agent-runtime-service": false,
+      "agent-runtime-service": true,
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": false,
-      "agent-runtime-owner-client": false,
+      "agent-runtime-owner-client": true,
       "proof-run-gate": true,
       "verdict-carry": true,
       "judge-close-tickets": false,
@@ -283,6 +283,11 @@
     { "otlpEndpoint": "http://otel-collector.observability.svc:4318" },
   "componentValues":
     {
+      "kore-agent-runtime":
+        [
+          "infra/environments/local/values/agent-runtime.yaml",
+          "infra/environments/local/flags/agent-runtime.json"
+        ],
       "istio-cni": ["infra/environments/local/values/istio-cni.yaml"],
       "prometheus":
         [
