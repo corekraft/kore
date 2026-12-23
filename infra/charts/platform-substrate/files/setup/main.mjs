@@ -1,16 +1,7 @@
 import { execFile } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { client } from "./client.mjs";
-import { setUp } from "./setup.mjs";
-
-async function fromGit(name) {
-  try {
-    return JSON.parse(await readFile(`/setup/${name}`, "utf8"));
-  } catch (error) {
-    if (error.code === "ENOENT") return undefined;
-    throw error;
-  }
-}
+import { gitFiles, setUp } from "./setup.mjs";
 
 await setUp({
   ate: client(execFile),
@@ -20,6 +11,5 @@ await setUp({
   },
   log: (line) => console.log(line),
   atespace: process.argv[2],
-  policy: await fromGit("access-policy.json"),
-  template: await fromGit("actor-template.json"),
+  ...(await gitFiles((name) => readFile(`/setup/${name}`, "utf8"))),
 });

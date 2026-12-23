@@ -28,6 +28,25 @@ const comparable = (bindings = []) =>
       .sort(([a], [b]) => a.localeCompare(b)),
   );
 
+async function gitFile(read, name) {
+  try {
+    return JSON.parse(await read(name));
+  } catch (error) {
+    if (error.code === "ENOENT") return undefined;
+    throw error;
+  }
+}
+
+export async function gitFiles(read) {
+  const policy = await gitFile(read, "access-policy.json");
+  if (!policy) {
+    throw new Error(
+      "The file /setup/access-policy.json is not there, so the setup has no access policy of git. Git renders it in the ConfigMap substrate-setup of infra/charts/platform-substrate. Run `kore platform up --environment <environment>` again.",
+    );
+  }
+  return { policy, template: await gitFile(read, "actor-template.json") };
+}
+
 async function refuseGlobalMembers(ate) {
   const named = members(await read(ate, ["get", "access-policy", "--global"]));
   if (named.length === 0) return;
