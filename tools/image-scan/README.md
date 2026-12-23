@@ -1,0 +1,43 @@
+# Image scan
+
+`cli.py` scans the file of a container image for secrets before the image is pushed. It uses the TruffleHog version that `.mise.toml` pins, and three rules of its own: an age secret key and a Claude token in [rules.yaml](rules.yaml), and a private key in PEM form in `scan.py`, because TruffleHog gives a rule of its own only 1000 bytes of text.
+
+```
+python3 -B cli.py --scanner <trufflehog> --out <file> [--accepted <file>] [--known <name>] <name>=<image file>
+```
+
+The reasons are in [ADR 0370: The image workflow reads each file of an image for secrets before the push](../../docs/domains/images/decisions/0370-the-image-workflow-reads-each-file-of-an-image-for-secrets-before-the-push.md).
+
+On a pass it writes one line to `--out` for each image: the name and the sha256 of the image file. A finding shows the image, the place, the line and the rule, and never the value.
+
+## What it reads
+
+- Each layer of the image file, also a file that a later layer deletes.
+- Each environment value and each label of the image, and the rest of the configuration: the command and the history.
+- The content of each archive and packed stream: `zip`, `jar`, `tar`, `ar`, `gzip`, `xz`, `lzma`, `bzip2` and `zlib`.
+- The names and link targets of each `tar` archive.
+
+It gives TruffleHog the printable text of each file, also the text that a file holds as UTF-16. So TruffleHog skips no file by its type. A `trufflehog:ignore` comment in a file does not turn a finding off.
+
+It stops when it cannot read a file: an archive that is broken, cut off, locked, too large or too deep, data after the end of an archive, a format that it cannot open (`zstd`, `7z`, `rar`, `lz4`, `lzip`, `lzop`, `compress`, `cab`, `squashfs`, `cpio`, `rpm`), or a skip that TruffleHog logs.
+
+## What it cannot find
+
+- A secret with no known form, for example a password that a person chose.
+- A secret that the image holds encrypted, or in an encoding that TruffleHog does not decode.
+- A secret in a packed stream that has no marker at its start, such as `brotli`.
+- A key in a binary form, such as DER.
+
+## A false finding
+
+Write an entry in `image-scan-accepted.json` in the folder of the application:
+
+```json
+[{ "image": "service", "path": "app/a.jar!x/y.properties", "rule": "claude-token", "sha256": "<sha256 of that file>", "reason": "Why this is not a secret." }]
+```
+
+A new entry needs the yes of owner-main or of the lead of the images domain on the head that adds it. A changed file needs a new entry. An entry of an image of this run that matches nothing stops the run. No flag, input or variable turns the scan off.
+
+## Tests
+
+`mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/image-scan`
