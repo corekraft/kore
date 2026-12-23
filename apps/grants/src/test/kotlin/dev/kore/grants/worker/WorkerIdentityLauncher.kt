@@ -3,6 +3,7 @@ package dev.kore.grants.worker
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import org.springframework.http.HttpStatus
+import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.module.kotlin.jacksonObjectMapper
@@ -107,7 +108,7 @@ class WorkerIdentityLauncher(
     private fun parse(exchange: HttpExchange): JsonNode =
         try {
             mapper.readTree(exchange.requestBody.readBytes())
-        } catch (malformed: Exception) {
+        } catch (malformed: JacksonException) {
             throw BadBody("The body is not JSON.", "Send a WorkerIdentityInput object as JSON.")
         }
 
@@ -118,7 +119,10 @@ class WorkerIdentityLauncher(
         lane = text(node, "lane"),
         idea = text(node, "idea"),
         requestedBy = text(node, "requestedBy"),
-        role = node.get("role")?.asString(),
+        role = node.get("role")?.takeUnless { it.isNull }?.let { role ->
+            if (role.isString) role.asString()
+            else throw BadBody("The field `role` is not a string.", "Send role as a string, or leave it out.")
+        },
         egress = names(node, "egress"),
         secrets = names(node, "secrets"),
         expiresAt = try {
@@ -141,7 +145,17 @@ class WorkerIdentityLauncher(
     private fun names(node: JsonNode, field: String): Set<String> {
         val items = node.get(field)?.takeIf { it.isArray }
             ?: throw BadBody("The field `$field` is missing or not a list.", "Send it as a list of names.")
-        return buildSet { items.forEach { add(it.asString()) } }
+        return buildSet {
+            items.forEach { item ->
+                if (!item.isString) {
+                    throw BadBody(
+                        "A name in the field `$field` is not a string.",
+                        "Send each name in `$field` as a string, such as api-example.",
+                    )
+                }
+                add(item.asString())
+            }
+        }
     }
 
     private fun viewJson(view: WorkerIdentityView): Map<String, Any?> {

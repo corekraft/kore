@@ -18,6 +18,20 @@ private const val BODY_PATTERN = """
      "requestedBy":"agent-7","egress":["%s"],"secrets":["github-token"],"expiresAt":"%s"}
 """
 
+private val WORKER_IDENTITY_FIELDS = listOf(
+    "workerIdentityId",
+    "sandboxId",
+    "suborg",
+    "product",
+    "lane",
+    "idea",
+    "requestedBy",
+    "egress",
+    "secrets",
+    "expiresAt",
+    "state",
+)
+
 class WorkerIdentityLauncherTest {
     private val approvals = mapOf("acme" to SuborgApprovals(egress = setOf("api-example"), secrets = setOf("github-token")))
     private val client = HttpClient.newHttpClient()
@@ -30,7 +44,7 @@ class WorkerIdentityLauncherTest {
         client.send(request.build(), HttpResponse.BodyHandlers.ofString())
 
     @Test
-    fun `serves the sandbox lookup as the file shapes it`() {
+    fun `answers a sandbox lookup with the worker identity fields of the file`() {
         WorkerIdentityLauncher(approvals).apply { start() }.use { launcher ->
             val base = "http://127.0.0.1:${launcher.port}/api/v1/worker-identities"
             val issued = send(HttpRequest.newBuilder(URI.create(base)).POST(HttpRequest.BodyPublishers.ofString(body("sandbox-1"))))
@@ -39,8 +53,12 @@ class WorkerIdentityLauncherTest {
 
             assertEquals(201, issued.statusCode())
             assertEquals(200, found.statusCode())
-            assertTrue(found.body().contains("\"state\":\"active\""), found.body())
-            assertTrue(found.body().contains(issued.body().substringAfter("\"workerIdentityId\":\"").substringBefore("\"")), found.body())
+            val identity = json.readTree(found.body())
+            WORKER_IDENTITY_FIELDS.forEach { field ->
+                assertTrue(identity.has(field), "The answer lacks the field `$field`: ${found.body()}")
+            }
+            assertEquals("active", identity.text("state"), found.body())
+            assertEquals(json.readTree(issued.body()).text("workerIdentityId"), identity.text("workerIdentityId"), found.body())
             assertEquals(404, unknown.statusCode())
         }
     }
@@ -73,6 +91,41 @@ class WorkerIdentityLauncherTest {
             assertEquals("GRANT_NOT_APPROVED", problem.text("code"), refused.body())
             assertTrue(problem.text("fix").isNotBlank(), refused.body())
             assertTrue(problem.text("detail").contains("not-approved"), refused.body())
+        }
+    }
+
+    @Test
+    fun `answers a body that is not JSON with a problem that names a fix`() {
+        WorkerIdentityLauncher(approvals).apply { start() }.use { launcher ->
+            val base = "http://127.0.0.1:${launcher.port}/api/v1/worker-identities"
+            val notJson = send(HttpRequest.newBuilder(URI.create(base)).POST(HttpRequest.BodyPublishers.ofString("{not json")))
+
+            val problem = json.readTree(notJson.body())
+            assertEquals(400, notJson.statusCode(), notJson.body())
+            assertEquals("The body is not JSON.", problem.text("detail"), notJson.body())
+            assertTrue(problem.text("fix").contains("WorkerIdentityInput"), notJson.body())
+        }
+    }
+
+    @Test
+    fun `refuses a name or role that is not a string with a problem that names the field`() {
+        WorkerIdentityLauncher(approvals).apply { start() }.use { launcher ->
+            val base = "http://127.0.0.1:${launcher.port}/api/v1/worker-identities"
+            val objectName = send(
+                HttpRequest.newBuilder(URI.create(base)).POST(
+                    HttpRequest.BodyPublishers.ofString(body("sandbox-4", egress = "x").replace("[\"x\"]", "[{\"name\":\"x\"}]")),
+                ),
+            )
+            val numberRole = send(
+                HttpRequest.newBuilder(URI.create(base)).POST(
+                    HttpRequest.BodyPublishers.ofString(body("sandbox-5").replace("\"sandboxId\"", "\"role\":5,\"sandboxId\"")),
+                ),
+            )
+
+            assertEquals(400, objectName.statusCode(), objectName.body())
+            assertTrue(json.readTree(objectName.body()).text("detail").contains("egress"), objectName.body())
+            assertEquals(400, numberRole.statusCode(), numberRole.body())
+            assertTrue(json.readTree(numberRole.body()).text("detail").contains("role"), numberRole.body())
         }
     }
 
