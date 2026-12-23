@@ -72,7 +72,8 @@ root on the node.
    - GitHub
    - the package sources that the work needs.
 
-   The list is in git.
+   The list is in git. A recorded run shows that a connection to a destination
+   outside the list fails.
 
 6. The credential stays in that one sandbox. It goes into no copy, no shared
    volume and no backup. At the end, the sandbox runs the sign-out of Claude
@@ -109,10 +110,9 @@ mark keeps the end after 2 hours idle.
 4. The owner can end the sandbox at any time. The list of agent sandboxes warns
    2 hours before an end by rule 1 or rule 2.
 5. Each end runs the sign-out first. Then the service confirms the archive,
-   and then it deletes the sandbox and its disk. The archive holds no copy of
-   the credential. The lane takes no new ticket in the last 2 hours. So rule 2
-   stops no ticket in its middle. A ticket that still runs after 7 days
-   stops with the sandbox.
+   and then it deletes the sandbox and its disk. The lane takes no new ticket in
+   the last 2 hours, to keep rule 2 out of a ticket. A ticket that still runs
+   after 7 days stops with the sandbox.
 
 These rules have a cost. Suspend is off, so an idle marked agent sandbox holds
 about 6 GiB of kore-nonprod and a live credential. This is acceptable for one sandbox.

@@ -47,8 +47,8 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **A token in the agent sandbox.** Tokens come from the secrets store and are added
   outside the microVM. The one exception is the sign-in that the record above
   permits.
-- **An agent sandbox that lives on.** An agent sandbox is never used twice. A held agent sandbox
-  ends after 2 hours idle or 24 hours alive. A marked agent sandbox takes
+- **An agent sandbox that lives on.** An agent sandbox without the mark for sign-in is never used twice. A held
+  agent sandbox ends after 2 hours idle or 24 hours alive. A marked agent sandbox takes
   many tickets of one lane. It has its own end rules, which the record above
   gives.
 - **Its own access model.** An agent sandbox is a caller, and its access is the set of
