@@ -21,6 +21,9 @@ interface SandboxActions {
     fun resume(id: String)
 
     fun run(id: String, command: String): CommandResult
+
+    fun terminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal =
+        throw SandboxActionUnavailable(NO_TERMINALS)
 }
 
 open class SandboxActionFailed(
