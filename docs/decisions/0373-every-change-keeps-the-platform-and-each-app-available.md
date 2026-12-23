@@ -27,18 +27,22 @@ This record decides the following. It grants no new exception to the principle.
 This record settles, in one record, the scope, the components, the sync rule and the fail check. The alternative that leaves operators, APIs and platform changes undecided is not taken, because it leaves them without a rule.
 
 - **Scope.** Every change that the principle names keeps each workload serving. The scope covers apps, operators and APIs, whether Argo CD or a kore-owned Helm release through `kore platform up` delivers the change. The only exception is the scheduled reboot window for a kernel update.
-- **Replicas, rollout strategy and disruption budget.** Each operator and API has a replica count, a rollout strategy and a disruption budget. Each app workload already has them under the record this one refines. A component may instead have a recorded reason why its absence during a change stops nothing from serving. A component whose absence does stop serving, and that is to stay single-replica, goes to its own brief. As [The owner keeps only money](0222-the-owner-keeps-only-money.md) records, the owner decides only money questions, and the advisor decides the rest.
-- **Existing departures.** The policy controller and the registry run one replica each. They fail closed, so while one is down, the platform denies new admissions and image pulls. The record this one refines accepts that risk. This record adds no departure and gives no operator an accepted risk.
-- **No sync that replaces a running pod.** A sync of a workload Application never deletes and recreates a running pod. The check refuses the `Replace=true` and `Force=true` sync options on workload Applications and on their resources.
+- **Replicas, rollout strategy and disruption budget.** Each operator and API has a replica count, a rollout strategy and a disruption budget. A component may instead have a recorded reason why its absence during a change stops nothing from serving. A component whose absence does stop serving, and that is to stay single-replica, goes to its own brief. As [The owner keeps only money](0222-the-owner-keeps-only-money.md) records, the owner decides only money questions, and the advisor decides the rest.
+- **App workloads.** The record this one refines requires at least two replicas, a rollout strategy and a budget for each app workload. The chart renders them only behind `golden-path-safety-defaults`. That flag is off in the local, vps and managed-example overlays and not set in nonprod or prod, so those workloads render without them today.
+- **Existing departures.** The policy controller and the registry run one replica each. They fail closed, so while one is down, the platform denies new admissions and image pulls. The record this one refines accepts that risk.
+- **Other departures.** The sign-in BFF runs one replica while golden-path-signin is on. The backup watcher and Backstage also run one replica, and the backup watcher uses the Recreate strategy. This list is not complete; the survey finds the rest.
+- **No new departure.** This record adds no departure and gives no operator an accepted risk.
+- **No sync that replaces a running pod.** A sync of a workload Application never deletes and recreates a running pod. A check must refuse the `Replace=true` and `Force=true` sync options on workload Applications and on their resources. This check does not exist yet.
 - **The fail check.** A live run fails when a request fails during a change with no retries, or when ready replicas fall below the minimum during a change. The existing drill is [`golden-path-rollout.live.spec.ts`](../../tools/kore/src/platform/golden-path-rollout.live.spec.ts). Its limit: it rolls the Deployments of one golden-path service and the shared gateway proxy only. Operators, APIs, an Argo CD sync and `kore platform up` each need their own coverage, and each needs a probe of what it serves.
 - **Where the proof runs.** kore-vps has expired. The live proof runs on kore-nonprod and reaches kore-prod through Argo CD. The restart case is [Live drill: restart k3s in place under the probe](https://github.com/corekraft/kore/issues/1544).
 
 ## Consequences
 
 - This record changes no code, no chart and no flag. The platform keeps its current behavior until the work below lands.
-- Four follow-up items remain. No ticket for them exists yet:
+- Five follow-up items remain. No ticket for them exists yet:
   - A survey of each operator and API: its replicas, strategy and budget, and what stops serving while it is away.
   - A contract for the fields and checks of the replica and sync rules.
   - An implementation behind a flag that is off.
   - A live proof on kore-nonprod that extends the drill to a platform change and an Argo CD sync.
+  - The safety defaults of each app workload in nonprod and prod, behind `golden-path-safety-defaults`.
 - The fail check does not cover operators, APIs, an Argo CD sync or `kore platform up` until its own coverage lands.
