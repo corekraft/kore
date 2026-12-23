@@ -1,5 +1,5 @@
 import type { ChangedFile } from "./diff.js";
-import { declaredOffInProd } from "./app-flag-declarations.js";
+import { readAppFlags } from "./app-flag-declarations.js";
 import type { BaseOverlay } from "./hints.js";
 import type { FeatureGates } from "./hints-feature.js";
 import { gateTextsOf, type Api } from "./manifest-source.js";
@@ -12,15 +12,18 @@ export async function featureGatesOf(
   overlays: readonly BaseOverlay[],
   files: readonly ChangedFile[],
 ): Promise<FeatureGates> {
+  const apps = await readAppFlags({
+    api,
+    repo,
+    baseSha: view.baseSha,
+    headSha: view.headSha,
+    files,
+    overlays,
+  });
   return {
     ...(await gateTextsOf(api, repo, view.baseSha, view.headSha, files)),
     ...(await overlayEditGatesOf(overlays, api, repo, view, files)),
-    appDeclaredOff: await declaredOffInProd({
-      api,
-      repo,
-      headSha: view.headSha,
-      files,
-      overlays,
-    }),
+    appDeclaredOff: apps.off,
+    appFlagRefusals: apps.refused,
   };
 }

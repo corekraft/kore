@@ -72,6 +72,7 @@ export interface UndeclaredAppFlag {
   flag: string;
   environment: string;
   file: string;
+  reason?: string;
 }
 
 export function undeclaredAppFlags(

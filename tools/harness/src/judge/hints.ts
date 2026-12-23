@@ -213,9 +213,15 @@ const BUILDERS: Record<Pattern, Builder> = {
         declared.some(
           (d) => d.flag === f.flag && d.environment === f.environment,
         );
-      const undeclared = undeclaredAppFlags(files, overlays).filter(
-        (u) => !isDeclaredOff(u),
-      );
+      const refusals = gates.appFlagRefusals ?? [];
+      const undeclared = undeclaredAppFlags(files, overlays)
+        .filter((u) => !isDeclaredOff(u))
+        .map((u) => {
+          const refusal = refusals.find(
+            (r) => r.flag === u.flag && r.environment === u.environment,
+          );
+          return refusal === undefined ? u : { ...u, reason: refusal.reason };
+        });
       return {
         flags,
         flagPresentAndOff:

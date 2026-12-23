@@ -77,3 +77,21 @@ describe("assess feature-flagged passes a turn-on of an app flag that the app de
     });
   });
 });
+
+describe("assess feature-flagged says why a declared app flag is not counted off", () => {
+  it("names the reason in the mismatch when the app declares the flag and prod has it on", () => {
+    const gates = {
+      ...NO_GATE_TEXTS,
+      appDeclaredOff: [],
+      appFlagRefusals: [
+        { flag: FLAG, environment: "nonprod", reason: "prod has it on" },
+      ],
+    };
+    expect(judged([turnOn(NONPROD_FLAGS)], gates)).toMatchObject({
+      patternMatches: false,
+      patternMismatch: expect.stringContaining(
+        `${FLAG} in nonprod is not counted off: prod has it on`,
+      ),
+    });
+  });
+});

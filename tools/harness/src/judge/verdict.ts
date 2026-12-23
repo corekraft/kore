@@ -198,10 +198,22 @@ function overlayEditSuffix(hints: Hints): string {
 }
 
 function undeclaredAppFlagsMismatch(flags: UndeclaredAppFlag[]): string {
+  const undeclared = flags.filter((f) => f.reason === undefined);
+  const refused = flags.filter((f) => f.reason !== undefined);
+  const parts = refused.map(
+    (f) => `${f.flag} in ${f.environment} is not counted off: ${f.reason}`,
+  );
+  if (undeclared.length > 0) {
+    parts.unshift(undeclaredText(undeclared));
+  }
+  return `feature-flagged, but ${parts.join(". ")}`;
+}
+
+function undeclaredText(flags: UndeclaredAppFlag[]): string {
   const turned = flags.map((f) => `${f.flag} in ${f.environment}`).join(", ");
   const files = [...new Set(flags.map((f) => f.file))].join(", ");
   const pronoun = flags.length === 1 ? "it" : "them";
-  return `feature-flagged, but the diff turns on ${turned}, and no file declares ${pronoun}. The tool looked in ${files}. Declare each flag in that file with the value off in one change, then turn it on in a later change with its activation entry`;
+  return `the diff turns on ${turned}, and no file declares ${pronoun}. The tool looked in ${files}. Declare each flag in that file with the value off in one change, then turn it on in a later change with its activation entry`;
 }
 
 const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {

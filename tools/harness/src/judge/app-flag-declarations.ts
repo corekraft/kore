@@ -9,6 +9,23 @@ export interface AppFlagDeclaration {
   environment: string;
 }
 
+export interface AppFlagRefusal extends AppFlagDeclaration {
+  reason: string;
+}
+
+export interface AppFlagReading {
+  off: AppFlagDeclaration[];
+  refused: AppFlagRefusal[];
+}
+
+export const REFUSAL = {
+  prodOn: "prod has it on",
+  declaredUnreadable:
+    "the tool cannot read what the app declares at the merge base",
+  prodUnreadable: "the tool cannot read prod's value at the merge base",
+  prodOverlayUnreadable: "the tool cannot read the prod overlay",
+} as const;
+
 const FLAG_FILE = /^infra\/environments\/([^/]+)\/flags\/([^/]+)\.json$/;
 const TURNED_ON_IN = "nonprod";
 const PROD = "prod";
@@ -108,23 +125,32 @@ function turnsOnIn(files: readonly ChangedFile[]): TurnOnIn[] {
   });
 }
 
-export async function declaredOffInProd(read: {
+export async function readAppFlags(read: {
   api: Api;
   repo: string;
   baseSha: string;
   headSha: string;
   files: readonly ChangedFile[];
   overlays: readonly BaseOverlay[];
-}): Promise<AppFlagDeclaration[]> {
+}): Promise<AppFlagReading> {
+  const candidates = turnsOnIn(read.files);
+  if (candidates.length === 0) {
+    return { off: [], refused: [] };
+  }
   const prodOverlay = read.overlays.find(
     (o) => o.environment === PROD,
   )?.features;
   if (prodOverlay === undefined || prodOverlay === null) {
-    return [];
-  }
-  const candidates = turnsOnIn(read.files);
-  if (candidates.length === 0) {
-    return [];
+    return {
+      off: [],
+      refused: candidates.flatMap(({ environment, flags }) =>
+        flags.map((flag) => ({
+          flag,
+          environment,
+          reason: REFUSAL.prodOverlayUnreadable,
+        })),
+      ),
+    };
   }
   const mergeBase = await mergeBaseOf(
     read.api,
@@ -132,30 +158,57 @@ export async function declaredOffInProd(read: {
     read.baseSha,
     read.headSha,
   );
-  const found: AppFlagDeclaration[] = [];
-  for (const { environment, app, flags } of candidates) {
-    const declared = await defaultsAt(
-      read.api,
-      read.repo,
-      mergeBase,
-      environment,
-      app,
-    );
-    const prodDefaults = await defaultsAt(
-      read.api,
-      read.repo,
-      mergeBase,
-      PROD,
-      app,
-    );
-    for (const flag of flags) {
-      if (declared?.has(flag) !== true) {
-        continue;
-      }
-      if (prodValue(flag, prodOverlay, prodDefaults) === false) {
-        found.push({ flag, environment });
+  const reading: AppFlagReading = { off: [], refused: [] };
+  for (const candidate of candidates) {
+    const one = await readCandidate(read, mergeBase, prodOverlay, candidate);
+    reading.off.push(...one.off);
+    reading.refused.push(...one.refused);
+  }
+  return reading;
+}
+
+async function readCandidate(
+  read: { api: Api; repo: string },
+  mergeBase: string,
+  prodOverlay: Record<string, unknown>,
+  { environment, app, flags }: TurnOnIn,
+): Promise<AppFlagReading> {
+  const declared = await defaultsAt(
+    read.api,
+    read.repo,
+    mergeBase,
+    environment,
+    app,
+  );
+  const prodDefaults = await defaultsAt(
+    read.api,
+    read.repo,
+    mergeBase,
+    PROD,
+    app,
+  );
+  const reading: AppFlagReading = { off: [], refused: [] };
+  for (const flag of flags) {
+    if (declared === undefined) {
+      reading.refused.push({
+        flag,
+        environment,
+        reason: REFUSAL.declaredUnreadable,
+      });
+    } else if (declared.has(flag)) {
+      const prod = prodValue(flag, prodOverlay, prodDefaults);
+      if (prod === undefined) {
+        reading.refused.push({
+          flag,
+          environment,
+          reason: REFUSAL.prodUnreadable,
+        });
+      } else if (prod) {
+        reading.refused.push({ flag, environment, reason: REFUSAL.prodOn });
+      } else {
+        reading.off.push({ flag, environment });
       }
     }
   }
-  return found;
+  return reading;
 }
