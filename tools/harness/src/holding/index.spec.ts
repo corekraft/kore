@@ -6,6 +6,7 @@ describe("the holding barrel", () => {
     expect(Object.keys(barrel).sort()).toEqual([
       "HOLDING_REPOSITORY",
       "Holding",
+      "HoldingBuild",
       "HoldingError",
     ]);
   });

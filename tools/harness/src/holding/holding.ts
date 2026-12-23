@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Runner, RunOptions, RunResult } from "../runtime/index.js";
+import type { Runner } from "../runtime/index.js";
 import {
   COMMIT_ID,
   HoldingError,
@@ -7,18 +7,11 @@ import {
   refusal,
   type ManifestFile,
 } from "./manifest.js";
+import { gitFailed, SafeGit } from "./safe-git.js";
 
 export const HOLDING_REPOSITORY =
   "https://github.com/corekraft/agent-runtime-holding.git";
 
-const SAFE = [
-  "-c",
-  "core.hooksPath=/dev/null",
-  "-c",
-  "transfer.fsckObjects=true",
-  "--literal-pathspecs",
-];
-const GIT_MS = 120_000;
 const LISTED = /^(\d+) (\w+) ([0-9a-f]+)\t(.*)$/s;
 
 export type Entry =
@@ -34,16 +27,12 @@ export interface Checked {
 
 type Held = Map<string, { mode: string; type: string; blob: string }>;
 
-const failed = (args: string[], { stderr }: RunResult): HoldingError =>
-  new HoldingError(
-    `\`git ${args.join(" ")}\` failed: ${stderr.trim()}. Fix the cause that git names (\`gh auth status\` shows the access to a private repository), then run it again.`,
-  );
-
 export class Holding {
-  constructor(
-    private readonly runner: Runner,
-    private readonly root: string,
-  ) {}
+  private readonly git: SafeGit;
+
+  constructor(runner: Runner, root: string) {
+    this.git = new SafeGit(runner, root);
+  }
 
   async check(commit: string): Promise<Checked> {
     if (!COMMIT_ID.test(commit)) {
@@ -51,14 +40,14 @@ export class Holding {
         `\`${commit}\` is not a holding commit. Give the 40 hex characters that the verdict names.`,
       );
     }
-    await this.git(["fetch", "--no-tags", HOLDING_REPOSITORY, commit]);
+    await this.git.out(["fetch", "--no-tags", HOLDING_REPOSITORY, commit]);
     const held = await this.listed(["-r", "-z", "--full-tree", commit]);
     const manifest = held.get("manifest.json");
     if (manifest === undefined) {
       throw refusal("The commit holds no manifest.json.");
     }
     const { ticket, base, files } = parseManifest(
-      await this.git(["cat-file", "blob", manifest.blob]),
+      await this.git.out(["cat-file", "blob", manifest.blob]),
     );
     await this.unmoved(commit, ticket);
     await this.onMain(base);
@@ -70,24 +59,8 @@ export class Holding {
     return { commit, ticket, base, entries };
   }
 
-  private run(args: string[], options: RunOptions = {}): Promise<RunResult> {
-    return this.runner.run("git", [...SAFE, ...args], {
-      ...options,
-      cwd: this.root,
-      timeoutMs: GIT_MS,
-    });
-  }
-
-  private async git(args: string[], options: RunOptions = {}): Promise<string> {
-    const done = await this.run(args, options);
-    if (done.code !== 0) {
-      throw failed(args, done);
-    }
-    return done.stdout;
-  }
-
   private async listed(args: string[]): Promise<Held> {
-    const out = await this.git(["ls-tree", ...args]);
+    const out = await this.git.out(["ls-tree", ...args]);
     return new Map(
       out.split("\0").flatMap((line) => {
         const [, mode, type, blob, path] = LISTED.exec(line) ?? [];
@@ -100,7 +73,7 @@ export class Holding {
 
   private async unmoved(commit: string, ticket: number): Promise<void> {
     const branch = `refs/heads/ticket/${ticket}`;
-    const head = await this.git(["ls-remote", HOLDING_REPOSITORY, branch]);
+    const head = await this.git.out(["ls-remote", HOLDING_REPOSITORY, branch]);
     if (head.split("\t")[0] !== commit) {
       throw refusal(
         `The branch ticket/${ticket} moved: it no longer holds the commit that the verdict names.`,
@@ -109,14 +82,14 @@ export class Holding {
   }
 
   private async onMain(base: string): Promise<void> {
-    await this.git(["fetch", "--no-tags", "origin", "main"]);
+    await this.git.out(["fetch", "--no-tags", "origin", "main"]);
     const args = ["merge-base", "--is-ancestor", base, "origin/main"];
-    const done = await this.run(args);
+    const done = await this.git.run(args);
     if (done.code === 1) {
       throw refusal(`The base ${base} is not on main of corekraft/kore.`);
     }
     if (done.code !== 0) {
-      throw failed(args, done);
+      throw gitFailed(args, done);
     }
   }
 
@@ -159,7 +132,7 @@ export class Holding {
         `\`${path}\` has a mode other than the one of the manifest.`,
       );
     }
-    const raw = await this.git(["cat-file", "blob", found.blob], {
+    const raw = await this.git.out(["cat-file", "blob", found.blob], {
       binary: true,
     });
     const digest = createHash("sha256")

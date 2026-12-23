@@ -1,3 +1,4 @@
+export { HoldingBuild, type Built } from "./build.js";
 export {
   HOLDING_REPOSITORY,
   Holding,
