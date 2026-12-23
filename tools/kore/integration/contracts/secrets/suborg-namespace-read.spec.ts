@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { expect, test } from "vitest";
 import {
   brokenReadRules,
@@ -28,7 +29,7 @@ test("a namespace refuses a key of another suborg, and the error names its own p
   expect(response).not.toHaveProperty("value");
 });
 
-test("a preview namespace refuses a key of another suborg, in both directions", async () => {
+test("a preview namespace refuses a key of another suborg, in both directions, and its own suborg key until a decision admits it", async () => {
   const stub = createNamespaceReadStub();
   const acmePreviewReadsGlobex = await stub.read({
     namespace: "acme--preview",
@@ -83,3 +84,18 @@ test.each(brokenReadRules)(
     expect(violations).toContain(breaks);
   },
 );
+
+const livePolicy =
+  "the templated read policy of the kore-suborgs role in the OpenTofu vault config";
+
+test.skip(`a namespace refuses a key of another suborg from OpenBao, once ${livePolicy} exists`, () => {
+  assert.fail(
+    "The templated read policy does not exist yet, so OpenBao cannot refuse a read. Expect a read from namespace acme of the key acme-2/billing/api-key to return 403 from OpenBao, then remove this skip.",
+  );
+});
+
+test.skip(`a preview namespace refuses a key of another suborg from OpenBao, once ${livePolicy} exists`, () => {
+  assert.fail(
+    "The templated read policy does not exist yet, so OpenBao cannot refuse a read. Expect a read from namespace globex--preview of the key acme/billing/api-key to return 403 from OpenBao, then remove this skip.",
+  );
+});

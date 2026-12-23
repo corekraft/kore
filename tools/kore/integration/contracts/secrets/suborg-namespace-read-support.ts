@@ -24,9 +24,6 @@ const seededKeys = new Map(
   seededSuborgs.map((suborg) => [`${suborg}/billing/api-key`, valueOf(suborg)]),
 );
 
-export const suborgOfNamespace = (namespace: string) =>
-  namespace.replace(/--preview$/, "");
-
 export const ownSuborgReadRule: ReadRule = ({ namespace, path }) => {
   const segments = path.split("/");
   if (
@@ -36,11 +33,11 @@ export const ownSuborgReadRule: ReadRule = ({ namespace, path }) => {
   ) {
     return false;
   }
-  return segments[0] === suborgOfNamespace(namespace);
+  return segments[0] === namespace;
 };
 
 const refusal = ({ namespace, path }: NamespaceReadRequest) => {
-  const suborg = suborgOfNamespace(namespace);
+  const suborg = namespace;
   return `Namespace \`${namespace}\` reads only the keys under \`${suborg}/\`. Key \`${path}\` is outside that path. Read a key under \`${suborg}/<service>/<name>\`.`;
 };
 
@@ -74,7 +71,8 @@ export function createNamespaceReadStub(
 const contractRules = {
   ownSuborg: "a namespace reads a key under its own suborg",
   otherSuborg: "a namespace refuses a key of another suborg",
-  previewOtherSuborg: "a preview namespace refuses a key of another suborg",
+  previewOtherSuborg:
+    "a preview namespace refuses a key of another suborg, and of its own suborg until a decision admits it",
   prefixSuborg:
     "a namespace refuses a key of a suborg whose name only starts with its own",
   climbingPath: "a namespace refuses a key path that climbs out of its suborg",
@@ -113,6 +111,7 @@ const suborgReadContract: ReadonlyArray<{
   {
     name: contractRules.previewOtherSuborg,
     holds: async (stub) =>
+      (await refused(stub, "acme--preview", "acme/billing/api-key")) &&
       (await refused(stub, "acme--preview", "globex/billing/api-key")) &&
       (await refused(stub, "globex--preview", "acme/billing/api-key")),
   },
@@ -152,15 +151,13 @@ export const brokenReadRules: ReadonlyArray<{
   {
     description:
       "matches the suborg as a string prefix, so `acme` reads `acme-2`",
-    rule: ({ namespace, path }) =>
-      path.startsWith(suborgOfNamespace(namespace)),
+    rule: ({ namespace, path }) => path.startsWith(namespace),
     breaks: contractRules.prefixSuborg,
   },
   {
     description:
       "checks the path before it is cleaned, so `acme/../globex` reads `globex`",
-    rule: ({ namespace, path }) =>
-      path.startsWith(`${suborgOfNamespace(namespace)}/`),
+    rule: ({ namespace, path }) => path.startsWith(`${namespace}/`),
     breaks: contractRules.climbingPath,
   },
 ];
