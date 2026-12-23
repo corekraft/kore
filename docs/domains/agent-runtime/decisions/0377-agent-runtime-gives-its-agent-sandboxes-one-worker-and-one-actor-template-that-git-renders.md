@@ -66,7 +66,8 @@ who writes the template or who can use the atespace.
 - A change of the image needs a golden build, and the sandbox must stop first.
 - Only the setup Job brings a later change of the image to Substrate. For each
   change, the environment names the setup account for one day. Decision 13 of
-  the record of the Agent Substrate install gives the steps. Its conditions are:
+  [Kore installs Agent Substrate from unchanged copies of its upstream files](0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md)
+  gives the steps. Its conditions are:
   - No actor is in the atespace, checked immediately before.
   - One pull request names the account and the image together, with the yes of
     owner-main on its exact head.

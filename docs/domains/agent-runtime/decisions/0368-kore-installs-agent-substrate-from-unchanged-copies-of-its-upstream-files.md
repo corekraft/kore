@@ -223,12 +223,15 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     3. Record the golden digest of the new template and verify it.
     4. Take the account out in the next pull request on the same day, also when
        the Job failed. Then run `kore platform up --environment <environment>`.
-    5. Make sure that Substrate refuses the account. Run
+    5. Make sure that Substrate refuses the account. If the ServiceAccount is
+       not there, run
        `kubectl --context <context> --namespace agent-runtime-substrate-setup create serviceaccount substrate-setup`.
        Then run
        `kubectl --context <context> --namespace agent-runtime-substrate-setup create token substrate-setup --audience api.ate-system.svc --duration 10m | kubectl ate get atespace agent-runtime --context <context> --token-file -`.
-       The command must fail with `PermissionDenied`. Then delete the
-       ServiceAccount.
+       The command must fail with `PermissionDenied`. After each result, run
+       `kubectl --context <context> --namespace agent-runtime-substrate-setup delete serviceaccount substrate-setup`.
+       A ServiceAccount that a person made stops the next install of the chart
+       that lists the account.
     6. Turn `agent-runtime.sandbox-api` on again only after step 5 succeeds. No
        marked agent sandbox starts before that.
 
