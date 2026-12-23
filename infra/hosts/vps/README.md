@@ -187,9 +187,9 @@ changed. A run with the flag off changes nothing here.
 
 ### Upgrading k3s
 
-The window is checked only while the overlay's `k3s-upgrade-window` flag is on, and
-the flag is off until a check-mode run on kore-vps is recorded. With the flag off a run is today's run: it neither reads the window nor
-refuses a pin change.
+The window is checked only while `k3s_upgrade_window` is true in the VM play of `epyc.yaml`.
+That play sets it false, so the overlay's `k3s-upgrade-window` flag does not reach it, and
+no run of that play reads the window nor refuses a pin change.
 
 With the flag on, a run that changes the `k3s_version` pin upgrades k3s only inside
 the maintenance window, a weekday and an hour in UTC that recur every week. The window was

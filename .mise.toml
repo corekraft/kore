@@ -394,7 +394,7 @@ description = "Run the integration spec of the kore-prod and kore-nonprod play a
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-k3s-epyc-vms.spec.ts"
 
 [tasks.test-integration-vps-k3s-upgrade-window]
-description = "Run the integration spec of the k3s upgrade window alone: the window refusals name the VM play of epyc.yaml, the window is read only while the upgrade window flag is on, and an upgrade outside the window is refused. No cluster and no host"
+description = "Run the integration spec of the k3s upgrade window alone: the window refusals name the VM play of epyc.yaml, the window is read only while k3s_upgrade_window is true, and an upgrade outside the window is refused. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-k3s-upgrade-window.spec.ts"
 
 [tasks.test-integration-app-subjects]
