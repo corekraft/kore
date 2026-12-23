@@ -27,8 +27,9 @@ trust, generates/reuses a local API token and syncs local secrets, builds each
 locked application, publishes it to the in-cluster registry, signs and verifies
 the registry digest, then deploys that exact digest. The token is stored at
 `.kore/state/environments/<environment>/reference-api-token` with owner-only permissions and survives
-`local down --prune`; it is never committed. Optional SOPS-encrypted local
-secret documents can still be placed in `infra/environments/local/secrets/`.
+`local down --prune`; it is never committed. No new encrypted secret enters
+git ([Application secrets never enter git, not even encrypted](docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md)).
+The listed local document `infra/environments/local/secrets/sops-canary.enc.yaml` stays.
 
 The registry location is one per-environment variable, `registry.address` in
 `environment.yaml` (local: `10.96.0.50:5000`, inside `cluster.serviceCidr`;

@@ -21,6 +21,9 @@ test("refuses to write, and says that no route exists yet and that the decision 
     "docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md",
   );
   expect(String(error.message)).toContain(
+    "Build the secrets API in front of OpenBao: a value in the body and a least-role token for each caller, behind a dark flag",
+  );
+  expect(String(error.message)).toContain(
     "https://github.com/corekraft/kore/issues/6369",
   );
   expect(String(error.message)).toContain(

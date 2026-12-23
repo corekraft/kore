@@ -21,9 +21,9 @@ token documents below are the first encrypted documents here.
 
        export SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/kore-vps.txt"
 
-5. Create documents only through `sops`, never by hand:
+5. No new encrypted secret enters git ([Application secrets never enter git, not even encrypted](../../../../docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md)). Change a listed document only through `sops`, never by hand:
 
-       mise exec -- sops infra/environments/vps/secrets/<name>.enc.yaml
+       mise exec -- sops infra/environments/vps/secrets/cloudflare-external-dns.enc.yaml
 
 `kore` reads the public recipient from `.sops.yaml` (`exportRecipient`) and
 never reads the private key.
