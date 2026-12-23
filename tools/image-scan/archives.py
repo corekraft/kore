@@ -77,6 +77,7 @@ CLOSED = (
     b"070701",
     b"070702",
     b"\xed\xab\xee\xdb",
+    *(bytes((first,)) + b"*M\x18" for first in range(0x50, 0x60)),
 )
 BROKEN = (OSError, EOFError, RuntimeError, ValueError, NotImplementedError, tarfile.TarError, zipfile.BadZipFile, lzma.LZMAError, zlib.error, struct.error)
 
@@ -118,15 +119,29 @@ def ar_members(data, place):
     yield NAMES, b"\n".join(names)
 
 
-def whole(data, archive, place):
-    infos = sorted(archive.infolist(), key=lambda info: info.header_offset)
-    ends = [info.header_offset for info in infos[1:]] + [archive.start_dir]
-    covered = (infos[0].header_offset if infos else archive.start_dir) == 0
+def zip_members(data, place, max_bytes):
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        infos = sorted(archive.infolist(), key=lambda info: info.header_offset)
+        position = archive.start_dir
+    ends = [info.header_offset for info in infos[1:]] + [position]
+    covered = (infos[0].header_offset if infos else position) == 0
     for info, end in zip(infos, ends):
-        name_size, extra_size = struct.unpack_from("<HH", data, info.header_offset + 26)
-        gap = end - (info.header_offset + 30 + name_size + extra_size + info.compress_size)
-        covered = covered and gap in ((12, 16, 20, 24) if info.flag_bits & 0x8 else (0,))
-    position = archive.start_dir
+        inner = place + "!" + info.filename
+        method, name_size, extra_size = struct.unpack_from("<H16xHH", data, info.header_offset + 8)
+        start = info.header_offset + 30 + name_size + extra_size
+        covered = covered and end - start - info.compress_size in ((12, 16, 20, 24) if info.flag_bits & 0x8 else (0,))
+        content = data[start : start + info.compress_size]
+        stream = zlib.decompressobj(-15)
+        if info.compress_type == zipfile.ZIP_DEFLATED:
+            content = stream.decompress(content, max_bytes + 1)
+        if len(content) > max_bytes:
+            raise unread(inner, "it is larger than %d bytes" % max_bytes)
+        cut = info.compress_type == zipfile.ZIP_DEFLATED and (not stream.eof or stream.unused_data)
+        known = info.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED) and method == info.compress_type
+        if info.flag_bits & 0x1 or not known or cut or len(content) != info.file_size:
+            raise unread(inner, "its zip entry is locked, or is not what its directory declares")
+        if content or not info.is_dir():
+            yield info.filename, content
     while data.startswith(b"PK\x01\x02", position):
         position += 46 + sum(struct.unpack_from("<HHH", data, position + 28))
     if data.startswith(b"PK\x06\x06", position):
@@ -137,15 +152,6 @@ def whole(data, archive, place):
         position += 22 + struct.unpack_from("<H", data, position + 20)[0]
     if not covered or data[position:].strip(b"\x00"):
         raise unread(place, "its zip archive holds bytes that no entry of its directory accounts for")
-
-
-def zip_members(data, place, max_bytes):
-    with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        whole(data, archive, place)
-        for info in archive.infolist():
-            if not info.is_dir():
-                with archive.open(info) as stream:
-                    yield info.filename, bounded(stream, place + "!" + info.filename, max_bytes)
 
 
 def opened(data, place, max_bytes):
@@ -160,6 +166,8 @@ def opened(data, place, max_bytes):
             return False, list(tar_members(io.BytesIO(data), place + "!", max_bytes))
         if data.startswith(b"!<arch>\n"):
             return False, list(ar_members(data, place))
+        if data.startswith(b"JM\x01\x00"):
+            return True, list(zip_members(data[4:], place, max_bytes))
         if data.startswith(b"PK\x03\x04") or zipfile.is_zipfile(io.BytesIO(data)):
             return True, list(zip_members(data, place, max_bytes))
     except BROKEN as error:
