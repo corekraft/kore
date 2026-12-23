@@ -66,7 +66,7 @@ beforeEach(() => {
   );
   vi.mocked(exportRecipients).mockResolvedValue(["age1vps"]);
   vi.mocked(encryptDump).mockResolvedValue("AGE-CIPHERTEXT");
-  vi.mocked(s3ObjectStore).mockReturnValue({ put: vi.fn() });
+  vi.mocked(s3ObjectStore).mockReturnValue({ put: vi.fn(), list: vi.fn() });
 });
 
 afterEach(() => {

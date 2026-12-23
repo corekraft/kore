@@ -67,6 +67,7 @@ function deps(log: string[]): BackupDeps {
       put: vi.fn(async (key: string) => {
         log.push(`put:${key}`);
       }),
+      list: vi.fn(async () => []),
     },
   };
 }
