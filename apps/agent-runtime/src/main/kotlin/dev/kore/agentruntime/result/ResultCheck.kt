@@ -27,7 +27,10 @@ enum class ResultRefusal {
 }
 
 sealed interface ResultVerdict {
-    data class Accepted(val namedToReader: List<String>) : ResultVerdict
+    data class Accepted(
+        val namedToReader: List<String>,
+        val randomStrings: List<String> = emptyList(),
+    ) : ResultVerdict
 
     data class Refused(val refusal: ResultRefusal) : ResultVerdict
 }
@@ -39,7 +42,10 @@ class ResultCheck(private val limits: ResultLimits = ResultLimits()) {
     ): ResultVerdict {
         val refusal = refusalOf(changes, base)
         if (refusal != null) return ResultVerdict.Refused(refusal)
-        return ResultVerdict.Accepted(changes.map { it.path }.filter(ReaderFiles::holds).sorted())
+        return ResultVerdict.Accepted(
+            changes.map { it.path }.filter(ReaderFiles::holds).sorted(),
+            changes.filter(RandomStrings::heldBy).map { it.path }.sorted(),
+        )
     }
 
     private fun refusalOf(
