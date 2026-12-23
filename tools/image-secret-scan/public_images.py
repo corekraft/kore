@@ -10,7 +10,10 @@ ACCEPTED = "image-secret-scan-accepted.json"
 
 def listed(path):
     with open(path) as file:
-        return json.load(file)
+        entries = json.load(file)
+    if not isinstance(entries, list):
+        raise ValueError("%s holds no list" % path)
+    return entries
 
 
 def selected(entries, folders):
