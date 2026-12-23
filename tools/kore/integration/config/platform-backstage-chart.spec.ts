@@ -270,15 +270,13 @@ test("each Backstage container names the numeric uid of its image's user, so the
 
 async function renderWithStartupProbe(environment: string): Promise<string> {
   const base = await withFlagOff(environment);
+  const features = {
+    ...base.environment.features,
+    [backstageStartupProbeFlag]: true,
+  };
   return renderWith({
     ...base,
-    environment: {
-      ...base.environment,
-      features: {
-        ...base.environment.features,
-        [backstageStartupProbeFlag]: true,
-      },
-    },
+    environment: { ...base.environment, features },
   });
 }
 
