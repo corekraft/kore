@@ -16,7 +16,7 @@ Can agentgateway and Keycloak carry the identity of the user on each call from a
 - The gateway gets the user token by token exchange. agentgateway v1.7.0 has the policy `backendAuth.oauthTokenExchange`. It sends the inbound user token to Keycloak, gets a token for the backend audience, and forwards that token.
 - The backend reads the claims of the exchanged token. `sub` names the user. `azp` names the requester client. `aud` names the backend client.
 - The OPA authorizer cannot yet decide with the permissions of the user. Its policy in git decides on the source workload and on request context. It reads no user claim.
-- Three gaps block a build. The example puts a client secret in the gateway config. The repository keeps secrets out of git. The authorizer reads no user claim. The platform gateway templates check no token.
+- Three gaps block a build. First, the agentgateway v1.7.0 token exchange example puts a client secret in the gateway config, and the repository keeps secrets out of git. Second, the authorizer reads no user claim. Third, the platform gateway templates check no token.
 - Recommendation: measure further.
 
 ## Pinned versions and sources
@@ -33,7 +33,7 @@ Sources I read:
 
 - agentgateway at tag v1.7.0: [the RFC 8693 example README](https://github.com/agentgateway/agentgateway/blob/v1.7.0/examples/traffic-token-exchange/oauth-rfc8693/README.md), [its config](https://github.com/agentgateway/agentgateway/blob/v1.7.0/examples/traffic-token-exchange/oauth-rfc8693/config.yaml) and [the extAuthz example README](https://github.com/agentgateway/agentgateway/blob/v1.7.0/examples/traffic-token-exchange/extauthz/README.md).
 - In this repository:
-  - [the token-exchange spike](../domains/identity/spike-token-exchange-and-session-claim.md), which cites the Keycloak 26.8.2 source;
+  - [Spike: token exchange and the session claim in the identity provider](../domains/identity/spike-token-exchange-and-session-claim.md), which cites the Keycloak 26.8.2 source;
   - [Agents have their own identity for each role and act for a person only by token exchange](../domains/identity/decisions/0310-agents-have-their-own-identity-for-each-role-and-act-for-a-person-only-by-token-exchange.md);
   - [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](../domains/identity/decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md);
   - [Standard token exchange goes ahead, and the session claim comes from a custom mapper in nonprod and prod](../domains/identity/decisions/0320-standard-token-exchange-goes-ahead-and-the-session-claim-comes-from-a-custom-mapper-in-nonprod-and-prod.md);
