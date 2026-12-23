@@ -49,7 +49,8 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   permits.
 - **An agent sandbox that lives on.** An agent sandbox is never used twice. A held agent sandbox
   ends after 2 hours idle or 24 hours alive. A signed-in agent sandbox takes
-  many tickets of one lane and ends after 7 days at most.
+  many tickets of one lane. It has its own end rules, which the record above
+  gives.
 - **Its own access model.** An agent sandbox is a caller, and its access is the set of
   grants it holds, as the [App model](../app-model.md) defines.
 

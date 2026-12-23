@@ -92,10 +92,29 @@ root on the node.
 
 [Agents run in throwaway Kata Containers agent sandboxes](../../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md)
 gives each session its own agent sandbox. It ends a held agent sandbox after
-24 hours alive. For a signed-in sandbox, the last two limits replace these two
-rules. The reason is that only the owner can sign in. A new agent sandbox for
-each session or each day needs the owner each time. This record does not change
-the end after 2 hours idle, so that end stays.
+2 hours idle or 24 hours alive. For an agent sandbox with the mark for sign-in,
+and for no other, this record replaces these rules. The reason for many tickets
+is that only the owner can sign in. A new agent sandbox for each session needs
+the owner each time.
+
+### When an agent sandbox with the mark ends
+
+Owner-main ruled these end rules on 2026-12-23. Each agent sandbox without the
+mark keeps the end after 2 hours idle.
+
+1. The sandbox ends after 24 hours with no work. Work is a command or a model
+   call of its lane. An open terminal is not work.
+2. The sandbox ends at most 7 days after its start, with work or without work.
+3. A sandbox that waits for its first sign-in ends after 24 hours.
+4. The owner can end the sandbox at any time. The list of agent sandboxes warns
+   2 hours before an end by rule 1 or rule 2.
+5. Each end runs the sign-out first. Then the service deletes the sandbox and
+   its disk. Rule 2 stops no ticket in its middle. So the
+   lane takes no new ticket in the last 2 hours.
+
+These rules have a cost. Suspend is off, so an idle marked sandbox holds about
+6 GiB of kore-nonprod and a live credential. This is acceptable for one sandbox.
+Look again before the second one.
 
 ### The risk that stays
 
@@ -112,7 +131,7 @@ stays on hold. Kore buys no API key.
 ## Consequences
 
 - No person signs in with a real account before each of the seven conditions is
-  met. This record builds none of them.
+  met. This record builds none of the conditions and none of the end rules.
 - Each other agent sandbox keeps the rule: no token enters it.
 - Git holds no copy of the sign-in, not even encrypted.
 - Another credential in a sandbox, or a copy of the sign-in outside its

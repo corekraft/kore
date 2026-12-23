@@ -20,7 +20,9 @@ _Avoid_: Agent substrate, agent host, runner
 **Agent sandbox**:
 One throwaway microVM that runs one agent session, with its own terminals, and
 that no other agent sandbox can see. It belongs to one suborg, and nothing on
-its disk outlives it.
+its disk outlives it. A signed-in agent sandbox takes many tickets of one lane.
+See
+[The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](decisions/0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md).
 _Avoid_: Sandbox (alone), session VM, actor, box
 
 **Holder**:
