@@ -78,6 +78,6 @@ export function stagedReleaseMismatch(hints: Hints): string | undefined {
     return undefined;
   }
   return read === undefined
-    ? "staged-release, but the judge read no release check for this body. Rerun the precheck, then report the missing check to the owner"
+    ? "staged-release, but the judge read no release check for this body. Rerun the precheck. If it is still missing, open an issue for the harness with the pull request number"
     : `staged-release, but ${read.reason}`;
 }

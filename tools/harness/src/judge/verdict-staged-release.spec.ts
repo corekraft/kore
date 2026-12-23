@@ -25,6 +25,12 @@ describe("assess staged-release matches the diff and body that the check accepts
     expect(judge({}).patternMismatch).toContain("read no release check");
   });
 
+  it("tells the agent to open an issue for the harness when the check is still missing, not to report to the owner", () => {
+    expect(judge({}).patternMismatch).toContain(
+      "open an issue for the harness with the pull request number",
+    );
+  });
+
   it("states who decides the live proof, and that the judge did not rerun the prod render", () => {
     expect(judge(OK).unverified).toStrictEqual(
       expect.arrayContaining([
