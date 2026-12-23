@@ -134,7 +134,7 @@ description = "Run the config spec of the flag service clients in the platform K
 run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-flag-service-clients.spec.ts"
 [tasks.test-integration-agent-runtime-operator-client]
 description = "Run the config spec of the agent-runtime-operator client in the platform Keycloak chart, rendered by helm alone: the flag is off in local and nonprod and in no other overlay, the client takes the client credentials grant with a 300-second token, the audience of agent-runtime and the suborg factory, the default scope basic only, no optional scope, and its secret written to agent-runtime-operator-oidc. No cluster"
-run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-operator-client.spec.ts"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-operator-client.spec.ts integration/config/agent-runtime-operator-client-switch.spec.ts"
 
 [tasks.test-integration-vps-agents-drill-identity]
 description = "Run the config spec of the drill-only identity on kore-agents: its variables default to off, the identity path and the drill account, the one tagged task, the script that makes the identity once with mode 0600 and prints only the public recipient, and that no file in infra holds a private key. No cluster and no host"

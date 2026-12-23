@@ -31,7 +31,11 @@ export const ownedKinds = [
 
 export interface Resource {
   kind: string;
-  metadata: { name: string; namespace?: string };
+  metadata: {
+    name: string;
+    namespace?: string;
+    annotations?: Record<string, string>;
+  };
   spec: {
     deletionPolicy?: string;
     writeConnectionSecretToRef?: { name: string };
@@ -41,6 +45,7 @@ export interface Resource {
 
 export interface Options {
   flagOn?: boolean;
+  disabled?: boolean;
   clientId?: string;
 }
 
@@ -73,13 +78,17 @@ export async function render(
     "--values",
     join(repository.root, file),
   ]);
-  const sets =
-    options.clientId === undefined
+  const sets = [
+    ...(options.disabled === undefined
+      ? []
+      : ["--set", `agentRuntimeOperatorClient.disabled=${options.disabled}`]),
+    ...(options.clientId === undefined
       ? []
       : [
           "--set-string",
           `agentRuntimeOperatorClient.clientId=${options.clientId}`,
-        ];
+        ]),
+  ];
   const { stdout } = await run("helm", [
     "template",
     component.name,
@@ -104,4 +113,10 @@ export async function resources(
       (document): document is Resource =>
         document !== null && document.metadata?.name?.startsWith(objectPrefix),
     );
+}
+
+export function withoutEnabled(resource: Resource): unknown {
+  const forProvider = { ...resource.spec.forProvider };
+  delete forProvider.enabled;
+  return { ...resource, spec: { ...resource.spec, forProvider } };
 }
