@@ -1,0 +1,28 @@
+# Credential provider stack
+
+This stack declares the read-only access of the credential provider to OpenBao
+on kore-nonprod: one policy and one Kubernetes-auth role. The provider is the
+service in `apps/credential-provider` that reads a worker's credential for the
+egress gateway. The contract is
+[the worker credential](../../../../docs/domains/secrets/contracts/worker-credential.md).
+
+The stack holds no mount and no auth method. The pinned OpenTofu vault config
+owns the `secret/` KV v2 mount and the Kubernetes auth method. Read
+[The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](../../../../docs/domains/secrets/decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md).
+
+- **The policy.** `policy.hcl.tftpl` renders one path for each suborg in
+  `suborgs`, `secret/data/kore-workers/<suborg>/+`, with the read capability
+  only. An empty list renders no path. Each suborg must be one DNS label, so no
+  wildcard reaches a path.
+- **The role.** The role binds the ServiceAccount `credential-provider` in the
+  namespace `kore-credential-provider`, with the audience `openbao`. Its tokens
+  live 60 seconds, work for one use and carry no default policy. The names are
+  variables, because a later chart can change them.
+
+OpenTofu owns the policy and the role. The stack holds no credential. The
+operator token that applies it is short-lived, and it is never stored in this
+directory.
+
+The stack declares no backend. `tofu validate` runs offline in CI
+(`mise run validate-tofu`). A person runs `tofu plan` and `tofu apply`, never CI
+or an agent. The stack has no apply step in this change.
