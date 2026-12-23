@@ -115,6 +115,17 @@ const added =
   (_, container) =>
     change(container.securityContext.capabilities.add);
 
+const withoutNodeState: Change = (pod, container) => {
+  pod.spec.volumes = pod.spec.volumes.filter((v) => v["name"] !== "ate-base");
+  container.volumeMounts = container.volumeMounts.filter(
+    (m) => m.name !== "ate-base",
+  );
+};
+const anotherAccountWithoutNodeState: Change = (pod, container) => {
+  withoutNodeState(pod, container);
+  spec({ serviceAccountName: "other" })(pod, container);
+};
+
 const key = { name: "x", key: "k" };
 const otherImage = `${worker.split("@")[0]}@sha256:${"a".repeat(64)}`;
 
@@ -151,7 +162,7 @@ export const refused: [string, Change][] = [
     "all variables of a ConfigMap",
     has({ envFrom: [{ configMapRef: { name: "x" } }] }),
   ],
-  ["another ServiceAccount", spec({ serviceAccountName: "other" })],
+  ["another ServiceAccount", anotherAccountWithoutNodeState],
   ["a mounted API token", spec({ automountServiceAccountToken: true })],
   ["its own command", has({ command: ["sh"] })],
   ["a command probe", has({ livenessProbe: { exec: { command: ["sh"] } } })],
@@ -168,4 +179,5 @@ export const refused: [string, Change][] = [
 export const admittedPods: [string, Change][] = [
   ["that atecontroller makes", () => undefined],
   ["with the network device of the host", hostPath("/dev/net/tun")],
+  ["without the node state volume", withoutNodeState],
 ];
