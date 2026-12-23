@@ -21,6 +21,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
+import org.slf4j.LoggerFactory
 
 interface SandboxIds {
     fun next(): String
@@ -42,6 +43,7 @@ class SandboxService(
     private val admission: AdmissionPort? = null,
     private val identity: WorkerIdentityPort? = null,
 ) {
+    private val log = LoggerFactory.getLogger(SandboxService::class.java)
     private val pool = pool ?: WarmPool(cluster, settings, clock, ids, admission)
     private val suborgLocks = ConcurrentHashMap<String, ReentrantLock>()
     private val sandboxLocks = ConcurrentHashMap<String, ReentrantLock>()
@@ -231,11 +233,7 @@ class SandboxService(
     }
 
     fun touch(id: String) {
-        locked(sandboxLocks, id) {
-            val now = clock.instant()
-            keep(find(id)) { it.copy(lastActiveAt = now) }
-            cluster.touched(id, now)
-        }
+        locked(sandboxLocks, id) { keep(find(id)) { it.copy(lastActiveAt = clock.instant()) } }
     }
 
     fun stop(id: String): SandboxView = view(end(id, null))
@@ -246,7 +244,13 @@ class SandboxService(
 
     fun runCommand(id: String, command: String): CommandResult {
         val actions = locked(sandboxLocks, id) { acting(id) { SandboxActionUnavailable(NO_COMMANDS) } }
-        return actions.run(id, command).also { touch(id) }
+        val result = actions.run(id, command)
+        try {
+            touch(id)
+        } catch (failed: RuntimeException) {
+            log.warn("The command ran in the agent sandbox {}, and its time of use is not stored.", id, failed)
+        }
+        return result
     }
 
     private fun acting(
@@ -333,7 +337,7 @@ class SandboxService(
 
     private fun keep(record: SandboxRecord, change: (SandboxRecord) -> SandboxRecord): SandboxRecord {
         val changed = kept.compute(record.spec.id) { _, own -> change(own?.let { over(record, it) } ?: record) }
-        return checkNotNull(changed)
+        return checkNotNull(changed).also(cluster::remember)
     }
 
     private fun view(record: SandboxRecord): SandboxView = SandboxView(

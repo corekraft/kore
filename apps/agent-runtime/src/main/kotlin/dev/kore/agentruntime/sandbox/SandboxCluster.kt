@@ -18,5 +18,5 @@ interface SandboxCluster {
 
     fun runEnded(id: String): Boolean = false
 
-    fun touched(id: String, at: Instant) = Unit
+    fun remember(record: SandboxRecord) = Unit
 }

@@ -78,7 +78,6 @@ class SubstrateSandboxCluster(
             val resumed = ask("resume", name)
             if (resumed.exit != 0) throw failed("start the actor", name, resumed)
         } catch (failure: RuntimeException) {
-            records.put(unfinished)
             if (ours) discard(spec.id, failure)
             throw failure
         }
@@ -130,8 +129,8 @@ class SubstrateSandboxCluster(
     override fun setState(id: String, state: SandboxState, holder: String?): SandboxRecord =
         records.update(id) { it.copy(state = state, holder = holder) } ?: throw SandboxNotFound(id)
 
-    override fun touched(id: String, at: Instant) {
-        records.update(id) { it.copy(lastActiveAt = at) }
+    override fun remember(record: SandboxRecord) {
+        records.update(record.spec.id) { it.copy(lastActiveAt = record.lastActiveAt, endedBy = record.endedBy) }
     }
 
     override fun delete(id: String) {

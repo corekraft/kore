@@ -1,12 +1,16 @@
 package dev.kore.agentruntime.substrate
 
 import dev.kore.agentruntime.admission.LocalAdmission
+import dev.kore.agentruntime.sandbox.CommandResult
+import dev.kore.agentruntime.sandbox.ExpirySweeper
 import dev.kore.agentruntime.sandbox.QuotaExceeded
+import dev.kore.agentruntime.sandbox.SandboxExpired
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
 import java.time.Instant
@@ -55,7 +59,7 @@ class SubstrateRestartTest {
         },
         AgentRuntimeSettings.Substrate(atespace = "trial-space"),
         SandboxRecordFiles(directory),
-    )
+    ) { _, _ -> CommandResult("hello", "", 0) }
 
     private fun started(): SandboxService = SandboxService(
         cluster(),
@@ -102,6 +106,26 @@ class SubstrateRestartTest {
         before.touch(view.id)
 
         assertEquals(clock.now, cluster().find(view.id)?.lastActiveAt)
+    }
+
+    @Test
+    fun `after a restart, an expiry that stopped partway still answers as expired`() {
+        val before = started()
+        val view = before.start(request())
+        clock.now = clock.now.plusSeconds(3 * 3600)
+
+        ExpirySweeper(before, settings, clock).sweep()
+
+        assertThrows(SandboxExpired::class.java) { started().get(view.id) }
+    }
+
+    @Test
+    fun `a command that ran is answered, also when its time of use cannot be stored`() {
+        val service = started()
+        val view = service.start(request())
+        Files.createDirectory(directory.resolve("${view.id}.partial"))
+
+        assertEquals("hello", service.runCommand(view.id, "echo hello").stdout)
     }
 
     @Test
