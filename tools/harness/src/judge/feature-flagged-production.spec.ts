@@ -37,6 +37,14 @@ const prodAppFlagTurnOn = file(PROD_FLAGS, [
   [del(json({ [FLAG]: false })), add(json({ [FLAG]: true }))],
 ]);
 
+const prodAppFlagTurnOff = file(PROD_FLAGS, [
+  [del(json({ [FLAG]: true })), add(json({ [FLAG]: false }))],
+]);
+
+const prodAppFlagUnreadable = file(PROD_FLAGS, [
+  [del(json({ [FLAG]: false })), add(`{"flags":{"${FLAG}":"yes"}}`)],
+]);
+
 const records = (...entries: [string, string][]): ChangedFile =>
   file(
     ACTIVATIONS,
@@ -67,7 +75,38 @@ describe("assess feature-flagged refuses a turn-on in a production environment a
     const reason =
       judged([prodAppFlagTurnOn, records([FLAG, "prod"])]).patternMismatch ??
       "";
-    expect(reason).toContain("declare activation");
     expect(reason).toContain("prod");
+    expect(reason).toContain("ask owner-main");
+    expect(reason).not.toContain("declare activation");
+  });
+
+  it("refuses an app flag turn-on in production even with an activation entry, and links the open question", () => {
+    const reason =
+      judged([prodAppFlagTurnOn, records([FLAG, "prod"])]).patternMismatch ??
+      "";
+    expect(reason).toContain("https://github.com/corekraft/kore/issues/8895");
+  });
+});
+
+describe("assess feature-flagged lets a turn-off in production pass", () => {
+  it("passes an app flag turned off in the production environment", () => {
+    expect(judged([prodAppFlagTurnOff])).toMatchObject({
+      patternMatches: true,
+    });
+  });
+});
+
+describe("assess feature-flagged refuses an app flag file the check cannot read", () => {
+  it("refuses a production app flag file whose value is not a boolean", () => {
+    expect(judged([prodAppFlagUnreadable])).toMatchObject({
+      patternMatches: false,
+      patternMismatch: expect.stringContaining("cannot read"),
+    });
+  });
+
+  it("names the open question for an unreadable production app flag file", () => {
+    const reason = judged([prodAppFlagUnreadable]).patternMismatch ?? "";
+    expect(reason).toContain("ask owner-main");
+    expect(reason).toContain("https://github.com/corekraft/kore/issues/8895");
   });
 });
