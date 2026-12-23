@@ -64,7 +64,10 @@ class SandboxService(
         val repeated = request.requestKey?.let { key ->
             (gone() + existing).firstOrNull { it.spec.suborg == request.suborg && it.spec.requestKey == key }
         }
-        if (repeated != null) return StartResult(view(repeated), true)
+        if (repeated != null) {
+            if (repeated.spec.signIn != request.signIn) throw SignInChanged()
+            return StartResult(view(repeated), true)
+        }
         requireStartsOn()
         val services = knownServices(request.services)
         val size = sizeOf(request)

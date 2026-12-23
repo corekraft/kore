@@ -65,7 +65,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "SANDBOX_NOT_HELD: an earlier start with this Idempotency-Key left a stop that is not done. Send the stop of the agent sandbox again, then repeat the start.",
+            "description": "SANDBOX_NOT_HELD: an earlier start with this Idempotency-Key left a stop that is not done. Send the stop of the agent sandbox again, then repeat the start. REQUEST_KEY_CONFLICT: the first start with this Idempotency-Key has another value of signIn, and nothing is created. Send a new Idempotency-Key.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {

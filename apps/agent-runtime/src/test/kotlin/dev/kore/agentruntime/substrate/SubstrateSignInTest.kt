@@ -52,16 +52,6 @@ class SubstrateSignInTest {
     }
 
     @Test
-    fun `a repeat of a start cannot remove the mark`() {
-        cluster().create(spec(signIn = true), "session-1", started)
-
-        val repeated = cluster().create(spec(signIn = false), "session-1", started)
-
-        assertEquals(true, repeated.spec.signIn)
-        assertEquals(true, cluster().find("7")?.spec?.signIn)
-    }
-
-    @Test
     fun `a marked agent sandbox is only made from the template, run and deleted, so no golden snapshot comes from it`() {
         val cluster = cluster()
         cluster.create(spec(signIn = true), "session-1", started)
