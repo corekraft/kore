@@ -166,7 +166,9 @@ signed-in agent sandbox holds the sign-in of the owner. So a start can set a mar
 for sign-in, before the sign-in. No call removes the mark. The service refuses to
 suspend a marked agent sandbox. The adapter makes no golden snapshot from it.
 
-A repeat of a start cannot change the mark: the service refuses it.
+A repeat of a start cannot change the mark: the service refuses it. A start that
+waits has no record, so the service keeps its mark in memory. A restart loses
+that memory.
 
 No agent client runs a command in a marked agent sandbox or opens its terminal.
 The sessions on one host share one agent client. So without this rule, each
