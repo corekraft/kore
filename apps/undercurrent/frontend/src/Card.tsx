@@ -165,7 +165,7 @@ function GlanceIdeaRow({ idea, now, pageGrey }: { readonly idea: Idea; readonly 
         {idea.state}
       </span>
       {idea.blocked === null ? null : (
-        <span className="chip" data-flag="blocked">{`Blocked: ${idea.blocked.cause}, ${String(idea.blocked.sinceHours)} h`}</span>
+        <span className="chip" data-flag="blocked" data-glance="blocked">{`Blocked: ${idea.blocked.cause}, ${String(idea.blocked.sinceHours)} h`}</span>
       )}
       {idea.moneyAsk ? (
         <span className="chip" data-flag="money">

@@ -750,8 +750,9 @@ body:has(.cockpit-screen) .cell {
 .cockpit-screen .chip[data-idea-state='building'],
 .cockpit-screen .chip[data-flag='money'] { --c: var(--info); }
 .cockpit-screen .chip[data-idea-state='unclear'],
-.cockpit-screen .chip[data-idea-state='merged-unproven'] { --c: var(--warn); }
-.cockpit-screen .chip[data-flag='blocked'] { --c: var(--bad); }
+.cockpit-screen .chip[data-idea-state='merged-unproven'],
+.cockpit-screen .chip[data-flag='blocked'] { --c: var(--warn); }
+.cockpit-screen .chip[data-glance='blocked'] { --c: var(--bad); }
 
 .cockpit-screen .chip[data-state='up']::before { content: '▲'; }
 .cockpit-screen .chip[data-state='down']::before { content: '▼'; }

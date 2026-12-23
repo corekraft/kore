@@ -142,6 +142,7 @@ test('a blocked idea shows a blocked chip with its hours, and a money ask shows 
   const chips = [...card.querySelectorAll('.ideas li .chip')].map((chip) => chip.textContent);
   expect(chips).toContain('blocked 5 h');
   expect(chips).toContain('money ask');
+  expect(card.querySelector('[data-glance]')).toBeNull();
 });
 
 test('an idea whose stage and state are the same word shows that word once', () => {
@@ -198,6 +199,7 @@ test('a blocked idea reads Blocked with its cause and its age in hours', () => {
   const card = renderGlance(ideaWith({ blocked: { cause: 'approval', sinceHours: 5 } }));
   const chips = [...card.querySelectorAll('.ideas li .chip')].map((chip) => chip.textContent);
   expect(chips).toContain('Blocked: approval, 5 h');
+  expect(card.querySelector('.ideas li [data-glance="blocked"]')?.textContent).toBe('Blocked: approval, 5 h');
 });
 
 test('Needs your money OK shows only when the idea is a money ask', () => {
