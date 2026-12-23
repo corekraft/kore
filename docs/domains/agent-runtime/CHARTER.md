@@ -45,7 +45,8 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **A token in the agent sandbox.** Tokens come from the secrets store and are added
   outside the microVM.
 - **An agent sandbox that lives on.** An agent sandbox is never used twice. A held agent sandbox
-  ends after 2 hours idle or 24 hours alive.
+  ends after 2 hours idle or 24 hours alive. One with the mark for sign-in has
+  [its own end rules](decisions/0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md#the-end-of-a-marked-agent-sandbox).
 - **Its own access model.** An agent sandbox is a caller, and its access is the set of
   grants it holds, as the [App model](../app-model.md) defines.
 

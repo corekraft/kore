@@ -166,6 +166,22 @@ signed-in agent sandbox holds the sign-in of the owner. So a start can set a mar
 for sign-in, before the sign-in. No call removes the mark. The service refuses to
 suspend a marked agent sandbox. The adapter makes no golden snapshot from it.
 
+## The end of a marked agent sandbox
+
+The 2 hour idle end ends the sign-in of the owner in one night with no work. So a
+marked agent sandbox has its own end rules. This refines the end of an agent
+sandbox in
+[Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md).
+All other agent sandboxes keep 2 hours idle and 24 hours alive.
+
+- A marked agent sandbox ends after 24 hours with no command.
+- It ends 7 days after its start.
+- With no sign-in, it ends 24 hours after its start.
+
+Each end signs out before the delete. A sign-out that fails does not stop the
+delete, because the delete removes the disk that holds the sign-in. The owner
+then ends the session in the account settings.
+
 ## Consequences
 
 - Worker pods run as uid 0. They are not privileged. They have no seccomp

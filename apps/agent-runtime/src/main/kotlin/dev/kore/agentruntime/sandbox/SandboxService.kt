@@ -366,7 +366,7 @@ class SandboxService(
         startedAt = record.startedAt,
         links = linksOf(record.spec),
         signIn = record.spec.signIn,
-        endWarning = ends.warning(record, clock.instant()),
+        endWarning = ends.warning(record, clock.instant(), ::hasSignedIn),
         takesNewTickets = ends.takesNewTickets(record, clock.instant()),
     )
 

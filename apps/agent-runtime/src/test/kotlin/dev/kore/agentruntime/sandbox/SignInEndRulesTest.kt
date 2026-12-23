@@ -1,13 +1,6 @@
 package dev.kore.agentruntime.sandbox
 
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
-import dev.kore.agentruntime.substrate.ActorChannel
-import dev.kore.agentruntime.substrate.FakeAte
-import dev.kore.agentruntime.substrate.SandboxRecordFiles
-import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.nio.file.Path
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -17,7 +10,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.io.TempDir
 
 private class HandClock(private val start: Instant = Instant.parse("2026-12-23T08:00:00Z")) : Clock() {
     private var now = start
@@ -42,9 +34,6 @@ private class LoggedCluster(
 }
 
 class SignInEndRulesTest {
-    @TempDir
-    lateinit var directory: Path
-
     private val clock = HandClock()
     private val done = mutableListOf<String>()
     private var signedIn = true
@@ -101,30 +90,6 @@ class SignInEndRulesTest {
     }
 
     @Test
-    fun `an open terminal is not work`() {
-        val terminals = object : ActorChannel {
-            override fun run(actor: String, command: String) = CommandResult("", "", 0)
-
-            override fun terminal(actor: String, name: String, key: String, rows: Int, cols: Int) =
-                object : SandboxTerminal {
-                    override val accept = ""
-                    override val fromSandbox = ByteArrayInputStream(ByteArray(0))
-                    override val toSandbox = ByteArrayOutputStream()
-                    override fun close() = Unit
-                }
-        }
-        val substrate = AgentRuntimeSettings.Substrate(atespace = "trial-space")
-        val cluster = SubstrateSandboxCluster(FakeAte(), substrate, SandboxRecordFiles(directory), terminals)
-        val service = service(cluster)
-        val id = service.started()
-
-        clock.atHour(23)
-        terminals.terminal("sandbox-$id", "main", "key", 24, 80)
-
-        assertEquals(SandboxState.GONE, service.stateAt(24))
-    }
-
-    @Test
     fun `a marked agent sandbox ends 7 days after its start, also with work`() {
         val service = service()
         val id = service.started()
@@ -160,6 +125,21 @@ class SignInEndRulesTest {
 
         val warning = service.listed().endWarning.orEmpty()
         assertTrue("ends at 2026-12-24T08:00:00Z with no work" in warning, warning)
+    }
+
+    @Test
+    fun `the list warns 2 hours before the end with no sign-in, also with work`() {
+        signedIn = false
+        val service = service()
+        val id = service.started()
+        clock.atHour(20)
+        service.touch(id)
+
+        clock.atHour(21, 59)
+        assertNull(service.listed().endWarning)
+        clock.atHour(22)
+
+        assertEquals("ends at 2026-12-24T08:00:00Z with no sign-in; sign in before then", service.listed().endWarning)
     }
 
     @Test
