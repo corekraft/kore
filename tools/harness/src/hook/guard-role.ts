@@ -1,4 +1,6 @@
 import { checkDelivery } from "./guard-role-delivery.js";
+import { heavyRunTail, joinWords } from "../heavy/index.js";
+import { splitSegments } from "./guard-shell.js";
 import {
   AUDIT_ROLES,
   DELIVERY_ROLES,
@@ -11,6 +13,43 @@ import { type Finding, weigh } from "./guard-verdict.js";
 const READ_ONLY_ROLE_SET = new Set<string>(READ_ONLY_ROLES);
 
 type Place = { root: string; cwd: string };
+
+function heavyDelivery(
+  role: string,
+  tool: string,
+  input: Record<string, unknown>,
+  place: Place,
+): Finding {
+  if (tool !== "Bash" || typeof input["command"] !== "string") {
+    return null;
+  }
+  for (const segment of splitSegments(input["command"])) {
+    const tail = heavyRunTail(segment);
+    if (tail !== undefined) {
+      const inner = { command: joinWords(tail) };
+      const at = { root: place.root, cwd: place.root };
+      const found =
+        checkDelivery(role, false, "Bash", inner, at) ??
+        heavyDelivery(role, "Bash", inner, at);
+      if (found !== null) {
+        return found;
+      }
+    }
+  }
+  return null;
+}
+
+function delivery(
+  role: string,
+  tool: string,
+  input: Record<string, unknown>,
+  place: Place,
+): Finding {
+  return (
+    checkDelivery(role, REPORTING_ROLES.includes(role), tool, input, place) ??
+    heavyDelivery(role, tool, input, place)
+  );
+}
 
 function boundRole(agentType: unknown): string | undefined {
   if (typeof agentType !== "string") {
@@ -39,13 +78,7 @@ function boundFinding(
     return protectedFinding;
   }
   if (DELIVERY_ROLES.has(role)) {
-    return checkDelivery(
-      role,
-      REPORTING_ROLES.includes(role),
-      tool,
-      input,
-      place,
-    );
+    return delivery(role, tool, input, place);
   }
   return null;
 }
@@ -65,9 +98,7 @@ function auditedFindings(
 ): Finding {
   const findings: Finding[] = [
     checkProtected(role, tool, input, place.root, helpExempt),
-    DELIVERY_ROLES.has(role)
-      ? checkDelivery(role, REPORTING_ROLES.includes(role), tool, input, place)
-      : null,
+    DELIVERY_ROLES.has(role) ? delivery(role, tool, input, place) : null,
   ].map((finding) => audited(role, finding));
   const verdict = weigh(findings);
   return verdict.action === "allow" ? null : verdict;
