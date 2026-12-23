@@ -15,6 +15,10 @@
           "401": {
             "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "502": {
+            "description": "ACTION_FAILED: Substrate did not do the call. The field retry of the answer tells if the call may be sent again.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }
       },
@@ -71,6 +75,10 @@
           "429": {
             "description": "QUOTA_EXCEEDED: the suborg holds as many agent sandboxes as its quota.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "502": {
+            "description": "ACTION_FAILED: Substrate did not do the call. The field retry of the answer tells if the call may be sent again.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }
       }
@@ -94,6 +102,10 @@
           },
           "410": {
             "description": "SANDBOX_EXPIRED: the agent sandbox that the caller can see expired.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "502": {
+            "description": "ACTION_FAILED: Substrate did not do the call. The field retry of the answer tells if the call may be sent again.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }
@@ -120,6 +132,10 @@
           },
           "410": {
             "description": "SANDBOX_EXPIRED: the agent sandbox that the caller can see expired.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "502": {
+            "description": "ACTION_FAILED: Substrate did not do the call. The field retry of the answer tells if the call may be sent again.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }
