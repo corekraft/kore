@@ -30,7 +30,7 @@ On 2026-12-23 that trigger was met. Owner-main's comment says that agent-runtime
   - The client and its secret come to owner-main as their own request, with scope, place, undo and proof. The request waits for [the API knows its caller from a verified platform token](https://github.com/corekraft/kore/issues/8456) to merge.
 - The next review comes before the second lane moves to a sandbox. Two lanes of one role would share one client, so the API could not tell them apart. At that review, owner-main compares a SPIRE server with a caller that runs inside the cluster and uses its ServiceAccount token. Owner-main then decides what happens to the secret.
 
-Owner-main accepted the secret as a temporary bridge. The next review compares a SPIRE server with a caller inside the cluster.
+Owner-main chose the temporary secret because only one caller needs an identity from outside the cluster now, and that need can end when the caller moves into the cluster and uses its ServiceAccount token. A SPIRE server is a lasting service that holds signing keys, so one caller that may go away does not justify it yet.
 
 ## Consequences
 
