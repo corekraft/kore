@@ -19,11 +19,16 @@ export interface AppFlagReading {
 }
 
 export const REFUSAL = {
-  prodOn: "prod has it on",
+  prodOn:
+    "prod has it on. Declare `Safety pattern: activation` and give its proof",
   declaredUnreadable:
-    "the tool cannot read what the app declares at the merge base",
-  prodUnreadable: "the tool cannot read prod's value at the merge base",
-  prodOverlayUnreadable: "the tool cannot read the prod overlay",
+    "the tool cannot read what the app declares at the merge base. Make the nonprod release file on main name a commit that holds the app's flags.yaml",
+  prodUnreadable:
+    "the tool cannot read prod's value at the merge base. Give the flag a true or false default in the app's flags.yaml at prod's release commit",
+  prodOverlayUnreadable:
+    "the tool cannot read the prod overlay. Repair infra/environments/prod/environment.yaml on main",
+  diffChangesProd:
+    "the diff also changes prod. Move each change under infra/environments/prod to its own pull request",
 } as const;
 
 type Defaults = Map<string, boolean | undefined>;
@@ -31,6 +36,7 @@ type Defaults = Map<string, boolean | undefined>;
 const FLAG_FILE = /^infra\/environments\/([^/]+)\/flags\/([^/]+)\.json$/;
 const TURNED_ON_IN = "nonprod";
 const PROD = "prod";
+const PROD_ROOT = `infra/environments/${PROD}/`;
 
 const releasePath = (environment: string, app: string): string =>
   `infra/environments/${environment}/services/${app}.release.json`;
@@ -130,6 +136,19 @@ function turnsOnIn(files: readonly ChangedFile[]): TurnOnIn[] {
   });
 }
 
+const changesProd = (file: ChangedFile): boolean =>
+  [file.path, file.previousPath].some((path) => path.startsWith(PROD_ROOT));
+
+const refuseAll = (
+  candidates: readonly TurnOnIn[],
+  reason: string,
+): AppFlagReading => ({
+  off: [],
+  refused: candidates.flatMap(({ environment, flags }) =>
+    flags.map((flag) => ({ flag, environment, reason })),
+  ),
+});
+
 export async function readAppFlags(read: {
   api: Api;
   repo: string;
@@ -142,20 +161,14 @@ export async function readAppFlags(read: {
   if (candidates.length === 0) {
     return { off: [], refused: [] };
   }
+  if (read.files.some(changesProd)) {
+    return refuseAll(candidates, REFUSAL.diffChangesProd);
+  }
   const prodOverlay = read.overlays.find(
     (o) => o.environment === PROD,
   )?.features;
   if (prodOverlay === undefined || prodOverlay === null) {
-    return {
-      off: [],
-      refused: candidates.flatMap(({ environment, flags }) =>
-        flags.map((flag) => ({
-          flag,
-          environment,
-          reason: REFUSAL.prodOverlayUnreadable,
-        })),
-      ),
-    };
+    return refuseAll(candidates, REFUSAL.prodOverlayUnreadable);
   }
   const mergeBase = await mergeBaseOf(
     read.api,
@@ -164,12 +177,18 @@ export async function readAppFlags(read: {
     read.headSha,
   );
   const reading: AppFlagReading = { off: [], refused: [] };
+  const uncounted = new Set<string>();
   for (const candidate of candidates) {
     const one = await readCandidate(read, mergeBase, prodOverlay, candidate);
     reading.off.push(...one.off);
     reading.refused.push(...one.refused);
+    for (const flag of candidate.flags) {
+      if (!one.off.some((o) => o.flag === flag)) {
+        uncounted.add(flag);
+      }
+    }
   }
-  return reading;
+  return { ...reading, off: reading.off.filter((o) => !uncounted.has(o.flag)) };
 }
 
 async function readCandidate(

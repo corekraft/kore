@@ -206,7 +206,9 @@ const BUILDERS: Record<Pattern, Builder> = {
     };
   },
   "feature-flagged": (files, overlays, constants, gates) => {
-    const flags = [...flagChanges(files), ...appFlagChanges(files)];
+    const overlayChanges = flagChanges(files);
+    const appChanges = appFlagChanges(files);
+    const flags = [...overlayChanges, ...appChanges];
     if (flags.length > 0) {
       const declared = gates.appDeclaredOff ?? [];
       const isDeclaredOff = (f: { flag: string; environment: string }) =>
@@ -225,8 +227,10 @@ const BUILDERS: Record<Pattern, Builder> = {
       return {
         flags,
         flagPresentAndOff:
-          flags.every((f) => !f.value || isDeclaredOff(f)) ||
-          flipEntered(files, flags, overlays),
+          [
+            ...overlayChanges,
+            ...appChanges.filter((f) => !isDeclaredOff(f)),
+          ].every((f) => !f.value) || flipEntered(files, flags, overlays),
         ...(undeclared.length > 0 ? { undeclaredAppFlags: undeclared } : {}),
       };
     }
