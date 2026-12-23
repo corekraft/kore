@@ -1,0 +1,384 @@
+import base64
+import io
+import json
+import os
+import subprocess
+import tarfile
+import tempfile
+import threading
+import unittest
+from unittest import mock
+import urllib.error
+import urllib.request
+
+import claude_input
+import relay
+import work
+
+TICKET = "Fix the typo.\n$(touch /tmp/never)\n"
+
+
+def archive(files, top="corekraft-kore-0123456"):
+    stored = io.BytesIO()
+    with tarfile.open(fileobj=stored, mode="w:gz") as tar:
+        for name, content in files.items():
+            member = tarfile.TarInfo(top + "/" + name)
+            member.size = len(content)
+            member.mode = 0o755 if name.endswith(".sh") else 0o644
+            tar.addfile(member, io.BytesIO(content.encode()))
+    return stored.getvalue()
+
+
+SOURCE = archive({"README.md": "read me\n", ".gitignore": "*.log\n", "kept.log": "kept\n", "bin/run.sh": "true\n"})
+
+
+class Claude:
+    def __init__(self):
+        self.works = True
+        self.waits = True
+        self.starts = True
+        self.said = []
+
+    def ensure_waiting(self):
+        if not self.waits:
+            raise claude_input.NotWaiting("No Claude Code waits.")
+
+    def is_working(self):
+        return self.works
+
+    def say(self, sentence):
+        self.ensure_waiting()
+        self.said.append(sentence)
+        if not self.starts:
+            raise claude_input.NotStarted("Claude Code did not start")
+
+
+class WorkCase(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.TemporaryDirectory()
+        self.addCleanup(self.home.cleanup)
+        self.folder = os.path.join(self.home.name, "ticket")
+        self.claude = Claude()
+        self.work = work.Work(self.folder, self.claude)
+
+    def path(self, *parts):
+        return os.path.join(self.folder, *parts)
+
+    def read(self, *parts):
+        with open(self.path(*parts)) as file:
+            return file.read()
+
+    def git(self, *arguments):
+        return subprocess.run(["git", "-C", self.path("source"), *arguments], capture_output=True, text=True, check=True).stdout
+
+    def end(self):
+        open(self.path("done"), "w").close()
+
+
+class WorkTest(WorkCase):
+    def test_puts_the_source_below_its_top_folder_and_the_ticket_text_in_a_file(self):
+        self.assertEqual("working", self.work.start(8519, TICKET, SOURCE))
+        self.assertEqual("read me\n", self.read("source", "README.md"))
+        self.assertTrue(os.access(self.path("source", "bin", "run.sh"), os.X_OK))
+        self.assertEqual(TICKET, self.read("ticket.md"))
+
+    def test_types_one_fixed_sentence_that_names_the_files_and_holds_no_ticket_text(self):
+        self.work.start(8519, TICKET, SOURCE)
+        [sentence] = self.claude.said
+        for name in ("ticket.md", "source", "done"):
+            self.assertIn(self.path(name), sentence)
+        self.assertNotIn("typo", sentence)
+        self.assertNotIn("8519", sentence)
+        self.assertNotIn("\n", sentence)
+
+    def test_makes_one_base_commit_that_holds_each_file_of_the_source(self):
+        self.work.start(8519, TICKET, SOURCE)
+        self.assertEqual([".gitignore", "README.md", "bin/run.sh", "kept.log"], self.git("ls-files").split())
+        self.assertEqual(self.work.base, self.git("rev-parse", "HEAD").strip())
+        self.assertEqual("1", self.git("rev-list", "--count", "HEAD").strip())
+        self.assertEqual("", self.git("status", "--porcelain"))
+
+    def test_lets_the_agent_commit_in_the_source(self):
+        self.work.start(8519, TICKET, SOURCE)
+        self.git("commit", "--allow-empty", "-m", "work")
+
+    def test_changes_nothing_when_claude_code_does_not_wait(self):
+        self.work.start(8519, TICKET, SOURCE)
+        self.end()
+        self.claude.waits = False
+        with self.assertRaises(claude_input.NotWaiting):
+            self.work.start(8520, "other", archive({"other": "x"}))
+        self.assertEqual(TICKET, self.read("ticket.md"))
+        self.assertEqual("ended", self.work.start(8519, TICKET, SOURCE))
+
+    def test_says_that_the_work_did_not_start_and_tries_again_only_when_asked(self):
+        self.claude.starts = False
+        self.assertEqual("notStarted", self.work.start(8519, TICKET, SOURCE))
+        self.assertEqual(1, len(self.claude.said))
+        self.claude.starts = True
+        self.assertEqual("working", self.work.start(8519, TICKET, SOURCE))
+        self.assertEqual(2, len(self.claude.said))
+
+    def test_starts_nothing_again_for_the_same_number(self):
+        self.work.start(8519, TICKET, SOURCE)
+        with open(self.path("source", "README.md"), "w") as file:
+            file.write("changed by the agent\n")
+        self.claude.waits = False
+        self.assertEqual("working", self.work.start(8519, TICKET, SOURCE))
+        self.end()
+        self.assertEqual("ended", self.work.start(8519, TICKET, SOURCE))
+        self.assertEqual("changed by the agent\n", self.read("source", "README.md"))
+        self.assertEqual(1, len(self.claude.said))
+
+    def test_refuses_another_number_while_one_is_open(self):
+        self.work.start(8519, TICKET, SOURCE)
+        with self.assertRaises(work.Busy) as refused:
+            self.work.start(8520, "other", SOURCE)
+        self.assertIn("8519", str(refused.exception))
+        self.assertEqual(TICKET, self.read("ticket.md"))
+
+    def test_replaces_the_source_and_the_marker_for_a_new_number_after_an_end(self):
+        self.work.start(8519, TICKET, SOURCE)
+        os.mkdir(self.path("source", "locked"))
+        open(self.path("source", "locked", "file"), "w").close()
+        os.chmod(self.path("source", "locked"), 0o500)
+        self.end()
+        self.assertEqual("working", self.work.start(8520, "next", archive({"new": "x"})))
+        self.assertEqual(["new"], self.git("ls-files").split())
+        self.assertFalse(os.path.exists(self.path("done")))
+
+    def test_refuses_an_archive_that_it_cannot_unpack_and_types_nothing(self):
+        outside = io.BytesIO()
+        with tarfile.open(fileobj=outside, mode="w:gz") as tar:
+            tar.addfile(tarfile.TarInfo("top/../../outside"))
+        for broken in (b"not a tar", SOURCE[:40], outside.getvalue(), archive({})):
+            with self.subTest(broken=broken[:20]), self.assertRaises(work.BadSource):
+                self.work.start(8519, TICKET, broken)
+        self.assertEqual([], self.claude.said)
+        self.assertFalse(os.path.exists(os.path.join(self.home.name, "outside")))
+
+
+class ReadWorkTest(WorkCase):
+    def setUp(self):
+        super().setUp()
+        self.work.start(8519, TICKET, SOURCE)
+
+    def write(self, name, content):
+        with open(self.path("source", name), "wb") as file:
+            file.write(content)
+
+    def changes(self):
+        self.end()
+        result = self.work.read(8519)
+        self.assertEqual("ended", result["state"])
+        return {change.pop("path"): change for change in result["changes"]}
+
+    def written(self, content, mode="100644"):
+        return {"mode": mode, "content": base64.b64encode(content).decode()}
+
+    def test_holds_no_work_of_another_number(self):
+        self.assertIsNone(self.work.read(8520))
+
+    def test_holds_no_work_when_a_dialog_opens_before_the_sentence(self):
+        self.end()
+
+        def opens(sentence):
+            raise claude_input.NotWaiting("A dialog opened.")
+
+        self.claude.say = opens
+        with self.assertRaises(claude_input.NotWaiting):
+            self.work.start(8520, TICKET, SOURCE)
+        self.assertIsNone(self.work.read(8520))
+        self.assertIsNone(self.work.read(8519))
+
+    def test_numbers_each_new_wait_for_the_owner_and_never_twice(self):
+        seen = []
+        for works in (True, False, False, True, False):
+            self.claude.works = works
+            seen.append(self.work.read(8519))
+        working, first, second = {"state": "working"}, {"state": "waiting", "wait": 1}, {"state": "waiting", "wait": 2}
+        self.assertEqual([working, first, first, working, second], seen)
+        self.end()
+        self.work.start(8520, TICKET, SOURCE)
+        self.assertEqual({"state": "waiting", "wait": 3}, self.work.read(8520))
+
+    def test_says_that_the_work_did_not_start_also_when_a_marker_exists(self):
+        self.end()
+        self.claude.starts = False
+        self.work.start(8520, TICKET, SOURCE)
+        self.end()
+        self.assertEqual({"state": "notStarted"}, self.work.read(8520))
+
+    def test_gives_no_change_for_an_untouched_source(self):
+        self.assertEqual({}, self.changes())
+
+    def test_gives_each_change_since_the_base_commit_also_after_the_agent_commits(self):
+        self.write("README.md", b"new\n")
+        self.git("commit", "--quiet", "--all", "--message", "work")
+        self.write("added.sh", b"\x00\xff")
+        os.chmod(self.path("source", "added.sh"), 0o755)
+        os.remove(self.path("source", "bin", "run.sh"))
+        self.assertEqual(
+            {"README.md": self.written(b"new\n"), "added.sh": self.written(b"\x00\xff", "100755"), "bin/run.sh": {"deleted": True}},
+            self.changes(),
+        )
+
+    def test_gives_a_change_of_an_ignored_file_of_the_source_and_no_new_ignored_file(self):
+        self.write("kept.log", b"changed\n")
+        self.write("build.log", b"output\n")
+        self.assertEqual({"kept.log": self.written(b"changed\n")}, self.changes())
+
+    def test_reports_a_link_and_a_repository_inside_and_follows_neither(self):
+        os.symlink("/etc/hostname", self.path("source", "link"))
+        inner = self.path("source", "inner")
+        subprocess.run(["git", "init", "--quiet", inner], check=True)
+        self.git("-C", inner, "-c", "user.name=a", "-c", "user.email=a@b.invalid", "commit", "-qm", "x", "--allow-empty")
+        self.assertEqual({"link": self.written(b"/etc/hostname", "120000"), "inner": self.written(b"", "160000")}, self.changes())
+
+    def test_gives_the_same_changes_after_the_end_whatever_happens_to_the_source(self):
+        self.write("README.md", b"new\n")
+        self.end()
+        first = self.work.read(8519)
+        self.write("README.md", b"later\n")
+        self.assertEqual(first, self.work.read(8519))
+
+    def test_gives_no_file_of_a_result_over_a_limit(self):
+        def many():
+            for index in range(201):
+                self.write("file%d" % index, b"")
+
+        def one_large():
+            self.write("large", bytes(1024 * 1024 + 1))
+
+        def large_in_total():
+            for index in range(6):
+                self.write("file%d" % index, bytes([index]) * (1000 * 1000))
+
+        for number, fill in enumerate((many, one_large, large_in_total), 8520):
+            with self.subTest(fill=fill.__name__):
+                fill()
+                self.end()
+                self.assertEqual({"state": "tooLarge"}, self.work.read(number - 1))
+                self.work.start(number, TICKET, SOURCE)
+
+    def test_says_that_a_name_that_is_not_utf_8_cannot_be_read(self):
+        with open(os.path.join(os.fsencode(self.path("source")), b"caf\xe9"), "wb"):
+            pass
+        self.end()
+        self.assertEqual({"state": "unreadable"}, self.work.read(8519))
+
+
+class Started:
+    def __init__(self):
+        self.answer = "working"
+        self.started = []
+
+    def read(self, number):
+        if isinstance(self.answer, BaseException):
+            raise self.answer
+        return self.answer
+
+    def start(self, number, ticket, archive):
+        self.started.append((number, ticket, archive))
+        if isinstance(self.answer, BaseException):
+            raise self.answer
+        return self.answer
+
+
+class PutWorkTest(unittest.TestCase):
+    def setUp(self):
+        self.work = Started()
+        server = relay.server(("127.0.0.1", 0), "hc", self.work)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.base = "http://127.0.0.1:%d" % server.server_address[1]
+
+    def put(self, path="/work/8519", body=None):
+        if body is None:
+            body = json.dumps({"ticket": TICKET, "source": base64.b64encode(SOURCE).decode()}).encode()
+        request = urllib.request.Request(self.base + path, data=body, method="PUT")
+        try:
+            with urllib.request.urlopen(request, timeout=10) as answer:
+                return answer.status, json.load(answer)
+        except urllib.error.HTTPError as refused:
+            with refused:
+                return refused.code, json.load(refused)
+
+    def test_gives_the_number_the_text_and_the_source_to_the_work_and_answers_its_state(self):
+        for state in ("working", "ended", "notStarted"):
+            self.work.answer = state
+            self.assertEqual((200, {"state": state}), self.put())
+        self.assertEqual((8519, TICKET, SOURCE), self.work.started[0])
+
+    def test_answers_why_it_started_nothing(self):
+        causes = (
+            (409, work.Busy("The work of ticket 1 is open.")),
+            (409, claude_input.NotWaiting("No Claude Code waits.")),
+            (400, work.BadSource("The source holds no file.")),
+        )
+        for status, cause in causes:
+            with self.subTest(cause=cause):
+                self.work.answer = cause
+                self.assertEqual((status, {"error": str(cause)}), self.put())
+
+    def test_says_to_free_the_disk_when_it_cannot_write_the_source(self):
+        for cause in (OSError("No space left on device"), subprocess.TimeoutExpired("git", 120)):
+            with self.subTest(cause=cause):
+                self.work.answer = cause
+                status, answer = self.put()
+                self.assertEqual(500, status)
+                self.assertIn(str(cause), answer["error"])
+                self.assertIn("Free the disk", answer["error"])
+
+    def test_refuses_a_request_that_is_not_work_and_gives_nothing_to_the_work(self):
+        whole = {"ticket": "text", "source": "eA=="}
+        bodies = [b"not json", b"[]", json.dumps({**whole, "ticket": 1}).encode()]
+        bodies += [json.dumps({**whole, "source": source}).encode() for source in ("!", 1, None)]
+        bodies += [json.dumps({"ticket": "text"}).encode(), b'{"ticket": "\\ud800", "source": "eA=="}']
+        for body in bodies:
+            with self.subTest(body=body):
+                status, answer = self.put(body=body)
+                self.assertEqual(400, status)
+                self.assertIn("PUT /work/<number>", answer["error"])
+        for path in ("/work/0", "/work/x", "/work/1/more", "/commands"):
+            with self.subTest(path=path):
+                self.assertEqual(400, self.put(path=path, body=json.dumps(whole).encode())[0])
+        self.assertEqual([], self.work.started)
+
+    def get(self, path="/work/8519"):
+        try:
+            with urllib.request.urlopen(self.base + path, timeout=10) as answer:
+                return answer.status, json.load(answer)
+        except urllib.error.HTTPError as refused:
+            with refused:
+                return refused.code, json.load(refused)
+
+    def test_gives_out_the_state_that_the_work_reads(self):
+        self.work.answer = {"state": "ended", "changes": []}
+        self.assertEqual((200, {"state": "ended", "changes": []}), self.get())
+
+    def test_says_how_to_start_work_that_it_does_not_hold(self):
+        self.work.answer = None
+        status, answer = self.get("/work/7")
+        self.assertEqual(404, status)
+        self.assertIn("PUT /work/7", answer["error"])
+
+    def test_says_to_call_again_when_it_cannot_read_the_result(self):
+        self.work.answer = OSError("git add exited 128")
+        status, answer = self.get()
+        self.assertEqual(500, status)
+        self.assertIn("git add exited 128", answer["error"])
+        self.assertIn("call again", answer["error"])
+
+    def test_takes_a_source_over_the_limit_of_a_command_and_refuses_one_over_its_own(self):
+        large = json.dumps({"ticket": "text", "source": "A" * 1000000}).encode()
+        self.assertEqual(200, self.put(body=large)[0])
+        with mock.patch.object(relay, "WORK_LIMIT", 100):
+            status, answer = self.put()
+        self.assertEqual(413, status)
+        self.assertIn("100 bytes", answer["error"])
+
+
+if __name__ == "__main__":
+    unittest.main()
