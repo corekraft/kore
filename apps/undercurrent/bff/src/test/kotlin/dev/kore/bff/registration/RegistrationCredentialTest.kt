@@ -235,6 +235,33 @@ class RegistrationCredentialTest :
                 check.accepts(bearer(signedWith(key, claims()))) shouldBe false
             }
 
+            it("refuses a held key once a fetch fails, and accepts it again after a fetch succeeds") {
+                var now = Instant.parse("2026-12-23T07:00:00Z")
+                var failing = false
+                val check =
+                    RegistrationCredentialCheck(
+                        registrationJwtDecoder(
+                            CachedKeySet(
+                                fetch = { if (failing) throw IllegalStateException("down") else keys },
+                                cooldown = COOLDOWN,
+                                clock = { now },
+                            ),
+                            ISSUER,
+                            ALLOWED,
+                        )
+                    )
+                check.accepts(bearer(signedWith(key, claims()))) shouldBe true
+
+                failing = true
+                now = now.plusSeconds(11)
+                check.accepts(bearer(signedWith(keyWithId("unknown-kid"), claims()))) shouldBe false
+                check.accepts(bearer(signedWith(key, claims()))) shouldBe false
+
+                failing = false
+                now = now.plusSeconds(11)
+                check.accepts(bearer(signedWith(key, claims()))) shouldBe true
+            }
+
             it("reads the key set from a 200 answer") {
                 val answer = KeySetAnswer(200, ByteArrayInputStream(keys.toString().toByteArray()))
                 keySetFetcher(URI.create("http://127.0.0.1:9443/k"), send = {

@@ -7,7 +7,7 @@ last-verified: 2026-12-23
 
 # ADR 0352: The registration route trusts a Kubernetes service account token, checked against the cluster key set
 
-Source: [`infra/plans/24-undercurrent-cockpit.md` § Step 14](../../../../infra/plans/24-undercurrent-cockpit.md#step-14-owners-register-their-subjects)
+Source: [`infra/plans/24-undercurrent-cockpit.md` § Owners Register Their Subjects](../../../../infra/plans/24-undercurrent-cockpit.md#step-14-owners-register-their-subjects)
 
 Refines: [Undercurrent is a platform service that keeps the records of every subject Kore runs](../../../decisions/0306-undercurrent-is-a-platform-service-that-keeps-the-records-of-every-subject-kore-runs.md). It adds how a subject proves its identity when it registers.
 
