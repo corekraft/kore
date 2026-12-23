@@ -5,7 +5,7 @@ date: 2026-12-23
 last-verified: 2026-12-23
 ---
 
-# ADR 0373: The release job blocks an image with a fixable Critical or High finding after a clean audit window
+# ADR 0389: The release job blocks an image with a fixable Critical or High finding after a clean audit window
 
 Source: [Decide when a vulnerability blocks a newly built Kore image](https://github.com/corekraft/kore/issues/5880)
 
@@ -13,7 +13,7 @@ Refines: [Image scanning uses Syft and Grype, audit first](0258-image-scanning-u
 
 ## Context
 
-[Image scanning uses Syft and Grype, audit first](0258-image-scanning-uses-syft-and-grype-audit-first.md) puts the image findings in audit mode. No scan blocks an image yet. That record leaves the move to enforce for a later decision. This record decides when a finding blocks a newly built Kore image.
+[Image scanning uses Syft and Grype, audit first](0258-image-scanning-uses-syft-and-grype-audit-first.md) puts the image findings in audit mode. No vulnerability scan blocks an image yet. That record leaves the move to enforce for a later decision. This record decides when a finding blocks a newly built Kore image.
 
 [Report vulnerabilities in the locked images on a schedule, in audit mode](https://github.com/corekraft/kore/issues/1154) adds a scheduled report of those findings. The ticket is open. No workflow runs that report yet, and the report blocks nothing.
 
@@ -28,11 +28,11 @@ Refines: [Image scanning uses Syft and Grype, audit first](0258-image-scanning-u
 5. **No fix, and accepted findings.** A finding with no fix does not block. It needs an accepted entry. Each entry has a reason and an expiry date, as [Image scanning uses Syft and Grype, audit first](0258-image-scanning-uses-syft-and-grype-audit-first.md) requires. The release gate fails an expired entry for each image that the release job builds. The expiry check never runs as a merge check, so a date cannot break an unrelated merge.
 6. **Clean window.** The block can start only after 30 consecutive nightly runs. The runs come from [Report vulnerabilities in the locked images on a schedule, in audit mode](https://github.com/corekraft/kore/issues/1154). The count starts at the first green scheduled run, so the report must run clean before the block starts. In those runs, no image of point 2 has an unaccepted Critical or High finding, with or without a fix. The closing comment of that ticket records this trigger.
 
-The switch of a scan from audit to enforce is not decided here. It stays with the owner and follows a live proof. The clean window in point 6 is a precondition for that switch, not the switch itself.
+The switch of a vulnerability scan from audit to enforce is not decided here. It stays with the owner and follows a live proof. The clean window in point 6 is a precondition for that switch, not the switch itself.
 
 ## Consequences
 
 - The release job scans each image that it builds before the push and the signature. An image with a blocking finding gets no release signature.
 - A pinned image that a release does not rebuild cannot stop a release or a merge. A ticket with a due date tracks its finding.
 - An accepted entry for an image that the release builds fails the release gate when it expires. No merge fails on a date.
-- Until the owner decides the switch of a scan from audit to enforce, no scan blocks an image.
+- Until the owner decides the switch of a vulnerability scan from audit to enforce, no vulnerability scan blocks an image.

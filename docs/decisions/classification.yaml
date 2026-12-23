@@ -1472,4 +1472,9 @@
       "home": "host-node",
       "why": "Sets the memory and vCPU sizes of the kore-epyc VMs, which the host owns.",
     },
+  "0389":
+    {
+      "home": "images",
+      "why": "Sets when a fixable Critical or High finding blocks the release job that builds a Kore image, after a clean audit window.",
+    },
 }
