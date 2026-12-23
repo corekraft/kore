@@ -147,6 +147,8 @@ class SubstrateSandboxCluster(
 
     override fun unreadable(): List<String> = records.unreadable()
 
+    override fun suborgs(): Set<String> = records.all().map { it.spec.suborg }.toSet()
+
     override fun setState(id: String, state: SandboxState, holder: String?): SandboxRecord =
         records.update(id) { it.copy(state = state, holder = holder) } ?: throw SandboxNotFound(id)
 
