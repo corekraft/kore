@@ -93,7 +93,10 @@ class BuildSubjectTest {
         val refusal = refusedOf(listOf(request("7", Station.LIVE, title = "Fix ghp_abcdefghijklmnopqrstuvwxyz0123")))
 
         assertThat(refusal.code).isEqualTo("subject-refused")
-        assertThat(refusal.message).contains("`7`")
+        assertThat(refusal.message)
+            .contains("`7`")
+            .contains("https://github.com/corekraft/kore/issues/8291")
+            .doesNotContain("ghp_abcdefghijklmnopqrstuvwxyz0123")
     }
 
     @Test
@@ -117,7 +120,10 @@ class BuildSubjectTest {
         val refusal = refusedOf(listOf(request(longKey, Station.LIVE)))
 
         assertThat(refusal.code).isEqualTo("subject-refused")
-        assertThat(refusal.message).doesNotContain(longKey).contains("https://github.com/corekraft/kore/issues/8291")
+        assertThat(refusal.message)
+            .doesNotContain(longKey)
+            .contains("https://github.com/corekraft/kore/issues/8291")
+            .contains("1 to 60 characters")
     }
 
     @Test

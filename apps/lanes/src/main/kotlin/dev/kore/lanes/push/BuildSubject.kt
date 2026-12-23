@@ -73,15 +73,18 @@ private fun refusalOf(candidate: Candidate): SubjectBuild.Refused? {
     if (source.key.isEmpty() || source.key.length > MAX_KEY_CHARACTERS || problemIn(source.key) != null) {
         return refused(
             "$named has a key that is empty, longer than $MAX_KEY_CHARACTERS characters, or holds text that the subject refuses. " +
-                "Give that request a shorter key with no token, path or @ sign, then push again. The key is not shown, because it may hold a secret.",
+                "Give that request a key of 1 to $MAX_KEY_CHARACTERS characters with no token, path or @ sign, then push again. " +
+                "The key is not shown, because it may hold a secret.",
         )
     }
     if (source.title.isEmpty()) {
-        return refused("The title of the request `${source.key}` is empty. Give it a title of 1 to $MAX_TITLE_CHARACTERS characters, then push again.")
+        return refused(
+            "The title of ${ownerOf(source)} is empty. Give it a title of 1 to $MAX_TITLE_CHARACTERS characters, then push again.",
+        )
     }
     problemIn(source.title)?.let { problem ->
         return refused(
-            "The title of the request `${source.key}` holds text that Lanes refuses ($problem). Remove it from the title, then push again.",
+            "The title of ${ownerOf(source)} holds text that Lanes refuses ($problem). Remove it from the title, then push again.",
         )
     }
     if (!isValidLink(source.link)) {
@@ -92,6 +95,9 @@ private fun refusalOf(candidate: Candidate): SubjectBuild.Refused? {
     }
     return null
 }
+
+private fun ownerOf(source: SourceRequest): String =
+    if (isValidLink(source.link)) "the request at ${source.link} (key `${source.key}`)" else "the request `${source.key}`"
 
 private fun isValidLink(link: String): Boolean =
     link.length <= MAX_LINK_CHARACTERS && LINK_PATTERN.matches(link) && problemIn(link) == null
