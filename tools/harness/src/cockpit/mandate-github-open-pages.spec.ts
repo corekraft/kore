@@ -79,7 +79,7 @@ describe("more than 100 open pull requests", () => {
 function openingBetweenPages(pulls: ReturnType<typeof open>): Fetch {
   const list = [...pulls];
   return async (_url, init) => {
-    const body = String(init?.body);
+    const body = typeof init?.body === "string" ? init.body : "";
     let reply = searchReply([]);
     if (body.includes(ISSUE_LABELS)) {
       reply = LABELS;
