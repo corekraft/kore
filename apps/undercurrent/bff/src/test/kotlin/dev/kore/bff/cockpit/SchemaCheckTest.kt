@@ -59,13 +59,14 @@ class SchemaCheckTest :
                 SchemaCheck.check(fixture("all-well")).shouldBeEmpty()
             }
 
-            it("refuses a mandate with a field the layout does not name, and names that field") {
+            it("refuses a mandate with a field the layout does not name, and does not name it") {
                 val section = mandateSection()
                 (section.get(0) as ObjectNode).put("colour", "red")
 
                 val errors = SchemaCheck.check(withMandates(section))
 
-                errors.single() shouldContain "colour"
+                errors.single() shouldContain "an unknown field whose name is not shown"
+                errors.single() shouldNotContain "colour"
             }
 
             it("refuses a mandates section that is not a list of mandates") {
