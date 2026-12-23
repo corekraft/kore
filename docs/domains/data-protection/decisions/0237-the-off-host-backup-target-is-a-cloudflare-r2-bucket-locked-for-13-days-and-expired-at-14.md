@@ -144,3 +144,23 @@ path and an own bucket always go together.
   applies the Secret of the entry from stdin.
 
 No environment declares an entry yet, and `database-backups` is off.
+
+## Refinement, 2026-12-23: the upload guard refuses a backup past a size limit
+
+The size watch of this record has a dashboard check each month and an owner
+decision on the bill. The upload guard can refuse an upload when the bytes
+already stored, plus the bytes of the dump, plus the stage-ledger reserve, pass
+the limit. Nothing calls the guard yet.
+
+- **The limit.** 9000000000 bytes by default, just under the 10 GB that the
+  account has free. A higher limit costs money, so the owner decides it.
+- **The reserve.** 500000000 bytes by default. The owner set it on 2026-12-23,
+  because the ticket [feat(undercurrent): list the backup bucket and check the total against a limit](https://github.com/corekraft/kore/issues/5838) gives no reserve. It is configurable.
+- **The listed total.** The 10 GB free tier is shared by every backup bucket of
+  the account. So the caller passes the bytes of every backup bucket of the
+  account, at least `kore-backups` and `kore-flagger-backups`, and not the bytes
+  of one bucket. The reserve covers only the stage-ledger copy. The guard does
+  not choose which buckets count.
+- **The refusal.** The refusal names the bytes in the backup buckets of the account, the dump, the
+  reserve and the limit. It says that only objects past the 13-day lock can be
+  removed, and that a higher limit costs money.
