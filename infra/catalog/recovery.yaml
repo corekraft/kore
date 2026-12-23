@@ -254,11 +254,11 @@
         "schedule":
           {
             "kind": "on-demand",
-            "trigger": "do the rebuild steps of decision 11 of the record Kore installs Agent Substrate from unchanged copies of its upstream files (0368), with --context <context>, the kubeContext in infra/environments/local/environment.yaml (behind agent-substrate, off)"
+            "trigger": "do the rebuild steps of decision 11 of the record Kore installs Agent Substrate from unchanged copies of its upstream files (docs/domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md), with --context <context>, the kubeContext in infra/environments/local/environment.yaml (behind agent-substrate, off)"
           },
         "rpoMinutes": null,
         "rtoMinutes": 60,
-        "reason": "No backup covers the claim. The golden tags are in this database, so after its loss the golden snapshots in the store are orphans, and the store and the database are rebuilt together. A new database makes its roles and schema at its start. The rebuild steps put the access policies, atespaces and actor templates back, and each golden build runs again. A loss ends each signed-in agent sandbox, so its owner signs in again. rtoMinutes 60 is an estimate, not measured; a live spec will measure it (ticket #8799)."
+        "reason": "No backup covers the claim. The golden tags are in this database, so after its loss the golden snapshots in the store are orphans, and the store and the database are rebuilt together. A new database makes its roles and schema at its start. The rebuild steps put the worker pools, access policies, atespaces and actor templates back, and each golden build runs again. A loss ends each signed-in agent sandbox, so its owner signs in again. rtoMinutes 60 is an estimate, not measured; a live spec will measure it."
       },
       {
         "name": "vps-agent-substrate-database",
@@ -270,11 +270,11 @@
         "schedule":
           {
             "kind": "on-demand",
-            "trigger": "do the rebuild steps of decision 11 of the record Kore installs Agent Substrate from unchanged copies of its upstream files (0368), with --context <context>, the kubeContext in infra/environments/vps/environment.yaml (behind agent-substrate, off)"
+            "trigger": "do the rebuild steps of decision 11 of the record Kore installs Agent Substrate from unchanged copies of its upstream files (docs/domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md), with --context <context>, the kubeContext in infra/environments/vps/environment.yaml (behind agent-substrate, off)"
           },
         "rpoMinutes": null,
         "rtoMinutes": 60,
-        "reason": "No backup covers the claim. The golden tags are in this database, so after its loss the golden snapshots in the store are orphans, and the store and the database are rebuilt together. A new database makes its roles and schema at its start. The rebuild steps put the access policies, atespaces and actor templates back, and each golden build runs again. A loss ends each signed-in agent sandbox, so its owner signs in again. rtoMinutes 60 is an estimate, not measured; a live spec will measure it (ticket #8799)."
+        "reason": "No backup covers the claim. The golden tags are in this database, so after its loss the golden snapshots in the store are orphans, and the store and the database are rebuilt together. A new database makes its roles and schema at its start. The rebuild steps put the worker pools, access policies, atespaces and actor templates back, and each golden build runs again. A loss ends each signed-in agent sandbox, so its owner signs in again. rtoMinutes 60 is an estimate, not measured; a live spec will measure it."
       }
     ]
 }
