@@ -1,11 +1,7 @@
 # undercurrent
 A live shared board, built by the Kore factory and run on kore-vps as the platform's canary tenant
 
-## Frontend layout test
-
-`frontend/layout/` holds a test that opens the cockpit screen in a real browser, as a phone 390 pixels wide. `npm test` does not run it, and `npm test` needs no browser. CI runs it in the `undercurrent` job of `check.yml` on each change of the app.
-
-To run it on your host, run `mise run test-undercurrent-layout` from the repository root. The task runs the test in the Playwright image that `scripts/layout.sh` pins by digest. It needs Docker.
+The layout test of the frontend, in `frontend/layout/`, runs in CI only.
 
 ## BFF
 

@@ -64,7 +64,7 @@ async function launch(): Promise<Browser> {
   } catch (cause) {
     if (!(cause instanceof Error) || !cause.message.includes("Executable doesn't exist")) throw cause;
     throw new Error(
-      'No Chromium is installed for the layout test. Run `mise run test-undercurrent-layout`, which runs it in the pinned browser image, or run `npm exec -- playwright-core install chromium-headless-shell` in apps/undercurrent/frontend and then `npm run test:layout`.',
+      'No Chromium is installed for the layout test. CI installs it in the `undercurrent` job. To get it, run `npm exec -- playwright-core install chromium-headless-shell` in apps/undercurrent/frontend, then `npm run test:layout`.',
       { cause },
     );
   }
@@ -95,7 +95,7 @@ async function openCockpit(address: string): Promise<Page> {
   });
   if (textWidth === 0) {
     throw new Error(
-      'The browser drew no text, so no width it reports is true. Run `mise run test-undercurrent-layout`, whose browser image has fonts, or install a font, on Debian the package fonts-dejavu-core.',
+      'The browser drew no text, so no width it reports is true. Install a font, on Debian the package fonts-dejavu-core, then run `npm run test:layout` again.',
     );
   }
   return opened;

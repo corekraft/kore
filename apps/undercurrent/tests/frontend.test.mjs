@@ -465,12 +465,6 @@ test('npm test starts no browser, because the layout test has its own script', (
   assert.match(read(join(frontendDir, 'vite.config.ts')), /exclude: \[\.\.\.configDefaults\.exclude, 'layout'\]/);
 });
 
-test('the layout script runs the browser image by its digest, at the version of the browser driver', () => {
-  const script = read(join(repoDir, 'scripts', 'layout.sh'));
-  const [, version] = /mcr\.microsoft\.com\/playwright:v([\d.]+)-noble@sha256:[0-9a-f]{64}/.exec(script) ?? [];
-  assert.equal(version, frontendPackage().devDependencies['playwright-core']);
-});
-
 test('the frontend lint script allows no warning, so an ESLint warning fails the check', () => {
   assert.match(frontendPackage().scripts.lint, /(^|\s)--max-warnings 0(\s|$)/);
 });
