@@ -187,3 +187,19 @@ describe("a holding commit that is built a second time", () => {
     },
   );
 });
+
+describe("a holding commit that holds a secret", () => {
+  it("is refused before anything is built, without showing the value", async () => {
+    const token = ["sk", "ant", "oat01", "made-up-".repeat(8)].join("-");
+    const name = await held({ "env.txt": `TOKEN=${token}\n` }, []);
+
+    const refused = new Holding(runner, root).check(name);
+
+    await expect(refused).rejects.toThrow(
+      "`env.txt` holds a secret the scan flags (Claude credential)",
+    );
+    await expect(refused).rejects.not.toThrow(token);
+    expect(await git(root, "branch", "--format=%(refname:short)")).toBe("main");
+    expect(await git(root, "status", "--porcelain")).toBe("");
+  });
+});
