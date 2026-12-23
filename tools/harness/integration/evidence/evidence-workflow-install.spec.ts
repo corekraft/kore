@@ -29,6 +29,28 @@ describe("the evidence workflow installs the tools the integration tests call", 
   });
 });
 
+describe("the integration tier installs the secret scanner its specs call", () => {
+  it.each(["integration.yml", "nightly.yml"])(
+    "installs trufflehog wherever %s installs the tools of a tier",
+    (file) => {
+      const tiers = workflow(file)
+        .split("\n")
+        .filter((line) => line.includes("install_args: node npm opa "));
+
+      expect(tiers).not.toEqual([]);
+      expect(tiers.filter((line) => !line.includes(" trufflehog"))).toEqual([]);
+    },
+  );
+
+  it("starts both integration jobs when a pull request changes the rule file, so those specs run", () => {
+    const shared = /shared='([^']+)'/.exec(workflow("integration.yml"))?.[1];
+
+    expect("tools/image-secret-scan/rules.yaml").toMatch(
+      new RegExp(shared ?? "(?!)"),
+    );
+  });
+});
+
 describe("the evidence workflow installs the kore dependencies in every run", () => {
   it("installs the tools/kore dependencies without install scripts, on every pull request, before the evidence is written", () => {
     const text = workflow("evidence.yml");

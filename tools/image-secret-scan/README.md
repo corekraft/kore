@@ -6,6 +6,8 @@
 python3 -B cli.py --scanner <trufflehog> --out <file> [--accepted <file>] [--known <name>] <name>=<image file>
 ```
 
+The history scan and the tree scan of `mise run scan-secrets`, the secret scans of the harness and the plaintext scan of the kore CLI read the same [rules.yaml](rules.yaml). A new rule in that file needs a maker of a made-up value in [made-up-secrets.mjs](made-up-secrets.mjs), or the `secret-rules.spec.ts` specs fail.
+
 The reasons are in [ADR 0370: The image workflow reads each file of an image for secrets before the push](../../docs/domains/images/decisions/0370-the-image-workflow-reads-each-file-of-an-image-for-secrets-before-the-push.md).
 
 The exit code is 0 when each image passes. It is 1 when there is a finding or a stop, also for an image argument that is not `name=file`. It is 2 when an option or an argument is missing or unknown.

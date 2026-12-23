@@ -11,9 +11,10 @@ const HIT = JSON.stringify({
 });
 
 describe("the secret scan runs the same TruffleHog check as mise run scan-secrets", () => {
-  it("scans stdin with the scan task's flags, failing on a finding", () => {
+  it("scans stdin with the scan task's rule file and flags, failing on a finding", () => {
     expect(SCAN_ARGS).toEqual([
       "stdin",
+      "--config=tools/image-secret-scan/rules.yaml",
       "--results=verified,unknown,unverified",
       "--no-update",
       "--fail",
@@ -27,6 +28,17 @@ describe("findingsOf reads each finding from the scanner's output", () => {
   it("returns the detector and the matched text of each finding, skipping log lines", () => {
     expect(findingsOf(`${LOG}\n${HIT}\n`)).toEqual([
       { detector: "Github", raw: RAW },
+    ]);
+  });
+
+  it("names a finding of the rule file by the rule's own name", () => {
+    const hit = JSON.stringify({
+      DetectorName: "CustomRegex",
+      ExtraData: { name: "made-up-rule" },
+      Raw: RAW,
+    });
+    expect(findingsOf(`${hit}\n`)).toEqual([
+      { detector: "made-up-rule", raw: RAW },
     ]);
   });
 

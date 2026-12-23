@@ -1,4 +1,6 @@
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { findRoot } from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
 import { detectDocument, type Finding } from "./plaintext-document.js";
 
@@ -19,6 +21,8 @@ const TRUFFLEHOG_ARGS = [
   "--no-verification",
   "--no-color",
 ];
+const RULE_FILE = "tools/image-secret-scan/rules.yaml";
+
 export async function plaintextFailures(
   source: PlaintextSource,
   input: PlaintextScanInput,
@@ -41,10 +45,12 @@ async function tokenFindings(
     return [];
   }
   const files = new Map(paths.map((path) => [join(dir, path), path]));
+  const platform = await findRoot(dirname(fileURLToPath(import.meta.url)));
   let stdout: string;
   try {
     ({ stdout } = await runner.run("trufflehog", [
       ...TRUFFLEHOG_ARGS,
+      `--config=${join(platform, RULE_FILE)}`,
       ...files.keys(),
     ]));
   } catch (error) {
@@ -71,7 +77,7 @@ function toFinding(line: string, files: Map<string, string>): Finding {
   );
   const file = field(filesystem, "file");
   const lineNumber = field(filesystem, "line");
-  const detector = field(parsed, "DetectorName");
+  const detector = detectorOf(parsed);
   const path = typeof file === "string" ? files.get(file) : undefined;
   if (
     path === undefined ||
@@ -83,6 +89,12 @@ function toFinding(line: string, files: Map<string, string>): Finding {
     );
   }
   return { path, line: lineNumber, rule: `plaintext-secret:${detector}` };
+}
+
+function detectorOf(parsed: unknown): unknown {
+  const name = field(parsed, "DetectorName");
+  const custom = field(field(parsed, "ExtraData"), "name");
+  return name === "CustomRegex" && typeof custom === "string" ? custom : name;
 }
 
 function field(value: unknown, name: string): unknown {

@@ -1,5 +1,6 @@
 export const SCAN_ARGS = [
   "stdin",
+  "--config=tools/image-secret-scan/rules.yaml",
   "--results=verified,unknown,unverified",
   "--no-update",
   "--fail",
@@ -14,6 +15,14 @@ export interface Finding {
   raw: string;
 }
 
+function detectorOf(record: Record<string, unknown>): unknown {
+  const custom = (record["ExtraData"] as { name?: unknown } | null | undefined)
+    ?.name;
+  return record["DetectorName"] === "CustomRegex" && typeof custom === "string"
+    ? custom
+    : record["DetectorName"];
+}
+
 export function findingsOf(stdout: string): Finding[] {
   const found: Finding[] = [];
   for (const line of stdout.split("\n")) {
@@ -24,13 +33,12 @@ export function findingsOf(stdout: string): Finding[] {
       continue;
     }
     const record = parsed as Record<string, unknown> | null;
-    if (
-      typeof record === "object" &&
-      record !== null &&
-      typeof record["DetectorName"] === "string" &&
-      typeof record["Raw"] === "string"
-    ) {
-      found.push({ detector: record["DetectorName"], raw: record["Raw"] });
+    if (typeof record !== "object" || record === null) {
+      continue;
+    }
+    const detector = detectorOf(record);
+    if (typeof detector === "string" && typeof record["Raw"] === "string") {
+      found.push({ detector, raw: record["Raw"] });
     }
   }
   return found;

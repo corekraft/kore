@@ -1,8 +1,10 @@
 import { beforeEach, expect, test, vi } from "vitest";
+import { findRoot } from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
 import { detectDocument, type Finding } from "./plaintext-document.js";
 import { plaintextFailures, type PlaintextSource } from "./plaintext-scan.js";
 
+vi.mock("../config/index.js");
 vi.mock("./plaintext-document.js");
 
 const dir = "/work/leads";
@@ -39,6 +41,7 @@ const LITERAL = ["name: leads", `stripe: ${TOKEN}`].join("\n");
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(findRoot).mockResolvedValue("/platform");
   vi.mocked(detectDocument).mockReturnValue([]);
 });
 
@@ -110,9 +113,31 @@ test("the scanner runs once over the tracked files' paths in the app directory, 
     "--no-update",
     "--no-verification",
     "--no-color",
+    "--config=/platform/tools/image-secret-scan/rules.yaml",
     `${dir}/config.yaml`,
     `${dir}/deploy/app.yaml`,
   ]);
+  expect(findRoot).toHaveBeenCalledWith(
+    expect.stringMatching(/[\\/]tools[\\/]kore[\\/]src[\\/]delivery$/),
+  );
+});
+
+test("a finding of the rule file is reported by the rule's own name", async () => {
+  const runner = trufflehog({
+    stdout: `${JSON.stringify({
+      SourceMetadata: {
+        Data: { Filesystem: { file: `${dir}/config.yaml`, line: 2 } },
+      },
+      DetectorName: "CustomRegex",
+      ExtraData: { name: "made-up-rule" },
+      Raw: TOKEN,
+    })}\n`,
+  });
+  const report = await plaintextFailures(tree({ "config.yaml": LITERAL }), {
+    runner,
+    dir,
+  });
+  expect(report).toEqual(["config.yaml:2: plaintext-secret:made-up-rule"]);
 });
 
 test("an app with a literal token, a private key and a SOPS document fails, naming each file and line, and no value", async () => {
