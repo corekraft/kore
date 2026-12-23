@@ -45,7 +45,7 @@ class Reader(io.RawIOBase):
     def readinto(self, buffer):
         left = self.deadline - time.monotonic()
         if left <= 0 or not select.select([self.stream], [], [], left)[0]:
-            raise TimeoutError("the client sent nothing complete in %s seconds" % self.seconds)
+            raise TimeoutError("nothing whole arrived in %s seconds. Send whole frames, and answer the pings." % self.seconds)
         return self.stream.recv_into(buffer)
 
 
@@ -172,9 +172,8 @@ def type_into(connection, terminal, child, done):
                 if len(words) == 3 and words[0] == b"resize":
                     resize(terminal, number(words[1], 24), number(words[2], 80))
     except (TimeoutError, ValueError) as broken:
-        reason = "%s. Send whole frames in order, and answer the pings." % broken
         with contextlib.suppress(OSError):
-            connection.send(ws.CLOSE, struct.pack("!H", 1008) + reason.encode()[: ws.MAX_CONTROL - 2])
+            connection.send(ws.CLOSE, struct.pack("!H", 1008) + str(broken).encode()[: ws.MAX_CONTROL - 2])
     except OSError:
         pass
     finally:

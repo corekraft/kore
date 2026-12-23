@@ -204,7 +204,7 @@ class RelayTest(unittest.TestCase):
                 connection.stream.sendall(broken)
                 if broken in cuts:
                     connection.stream.shutdown(socket.SHUT_WR)
-                self.assertIn(b"Send whole frames", self.assert_closed(connection))
+                self.assertIn(b"smaller messages" if broken == too_long else b"Send", self.assert_closed(connection))
                 self.assert_attach_ends()
                 write.assert_not_called()
 

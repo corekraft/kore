@@ -52,28 +52,28 @@ class Connection:
             if not head and kind is None:
                 return CLOSE, b""
             if len(head) < 2:
-                raise ValueError("the connection ended inside a message")
+                raise ValueError("the connection ended inside a message. Send each message whole.")
             final, opcode, size = head[0] & 0x80, head[0] & 0x0F, head[1] & 0x7F
             if size == 126:
                 size = struct.unpack("!H", self.exactly(2))[0]
             elif size == 127:
                 size = struct.unpack("!Q", self.exactly(8))[0]
             if len(message) + size > MAX_FRAME:
-                raise ValueError("the message is over %d bytes" % MAX_FRAME)
+                raise ValueError("the message is over %d bytes. Send smaller messages." % MAX_FRAME)
             mask = self.exactly(4) if head[1] & 0x80 else None
             payload = self.exactly(size)
             if mask:
                 payload = apply(mask, payload)
             if opcode >= CLOSE:
                 if not final or size > MAX_CONTROL:
-                    raise ValueError("a control frame is fragmented or too long")
+                    raise ValueError("a control frame is fragmented or too long. Send it whole, in 125 bytes.")
                 if opcode == PING:
                     self.send(PONG, payload)
                 elif opcode != PONG:
                     return opcode, payload
                 continue
             if (opcode == CONTINUATION) == (kind is None):
-                raise ValueError("the fragments are out of order")
+                raise ValueError("the fragments are out of order. Send the fragments in order.")
             kind = kind or opcode
             message += payload
             if final:
@@ -82,7 +82,7 @@ class Connection:
     def exactly(self, size):
         data = self.reader.read(size)
         if len(data) < size:
-            raise ValueError("the connection ended inside a frame")
+            raise ValueError("the connection ended inside a frame. Send each frame whole.")
         return data
 
 
