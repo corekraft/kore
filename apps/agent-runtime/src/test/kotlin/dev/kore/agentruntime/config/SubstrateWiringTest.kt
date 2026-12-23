@@ -54,6 +54,8 @@ class SubstrateWiringTest {
             "--agent-runtime.substrate.kubeconfig=/nonexistent/kubeconfig",
             "--agent-runtime.substrate.command=/nonexistent/kubectl-ate",
             "--agent-runtime.substrate.router=router.invalid:443",
+            "--agent-runtime.substrate.endpoint=api.invalid:443",
+            "--agent-runtime.substrate.token-file=build.gradle.kts",
             "--agent-runtime.substrate.router-credentials=build.gradle.kts",
             "--agent-runtime.substrate.router-ca=build.gradle.kts",
             "--agent-runtime.substrate.records=$directory",
@@ -84,10 +86,15 @@ class SubstrateWiringTest {
             "router-credentials" to "" to "agent-runtime.substrate.router-credentials names no readable file",
             "records" to "" to "agent-runtime.substrate.records names no writable directory",
             "records" to "build.gradle.kts" to "agent-runtime.substrate.records names no writable directory",
+            "endpoint" to "" to "agent-runtime.substrate.endpoint is not set to host:port",
+            "endpoint" to "api.invalid" to "agent-runtime.substrate.endpoint is not set to host:port",
+            "token-file" to "" to "agent-runtime.substrate.token-file names no readable file",
+            "token-file" to "src" to "agent-runtime.substrate.token-file names no readable file",
         ).forEach { (bad, named) ->
             val good = mapOf("router" to "router.invalid:443", "router-credentials" to "build.gradle.kts")
             val others = mapOf("router-ca" to "build.gradle.kts", "records" to "$directory")
-            val values = good + others + bad + ("kubeconfig" to "/nonexistent/kubeconfig")
+            val api = mapOf("endpoint" to "api.invalid:443", "token-file" to "build.gradle.kts")
+            val values = good + others + api + bad + ("kubeconfig" to "/nonexistent/kubeconfig")
             val settings = values.map { (name, value) -> "--agent-runtime.substrate.$name=$value" }
 
             val refused = assertThrows(Exception::class.java) {
