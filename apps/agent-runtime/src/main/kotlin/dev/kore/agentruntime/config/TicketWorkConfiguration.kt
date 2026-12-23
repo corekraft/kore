@@ -1,10 +1,14 @@
 package dev.kore.agentruntime.config
 
+import dev.kore.agentruntime.flags.CLUSTER_SUBJECT
+import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.result.AppToken
 import dev.kore.agentruntime.result.GitHubApp
 import dev.kore.agentruntime.result.GitHubHoldingRepository
 import dev.kore.agentruntime.result.HoldingPush
 import dev.kore.agentruntime.result.HttpGitHubTransport
+import dev.kore.agentruntime.result.MemoryWorkStore
 import dev.kore.agentruntime.result.RelayClient
 import dev.kore.agentruntime.result.RelayTransport
 import dev.kore.agentruntime.result.ResultCheck
@@ -12,6 +16,7 @@ import dev.kore.agentruntime.result.SourceReader
 import dev.kore.agentruntime.result.TicketReader
 import dev.kore.agentruntime.result.TicketWork
 import dev.kore.agentruntime.result.TrustedAccounts
+import dev.kore.agentruntime.result.WorkFile
 import dev.kore.agentruntime.result.WorkRecords
 import dev.kore.agentruntime.result.WorkRefusal
 import dev.kore.agentruntime.result.WorkRefused
@@ -55,7 +60,14 @@ class ResultSweep(private val work: TicketWork) {
 @Configuration(proxyBeanMethods = false)
 class TicketWorkConfiguration {
     @Bean
-    fun workRecords(): WorkRecords = WorkRecords()
+    fun workRecords(
+        settings: AgentRuntimeSettings,
+        flags: FlagSource,
+        clock: Clock,
+    ): WorkRecords {
+        if (!flags.isOn(SUBSTRATE, CLUSTER_SUBJECT)) return WorkRecords(MemoryWorkStore(), clock)
+        return WorkRecords(WorkFile(Path.of(settings.substrate.records, "work", "work.json")), clock)
+    }
 
     @Bean
     fun ticketWork(

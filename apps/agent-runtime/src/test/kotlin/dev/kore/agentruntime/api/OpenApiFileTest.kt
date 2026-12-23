@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.api
 
+import dev.kore.agentruntime.result.WorkPhase
 import java.nio.file.Files
 import java.nio.file.Path
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -132,6 +133,13 @@ class OpenApiFileTest {
             listOf("200", "400", "401", "403", "404", "409", "410", "422", "502", "503"),
             answers["post $one/work"],
         )
+    }
+
+    @Test
+    fun `the file names each state that the work of a ticket can answer with`() {
+        val named = names(schema("Work").path("properties").path("state").path("enum"))
+
+        assertEquals((WorkPhase.entries - WorkPhase.STARTING).map { it.name }, named)
     }
 
     @Test

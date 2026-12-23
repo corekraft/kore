@@ -344,9 +344,9 @@
         "required": ["ticket", "state"],
         "properties": {
           "ticket": { "type": "integer" },
-          "state": { "type": "string", "enum": ["WORKING", "WAITING_FOR_OWNER", "NOT_STARTED", "DONE", "REFUSED"] },
+          "state": { "type": "string", "enum": ["WORKING", "WAITING_FOR_OWNER", "NOT_STARTED", "DONE", "REFUSED", "INTERRUPTED"] },
           "link": { "type": ["string", "null"], "description": "The holding commit of a result that is DONE." },
-          "refusal": { "type": ["string", "null"], "description": "The fixed code of a REFUSED result." }
+          "refusal": { "type": ["string", "null"], "description": "The fixed code of a REFUSED result or of INTERRUPTED work. Interrupted work is not started again." }
         }
       },
       "CommandRequest": {
