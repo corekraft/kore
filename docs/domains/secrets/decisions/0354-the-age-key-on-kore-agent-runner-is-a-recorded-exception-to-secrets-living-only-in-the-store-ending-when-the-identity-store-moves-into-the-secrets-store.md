@@ -52,7 +52,7 @@ The first lane App key on this host is a separate request. This record does not 
 
   d) Store the new App keys in the keychain. If you revoked the judge token, make a new one and store it.
 
-     On the Mac that holds the keychain items, run `bash tools/harness/wizards/identities.sh --transfer agent@kore-agent-runner --dry-run` first. Then run the same command without `--dry-run`. The transfer replaces the identity store whole, encrypted to the new public key. Add `--no-judge` to keep the judge items off the host.
+     On the Mac that holds the keychain items, run `bash tools/harness/wizards/identities.sh --transfer agent@kore-agent-runner --no-judge --dry-run` first. Then run the same command without `--dry-run`. The transfer replaces the identity store whole, encrypted to the new public key. Keep `--no-judge` in both runs, so the judge items stay off this host.
 
   e) Prove one token for each role whose App key is in the store: writer, reviewer and orchestrator. Each role's session start mints its token inside the wrapper: `harness session exec --role <role> --name <session> --model <model> --effort <effort> <brief>`, in [`tools/harness/src/session/exec.ts`](../../../../tools/harness/src/session/exec.ts). A start that cannot mint a token refuses and names the reason.
 
