@@ -182,6 +182,14 @@ All other agent sandboxes keep 2 hours idle and 24 hours alive.
 - It ends 7 days after its start.
 - With no sign-in, it ends 24 hours after its start.
 
+A worker identity ends at most 24 hours after the service asks for it. The record
+[A worker identity is a grants record that ends with its sandbox](../../identity/decisions/0333-a-worker-identity-is-a-grants-record-that-ends-with-its-sandbox.md)
+describes that identity.
+A marked agent sandbox can live longer.
+[A live agent sandbox gets a new worker identity before the old one ends](https://github.com/corekraft/kore/issues/8593)
+closes that gap. A shape with `timeLimitHours` 24 does not shorten these rules.
+On Substrate, the service refuses a start with a shape.
+
 Each end signs out before the delete. A sign-out that fails does not stop the
 delete, because the delete removes the disk that holds the sign-in. The owner
 then ends the session in the account settings.
