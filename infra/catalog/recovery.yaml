@@ -223,7 +223,7 @@
         "schedule":
           {
             "kind": "on-demand",
-            "trigger": "with store.substrateWrites true, for each actor template: kubectl ate delete actor-template <name> -a <atespace>, then kubectl ate create actor-template -f <manifest> (behind agent-substrate, off)"
+            "trigger": "with store.substrateWrites true, for each actor template: kubectl ate delete actor-template <name> -a <atespace> --context <context>, then kubectl ate create actor-template -f <manifest> --context <context>; change no worker pool, worker image or actor template while a marked agent sandbox runs; where <context> is the kubeContext in infra/environments/local/environment.yaml (behind agent-substrate, off)"
           },
         "rpoMinutes": null,
         "rtoMinutes": 60,
@@ -239,7 +239,7 @@
         "schedule":
           {
             "kind": "on-demand",
-            "trigger": "with store.substrateWrites true, for each actor template: kubectl ate delete actor-template <name> -a <atespace>, then kubectl ate create actor-template -f <manifest> (behind agent-substrate, off)"
+            "trigger": "with store.substrateWrites true, for each actor template: kubectl ate delete actor-template <name> -a <atespace> --context <context>, then kubectl ate create actor-template -f <manifest> --context <context>; change no worker pool, worker image or actor template while a marked agent sandbox runs; where <context> is the kubeContext in infra/environments/vps/environment.yaml (behind agent-substrate, off)"
           },
         "rpoMinutes": null,
         "rtoMinutes": 60,
