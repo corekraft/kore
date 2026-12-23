@@ -1,3 +1,4 @@
+import errno
 import gzip
 import io
 import json
@@ -47,11 +48,11 @@ class WhatItGivesTest(ImageCase):
 
         self.assertEqual(("a", b"content"), given["layer 1: a"])
 
-    def test_gives_each_environment_value_and_each_label_as_a_file_of_its_own(self):
+    def test_gives_each_environment_value_and_each_label_with_its_name_as_a_file_of_its_own(self):
         given = self.given(self.image([], env=["TOKEN=value-one"], labels={"note": "value-two"}))
 
-        self.assertEqual(("env/TOKEN", b"value-one"), given["configuration: env/TOKEN"])
-        self.assertEqual(("label/note", b"value-two"), given["configuration: label/note"])
+        self.assertEqual(("env/TOKEN", b"TOKEN=value-one"), given["configuration: env/TOKEN"])
+        self.assertEqual(("label/note", b"note=value-two"), given["configuration: label/note"])
 
     def test_gives_the_command_and_the_history_of_the_configuration(self):
         path, data = self.given(self.image([]))["configuration"]
@@ -87,6 +88,24 @@ class WhatStopsItTest(ImageCase):
 
         with mock.patch.object(archives, "tar_members", one_short):
             self.assertIn("2 files, and the step read 1", self.refused(image))
+
+    def test_stops_with_the_error_of_the_host_when_the_disk_is_full(self):
+        image = self.image([("a", b"x")])
+        full = OSError(errno.ENOSPC, "No space left on device")
+
+        with mock.patch.object(image_file.shutil, "copyfileobj", side_effect=full), self.assertRaises(OSError) as raised:
+            list(image_file.files(image[1]))
+
+        self.assertIs(full, raised.exception)
+
+    def test_says_which_layer_does_not_fit_in_memory(self):
+        image = self.image([("a", b"x")])
+
+        with mock.patch.object(image_file.shutil, "copyfileobj", side_effect=MemoryError):
+            refusal = self.refused(image)
+
+        self.assertIn("layer 1", refusal)
+        self.assertIn("does not fit in memory", refusal)
 
     def test_stops_at_a_broken_image_file(self):
         path = self.folder / "broken.tar"

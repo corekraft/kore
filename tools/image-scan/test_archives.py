@@ -3,9 +3,11 @@ import gzip
 import io
 import lzma
 import tarfile
+import tracemalloc
 import unittest
 import zipfile
 import zlib
+from unittest import mock
 
 import archives
 
@@ -46,6 +48,14 @@ def ar_of(name, data):
     return b"!<arch>\n" + header + data + b"\n" * (len(data) % 2)
 
 
+def v7_tar(name, data):
+    whole = bytearray(tar_of([(name, data)]))
+    whole[257:345] = bytes(88)
+    whole[148:156] = b" " * 8
+    whole[148:156] = b"%06o\0 " % sum(whole[:512])
+    return bytes(whole)
+
+
 def walked(data, **limits):
     return dict(archives.walk("f", data, "layer 1: ", **limits))
 
@@ -80,6 +90,9 @@ class OpensTest(unittest.TestCase):
             archive.writestr("b", VALUE)
 
         self.assertEqual(VALUE, walked(buffer.getvalue())["f!b"])
+
+    def test_gives_the_members_of_a_tar_archive_without_the_ustar_mark(self):
+        self.assertEqual(VALUE, walked(v7_tar("logs.gz", gzip.compress(VALUE)))["f!logs.gz"])
 
     def test_gives_the_members_of_a_java_module_file(self):
         self.assertEqual(VALUE, walked(b"JM\x01\x00" + zip_of("a", VALUE))["f!a"])
@@ -152,8 +165,21 @@ class StopsTest(unittest.TestCase):
             with self.subTest(case):
                 self.refused(whole[:at] + written + whole[at + len(written) :])
 
+    def test_stops_a_packed_stream_before_it_holds_much_more_than_the_limit(self):
+        small = bz2.compress(bytes(32 * 1024 * 1024))
+        tracemalloc.start()
+        self.addCleanup(tracemalloc.stop)
+
+        self.refused(small, max_bytes=1024)
+
+        self.assertLess(tracemalloc.get_traced_memory()[1], 16 * 1024 * 1024)
+
+    def test_says_that_a_file_does_not_fit_in_memory(self):
+        with mock.patch.object(archives, "inflate", side_effect=MemoryError):
+            self.assertIn("does not fit in memory", self.refused(gzip.compress(VALUE)))
+
     def test_stops_at_a_packed_format_that_it_cannot_open(self):
-        for magic in (b"\x28\xb5\x2f\xfd", b"LZIP", b"\x1f\x9d", b"\x89LZO\x00", b"MSCF", b"hsqs", b"\x02\x21\x4c\x18", b"P*M\x18", b"_*M\x18", b"xar!", b"\xff\x06\x00\x00sNaPpY"):
+        for magic in (b"\x28\xb5\x2f\xfd", b"LZIP", b"\x1f\x9d", b"\x89LZO\x00", b"MSCF", b"hsqs", b"\x02\x21\x4c\x18", b"P*M\x18", b"_*M\x18", b"xar!", b"\xff\x06\x00\x00sNaPpY", b"PACK\x00\x00\x00\x02"):
             with self.subTest(magic):
                 self.refused(magic + b"\x00" * 8)
 

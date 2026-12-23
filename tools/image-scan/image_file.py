@@ -12,11 +12,16 @@ def configuration(data):
     config = json.loads(data)
     settings = config.get("config") or {}
     for variable in settings.pop("Env", None) or []:
-        name, _, value = variable.partition("=")
-        yield "env/" + name, value.encode()
+        yield "env/" + variable.partition("=")[0], variable.encode()
     for name, value in (settings.pop("Labels", None) or {}).items():
-        yield "label/" + name, value.encode()
+        yield "label/" + name, ("%s=%s" % (name, value)).encode()
     yield "configuration", json.dumps(config).encode()
+
+
+def stop(label, error):
+    if getattr(error, "errno", None):
+        raise error
+    raise archives.unread(label, "it is broken (%s)" % type(error).__name__) from error
 
 
 def unpacked(stream, plain, label):
@@ -29,8 +34,10 @@ def unpacked(stream, plain, label):
             archives.inflate(stream, plain, factory, label, LAYER_BYTES)
         else:
             shutil.copyfileobj(stream, plain)
+    except MemoryError:
+        raise archives.unread(label, "it does not fit in memory") from None
     except archives.BROKEN as error:
-        raise archives.unread(label, "it is broken (%s)" % type(error).__name__) from None
+        stop(label, error)
     if plain.tell() > LAYER_BYTES:
         raise archives.unread(label, "it is larger than %d bytes" % LAYER_BYTES)
     plain.seek(0)
@@ -78,5 +85,5 @@ def files(path, max_depth=archives.MAX_DEPTH, max_bytes=archives.MAX_BYTES):
                 yield place, name, data
             for number, layer in enumerate(listed[0]["Layers"], start=1):
                 yield from layer_files(image.extractfile(layer), "layer %d: " % number, max_depth, max_bytes)
-    except (*archives.BROKEN, KeyError, TypeError, AttributeError) as error:
-        raise archives.unread("the image file %s" % path, "it is broken (%s)" % type(error).__name__) from None
+    except (*archives.BROKEN, KeyError) as error:
+        stop("the image file %s" % path, error)
