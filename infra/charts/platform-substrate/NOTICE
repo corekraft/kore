@@ -24,9 +24,9 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    policies in git. ate-controller logs a refused write of its own policy. The policy of Kore
    admits DNS only to kube-dns, where upstream admits port 53 of each address.
 4. templates/network-policies.yaml changes two upstream policies of ate-system:
-   ate-api-server admits the pods of agent-runtime and of the setup Job in place of each namespace
-   with the label ate.dev/api-access=true, and atenet-router admits the pods of agent-runtime in
-   place of each source. The setup Job makes the atespace, the access policy and the actor
+   ate-api-server admits the pods of agent-runtime, and of the setup Job while the bootstrap list
+   names it, in place of each namespace with the label ate.dev/api-access=true. atenet-router
+   admits the pods of agent-runtime in place of each source. The setup Job makes the atespace, the access policy and the actor
    template of agent-runtime, so it needs the API. values.yaml names agent-runtime and the
    namespace and label of the setup Job. It leaves out ate-system-observability. Reason: each
    ingress rule of Kore names its sources, and Kore scrapes no metric of Substrate yet. The kubelet
@@ -58,8 +58,8 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
 10. Each port of the store listens only on loopback, because SeaweedFS 4.58 opens its S3 gRPC
    port, which asks for no right, on the same address as S3 and has no flag to turn it off. A
    second container of the same image forwards only port 8333 of the pod address to S3, with a
-   limit on the number of connections and on the life of each one. Only ate-api-server and atelet
-   reach that port. Thus the log of the store cannot name the address of a caller: each request
+   limit on the number of connections and on the life of each one. Only ate-api-server, atelet and
+   the golden digest Job reach that port. Thus the log of the store cannot name the address of a caller: each request
    comes from 127.0.0.1. The pod holds each TCP buffer to 512 KiB or less, so that a full load
    stays in the memory limit of the forwarder.
 11. templates/postgres.yaml renders the PostgreSQL of upstream from its unchanged manifest. It
@@ -164,6 +164,26 @@ checks it.
    holds the role that mints actor tokens and certificates. The gateway reads actors and their
    egress policies with the role viewer of the access policy of the atespace, which the setup Job
    makes. Without that member the gateway refuses each connection.
+18. templates/agent-runtime-sandboxes.yaml is ours. It makes the namespace
+   agent-runtime-substrate-setup with the ConfigMap substrate-setup, which holds the access policy
+   and the actor template of agent-runtime. It also makes the WorkerPool agent-runtime in
+   agent-sandbox-workers, with one worker that has room for one sandbox. Reason: agent-runtime
+   takes these from git. The record "agent-runtime gives its agent sandboxes one worker and one
+   actor template that git renders" gives each choice. Before the flag is on in nonprod, a
+   readiness check must cover the pool.
+19. templates/agent-runtime-golden-digest.yaml is ours: a Job that records the size and SHA-256
+   of each golden snapshot object, and of the file that the object unpacks to, in the ConfigMap
+   golden-snapshot-digests. In verify mode it fails when the store and the record differ. It never
+   changes an entry. Reason: the store holds the snapshot that each sandbox starts from. A person
+   starts it from the CronJob golden-digest-record or golden-digest-verify:
+
+       kubectl --context <context> --namespace ate-system create job <name> --from=cronjob/golden-digest-record
+
+   Record directly after the writes of the store close. It reads the store with the reader keys.
+   Its own ServiceAccount can only get and update that ConfigMap. Its network policy lets it reach
+   the store and, at the addresses of goldenDigest.apiServerCidrs, the Kubernetes API. With no
+   address it cannot reach the API, and it says so. The removal of the release removes the record,
+   so record again only after you close the writes and build the golden snapshot again.
 
 Before the flag is on in an environment, no other pod there can mount /var/lib/ate or a folder above
 it, because patches/admission.yaml refuses the pod. The node exporter of Prometheus mounts / by

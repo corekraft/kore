@@ -91,7 +91,7 @@ test("sends no usage report to the makers of the store", async () => {
   );
 });
 
-test("admits only ate-api-server and atelet to the S3 port of the store, and lets the store call nothing", async () => {
+test("admits only ate-api-server, atelet and the golden digest Job to the S3 port of the store, and lets the store call nothing", async () => {
   expect((await object("NetworkPolicy")).spec).toEqual({
     podSelector: { matchLabels: { app: store } },
     policyTypes: ["Ingress", "Egress"],
@@ -100,6 +100,7 @@ test("admits only ate-api-server and atelet to the S3 port of the store, and let
         from: [
           { podSelector: { matchLabels: { app: "ate-api-server" } } },
           { podSelector: { matchLabels: { app: "atelet" } } },
+          { podSelector: { matchLabels: { app: "golden-digest" } } },
         ],
         ports: [{ protocol: "TCP", port: 8333 }],
       },

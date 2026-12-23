@@ -251,7 +251,10 @@ test("renders each service account, service and disruption budget of the servers
   ]);
   expect(expected.length).toBeGreaterThan(0);
   const installed = (await rendered()).filter(
-    (m) => !/^(ate-golden-store$|postgres$|atenet-)/.test(m.metadata.name),
+    (m) =>
+      !/^(ate-golden-store$|postgres$|atenet-|golden-digest$)/.test(
+        m.metadata.name,
+      ),
   );
   expect(workloadless(installed)).toEqual(expected);
 });

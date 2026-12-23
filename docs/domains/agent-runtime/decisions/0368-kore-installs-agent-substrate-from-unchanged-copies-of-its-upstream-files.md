@@ -56,8 +56,8 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
    change each Deployment, ServiceAccount and NetworkPolicy of the cluster.
 9. Kore makes two network policies of upstream narrower. `ate-api-server` keeps
    its first upstream source. In place of each labelled namespace, it admits the
-   pods of `agent-runtime` and the pods of the setup Job. The setup Job makes
-   the atespace, the access policy and the actor template of `agent-runtime`,
+   pods of `agent-runtime`. It admits the pods of the setup Job only while the
+   bootstrap list names that Job. The setup Job makes the atespace, the access policy and the actor template of `agent-runtime`,
    so it needs the API. `atenet-router` admits only the pods of
    `agent-runtime`, in place of each source. Kore installs no
    `ate-system-observability` of upstream, because each ingress rule of Kore
@@ -74,6 +74,10 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     `kore-standard`, and no backup covers it, because a golden build makes the
     snapshots again.
 
+    The network policy of the store admits `ate-api-server` and `atelet`. It
+    also admits, by its own label, the Job that records the digests of the
+    golden snapshots and compares the store with them.
+
     The store mounts one of two identities files of one Secret. The writer has
     a write right only while `store.substrateWrites` is true, for one golden
     build. No part of Agent Substrate refuses a suspend, and actor snapshots
@@ -85,6 +89,18 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     Each port of the store listens only on loopback, and a forwarder lets only
     the S3 port out. If a later SeaweedFS can bind or switch off its S3 gRPC
     port, the forwarder goes.
+11. A Job of Kore keeps a record of the golden snapshots. Each agent sandbox
+    starts from such a snapshot. No part of Agent Substrate compares it with an
+    older digest. The record is one ConfigMap,
+    `golden-snapshot-digests`. It holds the size and SHA-256 of each object and
+    of the file that the object unpacks to. So a person can compare the store,
+    and also the copy on a node.
+
+    The `record` mode adds a snapshot and never changes an entry. The `verify`
+    mode fails on each difference. A person starts each run from a suspended
+    CronJob, directly after the writes close. A run by the service is a
+    condition before a second agent sandbox, because it needs the reader key
+    beside `agent-runtime`.
 
 11. The database of Agent Substrate is the PostgreSQL of the upstream manifest,
     with one replica. Its claim of 10 GiB has the class `kore-standard`, and no
