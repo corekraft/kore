@@ -140,6 +140,12 @@
       "activatedAt": "2026-12-22T12:28:56.000Z",
       "proof": "local proof in https://github.com/corekraft/kore/pull/8289",
       "limit": "Only lanes are trimmed at 64 KiB. Services, plans, changes and the factory block are never trimmed. The route refuses a factory record above 16384 bytes."
+    },
+    {
+      "flag": "observability-record-filter",
+      "environment": "prod",
+      "activatedAt": "2026-12-23T05:51:51.149Z",
+      "proof": "0340"
     }
   ]
 }
