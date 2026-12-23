@@ -6,7 +6,7 @@ owns:
   [
     "docs/domains/images/**",
     "tools/kore/src/images/**",
-    "tools/image-scan/**",
+    "tools/image-secret-scan/**",
     "tools/kore/src/platform/golden-path-pull-secrets.ts",
     "tools/kore/src/platform/golden-path-pull-secrets.spec.ts",
     "tools/kore/src/cli/commands-images*",

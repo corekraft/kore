@@ -21,7 +21,7 @@ TruffleHog can scan a folder of files, but it does not read each file. It skips 
 
 ## Decision
 
-1. `tools/image-scan` reads the file of each image before the push. It reads each layer, also a deleted file, and the configuration.
+1. `tools/image-secret-scan` reads the file of each image before the push. It reads each layer, also a deleted file, and the configuration.
 2. It opens each archive itself. It gives TruffleHog the printable text of each file, so TruffleHog skips no file for its type.
 3. The push stops when the step cannot read a file. It also stops when TruffleHog is missing, fails or logs a skip.
 4. TruffleHog has the version that `.mise.toml` pins. Kore adds rules for an age secret key, a Claude token and a private key in PEM form.

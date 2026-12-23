@@ -38,8 +38,15 @@ def main(argv, run=scan.scanner_process):
             left.extend({"image": name, **finding} for finding in open_findings)
             used.extend(matched)
             digests.append("%s %s\n" % (name, digest))
-    except (ScanError, OSError) as error:
-        print("image scan: %s" % error, file=sys.stderr)
+    except ScanError as error:
+        print("image secret scan: %s" % error, file=sys.stderr)
+        return 1
+    except OSError as error:
+        print(
+            "image secret scan: %s. Nothing is pushed. Check that each image file and the folder of --out exist and that "
+            "the disk has space, then rerun the workflow." % error,
+            file=sys.stderr,
+        )
         return 1
     for entry in used:
         print("accepted: %s: %s: %s: %s" % (entry["image"], entry["path"], entry["rule"], entry["reason"]))
@@ -47,14 +54,14 @@ def main(argv, run=scan.scanner_process):
         print("%(image)s: %(place)s:%(line)d: %(rule)s" % finding)
     if left:
         print(
-            "image scan: %d finding(s), so nothing is pushed. Take each secret out of the image and change its value. "
-            "For a false finding, write an entry in image-scan-accepted.json and get a yes on the head." % len(left),
+            "image secret scan: %d finding(s), so nothing is pushed. Take each secret out of the image and change its value. "
+            "For a false finding, write an entry in image-secret-scan-accepted.json and get a yes on the head." % len(left),
             file=sys.stderr,
         )
         return 1
     with open(options.out, "w") as file:
         file.writelines(digests)
-    print("image scan: %d image file(s), no finding." % len(digests))
+    print("image secret scan: %d image file(s), no finding." % len(digests))
     return 0
 
 

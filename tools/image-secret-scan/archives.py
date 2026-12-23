@@ -20,7 +20,7 @@ class ScanError(Exception):
 def unread(place, why):
     return ScanError(
         "The scan did not read %s: %s. Nothing is pushed. Take that file out of the image, or ask the images lead to "
-        "teach tools/image-scan to read it." % (place, why)
+        "teach tools/image-secret-scan to read it." % (place, why)
     )
 
 

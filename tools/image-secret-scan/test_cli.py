@@ -25,7 +25,7 @@ class CommandCase(ScanCase):
         out = self.folder / "digests"
         command = ["--scanner", "trufflehog", "--out", str(out)]
         if accepted is not None:
-            path = self.folder / "image-scan-accepted.json"
+            path = self.folder / "image-secret-scan-accepted.json"
             path.write_text(accepted if isinstance(accepted, str) else json.dumps(accepted))
             command += ["--accepted", str(path)]
         for name in known:
@@ -59,6 +59,12 @@ class PassAndStopTest(CommandCase):
             cli.main(["--scanner", "trufflehog", "--out", str(self.folder / "digests")], fake_scanner())
 
         self.assertNotEqual(0, raised.exception.code)
+
+    def test_says_what_to_check_when_an_image_file_cannot_be_read(self):
+        code, printed, _ = self.main(arguments=["service=%s" % (self.folder / "missing.tar")])
+
+        self.assertEqual(1, code)
+        self.assertIn("then rerun the workflow", printed)
 
     def test_says_how_to_write_an_image_argument(self):
         code, printed, _ = self.main(arguments=["service"])
@@ -100,7 +106,7 @@ class AcceptedEntryTest(CommandCase):
                 code, printed, _ = self.main(self.image([("a", b"")]), accepted=text)
 
                 self.assertEqual(1, code)
-                self.assertIn("image-scan-accepted.json", printed)
+                self.assertIn("image-secret-scan-accepted.json", printed)
 
 
 if __name__ == "__main__":

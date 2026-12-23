@@ -1,4 +1,4 @@
-# Image scan
+# Image secret scan
 
 `cli.py` scans the file of a container image for secrets before the image is pushed. It uses the TruffleHog version that `.mise.toml` pins, and three rules of its own: an age secret key and a Claude token in [rules.yaml](rules.yaml), and a private key in PEM form in `scan.py`, because TruffleHog gives a rule of its own only 1000 bytes of text.
 
@@ -35,7 +35,7 @@ It stops when it cannot read a file: an archive that is broken, cut off, locked,
 
 ## A false finding
 
-Write an entry in `image-scan-accepted.json` in the folder of the application:
+Write an entry in `image-secret-scan-accepted.json` in the folder of the application:
 
 ```json
 [{ "image": "service", "path": "app/a.jar!x/y.properties", "rule": "claude-token", "sha256": "<sha256 of that file>", "reason": "Why this is not a secret." }]
@@ -45,4 +45,4 @@ A new entry needs the yes of owner-main or of the lead of the images domain on t
 
 ## Tests
 
-`mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/image-scan`
+`mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/image-secret-scan`

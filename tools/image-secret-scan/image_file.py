@@ -72,7 +72,7 @@ def layer_files(stream, label, max_depth, max_bytes):
         if read != expected:
             raise archives.ScanError(
                 "%sholds %d files, and the step read %d, so nothing is pushed. Ask the images lead to look at "
-                "tools/image-scan." % (label, expected, read)
+                "tools/image-secret-scan." % (label, expected, read)
             )
 
 

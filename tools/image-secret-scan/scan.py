@@ -41,7 +41,7 @@ def refuse_a_skip(log, pending):
             places = [source["place"] for name, source in pending.items() if name in line]
             raise ScanError(
                 "The scanner did not read %s: it logged \"%s\", so nothing is pushed. Take that file out of the image, or "
-                "ask the images lead to teach tools/image-scan to read it."
+                "ask the images lead to teach tools/image-secret-scan to read it."
                 % (", ".join(places) or "one of %d files of the image" % len(pending), message)
             )
     if not read:
@@ -102,7 +102,7 @@ class Batch:
         except subprocess.TimeoutExpired:
             raise ScanError(
                 "The scanner passed its time limit, so nothing is pushed. Make the image smaller, or ask the images lead to "
-                "raise the limit in tools/image-scan."
+                "raise the limit in tools/image-secret-scan."
             ) from None
         except (OSError, subprocess.SubprocessError) as error:
             raise ScanError(
