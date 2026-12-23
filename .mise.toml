@@ -418,6 +418,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ag
 description = "Drive the max-pods option of the role agent-runner-spike with ansible-playbook on a scratch folder: off by default, one k3s restart for each change, and an undo that removes the kubelet argument. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agent-runner-spike-max-pods.spec.ts"
 
+[tasks.test-integration-vps-epyc-vms-check-mode]
+description = "Drive the role epyc-vms with ansible-playbook against a fake incus on localhost: a check-mode run prints the wanted and the present size of each VM, names each difference and calls no writing Incus command, and a normal run acts as before. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-epyc-vms-check-mode.spec.ts"
+
 [tasks.test-integration-vps-host-update-removal]
 description = "Run the integration spec of the host-update removal alone: the task that removes the applied record reports no change, and the removal never removes the git package. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-host-update-removal.spec.ts"
