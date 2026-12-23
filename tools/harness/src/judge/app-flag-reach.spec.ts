@@ -99,12 +99,12 @@ describe("readAppFlags counts nothing off that reaches past the app's flag file"
     ["covers nonprod only", "vps", {}],
     ["prod has it on", "nonprod", { [FLAG]: true }],
   ])(
-    "says that %s, and that no safety pattern accepts the turn-on, in %s",
+    "says that %s, and names the activation entry as the next step, in %s",
     async (cause, environment, prod) => {
       const files = [turnOn("undercurrent", environment)];
       const { refused } = await reading(files, undefined, prod);
       expect(refused[0]?.reason).toContain(cause);
-      expect(refused[0]?.reason).toContain("No safety pattern accepts");
+      expect(refused[0]?.reason).toContain("entry to infra/activations.yaml");
     },
   );
 });

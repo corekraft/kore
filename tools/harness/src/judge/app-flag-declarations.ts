@@ -18,11 +18,11 @@ export interface AppFlagReading {
   refused: AppFlagRefusal[];
 }
 
-const NO_ROUTE =
-  "No safety pattern accepts this turn-on in an app flag file yet. Take it out of this pull request and report the missing route to your lead";
+const ENTRY_ROUTE =
+  "Turn on this one flag in its own pull request: main must hold it as false in this flag file, and the diff adds its entry to infra/activations.yaml, with the proof that an activation needs";
 
 export const REFUSAL = {
-  prodOn: `prod has it on, so the exception does not cover it. ${NO_ROUTE}`,
+  prodOn: `prod has it on. ${ENTRY_ROUTE}`,
   declaredUnreadable:
     "the tool cannot read what the app declares at the merge base. Make the nonprod release file on main name a commit that holds the app's flags.yaml",
   prodUnreadable:
@@ -31,7 +31,7 @@ export const REFUSAL = {
     "the tool cannot read the prod overlay. Repair infra/environments/prod/environment.yaml on main",
   diffHoldsMore:
     "the diff holds more than nonprod app flag files. Put the turn-on in its own pull request",
-  notNonprod: `the exception covers nonprod only. ${NO_ROUTE}`,
+  notNonprod: `this reading covers nonprod only. ${ENTRY_ROUTE}`,
   undeclared: (app: string) =>
     `${app}'s flags.yaml does not declare it at nonprod's release commit. Declare it there with the default false and release the app, or take it out of ${app}'s flag file`,
 } as const;
