@@ -141,7 +141,8 @@ class TicketWorkTest {
     private fun give(
         number: Int = 7,
         sandbox: SandboxView = sandbox(),
-    ) = work.give(sandbox, number)
+        requestKey: String? = "first",
+    ) = work.give(sandbox, number, requestKey)
 
     private fun refusalOf(call: () -> Unit) = assertThrows(WorkRefused::class.java) { call() }.code
 
@@ -203,14 +204,58 @@ class TicketWorkTest {
     }
 
     @Test
-    fun `starts again after a work that did not start`() {
+    fun `starts a work that did not start again only for a new request`() {
         putAnswer = RelayAnswer(200, """{"state":"notStarted"}""".toByteArray())
         assertEquals(WorkView(7, WorkPhase.NOT_STARTED), give())
         assertEquals(emptyList<String>(), started)
 
         putAnswer = RelayAnswer(200, """{"state":"working"}""".toByteArray())
 
+        assertEquals(WorkView(7, WorkPhase.WORKING), give(requestKey = "second"))
+        assertEquals(2, puts.size)
+    }
+
+    @Test
+    fun `types the ticket once for the same request sent twice, and again late after the work ended`() {
         assertEquals(WorkView(7, WorkPhase.WORKING), give())
+        assertEquals(WorkView(7, WorkPhase.WORKING), give())
+        afterASweep(ended("a", "text"))
+
+        assertEquals(WorkPhase.DONE, give().state)
+        assertEquals(1, puts.size)
+    }
+
+    @Test
+    fun `types nothing for a late retry of a request whose work did not start, also after a stop`() {
+        putAnswer = RelayAnswer(200, """{"state":"notStarted"}""".toByteArray())
+        give()
+
+        assertEquals(WorkView(7, WorkPhase.NOT_STARTED), give())
+        restart()
+        assertEquals(WorkView(7, WorkPhase.NOT_STARTED), give())
+        assertEquals(WorkView(7, WorkPhase.NOT_STARTED), give(requestKey = null))
+        assertEquals(1, puts.size)
+    }
+
+    @Test
+    fun `types nothing for a retry after a lost answer, when the relay says that the work did not start`() {
+        putIsLost = true
+        assertThrows(IllegalStateException::class.java) { give() }
+        onRelay = """{"state":"notStarted"}"""
+
+        assertEquals(WorkView(7, WorkPhase.NOT_STARTED), give())
+        assertEquals(1, puts.size)
+    }
+
+    @Test
+    fun `sends the ticket again for the same request when the relay never got it`() {
+        putIsLost = true
+        assertThrows(IllegalStateException::class.java) { give() }
+        putIsLost = false
+        onRelay = null
+
+        assertEquals(WorkView(7, WorkPhase.WORKING), give())
+        assertEquals(2, puts.size)
     }
 
     @Test

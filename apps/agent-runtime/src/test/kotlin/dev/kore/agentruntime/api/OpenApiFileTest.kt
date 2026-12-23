@@ -143,6 +143,13 @@ class OpenApiFileTest {
     }
 
     @Test
+    fun `the file names the request key of the call that gives a ticket`() {
+        val work = file.path("paths").path("/api/v1/agent-sandboxes/{id}/work").path("post")
+
+        assertEquals(listOf("id", "Idempotency-Key"), work.path("parameters").values().map { it.path("name").asString() })
+    }
+
+    @Test
     fun `the file names no engine and no tool of an operator`() {
         val text = file.toString().lowercase()
 

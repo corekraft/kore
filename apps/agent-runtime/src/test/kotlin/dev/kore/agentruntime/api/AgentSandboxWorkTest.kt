@@ -28,7 +28,7 @@ import org.springframework.web.context.WebApplicationContext
 import java.util.function.Supplier
 
 class AgentSandboxWorkTest {
-    private val given = mutableListOf<Pair<String, Int>>()
+    private val given = mutableListOf<Triple<String, Int, String?>>()
     private var answer: () -> WorkView = { WorkView(7, WorkPhase.WORKING) }
 
     private fun withRoute(
@@ -42,8 +42,8 @@ class AgentSandboxWorkTest {
                     SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-1", false, signIn = true),
                 ).id
         val work =
-            TicketCalls { sandbox, number ->
-                given += sandbox.id to number
+            TicketCalls { sandbox, number, requestKey ->
+                given += Triple(sandbox.id, number, requestKey)
                 answer()
             }
         WebApplicationContextRunner()
@@ -64,8 +64,14 @@ class AgentSandboxWorkTest {
     private fun MockMvc.work(
         id: String,
         body: String = """{"ticket": 7}""",
+        requestKey: String? = null,
     ): ResultActions =
-        perform(post("/api/v1/agent-sandboxes/$id/work").contentType(MediaType.APPLICATION_JSON).content(body))
+        perform(
+            post("/api/v1/agent-sandboxes/$id/work")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+                .apply { requestKey?.let { header("Idempotency-Key", it) } },
+        )
 
     @Test
     fun `gives the work of a ticket by its number and answers with the state`() =
@@ -75,7 +81,18 @@ class AgentSandboxWorkTest {
                 .andExpect(jsonPath("$.ticket").value(7))
                 .andExpect(jsonPath("$.state").value("WORKING"))
 
-            assertEquals(listOf(id to 7), given)
+            assertEquals(listOf(Triple(id, 7, null)), given)
+        }
+
+    @Test
+    fun `gives the work with the request key of the call, and refuses a key that is not valid`() =
+        withRoute { id ->
+            work(id, requestKey = "retry-1").andExpect(status().isOk)
+            work(id, requestKey = "not a key")
+                .andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.code").value("FIELD_INVALID"))
+
+            assertEquals(listOf(Triple(id, 7, "retry-1")), given)
         }
 
     @Test

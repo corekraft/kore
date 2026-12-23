@@ -26,6 +26,7 @@ class WorkFileTest {
             view = WorkView(7, WorkPhase.DONE, link = "https://example.invalid/c"),
             startedAt = Instant.parse("2026-12-23T08:00:00Z"),
             updatedAt = Instant.parse("2026-12-23T09:00:00Z"),
+            requestKey = "first",
         )
 
     @Test
@@ -38,13 +39,13 @@ class WorkFileTest {
     }
 
     @Test
-    fun `holds nothing but the ids, the ticket number, the state, the times and the link`() {
+    fun `holds nothing but the ids, the request key, the ticket number, the state, the times and the link`() {
         WorkFile(file).save(listOf(done))
 
         val stored = JsonMapper.builder().build().readTree(file.readText()).path("works").single()
 
         assertEquals(
-            setOf("suborg", "sandboxId", "ticket", "base", "state", "link", "refusal", "startedAt", "updatedAt"),
+            setOf("suborg", "sandboxId", "ticket", "base", "state", "link", "refusal", "startedAt", "updatedAt", "requestKey"),
             stored.propertyNames().toSet(),
         )
     }
