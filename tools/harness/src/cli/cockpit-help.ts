@@ -87,7 +87,7 @@ export const lanePublishHelp: CommandHelp = {
     "Builds the cockpit record of the lane undercurrent and posts it with the workflow cockpit-lane-post.yml. The text comes from the `## Cockpit` section of handoff/undercurrent-lead.md, with the lines `Goal:`, `Now:`, `Blocker:`, `Blocker since <UTC time>:`, `Ask <lane>:`, `Writer <terminal name>` and `Pull #<n> waits on <lane>`. No other line of a lane file leaves the host. The pulls come from one GitHub query. The writers are the writer sessions under the undercurrent-lead terminal and each live terminal that a `Writer` line names. Before it prints or posts, it runs the redaction checks and the lane record schema check.",
   when: "To show the goal, the blockers, the open asks, the pulls and the writers of the lane undercurrent on the Undercurrent screen.",
   whenNot:
-    "To post another lane: the lane name is fixed. A second post within 10 minutes is refused.",
+    "To post another lane: the lane name is fixed. A second post within 4 minutes is refused.",
   flags: {
     "dry-run": "Prints the record and dispatches nothing.",
     "lanes-dir":
@@ -104,13 +104,13 @@ export const lanePublishHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "a lane file or its Cockpit section is missing or unreadable, a field holds a path, an address, an owner name or a token, the record fails the schema, the GitHub query, hc or the dispatch fails, the flag is not true on main and in this checkout, another lane post holds the lock, or the last post was under 10 minutes ago; the reason is printed to stderr",
+        "a lane file or its Cockpit section is missing or unreadable, a field holds a path, an address, an owner name or a token, the record fails the schema, the GitHub query, hc or the dispatch fails, the flag is not true on main and in this checkout, another lane post holds the lock, or the last post was under 4 minutes ago; the reason is printed to stderr",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "A post without --dry-run needs the flag `undercurrent.cockpit-lane-publish` set to true on main and in this checkout. Then it dispatches one run of cockpit-lane-post.yml on main, and keeps a lock file and the time of the last post in ~/.kore/locks (KORE_HOST_ROOT moves it). The lock and the 10 minute gap hold for one host only: a second host is not stopped, and neither is another user or a run with another HOME or KORE_HOST_ROOT. Both modes read GitHub and write, then remove, scratch files under .kore/cockpit.",
+      "A post without --dry-run needs the flag `undercurrent.cockpit-lane-publish` set to true on main and in this checkout. Then it dispatches one run of cockpit-lane-post.yml on main, and keeps a lock file and the time of the last post in ~/.kore/locks (KORE_HOST_ROOT moves it). The lock and the 4 minute gap hold for one host only: a second host is not stopped, and neither is another user or a run with another HOME or KORE_HOST_ROOT. Both modes read GitHub and write, then remove, scratch files under .kore/cockpit.",
   },
   seeAlso: ["cockpit publish"],
 };
@@ -120,7 +120,7 @@ export const factoryPublishHelp: CommandHelp = {
     "Builds the cockpit record of the factory and posts it with the workflow cockpit-factory-post.yml: the state of main, the two environments, the latest release, the open issues and pull requests of corekraft/kore with the label `ready-for-human`, and the totals. The wait on the owner comes from no other source. Of the host names of hc, only kore-agent-runner leaves the host. Before it prints or posts, it runs the redaction check and the factory record schema check. The workflow reads the two public names again from its GitHub runner and writes its own reading into `envs`, so the posted `envs` can differ from the dry run.",
   when: "To show main, the environments, the release, the wait on the owner and the totals on the Undercurrent screen.",
   whenNot:
-    "To post on a schedule: nothing calls this command by itself. A second post within 10 minutes is refused.",
+    "To post on a schedule: nothing calls this command by itself. A second post within 4 minutes is refused.",
   flags: {
     "dry-run": "Prints the record and dispatches nothing.",
   },
@@ -135,13 +135,13 @@ export const factoryPublishHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "GitHub, hc or the dispatch fails, a free text holds a path, an address, an owner name or a token, the record fails the schema, the flag is not true on main and in this checkout, another factory post holds the lock, or the last post was under 10 minutes ago; the reason is printed to stderr",
+        "GitHub, hc or the dispatch fails, a free text holds a path, an address, an owner name or a token, the record fails the schema, the flag is not true on main and in this checkout, another factory post holds the lock, or the last post was under 4 minutes ago; the reason is printed to stderr",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "A post without --dry-run needs the flag `undercurrent.cockpit-factory` set to true on main and in this checkout. Then it dispatches one run of cockpit-factory-post.yml on main, and keeps a lock file and the time of the last post in ~/.kore/locks (KORE_HOST_ROOT moves it). The lock and the 10 minute gap hold for one host only: a second host is not stopped, and neither is another user or a run with another HOME or KORE_HOST_ROOT. Both modes make one GitHub query and two gh run list calls, ask the two public names of Undercurrent, list the hc terminals, and write, then remove, scratch files under .kore/cockpit.",
+      "A post without --dry-run needs the flag `undercurrent.cockpit-factory` set to true on main and in this checkout. Then it dispatches one run of cockpit-factory-post.yml on main, and keeps a lock file and the time of the last post in ~/.kore/locks (KORE_HOST_ROOT moves it). The lock and the 4 minute gap hold for one host only: a second host is not stopped, and neither is another user or a run with another HOME or KORE_HOST_ROOT. Both modes make one GitHub query and two gh run list calls, ask the two public names of Undercurrent, list the hc terminals, and write, then remove, scratch files under .kore/cockpit.",
   },
   seeAlso: ["cockpit lane-publish"],
 };
