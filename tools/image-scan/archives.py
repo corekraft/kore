@@ -77,9 +77,11 @@ CLOSED = (
     b"070701",
     b"070702",
     b"\xed\xab\xee\xdb",
+    b"xar!",
+    b"\xff\x06\x00\x00sNaPpY",
     *(bytes((first,)) + b"*M\x18" for first in range(0x50, 0x60)),
 )
-BROKEN = (OSError, EOFError, RuntimeError, ValueError, NotImplementedError, tarfile.TarError, zipfile.BadZipFile, lzma.LZMAError, zlib.error, struct.error)
+BROKEN = (OSError, EOFError, RuntimeError, ValueError, NotImplementedError, tarfile.TarError, zipfile.BadZipFile, lzma.LZMAError, zlib.error, struct.error, MemoryError)
 
 
 def tar_members(stream, place, max_bytes):
