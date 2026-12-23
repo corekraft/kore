@@ -18,9 +18,11 @@ import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.ExpirySweeper
+import dev.kore.agentruntime.sandbox.NoSignIn
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxService
+import dev.kore.agentruntime.sandbox.SignInPort
 import dev.kore.agentruntime.sandbox.WarmPool
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.substrate.AteProcess
@@ -110,6 +112,7 @@ class AgentRuntimeConfiguration {
         pool: WarmPool,
         admission: AdmissionPort,
         identity: ObjectProvider<WorkerIdentityPort>,
+        signIns: ObjectProvider<SignInPort>,
     ): SandboxService = SandboxService(
         cluster,
         settings,
@@ -119,6 +122,7 @@ class AgentRuntimeConfiguration {
         pool,
         admission,
         identity = identity.getIfAvailable(),
+        signIns = signIns.getIfAvailable { NoSignIn },
     )
 
     @Bean

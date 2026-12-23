@@ -1,0 +1,37 @@
+package dev.kore.agentruntime.sandbox
+
+import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import java.time.Duration
+import java.time.Instant
+
+private val WARNING = Duration.ofHours(2)
+
+internal class EndRules(private val expiry: AgentRuntimeSettings.Expiry) {
+    fun due(record: SandboxRecord, now: Instant, hasSignedIn: (String) -> Boolean): Boolean {
+        if (now >= idleEnd(record) || now >= lastEnd(record)) return true
+        if (!record.spec.signIn) return false
+        return now >= after(record.startedAt, expiry.signInIdleHours) && !hasSignedIn(record.spec.id)
+    }
+
+    fun warning(record: SandboxRecord, now: Instant): String? {
+        if (!record.spec.signIn || record.state != SandboxState.HELD) return null
+        val last = lastEnd(record)
+        val idle = idleEnd(record)
+        return when {
+            now >= last - WARNING -> "ends at $last, its last end; its lane takes no new ticket"
+            now >= idle - WARNING -> "ends at $idle with no work; a command in it is work"
+            else -> null
+        }
+    }
+
+    fun takesNewTickets(record: SandboxRecord, now: Instant): Boolean =
+        !record.spec.signIn || now < lastEnd(record) - WARNING
+
+    private fun idleEnd(record: SandboxRecord): Instant =
+        after(record.lastActiveAt, if (record.spec.signIn) expiry.signInIdleHours else expiry.idleHours)
+
+    private fun lastEnd(record: SandboxRecord): Instant =
+        after(record.startedAt, if (record.spec.signIn) expiry.signInAliveHours else expiry.aliveHours)
+
+    private fun after(from: Instant, hours: Int): Instant = from.plus(Duration.ofHours(hours.toLong()))
+}

@@ -70,6 +70,8 @@ data class SandboxView(
     val startedAt: Instant,
     val links: SandboxLinks,
     val signIn: Boolean = false,
+    val endWarning: String? = null,
+    val takesNewTickets: Boolean = true,
 )
 
 private const val OVERHEAD_MIB = 1224

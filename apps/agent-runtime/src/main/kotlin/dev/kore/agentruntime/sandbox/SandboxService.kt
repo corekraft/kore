@@ -42,7 +42,9 @@ class SandboxService(
     pool: WarmPool? = null,
     private val admission: AdmissionPort? = null,
     private val identity: WorkerIdentityPort? = null,
+    private val signIns: SignInPort = NoSignIn,
 ) {
+    private val ends = EndRules(settings.expiry)
     private val log = LoggerFactory.getLogger(SandboxService::class.java)
     private val pool = pool ?: WarmPool(cluster, settings, clock, ids, admission)
     private val suborgLocks = ConcurrentHashMap<String, ReentrantLock>()
@@ -271,6 +273,8 @@ class SandboxService(
 
     internal fun runEnded(id: String): Boolean = cluster.runEnded(id)
 
+    internal fun hasSignedIn(id: String): Boolean = signIns.hasSignedIn(id)
+
     internal fun records(suborg: String): List<SandboxRecord> = cluster.list(suborg)
         .filter { it.spec.suborg == suborg }
         .map { merged(it) }
@@ -302,6 +306,7 @@ class SandboxService(
             it.copy(state = state, endedBy = if (record.state == SandboxState.HELD) cause else it.endedBy)
         }
         cluster.setState(id, state, record.holder)
+        if (record.spec.signIn) signOut(id)
         val confirmed = when (val result = archive.archive(archiving)) {
             is ArchiveResult.Confirmed -> result
             is ArchiveResult.Failed -> throw ArchiveNotConfirmed(id, result.reason)
@@ -319,10 +324,18 @@ class SandboxService(
         return gone
     }
 
+    private fun signOut(id: String) {
+        try {
+            signIns.signOut(id)
+        } catch (failed: RuntimeException) {
+            log.warn("The sign-out of the agent sandbox {} failed. End its session in the account settings.", id, failed)
+        }
+    }
+
     fun list(suborg: String): List<SandboxView> = cluster.list(suborg)
         .filter { it.spec.suborg == suborg }
         .sortedWith(compareBy<SandboxRecord> { it.startedAt }.thenBy { it.spec.id })
-        .map { view(it) }
+        .map { view(merged(it)) }
 
     private fun <T> locked(locks: ConcurrentHashMap<String, ReentrantLock>, key: String, block: () -> T): T =
         locks.computeIfAbsent(key) { ReentrantLock() }.withLock(block)
@@ -353,6 +366,8 @@ class SandboxService(
         startedAt = record.startedAt,
         links = linksOf(record.spec),
         signIn = record.spec.signIn,
+        endWarning = ends.warning(record, clock.instant()),
+        takesNewTickets = ends.takesNewTickets(record, clock.instant()),
     )
 
     private fun linksOf(spec: SandboxSpec): SandboxLinks = SandboxLinks(
