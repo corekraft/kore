@@ -99,7 +99,7 @@ data class ProviderSettings(
 
         private fun openBaoOf(env: Map<String, String>): OpenBaoSettings {
             val tokenFile = Path.of(env.getValue(OPENBAO_TOKEN_FILE))
-            require(OpenBaoSecretStore.SERVICE_ACCOUNT_DIRS.none { tokenFile.normalize().startsWith(it) }) {
+            require(OpenBaoSecretStore.SERVICE_ACCOUNT_DIRS.none { tokenFile.toAbsolutePath().normalize().startsWith(it) }) {
                 "$OPENBAO_TOKEN_FILE is the default ServiceAccount token, which also works against the Kubernetes API. " +
                     "Mount a projected token with the audience openbao, and set $OPENBAO_TOKEN_FILE to its path."
             }

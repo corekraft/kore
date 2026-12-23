@@ -77,6 +77,17 @@ class ProviderSettingsTest {
     }
 
     @Test
+    fun `refuses the service account token given as a relative path to its directory`() {
+        val relative = Path.of("").toAbsolutePath().relativize(Path.of("/run/secrets/kubernetes.io/serviceaccount/token"))
+
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            ProviderSettings.from(env(relative.toString()))
+        }
+
+        assertEquals(true, failure.message!!.contains(ProviderSettings.OPENBAO_TOKEN_FILE))
+    }
+
+    @Test
     fun `refuses a timeout of zero seconds, and names the variable`() {
         val failure = assertThrows(IllegalArgumentException::class.java) {
             ProviderSettings.from(env(projectedToken) + (ProviderSettings.OPENBAO_TIMEOUT_SECONDS to "0"))
