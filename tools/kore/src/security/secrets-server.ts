@@ -157,7 +157,15 @@ export function secretsListener(
         body,
       },
       options,
-    );
+    ).catch((error: unknown) => {
+      options.log(
+        `the request failed inside the server with ${error instanceof Error ? error.name : "a value that is not an error"}`,
+      );
+      return jsonAnswer(500, {
+        error:
+          "The secrets API failed inside the server. Check its log for the failure, then send the request again.",
+      });
+    });
     res.statusCode = answer.status;
     res.setHeader("Content-Type", "application/json");
     res.end(answer.body);

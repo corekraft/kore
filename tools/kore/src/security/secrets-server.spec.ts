@@ -221,6 +221,35 @@ test("the listener answers 413 for a body over the size limit, before any login 
   expect(transport).not.toHaveBeenCalled();
 });
 
+test("answers 500 when something fails inside the server, and logs only the kind of the failure", async () => {
+  const transport = fakeOpenBao();
+  const log = vi.fn();
+  const broken = optionsWith(transport, {
+    log,
+    verifier: {
+      verify: async () => {
+        throw new Error(`the verifier broke on ${value}`);
+      },
+    },
+  });
+  const res = listenerResponse();
+  await secretsListener(broken)(
+    listenerRequest(
+      "PUT",
+      path,
+      [Buffer.from(JSON.stringify({ value }))],
+      writerToken,
+    ),
+    res as unknown as ServerResponse,
+  );
+  expect(res.statusCode).toBe(500);
+  expect(String(res.end.mock.calls[0]![0])).not.toContain(value);
+  expect(log).toHaveBeenCalledWith(expect.stringContaining("Error"));
+  for (const [line] of log.mock.calls) {
+    expect(String(line)).not.toContain(value);
+  }
+});
+
 test("answers 404 and calls nothing while the secrets-api flag is off", async () => {
   const transport = fakeOpenBao();
   const answer = await answerRequest(
