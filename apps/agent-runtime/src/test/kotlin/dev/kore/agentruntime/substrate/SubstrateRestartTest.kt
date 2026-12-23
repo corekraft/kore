@@ -1,20 +1,23 @@
 package dev.kore.agentruntime.substrate
 
 import dev.kore.agentruntime.admission.LocalAdmission
-import dev.kore.agentruntime.sandbox.SignInPort
-import dev.kore.agentruntime.sandbox.ArchiveResult
-import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
+import dev.kore.agentruntime.sandbox.ArchivePort
+import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.ExpirySweeper
 import dev.kore.agentruntime.sandbox.QuotaExceeded
+import dev.kore.agentruntime.sandbox.SandboxActions
+import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxExpired
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxNotHeld
+import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SignInChanged
+import dev.kore.agentruntime.sandbox.SignInPort
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.nio.file.Files
 import java.nio.file.Path
@@ -120,6 +123,21 @@ class SubstrateRestartTest {
 
         assertTrue("agent-runtime.substrate.records" in refused.message.orEmpty(), refused.message)
         assertEquals(emptyList<String>(), ate.actors.keys.toList())
+    }
+
+    @Test
+    fun `a defect in the store of the time of use is not hidden behind the answer of the command`() {
+        val inner = cluster()
+        val defective = object : SandboxCluster by inner, SandboxActions by inner {
+            override fun remember(record: SandboxRecord) = error("a defect")
+        }
+        val ids = object : SandboxIds {
+            override fun next(): String = "sbx-${++issued}"
+        }
+        val service = SandboxService(defective, settings, clock, ids)
+        val view = service.start(request())
+
+        assertThrows(IllegalStateException::class.java) { service.runCommand(view.id, "echo hello") }
     }
 
     @Test
