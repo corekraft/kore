@@ -2,7 +2,6 @@ package dev.kore.agentruntime.sandbox
 
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.time.Clock
-import java.time.Duration
 import org.slf4j.LoggerFactory
 
 class ExpirySweeper(
@@ -11,6 +10,7 @@ class ExpirySweeper(
     private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(ExpirySweeper::class.java)
+    private val rules = EndRules(settings.expiry)
 
     fun sweep(): List<ArchiveNotConfirmed> = (settings.quotas.keys + service.startedSuborgs())
         .flatMap { service.records(it) }
@@ -22,7 +22,8 @@ class ExpirySweeper(
         SandboxState.WARM, SandboxState.GONE -> false
     }
 
-    private fun due(record: SandboxRecord): Boolean = record.state == SandboxState.HELD && expired(record)
+    private fun due(record: SandboxRecord): Boolean =
+        record.state == SandboxState.HELD && rules.due(record, clock.instant(), service::hasSignedIn)
 
     private fun sweep(record: SandboxRecord): ArchiveNotConfirmed? = try {
         val id = record.spec.id
@@ -36,12 +37,5 @@ class ExpirySweeper(
     } catch (unrevoked: WorkerNotRevoked) {
         log.warn("{}", unrevoked.message, unrevoked)
         null
-    }
-
-    private fun expired(record: SandboxRecord): Boolean {
-        val now = clock.instant()
-        val idle = Duration.between(record.lastActiveAt, now) >= Duration.ofHours(settings.expiry.idleHours.toLong())
-        val old = Duration.between(record.startedAt, now) >= Duration.ofHours(settings.expiry.aliveHours.toLong())
-        return idle || old
     }
 }

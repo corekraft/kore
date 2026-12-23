@@ -359,6 +359,14 @@
           "idea": { "type": "string" },
           "holder": { "type": ["string", "null"] },
           "signIn": { "type": "boolean", "description": "True when the agent sandbox is marked for sign-in." },
+          "endWarning": {
+            "type": ["string", "null"],
+            "description": "Set for a marked agent sandbox 2 hours before it ends with no work or 7 days after its start."
+          },
+          "takesNewTickets": {
+            "type": "boolean",
+            "description": "False in the last 2 hours before the last end of a marked agent sandbox. Its lane then takes no new ticket."
+          },
           "state": { "type": "string", "enum": ["WARM", "HELD", "ARCHIVING", "GONE"] },
           "step": {
             "type": "string",

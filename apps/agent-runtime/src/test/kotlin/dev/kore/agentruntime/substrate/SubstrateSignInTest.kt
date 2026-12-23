@@ -94,7 +94,7 @@ class SubstrateSignInTest {
         val service = SandboxService(cluster(), settings, Clock.fixed(started, ZoneOffset.UTC), ids, confirming)
         service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-1", false, signIn = true))
 
-        val later = Clock.fixed(started.plusSeconds(3 * 3600), ZoneOffset.UTC)
+        val later = Clock.fixed(started.plusSeconds(25 * 3600), ZoneOffset.UTC)
         ExpirySweeper(service, settings, later).sweep()
 
         assertEquals(emptyList<String>(), ate.actors.keys.toList())
