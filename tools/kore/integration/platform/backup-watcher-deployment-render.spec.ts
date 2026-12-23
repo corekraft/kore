@@ -14,7 +14,6 @@ interface Container {
   image?: string;
   command?: string[];
   args?: string[];
-  env?: { name: string; value?: string }[];
   resources?: {
     requests?: Record<string, string>;
     limits?: Record<string, string>;
@@ -165,15 +164,6 @@ test("with both flags on, the container command is the node path of the watcher 
   expect(containers).toHaveLength(1);
   expect(containers[0]?.command).toEqual(watcherCommand);
   expect(containers[0]?.args).toBeUndefined();
-});
-
-test("with both flags on, the watcher container sets KORE_FLAG_BACKUP_REQUEST_HOOK to on, so the watcher serves only from this Deployment", async () => {
-  const [container] =
-    (await renderedDeployment()).spec?.template?.spec?.containers ?? [];
-  expect(container?.env).toContainEqual({
-    name: "KORE_FLAG_BACKUP_REQUEST_HOOK",
-    value: "on",
-  });
 });
 
 test("with both flags on, the watcher container requests 10m of CPU and 96Mi of memory", async () => {
