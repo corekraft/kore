@@ -17,8 +17,12 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.io.TempDir
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 
+@ExtendWith(OutputCaptureExtension::class)
 class NoArchiveAdapterTest {
     @TempDir
     lateinit var directory: Path
@@ -262,6 +266,57 @@ class NoArchiveAdapterTest {
 
         assertEquals(emptyList<String>(), revoked)
         assertEquals("$identity has ended at $identityEnd and was not revoked.", first.told().last())
+    }
+
+    private val unmarked = SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-1", false)
+    private val note =
+        "No archive adapter is set, so no transcript is kept, and an agent sandbox with no mark does not start."
+
+    @Test
+    fun `an agent sandbox with no mark does not start, and nothing is made`() {
+        val refused = assertThrows(SandboxActionUnavailable::class.java) { service().start(unmarked) }
+
+        assertEquals(
+            "blocked: no archive adapter is set, so an agent sandbox with no mark could not end. Start one with " +
+                "signIn true, or ask the owner of agent-runtime to set an archive adapter.",
+            refused.message,
+        )
+        assertEquals(emptyList<SandboxRecord>(), cluster.list("factory"))
+    }
+
+    @Test
+    fun `the end of a marked agent sandbox fills no warm pool`() {
+        val service = SandboxService(
+            cluster, settings.copy(warmPool = 1), clock, object : SandboxIds {
+                override fun next(): String = "7"
+            },
+            NoArchiveAdapter, signIns = signIns,
+        )
+
+        service.stop(service.started())
+
+        assertEquals(emptyList<SandboxRecord>(), cluster.list("factory"))
+    }
+
+    @Test
+    fun `the service says at its start, in each marked view and for the list that no archive is set`(
+        output: CapturedOutput,
+    ) {
+        val service = service()
+        service.started()
+
+        assertTrue("No archive adapter is set" in output.out, output.out)
+        assertEquals(note, service.archiveNote)
+        assertEquals(note, service.list("factory").single().archiveNote)
+    }
+
+    @Test
+    fun `with an archive adapter set, nothing says that no archive is set`() {
+        val service = service(archive = ArchivePort { ArchiveResult.Failed("the archive store is down") })
+        service.started()
+
+        assertNull(service.archiveNote)
+        assertNull(service.list("factory").single().archiveNote)
     }
 
     @Test

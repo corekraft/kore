@@ -3,6 +3,7 @@ package dev.kore.agentruntime.api
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.EndedSandbox
+import dev.kore.agentruntime.sandbox.NoArchiveAdapter
 import dev.kore.agentruntime.sandbox.NoticeKind
 import dev.kore.agentruntime.sandbox.OwnerNotice
 import dev.kore.agentruntime.sandbox.PendingEnd
@@ -52,6 +53,20 @@ class AgentSandboxSignInTest {
 
         assertEquals(emptyList<String>(), ate.calls.filter { it.startsWith("suspend") })
     }
+
+    @Test
+    fun `with no archive adapter, the answer of a marked start and the list say that no archive is set`() =
+        withApi(cluster = cluster(), archive = NoArchiveAdapter) {
+            val note = "No archive adapter is set, so no transcript is kept, " +
+                "and an agent sandbox with no mark does not start."
+
+            start(startBody().dropLast(1) + ""","signIn":true}""")
+                .andExpect(status().isCreated)
+                .andExpect(jsonPath("$.archiveNote").value(note))
+
+            mvc.perform(get("/api/v1/agent-sandboxes").param("suborg", "factory"))
+                .andExpect(jsonPath("$.archiveNote").value(note))
+        }
 
     private fun repeatIsRefused(first: Boolean, second: Boolean) = withApi(cluster = cluster()) {
         start(startBody().dropLast(1) + ""","signIn":$first}""", "key-a").andExpect(status().isCreated)

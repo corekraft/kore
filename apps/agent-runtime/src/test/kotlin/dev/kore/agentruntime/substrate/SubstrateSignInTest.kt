@@ -394,6 +394,15 @@ class SubstrateSignInTest {
     }
 
     @Test
+    fun `with no archive adapter, a start with no mark makes no actor`() {
+        assertThrows(SandboxActionUnavailable::class.java) {
+            service(archive = NoArchiveAdapter).start(marked.copy(signIn = false))
+        }
+
+        assertEquals(emptyList<String>(), ate.calls.filter { it.startsWith("create") })
+    }
+
+    @Test
     fun `no automatic path suspends a marked agent sandbox`() {
         val service = SandboxService(cluster(), settings, Clock.fixed(started, ZoneOffset.UTC), ids, confirming)
         service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-1", false, signIn = true))
