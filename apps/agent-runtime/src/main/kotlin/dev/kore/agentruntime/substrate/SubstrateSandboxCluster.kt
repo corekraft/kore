@@ -46,6 +46,10 @@ class SubstrateFailed(
 private const val DETAIL_LIMIT = 300
 private const val INSTALL = "/usr/bin/python3 -I /usr/local/lib/kore/install_claude.py"
 private const val INSTALL_DETAIL_LIMIT = 600
+private const val NO_INSTALLER_FILE = 2
+private const val INSTALLER_REFUSES_FOR_GOOD = 3
+private const val NO_PYTHON = 127
+private val LASTING_INSTALL_EXITS = listOf(NO_INSTALLER_FILE, INSTALLER_REFUSES_FOR_GOOD, NO_PYTHON)
 private const val NO_ROUTE =
     "blocked: no command route to an agent sandbox is set, so no command runs; ask the owner of agent-runtime"
 private const val NOT_FOUND = "code = NotFound"
@@ -116,13 +120,22 @@ class SubstrateSandboxCluster(
 
     private fun install(id: String, kept: Boolean) {
         requirePolicy(actorOf(id), kept)
-        val done = channel.install(actorOf(id), INSTALL)
+        val done = try {
+            channel.install(actorOf(id), INSTALL)
+        } catch (lost: SubstrateFailed) {
+            if (kept) throw lost
+            val again = "${lost.message} The service deletes the actor, so send the start again."
+            throw SubstrateFailed(again).apply { addSuppressed(lost) }
+        }
         if (done.exitCode == 0) return
         val said = done.stderr.ifBlank { done.stdout }.lines().lastOrNull { it.isNotBlank() }
         val reason = said?.take(INSTALL_DETAIL_LIMIT)
             ?: "The installer gave no reason. Check that the image of the actor template ${settings.template} holds " +
             "/usr/local/lib/kore/install_claude.py."
-        throw SubstrateFailed("Claude Code is not installed in the actor ${actorOf(id)}, so the start fails. $reason")
+        throw SubstrateFailed(
+            "Claude Code is not installed in the actor ${actorOf(id)}, so the start fails. $reason",
+            retry = done.exitCode !in LASTING_INSTALL_EXITS,
+        )
     }
 
     private fun confine(name: String, kept: Boolean = true) {
