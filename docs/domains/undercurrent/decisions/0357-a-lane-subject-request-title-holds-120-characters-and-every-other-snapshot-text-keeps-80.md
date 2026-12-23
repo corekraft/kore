@@ -8,7 +8,7 @@ last-verified: 2026-12-23
 
 # ADR 0357: A lane subject request title holds 120 characters, and every other snapshot text keeps 80
 
-Source: [`infra/plans/24-undercurrent-cockpit.md` § Step 1](../../../../infra/plans/24-undercurrent-cockpit.md#step-1-snapshot-contract-with-plans-and-records)
+Source: [Undercurrent Cockpit Plan, snapshot contract with plans and records](../../../../infra/plans/24-undercurrent-cockpit.md#step-1-snapshot-contract-with-plans-and-records)
 
 Refines: [A cockpit subject has one opaque key that the BFF mints once, and its records are append-only](../../../decisions/0282-a-cockpit-subject-has-one-opaque-key-that-the-bff-mints-once-and-its-records-are-append-only.md)
 

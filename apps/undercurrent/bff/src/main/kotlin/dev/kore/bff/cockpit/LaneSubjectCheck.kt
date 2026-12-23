@@ -33,7 +33,9 @@ private val fixes =
         "type" to "Send the JSON type that the layout names.",
         "minimum" to "Send a whole number of 0 or more.",
         "required" to "Add the field that the layout requires.",
-        "unknown-field" to "Remove the field, because the layout does not name it.",
+        "unknown-field" to
+            "Remove each field that the layout does not name. A name that holds a path, a token, " +
+                "an email or an owner name is not shown: check each field of this object.",
         "object" to "Send a JSON object.",
         "redaction" to "Remove the path, the token, the email, the owner name or the tailnet address.",
         "spend-null-together" to "Send spendCents and currency both null, or both set.",
@@ -76,7 +78,14 @@ private val fieldFixes: Map<String, Map<String, String>> =
                     "Send a product of 1 to $PRODUCT_MAX characters: lower-case letters, " +
                     "digits and hyphens, such as undercurrent."
             ),
-        "observedAt" to mapOf("minLength" to timeFix, "pattern" to timeFix),
+        "observedAt" to
+            mapOf(
+                "minLength" to timeFix,
+                "maxLength" to
+                    "Send a UTC time of at most $TEXT_MAX characters, ending in Z, " +
+                    "such as 2026-12-23T08:00:00Z.",
+                "pattern" to timeFix,
+            ),
         "title" to
             mapOf(
                 "minLength" to "Send a title of at least one character.",
@@ -100,10 +109,13 @@ private val fieldFixes: Map<String, Map<String, String>> =
         "spendCents" to mapOf("type" to countFix, "minimum" to countFix),
     ) + stationNames.associateWith { mapOf("type" to countFix, "minimum" to countFix) }
 
+private val laneRunShape = Regex("""[A-Za-z0-9+_=]{32,}""")
+
 private fun hidesText(text: String): Boolean =
     containsRedaction(text) ||
         AT_SIGN in text ||
-        leaksIdentity(text) ||
+        leaksOwnerOrNamedToken(text) ||
+        laneRunShape.containsMatchIn(text) ||
         tailnetShape.containsMatchIn(text)
 
 private class SubjectWalk {

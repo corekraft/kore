@@ -133,7 +133,8 @@ class LaneSubjectCheckTest :
 
             it("gives the unknown field the fix that says a hidden name is not shown") {
                 LaneSubjectCheck.check(subject("refused-subject-unknown-field")).single().fix shouldBe
-                    "Remove each field that the layout does not name. A name that holds a path, a token, an email or an owner name is not shown: check each field of this object."
+                    "Remove each field that the layout does not name. A name that holds a path, a token, " +
+                        "an email or an owner name is not shown: check each field of this object."
             }
 
             it("gives an observedAt of 81 characters the fix that names its limit") {
@@ -149,7 +150,8 @@ class LaneSubjectCheckTest :
 
             it("accepts a link and a key whose names are long and hyphenated") {
                 val body = undercurrent()
-                body.firstRequest().put("link", "https://github.com/corekraft/undercurrent-lane-subjects-long-name/issues/1")
+                body.firstRequest()
+                    .put("link", "https://github.com/corekraft/undercurrent-lane-subjects-long-name/issues/1")
                 body.firstRequest().put("key", "lane-subject-key-with-many-hyphens-0123456789")
 
                 LaneSubjectCheck.check(body).shouldBeEmpty()
@@ -194,7 +196,8 @@ class LaneSubjectCheckTest :
 
                 refused.shouldContainExactly(SubjectRefusal("/product", "pattern"))
                 refused.single().fix shouldBe
-                    "Send a product of 1 to 40 characters: lower-case letters, digits and hyphens, such as undercurrent."
+                    "Send a product of 1 to 40 characters: lower-case letters, digits and hyphens, " +
+                        "such as undercurrent."
             }
 
             it("refuses a link whose repository holds a token shape with the rule redaction, and never the link") {
