@@ -5,7 +5,7 @@ date: 2026-12-23
 last-verified: 2026-12-23
 ---
 
-# ADR 0362: The process-kill guard rule starts in enforce
+# ADR 0364: The process-kill guard rule starts in enforce
 
 Source: [`infra/plans/12-self-improving-loop.md` § Step 4](../../../../infra/plans/12-self-improving-loop.md#step-4-guardrail-activation-gate)
 
@@ -24,6 +24,8 @@ The guard rule `process-kill` starts in enforce. This is an exception to three r
 - [Guardrails change automatically and activate with approval](0080-guardrails-change-freely-activate-with-approval.md), which starts a changed guardrail in audit.
 - Rule 5 of [The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md), which moves a guardrail to enforce after an audit window.
 - The observe stage of [A change activates in stages, each on proof](../../../principles/platform/change-activates-in-stages.md).
+
+The order of owner-main for enforce is on record in [a comment of owner-relay on the pull request that adds the rule](https://github.com/corekraft/kore/pull/8587#issuecomment-7986572819).
 
 The start in enforce needs the approval of owner-main for the exact head of the pull request that adds the rule. The approval must be on record on that pull request. Without it, the rule does not merge in enforce. The order for the refusal is a comment on [Guard refuses pkill and killall, which stopped two lanes on kore-agents](https://github.com/corekraft/kore/issues/3795#issuecomment-7985297994). That comment also sends each head to owner-main before the merge.
 
