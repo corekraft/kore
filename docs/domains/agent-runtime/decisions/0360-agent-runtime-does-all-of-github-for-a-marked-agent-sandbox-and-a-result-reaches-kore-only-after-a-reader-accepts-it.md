@@ -14,10 +14,11 @@ Source: [`docs/domains/agent-runtime/CHARTER.md` § What it offers](../CHARTER.m
 Refines:
 
 - [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md)
+- [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](https://github.com/corekraft/kore/pull/8498)
 
 ## Context
 
-A marked agent sandbox is an agent sandbox with the mark for sign-in. The owner signs in to Claude Code in it. So one credential is inside it, as [the record of that exception](https://github.com/corekraft/kore/pull/8498) permits.
+A marked agent sandbox is an agent sandbox with the mark for sign-in. The owner signs in to Claude Code in it. So one credential is inside it, as the record of that exception permits. The second item under "Refines:" names it.
 
 No agent client runs a command in such a sandbox. It gets its work by [a call that takes only the number of a ticket](https://github.com/corekraft/kore/issues/8519). The work must still come out.
 
@@ -82,7 +83,7 @@ The script stops for each of these, and a test shows each one:
 
 ### The sign-in exception
 
-The record of the sign-in exception lists GitHub as an allowed destination. This record removes it for a marked agent sandbox. The other conditions of that exception stay.
+The second record under "Refines:" lists GitHub as an allowed destination. It is in an open pull request. This record removes GitHub for a marked agent sandbox. The other conditions of that exception stay.
 
 ## Why the Git Data API can hold the commit
 
