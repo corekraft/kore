@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { Refusal, Unrecorded } from "./backup-request.js";
+import { Refusal, runLabel, Unrecorded } from "./backup-request.js";
 import { startBackupRun } from "./backup-request-job.js";
 import {
   cronJob,
@@ -15,11 +15,17 @@ import {
   requestLabel,
   requestName,
   requestObject,
+  requestUIDLabel,
 } from "./backup-request-job.fixtures.js";
 
-test("deletes a finished Job that carries this request's labels by its uid, then starts a new run, because no status records that run", async () => {
+test("clears a finished Job of an earlier request object with the same name, then starts a new run", async () => {
+  const earlier = {
+    [runLabel]: namespace,
+    [requestLabel]: requestName,
+    [requestUIDLabel]: "uid-earlier",
+  };
   const { request: api, calls } = fakeApi({
-    [`GET ${jobsPath}/${jobName}`]: jobFor(requestName, finished),
+    [`GET ${jobsPath}/${jobName}`]: jobFor(requestName, finished, earlier),
     [`DELETE ${jobsPath}/${jobName}`]: json(200, {}),
     [`GET ${cronJobPath}`]: cronJob(),
     [`POST ${jobsPath}`]: json(201, { metadata: { uid: "uid-new" } }),
@@ -33,6 +39,36 @@ test("deletes a finished Job that carries this request's labels by its uid, then
   expect(calls.find((call) => call.method === "DELETE")?.body).toMatchObject({
     preconditions: { uid: "uid-current" },
   });
+  expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
+});
+
+test("refuses an active Job of an earlier request object with the same name, because it is still running", async () => {
+  const earlier = {
+    [runLabel]: namespace,
+    [requestLabel]: requestName,
+    [requestUIDLabel]: "uid-earlier",
+  };
+  const { request: api, calls } = fakeApi({
+    [`GET ${jobsPath}/${jobName}`]: jobFor(requestName, { active: 1 }, earlier),
+  });
+
+  await expect(startBackupRun(api, requestObject())).rejects.toThrow(Refusal);
+  expect(calls.some((call) => call.method === "DELETE")).toBe(false);
+});
+
+test("fails the request, and deletes and creates nothing, when a finished Job carries its labels but no status records its run", async () => {
+  const { request: api, calls } = fakeApi({
+    [`GET ${jobsPath}/${jobName}`]: jobFor(requestName, finished),
+    [`DELETE ${jobsPath}/${jobName}`]: json(200, {}),
+    [`POST ${jobsPath}`]: json(201, { metadata: { uid: "uid-new" } }),
+  });
+
+  const outcome = startBackupRun(api, requestObject());
+
+  await expect(outcome).rejects.toThrow("is not proven");
+  await expect(outcome).rejects.toThrow("request again");
+  expect(calls.some((call) => call.method === "DELETE")).toBe(false);
+  expect(calls.some((call) => call.method === "POST")).toBe(false);
 });
 
 test("does not treat a Job that carries only the request label as this request's run", async () => {

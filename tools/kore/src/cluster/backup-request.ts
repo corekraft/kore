@@ -4,6 +4,7 @@ import { backupJobNamespace, dailyBackupCronJob } from "./backup-records.js";
 export const backupRequestGroup = "backup.kore.dev";
 export const runLabel = "kore.dev/backup-namespace";
 export const requestLabel = "kore.dev/backup-request";
+export const requestUIDLabel = "kore.dev/backup-request-uid";
 
 export const requestsPath = `/apis/${backupRequestGroup}/v1alpha1/backuprequests`;
 const jobsPath = `/apis/batch/v1/namespaces/${backupJobNamespace}/jobs`;
@@ -20,6 +21,7 @@ export interface BackupRequestObject {
   metadata: {
     name: string;
     namespace: string;
+    uid?: string | undefined;
     resourceVersion?: string;
     creationTimestamp?: string;
   };
@@ -137,9 +139,12 @@ function refuseNamedFields(item: BackupRequestObject): void {
 }
 
 export function isOwnRun(item: BackupRequestObject, run: JobSummary): boolean {
+  const uid = item.metadata.uid;
   return (
+    uid !== undefined &&
     run.metadata.labels?.[requestLabel] === item.metadata.name &&
-    run.metadata.labels?.[runLabel] === item.metadata.namespace
+    run.metadata.labels?.[runLabel] === item.metadata.namespace &&
+    run.metadata.labels?.[requestUIDLabel] === uid
   );
 }
 

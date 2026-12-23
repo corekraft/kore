@@ -12,6 +12,7 @@ import {
   type StartedRun,
   Unrecorded,
   requestLabel,
+  requestUIDLabel,
   runLabel,
 } from "./backup-request.js";
 
@@ -205,6 +206,11 @@ async function clearFinishedJob(
       `the backup job ${existing.metadata.name} is still running for the request ${holder}, so this request waits: request again once it finishes`,
     );
   }
+  if (isOwnRun(item, existing)) {
+    throw new Error(
+      `the backup job ${existing.metadata.name} finished for this request, but no status records its run, so the run is not proven and this request fails: request again`,
+    );
+  }
   await refuseWhileResultPending(request, item, existing);
   const uid = existing.metadata.uid;
   if (uid === undefined) {
@@ -253,7 +259,13 @@ export async function startBackupRun(
     metadata: {
       name: job,
       namespace: backupJobNamespace,
-      labels: { [runLabel]: namespace, [requestLabel]: name },
+      labels: {
+        [runLabel]: namespace,
+        [requestLabel]: name,
+        ...(item.metadata.uid === undefined
+          ? {}
+          : { [requestUIDLabel]: item.metadata.uid }),
+      },
     },
     spec,
   });

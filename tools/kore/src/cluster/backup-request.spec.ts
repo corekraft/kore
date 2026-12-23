@@ -19,6 +19,7 @@ const request = (extra: Record<string, unknown> = {}) => ({
     name: "auth-backup",
     namespace: "auth--nonprod",
     resourceVersion: "7",
+    uid: "uid-request",
   },
   ...extra,
 });
@@ -68,6 +69,7 @@ const ownRun = (requestName: string, namespace: string, active: number) => ({
     labels: {
       "kore.dev/backup-request": requestName,
       "kore.dev/backup-namespace": namespace,
+      "kore.dev/backup-request-uid": "uid-request",
     },
   },
   status: { active },
