@@ -4,12 +4,8 @@ import { checkProd, runFromEnv, statusReader, TRIES } from "./prod-answer.mjs";
 
 const ADDRESS = "https://prod.example.test/api/tiles";
 
-function failure(name, cause) {
-  return Object.assign(new Error(`${name} happened`), {
-    name,
-    ...(cause === undefined ? {} : { cause }),
-  });
-}
+const failure = (name, cause) =>
+  Object.assign(new Error(name), { name, cause });
 
 const timeout = () => failure("TimeoutError");
 const refused = () => failure("TypeError", { code: "ECONNREFUSED" });
@@ -127,19 +123,11 @@ test("a TypeError with no cause is a bug in the check, so it stops the check", a
 });
 
 test("a malformed address stops the check before any try, with an error that names the setting", async () => {
-  let tried = false;
-  await assert.rejects(
-    checkProd({
-      url: "not a web address",
-      read: async () => {
-        tried = true;
-        return 200;
-      },
-      log: () => {},
-    }),
-    /PROD_TILES_URL/,
-  );
-  assert.equal(tried, false);
+  const tries = [];
+  const read = async (url) => tries.push(url);
+  const run = checkProd({ url: "not a web address", read, log: () => {} });
+  await assert.rejects(run, /PROD_TILES_URL/);
+  assert.deepEqual(tries, []);
 });
 
 test("an address with a scheme other than http or https stops the check before any try", async () => {
@@ -171,13 +159,11 @@ test("the status reader rejects when the request fails, so the try counts as no 
 
 async function exitRun(env, results = []) {
   const errors = [];
-  const calls = [];
+  const tries = [];
   const read = async () => {
-    calls.push(true);
+    tries.push(true);
     const next = results.shift();
-    if (next instanceof Error) {
-      throw next;
-    }
+    if (next instanceof Error) throw next;
     return next;
   };
   const code = await runFromEnv({
@@ -187,7 +173,7 @@ async function exitRun(env, results = []) {
     log: () => {},
     error: (line) => errors.push(line),
   });
-  return { code, errors, tries: calls.length };
+  return { code, errors, tries: tries.length };
 }
 
 test("a run in which prod never answers exits with code 1 and prints the failure", async () => {
