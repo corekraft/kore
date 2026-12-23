@@ -31,6 +31,13 @@ class ImageProgramTest {
     }
 
     @Test
+    fun `each image build downloads the program first`() {
+        listOf("tasksBeforeJib", "tasksBeforeJibDockerBuild").forEach {
+            assertTrue("fetchKubectlAte" in built(it).split(" "), "image.$it is ${built(it)}, with no fetchKubectlAte.")
+        }
+    }
+
+    @Test
     fun `the service in the image runs the program that the image holds`() {
         val environment = StandardEnvironment()
         environment.propertySources.addFirst(

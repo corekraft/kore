@@ -203,6 +203,9 @@ jib {
     }
 }
 
+fun tasksBefore(task: Task): Set<String> =
+    task.taskDependencies.getDependencies(task).flatMap { tasksBefore(it) + it.name }.toSet()
+
 tasks.test {
     val program = tasks.named("fetchKubectlAte").get().outputs.files.singleFile
     val layer = jib.extraDirectories.paths.single { it.into == "/app/bin" }.from
@@ -217,6 +220,8 @@ tasks.test {
         "commandVariable" to programCommandVariable,
         "command" to jib.container.environment[programCommandVariable],
         "gradleHome" to gradle.gradleHomeDir,
+        "tasksBeforeJib" to tasksBefore(tasks.named("jib").get()).joinToString(" "),
+        "tasksBeforeJibDockerBuild" to tasksBefore(tasks.named("jibDockerBuild").get()).joinToString(" "),
     ).forEach { (name, value) -> systemProperty("image.$name", "$value") }
 }
 
