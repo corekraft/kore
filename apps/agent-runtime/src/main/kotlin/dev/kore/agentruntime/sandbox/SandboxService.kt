@@ -57,6 +57,8 @@ class SandboxService(
 
     fun start(request: SandboxRequest): SandboxView = startReporting(request).view
 
+    val servesStarts: Boolean get() = cluster.servesStarts
+
     fun startReporting(request: SandboxRequest, requireStartsOn: () -> Unit = {}): StartResult =
         locked(suborgLocks, request.suborg) { startLocked(request, requireStartsOn) }
 

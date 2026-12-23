@@ -6,6 +6,8 @@ class SandboxNotFound(id: String) :
     RuntimeException("No agent sandbox with id $id. List the agent sandboxes of the suborg with list to see the ids.")
 
 interface SandboxCluster {
+    val servesStarts: Boolean get() = true
+
     fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord
 
     fun find(id: String): SandboxRecord?

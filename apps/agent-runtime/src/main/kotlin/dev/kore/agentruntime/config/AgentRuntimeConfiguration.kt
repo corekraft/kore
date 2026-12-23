@@ -122,7 +122,9 @@ class AgentRuntimeConfiguration {
         ids: SandboxIds,
         admission: AdmissionPort,
         flags: FlagSource,
-    ): WarmPool = WarmPool(cluster, settings, clock, ids, admission) { flags.isOn(SANDBOX_API, WARM_POOL_SUBJECT) }
+    ): WarmPool = WarmPool(cluster, settings, clock, ids, admission) {
+        cluster.servesStarts && flags.isOn(SANDBOX_API, WARM_POOL_SUBJECT)
+    }
 
     @Bean
     fun sandboxService(
