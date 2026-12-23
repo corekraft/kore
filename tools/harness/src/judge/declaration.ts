@@ -129,7 +129,7 @@ export function gateNone(
 }
 
 const unknownStagedRelease =
-  "The staged-release pattern is off: the judge-staged-release flag is off in the local overlay, so the judge refuses it. Declare a pattern that fits the diff. The flag turns on only through a harness flag activation by the owner, never by a hand edit of the overlay.";
+  "The staged-release pattern is off: the judge-staged-release flag is off in the local overlay, so the judge refuses it. Declare a pattern that fits the diff. The flag turns on only through `harness flag activate`, never by a hand edit of the overlay.";
 
 export function gateStagedRelease(
   declaration: Declaration,
