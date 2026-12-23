@@ -168,13 +168,12 @@ class AgentRuntimeConfiguration {
         check(issuer.isNotBlank() && jwkSetUri.isNotBlank()) {
             "Set both agent-runtime.caller-tokens.issuer, the URL of the realm platform, and jwk-set-uri, or neither."
         }
-        val tokens = PlatformTokenCallers.of(issuer, jwkSetUri, person)
         val admit = { id: String -> if (!flags.isOn(CALLER_TOKENS, id)) throw CallerUnknown(CALLERS_OFF) }
+        val tokens = PlatformTokenCallers.of(issuer, jwkSetUri, person) { admit(person.clientId) }
         return object : CallerResolver {
             override fun resolve(request: HttpServletRequest) = tokens.resolve(request).also { admit(it.id) }
 
-            override fun isPerson(request: HttpServletRequest) =
-                tokens.isPerson(request).also { if (it) admit(person.clientId) }
+            override fun isPerson(request: HttpServletRequest) = tokens.isPerson(request)
         }
     }
 }
