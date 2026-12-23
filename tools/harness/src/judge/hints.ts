@@ -267,6 +267,7 @@ const BUILDERS: Record<Pattern, Builder> = {
     };
   },
   activation: () => ({}),
+  "staged-release": () => ({}),
   none: (files, overlays, constants) => ({
     flagsOutsideLocal: flagsOutsideLocal(files, overlays, constants),
     charterPaths: files.filter(touchesCharter).map(named),
