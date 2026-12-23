@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import {
   enabledComponents,
   helmInstalledComponents,
+  namespacedEntry,
   releaseOwner,
   startsAfterDelivery,
   type Repository,
@@ -217,6 +218,20 @@ test("a release that runs out of time fails naming it, its bound, its last reaso
     "argocd-owned release opa-authorizer is not ready after 3s: deployment/opa-authorizer not ready (rollout complete and a replica available) within 3s: deployment/opa-authorizer has no available replicas; run kubectl --context k3d-kore-local -n opa-system describe deployment/opa-authorizer",
   );
   expect(pollUntil).toHaveBeenCalledTimes(1);
+});
+
+test("the command to describe an entry of another namespace names that namespace and the resource", async () => {
+  vi.mocked(namespacedEntry).mockReturnValueOnce({
+    namespace: "workers",
+    resource: "deployment/pool",
+  });
+  vi.mocked(pollUntil).mockRejectedValueOnce(new ReadinessTimeout("late"));
+
+  await expect(
+    awaitArgocdDelivery(repository, fakeRunner().runner),
+  ).rejects.toThrow(
+    /late; run kubectl --context k3d-kore-local -n workers describe deployment\/pool$/,
+  );
 });
 
 test("a poll error that is not a timeout is rethrown as itself, never reported as a timeout", async () => {
