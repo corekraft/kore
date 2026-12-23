@@ -40,6 +40,8 @@ else
     stop "kubectl-ate cannot read the actor template $template: $found." \
       "Check that KUBECONFIG names the trial cluster and that kubectl-ate get actor-template -a $space answers," \
       "then run this again."
-  sed "s|NAME|$template|" <<<"$manifest" | kubectl-ate create actor-template -f - >&2
+  sed "s|NAME|$template|" <<<"$manifest" | kubectl-ate create actor-template -f - >&2 ||
+    stop "kubectl-ate did not create the actor template $template; its cause is above." \
+      "Fix that cause, then run this again."
 fi
 echo "$template"

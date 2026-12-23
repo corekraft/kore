@@ -22,6 +22,7 @@ case "$tool $*" in
     [ -f "$FAKES/template-$3" ] || { echo "Error: rpc error: code = NotFound desc = not found" >&2; exit 1; } ;;
   "kubectl-ate create actor-template"*)
     cat > "$FAKES/manifest"
+    [ ! -f "$FAKES/fail-once" ] || { rm "$FAKES/fail-once"; echo "Error: rpc error: code = Unavailable" >&2; exit 1; }
     cp "$FAKES/manifest" "$FAKES/template-$(sed -n 's/^  name: //p' "$FAKES/manifest")" ;;
 esac
 """
@@ -114,6 +115,18 @@ class BuildTest(Scripts):
         self.assertNotEqual(first.stdout, second.stdout)
         self.assertEqual(2, len(self.templates()))
         self.assertFalse([c for c in self.changes() if "delete" in c])
+
+    def test_a_run_after_a_failed_create_makes_the_one_template(self):
+        self.flag("fail-once")
+        failed = self.run_script("build.sh")
+
+        again = self.run_script("build.sh")
+
+        self.assertEqual(1, failed.returncode)
+        self.assertIn("then run this again", failed.stderr)
+        self.assertEqual(0, again.returncode, again.stderr)
+        [name] = self.templates()
+        self.assertEqual(name + "\n", again.stdout)
 
     def test_stops_with_the_cause_when_the_template_cannot_be_read(self):
         self.flag("down")
