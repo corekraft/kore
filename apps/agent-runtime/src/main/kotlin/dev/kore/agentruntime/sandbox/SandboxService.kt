@@ -53,7 +53,9 @@ class SandboxService(
     private val kept = ConcurrentHashMap<String, SandboxRecord>()
     private val issueEnds = ConcurrentHashMap<String, Instant>()
     private val waitingMarks = ConcurrentHashMap<String, Boolean>()
-    private val archivedEarly = ConcurrentHashMap.newKeySet<String>()
+    private val archivedEarly = ConcurrentHashMap<String, ArchiveResult.Confirmed>()
+    private val signedOut = ConcurrentHashMap.newKeySet<String>()
+    private val signOutFailed = ConcurrentHashMap.newKeySet<String>()
     private val catalog = ServiceCatalog(settings.serviceImageRepository)
     private val shapes = ShapeCheck(settings.shapeLimits)
 
@@ -296,7 +298,13 @@ class SandboxService(
     }
 
     internal fun archiveAtWarning(id: String) = locked(sandboxLocks, id) {
-        if (id !in archivedEarly && archive.archive(find(id)) is ArchiveResult.Confirmed) archivedEarly += id
+        if (!archivedEarly.containsKey(id)) {
+            when (val result = archive.archive(find(id))) {
+                is ArchiveResult.Confirmed -> archivedEarly[id] = result
+                is ArchiveResult.Failed ->
+                    log.warn("The archive at the warning of the agent sandbox {} is not confirmed: {}", id, result.reason)
+            }
+        }
     }
 
     internal fun records(suborg: String): List<SandboxRecord> = cluster.list(suborg)
@@ -326,23 +334,18 @@ class SandboxService(
     private fun archiveAndDelete(record: SandboxRecord, cause: SandboxEnd?): SandboxRecord {
         val id = record.spec.id
         val state = SandboxTransitions.next(record.state, SandboxEvent.BEGIN_ARCHIVE)
-        if (record.spec.signIn && record.state == SandboxState.HELD) signOut(record)
+        if (record.spec.signIn && id !in signedOut) signOut(record)
         val archiving = keep(record) {
             it.copy(state = state, endedBy = if (record.state == SandboxState.HELD) cause else it.endedBy)
         }
         cluster.setState(id, state, record.holder)
-        val confirmed = when (val result = archive.archive(archiving)) {
-            is ArchiveResult.Confirmed -> result
-            is ArchiveResult.Failed -> {
-                if (!record.spec.signIn || !ends.pastLastEnd(record, clock.instant())) {
-                    throw ArchiveNotConfirmed(id, result.reason)
-                }
-                tell(record, "The agent sandbox $id is deleted at its last end with no archive.")
-                null
-            }
+        val archived = archive.archive(archiving)
+        if (archived is ArchiveResult.Failed && !(record.spec.signIn && ends.pastLastEnd(record, clock.instant()))) {
+            throw ArchiveNotConfirmed(id, archived.reason)
         }
         revoke(record.spec)
         cluster.delete(id)
+        val confirmed = archived as? ArchiveResult.Confirmed ?: archivedEarly[id].also { tellOfLastEnd(record, it) }
         val gone = keep(archiving) {
             it.copy(
                 state = SandboxTransitions.next(it.state, SandboxEvent.ARCHIVE_CONFIRMED),
@@ -359,12 +362,25 @@ class SandboxService(
         try {
             val signedIn = signIns.hasSignedIn(id)
             signIns.signOut(id)
+            signedOut += id
             if (signedIn) {
                 tell(record, "The agent sandbox $id ends and is signed out. End its session in the account settings.")
             }
-        } catch (_: RuntimeException) {
-            tell(record, "The sign-out of the agent sandbox $id failed. End its session in the account settings now.")
+        } catch (failed: RuntimeException) {
+            log.warn("The sign-out of the agent sandbox {} failed: {}", id, failed.javaClass.simpleName)
+            if (signOutFailed.add(id)) {
+                tell(record, "The sign-out of the agent sandbox $id failed. End its session in the account settings now.")
+            }
         }
+    }
+
+    private fun tellOfLastEnd(record: SandboxRecord, early: ArchiveResult.Confirmed?) {
+        val archive = if (early == null) {
+            " with no archive."
+        } else {
+            ". Only its archive from before that end is confirmed."
+        }
+        tell(record, "The agent sandbox ${record.spec.id} is deleted at its last end$archive")
     }
 
     private fun tell(record: SandboxRecord, message: String) =

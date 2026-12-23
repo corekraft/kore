@@ -70,6 +70,8 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **One session, one agent sandbox.** No agent sandbox runs two sessions or runs again.
 - **No token enters an agent sandbox.**
 - **Archive first.** An agent sandbox ends only after its archive is confirmed.
+  One exception: [a marked agent sandbox](decisions/0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md#the-end-of-a-marked-agent-sandbox)
+  at 7 days.
 - **No agent sandbox sees another** unless a grant names it.
 - **No downtime.** A change to the agent runtime or its node stops no running
   lane.
