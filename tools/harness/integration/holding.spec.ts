@@ -143,18 +143,27 @@ describe("a holding commit against real git", () => {
     );
   });
 
-  it("adds nothing when it is run a second time after main moved", async () => {
-    const name = await held({ "added.txt": "added\n" }, []);
-    const holding = new Holding(runner, root);
-    const worktree = join(dir, "work");
-    await built().commit(await holding.check(name), "Add a file", worktree);
-    const first = await git(worktree, "rev-parse", "HEAD");
-    await commit(join(dir, "origin"), { "latest.txt": "latest\n" });
+  it.each([
+    ["behind main", false],
+    ["the tip of main", true],
+  ])(
+    "adds nothing when it is run again after main moved, with a base %s",
+    async (_, atTip) => {
+      const name = await held({ "added.txt": "added\n" }, []);
+      if (atTip) {
+        await git(join(dir, "origin"), "reset", "-q", "--hard", base);
+      }
+      const holding = new Holding(runner, root);
+      const worktree = join(dir, "work");
+      await built().commit(await holding.check(name), "Add a file", worktree);
+      const first = await git(worktree, "rev-parse", "HEAD");
+      await commit(join(dir, "origin"), { "latest.txt": "latest\n" });
 
-    await built().commit(await holding.check(name), "Add a file", worktree);
+      await built().commit(await holding.check(name), "Add a file", worktree);
 
-    expect(await git(worktree, "rev-parse", "HEAD")).toBe(first);
-  });
+      expect(await git(worktree, "rev-parse", "HEAD")).toBe(first);
+    },
+  );
 
   it("gives the diff against the base and makes no commit and no branch", async () => {
     const name = await held({ "added.txt": "added\n" }, []);
