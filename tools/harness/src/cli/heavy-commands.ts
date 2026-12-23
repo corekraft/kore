@@ -33,11 +33,12 @@ export function heavyRunCommand(seams: HeavySeams): Command {
     help: runHelp,
     async run({ deps, passthrough }) {
       const root = await launchRoot(deps, deps.cwd);
-      const call: GuardCall = { cwd: root };
+      const call: GuardCall = { cwd: deps.cwd };
       const { context } = await guardContext(deps, root, call);
       return await runUnderLock(passthrough ?? [], {
         env: deps.env,
         root,
+        cwd: deps.cwd,
         lockFolder: lockFolderOf(seams.accountHome()),
         judge: async (command): Promise<Judgement> => {
           const verdict = await evaluate(

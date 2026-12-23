@@ -44,8 +44,24 @@ describe("heavyRunCommand", () => {
       expect.objectContaining({
         argv: ["mise", "run", "test-related", "x.spec.ts"],
         lockPath: "/home/agent/lanes/heavy.lock",
-        cwd: "/repo",
+        cwd: "/work/tree",
       }),
+    ]);
+  });
+
+  it("runs the command in the caller's folder under the lock, and judges it from that folder", async () => {
+    const h = testHarness({ env: { CLAUDE_PROJECT_DIR: "/repo" } });
+    h.deps.cwd = "/repo/tools/harness";
+    const { seams, locks } = seamsRecording();
+    const code = await heavyRunCommand(seams).run({
+      json: false,
+      options: {},
+      deps: h.deps,
+      passthrough: ["cp", "../x.txt", "y.txt"],
+    });
+    expect(code).toBe(0);
+    expect(locks).toEqual([
+      expect.objectContaining({ cwd: "/repo/tools/harness" }),
     ]);
   });
 
