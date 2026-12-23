@@ -1127,6 +1127,124 @@ test("checkout fetches full history, so kb-check's stale-document dates are real
   assert.match(full(), /^\s+fetch-depth: 0\s*$/m);
 });
 
+const cutStep = "Cut the clone back to the depth integration.yml checks out";
+const stepNames = (job) =>
+  [...job.matchAll(/^      - name: (.+)$/gm)].map((match) => match[1]);
+const stepRun = (job, name) => {
+  const start = job.indexOf(`      - name: ${name}\n`);
+  assert.notEqual(start, -1, `the job has a step named ${name}`);
+  const step = job.slice(start).split(/^      - /m)[1];
+  return step.split("        run: |\n")[1].replace(/^ {10}/gm, "");
+};
+const commitFile = (dir, file, text, message) => {
+  writeFileSync(join(dir, file), text);
+  gitIn(dir, "add", "-A");
+  gitIn(dir, "commit", "-q", "-m", message);
+  return gitIn(dir, "rev-parse", "HEAD");
+};
+
+test("the unit-kore, unit-harness and flag-service jobs of full.yml cut their clone back right after the merge, and static-checks keeps its full history", () => {
+  for (const name of ["unit-kore", "unit-harness", "flag-service"]) {
+    const names = stepNames(fullJob(name));
+    const merge = names.indexOf("Merge origin/main into the branch");
+    assert.notEqual(merge, -1, `${name} has the merge step`);
+    assert.equal(
+      names[merge + 1],
+      cutStep,
+      `${name} has no cut step right after its merge. Add a step named "${cutStep}" after the merge step, so its tests see the clone integration.yml checks out`,
+    );
+  }
+  const staticChecks = stepNames(fullJob("static-checks"));
+  assert.ok(
+    !staticChecks.includes(cutStep),
+    "static-checks keeps its full history for kb-check, so it has no cut step",
+  );
+  assert.match(fullJob("static-checks"), /^ {10}fetch-depth: 0$/m);
+});
+
+const cutFixture = (run) => {
+  const dir = mkdtempSync(join(tmpdir(), "kore-workflow-cut-"));
+  try {
+    const remote = join(dir, "remote");
+    const work = join(dir, "work");
+    mkdirSync(remote);
+    gitIn(remote, "init", "-q", "-b", "main");
+    const base = commitFile(remote, "base.txt", "base\n", "base");
+    gitIn(remote, "checkout", "-q", "-b", "feature");
+    commitFile(remote, "feature.txt", "feature\n", "feature");
+    gitIn(remote, "checkout", "-q", "main");
+    commitFile(remote, "main.txt", "main\n", "main moves");
+    gitIn(dir, "clone", "-q", remote, work);
+    gitIn(work, "checkout", "-q", "-B", "feature", "origin/feature");
+    return run({ remote, work, base });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+const runStepScript = (work, script) =>
+  spawnSync("bash", ["-eo", "pipefail", "-c", script], {
+    cwd: work,
+    env: gitEnvironment,
+    encoding: "utf8",
+  });
+
+test("in each of the three cutting jobs, after the merge the clone shows one commit and misses the commits before it, as the integration clone does", () => {
+  for (const name of ["unit-kore", "unit-harness", "flag-service"]) {
+    cutFixture(({ remote, work, base }) => {
+      const job = fullJob(name);
+      for (const script of [
+        stepRun(job, "Merge origin/main into the branch"),
+        stepRun(job, cutStep),
+      ]) {
+        const result = runStepScript(work, script);
+        assert.equal(result.status, 0, `${name}: ${result.stderr}`);
+      }
+
+      assert.equal(
+        gitIn(work, "rev-parse", "--is-shallow-repository"),
+        "true",
+        name,
+      );
+      assert.equal(gitIn(work, "rev-list", "--count", "HEAD"), "1", name);
+      assert.equal(
+        gitIn(work, "config", "--get", "remote.origin.url"),
+        remote,
+        name,
+      );
+      assert.ok(existsSync(join(work, "feature.txt")), name);
+      assert.ok(existsSync(join(work, "main.txt")), name);
+      for (const args of [
+        ["cat-file", "-e", base],
+        ["merge-base", "--is-ancestor", base, "HEAD"],
+      ]) {
+        const probe = spawnSync("git", args, {
+          cwd: work,
+          env: gitEnvironment,
+        });
+        assert.notEqual(
+          probe.status,
+          0,
+          `${name}: git ${args.join(" ")} finds no commit`,
+        );
+      }
+    });
+  }
+});
+
+test("a detached run stops the cut with the dispatch command, and leaves its clone alone", () => {
+  cutFixture(({ work }) => {
+    gitIn(work, "checkout", "-q", "--detach");
+    const result = runStepScript(
+      work,
+      stepRun(fullJob("unit-kore"), cutStep),
+    );
+    assert.notEqual(result.status, 0);
+    assert.match(result.stdout, /gh workflow run full\.yml --ref <branch>/);
+    assert.equal(gitIn(work, "rev-list", "--count", "HEAD"), "2");
+  });
+});
+
 const release = () => readFileSync(join(workflows, "release.yaml"), "utf8");
 const subject =
   "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/";
