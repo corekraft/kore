@@ -1,0 +1,96 @@
+package dev.kore.bff.cockpit
+
+import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.shouldBe
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
+
+private val MAPPER = JsonMapper.builder().build()
+
+private fun fixture(name: String): JsonNode =
+    MAPPER.readTree(
+        DetectTest::class.java.getResourceAsStream("/cockpit/idea-changes/$name.json")!!.use {
+            it.readBytes().decodeToString()
+        }
+    )
+
+private class FakeLatestLookup(
+    private val records: Map<Pair<String, String>, LatestIdeaRecord>,
+    private val storedVersions: Set<String>,
+) : LatestLookup {
+    override fun byAlias(kind: String, name: String): LatestIdeaRecord? = records[kind to name]
+
+    override fun hasChangeSet(version: String): Boolean = version in storedVersions
+}
+
+private fun detectFixture(
+    fixture: JsonNode,
+    storedVersions: Set<String> = emptySet(),
+): List<ChangeRecord> {
+    val source = fixture.get("source")
+    val latest =
+        fixture.get("latest").associate { entry ->
+            (entry.get("aliasKind").asString() to entry.get("aliasName").asString()) to
+                LatestIdeaRecord(
+                    recordId = entry.get("recordId").asLong(),
+                    subjectKey = entry.get("subjectKey").asString(),
+                    kind = entry.get("kind").asString(),
+                    body = entry.get("body"),
+                    observedAt = entry.get("observedAt").asString(),
+                )
+        }
+    return detect(
+        previous = null,
+        next = Snapshot(fixture.get("next")),
+        source = Source(source.get("file").asString(), source.get("version").asString()),
+        lookup = FakeLatestLookup(latest, storedVersions),
+    )
+}
+
+class DetectTest :
+    DescribeSpec({
+        describe("the idea change records of a snapshot post") {
+            it("gives one created record for an idea with no latest record") {
+                val fixture = fixture("created")
+
+                detectFixture(fixture).map { it.body() } shouldBe fixture.get("expect").toList()
+            }
+
+            it("gives a changed record when the title differs from the latest record") {
+                val fixture = fixture("changed")
+
+                detectFixture(fixture).map { it.body() } shouldBe fixture.get("expect").toList()
+            }
+
+            it("gives a stateChanged record when only the state differs from the latest record") {
+                val fixture = fixture("state-changed")
+
+                detectFixture(fixture).map { it.body() } shouldBe fixture.get("expect").toList()
+            }
+
+            it("gives no record for an idea that matches its latest record") {
+                detectFixture(fixture("unchanged")).shouldBeEmpty()
+            }
+
+            it("puts the records of one source version into one change set") {
+                val fixture = fixture("two-ideas")
+                val records = detectFixture(fixture)
+
+                records.map { it.body() } shouldBe fixture.get("expect").toList()
+                records.map { it.source.version }.distinct() shouldBe listOf("8f1c2a4")
+            }
+
+            it("gives no record when the change set of the source version is already stored") {
+                detectFixture(fixture("created"), storedVersions = setOf("8f1c2a4")).shouldBeEmpty()
+            }
+
+            it("keeps the text of each change record free of redacted fragments") {
+                for (name in listOf("created", "changed", "state-changed")) {
+                    for (record in detectFixture(fixture(name))) {
+                        findSecrets(record.body()).shouldBeEmpty()
+                    }
+                }
+            }
+        }
+    })
