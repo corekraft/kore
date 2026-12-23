@@ -74,12 +74,17 @@ const ofSetup = (manifests: Manifest[]) =>
     .sort();
 
 const admittedByApi = (manifests: Manifest[]) =>
-  JSON.stringify(
-    manifests.find(
-      ({ kind, metadata }) =>
-        kind === "NetworkPolicy" && metadata.name === "ate-api-server",
-    )!.spec!.ingress![0]!.from,
-  );
+  manifests.find(
+    ({ kind, metadata }) =>
+      kind === "NetworkPolicy" && metadata.name === "ate-api-server",
+  )!.spec!.ingress![0]!.from;
+
+const setupPods = {
+  namespaceSelector: {
+    matchLabels: { "kubernetes.io/metadata.name": setup },
+  },
+  podSelector: { matchLabels: { app: "substrate-setup" } },
+};
 
 async function job() {
   const manifests = await rendered(listed);
@@ -90,12 +95,14 @@ test("renders no setup Job, no ServiceAccount, no right and no network rule whil
   const manifests = await rendered(unlisted);
 
   expect(ofSetup(manifests)).toEqual(["ConfigMap/substrate-setup"]);
-  expect(admittedByApi(manifests)).not.toContain(setup);
+  expect(JSON.stringify(admittedByApi(manifests))).not.toContain(setup);
 });
 
 test("renders the Job, its ServiceAccount, its one right and its network rule while the list names it", async () => {
   const manifests = await rendered(listed);
-  const account = manifests.find(({ kind }) => kind === "ServiceAccount" && true);
+  const account = manifests.find(
+    ({ kind }) => kind === "ServiceAccount" && true,
+  );
 
   expect(ofSetup(manifests)).toEqual([
     "ClusterRole/substrate-setup",
@@ -118,7 +125,7 @@ test("renders the Job, its ServiceAccount, its one right and its network rule wh
     },
   ]);
   expect(account).toBeDefined();
-  expect(admittedByApi(manifests)).toContain(setup);
+  expect(admittedByApi(manifests)).toContainEqual(setupPods);
 });
 
 test("leaves Agent Substrate to kore in nonprod, so that Argo CD never rolls the workers", async () => {
@@ -194,9 +201,7 @@ test.each([
 ])(
   "refuses a list that names the Job while git %s, and says what to set",
   async (_, ref) => {
-    await expect(
-      rendered([listed[0]!, `setup.image=${ref}`]),
-    ).rejects.toThrow(
+    await expect(rendered([listed[0]!, `setup.image=${ref}`])).rejects.toThrow(
       `apiServer.bootstrapOwners names the setup Job, and setup.image is "${ref}". Set setup.image to ${service}@sha256:<digest>, or name the repository of its mirror in setup.mirror.`,
     );
   },
