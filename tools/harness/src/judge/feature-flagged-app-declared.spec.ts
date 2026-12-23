@@ -163,7 +163,9 @@ describe("a feature-flagged change behind a flag that an app declares in its fla
     ]);
     expect(verdict.patternMismatch).toContain("reads no declared flag");
   });
+});
 
+describe("an app flag file that the check cannot read", () => {
   it("says to fix an unreadable flag file on the base branch first", async () => {
     await expect(
       judged({ base: { [MANIFEST]: "service: agent-runtime" } }, [
