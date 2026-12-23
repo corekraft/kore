@@ -17,6 +17,9 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.function.ThrowingSupplier
 
+private const val RFC_KEY = "dGhlIHNhbXBsZSBub25jZQ=="
+private const val RFC_ACCEPT = "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
+
 private class FakeRouter(private val incoming: InputStream) : Socket() {
     constructor(answer: String) : this(ByteArrayInputStream(answer.toByteArray()))
 
@@ -150,13 +153,22 @@ class RouterChannelTest {
     }
 
     @Test
-    fun `a terminal is the bytes of a websocket to the named actor`() {
-        val channel = channel("HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept: abc\r\n\r\nscreen")
+    fun `a router whose websocket accept does not match the key is refused, and the connection closes`() {
+        val channel = channel("HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept: abc\r\n\r\n")
 
-        val terminal = channel.terminal("sandbox-7", "build", "dGhlIHNhbXBsZSBub25jZQ==", 40, 90)
+        val failed = assertThrows(SubstrateFailed::class.java) { channel.terminal("sandbox-7", "main", RFC_KEY, 24, 80) }
+
+        assertTrue(router.closed && !failed.retry && !failed.mayHaveRun, failed.message)
+    }
+
+    @Test
+    fun `a terminal is the bytes of a websocket to the named actor`() {
+        val channel = channel("HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept: $RFC_ACCEPT\r\n\r\nscreen")
+
+        val terminal = channel.terminal("sandbox-7", "build", RFC_KEY, 40, 90)
         terminal.toSandbox.write("typed".toByteArray())
 
-        assertEquals("abc", terminal.accept)
+        assertEquals(RFC_ACCEPT, terminal.accept)
         assertEquals("screen", terminal.fromSandbox.readAllBytes().decodeToString())
         val sent = router.sent.toString()
         assertTrue(sent.startsWith("GET /terminal?name=build&rows=40&cols=90 HTTP/1.1\r\n"), sent)

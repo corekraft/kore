@@ -9,7 +9,9 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.Socket
+import java.security.MessageDigest
 import java.time.Duration
+import java.util.Base64
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
@@ -26,6 +28,10 @@ private const val DETAIL_LIMIT = 300
 private const val HEADER_LINE_LIMIT = 8192
 private val TERMINAL_NAME = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,62}")
 private val SOCKET_KEY = Regex("[A-Za-z0-9+/]{22}==")
+private const val WEBSOCKET_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+
+private fun acceptOf(key: String): String =
+    Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1").digest((key + WEBSOCKET_GUID).toByteArray()))
 
 private class Answer(val status: Int, val headers: Map<String, String>, val rest: InputStream)
 
@@ -100,6 +106,13 @@ class RouterChannel(
                 val accept = answer.headers["sec-websocket-accept"]
                 if (answer.status != 101 || accept == null) {
                     throw refused(actor, answer.status, reason(answer), command = false)
+                }
+                if (accept != acceptOf(key)) {
+                    throw SubstrateFailed(
+                        "atenet-router answered a websocket accept that does not match the key for the actor " +
+                            "$actor. Read the log of atenet-router.",
+                        retry = false,
+                    )
                 }
                 socket.soTimeout = 0
                 RoutedTerminal(accept, answer.rest, socket)
