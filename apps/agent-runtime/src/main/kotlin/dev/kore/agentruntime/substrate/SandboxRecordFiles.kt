@@ -28,7 +28,7 @@ class SandboxRecordFiles(private val directory: Path) {
     @Synchronized
     fun put(record: SandboxRecord) {
         val file = fileOf(record.spec.id)
-            ?: throw SubstrateFailed("The id ${record.spec.id} cannot name a record file. Send another id.", retry = false)
+            ?: throw SubstrateFailed("The id ${record.spec.id} cannot name a record file. Ask the owner of agent-runtime to fix the source of the ids.", retry = false)
         val partial = file.resolveSibling("${record.spec.id}.partial")
         io(file) {
             Files.writeString(partial, json.writeValueAsString(record), CREATE, TRUNCATE_EXISTING, SYNC)

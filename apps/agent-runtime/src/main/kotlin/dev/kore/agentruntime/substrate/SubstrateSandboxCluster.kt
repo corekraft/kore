@@ -82,11 +82,11 @@ class SubstrateSandboxCluster(
             if (ours) ours = make(name)
             val resumed = ask("resume", name)
             if (resumed.exit != 0) throw failed("start the actor", name, resumed)
+            records.put(record)
         } catch (failure: RuntimeException) {
             if (ours) discard(spec.id, failure)
             throw failure
         }
-        records.put(record)
         return record
     }
 

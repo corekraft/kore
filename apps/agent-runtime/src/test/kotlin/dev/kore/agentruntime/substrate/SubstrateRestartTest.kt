@@ -18,6 +18,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 
@@ -34,7 +35,7 @@ class SubstrateRestartTest {
     private val ate = FakeAte()
     private val clock = MovingClock()
     private var issued = 0
-    private var dies = ""
+    private var fault: (String) -> Unit = {}
 
     private val settings = AgentRuntimeSettings(
         sizes = AgentRuntimeSettings.Sizes(
@@ -51,10 +52,7 @@ class SubstrateRestartTest {
     )
 
     private fun cluster() = SubstrateSandboxCluster(
-        { arguments ->
-            if (arguments.first() == dies) throw Error("the service stops here")
-            ate.run(arguments)
-        },
+        { arguments -> ate.run(arguments.also { fault(it.first()) }) },
         AgentRuntimeSettings.Substrate(atespace = "trial-space"),
         SandboxRecordFiles(directory),
     ) { _, _ -> CommandResult("hello", "", 0) }
@@ -118,6 +116,16 @@ class SubstrateRestartTest {
     }
 
     @Test
+    fun `a start whose record cannot be stored leaves no actor, and says which setting to fix`() {
+        fault = { if (it == "resume") Files.createDirectory(directory.resolve("sbx-1.partial")) }
+
+        val refused = assertThrows(SubstrateFailed::class.java) { started().start(request()) }
+
+        assertTrue("agent-runtime.substrate.records" in refused.message.orEmpty(), refused.message)
+        assertEquals(emptyList<String>(), ate.actors.keys.toList())
+    }
+
+    @Test
     fun `a command that ran is answered, also when its time of use cannot be stored`() {
         val service = started()
         val view = service.start(request())
@@ -143,9 +151,9 @@ class SubstrateRestartTest {
 
     @Test
     fun `a start that a restart cut off is done again by its repeat, not reported as done`() {
-        dies = "resume"
+        fault = { if (it == "resume") throw Error("the service stops here") }
         assertThrows(Error::class.java) { started().start(request("single", key = "key-a")) }
-        dies = ""
+        fault = {}
 
         val repeat = started().startReporting(request("single", key = "key-a"))
 

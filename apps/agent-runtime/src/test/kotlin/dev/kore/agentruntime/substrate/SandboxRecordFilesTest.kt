@@ -66,11 +66,4 @@ class SandboxRecordFilesTest {
         val named = "${directory.resolve("8.json")} is not a record of an agent sandbox. Restore the file"
         assertTrue(named in refused.message.orEmpty(), refused.message)
     }
-
-    @Test
-    fun `a directory that is gone says which setting to fix`() {
-        val refused = assertThrows(SubstrateFailed::class.java) { SandboxRecordFiles(directory.resolve("gone")).put(record) }
-
-        assertTrue("agent-runtime.substrate.records" in refused.message.orEmpty(), refused.message)
-    }
 }
