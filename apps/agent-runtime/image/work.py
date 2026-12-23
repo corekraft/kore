@@ -1,5 +1,6 @@
 import gzip
 import io
+import json
 import os
 import shutil
 import stat
@@ -16,6 +17,8 @@ SENTENCE = (
     "When the work is complete, create the empty file {marker}."
 )
 GIT_SECONDS = 120
+CUT_OFF = "The relay stopped before it saw Claude Code start. Read terminal main before another call."
+KEPT = ("number", "state", "base", "said", "started")
 
 
 class Busy(Exception):
@@ -33,12 +36,27 @@ class Work:
         self.number = None
         self.state = None
         self.base = None
+        self.said = None
         self.started = set()
         self.lock = threading.Lock()
         self.last = folder + ".last"
+        self.record = folder + ".json"
+        self.load()
 
     def path(self, name):
         return os.path.join(self.folder, name)
+
+    def load(self):
+        if os.path.exists(self.record):
+            with open(self.record, encoding="utf-8") as file:
+                kept = json.load(file)
+            self.__dict__.update(kept, started=set(kept["started"]))
+
+    def save(self):
+        kept = {name: getattr(self, name) for name in KEPT}
+        with open(self.record + ".new", "w", encoding="utf-8") as file:
+            json.dump({**kept, "started": sorted(self.started)}, file)
+        os.replace(self.record + ".new", self.record)
 
     def start(self, number, ticket, archive):
         with self.lock:
@@ -50,23 +68,35 @@ class Work:
                 if not ended:
                     raise Busy("The work of ticket %d is open. Read it with GET /work/%d until it ends." % (self.number, self.number))
             if number in self.started:
-                raise Busy("The relay started the work of ticket %d before and holds it no more. It starts no ticket twice: drop this request." % number)
+                raise Busy("A later ticket replaced ticket %d in the relay. It takes no ticket twice: drop this request." % number)
             self.claude.ensure_waiting()
-            base = self.place(ticket, archive)
-            names = {"ticket": self.path("ticket.md"), "source": self.path("source"), "marker": self.path("done")}
-            try:
-                self.claude.say(SENTENCE.format(**names))
-            except claude_input.NotWaiting:
-                self.take_back()
-                raise
-            except claude_input.NotStarted as failed:
-                sys.stderr.write("%s\n" % failed)
-                self.number, self.base, self.state = number, base, "notStarted"
-                return {"state": self.state, "error": str(failed)}
-            self.number, self.base, self.state = number, base, "working"
+            return self.begin(number, ticket, archive)
+
+    def begin(self, number, ticket, archive):
+        before = {name: getattr(self, name) for name in KEPT if name != "started"}
+        base = self.place(ticket, archive)
+        self.number, self.base, self.state = number, base, "notStarted"
+        self.said = {"state": "notStarted", "error": CUT_OFF}
+        self.save()
+        names = {"ticket": self.path("ticket.md"), "source": self.path("source"), "marker": self.path("done")}
+        try:
+            self.claude.say(SENTENCE.format(**names))
+        except claude_input.NotWaiting:
+            self.take_back()
+            self.__dict__.update(before)
+            self.save()
+            raise
+        except claude_input.NotStarted as failed:
+            sys.stderr.write("%s\n" % failed)
+            self.said = {"state": "notStarted", "error": str(failed)}
+        else:
+            self.state, self.said = "working", {"state": "working"}
             self.started.add(number)
-            remove(self.last)
-            return {"state": self.state}
+        if before["number"] not in (None, number):
+            self.started.add(before["number"])
+        self.save()
+        remove(self.last)
+        return self.said
 
     def see_a_start(self):
         if self.state != "notStarted":
@@ -79,6 +109,7 @@ class Work:
         ):
             self.state = "working"
             self.started.add(self.number)
+            self.save()
 
     def take_back(self):
         remove(self.folder)

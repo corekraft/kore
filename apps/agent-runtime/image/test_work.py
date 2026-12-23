@@ -173,6 +173,53 @@ class WorkTest(unittest.TestCase):
         self.assertEqual(TICKET, self.read("ticket.md"))
         self.assertEqual({"state": "ended"}, self.work.start(8519, TICKET, SOURCE))
 
+    def restart(self):
+        self.work = work.Work(self.folder, self.claude)
+
+    def test_keeps_the_ticket_and_the_taken_numbers_over_a_restart(self):
+        self.work.start(8519, TICKET, SOURCE)
+        self.end()
+        self.restart()
+        self.assertEqual({"state": "ended"}, self.work.start(8519, TICKET, SOURCE))
+        self.work.start(8520, "next", archive({"new": "x"}))
+        self.end()
+        self.restart()
+        with self.assertRaises(work.Busy):
+            self.work.start(8519, TICKET, SOURCE)
+        self.assertEqual("next", self.read("ticket.md"))
+        self.assertEqual(2, len(self.claude.said))
+
+    def test_takes_a_sentence_that_a_restart_cut_off_as_not_started_until_a_start_shows(self):
+        class Killed(BaseException):
+            pass
+
+        def killed(sentence):
+            raise Killed()
+
+        for shows, said in ((False, 1), (True, 0)):
+            with self.subTest(shows=shows):
+                self.setUp()
+                self.claude.say = killed
+                with self.assertRaises(Killed):
+                    self.work.start(8519, TICKET, SOURCE)
+                del self.claude.say
+                if shows:
+                    self.end()
+                self.restart()
+                self.assertEqual({"state": "ended" if shows else "working"}, self.work.start(8519, TICKET, SOURCE))
+                self.assertEqual(said, len(self.claude.said))
+
+    def test_takes_no_ticket_again_that_a_later_one_replaced_before_it_started(self):
+        self.claude.starts = False
+        self.work.start(8519, TICKET, SOURCE)
+        self.claude.starts = True
+        self.work.start(8520, "next", archive({"new": "x"}))
+        self.end()
+        with self.assertRaises(work.Busy) as refused:
+            self.work.start(8519, TICKET, SOURCE)
+        self.assertIn("A later ticket replaced ticket 8519", str(refused.exception))
+        self.assertEqual("next", self.read("ticket.md"))
+
     def test_starts_no_ticket_a_second_time_when_a_late_request_arrives(self):
         self.work.start(8519, TICKET, SOURCE)
         self.end()
@@ -183,7 +230,7 @@ class WorkTest(unittest.TestCase):
                     self.end()
                 with self.assertRaises(work.Busy) as refused:
                     self.work.start(8519, TICKET, SOURCE)
-                self.assertIn("ticket 8519 before" if ended else "8520", str(refused.exception))
+                self.assertIn("replaced ticket 8519" if ended else "8520", str(refused.exception))
         self.assertEqual("next", self.read("ticket.md"))
         self.assertEqual(2, len(self.claude.said))
 
