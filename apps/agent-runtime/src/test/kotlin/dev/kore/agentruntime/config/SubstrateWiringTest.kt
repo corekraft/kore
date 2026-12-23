@@ -11,7 +11,9 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
+import java.nio.file.Path
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import org.springframework.boot.builder.SpringApplicationBuilder
 import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.context.annotation.Bean
@@ -24,6 +26,9 @@ class SubstrateOn {
 }
 
 class SubstrateWiringTest {
+    @TempDir
+    lateinit var directory: Path
+
     private fun started(vararg sources: Class<*>, settings: List<String> = emptyList()): ConfigurableApplicationContext =
         SpringApplicationBuilder(Application::class.java, TestArchiveConfig::class.java, *sources)
             .run("--server.port=0", *settings.toTypedArray())
@@ -51,6 +56,7 @@ class SubstrateWiringTest {
             "--agent-runtime.substrate.router=router.invalid:443",
             "--agent-runtime.substrate.router-credentials=build.gradle.kts",
             "--agent-runtime.substrate.router-ca=build.gradle.kts",
+            "--agent-runtime.substrate.records=$directory",
         )
 
         started(SubstrateOn::class.java, settings = settings).use {
@@ -71,14 +77,17 @@ class SubstrateWiringTest {
     }
 
     @Test
-    fun `with a bad router address, authority or credentials, the service does not start`() {
+    fun `with a bad router setting or records directory, the service does not start`() {
         listOf(
             "router" to "router.invalid" to "agent-runtime.substrate.router is not set to host:port",
             "router-ca" to "src" to "agent-runtime.substrate.router-ca names no readable file",
             "router-credentials" to "" to "agent-runtime.substrate.router-credentials names no readable file",
+            "records" to "" to "agent-runtime.substrate.records names no writable directory",
+            "records" to "build.gradle.kts" to "agent-runtime.substrate.records names no writable directory",
         ).forEach { (bad, named) ->
             val good = mapOf("router" to "router.invalid:443", "router-credentials" to "build.gradle.kts")
-            val values = good + ("router-ca" to "build.gradle.kts") + bad + ("kubeconfig" to "/nonexistent/kubeconfig")
+            val others = mapOf("router-ca" to "build.gradle.kts", "records" to "$directory")
+            val values = good + others + bad + ("kubeconfig" to "/nonexistent/kubeconfig")
             val settings = values.map { (name, value) -> "--agent-runtime.substrate.$name=$value" }
 
             val refused = assertThrows(Exception::class.java) {
