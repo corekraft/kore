@@ -40,6 +40,8 @@ const containersOf = (daemonSet: DaemonSet) => [
   ...podOf(daemonSet).containers,
 ];
 
+type Sizes = Record<string, Record<string, string> | undefined>;
+
 async function atelet() {
   return ateletOf(await rendered("platform-substrate"));
 }
@@ -88,23 +90,6 @@ test("gives the writer keys of the store only to atelet's object-store plugin, b
   expect(uses).toEqual([
     "objectstore-plugin AWS_ACCESS_KEY_ID",
     "objectstore-plugin AWS_SECRET_ACCESS_KEY",
-  ]);
-});
-
-test("reserves for atelet and its plugin the CPU that upstream reserves, with no CPU limit", async () => {
-  const cpu = (daemonSet: DaemonSet) =>
-    containersOf(daemonSet).map(({ name, resources }) => {
-      const { requests, limits } = resources as {
-        requests?: { cpu?: string };
-        limits?: { cpu?: string };
-      };
-      return [name, requests?.cpu, limits?.cpu];
-    });
-  const original = ateletOf(await upstream("platform-substrate"));
-  expect(cpu(await atelet())).toEqual(cpu(original));
-  expect(cpu(await atelet()).map(([, request]) => request)).toEqual([
-    "50m",
-    "50m",
   ]);
 });
 
@@ -199,7 +184,7 @@ test("binds atelet to no role that reads a Secret", async () => {
   expect(resources.filter((name) => /^(\*|secrets)$/.test(name))).toEqual([]);
 });
 
-test("changes in the upstream atelet only the images, the memory, the host paths, the credential provider, the priority class and the store", async () => {
+test("changes in the upstream atelet only the images, the memory, the host paths, the credential provider, the priority class and the store, and keeps its CPU", async () => {
   const kept = (daemonSet: DaemonSet) => {
     const copy = structuredClone(daemonSet);
     const pod = podOf(copy);
@@ -220,7 +205,10 @@ test("changes in the upstream atelet only the images, the memory, the host paths
           : volume,
       );
     for (const container of containersOf(copy)) {
-      delete container.resources;
+      const { requests, limits } = container.resources as Sizes;
+      delete requests!["memory"];
+      delete limits?.["memory"];
+      container.resources = { requests, limited: Object.keys(limits ?? {}) };
       container.image = "";
       if (container.args) {
         container.args = container.args.filter(
