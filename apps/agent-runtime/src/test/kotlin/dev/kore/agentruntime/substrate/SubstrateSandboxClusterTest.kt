@@ -183,7 +183,8 @@ class SubstrateSandboxClusterTest {
     @Test
     fun `a command reaches no actor whose policy is absent, empty or different`() {
         val asked = mutableListOf<String>()
-        val talking = SubstrateSandboxCluster(ate, AgentRuntimeSettings.Substrate(atespace = "trial-space")) { actor, _ ->
+        val settings = AgentRuntimeSettings.Substrate(atespace = "trial-space")
+        val talking = SubstrateSandboxCluster(ate, settings, records) { actor, _ ->
             asked += actor
             CommandResult("", "", 0)
         }
