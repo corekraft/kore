@@ -16,6 +16,8 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.json.JsonMapper
@@ -39,10 +41,15 @@ private class RoutedTerminal(
     override val accept: String,
     override val fromSandbox: InputStream,
     private val socket: Socket,
+    private val release: () -> Unit,
 ) : SandboxTerminal {
     override val toSandbox: OutputStream = socket.getOutputStream()
+    private val closed = AtomicBoolean()
 
-    override fun close() = socket.close()
+    override fun close() {
+        socket.close()
+        if (closed.compareAndSet(false, true)) release()
+    }
 }
 
 class RouterChannel(
@@ -51,6 +58,7 @@ class RouterChannel(
     private val settings: AgentRuntimeSettings.Substrate,
 ) : ActorChannel {
     private val json = JsonMapper.builder().build()
+    private val sessions = AtomicInteger()
 
     override fun run(actor: String, command: String): CommandResult {
         val body = json.writeValueAsBytes(mapOf("command" to command))
@@ -100,6 +108,28 @@ class RouterChannel(
             "Sec-WebSocket-Version: 13",
             "Sec-WebSocket-Key: $key",
         )
+        if (sessions.incrementAndGet() > settings.terminalSessions) {
+            sessions.decrementAndGet()
+            throw SandboxActionUnavailable(
+                "blocked: this service has ${settings.terminalSessions} terminals open. Close one, then send again.",
+            )
+        }
+        return try {
+            openTerminal(actor, name, key, rows, cols, headers)
+        } catch (failure: Throwable) {
+            sessions.decrementAndGet()
+            throw failure
+        }
+    }
+
+    private fun openTerminal(
+        actor: String,
+        name: String,
+        key: String,
+        rows: Int,
+        cols: Int,
+        headers: List<String>,
+    ): SandboxTerminal {
         return reach(actor, command = false) { socket ->
             try {
                 val answer = ask(socket, "GET /terminal?name=$name&rows=$rows&cols=$cols", actor, headers)
@@ -114,8 +144,9 @@ class RouterChannel(
                         retry = false,
                     )
                 }
-                socket.soTimeout = 0
-                RoutedTerminal(accept, answer.rest, socket)
+                socket.soTimeout = (settings.terminalIdleSeconds * 1000).toInt()
+                socket.keepAlive = true
+                RoutedTerminal(accept, answer.rest, socket) { sessions.decrementAndGet() }
             } catch (failure: Exception) {
                 socket.close()
                 throw failure

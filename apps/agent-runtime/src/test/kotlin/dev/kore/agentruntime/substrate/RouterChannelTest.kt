@@ -38,6 +38,12 @@ private class FakeRouter(private val incoming: InputStream) : Socket() {
         lastTimeout = timeout
     }
 
+    var keepAlive = false
+
+    override fun setKeepAlive(on: Boolean) {
+        keepAlive = on
+    }
+
     override fun close() {
         closed = true
     }
@@ -51,7 +57,11 @@ class RouterChannelTest {
 
     private fun channel(response: String): RouterChannel {
         router = FakeRouter(response)
-        return RouterChannel({ router }, "router.invalid", AgentRuntimeSettings.Substrate(atespace = "trial-space"))
+        return RouterChannel(
+            { router },
+            "router.invalid",
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalIdleSeconds = 60),
+        )
     }
 
     @Test
@@ -192,7 +202,23 @@ class RouterChannelTest {
         assertTrue(sent.startsWith("GET /terminal?name=build&rows=40&cols=90 HTTP/1.1\r\n"), sent)
         assertTrue("\r\nate-target-actor: trial-space/sandbox-7\r\n" in sent, sent)
         assertTrue("\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n" in sent && sent.endsWith("\r\n\r\ntyped"), sent)
-        assertEquals(0, router.lastTimeout)
+        assertEquals(60_000, router.lastTimeout)
+        assertTrue(router.keepAlive)
+    }
+
+    @Test
+    fun `a terminal past the session cap is refused, and a closed terminal frees its session`() {
+        val channel = RouterChannel(
+            { FakeRouter("HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept: $RFC_ACCEPT\r\n\r\n") },
+            "router.invalid",
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 1),
+        )
+        val first = channel.terminal("sandbox-7", "main", RFC_KEY, 24, 80)
+
+        assertThrows(SandboxActionUnavailable::class.java) { channel.terminal("sandbox-8", "main", RFC_KEY, 24, 80) }
+
+        first.close()
+        channel.terminal("sandbox-8", "main", RFC_KEY, 24, 80)
     }
 
     @Test
