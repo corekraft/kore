@@ -153,7 +153,7 @@ class StopsTest(unittest.TestCase):
                 self.refused(whole[:at] + written + whole[at + len(written) :])
 
     def test_stops_at_a_packed_format_that_it_cannot_open(self):
-        for magic in (b"\x28\xb5\x2f\xfd", b"LZIP", b"\x1f\x9d", b"\x89LZO\x00", b"MSCF", b"hsqs", b"\x02\x21\x4c\x18", b"P*M\x18", b"_*M\x18"):
+        for magic in (b"\x28\xb5\x2f\xfd", b"LZIP", b"\x1f\x9d", b"\x89LZO\x00", b"MSCF", b"hsqs", b"\x02\x21\x4c\x18", b"P*M\x18", b"_*M\x18", b"xar!", b"\xff\x06\x00\x00sNaPpY"):
             with self.subTest(magic):
                 self.refused(magic + b"\x00" * 8)
 
