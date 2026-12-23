@@ -43,6 +43,8 @@ install need.
 ## Consequences
 
 - A new host needs a change in git and a new image of the service.
+- The install step has its own time limit. A change of one chart value changes
+  it.
 - A policy that a person changed stops the next resume and the next command of
   that sandbox.
 - Each command needs one more call to the Substrate API.

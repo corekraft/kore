@@ -30,6 +30,8 @@ fun interface AteCommand {
 fun interface ActorChannel {
     fun run(actor: String, command: String): CommandResult
 
+    fun install(actor: String, command: String): CommandResult = run(actor, command)
+
     fun terminal(actor: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal =
         throw SandboxActionUnavailable(NO_TERMINALS)
 }
@@ -111,7 +113,8 @@ class SubstrateSandboxCluster(
     }
 
     private fun install(id: String) {
-        val done = run(id, INSTALL)
+        requirePolicy(actorOf(id))
+        val done = channel.install(actorOf(id), INSTALL)
         if (done.exitCode == 0) return
         val said = done.stderr.ifBlank { done.stdout }.lines().lastOrNull { it.isNotBlank() }
         val reason = said?.take(INSTALL_DETAIL_LIMIT)

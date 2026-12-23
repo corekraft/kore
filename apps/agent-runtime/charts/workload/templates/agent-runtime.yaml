@@ -37,6 +37,8 @@ spec:
           env:
             - name: AGENT_RUNTIME_API_ENABLED
               value: "false"
+            - name: AGENTRUNTIME_SUBSTRATE_INSTALLTIMEOUTSECONDS
+              value: {{ .Values.substrate.installTimeoutSeconds | quote }}
           livenessProbe:
             httpGet: {path: /actuator/health/liveness, port: http}
             initialDelaySeconds: 10

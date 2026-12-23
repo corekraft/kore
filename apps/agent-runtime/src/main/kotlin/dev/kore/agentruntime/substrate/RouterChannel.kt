@@ -32,6 +32,8 @@ private val TERMINAL_NAME = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,62}")
 private val SOCKET_KEY = Regex("[A-Za-z0-9+/]{22}==")
 private const val WEBSOCKET_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
+private class Limit(val seconds: Long, val setting: String)
+
 private fun acceptOf(key: String): String =
     Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1").digest((key + WEBSOCKET_GUID).toByteArray()))
 
@@ -60,7 +62,14 @@ class RouterChannel(
     private val json = JsonMapper.builder().build()
     private val sessions = AtomicInteger()
 
-    override fun run(actor: String, command: String): CommandResult {
+    private val usual = Limit(settings.timeoutSeconds, "agent-runtime.substrate.timeout-seconds")
+    private val installing = Limit(settings.installTimeoutSeconds, "agent-runtime.substrate.install-timeout-seconds")
+
+    override fun run(actor: String, command: String): CommandResult = send(actor, command, usual)
+
+    override fun install(actor: String, command: String): CommandResult = send(actor, command, installing)
+
+    private fun send(actor: String, command: String, limit: Limit): CommandResult {
         val body = json.writeValueAsBytes(mapOf("command" to command))
         if (body.size > BODY_LIMIT) {
             throw SandboxActionUnavailable("blocked: the command is over $BODY_LIMIT bytes; send a shorter command")
@@ -70,9 +79,9 @@ class RouterChannel(
             "Content-Length: ${body.size}",
             "Connection: close",
         )
-        return reach(actor, command = true) { socket ->
+        return reach(actor, command = true, limit) { socket ->
             socket.use {
-                val answer = ask(it, "POST /commands", actor, headers, body)
+                val answer = ask(it, "POST /commands", actor, headers, body, limit)
                 if ("transfer-encoding" in answer.headers) throw refused(actor, answer.status, "a chunked answer.")
                 val length = answer.headers["content-length"]?.toIntOrNull() ?: (ANSWER_LIMIT + 1)
                 val bytes = answer.rest.readNBytes(minOf(length, ANSWER_LIMIT + 1))
@@ -154,7 +163,7 @@ class RouterChannel(
         }
     }
 
-    private fun <T> reach(actor: String, command: Boolean, call: (Socket) -> T): T {
+    private fun <T> reach(actor: String, command: Boolean, limit: Limit = usual, call: (Socket) -> T): T {
         val held = AtomicReference<Socket>()
         val exchange = FutureTask {
             val socket = open()
@@ -166,13 +175,12 @@ class RouterChannel(
         }
         Thread.ofVirtual().start(exchange)
         return try {
-            exchange.get(settings.timeoutSeconds, TimeUnit.SECONDS)
+            exchange.get(limit.seconds, TimeUnit.SECONDS)
         } catch (_: TimeoutException) {
             val socket = giveUp(held)
             throw SubstrateFailed(
                 "The exchange with atenet-router for the actor $actor did not end in " +
-                    "${settings.timeoutSeconds} seconds. Read the log of atenet-router, or raise " +
-                    "agent-runtime.substrate.timeout-seconds.",
+                    "${limit.seconds} seconds. Read the log of atenet-router, or raise ${limit.setting}.",
                 mayHaveRun = command && socket != null,
             )
         } catch (failure: ExecutionException) {
@@ -221,8 +229,9 @@ class RouterChannel(
         actor: String,
         headers: List<String>,
         body: ByteArray = ByteArray(0),
+        limit: Limit = usual,
     ): Answer {
-        socket.soTimeout = (settings.timeoutSeconds * 1000).toInt()
+        socket.soTimeout = (limit.seconds * 1000).toInt()
         val head = listOf("$line HTTP/1.1", "Host: $host", "ate-target-actor: ${settings.atespace}/$actor") + headers
         val out = socket.getOutputStream()
         out.write(head.joinToString("\r\n", postfix = "\r\n\r\n").toByteArray() + body)
