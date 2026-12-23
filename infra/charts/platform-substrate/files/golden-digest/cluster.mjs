@@ -24,11 +24,21 @@ export function openLedger({ api, token, namespace, name, fetch }) {
     }
     return response.json();
   }
+  function parsed(text) {
+    try {
+      return JSON.parse(text);
+    } catch (error) {
+      throw new Error(
+        `The key ${dataKey} of ${where} is not valid JSON. Nothing was written. Find out who changed it. To record again, close the writes of the store, build the golden snapshot again, remove the key and run record.`,
+        { cause: error },
+      );
+    }
+  }
   return {
     async read() {
       const found = await call("GET");
       const text = found.data?.[dataKey];
-      return { record: text && JSON.parse(text), version: found };
+      return { record: text && parsed(text), version: found };
     },
     async write(record, found) {
       const data = { ...found.data, [dataKey]: JSON.stringify(record) };

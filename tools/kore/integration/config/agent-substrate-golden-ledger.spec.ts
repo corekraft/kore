@@ -58,6 +58,15 @@ test("reads the record from the key that the node check reads", async () => {
   expect((await opened.read()).record).toEqual(record);
 });
 
+test("says what to do when the record in the ConfigMap is not JSON", async () => {
+  const { opened } = await ledger(
+    answer(configMap({ "digests.json": "edited by hand" })),
+  );
+  await expect(opened.read()).rejects.toThrow(
+    "The key digests.json of the ConfigMap setup/golden-snapshot-digests is not valid JSON. Nothing was written. Find out who changed it. To record again, close the writes of the store, build the golden snapshot again, remove the key and run record.",
+  );
+});
+
 test("writes the record over the version that it read, and keeps the rest", async () => {
   const found = configMap();
   const { opened, calls } = await ledger(answer(found), answer(found));

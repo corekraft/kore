@@ -80,6 +80,18 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     Each port of the store listens only on loopback, and a forwarder lets only
     the S3 port out. If a later SeaweedFS can bind or switch off its S3 gRPC
     port, the forwarder goes.
+11. A Job of Kore keeps a record of the golden snapshots. Each agent sandbox
+    starts from such a snapshot. No part of Agent Substrate compares it with an
+    older digest. The record is one ConfigMap,
+    `golden-snapshot-digests`. It holds the size and SHA-256 of each object and
+    of the file that the object unpacks to. So a person can compare the store,
+    and also the copy on a node.
+
+    The `record` mode adds a snapshot and never changes an entry. The `verify`
+    mode fails on each difference. A person starts each run from a suspended
+    CronJob, directly after the writes close. A run by the service is a
+    condition before a second agent sandbox, because it needs the reader key
+    beside `agent-runtime`.
 
 The certificate signer chart came first. It edits one template, and its
 `NOTICE` lists the edits.

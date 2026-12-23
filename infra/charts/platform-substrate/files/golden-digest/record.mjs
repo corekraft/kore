@@ -36,6 +36,7 @@ function refuseIncomplete(uri, objects) {
 }
 
 const tagOf = (uri) => uri.slice(uri.lastIndexOf("/") + 1);
+const sentence = (text) => text.replace(/\.?$/, ".");
 
 async function measure(store, uri, objects) {
   const measured = [];
@@ -44,7 +45,7 @@ async function measure(store, uri, objects) {
       measured.push({ name, ...(await digests(name, store.read(key))) });
     } catch (error) {
       throw new Error(
-        `Cannot read or unpack ${tagOf(uri)}/${name}: ${error.message.replace(/\.?$/, ".")} Recorded nothing. Run the Job again. If the cause repeats, build the golden snapshot again.`,
+        `Cannot read or unpack ${tagOf(uri)}/${name}: ${sentence(error.message)} Recorded nothing. Run the Job again. If the cause repeats, build the golden snapshot again.`,
         { cause: error },
       );
     }
@@ -52,10 +53,17 @@ async function measure(store, uri, objects) {
   return measured;
 }
 
-async function hash(store, objects) {
+async function hash(store, uri, objects) {
   const hashed = [];
   for (const { key, name } of objects) {
-    hashed.push({ name, ...(await packedDigest(store.read(key))) });
+    try {
+      hashed.push({ name, ...(await packedDigest(store.read(key))) });
+    } catch (error) {
+      throw new Error(
+        `Cannot read ${tagOf(uri)}/${name}: ${sentence(error.message)} Run the Job again.`,
+        { cause: error },
+      );
+    }
   }
   return hashed;
 }
@@ -105,7 +113,7 @@ export async function digestRun({ mode, atespace, store, ledger, now }) {
       added.push({ snapshotUri: uri, recordedAt: now(), objects });
       verdicts.push(...compare(uri, { objects }, objects));
     } else {
-      verdicts.push(...compare(uri, entry, await hash(store, stored)));
+      verdicts.push(...compare(uri, entry, await hash(store, uri, stored)));
     }
   }
   if (added.length > 0) {

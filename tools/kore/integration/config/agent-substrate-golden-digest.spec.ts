@@ -133,6 +133,17 @@ test("records nothing for a snapshot file that does not unpack", async () => {
   expect(world.state.writes).toBe(0);
 });
 
+test("says to run again, when a read of a recorded object stops in verify mode", async () => {
+  const world = await recorded(golden(first));
+  world.store.read = async function* () {
+    yield Buffer.from("half");
+    throw new Error("terminated");
+  };
+  await expect(run("verify", world)).rejects.toThrow(
+    new RegExp(`^Cannot read ${first}/.+: terminated\\. Run the Job again\\.$`),
+  );
+});
+
 test("says to run again before it says to build again, when a read of the store stops", async () => {
   const world = cluster(golden(first));
   world.store.read = async function* () {
