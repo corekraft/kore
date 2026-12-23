@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SCAN_ARGS, findingMessage, findingsOf } from "./scan.js";
+import { SCAN_ARGS, findingMessage, findingsOf, scanFix } from "./scan.js";
 
 const RAW = ["ghp", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"].join("_");
 const LOG =
@@ -21,6 +21,14 @@ describe("the secret scan runs the same TruffleHog check as mise run scan-secret
       "--no-color",
       "--json",
     ]);
+  });
+});
+
+describe("scanFix names what to check when the scan cannot run", () => {
+  it("names the rule file of the checkout and how to get the scanner", () => {
+    expect(scanFix("/repo")).toBe(
+      "The scan reads the rule file /repo/tools/image-secret-scan/rules.yaml: check that the file exists, and install the pinned scanner with `mise install`",
+    );
   });
 });
 

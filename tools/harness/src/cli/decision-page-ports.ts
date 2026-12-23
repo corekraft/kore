@@ -4,7 +4,12 @@ import {
   type OwnerItem,
   type PagePorts,
 } from "../decision/index.js";
-import { FINDINGS_EXIT, SCAN_ARGS, findingsOf } from "../evidence/index.js";
+import {
+  FINDINGS_EXIT,
+  SCAN_ARGS,
+  findingsOf,
+  scanFix,
+} from "../evidence/index.js";
 import { IdeaError, numberedIssue } from "../idea/index.js";
 import {
   DEFAULT_REPOSITORY,
@@ -168,7 +173,7 @@ function scanOf(runner: Runner, root: string): PagePorts["scan"] {
     }
     if (done.code !== 0) {
       throw new PageError(
-        `The secret scan could not scan ${file} (exit ${done.code}), so nothing was written. Install the pinned scanner with \`mise install\`, then rerun \`decision page publish\`.`,
+        `The secret scan could not scan ${file} (exit ${done.code}), so nothing was written. ${scanFix(root)}, then rerun \`decision page publish\`.`,
       );
     }
   };

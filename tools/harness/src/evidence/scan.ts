@@ -1,6 +1,10 @@
+import { join } from "node:path";
+
+const RULE_FILE = "tools/image-secret-scan/rules.yaml";
+
 export const SCAN_ARGS = [
   "stdin",
-  "--config=tools/image-secret-scan/rules.yaml",
+  `--config=${RULE_FILE}`,
   "--results=verified,unknown,unverified",
   "--no-update",
   "--fail",
@@ -9,6 +13,10 @@ export const SCAN_ARGS = [
 ] as const;
 
 export const FINDINGS_EXIT = 183;
+
+export function scanFix(root: string): string {
+  return `The scan reads the rule file ${join(root, RULE_FILE)}: check that the file exists, and install the pinned scanner with \`mise install\``;
+}
 
 export interface Finding {
   detector: string;

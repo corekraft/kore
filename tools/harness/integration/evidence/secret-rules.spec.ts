@@ -88,6 +88,16 @@ it.each(forms)(
   },
 );
 
+it("decision page publish names the rule file that a checkout lacks", async () => {
+  const context = {
+    deps: { runner: new ProcessRunner(), env: {} },
+  } as unknown as CommandContext;
+
+  await expect(
+    pagePorts(context, fixture.scratch).scan("page.json", "title\n"),
+  ).rejects.toThrow(join(fixture.scratch, RULE_FILE));
+});
+
 it.each(forms)(
   "decision page publish refuses a page that holds a made-up value of the rule $name",
   async ({ name, value }) => {

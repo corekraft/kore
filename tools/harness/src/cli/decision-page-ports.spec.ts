@@ -15,6 +15,7 @@ vi.mock("../evidence/index.js", () => ({
   FINDINGS_EXIT: 183,
   SCAN_ARGS: ["stdin", "--json"],
   findingsOf: vi.fn(),
+  scanFix: (root: string) => `Check the rule file under ${root}`,
 }));
 
 const ROOT = "/repo";
@@ -262,7 +263,7 @@ describe("the scan port runs the pinned secret scanner over one file's text", ()
       const { done } = scanned({ code, stdout: "", stderr: "SECRET-VALUE" });
       await expect(done).rejects.toThrow(PageError);
       await expect(done).rejects.toThrow(
-        `The secret scan could not scan index.html (exit ${code}), so nothing was written. Install the pinned scanner with \`mise install\`, then rerun \`decision page publish\`.`,
+        `The secret scan could not scan index.html (exit ${code}), so nothing was written. Check the rule file under /repo, then rerun \`decision page publish\`.`,
       );
     },
   );

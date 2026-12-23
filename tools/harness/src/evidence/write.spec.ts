@@ -269,7 +269,7 @@ describe("writeEvidence posts nothing it cannot stand behind", () => {
       },
     ]);
     await expect(writeEvidence(runner, input(["npm test"]))).rejects.toThrow(
-      /could not scan the body \(exit 127\)/,
+      /could not scan the body \(exit 127\).*\/tools\/image-secret-scan\/rules\.yaml/,
     );
     expect(postedBodies(runner)).toEqual([]);
   });
