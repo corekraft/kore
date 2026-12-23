@@ -102,7 +102,11 @@ class AgentSandboxController(
         @RequestBody body: CommandRequest,
         request: HttpServletRequest,
     ): CommandResult {
-        if (get(id, request).holder != callers.resolve(request).id) throw NotTheHolder(id)
+        val sandbox = get(id, request)
+        if (sandbox.holder != callers.resolve(request).id) {
+            service.requireUnmarked(sandbox)
+            throw NotTheHolder(id)
+        }
         if (body.command.isBlank()) {
             throw FieldInvalid("command", "The field command is empty. Send a shell command, such as uname -a.")
         }
