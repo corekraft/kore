@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { Refusal, runLabel } from "./backup-request.js";
+import { specDigest } from "./backup-request-job-record.js";
 import { startBackupRun } from "./backup-request-job.js";
 import {
   cronJobPath,
@@ -51,7 +52,26 @@ test("names the Job once per namespace and labels it with the request, so a seco
     name: jobName,
     namespace: "kore-backup",
     labels: { [runLabel]: namespace, [requestLabel]: requestName },
+    annotations: {
+      "kore.dev/created-spec-sha256": expect.stringMatching(/^[0-9a-f]{64}$/),
+    },
   });
+});
+
+test("records on the Job the digest of the spec it posts, not the digest of the uncut CronJob template", async () => {
+  const { request: api, calls } = fakeApi({
+    [`GET ${cronJobPath}`]: cronJob(),
+    [`GET ${jobsPath}/${jobName}`]: json(404, {}),
+    [`POST ${jobsPath}`]: json(201, {}),
+  });
+
+  await startBackupRun(api, requestObject());
+
+  const { metadata, spec } = claimedJob(calls);
+  expect(metadata).toMatchObject({
+    annotations: { "kore.dev/created-spec-sha256": specDigest(spec) },
+  });
+  expect(specDigest(spec)).not.toBe(specDigest(template()));
 });
 
 test("refuses a request whose namespace claims no database in the CronJob, and names the fix", async () => {
