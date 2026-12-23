@@ -31,7 +31,7 @@ secrets, not application secrets, and they never go into git.
 is the store of the principle.
 
 Owner-main ruled that the rules for copies, rotation and end of these keys
-follow the rules of the signing keys. This pull request adds that record:
+follow the rules of the signing keys. That record arrives with the pull request
 [docs(agent-runtime): record the exception for the Substrate signing keys that a Job makes in kore-nonprod](https://github.com/corekraft/kore/pull/8542).
 
 ## Decision
@@ -80,9 +80,13 @@ pair from the environment variables `AWS_ACCESS_KEY_ID` and
 
 ### A partial set stops the Job
 
-The three Secrets must agree. When some exist and others do not, the Job fails.
-Its error names the Secrets that exist and the next step. A person deletes the
-three Secrets and runs the Job again.
+The three Secrets must agree. Before the Job creates a Secret, it asks the
+cluster for all three with a server-side dry run. When some exist and others do
+not, the Job creates none and fails. Its error names the Secrets that exist and
+the next step.
+
+The next step is the [Rotate](#rotate) steps: an agent or a person does them,
+with the approval of owner-main. So the parts restart and hold no old key.
 
 This is an exception to
 [Every operation is safe to retry](../../../principles/safety/every-operation-is-safe-to-retry.md).
