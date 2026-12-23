@@ -35,6 +35,7 @@ owns:
     "tools/kore/integration/platform/openbao-render-upstream.spec.ts",
     "tools/kore/integration/platform/secret-materialization.spec.ts",
     "tools/kore/integration/platform/suborg-secret-store-render.spec.ts",
+    "tools/kore/integration/diagnostics/openbao-vault-stack.spec.ts",
     "tools/*/integration/contracts/secrets/**",
   ]
 ---
@@ -275,7 +276,7 @@ headers cite this domain's ADRs.
   command itself sits in `commands-local.ts`, Local environment's module.
 - The OpenTofu stack `infra/tofu/stacks/openbao-vault/`, the pinned vault
   config that owns OpenBao's `secret/` mount, its Kubernetes auth method and
-  the `kore-suborgs` role and policy ([The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md)).
+  the `kore-suborgs` role and policy ([The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md)), and its diagnostics spec.
 - The External Secrets and OpenBao values in every overlay and mirror, and
   the vps secrets README.
 - The `KoreSecrets` template, constraint, suite and its `sec-*` test objects.
