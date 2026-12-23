@@ -60,6 +60,8 @@ describe("requireClean", () => {
     ["a sign-in file", `{"claudeAiOauth": {"scopes": []}}`],
     ["an escaped sign-in file", `"{\\"claudeAiOauth\\": {}}"`],
     ["a token field", `{"refreshToken": "${MADE_UP}"}`],
+    ["an access token field", `{"accessToken": "${MADE_UP}"}`],
+    ["an escaped token field", `"{\\"accessToken\\": \\"${MADE_UP}\\"}"`],
   ])(
     "refuses %s of Claude, which the scanner does not flag",
     async (_, text) => {
