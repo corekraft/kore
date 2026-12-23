@@ -52,14 +52,16 @@ class SandboxService(
 
     fun start(request: SandboxRequest): SandboxView = startReporting(request).view
 
-    fun startReporting(request: SandboxRequest): StartResult = locked(suborgLocks, request.suborg) { startLocked(request) }
+    fun startReporting(request: SandboxRequest, requireStartsOn: () -> Unit = {}): StartResult =
+        locked(suborgLocks, request.suborg) { startLocked(request, requireStartsOn) }
 
-    private fun startLocked(request: SandboxRequest): StartResult {
+    private fun startLocked(request: SandboxRequest, requireStartsOn: () -> Unit): StartResult {
         val existing = cluster.list(request.suborg)
         val repeated = request.requestKey?.let { key ->
             (gone() + existing).firstOrNull { it.spec.suborg == request.suborg && it.spec.requestKey == key }
         }
         if (repeated != null) return StartResult(view(repeated), true)
+        requireStartsOn()
         val services = knownServices(request.services)
         val size = sizeOf(request)
         val quota = settings.quotaOf(request.suborg)

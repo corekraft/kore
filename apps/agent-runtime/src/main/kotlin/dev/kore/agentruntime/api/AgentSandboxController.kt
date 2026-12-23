@@ -78,7 +78,6 @@ class AgentSandboxController(
         request: HttpServletRequest,
     ): SandboxView {
         val caller = callers.resolve(request)
-        if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff()
         if (requestKey == null) {
             throw FieldInvalid(
                 REQUEST_KEY_HEADER,
@@ -119,7 +118,7 @@ class AgentSandboxController(
                 body.preset,
                 body.shape,
             ),
-        )
+        ) { if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff() }
         if (result.replayed && !Visibility.canSee(caller, result.view)) throw RequestKeyHidden()
         return result.view
     }
