@@ -37,6 +37,7 @@ import dev.kore.agentruntime.substrate.RouterTls
 import dev.kore.agentruntime.substrate.SandboxRecordFiles
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import jakarta.servlet.http.HttpServletRequest
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
@@ -56,12 +57,20 @@ class AgentRuntimeConfiguration {
     fun clock(): Clock = Clock.systemUTC()
 
     @Bean
-    fun flagSource(settings: AgentRuntimeSettings): FlagSource =
-        if (settings.flagger.baseUrl.isBlank()) {
-            FlagManifest.bundled()
-        } else {
-            FlaggerSource(settings.flagger.baseUrl, settings.flagger.keyFile)
+    fun flagSource(settings: AgentRuntimeSettings): FlagSource {
+        if (settings.flagger.baseUrl.isNotBlank()) {
+            check(settings.flagsFile.isBlank()) {
+                "Set agent-runtime.flags-file or agent-runtime.flagger.base-url, not both: the service reads its " +
+                    "flags from one source. Remove one of the two."
+            }
+            return FlaggerSource(settings.flagger.baseUrl, settings.flagger.keyFile)
         }
+        val bundled = FlagManifest.bundled()
+        val flags = if (settings.flagsFile.isBlank()) bundled else bundled.overriddenBy(Path.of(settings.flagsFile))
+        LoggerFactory.getLogger(AgentRuntimeConfiguration::class.java).info("flags at start: {}", flags.states())
+        flags.requireCallerCheck()
+        return flags
+    }
 
     @Bean
     fun sandboxIds(): SandboxIds = object : SandboxIds {
