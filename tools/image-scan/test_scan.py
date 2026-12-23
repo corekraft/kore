@@ -6,7 +6,9 @@ import pathlib
 import random
 import shutil
 import string
+import subprocess
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -82,6 +84,28 @@ class FindingsTest(ScanCase):
                     findings = self.scan(self.image([("app/key.pem", content)]))
                     self.assertEqual([("pem-private-key", 2)], [(finding["rule"], finding["line"]) for finding in findings])
 
+    def test_finds_a_private_key_in_each_form_that_text_and_code_write_it_in(self):
+        begin, *body, end, _ = pem_key("PRIVATE KEY", 121).split(b"\n")
+        lines = [begin, *body, end]
+        forms = {
+            "escaped twice": b"\\\\n".join(lines),
+            "escaped three times": b"\\\\\\n".join(lines),
+            "with no line break": b"".join(lines),
+            "quoted lines joined with +": b" +\n".join(b'"%s\\n"' % line for line in lines),
+            "quoted and escaped once more": b" + ".join(b'\\"%s\\\\n\\"' % line for line in lines),
+            "with header lines": b"\n".join([begin, b"Proc-Type: 4,ENCRYPTED", b"DEK-Info: AES-128-CBC,AB", b"", *body, end]),
+        }
+        for form, content in forms.items():
+            with self.subTest(form):
+                self.assertEqual([("layer 1: a", "pem-private-key")], self.found(self.image([("a", content)])))
+
+    def test_reads_a_long_blank_run_after_a_header_name_in_a_short_time(self):
+        content = pem_key("PRIVATE KEY", 0).split(b"\n")[0] + b"\nName:" + b" " * 300000
+        started = time.monotonic()
+
+        self.assertEqual([], self.found(self.image([("a", content)])))
+        self.assertLess(time.monotonic() - started, 30)
+
     def test_takes_no_header_without_a_key_for_a_private_key(self):
         self.assertEqual([], self.found(self.image([("lib/x.so", b"\x00" + pem_key("PRIVATE KEY", 0).replace(b"\n", b"\x00" * 80))])))
 
@@ -132,6 +156,12 @@ class StopsTest(ScanCase):
             raise FileNotFoundError(command[0])
 
         self.assertIn("did not run", self.refused(missing))
+
+    def test_says_that_the_scanner_passed_its_time_limit(self):
+        def slow(command):
+            raise subprocess.TimeoutExpired(command, 3600)
+
+        self.assertIn("time limit", self.refused(slow))
 
     def test_stops_when_the_scanner_says_that_it_skipped_or_could_not_read_a_file(self):
         for entry in (

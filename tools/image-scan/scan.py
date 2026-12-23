@@ -12,9 +12,11 @@ BATCH_BYTES = 512 * 1024**2
 TEXT_LINE = b"scan\n"
 PRINTABLE = bytes(byte if 32 <= byte < 127 or byte in b"\t\n\r" else 10 for byte in range(256))
 WIDE = (re.compile(rb"(?:[\x20-\x7e]\x00){8,}"), re.compile(rb"(?:\x00[\x20-\x7e]){8,}"))
+GAP = rb"""(?:\s|\\+[rnt"']|["'+,])*"""
 PEM = re.compile(
-    rb"-----BEGIN [A-Z0-9 ]*PRIVATE KEY[A-Z ]*-----(?:\s|\\[rn])+(?:[A-Za-z0-9-]+:[^\n]*(?:\s|\\[rn])+)*"
-    rb"[A-Za-z0-9+/]{40,}[A-Za-z0-9+/=]*(?:(?:\s|\\[rn])+[A-Za-z0-9+/=]+)*(?:\s|\\[rn])+-----END [A-Z0-9 ]*PRIVATE KEY"
+    rb"-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY[A-Z ]{0,40}-----" + GAP
+    + rb"(?:[A-Za-z0-9-]{1,40}:[^\r\n\\]{0,200}(?:\r?\n|\\+[rn])" + GAP + rb")*"
+    + rb"""[A-Za-z0-9+/]{40}(?:[A-Za-z0-9+/=\s"',]|\\+[rnt"'])*-----END [A-Z0-9 ]{0,40}PRIVATE KEY"""
 )
 FOUND = 183
 RULES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rules.yaml")
@@ -97,6 +99,11 @@ class Batch:
         ]
         try:
             code, out, log = self.run(command)
+        except subprocess.TimeoutExpired:
+            raise ScanError(
+                "The scanner passed its time limit, so nothing is pushed. Make the image smaller, or ask the images lead to "
+                "raise the limit in tools/image-scan."
+            ) from None
         except (OSError, subprocess.SubprocessError) as error:
             raise ScanError(
                 "The scanner %s did not run (%s), so nothing is pushed. Check the step that installs it, then rerun the "

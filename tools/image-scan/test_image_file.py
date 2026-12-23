@@ -32,6 +32,12 @@ class ImageCase(unittest.TestCase):
         path.write_bytes(tar_of([*files, *extra]))
         return name, str(path)
 
+    def appended(self, member):
+        name, path = self.image([])
+        with tarfile.open(path, "a") as archive:
+            archive.addfile(member)
+        return name, path
+
 
 class WhatItGivesTest(ImageCase):
     def given(self, image):
@@ -55,6 +61,15 @@ class WhatItGivesTest(ImageCase):
 
         self.assertEqual(("old.tar!env", b"old"), given["image file: old.tar!env"])
         self.assertEqual(("repositories", b"{}"), given["image file: repositories"])
+
+    def test_gives_the_names_the_link_targets_and_the_extended_values_of_the_members(self):
+        member = tarfile.TarInfo("a-link")
+        member.type, member.linkname, member.pax_headers = tarfile.SYMTYPE, "a-target", {"comment": "a-comment"}
+
+        names = self.given(self.appended(member))["image file: names"][1]
+
+        for written in (b"manifest.json", b"a-link", b"a-target", b"a-comment"):
+            self.assertIn(written, names)
 
     def test_gives_each_environment_value_and_each_label_with_its_name_as_a_file_of_its_own(self):
         given = self.given(self.image([], env=["TOKEN=value-one"], labels={"note": "value-two"}))
@@ -134,6 +149,12 @@ class WhatStopsItTest(ImageCase):
         pathlib.Path(path).write_bytes(pathlib.Path(path).read_bytes() + b"more")
 
         self.assertIn("follows the end", self.refused((name, path)))
+
+    def test_stops_at_a_member_of_the_image_file_of_a_type_that_it_does_not_know(self):
+        member = tarfile.TarInfo("odd")
+        member.type = b"Z"
+
+        self.assertIn("type that the step does not know", self.refused(self.appended(member)))
 
     def test_stops_at_a_broken_image_file(self):
         path = self.folder / "broken.tar"
