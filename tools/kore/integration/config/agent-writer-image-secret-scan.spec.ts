@@ -13,9 +13,7 @@ test("the agent-writer image workflow scans the saved image file with the image 
     steps.findIndex((step) => step.includes(fragment));
   const scan = at("tools/image-secret-scan/cli.py");
 
-  expect(workflow).toContain(
-    "install_args: cosign trufflehog python@3.13.5\n",
-  );
+  expect(workflow).toContain("install_args: cosign trufflehog python@3.13.5\n");
   expect(scan).toBeGreaterThan(at("docker save"));
   expect(scan).toBeLessThan(at("docker push"));
   for (const argument of [
