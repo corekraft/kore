@@ -17,8 +17,12 @@ const control = vi.hoisted(() => ({
 }));
 
 vi.mock("../cluster/index.js", () => ({
+  backupJobNamespace: "kore-backup",
+  databaseBackupsFlag: "database-backups",
+  freshnessNamespace: "kore-backup-freshness",
 
-  assertManagedCluster: async () => undefined,  assertExpectedCluster: async () => undefined,
+  assertManagedCluster: async () => undefined,
+  assertExpectedCluster: async () => undefined,
   assertRunningK3dMatchesOverlay: async () => undefined,
   ClusterUnavailableError: class extends Error {},
   clusterUp: async () => undefined,
