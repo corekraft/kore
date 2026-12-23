@@ -22,5 +22,5 @@ variable "kubernetes_auth_mount" {
 variable "service_account_name" {
   type        = string
   description = "The ServiceAccount name that the role accepts in every namespace."
-  default     = "kore-secret-reader"
+  default     = "suborg-reader"
 }

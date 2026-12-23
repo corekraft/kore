@@ -117,6 +117,10 @@ test("the stack declares the KV version 2 mount, the Kubernetes auth method and 
     main,
     /token_policies\s*=\s*\[vault_policy\.kore_suborgs\.name\]/,
   );
+  assert.match(main, /audience\s*=\s*"openbao"/);
+  assert.match(main, /token_no_default_policy\s*=\s*true/);
+  assert.match(main, /token_ttl\s*=\s*60/);
+  assert.match(main, /token_max_ttl\s*=\s*60/);
 });
 
 test("the five OpenBao objects refuse destroy", () => {
