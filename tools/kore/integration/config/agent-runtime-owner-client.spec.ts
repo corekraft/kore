@@ -163,7 +163,7 @@ test("the audience mapper adds agent-runtime to the access token of kore-termina
   );
 });
 
-test("the default scopes of kore-terminal are basic only, the scope that gives sub and adds no audience", async () => {
+test("the default scopes of kore-terminal are basic only, so the render adds no default scope beyond it", async () => {
   const scopes = await onlyOf("ClientDefaultScopes");
   assert.deepEqual(
     {
@@ -179,7 +179,7 @@ test("the default scopes of kore-terminal are basic only, the scope that gives s
   );
 });
 
-test("the optional scopes of kore-terminal are address, phone and microprofile-jwt, so no optional scope gives offline_access", async () => {
+test("the optional scopes of kore-terminal are exactly address, phone and microprofile-jwt, and offline_access is not among them", async () => {
   const scopes = await onlyOf("ClientOptionalScopes");
   assert.deepEqual(
     {
@@ -195,7 +195,7 @@ test("the optional scopes of kore-terminal are address, phone and microprofile-j
   );
 });
 
-test("the kore-terminal objects add no kore_suborg claim, so the token of a person holds no suborg", async () => {
+test("no kore-terminal object names the kore_suborg claim, so the chart adds no suborg claim to its token", async () => {
   assert.doesNotMatch(JSON.stringify(await ownerResources()), /kore_suborg/);
 });
 
