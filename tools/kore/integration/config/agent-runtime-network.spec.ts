@@ -126,6 +126,49 @@ test("no rule of the policy is empty or allows all", async () => {
   );
 });
 
+const https = [{ protocol: "TCP", port: 443 }];
+
+function range(cidr: string): unknown {
+  return { to: [{ ipBlock: { cidr } }], ports: https };
+}
+
+test("refuses a range in egressAllow that is wider than the limit of the settings", async () => {
+  await Promise.all(
+    ["0.0.0.0/1", "128.0.0.0/1", "10.0.0.0/15", "::/1", "fd00::/47"].map(
+      (cidr) =>
+        expect(policy(...allow(range(cidr))), cidr).rejects.toThrow(
+          /Entry 0 of egressAllow .* egressAllowMinPrefix\.ipv[46]/,
+        ),
+    ),
+  );
+});
+
+test("accepts a range at the limit of the settings", async () => {
+  const entries = [range("10.42.0.0/16"), range("fd00::/48")];
+  const { spec } = await policy(...allow(...entries));
+  expect(spec.egress).toEqual([dnsRule, ...entries]);
+});
+
+test("takes the limit of a range from the settings", async () => {
+  await expect(
+    policy(
+      ...allow(range("10.42.0.0/16")),
+      "--set",
+      "egressAllowMinPrefix.ipv4=24",
+    ),
+  ).rejects.toThrow(/wider than \/24/);
+});
+
+test("refuses each range when the settings hold no limit", async () => {
+  await expect(
+    policy(
+      ...allow(range("0.0.0.0/1")),
+      "--set",
+      "egressAllowMinPrefix.ipv4=null",
+    ),
+  ).rejects.toThrow(/Set egressAllowMinPrefix\.ipv4/);
+});
+
 test("a value in egressAllow in values.yaml adds one egress rule for each entry", async () => {
   const entries: EgressRule[] = [
     {

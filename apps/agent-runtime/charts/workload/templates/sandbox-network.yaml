@@ -20,7 +20,19 @@ spec:
   {{- $open := or (not $entry.to) (not $entry.ports) }}
   {{- range $peer := $entry.to }}
   {{- if $peer.ipBlock }}
-  {{- if hasSuffix "/0" $peer.ipBlock.cidr }}{{ $open = true }}{{ end }}
+  {{- $cidr := $peer.ipBlock.cidr }}
+  {{- if hasSuffix "/0" $cidr }}
+  {{- $open = true }}
+  {{- else }}
+  {{- $family := ternary "ipv6" "ipv4" (contains ":" $cidr) }}
+  {{- $limit := int (get (default dict $.Values.egressAllowMinPrefix) $family) }}
+  {{- if not $limit }}
+  {{- fail (printf "egressAllow in apps/agent-runtime/charts/workload/values.yaml has an address range and no limit for it. Set egressAllowMinPrefix.%s in the same file to the shortest prefix that a range can have." $family) }}
+  {{- end }}
+  {{- if lt (atoi (last (splitList "/" $cidr))) $limit }}
+  {{- fail (printf "Entry %d of egressAllow in apps/agent-runtime/charts/workload/values.yaml allows the range %s, which is wider than /%d. Name a range with a prefix of %d or longer. The limit is egressAllowMinPrefix.%s in the same file." $index $cidr $limit $limit $family) }}
+  {{- end }}
+  {{- end }}
   {{- else }}
   {{- $pods := default dict $peer.podSelector }}
   {{- $namespaces := default dict $peer.namespaceSelector }}

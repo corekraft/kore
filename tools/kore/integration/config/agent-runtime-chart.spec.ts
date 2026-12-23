@@ -17,6 +17,7 @@ interface Manifest {
   subjects?: { kind: string; name: string; namespace: string }[];
   spec?: {
     replicas?: number;
+    strategy?: { type: string; rollingUpdate?: unknown };
     template?: { spec: PodSpec };
   };
 }
@@ -112,6 +113,11 @@ test("the Deployment runs 1 replica and sets AGENT_RUNTIME_API_ENABLED to false"
     name: "AGENT_RUNTIME_API_ENABLED",
     value: "false",
   });
+});
+
+test("an update stops the old pod before the new pod starts", async () => {
+  const deployment = only(await render(), "Deployment");
+  expect(deployment.spec?.strategy).toEqual({ type: "Recreate" });
 });
 
 test("the ServiceAccount token is mounted into the service pod only", async () => {
