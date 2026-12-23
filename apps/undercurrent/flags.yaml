@@ -120,6 +120,18 @@
         "criteria": ["a live run of harness cockpit lane-publish posts one record that the BFF stores on kore-nonprod"],
         "soakHours": 24
       }
+    },
+    {
+      "name": "undercurrent.tile-probe-rate-limit",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on prod answers 429 to the 61st signed-out probe tile write in a minute, and 201 to a board cell write"],
+        "soakHours": 24
+      }
     }
   ]
 }

@@ -107,7 +107,7 @@ class TileControllerTest :
                 verify(exactly = 1) { repository.append("tile", RED_TILE, 10000L) }
             }
 
-            it("answers 429 to a signed-out probe write past the limit, and stores nothing for it") {
+            it("answers 429 to a signed-out probe write past the limit, and stores nothing") {
                 val repository = mockk<EventRepository>()
                 every { repository.append(any(), any(), any()) } returns 1L
                 val limit = ProbeWriteLimit(FlagStates { PROBE_LIMIT_ON }) { 0L }

@@ -33,6 +33,7 @@ class TileController(
     private val mapper: ObjectMapper,
     private val signin: SigninSettings,
     private val prober: ProberCredentialCheck,
+    private val probeLimit: ProbeWriteLimit,
 ) {
     @PostMapping
     fun write(
@@ -67,7 +68,14 @@ class TileController(
         if (unmarked != null) return ResponseEntity.status(unmarked).build()
         val tile = tileFrom(body)
         val refusal = writeRefusal(signin, signedIn, tile, writeHeader)
-        return if (refusal != null) ResponseEntity.status(refusal).build() else store(tile)
+        return when {
+            refusal != null -> ResponseEntity.status(refusal).build()
+            !signedIn && isProbe(tile) && !probeLimit.admit() -> {
+                ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build()
+            }
+
+            else -> store(tile)
+        }
     }
 
     private fun store(tile: Tile): ResponseEntity<WriteResponse> {
