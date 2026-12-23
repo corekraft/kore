@@ -9,3 +9,5 @@ resources:
 requireImageDigest: false
 egressAllow: []
 egressAllowMinPrefix: { ipv4: 16, ipv6: 48 }
+github: { holdingRepository: "" }
+person: { clientId: "" }
