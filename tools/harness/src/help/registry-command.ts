@@ -88,7 +88,9 @@ function oneExampleProblems(
     "help",
     ...Object.keys(target.options ?? {}),
   ]);
-  const undeclared = words
+  const separator = words.indexOf("--");
+  const flagWords = separator < 0 ? words : words.slice(0, separator);
+  const undeclared = flagWords
     .filter((word) => word.startsWith("--"))
     .map((word) => word.slice(2).split("=")[0] ?? "")
     .filter((name) => !declared.has(name))

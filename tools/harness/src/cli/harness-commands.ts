@@ -1,5 +1,6 @@
 import pkg from "../../package.json" with { type: "json" };
 import type { Command, CommandHelp } from "../runtime/index.js";
+import { heavyRun } from "./heavy-commands.js";
 import { harnessWait } from "./wait-command.js";
 
 const versionHelp: CommandHelp = {
@@ -92,4 +93,5 @@ const waitHelp: CommandHelp = {
 export const harnessCommands: Record<string, Command> = {
   version,
   wait: { ...harnessWait, help: waitHelp },
+  "heavy-run": heavyRun,
 };

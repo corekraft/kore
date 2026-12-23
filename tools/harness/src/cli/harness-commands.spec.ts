@@ -18,8 +18,12 @@ function versionCommand(): Command {
 }
 
 describe("the harness domain's commands", () => {
-  it("holds the version and the background wait, and nothing else", () => {
-    expect(Object.keys(harnessCommands)).toEqual(["version", "wait"]);
+  it("holds the version, the background wait and the heavy run, and nothing else", () => {
+    expect(Object.keys(harnessCommands)).toEqual([
+      "version",
+      "wait",
+      "heavy-run",
+    ]);
     expect(harnessCommands["wait"]).toEqual(
       expect.objectContaining(harnessWait),
     );
