@@ -1,7 +1,5 @@
 package dev.kore.agentruntime.config
 
-import dev.kore.agentruntime.flags.FlagSource
-import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.ExpirySweeper
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
@@ -26,7 +24,6 @@ class SweepScheduleTest {
     private fun runner(substrate: Boolean = true) = ApplicationContextRunner()
         .withInitializer(ConfigDataApplicationContextInitializer())
         .withBean(ExpirySweeper::class.java, { sweeper })
-        .withBean(FlagSource::class.java, { FlagSource { flag, _ -> flag == SUBSTRATE } })
         .withBean(SandboxCluster::class.java, {
             if (substrate) FakeSandboxCluster() else object : SandboxCluster by FakeSandboxCluster() {
                 override val servesStarts = false
