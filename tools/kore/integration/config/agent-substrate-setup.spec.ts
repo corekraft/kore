@@ -17,7 +17,7 @@ const template = {
 
 interface Policy {
   metadata?: { uid?: string; version?: string };
-  bindings?: { role: string; members: string[] }[];
+  bindings?: { role: string; members: string[] }[] | undefined;
 }
 
 interface Reply {
