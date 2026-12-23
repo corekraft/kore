@@ -93,7 +93,7 @@ class SubstrateSandboxCluster(
         try {
             ours = actor(spec.id) == null
             if (ours) ours = make(name)
-            confine(name, kept = false)
+            confine(name, kept = !ours)
             val resumed = ask("resume", name)
             if (resumed.exit != 0) throw failed("start the actor", name, resumed)
             install(spec.id)
@@ -129,7 +129,7 @@ class SubstrateSandboxCluster(
             Files.writeString(manifest, egress.manifest(settings.atespace))
             val made = askPolicy("create", name, "-f", manifest.toString())
             if (made.exit != 0 && ALREADY_EXISTS !in made.stderr) {
-                throw failed("create the egress policy of the actor", name, made, lookAtPolicy(name))
+                throw failed("create the egress policy of the actor", name, made, afterFailedCall(name, kept))
             }
         } finally {
             Files.deleteIfExists(manifest)
@@ -139,15 +139,26 @@ class SubstrateSandboxCluster(
 
     private fun requirePolicy(name: String, kept: Boolean = true) {
         val live = askPolicy("get", name, "-o", "json")
-        if (live.exit != 0) throw failed("report the egress policy of the actor", name, live, lookAtPolicy(name))
+        if (live.exit != 0) {
+            throw failed("report the egress policy of the actor", name, live, afterFailedCall(name, kept))
+        }
         val wrong = when {
             live.stdout.isBlank() -> "The actor $name has no egress policy"
             egress.isHeldBy(parsed(live, name)) -> return
             else -> "The egress policy of the actor $name is not the one that sandbox-egress-hosts.txt gives"
         }
-        val replace = if (kept) " Then stop the agent sandbox and start a new one." else ""
-        throw SubstrateFailed("$wrong, so the service starts nothing in it. ${lookAtPolicy(name)}$replace", retry = false)
+        throw SubstrateFailed("$wrong, so the service starts nothing in it. ${afterRefusal(name, kept)}", retry = false)
     }
+
+    private fun afterRefusal(name: String, kept: Boolean): String =
+        if (kept) {
+            "Run kubectl-ate get egress-policy $name -a ${settings.atespace} to read it. " +
+                "Then stop the agent sandbox and start a new one."
+        } else {
+            "The service deletes the actor that this start made, so no command can read its policy after that. " +
+                "Check what else writes egress policies in the atespace ${settings.atespace}, and that " +
+                "sandbox-egress-hosts.txt of this service is current. Then send the start again."
+        }
 
     private fun askPolicy(verb: String, name: String, vararg rest: String): AteResult =
         ate.run(listOf(verb, "egress-policy", name, "-a", settings.atespace) + rest)
@@ -238,9 +249,14 @@ class SubstrateSandboxCluster(
             throw SubstrateFailed("kubectl-ate answered with text that is not JSON. ${lookAt(name)}")
         }
 
-    private fun lookAtPolicy(name: String): String =
-        "Run kubectl-ate get egress-policy $name -a ${settings.atespace}, and check that the service may create " +
-            "and get egress policies there."
+    private fun afterFailedCall(name: String, kept: Boolean): String =
+        if (kept) {
+            "Run kubectl-ate get egress-policy $name -a ${settings.atespace}, and check that the service may " +
+                "create and get egress policies there."
+        } else {
+            "Check that the service may create and get egress policies in the atespace ${settings.atespace}, " +
+                "then send the start again."
+        }
 
     private fun failed(action: String, name: String, answer: AteResult, next: String = lookAt(name)): SubstrateFailed {
         val detail = answer.stderr.lines().lastOrNull { it.isNotBlank() }.orEmpty().take(DETAIL_LIMIT)
