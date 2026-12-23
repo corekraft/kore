@@ -26,7 +26,9 @@ def main(argv, command=cli.main):
     try:
         with open(os.path.join(options.app, "images.json")) as file:
             entries = json.load(file)
-        images = list(selected(entries, {"jib": options.jib, "other": options.other}))
+        if not isinstance(entries, list):
+            raise ValueError("images.json holds no list")
+        images =list(selected(entries, {"jib": options.jib, "other": options.other}))
         known = [part for entry in entries for part in ("--known", entry["name"])]
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         print(
