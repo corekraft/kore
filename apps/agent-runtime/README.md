@@ -10,4 +10,6 @@ The flag `agent-runtime.substrate` is off. With it on, each agent sandbox is an 
 
 [image](image/) holds the small relay of the image of an agent sandbox on Substrate. It hands a command and a terminal to the hc server in the sandbox, and starts no process itself but `hc` and `setsid`. It has no caller check, so deploy the image only where the router admits agent-runtime alone.
 
+To attach your window to a terminal in a trial cluster, forward a port to the service. Then run `python3 apps/agent-runtime/demo/substrate/attach.py http://127.0.0.1:<port> <sandbox id>`. Detach with ctrl+\. The client records nothing that you type or read.
+
 The decision [Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../docs/decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md) sets the design.
