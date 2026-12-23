@@ -2,7 +2,6 @@ package dev.kore.agentruntime.flags
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.boot.test.system.CapturedOutput
@@ -18,26 +17,29 @@ class AppFlagsLogTest {
     fun `each cause of a missing answer is logged once with its fix, and never with the subject or the key`(
         output: CapturedOutput,
     ) {
-        val fixes = mapOf(
-            401 to "Flagger refused the app key",
-            403 to "Flagger refused the app key",
-            404 to "Flagger holds no flag of this name for this app",
-            400 to "Flagger refused the read with the code INVALID_CONTEXT",
-            503 to "Flagger gives no answer",
+        val notBoolean = """{"key":"$SANDBOX_API","value":"yes","reason":"TARGETING_MATCH","variant":"on"}"""
+        val fixes = listOf(
+            Triple(401, "{}", "Check the key in agent-runtime.flagger.key-file"),
+            Triple(403, "{}", "Check the key in agent-runtime.flagger.key-file"),
+            Triple(404, "{}", "Declare the flag in Flagger."),
+            Triple(400, "{}", "use the same version of OFREP"),
+            Triple(429, "{}", "raise the limit in front of Flagger"),
+            Triple(200, notBoolean, "Declare the flag in Flagger as a flag of true and false"),
+            Triple(200, "not json", "is the address of Flagger, and read the log of Flagger"),
+            Triple(503, "{}", "Check that Flagger runs at agent-runtime.flagger.base-url"),
         )
-        fixes.forEach { (status, text) ->
+        fixes.forEach { (status, body, text) ->
             StubOfrepServer().use { stub ->
-                stub.record(SANDBOX_API, status, "{}")
+                stub.record(SANDBOX_API, status, body)
                 val before = output.count(text)
                 val flags = AppFlags.withOfrep(stub.baseUrl, "secret-key")
 
                 assertFalse(flags.isOn(SANDBOX_API, "subject-1"))
                 assertFalse(flags.isOn(SANDBOX_API, "subject-2"))
 
-                assertEquals(before + 1, output.count(text), "status $status")
+                assertEquals(before + 1, output.count(text), "status $status, $body")
             }
         }
-        assertTrue("agent-runtime.flagger.key-file" in output.all)
         assertFalse("subject-" in output.all)
         assertFalse("secret-key" in output.all)
     }

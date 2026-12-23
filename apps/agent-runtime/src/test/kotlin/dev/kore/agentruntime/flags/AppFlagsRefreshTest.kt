@@ -38,6 +38,30 @@ class AppFlagsRefreshTest {
     }
 
     @Test
+    fun `an answer that is not JSON reads off, and the schedule goes on to the next answer`() {
+        StubOfrepServer().use { stub ->
+            stub.record(flag, 200, answer(true))
+            val flags = AppFlags.withOfrep(stub.baseUrl, "key-1")
+            assertTrue(flags.isOn(flag, "user-1"))
+            val task = scheduledTask(flags)
+
+            stub.record(flag, 200, "<html>a proxy page</html>")
+            task.run()
+            assertFalse(flags.isOn(flag, "user-1"))
+
+            stub.record(flag, 200, answer(true))
+            task.run()
+            assertTrue(flags.isOn(flag, "user-1"))
+        }
+    }
+
+    private fun scheduledTask(flags: AppFlags): Runnable {
+        val scheduler = Mockito.mock(ScheduledExecutorService::class.java)
+        flags.startRefresh(scheduler)
+        return Mockito.mockingDetails(scheduler).invocations.single().getArgument(0)
+    }
+
+    @Test
     fun `a refresh is scheduled every 10 seconds`() {
         val scheduler = Mockito.mock(ScheduledExecutorService::class.java)
 

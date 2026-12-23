@@ -7,6 +7,7 @@ import dev.openfeature.contrib.providers.ofrep.OfrepProviderOptions
 import dev.openfeature.sdk.ErrorCode
 import dev.openfeature.sdk.FeatureProvider
 import dev.openfeature.sdk.ImmutableContext
+import dev.openfeature.sdk.exceptions.OpenFeatureError
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
@@ -99,11 +100,13 @@ class AppFlags(
     }
 
     private fun call(answer: Answer): Outcome {
-        val evaluation = provider.getBooleanEvaluation(
-            answer.flag,
-            OFF,
-            ImmutableContext(answer.targetingKey),
-        )
+        val evaluation = try {
+            provider.getBooleanEvaluation(answer.flag, OFF, ImmutableContext(answer.targetingKey))
+        } catch (unreadable: RuntimeException) {
+            val thrown = (unreadable as? OpenFeatureError)?.errorCode ?: ErrorCode.PARSE_ERROR
+            logOnce(answer.flag, causeOf(thrown, null))
+            return Outcome.Refused
+        }
         val code = evaluation.errorCode
         if (code == null) {
             loggedCauses.remove(answer.flag)
@@ -180,6 +183,7 @@ class AppFlags(
         private const val FAILURES_TO_OPEN = 3
         private val OPEN_FOR: Duration = Duration.ofSeconds(10)
         private const val KEY_REFUSED = "authentication/authorization error for flag: "
+        private const val RATE_LIMITED = "Rate limit exceeded for flag: "
         private const val TRANSPORT_FAILURE = "general error for flag: "
         private val CONNECT_TIMEOUT: Duration = Duration.ofMillis(300)
         private val READ_TIMEOUT: Duration = Duration.ofMillis(500)
@@ -205,7 +209,18 @@ class AppFlags(
                     "Check the key in agent-runtime.flagger.key-file and the row of agent-runtime in the roles file of Flagger."
             code == ErrorCode.FLAG_NOT_FOUND ->
                 "Flagger holds no flag of this name for this app, so the flag reads off. Declare the flag in Flagger."
-            else -> "Flagger refused the read with the code $code, so the flag reads off."
+            message.orEmpty().startsWith(RATE_LIMITED) ->
+                "Flagger limits the rate of the reads, so the flag reads off. " +
+                    "The service asks again in 10 seconds. If this line comes back, raise the limit in front of Flagger."
+            code == ErrorCode.TYPE_MISMATCH ->
+                "Flagger answered with a value that is not true or false, so the flag reads off. " +
+                    "Declare the flag in Flagger as a flag of true and false."
+            code == ErrorCode.INVALID_CONTEXT ->
+                "Flagger refused the request of the read as not valid, so the flag reads off. " +
+                    "Check that Flagger and the OFREP provider in build.gradle.kts use the same version of OFREP."
+            else ->
+                "Flagger gave an answer that the service cannot use, with the code $code, so the flag reads off. " +
+                    "Check that agent-runtime.flagger.base-url is the address of Flagger, and read the log of Flagger."
         }
 
         internal fun ofrepOptions(baseUrl: String, apiKey: String): OfrepProviderOptions =
