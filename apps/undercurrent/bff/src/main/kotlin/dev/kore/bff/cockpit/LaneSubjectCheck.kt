@@ -67,6 +67,9 @@ private val countFix = "Send a whole number of 0 or more."
 private val stationFix = "Send one of ${stationNames.joinToString(", ")}."
 private val bandFix = "Send one of ${bandWords.joinToString(", ")}."
 private val signFix = "Send one of ${signWords.joinToString(", ")}."
+private val stringFix = "Send the value as a JSON string."
+private val currencyFix = "Send a JSON string of three capital letters, or null."
+private val requestsFix = "Send requests as a JSON array of request objects."
 
 private val fieldFixes: Map<String, Map<String, String>> =
     mapOf(
@@ -76,7 +79,8 @@ private val fieldFixes: Map<String, Map<String, String>> =
             mapOf(
                 "pattern" to
                     "Send a product of 1 to $PRODUCT_MAX characters: lower-case letters, " +
-                    "digits and hyphens, such as undercurrent."
+                    "digits and hyphens, such as undercurrent.",
+                "type" to stringFix,
             ),
         "observedAt" to
             mapOf(
@@ -85,24 +89,33 @@ private val fieldFixes: Map<String, Map<String, String>> =
                     "Send a UTC time of at most $TEXT_MAX characters, ending in Z, " +
                     "such as 2026-12-23T08:00:00Z.",
                 "pattern" to timeFix,
+                "type" to stringFix,
             ),
         "title" to
             mapOf(
                 "minLength" to "Send a title of at least one character.",
                 "maxLength" to "Shorten the title to $TITLE_MAX characters or fewer.",
+                "type" to stringFix,
             ),
         "key" to
             mapOf(
                 "minLength" to "Send a key of at least one character.",
                 "maxLength" to "Shorten the key to $KEY_MAX characters or fewer.",
+                "type" to stringFix,
             ),
         "link" to
             mapOf(
                 "minLength" to linkFix,
                 "maxLength" to "Shorten the link to $TEXT_MAX characters or fewer.",
                 "pattern" to linkFix,
+                "type" to stringFix,
             ),
-        "currency" to mapOf("pattern" to "Send three capital letters, such as USD, or null."),
+        "currency" to
+            mapOf(
+                "pattern" to "Send three capital letters, such as USD, or null.",
+                "type" to currencyFix,
+            ),
+        "requests" to mapOf("type" to requestsFix),
         "station" to mapOf("enum" to stationFix),
         "band" to mapOf("enum" to bandFix),
         "sign" to mapOf("enum" to signFix),
