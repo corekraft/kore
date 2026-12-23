@@ -26,6 +26,7 @@ class CommandSignInTest {
     private var checkExit = 0
     private var signOutExit = 0
     private var fault: ActorFault? = null
+    private var removesFile = true
 
     private val actions = object : SandboxActions {
         override fun suspend(id: String) = error("The sign-in adapter suspends nothing.")
@@ -34,7 +35,9 @@ class CommandSignInTest {
 
         override fun run(id: String, command: String): CommandResult {
             sent += command
-            return CommandResult("a line", "another line", if (command == CHECK) checkExit else signOutExit)
+            val exit = if (command == CHECK) checkExit else signOutExit
+            if (command == SIGN_OUT && exit == 0 && removesFile) checkExit = 1
+            return CommandResult("a line", "another line", exit)
         }
     }
 
@@ -89,7 +92,7 @@ class CommandSignInTest {
     fun `a sign-out runs the sign-out of Claude Code and takes no output from it`() {
         signIn.signOut("7")
 
-        assertEquals(listOf(CHECK, SIGN_OUT), sent)
+        assertEquals(listOf(CHECK, SIGN_OUT, CHECK), sent)
     }
 
     @Test
@@ -114,12 +117,25 @@ class CommandSignInTest {
     }
 
     @Test
+    fun `a sign-out that leaves the credential file fails, and says what to do`() {
+        removesFile = false
+
+        val failed = assertThrows(SandboxSignInFailed::class.java) { signIn.signOut("7") }
+
+        assertEquals(
+            "The sign-out in the agent sandbox 7 ran, and the credential file is still there. " +
+                "End its session in the account settings.",
+            failed.message,
+        )
+    }
+
+    @Test
     fun `a cluster that runs commands and keeps records signs out in the sandbox`() {
         val running = object : SandboxCluster by records, SandboxActions by actions {}
 
         assertInstanceOf(CommandSignIn::class.java, signInFor(running)).signOut("7")
 
-        assertEquals(listOf(CHECK, SIGN_OUT), sent)
+        assertEquals(listOf(CHECK, SIGN_OUT, CHECK), sent)
     }
 
     @Test

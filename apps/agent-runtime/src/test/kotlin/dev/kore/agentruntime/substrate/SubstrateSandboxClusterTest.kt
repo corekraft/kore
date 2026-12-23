@@ -12,11 +12,15 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.io.TempDir
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 
 internal class FakeAte : AteCommand {
     val actors = linkedMapOf<String, String>()
@@ -65,6 +69,7 @@ internal class FakeAte : AteCommand {
         """{"metadata": {"name": "$name"}, "status": {"state": "${actors[name]}"}}"""
 }
 
+@ExtendWith(OutputCaptureExtension::class)
 class SubstrateSandboxClusterTest {
     private val ate = FakeAte()
 
@@ -300,6 +305,18 @@ class SubstrateSandboxClusterTest {
         ate.unanswered += "sandbox-7"
 
         assertEquals(listOf("8"), cluster.lost("factory").map { it.spec.id })
+    }
+
+    @Test
+    fun `an actor that cannot be asked for is logged with no output of Substrate`(output: CapturedOutput) {
+        cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        ate.actors.clear()
+        ate.unanswered += "sandbox-7"
+
+        cluster.lost("factory")
+
+        assertTrue("Substrate did not report the actor." in output.out, output.out)
+        assertFalse("code = Unavailable" in output.out, output.out)
     }
 
     @Test

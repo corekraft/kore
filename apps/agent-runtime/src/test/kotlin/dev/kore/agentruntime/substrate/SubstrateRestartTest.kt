@@ -362,8 +362,11 @@ class SubstrateRestartTest {
         assertEquals(emptyMap<String, String>(), ate.actors)
         assertEquals(listOf(reason), service.ended("factory").map { it.endedBecause })
         val id = service.ended("factory").single().id
+        val suspended = "The agent sandbox $id was suspended, so a copy of its memory can exist. The service " +
+            "deletes it with no archive. End its session in the account settings."
         assertEquals(
-            listOf(
+            listOfNotNull(
+                suspended.takeIf { reason == EndReason.SUSPENDED },
                 "The service could not check for a sign-in in the agent sandbox $id, and it could not sign " +
                     "out. If you signed in there, end its session in the account settings.",
             ),

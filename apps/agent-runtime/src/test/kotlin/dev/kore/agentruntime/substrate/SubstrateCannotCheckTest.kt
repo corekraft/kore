@@ -129,8 +129,21 @@ class SubstrateCannotCheckTest {
     }
 
     @Test
-    fun `the owner of a suspended cut-off start is told only that the service could not check`() =
-        toldOfACutOffStartAs("ACTOR_STATE_SUSPENDED", EndReason.SUSPENDED)
+    fun `the owner of a suspended cut-off start is also told that a copy of its memory can exist`(
+        output: CapturedOutput,
+    ) {
+        val id = cutOffStart()
+        ate.actors[ate.actors.keys.single()] = "ACTOR_STATE_SUSPENDED"
+        val service = service()
+
+        service.sweep()
+
+        val suspended = "The agent sandbox $id was suspended, so a copy of its memory can exist. The service " +
+            "deletes it with no archive. End its session in the account settings."
+        assertEquals(listOf(suspended, unchecked(id)), service.told())
+        assertEquals(listOf(EndReason.SUSPENDED), service.ended("single").map { it.endedBecause })
+        assertTrue("ALARM: Substrate suspended the marked agent sandbox $id" in output.out, output.out)
+    }
 
     @Test
     fun `the owner of a crashed cut-off start is told only that the service could not check`() =
