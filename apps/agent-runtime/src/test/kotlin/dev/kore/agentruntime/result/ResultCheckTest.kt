@@ -152,6 +152,7 @@ class ResultCheckTest {
             ".cargo/config.toml", ".direnv/x", "apps/a/node_modules/x/index.js", ".venv/bin/python",
             "apps/a/.gradle/x", ".kore/state/a.json",
             ".sops.yaml", "a/.SOPS.yaml", ".trufflehog-exclude", "a/.trufflehog-exclude-tree",
+            "binding.gyp", "a/Binding.GYP",
         )
     }
 
@@ -186,6 +187,10 @@ class ResultCheckTest {
                 basePackage.replace("\"test\":", "\"preinstall\":"),
                 basePackage.replace("\"test\":", "\"install\":"),
                 basePackage.replace("\"test\":", "\"postinstall\":"),
+                basePackage.replace("\"test\":", "\"prepublish\":"),
+                basePackage.replace("\"test\":", "\"preprepare\":"),
+                basePackage.replace("\"test\":", "\"postprepare\":"),
+                basePackage.replace("\"test\":", "\"dependencies\":"),
             )
 
         changed.forEach { assertEquals(refused(ResultRefusal.RESULT_PROTECTED_FILE), packageVerdict(it), it) }

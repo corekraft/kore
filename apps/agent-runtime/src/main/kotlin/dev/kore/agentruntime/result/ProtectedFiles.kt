@@ -16,6 +16,7 @@ internal object ProtectedFiles {
             ".cursorrules", ".mcp.json",
             ".envrc", ".env", ".npmrc", ".yarnrc", ".yarnrc.yml", ".pnpmfile.cjs", "bunfig.toml",
             "rust-toolchain", "rust-toolchain.toml", ".tool-versions", ".sops.yaml",
+            "binding.gyp",
             ".gitattributes", ".gitmodules",
         )
     private val namePrefixes = listOf(".env.", ".trufflehog-exclude", ".lintstagedrc", ".commitlintrc")

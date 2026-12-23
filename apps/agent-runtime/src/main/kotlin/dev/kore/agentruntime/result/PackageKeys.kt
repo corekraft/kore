@@ -15,6 +15,10 @@ internal object PackageKeys {
             "/scripts/preinstall",
             "/scripts/install",
             "/scripts/postinstall",
+            "/scripts/prepublish",
+            "/scripts/preprepare",
+            "/scripts/postprepare",
+            "/scripts/dependencies",
         )
 
     fun runMore(
