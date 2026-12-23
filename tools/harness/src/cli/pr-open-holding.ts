@@ -1,6 +1,7 @@
 import { HoldingError, secretIn } from "../holding/index.js";
 import { JudgeError } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
+import { openedBody } from "./pr-author-marker.js";
 
 async function carriesHoldingCommit(
   { deps }: CommandContext,
@@ -22,7 +23,7 @@ async function carriesHoldingCommit(
   return done.stdout.trim() !== "";
 }
 
-export async function requireCleanHoldingTexts(
+async function requireCleanHoldingTexts(
   context: CommandContext,
   body: string,
 ): Promise<void> {
@@ -43,4 +44,14 @@ export async function requireCleanHoldingTexts(
       `${found} Nothing was posted. Remove it, then rerun \`harness pr open\`.`,
     );
   }
+}
+
+export async function checkedOpenedBody(
+  context: CommandContext,
+  body: string,
+  idea: string | undefined,
+): Promise<string> {
+  const opened = await openedBody(context, body, idea);
+  await requireCleanHoldingTexts(context, opened);
+  return opened;
 }

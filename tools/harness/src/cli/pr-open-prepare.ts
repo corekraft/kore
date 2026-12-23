@@ -6,10 +6,9 @@ import {
 } from "../judge/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import { checklistModes, repoOf } from "./judge-shared.js";
-import { openedBody } from "./pr-author-marker.js";
 import { checkPattern, refusalOf, reportOf } from "./pr-open-pattern.js";
 import { flagNamesModeOfContext } from "./pr-open-flag-mode.js";
-import { requireCleanHoldingTexts } from "./pr-open-holding.js";
+import { checkedOpenedBody } from "./pr-open-holding.js";
 import { referencesGate } from "./pr-open-references.js";
 import { ticketGate } from "./pr-open-ticket-gate.js";
 
@@ -75,11 +74,10 @@ export async function gatedBody(
   if (context.options["dry-run"] === true) {
     deps.stderr(reportOf(check, input.pattern));
   }
-  const body = await openedBody(
+  const body = await checkedOpenedBody(
     context,
     input.body,
     input.idea === NONE ? undefined : input.idea,
   );
-  await requireCleanHoldingTexts(context, body);
   return { body, repo };
 }
