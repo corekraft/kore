@@ -39,10 +39,10 @@ private class FakeRouter(private val incoming: InputStream) : Socket() {
         lastTimeout = timeout
     }
 
-    var keepAlive = false
+    var keptAlive = false
 
     override fun setKeepAlive(on: Boolean) {
-        keepAlive = on
+        keptAlive = on
     }
 
     override fun close() {
@@ -220,7 +220,7 @@ class RouterChannelTest {
         assertTrue("\r\nate-target-actor: trial-space/sandbox-7\r\n" in sent, sent)
         assertTrue("\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n" in sent && sent.endsWith("\r\n\r\ntyped"), sent)
         assertEquals(60_000, router.lastTimeout)
-        assertTrue(router.keepAlive)
+        assertTrue(router.keptAlive)
     }
 
     @Test
