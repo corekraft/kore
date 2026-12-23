@@ -118,6 +118,9 @@ class CredentialProviderServerTest {
     fun `answers UNAVAILABLE within the fetch limit when a port stalls, and writes that the caller got no value`() {
         val pki = TestPki(dir)
         val right = pki.clientCredentials(CLIENT_IDENTITY)
+        withFetch(pki, FakeGrants("alpha" to identity("alpha", endsAt = Instant.now().plusSeconds(3600))), storeHolding(freshSecret()), right) {
+            it.fetchSecret(request("alpha"))
+        }
         val release = CountDownLatch(1)
         val stalled = object : WorkerGrants {
             override fun findBySandbox(sandboxId: String, deadline: Deadline): WorkerIdentity? {
