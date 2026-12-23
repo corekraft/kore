@@ -43,6 +43,7 @@ private class FakeAte : AteCommand {
         }
         return when (verb) {
             "resume" -> AteResult(0, "ATESPACE  NAME\n", "").also { actors[checkNotNull(name)] = "ACTOR_STATE_RUNNING" }
+            "suspend" -> AteResult(0, "ATESPACE  NAME\n", "").also { actors[checkNotNull(name)] = "ACTOR_STATE_SUSPENDED" }
             "delete" -> AteResult(0, "actor \"$name\" deleted\n", "").also { actors.remove(name) }
             else -> AteResult(0, if (name == null) listed() else json(name), "")
         }
@@ -131,6 +132,7 @@ class SubstrateSandboxClusterTest {
 
         assertTrue("did not confirm that the actor sandbox-7 is deleted" in failed.message.orEmpty(), failed.message)
         assertEquals(false, failed.retry)
+        assertEquals("7", failed.leftBehind)
         assertEquals(listOf("7"), cluster.list("factory").map { it.spec.id })
         ate.broken.clear()
         cluster.delete("7")
@@ -279,5 +281,18 @@ class SubstrateSandboxClusterTest {
         assertEquals("SERVICES_NOT_AVAILABLE", services.code)
         assertEquals("SHAPE_NOT_AVAILABLE", shape.code)
         assertTrue(ate.calls.isEmpty())
+    }
+
+    @Test
+    fun `suspend and resume are calls on the actor, and a refusal says what Substrate answered`() {
+        cluster.create(spec("7"), "session-1", started)
+        ate.calls.clear()
+
+        cluster.suspend("7")
+        cluster.resume("7")
+
+        assertEquals(listOf("suspend actor sandbox-7 -a trial-space", "resume actor sandbox-7 -a trial-space"), ate.calls)
+        ate.broken += "suspend"
+        assertTrue("code = Unavailable" in assertThrows(SubstrateFailed::class.java) { cluster.suspend("7") }.message.orEmpty())
     }
 }

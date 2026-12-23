@@ -147,6 +147,10 @@ time, when the service starts. So the choice applies to all users of an
 environment at the same time. A change during operation would leave agent
 sandboxes behind in the other adapter.
 
+A switch at a start of the service does the same. The new adapter does not list,
+stop or expire the agent sandboxes of the other one. So switch the flag only when
+no agent sandbox runs in the adapter that the switch leaves.
+
 ## Consequences
 
 - Worker pods run as uid 0. They are not privileged. They have no seccomp

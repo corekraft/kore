@@ -12,6 +12,9 @@ import dev.kore.agentruntime.sandbox.WorkerNotRevoked
 import dev.kore.agentruntime.sandbox.ShapeRefused
 import dev.kore.agentruntime.sandbox.UnknownService
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
+import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
+import dev.kore.agentruntime.sandbox.SandboxNotHeld
+import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
@@ -43,8 +46,17 @@ class RequestKeyHidden : RuntimeException(
     "The Idempotency-Key belongs to an agent sandbox that this caller cannot see. Send a new Idempotency-Key.",
 )
 
+private const val NOT_DONE = "The sandbox cluster did not do the call"
+private const val ASK_OWNER = "ask the owner of agent-runtime; the service log names the cause."
+private const val SEND_AGAIN = "$NOT_DONE. Send the call again. If it fails again, $ASK_OWNER"
+private const val DO_NOT_SEND_AGAIN = "$NOT_DONE, and the same call gets the same answer. " +
+    "Ask the owner of agent-runtime; the service log names the cause. " +
+    "If the list of agent sandboxes shows one that you do not want, stop it."
+
 @RestControllerAdvice(basePackageClasses = [ApiError::class])
 class ApiErrors {
+    private val log = LoggerFactory.getLogger(ApiErrors::class.java)
+
     @ExceptionHandler
     fun quotaExceeded(error: QuotaExceeded): ResponseEntity<ApiError> = refuse(
         HttpStatus.TOO_MANY_REQUESTS,
@@ -62,8 +74,26 @@ class ApiErrors {
         refuse(HttpStatus.NOT_FOUND, "STARTS_OFF", error, mapOf("flag" to SANDBOX_API))
 
     @ExceptionHandler
-    fun actionFailed(error: SandboxActionFailed): ResponseEntity<ApiError> =
-        refuse(HttpStatus.BAD_GATEWAY, "ACTION_FAILED", error, emptyMap(), retry = error.retry)
+    fun actionFailed(error: SandboxActionFailed): ResponseEntity<ApiError> {
+        log.warn("The sandbox cluster did not do a call", error)
+        val left = error.leftBehind
+        val next = when {
+            left != null -> "$NOT_DONE, and it did not confirm that it removed the agent sandbox $left. " +
+                "Stop the agent sandbox $left, then $ASK_OWNER"
+            error.retry -> SEND_AGAIN
+            else -> DO_NOT_SEND_AGAIN
+        }
+        val detail = if (left == null) emptyMap() else mapOf("id" to left)
+        return refuse(HttpStatus.BAD_GATEWAY, "ACTION_FAILED", SandboxActionFailed(next), detail, retry = error.retry)
+    }
+
+    @ExceptionHandler
+    fun notHeld(error: SandboxNotHeld): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "SANDBOX_NOT_HELD", error, mapOf("id" to error.id))
+
+    @ExceptionHandler
+    fun actionUnavailable(error: SandboxActionUnavailable): ResponseEntity<ApiError> =
+        refuse(HttpStatus.UNPROCESSABLE_CONTENT, "ACTION_NOT_AVAILABLE", error, emptyMap())
 
     @ExceptionHandler
     fun requestKeyHidden(error: RequestKeyHidden): ResponseEntity<ApiError> =
