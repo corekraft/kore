@@ -102,3 +102,30 @@ class Fake:
     def close(self):
         self.server.shutdown()
         self.server.server_close()
+
+
+REALM = "/realms/platform"
+DISCOVERY = REALM + "/.well-known/openid-configuration"
+DEVICE = REALM + "/protocol/openid-connect/auth/device"
+EXCHANGE = REALM + "/protocol/openid-connect/token"
+CODE = "-".join(("made", "up", "device"))
+
+
+def play_device_flow(issuer, token):
+    base = "https://localhost:%d" % issuer.port
+    issuer.answers[DISCOVERY] = [
+        (200, {"device_authorization_endpoint": base + DEVICE, "token_endpoint": base + EXCHANGE})
+    ]
+    issuer.answers[DEVICE] = [
+        (
+            200,
+            {
+                "device_code": CODE,
+                "user_code": "WXYZ",
+                "verification_uri": "https://id.test/device",
+                "expires_in": 600,
+                "interval": 5,
+            },
+        )
+    ]
+    issuer.answers[EXCHANGE] = [(200, {"access_token": token})]
