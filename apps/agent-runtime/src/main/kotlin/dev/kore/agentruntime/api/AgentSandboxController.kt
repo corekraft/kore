@@ -1,12 +1,15 @@
 package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.access.Visibility
+import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.flags.SANDBOX_API
+import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SandboxView
+import dev.kore.agentruntime.shape.WorkloadShape
 import jakarta.servlet.http.HttpServletRequest
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -26,17 +29,33 @@ data class StartRequest(
     val idea: String,
     val holder: String,
     val live: Boolean,
+    val services: List<String?> = emptyList(),
+    val preset: String? = null,
+    val shape: WorkloadShape? = null,
 )
 
 data class SandboxList(val suborg: String, val sandboxes: List<SandboxView>)
+
+data class CommandRequest(val command: String)
+
+data class SandboxRunState(val id: String, val runState: String)
+
+class NotTheHolder(id: String) :
+    RuntimeException(
+        "Only the holder of the agent sandbox $id runs commands in it. " +
+            "Ask the holder to run the command, or start an agent sandbox that you hold.",
+    )
 
 private const val REQUEST_KEY_HEADER = "Idempotency-Key"
 private val LABEL_VALUE = Regex("[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?")
 
 @RestController
 @RequestMapping("/api/v1/agent-sandboxes")
-@ConditionalOnProperty(name = ["agent-runtime.api.enabled"], havingValue = "true")
-class AgentSandboxController(private val service: SandboxService, private val callers: CallerResolver) {
+class AgentSandboxController(
+    private val service: SandboxService,
+    private val callers: CallerResolver,
+    private val flags: FlagSource,
+) {
     @GetMapping
     fun list(@RequestParam(required = false) suborg: String?, request: HttpServletRequest): SandboxList {
         if (suborg.isNullOrBlank()) {
@@ -62,6 +81,33 @@ class AgentSandboxController(private val service: SandboxService, private val ca
         return service.stop(id)
     }
 
+    @PostMapping("/{id}/suspend")
+    fun suspend(@PathVariable id: String, request: HttpServletRequest): SandboxRunState {
+        get(id, request)
+        service.suspend(id)
+        return SandboxRunState(id, "SUSPENDED")
+    }
+
+    @PostMapping("/{id}/resume")
+    fun resume(@PathVariable id: String, request: HttpServletRequest): SandboxRunState {
+        get(id, request)
+        service.resume(id)
+        return SandboxRunState(id, "RUNNING")
+    }
+
+    @PostMapping("/{id}/commands")
+    fun run(
+        @PathVariable id: String,
+        @RequestBody body: CommandRequest,
+        request: HttpServletRequest,
+    ): CommandResult {
+        if (get(id, request).holder != callers.resolve(request).id) throw NotTheHolder(id)
+        if (body.command.isBlank()) {
+            throw FieldInvalid("command", "The field command is empty. Send a shell command, such as uname -a.")
+        }
+        return service.runCommand(id, body.command)
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     fun start(
@@ -69,6 +115,7 @@ class AgentSandboxController(private val service: SandboxService, private val ca
         @RequestHeader(REQUEST_KEY_HEADER, required = false) requestKey: String?,
         request: HttpServletRequest,
     ): SandboxView {
+        val caller = callers.resolve(request)
         if (requestKey == null) {
             throw FieldInvalid(
                 REQUEST_KEY_HEADER,
@@ -81,7 +128,14 @@ class AgentSandboxController(private val service: SandboxService, private val ca
         requireLabelValue("product", body.product)
         requireLabelValue("idea", body.idea)
         requireLabelValue(REQUEST_KEY_HEADER, requestKey)
-        val caller = callers.resolve(request)
+        val services = body.services.filterNotNull()
+        if (services.size != body.services.size) {
+            throw FieldInvalid(
+                "services",
+                "The list services holds a null. Send only names of services, such as postgresql, " +
+                    "or leave services out.",
+            )
+        }
         if (body.suborg != caller.suborg) {
             throw FieldInvalid(
                 "suborg",
@@ -90,8 +144,19 @@ class AgentSandboxController(private val service: SandboxService, private val ca
         }
         if (body.holder != caller.id) throw HolderForbidden(body.holder, caller.id)
         val result = service.startReporting(
-            SandboxRequest(body.suborg, body.lane, body.product, body.idea, body.holder, body.live, requestKey),
-        )
+            SandboxRequest(
+                body.suborg,
+                body.lane,
+                body.product,
+                body.idea,
+                body.holder,
+                body.live,
+                requestKey,
+                services,
+                body.preset,
+                body.shape,
+            ),
+        ) { if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff() }
         if (result.replayed && !Visibility.canSee(caller, result.view)) throw RequestKeyHidden()
         return result.view
     }

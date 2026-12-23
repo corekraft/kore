@@ -10,8 +10,8 @@ class AgentSandboxListTest {
     private val path = "/api/v1/agent-sandboxes"
 
     @Test
-    fun `with the flag off, GET api v1 agent-sandboxes answers 404`() = withApi(enabled = false) {
-        mvc.perform(get(path).param("suborg", "factory")).andExpect(status().isNotFound)
+    fun `with the flag off, the list still answers 200`() = withApi(flags = off) {
+        mvc.perform(get(path).param("suborg", "factory")).andExpect(status().isOk)
     }
 
     @Test

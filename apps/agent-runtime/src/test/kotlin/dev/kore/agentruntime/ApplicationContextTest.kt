@@ -1,12 +1,13 @@
 package dev.kore.agentruntime
 
-import org.junit.jupiter.api.Assertions.assertEquals
+import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.flags.SANDBOX_API
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.ApplicationContext
-import org.springframework.core.env.Environment
 
 @SpringBootTest
 class ApplicationContextTest {
@@ -14,7 +15,7 @@ class ApplicationContextTest {
     lateinit var context: ApplicationContext
 
     @Autowired
-    lateinit var environment: Environment
+    lateinit var flags: FlagSource
 
     @Test
     fun `the application context starts`() {
@@ -23,6 +24,6 @@ class ApplicationContextTest {
 
     @Test
     fun `the api flag is off by default`() {
-        assertEquals("false", environment.getProperty("agent-runtime.api.enabled"))
+        assertFalse(flags.isOn(SANDBOX_API, "session-1"))
     }
 }

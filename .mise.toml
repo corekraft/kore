@@ -69,7 +69,11 @@ run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon
 
 [tasks.test-agent-runtime]
 description = "Run the tests of the Agent runtime app under pinned Gradle and Java. The app has no database, so the task needs no Docker"
-run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/agent-runtime test"
+run = ["mise exec python@3.13.5 -- python3 -B -m unittest discover -s apps/agent-runtime/image", "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/agent-runtime test"]
+
+[tasks.test-credential-provider]
+description = "Run the tests of the credential provider in apps/credential-provider under pinned Gradle and Java. It starts no server and needs no Docker or network store"
+run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/credential-provider test"
 
 [tasks.test-session-mapper]
 description = "Run the tests of the session mapper under pinned Gradle and Java. It is plain Java and JUnit, with no database and no Docker"
@@ -577,6 +581,10 @@ run = [
 [tasks.validate-tofu]
 description = "Run tofu validate in every infra/tofu/stacks directory that holds .tf files (passes when there are none)"
 run = "infra/tofu/validate-stacks.sh"
+
+[tasks.test-integration-credential-provider-stack]
+description = "Run the config spec of the credential provider's OpenTofu stack: its one policy reads only kore-workers below each suborg, its one Kubernetes-auth role binds the credential-provider ServiceAccount with 60-second single-use tokens, and it declares no mount or auth method. Its offline tofu test runs against a mock provider: no cluster, no apply"
+run = "npm --prefix tools/kore run test:integration -- integration/diagnostics/credential-provider-stack.spec.ts"
 
 [tasks.test-opa]
 description = "Run colocated Rego policy specifications with the OPA CLI; the image-policy chart's rules run as Rego v0, the way Policy Controller parses them"

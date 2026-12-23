@@ -1,0 +1,181 @@
+---
+status: accepted
+summary: The owner decided on 2026-12-22 to adopt Agent Substrate in place of the Kata setup that Kore builds: Substrate runs, suspends and resumes each agent sandbox, agent-runtime stays the one API with one adapter behind its cluster port, and the choice between the gVisor class and the microVM class stays open until a named test.
+date: 2026-12-22
+last-verified: 2026-12-22
+---
+
+# ADR 0335: agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it
+
+Source: [`docs/domains/agent-runtime/CHARTER.md` § What it offers](../CHARTER.md#what-it-offers)
+
+Refines:
+
+- [Agents run in throwaway Kata Containers agent sandboxes](../../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md)
+- [The agent sandbox runs on Kata Cloud Hypervisor](0332-the-agent-sandbox-runs-on-kata-cloud-hypervisor-and-each-workload-requests-its-shape.md)
+
+## Context
+
+Kore built its own agent runtime on Kata Containers: the node role, the
+RuntimeClass, the pods, the warm pool and the lifecycle. The owner asked why
+agent-runtime is not only an API that manages
+[Agent Substrate](https://github.com/agent-substrate/substrate). Substrate
+already gives warm workers, suspend and resume, and a gateway that adds a
+credential outside the sandbox. With it, Kore does not have to build and operate
+these parts itself.
+
+The earlier record did not adopt Substrate for two reasons: Substrate does not use
+Kata Containers, and it has no terminal path for Herdr. The owner now accepts an
+agent sandbox without Kata. The Cloud Hypervisor microVM class of Substrate stays
+a possible choice.
+
+The terminal path is still a requirement: hc runs in the agent
+image, and Kore must give the path to it. A test sent lines to a shell and read
+them through suspend and resume. A later trial proved an interactive attach. See
+"The route for commands and the terminal".
+
+In Substrate, an actor is the resource that is one agent sandbox. An actor
+template is the image and settings that an actor starts from.
+
+A trial of 2026-12-22 ran Agent Substrate v1.1.0 with its gVisor class. The
+scratch kind cluster on one machine had 1 control plane and 2 worker nodes. They
+had 12 GiB and 8 CPUs in total.
+
+- An agent sandbox ran a shell command, suspended, and resumed on the other kind node.
+  It did this 5 of 5 times. Its file, its value in memory and its process stayed.
+- Medians of 5: start 0.88 s. Suspend: 0.52 s to the node, 0.77 s to the object
+  store. Resume: 0.59 s on the same node, 0.65 s on the other node. A snapshot
+  had about 430 KiB.
+- With 512 MiB held, 3 runs: suspend to the store 4.3 s, resume on the other node
+  2.8 s, snapshot 512 MiB.
+- The idle control plane used 977 MiB, 320 MiB of it the object store.
+- The agent-runtime API, with one new adapter on a branch, started, listed,
+  suspended, resumed and stopped real agent sandboxes and ran commands in them. An actor
+  template made from the Kore agent image with hc in it ran the same way.
+
+The owner then decided on 2026-12-22: "Yes, we should adopt agent substrate".
+
+## Decision
+
+- Adopt Agent Substrate in place of the Kata setup that Kore builds. Substrate
+  gives the agent sandbox, its workers, its warm state, and suspend and resume.
+- agent-runtime stays the one API. It keeps the callers, the shape, the quota,
+  the expiry, the archive and the links to telemetry and transcript. One adapter
+  behind the cluster port calls Substrate.
+- No token enters an agent sandbox. The egress gateway of Substrate adds a
+  credential to a request outside the agent sandbox. A Kore credential provider
+  decides which agent sandbox gets which value, from the identity and the grants
+  of the worker.
+- There is no second injection path. The platform sets which host gets each
+  credential, and the caller of a start cannot set it. No proof of this path
+  exists yet.
+- This decision permits no install in nonprod or prod, no new credential, no
+  published image and no spending. Each of these stays on the ask-first list.
+
+### Open: the gVisor class or the microVM class
+
+The trial used the gVisor class, a kernel in user space and not a microVM. The
+microVM class did not run, because the cluster script of the release changes the
+mode of `/dev/kvm` of the machine.
+
+The test that decides it: run the microVM class in a scratch cluster. Do not
+change the mode of `/dev/kvm`. Then make the same measurements as for gVisor. The
+class passes if it starts an agent sandbox, suspends it, and resumes it on another worker
+with its file and its memory. The owner then decides with the start, suspend and resume times
+and the memory of each sandbox of both classes.
+
+The glossary calls an agent sandbox a microVM. With the gVisor class it is not
+one. The glossary changes with the result of this test.
+
+### The earlier records
+
+- [Agents run in throwaway Kata Containers agent sandboxes](../../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md):
+  this record replaces the row "Build or adopt" and the warm pool of Agent
+  Sandbox. These stay: the API, the suborg as owner and the quota. The end of a sandbox,
+  what survives it and no token in the sandbox also stay. hc in each sandbox
+  stays a requirement. Trials proved send, read and an interactive attach through
+  hc on Substrate.
+- [kore-agent-runner becomes the tainted agent sandbox node of kore-nonprod](../../host-node/decisions/0317-kore-agent-runner-becomes-the-tainted-agent-sandbox-node-of-kore-nonprod.md):
+  no change by this record. The plan for nonprod decides where the workers run.
+  The join of a node stays on the ask-first list.
+- [The spike chose the token path and sized the Kata agent sandbox](0326-the-spike-on-kore-agent-runner-chose-the-token-path-and-sized-the-kata-agent-sandbox.md):
+  the egress gateway replaces the proxy pod after its proof. The sizes and the
+  measurements of the Kata guest stay as findings and set no number now.
+- [The agent sandbox runs on Kata Cloud Hypervisor, and each workload requests its shape](0332-the-agent-sandbox-runs-on-kata-cloud-hypervisor-and-each-workload-requests-its-shape.md):
+  this record replaces the runtime choice. The requested shape, the identity and
+  grants of each worker, and no Docker and no k3s inside stay.
+- [A start with no size gets 4 vCPU and 4 GiB](0334-a-start-with-no-size-gets-4-vcpu-and-4-gib-and-each-agent-sandbox-gets-1224mi-of-overhead.md):
+  the default shape of the API stays. The RuntimeClass overhead and the count of
+  sandboxes on the node fall away, because they are Kata measurements.
+
+## The route for commands and the terminal
+
+The router of Substrate with the SPIFFE ID of agent-runtime is the one route for
+commands and for the terminal.
+
+- A small relay in the agent image listens in the agent sandbox. It only forwards
+  to the hc server in the agent sandbox, because hc has no network listener.
+- agent-runtime needs no `pods/exec` and no Role. This route replaces the trial
+  method that ran a command with `pods/exec` into the worker pod. That right is
+  close to root on the node.
+- The router has one list of allowed SPIFFE IDs for all actors. It holds only the
+  ID of agent-runtime. So agent-runtime checks the caller: only the holder of an
+  agent sandbox runs a command in it or opens its terminal.
+
+A trial of 2026-12-22 showed this route. The router admitted the ID of
+agent-runtime and refused another ServiceAccount and `kubectl ate proxy actor`.
+An interactive attach kept the same shell through suspend and resume. A terminal
+stayed open for 396 seconds. A second actor with no egress policy, and a pod that
+went direct to the worker, got no connection.
+
+The limits of this route:
+
+- The relay gives a shell. A change of the router list opens it. A new install of
+  Substrate sets the list back to the ID of its own client.
+- A person or a service that can change the router, or can create pods or
+  PodCertificateRequests in the namespace of agent-runtime, gets that identity.
+- A cluster administrator still reaches each agent sandbox.
+- No test showed the reach between actors with an egress policy.
+- The trial had one fixed local caller. The route for commands has a test that
+  refuses a caller who is not the holder. The route for the terminal is not in
+  agent-runtime yet. It must have such a test before a person uses it.
+
+## The flag for the adapter
+
+The flag `agent-runtime.substrate` selects the adapter. agent-runtime reads it one
+time, when the service starts. So the choice applies to all users of an
+environment at the same time. A change during operation would leave agent
+sandboxes behind in the other adapter.
+
+A switch at a start of the service does the same. The new adapter does not list,
+stop or expire the agent sandboxes of the other one. So switch the flag only when
+no agent sandbox runs in the adapter that the switch leaves.
+
+## Consequences
+
+- Worker pods run as uid 0. They are not privileged. They have no seccomp
+  profile, no AppArmor profile and a host path. Their capabilities are SYS_ADMIN,
+  NET_ADMIN, NET_RAW, SETUID, SETGID, SETFCAP, DAC_OVERRIDE, FOWNER, CHOWN and
+  IPC_LOCK. This is a high right on each node that runs workers.
+- The control plane and the object store are two new things to run, back up and
+  upgrade.
+- A snapshot holds the memory of an agent. Treat it as secret data. A later record
+  must say where Kore stores it, who reads it and when Kore deletes it.
+- A resume on another machine needs compatible CPU features and runtime version.
+  The trial moved a sandbox between two kind nodes on one machine, not between
+  two machines.
+- Substrate has no idle timeout and no quota for a suborg that we found, so
+  agent-runtime keeps both.
+- Commands and the terminal go to the agent sandbox through the router of
+  Substrate. [The route for commands and the terminal](#the-route-for-commands-and-the-terminal)
+  gives the rule and its limits.
+- A process that a command starts in the worker pod stops at suspend. The main
+  process of the agent image starts the hc server, so a terminal stays.
+- The first trial called Substrate as one shared service account. A later trial
+  gave agent-runtime its own ServiceAccount and the role `editor` on one
+  atespace. The authorization of the Substrate API for nonprod needs a design.
+- A shape maps to an actor template and a worker pool. A limit per container does
+  not apply on gVisor. PostgreSQL beside the agent, and default-deny networking
+  for each agent sandbox, are not tested.
+- Later pull requests remove the merged Kata code: the RuntimeClass component,
+  the node role and parts of the workload chart. No environment runs this code.

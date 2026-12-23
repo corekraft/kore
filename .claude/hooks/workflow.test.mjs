@@ -291,6 +291,7 @@ test("full.yml runs every full-suite check the commit and stop hooks run, in ord
     "mise run test-session-mapper",
     "mise run test-grants",
     "mise run test-lanes",
+    "mise run test-credential-provider",
     "mise run test-agent-runtime",
   ]);
 });
@@ -412,6 +413,7 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run test-session-mapper",
     "mise run test-grants",
     "mise run test-lanes",
+    "mise run test-credential-provider",
     "mise run test-agent-runtime",
     "npm ci --prefix tools/kore",
     "npm ci --prefix tools/harness",

@@ -179,3 +179,50 @@ test("redacts a value that kubectl echoes in its error", async () => {
   );
   expect(message).not.toContain(SECRET);
 });
+
+const flagger = {
+  database: "flag-service-db",
+  bucket: "kore-flagger-backups",
+  credentials: { secret: "flagger-backup-write" },
+  servicePath: {
+    organization: "corekraft",
+    suborganization: "platform",
+    service: "flagger",
+  },
+};
+
+test("with a database, the Secret is the one that its own target names, not the shared one", async () => {
+  const { runner, run } = kubectl();
+  const result = await writeBackupWriteCredential(
+    fakeRepository({
+      ...environment,
+      backup: { ...backup, databaseTargets: [flagger] },
+    }),
+    runner,
+    async () => document,
+    "flag-service-db",
+  );
+  expect(result.secret).toBe("flagger-backup-write");
+  expect(JSON.parse(applyCall(run)[2]!.input!).metadata.name).toBe(
+    "flagger-backup-write",
+  );
+});
+
+test("a database with no target of its own is refused before stdin is read, so its key never replaces the shared one", async () => {
+  const { runner, run } = kubectl();
+  const stdin = vi.fn(async () => document);
+  expect(
+    await refusalOf(() =>
+      writeBackupWriteCredential(
+        fakeRepository(environment),
+        runner,
+        stdin,
+        "flag-service-db",
+      ),
+    ),
+  ).toContain(
+    "backup.databaseTargets in the vps overlay names no flag-service-db",
+  );
+  expect(stdin).not.toHaveBeenCalled();
+  expect(run).not.toHaveBeenCalled();
+});
