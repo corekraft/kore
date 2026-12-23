@@ -167,7 +167,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "422": {
-            "description": "ACTION_NOT_AVAILABLE: this cluster cannot do this call.",
+            "description": "ACTION_NOT_AVAILABLE: suspend is off on this service, or this cluster cannot do this call.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "502": {
