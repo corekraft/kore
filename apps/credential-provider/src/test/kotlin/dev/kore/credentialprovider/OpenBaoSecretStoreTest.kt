@@ -16,6 +16,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class OpenBaoSecretStoreTest {
     @TempDir
@@ -119,6 +121,28 @@ class OpenBaoSecretStoreTest {
         assertTrue(stand.logins.last().contains(rotated))
     }
 
+    @Test
+    fun `gives a store failure when the read stalls after its headers`() {
+        stand.stalled = "read"
+
+        val started = System.nanoTime()
+        val failure = assertThrows(StoreFailure::class.java) { store().read("acme", "payments") }
+
+        assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(6))
+        assertTrue(failure.message.orEmpty().contains("did not answer within the time limit"))
+    }
+
+    @Test
+    fun `gives a store failure when the login stalls after its headers`() {
+        stand.stalled = "login"
+
+        val started = System.nanoTime()
+        val failure = assertThrows(StoreFailure::class.java) { store().read("acme", "payments") }
+
+        assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(6))
+        assertTrue(failure.message.orEmpty().contains("did not answer within the time limit"))
+    }
+
 }
 
 private class OpenBaoStandIn : AutoCloseable {
@@ -129,6 +153,8 @@ private class OpenBaoStandIn : AutoCloseable {
     @Volatile var readStatus = 200
     @Volatile var readBody = ""
     @Volatile var readLocation: String? = null
+    @Volatile var stalled = ""
+    private val release = CountDownLatch(1)
 
     val url: String
         get() = "http://127.0.0.1:${server.address.port}"
@@ -137,6 +163,19 @@ private class OpenBaoStandIn : AutoCloseable {
         server.createContext("/") { exchange ->
             val path = exchange.requestURI.path
             requests += "${exchange.requestMethod} $path"
+            val kind = when {
+                exchange.requestMethod == "POST" && path == "/v1/auth/kubernetes/login" -> "login"
+                exchange.requestMethod == "GET" && path.startsWith("/v1/secret/data/kore-workers/") -> "read"
+                else -> ""
+            }
+            if (kind.isNotEmpty() && kind == stalled) {
+                exchange.sendResponseHeaders(200, 1000)
+                exchange.responseBody.write("{".toByteArray())
+                exchange.responseBody.flush()
+                release.await(10, TimeUnit.SECONDS)
+                exchange.close()
+                return@createContext
+            }
             val answer: Triple<Int, String, String?> = when {
                 exchange.requestMethod == "POST" && path == "/v1/auth/kubernetes/login" -> {
                     logins += String(exchange.requestBody.readBytes(), StandardCharsets.UTF_8)
@@ -160,6 +199,7 @@ private class OpenBaoStandIn : AutoCloseable {
     }
 
     override fun close() {
+        release.countDown()
         server.stop(0)
     }
 }
