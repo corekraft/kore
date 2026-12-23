@@ -44,7 +44,7 @@ interface LogGh {
   readonly pinned?: string;
   readonly pinExit?: number;
   readonly pinError?: string;
-  readonly todayComment?: string;
+  readonly comments?: string;
 }
 
 const logGh = ({
@@ -53,14 +53,14 @@ const logGh = ({
   pinned = "false",
   pinExit = 0,
   pinError = "",
-  todayComment = "",
+  comments = "[]",
 }: LogGh): string =>
   `echo "$*" >> "$(dirname "$0")/../gh-calls"
 case "$1 $2" in
   "issue create") echo 'https://github.com/corekraft/kore/issues/99' ;;
   "issue view") echo '${pinned}' ;;
   "issue pin") echo '${pinError}' >&2; exit ${pinExit} ;;
-  "api "*) case "$*" in *labels=*) printf '%s' '${list}'; exit ${listExit} ;; *) echo '${todayComment}' ;; esac ;;
+  "api "*) case "$*" in *PATCH*) exit 0 ;; *labels=*) printf '%s' '${list}'; exit ${listExit} ;; *comments*) printf '%s' '${comments}' | jq -r "\${@: -1}" ;; *) exit 0 ;; esac ;;
   *) exit 0 ;;
 esac`;
 
@@ -207,12 +207,24 @@ describe("the daily line is one line a day, and its log issue is found by label"
   });
 
   it("edits the day's line when a run already wrote one, and writes no second line", () => {
-    const result = logStep({ list: "12", todayComment: "77" });
+    const comments = '[{"id":77,"body":"2026-12-23T06:17Z up"}]';
+    const result = logStep({ list: "12", comments });
 
     expect(ghCallsOf(result)).toMatch(
       /api -X PATCH repos\/corekraft\/kore\/issues\/comments\/77/,
     );
     expect(ghCallsOf(result)).not.toMatch(/issue comment/);
+  });
+
+  it("writes a new line when only an earlier day's line exists, and edits no earlier comment", () => {
+    const comments = '[{"id":66,"body":"2026-12-22T06:17Z up"}]';
+    const result = logStep({ list: "12", comments });
+
+    expect(result.status).toBe(0);
+    expect(ghCallsOf(result)).toMatch(
+      /issue comment 12 --body 2026-12-23T06:17Z up/,
+    );
+    expect(ghCallsOf(result)).not.toMatch(/-X PATCH/);
   });
 
   it("creates the log label and the log issue when none is open, then writes the line, then pins it", () => {
