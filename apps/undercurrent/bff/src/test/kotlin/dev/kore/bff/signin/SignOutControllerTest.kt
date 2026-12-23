@@ -88,11 +88,9 @@ class SignOutControllerTest :
             it("answers 404 and ends nothing while the session end flag is off") {
                 val provider = mockk<IdentityProviderSignOut>()
                 val session = MockHttpSession()
-
                 val answer =
                     SignOutController(flags(on = false), provider)
                         .signOut(user, requestWith(session))
-
                 answer.statusCode shouldBe HttpStatus.NOT_FOUND
                 session.isInvalid shouldBe false
                 verify(exactly = 0) { provider.end(any()) }
