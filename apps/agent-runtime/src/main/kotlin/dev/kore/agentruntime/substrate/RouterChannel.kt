@@ -24,10 +24,13 @@ private const val BODY_LIMIT = 65536
 private const val ANSWER_LIMIT = 8 * 1024 * 1024
 private const val DETAIL_LIMIT = 300
 private const val HEADER_LINE_LIMIT = 8192
+private const val HEADER_COUNT_LIMIT = 100
 private val TERMINAL_NAME = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,62}")
 private val SOCKET_KEY = Regex("[A-Za-z0-9+/]{22}==")
 
 private class Answer(val status: Int, val headers: Map<String, String>, val rest: InputStream)
+
+private class TooManyHeaders : Exception()
 
 private class RoutedTerminal(
     override val accept: String,
@@ -59,14 +62,14 @@ class RouterChannel(
         return reach(actor, command = true) { socket ->
             socket.use {
                 val answer = ask(it, "POST /commands", actor, headers, body)
-                if ("transfer-encoding" in answer.headers) throw refused(actor, answer.status, "a chunked answer.")
+                if ("transfer-encoding" in answer.headers) throw refused(actor, answer.status, "It sent a chunked answer.")
                 val length = answer.headers["content-length"]?.toIntOrNull() ?: (ANSWER_LIMIT + 1)
                 val bytes = answer.rest.readNBytes(minOf(length, ANSWER_LIMIT + 1))
                 if (bytes.size > ANSWER_LIMIT) throw tooLong(actor)
                 val text = bytes.decodeToString()
-                if (answer.status != 200) throw refused(actor, answer.status, text)
+                if (answer.status != 200) throw refused(actor, answer.status)
                 val result = json.readTree(text)
-                if (!result.path("exitCode").isInt) throw refused(actor, answer.status, "no exit code: $text")
+                if (!result.path("exitCode").isInt) throw refused(actor, answer.status, "It sent no exit code.")
                 CommandResult(
                     result.path("stdout").asString(""),
                     result.path("stderr").asString(""),
@@ -152,6 +155,11 @@ class RouterChannel(
                 "The actor $actor answered with text that is not JSON. Read the log of atenet-router.",
                 mayHaveRun = command,
             )
+        cause is TooManyHeaders -> SubstrateFailed(
+            "atenet-router sent more than $HEADER_COUNT_LIMIT header lines for the actor $actor. " +
+                "Read the log of atenet-router.",
+            mayHaveRun = command,
+        )
         else -> cause
     }
 
@@ -170,8 +178,9 @@ class RouterChannel(
         val input = BufferedInputStream(socket.getInputStream())
         val status = readLine(input).split(" ").getOrNull(1)?.toIntOrNull()
             ?: throw IOException("no HTTP answer")
-        val answered = generateSequence { readLine(input).ifEmpty { null } }
-            .associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
+        val lines = generateSequence { readLine(input).ifEmpty { null } }.take(HEADER_COUNT_LIMIT + 1).toList()
+        if (lines.size > HEADER_COUNT_LIMIT) throw TooManyHeaders()
+        val answered = lines.associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
         return Answer(status, answered, input)
     }
 
@@ -195,8 +204,8 @@ class RouterChannel(
         return answer.rest.readNBytes(minOf(length.coerceAtLeast(0), DETAIL_LIMIT)).decodeToString()
     }
 
-    private fun refused(actor: String, status: Int, detail: String, command: Boolean = true) = SubstrateFailed(
-        "atenet-router answered $status for the actor $actor: ${detail.take(DETAIL_LIMIT)} " +
+    private fun refused(actor: String, status: Int, detail: String = "", command: Boolean = true) = SubstrateFailed(
+        "atenet-router answered $status for the actor $actor. " + (if (detail.isBlank()) "" else "$detail ") +
             "Run kubectl-ate get actor $actor -a ${settings.atespace} and read the log of atenet-router.",
         retry = command || status >= 500 || status == 408 || status == 429,
         mayHaveRun = command,
