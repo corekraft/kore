@@ -33,6 +33,13 @@ class LaneSubjectSchemaTest {
     }
 
     @Test
+    fun `refuses a title that holds an email address`() {
+        val problems = LaneSubjectSchemaCheck.problems(body.replace("Show the age of the full run", "owner@example.com"))
+
+        assertThat(problems).contains("\$.requests[0].title does not match the pattern of the schema.")
+    }
+
+    @Test
     fun `refuses a title that holds a home path`() {
         val problems = LaneSubjectSchemaCheck.problems(body.replace("Show the age of the full run", "/home/agent/run"))
 

@@ -21,7 +21,7 @@
   "$defs": {
     "safeText": {
       "type": "string",
-      "pattern": "^(?![\\s\\S]*(ghp_|github_pat_|-----BEGIN|/home/|/Users/|~/))"
+      "pattern": "^(?![\\s\\S]*(ghp_|github_pat_|-----BEGIN|/home/|/Users/|~/|@))"
     },
     "count": { "type": "integer", "minimum": 0 },
     "stations": {
