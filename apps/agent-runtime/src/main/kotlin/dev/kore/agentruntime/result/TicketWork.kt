@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.result
 
+import dev.kore.agentruntime.sandbox.NoticeKind
 import dev.kore.agentruntime.sandbox.OwnerNotice
 import dev.kore.agentruntime.sandbox.PromptPort
 import dev.kore.agentruntime.sandbox.SandboxState
@@ -49,9 +50,9 @@ class WorkRefused(
     message: String,
 ) : RuntimeException(message)
 
-enum class WorkInterruption(val reason: String) {
-    SANDBOX_ENDED("The agent sandbox ended before the service took its result."),
-    RELAY_HOLDS_NO_WORK("The agent sandbox holds no work of it any more."),
+enum class WorkInterruption(val notice: (ticket: Int) -> NoticeKind) {
+    SANDBOX_ENDED(NoticeKind::TicketEndedWithSandbox),
+    RELAY_HOLDS_NO_WORK(NoticeKind::TicketLostBySandbox),
 }
 
 interface WorkSandboxes {
@@ -240,12 +241,7 @@ class TicketWork(
     ): WorkView {
         val view = WorkView(record.view.ticket, WorkPhase.INTERRUPTED, refusal = why.name)
         records.keep(record.copy(view = view))
-        notice.tell(
-            record.suborg,
-            record.sandboxId,
-            "The work of ticket ${record.view.ticket} in the agent sandbox ${record.sandboxId} is interrupted. " +
-                "${why.reason} It is not started again.",
-        )
+        notice.tell(record.suborg, record.sandboxId, why.notice(record.view.ticket))
         return view
     }
 
@@ -275,12 +271,7 @@ class TicketWork(
             WorkState.Working -> show(record, WorkPhase.WORKING)
             is WorkState.Waiting -> {
                 show(record, WorkPhase.WAITING_FOR_OWNER)
-                notice.tell(
-                    record.suborg,
-                    id,
-                    "The agent sandbox $id waits for the owner on ticket $number, wait ${state.wait}. " +
-                        "Open its terminal.",
-                )
+                notice.tell(record.suborg, id, NoticeKind.WaitsForOwner(number, state.wait))
             }
             is WorkState.Ended -> settle(record, state.changes)
             WorkState.TooLarge -> refused(record, ResultRefusal.RESULT_TOO_LARGE.name)
@@ -315,13 +306,7 @@ class TicketWork(
     }
 
     private fun closeForSecret(record: WorkRecord) {
-        val id = record.sandboxId
-        notice.tell(
-            record.suborg,
-            id,
-            "The result of ticket ${record.view.ticket} from the agent sandbox $id holds a secret. " +
-                "Nothing was pushed. End the sandbox, and end its session in the account settings.",
-        )
+        notice.tell(record.suborg, record.sandboxId, NoticeKind.ResultHoldsSecret(record.view.ticket))
     }
 
     private fun refused(

@@ -1,8 +1,5 @@
 package dev.kore.agentruntime.config
 
-import dev.kore.agentruntime.flags.CLUSTER_SUBJECT
-import dev.kore.agentruntime.flags.FlagSource
-import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.result.AppToken
 import dev.kore.agentruntime.result.GitHubApp
 import dev.kore.agentruntime.result.GitHubHoldingRepository
@@ -29,6 +26,7 @@ import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.ServiceHistory
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.scheduling.annotation.Scheduled
@@ -61,11 +59,11 @@ class ResultSweep(private val work: TicketWork) {
 class TicketWorkConfiguration {
     @Bean
     fun workRecords(
+        cluster: SandboxCluster,
         settings: AgentRuntimeSettings,
-        flags: FlagSource,
         clock: Clock,
     ): WorkRecords {
-        if (!flags.isOn(SUBSTRATE, CLUSTER_SUBJECT)) return WorkRecords(MemoryWorkStore(), clock)
+        if (cluster !is SubstrateSandboxCluster) return WorkRecords(MemoryWorkStore(), clock)
         return WorkRecords(WorkFile(Path.of(settings.substrate.records, "work", "work.json")), clock)
     }
 

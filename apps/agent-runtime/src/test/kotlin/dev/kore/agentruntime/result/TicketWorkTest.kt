@@ -100,7 +100,7 @@ class TicketWorkTest {
             source = SourceReader(github),
             relay = RelayClient(relay),
             push = HoldingPush(repository, ResultCheck()),
-            notice = { suborg, id, message -> told += Triple(suborg, id, message) },
+            notice = { suborg, id, kind -> told += Triple(suborg, id, kind.message(id)) },
             records = records,
             holdingRepository = "corekraft/holding",
             sandboxes =
