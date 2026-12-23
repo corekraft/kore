@@ -193,18 +193,18 @@ These ends refine
 [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md#when-a-marked-agent-sandbox-ends).
 That record asks for an archive before each delete but the one at 7 days.
 
+In both cases the owner gets a notice. It says that the service deletes the
+agent sandbox with no archive, and that the owner must end the session. The work
+that the agent sandbox did not send is lost. The service starts no new one by
+itself, and a person decides. An agent sandbox with no mark keeps the rule
+Archive first with no exception.
+
 A start that did not finish gets no notice from these ends, unless the service
 saw a sign-in in its agent sandbox. The service runs no command in such an agent
 sandbox, so nobody can sign in to it. The sweep removes it if the actor does not
 exist, or if Substrate reports the actor as suspended or crashed. It deletes the
 actor, the record and the worker identity. A repeat of the start then makes the
 agent sandbox again.
-
-In both cases the owner gets a notice. It says that the service deletes the
-agent sandbox with no archive, and that the owner must end the session. The work
-that the agent sandbox did not send is lost. The service starts no new one by
-itself, and a person decides. An agent sandbox with no mark keeps the rule
-Archive first with no exception.
 
 The alarm and the delete are in the service, and no monitoring tool is in their
 path. The sweep reads the state one time for each run, so it does not see a
