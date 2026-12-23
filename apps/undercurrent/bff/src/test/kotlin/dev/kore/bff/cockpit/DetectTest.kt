@@ -73,11 +73,19 @@ class DetectTest :
                 detectFixture(fixture("unchanged")).shouldBeEmpty()
             }
 
-            it("puts the records of one source version into one change set") {
-                val fixture = fixture("two-ideas")
-                val records = detectFixture(fixture)
+            it("gives no record for a late post whose subject has a newer record") {
+                detectFixture(fixture("late-retry")).shouldBeEmpty()
+            }
 
-                records.map { it.body() } shouldBe fixture.get("expect").toList()
+            it("joins an idea by title only within its service and without a strong alias") {
+                val fixture = fixture("title-refusals")
+
+                detectFixture(fixture).map { it.body() } shouldBe fixture.get("expect").toList()
+            }
+
+            it("puts the records of one source version into one change set") {
+                val records = detectFixture(fixture("title-refusals"))
+
                 records.map { it.source.version }.distinct() shouldBe listOf("8f1c2a4")
             }
 
@@ -86,7 +94,7 @@ class DetectTest :
             }
 
             it("keeps the text of each change record free of redacted fragments") {
-                for (name in listOf("created", "changed", "state-changed")) {
+                for (name in listOf("created", "changed", "state-changed", "title-refusals")) {
                     for (record in detectFixture(fixture(name))) {
                         findSecrets(record.body()).shouldBeEmpty()
                     }

@@ -1,10 +1,12 @@
 package dev.kore.bff.cockpit
 
+import java.time.Instant
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.node.ObjectNode
 
 private const val IDEA_FILE_ALIAS = "ideafile"
 private const val TITLE_ALIAS = "title"
+private val STRONG_ALIAS_KINDS = setOf("ideafile", "planfile", "flagname", "ticket")
 private const val CREATED = "created"
 private const val CHANGED = "changed"
 private const val STATE_CHANGED = "stateChanged"
@@ -16,15 +18,25 @@ fun detect(
     lookup: LatestLookup,
 ): List<ChangeRecord> {
     if (lookup.hasChangeSet(source.version)) return emptyList()
+    val observedAt = Instant.parse(next.json.get("observedAt").asString())
     return next.json
         .get("services")
-        .flatMap { service -> service.get("ideas").toList() }
-        .mapNotNull { idea -> recordOf(idea, source, lookup) }
+        .flatMap { service ->
+            val name = service.get("name").asString()
+            service.get("ideas").toList().map { idea -> Pair(name, idea) }
+        }
+        .mapNotNull { (service, idea) -> recordOf(service, idea, observedAt, source, lookup) }
 }
 
-private fun recordOf(idea: JsonNode, source: Source, lookup: LatestLookup): ChangeRecord? {
+private fun recordOf(
+    service: String,
+    idea: JsonNode,
+    observedAt: Instant,
+    source: Source,
+    lookup: LatestLookup,
+): ChangeRecord? {
     val link = "https://github.com/corekraft/kore/blob/${source.version}/${source.file}"
-    val latest = latestOf(idea, lookup)
+    val latest = latestOf(service, idea, lookup)
     if (latest == null) {
         return ChangeRecord(
             subjectKey = idea.get("subjectKey").asString(),
@@ -36,6 +48,7 @@ private fun recordOf(idea: JsonNode, source: Source, lookup: LatestLookup): Chan
             sourceLink = link,
         )
     }
+    if (Instant.parse(latest.observedAt).isAfter(observedAt)) return null
     val kind =
         when {
             textOf(latest.body, "title") != textOf(idea, "title") ||
@@ -54,12 +67,14 @@ private fun recordOf(idea: JsonNode, source: Source, lookup: LatestLookup): Chan
     )
 }
 
-private fun latestOf(idea: JsonNode, lookup: LatestLookup): LatestIdeaRecord? {
+private fun latestOf(service: String, idea: JsonNode, lookup: LatestLookup): LatestIdeaRecord? {
     val aliases = idea.get("aliases")?.toList().orEmpty()
-    for (alias in aliases) {
-        lookup.byAlias(IDEA_FILE_ALIAS, alias.asString())?.let { return it }
+    for (alias in aliases.filter { it.get("kind").asString() == IDEA_FILE_ALIAS }) {
+        lookup.byAlias(IDEA_FILE_ALIAS, alias.get("name").asString())?.let { return it }
     }
-    return textOf(idea, "title")?.let { lookup.byAlias(TITLE_ALIAS, it) }
+    if (aliases.any { it.get("kind").asString() in STRONG_ALIAS_KINDS }) return null
+    val title = textOf(idea, "title") ?: return null
+    return lookup.byAlias(TITLE_ALIAS, title)?.takeIf { it.subjectKey.startsWith("$service:") }
 }
 
 private fun summaryOf(idea: JsonNode): ObjectNode =
