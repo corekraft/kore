@@ -4,6 +4,7 @@ export const PATTERNS = [
   "dark-launched",
   "branch-by-abstraction",
   "expand-contract",
+  "staged-release",
 ] as const;
 export const NONE = "none";
 export const ACTIVATION = "activation";
@@ -124,6 +125,18 @@ export function gateNone(
 ): Declaration {
   return declaration.ok && declaration.pattern === NONE && !noneOn
     ? { ok: false, reason: unknownNone }
+    : declaration;
+}
+
+const unknownStagedRelease =
+  "The staged-release pattern is off: the judge-staged-release flag is off in the local overlay, so the judge refuses it. Declare a pattern that fits the diff. The flag turns on only through a harness flag activation by the owner, never by a hand edit of the overlay.";
+
+export function gateStagedRelease(
+  declaration: Declaration,
+  flagOn: boolean,
+): Declaration {
+  return declaration.ok && declaration.pattern === "staged-release" && !flagOn
+    ? { ok: false, reason: unknownStagedRelease }
     : declaration;
 }
 
