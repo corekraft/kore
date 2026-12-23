@@ -10,9 +10,11 @@ import java.time.Instant
 
 private val now: Instant = Instant.parse("2026-12-23T10:00:00Z")
 
-private fun healthyAgo(minutes: Long): Report = Report(now.minus(Duration.ofMinutes(minutes)), ReportedState.HEALTHY)
+private fun healthyAgo(minutes: Long): Report =
+    Report(now.minus(Duration.ofMinutes(minutes)), ReportedState.HEALTHY)
 
-private fun badAgo(minutes: Long): Report = Report(now.minus(Duration.ofMinutes(minutes)), ReportedState.BAD)
+private fun badAgo(minutes: Long): Report =
+    Report(now.minus(Duration.ofMinutes(minutes)), ReportedState.BAD)
 
 private fun verdictOf(
     vararg reports: Report,
@@ -34,11 +36,15 @@ class GreyRuleTest :
                 verdictOf(healthyAgo(91)) shouldBe Verdict.GREY
             }
 
-            it("shows grey when the same report is read two hours later, because the clock is passed in") {
+            it(
+                "shows grey when the same report is read two hours later, because the clock is passed in"
+            ) {
                 verdictOf(healthyAgo(10), at = now.plus(Duration.ofHours(2))) shouldBe Verdict.GREY
             }
 
-            it("shows grey for a late healthy report even when a fresh healthy report sits beside it") {
+            it(
+                "shows grey for a late healthy report even when a fresh healthy report sits beside it"
+            ) {
                 verdictOf(healthyAgo(10), healthyAgo(120)) shouldBe Verdict.GREY
             }
 
@@ -54,7 +60,9 @@ class GreyRuleTest :
                 verdictOf(badAgo(5)) shouldBe Verdict.RED
             }
 
-            it("shows red for a fresh bad report beside a late report, so the bad state wins over the missing one") {
+            it(
+                "shows red for a fresh bad report beside a late report, so the bad state wins over the missing one"
+            ) {
                 verdictOf(badAgo(5), healthyAgo(300)) shouldBe Verdict.RED
             }
 
@@ -68,8 +76,11 @@ class GreyRuleTest :
                 PromisedReports.of(SubjectKind.LANE) shouldBe Duration.ofMinutes(90)
             }
 
-            it("names the kind and the place to add its time when the kind has no promised report time") {
-                val error = shouldThrow<IllegalArgumentException> { PromisedReports.of(SubjectKind.IDEA) }
+            it(
+                "names the kind and the place to add its time when the kind has no promised report time"
+            ) {
+                val error =
+                    shouldThrow<IllegalArgumentException> { PromisedReports.of(SubjectKind.IDEA) }
 
                 error.message.orEmpty() shouldContain "`idea`"
                 error.message.orEmpty() shouldContain "PromisedReports.of"

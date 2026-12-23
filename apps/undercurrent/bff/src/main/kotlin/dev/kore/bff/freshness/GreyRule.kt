@@ -1,0 +1,55 @@
+package dev.kore.bff.freshness
+
+import dev.kore.bff.records.SubjectKind
+import java.time.Duration
+import java.time.Instant
+
+private const val LANE_PROMISE_MINUTES = 90L
+
+enum class ReportedState {
+    HEALTHY,
+    BAD,
+}
+
+enum class Verdict {
+    GREEN,
+    RED,
+    GREY,
+}
+
+data class Report(
+    val at: Instant,
+    val state: ReportedState,
+)
+
+object PromisedReports {
+    fun of(kind: SubjectKind): Duration =
+        when (kind) {
+            SubjectKind.LANE -> {
+                Duration.ofMinutes(LANE_PROMISE_MINUTES)
+            }
+
+            else -> {
+                throw IllegalArgumentException(
+                    "No promised report time for kind `${kind.wire}`. " +
+                        "Add the kind to PromisedReports.of in GreyRule.kt."
+                )
+            }
+        }
+}
+
+object GreyRule {
+    fun verdict(
+        kind: SubjectKind,
+        reports: List<Report>,
+        now: Instant,
+    ): Verdict {
+        val promised = PromisedReports.of(kind)
+        val (fresh, late) = reports.partition { Duration.between(it.at, now) <= promised }
+        return when {
+            fresh.any { it.state == ReportedState.BAD } -> Verdict.RED
+            late.isNotEmpty() || fresh.isEmpty() -> Verdict.GREY
+            else -> Verdict.GREEN
+        }
+    }
+}
