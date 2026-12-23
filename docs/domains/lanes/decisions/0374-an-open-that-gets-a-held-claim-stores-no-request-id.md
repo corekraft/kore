@@ -5,7 +5,7 @@ date: 2026-12-23
 last-verified: 2026-12-23
 ---
 
-# ADR 0371: An open that gets a held claim stores no request ID
+# ADR 0374: An open that gets a held claim stores no request ID
 
 Source: [Product Lanes Plan](../../../../infra/plans/18-product-lanes.md)
 
