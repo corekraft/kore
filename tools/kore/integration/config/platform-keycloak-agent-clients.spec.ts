@@ -106,7 +106,7 @@ test("each Client orphans on delete and is never pruned by a sync", async () => 
   }
 });
 
-test("each Client sets standard token exchange on through the typed field, and takes the client credentials grant only", async () => {
+test("each Client without an audience sets standard token exchange on through the typed field, and takes the client credentials grant only", async () => {
   for (const document of await twoClientDocuments()) {
     assert.deepEqual(
       {
@@ -266,4 +266,9 @@ test("a disabled agent client renders enabled false", async () => {
     }),
   );
   assert.equal(fieldOf(client!, "enabled"), "false");
+});
+
+test("a client without disabled renders enabled true", async () => {
+  const [client] = await twoClientDocuments();
+  assert.equal(fieldOf(client!, "enabled"), "true");
 });
