@@ -144,7 +144,7 @@ class SubstrateSandboxCluster(
         }
         val wrong = when {
             live.stdout.isBlank() -> "The actor $name has no egress policy"
-            egress.isHeldBy(parsed(live, name)) -> return
+            egress.isHeldBy(parsed(live, name, afterFailedCall(name, kept))) -> return
             else -> "The egress policy of the actor $name is not the one that sandbox-egress-hosts.txt gives"
         }
         throw SubstrateFailed("$wrong, so the service starts nothing in it. ${afterRefusal(name, kept)}", retry = false)
@@ -242,11 +242,11 @@ class SubstrateSandboxCluster(
     private fun ask(verb: String, name: String?, vararg rest: String): AteResult =
         ate.run(listOfNotNull(verb, "actor", name) + listOf("-a", settings.atespace) + rest)
 
-    private fun parsed(answer: AteResult, name: String): JsonNode =
+    private fun parsed(answer: AteResult, name: String, next: String = lookAt(name)): JsonNode =
         try {
             json.readTree(answer.stdout)
         } catch (_: JacksonException) {
-            throw SubstrateFailed("kubectl-ate answered with text that is not JSON. ${lookAt(name)}")
+            throw SubstrateFailed("kubectl-ate answered with text that is not JSON. $next")
         }
 
     private fun afterFailedCall(name: String, kept: Boolean): String =

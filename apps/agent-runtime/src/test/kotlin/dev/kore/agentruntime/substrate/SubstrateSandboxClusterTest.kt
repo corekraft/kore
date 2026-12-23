@@ -287,6 +287,14 @@ class SubstrateSandboxClusterTest {
     }
 
     @Test
+    fun `a policy answer that is not JSON names the command that reads the policy`() {
+        cluster.create(spec("7"), "session-1", started)
+        ate.livePolicy = "not json"
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.run("7", "uname -a") }
+        assertTrue("kubectl-ate get egress-policy sandbox-7 -a trial-space" in failed.message.orEmpty(), failed.message)
+    }
+
+    @Test
     fun `a failed start names the missing policy and a step that works after the actor is deleted`() {
         ate.livePolicy = ""
 
