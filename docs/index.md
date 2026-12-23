@@ -762,6 +762,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0348-prove-kore-cockpit-mandates-on-kore-nonprod.md`](ideas/0348-prove-kore-cockpit-mandates-on-kore-nonprod.md) — Prove kore-cockpit-mandates on kore-nonprod
 - [`docs/ideas/0349-prove-platform-vps-remote-refusal-on-vps.md`](ideas/0349-prove-platform-vps-remote-refusal-on-vps.md) — Prove platform-vps-remote-refusal on vps
 - [`docs/ideas/0350-prove-judge-expand-proof-on-local.md`](ideas/0350-prove-judge-expand-proof-on-local.md) — Prove judge-expand-proof on local
+- [`docs/ideas/outside-access-model-research.md`](ideas/outside-access-model-research.md) — how Keycloak holds people outside the organization, the access they get and how the owner removes it. Recommendation: measure further.
 
 ## Operations and Guides
 

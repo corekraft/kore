@@ -1,0 +1,61 @@
+---
+summary: An outside person gets a grant to one app only. Keycloak holds that person in the platform realm, in a group of its own. The owner removes the grant. Recommendation: measure further.
+last-verified: 2026-12-23
+---
+
+# Research: an access model for people outside the organization
+
+Ticket: [Research: an access model for people outside the organization](https://github.com/corekraft/kore/issues/5478). It is part of [Share an app with people outside the organization](https://github.com/corekraft/kore/issues/5467). Its idea record is [Share an app with people outside the organization](0259-share-an-app-with-people-outside-the-organization.md).
+
+## How Keycloak holds outside users
+
+Three options are open. Each one uses the pinned Keycloak 26.8.2.
+
+1. The same realm, with a group of its own. The person is a user in the `platform` realm. A group holds only outside users. The identity charter says that the realm's organizations and groups have one owner. It also says that tokens carry the user's groups. The cost is that the platform realm holds people who are not in the organization.
+2. The same realm, with Keycloak Organizations. Keycloak Organizations holds the members. The identity charter already names the Organization API as the owner of organizations and groups in the realm. I did not check two things. The first is the state of the Organizations feature at 26.8.2. The second is whether it accepts a member outside the organization.
+3. A separate realm for each outside audience. Each audience gets its own realm and issuer. The cost is one more issuer, and one more identity provider config for each app. The proposed decision [Give each tenant its own Keycloak with groups mirroring organizations](../domains/identity/decisions/0040-keycloak-human-identity.md) takes this route for tenants.
+
+## Access an outside user gets
+
+- A grant to one app only. The grant follows the access model of [Apps are private by default](0248-apps-are-private-by-default.md).
+- No grant to other apps. No membership of the organization.
+- A call from the person needs a grant. Every call needs an identity and a grant. See [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](../domains/identity/decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md).
+
+## How the owner removes access
+
+1. The owner removes the grant. The idea expects one call for this.
+2. The owner removes the person from the outside group, under option 1. Under options 2 and 3, the owner disables the person.
+3. The access ends within the token lifetime, which is five minutes. See [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](../domains/identity/decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md).
+
+The one-call removal is not built. I did not find an API for it in the repository.
+
+## Recommendation: measure further
+
+Measure further. Two checks decide between the three options, and I did not run either one. The first is the state of Keycloak Organizations at 26.8.2. The second is whether a person outside the organization can sign in to the platform realm. For the first measurement, use option 1. It needs no new realm and no new issuer.
+
+## Follow-up tickets, not filed
+
+This note files no ticket. Each follow-up below needs a new ticket:
+
+- Measure: an outside test user in a group of the platform realm opens one app only.
+- Measure: removing an outside grant ends access within the five-minute token lifetime.
+- Measure: Keycloak 26.8.2 Organizations holds an outside member who signs in.
+- Decide: where outside people live, in the platform realm or in a separate realm.
+
+## Sources
+
+Read in this repository:
+
+- [the identity charter](../domains/identity/CHARTER.md), its lines about the one realm, the owner of organizations and groups, and the groups claim;
+- [Share an app with people outside the organization](0259-share-an-app-with-people-outside-the-organization.md);
+- [Apps are private by default](0248-apps-are-private-by-default.md);
+- [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](../domains/identity/decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md);
+- [Give each tenant its own Keycloak with groups mirroring organizations](../domains/identity/decisions/0040-keycloak-human-identity.md).
+
+Pinned version, from [the catalog](../../infra/catalog/versions.yaml): Keycloak operator 26.8.2.
+
+Not verified:
+
+- The Keycloak 26.8.2 source and documentation. The GitHub API was rate limited at 08:09Z, so I did not read the Organizations feature.
+- Whether a person outside the organization can sign in to the platform realm.
+- Whether the Grants API removes a grant in one call. I did not find that API in the repository.
