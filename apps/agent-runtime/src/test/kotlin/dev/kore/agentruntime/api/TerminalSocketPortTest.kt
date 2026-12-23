@@ -1,0 +1,111 @@
+package dev.kore.agentruntime.api
+
+import dev.kore.agentruntime.access.Caller
+import dev.kore.agentruntime.sandbox.CommandResult
+import dev.kore.agentruntime.sandbox.FakeSandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
+import dev.kore.agentruntime.sandbox.SandboxActions
+import dev.kore.agentruntime.sandbox.SandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxRequest
+import dev.kore.agentruntime.sandbox.SandboxService
+import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.substrate.RouterChannel
+import java.io.InputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.CompletableFuture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.boot.test.web.server.LocalServerPort
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Import
+import org.springframework.context.annotation.Primary
+
+private const val KEY = "dGhlIHNhbXBsZSBub25jZQ=="
+private const val ACCEPT = "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
+
+private class RoutedCluster(private val channel: RouterChannel) :
+    SandboxCluster by FakeSandboxCluster(), SandboxActions {
+    override fun suspend(id: String) = Unit
+
+    override fun resume(id: String) = Unit
+
+    override fun run(id: String, command: String): CommandResult = throw SandboxActionUnavailable()
+
+    override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int) =
+        channel.terminal("sandbox-$id", name, key, rows, cols)
+}
+
+@TestConfiguration
+class RoutedSandboxes {
+    companion object {
+        val router: ServerSocket = ServerSocket(0, 1, InetAddress.getLoopbackAddress())
+    }
+
+    @Bean
+    @Primary
+    fun routedSandboxCluster(): SandboxCluster = RoutedCluster(
+        RouterChannel(
+            { Socket(router.inetAddress, router.localPort) },
+            "router.invalid",
+            AgentRuntimeSettings.Substrate(atespace = "trial-space"),
+        ),
+    )
+
+    @Bean
+    @Primary
+    fun routedCallerResolver(): CallerResolver = CallerResolver { Caller("session-1", "factory", emptySet()) }
+}
+
+private fun readHead(input: InputStream): String {
+    val head = StringBuilder()
+    while (!head.endsWith("\r\n\r\n")) head.append(input.read().toChar())
+    return head.toString()
+}
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@Import(RoutedSandboxes::class)
+class TerminalSocketPortTest {
+    @LocalServerPort
+    var port = 0
+
+    @Autowired
+    lateinit var service: SandboxService
+
+    @Test
+    fun `the bytes of a terminal pass both ways over the port`() {
+        val id = service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-1", false)).id
+        val peer = CompletableFuture.supplyAsync {
+            RoutedSandboxes.router.accept().use { routed ->
+                val input = routed.getInputStream()
+                val request = readHead(input)
+                routed.getOutputStream().write("HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept: $ACCEPT\r\n\r\n".toByteArray())
+                val typed = input.readNBytes(5).decodeToString()
+                routed.getOutputStream().write("screen".toByteArray())
+                request to typed
+            }
+        }
+
+        val (answer, shown) = Socket("localhost", port).use { client ->
+            client.soTimeout = 5000
+            val head = "GET /api/v1/agent-sandboxes/$id/terminal HTTP/1.1\r\nHost: localhost\r\nConnection: Upgrade\r\n" +
+                "Upgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: $KEY\r\n\r\n"
+            client.getOutputStream().write(head.toByteArray())
+            val answer = readHead(client.getInputStream())
+            client.getOutputStream().write("typed".toByteArray())
+            answer to client.getInputStream().readNBytes(6).decodeToString()
+        }
+
+        val (request, typed) = peer.get()
+        assertTrue(answer.startsWith("HTTP/1.1 101") && "Sec-WebSocket-Accept: $ACCEPT" in answer, answer)
+        assertEquals("screen", shown)
+        assertEquals("typed", typed)
+        assertTrue(request.startsWith("GET /terminal?name=main&rows=24&cols=80 HTTP/1.1\r\n"), request)
+        assertTrue("ate-target-actor: trial-space/sandbox-$id\r\n" in request, request)
+    }
+}

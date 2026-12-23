@@ -70,6 +70,9 @@ class SubstrateSandboxCluster(
 
     override fun run(id: String, command: String): CommandResult = channel.run(actorOf(id), command)
 
+    override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal =
+        channel.terminal(actorOf(id), name, key, rows, cols)
+
     private fun change(verb: String, action: String, id: String) {
         val name = actorOf(id)
         val answer = ask(verb, name)
