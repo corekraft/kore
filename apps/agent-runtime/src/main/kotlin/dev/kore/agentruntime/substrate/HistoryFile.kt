@@ -18,13 +18,20 @@ import tools.jackson.module.kotlin.readValue
 class HistoryFile(private val file: Path) : HistoryStore {
     private val json = jacksonObjectMapper()
     private val log = LoggerFactory.getLogger(HistoryFile::class.java)
+    private val aside = file.resolveSibling("${file.fileName}.unreadable")
+
+    override fun damaged(): String? = if (!Files.exists(aside)) {
+        null
+    } else {
+        "The history of the ended agent sandboxes does not parse, so a marked start can repeat an ended one. " +
+            "Repair $aside and move it back to $file, or delete $aside."
+    }
 
     override fun load(): History {
         if (!Files.exists(file)) return History()
         return try {
             json.readValue<History>(Files.readString(file))
         } catch (unparsed: JacksonException) {
-            val aside = file.resolveSibling("${file.fileName}.unreadable")
             Files.move(file, aside, REPLACE_EXISTING)
             log.warn(
                 "The history file {} does not parse, so the service starts with no history. The file is now {}. " +
