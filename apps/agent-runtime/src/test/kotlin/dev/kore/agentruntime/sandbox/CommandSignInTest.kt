@@ -17,9 +17,10 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 
-private const val CHECK = "d=\"\${CLAUDE_CONFIG_DIR:-\$HOME/.claude}\"; " +
-    "if test -f \"\$d/.credentials.json\"; then exit 10; " +
-    "elif test -x \"\$d\" || { test ! -e \"\$d\" && test -x \"\${d%/*}\"; }; then exit 11; fi; exit 12"
+private const val CHECK = "d=\"\${CLAUDE_CONFIG_DIR:-\$HOME/.claude}\"; f=\"\$d/.credentials.json\"; " +
+    "if test -f \"\$f\"; then exit 10; " +
+    "elif test ! -e \"\$f\" && test ! -L \"\$f\" && { { test -d \"\$d\" && test -x \"\$d\"; } || " +
+    "{ test ! -e \"\$d\" && test ! -L \"\$d\" && test -x \"\${d%/*}\"; }; }; then exit 11; fi; exit 12"
 private const val SIGN_OUT = "timeout 60 claude auth logout >/dev/null 2>&1"
 
 @ExtendWith(OutputCaptureExtension::class)
