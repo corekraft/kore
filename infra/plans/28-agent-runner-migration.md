@@ -28,7 +28,8 @@ The plan adds no code and changes no host. Its facts come from a read-only repor
 
 ### The virtual machine
 
-- kore-agent-runner is an Incus virtual machine on kore-epyc. Its limit is 24 vCPU and 60 GiB. It sits on the bridge incusbr-agents, at address 10.82.0.10. Its SSH port answers on the tailnet only. Source: `infra/hosts/vps/roles/epyc-vms/defaults/main.yaml`.
+- kore-agent-runner is an Incus virtual machine on kore-epyc. Its limit is 32 vCPU and 60 GiB. It sits on the bridge incusbr-agents, at address 10.82.0.10.
+- Dated note, 2026-12-23: the role gives 32 vCPU. The record [the kore-epyc VMs take 24 GiB for prod, 32 GiB for nonprod and 32 vCPU for the agent runner](../../docs/domains/host-node/decisions/0372-the-kore-epyc-vms-take-24-gib-for-prod-32-gib-for-nonprod-and-32-vcpu-for-the-agent-runner.md) sets it. The value of 24 vCPU from 2026-12-20 no longer applies. Its SSH port answers on the tailnet only. Source: `infra/hosts/vps/roles/epyc-vms/defaults/main.yaml`.
 - In this plan, "the host" means the virtual machine kore-agent-runner. A change on kore-epyc, such as the firewall table, is a separate host change. Its own step names it. owner-main 2026-12-20.
 
 ### Kubeconfig on the runner
