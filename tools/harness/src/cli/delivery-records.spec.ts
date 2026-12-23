@@ -9,6 +9,7 @@ const {
   queueCommands,
   reviewCommands,
   prCommands,
+  holdingCommands,
 } = vi.hoisted(() => ({
   rulesetCommands: { ruleset: {} },
   statusCommand: {},
@@ -17,8 +18,10 @@ const {
   queueCommands: { queue: {} },
   reviewCommands: { review: {} },
   prCommands: { pr: {} },
+  holdingCommands: { apply: {} },
 }));
 
+vi.mock("./holding-commands.js", () => ({ holdingCommands }));
 vi.mock("../ruleset/index.js", () => ({ rulesetCommands }));
 vi.mock("./status-command.js", () => ({ statusCommand }));
 vi.mock("./judge-commands.js", () => ({
@@ -32,6 +35,7 @@ vi.mock("./judge-queue-command.js", () => ({ queueCommands }));
 describe("delivery records command map", () => {
   it("groups the delivery loop's records under exactly these domain words", () => {
     expect(Object.keys(deliveryRecords).sort()).toEqual([
+      "holding",
       "judge",
       "main-red",
       "pr",
@@ -45,6 +49,7 @@ describe("delivery records command map", () => {
     expect(deliveryRecords.ruleset).toBe(rulesetCommands);
     expect(deliveryRecords.review).toBe(reviewCommands);
     expect(deliveryRecords.pr).toBe(prCommands);
+    expect(deliveryRecords.holding).toBe(holdingCommands);
   });
 
   it("maps judge to its command map with expand-proof and queue added", () => {

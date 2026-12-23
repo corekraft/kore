@@ -191,6 +191,11 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
       "Mirrors GitHub's open issues and pull requests into bd for the plan 18 lanes: creates the missing items, adds the missing blocks edges and closes what GitHub has closed.",
     flow: "Run lanes sync --dry-run to read the bd writes it would make, then lanes sync to apply them; sync only adds and closes, so a rerun after a failed write is safe.",
   },
+  holding: {
+    purpose:
+      "Moves the result of a sandbox ticket from the holding repository to a branch of corekraft/kore. It is the one path between the two.",
+    flow: "Run holding apply <holding-commit> to check the commit that the verdict of the reader names and to read its diff, then run it again with --commit to build it in a new worktree.",
+  },
   "main-red": {
     purpose:
       "Reads whether main is red: a push run of check.yml on main that failed, is still running as a rerun, or ended unknown, and no rerun, repair pull request or passed full run dispatched on main clears.",
