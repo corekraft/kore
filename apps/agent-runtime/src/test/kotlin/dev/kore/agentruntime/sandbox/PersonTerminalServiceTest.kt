@@ -24,6 +24,7 @@ private class Screens(private val pods: FakeSandboxCluster = FakeSandboxCluster(
     var unreadable = false
     var unfinished = false
     var crashed = false
+    var unreadableAfterOpen = false
 
     override fun find(id: String): SandboxRecord? =
         if (unreadable) error("made-up cluster failure") else pods.find(id)?.copy(unfinished = unfinished)
@@ -45,6 +46,7 @@ private class Screens(private val pods: FakeSandboxCluster = FakeSandboxCluster(
         person: Boolean,
     ): SandboxTerminal {
         done += "open $id $name person=$person"
+        unreadable = unreadableAfterOpen
         return object : SandboxTerminal {
             override val accept = "abc"
             override val fromSandbox = InputStream.nullInputStream()
@@ -95,6 +97,12 @@ class PersonTerminalServiceTest {
 
     private fun closed() = cluster.done.filter { it.startsWith("closed") }
 
+    private fun lastWork() = service.records("factory").single().lastActiveAt
+
+    private fun later() {
+        clock.now += Duration.ofMinutes(10)
+    }
+
     @Test
     fun `the person opens a terminal in a marked agent sandbox, on the session kept for the person`() {
         val id = sandbox()
@@ -114,14 +122,58 @@ class PersonTerminalServiceTest {
     }
 
     @Test
-    fun `an open terminal of the person is no work of the agent sandbox`() {
+    fun `the opening of the terminal by the person counts as work`() {
         val id = sandbox()
-        val before = cluster.find(id)?.lastActiveAt
-        clock.now += Duration.ofMinutes(10)
+        later()
 
         attach(id)
 
-        assertEquals(before, cluster.find(id)?.lastActiveAt)
+        assertEquals(clock.now, lastWork())
+    }
+
+    @Test
+    fun `an open terminal of the person is no work after its opening`() {
+        val id = sandbox()
+        attach(id)
+        val opened = clock.now
+        later()
+
+        ExpirySweeper(service, settings, clock).sweep()
+
+        assertEquals(opened, lastWork())
+    }
+
+    @Test
+    fun `a refused opening of the terminal counts as no work`() {
+        val id = sandbox()
+        attach(id)
+        val opened = clock.now
+        later()
+
+        assertThrows(PersonTerminalOpen::class.java) { attach(id) }
+
+        assertEquals(opened, lastWork())
+    }
+
+    @Test
+    fun `a lane opens no terminal in a marked agent sandbox, and that counts as no work`() {
+        val id = sandbox()
+        val started = clock.now
+        later()
+
+        assertThrows(SandboxMarked::class.java) { service.openTerminal(id, "main", "key", 24, 80) }
+
+        assertEquals(started, lastWork())
+    }
+
+    @Test
+    fun `a terminal of the person closes when its opening cannot be stored as work`() {
+        val id = sandbox()
+        cluster.unreadableAfterOpen = true
+
+        assertThrows(IllegalStateException::class.java) { attach(id) }
+
+        assertEquals(listOf("closed $id"), closed())
     }
 
     @Test
