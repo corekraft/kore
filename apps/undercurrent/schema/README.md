@@ -7,7 +7,7 @@
 - A text field holds at most 80 characters (`maxLength` in `$defs`).
 - A document is at most 64 KiB (`x-maxFileBytes`).
 - An unknown field is refused. The refusal names the field.
-- A nullable field is listed with `null` in its type. Every other field is required, except two optional ones: the top-level `mandates` block, which a snapshot may omit, and a mandate's `release`, which a mandate may omit.
+- A nullable field is listed with `null` in its type. Every other field is required, except the optional ones: the top-level `mandates` block, which a snapshot may omit, a mandate's `release`, which a mandate may omit, and the completion times `fullRunCompletedAt` and `pushRunCompletedAt` of a factory block's `main`, which a factory record may omit.
 - Two parts are optional and are not in a required list: the top-level list `products` and the field `domain` of a service. A snapshot with neither part is valid.
 - The top-level list `lanes` and the top-level number `lanesLeftOut` are optional too. See [Lanes in the snapshot](#lanes-in-the-snapshot).
 - The top-level object `factory` is optional too. See [Factory in the snapshot](#factory-in-the-snapshot).
@@ -54,6 +54,8 @@
 | `fixtures/factory/factory-all-well.json` | accepted | A factory record with a green main, both environments up, a release, three owner items (one with no URL), three tiers and two terminal hosts. |
 | `fixtures/factory/factory-main-red.json` | accepted | Main is red with a full run, a push run, their addresses and a head, prod is down, and the first owner item asks for a decision on the red main. |
 | `fixtures/factory/factory-minimal.json` | accepted | Nothing is known: main and both environments are `unknown`, the run ids, the run addresses, the head and the release are `null`, and the three lists are empty. |
+| `fixtures/factory/factory-old-full-run.json` | accepted | Main is green with a full run that completed on 2026-12-18 and a push run that completed on 2026-12-21, so the full run is old and the push run is new. |
+| `fixtures/factory/refused-factory-completed-offset.json` | refused | `fullRunCompletedAt` holds a time with the offset +01:00 and not Z. The pattern refuses it, and the error names `$.main.fullRunCompletedAt`. |
 | `fixtures/factory/refused-factory-path.json` | refused | The text of the first owner item holds a path under /home/. The text pattern refuses it, and the error names `.owner[0].text`. |
 | `fixtures/factory/refused-factory-unknown-field.json` | refused | The factory record carries `colour`. The poster sends states, never colours, and the error names `colour`. |
 | `fixtures/factory/refused-factory-long-text.json` | refused | The field `release` holds 81 characters, one over the limit, and the error names `release`. |
@@ -102,7 +104,8 @@ The top-level object `factory` holds the newest factory record. The cockpit adds
 
 - A document is at most 16 KiB (`x-maxFileBytes`). A text field holds at most 80 characters.
 - A text field holds none of these strings: `ghp_`, `github_pat_`, `-----BEGIN`, `/home/`, `/Users/`, `~/`, `@`. The pattern of the text definitions refuses them, and the error names the field. The record holds no path, no inbox text, no token, no email address and no owner name.
-- An unknown field is refused, at the root, in `main`, `envs` and `totals`, and in each list item. Every field is required. `fullRun`, `pushRun`, `fullRunUrl`, `pushRunUrl`, `headSha`, `release` and an owner item's `url` take `null` when there is no value.
+- An unknown field is refused, at the root, in `main`, `envs` and `totals`, and in each list item. Every field is required, except `fullRunCompletedAt` and `pushRunCompletedAt` in `main`, which a record may omit, so a record stored before they existed stays valid. `fullRun`, `pushRun`, `fullRunUrl`, `pushRunUrl`, `headSha`, `release`, an owner item's `url` and the two completion times take `null` when there is no value.
+- `fullRunCompletedAt` and `pushRunCompletedAt` are the times at which the full run and the push run completed. They are UTC times that end in `Z`, the same form as `checkedAt`.
 - `main.state` takes `green`, `red` or `unknown`. `envs.nonprod` and `envs.prod` take `up`, `down` or `unknown`.
 - `fullRun` and `pushRun` are run ids: digits only (pattern `^[0-9]+$`), at most 20. `headSha` is 8 lowercase hex characters. `observedAt` and `checkedAt` are UTC times that end in `Z`.
 - `fullRunUrl` and `pushRunUrl` are the addresses of those runs: `https://github.com/corekraft/kore/actions/runs/` and a number, at most 80 characters.

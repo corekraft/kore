@@ -17,9 +17,10 @@ function Links({ links }: { readonly links: readonly TopLink[] }) {
   return (
     <span className="top-links">
       {links.map((link) => (
-        <a key={link.text} href={link.url}>
-          {link.text}
-        </a>
+        <span key={link.text} className="top-link">
+          <a href={link.url}>{link.text}</a>
+          {link.age === null ? null : <span className="top-link-age">{link.age}</span>}
+        </span>
       ))}
     </span>
   );

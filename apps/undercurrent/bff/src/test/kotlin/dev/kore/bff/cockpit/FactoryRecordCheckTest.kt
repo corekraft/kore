@@ -160,11 +160,14 @@ class FactoryRecordCheckTest :
                     listOf("/observedAt", "/main/checkedAt")
             }
 
-            it("refuses a completion time of the full run or the push run that is not a UTC date-time") {
+            it(
+                "refuses a completion time of the full run or the push run that is not a UTC date-time"
+            ) {
                 val record = factory("factory-old-full-run")
                 record.section("main").put("pushRunCompletedAt", "2026-12-21T18:20:00+01:00")
 
-                FactoryRecordCheck.check(record) shouldContainExactly listOf("/main/pushRunCompletedAt")
+                FactoryRecordCheck.check(record) shouldContainExactly
+                    listOf("/main/pushRunCompletedAt")
             }
 
             it("accepts a null completion time, and a main with neither completion time") {
