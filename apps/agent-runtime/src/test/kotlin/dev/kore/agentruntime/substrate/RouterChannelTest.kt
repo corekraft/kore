@@ -154,10 +154,10 @@ class RouterChannelTest {
         val channel = channel("HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept: abc\r\n\r\nscreen")
 
         val terminal = channel.terminal("sandbox-7", "build", "dGhlIHNhbXBsZSBub25jZQ==", 40, 90)
-        terminal.toActor.write("typed".toByteArray())
+        terminal.toSandbox.write("typed".toByteArray())
 
         assertEquals("abc", terminal.accept)
-        assertEquals("screen", terminal.fromActor.readAllBytes().decodeToString())
+        assertEquals("screen", terminal.fromSandbox.readAllBytes().decodeToString())
         val sent = router.sent.toString()
         assertTrue(sent.startsWith("GET /terminal?name=build&rows=40&cols=90 HTTP/1.1\r\n"), sent)
         assertTrue("\r\nate-target-actor: trial-space/sandbox-7\r\n" in sent, sent)

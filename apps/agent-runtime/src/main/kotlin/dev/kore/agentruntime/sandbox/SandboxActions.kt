@@ -7,10 +7,10 @@ import java.io.OutputStream
 const val NO_TERMINALS =
     "blocked: this cluster opens no terminal in an agent sandbox; ask the owner of agent-runtime"
 
-interface ActorTerminal : Closeable {
+interface SandboxTerminal : Closeable {
     val accept: String
-    val fromActor: InputStream
-    val toActor: OutputStream
+    val fromSandbox: InputStream
+    val toSandbox: OutputStream
 }
 
 data class CommandResult(val stdout: String, val stderr: String, val exitCode: Int)

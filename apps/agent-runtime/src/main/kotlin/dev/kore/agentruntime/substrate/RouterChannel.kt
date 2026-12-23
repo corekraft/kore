@@ -1,6 +1,6 @@
 package dev.kore.agentruntime.substrate
 
-import dev.kore.agentruntime.sandbox.ActorTerminal
+import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
@@ -31,10 +31,10 @@ private class Answer(val status: Int, val headers: Map<String, String>, val rest
 
 private class RoutedTerminal(
     override val accept: String,
-    override val fromActor: InputStream,
+    override val fromSandbox: InputStream,
     private val socket: Socket,
-) : ActorTerminal {
-    override val toActor: OutputStream = socket.getOutputStream()
+) : SandboxTerminal {
+    override val toSandbox: OutputStream = socket.getOutputStream()
 
     override fun close() = socket.close()
 }
@@ -76,7 +76,7 @@ class RouterChannel(
         }
     }
 
-    override fun terminal(actor: String, name: String, key: String, rows: Int, cols: Int): ActorTerminal {
+    override fun terminal(actor: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal {
         if (!TERMINAL_NAME.matches(name)) {
             throw SandboxActionUnavailable(
                 "blocked: the terminal name is not valid. Send 1 to 63 letters, digits, - and _, " +
