@@ -48,7 +48,12 @@ class CreateRequestParserTest {
             .contains("token-shape")
         assertThat(assertThrows<RequestRefused> { parseCreateRequest(body(sourceLink = "file:///home/agent/i.md")) }.error.message)
             .contains("private-path")
-        val commit = "https://github.com/corekraft/kore/commit/" + "0123456789abcdef".repeat(3)
+        assertThat(assertThrows<RequestRefused> { parseCreateRequest(body(sourceLink = "https://user:secret@my_host.test/i")) }.error.message)
+            .contains("no credentials")
+        val hex = "0123456789abcdef".repeat(4)
+        assertThat(assertThrows<RequestRefused> { parseCreateRequest(body(sourceLink = "https://example.test/i?token=$hex")) }.error.message)
+            .contains("token-shape")
+        val commit = "https://github.com/corekraft/kore/commit/" + hex.take(40)
         assertThat(parseCreateRequest(body(sourceLink = commit)).sourceLink).isEqualTo(commit)
     }
 

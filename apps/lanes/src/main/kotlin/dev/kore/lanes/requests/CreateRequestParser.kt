@@ -81,12 +81,12 @@ fun checkRequestFilter(product: String?, state: String?) {
 
 private fun JsonNode.textOf(field: String): String? = get(field)?.takeIf { it.isString }?.asString()
 
-private val commitHash = Regex("[0-9a-fA-F]{32,}")
+private val commitHash = Regex("/(commit|blob|tree)/[0-9a-fA-F]{40}")
 
 private fun isPlainLink(sourceLink: String): Boolean =
     try {
         val uri = URI(sourceLink)
-        uri.scheme != null && uri.userInfo == null
+        uri.scheme != null && uri.rawAuthority?.contains('@') != true
     } catch (failure: URISyntaxException) {
         false
     }
