@@ -32,14 +32,9 @@ class PlatformTokenCallers(private val decoder: JwtDecoder) : CallerResolver {
         if (token.isNullOrBlank()) throw CallerUnknown(NO_TOKEN)
         val jwt = decode(token)
         val caller = Caller(jwt.required("azp"), jwt.required("kore_suborg"), emptySet())
-        audit.info(
-            "caller={} suborg={} session={} call={} {}",
-            caller.id,
-            caller.suborg,
-            jwt.claims["kore_session"] ?: "none",
-            request.method,
-            request.requestURI,
-        )
+        val session = jwt.claims["kore_session"] ?: "none"
+        val call = "${request.method} ${request.requestURI}"
+        audit.info("caller={} suborg={} session={} call={}", caller.id, caller.suborg, session, call)
         return caller
     }
 
@@ -65,11 +60,9 @@ class PlatformTokenCallers(private val decoder: JwtDecoder) : CallerResolver {
     companion object {
         fun of(issuer: String, jwkSetUri: String): PlatformTokenCallers {
             val audienceAndExpiry = OAuth2TokenValidator<Jwt> { jwt ->
-                if (AUDIENCE in jwt.audience.orEmpty() && jwt.expiresAt != null) {
-                    OAuth2TokenValidatorResult.success()
-                } else {
-                    OAuth2TokenValidatorResult.failure(OAuth2Error("invalid_token"))
-                }
+                val valid = AUDIENCE in jwt.audience.orEmpty() && jwt.expiresAt != null
+                val failure = OAuth2TokenValidatorResult.failure(OAuth2Error("invalid_token"))
+                if (valid) OAuth2TokenValidatorResult.success() else failure
             }
             val decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build()
             decoder.setJwtValidator(

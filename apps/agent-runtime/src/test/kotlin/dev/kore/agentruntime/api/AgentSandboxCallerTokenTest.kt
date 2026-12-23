@@ -200,6 +200,6 @@ class AgentSandboxCallerTokenTest {
             )
         }
 
-        assertTrue("agent-runtime.caller-tokens.$setting is not set. Set it to" in failure.message.orEmpty())
+        assertTrue("Set both agent-runtime.caller-tokens.issuer" in failure.message.orEmpty())
     }
 }

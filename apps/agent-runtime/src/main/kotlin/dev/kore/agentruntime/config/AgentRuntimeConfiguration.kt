@@ -132,11 +132,8 @@ class AgentRuntimeConfiguration {
         @Value("\${agent-runtime.caller-tokens.jwk-set-uri:}") jwkSetUri: String,
     ): CallerResolver {
         if (issuer.isBlank() && jwkSetUri.isBlank()) return CallerResolver { throw CallerUnknown(CALLERS_OFF) }
-        check(issuer.isNotBlank()) {
-            "agent-runtime.caller-tokens.issuer is not set. Set it to the URL of the realm platform of Keycloak."
-        }
-        check(jwkSetUri.isNotBlank()) {
-            "agent-runtime.caller-tokens.jwk-set-uri is not set. Set it to the key set URL of the realm platform."
+        check(issuer.isNotBlank() && jwkSetUri.isNotBlank()) {
+            "Set both agent-runtime.caller-tokens.issuer, the URL of the realm platform, and jwk-set-uri, or neither."
         }
         val tokens = PlatformTokenCallers.of(issuer, jwkSetUri)
         return CallerResolver { request ->
