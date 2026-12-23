@@ -112,6 +112,25 @@ test("a credential Secret with the name of the database's password copy is refus
   ).toContain("is the name of the password copy of flag-service-db");
 });
 
+test("two targets that name one credential Secret are refused, since each bucket has a key of its own", () => {
+  const second = { ...flagger, database: "leads-db" };
+  for (const bucket of ["kore-flagger-backups", "leads-backups"]) {
+    expect(
+      databaseTargetErrors(declaring([flagger, { ...second, bucket }])),
+    ).toEqual([
+      "backup.databaseTargets[1].credentials.secret is also the Secret of flag-service-db: give each database a Secret of its own, for example leads-db-backup-write",
+    ]);
+  }
+  expect(
+    databaseTargetErrors(
+      declaring([
+        flagger,
+        { ...second, credentials: { secret: "leads-db-backup-write" } },
+      ]),
+    ),
+  ).toEqual([]);
+});
+
 test("the canary database takes no target of its own, since the weekly drill reads it from backup.target", () => {
   expect(
     databaseTargetErrors(
