@@ -33,7 +33,7 @@ test("the Service record is named lanes and the platform organization owns it", 
   expect(record.spec.organization).toBe("platform");
 });
 
-test("the Lanes record runs in the nonprod overlay alone", async () => {
+test("the Lanes record declares nonprod as its only environment", async () => {
   const record = await lanesRecord();
   expect(record.spec.environments).toEqual(["nonprod"]);
 });
