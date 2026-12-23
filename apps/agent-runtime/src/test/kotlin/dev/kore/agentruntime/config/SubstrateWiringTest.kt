@@ -34,11 +34,11 @@ class SubstrateWiringTest {
         val variables = mapOf<String, Any>("AGENTRUNTIME_SUBSTRATE_INSTALLTIMEOUTSECONDS" to "200")
         val environment = SystemEnvironmentPropertySource("systemEnvironment", variables)
 
-        val bound = Binder(ConfigurationPropertySources.from(environment))
+        val bound = Binder(ConfigurationPropertySources.from(environment).filterNotNull())
             .bind("agent-runtime.substrate", AgentRuntimeSettings.Substrate::class.java)
             .get()
 
-        assertEquals(200, bound.installTimeoutSeconds)
+        assertEquals(200L, bound.installTimeoutSeconds)
     }
 
     private fun started(vararg sources: Class<*>, settings: List<String> = emptyList()): ConfigurableApplicationContext =
