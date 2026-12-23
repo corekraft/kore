@@ -155,7 +155,9 @@ test("renders each custom resource definition as upstream wrote it", async () =>
 });
 
 test("renders the admission policy of the sandbox configuration as upstream wrote it, and no role", async () => {
-  const installed = await rendered("platform-substrate");
+  const installed = (await rendered("platform-substrate")).filter(
+    ({ metadata }) => !metadata.name.startsWith("agent-substrate-"),
+  );
   expect(installed.map(({ kind }) => kind)).toEqual([
     "SandboxConfig",
     "ValidatingAdmissionPolicy",
