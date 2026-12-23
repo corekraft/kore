@@ -177,10 +177,14 @@ marked agent sandbox has its own end rules. This refines the end of an agent
 sandbox in
 [Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md).
 All other agent sandboxes keep 2 hours idle and 24 hours alive.
+The rules are in
+[The Claude sign-in that the owner makes in an agent sandbox is a recorded exception](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md#when-a-marked-agent-sandbox-ends).
 
 - A marked agent sandbox ends after 24 hours with no command.
 - It ends 7 days after its start.
 - With no sign-in, it ends 24 hours after its start.
+
+The service does not see a model call yet, so only a command counts as work.
 
 A worker identity ends at most 24 hours after the service asks for it. The record
 [A worker identity is a grants record that ends with its sandbox](../../identity/decisions/0333-a-worker-identity-is-a-grants-record-that-ends-with-its-sandbox.md)
