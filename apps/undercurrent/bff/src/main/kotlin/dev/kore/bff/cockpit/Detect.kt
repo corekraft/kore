@@ -1,0 +1,116 @@
+package dev.kore.bff.cockpit
+
+import java.time.Instant
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.node.ObjectNode
+
+private const val TITLE_ALIAS = "title"
+private val STRONG_ALIAS_KINDS = setOf("ideafile", "planfile", "flagname", "ticket")
+private const val CREATED = "created"
+private const val CHANGED = "changed"
+private const val STATE_CHANGED = "stateChanged"
+
+data class AliasConflict(val title: String, val subjectKeys: List<String>)
+
+data class Detection(val records: List<ChangeRecord>, val conflicts: List<AliasConflict>)
+
+private data class Outcome(val record: ChangeRecord?, val conflict: AliasConflict?)
+
+fun detect(
+    previous: Snapshot?,
+    next: Snapshot,
+    source: Source,
+    lookup: LatestLookup,
+): Detection {
+    if (lookup.hasChangeSet(source.version)) return Detection(emptyList(), emptyList())
+    val observedAt = Instant.parse(next.json.get("observedAt").asString())
+    val outcomes =
+        next.json
+            .get("services")
+            .flatMap { service ->
+                val name = service.get("name").asString()
+                service.get("ideas").toList().map { idea -> Pair(name, idea) }
+            }
+            .map { (service, idea) -> outcomeOf(service, idea, observedAt, source, lookup) }
+    return Detection(
+        records = outcomes.mapNotNull { it.record },
+        conflicts = outcomes.mapNotNull { it.conflict },
+    )
+}
+
+private fun outcomeOf(
+    service: String,
+    idea: JsonNode,
+    observedAt: Instant,
+    source: Source,
+    lookup: LatestLookup,
+): Outcome {
+    val strong =
+        idea.get("aliases")?.toList().orEmpty().filter {
+            it.get("kind").asString() in STRONG_ALIAS_KINDS
+        }
+    val matches =
+        strong.mapNotNull { alias ->
+            lookup.byAlias(service, alias.get("kind").asString(), alias.get("name").asString())
+        }
+    val subjectKeys = matches.map { it.subjectKey }.distinct()
+    if (subjectKeys.size > 1) {
+        return Outcome(null, AliasConflict(textOf(idea, "title").orEmpty(), subjectKeys))
+    }
+    val latest =
+        matches.firstOrNull() ?: if (strong.isEmpty()) titleMatch(service, idea, lookup) else null
+    return Outcome(recordOf(latest, idea, observedAt, source), null)
+}
+
+private fun titleMatch(service: String, idea: JsonNode, lookup: LatestLookup): LatestIdeaRecord? {
+    val title = textOf(idea, "title") ?: return null
+    return lookup.byAlias(service, TITLE_ALIAS, title)
+}
+
+private fun recordOf(
+    latest: LatestIdeaRecord?,
+    idea: JsonNode,
+    observedAt: Instant,
+    source: Source,
+): ChangeRecord? {
+    val link = "https://github.com/corekraft/kore/blob/${source.version}/${source.file}"
+    if (latest == null) {
+        return ChangeRecord(
+            subjectKey = idea.get("subjectKey").asString(),
+            kind = CREATED,
+            before = null,
+            after = summaryOf(idea),
+            source = source,
+            successorKey = null,
+            sourceLink = link,
+            observedAt = observedAt.toString(),
+        )
+    }
+    if (Instant.parse(latest.observedAt).isAfter(observedAt)) return null
+    val kind =
+        when {
+            textOf(latest.body, "title") != textOf(idea, "title") ||
+                textOf(latest.body, "goal") != textOf(idea, "goal") -> CHANGED
+            textOf(latest.body, "state") != textOf(idea, "state") -> STATE_CHANGED
+            else -> return null
+        }
+    return ChangeRecord(
+        subjectKey = latest.subjectKey,
+        kind = kind,
+        before = summaryOf(latest.body),
+        after = summaryOf(idea),
+        source = source,
+        successorKey = null,
+        sourceLink = link,
+        observedAt = observedAt.toString(),
+    )
+}
+
+private fun summaryOf(idea: JsonNode): ObjectNode =
+    CHANGE_MAPPER
+        .createObjectNode()
+        .put("title", textOf(idea, "title"))
+        .put("goal", textOf(idea, "goal"))
+        .put("state", textOf(idea, "state"))
+
+private fun textOf(node: JsonNode, field: String): String? = node.get(field)?.asString()
