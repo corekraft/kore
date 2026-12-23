@@ -79,7 +79,7 @@ async function scanned(start: string) {
     .split("\n")
     .filter((line) => line.startsWith("{"))
     .map((line) => JSON.parse(line) as { ExtraData?: { name?: string } })
-    .map((found) => found.ExtraData?.name);
+    .map((found) => String(found.ExtraData?.name));
   return { status: result.status, rules: [...new Set(rules)].sort() };
 }
 
