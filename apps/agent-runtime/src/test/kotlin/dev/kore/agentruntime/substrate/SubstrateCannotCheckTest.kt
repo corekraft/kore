@@ -34,7 +34,7 @@ class SubstrateCannotCheckTest {
     private val ate = FakeAte()
     private val clock = Clock.fixed(Instant.parse("2026-12-23T08:00:00Z"), ZoneOffset.UTC)
     private var issued = 0
-    private var checkExit = 1
+    private var checkExit = 11
     private var routerFailure: SubstrateFailed? = null
 
     private val settings = AgentRuntimeSettings(
@@ -123,7 +123,10 @@ class SubstrateCannotCheckTest {
 
         service.sweep()
 
-        assertEquals(listOf(unchecked(id)), service.told())
+        val deleted = "The agent sandbox $id is deleted. No archive of it exists, because no archive adapter is " +
+            "set. The last results were not read. The service could not check for a sign-in there. If you signed " +
+            "in, end its session in the account settings."
+        assertEquals(listOfNotNull(unchecked(id), deleted.takeIf { reason == EndReason.LOST }), service.told())
         assertEquals(listOf(reason), service.ended("single").map { it.endedBecause })
         assertEquals(emptyMap<String, String>(), ate.actors)
     }

@@ -21,8 +21,8 @@ class NoticeKindTest {
             NoticeKind.DeletedWithNoArchive to "The agent sandbox sbx-1 is deleted at its last end with no archive.",
             NoticeKind.DeletedWithEarlyArchive to
                 "The agent sandbox sbx-1 is deleted at its last end. Only its archive from before that end is confirmed.",
-            NoticeKind.UnreadableRecord to "The service cannot read the record of the agent sandbox sbx-1, " +
-                "so it does not end it. End its session in the account settings. Then restore sbx-1.json in the " +
+            NoticeKind.UnreadableRecord to "The service could not read the record of the agent sandbox sbx-1, " +
+                "so it did not end it. End its session in the account settings. Then restore sbx-1.json in the " +
                 "directory of agent-runtime.substrate.records; the service log names the cause. Only if the file " +
                 "does not parse, delete it and its actor with kubectl-ate.",
             NoticeKind.DeletedUnarchived(resultsRead = true, signedOut = true) to

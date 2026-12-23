@@ -78,17 +78,33 @@ private class CutOffBeforeKey(private val inner: FakeSandboxCluster) : SandboxCl
     }
 }
 
-private class FaultingCluster(private val inner: FakeSandboxCluster = FakeSandboxCluster()) :
+private class FaultingCluster(private val inner: SandboxCluster = FakeSandboxCluster()) :
     SandboxCluster by inner, SandboxActions {
     var fault: ActorFault? = null
     var deleteFails = false
     var lostFails = false
     var storeFails = false
+    var runFails = false
+    var brokenSuborg: String? = null
 
     override fun fault(id: String) = fault
+    override fun suborgs(): Set<String> = setOfNotNull(brokenSuborg)
+
+    override fun list(suborg: String): List<SandboxRecord> {
+        check(suborg != brokenSuborg) { "the list of $suborg is broken" }
+        return inner.list(suborg)
+    }
+
+    override fun setState(id: String, state: SandboxState, holder: String?): SandboxRecord {
+        if (storeFails) throw noAnswer()
+        return inner.setState(id, state, holder)
+    }
     override fun suspend(id: String) = Unit
     override fun resume(id: String) = Unit
-    override fun run(id: String, command: String) = CommandResult("", "", 0)
+    override fun run(id: String, command: String): CommandResult {
+        if (runFails) throw noAnswer()
+        return CommandResult("", "", 0)
+    }
 
     override fun lost(suborg: String): List<SandboxRecord> {
         check(!lostFails) { "the list of actors is broken" }
@@ -101,7 +117,7 @@ private class FaultingCluster(private val inner: FakeSandboxCluster = FakeSandbo
     }
 
     override fun remember(record: SandboxRecord) {
-        if (storeFails) throw noAnswer()
+        if (storeFails && inner.find(record.spec.id) != null) throw noAnswer()
         inner.remember(record)
     }
 
@@ -160,6 +176,7 @@ class SignInEndRulesTest {
     private fun service(
         cluster: SandboxCluster = LoggedCluster(FakeSandboxCluster(), done) { deleteFails },
         admission: AdmissionPort? = null,
+        noArchive: Boolean = false,
     ): SandboxService {
         val ids = object : SandboxIds {
             override fun next(): String = "7"
@@ -171,7 +188,8 @@ class SignInEndRulesTest {
         }
         val history = ServiceHistory(stored)
         return SandboxService(
-            cluster, settings, clock, ids, archive, admission = admission, signIns = signIns, history = history,
+            cluster, settings, clock, ids, if (noArchive) NoArchiveAdapter else archive,
+            admission = admission, signIns = signIns, history = history,
         )
     }
 
@@ -554,6 +572,34 @@ class SignInEndRulesTest {
     }
 
     @Test
+    fun `a repeat of a marked start is refused while its end is not finished`() {
+        val cluster = FaultingCluster()
+        val service = service(cluster)
+        service.start(keyed)
+        cluster.fault = ActorFault.SUSPENDED
+        cluster.deleteFails = true
+        service.stateAt(1)
+        cluster.fault = null
+
+        assertThrows(StartEnded::class.java) { service.start(keyed) }
+    }
+
+    @Test
+    fun `a repeat of a cut-off marked start is refused while its end is not finished`() {
+        val cuts = CutOffBeforeKey(FakeSandboxCluster())
+        val cluster = FaultingCluster(cuts)
+        val service = service(cluster, OpenAdmission())
+        assertThrows(Error::class.java) { service.start(keyed) }
+        cuts.cutsOff = false
+        cluster.fault = ActorFault.SUSPENDED
+        cluster.deleteFails = true
+        service.stateAt(1)
+        cluster.fault = null
+
+        assertThrows(StartEnded::class.java) { service.start(keyed) }
+    }
+
+    @Test
     fun `an end that a later sweep finishes signs out again, and is not listed as signed out if that fails`() {
         val cluster = FaultingCluster()
         val service = service(cluster)
@@ -595,6 +641,132 @@ class SignInEndRulesTest {
         val defect = assertThrows(IllegalStateException::class.java) { service.stateAt(1) }
 
         assertEquals("the list of actors is broken", defect.message)
+        assertEquals(emptyList<SandboxView>(), service.list("factory"))
+    }
+
+    @Test
+    fun `a sign-in that was seen and whose file is gone counts as a failed sign-out`() {
+        val service = service()
+        val id = service.started()
+        clock.atHour(23)
+        service.list("factory")
+        signedIn = false
+
+        service.stop(id)
+
+        assertEquals(listOf(false), service.ended("factory").map { it.signedOut })
+        val failed = "The service could not sign out the agent sandbox $id. " +
+            "End its session in the account settings now."
+        assertTrue(failed in service.told(), service.told().toString())
+    }
+
+    @Test
+    fun `an agent sandbox with no sign-in is not listed as signed out`() {
+        signedIn = false
+        val service = service()
+
+        service.stop(service.started())
+
+        assertEquals(listOf(false), service.ended("factory").map { it.signedOut })
+        assertEquals(emptyList<String>(), service.told())
+    }
+
+    @Test
+    fun `a sign-out that succeeded counts also when a later try finds no file, after a restart`() {
+        val cluster = FaultingCluster()
+        val first = service(cluster)
+        val id = first.started()
+        cluster.deleteFails = true
+        assertThrows(SandboxActionFailed::class.java) { first.stop(id) }
+        signedIn = false
+        cluster.deleteFails = false
+        val second = service(cluster)
+
+        second.stop(id)
+
+        assertEquals(listOf(true), second.ended("factory").map { it.signedOut })
+        assertFalse(second.told().any { "could not sign out" in it }, second.told().toString())
+    }
+
+    @Test
+    fun `the notices follow the last try of the sign-out`() {
+        val cluster = FaultingCluster()
+        val service = service(cluster)
+        val id = service.started()
+        cluster.deleteFails = true
+        signInUnknown = true
+        signOutFails = true
+        assertThrows(SandboxActionFailed::class.java) { service.stop(id) }
+        signInUnknown = false
+
+        assertThrows(SandboxActionFailed::class.java) { service.stop(id) }
+
+        val failed = "The service could not sign out the agent sandbox $id. " +
+            "End its session in the account settings now."
+        assertTrue(failed in service.told(), service.told().toString())
+    }
+
+    @Test
+    fun `a command counts as work when it starts, also when it fails`() {
+        val cluster = FaultingCluster()
+        val service = service(cluster)
+        val id = service.started()
+        cluster.runFails = true
+        clock.atHour(23, 59)
+        assertThrows(SandboxActionFailed::class.java) { service.runCommand(id, "id") }
+
+        assertEquals(SandboxState.HELD, service.stateAt(24))
+    }
+
+    @Test
+    fun `with no archive adapter, a record that cannot be written does not stop the delete`() {
+        val cluster = FaultingCluster()
+        val service = service(cluster, noArchive = true)
+        val id = service.started()
+        cluster.storeFails = true
+
+        service.stop(id)
+
+        assertEquals(emptyList<SandboxView>(), service.list("factory"))
+    }
+
+    @Test
+    fun `a lost agent sandbox is told as deleted with no archive`() {
+        val cluster = LosesActors(FakeSandboxCluster())
+        val service = service(cluster, noArchive = true)
+        val id = service.started()
+        cluster.gone += id
+
+        service.stateAt(1)
+
+        val deleted = "The agent sandbox $id is deleted. No archive of it exists, because no archive adapter is set."
+        assertTrue(service.told().any { it.startsWith(deleted) }, service.told().toString())
+    }
+
+    @Test
+    fun `an end that waits keeps its reason, also when the agent sandbox is due`() {
+        val cluster = FaultingCluster()
+        val service = service(cluster)
+        suspendedWithNoDelete(cluster, service)
+        service.stateAt(24)
+        cluster.deleteFails = false
+
+        service.stateAt(25)
+
+        assertEquals(listOf(EndReason.SUSPENDED), service.ended("factory").map { it.endedBecause })
+    }
+
+    @Test
+    fun `a suborg that cannot be listed does not stop the sweep of the others`() {
+        val cluster = FaultingCluster()
+        val service = service(cluster)
+        service.started()
+        cluster.fault = ActorFault.SUSPENDED
+        cluster.brokenSuborg = "broken"
+
+        val defect = assertThrows(IllegalStateException::class.java) { service.stateAt(1) }
+
+        assertEquals("the list of broken is broken", defect.message)
         assertEquals(emptyList<SandboxView>(), service.list("factory"))
     }
 

@@ -17,13 +17,15 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 
-private const val CHECK = "test -f \"\${CLAUDE_CONFIG_DIR:-\$HOME/.claude}/.credentials.json\""
+private const val CHECK = "d=\"\${CLAUDE_CONFIG_DIR:-\$HOME/.claude}\"; " +
+    "if test -f \"\$d/.credentials.json\"; then exit 10; " +
+    "elif test -x \"\$d\" || { test ! -e \"\$d\" && test -x \"\${d%/*}\"; }; then exit 11; fi; exit 12"
 private const val SIGN_OUT = "timeout 60 claude auth logout >/dev/null 2>&1"
 
 @ExtendWith(OutputCaptureExtension::class)
 class CommandSignInTest {
     private val sent = mutableListOf<String>()
-    private var checkExit = 0
+    private var checkExit = 10
     private var signOutExit = 0
     private var fault: ActorFault? = null
     private var removesFile = true
@@ -36,7 +38,7 @@ class CommandSignInTest {
         override fun run(id: String, command: String): CommandResult {
             sent += command
             val exit = if (command == CHECK) checkExit else signOutExit
-            if (command == SIGN_OUT && exit == 0 && removesFile) checkExit = 1
+            if (command == SIGN_OUT && exit == 0 && removesFile) checkExit = 11
             return CommandResult("a line", "another line", exit)
         }
     }
@@ -56,7 +58,7 @@ class CommandSignInTest {
 
     @Test
     fun `an agent sandbox with no credential file has no sign-in`() {
-        checkExit = 1
+        checkExit = 11
 
         assertEquals(false, signIn.hasSignedIn("7"))
     }
@@ -72,6 +74,13 @@ class CommandSignInTest {
                 "End its session in the account settings.",
             unknown.message,
         )
+    }
+
+    @Test
+    fun `a check that ends with exit code 1 cannot tell`() {
+        checkExit = 1
+
+        assertThrows(SandboxSignInFailed::class.java) { signIn.hasSignedIn("7") }
     }
 
     @Test
@@ -97,7 +106,7 @@ class CommandSignInTest {
 
     @Test
     fun `with no credential file, a sign-out has nothing to do`() {
-        checkExit = 1
+        checkExit = 11
 
         signIn.signOut("7")
 
@@ -212,7 +221,7 @@ class CommandSignInTest {
 
     @Test
     fun `an agent sandbox with no credential file ends at 24 hours with no sign-in`() {
-        checkExit = 1
+        checkExit = 11
         val service = service()
         val id = service.started()
 

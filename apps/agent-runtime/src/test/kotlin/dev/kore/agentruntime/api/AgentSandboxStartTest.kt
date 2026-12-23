@@ -13,6 +13,7 @@ import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxSpec
+import dev.kore.agentruntime.sandbox.NoArchiveAdapter
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
@@ -156,6 +157,12 @@ class AgentSandboxStartTest {
         object : SandboxCluster by FakeSandboxCluster() {
             override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord =
                 throw SandboxActionFailed("Run kubectl-ate get actor.", retry, leftBehind)
+        }
+
+    @Test
+    fun `with the flag off and no archive adapter, a start still answers 404 STARTS_OFF`() =
+        withApi(flags = off, archive = NoArchiveAdapter) {
+            start().andExpect(status().isNotFound).andExpect(jsonPath("$.code").value("STARTS_OFF"))
         }
 
     @Test
