@@ -18,7 +18,10 @@ internal const val STATUS_UNAVAILABLE = 503
 
 private val MAPPER = JsonMapper.builder().build()
 
-data class RegistrationAnswer(val status: Int, val json: String = "")
+data class RegistrationAnswer(
+    val status: Int,
+    val json: String = "",
+)
 
 interface RegistrationAppender {
     fun append(report: JsonNode): AppendResult
@@ -44,20 +47,30 @@ class RegistrationRoute(
         return parse(bytes)?.let { record(it) } ?: RegistrationAnswer(STATUS_BAD_REQUEST)
     }
 
-    private fun parse(bytes: ByteArray): JsonNode? =
-        runCatching { MAPPER.readTree(bytes) }.getOrNull()?.takeUnless { it.isMissingNode }
+    private fun parse(bytes: ByteArray): JsonNode? = runCatching {
+        MAPPER.readTree(bytes)
+    }
+        .getOrNull()
+        ?.takeUnless { it.isMissingNode }
 
     private fun record(json: JsonNode): RegistrationAnswer {
         val refusals = RegistrationCheck.check(json)
         if (refusals.isNotEmpty()) return refused(refusals)
         return when (val result = appender.append(json)) {
-            AppendResult.Appended -> RegistrationAnswer(STATUS_ACCEPTED)
-            is AppendResult.Refused -> refused(listOf(RegistrationRefusal("", "append-refused")))
-            is AppendResult.Unavailable ->
+            AppendResult.Appended -> {
+                RegistrationAnswer(STATUS_ACCEPTED)
+            }
+
+            is AppendResult.Refused -> {
+                refused(listOf(RegistrationRefusal("", "append-refused")))
+            }
+
+            is AppendResult.Unavailable -> {
                 RegistrationAnswer(
                     STATUS_UNAVAILABLE,
                     MAPPER.writeValueAsString(mapOf("reason" to result.reason)),
                 )
+            }
         }
     }
 
@@ -66,8 +79,7 @@ class RegistrationRoute(
             STATUS_UNPROCESSABLE,
             MAPPER.writeValueAsString(
                 mapOf(
-                    "refusals" to
-                        refusals.map { mapOf("pointer" to it.pointer, "rule" to it.rule) }
+                    "refusals" to refusals.map { mapOf("pointer" to it.pointer, "rule" to it.rule) }
                 )
             ),
         )

@@ -96,8 +96,7 @@ class RegistrationRouteTest :
 
             it("answers 202 and appends a valid report once") {
                 val appender = RecordingAppender()
-                val answer =
-                    routeWith(appender).answer(true, validBearer()) { bytes(VALID_REPORT) }
+                val answer = routeWith(appender).answer(true, validBearer()) { bytes(VALID_REPORT) }
                 answer shouldBe RegistrationAnswer(202)
                 appender.received.size shouldBe 1
             }
@@ -136,8 +135,7 @@ class RegistrationRouteTest :
 
             it("answers 400 for a body that is not JSON, and stores nothing") {
                 val appender = RecordingAppender()
-                val answer =
-                    routeWith(appender).answer(true, validBearer()) { bytes("not json {") }
+                val answer = routeWith(appender).answer(true, validBearer()) { bytes("not json {") }
                 answer shouldBe RegistrationAnswer(400)
                 appender.received.size shouldBe 0
             }

@@ -8,11 +8,16 @@ import tools.jackson.databind.json.JsonMapper
 
 private const val STAMP = "2026-12-23T06:00:00Z"
 
-private fun reportOf(product: String, version: Int = 1) =
-    JsonMapper.builder().build().readTree(
-        "{\"schemaVersion\":$version,\"kind\":\"lane\",\"product\":\"$product\"," +
-            "\"observedAt\":\"$STAMP\"}"
-    )
+private fun reportOf(
+    product: String,
+    version: Int = 1,
+) =
+    JsonMapper.builder()
+        .build()
+        .readTree(
+            "{\"schemaVersion\":$version,\"kind\":\"lane\",\"product\":\"$product\"," +
+                "\"observedAt\":\"$STAMP\"}"
+        )
 
 class RegistrationRecordKeysTest :
     DescribeSpec({
