@@ -466,7 +466,7 @@
       {
         "name": "golden-path-digest-pr",
         "kind": "feature",
-        "applies": ["local"]
+        "applies": ["local", "nonprod"]
       },
       {
         "name": "golden-path-external-frontend",
