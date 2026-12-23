@@ -18,15 +18,15 @@ object PinnedPrices {
 
     val table: Map<String, ModelRates> =
         mapOf(
-            "claude-fable-5-2" =
+            "claude-fable-5-2" to
                 rates("8", "10", "16", "0.2", "40"),
-            "claude-opus-5-5" =
+            "claude-opus-5-5" to
                 rates("4", "5", "8", "0.2", "20"),
-            "claude-sonnet-5-6" =
+            "claude-sonnet-5-6" to
                 rates("2", "2.5", "4", "0.1", "10"),
-            "claude-sonnet-5-5" =
+            "claude-sonnet-5-5" to
                 rates("2", "2.5", "4", "0.1", "10"),
-            "claude-haiku-5-5" =
+            "claude-haiku-5-5" to
                 rates("0.1", "0.125", "0.2", "0.01", "0.5").copy(
                     overStep = rates("0.5", "0.625", "1", "0.05", "2.5"),
                 ),
