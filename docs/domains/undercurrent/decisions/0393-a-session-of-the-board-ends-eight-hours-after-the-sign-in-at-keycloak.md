@@ -38,10 +38,23 @@ Behind the flag `undercurrent.session-end`:
   ends the session of the app. You can thus send again a request that stopped
   between the two. The browser receives no token, as the record above requires,
   and no Keycloak client changes.
-- The BFF trusts the answer of Keycloak to this request. A test holds this
-  against the pinned Keycloak, with an ID token that has expired.
+- The BFF takes status 200 on this request as the end of the sign-in. Each other
+  answer counts as not confirmed. OpenID Connect RP-Initiated Logout does not
+  promise this meaning of 200. It is a property of Keycloak, and this is an
+  exception to the principle that
+  [applications use open standards](../../../principles/platform/open-standards.md).
+- The exception holds for the Keycloak version that the test runs. A check keeps
+  the version of the test equal to the version of the platform, so a new version
+  runs the test first. A different identity provider needs a new decision.
+- Before the flag goes on in prod, a sign-out on kore-nonprod shows that the next
+  visit asks for the password.
+- The browser does not send this request. With the ID token in the address, the
+  browser receives a token. Without the token, Keycloak asks the person to
+  confirm, and a person who does not confirm stays signed in.
 - When Keycloak does not confirm, the BFF still ends the session of the app. The
-  screen then says that the sign-in at Keycloak can still be there.
+  screen then says that the sign-in can still be there, and that it ends within
+  10 hours. This is `ssoSessionMaxLifespan` of the platform realm in
+  [`organization-composition.yaml`](../../../../infra/charts/platform-apis/templates/organization-composition.yaml).
 - `/api/whoami` also gives the time that the session has left and the CSRF
   token. This refines the record above, which says that the route gives only the
   sign-in state. The answer still holds no OAuth token, claim or name.
@@ -58,4 +71,4 @@ silent return to Keycloak starts a new app session.
 - A sign-in that the person made earlier for another platform app counts. The
   board session then ends earlier than eight hours after the board opened.
 - To end the sessions of one person sooner, an operator follows the steps in the
-  [app README](../../../../apps/undercurrent/README.md#sessions).
+  [app README](../../../../apps/undercurrent/README.md), section Sessions.
