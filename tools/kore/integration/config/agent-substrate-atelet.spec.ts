@@ -112,8 +112,8 @@ test("leaves half of the memory limit of atelet's plugin outside its upload buff
 test("opens no port of the node: no pod of the chart sets a host port or the host network", async () => {
   const pods = (await rendered("platform-substrate")).flatMap(
     ({ metadata, spec }) => {
-      const template = spec?.["template"] as { spec: PodSpec } | undefined;
-      return template ? [{ name: metadata.name, pod: template.spec }] : [];
+      const pod = (spec?.["template"] as { spec?: PodSpec } | undefined)?.spec;
+      return pod ? [{ name: metadata.name, pod }] : [];
     },
   );
   expect(pods.map(({ name }) => name)).toEqual(
