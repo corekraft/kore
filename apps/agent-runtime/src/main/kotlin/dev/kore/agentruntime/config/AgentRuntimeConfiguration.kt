@@ -45,7 +45,7 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 
 private fun alarmLeftRecords(records: String) {
-    val directory = records.takeIf { it.isNotBlank() }?.let(Path::of)?.takeIf(Files::isDirectory) ?: return
+    val directory = records.takeIf { it.isNotBlank() }?.let { Path.of(it) }?.takeIf { Files.isDirectory(it) } ?: return
     val log = LoggerFactory.getLogger(AgentRuntimeConfiguration::class.java)
     val left = try {
         val files = SandboxRecordFiles(directory)
