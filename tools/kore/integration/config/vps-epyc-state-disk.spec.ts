@@ -13,7 +13,9 @@ const incus = `case "$1 $2 $3" in
   [ -e "$S/pool-full" ] && echo "not enough space in the pool" >&2 && exit 1
   echo "$*" >> "$S/calls"; touch "$S/volume-$5"; exit 0 ;;
 "config device list") [ -e "$S/no-vm" ] && exit 1; cat "$S/devices-$4" 2>/dev/null; exit 0 ;;
-"config device add") echo "$*" >> "$S/calls"; echo "$5" >> "$S/devices-$4"; exit 0 ;;
+"config device add")
+  [ -e "$S/attach-fails" ] && echo "hotplug refused" >&2 && exit 1
+  echo "$*" >> "$S/calls"; echo "$5" >> "$S/devices-$4"; exit 0 ;;
 esac
 [ "$1" = info ] && [ -e "$S/no-vm" ] && exit 1
 [ "$1" = list ] && echo RUNNING
@@ -75,12 +77,24 @@ test("a volume that the pool cannot hold stops the run and names the command tha
   await node.write("pool-full", "");
   const result = await node.run();
   expect(result.code).not.toBe(0);
-  expect(result.output).toMatch(
-    "The state disk of kore-nonprod is not attached",
-  );
+  expect(result.output).toMatch("The state disk of kore-nonprod is not made");
   expect(result.output).toMatch("not enough space in the pool");
   expect(result.output).toMatch("Run `lvs` on kore-epyc");
   expect(await node.calls()).toEqual([]);
+});
+
+test("an attach that fails stops the run and names the command that shows why", async () => {
+  const node = await vmHost();
+  await node.write("attach-fails", "");
+  const result = await node.run();
+  expect(result.code).not.toBe(0);
+  expect(result.output).toMatch(
+    "The state disk of kore-nonprod is not attached",
+  );
+  expect(result.output).toMatch("hotplug refused");
+  expect(result.output).toMatch("Run `incus info --show-log kore-nonprod`");
+  expect(result.output).not.toMatch("lvs");
+  expect(await node.calls()).toEqual([create]);
 });
 
 test.each([["a VM that exists"], ["a host with no VM yet", "no-vm"]])(
