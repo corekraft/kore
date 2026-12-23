@@ -81,7 +81,7 @@ class AgentSandboxActionsTest {
         withApi(cluster = cluster, suspendEnabled = true, check = check)
 
     @Test
-    fun `with suspend off, no agent sandbox is suspended, and resume still works`() = withApi(cluster = cluster) {
+    fun `with suspend off, the API refuses each suspend and each resume, and no cluster call is made`() = withApi(cluster = cluster) {
         val id = held()
 
         act(id, "suspend").refuses(
@@ -90,9 +90,14 @@ class AgentSandboxActionsTest {
             "blocked: suspend is off on this service, because a suspend writes the memory of an agent sandbox " +
                 "to a snapshot; leave it running, or stop it",
         )
-        act(id, "resume").andExpect(status().isOk)
+        act(id, "resume").refuses(
+            422,
+            "ACTION_NOT_AVAILABLE",
+            "blocked: suspend is off on this service, so it resumes no agent sandbox either; leave a running " +
+                "one as it is, or stop it",
+        )
 
-        assertEquals(listOf("resume $id"), cluster.done)
+        assertEquals(emptyList<String>(), cluster.done)
     }
 
     @Test

@@ -66,10 +66,12 @@ class OpenApiFileTest {
     }
 
     @Test
-    fun `the answer 422 of a suspend says that suspend can be off`() {
-        val suspend = file.path("paths").path("/api/v1/agent-sandboxes/{id}/suspend").path("post")
+    fun `the answer 422 of a suspend and of a resume says that suspend can be off`() {
+        listOf("suspend", "resume").forEach {
+            val call = file.path("paths").path("/api/v1/agent-sandboxes/{id}/$it").path("post")
 
-        assertTrue("suspend is off" in suspend.path("responses").path("422").path("description").asString())
+            assertTrue("suspend is off" in call.path("responses").path("422").path("description").asString(), it)
+        }
     }
 
     @Test
