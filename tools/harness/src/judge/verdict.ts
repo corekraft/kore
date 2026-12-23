@@ -207,7 +207,8 @@ function undeclaredAppFlagsMismatch(flags: UndeclaredAppFlag[]): string {
 const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
   activation: activationMismatch,
   none: noneMismatch,
-  "staged-release": () => undefined,
+  "staged-release": () =>
+    "staged-release has no judge match rule yet, so the judge cannot check its release file, render line or revert line. Declare a pattern that fits the diff.",
   "no-behaviour-change": (h) =>
     h["noBehaviouralDiff"] === true
       ? undefined
