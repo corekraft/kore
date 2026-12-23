@@ -1,0 +1,14 @@
+apiVersion: platform.kore.dev/v1alpha1
+kind: Service
+metadata:
+  name: lanes
+  annotations:
+    argocd.argoproj.io/compare-options: IgnoreExtraneous
+spec:
+  organization: platform
+  repository: github.com/corekraft/kore
+  path: apps/lanes
+  environments: ["nonprod"]
+  gateway: internal
+  components:
+    bff: {}
