@@ -1,19 +1,18 @@
-mock_provider "vault" {
-  mock_resource "vault_auth_backend" {
-    defaults = {
-      accessor = "auth_kubernetes_0a1b2c"
-    }
-  }
-}
-
 variables {
-  vault_address      = "https://openbao.kore-nonprod.example.invalid"
+  vault_address      = "http://127.0.0.1:18630"
   kubernetes_host    = "https://kubernetes.default.svc"
   kubernetes_ca_cert = "example-ca-certificate"
 }
 
 run "policy_gives_each_caller_read_below_its_own_namespace" {
   command = plan
+
+  override_resource {
+    target = vault_auth_backend.kubernetes
+    values = {
+      accessor = "auth_kubernetes_0a1b2c"
+    }
+  }
 
   assert {
     condition     = vault_policy.kore_suborgs.policy == "path \"secret/data/{{identity.entity.aliases.auth_kubernetes_0a1b2c.metadata.service_account_namespace}}/*\" {\n  capabilities = [\"read\"]\n}\n"
@@ -23,6 +22,13 @@ run "policy_gives_each_caller_read_below_its_own_namespace" {
 
 run "role_binds_the_reader_and_gives_only_the_templated_policy" {
   command = plan
+
+  override_resource {
+    target = vault_auth_backend.kubernetes
+    values = {
+      accessor = "auth_kubernetes_0a1b2c"
+    }
+  }
 
   assert {
     condition     = vault_mount.secret.path == "secret" && vault_mount.secret.options["version"] == "2" && contains(vault_kubernetes_auth_backend_role.kore_suborgs.bound_service_account_names, "suborg-reader") && contains(vault_kubernetes_auth_backend_role.kore_suborgs.bound_service_account_namespaces, "*") && length(vault_kubernetes_auth_backend_role.kore_suborgs.token_policies) == 1
