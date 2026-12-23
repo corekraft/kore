@@ -178,6 +178,68 @@ class LaneSubjectCheckTest :
                 refused.single().fix shouldBe "Send requests as a JSON array of request objects."
             }
 
+            it("refuses more than 50 requests with the rule maxItems, at the pointer of the requests") {
+                val body = undercurrent()
+                val requests = body.putArray("requests")
+                repeat(51) { requests.add(undercurrent().firstRequest()) }
+
+                LaneSubjectCheck.check(body).shouldContainExactly(SubjectRefusal("/requests", "maxItems"))
+            }
+
+            it("refuses a link outside the corekraft organisation with the rule pattern, at the pointer of the link") {
+                val body = undercurrent()
+                body.firstRequest().put("link", "https://github.com/other/kore/issues/1")
+
+                LaneSubjectCheck.check(body)
+                    .shouldContainExactly(SubjectRefusal("/requests/0/link", "pattern"))
+            }
+
+            it("refuses a negative spend with the rule minimum, at the pointer of the spend") {
+                val body = undercurrent()
+                body.firstRequest().put("spendCents", -1)
+
+                LaneSubjectCheck.check(body)
+                    .shouldContainExactly(SubjectRefusal("/requests/0/spendCents", "minimum"))
+            }
+
+            it("refuses a negative station count with the rule minimum, at the pointer of the station") {
+                val body = undercurrent()
+                (body.get("stations") as ObjectNode).put("live", -1)
+
+                LaneSubjectCheck.check(body)
+                    .shouldContainExactly(SubjectRefusal("/stations/live", "minimum"))
+            }
+
+            it("refuses a station outside its five words with the rule enum, at the pointer of the station") {
+                val body = undercurrent()
+                body.firstRequest().put("station", "shipped")
+
+                LaneSubjectCheck.check(body)
+                    .shouldContainExactly(SubjectRefusal("/requests/0/station", "enum"))
+            }
+
+            it("refuses a band outside its four words with the rule enum, at the pointer of the band") {
+                val body = undercurrent()
+                body.firstRequest().put("band", "stale")
+
+                LaneSubjectCheck.check(body)
+                    .shouldContainExactly(SubjectRefusal("/requests/0/band", "enum"))
+            }
+
+            it("refuses a schemaVersion other than 1 with the rule enum, at the pointer of schemaVersion") {
+                val body = undercurrent()
+                body.put("schemaVersion", 2)
+
+                LaneSubjectCheck.check(body).shouldContainExactly(SubjectRefusal("/schemaVersion", "enum"))
+            }
+
+            it("refuses a kind other than lane with the rule enum, at the pointer of kind") {
+                val body = undercurrent()
+                body.put("kind", "team")
+
+                LaneSubjectCheck.check(body).shouldContainExactly(SubjectRefusal("/kind", "enum"))
+            }
+
             it("accepts a link and a key whose names are long and hyphenated") {
                 val body = undercurrent()
                 body.firstRequest()
@@ -195,6 +257,9 @@ class LaneSubjectCheckTest :
                 val refused = LaneSubjectCheck.check(body)
 
                 refused.shouldContainExactly(SubjectRefusal("/requests/0/key", "redaction"))
+                refused.single().fix shouldBe
+                    "Remove the path, the token, the email, the owner name, the tailnet address " +
+                    "or a run of 32 or more letters, digits, +, _ or = with no break."
                 refused.toString() shouldNotContain run
             }
 
