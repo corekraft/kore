@@ -216,7 +216,8 @@ test("the play of kore-agent-runner does not install the wrapper, since incus ru
   const plays: { hosts: string; roles: (string | { role: string })[] }[] =
     parse(await readRoot("infra/hosts/vps/epyc.yaml"));
   const play = plays.find((candidate) => candidate.hosts === "kore-agent-runner");
-  const names = (play?.roles ?? []).map((role) =>
+  assert.ok(play, "epyc.yaml has no play for kore-agent-runner");
+  const names = play.roles.map((role) =>
     typeof role === "string" ? role : role.role,
   );
   assert.ok(!names.includes("agent-panes"));
@@ -291,7 +292,7 @@ test("with kernel-reboot-in-window off, the installed wrapper refuses stop and r
     assert.match(outcome.stderr, /kernel-reboot-in-window was off/);
     assert.match(
       outcome.stderr,
-      /The flag stays off until the reboot path of Add the kernel reboot playbook with its window \(https:\/\/github\.com\/corekraft\/kore\/issues\/1539\) can stop panes/,
+      /kernel-reboot-in-window stays off until the reboot path of Add the kernel reboot playbook with its window \(https:\/\/github\.com\/corekraft\/kore\/issues\/1539\) can stop panes/,
     );
     assert.doesNotMatch(outcome.stderr, /harness flag activate|set kernel-reboot-in-window on/i);
     assert.doesNotMatch(outcome.stderr, /kore-vps/);
