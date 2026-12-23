@@ -6,6 +6,7 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -107,8 +108,10 @@ class OpenBaoSecretStore(
             exchange.cancel(true)
             Thread.currentThread().interrupt()
             throw StoreFailure("the request to OpenBao was interrupted")
-        } catch (failure: ExecutionException) {
-            throw StoreFailure("the request to OpenBao failed with ${(failure.cause ?: failure)::class.simpleName}")
+        } catch (failed: ExecutionException) {
+            val cause = failed.cause ?: failed
+            if (cause !is IOException) throw cause
+            throw StoreFailure("the request to OpenBao failed with ${cause::class.simpleName}")
         }
     }
 }
