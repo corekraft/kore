@@ -8,6 +8,7 @@ import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardOpenOption.CREATE
 import java.nio.file.StandardOpenOption.SYNC
 import java.nio.file.StandardOpenOption.TRUNCATE_EXISTING
+import org.slf4j.LoggerFactory
 import tools.jackson.core.JacksonException
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import tools.jackson.module.kotlin.readValue
@@ -17,6 +18,8 @@ private const val SUFFIX = ".json"
 
 class SandboxRecordFiles(private val directory: Path) {
     private val json = jacksonObjectMapper()
+    private val log = LoggerFactory.getLogger(SandboxRecordFiles::class.java)
+    private val logged = mutableSetOf<Path>()
 
     @Synchronized
     fun get(id: String): SandboxRecord? = fileOf(id)?.takeIf { Files.exists(it) }?.let(::read)
@@ -44,7 +47,7 @@ class SandboxRecordFiles(private val directory: Path) {
         get(id)?.let(change)?.also(::put)
 
     @Synchronized
-    fun write(id: String, next: (SandboxRecord?) -> SandboxRecord) = put(next(get(id)))
+    fun write(id: String, next: (SandboxRecord?) -> SandboxRecord): SandboxRecord = next(get(id)).also(::put)
 
     @Synchronized
     fun remove(id: String) {
@@ -59,7 +62,8 @@ class SandboxRecordFiles(private val directory: Path) {
 
     private fun readable(file: Path): SandboxRecord? = try {
         read(file)
-    } catch (_: SubstrateFailed) {
+    } catch (failure: SubstrateFailed) {
+        if (logged.add(file)) log.warn("{}", failure.message)
         null
     }
 

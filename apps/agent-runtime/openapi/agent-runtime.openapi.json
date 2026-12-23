@@ -403,7 +403,7 @@
           "sandboxes": { "type": "array", "items": { "$ref": "#/components/schemas/AgentSandbox" } },
           "notices": {
             "type": "array",
-            "description": "Messages to the owner about the end of a marked agent sandbox that this caller can see. The service keeps them in memory.",
+            "description": "Messages to the owner about the end of a marked agent sandbox that this caller can see. A notice about a record that the service cannot read goes to each caller of the suborg. The service keeps them in memory.",
             "items": {
               "type": "object",
               "required": ["sandboxId", "message"],

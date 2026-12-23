@@ -14,8 +14,12 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.io.TempDir
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 
+@ExtendWith(OutputCaptureExtension::class)
 class SandboxRecordFilesTest {
     @TempDir
     lateinit var directory: Path
@@ -60,6 +64,17 @@ class SandboxRecordFilesTest {
         val refused = assertThrows(SubstrateFailed::class.java) { files.get("8") }
         val named = "${directory.resolve("8.json")} is not a record of an agent sandbox. Restore the file"
         assertTrue(named in refused.message.orEmpty(), refused.message)
+    }
+
+    @Test
+    fun `a file that the list skips is logged once, with the cause`(output: CapturedOutput) {
+        val files = SandboxRecordFiles(directory)
+        Files.writeString(directory.resolve("8.json"), "not a record")
+
+        repeat(3) { files.all() }
+
+        val cause = "${directory.resolve("8.json")} is not a record of an agent sandbox."
+        assertEquals(1, output.out.lines().count { cause in it }, output.out)
     }
 
     @Test

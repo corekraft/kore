@@ -182,10 +182,32 @@ class SubstrateRestartTest {
             listOf(
                 "The service cannot read the record of the agent sandbox bad, so it does not end it. " +
                     "End its session in the account settings. Then restore bad.json in the directory of " +
-                    "agent-runtime.substrate.records, or delete it and its actor with kubectl-ate.",
+                    "agent-runtime.substrate.records; the service log names the cause. Only if the file " +
+                    "does not parse, delete it and its actor with kubectl-ate.",
             ),
             service.notices("factory") { _, _ -> false }.map { it.message },
         )
+    }
+
+    @Test
+    fun `a late repeat of a cut-off start does not move its start time`() {
+        fault = { if (it == "resume") throw Error("the service stops here") }
+        assertThrows(Error::class.java) { started().start(request(key = "key-a")) }
+        fault = {}
+        val first = clock.now
+        clock.now = clock.now.plusSeconds(3600)
+
+        val repeated = started().start(request(key = "key-a"))
+
+        assertEquals(first, repeated.startedAt)
+        assertEquals(first, started().list("factory").single().startedAt)
+    }
+
+    @Test
+    fun `a record file that cannot be read counts against the quota, because its actor can still run`() {
+        Files.writeString(directory.resolve("bad.json"), "not a record")
+
+        assertThrows(QuotaExceeded::class.java) { started().start(request("single")) }
     }
 
     private fun repeatWithAnotherMarkIsRefused(cutAt: String, first: Boolean) {

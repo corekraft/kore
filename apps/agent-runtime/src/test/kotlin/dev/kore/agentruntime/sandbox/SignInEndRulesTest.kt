@@ -217,6 +217,20 @@ class SignInEndRulesTest {
     }
 
     @Test
+    fun `with no sign-out adapter the log says how to fix it`(output: CapturedOutput) {
+        val ids = object : SandboxIds {
+            override fun next(): String = "7"
+        }
+        val confirming = ArchivePort { ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b") }
+        val service = SandboxService(FakeSandboxCluster(), settings, clock, ids, confirming)
+
+        service.stop(service.started())
+
+        val fix = "No sign-out adapter is set. Ask the owner of agent-runtime to set one."
+        assertTrue(fix in output.out, output.out)
+    }
+
+    @Test
     fun `an agent sandbox with no mark keeps the 2 hour idle end, with no sign-out and no warning`() {
         val service = service()
         service.started(signIn = false)

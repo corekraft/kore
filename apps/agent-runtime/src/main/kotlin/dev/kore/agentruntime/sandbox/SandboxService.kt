@@ -84,7 +84,7 @@ class SandboxService(
         val counted = existing.count {
             it.spec.suborg == request.suborg && it.state != SandboxState.GONE &&
                 !(it.state == SandboxState.HELD && it.spec.id in leftOfThisStart)
-        }
+        } + cluster.unreadable().size
         if (counted >= quota) throw QuotaExceeded(request.suborg, quota)
         val spec = SandboxSpec(
             idFor(request),
@@ -303,7 +303,8 @@ class SandboxService(
         cluster.unreadable().filter(toldUnreadable::add).forEach { id ->
             val message = "The service cannot read the record of the agent sandbox $id, so it does not end it. " +
                 "End its session in the account settings. Then restore $id.json in the directory of " +
-                "agent-runtime.substrate.records, or delete it and its actor with kubectl-ate."
+                "agent-runtime.substrate.records; the service log names the cause. Only if the file does not " +
+                "parse, delete it and its actor with kubectl-ate."
             suborgs.forEach { notices.tell(it, id, message) }
         }
     }
@@ -378,7 +379,8 @@ class SandboxService(
                 tell(record, "The agent sandbox $id ends and is signed out. End its session in the account settings.")
             }
         } catch (failed: RuntimeException) {
-            log.warn("The sign-out of the agent sandbox {} failed: {}", id, failed.javaClass.simpleName)
+            val cause = if (failed is NoSignOutAdapter) failed.message else failed.javaClass.simpleName
+            log.warn("The sign-out of the agent sandbox {} failed: {}", id, cause)
             if (signOutFailed.add(id)) {
                 tell(record, "The sign-out of the agent sandbox $id failed. End its session in the account settings now.")
             }
