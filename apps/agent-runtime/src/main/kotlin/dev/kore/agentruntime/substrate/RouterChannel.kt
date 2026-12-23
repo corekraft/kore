@@ -48,8 +48,8 @@ private class RoutedTerminal(
     private val closed = AtomicBoolean()
 
     override fun close() {
-        socket.close()
         if (closed.compareAndSet(false, true)) release()
+        socket.close()
     }
 }
 

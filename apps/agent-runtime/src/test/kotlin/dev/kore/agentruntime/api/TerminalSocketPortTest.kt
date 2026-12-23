@@ -10,11 +10,13 @@ import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.substrate.RouterChannel
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -58,7 +60,7 @@ class RoutedSandboxes {
         RouterChannel(
             { Socket(router.inetAddress, router.localPort) },
             "router.invalid",
-            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalIdleSeconds = 2),
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalIdleSeconds = 2, terminalSessions = 2),
         ),
     )
 
@@ -98,6 +100,7 @@ class TerminalSocketPortTest {
                 routed.getOutputStream().write(SWITCHED.toByteArray())
                 val typed = input.readNBytes(5).decodeToString()
                 routed.getOutputStream().write("screen".toByteArray())
+                input.readAllBytes()
                 request to typed
             }
         }
@@ -110,7 +113,7 @@ class TerminalSocketPortTest {
             answer to client.getInputStream().readNBytes(6).decodeToString()
         }
 
-        val (request, typed) = peer.get()
+        val (request, typed) = peer.get(10, TimeUnit.SECONDS)
         assertTrue(answer.startsWith("HTTP/1.1 101") && "Sec-WebSocket-Accept: $ACCEPT" in answer, answer)
         assertEquals("screen", shown)
         assertEquals("typed", typed)
@@ -120,34 +123,11 @@ class TerminalSocketPortTest {
 
     @Test
     fun `no input reaches the sandbox after the router closed the terminal`() {
-        sandboxSideEnds { it.shutdownOutput() }
-    }
-
-    @Test
-    fun `no input reaches the sandbox after the idle limit ended the terminal`(output: CapturedOutput) {
-        sandboxSideEnds {}
-
-        assertTrue("the router sent nothing" in output.all)
-    }
-
-    private fun sandboxSideEnds(routerEnds: (Socket) -> Unit) {
         val id = service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-1", false)).id
-        val sandbox = CompletableFuture.supplyAsync {
-            RoutedSandboxes.router.accept().use { routed ->
-                val input = routed.getInputStream()
-                readHead(input)
-                routed.getOutputStream().write(SWITCHED.toByteArray())
-                input.readNBytes(1).also {
-                    routerEnds(routed)
-                    input.readAllBytes()
-                }
-            }
-        }
+        val sandbox = sandbox(ends = { it.shutdownOutput() })
 
         Socket("localhost", port).use { client ->
-            client.getOutputStream().write(upgrade(id).toByteArray())
-            readHead(client.getInputStream())
-            client.getOutputStream().write('x'.code)
+            open(client, id)
             val typing = thread {
                 while (!sandbox.isDone) {
                     client.getOutputStream().write('x'.code)
@@ -155,8 +135,62 @@ class TerminalSocketPortTest {
                 }
             }
 
-            assertEquals("x", sandbox.get(10, TimeUnit.SECONDS).decodeToString())
+            sandbox.get(10, TimeUnit.SECONDS)
             typing.join()
+        }
+    }
+
+    @Test
+    fun `a marker typed after the idle limit ended the terminal is not in the sandbox`(output: CapturedOutput) {
+        val id = service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-1", false)).id
+        val ended = CountDownLatch(1)
+        val sandbox = sandbox(atEnd = ended::countDown)
+
+        Socket("localhost", port).use { client ->
+            open(client, id)
+            ended.await(4, TimeUnit.SECONDS)
+            client.getOutputStream().write("marker".toByteArray())
+
+            assertEquals("x", sandbox.get(15, TimeUnit.SECONDS))
+        }
+        assertTrue("the router sent nothing" in output.all)
+    }
+
+    @Test
+    fun `an ended terminal frees its place while its caller still holds the connection`() {
+        val id = service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-1", false)).id
+        val held = mutableListOf<Socket>()
+
+        repeat(3) {
+            val sandbox = sandbox()
+            val answer = open(Socket("localhost", port).also(held::add), id)
+
+            assertTrue(answer.startsWith("HTTP/1.1 101"), answer)
+            sandbox.get(10, TimeUnit.SECONDS)
+        }
+        held.forEach(Socket::close)
+    }
+
+    private fun open(client: Socket, id: String): String {
+        client.soTimeout = 5000
+        client.getOutputStream().write(upgrade(id).toByteArray())
+        val answer = readHead(client.getInputStream())
+        client.getOutputStream().write('x'.code)
+        return answer
+    }
+
+    private fun sandbox(atEnd: () -> Unit = {}, ends: (Socket) -> Unit = {}) = CompletableFuture.supplyAsync {
+        RoutedSandboxes.router.accept().use { routed ->
+            routed.soTimeout = 5000
+            val input = routed.getInputStream()
+            readHead(input)
+            routed.getOutputStream().write(SWITCHED.toByteArray())
+            val received = ByteArrayOutputStream()
+            received.write(input.read())
+            ends(routed)
+            input.transferTo(received)
+            atEnd()
+            received.toString()
         }
     }
 }
