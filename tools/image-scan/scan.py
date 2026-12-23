@@ -1,0 +1,139 @@
+import hashlib
+import json
+import os
+import re
+import subprocess
+import tempfile
+
+import image_file
+from archives import ScanError
+
+BATCH_BYTES = 512 * 1024**2
+TEXT_LINE = b"scan\n"
+PRINTABLE = bytes(byte if 32 <= byte < 127 or byte in b"\t\n\r" else 10 for byte in range(256))
+WIDE = (re.compile(rb"(?:[\x20-\x7e]\x00){8,}"), re.compile(rb"(?:\x00[\x20-\x7e]){8,}"))
+PEM = re.compile(
+    rb"-----BEGIN [A-Z0-9 ]*PRIVATE KEY[A-Z ]*-----(?:\s|\\[rn])+(?:[A-Za-z0-9-]+:[^\n]*(?:\s|\\[rn])+)*"
+    rb"[A-Za-z0-9+/]{40,}[A-Za-z0-9+/=]*(?:(?:\s|\\[rn])+[A-Za-z0-9+/=]+)*(?:\s|\\[rn])+-----END [A-Z0-9 ]*PRIVATE KEY"
+)
+FOUND = 183
+RULES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rules.yaml")
+
+
+def view(data):
+    wide = [match.replace(b"\x00", b"") for pattern in WIDE for match in pattern.findall(data)]
+    text = b"\n".join([data.translate(PRINTABLE), *wide])
+    return TEXT_LINE + text.replace(b"trufflehog:ignore", b"trufflehog_ignore")
+
+
+def refuse_a_skip(log):
+    for line in log.splitlines():
+        try:
+            entry = json.loads(line)
+            level, message = entry.get("level", ""), entry.get("msg", "")
+        except (ValueError, AttributeError):
+            continue
+        if level.startswith("error") or "skipping file" in message or message.startswith("non-critical error"):
+            raise ScanError(
+                "The scanner did not read each file: it logged \"%s\", so nothing is pushed. Run the scan on this image "
+                "file with the same scanner version to find the file." % message
+            )
+
+
+class Batch:
+    def __init__(self, folder, run, scanner, options):
+        self.folder = folder
+        self.run = run
+        self.scanner = scanner
+        self.options = options
+        self.pending = {}
+        self.size = 0
+        self.number = 0
+        self.findings = []
+
+    def add(self, place, path, data):
+        self.number += 1
+        name = os.path.join(self.folder, "%d.scan" % self.number)
+        text = view(data)
+        with open(name, "wb") as file:
+            file.write(text)
+        source = {"place": place, "path": path, "sha256": hashlib.sha256(data).hexdigest()}
+        self.pending[name] = source
+        for match in PEM.finditer(text):
+            self.keep({**source, "line": text.count(b"\n", 0, match.start()), "rule": "pem-private-key"})
+        self.size += len(data)
+        if self.size >= BATCH_BYTES:
+            self.flush()
+
+    def keep(self, finding):
+        if finding not in self.findings:
+            self.findings.append(finding)
+
+    def flush(self):
+        if not self.pending:
+            return
+        command = [
+            self.scanner,
+            "filesystem",
+            "--json",
+            "--fail",
+            "--no-update",
+            "--no-verification",
+            "--no-color",
+            "--log-level=5",
+            "--results=verified,unknown,unverified",
+            "--archive-timeout=10m",
+            *self.options,
+            self.folder,
+        ]
+        try:
+            code, out, log = self.run(command)
+        except (OSError, subprocess.SubprocessError) as error:
+            raise ScanError(
+                "The scanner %s did not run (%s), so nothing is pushed. Check the step that installs it, then rerun the "
+                "workflow." % (self.scanner, type(error).__name__)
+            ) from None
+        results = list(self.parse(out))
+        if code != 0 and not (code == FOUND and results):
+            raise ScanError(
+                "The scanner failed with exit %d, so nothing is pushed. Its output is not printed, because it can hold "
+                "a value. Rerun the workflow." % code
+            )
+        refuse_a_skip(log)
+        for finding in results:
+            self.keep(finding)
+        for name in self.pending:
+            os.remove(name)
+        self.pending = {}
+        self.size = 0
+
+    def parse(self, out):
+        for line in out.splitlines():
+            if not line.strip():
+                continue
+            try:
+                result = json.loads(line)
+                meta = result["SourceMetadata"]["Data"]["Filesystem"]
+                source = self.pending[meta["file"]]
+                custom = (result.get("ExtraData") or {}).get("name")
+                rule = custom if result["DetectorName"] == "CustomRegex" and custom else result["DetectorName"]
+            except (ValueError, KeyError, TypeError):
+                raise ScanError(
+                    "The scanner printed a result that names no file of this scan, so the scan cannot be trusted and "
+                    "nothing is pushed. Check the version of the scanner in .mise.toml."
+                ) from None
+            yield {**source, "line": max(meta.get("line", 2) - 1, 1), "rule": rule}
+
+
+def scanner_process(command):
+    done = subprocess.run(command, capture_output=True, timeout=3600)
+    return done.returncode, done.stdout.decode(errors="replace"), done.stderr.decode(errors="replace")
+
+
+def scan(path, run, scanner, options=("--config=" + RULES,)):
+    with tempfile.TemporaryDirectory() as folder:
+        batch = Batch(folder, run, scanner, options)
+        for place, name, data in image_file.files(path):
+            batch.add(place, name, data)
+        batch.flush()
+        return batch.findings

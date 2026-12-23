@@ -1,0 +1,142 @@
+import hashlib
+import json
+import pathlib
+import tempfile
+import unittest
+from unittest import mock
+
+import scan
+from test_image_file import ImageCase
+
+MARK = b"PLANTED-SECRET"
+VALUE = MARK + b"-7f3a"
+
+
+def fake_scanner(exit_code=None, log=(), seen=None):
+    def run(command):
+        folder = pathlib.Path(command[-1])
+        results = []
+        for path in sorted(folder.iterdir()):
+            data = path.read_bytes()
+            if seen is not None:
+                seen.append(data)
+            for number, line in enumerate(data.split(b"\n"), start=1):
+                if MARK in line:
+                    source = {"Filesystem": {"file": str(path), "line": number}}
+                    result = {"SourceMetadata": {"Data": source}, "DetectorName": "CustomRegex", "ExtraData": {"name": "planted"}, "Raw": VALUE.decode()}
+                    results.append(json.dumps(result))
+        code = exit_code if exit_code is not None else 183 if results else 0
+        return code, "\n".join(results), "\n".join(["a banner", *(json.dumps(entry) for entry in log)])
+
+    return run
+
+
+def pem_key(lines):
+    mark = "-----%s PRIVATE KEY-----"
+    return "\n".join([mark % "BEGIN", *["A" * 64] * lines, mark % "END", ""]).encode()
+
+
+class ScanCase(ImageCase):
+    def scan(self, image, run=None):
+        return scan.scan(image[1], run or fake_scanner(), "trufflehog")
+
+    def found(self, image, run=None):
+        return [(finding["place"], finding["rule"]) for finding in self.scan(image, run)]
+
+
+class FindingsTest(ScanCase):
+    def test_gives_no_finding_for_an_image_without_a_secret(self):
+        self.assertEqual([], self.scan(self.image([("app/readme", b"hello\n")])))
+
+    def test_names_the_place_the_line_the_rule_and_the_sha256_of_the_file_and_no_value(self):
+        content = b"first\nkey=" + VALUE + b"\n"
+
+        findings = self.scan(self.image([("app/env", content)]))
+
+        digest = hashlib.sha256(content).hexdigest()
+        self.assertEqual([{"place": "layer 1: app/env", "path": "app/env", "line": 2, "rule": "planted", "sha256": digest}], findings)
+
+    def test_finds_text_that_a_file_holds_as_utf_16(self):
+        for encoding in ("utf-16-le", "utf-16-be"):
+            with self.subTest(encoding):
+                image = self.image([("app/strings", b"\x00\x01" + VALUE.decode().encode(encoding))])
+
+                self.assertIn(("layer 1: app/strings", "planted"), self.found(image))
+
+    def test_finds_a_private_key_of_any_size_in_lines_or_in_one_escaped_line(self):
+        for content, line in ((b"note\n" + pem_key(1), 2), (b"note\n" + pem_key(50), 2), (pem_key(2).replace(b"\n", b"\\n"), 1)):
+            with self.subTest(len(content)):
+                findings = self.scan(self.image([("app/key.pem", content)]))
+
+                self.assertEqual([("pem-private-key", line)], [(finding["rule"], finding["line"]) for finding in findings])
+
+    def test_takes_no_header_without_a_key_for_a_private_key(self):
+        self.assertEqual([], self.found(self.image([("lib/x.so", b"\x00" + pem_key(0).replace(b"\n", b"\x00" * 80))])))
+
+    def test_writes_no_file_under_a_name_that_the_image_gives(self):
+        nested = self.folder / "a" / "b"
+        nested.mkdir(parents=True)
+
+        with mock.patch.object(tempfile, "tempdir", str(nested)):
+            self.scan(self.image([("../../escaped", b"x")]))
+
+        self.assertEqual([], list(self.folder.rglob("escaped")))
+
+    def test_hands_the_scanner_printable_text_behind_a_text_line(self):
+        seen = []
+
+        self.scan(self.image([("bin/tool", b"\x7fELF\x00\x01word")]), fake_scanner(seen=seen))
+
+        self.assertIn(b"scan\n\nELF\n\nword", seen)
+
+    def test_takes_away_the_comment_that_makes_the_scanner_ignore_a_line(self):
+        seen = []
+
+        self.scan(self.image([("a", VALUE + b" # trufflehog:ignore")]), fake_scanner(seen=seen))
+
+        self.assertNotIn(b"trufflehog:ignore", b"".join(seen))
+
+
+class StopsTest(ScanCase):
+    def refused(self, run):
+        with self.assertRaises(scan.ScanError) as raised:
+            self.scan(self.image([("a", VALUE)]), run)
+        self.assertNotIn(VALUE.decode(), str(raised.exception))
+        return str(raised.exception)
+
+    def test_stops_when_the_scanner_fails(self):
+        self.assertIn("exit 2", self.refused(fake_scanner(exit_code=2)))
+
+    def test_stops_when_the_scanner_reports_a_finding_and_prints_none(self):
+        self.assertIn("exit 183", self.refused(lambda command: (183, "", "")))
+
+    def test_stops_when_the_scanner_is_missing(self):
+        def missing(command):
+            raise FileNotFoundError(command[0])
+
+        self.assertIn("did not run", self.refused(missing))
+
+    def test_stops_when_the_scanner_says_that_it_skipped_or_could_not_read_a_file(self):
+        for entry in (
+            {"level": "info-5", "msg": "skipping file: extension is ignored"},
+            {"level": "info-2", "msg": "non-critical error processing chunk"},
+            {"level": "error", "msg": "error scanning file"},
+        ):
+            with self.subTest(entry["msg"]):
+                self.assertIn(entry["msg"], self.refused(fake_scanner(log=[entry])))
+
+    def test_asks_the_scanner_for_its_debug_log_to_fail_on_a_finding_and_to_use_the_own_rules(self):
+        commands = []
+
+        def run(command):
+            commands.append(command)
+            return 0, "", ""
+
+        self.scan(self.image([("a", b"")]), run)
+
+        for option in ("--log-level=5", "--fail", "--no-verification", "--config=" + scan.RULES):
+            self.assertIn(option, commands[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
