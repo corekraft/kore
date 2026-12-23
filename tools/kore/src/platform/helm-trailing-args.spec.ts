@@ -125,7 +125,11 @@ test("the canary prober arguments are given the repository and the component", (
   ]);
 });
 
-function withUndercurrentFlag(on: boolean, names: string[]): Repository {
+function withUndercurrentFlag(
+  on: boolean,
+  names: string[],
+  features: Record<string, boolean> = {},
+): Repository {
   return {
     root: "/repo",
     versions: { tools: {}, kubernetes: "1.34", components: {}, images: {} },
@@ -142,7 +146,7 @@ function withUndercurrentFlag(on: boolean, names: string[]): Repository {
       platform: { domain: "kore.internal", organizationId: "kore" },
       secrets: { storeName: "openbao", sourceNamespace: "secrets" },
       telemetry: { otlpEndpoint: "http://otel.kore.internal:4317" },
-      features: { "undercurrent-delivery": on },
+      features: { "undercurrent-delivery": on, ...features },
     },
     suborgs: [],
     serviceRecords: names.map((name) => ({ name, organization: "platform" })),
@@ -164,6 +168,43 @@ test("with undercurrent-delivery on, the observability chart keeps the undercurr
   trailingArgs(repo, component);
   expect(vi.mocked(registeredServiceHelmArgs).mock.calls).toStrictEqual([
     [repo.environment, "kore-platform-apis", ["checkout", "undercurrent"]],
+  ]);
+});
+
+test("with lanes-delivery off, the dashboard, the probe target and the probe alert get no lanes record, so the held Service record gets none of them", () => {
+  markers();
+  const repo = withUndercurrentFlag(true, ["checkout", "lanes"], {
+    "lanes-delivery": false,
+  });
+  trailingArgs(repo, component);
+  expect(vi.mocked(registeredServiceHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", ["checkout"]],
+  ]);
+  const checkout = { name: "checkout", organization: "platform" };
+  expect(vi.mocked(probeTargetHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", [checkout]],
+  ]);
+  expect(vi.mocked(probeAlertHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", [checkout]],
+  ]);
+});
+
+test("with lanes-delivery on, the lanes record keeps its dashboard and its probe target", () => {
+  markers();
+  const repo = withUndercurrentFlag(true, ["checkout", "lanes"], {
+    "lanes-delivery": true,
+  });
+  trailingArgs(repo, component);
+  expect(vi.mocked(registeredServiceHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", ["checkout", "lanes"]],
+  ]);
+  const checkout = { name: "checkout", organization: "platform" };
+  const lanes = { name: "lanes", organization: "platform" };
+  expect(vi.mocked(probeTargetHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", [checkout, lanes]],
+  ]);
+  expect(vi.mocked(probeAlertHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", [checkout, lanes]],
   ]);
 });
 

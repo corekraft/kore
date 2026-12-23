@@ -80,7 +80,7 @@ const imageValue = (name: "frontend" | "bff", set: string): string =>
   new RegExp(`- name: ${name}\\.image\\n\\s+value: (.*)`).exec(set)![1]!;
 
 test("with no appImages the delivery renders byte-identical to its golden render, so the chart changes nothing until a caller passes the value", async () => {
-  const rendered = await delivery();
+  const rendered = await delivery("--set-json", 'heldServices=["lanes"]');
   const golden = await readFile(
     join(
       await findRoot(),

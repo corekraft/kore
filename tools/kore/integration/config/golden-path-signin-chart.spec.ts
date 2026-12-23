@@ -99,8 +99,13 @@ const signinOn = [
   `signin.issuerUri=${issuer}`,
 ];
 
-test("with golden-path-signin off the delivery renders byte-identical to its golden render, which holds the Undercurrent record back in the ApplicationSet", async () => {
-  const rendered = await render("golden-path-delivery", ...delivery);
+test("with golden-path-signin off the delivery renders byte-identical to its golden render, which holds the Undercurrent and the Lanes records back in the ApplicationSet", async () => {
+  const rendered = await render(
+    "golden-path-delivery",
+    ...delivery,
+    "--set-json",
+    'heldServices=["lanes"]',
+  );
   assert.equal(
     rendered.trimEnd(),
     (await fixture("golden-path-delivery-default.golden.yaml")).trimEnd(),

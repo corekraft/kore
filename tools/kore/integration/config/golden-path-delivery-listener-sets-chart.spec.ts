@@ -226,9 +226,11 @@ test("with service-listener-sets off, the render is the golden render", async ()
     ),
     "utf8",
   );
-  expect(withoutSourceHeaders(await delivery()).trimEnd()).toBe(
-    withoutSourceHeaders(golden).trimEnd(),
-  );
+  expect(
+    withoutSourceHeaders(
+      await delivery("--set-json", 'heldServices=["lanes"]'),
+    ).trimEnd(),
+  ).toBe(withoutSourceHeaders(golden).trimEnd());
 });
 
 test("an external service gets the zone of its suborg and the external issuer", async () => {

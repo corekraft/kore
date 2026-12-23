@@ -206,6 +206,14 @@
         "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
       }
     },
+    "heldServices": {
+      "description": "The names of the Service records that kore holds back while their feature flag is not on, such as lanes while lanes-delivery is not true. The ApplicationSet selector leaves each name out, and the records Application excludes its file. The hold is set whether or not the record file exists, so a record that merges after a converge is held by the next render. Absent, the render holds back no name that kore adds.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+      }
+    },
     "excludedServices": {
       "description": "The names of the Service records that do not apply to the environment, because spec.environments names other environments only. Set by kore from the records at the revision. The ApplicationSet selector leaves each name out, so it makes no Application for a record with no namespace in the environment. Absent, the selector holds back only undercurrent while undercurrentDelivery is off.",
       "type": "array",
