@@ -87,9 +87,13 @@ class SubstrateSandboxCluster(
         val unfinished = records.write(spec.id) { before ->
             if (before?.state == SandboxState.ARCHIVING) throw SandboxNotHeld(spec.id, SandboxState.ARCHIVING)
             if (before != null && before.spec.signIn != spec.signIn) throw SignInChanged()
-            record.copy(spec = record.spec.copy(requestKey = null), startedAt = before?.startedAt ?: startedAt)
+            record.copy(
+                spec = record.spec.copy(requestKey = null),
+                startedAt = before?.startedAt ?: startedAt,
+                lastActiveAt = before?.lastActiveAt ?: startedAt,
+            )
         }
-        val started = record.copy(startedAt = unfinished.startedAt)
+        val started = record.copy(startedAt = unfinished.startedAt, lastActiveAt = unfinished.lastActiveAt)
         var ours = false
         try {
             ours = actor(spec.id) == null
