@@ -128,6 +128,50 @@ authorizes each `~/.config/kore/epyc-guest-keys/*.pub` on the controller in the
 VMs, for a client that cannot use `ProxyJump`, such as a phone.
 k3s in the two cluster VMs is not built yet.
 
+### The filesystem for the state of Agent Substrate actors
+
+`atelet` keeps the state of each actor, its memory included, in `/var/lib/ate`.
+The `ate-state` role runs before the `k3s` role on the two cluster VMs. With
+`ate_state_volume` false, the default, it makes `/var/lib/ate` empty and
+immutable, so that nothing writes there, root included. `atelet` then stops at
+its start. So Agent Substrate does not run on a VM without its own filesystem.
+
+With `ate_state_volume` true, as for `kore-nonprod` only, the role also mounts
+an ext4 filesystem on that directory, before k3s at each start. The filesystem
+is on a second virtual disk, so no loop file is on the root disk. The disk is a
+30 GiB block volume of the thin pool, `kore-nonprod-atestate`. The `epyc-vms`
+role makes and attaches it, with the size `state_disk` of its VM list.
+
+- `ate_state_device` is the path of the disk in the VM. The inventory sets it.
+- The role formats only an empty disk. It refuses a disk that holds other data.
+- Without the disk, the run stops and the directory stays immutable.
+- A first run needs no restart of k3s.
+
+Run `ansible-playbook --diff epyc.yaml --limit kore-epyc` first, to attach the
+disk. Then run `ansible-playbook --diff epyc.yaml --limit kore-nonprod`.
+
+To undo it, first stop `atelet` and each worker pod, because the unmount fails
+while they use the files. Before `atelet` ran for the first time, nothing must
+stop. Then run `ansible-playbook --diff epyc.yaml --limit kore-nonprod` with
+`-e ate_state_volume=false -e ate_state_remove=true`. The undo unmounts the
+filesystem and removes the mount unit. It keeps the disk and its data, and the
+directory stays immutable.
+
+The next normal run of the play mounts the disk again, because the inventory sets
+`ate_state_volume` to true. To keep the undo, merge a change that sets it to
+false.
+
+To free the space after the undo, run these two commands on `kore-epyc`. The
+second command removes the data of the disk.
+
+1. `incus config device remove kore-nonprod atestate`
+2. `incus storage volume delete default kore-nonprod-atestate`
+
+While `kore-nonprod` has `state_disk`, the next run of the play makes the volume
+again. To keep the space free, the same change must also remove `state_disk`.
+
+A run on a real VM needs an approval of owner-main.
+
 ## Published ports
 
 `port-table.yaml` is the one table of what the host publishes: each public or
