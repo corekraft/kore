@@ -165,7 +165,7 @@ export const refused: [string, Change][] = [
   ],
 ];
 
-export const admitted: [string, Change][] = [
+export const admittedPods: [string, Change][] = [
   ["that atecontroller makes", () => undefined],
   ["with the network device of the host", hostPath("/dev/net/tun")],
 ];

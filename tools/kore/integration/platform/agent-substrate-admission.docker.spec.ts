@@ -5,7 +5,7 @@ import {
   substrateCluster,
 } from "./agent-substrate-admission-cluster-support.js";
 import {
-  admitted,
+  admittedPods,
   refused,
   spec,
   worker,
@@ -58,7 +58,7 @@ async function startCluster() {
 }
 
 function workerPodTests() {
-  test.each(admitted)("admits the worker pod %s", async (_, change) => {
+  test.each(admittedPods)("admits the worker pod %s", async (_, change) => {
     const answer = await changed(change);
     expect(answer.code, answer.output).toBe(0);
   });
@@ -109,9 +109,9 @@ function hostPathTests() {
     ["admits another folder", "default", "other", "/var/lib/rancher", true],
   ] as const)(
     "%s for a host path mount",
-    async (_, namespace, account, path, allowed) => {
+    async (_, namespace, account, path, admitted) => {
       const answer = await mounted(namespace, account, path);
-      expect(answer.code === 0, answer.output).toBe(allowed);
+      expect(answer.code === 0, answer.output).toBe(admitted);
     },
   );
 }
@@ -140,7 +140,7 @@ function persistentVolumeTests() {
     ["admits another hostPath", { hostPath: { path: "/srv/data" } }, true],
   ])(
     "%s persistent volume for the node state rule",
-    async (_, source, allowed) => {
+    async (_, source, admitted) => {
       const answer = await cluster.kubectl(
         ["create", "--dry-run=server", "-f", "-"],
         {
@@ -154,7 +154,7 @@ function persistentVolumeTests() {
           },
         },
       );
-      expect(answer.code === 0, answer.output).toBe(allowed);
+      expect(answer.code === 0, answer.output).toBe(admitted);
     },
   );
 }
