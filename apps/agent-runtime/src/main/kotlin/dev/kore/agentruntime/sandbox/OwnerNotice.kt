@@ -103,13 +103,6 @@ class ServiceHistory(private val store: HistoryStore = MemoryHistory()) : OwnerN
     @Synchronized
     fun endedOf(suborg: String): List<EndedSandbox> = history.ended.filter { it.suborg == suborg }
 
-    @Synchronized
-    fun archived(id: String, archive: ArchiveResult.Confirmed) =
-        keep(history.copy(earlyArchives = history.earlyArchives + (id to archive)))
-
-    @Synchronized
-    fun archiveOf(id: String): ArchiveResult.Confirmed? = history.earlyArchives[id]
-
     private fun keep(changed: History) {
         history = changed
         store.save(changed)

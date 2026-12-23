@@ -23,7 +23,6 @@ data class PendingEnd(val ended: EndedSandbox, val requestKey: String?, val last
 data class History(
     val notices: List<SuborgNotice> = emptyList(),
     val ended: List<EndedSandbox> = emptyList(),
-    val earlyArchives: Map<String, ArchiveResult.Confirmed> = emptyMap(),
     val pending: Map<String, PendingEnd> = emptyMap(),
     val endedKeys: Set<String> = emptySet(),
     val sawSignIn: Set<String> = emptySet(),

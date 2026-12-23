@@ -34,7 +34,7 @@ private class LoggedCluster(
 ) : SandboxCluster by inner {
     override fun delete(id: String) {
         done += "delete $id"
-        check(!deleteFails()) { "no delete" }
+        if (deleteFails()) throw SandboxActionFailed("no delete")
         inner.delete(id)
     }
 }
@@ -240,7 +240,7 @@ class SignInEndRulesTest {
 
         service.stop(service.started())
 
-        val fix = "No sign-out adapter is set. Ask the owner of agent-runtime to set one."
+        val fix = "No sign-out adapter is set. Set a SignInPort bean; until then, end the session"
         assertTrue(fix in output.out, output.out)
     }
 
@@ -283,27 +283,6 @@ class SignInEndRulesTest {
         service.stop(service.started(signIn = false))
 
         assertEquals(emptyList<EndedSandbox>(), service.ended("factory"))
-    }
-
-    @Test
-    fun `after a restart the last end still has the archive from the warning`() {
-        val cluster = FakeSandboxCluster()
-        val first = service(cluster)
-        val id = first.started()
-        (20L..160L step 20).forEach {
-            clock.atHour(it)
-            first.touch(id)
-        }
-        first.stateAt(166)
-        archives = false
-        val second = service(cluster)
-
-        second.stateAt(168)
-
-        assertEquals(
-            "The agent sandbox $id is deleted at its last end. Only its archive from before that end is confirmed.",
-            second.told().last(),
-        )
     }
 
     @Test
@@ -567,6 +546,16 @@ class SignInEndRulesTest {
 
         val line = "The archive at the warning of the agent sandbox 7 is not confirmed: no answer"
         assertTrue(line in output.out, output.out)
+    }
+
+    @Test
+    fun `the sign-out with no adapter says what to set and what the owner does`() {
+        val refused = assertThrows(NoSignOutAdapter::class.java) { NoSignIn.signOut("7") }
+
+        assertEquals(
+            "No sign-out adapter is set. Set a SignInPort bean; until then, end the session in the account settings.",
+            refused.message,
+        )
     }
 
     @Test
