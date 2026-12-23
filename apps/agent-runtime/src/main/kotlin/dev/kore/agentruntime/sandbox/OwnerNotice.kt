@@ -22,6 +22,14 @@ sealed interface NoticeKind {
         override fun message(sandboxId: String) = "The agent sandbox $sandboxId is deleted at its last end. " +
             "Only its archive from before that end is confirmed."
     }
+
+    data object UnreadableRecord : NoticeKind {
+        override fun message(sandboxId: String) =
+            "The service cannot read the record of the agent sandbox $sandboxId, so it does not end it. " +
+                "End its session in the account settings. Then restore $sandboxId.json in the directory of " +
+                "agent-runtime.substrate.records; the service log names the cause. Only if the file does not " +
+                "parse, delete it and its actor with kubectl-ate."
+    }
 }
 
 fun interface OwnerNotice {

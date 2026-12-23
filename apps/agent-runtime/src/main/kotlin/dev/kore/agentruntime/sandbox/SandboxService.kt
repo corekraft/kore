@@ -302,11 +302,7 @@ class SandboxService(
 
     internal fun tellUnreadable(suborgs: Collection<String>) {
         cluster.unreadable().filter(toldUnreadable::add).forEach { id ->
-            val message = "The service cannot read the record of the agent sandbox $id, so it does not end it. " +
-                "End its session in the account settings. Then restore $id.json in the directory of " +
-                "agent-runtime.substrate.records; the service log names the cause. Only if the file does not " +
-                "parse, delete it and its actor with kubectl-ate."
-            suborgs.forEach { notices.tell(it, id, message) }
+            suborgs.forEach { notices.tell(it, id, NoticeKind.UnreadableRecord) }
         }
     }
 
