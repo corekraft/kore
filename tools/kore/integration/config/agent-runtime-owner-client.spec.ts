@@ -13,6 +13,7 @@ import {
 const run = promisify(execFile);
 
 interface Resource {
+  apiVersion: string;
   kind: string;
   metadata: { name: string; annotations?: Record<string, string> };
   spec: {
@@ -117,7 +118,7 @@ test("the kore-terminal Client gives an access token of five minutes and keeps r
       accessTokenLifespan: forProvider.accessTokenLifespan,
       useRefreshTokens: forProvider.useRefreshTokens,
     },
-    { accessTokenLifespan: "5m", useRefreshTokens: true },
+    { accessTokenLifespan: "300", useRefreshTokens: true },
   );
 });
 
@@ -196,6 +197,21 @@ test("the optional scopes of kore-terminal are address, phone and microprofile-j
 
 test("the kore-terminal objects add no kore_suborg claim, so the token of a person holds no suborg", async () => {
   assert.doesNotMatch(JSON.stringify(await ownerResources()), /kore_suborg/);
+});
+
+test("each kore-terminal object is declared in the Keycloak API group that holds its kind, so the apply finds the kind", async () => {
+  const owned = await ownerResources();
+  assert.deepEqual(
+    Object.fromEntries(
+      owned.map((resource) => [resource.kind, resource.apiVersion]),
+    ),
+    {
+      Client: "openidclient.keycloak.m.crossplane.io/v1alpha1",
+      ClientDefaultScopes: "openidclient.keycloak.m.crossplane.io/v1alpha1",
+      ClientOptionalScopes: "openidclient.keycloak.m.crossplane.io/v1alpha1",
+      AudienceProtocolMapper: "openidgroup.keycloak.m.crossplane.io/v1alpha1",
+    },
+  );
 });
 
 test("each kore-terminal object orphans on delete and is never pruned by a sync, like the other Keycloak clients", async () => {
