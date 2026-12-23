@@ -1,5 +1,7 @@
 package dev.kore.agentruntime.sandbox
 
+import dev.kore.agentruntime.flags.SANDBOX_API
+import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.admission.Admission
 import dev.kore.agentruntime.admission.AdmissionPort
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
@@ -17,7 +19,18 @@ class WarmPool(
     private val log = LoggerFactory.getLogger(WarmPool::class.java)
 
     fun refill(suborg: String): List<SandboxRecord> {
-        if (!cluster.startsSandboxes || !startsOn()) return emptyList()
+        if (!startsOn()) return emptyList()
+        if (!cluster.startsSandboxes) {
+            log.warn(
+                "The flag {} is on and the flag {} is off, so the warm pool starts no agent sandbox. " +
+                    "Turn {} off, or turn {} on and restart the service.",
+                SANDBOX_API,
+                SUBSTRATE,
+                SANDBOX_API,
+                SUBSTRATE,
+            )
+            return emptyList()
+        }
         val quota = settings.quotaOf(suborg)
         val own = cluster.list(suborg).filter { it.spec.suborg == suborg }
         val counted = own.count { it.state != SandboxState.GONE }

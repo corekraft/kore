@@ -114,8 +114,9 @@ class AgentSandboxStartTest {
                 404,
                 "STARTS_OFF",
                 "The flag agent-runtime.sandbox-api is on for this caller and the flag agent-runtime.substrate " +
-                    "is off, so no agent sandbox starts. Turn agent-runtime.substrate on and restart the " +
-                    "service. You can still get, list and stop agent sandboxes.",
+                    "is off, so no agent sandbox starts. Ask the owner of agent-runtime to turn " +
+                    "agent-runtime.sandbox-api off, or to turn agent-runtime.substrate on when its rollout " +
+                    "criteria are met. You can still get, list and stop agent sandboxes.",
             )
         }
     }

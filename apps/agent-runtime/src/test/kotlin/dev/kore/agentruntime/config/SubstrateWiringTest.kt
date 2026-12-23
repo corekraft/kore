@@ -20,6 +20,9 @@ import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.builder.SpringApplicationBuilder
 import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.context.annotation.Bean
@@ -43,6 +46,7 @@ class ApiOnForCallersOnly {
     fun callerFlags(): FlagSource = FlagSource { flag, subject -> flag == SANDBOX_API && subject != CLUSTER_SUBJECT }
 }
 
+@ExtendWith(OutputCaptureExtension::class)
 class SubstrateWiringTest {
     private fun started(vararg sources: Class<*>, settings: List<String> = emptyList()): ConfigurableApplicationContext =
         SpringApplicationBuilder(Application::class.java, TestArchiveConfig::class.java, *sources)
@@ -128,7 +132,7 @@ class SubstrateWiringTest {
     }
 
     @Test
-    fun `with the API on for a caller and Substrate off, no agent sandbox starts as a pod`() {
+    fun `with the API on for a caller and Substrate off, no agent sandbox starts as a pod`(output: CapturedOutput) {
         val image = listOf("--agent-runtime.pod.image=sandbox.invalid/agent-sandbox:1")
 
         started(ApiOnForCallersOnly::class.java, FakeClusterConfig::class.java, settings = image).use { context ->
@@ -141,6 +145,7 @@ class SubstrateWiringTest {
 
             assertTrue("flag $SUBSTRATE is off" in refused.message.orEmpty(), refused.message)
             assertEquals(0, warm.size)
+            assertTrue("so the warm pool starts no agent sandbox" in output.out, output.out)
             val api = context.getBean(KubernetesApi::class.java) as RecordingKubernetesApi
             assertTrue(api.calls.none { it.verb == "POST" }, api.calls.toString())
         }
