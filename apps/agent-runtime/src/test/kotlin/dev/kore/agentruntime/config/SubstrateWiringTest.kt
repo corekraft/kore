@@ -7,7 +7,7 @@ import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxRecord
-import dev.kore.agentruntime.sandbox.SandboxSize
+import dev.kore.agentruntime.settings.SandboxSize
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.substrate.SandboxRecordFiles

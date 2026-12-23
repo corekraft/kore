@@ -1,6 +1,7 @@
 package dev.kore.agentruntime.sandbox
 
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.settings.SandboxSize
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
