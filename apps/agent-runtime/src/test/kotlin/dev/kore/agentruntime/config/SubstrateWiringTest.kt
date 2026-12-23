@@ -5,7 +5,9 @@ import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
 import dev.kore.agentruntime.flags.FlagManifest
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SUBSTRATE
+import dev.kore.agentruntime.sandbox.ClaudeCodeSignIn
 import dev.kore.agentruntime.sandbox.SandboxCluster
+import dev.kore.agentruntime.sandbox.SignInPort
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
@@ -45,6 +47,7 @@ class SubstrateWiringTest {
     fun `with the flag off, the agent sandboxes are pods`() {
         started().use {
             assertInstanceOf(KubernetesSandboxCluster::class.java, it.getBean(SandboxCluster::class.java))
+            assertFalse(it.getBean(SignInPort::class.java).hasSignedIn("7"))
         }
     }
 
@@ -61,6 +64,7 @@ class SubstrateWiringTest {
 
         started(SubstrateOn::class.java, settings = settings).use {
             assertInstanceOf(SubstrateSandboxCluster::class.java, it.getBean(SandboxCluster::class.java))
+            assertInstanceOf(ClaudeCodeSignIn::class.java, it.getBean(SignInPort::class.java))
         }
     }
 
