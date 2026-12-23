@@ -17,7 +17,6 @@ private class AttachingCluster(private val pods: FakeSandboxCluster = FakeSandbo
     var closed = false
     var usedAt: Instant? = null
     var forgets = false
-    override val keepsRecords = true
 
     override fun suspend(id: String) = Unit
 
