@@ -9,7 +9,7 @@ last-verified: 2026-12-23
 
 Source: [`infra/plans/24-undercurrent-cockpit.md` § Step 14](../../../../infra/plans/24-undercurrent-cockpit.md#step-14-owners-register-their-subjects)
 
-Refines: docs/decisions/0306-undercurrent-is-a-platform-service-that-keeps-the-records-of-every-subject-kore-runs.md
+Refines: [Undercurrent is a platform service that keeps the records of every subject Kore runs](../../../decisions/0306-undercurrent-is-a-platform-service-that-keeps-the-records-of-every-subject-kore-runs.md). It adds how a subject proves its identity when it registers.
 
 ## Context
 

@@ -190,8 +190,9 @@ class RegistrationCredentialCheck(private val decoder: JwtDecoder?) {
     fun accepts(authorization: String?): Boolean {
         if (decoder == null) {
             refusalLog.warn(
-                "Every registration request is refused: the registration settings are not " +
-                    "complete. Read the earlier warning for the setting to set."
+                "Every registration request is refused until the settings are complete. " +
+                    "Set UNDERCURRENT_REGISTRATION_ISSUER, UNDERCURRENT_REGISTRATION_JWKS and " +
+                    "UNDERCURRENT_REGISTRATION_SUBJECTS."
             )
             return false
         }
@@ -204,7 +205,9 @@ class RegistrationCredentialCheck(private val decoder: JwtDecoder?) {
         } catch (refused: JwtException) {
             val reason = refused.message.orEmpty().takeIf { !it.contains(token) }.orEmpty()
             refusalLog.info(
-                "A registration token was refused: {}. {}",
+                "A registration token was refused: {}. {} Send the token with audience " +
+                    "undercurrent-registration, with an expiry, from a subject that is on " +
+                    "UNDERCURRENT_REGISTRATION_SUBJECTS.",
                 refused.javaClass.simpleName,
                 reason,
             )
