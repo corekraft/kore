@@ -76,6 +76,8 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **No token enters an agent sandbox.** The one exception has its own record. See
   [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](decisions/0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md).
 - **Archive first.** An agent sandbox ends only after its archive is confirmed.
+  The one exception is a marked agent sandbox at its 7 day limit, as the record
+  above gives.
 - **No agent sandbox sees another** unless a grant names it.
 - **No downtime.** A change to the agent runtime or its node stops no running
   lane.
