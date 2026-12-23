@@ -45,11 +45,17 @@ object GreyRule {
         now: Instant,
     ): Verdict {
         val promised = PromisedReports.of(kind)
-        val (fresh, late) = reports.partition { Duration.between(it.at, now) <= promised }
+        val (fresh, late) = reports.partition { isFresh(it, now, promised) }
         return when {
             fresh.any { it.state == ReportedState.BAD } -> Verdict.RED
             late.isNotEmpty() || fresh.isEmpty() -> Verdict.GREY
             else -> Verdict.GREEN
         }
     }
+
+    private fun isFresh(
+        report: Report,
+        now: Instant,
+        promised: Duration,
+    ): Boolean = !report.at.isAfter(now) && Duration.between(report.at, now) <= promised
 }
