@@ -17,6 +17,10 @@ class ShapeConflict(message: String) : RuntimeException(message)
 
 class ShapeTooLarge(message: String) : RuntimeException(message)
 
+class StaleAttempt(sandboxId: String, attempt: Int, val latest: Int) : RuntimeException(
+    "Lanes already saw attempt $latest of sandbox `$sandboxId`, so it refuses attempt $attempt.",
+)
+
 class AdmissionLedger(
     private val nodeCpuMillis: Int,
     private val nodeMemoryMiB: Int,
@@ -36,19 +40,25 @@ class AdmissionLedger(
     private val running = LinkedHashMap<String, Shape>()
     private val waiting = LinkedHashMap<String, Shape>()
     private val lastGrants = HashMap<String, Instant>()
+    private val latestAttempts = HashMap<String, Int>()
     private var grants = 0L
 
     @Synchronized
     fun admit(
         sandboxId: String,
+        attempt: Int,
         product: String,
         cpuMillis: Int,
         memoryMiB: Int,
         lane: String = "",
         services: List<String> = emptyList(),
     ): Admission {
+        val latest = latestAttempts[sandboxId]
         val shape = Shape(product, cpuMillis, memoryMiB, lane, services.sorted())
         val held = running[sandboxId] ?: waiting[sandboxId]
+        if (latest != null && (attempt < latest || (attempt == latest && held == null))) {
+            throw StaleAttempt(sandboxId, attempt, latest)
+        }
         if (held == null) {
             refuseIfNeverFits(sandboxId, shape)
             waiting[sandboxId] = shape
@@ -59,6 +69,7 @@ class AdmissionLedger(
                     "Call release(\"$sandboxId\") first, or use another sandbox id.",
             )
         }
+        latestAttempts[sandboxId] = attempt
         return answerFor(sandboxId, startWaiters())
     }
 

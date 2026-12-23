@@ -47,16 +47,16 @@ class AdmissionsContractTest {
         assertThat(request["required"]).isEqualTo(true)
         val body = component(schemaRefOf(request))
         assertThat(body["required"].asList())
-            .containsExactlyInAnyOrder("suborg", "product", "lane", "cpuMillis", "memoryMiB", "services")
+            .containsExactlyInAnyOrder("suborg", "product", "lane", "cpuMillis", "memoryMiB", "services", "attempt")
         val services = body["properties"].asMap()["services"].asMap()
         assertThat(services["type"]).isEqualTo("array")
         assertThat(services["items"].asMap()["type"]).isEqualTo("string")
     }
 
     @Test
-    fun `takes cpu and memory as whole numbers of one or more`() {
+    fun `takes cpu, memory and attempt as whole numbers of one or more`() {
         val properties = component(schemaRefOf(operation("put")["requestBody"].asMap()))["properties"].asMap()
-        listOf("cpuMillis", "memoryMiB").forEach { name ->
+        listOf("cpuMillis", "memoryMiB", "attempt").forEach { name ->
             val property = properties[name].asMap()
             assertThat(property["type"]).describedAs("type of $name").isEqualTo("integer")
             assertThat(property["minimum"]).describedAs("minimum of $name").isEqualTo(1)
@@ -81,10 +81,17 @@ class AdmissionsContractTest {
     }
 
     @Test
-    fun `starts a new admission for a PUT of a released id, and names the open point of a late PUT`() {
+    fun `starts a new admission for a PUT of a released id only with a higher attempt`() {
         assertThat(operation("put")["description"].toString())
-            .contains("released id starts a new admission", "issues/8349")
-        assertThat(operation("delete")["description"].toString()).contains("starts a new admission")
+            .contains("released id starts a new admission only with a higher attempt", "issues/8349")
+        assertThat(operation("delete")["description"].toString()).contains("starts a new admission only with a higher attempt")
+    }
+
+    @Test
+    fun `refuses a PUT of an attempt that Lanes already saw with 409 attempt-stale`() {
+        val refusal = response("put", "409")
+        assertThat(refusal["description"].toString()).contains("attempt-stale")
+        assertThat(schemaRefOf(refusal)).isEqualTo("#/components/schemas/Error")
     }
 
     @Test
@@ -188,6 +195,7 @@ class AdmissionsContractTest {
             "suborg-unsupported",
             "admission-not-found",
             "shape-conflict",
+            "attempt-stale",
         )
 
         fun loadContract(): Map<String, Any?> {

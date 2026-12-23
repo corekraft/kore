@@ -52,6 +52,23 @@ class AdmissionsRouteTest {
     }
 
     @Test
+    fun `refuses a late put of a released attempt with 409 and holds no capacity, and starts a retry with the next attempt`() {
+        send("PUT", "late", admitToken, shape(2000, attempt = 1))
+        send("DELETE", "late", admitToken)
+
+        val late = send("PUT", "late", admitToken, shape(2000, attempt = 1))
+        val other = send("PUT", "other", admitToken, shape(2000, attempt = 1))
+        send("DELETE", "other", admitToken)
+        val retry = send("PUT", "late", admitToken, shape(2000, attempt = 2))
+
+        assertThat(late.statusCode()).isEqualTo(409)
+        assertThat(late.body()).contains("\"code\":\"attempt-stale\"", "attempt above 1")
+        assertThat(other.body()).contains("\"admission\":\"start\"")
+        assertThat(retry.body()).contains("\"admission\":\"start\"")
+        send("DELETE", "late", admitToken)
+    }
+
+    @Test
     fun `answers 401 on each route to a call with no token`() {
         listOf("PUT", "GET", "DELETE").forEach { method ->
             val response = send(method, "anonymous", null, shape(1000))
@@ -79,6 +96,6 @@ class AdmissionsRouteTest {
         return HttpClient.newHttpClient().send(builder.build(), HttpResponse.BodyHandlers.ofString())
     }
 
-    private fun shape(cpuMillis: Int) =
-        """{"suborg":"factory","product":"lanes","lane":"routes","cpuMillis":$cpuMillis,"memoryMiB":1024,"services":[]}"""
+    private fun shape(cpuMillis: Int, attempt: Int = 1) =
+        """{"suborg":"factory","product":"lanes","lane":"routes","cpuMillis":$cpuMillis,"memoryMiB":1024,"services":[],"attempt":$attempt}"""
 }

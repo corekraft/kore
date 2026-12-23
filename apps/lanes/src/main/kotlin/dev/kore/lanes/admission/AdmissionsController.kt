@@ -48,7 +48,7 @@ class AdmissionsController(
                 ErrorBody(
                     code = "admission-not-found",
                     message = "Lanes holds no admission for sandbox `$sandboxId`.",
-                    next = "Send PUT /admissions/$sandboxId with the shape of the sandbox.",
+                    next = "Send PUT /admissions/$sandboxId with the shape and the attempt of the sandbox.",
                 ),
             )
     }
@@ -83,6 +83,7 @@ class AdmissionsController(
         return try {
             val admission = ledger.admit(
                 sandboxId,
+                request.attempt,
                 request.product,
                 request.cpuMillis,
                 request.memoryMiB,
@@ -106,6 +107,15 @@ class AdmissionsController(
                     code = "shape-conflict",
                     message = "Lanes holds sandbox `$sandboxId` with another shape.",
                     next = "Send DELETE /admissions/$sandboxId, then send the call again.",
+                ),
+            )
+        } catch (stale: StaleAttempt) {
+            refused(
+                HttpStatus.CONFLICT,
+                ErrorBody(
+                    code = "attempt-stale",
+                    message = stale.message.orEmpty(),
+                    next = "Send the call again with an attempt above ${stale.latest}.",
                 ),
             )
         }

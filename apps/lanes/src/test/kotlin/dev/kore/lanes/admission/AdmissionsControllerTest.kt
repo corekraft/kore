@@ -17,13 +17,13 @@ class AdmissionsControllerTest {
     private val controller = AdmissionsController(ledger, gate) { it == "lanes-weights" }
 
     private fun body(suborg: String = "factory") =
-        """{"suborg":"$suborg","product":"lanes","lane":"routes","cpuMillis":1000,"memoryMiB":1024,"services":["db"]}"""
+        """{"suborg":"$suborg","product":"lanes","lane":"routes","cpuMillis":1000,"memoryMiB":1024,"services":["db"],"attempt":1}"""
 
     private fun admitted() {
         given(gate.check("Bearer t", "admit")).willReturn(GateVerdict.Admitted)
     }
 
-    private fun ledgerAdmit() = ledger.admit("s", "lanes", 1000, 1024, "routes", listOf("db"))
+    private fun ledgerAdmit() = ledger.admit("s", 1, "lanes", 1000, 1024, "routes", listOf("db"))
 
     private fun codeOf(body: Any?) = (body as ErrorBody).code
 
@@ -134,6 +134,18 @@ class AdmissionsControllerTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
         assertThat(codeOf(response.body)).isEqualTo("shape-too-large")
         assertThat((response.body as ErrorBody).message).contains("can never start")
+    }
+
+    @Test
+    fun `answers 409 attempt-stale and names the attempt above which the caller must retry`() {
+        admitted()
+        given(ledgerAdmit()).willThrow(StaleAttempt("s", attempt = 1, latest = 2))
+
+        val response = controller.admit("s", "Bearer t", body())
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        assertThat(codeOf(response.body)).isEqualTo("attempt-stale")
+        assertThat((response.body as ErrorBody).next).contains("attempt above 2")
     }
 
     @Test
