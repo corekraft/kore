@@ -13,13 +13,17 @@ class WarmPoolTest {
     private val now = Instant.parse("2026-12-21T08:00:00Z")
     private val clock = Clock.fixed(now, ZoneOffset.UTC)
 
-    private fun settings(quotas: Map<String, Int>, quotasDefault: Int = 0) = AgentRuntimeSettings(
+    private fun settings(
+        quotas: Map<String, Int>,
+        quotasDefault: Int = 0,
+        unmarkedStartEnabled: Boolean = true,
+    ) = AgentRuntimeSettings(
         sizes = AgentRuntimeSettings.Sizes(
             AgentRuntimeSettings.Dimensions(2, 4),
             AgentRuntimeSettings.Dimensions(4, 8),
         ),
         warmPool = 2,
-        unmarkedStartEnabled = true,
+        unmarkedStartEnabled = unmarkedStartEnabled,
         quotas = quotas,
         quotasDefault = quotasDefault,
         expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 12),
@@ -65,7 +69,7 @@ class WarmPoolTest {
 
     @Test
     fun `with unmarked starts off the pool starts nothing, also with starts on`() {
-        val setup = Setup(settings(mapOf("factory" to 8)).copy(unmarkedStartEnabled = false), clock)
+        val setup = Setup(settings(mapOf("factory" to 8), unmarkedStartEnabled = false), clock)
 
         val started = setup.pool.refill("factory")
 
