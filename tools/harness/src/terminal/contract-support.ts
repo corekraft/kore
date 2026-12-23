@@ -34,18 +34,23 @@ function expectKind(result: unknown, kind: TerminalErrorKind): void {
   expect(result).toMatchObject({ error: { kind } });
 }
 
-function withoutTurn(terminal: Terminal): Omit<Terminal, "turn"> {
-  const { turn, ...rest } = terminal;
+type StableFields = Omit<Terminal, "turn" | "createdMs">;
+
+function stableFieldsOf(terminal: Terminal): StableFields {
+  const { turn, createdMs, ...stable } = terminal;
   if (turn !== undefined) {
     expect(turn).toBeGreaterThanOrEqual(0);
   }
-  return rest;
+  if (createdMs !== undefined) {
+    expect(createdMs).toBeGreaterThan(0);
+  }
+  return stable;
 }
 
 function finishedOf(result: { finished: readonly Terminal[] }): {
-  finished: Omit<Terminal, "turn">[];
+  finished: StableFields[];
 } {
-  return { finished: result.finished.map(withoutTurn) };
+  return { finished: result.finished.map(stableFieldsOf) };
 }
 
 function idsOf(terminals: readonly Terminal[]): string[] {
@@ -63,7 +68,7 @@ function runsAndGets(make: Make): void {
         labels: { role: "writer" },
       }),
     );
-    expect(withoutTurn(ok(await terminals.get(id)))).toEqual({
+    expect(stableFieldsOf(ok(await terminals.get(id)))).toEqual({
       id,
       name: "alpha",
       state: "live",
