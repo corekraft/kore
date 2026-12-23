@@ -144,8 +144,8 @@ mark keeps the end after 2 hours idle.
    [The script of the notices](../../../../tools/agent-runtime-notices/README.md)
    sends it to the owner within about 10 minutes, or 20 minutes if the service
    does not answer. In both cases the service deletes
-   the sandbox at the 7 day limit, also with no archive, and tells the owner that
-   the archive is missing.
+   the sandbox at the 7 day limit, also with no archive. It then tells the owner
+   that the archive is missing.
 
 These rules have a cost. Suspend is off, so an idle marked agent sandbox holds
 about 6 GiB of kore-nonprod and a live credential. This is acceptable for one sandbox.
