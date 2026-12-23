@@ -7,6 +7,7 @@ setup:
   app: substrate-setup
 sandbox:
   image: ""
+  mirror: ""
 images:
   ateworker-gvisor:
     repository: ghcr.io/agent-substrate/substrate/ateworker-gvisor

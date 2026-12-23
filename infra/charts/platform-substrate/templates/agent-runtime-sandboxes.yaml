@@ -10,8 +10,10 @@
 ) }}
 {{- $files := dict "access-policy.yaml" (toYaml $policy) }}
 {{- with .Values.sandbox.image }}
-{{- if not (regexMatch "@sha256:[0-9a-f]{64}$" .) }}
-{{- fail "sandbox.image names no digest. Set it to <repository>@sha256:<digest> of the published sandbox image." }}
+{{- $repository := "ghcr.io/corekraft/agent-runtime/agent-sandbox" }}
+{{- $allowed := compact (list $repository $.Values.sandbox.mirror) }}
+{{- if not (and (regexMatch "@sha256:[0-9a-f]{64}$" .) (has (first (splitList "@" .)) $allowed)) }}
+{{- fail (printf "sandbox.image is %s. Set sandbox.image to %s@sha256:<digest>, or name the repository of its mirror in sandbox.mirror." . $repository) }}
 {{- end }}
 {{- $template := dict
   "workerSelector" (dict "matchLabels" $labels)
