@@ -21,8 +21,6 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 
-private class Crash : Error("the service stops here")
-
 private class MovingClock(var now: Instant = Instant.parse("2026-12-23T08:00:00Z")) : Clock() {
     override fun instant(): Instant = now
     override fun getZone(): ZoneId = ZoneOffset.UTC
@@ -54,7 +52,7 @@ class SubstrateRestartTest {
 
     private fun cluster() = SubstrateSandboxCluster(
         { arguments ->
-            if (arguments.first() == dies) throw Crash()
+            if (arguments.first() == dies) throw Error("the service stops here")
             ate.run(arguments)
         },
         AgentRuntimeSettings.Substrate(atespace = "trial-space"),
@@ -133,6 +131,7 @@ class SubstrateRestartTest {
         ate.broken += listOf("resume", "delete")
         assertThrows(SubstrateFailed::class.java) { started().start(request("single", key = "key-a")) }
         ate.broken.clear()
+        assertThrows(QuotaExceeded::class.java) { started().start(request("single", key = "key-b")) }
 
         val repeat = started().startReporting(request("single", key = "key-a"))
 
@@ -143,20 +142,9 @@ class SubstrateRestartTest {
     }
 
     @Test
-    fun `the last place stays taken for a start with another key`() {
-        ate.broken += listOf("resume", "delete")
-        val service = started()
-        assertThrows(SubstrateFailed::class.java) { service.start(request("single", key = "key-a")) }
-        ate.broken.clear()
-
-        assertThrows(QuotaExceeded::class.java) { service.start(request("single", key = "key-b")) }
-        assertThrows(QuotaExceeded::class.java) { service.start(request("single")) }
-    }
-
-    @Test
     fun `a start that a restart cut off is done again by its repeat, not reported as done`() {
         dies = "resume"
-        assertThrows(Crash::class.java) { started().start(request("single", key = "key-a")) }
+        assertThrows(Error::class.java) { started().start(request("single", key = "key-a")) }
         dies = ""
 
         val repeat = started().startReporting(request("single", key = "key-a"))

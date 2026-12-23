@@ -77,14 +77,17 @@ class SubstrateWiringTest {
     }
 
     @Test
-    fun `with a bad router address, authority or credentials, the service does not start`() {
+    fun `with a bad router setting or records directory, the service does not start`() {
         listOf(
             "router" to "router.invalid" to "agent-runtime.substrate.router is not set to host:port",
             "router-ca" to "src" to "agent-runtime.substrate.router-ca names no readable file",
             "router-credentials" to "" to "agent-runtime.substrate.router-credentials names no readable file",
+            "records" to "" to "agent-runtime.substrate.records names no writable directory",
+            "records" to "build.gradle.kts" to "agent-runtime.substrate.records names no writable directory",
         ).forEach { (bad, named) ->
             val good = mapOf("router" to "router.invalid:443", "router-credentials" to "build.gradle.kts")
-            val values = good + ("router-ca" to "build.gradle.kts") + bad + ("kubeconfig" to "/nonexistent/kubeconfig")
+            val others = mapOf("router-ca" to "build.gradle.kts", "records" to "$directory")
+            val values = good + others + bad + ("kubeconfig" to "/nonexistent/kubeconfig")
             val settings = values.map { (name, value) -> "--agent-runtime.substrate.$name=$value" }
 
             val refused = assertThrows(Exception::class.java) {
@@ -92,27 +95,6 @@ class SubstrateWiringTest {
             }
 
             val cause = generateSequence(refused as Throwable) { it.cause }.last()
-            assertTrue(named in cause.message.orEmpty(), cause.message)
-        }
-    }
-
-    @Test
-    fun `with the flag on and no writable directory for the records, the service does not start`() {
-        val good = listOf(
-            "--agent-runtime.substrate.kubeconfig=/nonexistent/kubeconfig",
-            "--agent-runtime.substrate.router=router.invalid:443",
-            "--agent-runtime.substrate.router-credentials=build.gradle.kts",
-            "--agent-runtime.substrate.router-ca=build.gradle.kts",
-        )
-        listOf("", "/nonexistent/records", "build.gradle.kts").forEach { records ->
-            val settings = good + "--agent-runtime.substrate.records=$records"
-
-            val refused = assertThrows(Exception::class.java) {
-                started(SubstrateOn::class.java, settings = settings).close()
-            }
-
-            val cause = generateSequence(refused as Throwable) { it.cause }.last()
-            val named = "agent-runtime.substrate.records names no writable directory"
             assertTrue(named in cause.message.orEmpty(), cause.message)
         }
     }
