@@ -79,6 +79,7 @@ test("each part of Agent Substrate has the memory limit that this list gives", a
   expect(
     (await containers()).map(({ id, memory }) => ({ id, memory })),
   ).toEqual([
+    { id: "Job/substrate-pools/pools", memory: "128Mi" },
     {
       id: "Deployment/podcertificate-controller/controller",
       memory: "128Mi",
@@ -97,7 +98,7 @@ test("each part of Agent Substrate has the memory limit that this list gives", a
   ]);
 });
 
-test("each image of Agent Substrate is an approved image pinned by digest, of release v1.1.0 or the object store", async () => {
+test("each image of Agent Substrate is an approved image pinned by digest: release v1.1.0, the object store, and the Node runtime of the pool Job", async () => {
   const approved = approvedImageList(await loadRepository("local")).map(
     (entry) => entry.image,
   );
@@ -105,7 +106,7 @@ test("each image of Agent Substrate is an approved image pinned by digest, of re
   expect(images.length).toBeGreaterThan(0);
   for (const image of images) {
     expect(image).toMatch(
-      /^(ghcr\.io\/agent-substrate\/substrate\/[a-z-]+:v1\.1\.0|chrislusf\/seaweedfs:4\.58)@sha256:[0-9a-f]{64}$/,
+      /^(ghcr\.io\/agent-substrate\/substrate\/[a-z-]+:v1\.1\.0|chrislusf\/seaweedfs:4\.58|gcr\.io\/distroless\/nodejs26-debian13:nonroot)@sha256:[0-9a-f]{64}$/,
     );
     expect(approved).toContain(image);
   }
@@ -128,11 +129,35 @@ test("an environment can point each image at its mirror with no chart change", a
   );
 });
 
+test("the signer is installed only after the Job that makes its pools", async () => {
+  const signer = (await parts()).find(
+    ({ name }) => name === "kore-agent-substrate-signer",
+  );
+  expect(signer?.dependencies).toEqual(["kore-agent-substrate-pools"]);
+});
+
+test("each component in ate-system is installed only after the Job whose chart makes that namespace", async () => {
+  const { catalog } = await loadRepository("local");
+  const byName = new Map(catalog.components.map((c) => [c.name, c]));
+  const needs = (name: string): string[] =>
+    (byName.get(name)?.dependencies ?? []).flatMap((d) => [d, ...needs(d)]);
+  const inNamespace = catalog.components
+    .filter(({ namespace }) => namespace === "ate-system")
+    .map(({ name }) => name);
+  expect(inNamespace.length).toBeGreaterThan(0);
+  expect(
+    inNamespace.filter(
+      (name) => !needs(name).includes("kore-agent-substrate-pools"),
+    ),
+  ).toEqual([]);
+});
+
 test("no environment turns Agent Substrate on", async () => {
   const names = await environments();
   expect(names).toEqual(["local", "managed-example", "nonprod", "prod", "vps"]);
   const components = (await parts()).map(({ name }) => name);
   expect(components).toEqual([
+    "kore-agent-substrate-pools",
     "kore-agent-substrate-signer",
     "kore-agent-substrate-crds",
     "kore-agent-substrate",
@@ -149,7 +174,7 @@ test("no environment turns Agent Substrate on", async () => {
 });
 
 test.each(["local", "managed-example", "nonprod", "prod", "vps"])(
-  "refuses the flag turned on in %s, and names the Secrets that nothing creates",
+  "refuses the flag turned on in %s, and names the proof and the exception that it lacks",
   async (name) => {
     const repository = await loadRepository(name);
     const on = {
@@ -160,7 +185,7 @@ test.each(["local", "managed-example", "nonprod", "prod", "vps"])(
       },
     };
     await expect(validateRepository(on)).rejects.toThrow(
-      `flag ${flag} is on in the ${name} overlay but infra/catalog/flags.yaml marks it not applicable to ${name} (nothing creates the Secrets service-dns-ca-pool, pod-identity-ca-pool and postgres-ca-pool that the signer mounts, or the Secrets actor-id-jwt-pool, actor-id-ca-pool and ate-golden-store and the database postgres.ate-system.svc that ate-api-server and the store of the golden snapshots need; the change that supplies the last of them removes this mark); keep it off there`,
+      `flag ${flag} is on in the ${name} overlay but infra/catalog/flags.yaml marks it not applicable to ${name} (this mark stays until a k3s run proves the parts of Agent Substrate and shows that the certificate signer cannot delete a trust bundle of another name; the record that permits their signing keys as a secrets-store exception, The Agent Substrate signing keys that a Job makes in kore-nonprod (https://github.com/corekraft/kore/pull/8542), covers only kore-nonprod and one local proof cluster); keep it off there`,
     );
   },
 );
