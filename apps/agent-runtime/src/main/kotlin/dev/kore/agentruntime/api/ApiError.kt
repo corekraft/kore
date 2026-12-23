@@ -107,6 +107,18 @@ class ApiErrors {
         refuse(HttpStatus.FORBIDDEN, "NOT_THE_HOLDER", error, emptyMap())
 
     @ExceptionHandler
+    fun personNotAllowed(error: PersonNotAllowed): ResponseEntity<ApiError> =
+        refuse(HttpStatus.FORBIDDEN, "PERSON_NOT_ALLOWED", error, emptyMap())
+
+    @ExceptionHandler
+    fun personRefused(error: PersonRefused): ResponseEntity<ApiError> =
+        refuse(HttpStatus.FORBIDDEN, "PERSON_REFUSED", error, emptyMap())
+
+    @ExceptionHandler
+    fun notMarkedForAPerson(error: NotMarkedForAPerson): ResponseEntity<ApiError> =
+        refuse(HttpStatus.FORBIDDEN, "SANDBOX_NOT_MARKED", error, mapOf("id" to error.id))
+
+    @ExceptionHandler
     fun sandboxMarked(error: SandboxMarked): ResponseEntity<ApiError> =
         refuse(HttpStatus.FORBIDDEN, "SANDBOX_MARKED", error, mapOf("id" to error.id))
 
