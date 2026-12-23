@@ -4,6 +4,7 @@ import dev.kore.agentruntime.Application
 import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
 import dev.kore.agentruntime.flags.FlagManifest
 import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
@@ -23,6 +24,12 @@ class SubstrateOn {
     @Bean
     @Primary
     fun substrateOnFlags(): FlagSource = FlagSource { flag, _ -> flag == SUBSTRATE }
+}
+
+class SandboxApiOnAlone {
+    @Bean
+    @Primary
+    fun sandboxApiOnFlags(): FlagSource = FlagSource { flag, _ -> flag == SANDBOX_API }
 }
 
 class SubstrateWiringTest {
@@ -46,6 +53,15 @@ class SubstrateWiringTest {
         started().use {
             assertInstanceOf(KubernetesSandboxCluster::class.java, it.getBean(SandboxCluster::class.java))
         }
+    }
+
+    @Test
+    fun `with the sandbox API on and Substrate off, the service does not start and names both flags`() {
+        val refused = assertThrows(Exception::class.java) { started(SandboxApiOnAlone::class.java).close() }
+
+        val cause = generateSequence(refused as Throwable) { it.cause }.last()
+        assertTrue("agent-runtime.sandbox-api is on" in cause.message.orEmpty(), cause.message)
+        assertTrue("agent-runtime.substrate is off" in cause.message.orEmpty(), cause.message)
     }
 
     @Test
