@@ -5,8 +5,8 @@
   "scripts": {
     "typecheck": "tsc -p .",
     "lint": "eslint . --max-warnings 0",
-    "pretest": "playwright-core install chromium-headless-shell",
     "test": "vitest run",
+    "test:layout": "vitest run --dir layout --reporter=verbose",
     "build": "vite build"
   },
   "dependencies": {

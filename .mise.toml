@@ -59,6 +59,11 @@ description = "Run the checks of Undercurrent in apps/undercurrent: its node tes
 dir = "apps/undercurrent"
 run = "scripts/check.sh"
 
+[tasks.test-undercurrent-layout]
+description = "Run the layout test of the Undercurrent frontend: the cockpit screen on a phone 390 pixels wide, in the pinned Playwright browser image, with no network in the container. It installs the frontend packages first and no package on the host. Needs Docker."
+dir = "apps/undercurrent"
+run = "scripts/layout.sh"
+
 [tasks.test-undercurrent-schema]
 description = "Run the node tests of the Undercurrent schema in apps/undercurrent/schema: the snapshot, lane record, factory record and lane subject layouts and their fixtures. No Gradle, no Docker and no network"
 dir = "apps/undercurrent"

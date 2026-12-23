@@ -239,6 +239,12 @@ jobs:
           cache: true
       - name: Run the Undercurrent checks under pinned Java (Testcontainers starts PostgreSQL on this runner's Docker)
         run: mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent
+      - name: Install the pinned headless Chromium of the layout test
+        working-directory: apps/undercurrent/frontend
+        run: npm exec -- playwright-core install chromium-headless-shell
+      - name: Run the layout test of the screen on a phone 390 pixels wide
+        working-directory: apps/undercurrent/frontend
+        run: npm run test:layout
 
   flag-service:
     needs: changes
