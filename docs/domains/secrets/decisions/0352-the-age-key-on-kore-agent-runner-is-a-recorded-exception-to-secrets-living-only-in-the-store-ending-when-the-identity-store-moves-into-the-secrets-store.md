@@ -33,12 +33,12 @@ The first lane App key on this host is a separate request. This record does not 
 
 - **Scope.** This record covers the key in its use of today: it opens the identity store of the harness on kore-agent-runner. It does not cover a lane App key, nor any other use of the key.
 - **Who can read it.** The user `agent`, root, and each process that can get root.
-- **What the key opens.** The identity store `~/.config/kore/identities.sops.json` on kore-agent-runner. The store holds the App ID, installation ID and private key of the Apps `kore-writer`, `kore-reviewer`, `kore-orchestrator` and `kore-reader`. It also holds the judge items (the machine-user token and the App items of `kore-judge`), unless the transfer omits them. The key is not known to open any other sops file in the repository. The decrypt of the local secrets failed with it, as [the request for this record](https://github.com/corekraft/kore/issues/7802) states.
+- **What the key opens.** The identity store `~/.config/kore/identities.sops.json` on kore-agent-runner. The store holds the App ID, installation ID and private key of the Apps `kore-writer`, `kore-reviewer`, `kore-orchestrator` and `kore-reader`. It also holds the judge items (the machine-user token and the App items of `kore-judge`), unless the transfer omits them. The key is not known to open any other sops file in the repository. The decrypt of the local secrets failed with it, as [Decide the key file of the agent host: record an exception for it or remove it](https://github.com/corekraft/kore/issues/8006) states.
 - **Readers.** Each tool that reads the key on kore-agent-runner:
   - The identity store of the harness. [`tools/harness/src/session/identity-store.ts`](../../../../tools/harness/src/session/identity-store.ts) runs `sops decrypt` on the store, and [`tools/harness/src/session/role-token.ts`](../../../../tools/harness/src/session/role-token.ts) reads each role identity through it.
-  - The kore CLI. [`tools/kore/src/security/sops-age-identity.ts`](../../../../tools/kore/src/security/sops-age-identity.ts) reads the key at its default path whenever a kore command decrypts a sops file.
+  - The kore CLI. [`tools/kore/src/security/sops-age-identity.ts`](../../../../tools/kore/src/security/sops-age-identity.ts) reads the key at its default path only in the secrets sync of `kore local up` ([`secrets.ts`](../../../../tools/kore/src/security/secrets.ts)), and only while the flag `local-up-skip-without-identity` is on. No overlay sets that flag, so this read does not run today.
   - The identity wizard. [`tools/harness/wizards/identities.sh`](../../../../tools/harness/wizards/identities.sh), in its transfer step, runs `age-keygen -y` on the host, which reads the private key to print the public key.
-  - Sops itself. When the user `agent` runs sops with no other key set, sops reads the key at its default path.
+  - Sops itself. When the user `agent` runs sops with no other key set, sops reads the key at its default path. This record covers that read only when it opens the identity store. Any other sops read with this key is not covered by this record.
   - The judge role does not read this key. The judge role does not run on kore-agent-runner ([`infra/hosts/vps/epyc.yaml`](../../../../infra/hosts/vps/epyc.yaml) names the roles of that host). Its template [`judge-converge.sh.j2`](../../../../infra/hosts/vps/roles/judge/templates/judge-converge.sh.j2) makes a separate key for the user `judge` on the judge VM.
 - **Steps to replace the key.** These are the Linux steps of [`tools/harness/wizards/identities.sh`](../../../../tools/harness/wizards/identities.sh), as [Role identities on a Linux delivery host](../../../operations/role-identities.md) also states them:
   1. Converge kore-agent-runner with Ansible, which installs `age` and `sops`: `ansible-playbook --diff epyc.yaml --limit kore-agent-runner`, run in `infra/hosts/vps`.
@@ -46,7 +46,7 @@ The first lane App key on this host is a separate request. This record does not 
   3. On the Mac that holds the keychain items, run `bash tools/harness/wizards/identities.sh --transfer agent@kore-agent-runner --dry-run`, then the same command without `--dry-run`. The transfer reads the host's public key and replaces the identity store whole, encrypted to that key. Add `--no-judge` to keep the judge items off the host.
   4. After you rotate any item on the Mac, run step 3 again.
 
-  The wizard does not delete an existing key file, and it has no step that rotates the key. This record adds no step.
+  The wizard does not delete an existing key file, and it has no step that rotates the key. This record adds no step. So the rotation of this key is not defined yet. Owner-main decides its steps before the key is rotated.
 - **Handling.** The key is never printed, logged or committed. Git holds no copy of it, not even encrypted.
 
 ## Consequences
