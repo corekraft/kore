@@ -203,6 +203,11 @@ class ServiceHistory(private val store: HistoryStore = MemoryHistory()) : OwnerN
     @Synchronized
     fun endedOf(suborg: String): List<EndedSandbox> = history.ended.filter { it.suborg == suborg }
 
+    fun unsaved(): Boolean = store.unsaved()
+
+    @Synchronized
+    fun saveAgain() = store.save(history)
+
     private fun keep(changed: History) {
         history = changed
         store.save(changed)

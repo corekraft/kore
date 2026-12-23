@@ -20,6 +20,11 @@ class HistoryFile(private val file: Path) : HistoryStore {
     private val log = LoggerFactory.getLogger(HistoryFile::class.java)
     private val aside = file.resolveSibling("${file.fileName}.unreadable")
 
+    @Volatile
+    private var failed = false
+
+    override fun unsaved(): Boolean = failed
+
     override fun damaged(): String? = if (Files.notExists(aside)) {
         null
     } else {
@@ -57,7 +62,9 @@ class HistoryFile(private val file: Path) : HistoryStore {
             val partial = file.resolveSibling("${file.fileName}.partial")
             Files.writeString(partial, json.writeValueAsString(history), CREATE, TRUNCATE_EXISTING, SYNC)
             Files.move(partial, file, ATOMIC_MOVE)
+            failed = false
         } catch (failure: IOException) {
+            failed = true
             log.warn(
                 "The history of the agent sandboxes cannot be saved at {}: {}. A restart now loses it. " +
                     "Make the directory of agent-runtime.substrate.records writable, with free space.",

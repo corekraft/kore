@@ -510,6 +510,10 @@ class SandboxService(
         log.warn("The end of the agent sandbox {} is finished later: {}", id, withoutOutput(failed))
     }
 
+    val historyNote: String? get() = HISTORY_UNSAVED.takeIf { history.unsaved() }
+
+    internal fun saveHistory() = history.saveAgain()
+
     internal fun tellUnreadable(suborgs: Collection<String>) {
         val unreadable = cluster.unreadable()
         history.overUnless(NoticeKind.UnreadableRecord, unreadable)
@@ -764,6 +768,10 @@ class SandboxService(
 
     private companion object {
         val ENDING = setOf(SandboxState.ARCHIVING, SandboxState.GONE)
+        const val HISTORY_UNSAVED =
+            "The history of the notices and of the ended agent sandboxes is not saved, so a restart loses it. " +
+                "The service saves it again at each sweep. Ask the owner of the service to repair the records " +
+                "directory; the service log names the file."
         const val DAMAGED_HISTORY =
             "blocked: the history of the marked agent sandboxes of this service is damaged, so it starts no " +
                 "marked one. Ask the owner of the service to repair it; the service log names the file."

@@ -18,6 +18,7 @@ class ExpirySweeper(
         step("tell of unreadable records", defects) { service.tellUnreadable(suborgs) }
         step("finish the ends that started", defects) { service.finishEnds() }
         step("revoke the worker identities", defects) { service.retryRevokes() }
+        step("save the history", defects) { service.saveHistory() }
         suborgs.forEach { suborg -> step("end the lost ones of $suborg", defects) { service.endLost(suborg) } }
         val records = suborgs.flatMap { suborg ->
             step("list the agent sandboxes of $suborg", defects) { service.records(suborg) }.orEmpty()

@@ -68,6 +68,8 @@ interface HistoryStore {
     fun save(history: History)
 
     fun damaged(): String? = null
+
+    fun unsaved(): Boolean = false
 }
 
 class MemoryHistory : HistoryStore {
