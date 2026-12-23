@@ -1442,4 +1442,9 @@
       "home": "agent-runtime",
       "why": "Records the one sign-in that can exist inside an agent sandbox, which only the agent runtime owns.",
     },
+  "0369":
+    {
+      "home": "agent-runtime",
+      "why": "Sets when the relay of an agent sandbox types into Claude Code, which only the agent runtime owns.",
+    },
 }
