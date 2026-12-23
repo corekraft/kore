@@ -35,6 +35,18 @@ class Waiting(Exception):
     pass
 
 
+class Cut(Exception):
+    pass
+
+
+@contextlib.contextmanager
+def on_the_connection():
+    try:
+        yield
+    except (OSError, ValueError) as failure:
+        raise Cut("The connection was cut: %s." % str(failure).rstrip(".")) from None
+
+
 class Unbuffered:
     def __init__(self, stream):
         self.stream = stream
@@ -116,35 +128,41 @@ def write_all(screen, data):
         data = data[os.write(screen, data) :]
 
 
+def send(connection, opcode, payload=b""):
+    with on_the_connection():
+        connection.send(opcode, payload)
+
+
 def carry(stream, reader, keys, screen, resized, clock):
     connection = ws.Connection(reader, stream.sendall, masks=True, arm=reader.arm)
     try:
         while clock() - reader.heard <= SILENT_SECONDS:
             if resized:
                 resized.clear()
-                connection.send(ws.TEXT, b"resize %d %d" % window(keys))
+                send(connection, ws.TEXT, b"resize %d %d" % window(keys))
             ready = select.select([stream, keys], [], [], 0 if stream.pending() else POLL_SECONDS)[0]
             if keys in ready:
                 typed = os.read(keys, CHUNK)
                 if not typed:
-                    connection.send(ws.CLOSE)
-                    return True
-                connection.send(ws.BINARY, typed)
+                    send(connection, ws.CLOSE)
+                    return None
+                send(connection, ws.BINARY, typed)
             if stream in ready or stream.pending():
                 try:
-                    opcode, payload = connection.receive()
+                    with on_the_connection():
+                        opcode, payload = connection.receive()
                 except Waiting:
                     continue
                 if opcode == ws.CLOSE:
                     if reader.ended:
-                        return False
+                        return CUT
                     with contextlib.suppress(OSError):
                         connection.send(ws.CLOSE)
-                    return True
+                    return None
                 write_all(screen, payload)
-    except (OSError, ValueError):
-        pass
-    return False
+    except Cut as cut:
+        return str(cut)
+    return SILENT
 
 
 def pressed_enter(keys, say, told):
@@ -165,17 +183,15 @@ def session(client, sandbox, token, keys, screen, say, clock, warn=lambda: None)
     try:
         connected = False
         while True:
-            told = CUT
             try:
                 warn()
                 tty.setraw(keys, termios.TCSADRAIN)
                 stream, reader = connect(client, sandbox, token, window(keys), clock)
                 connected = True
                 with stream:
-                    if carry(stream, reader, keys, screen, resized, clock):
-                        return
-                if clock() - reader.heard > SILENT_SECONDS:
-                    told = SILENT
+                    told = carry(stream, reader, keys, screen, resized, clock)
+                if told is None:
+                    return
             except Unanswered as failure:
                 if not connected:
                     raise

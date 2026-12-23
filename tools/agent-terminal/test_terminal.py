@@ -206,6 +206,31 @@ class TerminalTest(unittest.TestCase):
 
         self.assertEqual([(0, True), (1, True)], asked)
 
+    def test_says_why_the_connection_was_cut(self):
+        def broken(connection, reader):
+            connection.send(terminal.ws.CONTINUATION, b"x")
+            frame(reader)
+
+        self.service.terminals = [broken]
+
+        self.open()
+
+        why = "the fragments are out of order. Send the fragments in order."
+        self.assertEqual(["The connection was cut: %s %s" % (why, terminal.ASK)], self.said)
+
+    def test_a_screen_that_takes_no_output_is_not_a_cut_connection(self):
+        def shows(connection, reader):
+            connection.send(terminal.ws.BINARY, b"welcome")
+            frame(reader)
+
+        self.service.terminals = [shows]
+        self.screen = self.screen_end
+
+        with self.assertRaises(OSError):
+            self.open()
+
+        self.assert_normal_again()
+
     def silent(self, connection, reader):
         self.clock.now += terminal.SILENT_SECONDS + 1
         frame(reader)
