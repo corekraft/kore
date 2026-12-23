@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { heavyRunTail } from "../heavy/index.js";
 import { checkDelivery } from "./guard-role-delivery.js";
 import { checkProtected } from "./guard-role-protected.js";
 import { READ_ONLY_ROLES } from "./guard-roles.js";
@@ -8,6 +9,10 @@ import { weigh } from "./guard-verdict.js";
 vi.mock("./guard-role-delivery.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./guard-role-delivery.js")>()),
   checkDelivery: vi.fn(),
+}));
+vi.mock("../heavy/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../heavy/index.js")>()),
+  heavyRunTail: vi.fn(),
 }));
 vi.mock("./guard-role-protected.js");
 vi.mock("./guard-verdict.js", async (importOriginal) => ({
@@ -234,5 +239,58 @@ describe("checkRole: the audit role warns on a bound block, and the writer and t
 
   it("leaves a clean decision-page call with no finding", () => {
     expect(call("decision-page", "Bash", { command: "ls docs" })).toBeNull();
+  });
+});
+
+describe("checkRole: a heavy run's command is judged per heavy run", () => {
+  beforeEach(() => {
+    vi.mocked(heavyRunTail).mockImplementation((segment) => {
+      const at = segment.indexOf("heavy-run");
+      return at < 0 ? undefined : segment.slice(segment.indexOf("--") + 1);
+    });
+  });
+
+  afterEach(() => {
+    vi.mocked(heavyRunTail).mockReset();
+  });
+
+  it("judges the command after the separator in the folder that an earlier cd leaves", () => {
+    call("writer", "Bash", {
+      command: "cd tools/harness && harness harness heavy-run -- cp ../x y",
+    });
+
+    expect(checkDelivery).toHaveBeenCalledWith(
+      "writer",
+      false,
+      "Bash",
+      { command: "cp ../x y" },
+      { root: ROOT, cwd: `${ROOT}/tools/harness` },
+    );
+  });
+
+  it("weighs the finding of each heavy run in one command, not only the first", () => {
+    vi.mocked(checkDelivery).mockImplementation(
+      (_role, _reporting, _tool, input) => {
+        if (input["command"] === "rm x") {
+          return hit("role-worktree", "outside");
+        }
+        if (input["command"] === "git push origin main") {
+          return hit("role-no-merge", "a merge");
+        }
+        return null;
+      },
+    );
+
+    call("writer", "Bash", {
+      command:
+        "harness harness heavy-run -- rm x && harness harness heavy-run -- git push origin main",
+    });
+
+    expect(weigh).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ rule: "role-worktree" }),
+        expect.objectContaining({ rule: "role-no-merge" }),
+      ]),
+    );
   });
 });

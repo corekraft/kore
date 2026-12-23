@@ -188,3 +188,41 @@ describe("heavyRunFindings: the judge and the wrapper and expansion rules", () =
     expect(judge.mock.calls.map((call) => call[0])).toEqual(["cp a b", "rm c"]);
   });
 });
+
+describe("heavyRunFindings: the launch is read at the command position", () => {
+  let judge: Mock<Judge>;
+
+  beforeEach(() => {
+    judge = setUp();
+  });
+
+  it("allows a line that names the launch words after another command", async () => {
+    expect(
+      await heavyRunFindings("echo harness harness heavy-run", ctx, judge),
+    ).toEqual([]);
+  });
+
+  it("refuses a launch that follows an assignment", async () => {
+    expect(
+      await heavyRunFindings(
+        "KORE_NOTE=1 harness harness heavy-run",
+        ctx,
+        judge,
+      ),
+    ).toEqual([
+      expect.objectContaining({ action: "block", rule: "heavy-run-form" }),
+    ]);
+  });
+
+  it("refuses a launch through node", async () => {
+    expect(
+      await heavyRunFindings(
+        "node skills/bin/harness.mjs harness heavy-run",
+        ctx,
+        judge,
+      ),
+    ).toEqual([
+      expect.objectContaining({ action: "block", rule: "heavy-run-form" }),
+    ]);
+  });
+});

@@ -27,13 +27,27 @@ function asksForHelp(segment: readonly string[], at: number): boolean {
   );
 }
 
+const ASSIGNMENT = /^[A-Za-z_]\w*=/;
+const LAUNCHERS = new Set(["env", "node"]);
+
+function commandStart(segment: readonly string[]): number {
+  let at = 0;
+  while (
+    at < segment.length &&
+    (ASSIGNMENT.test(segment[at] ?? "") || LAUNCHERS.has(segment[at] ?? ""))
+  ) {
+    at += 1;
+  }
+  return at;
+}
+
 function namesHeavyRun(segment: readonly string[]): boolean {
-  return segment.some(
-    (word, at) =>
-      HARNESS_WORD.test(word) &&
-      segment[at + 1] === "harness" &&
-      segment[at + 2] === "heavy-run" &&
-      !asksForHelp(segment, at),
+  const at = commandStart(segment);
+  return (
+    HARNESS_WORD.test(segment[at] ?? "") &&
+    segment[at + 1] === "harness" &&
+    segment[at + 2] === "heavy-run" &&
+    !asksForHelp(segment, at)
   );
 }
 
