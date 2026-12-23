@@ -15,7 +15,7 @@ Refines: [Workloads prove who they are with their platform identity and get shor
 
 The earlier decision is [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](https://github.com/corekraft/kore/blob/main/docs/domains/identity/decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md). It says that SPIRE issues identities to callers outside the cluster, in a later step.
 
-[The SPIRE server decision](https://github.com/corekraft/kore/issues/7903) of 2026-12-20 chose no SPIRE server now. At that time the only caller on record, hold-sync, stayed a host process on the private network, and it needed no SPIRE yet. The reopen trigger was the first caller that runs outside the private network, or a new standing client secret for a caller outside the cluster.
+[Decision: Where does the SPIRE server run? What is the name and owner of its discovery endpoint? Who owns each outside caller that holds a Keycloak client secret?](https://github.com/corekraft/kore/issues/7903) of 2026-12-20 chose no SPIRE server now. At that time the only caller on record, hold-sync, stayed a host process on the private network, and it needed no SPIRE yet. The reopen trigger was the first caller that runs outside the private network, or a new standing client secret for a caller outside the cluster.
 
 On 2026-12-23 that trigger was met. Owner-main's comment says that agent-runtime needs one client secret for a caller on kore-agent-runner, for kore-nonprod. The need links to [the API knows its caller from a verified platform token](https://github.com/corekraft/kore/issues/8456). Owner-main accepted that secret as a temporary bridge, until the next review, where owner-main decides what happens to it.
 
@@ -34,6 +34,6 @@ Owner-main chose the temporary secret because only one caller needs an identity 
 
 ## Consequences
 
-- The plan's two Step 6 items stay deferred, and each names this record.
+- The two items of the step SPIRE for callers outside the cluster in the [Access and Grants Plan](../../../../infra/plans/26-access-and-grants.md#step-6-spire-for-callers-outside-the-cluster) stay deferred, and each names this record.
 - The temporary secret is a standing secret for a caller outside the cluster. The limits above bound it.
 - Each new outside caller meets the reopen trigger again. It needs its own decision before it gets a client.
