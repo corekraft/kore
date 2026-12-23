@@ -7,7 +7,7 @@ last-verified: 2026-12-23
 
 # ADR 0352: The registration route trusts a Kubernetes service account token, checked against the cluster key set
 
-Source: [`infra/plans/24-undercurrent-cockpit.md` § Step 14](../../../../infra/plans/24-undercurrent-cockpit.md#step-14-owners-register-their-subjects)
+Source: [`infra/plans/24-undercurrent-cockpit.md` § Owners Register Their Subjects](../../../../infra/plans/24-undercurrent-cockpit.md#step-14-owners-register-their-subjects)
 
 Refines: [Undercurrent is a platform service that keeps the records of every subject Kore runs](../../../decisions/0306-undercurrent-is-a-platform-service-that-keeps-the-records-of-every-subject-kore-runs.md). It adds how a subject proves its identity when it registers.
 
@@ -17,7 +17,7 @@ A subject registers with the Undercurrent registration route, and each report mu
 
 ## Decision
 
-The route accepts a bearer token that is a projected Kubernetes service account token with the audience `undercurrent-registration`. The route checks the signature with the key set of the cluster, with RS256 only, the issuer, the expiry (required), the audience and the subject against the list of allowed subjects. The issuer, the key set address and the list are settings. With no allowed subject, every request is refused. The key set is kept for five minutes at most. A token whose key id is not held fetches the key set again, after a cooldown of ten seconds. A removed key is refused once the cache age passes.
+The route accepts a bearer token that is a projected Kubernetes service account token with exactly one audience, `undercurrent-registration`. The route checks the signature with the key set of the cluster, with RS256 only, the issuer, the expiry (required), the audience and the subject. The audience must be that one audience and no other, and the subject must equal an entry of the list of allowed subjects in full. The issuer, the key set address and the list are settings. With no allowed subject, every request is refused. The key set is kept for five minutes at most. A token whose key id is not held fetches the key set again, after a cooldown of ten seconds. A removed key is refused once the cache age passes.
 
 ## Consequences
 
