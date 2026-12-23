@@ -1437,4 +1437,9 @@
       "home": "agent-runtime",
       "why": "Adopts Agent Substrate under the one API of the agent runtime, which only the agent runtime owns.",
     },
+  "0352":
+    {
+      "home": "secrets",
+      "why": "Records the age key of kore-agent-runner as an exception to secrets living only in the store, which only the secrets domain decides.",
+    },
 }
