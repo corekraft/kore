@@ -193,7 +193,7 @@ class AgentSandboxStartTest {
                 "The flag agent-runtime.substrate was off when the service started, so no agent sandbox starts. " +
                     "Ask the owner of agent-runtime to turn it on and restart the service. " +
                     "You can still get, list and stop agent sandboxes.",
-            )
+            ).andExpect(jsonPath("\$.detail.flag").value("agent-runtime.substrate"))
         }
 
         assertEquals(emptyList<String>(), kubernetes.calls.filter { it.verb != "GET" }.map { it.verb })

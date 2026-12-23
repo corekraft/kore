@@ -61,7 +61,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
-            "description": "SANDBOX_NOT_FOUND: the request key belongs to an agent sandbox that the caller cannot see. STARTS_OFF: the flag agent-runtime.sandbox-api is off for the caller, and nothing is created.",
+            "description": "SANDBOX_NOT_FOUND: the request key belongs to an agent sandbox that the caller cannot see. STARTS_OFF: the flag agent-runtime.sandbox-api is off for the caller, or agent-runtime.substrate was off when the service started, and nothing is created. detail.flag names the flag.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {
