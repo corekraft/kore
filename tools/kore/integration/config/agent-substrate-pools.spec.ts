@@ -153,8 +153,12 @@ test("a run after a partial run keeps what it made and creates the rest", async 
   const cluster = new Map<string, string>();
   const store = (failOn?: string) => (secret: Secret) => {
     const { name } = secret.metadata;
-    if (name === failOn) return { status: 500 };
-    if (cluster.has(name)) return { status: 409 };
+    if (name === failOn) {
+      return { status: 500 };
+    }
+    if (cluster.has(name)) {
+      return { status: 409 };
+    }
     cluster.set(name, secret.data.pool);
     return { status: 201 };
   };
