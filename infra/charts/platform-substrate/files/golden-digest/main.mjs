@@ -14,6 +14,6 @@ try {
   for (const line of lines) console.log(line);
   process.exitCode = passed ? 0 : 1;
 } catch (error) {
-  console.error(error.message);
+  console.error(error);
   process.exitCode = 2;
 }
