@@ -96,7 +96,7 @@ jobs:
           fi
           if [ "$(gh issue view "$number" --json isPinned --jq .isPinned)" != "true" ]; then
             if ! error=$(gh issue pin "$number" 2>&1); then
-              if grep -Eqi 'limit|maximum' <<< "$error"; then
+              if grep -Eqi 'maximum|pinned issues' <<< "$error"; then
                 echo "the daily line is written to issue $number, but it is not pinned: GitHub keeps at most three pinned issues per repository. Run gh issue unpin on one of them, then gh issue pin $number." >&2
               else
                 echo "the daily line is written to issue $number, but gh could not pin it: $error" >&2

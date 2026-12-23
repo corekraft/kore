@@ -287,6 +287,19 @@ describe("the daily line goes to one pinned log issue", () => {
     expect(result.stdout + result.stderr).toMatch(/Resource not accessible/);
   });
 
+  it("fails the job, with gh's error, when the API rate limit stops the pin", () => {
+    const result = logStep({
+      list: "12",
+      pinned: "false",
+      pinExit: 1,
+      pinError: "API rate limit exceeded for user",
+    });
+
+    expect(result.status).not.toBe(0);
+    expect(result.stdout + result.stderr).toMatch(/rate limit exceeded/);
+    expect(result.stdout + result.stderr).not.toMatch(/unpin/);
+  });
+
   it("writes nothing when the log issues cannot be listed", () => {
     const result = logStep({ list: "", listExit: 1 });
 
