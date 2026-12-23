@@ -2,6 +2,10 @@
 {{- fail "The service runs only an image with a pinned digest. Set image.digest to the sha256 digest of the published agent-runtime service image, in the values file that componentValues lists for kore-agent-runtime in the environment, or keep the flag agent-runtime-service off." }}
 {{- end }}
 {{- $substrate := index (.Values.features | default dict) "agent-substrate" }}
+{{- $setup := dict }}
+{{- if $substrate }}
+{{- $setup = (lookup "v1" "ConfigMap" "agent-runtime-substrate-setup" "substrate-setup").data | default dict }}
+{{- end }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -57,10 +61,14 @@ spec:
               value: /var/run/secrets/agent-runtime-substrate/router-credentials.pem
             - name: AGENTRUNTIME_SUBSTRATE_ROUTERCA
               value: /var/run/secrets/agent-runtime-substrate/router-ca.pem
+            {{- with index $setup "atespace" }}
             - name: AGENTRUNTIME_SUBSTRATE_ATESPACE
-              value: agent-runtime
-            - name: AGENTRUNTIME_SUBSTRATE_TEMPLATEFILE
-              value: /etc/agent-runtime/actor-template/name
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with index $setup "actor-template-name" }}
+            - name: AGENTRUNTIME_SUBSTRATE_TEMPLATE
+              value: {{ . | quote }}
+            {{- end }}
             {{- end }}
             - name: AGENTRUNTIME_GITHUB_APPID
               valueFrom:
@@ -104,7 +112,6 @@ spec:
             - {name: person, mountPath: /etc/agent-runtime/person, readOnly: true}
             {{- if $substrate }}
             - {name: substrate, mountPath: /var/run/secrets/agent-runtime-substrate, readOnly: true}
-            - {name: actor-template, mountPath: /etc/agent-runtime/actor-template, readOnly: true}
             {{- end }}
             {{- if kindIs "map" .Values.flags }}
             - {name: flags, mountPath: /etc/agent-runtime/flags, readOnly: true}
@@ -144,8 +151,6 @@ spec:
                   labelSelector:
                     matchLabels: {podcert.ate.dev/canarying: live}
                   path: router-ca.pem
-        - name: actor-template
-          configMap: {name: agent-runtime-actor-template, optional: true}
         {{- end }}
         {{- if kindIs "map" .Values.flags }}
         - name: flags
