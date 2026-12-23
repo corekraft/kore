@@ -4,7 +4,7 @@ import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { parseAllDocuments } from "yaml";
 import { findRoot } from "../../src/config/index.js";
-import { upstream } from "./agent-substrate-upstream-render-support.js";
+import { substrateRouterPort } from "./agent-substrate-upstream-render-support.js";
 
 const run = promisify(execFile);
 
@@ -25,31 +25,6 @@ interface NetworkPolicy {
 }
 
 const mesh = 15008;
-
-interface PodTemplate {
-  spec: {
-    containers: { ports?: { name: string; containerPort: number }[] }[];
-  };
-}
-
-async function substrateRouterPort(): Promise<number> {
-  const router = (await upstream("platform-substrate")).find(
-    ({ kind, metadata }) =>
-      kind === "Deployment" && metadata.name === "atenet-router",
-  );
-  const template = router?.spec?.["template"] as PodTemplate | undefined;
-  const https = template?.spec.containers
-    .flatMap((container) => container.ports ?? [])
-    .find((port) => port.name === "https");
-  if (!https) {
-    throw new Error(
-      "The Deployment atenet-router has no port named https. Check infra/charts/platform-substrate/upstream/manifests/ate-install/atenet-router.yaml.",
-    );
-  }
-  return https.containerPort;
-}
-
-const routerPort = await substrateRouterPort();
 
 function inCluster(
   namespace: string,
@@ -88,15 +63,14 @@ const serviceRules: EgressRule[] = [
     mesh,
   ),
   inCluster("ate-system", { app: "ate-api-server" }, 443, mesh),
-  inCluster("ate-system", { app: "atenet-router" }, routerPort, mesh),
+  inCluster("ate-system", { app: "atenet-router" }, await substrateRouterPort(), mesh),
 ];
 
 async function policies(...args: string[]): Promise<NetworkPolicy[]> {
-  const root = await findRoot();
   const { stdout } = await run("helm", [
     "template",
     "agent-runtime",
-    join(root, "apps/agent-runtime/charts/workload"),
+    join(await findRoot(), "apps/agent-runtime/charts/workload"),
     ...args,
   ]);
   return parseAllDocuments(stdout)
@@ -181,7 +155,10 @@ test("no rule of the policy is empty or allows all", async () => {
   ];
   await Promise.all(
     openEntries.map((entry) =>
-      expect(policy(...allow(entry)), JSON.stringify(entry)).rejects.toThrow(
+      expect(
+        policy(...allow(entry)),
+        JSON.stringify(entry),
+      ).rejects.toThrow(
         /Name a selector with matchLabels or a CIDR that is not \/0 in each peer of to, and one port with no endPort in each item of ports/,
       ),
     ),
@@ -196,17 +173,11 @@ function range(cidr: string): unknown {
 
 test("refuses a range in egressAllow that is wider than the limit of the settings", async () => {
   await Promise.all(
-    [
-      "0.0.0.0/1",
-      "128.0.0.0/1",
-      "10.0.0.0/15",
-      "169.254.0.0/15",
-      "::/1",
-      "fd00::/47",
-    ].map((cidr) =>
-      expect(policy(...allow(range(cidr))), cidr).rejects.toThrow(
-        /Entry 0 of egressAllow .* egressAllowMinPrefix\.ipv[46]/,
-      ),
+    ["0.0.0.0/1", "128.0.0.0/1", "10.0.0.0/15", "169.254.0.0/15", "::/1", "fd00::/47"].map(
+      (cidr) =>
+        expect(policy(...allow(range(cidr))), cidr).rejects.toThrow(
+          /Entry 0 of egressAllow .* egressAllowMinPrefix\.ipv[46]/,
+        ),
     ),
   );
 });
