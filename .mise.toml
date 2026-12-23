@@ -389,6 +389,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ag
 description = "Run the integration spec of the host-update removal alone: the task that removes the applied record reports no change, and the removal never removes the git package. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-host-update-removal.spec.ts"
 
+[tasks.test-integration-vps-incus-removal]
+description = "Run the config spec of the incus role removal alone: the vps host holds no incus role directory, and the kore-epyc playbook names no incus role and keeps its epyc roles. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-incus-removal.spec.ts"
+
 [tasks.test-integration-app-subjects]
 description = "Run the integration specs of the app workflow subjects: the nonprod and prod image-policy lists, and the subjects that verify-release checks. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/environment-overlays-image-policy.spec.ts integration/config/release-verify-subjects.spec.ts"

@@ -19,7 +19,7 @@ rescue mode is the way back in.
 
 No play converges kore-agents now, so the steps in this section are historical. They describe the removed site playbook and the VM that expired on 2026-12-20.
 
-The `incus` role creates `kore-agents` (an Incus VM on the private bridge
+The removed `incus` role created `kore-agents` (an Incus VM on the private bridge
 `incusbr0`), and the removed site playbook's second play converged it through the host. The VM runs
 herdr-core (`hc`), bd (beads, with its usage metrics kept off), Claude Code, gh, mise and tmux as the `agent` account,
 which has Docker and no sudo. The `agents` role gives it a local mkcert CA in its
