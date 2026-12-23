@@ -30,6 +30,10 @@ It gives TruffleHog the printable text of each file, also the text that a file h
 
 It stops when it cannot read a file: an archive that is broken, cut off, locked, too large or too deep, data after the end of an archive or of a packed stream, bytes of a zip archive that no entry of its directory accounts for, a tar entry of an unknown type, two members of the image file with one name, a key that stands twice in the manifest or the configuration, a format that it cannot open (`zstd`, `7z`, `rar`, `lz4`, `lzip`, `lzop`, `compress`, `cab`, `squashfs`, `cpio`, `rpm`, `xar`, framed `snappy`, a git pack file), or a skip that TruffleHog logs.
 
+## A local database address
+
+A local JDBC address without parameters is no finding of the `JDBC` rule of TruffleHog. It is `jdbc:postgresql://localhost` or `jdbc:postgresql://127.0.0.1`, then an optional port and an optional `/name` of letters, digits, `_` and `-`. The address must end there, in the bytes of the file: at the end of the file, at a line end, at a NUL byte, or at the next entry of a Java class file. The scan changes `jdbc:` of such an address before TruffleHog reads it, so the other rules still read the address. Every other byte after it keeps the finding, for example a space, a tab, a quote or a letter that is not ASCII. So a user, a password, a parameter and another host stay a finding. So does an address that the file holds as base64 or as UTF-16.
+
 ## What it cannot find
 
 - A secret with no known form, for example a password that a person chose.
