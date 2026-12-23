@@ -21,4 +21,6 @@ interface SandboxCluster {
     fun remember(record: SandboxRecord) = Unit
 
     fun unreadable(): List<String> = emptyList()
+
+    fun suborgs(): Set<String> = emptySet()
 }

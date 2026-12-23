@@ -40,10 +40,12 @@ class SubstrateRestartTest {
     private var issued = 0
     private var fault: (String) -> Unit = {}
 
-    private val settings = AgentRuntimeSettings(
+    private val settings = settingsOf(mapOf("factory" to 2, "single" to 1))
+
+    private fun settingsOf(quotas: Map<String, Int>) = AgentRuntimeSettings(
         sizes = AgentRuntimeSettings.Sizes(AgentRuntimeSettings.Dimensions(4, 4), AgentRuntimeSettings.Dimensions(4, 6)),
         warmPool = 0,
-        quotas = mapOf("factory" to 2, "single" to 1),
+        quotas = quotas,
         quotasDefault = 0,
         expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 24),
         links = AgentRuntimeSettings.Links("https://telemetry.example", "https://transcripts.example"),
@@ -166,6 +168,17 @@ class SubstrateRestartTest {
         service.start(request(key = "key-a"))
 
         assertEquals(SandboxState.ARCHIVING, service.list("factory").single().state)
+    }
+
+    @Test
+    fun `after a restart a stored sandbox ends also when its suborg has no quota of its own`() {
+        started().start(request())
+        clock.now = clock.now.plusSeconds(2 * 3600)
+        val restarted = started()
+
+        ExpirySweeper(restarted, settingsOf(emptyMap()), clock).sweep()
+
+        assertEquals(SandboxState.ARCHIVING, restarted.list("factory").single().state)
     }
 
     @Test
