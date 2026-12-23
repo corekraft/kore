@@ -234,7 +234,7 @@ class CredentialProviderServerTest {
     }
 
     @Test
-    fun `refuses a client that offers only TLS 1.2`() {
+    fun `refuses a client that offers only TLS one point two`() {
         val pki = TestPki(dir)
         val right = pki.clientCredentials(CLIENT_IDENTITY)
         val grants = FakeGrants("alpha" to identity("alpha", endsAt = Instant.now().plusSeconds(3600)))
