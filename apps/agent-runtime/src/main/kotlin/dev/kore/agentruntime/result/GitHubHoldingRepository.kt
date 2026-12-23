@@ -39,6 +39,11 @@ class GitHubHoldingRepository(
         return read(response, OK, "GET", path).path("object").path("sha").asString()
     }
 
+    override fun treeOf(commit: String): String {
+        val path = "$git/commits/$commit"
+        return read(github.send("GET", path, null), OK, "GET", path).path("tree").path("sha").asString()
+    }
+
     override fun blob(content: ByteArray): String =
         create("blobs", mapOf("content" to Base64.getEncoder().encodeToString(content), "encoding" to "base64"))
 

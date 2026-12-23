@@ -17,6 +17,8 @@ interface HoldingRepository {
 
     fun tree(entries: List<TreeEntry>): String
 
+    fun treeOf(commit: String): String
+
     fun commit(
         message: String,
         tree: String,
@@ -70,6 +72,7 @@ class HoldingPush(
                 TreeEntry("files/${it.path}", it.mode, repository.blob(it.content))
             }
         val tree = repository.tree(files + TreeEntry("manifest.json", "100644", repository.blob(manifest)))
+        if (head != null && repository.treeOf(head) == tree) return PushOutcome.Pushed(branch, head)
         val commit = repository.commit("ticket $ticket", tree, head)
         if (head == null) repository.createBranch(branch, commit) else repository.advanceBranch(branch, commit)
         return PushOutcome.Pushed(branch, commit)
