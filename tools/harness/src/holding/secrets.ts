@@ -29,20 +29,30 @@ async function detectorsOf(
   }
 }
 
-export async function requireClean(
+export async function secretIn(
   runner: Runner,
   root: string,
   texts: Scanned[],
-): Promise<void> {
+): Promise<string | undefined> {
   for (const scanned of texts) {
     const [detector] = [
       ...(CLAUDE_CREDENTIAL.test(scanned.text) ? ["Claude credential"] : []),
       ...(await detectorsOf(runner, root, scanned)),
     ];
     if (detector !== undefined) {
-      throw refusal(
-        `${scanned.where} holds a secret the scan flags (${detector}). The value is not shown.`,
-      );
+      return `${scanned.where} holds a secret the scan flags (${detector}). The value is not shown.`;
     }
+  }
+  return undefined;
+}
+
+export async function requireClean(
+  runner: Runner,
+  root: string,
+  texts: Scanned[],
+): Promise<void> {
+  const found = await secretIn(runner, root, texts);
+  if (found !== undefined) {
+    throw refusal(found);
   }
 }
