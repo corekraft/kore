@@ -223,7 +223,7 @@
         },
         "responses": {
           "200": {
-            "description": "The output and the exit code of one shell command. The call answers 422 with ACTION_NOT_AVAILABLE while no command route is set.",
+            "description": "The output and the exit code of one shell command. A command that fails with ACTION_FAILED may have run.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommandResult" } } }
           },
           "400": {

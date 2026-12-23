@@ -233,6 +233,19 @@ class AgentSandboxActionsTest {
     }
 
     @Test
+    fun `a command that the cluster does not confirm answers that it may have run`() = withApi(cluster = cluster) {
+        val id = held()
+        cluster.broken = true
+
+        act(id, "commands", """{"command": "id"}""").refuses(
+            502,
+            "ACTION_FAILED",
+            "The sandbox cluster did not confirm the command, and it may have run. Look at its effect before " +
+                "you send it again; the service log names the cause.",
+        )
+    }
+
+    @Test
     fun `a suspend or a resume that is sent two times answers the same both times`() = withApi(cluster = cluster) {
         val id = held()
 
