@@ -14,7 +14,27 @@ object LaneSubjectCheck {
 data class SubjectRefusal(
     val pointer: String,
     val rule: String,
-)
+) {
+    val fix: String
+        get() = fixes[rule] ?: "Change the field so that it meets the layout."
+}
+
+private val fixes =
+    mapOf(
+        "maxBytes" to "Send a body of at most 16 KiB.",
+        "maxItems" to "Send at most 50 requests.",
+        "maxLength" to "Shorten the value: 120 characters for a title, 60 for a key, 80 for a link.",
+        "minLength" to "Send at least one character.",
+        "pattern" to "Send a value of the shape that the layout names.",
+        "enum" to "Send one of the words that the layout lists.",
+        "type" to "Send the JSON type that the layout names.",
+        "minimum" to "Send a whole number of 0 or more.",
+        "required" to "Add the field that the layout requires.",
+        "unknown-field" to "Remove the field, because the layout does not name it.",
+        "object" to "Send a JSON object.",
+        "redaction" to "Remove the path, the token, the email, the owner name or the tailnet address.",
+        "spend-null-together" to "Send spendCents and currency both null, or both set.",
+    )
 
 private const val REQUESTS_MAX = 50
 private const val KEY_MAX = 60

@@ -3,6 +3,7 @@ package dev.kore.bff.cockpit
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import java.io.File
 import tools.jackson.databind.ObjectMapper
@@ -100,5 +101,43 @@ class LaneSubjectCheckTest :
 
                 LaneSubjectCheck.check(body).shouldContainExactly(SubjectRefusal("", "maxBytes"))
             }
+
+            it("accepts a title of exactly 120 characters") {
+                val body = undercurrent()
+                body.firstRequest().put("title", "Show ".repeat(24))
+
+                LaneSubjectCheck.check(body).shouldBeEmpty()
+            }
+
+            it("refuses an unknown field whose name holds a token, and gives the parent pointer, never the name") {
+                val token = listOf("gh", "p_", "A1b2C3d4E5f6G7h8").joinToString("")
+                val body = undercurrent()
+                body.firstRequest().put(token, "x")
+
+                LaneSubjectCheck.check(body)
+                    .shouldContainExactly(SubjectRefusal("/requests/0", "unknown-field"))
+            }
+
+            it("refuses an owner name in a title with the rule redaction, taking the name from the factory redaction list") {
+                val body = undercurrent()
+                body.firstRequest().put("title", "Ship for $ownerName")
+
+                LaneSubjectCheck.check(body)
+                    .shouldContainExactly(SubjectRefusal("/requests/0/title", "redaction"))
+            }
+
+            it("gives each refusal a fix that names its remedy") {
+                LaneSubjectCheck.check(subject("refused-subject-long-title")).single().fix shouldContain "120"
+                LaneSubjectCheck.check(subject("refused-subject-unknown-field")).single().fix shouldContain "Remove"
+            }
         }
     })
+
+private val ownerName: String =
+    Regex("\"([^\"]*)\"")
+        .find(
+            File("src/main/kotlin/dev/kore/bff/cockpit/FactoryRedaction.kt")
+                .readText()
+                .substringAfter("private val ownerNames = listOf("),
+        )!!
+        .groupValues[1]
