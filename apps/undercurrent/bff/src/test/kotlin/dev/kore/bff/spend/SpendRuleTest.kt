@@ -49,6 +49,32 @@ class SpendRuleTest :
                 projection.spentToday.stripTrailingZeros() shouldBe exact("0.935")
             }
 
+            it("charges a request whose prompt is over the step at the over-step rate") {
+                val overStep =
+                    UsageRecord(
+                        at = HALF_HOUR_AGO,
+                        model = HAIKU,
+                        tokens = TokenCounts(input = MILLION),
+                        promptTokens = PROMPT_STEP_TOKENS + 1,
+                    )
+
+                measured(projectOf(listOf(overStep))).spentToday.stripTrailingZeros() shouldBe
+                    exact("0.5")
+            }
+
+            it("charges a request whose prompt is exactly at the step at the low rate") {
+                val atStep =
+                    UsageRecord(
+                        at = HALF_HOUR_AGO,
+                        model = HAIKU,
+                        tokens = TokenCounts(input = MILLION),
+                        promptTokens = PROMPT_STEP_TOKENS,
+                    )
+
+                measured(projectOf(listOf(atStep))).spentToday.stripTrailingZeros() shouldBe
+                    exact("0.1")
+            }
+
             it("shows not measured for a model with no price, never zero") {
                 val unpriced =
                     UsageRecord(HALF_HOUR_AGO, UNPRICED, TokenCounts(input = MILLION))
@@ -74,8 +100,17 @@ class SpendRuleTest :
                     exact("0.1")
             }
 
+            it("prices the haiku model above the prompt step at its pinned over-step input rate") {
+                val overStep = PinnedPrices.table.getValue(HAIKU).overStep
+                overStep?.inputPerMTok?.stripTrailingZeros() shouldBe exact("0.5")
+            }
+
             it("names the date its prices were pinned") {
                 PinnedPrices.AS_OF shouldBe "2026-12-21"
+            }
+
+            it("names the file its prices were copied from") {
+                PinnedPrices.SOURCE shouldBe "tools/harness/src/flow/writer-prices.ts"
             }
         }
     })
