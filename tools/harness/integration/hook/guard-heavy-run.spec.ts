@@ -175,3 +175,94 @@ describe("a heavy run judges its command from the caller's folder, as a direct c
     );
   });
 });
+
+describe("a heavy run is refused when its command cannot be read", () => {
+  it.each([
+    ["with no separator", "harness harness heavy-run"],
+    [
+      "with arguments but no separator",
+      "harness harness heavy-run rm -f /home/agent/zz",
+    ],
+    ["with a separator and nothing after it", "harness harness heavy-run --"],
+  ])("refuses a heavy run %s", async (_, command) => {
+    blocked(await writerBash(command), "heavy-run-form");
+  });
+});
+
+describe("a heavy run refuses what a direct call refuses, and a writer's own marker skips no check", () => {
+  it.each([
+    "harness flag activate x",
+    "gh workflow run x",
+    "rm -f /home/agent/zz",
+    "git commit --no-verify -m msg",
+  ])(
+    "refuses %s inside a heavy run with the rule a direct call gets",
+    async (command) => {
+      const direct = await writerBash(command);
+      expect(direct.action).toBe("block");
+      const heavy = await writerBash(`harness harness heavy-run -- ${command}`);
+      expect(heavy.action).toBe("block");
+      expect(heavy.rule).toBe(direct.rule);
+    },
+  );
+
+  it("refuses a heavy run whose command the writer marked as holding the lock", async () => {
+    blocked(
+      await writerBash(
+        "KORE_HEAVY_LOCK_HELD=1 harness harness heavy-run -- rm -f /home/agent/zz",
+      ),
+      "role-worktree",
+    );
+  });
+
+  it("refuses a direct write that the writer marks as holding the lock", async () => {
+    blocked(
+      await writerBash("KORE_HEAVY_LOCK_HELD=1 rm -f /home/agent/zz"),
+      "role-worktree",
+    );
+  });
+});
+
+describe("a heavy run's help is never refused as a heavy run with no command", () => {
+  it.each([
+    "harness harness heavy-run --help",
+    "harness harness heavy-run -h",
+    "harness help harness heavy-run",
+  ])("allows %s", async (command) => {
+    allowed(await writerBash(command));
+  });
+});
+
+describe("a heavy run judges its command in the folder that an earlier cd in the same command leaves", () => {
+  it("allows a relative copy in a heavy run after a cd into a subfolder, as the direct call is allowed", async () => {
+    allowed(await writerBash("cd tools/harness && cp ../x.txt y.txt"));
+    allowed(
+      await writerBash(
+        "cd tools/harness && harness harness heavy-run -- cp ../x.txt y.txt",
+      ),
+    );
+  });
+
+  it("refuses a relative removal in a heavy run that a cd leaves the worktree to reach", async () => {
+    blocked(
+      await decideFrom("/repo/tools/harness")({
+        tool_name: "Bash",
+        tool_input: {
+          command: "cd ../.. && harness harness heavy-run -- rm -f ../x",
+        },
+        agent_type: "writer",
+      }),
+      "role-worktree",
+    );
+  });
+});
+
+describe("a heavy run's words inside a data heredoc are text, not a command", () => {
+  it("allows a data heredoc whose body names a heavy run", async () => {
+    allowed(
+      await writerBash(
+        "cat <<'EOF'\nharness harness heavy-run -- rm -f /home/agent/zz\nEOF",
+      ),
+    );
+  });
+});

@@ -66,6 +66,13 @@ class OpenApiFileTest {
     }
 
     @Test
+    fun `the answer 422 of a suspend says that suspend can be off`() {
+        val suspend = file.path("paths").path("/api/v1/agent-sandboxes/{id}/suspend").path("post")
+
+        assertTrue("suspend is off" in suspend.path("responses").path("422").path("description").asString())
+    }
+
+    @Test
     fun `the answer 422 names each code of a refused shape`() {
         val description = start().path("responses").path("422").path("description").asString()
         val codes = listOf(
