@@ -152,7 +152,7 @@ class SubstrateSandboxCluster(
     override fun suborgs(): Set<String> = records.all().map { it.spec.suborg }.toSet()
 
     override fun remember(record: SandboxRecord) {
-        records.update(record.spec.id) { it.copy(lastActiveAt = record.lastActiveAt, endedBy = record.endedBy) }
+        records.update(record.spec.id) { it.copy(lastActiveAt = record.lastActiveAt, endedBy = record.endedBy, earlyArchive = record.earlyArchive) }
     }
 
     override fun delete(id: String) {

@@ -53,7 +53,6 @@ class SandboxService(
     private val kept = ConcurrentHashMap<String, SandboxRecord>()
     private val issueEnds = ConcurrentHashMap<String, Instant>()
     private val waitingMarks = ConcurrentHashMap<String, Boolean>()
-    private val archivedEarly = ConcurrentHashMap<String, ArchiveResult.Confirmed>()
     private val signedOut = ConcurrentHashMap.newKeySet<String>()
     private val signOutFailed = ConcurrentHashMap.newKeySet<String>()
     private val catalog = ServiceCatalog(settings.serviceImageRepository)
@@ -298,9 +297,10 @@ class SandboxService(
     }
 
     internal fun archiveAtWarning(id: String) = locked(sandboxLocks, id) {
-        if (!archivedEarly.containsKey(id)) {
-            when (val result = archive.archive(find(id))) {
-                is ArchiveResult.Confirmed -> archivedEarly[id] = result
+        val record = find(id)
+        if (record.earlyArchive == null) {
+            when (val result = archive.archive(record)) {
+                is ArchiveResult.Confirmed -> keep(record) { it.copy(earlyArchive = result) }
                 is ArchiveResult.Failed ->
                     log.warn("The archive at the warning of the agent sandbox {} is not confirmed: {}", id, result.reason)
             }
@@ -345,7 +345,7 @@ class SandboxService(
         }
         revoke(record.spec)
         cluster.delete(id)
-        val confirmed = archived as? ArchiveResult.Confirmed ?: archivedEarly[id].also { tellOfLastEnd(record, it) }
+        val confirmed = archived as? ArchiveResult.Confirmed ?: record.earlyArchive.also { tellOfLastEnd(record, it) }
         val gone = keep(archiving) {
             it.copy(
                 state = SandboxTransitions.next(it.state, SandboxEvent.ARCHIVE_CONFIRMED),
@@ -367,7 +367,8 @@ class SandboxService(
                 tell(record, NoticeKind.SignedOut)
             }
         } catch (failed: RuntimeException) {
-            log.warn("The sign-out of the agent sandbox {} failed: {}", id, failed.javaClass.simpleName)
+            val cause = if (failed is NoSignOutAdapter) failed.message else failed.javaClass.simpleName
+            log.warn("The sign-out of the agent sandbox {} failed: {}", id, cause)
             if (signOutFailed.add(id)) {
                 tell(record, NoticeKind.SignOutFailed)
             }
@@ -395,7 +396,7 @@ class SandboxService(
     private fun merged(live: SandboxRecord): SandboxRecord = kept[live.spec.id]?.let { over(live, it) } ?: live
 
     private fun over(live: SandboxRecord, own: SandboxRecord): SandboxRecord =
-        if (own.state == SandboxState.GONE) own else live.copy(lastActiveAt = own.lastActiveAt, endedBy = own.endedBy)
+        if (own.state == SandboxState.GONE) own else live.copy(lastActiveAt = own.lastActiveAt, endedBy = own.endedBy, earlyArchive = own.earlyArchive)
 
     private fun keep(record: SandboxRecord, change: (SandboxRecord) -> SandboxRecord): SandboxRecord {
         val changed = kept.compute(record.spec.id) { _, own -> change(own?.let { over(record, it) } ?: record) }

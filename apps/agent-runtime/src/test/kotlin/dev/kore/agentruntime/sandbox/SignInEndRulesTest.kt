@@ -380,6 +380,16 @@ class SignInEndRulesTest {
     }
 
     @Test
+    fun `the sign-out with no adapter says what to set and what the owner does`() {
+        val refused = assertThrows(NoSignOutAdapter::class.java) { NoSignIn.signOut("7") }
+
+        assertEquals(
+            "No sign-out adapter is set. Set a SignInPort bean; until then, end the session in the account settings.",
+            refused.message,
+        )
+    }
+
+    @Test
     fun `the archive starts at the warning before the last end, and again at that end`() {
         val service = service()
         val id = service.started()
