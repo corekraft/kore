@@ -66,6 +66,17 @@ class ClaimStoreEndAndReadTest {
     }
 
     @Test
+    fun `returns the same claim for a repeat end with the same reason, and holds one end row`() {
+        val jdbc = ClaimsDatabase.migratedJdbc()
+        val store = ClaimStore(jdbc, flagOn)
+        val claim = (store.open(11, "sbx-1", Role.WORKER, "req-1") as ClaimOutcome.Done).claim
+        store.end(claim.key, EndReason.MERGED)
+
+        assertThat(store.end(claim.key, EndReason.MERGED)).isEqualTo(ClaimOutcome.Done(store.byKey(claim.key)!!))
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM claims WHERE kind = 'end'", Int::class.java)).isEqualTo(1)
+    }
+
+    @Test
     fun `reads the claims of one leaf with byLeaf and the open ones with list`() {
         val store = storeOn()
         val first = (store.open(11, "sbx-1", Role.WORKER, "req-1") as ClaimOutcome.Done).claim

@@ -49,15 +49,18 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
     fun end(key: String, reason: EndReason): ClaimOutcome {
         requireFlagOn()
         val claim = byKey(key) ?: return ClaimOutcome.Refused(ClaimRefusal.CLAIM_NOT_FOUND)
-        if (claim.endedAt != null) return ClaimOutcome.Refused(ClaimRefusal.CLAIM_ALREADY_ENDED)
+        if (claim.endedAt != null) return endedWith(claim, reason)
         return try {
             jdbc.update(END_SQL, reason.wire, key)
             ClaimOutcome.Done(byKey(key)!!)
         } catch (clash: DuplicateKeyException) {
             if (!clash.message.orEmpty().contains(END_INDEX)) throw clash
-            ClaimOutcome.Refused(ClaimRefusal.CLAIM_ALREADY_ENDED)
+            endedWith(byKey(key)!!, reason)
         }
     }
+
+    private fun endedWith(ended: Claim, reason: EndReason): ClaimOutcome =
+        if (ended.endReason == reason) ClaimOutcome.Done(ended) else ClaimOutcome.Refused(ClaimRefusal.CLAIM_ALREADY_ENDED)
 
     fun byKey(key: String): Claim? = select(" AND o.claim_key = ?", key).singleOrNull()
 
