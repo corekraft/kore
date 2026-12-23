@@ -17,7 +17,7 @@ open class SandboxActionFailed(
 ) : RuntimeException(message)
 
 class SandboxActionUnavailable(
-    message: String = "blocked: this cluster cannot suspend, resume or run a command; stop the agent sandbox instead",
+    message: String = "blocked: this cluster cannot suspend or resume an agent sandbox; stop the agent sandbox instead",
 ) : RuntimeException(message)
 
 class SandboxNotHeld(val id: String, state: SandboxState) : RuntimeException(

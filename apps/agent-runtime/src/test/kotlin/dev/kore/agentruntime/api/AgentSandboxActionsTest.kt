@@ -7,9 +7,14 @@ import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
+import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxActions
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxRequest
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.hamcrest.Matchers.containsString
@@ -27,6 +32,7 @@ private class ActingCluster(
     val done = mutableListOf<String>()
     val suspended = mutableSetOf<String>()
     var broken = false
+    var mute = false
 
     override fun suspend(id: String) {
         record("suspend $id")
@@ -39,6 +45,7 @@ private class ActingCluster(
     }
 
     override fun run(id: String, command: String): CommandResult {
+        if (mute) throw SandboxActionUnavailable()
         record("run $id $command")
         return CommandResult("out\n", "err\n", 3)
     }
@@ -47,6 +54,14 @@ private class ActingCluster(
         if (broken) throw SandboxActionFailed("Run kubectl-ate get actor.")
         done += call
     }
+}
+
+private class Later(var now: Instant = Instant.parse("2026-12-22T08:00:00Z")) : Clock() {
+    override fun getZone(): ZoneId = ZoneOffset.UTC
+
+    override fun withZone(zone: ZoneId): Clock = this
+
+    override fun instant(): Instant = now
 }
 
 private fun Api.held(holder: String = "session-1") =
@@ -114,7 +129,8 @@ class AgentSandboxActionsTest {
             act(id, "commands", """{"command": "echo out"}""").refuses(
                 403,
                 "NOT_THE_HOLDER",
-                "Only the holder of the agent sandbox $id runs commands in it.",
+                "Only the holder of the agent sandbox $id runs commands in it. " +
+                    "Ask the holder to run the command, or start an agent sandbox that you hold.",
             )
 
             assertEquals(emptyList<String>(), cluster.done)
@@ -136,8 +152,9 @@ class AgentSandboxActionsTest {
         val id = held()
         service.stop(id)
 
-        act(id, "commands", """{"command": "id"}""").andExpect(status().isConflict)
-            .andExpect(jsonPath("$.code").value("SANDBOX_NOT_HELD"))
+        listOf(act(id, "suspend"), act(id, "commands", """{"command": "id"}""")).forEach {
+            it.andExpect(status().isConflict).andExpect(jsonPath("$.code").value("SANDBOX_NOT_HELD"))
+        }
 
         assertEquals(emptyList<String>(), cluster.done)
     }
@@ -170,7 +187,39 @@ class AgentSandboxActionsTest {
         act(id, "suspend").andExpect(status().isUnprocessableContent)
             .andExpect(jsonPath("$.code").value("ACTION_NOT_AVAILABLE"))
         act(id, "commands", """{"command": "id"}""").andExpect(status().isUnprocessableContent)
+            .andExpect(jsonPath("$.message").value(
+                "blocked: this cluster runs no command in an agent sandbox; ask the owner of agent-runtime",
+            ))
     }
+
+    @Test
+    fun `a body without a command says which field to send`() = withApi(cluster = cluster) {
+        act(held(), "commands", "{}").refuses(
+            400,
+            "FIELD_INVALID",
+            "The body is not a command request. Send a JSON object with the string command, " +
+                "such as {\"command\": \"uname -a\"}.",
+        )
+    }
+
+    private val clock = Later()
+
+    @Test
+    fun `a command that runs postpones the idle expiry, and a refused command does not`() =
+        withApi(cluster = cluster, clock = clock) {
+            val id = held()
+            val lastActive = { service.records("factory").single().lastActiveAt }
+            val started = clock.now
+
+            clock.now = started.plusSeconds(60)
+            cluster.mute = true
+            act(id, "commands", """{"command": "id"}""").andExpect(status().isUnprocessableContent)
+            assertEquals(started, lastActive())
+
+            cluster.mute = false
+            act(id, "commands", """{"command": "id"}""").andExpect(status().isOk)
+            assertEquals(clock.now, lastActive())
+        }
 
     @Test
     fun `a call that the cluster does not do answers 502 and may be sent again`() = withApi(cluster = cluster) {

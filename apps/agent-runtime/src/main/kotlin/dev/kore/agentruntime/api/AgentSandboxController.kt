@@ -41,7 +41,10 @@ data class CommandRequest(val command: String)
 data class SandboxRunState(val id: String, val runState: String)
 
 class NotTheHolder(id: String) :
-    RuntimeException("Only the holder of the agent sandbox $id runs commands in it.")
+    RuntimeException(
+        "Only the holder of the agent sandbox $id runs commands in it. " +
+            "Ask the holder to run the command, or start an agent sandbox that you hold.",
+    )
 
 private const val REQUEST_KEY_HEADER = "Idempotency-Key"
 private val LABEL_VALUE = Regex("[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?")

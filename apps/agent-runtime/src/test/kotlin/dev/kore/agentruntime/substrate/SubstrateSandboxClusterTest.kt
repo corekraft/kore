@@ -320,5 +320,7 @@ class SubstrateSandboxClusterTest {
             "blocked: no command route to an agent sandbox is set, so no command runs; ask the owner of agent-runtime",
             refused.message,
         )
+        assertEquals("session-1", cluster.find("7")?.holder)
+        assertTrue(ate.calls.none { it.startsWith("delete") })
     }
 }
