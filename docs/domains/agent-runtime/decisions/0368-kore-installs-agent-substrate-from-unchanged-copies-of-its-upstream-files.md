@@ -223,7 +223,7 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        `kubectl --context <context> get nodes`.
        [The record of the store keys](0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md)
        opens the writes only on three conditions. No actor has a sign-in, no
-       actor is suspended and no local snapshot waits for an upload.
+       actor has the state suspended and no local snapshot waits for an upload.
 
        You see: each list is empty, and the yes of owner-main is on the pull
        request with its full head. If a list is not empty, do not merge, and
