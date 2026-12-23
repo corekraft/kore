@@ -37,6 +37,7 @@
   "registry": { "address": "10.96.0.50:5000" },
   "features":
     {
+      "agent-runtime-images": false,
       "release-tag-guard": false,
       "render-skips-flag-off": false,
       "config-delivery-composer": false,
@@ -236,6 +237,7 @@
       "github-read-cache": false,
       "canary-prober": false,
       "agent-sandbox-runtime-classes": false,
+      "agent-substrate": false,
       "proof-run-gate": true,
       "verdict-carry": true,
       "judge-close-tickets": false,
