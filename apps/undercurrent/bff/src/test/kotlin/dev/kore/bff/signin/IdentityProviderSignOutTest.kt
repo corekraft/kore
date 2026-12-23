@@ -32,7 +32,7 @@ private class Provider(var status: Int) {
 
 private fun signOutAt(endSessionEndpoint: String?): IdentityProviderSignOut {
     val metadata =
-        endSessionEndpoint?.let { mapOf<String, Any>("end_session_endpoint" to it) } ?: emptyMap()
+        endSessionEndpoint?.let { mapOf<String, Any>("end_session_endpoint" to it) }.orEmpty()
     val registration =
         ClientRegistration.withRegistrationId("golden-path")
             .clientId("golden-path-undercurrent")

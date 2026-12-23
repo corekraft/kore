@@ -25,8 +25,7 @@ private fun ConfigurableApplicationContext.signOut(
             .header("Cookie", session)
             .POST(HttpRequest.BodyPublishers.noBody())
     if (header != null) request.header(header.first, header.second)
-    return HttpClient.newHttpClient()
-        .send(request.build(), HttpResponse.BodyHandlers.ofString())
+    return HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.ofString())
 }
 
 private fun KeycloakBrowser.csrfHeader(

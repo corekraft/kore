@@ -10,8 +10,8 @@ import java.time.Instant
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpMethod
 import org.springframework.security.core.context.SecurityContextHolder
-import org.springframework.security.oauth2.core.oidc.user.OidcUser
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest
+import org.springframework.security.oauth2.core.oidc.user.OidcUser
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher
 import org.springframework.web.filter.OncePerRequestFilter
 
@@ -43,8 +43,9 @@ class SessionLimitFilter(
             PathPatternRequestMatcher.pathPattern(HttpMethod.GET, it)
         }
 
-    override fun shouldNotFilter(request: HttpServletRequest): Boolean =
-        publicReads.any { it.matches(request) }
+    override fun shouldNotFilter(request: HttpServletRequest): Boolean = publicReads.any {
+        it.matches(request)
+    }
 
     override fun doFilterInternal(
         request: HttpServletRequest,

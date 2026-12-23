@@ -11,6 +11,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import java.time.Duration
 import java.time.Instant
+import kotlinx.coroutines.delay
 import org.springframework.context.ConfigurableApplicationContext
 
 private val LIMIT: Duration = Duration.ofHours(8)
@@ -36,7 +37,7 @@ class SessionEndKeycloakTest :
                 val session = browser.signedInTo(app, KeycloakForTests.person())
                 val firstSignInBy = Instant.now()
                 app.close()
-                Thread.sleep(BETWEEN_SIGN_INS_MILLIS)
+                delay(BETWEEN_SIGN_INS_MILLIS)
                 app = replica()
                 browser.whoami(app, session).statusCode() shouldBe 302
 
@@ -55,7 +56,7 @@ class SessionEndKeycloakTest :
                 val address = browser.authorizationAddress(app)
 
                 address shouldContain "max_age=28740"
-                Thread.sleep(BETWEEN_SIGN_INS_MILLIS)
+                delay(BETWEEN_SIGN_INS_MILLIS)
                 browser.showsPasswordForm(address.replace("max_age=28740", "max_age=1")) shouldBe
                     true
                 browser.showsPasswordForm(address) shouldBe false

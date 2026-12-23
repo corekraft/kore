@@ -26,7 +26,13 @@ private val ACTIVE_EVERY: Duration = Duration.ofMinutes(10)
 private fun signedIn(authenticatedAt: Instant?) {
     val claims = mutableMapOf<String, Any>("sub" to "probe-subject")
     if (authenticatedAt != null) claims["auth_time"] = authenticatedAt
-    val token = OidcIdToken(UUID.randomUUID().toString(), SIGNED_IN_AT, SIGNED_IN_AT.plusSeconds(300), claims)
+    val token =
+        OidcIdToken(
+            UUID.randomUUID().toString(),
+            SIGNED_IN_AT,
+            SIGNED_IN_AT.plusSeconds(300),
+            claims,
+        )
     val authorities = listOf(SimpleGrantedAuthority("ROLE_USER"))
     val user = DefaultOidcUser(authorities, token)
     SecurityContextHolder.setContext(
@@ -34,8 +40,10 @@ private fun signedIn(authenticatedAt: Instant?) {
     )
 }
 
-private class CountingRequest(method: String, path: String) :
-    MockHttpServletRequest(method, path) {
+private class CountingRequest(
+    method: String,
+    path: String,
+) : MockHttpServletRequest(method, path) {
     var sessionReads = 0
 
     override fun getSession(create: Boolean): HttpSession? {
@@ -44,7 +52,10 @@ private class CountingRequest(method: String, path: String) :
     }
 }
 
-private class Visit(var now: Instant, flags: String = """{"undercurrent.session-end":true}""") {
+private class Visit(
+    var now: Instant,
+    flags: String = """{"undercurrent.session-end":true}""",
+) {
     private val filter = SessionLimitFilter(FlagStates(readStateFile = { flags })) { now }
 
     fun request(

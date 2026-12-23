@@ -48,10 +48,12 @@ internal class SessionEndOn {
     @Bean @Primary fun testClock(): Clock = TestClock
 }
 
-internal class Person(val name: String, val password: String)
+internal class Person(
+    val name: String,
+    val password: String,
+)
 
-private class KeycloakContainer(image: DockerImageName) :
-    GenericContainer<KeycloakContainer>(image)
+private class KeycloakContainer(image: DockerImageName) : GenericContainer<KeycloakContainer>(image)
 
 internal object KeycloakForTests {
     private const val IMAGE =
@@ -146,7 +148,8 @@ internal object KeycloakForTests {
         )
 
     private fun id(person: Person): String =
-        json.readTree(admin("GET", "?exact=true&username=${person.name}", null))
+        json
+            .readTree(admin("GET", "?exact=true&username=${person.name}", null))
             .get(0)
             .get("id")
             .asString()
@@ -160,9 +163,7 @@ internal object KeycloakForTests {
                 "password" to adminPassword,
             )
         val request =
-            HttpRequest.newBuilder(
-                    URI.create("$root/realms/master/protocol/openid-connect/token")
-                )
+            HttpRequest.newBuilder(URI.create("$root/realms/master/protocol/openid-connect/token"))
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(HttpRequest.BodyPublishers.ofString(form))
         return json.readTree(send(request.build())).get("access_token").asString()
@@ -200,11 +201,13 @@ internal fun formBody(vararg fields: Pair<String, String>): String =
         "$name=${URLEncoder.encode(value, Charsets.UTF_8)}"
     }
 
-internal class SignIn(val session: String?, val askedForPassword: Boolean)
+internal class SignIn(
+    val session: String?,
+    val askedForPassword: Boolean,
+)
 
 internal class KeycloakBrowser {
-    private val http =
-        HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build()
+    private val http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build()
     private val cookies = mutableMapOf<String, String>()
 
     fun whoami(
