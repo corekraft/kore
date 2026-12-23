@@ -71,6 +71,7 @@ async function captureWithRealAge(
     put: async (_key, body) => {
       stored = body;
     },
+    list: async () => [],
   };
   await captureCertificateSecret(
     {

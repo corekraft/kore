@@ -59,6 +59,7 @@ function deps(): BackupDeps {
     }),
     store: {
       put: vi.fn(async () => {}),
+      list: vi.fn(async () => []),
     },
   };
 }

@@ -49,7 +49,7 @@ function captureWith(
     environment: { name: rule.name ?? "nonprod", features },
     recipients: rule.recipients ?? RULE_RECIPIENTS,
     otherRealDataRules: rule.otherRealDataRules ?? OTHER_REAL_DATA_RULES,
-    store: { put },
+    store: { put, list: vi.fn(async () => []) },
     encrypt,
     now: () => NOW,
   };

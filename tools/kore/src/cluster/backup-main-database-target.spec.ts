@@ -64,6 +64,7 @@ beforeEach(async () => {
           key,
         });
       },
+      list: async () => [],
     }),
   );
 });
