@@ -191,6 +191,18 @@ class SchemaCheckTest :
                 }
             }
 
+            it("accepts the completion times in the main of a factory block, and names a field that is not one of them") {
+                val snapshot = fixture("snapshot-with-factory")
+                val main = snapshot.at("/factory/main") as ObjectNode
+                main.put("fullRunCompletedAt", "2026-12-18T09:40:00Z")
+                main.putNull("pushRunCompletedAt")
+
+                SchemaCheck.check(snapshot).shouldBeEmpty()
+
+                main.put("completedAt", "2026-12-18T09:40:00Z")
+                SchemaCheck.check(snapshot).single() shouldContain "unknown field `completedAt`"
+            }
+
             it("refuses an unknown field in each object of a factory block, and names its path") {
                 for ((pointer, path) in
                     listOf(
