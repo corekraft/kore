@@ -6,7 +6,7 @@ date: 2026-12-23
 last-verified: 2026-12-23
 ---
 
-# ADR 0325: A worker credential lives below kore-workers, and the credential provider reads it with its own policy and role beside the kore-suborgs role
+# ADR 0351: A worker credential lives below kore-workers, and the credential provider reads it with its own policy and role beside the kore-suborgs role
 
 Source: [the secret store layout decision on the ticket of the credential provider's role](https://github.com/corekraft/kore/issues/8388#issuecomment-7970768156), and [pull request 8415](https://github.com/corekraft/kore/pull/8415), which declares the stack.
 

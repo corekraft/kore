@@ -14,7 +14,7 @@ Today the code maps each kind to a fixed secret name. The kind `model` maps to `
 
 ## The store path
 
-The store path is `secret/data/kore-workers/<suborg>/<grant-name>`, in the field `value`. The credential provider (`apps/credential-provider`) reads it with the read capability only. [A worker credential lives below kore-workers, and the credential provider reads it with its own policy and role beside the kore-suborgs role](../decisions/0325-a-worker-credential-lives-below-kore-workers-and-the-credential-provider-reads-it-with-its-own-policy-and-role-beside-the-kore-suborgs-role.md) sets the layout.
+The store path is `secret/data/kore-workers/<suborg>/<grant-name>`, in the field `value`. The credential provider (`apps/credential-provider`) reads it with the read capability only. [A worker credential lives below kore-workers, and the credential provider reads it with its own policy and role beside the kore-suborgs role](../decisions/0351-a-worker-credential-lives-below-kore-workers-and-the-credential-provider-reads-it-with-its-own-policy-and-role-beside-the-kore-suborgs-role.md) sets the layout.
 
 ## The read
 
