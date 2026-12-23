@@ -24,6 +24,8 @@ t() { mise exec -- "$@"; }
 kore() { t node tools/kore/dist/src/cli/cli.js "$@"; }
 K() { t kubectl --context kore-prod "$@"; }
 
+[ -r "$IDENTITY" ] || { echo "STOP: the identity file cannot be read. Next: pass the path of an identity file that you can read, then run again."; exit 1; }
+t age --version >/dev/null 2>&1 || { echo "STOP: age cannot run through mise. Next: run mise install in this checkout, then run again."; exit 1; }
 opened=0
 for r in $RECIPIENTS; do
   if echo probe | t age -r "$r" | t age -d -i "$IDENTITY" >/dev/null 2>&1; then
@@ -77,12 +79,12 @@ prove() {
   echo "== $cluster"
   local encoding
   encoding=$(prod_exec "$ns" "$cluster" psql -d app -At -v ON_ERROR_STOP=1 -c "SHOW server_encoding")
-  [ "$encoding" = UTF8 ] || { echo "STOP: the encoding of the prod database is not UTF8. Next: have the database owner convert it to UTF8, then run again. Nothing was exported."; exit 1; }
+  [ "$encoding" = UTF8 ] || { echo "STOP: the encoding of the prod database is not UTF8. Next: have the database owner convert it to UTF8, then run again. Nothing was exported from $cluster; exports of earlier databases in this run are kept in $PWD/.kore/exports/prod."; exit 1; }
   prod_exec "$ns" "$cluster" psql -d app -At -v ON_ERROR_STOP=1 -f - < "$OUT/counts.sql" > "$OUT/$tag.before"
   local rc=0
   kore data export --environment prod --namespace "$ns" --json > "$OUT/$tag.export.json" 2>/dev/null || rc=$?
   if [ "$rc" != 0 ]; then
-    echo "STOP: export of namespace $ns failed with exit status $rc. Its error text is not kept, because it can quote dump data. Next: read the cluster and volume lists printed at the start. Each database cluster needs a primary and the retain policy, and no retained volume may sit outside a cluster. Fix it, then run again."; exit 1
+    echo "STOP: export of namespace $ns failed with exit status $rc. Its error text is not kept, because it can quote dump data. Next: read the cluster and volume lists printed at the start. Each database cluster needs a primary and the retain policy, and no retained volume may sit outside a cluster. Also check that the kore CLI is built (npm --prefix tools/kore run build), that the kore-prod context answers, and that each recipient in .sops.yaml is a real key, not the placeholder. Fix it, then run again."; exit 1
   fi
   prod_exec "$ns" "$cluster" psql -d app -At -v ON_ERROR_STOP=1 -f - < "$OUT/counts.sql" > "$OUT/$tag.after"
   prod_exec "$ns" "$cluster" pg_dump -d app --schema-only | schema_digest > "$OUT/$tag.schema.prod"
