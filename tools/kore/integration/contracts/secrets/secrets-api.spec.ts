@@ -22,10 +22,7 @@ const secretPath = (suborg: string) =>
 const listPath = (suborg: string) => `/v1/suborgs/${suborg}/secrets`;
 const bearer = (token: string | undefined) =>
   token === undefined ? undefined : `Bearer ${token}`;
-const put = (
-  token: string | undefined,
-  suborg = "acme",
-): SecretsRequest => ({
+const put = (token: string | undefined, suborg = "acme"): SecretsRequest => ({
   method: "PUT",
   path: secretPath(suborg),
   authorization: bearer(token),
@@ -77,11 +74,12 @@ test("a write with only the read role is refused, and the error names the write 
 
 test("a request with no token is refused, and the error tells the caller to send a bearer token", async () => {
   const stub = createSecretsStub(callers);
-  const response = await handleSecretsRequest(put(undefined), stub.dependencies);
-  expect(response.status).toBe(401);
-  expect(response.body.error).toContain(
-    "Send `Authorization: Bearer <token>`",
+  const response = await handleSecretsRequest(
+    put(undefined),
+    stub.dependencies,
   );
+  expect(response.status).toBe(401);
+  expect(response.body.error).toContain("Send `Authorization: Bearer <token>`");
   expect(await stub.store.list("acme")).toEqual([]);
 });
 
@@ -119,6 +117,57 @@ test("no log line holds the value, on a success, on a refusal and on a store fai
   for (const line of stub.lines) {
     expect(() => assertNoValueInLogLine(line, value)).not.toThrow();
   }
+});
+
+const remove = (
+  token: string | undefined,
+  suborg = "acme",
+): SecretsRequest => ({
+  method: "DELETE",
+  path: secretPath(suborg),
+  authorization: bearer(token),
+});
+
+test("a delete with the write role removes the secret, and the list no longer shows its name", async () => {
+  const stub = createSecretsStub(callers);
+  await handleSecretsRequest(put(writerToken), stub.dependencies);
+  const response = await handleSecretsRequest(
+    remove(writerToken),
+    stub.dependencies,
+  );
+  expect(response.status).toBe(200);
+  expect(response.body).toMatchObject({ deleted: true });
+  expect(await stub.store.list("acme")).toEqual([]);
+});
+
+test("a delete with only the read role is refused, and the secret stays", async () => {
+  const stub = createSecretsStub(callers);
+  await handleSecretsRequest(put(writerToken), stub.dependencies);
+  const response = await handleSecretsRequest(
+    remove(readerToken),
+    stub.dependencies,
+  );
+  expect(response.status).toBe(403);
+  expect(response.body.error).toContain("lacks the write role");
+  expect(await stub.store.list("acme")).toEqual([
+    { name: "billing/api-key", versions: [1] },
+  ]);
+});
+
+test("a caller of suborg acme cannot delete the secret of suborg globex, and the secret stays", async () => {
+  const stub = createSecretsStub(callers);
+  await handleSecretsRequest(
+    put(globexWriterToken, "globex"),
+    stub.dependencies,
+  );
+  const response = await handleSecretsRequest(
+    remove(writerToken, "globex"),
+    stub.dependencies,
+  );
+  expect(response.status).toBe(403);
+  expect(await stub.store.list("globex")).toEqual([
+    { name: "billing/api-key", versions: [1] },
+  ]);
 });
 
 test("an unknown route is refused with an error that names the write route and the list route", async () => {
