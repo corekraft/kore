@@ -101,9 +101,9 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     6. Check that an agent sandbox starts.
     7. Take the ServiceAccount out in the next change.
 
-    Until step 4 is complete, only the setup pod and the parts of Substrate, which
-    have system roles, have a right. The person who turns the component on does
-    each step, and a second person checks it. The full run must test this rebuild.
+    Until step 4 is complete, only the setup pod and the parts of Substrate in
+    item 14 have a right. The person who turns the component on does each step,
+    and a second person checks it. The full run must test this rebuild.
 
 12. Kore installs no `ate-idp-server`: no workload, Service or network policy of
     it. The configuration of `ate-api-server` keeps the issuer
@@ -113,6 +113,29 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     which names nobody. `ate-api-server` makes each account in the list a global
     owner while it is there. An environment names the ServiceAccount of the setup
     pod only for the first setup or a rebuild. The next change takes it out.
+
+14. Some parts of Substrate have rights without a stored access policy.
+    `ate-api-server` gives a system role to a client by the identity in its
+    certificate, which names a ServiceAccount in `ate-system`. These are the
+    roles of release v1.1.0, from `cmd/ateapi/internal/authz/model.fga`:
+
+    - `controller`, for `ate-controller`: create, list, read, update, delete and
+      drain workers.
+    - `egress_gateway`, for `atenet-egress`: list actors. In each atespace, read
+      an actor and its egress policy, and mint an actor token and an actor
+      certificate.
+    - `ingress_router`, for `atenet-router`: list actors. In each atespace,
+      resume an actor.
+    - `atelet`, for `atelet`: read the egress policy of an actor in each
+      atespace.
+    - `api_server_sidecar`, for `ate-api-server` and its sidecar, which have one
+      identity: read an actor in each atespace.
+
+    `atelet` also makes some calls that no policy controls. It registers workers,
+    reports crashes and snapshot states, asks for a suspend, and mints actor
+    tokens and certificates. `ate-api-server` permits each of these calls only
+    from the `atelet` on the node of that worker or actor. Check this list at
+    each upgrade of Substrate.
 
 The certificate signer chart came first. It edits one template, and its
 `NOTICE` lists the edits.
