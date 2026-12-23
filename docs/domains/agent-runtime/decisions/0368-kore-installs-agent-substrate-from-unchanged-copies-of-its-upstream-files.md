@@ -216,9 +216,13 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     1. Make one pull request with the new `sandbox.image`. In it, name the setup
        account in `apiServer.bootstrapOwners`, set `setup.image` and set
        `store.substrateWrites` to `true`. Keep `agent-runtime.sandbox-api` off,
-       because a spec refuses it with that account.
+       because a spec refuses it with that account and with open writes. Delete
+       each agent sandbox before the merge.
+       [The record of the store keys](0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md)
+       opens the writes only with no signed-in and no suspended actor.
 
        You see: the yes of owner-main on the pull request, with its full head.
+
     2. Run `kore platform up --environment <environment>`. The setup Job makes
        the template. It looks for actors immediately before, and it stops while
        an actor is in the atespace.
@@ -227,6 +231,7 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        `kubectl --context <context> --namespace agent-runtime-substrate-setup logs job/substrate-setup`.
        If the output names a sandbox, stop that sandbox and run the command
        again.
+
     3. Record the golden digest. Run
        `kubectl --context <context> --namespace ate-system create job <record-job> --from=cronjob/golden-digest-record`.
 
@@ -234,14 +239,35 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        `kubectl --context <context> --namespace ate-system logs job/<record-job>`.
        If the store holds no golden snapshot, the build is not complete. Run the
        command again later with a new Job name.
+
     4. Make the next pull request on the same day, also when the Job failed.
        Take the account out and set `store.substrateWrites` to `false`. Then run
        `kore platform up --environment <environment>`. Wait for
-       `kubectl --context <context> --namespace ate-system rollout status deployment/ate-api-server`.
+       `kubectl --context <context> --namespace ate-system rollout status deployment/ate-api-server`
+       and for
+       `kubectl --context <context> --namespace ate-system rollout status statefulset/ate-golden-store`.
 
        You see: only `--authz-bootstrap-owners=kore-no-bootstrap-owner` names an
        owner in
        `kubectl --context <context> --namespace ate-system get deployment ate-api-server -o yaml`.
+
+       Then show that the store refuses a write of the writer identity. In one
+       terminal, run
+       `kubectl --context <context> --namespace ate-system port-forward pod/ate-golden-store-0 8333:8333`.
+       In a second terminal, run these lines. They write no key to a file, to an
+       argument or to the screen.
+
+       ```bash
+       field() { kubectl --context <context> --namespace ate-system get secret ate-golden-store -o "jsonpath={.data.writer-$1}" | base64 -d; }
+       s3() { printf 'user = "%s:%s"\n' "$(field access-key-id)" "$(field secret-access-key)" | curl --config - --silent --output /dev/null --write-out '%{http_code}\n' --aws-sigv4 aws:amz:us-east-1:s3 "$@"; }
+       s3 'http://127.0.0.1:8333/ate-golden?list-type=2'
+       s3 --request PUT --data-binary x http://127.0.0.1:8333/ate-golden/closed-check
+       ```
+
+       You see: `200` and then `403`. The `200` shows that the key is right. Any
+       other answer means that the store is not closed or that the check did
+       not run. Then no sandbox starts. Stop the port-forward after the check.
+
     5. Make sure that Substrate refuses the account. If the ServiceAccount is
        not there, run
        `kubectl --context <context> --namespace agent-runtime-substrate-setup create serviceaccount substrate-setup`.
@@ -252,16 +278,19 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        `kubectl --context <context> --namespace agent-runtime-substrate-setup delete serviceaccount substrate-setup`.
        A ServiceAccount that a person made stops the next install of the chart
        that lists the account.
+
     6. Verify the golden digest. Run
        `kubectl --context <context> --namespace ate-system create job <verify-job> --from=cronjob/golden-digest-verify`.
 
        You see: `result equal` at the end of
        `kubectl --context <context> --namespace ate-system logs job/<verify-job>`.
        With `result different`, no sandbox starts.
-    7. Turn `agent-runtime.sandbox-api` on again in one more pull request. No
-       marked agent sandbox starts before steps 5 and 6 show their results.
 
-       You see: the spec of the setup account passes on that pull request.
+    7. Turn `agent-runtime.sandbox-api` on again in one more pull request. No
+       marked agent sandbox starts before steps 4, 5 and 6 show their results.
+
+       You see: the spec `agent-substrate-sandbox-api-off` passes on that pull
+       request.
 
     No live run has tried these steps. The golden digest Jobs are not on `main`
     yet, so no change of the image runs before them.

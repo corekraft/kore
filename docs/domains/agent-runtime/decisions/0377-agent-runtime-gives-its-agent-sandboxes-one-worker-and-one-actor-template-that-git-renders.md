@@ -74,6 +74,7 @@ who writes the template or who can use the atespace.
   - The golden digest of the new template is in the record and verified.
   - The next pull request takes the account out on the same day, also when the
     Job failed.
-  - No marked sandbox starts before a check shows that Substrate refuses the
-    account.
+  - The writes of the golden store are open only for that day.
+  - No marked sandbox starts before checks show that the store refuses a
+    write and that Substrate refuses the account.
 - Old templates stay, because the setup Job deletes none.
