@@ -19,8 +19,8 @@ interface Env {
 interface Container {
   name: string;
   image: string;
-  args?: string[];
-  env?: Env[];
+  args?: string[] | undefined;
+  env?: Env[] | undefined;
   envFrom?: { secretRef?: { name: string } }[];
   resources?: unknown;
 }
