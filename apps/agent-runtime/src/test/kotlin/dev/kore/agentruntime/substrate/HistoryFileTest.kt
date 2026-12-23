@@ -22,7 +22,7 @@ class HistoryFileTest {
     lateinit var directory: Path
 
     private val history = History(
-        listOf(SuborgNotice("factory", Notice("7", "End its session."))),
+        listOf(SuborgNotice("factory", Notice("id-1", "7", "End its session."))),
         listOf(EndedSandbox("7", "factory", "session-1", "a6", Instant.parse("2026-12-23T10:00:00Z"), false)),
         mapOf("8" to ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b")),
     )

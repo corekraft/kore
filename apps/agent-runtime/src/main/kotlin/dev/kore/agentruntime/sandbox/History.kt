@@ -2,7 +2,7 @@ package dev.kore.agentruntime.sandbox
 
 import java.time.Instant
 
-data class SuborgNotice(val suborg: String, val notice: Notice)
+data class SuborgNotice(val suborg: String, val notice: Notice, val over: Boolean = false)
 
 data class EndedSandbox(
     val id: String,
@@ -13,7 +13,12 @@ data class EndedSandbox(
     val signedOut: Boolean,
 )
 
-data class PendingEnd(val ended: EndedSandbox, val requestKey: String?, val notice: String?)
+enum class LastEnd(val kind: NoticeKind) {
+    NO_ARCHIVE(NoticeKind.DeletedWithNoArchive),
+    EARLY_ARCHIVE(NoticeKind.DeletedWithEarlyArchive),
+}
+
+data class PendingEnd(val ended: EndedSandbox, val requestKey: String?, val lastEnd: LastEnd?)
 
 data class History(
     val notices: List<SuborgNotice> = emptyList(),

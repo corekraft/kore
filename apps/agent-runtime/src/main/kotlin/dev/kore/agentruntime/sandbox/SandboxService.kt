@@ -55,7 +55,6 @@ class SandboxService(
     private val waitingMarks = ConcurrentHashMap<String, Boolean>()
     private val signedOut = ConcurrentHashMap.newKeySet<String>()
     private val signOutFailed = ConcurrentHashMap.newKeySet<String>()
-    private val toldUnreadable = ConcurrentHashMap.newKeySet<String>()
     private val catalog = ServiceCatalog(settings.serviceImageRepository)
     private val shapes = ShapeCheck(settings.shapeLimits)
 
@@ -315,12 +314,10 @@ class SandboxService(
     }
 
     internal fun tellUnreadable(suborgs: Collection<String>) {
-        cluster.unreadable().filter(toldUnreadable::add).forEach { id ->
-            val message = "The service cannot read the record of the agent sandbox $id, so it does not end it. " +
-                "End its session in the account settings. Then restore $id.json in the directory of " +
-                "agent-runtime.substrate.records; the service log names the cause. Only if the file does not " +
-                "parse, delete it and its actor with kubectl-ate."
-            suborgs.forEach { history.tell(it, id, message) }
+        val unreadable = cluster.unreadable()
+        history.overUnless(NoticeKind.UnreadableRecord, unreadable)
+        unreadable.forEach { id ->
+            suborgs.forEach { history.tell(it, id, NoticeKind.UnreadableRecord) }
         }
     }
 
@@ -374,8 +371,8 @@ class SandboxService(
         if (record.spec.signIn) {
             val spec = record.spec
             val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, clock.instant(), id in signedOut)
-            val notice = if (archived is ArchiveResult.Failed) lastEndNotice(id, confirmed) else null
-            history.ending(PendingEnd(ended, spec.requestKey, notice))
+            val lastEnd = if (archived is ArchiveResult.Failed) lastEndOf(confirmed) else null
+            history.ending(PendingEnd(ended, spec.requestKey, lastEnd))
         }
         revoke(record.spec)
         cluster.delete(id)
@@ -399,28 +396,21 @@ class SandboxService(
             signIns.signOut(id)
             signedOut += id
             if (signedIn) {
-                tell(record, "The agent sandbox $id ends and is signed out. End its session in the account settings.")
+                tell(record, NoticeKind.SignedOut)
             }
         } catch (failed: RuntimeException) {
             val cause = if (failed is NoSignOutAdapter) failed.message else failed.javaClass.simpleName
             log.warn("The sign-out of the agent sandbox {} failed: {}", id, cause)
             if (signOutFailed.add(id)) {
-                tell(record, "The sign-out of the agent sandbox $id failed. End its session in the account settings now.")
+                tell(record, NoticeKind.SignOutFailed)
             }
         }
     }
 
-    private fun lastEndNotice(id: String, early: ArchiveResult.Confirmed?): String {
-        val archive = if (early == null) {
-            " with no archive."
-        } else {
-            ". Only its archive from before that end is confirmed."
-        }
-        return "The agent sandbox $id is deleted at its last end$archive"
-    }
+    private fun lastEndOf(early: ArchiveResult.Confirmed?): LastEnd =
+        if (early == null) LastEnd.NO_ARCHIVE else LastEnd.EARLY_ARCHIVE
 
-    private fun tell(record: SandboxRecord, message: String) =
-        history.tell(record.spec.suborg, record.spec.id, message)
+    private fun tell(record: SandboxRecord, kind: NoticeKind) = history.tell(record.spec.suborg, record.spec.id, kind)
 
     fun list(suborg: String): List<SandboxView> = cluster.list(suborg)
         .filter { it.spec.suborg == suborg }
