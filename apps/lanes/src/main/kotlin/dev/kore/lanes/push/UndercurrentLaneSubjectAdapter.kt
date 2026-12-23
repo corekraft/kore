@@ -63,7 +63,7 @@ class UndercurrentLaneSubjectAdapter(
 
     private fun readToken(): String? =
         try {
-            readTokenFile(tokenFile).trim().ifBlank { null }?.takeIf { token -> token.none { it.isWhitespace() || it.isISOControl() } }
+            readTokenFile(tokenFile).trim().ifBlank { null }?.takeIf { token -> token.all { it in '!'..'~' } }
         } catch (failure: IOException) {
             null
         }

@@ -60,6 +60,13 @@ class UndercurrentLaneSubjectAdapterTest {
     }
 
     @Test
+    fun `refuses a push that names the token setting when the token holds a character outside visible ASCII`() {
+        val result = adapter(UndercurrentStub().baseUrl, tokenFile = tokenFile("\uFEFFtoken")).push(sampleSubject())
+
+        assertThat((result as PushResult.Failed).message).contains("lanes.undercurrent.token-file")
+    }
+
+    @Test
     fun `refuses a push that names the base setting when the base address is not a web address`() {
         val result = adapter(baseUrl = "http://not a host").push(sampleSubject())
 
