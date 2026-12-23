@@ -39,7 +39,7 @@ private class Outgoing(private val target: ByteArrayOutputStream) : ServletOutpu
 
 class TerminalUpgradeTest {
     @Test
-    fun `the bytes pass both ways, and the end of the actor closes both sides`() {
+    fun `the bytes pass both ways, and the end of the sandbox closes both sides`() {
         val typed = ByteArrayOutputStream()
         val shown = ByteArrayOutputStream()
         val screen = PipedOutputStream()

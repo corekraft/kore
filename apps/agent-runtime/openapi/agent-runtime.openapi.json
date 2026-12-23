@@ -305,7 +305,7 @@
             "description": "ACTION_FAILED: the sandbox cluster did not open the terminal. The service log names the cause. The field retry of the answer tells if the call may be sent again.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
-          }
+        }
       }
     }
   },

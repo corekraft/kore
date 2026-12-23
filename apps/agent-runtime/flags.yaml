@@ -25,6 +25,7 @@
           "fix(agent-runtime): the Substrate adapter keeps its records through a restart, https://github.com/corekraft/kore/issues/8400, is done",
           "fix(agent-runtime): a late suspend or resume is refused, and get and list show the run state, https://github.com/corekraft/kore/issues/8410, is done",
           "fix(agent-runtime): limit the router answer, keep command output out of logs, and prove who reaches the router, https://github.com/corekraft/kore/issues/8434, is done",
+          "fix(agent-runtime): the connection of the caller closes when a terminal ends, https://github.com/corekraft/kore/issues/8497, is done",
           "a live run on kore-nonprod starts one agent sandbox on Substrate through the API",
           "at each switch, on or off, no agent sandbox runs in the adapter that the switch leaves",
           "the flag is not set on through a Flagger address until a start of the service reads no answer from Flagger as an error and not as off"
