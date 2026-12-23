@@ -37,6 +37,15 @@ Owner-main set the conditions for the copies on 2026-12-23. They are in the
    binaries.
 6. The chart puts the protection finalizer on the sandbox configuration. Thus
    `ate-controller` needs no write of that object.
+7. The admission rules of Kore for Agent Substrate refuse from their first
+   activation. They have no stage that only reports. This is an exception to
+   [A change activates in stages, each on proof](../../../principles/platform/change-activates-in-stages.md).
+   Owner-main accepts the narrow roles only while admission refuses each other
+   pod. A rule that only reports leaves that gap open.
+
+   A run on a local
+   cluster must first show that the rules admit the worker pod. Only then can an
+   environment turn the component on.
 
 The certificate signer chart came first. It edits one template, and its
 `NOTICE` lists the edits.

@@ -250,7 +250,7 @@ describe.skipIf(!enabled)(
     }, 600_000);
 
     afterAll(async () => {
-      await run("docker", ["rm", "-f", "-v", cluster]).catch(() => undefined);
+      await run("docker", ["rm", "-f", "-v", cluster]);
     }, 120_000);
 
     test.each(admitted)("admits the worker pod %s", async (_, change) => {
