@@ -1433,7 +1433,11 @@
         "version": "local",
         "featureFlag": "agent-runtime-service",
         "ownsCRDs": [],
-        "dependencies": ["kore-image-policy", "kore-storage"],
+        "dependencies": [
+          "kore-agent-substrate",
+          "kore-image-policy",
+          "kore-storage"
+        ],
         "timeout": "5m",
         "values": ["infra/environments/common/values/agent-runtime.yaml"],
         "readiness": ["deployment/agent-runtime"]
