@@ -246,6 +246,67 @@ class SchemaCheckTest :
                 SchemaCheck.check(snapshot).single() shouldBe
                     "snapshot.factory.stale is \"no\". It must be true or false."
             }
+
+            it("refuses a mandate count that is a word other than unknown, with FIELD_INVALID and the field") {
+                val section = mandateSection()
+                (section.get(0).get("tickets") as ObjectNode).put("closed", "twelve")
+
+                SchemaCheck.check(withMandates(section)).single() shouldBe
+                    "FIELD_INVALID: snapshot.mandates[0].tickets.closed must be a whole number of 0 or more, " +
+                    "or the word `unknown`. It is \"twelve\"."
+            }
+
+            it("refuses a negative open pull count, with FIELD_INVALID and the field") {
+                val section = mandateSection()
+                (section.get(0) as ObjectNode).put("openPulls", -1)
+
+                SchemaCheck.check(withMandates(section)).single() shouldBe
+                    "FIELD_INVALID: snapshot.mandates[0].openPulls must be a whole number of 0 or more, " +
+                    "or the word `unknown`. It is -1."
+            }
+
+            it("accepts a mandate count of the word unknown") {
+                val section = mandateSection()
+                (section.get(0) as ObjectNode).put("openPulls", "unknown")
+
+                SchemaCheck.check(withMandates(section)).shouldBeEmpty()
+            }
+
+            it("refuses an oldest open pull age that is neither a whole number, none nor unknown") {
+                val section = mandateSection()
+                (section.get(0) as ObjectNode).put("oldestOpenPullHours", "soon")
+
+                SchemaCheck.check(withMandates(section)).single() shouldBe
+                    "FIELD_INVALID: snapshot.mandates[0].oldestOpenPullHours must be a whole number of hours, " +
+                    "or the word `none` or `unknown`. It is \"soon\"."
+            }
+
+            it("refuses a last merge time that is not a UTC time, none or unknown") {
+                val section = mandateSection()
+                (section.get(0) as ObjectNode).put("lastMergedAt", "yesterday")
+
+                SchemaCheck.check(withMandates(section)).single() shouldBe
+                    "FIELD_INVALID: snapshot.mandates[0].lastMergedAt must be a UTC time that ends in Z, " +
+                    "or the word `none` or `unknown`. It is \"yesterday\"."
+            }
+
+            it("refuses a release commit that is not 40 lower-case hexadecimal characters or unknown") {
+                val section = mandateSection()
+                ((section.get(0).get("release")) as ObjectNode).put("mainHead", "abc")
+
+                SchemaCheck.check(withMandates(section)).single() shouldBe
+                    "FIELD_INVALID: snapshot.mandates[0].release.mainHead must be a commit of 40 lower-case " +
+                    "hexadecimal characters, or the word `unknown`. It is \"abc\"."
+            }
+
+            it("refuses an unknown field inside tickets, with FIELD_INVALID and the object") {
+                val section = mandateSection()
+                (section.get(0).get("tickets") as ObjectNode).put("colour", "red")
+
+                SchemaCheck.check(withMandates(section)).single() shouldBe
+                    "FIELD_INVALID: snapshot.mandates[0].tickets has an unknown field `colour`. " +
+                    "The layout allows: closed, total."
+            }
         }
     })
 
