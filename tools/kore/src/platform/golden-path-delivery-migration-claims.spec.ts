@@ -151,7 +151,7 @@ test("a migration the chart refuses for its missing backup command says that del
   ).rejects.toThrow("does not pass migration.backup.command yet");
 });
 
-test("a migration the chart refuses for its missing backup command tells the operator to keep one of the four flags off, not three", async () => {
+test("a migration the chart refuses for its missing backup command names each flag the operator can keep off", async () => {
   committed({
     auth: { databases: [entry], migration: { command: migrationCommand } },
   });
@@ -170,8 +170,9 @@ test("a migration the chart refuses for its missing backup command tells the ope
     images,
     true,
   );
-  await expect(outcome).rejects.toThrow("keep one of the four flags off");
-  await expect(outcome).rejects.not.toThrow("three flags");
+  await expect(outcome).rejects.toThrow(
+    "keep one of golden-path-databases, app-delivery, database-backups or backup-request-hook off",
+  );
 });
 
 test("a record with spec.migration and no database that the chart refuses stops delivery, naming the record and the chart's reason", async () => {
