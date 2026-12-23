@@ -14,6 +14,7 @@ import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
+import dev.kore.agentruntime.sandbox.holdingOlderIdentities
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SignInPort
@@ -80,7 +81,7 @@ class SubstrateSignInTest {
         identity: WorkerIdentityPort? = null,
         archive: ArchivePort = confirming,
     ) = SandboxService(
-        cluster(command),
+        if (identity == null) cluster(command) else cluster(command).holdingOlderIdentities(),
         settings,
         Clock.fixed(started, ZoneOffset.UTC),
         ids,

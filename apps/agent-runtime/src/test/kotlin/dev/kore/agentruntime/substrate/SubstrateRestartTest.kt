@@ -19,6 +19,7 @@ import dev.kore.agentruntime.sandbox.SandboxNotHeld
 import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
+import dev.kore.agentruntime.sandbox.holdingOlderIdentities
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SignInChanged
 import dev.kore.agentruntime.sandbox.SignInPort
@@ -30,6 +31,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -70,7 +72,7 @@ class SubstrateRestartTest {
     ) { _, _ -> CommandResult("hello", "", 0) }
 
     private fun started(identity: WorkerIdentityPort? = null): SandboxService = SandboxService(
-        cluster(),
+        if (identity == null) cluster() else cluster().holdingOlderIdentities(),
         settings,
         clock,
         object : SandboxIds {
@@ -402,27 +404,23 @@ class SubstrateRestartTest {
 
     @Test
     fun `until a revoke works, no new agent sandbox gets the sandbox id of that identity`() {
-        val asked = mutableListOf<String>()
         val identities = object : WorkerIdentityPort {
-            override fun issue(request: IdentityRequest): IdentityAnswer {
-                asked += request.sandboxId
-                val worker = "worker-${request.sandboxId}"
-                return IdentityAnswer.Issued(worker, emptyList(), emptyList(), request.expiresAt)
-            }
+            override fun issue(request: IdentityRequest) =
+                IdentityAnswer.Refused("NOT_ASKED", "A start with signIn asks for no identity.")
 
             override fun revoke(workerIdentityId: String) = error("Identity is down.")
         }
         fault = { if (it == "resume") throw Error("the service stops here") }
         assertThrows(Error::class.java) { started(identities).start(request(key = "key-a").copy(signIn = true)) }
         fault = {}
+        val cutOff = cluster().list("factory").single().spec.id
         ate.actors.clear()
         val service = started(identities)
         ExpirySweeper(service, settings, clock).sweep()
 
         val again = service.start(request(key = "key-a").copy(signIn = true))
 
-        assertEquals(2, asked.toSet().size, asked.toString())
-        assertEquals(asked.last(), again.id)
+        assertNotEquals(cutOff, again.id)
     }
 
     @Test

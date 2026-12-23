@@ -73,10 +73,11 @@ class NoArchiveAdapterTest {
             !readFails
         },
     ): SandboxService {
-        val logged = object : SandboxCluster by on {
+        val under = if (identity == null) on else on.holdingOlderIdentities()
+        val logged = object : SandboxCluster by under {
             override fun delete(id: String) {
                 done += "delete"
-                on.delete(id)
+                under.delete(id)
             }
         }
         val ids = object : SandboxIds {

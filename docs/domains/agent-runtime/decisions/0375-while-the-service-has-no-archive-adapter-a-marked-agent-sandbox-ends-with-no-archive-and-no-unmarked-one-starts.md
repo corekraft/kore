@@ -39,6 +39,9 @@ the 7 day limit.
 No step stops the delete. If the last read or the sign-out fails, the notice says
 so. The service sends nothing to an agent sandbox that does not run.
 
+A start with `signIn` true asks for no worker identity. The next rule is for a
+marked agent sandbox that holds one.
+
 A revoke of the worker identity that fails does not stop the delete. The service
 keeps the open revoke through a restart. It tries it at each sweep, until it
 succeeds or the identity ends by itself. See

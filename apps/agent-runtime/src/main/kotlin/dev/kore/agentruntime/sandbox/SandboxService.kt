@@ -163,7 +163,7 @@ class SandboxService(
     }
 
     private fun identify(spec: SandboxSpec, holder: String): SandboxSpec {
-        val port = identity ?: return spec
+        val port = identity?.takeUnless { spec.signIn } ?: return spec
         val answer = port.issue(
             IdentityRequest(
                 sandboxId = spec.id,
