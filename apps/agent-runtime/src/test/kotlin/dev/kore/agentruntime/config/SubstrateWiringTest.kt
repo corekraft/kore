@@ -48,11 +48,24 @@ class SubstrateWiringTest {
         val settings = listOf(
             "--agent-runtime.substrate.kubeconfig=/nonexistent/kubeconfig",
             "--agent-runtime.substrate.command=/nonexistent/kubectl-ate",
+            "--agent-runtime.substrate.router=router.invalid:443",
         )
 
         started(SubstrateOn::class.java, settings = settings).use {
             assertInstanceOf(SubstrateSandboxCluster::class.java, it.getBean(SandboxCluster::class.java))
         }
+    }
+
+    @Test
+    fun `with the flag on and no router, the service does not start`() {
+        val kubeconfig = listOf("--agent-runtime.substrate.kubeconfig=/nonexistent/kubeconfig")
+
+        val refused = assertThrows(Exception::class.java) {
+            started(SubstrateOn::class.java, settings = kubeconfig).close()
+        }
+
+        val cause = generateSequence(refused as Throwable) { it.cause }.last()
+        assertTrue("agent-runtime.substrate.router is not set" in cause.message.orEmpty(), cause.message)
     }
 
     @Test

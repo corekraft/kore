@@ -24,6 +24,8 @@ import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.WarmPool
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.substrate.AteProcess
+import dev.kore.agentruntime.substrate.RouterChannel
+import dev.kore.agentruntime.substrate.RouterTls
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import java.time.Clock
 import java.util.UUID
@@ -61,7 +63,13 @@ class AgentRuntimeConfiguration {
             "The flag $SUBSTRATE is on and agent-runtime.substrate.kubeconfig is not set. " +
                 "Set it to a kubeconfig of the cluster that runs Substrate; the default kubeconfig is never used."
         }
-        return SubstrateSandboxCluster(AteProcess(substrate), substrate)
+        check(substrate.router.isNotBlank()) {
+            "The flag $SUBSTRATE is on and agent-runtime.substrate.router is not set. " +
+                "Set it to the host:port of atenet-router; commands go only through it."
+        }
+        val tls = RouterTls(substrate.router, substrate.routerCredentials, substrate.routerCa)
+        val channel = RouterChannel(tls::open, substrate.router.substringBeforeLast(':'), substrate)
+        return SubstrateSandboxCluster(AteProcess(substrate), substrate, channel)
     }
 
     @Bean
