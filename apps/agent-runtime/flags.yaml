@@ -14,6 +14,20 @@
       }
     },
     {
+      "name": "agent-runtime.credential-filter",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-nonprod stores a record that holds a made-up value and reads it back with the value masked"
+        ],
+        "soakHours": 24
+      }
+    },
+    {
       "name": "agent-runtime.substrate",
       "default": false,
       "owner": "agent-runtime-lead",

@@ -16,6 +16,14 @@ class FlagManifestTest {
     }
 
     @Test
+    fun `flags yaml of the service declares the flag of the credential filter, and it is off`() {
+        val manifest = FlagManifest.bundled()
+
+        assertTrue(CREDENTIAL_FILTER in manifest.names)
+        assertFalse(manifest.isOn(CREDENTIAL_FILTER, "factory"))
+    }
+
+    @Test
     fun `a flag reads its default for each subject, and a flag that is not declared reads off`() {
         val manifest = FlagManifest.parse("""{"flags":[{"name":"a","default":true},{"name":"b","default":false}]}""")
 
