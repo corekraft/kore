@@ -40,7 +40,7 @@ test("a directory that already holds files is refused and stays writable", async
   expect(await node.calls()).toEqual([]);
 });
 
-test("with the volume on, the empty disk is formatted and mounted before k3s, on a directory locked first", async () => {
+test("with the volume on, the empty disk is formatted and mounted before k3s at each start, on a directory locked first", async () => {
   const node = await host();
   await node.attachDisk();
   const result = await node.run(on);
@@ -48,7 +48,7 @@ test("with the volume on, the empty disk is formatted and mounted before k3s, on
   expect(await node.calls()).toEqual([
     "chattr +i",
     "mkfs -L ate-state",
-    "started var-lib-ate.mount",
+    "started var-lib-ate.mount enabled=True",
   ]);
   const unit = await node.unit();
   for (const line of [
@@ -69,7 +69,10 @@ test("a second run formats and locks nothing again", async () => {
   const first = await node.calls();
   const result = await node.run(on);
   expect(result.code, result.output).toBe(0);
-  expect(await node.calls()).toEqual([...first, "started var-lib-ate.mount"]);
+  expect(await node.calls()).toEqual([
+    ...first,
+    "started var-lib-ate.mount enabled=True",
+  ]);
 });
 
 test("without the disk the run fails, and the directory stays locked with no mount", async () => {
@@ -140,7 +143,9 @@ test("the undo unmounts and removes the unit, and keeps the disk and the locked 
   await node.run(on);
   const result = await node.run({ ate_state_remove: true });
   expect(result.code, result.output).toBe(0);
-  expect((await node.calls()).at(-1)).toBe("stopped var-lib-ate.mount");
+  expect((await node.calls()).at(-1)).toBe(
+    "stopped var-lib-ate.mount enabled=False",
+  );
   expect(await node.unit()).toBeUndefined();
   expect(await node.read("disk")).toContain("LABEL=ate-state");
   expect(await node.exists("immutable")).toBe(true);

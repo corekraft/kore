@@ -70,13 +70,21 @@ const fakes: Readonly<Record<string, string>> = {
   blkid: `[ -s "$5" ] && cat "$5" && exit 0; exit 2`,
   blockdev: `cat "$2.size"`,
   "mkfs.ext4": `echo "mkfs $2 $3" >> "$S/calls"; printf 'TYPE=ext4\\nLABEL=%s\\n' "$3" > "$4"`,
-  systemctl: `echo "$1 $2" >> "$S/calls"; if [ "$1" = started ]; then touch "$S/mounted"; else rm -f "$S/mounted"; fi`,
 };
 
-const systemdTasks = `- name: Set the mount of the fake host
-  ansible.builtin.command: systemctl {{ ate_state_unit_state }} {{ ate_state_unit }}
-  changed_when: true
-  when: not ansible_check_mode
+const fakeSystemd = (dir: string) => `#!/usr/bin/python
+from pathlib import Path
+from ansible.module_utils.basic import AnsibleModule
+
+arguments = {"name": {}, "state": {}, "enabled": {"type": "bool"}}
+module = AnsibleModule(argument_spec=arguments)
+name, state, enabled = (module.params[key] for key in arguments)
+home = Path("${dir}")
+with home.joinpath("calls").open("a") as calls:
+    calls.write(f"{state} {name} enabled={enabled}\\n")
+mounted = home / "mounted"
+mounted.touch() if state == "started" else mounted.unlink(missing_ok=True)
+module.exit_json(changed=True)
 `;
 
 const reloadTasks = `- name: Reload the fake host
@@ -94,7 +102,17 @@ export async function host() {
     const text = await fs.readFile(file, "utf8");
     await fs.writeFile(file, text.replace(/^ *(owner|group): root\n/gm, ""));
   }
-  await fs.writeFile(join(role, "tasks/systemd.yaml"), systemdTasks);
+  const systemd = join(role, "tasks/systemd.yaml");
+  const real = await fs.readFile(systemd, "utf8");
+  await fs.writeFile(
+    systemd,
+    real.replace("ansible.builtin.systemd:", "fake_systemd:"),
+  );
+  await fs.mkdir(join(role, "library"));
+  await fs.writeFile(
+    join(role, "library/fake_systemd.py"),
+    fakeSystemd(node.path("")),
+  );
   await fs.writeFile(join(role, "tasks/reload.yaml"), reloadTasks);
   await fs.mkdir(node.path("units"));
   await node.write(
