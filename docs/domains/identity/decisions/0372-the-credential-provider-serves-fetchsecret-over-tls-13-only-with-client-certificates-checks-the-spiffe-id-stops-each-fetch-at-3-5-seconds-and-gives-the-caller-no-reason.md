@@ -30,4 +30,6 @@ The credential provider serves one call, FetchSecret, to the egress gateway of A
 
 The egress gateway attests each caller with its SPIFFE ID, so the provider checks that ID on the certificate before it reads Grants or OpenBao. A fixed time limit keeps a stalled port from holding a worker's request. A status with no reason keeps internal detail away from the caller, and the log keeps it for the operator.
 
-The reason for TLS 1.3 only is not written in this branch. The owner of Identity must state the reason before the owner accepts this record.
+The egress gateway of Agent Substrate is the only intended client of the provider. It dials the provider with TLS 1.3 as the minimum version. Its client code, in internal/ateapiauth/client.go at commit 16a64bfc, shows this. So a refusal of TLS 1.2 and older versions blocks no intended client.
+
+The advisor decided to keep TLS 1.3 only. The decision is [the advisor's decision on TLS 1.3 only](https://github.com/corekraft/kore/issues/8390#issuecomment-8000190613).
