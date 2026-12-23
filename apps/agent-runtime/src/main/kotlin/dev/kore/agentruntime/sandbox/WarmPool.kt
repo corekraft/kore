@@ -17,7 +17,7 @@ class WarmPool(
     private val log = LoggerFactory.getLogger(WarmPool::class.java)
 
     fun refill(suborg: String): List<SandboxRecord> {
-        if (!startsOn()) return emptyList()
+        if (!settings.unmarkedStartEnabled || !startsOn()) return emptyList()
         val quota = settings.quotaOf(suborg)
         val own = cluster.list(suborg).filter { it.spec.suborg == suborg }
         val counted = own.count { it.state != SandboxState.GONE }

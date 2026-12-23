@@ -26,7 +26,7 @@
           "a live run on kore-nonprod starts one agent sandbox on Substrate through the API",
           "at each switch, on or off, no agent sandbox runs in the adapter that the switch leaves",
           "the refusal of agent commands on a marked agent sandbox, https://github.com/corekraft/kore/pull/8572, is deployed",
-          "the change that turns the flag on for nonprod sets agent-runtime.unmarked-start-enabled to false in git",
+          "the change that turns the flag on for nonprod sets in git: agent-runtime.unmarked-start-enabled false, agent-runtime.warm-pool 0, a quota of 1 for one suborg and 0 for every other, and agent-runtime.expiry.sweep-seconds at most 60",
           "the flag is not set on through a Flagger address until a start of the service reads no answer from Flagger as an error and not as off"
         ],
         "soakHours": 24
