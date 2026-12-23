@@ -77,22 +77,27 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     Each port of the store listens only on loopback, and a forwarder lets only
     the S3 port out. If a later SeaweedFS can bind or switch off its S3 gRPC
     port, the forwarder goes.
+
 11. The egress gateway opens no TLS traffic and adds no credential. It passes a
     connection on only for a name in `egress.hosts`, on port 443, over IPv4. It
     refuses each private, loopback and link-local address that a name resolves
     to. No identity holds the role that mints actor tokens and certificates.
 
     Reason: a sandbox reaches only the hosts of a list in git, and no part of
-    Kore reads its traffic.
-    [The signing keys record](0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md)
-    says that the gateway never opens the traffic of the sign-in and of the
-    model.
+    Kore reads its traffic. The gateway never opens the traffic of the sign-in
+    and of the model, as this record says:
 
-    This refines the credential path of the adoption record. That record says
-    that the gateway adds a credential outside the sandbox. The gateway of this
-    install cannot do that. A credential at the gateway needs a new record. The
-    one credential inside a sandbox stays
-    [the recorded sign-in of the owner](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md).
+    - [The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store](0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md)
+
+    This refines the credential path of the record below. That path has the
+    gateway add a credential outside the sandbox. The gateway of this install
+    cannot do that. A credential at the gateway needs a new record.
+
+    - [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md)
+
+    The one credential inside a sandbox stays the one of this record:
+
+    - [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md)
 
 The certificate signer chart came first. It edits one template, and its
 `NOTICE` lists the edits.
