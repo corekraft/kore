@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { parseAllDocuments } from "yaml";
 import { findRoot } from "../../src/config/index.js";
+import { cleanGitEnv } from "../delivery/app-images-proof-support.js";
 
 const run = promisify(execFile);
 const installs = "manifests/ate-install";
@@ -111,7 +112,12 @@ test.runIf(compare)(
   async () => {
     const clone = await mkdtemp(join(tmpdir(), "substrate-upstream-"));
     const git = async (...args: string[]) =>
-      (await run("git", ["-C", clone, ...args], { maxBuffer: 1 << 26 })).stdout;
+      (
+        await run("git", ["-C", clone, ...args], {
+          env: cleanGitEnv(),
+          maxBuffer: 1 << 26,
+        })
+      ).stdout;
     try {
       await git("init", "--quiet");
       for (const [chart, paths] of Object.entries(copies)) {
