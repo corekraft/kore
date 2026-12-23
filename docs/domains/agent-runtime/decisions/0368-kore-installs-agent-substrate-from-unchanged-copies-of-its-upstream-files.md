@@ -12,6 +12,7 @@ Source: [`docs/domains/agent-runtime/CHARTER.md` § What it offers](../CHARTER.m
 Refines:
 
 - [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md)
+- [The object store keys that a Job makes for Agent Substrate in kore-nonprod are a recorded exception to secrets living only in the store](0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md)
 
 ## Context
 
@@ -47,6 +48,7 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
    A run on a local
    cluster must first show that the rules admit the worker pod. Only then can an
    environment turn the component on.
+
 8. `ate-controller` and `atelet` get no write for the whole cluster. Their
    writes are in Roles of the namespace `agent-sandbox-workers`, one verb for
    each call of the code. Thus each worker pool is in that namespace, and the
@@ -65,6 +67,13 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     a write right only while `store.substrateWrites` is true, for one golden
     build. No part of Agent Substrate refuses a suspend, and actor snapshots
     are off. Thus at each other time no identity can write.
+
+    This refines the exception for the object store keys. Before the Job makes
+    the keys, that exception must name both files and the rights of each file.
+
+    Each port of the store listens only on loopback, and a forwarder lets only
+    the S3 port out. If a later SeaweedFS can bind or switch off its S3 gRPC
+    port, the forwarder goes.
 
 The certificate signer chart came first. It edits one template, and its
 `NOTICE` lists the edits.

@@ -1,83 +1,16 @@
-import { execFile } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import { expect, test } from "vitest";
-import { parseAllDocuments } from "yaml";
-import { findRoot, loadRepository } from "../../src/config/index.js";
-
-const run = promisify(execFile);
-const store = "ate-golden-store";
-
-interface Manifest {
-  kind: string;
-  metadata: { name: string; namespace?: string };
-  spec?: Record<string, unknown> & {
-    template?: {
-      spec: {
-        automountServiceAccountToken?: boolean;
-        securityContext?: Record<string, unknown>;
-        containers: {
-          args?: string[];
-          lifecycle?: { postStart: { exec: { command: string[] } } };
-          readinessProbe?: { exec?: { command: string[] } };
-          securityContext?: Record<string, unknown>;
-          volumeMounts?: { name: string; mountPath: string }[];
-        }[];
-        volumes?: {
-          name: string;
-          secret?: {
-            secretName: string;
-            items?: { key: string; path: string }[];
-          };
-        }[];
-      };
-    };
-    volumeClaimTemplates?: {
-      metadata: { labels?: Record<string, string> };
-      spec: { storageClassName?: string };
-    }[];
-  };
-}
-
-async function rendered(values: string[] = []): Promise<Manifest[]> {
-  const { stdout } = await run("helm", [
-    "template",
-    "kore-agent-substrate",
-    join(await findRoot(), "infra/charts/platform-substrate"),
-    "--namespace",
-    "ate-system",
-    ...values,
-  ]);
-  return parseAllDocuments(stdout)
-    .map((document) => document.toJS() as Manifest | null)
-    .filter((manifest): manifest is Manifest => manifest !== null);
-}
-
-async function object(kind: string, values: string[] = []) {
-  return (await rendered(values)).find(
-    (m) => m.kind === kind && m.metadata.name === store,
-  )!;
-}
-
-async function pod(values: string[] = []) {
-  return (await object("StatefulSet", values)).spec!.template!.spec;
-}
-
-async function mountedIdentities(values: string[] = []) {
-  const { containers, volumes } = await pod(values);
-  const volume = volumes!.find((v) => v.secret)!;
-  const mount = containers[0]!.volumeMounts!.find(
-    (m) => m.name === volume.name,
-  )!;
-  return {
-    secret: volume.secret!.secretName,
-    items: volume.secret!.items,
-    read: containers[0]!.args!.filter((a) => a.startsWith("-s3.config=")),
-    at: mount.mountPath,
-  };
-}
+import { loadRepository } from "../../src/config/index.js";
+import {
+  mountedIdentities,
+  object,
+  pod,
+  rendered,
+  run,
+  store,
+} from "./agent-substrate-store-render-support.js";
 
 test("gives the store the closed identities file, and the open one only when store.substrateWrites is true", async () => {
   const closed = {
@@ -106,19 +39,56 @@ test.each(["false", "true", "no"])(
   },
 );
 
-test("listens to the network only with S3, and serves no IAM API that could change the rights", async () => {
+test("binds every port of the store to loopback, and serves no IAM API that could change the rights", async () => {
   expect((await pod()).containers[0]!.args).toEqual([
     "server",
     "-dir=/data",
     "-ip=127.0.0.1",
     "-ip.bind=127.0.0.1",
     "-s3",
-    "-s3.ip.bind=0.0.0.0",
+    "-s3.ip.bind=127.0.0.1",
     "-s3.config=/cfg/s3.json",
     "-s3.iam=false",
     "-s3.port.iceberg=0",
     "-s3.port.lance=0",
+    "-master.telemetry=false",
   ]);
+});
+
+test("lets only a forwarder of the same image listen to the network, with no key and no data of the store", async () => {
+  const [main, forwarder] = (await pod()).containers;
+  expect(forwarder).toMatchObject({
+    name: `${store}-forwarder`,
+    image: main!.image,
+    securityContext: main!.securityContext,
+    env: [
+      {
+        name: "POD_IP",
+        valueFrom: { fieldRef: { fieldPath: "status.podIP" } },
+      },
+    ],
+    ports: [{ name: "s3", containerPort: 8333 }],
+    resources: {
+      requests: { memory: "192Mi" },
+      limits: { memory: "192Mi" },
+    },
+  });
+  expect(forwarder!.volumeMounts).toBeUndefined();
+  expect(main!.ports).toBeUndefined();
+});
+
+test("probes the readiness and the liveness of the forwarder through its S3 port", async () => {
+  const forwarder = (await pod()).containers[1]!;
+  expect([forwarder.readinessProbe, forwarder.livenessProbe]).toEqual([
+    { httpGet: { path: "/healthz", port: "s3" } },
+    { tcpSocket: { port: "s3" } },
+  ]);
+});
+
+test("sends no usage report to the makers of the store", async () => {
+  expect((await pod()).containers[0]!.args).toContain(
+    "-master.telemetry=false",
+  );
 });
 
 test("admits only ate-api-server and atelet to the S3 port of the store, and lets the store call nothing", async () => {
@@ -141,6 +111,7 @@ test("admits only ate-api-server and atelet to the S3 port of the store, and let
 async function withStubs<T>(
   stubs: Record<string, string>,
   command: string[],
+  env: Record<string, string> = {},
 ): Promise<T> {
   const [program, ...args] = command;
   const bin = await mkdtemp(join(tmpdir(), "substrate-store-"));
@@ -149,7 +120,7 @@ async function withStubs<T>(
       await writeFile(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
     }
     return (await run(program!, args, {
-      env: { PATH: `${bin}:/usr/bin:/bin` },
+      env: { ...env, PATH: `${bin}:/usr/bin:/bin` },
     })) as T;
   } finally {
     await rm(bin, { recursive: true, force: true });
@@ -217,7 +188,7 @@ test("says why the bucket was not made, with the last answer of the store", asyn
   });
 });
 
-test("runs as an unprivileged user with a read-only root, and with no token of the cluster", async () => {
+test("runs as an unprivileged user with a read-only root, no token of the cluster, and socket buffers of at most 512 KiB", async () => {
   const spec = await pod();
   expect(spec.automountServiceAccountToken).toBe(false);
   expect(spec.securityContext).toEqual({
@@ -226,6 +197,10 @@ test("runs as an unprivileged user with a read-only root, and with no token of t
     runAsGroup: 1000,
     fsGroup: 1000,
     seccompProfile: { type: "RuntimeDefault" },
+    sysctls: [
+      { name: "net.ipv4.tcp_rmem", value: "4096 131072 524288" },
+      { name: "net.ipv4.tcp_wmem", value: "4096 16384 524288" },
+    ],
   });
   expect(spec.containers[0]!.securityContext).toEqual({
     allowPrivilegeEscalation: false,
@@ -251,4 +226,27 @@ test("counts the component ready only when the store is, after the storage class
   )!;
   expect(component.readiness).toContain(`statefulset/${store}`);
   expect(component.dependencies).toContain("kore-storage");
+});
+
+test("forwards only from the address of its pod to S3 on loopback", async () => {
+  const forwarder = (await pod(["--set", "store.maxConnections=100000"]))
+    .containers[1]!;
+  const command = forwarder.command!;
+  const said = 'echo "$@"';
+  await expect(
+    withStubs({ nc: said }, command, { POD_IP: "10.0.0.7" }),
+  ).resolves.toMatchObject({
+    stdout: expect.stringMatching(
+      /^-lk -s 10\.0\.0\.7 -p 8333 -e sh -c /,
+    ) as string,
+  });
+  await expect(
+    withStubs({ nc: said, timeout: 'shift; exec "$@"' }, [
+      "sh",
+      "-c",
+      'exec sh -c "$1" 9>&2',
+      "forwarder",
+      command.at(-1)!,
+    ]),
+  ).resolves.toMatchObject({ stdout: "127.0.0.1 8333\n" });
 });

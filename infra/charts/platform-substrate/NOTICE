@@ -43,10 +43,17 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    location and the telemetry exporters. Reason: the setup program of upstream writes these, and
    Kore does not run it. The database connection uses certificates and no password.
 9. templates/store.yaml is ours: the store of the golden snapshots, SeaweedFS, one replica on a
-   claim that no backup covers, because a golden build makes the snapshots again. Only S3 listens to the network, and only ate-api-server and atelet reach it. It
-   mounts one of two identities files of the Secret ate-golden-store: the closed one with no write
-   right, or the open one while store.substrateWrites is true. The flag `agent-substrate` keeps the
-   store off.
+   claim that no backup covers, because a golden build makes the snapshots again. It mounts one of
+   two identities files of the Secret ate-golden-store: the closed one with no write right, or the
+   open one while store.substrateWrites is true. It sends no usage report. The flag
+   `agent-substrate` keeps the store off.
+10. Each port of the store listens only on loopback, because SeaweedFS 4.58 opens its S3 gRPC
+   port, which asks for no right, on the same address as S3 and has no flag to turn it off. A
+   second container of the same image forwards only port 8333 of the pod address to S3, with a
+   limit on the number of connections and on the life of each one. Only ate-api-server and atelet
+   reach that port. Thus the log of the store cannot name the address of a caller: each request
+   comes from 127.0.0.1. The pod holds each TCP buffer to 512 KiB or less, so that a full load
+   stays in the memory limit of the forwarder.
 
 Before the flag is on in an environment, no other pod there can mount /var/lib/ate or a folder above
 it, because patches/admission.yaml refuses the pod. The node exporter of Prometheus mounts / by
