@@ -27,11 +27,28 @@ export interface LockRequest {
   env: Readonly<Record<string, string | undefined>>;
 }
 
+export type RunnerMode = "audit" | "enforce";
+
+export interface RunnerModes {
+  nestedRun: RunnerMode;
+  lockFolder: RunnerMode;
+  wrapper: RunnerMode;
+  expansion: RunnerMode;
+}
+
+export const RUNNER_MODES: RunnerModes = {
+  nestedRun: "enforce",
+  lockFolder: "enforce",
+  wrapper: "audit",
+  expansion: "audit",
+};
+
 export interface HeavyRunDeps {
   env: Readonly<Record<string, string | undefined>>;
   root: string;
   cwd: string;
   lockFolder: string;
+  modes?: RunnerModes;
   judge(command: string): Promise<Judgement>;
   canonical(path: string): string;
   takeLock(request: LockRequest): Promise<LockOutcome>;
@@ -42,9 +59,30 @@ const USAGE =
   "No command follows `--`. Run `harness harness heavy-run -- <command> [arguments]`, " +
   "for example `harness harness heavy-run -- mise run test-related <files>`.\n";
 
-function refuse(deps: HeavyRunDeps, reason: string): number {
-  deps.stderr(`Not run: ${reason}\n`);
-  return EXIT_REFUSED;
+const NESTED =
+  "this command already runs under the heavy lock. Run the nested command directly, without `harness harness heavy-run --`.";
+
+const AUDIT_NESTED =
+  "a heavy run nested under the heavy lock asks for the lock again, which waits for the lock it already holds.";
+
+const AUDIT_LOCK_FOLDER =
+  "an argument names the heavy lock folder, so the command could move or delete the lock. The command still runs.";
+
+const AUDIT_EXPANSION =
+  "an argument has a shell expansion, so the check cannot see the word it becomes. The command still runs.";
+
+function gate(
+  deps: HeavyRunDeps,
+  mode: RunnerMode,
+  reason: string,
+  auditText = reason,
+): number | undefined {
+  if (mode === "enforce") {
+    deps.stderr(`Not run: ${reason}\n`);
+    return EXIT_REFUSED;
+  }
+  deps.stderr(`[heavy-run:audit] ${auditText}\n`);
+  return undefined;
 }
 
 function namesLockFolder(
@@ -56,6 +94,43 @@ function namesLockFolder(
   return full === folder || full.startsWith(`${folder}/`);
 }
 
+function shapeGate(
+  argv: readonly string[],
+  deps: HeavyRunDeps,
+  modes: RunnerModes,
+): number | undefined {
+  if (deps.env[HELD_MARK] !== undefined) {
+    return gate(deps, modes.nestedRun, NESTED, AUDIT_NESTED);
+  }
+  const wrapper = wrapperRefusal(argv);
+  if (wrapper !== undefined) {
+    return gate(deps, modes.wrapper, wrapper);
+  }
+  const expansion = expansionRefusal(argv);
+  if (expansion !== undefined) {
+    return gate(deps, modes.expansion, expansion, AUDIT_EXPANSION);
+  }
+  return undefined;
+}
+
+function lockFolderGate(
+  argv: readonly string[],
+  deps: HeavyRunDeps,
+  modes: RunnerModes,
+): number | undefined {
+  const folder = deps.canonical(deps.lockFolder);
+  const named = argv.find((word) => namesLockFolder(word, deps, folder));
+  if (named === undefined) {
+    return undefined;
+  }
+  return gate(
+    deps,
+    modes.lockFolder,
+    `\`${named}\` names the heavy lock folder, so the command could move or delete the lock. Instead, run the command without naming that folder.`,
+    AUDIT_LOCK_FOLDER,
+  );
+}
+
 export async function runUnderLock(
   argv: readonly string[],
   deps: HeavyRunDeps,
@@ -64,27 +139,19 @@ export async function runUnderLock(
     deps.stderr(USAGE);
     return EXIT_USAGE;
   }
-  if (deps.env[HELD_MARK] !== undefined) {
-    return refuse(
-      deps,
-      "this command already runs under the heavy lock. Run the nested command directly, without `harness harness heavy-run --`.",
-    );
-  }
-  const shape = wrapperRefusal(argv) ?? expansionRefusal(argv);
+  const modes = deps.modes ?? RUNNER_MODES;
+  const shape = shapeGate(argv, deps, modes);
   if (shape !== undefined) {
-    return refuse(deps, shape);
+    return shape;
   }
-  const folder = deps.canonical(deps.lockFolder);
-  const named = argv.find((word) => namesLockFolder(word, deps, folder));
+  const named = lockFolderGate(argv, deps, modes);
   if (named !== undefined) {
-    return refuse(
-      deps,
-      `\`${named}\` names the heavy lock folder, so the command could move or delete the lock. Instead, run the command without naming that folder.`,
-    );
+    return named;
   }
   const judgement = await deps.judge(joinWords(argv));
   if (judgement.action === "block") {
-    return refuse(deps, judgement.message);
+    deps.stderr(`Not run: ${judgement.message}\n`);
+    return EXIT_REFUSED;
   }
   if (judgement.action === "warn") {
     deps.stderr(`${judgement.message}\n`);
