@@ -4,6 +4,8 @@ import dev.kore.agentruntime.identity.IdentityAnswer
 import dev.kore.agentruntime.identity.IdentityRequest
 import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.substrate.HistoryFile
+import java.nio.file.Path
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -13,9 +15,14 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 
 class NoArchiveAdapterTest {
+    @TempDir
+    lateinit var directory: Path
+
     private var now = Instant.parse("2026-12-23T08:00:00Z")
     private val clock = object : Clock() {
         override fun instant(): Instant = now
@@ -53,6 +60,7 @@ class NoArchiveAdapterTest {
         on: SandboxCluster = cluster,
         archive: ArchivePort = NoArchiveAdapter,
         identity: WorkerIdentityPort? = null,
+        history: ServiceHistory = ServiceHistory(),
         results: ResultsPort = ResultsPort {
             done += "read"
             check(!readThrows) { "no answer" }
@@ -68,7 +76,10 @@ class NoArchiveAdapterTest {
         val ids = object : SandboxIds {
             override fun next(): String = "7"
         }
-        return SandboxService(logged, settings, clock, ids, archive, identity = identity, signIns = signIns, results = results)
+        return SandboxService(
+            logged, settings, clock, ids, archive,
+            identity = identity, signIns = signIns, history = history, results = results,
+        )
     }
 
     private fun SandboxService.started() =
@@ -206,6 +217,51 @@ class NoArchiveAdapterTest {
         service.stop(service.started())
 
         assertEnded(service)
+    }
+
+    private val revoked = mutableListOf<String>()
+    private var identityDown = true
+    private val identities = object : WorkerIdentityPort {
+        override fun issue(request: IdentityRequest) =
+            IdentityAnswer.Issued("worker-7", emptyList(), emptyList(), request.expiresAt)
+
+        override fun revoke(workerIdentityId: String) {
+            check(!identityDown) { "Identity is down." }
+            revoked += workerIdentityId
+        }
+    }
+
+    private fun restarted() =
+        service(identity = identities, history = ServiceHistory(HistoryFile(directory.resolve("history.json"))))
+
+    private val identity = "The worker identity of the agent sandbox 7"
+    private val identityEnd = "2026-12-24T08:00:00Z"
+
+    @Test
+    fun `a revoke that failed stays open through a restart, is done at a sweep and is told`() {
+        val first = restarted()
+        first.stop(first.started())
+        assertTrue("$identity is not revoked. It ends at $identityEnd." in first.told(), first.told().toString())
+        identityDown = false
+
+        val second = restarted()
+        repeat(2) { second.sweepAfter(1) }
+
+        assertEquals(listOf("worker-7"), revoked)
+        assertEquals("$identity is revoked.", second.told().last())
+    }
+
+    @Test
+    fun `a revoke that failed is tried no more when the identity has ended, and the owner is told`() {
+        val first = restarted()
+        first.stop(first.started())
+        first.sweepAfter(24)
+        identityDown = false
+
+        first.sweepAfter(1)
+
+        assertEquals(emptyList<String>(), revoked)
+        assertEquals("$identity has ended at $identityEnd and was not revoked.", first.told().last())
     }
 
     @Test
