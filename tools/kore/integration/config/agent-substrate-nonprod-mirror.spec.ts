@@ -74,7 +74,7 @@ test.each(releases)(
   },
 );
 
-test("with agent substrate on, nonprod names a mirrored copy of each approved image", async () => {
+test("with agent substrate on, nonprod names a mirrored copy of each approved image that is not exempt", async () => {
   expect(await imageListErrors(await nonprodWithSubstrate())).toEqual([]);
 });
 
