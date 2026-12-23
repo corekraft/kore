@@ -21,7 +21,7 @@
   ansible.builtin.meta: flush_handlers
   when: agents_housekeeping_fstrim_daily_flag | bool
 
-- name: Reload systemd so the fstrim timer reads its drop-in on every run
+- name: Reload systemd so the fstrim timer reads its drop-in
   ansible.builtin.systemd_service:
     daemon_reload: true
   when: agents_housekeeping_fstrim_daily_flag | bool
@@ -32,11 +32,28 @@
     enabled: true
     state: started
 
-- name: Restart the fstrim timer on every run, so its loaded schedule matches the drop-in
+- name: Restart the fstrim timer, so its loaded schedule matches the drop-in
   ansible.builtin.systemd_service:
     name: fstrim.timer
     state: restarted
   when: agents_housekeeping_fstrim_daily_flag | bool
+
+- name: Remove the fstrim timer drop-in while the flag is off
+  ansible.builtin.file:
+    path: /etc/systemd/system/fstrim.timer.d/override.conf
+    state: absent
+  when: not agents_housekeeping_fstrim_daily_flag | bool
+
+- name: Reload systemd after the fstrim timer drop-in is removed
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: not agents_housekeeping_fstrim_daily_flag | bool
+
+- name: Restart the fstrim timer while the flag is off, so it returns to its weekly schedule
+  ansible.builtin.systemd_service:
+    name: fstrim.timer
+    state: restarted
+  when: not agents_housekeeping_fstrim_daily_flag | bool
 
 - name: Write the worktree prune units
   ansible.builtin.template:

@@ -13,11 +13,22 @@ const newTasks = [
   "Make the drop-in directory of the fstrim timer",
   "Write the fstrim timer drop-in that trims every day, outside the quiet hour",
   "Reload systemd before the fstrim timer starts",
-  "Reload systemd so the fstrim timer reads its drop-in on every run",
-  "Restart the fstrim timer on every run, so its loaded schedule matches the drop-in",
+  "Reload systemd so the fstrim timer reads its drop-in",
+  "Restart the fstrim timer, so its loaded schedule matches the drop-in",
 ];
+const flagOffWhen = `not ${flagVariable} | bool`;
+const drainTasks = [
+  "Remove the fstrim timer drop-in while the flag is off",
+  "Reload systemd after the fstrim timer drop-in is removed",
+  "Restart the fstrim timer while the flag is off, so it returns to its weekly schedule",
+];
+const dropInPath = "/etc/systemd/system/fstrim.timer.d/override.conf";
 
-type Task = { name: string; when?: unknown };
+type Task = {
+  name: string;
+  when?: unknown;
+  "ansible.builtin.file"?: { path?: string; state?: string };
+};
 type Play = { hosts: string; vars?: Record<string, unknown> };
 
 async function readParsed(path: string): Promise<unknown> {
@@ -102,6 +113,20 @@ test("with the flag off, every new drop-in task in the role is skipped", async (
       `the task "${name}" must run only when ${flagWhen}`,
     );
   }
+});
+
+test("with the flag off, the role removes the drop-in, reloads systemd and restarts fstrim.timer, so the weekly schedule returns", async () => {
+  const tasks = (await readParsed(`${roleDir}/tasks/main.yaml`)) as Task[];
+  for (const name of drainTasks) {
+    assert.equal(
+      taskNamed(tasks, name).when,
+      flagOffWhen,
+      `the task "${name}" must run only when ${flagOffWhen}`,
+    );
+  }
+  const removal = taskNamed(tasks, drainTasks[0] ?? "");
+  assert.equal(removal["ansible.builtin.file"]?.path, dropInPath);
+  assert.equal(removal["ansible.builtin.file"]?.state, "absent");
 });
 
 test("with the flag off, the role still enables and starts fstrim.timer, which keeps its weekly schedule", async () => {

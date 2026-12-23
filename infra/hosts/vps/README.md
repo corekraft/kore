@@ -116,7 +116,8 @@ agent runner, a drop-in on `fstrim.timer` gives freed blocks back to the thin po
 day at 07:00 UTC, outside the quiet hour from 00:00 to 06:00 UTC, with no random delay, and does
 not catch up a missed run at boot. The drop-in and its tasks run only while the flag
 `agent-runner-fstrim-daily` is on in `infra/environments/prod/environment.yaml`. It is off
-until owner-main's live run, and the overlay turns it on only after that run. The prod and nonprod VMs keep the weekly timer. `kore-worktree-prune.timer`
+until owner-main's live run, and the overlay turns it on only after that run. With the flag
+off, the role removes the drop-in and restarts the timer, so the weekly schedule returns. The prod and nonprod VMs keep the weekly timer. `kore-worktree-prune.timer`
 runs `harness session prune --apply` every 6 hours.
 The agent runner sets `agents_loop_host: false`, so the delivery loop's timers
 (triage, decision schedule, ledger copy, delivery, scorecard) stay on
