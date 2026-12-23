@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { activationOn, patternNoneOn, renderPrBody } from "../judge/index.js";
+import {
+  activationOn,
+  patternNoneOn,
+  renderPrBody,
+  stagedReleaseOn,
+} from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
 import { testHarness } from "../testing/index.js";
@@ -16,6 +21,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   renderPrBody: vi.fn(),
   patternNoneOn: vi.fn(),
   activationOn: vi.fn(),
+  stagedReleaseOn: vi.fn(),
 }));
 vi.mock("./pr-open-body.js", () => ({
   readPrBody: vi.fn(),
@@ -49,6 +55,8 @@ beforeEach(() => {
   vi.mocked(patternNoneOn).mockResolvedValue(true);
   vi.mocked(activationOn).mockReset();
   vi.mocked(activationOn).mockResolvedValue(true);
+  vi.mocked(stagedReleaseOn).mockReset();
+  vi.mocked(stagedReleaseOn).mockResolvedValue(true);
   vi.mocked(bundleMainRoot).mockReset();
   vi.mocked(bundleMainRoot).mockResolvedValue("/main");
 });
@@ -117,6 +125,28 @@ describe("renderedDeclaration asks the main checkout about the activation patter
     expect(activationOn).not.toHaveBeenCalled();
     expect(renderPrBody).toHaveBeenCalledWith(
       expect.not.objectContaining({ activationOn: expect.anything() }),
+    );
+  });
+});
+
+describe("renderedDeclaration asks the main checkout about the staged-release pattern only for a staged-release declaration", () => {
+  it("reads the judge-staged-release flag from the main checkout for a staged-release declaration", async () => {
+    const context = contextOf();
+    await renderedDeclaration(context, { ...INPUT, pattern: "staged-release" });
+    expect(stagedReleaseOn).toHaveBeenCalledWith(context.deps.fs, "/main");
+    expect(renderPrBody).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pattern: "staged-release",
+        stagedReleaseOn: true,
+      }),
+    );
+  });
+
+  it("reads no staged-release flag for a named pattern", async () => {
+    await renderedDeclaration(contextOf(), INPUT);
+    expect(stagedReleaseOn).not.toHaveBeenCalled();
+    expect(renderPrBody).toHaveBeenCalledWith(
+      expect.not.objectContaining({ stagedReleaseOn: expect.anything() }),
     );
   });
 });

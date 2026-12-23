@@ -3,6 +3,8 @@ import {
   activationOn,
   patternNoneOn,
   renderPrBody,
+  STAGED_RELEASE,
+  stagedReleaseOn,
   type PrBody,
 } from "../judge/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
@@ -36,6 +38,14 @@ export async function renderedDeclaration(
     ...(input.pattern === ACTIVATION
       ? {
           activationOn: await activationOn(deps.fs, await bundleMainRoot(deps)),
+        }
+      : {}),
+    ...(input.pattern === STAGED_RELEASE
+      ? {
+          stagedReleaseOn: await stagedReleaseOn(
+            deps.fs,
+            await bundleMainRoot(deps),
+          ),
         }
       : {}),
     ...(input.issue === undefined ? {} : { issue: input.issue }),

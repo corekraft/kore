@@ -4,6 +4,7 @@ export {
   PATTERNS,
   parseDeclaration,
   STAGED_RELEASE,
+  STAGED_RELEASE_OFF,
   type Pattern,
 } from "./declaration.js";
 export { PATTERN_NONE_FLAG, patternNoneOn } from "./pattern-none-flag.js";

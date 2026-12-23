@@ -1,4 +1,11 @@
-import { ACTIVATION, JudgeError, NONE, PATTERNS } from "../judge/index.js";
+import {
+  ACTIVATION,
+  JudgeError,
+  NONE,
+  PATTERNS,
+  STAGED_RELEASE,
+  STAGED_RELEASE_OFF,
+} from "../judge/index.js";
 import type { Runner } from "../runtime/index.js";
 
 const HTML_COMMENT = /<!--[\s\S]*?-->/g;
@@ -9,7 +16,7 @@ export async function readTicketPattern(
   root: string,
   repo: string,
   issue: number,
-  activation = false,
+  flags: { activation?: boolean; stagedRelease?: boolean } = {},
 ): Promise<string | undefined> {
   const done = await runner.run(
     "gh",
@@ -22,7 +29,14 @@ export async function readTicketPattern(
     );
   }
   const name = patternLineOf(bodyOf(done.stdout, repo));
-  const known = activation ? [...KNOWN, ACTIVATION] : KNOWN;
+  if (name === STAGED_RELEASE && flags.stagedRelease !== true) {
+    throw new JudgeError(STAGED_RELEASE_OFF);
+  }
+  const known = [
+    ...KNOWN,
+    ...(flags.activation === true ? [ACTIVATION] : []),
+    ...(flags.stagedRelease === true ? [STAGED_RELEASE] : []),
+  ];
   if (name !== undefined && !known.includes(name)) {
     throw new JudgeError(
       `the ticket's Safety pattern line names "${name}", which is not a safety pattern. Fix that line to one of ${PATTERNS.join(", ")}, or ${NONE}, then rerun \`harness pr open\`.`,
