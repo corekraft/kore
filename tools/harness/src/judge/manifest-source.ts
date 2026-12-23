@@ -1,5 +1,5 @@
 import type { ChangedFile } from "./diff.js";
-import type { AppDeclarations, BaseOverlay, FlagConstant } from "./hints.js";
+import type { BaseOverlay, FlagConstant } from "./hints.js";
 import { nonTestSources } from "./source-kind.js";
 import type { GateTexts } from "./upstream-gate.js";
 import { fileAt } from "./hostname-claims-tree.js";
@@ -160,7 +160,7 @@ export interface FlagSources {
   overlays: BaseOverlay[];
   constants: FlagConstant[];
   unreadable?: string[];
-  declared?: AppDeclarations;
+  declared?: BaseOverlay;
 }
 
 export async function flagSources(

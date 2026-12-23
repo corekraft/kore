@@ -22,7 +22,7 @@ const read = (
   files: ChangedFile[],
   overlays: BaseOverlay[],
   constants: FlagConstant[] = CATALOG,
-) => existingFlags(files, overlays, constants, NO_OVERLAY_EDIT, {});
+) => existingFlags(files, overlays, constants, NO_OVERLAY_EDIT, false);
 
 describe("existingFlags returns a catalog flag the code reads that every overlay declares off", () => {
   it("returns the catalog flag the source reads through its constant", () => {

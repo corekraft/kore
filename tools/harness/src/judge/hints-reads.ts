@@ -1,8 +1,6 @@
 import type { ChangedFile } from "./diff.js";
 import { allQuiet, testSupport } from "./source-kind.js";
 
-export type AppDeclarations = ReadonlyMap<string, readonly unknown[]>;
-
 export interface FlagConstant {
   name: string;
   flag: string;

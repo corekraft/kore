@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import type { ChangedFile } from "./diff.js";
 import { JudgeError } from "./errors.js";
-import type { AppDeclarations, BaseOverlay } from "./hints.js";
+import type { BaseOverlay } from "./hints.js";
 import { fileAt, foldersAt } from "./hostname-claims-tree.js";
 import type { Api } from "./manifest-source.js";
 
@@ -96,6 +96,7 @@ export const APP_FLAG_FILE =
   /^infra\/environments\/([^/]+)\/flags\/[^/]+\.json$/;
 
 export const APP_MANIFEST = /^apps\/[^/]+\/flags\.yaml$/;
+export const APP_DECLARATIONS = "apps/*/flags.yaml";
 
 const RAW = ["api", "-H", "Accept: application/vnd.github.raw"] as const;
 
@@ -209,7 +210,7 @@ export async function appDeclarations(
   repo: string,
   { mergeBase, headSha }: { mergeBase: string; headSha: string },
   files: readonly ChangedFile[],
-): Promise<AppDeclarations> {
+): Promise<BaseOverlay> {
   const touched = new Set(
     files
       .flatMap((f) => [f.path, f.previousPath])
@@ -229,12 +230,14 @@ export async function appDeclarations(
       return { before, after };
     }),
   );
-  const declared = new Map<string, unknown[]>();
+  const features: OverlayFeatures = {};
   for (const { before, after } of manifests) {
     for (const { name, off } of after) {
-      const earlier = before.filter((flag) => flag.name === name);
-      declared.set(name, [off, ...earlier.map((flag) => flag.off)]);
+      const defaults = before
+        .filter((flag) => flag.name === name)
+        .map((flag) => flag.off);
+      features[name] ||= [off, ...defaults].some((value) => value !== false);
     }
   }
-  return declared;
+  return { environment: APP_DECLARATIONS, features };
 }

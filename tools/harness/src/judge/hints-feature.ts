@@ -8,11 +8,7 @@ import {
 } from "./component-reach.js";
 import { nonTestSources } from "./source-kind.js";
 import { CATALOG_PATH } from "./hostname-claims-tree.js";
-import {
-  readsFlag,
-  type AppDeclarations,
-  type FlagConstant,
-} from "./hints-reads.js";
+import { readsFlag, type FlagConstant } from "./hints-reads.js";
 import {
   editsOverlay,
   gatedOverlayEdits,
@@ -35,7 +31,9 @@ export type { GateTexts, OverlayEditReading };
 export interface FeatureGates extends GateTexts {
   readonly components?: ComponentReader;
   readonly overlayEdit?: OverlayEditSources;
-  readonly appDeclared?: AppDeclarations | undefined;
+  readonly appDeclared?:
+    | { environment: string; features: Record<string, unknown> | null }
+    | undefined;
 }
 
 const CATALOG_AND_OVERLAY: OverlayEditReading = {
