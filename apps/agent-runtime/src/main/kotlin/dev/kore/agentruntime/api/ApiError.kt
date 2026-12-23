@@ -14,6 +14,7 @@ import dev.kore.agentruntime.sandbox.UnknownService
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxNotHeld
+import dev.kore.agentruntime.sandbox.SignInChanged
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
@@ -60,8 +61,8 @@ private const val NOT_A_COMMAND = "The body is not a command request. Send a JSO
     "command, such as {\"command\": \"uname -a\"}."
 private const val NOT_A_START =
     "The body is not a start request. Send a JSON object with the strings suborg, lane, product, " +
-        "idea and holder, and the boolean live. The list services, the string preset and the object " +
-        "shape are optional. A shape has vcpu, memoryGiB, egress, secrets and timeLimitHours. No list holds a null."
+        "idea and holder, and the boolean live. The boolean signIn, the list services, the string preset " +
+        "and the object shape are optional. A shape has vcpu, memoryGiB, egress, secrets and timeLimitHours. No list holds a null."
 
 @RestControllerAdvice(basePackageClasses = [ApiError::class])
 class ApiErrors {
@@ -108,6 +109,10 @@ class ApiErrors {
     @ExceptionHandler
     fun notHeld(error: SandboxNotHeld): ResponseEntity<ApiError> =
         refuse(HttpStatus.CONFLICT, "SANDBOX_NOT_HELD", error, mapOf("id" to error.id))
+
+    @ExceptionHandler
+    fun signInChanged(error: SignInChanged): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "REQUEST_KEY_CONFLICT", error, emptyMap())
 
     @ExceptionHandler
     fun actionUnavailable(error: SandboxActionUnavailable): ResponseEntity<ApiError> =
