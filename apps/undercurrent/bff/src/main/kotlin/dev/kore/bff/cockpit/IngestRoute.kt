@@ -44,8 +44,9 @@ class IngestRoute(private val appender: RecordAppender) {
     fun post(
         json: JsonNode,
         runAddresses: Boolean = false,
+        mandateValues: Boolean = false,
     ): IngestResult {
-        val errors = SchemaCheck.check(json, runAddresses)
+        val errors = SchemaCheck.check(json, runAddresses, mandateValues)
         val secrets = findSecrets(json)
         return when {
             errors.isNotEmpty() -> IngestResult.Invalid(errors)

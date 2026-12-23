@@ -6,10 +6,15 @@ object SchemaCheck {
     fun check(
         json: JsonNode,
         runAddresses: Boolean = true,
+        mandateValues: Boolean = true,
     ): List<String> =
-        Layout(if (runAddresses) factoryRunAddressFields else emptyList())
+        Layout(if (runAddresses) factoryRunAddressFields else emptyList(), mandateValues)
             .apply { snapshot(json) }
             .errors
+}
+
+internal fun fieldMessages(errors: List<String>): List<String> = errors.filter {
+    it.startsWith("$FIELD_INVALID: ")
 }
 
 private val topLevelFields =
@@ -70,6 +75,9 @@ private val factoryTotalFields =
 private val factoryTierFields = listOf("tier", "open")
 private val factoryTerminalFields = listOf("host", "live", "working")
 private val releaseFields = listOf("nonprodCommit", "mainHead", "behind")
+private const val FIELD_INVALID = "FIELD_INVALID"
+private val commitShape = Regex("[0-9a-f]{40}")
+private val ageWords = setOf("none", "unknown")
 private val ideaFields =
     listOf(
         "title",
@@ -173,7 +181,10 @@ private fun Layout.factoryTotals(
     }
 }
 
-private class Layout(val runAddressFields: List<String>) {
+private class Layout(
+    val runAddressFields: List<String>,
+    val mandateValues: Boolean,
+) {
     val errors = mutableListOf<String>()
 
     fun snapshot(json: JsonNode) {
@@ -200,7 +211,9 @@ private class Layout(val runAddressFields: List<String>) {
                 errors += "snapshot.lanesLeftOut is $it. It must be a whole number of 1 or more."
             }
         }
-        each(json.get("mandates"), "snapshot.mandates") { node, path -> mandate(node, path) }
+        val mandatesFrom = errors.size
+        Mandates(this, mandateValues).section(json.get("mandates"))
+        if (mandateValues) markFieldInvalid(errors, mandatesFrom)
         each(json.get("products"), "snapshot.products") { node, path ->
             if (fields(node, path, productFields)) {
                 node
@@ -209,15 +222,6 @@ private class Layout(val runAddressFields: List<String>) {
                     ?.let { fields(it, "$path.lane", laneFields) }
             }
         }
-    }
-
-    private fun mandate(
-        node: JsonNode,
-        path: String,
-    ) {
-        if (!fields(node, path, mandateFields, optional = listOf("release"))) return
-        node.get("tickets")?.let { fields(it, "$path.tickets", listOf("closed", "total")) }
-        node.get("release")?.let { fields(it, "$path.release", releaseFields) }
     }
 
     private fun service(
@@ -269,6 +273,7 @@ private class Layout(val runAddressFields: List<String>) {
         path: String,
         known: List<String>,
         optional: List<String> = emptyList(),
+        showNames: Boolean = true,
     ): Boolean {
         if (node == null || !node.isObject) {
             errors += "$path must be a JSON object."
@@ -286,8 +291,13 @@ private class Layout(val runAddressFields: List<String>) {
             .map { it.key }
             .filterNot { it in names }
             .forEach {
-                errors +=
-                    "$path has an unknown field `$it`. The layout allows: ${names.joinToString()}."
+                val what =
+                    if (showNames) {
+                        "an unknown field `$it`"
+                    } else {
+                        "an unknown field whose name is not shown"
+                    }
+                errors += "$path has $what. The layout allows: ${names.joinToString()}."
             }
         return true
     }
@@ -335,4 +345,120 @@ private class Layout(val runAddressFields: List<String>) {
             errors += "$path is $node. Use one of: ${allowed.joinToString()}."
         }
     }
+}
+
+private class Mandates(
+    private val layout: Layout,
+    private val values: Boolean,
+) {
+    fun section(node: JsonNode?) {
+        layout.each(node, "snapshot.mandates") { item, path -> mandate(item, path) }
+    }
+
+    private fun mandate(
+        node: JsonNode,
+        path: String,
+    ) {
+        val optional = listOf("release")
+        if (!layout.fields(node, path, mandateFields, optional, showNames = false)) return
+        node.get("tickets")?.let { tickets(it, "$path.tickets") }
+        node.get("release")?.let { release(it, "$path.release") }
+        if (!values) return
+        node.get("name")?.let { text(it, "$path.name") }
+        node.get("label")?.let { text(it, "$path.label") }
+        node.get("openPulls")?.let { count(it, "$path.openPulls") }
+        node.get("oldestOpenPullHours")?.let { age(it, "$path.oldestOpenPullHours") }
+        node.get("lastMergedAt")?.let { mergedAt(it, "$path.lastMergedAt") }
+    }
+
+    private fun tickets(
+        node: JsonNode,
+        path: String,
+    ) {
+        if (!layout.fields(node, path, listOf("closed", "total"), showNames = false)) return
+        if (!values) return
+        node.get("closed")?.let { count(it, "$path.closed") }
+        node.get("total")?.let { count(it, "$path.total") }
+    }
+
+    private fun release(
+        node: JsonNode,
+        path: String,
+    ) {
+        if (!layout.fields(node, path, releaseFields, showNames = false)) return
+        if (!values) return
+        node.get("nonprodCommit")?.let { commit(it, "$path.nonprodCommit") }
+        node.get("mainHead")?.let { commit(it, "$path.mainHead") }
+        node.get("behind")?.let { behind(it, "$path.behind") }
+    }
+
+    private fun text(
+        node: JsonNode,
+        path: String,
+    ) {
+        if (node.isString && node.stringValue().length in 1..TEXT_MAX) return
+        layout.errors += "$path must be text of 1 to $TEXT_MAX characters."
+    }
+
+    private fun count(
+        node: JsonNode,
+        path: String,
+    ) {
+        if (node.isString && node.stringValue() == "unknown") return
+        if (!isWholeNumber(node)) {
+            layout.errors += "$path must be a whole number of 0 or more, or the word `unknown`."
+        }
+    }
+
+    private fun age(
+        node: JsonNode,
+        path: String,
+    ) {
+        if (node.isString && node.stringValue() in ageWords) return
+        if (!isWholeNumber(node)) {
+            layout.errors +=
+                "$path must be a whole number of hours of 0 or more, or the word `none` or " +
+                    "`unknown`."
+        }
+    }
+
+    private fun mergedAt(
+        node: JsonNode,
+        path: String,
+    ) {
+        if (node.isString && node.stringValue() in ageWords) return
+        if (!(node.isString && UtcDateTime.isValid(node.stringValue()))) {
+            layout.errors +=
+                "$path must be a UTC time that ends in Z, or the word `none` or `unknown`."
+        }
+    }
+
+    private fun commit(
+        node: JsonNode,
+        path: String,
+    ) {
+        if (node.isString && node.stringValue() == "unknown") return
+        if (node.isString && commitShape.matches(node.stringValue())) return
+        layout.errors +=
+            "$path must be a commit of 40 lower-case hexadecimal characters, " +
+                "or the word `unknown`."
+    }
+
+    private fun behind(
+        node: JsonNode,
+        path: String,
+    ) {
+        if (node.isBoolean || (node.isString && node.stringValue() == "unknown")) return
+        layout.errors += "$path must be true, false or the word `unknown`."
+    }
+}
+
+private fun isWholeNumber(node: JsonNode): Boolean =
+    isInteger(node) && node.decimalValue().signum() >= 0
+
+private fun markFieldInvalid(
+    errors: MutableList<String>,
+    from: Int,
+) {
+    for (index in from until errors.size) errors[index] = "$FIELD_INVALID: ${errors[index]}"
 }

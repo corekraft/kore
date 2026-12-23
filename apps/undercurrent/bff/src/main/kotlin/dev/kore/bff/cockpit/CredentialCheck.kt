@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController
 import tools.jackson.databind.json.JsonMapper
 
 internal const val INGEST_FLAG = "undercurrent.cockpit-ingest"
+internal const val MANDATE_VALUES_FLAG = "undercurrent.cockpit-mandate-values"
 internal const val INGEST_PATH = "/api/cockpit/snapshots"
 const val PUBLISHER_ISSUER = "https://token.actions.githubusercontent.com"
 const val PUBLISHER_JWKS = "https://token.actions.githubusercontent.com/.well-known/jwks"
@@ -132,12 +133,36 @@ class CockpitIngestController(
     private fun answerFor(body: ByteArray): ResponseEntity<String> {
         val json = runCatching { MAPPER.readTree(body) }.getOrNull()
         return when {
-            json == null -> ResponseEntity.badRequest().build()
-            route == null -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build()
-            else -> answerOf(route.post(json, FACTORY_FLAG in states.onNames()))
+            json == null -> {
+                ResponseEntity.badRequest().build()
+            }
+
+            route == null -> {
+                ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build()
+            }
+
+            else -> {
+                val on = states.onNames()
+                answerOf(route.post(json, FACTORY_FLAG in on, MANDATE_VALUES_FLAG in on))
+            }
         }
     }
 
     private fun answerOf(result: IngestResult): ResponseEntity<String> =
-        ResponseEntity.status(result.httpStatus).body((result as? IngestResult.Unavailable)?.reason)
+        ResponseEntity.status(result.httpStatus).body(bodyOf(result))
+
+    private fun bodyOf(result: IngestResult): String? =
+        when (result) {
+            is IngestResult.Unavailable -> {
+                result.reason
+            }
+
+            is IngestResult.Invalid -> {
+                fieldMessages(result.errors).takeIf { it.isNotEmpty() }?.joinToString("\n")
+            }
+
+            else -> {
+                null
+            }
+        }
 }

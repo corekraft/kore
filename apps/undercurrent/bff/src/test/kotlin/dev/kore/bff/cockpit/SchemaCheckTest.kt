@@ -5,6 +5,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import java.io.File
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -58,13 +59,14 @@ class SchemaCheckTest :
                 SchemaCheck.check(fixture("all-well")).shouldBeEmpty()
             }
 
-            it("refuses a mandate with a field the layout does not name, and names that field") {
+            it("refuses a mandate with a field the layout does not name, and does not name it") {
                 val section = mandateSection()
                 (section.get(0) as ObjectNode).put("colour", "red")
 
                 val errors = SchemaCheck.check(withMandates(section))
 
-                errors.single() shouldContain "colour"
+                errors.single() shouldContain "an unknown field whose name is not shown"
+                errors.single() shouldNotContain "colour"
             }
 
             it("refuses a mandates section that is not a list of mandates") {
@@ -245,6 +247,128 @@ class SchemaCheckTest :
 
                 SchemaCheck.check(snapshot).single() shouldBe
                     "snapshot.factory.stale is \"no\". It must be true or false."
+            }
+
+            it("refuses a mandate count that is a word other than unknown, with FIELD_INVALID") {
+                val section = mandateSection()
+                (section.get(0).get("tickets") as ObjectNode).put("closed", "twelve")
+
+                SchemaCheck.check(withMandates(section)).single() shouldBe
+                    "FIELD_INVALID: snapshot.mandates[0].tickets.closed must be a whole number " +
+                        "of 0 or more, or the word `unknown`."
+            }
+
+            it("refuses a negative open pull count, with FIELD_INVALID and the field") {
+                val section = mandateSection()
+                (section.get(0) as ObjectNode).put("openPulls", -1)
+
+                SchemaCheck.check(withMandates(section)).single() shouldBe
+                    "FIELD_INVALID: snapshot.mandates[0].openPulls must be a whole number " +
+                        "of 0 or more, or the word `unknown`."
+            }
+
+            it("names the field and never the posted value in a mandate message") {
+                val section = mandateSection()
+                (section.get(0).get("tickets") as ObjectNode).put("closed", "twelve")
+
+                SchemaCheck.check(withMandates(section)).single() shouldNotContain "twelve"
+            }
+
+            it("keeps only the FIELD_INVALID messages for the 422 body") {
+                val section = mandateSection()
+                (section.get(0) as ObjectNode).put("openPulls", -1)
+                val snapshot = withMandates(section)
+                snapshot.put("product", "UPPER")
+
+                val errors = SchemaCheck.check(snapshot)
+
+                fieldMessages(errors).single() shouldContain "openPulls"
+            }
+
+            it(
+                "accepts a wrong mandate count when mandate values are off, and refuses a new field"
+            ) {
+                val section = mandateSection()
+                (section.get(0) as ObjectNode).put("openPulls", -1)
+                val snapshot = withMandates(section)
+
+                SchemaCheck.check(snapshot, mandateValues = false).shouldBeEmpty()
+
+                (section.get(0) as ObjectNode).put("colour", "red")
+                SchemaCheck.check(snapshot, mandateValues = false).single() shouldContain
+                    "snapshot.mandates[0] has an unknown field whose name is not shown"
+            }
+
+            it("refuses a tickets object missing a count when mandate values are off") {
+                val section = mandateSection()
+                (section.get(0).get("tickets") as ObjectNode).remove("total")
+
+                SchemaCheck.check(withMandates(section), mandateValues = false).single() shouldBe
+                    "snapshot.mandates[0].tickets is missing the required field `total`."
+            }
+
+            it("accepts a mandate count of the word unknown") {
+                val section = mandateSection()
+                (section.get(0) as ObjectNode).put("openPulls", "unknown")
+
+                SchemaCheck.check(withMandates(section)).shouldBeEmpty()
+            }
+
+            it("refuses an oldest open pull age that is neither a whole number, none nor unknown") {
+                val section = mandateSection()
+                (section.get(0) as ObjectNode).put("oldestOpenPullHours", "soon")
+
+                SchemaCheck.check(withMandates(section)).single() shouldBe
+                    "FIELD_INVALID: snapshot.mandates[0].oldestOpenPullHours must be a whole " +
+                        "number of hours of 0 or more, or the word `none` or `unknown`."
+            }
+
+            it("refuses a last merge time that is not a UTC time, none or unknown") {
+                val section = mandateSection()
+                (section.get(0) as ObjectNode).put("lastMergedAt", "yesterday")
+
+                SchemaCheck.check(withMandates(section)).single() shouldBe
+                    "FIELD_INVALID: snapshot.mandates[0].lastMergedAt must be a UTC time " +
+                        "that ends in Z, or the word `none` or `unknown`."
+            }
+
+            it("refuses a release commit that is not 40 lower-case hex characters or unknown") {
+                val section = mandateSection()
+                ((section.get(0).get("release")) as ObjectNode).put("mainHead", "abc")
+
+                SchemaCheck.check(withMandates(section)).single() shouldBe
+                    "FIELD_INVALID: snapshot.mandates[0].release.mainHead must be a commit of 40 " +
+                        "lower-case hexadecimal characters, or the word `unknown`."
+            }
+
+            it("refuses an empty name and a name of 81 characters, with FIELD_INVALID") {
+                val empty = mandateSection()
+                (empty.get(0) as ObjectNode).put("name", "")
+                val long = mandateSection()
+                (long.get(0) as ObjectNode).put("name", "x".repeat(81))
+
+                val expected =
+                    "FIELD_INVALID: snapshot.mandates[0].name must be text of 1 to 80 characters."
+                SchemaCheck.check(withMandates(empty)).single() shouldBe expected
+                SchemaCheck.check(withMandates(long)).single() shouldBe expected
+            }
+
+            it("refuses a release behind that is neither true, false nor unknown") {
+                val section = mandateSection()
+                ((section.get(0).get("release")) as ObjectNode).put("behind", "yes")
+
+                SchemaCheck.check(withMandates(section)).single() shouldBe
+                    "FIELD_INVALID: snapshot.mandates[0].release.behind must be true, false or " +
+                        "the word `unknown`."
+            }
+
+            it("refuses an unknown field inside tickets, with FIELD_INVALID and no name shown") {
+                val section = mandateSection()
+                (section.get(0).get("tickets") as ObjectNode).put("colour", "red")
+
+                SchemaCheck.check(withMandates(section)).single() shouldBe
+                    "FIELD_INVALID: snapshot.mandates[0].tickets has an unknown field whose name " +
+                        "is not shown. The layout allows: closed, total."
             }
         }
     })
