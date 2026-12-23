@@ -17,6 +17,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      issues: write
     steps:
       - name: Read the Undercurrent outside check flag
         id: flag
@@ -67,3 +68,61 @@ jobs:
             echo "The public address did not answer with a 2xx status in time. Restore the public address of Undercurrent, then run the undercurrent-outside-check workflow again with workflow_dispatch."
             exit 1
           fi
+      - name: Write the daily line to the log issue
+        if: always() && steps.flag.outputs.on == 'true' && steps.probe.outputs.line != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          LINE: ${{ steps.probe.outputs.line }}
+          LOG_TITLE: "Undercurrent outside check log"
+        run: |
+          listed=$(gh issue list --state open --label outside-check-log --json number,title --jq ".[] | select(.title == \"$LOG_TITLE\") | .number") || {
+            echo "could not list the open log issues, so the daily line is not written. Check that the token has issues: write, then run this job again." >&2
+            exit 1
+          }
+          number=$(printf '%s\n' "$listed" | head -n 1)
+          if [ -z "$number" ]; then
+            gh label create outside-check-log --force --description "One line a day from the Undercurrent outside check" >/dev/null || exit 1
+            url=$(gh issue create --title "$LOG_TITLE" --label outside-check-log --body "One line a day: the date, the result and the response time of the public address.") || exit 1
+            number=${url##*/}
+          fi
+          today=$(date -u +%Y-%m-%d)
+          comments=$(gh api --paginate "repos/$GH_REPO/issues/$number/comments" --jq ".[] | select(.body | startswith(\"$today\")) | .id") || exit 1
+          comment=$(printf '%s\n' "$comments" | tail -n 1)
+          if [ -n "$comment" ]; then
+            gh api -X PATCH "repos/$GH_REPO/issues/comments/$comment" -f body="$LINE" >/dev/null || exit 1
+          else
+            gh issue comment "$number" --body "$LINE"
+          fi
+          if [ "$(gh issue view "$number" --json isPinned --jq .isPinned)" != "true" ]; then
+            if ! error=$(gh issue pin "$number" 2>&1); then
+              if grep -Eqi 'limit|maximum' <<< "$error"; then
+                echo "the daily line is written to issue $number, but it is not pinned: GitHub keeps at most three pinned issues per repository. Run gh issue unpin on one of them, then gh issue pin $number." >&2
+              else
+                echo "the daily line is written to issue $number, but gh could not pin it: $error" >&2
+                exit 1
+              fi
+            fi
+          fi
+      - name: Open the failure issue
+        if: always() && steps.flag.outputs.on == 'true' && steps.probe.outputs.result == 'down'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PROBE_RESULT: ${{ steps.probe.outputs.result }}
+          LINE: ${{ steps.probe.outputs.line }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FAILED_TITLE: "Undercurrent outside check failed"
+        run: |
+          if [ "$PROBE_RESULT" != "down" ]; then
+            exit 0
+          fi
+          open=$(gh issue list --state open --label outside-check-failure --json title --jq '.[].title') || {
+            echo "could not list the open failure issues, so no failure issue is opened. Check that the token has issues: write, then run this job again." >&2
+            exit 1
+          }
+          if grep -Fxq "$FAILED_TITLE" <<< "$open"; then
+            exit 0
+          fi
+          gh label create outside-check-failure --force --description "The Undercurrent outside check found the public address down" >/dev/null || exit 1
+          gh issue create --title "$FAILED_TITLE" --label outside-check-failure --body "Restore the public address of Undercurrent, run the undercurrent-outside-check workflow with workflow_dispatch, and close this issue when that run reports up. Probe: $LINE. Run: $RUN_URL. The check opens no other failure issue while this one is open."

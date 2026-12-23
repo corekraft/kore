@@ -77,8 +77,14 @@ describe("the Undercurrent outside check does nothing while its flag is off, and
     );
   });
 
-  it("holds the probe behind the flag", () => {
+  it("holds the probe, the log step and the failure step behind the flag", () => {
     expect(body).toMatch(/^ {8}if: steps\.flag\.outputs\.on == 'true'$/m);
+    expect(body).toMatch(
+      /if: always\(\) && steps\.flag\.outputs\.on == 'true' && steps\.probe\.outputs\.line != ''/,
+    );
+    expect(body).toMatch(
+      /if: always\(\) && steps\.flag\.outputs\.on == 'true' && steps\.probe\.outputs\.result == 'down'/,
+    );
   });
 
   it("declares the flag off by default, feature-flagged, with a rollout", () => {
