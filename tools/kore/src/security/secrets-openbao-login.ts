@@ -1,0 +1,82 @@
+import type { Transport } from "./secrets-openbao-store.js";
+
+export interface LoginOptions {
+  address: string;
+  mount?: string;
+  readServiceAccountToken: () => Promise<string>;
+  transport?: Transport;
+}
+
+function roleFor(suborg: string): string {
+  return `secrets-api-${suborg}`;
+}
+
+function checkSuborg(suborg: string): void {
+  const isOneName =
+    suborg !== "" && suborg !== "." && suborg !== ".." && !suborg.includes("/");
+  if (!isOneName) {
+    throw new Error(
+      `The suborg must be one name, such as acme. Rename "${suborg}".`,
+    );
+  }
+}
+
+async function readToken(options: LoginOptions, role: string): Promise<string> {
+  try {
+    return await options.readServiceAccountToken();
+  } catch {
+    throw new Error(
+      `The server could not read its ServiceAccount token, so it cannot log in as ${role}. Check that the projected token file is mounted, then try again.`,
+    );
+  }
+}
+
+async function postLogin(
+  options: LoginOptions,
+  role: string,
+  jwt: string,
+  transport: Transport,
+): Promise<Response> {
+  const base = options.address.replace(/\/+$/, "");
+  const mount = options.mount ?? "kubernetes";
+  const url = `${base}/v1/auth/${mount}/login`;
+  try {
+    return await transport(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role, jwt }),
+    });
+  } catch {
+    throw new Error(
+      `OpenBao cannot be reached at ${base}, so the login as ${role} failed. Check the address and that OpenBao is running and unsealed, then try again.`,
+    );
+  }
+}
+
+export function kubernetesLoginFor(
+  options: LoginOptions,
+): (suborg: string) => Promise<string> {
+  const transport: Transport =
+    options.transport ?? ((input, init) => fetch(input, init));
+  return async (suborg) => {
+    checkSuborg(suborg);
+    const role = roleFor(suborg);
+    const jwt = await readToken(options, role);
+    const response = await postLogin(options, role, jwt, transport);
+    if (!response.ok) {
+      throw new Error(
+        `OpenBao refused the Kubernetes login as ${role} with status ${response.status}. Check that the role exists and binds the ServiceAccount of the server, then try again.`,
+      );
+    }
+    const { auth } = (await response.json()) as {
+      auth?: { client_token?: string };
+    };
+    const clientToken = auth?.client_token;
+    if (clientToken === undefined || clientToken === "") {
+      throw new Error(
+        `OpenBao answered the login as ${role} with no client token. Check the role and its bound ServiceAccount, then try again.`,
+      );
+    }
+    return clientToken;
+  };
+}
