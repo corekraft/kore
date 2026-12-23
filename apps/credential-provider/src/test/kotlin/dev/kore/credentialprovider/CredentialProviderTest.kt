@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import java.time.Clock
 
 class CredentialProviderTest {
     @Test
@@ -179,5 +180,41 @@ class CredentialProviderTest {
         val provider = providerOver(grants, FakeStore(), mutableListOf())
 
         assertInstanceOf(FetchResult.Unavailable::class.java, provider.fetch(URI, actorOf("alpha")))
+    }
+
+    @Test
+    fun `refuses a URI over 1024 characters and reads no store`() {
+        val store = storeHolding(freshSecret())
+        val provider = providerOver(FakeGrants("alpha" to identity("alpha")), store, mutableListOf())
+        val longUri = "ate-secret://kore/acme/" + "a".repeat(1024)
+
+        assertInstanceOf(FetchResult.Refused::class.java, provider.fetch(longUri, actorOf("alpha")))
+        assertTrue(store.reads.isEmpty())
+    }
+
+    @Test
+    fun `refuses a granted name whose store holds no value`() {
+        val provider = providerOver(FakeGrants("alpha" to identity("alpha")), FakeStore(), mutableListOf())
+
+        assertInstanceOf(FetchResult.Refused::class.java, provider.fetch(URI, actorOf("alpha")))
+    }
+
+    @Test
+    fun `refuses an actor whose sandbox ID is not a valid name and logs no sandbox ID from it`() {
+        val lines = mutableListOf<String>()
+        val provider = providerOver(FakeGrants(), FakeStore(), lines)
+
+        val result = provider.fetch(URI, "spiffe://substrate-actor.local/actor/$ATESPACE/sandbox-Bad_Id")
+
+        assertInstanceOf(FetchResult.Refused::class.java, result)
+        val line = lines.single()
+        assertTrue(line.contains(" sandboxId=none "))
+    }
+
+    @Test
+    fun `refuses to start with an atespace that is not a valid name`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            CredentialProvider(FakeGrants(), FakeStore(), "Bad_Space", Clock.systemUTC()) {}
+        }
     }
 }
