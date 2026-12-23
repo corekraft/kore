@@ -64,7 +64,10 @@ describe("wrapperRefusal", () => {
     ["eval", ["eval", "rm -f x"]],
     ["flock", ["flock", "-w", "1", "/tmp/l", "true"]],
     ["mise exec", ["mise", "exec", "--", "rm", "-f", "x"]],
-    ["mise exec after a global flag", ["mise", "-C", "dir", "exec", "--", "rm", "x"]],
+    [
+      "mise exec after a global flag",
+      ["mise", "-C", "dir", "exec", "--", "rm", "x"],
+    ],
     ["mise x after a global flag", ["mise", "--quiet", "x", "--", "rm", "x"]],
   ])(
     "refuses %s, which runs another program the check cannot see",
@@ -101,6 +104,7 @@ describe("expansionRefusal", () => {
     ["a bracket glob", "[ab].ts"],
     ["a brace list", "{a,b}"],
     ["a leading tilde", "~/x"],
+    ["a tilde after an assignment", "of=~/x"],
   ])("refuses a word that the shell expands by %s", (_, word) => {
     expect(expansionRefusal(["rm", word])).toMatch(/shell expansion/);
   });

@@ -90,7 +90,7 @@ export function wrapperRefusal(argv: readonly string[]): string | undefined {
   return undefined;
 }
 
-const EXPANDED_WORD = /[$`*?[\]{}]|^~/;
+const EXPANDED_WORD = /[$`*?[\]{}]|^~|^[A-Za-z_]\w*=(.*:)?~/;
 
 export function expansionRefusal(argv: readonly string[]): string | undefined {
   const word = argv.find((text) => EXPANDED_WORD.test(text));
