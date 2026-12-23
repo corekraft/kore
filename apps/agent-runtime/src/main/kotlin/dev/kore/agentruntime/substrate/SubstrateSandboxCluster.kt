@@ -2,6 +2,7 @@ package dev.kore.agentruntime.substrate
 
 import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
+import dev.kore.agentruntime.sandbox.SandboxActions
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxRecord
@@ -21,7 +22,8 @@ fun interface AteCommand {
     fun run(arguments: List<String>): AteResult
 }
 
-class SubstrateFailed(message: String, retry: Boolean = true) : SandboxActionFailed(message, retry)
+class SubstrateFailed(message: String, retry: Boolean = true, leftBehind: String? = null) :
+    SandboxActionFailed(message, retry, leftBehind)
 
 private const val DETAIL_LIMIT = 300
 private const val NOT_FOUND = "code = NotFound"
@@ -33,7 +35,17 @@ private val LASTING = listOf("PermissionDenied", "Unauthenticated", "InvalidArgu
 class SubstrateSandboxCluster(
     private val ate: AteCommand,
     private val settings: AgentRuntimeSettings.Substrate,
-) : SandboxCluster {
+) : SandboxCluster, SandboxActions {
+    override fun suspend(id: String) = change("suspend", "suspend the actor", id)
+
+    override fun resume(id: String) = change("resume", "start the actor", id)
+
+    private fun change(verb: String, action: String, id: String) {
+        val name = actorOf(id)
+        val answer = ask(verb, name)
+        if (answer.exit != 0) throw failed(action, name, answer)
+    }
+
     private val records = ConcurrentHashMap<String, SandboxRecord>()
     private val json = JsonMapper.builder().build()
 
@@ -79,7 +91,7 @@ class SubstrateSandboxCluster(
         }
         val left = "${failure.message} Substrate did not confirm that the actor $name is deleted; it can still " +
             "be there. Stop the agent sandbox $id; SandboxNotFound then means that no actor remains."
-        throw SubstrateFailed(left, retry = false).apply { addSuppressed(failure) }
+        throw SubstrateFailed(left, retry = false, leftBehind = id).apply { addSuppressed(failure) }
     }
 
     override fun find(id: String): SandboxRecord? {
