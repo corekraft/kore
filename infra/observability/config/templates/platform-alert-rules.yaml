@@ -50,11 +50,6 @@
 {{- $alerts = append $alerts (dict "uid" "kore-platform-flag-service-hold-age" "name" "FlagServiceHoldTooOld" "severity" "warning" "for" "0s" "type" "gt" "params" (list 604800) "expr" `flag_service_oldest_hold_age_seconds` "summary" "A flag service hold is older than seven days") }}
 {{- $groups = append $groups (dict "name" "kore.platform.flag-service" "alerts" $alerts) }}
 {{- end }}
-{{- if index $features "agent-substrate" }}
-{{- $alerts := list }}
-{{- $alerts = append $alerts (dict "uid" "kore-platform-substrate-oom-killed" "name" "AgentSubstrateContainerOOMKilled" "severity" "warning" "for" "0s" "type" "gt" "params" (list 0) "expr" `increase(kube_pod_container_status_restarts_total{namespace="ate-system"}[15m]) and on (namespace, pod, container) kube_pod_container_status_last_terminated_reason{namespace="ate-system",reason="OOMKilled"} == 1 or increase(kube_pod_init_container_status_restarts_total{namespace="ate-system"}[15m]) and on (namespace, pod, container) kube_pod_init_container_status_last_terminated_reason{namespace="ate-system",reason="OOMKilled"} == 1` "summary" "Container {{ $labels.container }} of pod {{ $labels.pod }} in ate-system passed its memory limit, was killed and started again. Raise its value under memory in infra/charts/platform-substrate/values.yaml.") }}
-{{- $groups = append $groups (dict "name" "kore.platform.agent-substrate" "alerts" $alerts) }}
-{{- end }}
 {{- $grafanaGroups := list }}
 {{- range $groups }}
 {{- $rules := list }}
