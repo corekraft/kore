@@ -69,6 +69,8 @@ spec:
         env:
         - name: NODE_EXTRA_CA_CERTS
           value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+        - name: GOLDEN_ATESPACE
+          value: {{ .Values.store.atespace | quote }}
         resources:
           requests:
             cpu: 10m
