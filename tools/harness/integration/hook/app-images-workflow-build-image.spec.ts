@@ -78,24 +78,26 @@ describe("build-image holds contents read and no signing scope", () => {
     );
   });
 
-  it("checks the application out at the caller's commit without leaving credentials, and no platform", async () => {
+  it("checks the application out at the caller's commit without leaving credentials, and the platform only after the build", async () => {
     const job = jobText(await text(), "build-image");
     expect(job).toContain(
       "uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
     );
     expect(job).toContain("path: app");
     expect(job).toContain("persist-credentials: false");
-    expect(job).not.toContain("path: platform");
+    expect(job.indexOf("path: platform")).toBeGreaterThan(
+      job.indexOf("saved=$((saved + 1))"),
+    );
   });
 });
 
 describe("build-image runs on its own, so a failed build fails the caller run", () => {
-  it("makes sign wait for build-jib and build-image, and no other job waits on build-image", async () => {
+  it("makes scan and sign wait for build-jib and build-image, and no other job waits on build-image", async () => {
     const body = await text();
     expect(jobText(body, "sign")).toContain(
-      "    needs: [base, n1, build-jib, build-image]\n",
+      "    needs: [base, n1, build-jib, build-image, scan]\n",
     );
-    for (const id of jobIds(body).filter((job) => job !== "sign")) {
+    for (const id of jobIds(body).filter((job) => !["scan", "sign"].includes(job))) {
       expect(jobText(body, id)).not.toMatch(/needs:.*build-image/);
     }
     expect(jobText(body, "build-image")).not.toContain("continue-on-error");
