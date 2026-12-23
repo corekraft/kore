@@ -25,7 +25,7 @@ function exportsDatabaseCredentialStand(
 }
 
 describe("attachment database credential: Secrets wrote this test for the absent requester, the attachment lead", () => {
-  test("the database credential of the kore-api role exists in the secrets store and reaches the workload of kore-api by the secrets path", () => {
+  test("the database credential of the kore-api role exists in the secrets store and reaches the workload of kore-api", () => {
     assertCredentialReachesWorkload(databaseCredentialStand);
   });
 
@@ -54,7 +54,7 @@ describe("attachment database credential: Secrets wrote this test for the absent
     );
   });
 
-  test.skip("the provider's database credential stand keeps the store, workload and repository rules, loaded from its named module, skipped until the secrets build of https://github.com/corekraft/kore/issues/7197 lands behind its flag", async () => {
+  test.skip("the provider's database credential stand keeps the store, workload and repository rules, loaded from its named module, skipped until the secrets build of [The credential of the attachment database role of kore-api](https://github.com/corekraft/kore/issues/7197) lands behind its flag", async () => {
     const loaded: unknown = await import(providerDatabaseModule);
     assert.ok(
       exportsDatabaseCredentialStand(loaded),

@@ -80,7 +80,7 @@ describe("attachment credential rotation: Secrets wrote this test for the absent
     );
   });
 
-  test.skip("the provider's attachment credential store keeps the overlap, switch, two-rotation and withdrawal rules, loaded from its named module, skipped until the secrets build of https://github.com/corekraft/kore/issues/6977 lands behind its flag", async () => {
+  test.skip("the provider's attachment credential store keeps the overlap, switch, two-rotation and withdrawal rules, loaded from its named module, skipped until the secrets build of [Rotate each attachment credential and keep the old one until the workload uses the new one](https://github.com/corekraft/kore/issues/6977) lands behind its flag", async () => {
     const loaded: unknown = await import(providerRotationModule);
     assert.ok(
       exportsAttachmentCredentialStore(loaded),

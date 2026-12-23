@@ -79,7 +79,7 @@ export function assertCredentialReachesWorkload(
   assert.equal(
     stand.workloadValue(databaseRole),
     stored,
-    "the database credential of kore-api does not reach its workload by the secrets path",
+    "the database credential of kore-api does not reach its workload",
   );
 }
 
