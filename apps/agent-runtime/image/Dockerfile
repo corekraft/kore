@@ -34,7 +34,7 @@ RUN set -eux; \
     ln -s /opt/mise/bin/mise /usr/local/bin/mise; \
     rm /tmp/mise.tar.xz; \
     useradd --uid 1000 --create-home --shell /bin/bash agent
-COPY relay.py ws.py install_claude.py claude-release.json /usr/local/lib/kore/
+COPY relay.py ws.py install_claude.py claude-release.json refuse_claude_code.py /usr/local/lib/kore/
 ENV HOME=/home/agent \
     MISE_YES=1 \
     PATH=/home/agent/.local/bin:/home/agent/.local/share/mise/shims:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
@@ -64,4 +64,7 @@ RUN --mount=type=secret,id=github_token,env=GITHUB_TOKEN,required=false \
 ENV MISE_OFFLINE=1 \
     NPM_CONFIG_PREFER_OFFLINE=true
 RUN hc --version
+USER 0
+RUN python3 /usr/local/lib/kore/refuse_claude_code.py /
+USER 1000:1000
 CMD ["sh", "-c", "hc server start && exec python3 /usr/local/lib/kore/relay.py"]

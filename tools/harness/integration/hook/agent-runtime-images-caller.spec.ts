@@ -1,0 +1,108 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it } from "vitest";
+import { nodeFileSystem } from "../../src/runtime/index.js";
+import { removeStepRoots, runStep } from "./app-images-workflow-support.js";
+import { callerJobText } from "./images-caller-workflow-support.js";
+
+afterEach(removeStepRoots);
+
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
+const READ = "Read the agent-runtime-images flag from the nonprod overlay";
+const OVERLAY = "infra/environments/nonprod/environment.yaml";
+
+const read = (path: string): Promise<string> =>
+  nodeFileSystem.readFile(join(REPO, path));
+
+const callerText = (): Promise<string> =>
+  read(".github/workflows/agent-runtime-images.yml");
+
+function readFlag(body: string, features: string) {
+  const result = runStep(body, READ, {
+    env: (root) => ({ GITHUB_OUTPUT: join(root, "github-output") }),
+    setup: (root) => {
+      const path = join(root, OVERLAY);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, `{ "features": ${features} }\n`);
+    },
+  });
+  const output = () =>
+    readFileSync(join(result.root, "github-output"), "utf8");
+  return { ...result, output };
+}
+
+describe("the publish of the agent-runtime images is off behind a flag", () => {
+  it("runs the call only when the read job reports the flag true", async () => {
+    const images = callerJobText(await callerText(), "images");
+
+    expect(images).toContain("    needs: read-flag\n");
+    expect(images).toContain(
+      "    if: needs.read-flag.outputs.enabled == 'true'\n",
+    );
+  });
+
+  it("reads false with the flag off, so no run publishes an image", async () => {
+    const result = readFlag(
+      await callerText(),
+      `{ "agent-runtime-images": false }`,
+    );
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.output()).toBe("enabled=false\n");
+  });
+
+  it("finds the flag declared in the nonprod overlay of the repository, so a push does not fail", async () => {
+    const overlay = JSON.parse(await read(OVERLAY)) as {
+      features: Record<string, unknown>;
+    };
+
+    expect(typeof overlay.features["agent-runtime-images"]).toBe("boolean");
+  });
+
+  it("refuses an overlay with no boolean for the flag and publishes nothing", async () => {
+    const result = readFlag(await callerText(), `{}`);
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("agent-runtime-images");
+    expect(result.stderr).toContain(OVERLAY);
+    expect(result.stderr).toContain("nothing is published");
+  });
+
+  it("runs on a push to main only", async () => {
+    const body = await callerText();
+
+    expect(body).toContain("on:\n  push:\n    branches: [main]\n");
+    expect(body).not.toMatch(/pull_request|workflow_dispatch|schedule:/);
+  });
+});
+
+describe("the images of agent-runtime are signed as each other app image", () => {
+  it("calls the images workflow at a commit that the policy of the cluster trusts", async () => {
+    const images = callerJobText(await callerText(), "images");
+    const called =
+      /uses: corekraft\/kore\/(\.github\/workflows\/app-images\.yml@[0-9a-f]{40})\n/.exec(
+        images,
+      )?.[1];
+
+    expect(called).toBeDefined();
+    expect(await read("infra/environments/nonprod/values/image-policy.yaml")).toContain(
+      `"https://github.com/corekraft/kore/${called}"`,
+    );
+    expect(images).toContain("images-folder: apps/agent-runtime\n");
+  });
+
+  it("builds the sandbox image from the Dockerfile that refuses Claude Code", async () => {
+    const images = JSON.parse(
+      await read("apps/agent-runtime/images.json"),
+    ) as { name: string; context?: string; dockerfile?: string }[];
+
+    expect(images).toContainEqual({
+      name: "agent-sandbox",
+      context: "image",
+      dockerfile: "image/Dockerfile",
+      carriesPlan: false,
+      visibility: "public",
+    });
+  });
+});
