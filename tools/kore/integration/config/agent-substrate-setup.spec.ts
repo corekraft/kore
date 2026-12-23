@@ -50,6 +50,10 @@ function substrate() {
   const commands: string[] = [];
   const found = (value: unknown, what: string) =>
     value === undefined ? failure("NotFound", `${what} not found`) : answer(value);
+  const policyOf = (value: Policy | undefined, scope: string): Reply =>
+    value === undefined
+      ? { code: 0, stdout: "", stderr: `${scope} has no access policy\n` }
+      : answer(value);
   const manifest = <T>(path: string) => JSON.parse(files.get(path)!) as T;
   const store = (name: string, path: string, version: number) => {
     const { bindings } = manifest<Policy>(path);
@@ -67,7 +71,7 @@ function substrate() {
     const broken = state.broken.get(`${verb} ${kind}`);
     if (broken) return broken;
     if (kind === "access-policy" && rest[0] === "--global") {
-      return found(state.global, "access policy");
+      return policyOf(state.global, "global");
     }
     if (verb === "get" && kind === "atespace") {
       return found(
@@ -80,7 +84,10 @@ function substrate() {
       return answer({});
     }
     if (verb === "get" && kind === "access-policy") {
-      return found(state.policies.get(rest[1]!), "access policy");
+      return policyOf(
+        state.policies.get(rest[1]!),
+        `atespace "${rest[1]}"`,
+      );
     }
     if (verb === "create" && kind === "access-policy") {
       return store(rest[1]!, rest[3]!, 1);

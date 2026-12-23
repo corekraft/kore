@@ -10,7 +10,8 @@ const tool = async (ate, args) => {
 
 async function read(ate, args) {
   try {
-    return JSON.parse((await tool(ate, args)).stdout);
+    const { stdout } = await tool(ate, args);
+    return stdout.trim() ? JSON.parse(stdout) : undefined;
   } catch (error) {
     if (error.missing) return undefined;
     throw error;
