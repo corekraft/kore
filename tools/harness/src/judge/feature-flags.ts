@@ -68,6 +68,29 @@ export function appFlagChanges(files: readonly ChangedFile[]): FlagChange[] {
   });
 }
 
+const NON_BOOLEAN_VALUE = /"([\w.-]+)"\s*:\s*(?!true\b|false\b|\{)[^,}\]\s]+/;
+
+export function unreadableAppFlagFiles(
+  files: readonly ChangedFile[],
+  overlays: readonly BaseOverlay[],
+): string[] {
+  return files
+    .filter((file) => {
+      const environment = APP_FLAG_FILE.exec(file.path)?.[1];
+      const production = overlays.find(
+        (overlay) => overlay.environment === environment,
+      )?.production;
+      return (
+        environment !== undefined &&
+        production === true &&
+        file.after.some(
+          (line) => line.added && NON_BOOLEAN_VALUE.test(line.text),
+        )
+      );
+    })
+    .map((file) => file.path);
+}
+
 export interface UndeclaredAppFlag {
   flag: string;
   environment: string;

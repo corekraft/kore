@@ -22,6 +22,7 @@ import {
   existingFlags,
   flipEntered,
   undeclaredAppFlags,
+  unreadableAppFlagFiles,
 } from "./feature-flags.js";
 export { NOT_BEHAVIOUR };
 export type { FlagConstant };
@@ -210,13 +211,17 @@ const BUILDERS: Record<Pattern, Builder> = {
     const flags = [...flagChanges(files), ...appFlagChanges(files)];
     if (flags.length > 0) {
       const undeclared = undeclaredAppFlags(files, overlays);
-      const production = productionTurnOns(flags, overlays);
+      const production = productionTurnOns(flagChanges(files), overlays);
+      const appProduction = productionTurnOns(appFlagChanges(files), overlays);
       return {
         flags,
         flagPresentAndOff:
           flags.every((f) => !f.value) || flipEntered(files, flags, overlays),
         ...(undeclared.length > 0 ? { undeclaredAppFlags: undeclared } : {}),
         ...(production.length > 0 ? { productionTurnOns: production } : {}),
+        ...(appProduction.length > 0
+          ? { productionAppFlagTurnOns: appProduction }
+          : {}),
       };
     }
     const edit = overlayEditOf(files, overlays, constants, gates.overlayEdit);
@@ -310,5 +315,9 @@ export function hintsFor(
   constants: readonly FlagConstant[] = [],
   gates: FeatureGates = NO_GATE_TEXTS,
 ): Hints {
-  return BUILDERS[pattern](files, overlays, constants, gates);
+  const hints = BUILDERS[pattern](files, overlays, constants, gates);
+  const unreadableFiles = unreadableAppFlagFiles(files, overlays);
+  return unreadableFiles.length > 0 && pattern === "feature-flagged"
+    ? { ...hints, unreadableAppFlagFiles: unreadableFiles }
+    : hints;
 }
