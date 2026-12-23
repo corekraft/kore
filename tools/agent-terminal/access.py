@@ -16,6 +16,10 @@ class Refused(Exception):
     pass
 
 
+class Unread(Refused):
+    pass
+
+
 REMEDIES = {
     401: "Run the command again to sign in again.",
     403: "Check that you signed in as the person that agent-runtime names.",
@@ -133,10 +137,13 @@ def sign_in(client, client_id, show, wait):
 
 def marked(client, sandbox, token):
     path = client.path + "/api/v1/agent-sandboxes/" + urllib.parse.quote(sandbox, safe="")
-    status, view = client.request("GET", path, {"Authorization": "Bearer " + token})
+    try:
+        status, view = client.request("GET", path, {"Authorization": "Bearer " + token})
+    except Refused as failure:
+        raise Unread(str(failure)) from None
     if status != 200:
         remedy = view.get("message", REMEDIES.get(status, SERVICE_REMEDY))
-        raise Refused(
+        raise Unread(
             "The service answered %d %s for the agent sandbox %s. %s" % (status, view.get("code"), sandbox, remedy)
         )
     if not view:

@@ -90,10 +90,22 @@ class CommandTest(unittest.TestCase):
 
         self.assertIn(
             "The end warning of the agent sandbox sbx-1 could not be read: The service answered 503 "
-            "SERVICE_UNAVAILABLE for the agent sandbox sbx-1. Check the id and run the command again.",
+            "SERVICE_UNAVAILABLE for the agent sandbox sbx-1. Read the log of agent-runtime, then run the command again.",
             self.said,
         )
         self.assertEqual(SANDBOX + "/terminal", self.service.requests[-1][1].split("?")[0])
+
+    def test_opens_no_terminal_when_the_mark_is_gone_before_the_opening(self):
+        self.service.answers[SANDBOX] = [
+            (200, {"id": "sbx-1", "signIn": True}),
+            (200, {"id": "sbx-1", "signIn": False}),
+        ]
+
+        with self.assertRaises(SystemExit) as stopped:
+            self.run_command(self.keys)
+
+        self.assertIn("no mark for sign-in", str(stopped.exception))
+        self.assertEqual([SANDBOX, SANDBOX], [request[1] for request in self.service.requests])
 
     def test_opens_no_terminal_for_a_sandbox_with_no_mark_and_says_why(self):
         self.service.answers[SANDBOX] = [(200, {"id": "sbx-1", "signIn": False})]

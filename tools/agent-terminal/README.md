@@ -5,7 +5,7 @@ A command for the person who signs in to Claude Code in an agent sandbox. It run
 [access.py](access.py) signs the person in with the device flow and reads the agent sandbox. [terminal.py](terminal.py) opens its terminal.
 
 ```
-python3 tools/agent-terminal/agent_terminal.py --service https://<name in the certificate> --address 127.0.0.1:<port> --ca <CA file> --issuer <issuer URL> --client-id <client> <sandbox id>
+mise exec python@3.13.5 -- python3 tools/agent-terminal/agent_terminal.py --service https://<name in the certificate> --address 127.0.0.1:<port> --ca <CA file> --issuer <issuer URL> --client-id <client> <sandbox id>
 ```
 
 Run it in a terminal. No option has a default for your environment.

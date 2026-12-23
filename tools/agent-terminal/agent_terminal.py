@@ -29,8 +29,8 @@ def parser():
 def end_warning(client, sandbox, token, say):
     try:
         warning = access.marked(client, sandbox, token).get("endWarning")
-    except access.Refused as refused:
-        say("The end warning of the agent sandbox %s could not be read: %s" % (sandbox, refused))
+    except access.Unread as unread:
+        say("The end warning of the agent sandbox %s could not be read: %s" % (sandbox, unread))
         return
     if warning:
         say("The agent sandbox %s %s." % (sandbox, warning))
