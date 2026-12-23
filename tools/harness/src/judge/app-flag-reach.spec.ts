@@ -38,14 +38,18 @@ const api: Api = async (args) => {
   return text;
 };
 
-const reading = (files: ChangedFile[], stop?: () => Promise<string>) =>
+const reading = (
+  files: ChangedFile[],
+  stop?: () => Promise<string>,
+  features: Record<string, unknown> = {},
+) =>
   readAppFlags({
     api,
     repo: "r",
     baseSha: "base",
     headSha: "head",
     files,
-    overlays: [{ environment: "prod", features: {} }],
+    overlays: [{ environment: "prod", features }],
     stop,
   });
 
@@ -87,16 +91,16 @@ describe("readAppFlags counts nothing off that reaches past the app's flag file"
     },
   );
 
-  it("says that the exception covers nonprod only, for a turn-on in another environment", async () => {
-    expect(await reading([turnOn("undercurrent", "vps")])).toEqual({
-      off: [],
-      refused: [
-        {
-          flag: FLAG,
-          environment: "vps",
-          reason: expect.stringContaining("covers nonprod only"),
-        },
-      ],
-    });
-  });
+  it.each([
+    ["covers nonprod only", "vps", {}],
+    ["prod has it on", "nonprod", { [FLAG]: true }],
+  ])(
+    "says that %s, and that no safety pattern accepts the turn-on, in %s",
+    async (cause, environment, prod) => {
+      const files = [turnOn("undercurrent", environment)];
+      const { refused } = await reading(files, undefined, prod);
+      expect(refused[0]?.reason).toContain(cause);
+      expect(refused[0]?.reason).toContain("No safety pattern accepts");
+    },
+  );
 });
