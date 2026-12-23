@@ -87,6 +87,7 @@ class SandboxService(
             (gone() + existing).firstOrNull { it.spec.suborg == request.suborg && it.spec.requestKey == key }
         }
         if (repeated != null) {
+            if (repeated.spec.id in history.pendingEnds()) throw StartEnded()
             if (repeated.spec.signIn != request.signIn) throw SignInChanged()
             return StartResult(view(repeated), true)
         }
@@ -316,7 +317,9 @@ class SandboxService(
     fun runCommand(id: String, command: String): CommandResult {
         val actions = locked(sandboxLocks, id) {
             refuseFaulted(id)
-            acting(id) { SandboxActionUnavailable(NO_COMMANDS) }.also { countAsWork(id) }
+            val actions = acting(id) { SandboxActionUnavailable(NO_COMMANDS) }
+            if (find(id).spec.signIn) countAsWork(id)
+            actions
         }
         val result = actions.run(id, command)
         countAsWork(id)
