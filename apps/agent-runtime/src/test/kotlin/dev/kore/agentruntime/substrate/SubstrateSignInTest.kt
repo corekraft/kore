@@ -1,5 +1,8 @@
 package dev.kore.agentruntime.substrate
 
+import dev.kore.agentruntime.identity.IdentityAnswer
+import dev.kore.agentruntime.identity.IdentityRequest
+import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.ExpirySweeper
@@ -13,6 +16,7 @@ import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SignInPort
 import dev.kore.agentruntime.sandbox.StartEnded
+import dev.kore.agentruntime.sandbox.WorkerNotRevoked
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
 import java.nio.file.Path
@@ -31,11 +35,51 @@ class SubstrateSignInTest {
     private val ate = FakeAte()
     private val started = Instant.parse("2026-12-23T08:00:00Z")
 
-    private fun cluster() = SubstrateSandboxCluster(
-        ate,
+    private val settings = AgentRuntimeSettings(
+        sizes = AgentRuntimeSettings.Sizes(AgentRuntimeSettings.Dimensions(4, 4), AgentRuntimeSettings.Dimensions(4, 6)),
+        warmPool = 0,
+        quotas = mapOf("factory" to 2),
+        quotasDefault = 0,
+        expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 24),
+        links = AgentRuntimeSettings.Links("https://telemetry.example", "https://transcripts.example"),
+        kubernetes = AgentRuntimeSettings.Kubernetes("https://kubernetes.example", "/nonexistent/token"),
+        pod = AgentRuntimeSettings.Pod("agent-sandboxes", "", ""),
+    )
+    private val ids = object : SandboxIds {
+        override fun next(): String = "7"
+    }
+    private val confirming = ArchivePort { ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b") }
+    private val signedOut = mutableListOf<String>()
+    private val signIns = object : SignInPort {
+        override fun hasSignedIn(id: String) = true
+
+        override fun signOut(id: String) {
+            signedOut += id
+        }
+    }
+    private val marked = SandboxRequest(
+        "factory", "a6", "agent-runtime", "trial", "session-1", false, requestKey = "key-a", signIn = true,
+    )
+
+    private fun cluster(command: AteCommand = ate) = SubstrateSandboxCluster(
+        command,
         AgentRuntimeSettings.Substrate(atespace = "trial-space"),
         SandboxRecordFiles(directory),
     )
+
+    private fun service(command: AteCommand = ate, identity: WorkerIdentityPort? = null) = SandboxService(
+        cluster(command),
+        settings,
+        Clock.fixed(started, ZoneOffset.UTC),
+        ids,
+        confirming,
+        identity = identity,
+        signIns = signIns,
+    )
+
+    private fun SandboxService.sweep() = ExpirySweeper(this, settings, Clock.fixed(started, ZoneOffset.UTC)).sweep()
+
+    private fun listsActors(arguments: List<String>) = arguments[2] == "-a"
 
     private fun spec(signIn: Boolean) = SandboxSpec(
         "7", "factory", "agent-runtime", "agent-runtime", "trial", SandboxSize("standard", 4, 4), signIn = signIn,
@@ -71,61 +115,74 @@ class SubstrateSignInTest {
 
     @Test
     fun `a marked agent sandbox whose actor is gone ends with its sign-out, and its start does not run again`() {
-        val signedOut = mutableListOf<String>()
-        val signIns = object : SignInPort {
-            override fun hasSignedIn(id: String) = true
-
-            override fun signOut(id: String) {
-                signedOut += id
-            }
-        }
-        val settings = AgentRuntimeSettings(
-            sizes = AgentRuntimeSettings.Sizes(AgentRuntimeSettings.Dimensions(4, 4), AgentRuntimeSettings.Dimensions(4, 6)),
-            warmPool = 0,
-            quotas = mapOf("factory" to 2),
-            quotasDefault = 0,
-            expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 24),
-            links = AgentRuntimeSettings.Links("https://telemetry.example", "https://transcripts.example"),
-            kubernetes = AgentRuntimeSettings.Kubernetes("https://kubernetes.example", "/nonexistent/token"),
-            pod = AgentRuntimeSettings.Pod("agent-sandboxes", "", ""),
-        )
-        val ids = object : SandboxIds {
-            override fun next(): String = "7"
-        }
-        val clock = Clock.fixed(started, ZoneOffset.UTC)
-        val service = SandboxService(cluster(), settings, clock, ids, signIns = signIns)
-        val start = SandboxRequest(
-            "factory", "a6", "agent-runtime", "trial", "session-1", false, requestKey = "key-a", signIn = true,
-        )
-        service.start(start)
+        val service = service()
+        service.start(marked)
         ate.actors.clear()
         assertThrows(SandboxNotFound::class.java) { service.get("7") }
 
-        repeat(2) { ExpirySweeper(service, settings, clock).sweep() }
+        repeat(2) { service.sweep() }
 
         assertEquals(listOf("7"), signedOut)
         assertEquals(listOf("7"), service.ended("factory").map { it.id })
         assertEquals(1, service.notices("factory").size)
-        assertThrows(StartEnded::class.java) { service.start(start) }
+        assertThrows(StartEnded::class.java) { service.start(marked) }
         assertEquals(emptyList<SandboxRecord>(), SandboxRecordFiles(directory).all())
     }
 
     @Test
-    fun `no automatic path suspends a marked agent sandbox`() {
-        val settings = AgentRuntimeSettings(
-            sizes = AgentRuntimeSettings.Sizes(AgentRuntimeSettings.Dimensions(4, 4), AgentRuntimeSettings.Dimensions(4, 6)),
-            warmPool = 0,
-            quotas = mapOf("factory" to 2),
-            quotasDefault = 0,
-            expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 24),
-            links = AgentRuntimeSettings.Links("https://telemetry.example", "https://transcripts.example"),
-            kubernetes = AgentRuntimeSettings.Kubernetes("https://kubernetes.example", "/nonexistent/token"),
-            pod = AgentRuntimeSettings.Pod("agent-sandboxes", "", ""),
-        )
-        val ids = object : SandboxIds {
-            override fun next(): String = "7"
+    fun `a list of actors that leaves one out ends no marked agent sandbox`() {
+        val service = service({ if (listsActors(it)) AteResult(0, """{"actors":[]}""", "") else ate.run(it) })
+        service.start(marked)
+
+        service.sweep()
+
+        assertEquals(emptyList<String>(), signedOut)
+        assertEquals(listOf("7"), SandboxRecordFiles(directory).all().map { it.spec.id })
+    }
+
+    @Test
+    fun `a stop that ends a marked agent sandbox during the sweep is not run a second time by it`() {
+        var duringList: () -> Unit = {}
+        val service = service({
+            if (listsActors(it)) duringList.also { duringList = {} }()
+            ate.run(it)
+        })
+        service.start(marked)
+        duringList = { service.stop("7") }
+
+        service.sweep()
+
+        assertEquals(listOf("7"), signedOut)
+        assertEquals(listOf("7"), service.ended("factory").map { it.id })
+    }
+
+    @Test
+    fun `a stop whose revoke fails is finished with the revoke, also when the actor goes away before the sweep`() {
+        val revoked = mutableListOf<String>()
+        var revokeFails = true
+        val identities = object : WorkerIdentityPort {
+            override fun issue(request: IdentityRequest) =
+                IdentityAnswer.Issued("worker-${request.sandboxId}", emptyList(), emptyList(), request.expiresAt)
+
+            override fun revoke(workerIdentityId: String) {
+                check(!revokeFails) { "Identity is down." }
+                revoked += workerIdentityId
+            }
         }
-        val confirming = ArchivePort { ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b") }
+        val service = service(identity = identities)
+        service.start(marked)
+        assertThrows(WorkerNotRevoked::class.java) { service.stop("7") }
+        ate.actors.clear()
+        revokeFails = false
+
+        service.sweep()
+
+        assertEquals(listOf("worker-7"), revoked)
+        assertEquals(listOf("7"), service.ended("factory").map { it.id })
+    }
+
+    @Test
+    fun `no automatic path suspends a marked agent sandbox`() {
         val service = SandboxService(cluster(), settings, Clock.fixed(started, ZoneOffset.UTC), ids, confirming)
         service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-1", false, signIn = true))
 
