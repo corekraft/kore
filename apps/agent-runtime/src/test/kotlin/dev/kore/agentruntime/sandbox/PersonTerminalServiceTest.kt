@@ -22,9 +22,13 @@ private class Screens(private val pods: FakeSandboxCluster = FakeSandboxCluster(
     SandboxCluster by pods, SandboxActions {
     val done = mutableListOf<String>()
     var unreadable = false
+    var unfinished = false
+    var crashed = false
 
     override fun find(id: String): SandboxRecord? =
-        if (unreadable) error("made-up cluster failure") else pods.find(id)
+        if (unreadable) error("made-up cluster failure") else pods.find(id)?.copy(unfinished = unfinished)
+
+    override fun fault(id: String): ActorFault? = ActorFault.CRASHED.takeIf { crashed }
 
     override fun suspend(id: String) = Unit
 
@@ -118,6 +122,39 @@ class PersonTerminalServiceTest {
         attach(id)
 
         assertEquals(before, cluster.find(id)?.lastActiveAt)
+    }
+
+    @Test
+    fun `an unfinished marked agent sandbox opens no terminal for the person`() {
+        val id = sandbox()
+        cluster.unfinished = true
+
+        val refused = assertThrows(SandboxActionUnavailable::class.java) { attach(id) }
+
+        assertTrue("did not finish" in refused.message.orEmpty(), refused.message)
+        assertEquals(emptyList<String>(), cluster.done)
+    }
+
+    @Test
+    fun `a crashed marked agent sandbox opens no terminal for the person`() {
+        val id = sandbox()
+        cluster.crashed = true
+
+        val refused = assertThrows(SandboxActionUnavailable::class.java) { attach(id) }
+
+        assertTrue("crashed or was suspended" in refused.message.orEmpty(), refused.message)
+        assertEquals(emptyList<String>(), cluster.done)
+    }
+
+    @Test
+    fun `the delete of a crashed agent sandbox closes the terminal of the person`() {
+        val id = sandbox()
+        attach(id)
+        cluster.crashed = true
+
+        ExpirySweeper(service, settings, clock).sweep()
+
+        assertEquals(listOf("closed $id"), closed())
     }
 
     @Test
