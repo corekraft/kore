@@ -122,12 +122,13 @@ export function callerPolicyTests() {
       Object.entries(all).filter(([name]) => !changed.includes(name));
     const installed = await installedPolicies();
     const original = await upstreamPolicies();
+    const ours = ["ate-golden-store", "golden-digest"];
     expect(Object.keys(installed).sort()).toEqual(
-      [...Object.keys(original), "ate-golden-store"].sort(),
+      [...Object.keys(original), ...ours].sort(),
     );
-    expect(
-      others(installed).filter(([name]) => name !== "ate-golden-store"),
-    ).toEqual(others(original));
+    expect(others(installed).filter(([name]) => !ours.includes(name))).toEqual(
+      others(original),
+    );
     expect(installed["ate-api-server"]!.spec!.ingress!.slice(1)).toEqual(
       original["ate-api-server"]!.spec!.ingress!.slice(1),
     );
