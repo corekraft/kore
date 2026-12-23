@@ -1,5 +1,13 @@
-import { ACTIVATION, NONE, PATTERNS, reasonFault } from "./declaration.js";
+import {
+  ACTIVATION,
+  NONE,
+  PATTERNS,
+  reasonFault,
+  STAGED_RELEASE_OFF,
+} from "./declaration.js";
 import { JudgeError } from "./errors.js";
+
+const STAGED_RELEASE = "staged-release";
 
 export interface PrBodyInput {
   body: string;
@@ -12,6 +20,7 @@ export interface PrBodyInput {
   patternOverride?: string;
   noneOn?: boolean;
   activationOn?: boolean;
+  stagedReleaseOn?: boolean;
 }
 
 export interface PrBody {
@@ -20,7 +29,8 @@ export interface PrBody {
 }
 
 const declarable = (pattern: string, input: PrBodyInput): boolean =>
-  (PATTERNS as readonly string[]).includes(pattern) ||
+  ((PATTERNS as readonly string[]).includes(pattern) &&
+    (pattern !== STAGED_RELEASE || input.stagedReleaseOn === true)) ||
   (pattern === NONE && input.noneOn === true) ||
   (pattern === ACTIVATION && input.activationOn === true);
 
@@ -73,6 +83,9 @@ function patternOverrideLine(override: string | undefined): string[] {
 
 export function renderPrBody(input: PrBodyInput): PrBody {
   const { pattern, expandStep } = input;
+  if (pattern === STAGED_RELEASE && input.stagedReleaseOn !== true) {
+    throw new JudgeError(STAGED_RELEASE_OFF);
+  }
   if (!declarable(pattern, input)) {
     throw new JudgeError(
       `Unknown safety pattern "${pattern}". Pass --pattern with one of ${PATTERNS.join(", ")}.`,

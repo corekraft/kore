@@ -3,12 +3,14 @@ import {
   activationOn,
   patternNoneOn,
   renderPrBody,
+  stagedReleaseOn,
   type PrBody,
 } from "../judge/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import { readPrBody } from "./pr-open-body.js";
 
 const NONE = "none";
+const STAGED_RELEASE = "staged-release";
 
 export interface DeclarationInput {
   pattern: string;
@@ -36,6 +38,14 @@ export async function renderedDeclaration(
     ...(input.pattern === ACTIVATION
       ? {
           activationOn: await activationOn(deps.fs, await bundleMainRoot(deps)),
+        }
+      : {}),
+    ...(input.pattern === STAGED_RELEASE
+      ? {
+          stagedReleaseOn: await stagedReleaseOn(
+            deps.fs,
+            await bundleMainRoot(deps),
+          ),
         }
       : {}),
     ...(input.issue === undefined ? {} : { issue: input.issue }),
