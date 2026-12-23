@@ -1,6 +1,6 @@
 # agent-terminal
 
-A command for the person who signs in to Claude Code in an agent sandbox. It runs on the Mac of that person. Python 3 is all it needs. It reads [ws.py](../../apps/agent-runtime/image/ws.py) from this repository.
+A command for the person who signs in to Claude Code in an agent sandbox. It runs on the Mac of that person, on Python 3.13.5 that `mise exec python@3.13.5` gives. It reads [ws.py](../../apps/agent-runtime/image/ws.py) from this repository.
 
 [access.py](access.py) reaches the service and reads the agent sandbox. [terminal.py](terminal.py) opens its terminal.
 
