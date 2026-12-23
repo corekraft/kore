@@ -7,7 +7,7 @@ last-verified: 2026-12-23
 
 # ADR 0352: The age key on kore-agent-runner is a recorded exception to secrets living only in the store, ending when the identity store moves into the secrets store
 
-Owner-main approved this on 2026-12-23 under the delegation for rule exceptions.
+Owner-main approves this record before its merge, under the delegation for rule exceptions.
 
 Source: [`infra/plans/27-github-app-per-lane.md` § Where a key lives today](../../../../infra/plans/27-github-app-per-lane.md#where-a-key-lives-today)
 
@@ -40,13 +40,14 @@ The first lane App key on this host is a separate request. This record does not 
   - The identity wizard. [`tools/harness/wizards/identities.sh`](../../../../tools/harness/wizards/identities.sh), in its transfer step, runs `age-keygen -y` on the host, which reads the private key to print the public key.
   - Sops itself. When the user `agent` runs sops with no other key set, sops reads the key at its default path. This record covers that read only when it opens the identity store. Any other sops read with this key is not covered by this record.
   - The judge role does not read this key. The judge role does not run on kore-agent-runner ([`infra/hosts/vps/epyc.yaml`](../../../../infra/hosts/vps/epyc.yaml) names the roles of that host). Its template [`judge-converge.sh.j2`](../../../../infra/hosts/vps/roles/judge/templates/judge-converge.sh.j2) makes a separate key for the user `judge` on the judge VM.
-- **Steps to replace the key.** These are the Linux steps of [`tools/harness/wizards/identities.sh`](../../../../tools/harness/wizards/identities.sh), as [Role identities on a Linux delivery host](../../../operations/role-identities.md) also states them:
+- **Steps to replace the key.** Owner-main approves these steps with this record. The identity wizard, [`tools/harness/wizards/identities.sh`](../../../../tools/harness/wizards/identities.sh), has no one command for them. Steps 1, 3 and 4 come from the Linux steps of the wizard, as [Role identities on a Linux delivery host](../../../operations/role-identities.md) also states them. Steps 2 and 5 come from owner-main. Use these steps after a suspected leak:
   1. Converge kore-agent-runner with Ansible, which installs `age` and `sops`: `ansible-playbook --diff epyc.yaml --limit kore-agent-runner`, run in `infra/hosts/vps`.
-  2. If the key file is missing, create it on the host: `age-keygen -o ~/.config/sops/age/keys.txt`.
-  3. On the Mac that holds the keychain items, run `bash tools/harness/wizards/identities.sh --transfer agent@kore-agent-runner --dry-run`, then the same command without `--dry-run`. The transfer reads the host's public key and replaces the identity store whole, encrypted to that key. Add `--no-judge` to keep the judge items off the host.
-  4. After you rotate any item on the Mac, run step 3 again.
+  2. Delete the old key file `~/.config/sops/age/keys.txt` on the host.
+  3. Make a new key on the host: `age-keygen -o ~/.config/sops/age/keys.txt`.
+  4. On the Mac that holds the keychain items, run `bash tools/harness/wizards/identities.sh --transfer agent@kore-agent-runner --dry-run`, then the same command without `--dry-run`. The transfer reads the host's new public key and replaces the identity store whole, encrypted to that key. Add `--no-judge` to keep the judge items off the host.
+  5. Rotate each GitHub App private key that the old identity store held. A copy of the old store and the old key shows which keys those are. Then store each new key in the keychain and run step 4 again.
 
-  The wizard does not delete an existing key file, and it has no step that rotates the key. This record adds no step. So this record defines no rotation of this key. Owner-main decides the rotation steps before anyone rotates the key.
+  After you rotate any item on the Mac, run step 4 again. The wizard gives that rule.
 - **Handling.** The key is never printed, logged or committed. Git holds no copy of it, not even encrypted.
 
 ## Consequences
