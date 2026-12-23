@@ -199,9 +199,15 @@ test("with backup-request-hook off the workload renders byte-identical to the go
 
 const hookRoleVerbs = ["create", "get", "watch", "delete"];
 
+const outcomeOf = (...set: string[]): Promise<string> =>
+  render(...set).then(
+    () => "rendered",
+    (error: Error) => error.message,
+  );
+
 test("refuses a backup image given as a tag alone, because the image needs a digest", async () => {
-  await expect(
-    render(
+  expect(
+    await outcomeOf(
       ...workloadValues,
       ...flagsOn,
       "--set",
@@ -209,23 +215,23 @@ test("refuses a backup image given as a tag alone, because the image needs a dig
       "--set",
       "migration.backup.image=ghcr.io/corekraft/kore/kore-backup:v0.26.0",
     ),
-  ).rejects.toThrow("/migration/backup/image");
+  ).toContain("/migration/backup/image");
 });
 
 test("with backup-request-hook on and no backup image, the render names migration.backup.image and the value to set", async () => {
-  await expect(
-    render(
+  expect(
+    await outcomeOf(
       ...workloadValues,
       ...flagsOn,
       "--set",
       "features.backup-request-hook=true",
     ),
-  ).rejects.toThrow("migration.backup.image");
+  ).toContain("migration.backup.image");
 });
 
 test("refuses a render with the migration on, app-delivery off and both backup flags on, naming the app-delivery feature", async () => {
-  await expect(
-    render(
+  expect(
+    await outcomeOf(
       ...workloadValues,
       ...flagsOn,
       "--set",
@@ -235,7 +241,7 @@ test("refuses a render with the migration on, app-delivery off and both backup f
       "--set",
       `migration.backup.image=${backupImage}`,
     ),
-  ).rejects.toThrow("migration.enabled needs the app-delivery feature");
+  ).toContain("migration.enabled needs the app-delivery feature");
 });
 
 test("the hook's Role gives only create, get, watch and delete on BackupRequest objects, and no other right", async () => {
