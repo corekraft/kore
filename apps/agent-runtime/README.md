@@ -11,3 +11,5 @@ The flag `agent-runtime.substrate` is off. With it on, each agent sandbox is an 
 [image](image/) holds the small relay of the image of an agent sandbox on Substrate. It hands a command and a terminal to the hc server in the sandbox, and starts no process itself but `hc` and `setsid`. It serves 16 connections at one time, keeps 512 KiB of each output stream of a command, ends a command after 630 seconds, and disconnects a client that sends no whole request or frame for 90 seconds, so a terminal client must answer the pings. It has no caller check, so deploy the image only where the router admits agent-runtime alone.
 
 The decision [Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../docs/decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md) sets the design.
+
+[permissions.md](permissions.md) is the list of permissions that the owner types into a signed-in agent sandbox, and what a rehearsal showed that the list holds.
