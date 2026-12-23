@@ -7,6 +7,10 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: undercurrent-outside-check
+  cancel-in-progress: false
+
 jobs:
   outside:
     runs-on: ubuntu-latest
@@ -50,27 +54,41 @@ jobs:
         if: always() && steps.probe.outputs.line != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           LINE: ${{ steps.probe.outputs.line }}
           LOG_TITLE: "Undercurrent outside check log"
         run: |
-          number=$(gh issue list --state open --search "in:title \"$LOG_TITLE\"" --json number,title --jq ".[] | select(.title == \"$LOG_TITLE\") | .number" | head -n 1)
+          listed=$(gh issue list --state open --search "in:title \"$LOG_TITLE\"" --json number,title --jq ".[] | select(.title == \"$LOG_TITLE\") | .number") || {
+            echo "could not list the open issues, so the daily line is not written. Check that the token has issues: write, then run this job again." >&2
+            exit 1
+          }
+          number=$(printf '%s\n' "$listed" | head -n 1)
           if [ -z "$number" ]; then
-            number=$(gh issue create --title "$LOG_TITLE" --body "One line a day: the date, the result and the response time of the public address." | grep -o '[0-9]*$')
-            gh issue pin "$number"
+            url=$(gh issue create --title "$LOG_TITLE" --body "One line a day: the date, the result and the response time of the public address.") || exit 1
+            number=${url##*/}
           fi
           gh issue comment "$number" --body "$LINE"
+          if [ "$(gh issue view "$number" --json isPinned --jq .isPinned)" != "true" ]; then
+            gh issue pin "$number" || echo "the daily line is written to issue $number, but it could not be pinned. GitHub keeps at most three pinned issues per repository: run gh issue unpin on one of them, then gh issue pin $number." >&2
+          fi
       - name: Open the failure issue
         if: always() && steps.probe.outputs.result == 'down'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           PROBE_RESULT: ${{ steps.probe.outputs.result }}
+          LINE: ${{ steps.probe.outputs.line }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           FAILED_TITLE: "Undercurrent outside check failed"
         run: |
           if [ "$PROBE_RESULT" != "down" ]; then
             exit 0
           fi
-          open=$(gh issue list --state open --search "in:title \"$FAILED_TITLE\"" --json title --jq '.[].title')
+          open=$(gh issue list --state open --search "in:title \"$FAILED_TITLE\"" --json title --jq '.[].title') || {
+            echo "could not list the open issues, so no failure issue is opened. Check that the token has issues: write, then run this job again." >&2
+            exit 1
+          }
           if grep -Fxq "$FAILED_TITLE" <<< "$open"; then
             exit 0
           fi
-          gh issue create --title "$FAILED_TITLE" --body "The daily outside check of the public address of Undercurrent found it down. This issue stays open until someone closes it; the check does not open another while it is open."
+          gh issue create --title "$FAILED_TITLE" --body "The daily outside check of the public address of Undercurrent found it down. Probe: $LINE. Run: $RUN_URL. This issue stays open until someone closes it; the check does not open another while it is open."
