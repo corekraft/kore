@@ -5,7 +5,7 @@ date: 2026-12-23
 last-verified: 2026-12-23
 ---
 
-# ADR 0352: The age key on kore-agent-runner is a recorded exception to secrets living only in the store, ending when the identity store moves into the secrets store
+# ADR 0354: The age key on kore-agent-runner is a recorded exception to secrets living only in the store, ending when the identity store moves into the secrets store
 
 Owner-main approves this record before its merge, under the delegation for rule exceptions.
 

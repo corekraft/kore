@@ -45,7 +45,7 @@ are:
 - [The captured certificate Secret is a recorded exception to secrets living only in the store](../../domains/data-protection/decisions/0303-the-captured-certificate-secret-is-a-recorded-exception-to-secrets-living-only-in-the-store.md)
 - [The ledger copy write credential is a recorded exception to secrets living only in the store](../../domains/data-protection/decisions/0314-the-ledger-copy-write-credential-is-a-recorded-exception-to-secrets-living-only-in-the-store.md)
 - [The spike token file of kore-agent-runner is a recorded exception to secrets living only in the store, ending with the spike](../../domains/secrets/decisions/0324-the-spike-token-file-of-kore-agent-runner-is-a-recorded-exception-to-secrets-living-only-in-the-store-ending-with-the-spike.md)
-- [The age key on kore-agent-runner is a recorded exception to secrets living only in the store, ending when the identity store moves into the secrets store](../../domains/secrets/decisions/0352-the-age-key-on-kore-agent-runner-is-a-recorded-exception-to-secrets-living-only-in-the-store-ending-when-the-identity-store-moves-into-the-secrets-store.md)
+- [The age key on kore-agent-runner is a recorded exception to secrets living only in the store, ending when the identity store moves into the secrets store](../../domains/secrets/decisions/0354-the-age-key-on-kore-agent-runner-is-a-recorded-exception-to-secrets-living-only-in-the-store-ending-when-the-identity-store-moves-into-the-secrets-store.md)
 
 _Enforced: `secret-path`, `sops-plaintext`._
 
