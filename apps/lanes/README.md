@@ -38,7 +38,7 @@ The claims routes and the claim store need a PostgreSQL database. Set these sett
 
 At start-up the service runs the migrations in `db/migration`, which the build copies from `migrations/`.
 
-The `Idempotency-Key` header is the request ID of the claim store. The caller sends a new key for each new request and the same key on each retry of that request. A key is kept only with the claim it opened, so a retry of a key whose claim has ended returns that claim. A new key opens a new claim, except that the same sandbox and role that already hold the open claim on the leaf get that claim back with 200.
+The `Idempotency-Key` header is the request ID of the claim store. The caller sends a new key for each new request and the same key on each retry of that request. A key is kept only with the claim it opened (201), so a retry of that key returns the claim, also after the claim has ended. A new key from the same sandbox and role that already hold the open claim on the leaf gets that claim back with 200, and that key is not kept. Until the follow-up ticket that stores each completed request lands, a late retry of such a key can open a new claim after the claim has ended.
 
 ## GitHub credential
 
