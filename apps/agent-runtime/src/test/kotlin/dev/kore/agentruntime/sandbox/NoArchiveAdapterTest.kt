@@ -49,9 +49,11 @@ class NoArchiveAdapterTest {
         }
     }
 
-    private val settings = AgentRuntimeSettings(
+    private val settings = settingsWith(warmPool = 0)
+
+    private fun settingsWith(warmPool: Int) = AgentRuntimeSettings(
         sizes = AgentRuntimeSettings.Sizes(AgentRuntimeSettings.Dimensions(4, 4), AgentRuntimeSettings.Dimensions(4, 6)),
-        warmPool = 0,
+        warmPool = warmPool,
         quotas = mapOf("factory" to 4),
         quotasDefault = 0,
         expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 24),
@@ -287,7 +289,7 @@ class NoArchiveAdapterTest {
     @Test
     fun `the end of a marked agent sandbox fills no warm pool`() {
         val service = SandboxService(
-            cluster, settings.copy(warmPool = 1), clock, object : SandboxIds {
+            cluster, settingsWith(warmPool = 1), clock, object : SandboxIds {
                 override fun next(): String = "7"
             },
             NoArchiveAdapter, signIns = signIns,

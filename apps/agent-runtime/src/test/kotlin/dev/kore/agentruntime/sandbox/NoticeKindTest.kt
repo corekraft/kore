@@ -14,6 +14,10 @@ class NoticeKindTest {
                 "The agent sandbox sbx-1 ends and is signed out. End its session in the account settings.",
             NoticeKind.SignOutFailed to
                 "The sign-out of the agent sandbox sbx-1 failed. End its session in the account settings now.",
+            NoticeKind.SuspendedAndDeleted to "The agent sandbox sbx-1 was suspended, so a copy of its memory " +
+                "can exist. The service deletes it with no archive. End its session in the account settings.",
+            NoticeKind.CrashedAndDeleted to "The agent sandbox sbx-1 crashed and its files are gone. The service " +
+                "deletes it with no archive. End its session in the account settings.",
             NoticeKind.DeletedWithNoArchive to "The agent sandbox sbx-1 is deleted at its last end with no archive.",
             NoticeKind.DeletedWithEarlyArchive to
                 "The agent sandbox sbx-1 is deleted at its last end. Only its archive from before that end is confirmed.",
