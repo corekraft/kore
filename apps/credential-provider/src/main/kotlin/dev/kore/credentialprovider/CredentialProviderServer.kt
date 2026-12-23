@@ -112,7 +112,9 @@ internal class CredentialProviderService(
             )
             null
         } catch (failed: ExecutionException) {
-            if (failed.cause is ProviderFault) null else throw failed
+            val fault = failed.cause as? ProviderFault ?: throw failed
+            writeLine(fault.message.orEmpty())
+            null
         }
         when (result) {
             is FetchResult.Value -> {

@@ -13,6 +13,7 @@ import java.security.Principal
 import java.security.PrivateKey
 import java.security.Security
 import java.security.cert.X509Certificate
+import java.security.spec.InvalidKeySpecException
 import java.security.spec.PKCS8EncodedKeySpec
 import javax.net.ssl.KeyManager
 import javax.net.ssl.KeyManagerFactory
@@ -146,7 +147,12 @@ private fun trustManagerOf(text: String): X509ExtendedTrustManager {
 private fun privateKeyOf(der: ByteArray): PrivateKey {
     val spec = PKCS8EncodedKeySpec(der)
     for (algorithm in listOf("EC", "RSA")) {
-        runCatching { KeyFactory.getInstance(algorithm).generatePrivate(spec) }.getOrNull()?.let { return it }
+        val key = try {
+            KeyFactory.getInstance(algorithm).generatePrivate(spec)
+        } catch (notThisAlgorithm: InvalidKeySpecException) {
+            null
+        }
+        if (key != null) return key
     }
     throw IllegalStateException("the TLS key is neither EC nor RSA in PKCS 8 form. Write the key as a PRIVATE KEY block.")
 }

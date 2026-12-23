@@ -73,17 +73,19 @@ class CredentialProviderServerTest {
     }
 
     @Test
-    fun `gives UNAVAILABLE with no message to a provider fault`() {
+    fun `gives UNAVAILABLE with no message to a provider fault, and writes the fault to the log`() {
         val pki = TestPki(dir)
         val right = pki.clientCredentials(CLIENT_IDENTITY)
         val grants = FakeGrants().apply { failure = IllegalStateException("grants is down") }
+        val lines = mutableListOf<String>()
 
         val error = assertThrows(StatusRuntimeException::class.java) {
-            withFetch(pki, grants, storeHolding(freshSecret()), right) { it.fetchSecret(request("alpha")) }
+            withFetch(pki, grants, storeHolding(freshSecret()), right, lines) { it.fetchSecret(request("alpha")) }
         }
 
         assertEquals(Status.Code.UNAVAILABLE, error.status.code)
         assertNull(error.status.description)
+        assertTrue(lines.any { it.contains("Report this fault") }, lines.toString())
     }
 
     @Test
