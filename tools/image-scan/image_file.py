@@ -12,10 +12,9 @@ def configuration(data):
     config = json.loads(data)
     settings = config.get("config") or {}
     for variable in settings.pop("Env", None) or []:
-        name, _, value = variable.partition("=")
-        yield "env/" + name, value.encode()
+        yield "env/" + variable.partition("=")[0], variable.encode()
     for name, value in (settings.pop("Labels", None) or {}).items():
-        yield "label/" + name, value.encode()
+        yield "label/" + name, ("%s=%s" % (name, value)).encode()
     yield "configuration", json.dumps(config).encode()
 
 

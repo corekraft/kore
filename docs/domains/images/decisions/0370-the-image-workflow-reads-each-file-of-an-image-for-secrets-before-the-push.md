@@ -25,7 +25,7 @@ TruffleHog can scan a folder of files, but it does not read each file. It skips 
 2. It opens each archive itself. It gives TruffleHog the printable text of each file, so TruffleHog skips no file for its type.
 3. The push stops when the step cannot read a file. It also stops when TruffleHog is missing, fails or logs a skip.
 4. TruffleHog has the version that `.mise.toml` pins. Kore adds rules for an age secret key, a Claude token and a private key in PEM form.
-5. A finding passes only with a written entry. The entry names the image, the path, the rule and the sha256 of the file. A new entry needs the yes of owner-main or of the lead of the images domain. No flag turns the scan off.
+5. A finding passes only with a written entry. The entry names the image, the path, the rule and the sha256 of the file. A new entry needs the yes of owner-main or of the lead of the images domain. No flag turns the scan off. The scan refuses from its first run, with no stage that only reports. This is an exception to staged activation, because nobody can take back a secret in a public image.
 6. The step sends no finding to the service of the secret to verify it.
 7. The scan runs in its own job, with `contents: read`, no `id-token` and no right on the registry.
 8. It also runs in each build job before the upload.

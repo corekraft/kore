@@ -48,11 +48,11 @@ class WhatItGivesTest(ImageCase):
 
         self.assertEqual(("a", b"content"), given["layer 1: a"])
 
-    def test_gives_each_environment_value_and_each_label_as_a_file_of_its_own(self):
+    def test_gives_each_environment_value_and_each_label_with_its_name_as_a_file_of_its_own(self):
         given = self.given(self.image([], env=["TOKEN=value-one"], labels={"note": "value-two"}))
 
-        self.assertEqual(("env/TOKEN", b"value-one"), given["configuration: env/TOKEN"])
-        self.assertEqual(("label/note", b"value-two"), given["configuration: label/note"])
+        self.assertEqual(("env/TOKEN", b"TOKEN=value-one"), given["configuration: env/TOKEN"])
+        self.assertEqual(("label/note", b"note=value-two"), given["configuration: label/note"])
 
     def test_gives_the_command_and_the_history_of_the_configuration(self):
         path, data = self.given(self.image([]))["configuration"]
