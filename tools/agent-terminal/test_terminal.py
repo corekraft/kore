@@ -38,7 +38,7 @@ class Clock:
 
 
 def ends(connection, reader):
-    connection.send(access.ws.CLOSE)
+    connection.send(terminal.ws.CLOSE)
     frame(reader)
 
 
@@ -70,10 +70,11 @@ class TerminalTest(unittest.TestCase):
         self.said = []
         url = "https://agents.test:%d" % self.service.port
         self.client = access.service(url, self.authority.ca, "127.0.0.1:%d" % self.service.port)
+        self.paused = lambda: None
 
     def open(self):
         terminal.session(
-            self.client, "sbx-1", TOKEN, self.keys, self.screen, self.said.append, self.clock, lambda seconds: None
+            self.client, "sbx-1", TOKEN, self.keys, self.screen, self.said.append, self.clock, lambda seconds: self.paused()
         )
 
     def shown(self):
@@ -92,14 +93,14 @@ class TerminalTest(unittest.TestCase):
         def relay(connection, reader):
             os.write(self.person, b"hello\r")
             typed.append(frame(reader))
-            connection.send(access.ws.BINARY, b"welcome")
+            connection.send(terminal.ws.BINARY, b"welcome")
             ends(connection, reader)
 
         self.service.terminals = [relay]
 
         self.open()
 
-        self.assertEqual([(access.ws.BINARY, b"hello\r")], typed)
+        self.assertEqual([(terminal.ws.BINARY, b"hello\r")], typed)
         self.assertEqual(b"welcome", self.shown())
         path, headers = self.service.requests[0][1:3]
         self.assertEqual(SANDBOX + "/terminal?name=main&rows=31&cols=101", path)
@@ -112,7 +113,7 @@ class TerminalTest(unittest.TestCase):
         def relay(connection, reader):
             for number in range(60):
                 self.clock.now += 30
-                connection.send(access.ws.PING, b"%d" % number)
+                connection.send(terminal.ws.PING, b"%d" % number)
                 answered.append(frame(reader))
                 time.sleep(terminal.POLL_SECONDS / 10)
             ends(connection, reader)
@@ -121,13 +122,13 @@ class TerminalTest(unittest.TestCase):
 
         self.open()
 
-        self.assertEqual([(access.ws.PONG, b"%d" % number) for number in range(60)], answered)
+        self.assertEqual([(terminal.ws.PONG, b"%d" % number) for number in range(60)], answered)
         self.assertEqual(1800, self.clock.now)
         self.assertEqual(1, len(self.service.requests))
 
     def test_connects_to_the_same_sandbox_again_after_the_connection_is_cut(self):
         def back(connection, reader):
-            connection.send(access.ws.BINARY, b"back")
+            connection.send(terminal.ws.BINARY, b"back")
             ends(connection, reader)
 
         self.service.terminals = [cut, back]
@@ -139,6 +140,22 @@ class TerminalTest(unittest.TestCase):
         self.assertEqual(b"back", self.shown())
         self.assertIn("The connection was cut. Connecting to the same agent sandbox again.", self.said)
         self.assert_normal_again()
+
+    def test_keeps_trying_while_the_service_cannot_be_reached_after_a_cut(self):
+        reached = self.client.address
+        pauses = []
+
+        def paused():
+            pauses.append(True)
+            self.client.address = reached if len(pauses) == 3 else ("127.0.0.1", 1)
+
+        self.paused = paused
+        self.service.terminals = [cut, ends]
+
+        self.open()
+
+        self.assertEqual(3, len(pauses))
+        self.assertEqual(2, len(self.service.requests))
 
     def test_connects_again_when_the_relay_says_nothing_for_longer_than_its_pings(self):
         def silent(connection, reader):
@@ -199,13 +216,13 @@ class TerminalTest(unittest.TestCase):
 
         self.open()
 
-        self.assertEqual([(access.ws.TEXT, b"resize 40 90")], sent)
+        self.assertEqual([(terminal.ws.TEXT, b"resize 40 90")], sent)
 
     def test_writes_no_file_and_starts_no_program_so_no_terminal_record_exists(self):
         global watched
 
         def relay(connection, reader):
-            connection.send(access.ws.BINARY, b"a secret on the screen")
+            connection.send(terminal.ws.BINARY, b"a secret on the screen")
             ends(connection, reader)
 
         self.service.terminals = [relay]
