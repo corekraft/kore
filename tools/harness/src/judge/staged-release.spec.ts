@@ -114,7 +114,7 @@ describe("the staged-release check names the line to replace or keep", () => {
   it("says to keep one prod render line when the body repeats it, and names the lines it found", () => {
     refuses(
       [file(RELEASE)],
-      "the body has 2 prod render lines. Keep exactly one `Prod render: byte-identical` line, and replace the others.",
+      'the body has 2 prod render lines. Keep exactly one `Prod render: byte-identical` line, and replace the others. The values found are "byte-identical" and "byte-identical".',
       `${BODY}\n${RENDER}`,
     );
   });
