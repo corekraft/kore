@@ -1,7 +1,7 @@
 import bz2
-import gzip
 import io
 import lzma
+import struct
 import tarfile
 import zipfile
 import zlib
@@ -9,6 +9,7 @@ import zlib
 MAX_DEPTH = 8
 MAX_BYTES = 2 * 1024**3
 NAMES = "(names)"
+CHUNK = 64 * 1024
 
 
 class ScanError(Exception):
@@ -29,21 +30,39 @@ def bounded(stream, place, max_bytes):
     return data
 
 
-def inflated(data, place, max_bytes):
-    unpacker = zlib.decompressobj()
-    out = unpacker.decompress(data, max_bytes + 1)
+def inflate(source, sink, factory, place, max_bytes):
+    unpacker, rest, written = factory(), b"", 0
+    while chunk := rest or source.read(CHUNK):
+        rest = b""
+        if unpacker.eof:
+            chunk = chunk.lstrip(b"\x00")
+            if not chunk:
+                continue
+            unpacker = factory()
+        piece = unpacker.decompress(chunk)
+        written += len(piece)
+        if written > max_bytes:
+            raise unread(place, "it is larger than %d bytes" % max_bytes)
+        sink.write(piece)
+        if unpacker.eof:
+            rest = unpacker.unused_data
     if not unpacker.eof:
-        raise unread(place, "its zlib stream is cut off or larger than %d bytes" % max_bytes)
-    return out
+        raise unread(place, "its packed stream is cut off, or data follows it")
 
 
 PACKED = (
-    (b"\x1f\x8b", lambda data: gzip.GzipFile(fileobj=io.BytesIO(data))),
-    (b"\xfd7zXZ\x00", lambda data: lzma.LZMAFile(io.BytesIO(data))),
-    (b"\x5d\x00\x00", lambda data: lzma.LZMAFile(io.BytesIO(data))),
-    (b"BZh", lambda data: bz2.BZ2File(io.BytesIO(data))),
+    (b"\x1f\x8b", lambda: zlib.decompressobj(31)),
+    (b"\xfd7zXZ\x00", lambda: lzma.LZMADecompressor(lzma.FORMAT_XZ)),
+    (b"\x5d\x00\x00", lambda: lzma.LZMADecompressor(lzma.FORMAT_ALONE)),
+    (b"BZh", bz2.BZ2Decompressor),
+    ((b"\x78\x01", b"\x78\x5e", b"\x78\x9c", b"\x78\xda"), zlib.decompressobj),
 )
-ZLIB = (b"\x78\x01", b"\x78\x5e", b"\x78\x9c", b"\x78\xda")
+
+
+def factory_for(data):
+    return next((factory for magic, factory in PACKED if data.startswith(magic)), None)
+
+
 CLOSED = (
     b"\x28\xb5\x2f\xfd",
     b"7z\xbc\xaf\x27\x1c",
@@ -59,7 +78,7 @@ CLOSED = (
     b"070702",
     b"\xed\xab\xee\xdb",
 )
-BROKEN = (OSError, EOFError, RuntimeError, ValueError, NotImplementedError, tarfile.TarError, zipfile.BadZipFile, lzma.LZMAError, zlib.error)
+BROKEN = (OSError, EOFError, RuntimeError, ValueError, NotImplementedError, tarfile.TarError, zipfile.BadZipFile, lzma.LZMAError, zlib.error, struct.error)
 
 
 def tar_members(stream, place, max_bytes):
@@ -67,6 +86,8 @@ def tar_members(stream, place, max_bytes):
     with tarfile.open(fileobj=stream, mode="r:") as archive:
         for member in archive:
             names.extend((member.name, member.linkname, *member.pax_headers.values()))
+            if member.type not in tarfile.SUPPORTED_TYPES:
+                raise unread(place + member.name, "its tar entry has a type that the step does not know")
             if not member.isreg():
                 continue
             name = member.name.removeprefix("./")
@@ -97,8 +118,30 @@ def ar_members(data, place):
     yield NAMES, b"\n".join(names)
 
 
+def whole(data, archive, place):
+    infos = sorted(archive.infolist(), key=lambda info: info.header_offset)
+    ends = [info.header_offset for info in infos[1:]] + [archive.start_dir]
+    covered = (infos[0].header_offset if infos else archive.start_dir) == 0
+    for info, end in zip(infos, ends):
+        name_size, extra_size = struct.unpack_from("<HH", data, info.header_offset + 26)
+        gap = end - (info.header_offset + 30 + name_size + extra_size + info.compress_size)
+        covered = covered and gap in ((12, 16, 20, 24) if info.flag_bits & 0x8 else (0,))
+    position = archive.start_dir
+    while data.startswith(b"PK\x01\x02", position):
+        position += 46 + sum(struct.unpack_from("<HHH", data, position + 28))
+    if data.startswith(b"PK\x06\x06", position):
+        position += 12 + struct.unpack_from("<Q", data, position + 4)[0]
+    if data.startswith(b"PK\x06\x07", position):
+        position += 20
+    if data.startswith(b"PK\x05\x06", position):
+        position += 22 + struct.unpack_from("<H", data, position + 20)[0]
+    if not covered or data[position:].strip(b"\x00"):
+        raise unread(place, "its zip archive holds bytes that no entry of its directory accounts for")
+
+
 def zip_members(data, place, max_bytes):
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        whole(data, archive, place)
         for info in archive.infolist():
             if not info.is_dir():
                 with archive.open(info) as stream:
@@ -109,11 +152,10 @@ def opened(data, place, max_bytes):
     if data.startswith(CLOSED):
         raise unread(place, "it is packed in a format that the step cannot open")
     try:
-        for magic, unpack in PACKED:
-            if data.startswith(magic):
-                return True, [(None, bounded(unpack(data), place, max_bytes))]
-        if data.startswith(ZLIB):
-            return True, [(None, inflated(data, place, max_bytes))]
+        if factory := factory_for(data):
+            out = io.BytesIO()
+            inflate(io.BytesIO(data), out, factory, place, max_bytes)
+            return True, [(None, out.getvalue())]
         if data[257:262] == b"ustar":
             return False, list(tar_members(io.BytesIO(data), place + "!", max_bytes))
         if data.startswith(b"!<arch>\n"):
