@@ -53,6 +53,17 @@ class PublicImagesTest(unittest.TestCase):
 
         self.assertEqual(1, code)
 
+    def test_says_how_to_fix_an_images_list_that_it_cannot_read(self):
+        for case, content in {"not JSON": "{", "no name": '[{"visibility": "public"}]', "not a list": "7"}.items():
+            with self.subTest(case):
+                (self.app / "images.json").write_text(content)
+                arguments = ["--app", str(self.app), "--jib", "/tar/jib", "--scanner", "trufflehog", "--out", str(self.app / "out")]
+                with contextlib.redirect_stderr(io.StringIO()) as printed:
+                    code = public_images.main(arguments, self.fail)
+
+                self.assertEqual(1, code)
+                self.assertIn("Fix images.json", printed.getvalue())
+
     def test_runs_no_scan_and_writes_an_empty_file_when_there_is_no_public_image(self):
         code, calls, printed = self.scanned([PRIVATE], "--jib", "/tar/jib")
 

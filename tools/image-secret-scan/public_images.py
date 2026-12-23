@@ -23,14 +23,21 @@ def main(argv, command=cli.main):
     parser.add_argument("--scanner", required=True)
     parser.add_argument("--out", required=True)
     options = parser.parse_args(argv)
-    with open(os.path.join(options.app, "images.json")) as file:
-        entries = json.load(file)
-    images = list(selected(entries, {"jib": options.jib, "other": options.other}))
+    try:
+        with open(os.path.join(options.app, "images.json")) as file:
+            entries = json.load(file)
+        images = list(selected(entries, {"jib": options.jib, "other": options.other}))
+        known = [part for entry in entries for part in ("--known", entry["name"])]
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        print(
+            "image secret scan: images.json in %s cannot be read as a list of images with a name each, so nothing is scanned. Fix images.json, then rerun the workflow." % options.app,
+            file=sys.stderr,
+        )
+        return 1
     if not images:
         with open(options.out, "w"):
             print("image secret scan: there is no public image here, so there is nothing to scan.")
         return 0
-    known = [part for entry in entries for part in ("--known", entry["name"])]
     accepted = os.path.join(options.app, ACCEPTED)
     return command(["--scanner", options.scanner, "--out", options.out, "--accepted", accepted, *known, *images])
 
