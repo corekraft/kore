@@ -18,3 +18,4 @@ export {
   type LockOutcome,
   type LockRequest,
 } from "./heavy-run.js";
+export { canonicalPath, takeHeavyLock } from "./heavy-lock.js";
