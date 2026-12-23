@@ -56,6 +56,17 @@
   when:
     - ansible_check_mode
     - epyc_vm_info.rc != 0
+    - "'Instance not found' in epyc_vm_info.stderr"
+
+- name: Stop a dry run that cannot read {{ vm.name }}
+  ansible.builtin.fail:
+    msg: >-
+      {{ vm.name }} cannot be read, so the dry run cannot give its size. Incus said: {{ epyc_vm_info.stderr | trim }}.
+      Check that Incus runs on kore-epyc and that its user may read it, then run the dry run again.
+  when:
+    - ansible_check_mode
+    - epyc_vm_info.rc != 0
+    - "'Instance not found' not in epyc_vm_info.stderr"
 
 - name: Set the CPU and memory limits of {{ vm.name }}
   ansible.builtin.command: incus config set {{ vm.name }} {{ item.item }}={{ epyc_vm_want[item.item] }}

@@ -23,8 +23,9 @@ const FAKE_INCUS = [
   'echo "$*" >> "$state/calls"',
   'case "$1" in',
   "  info)",
+  '    if [ -e "$state/daemon-down" ]; then echo "Error: Failed to connect to the Incus daemon" >&2; exit 1; fi',
   '    if [ -d "$state/vm/$2" ]; then echo "Name: $2"; exit 0; fi',
-  '    echo "Error: Instance not found" >&2',
+  '    echo "Error: Failed to fetch instance \\"$2\\": Instance not found" >&2',
   "    exit 1 ;;",
   "  config)",
   '    case "$2" in',
@@ -165,6 +166,10 @@ async function host(fixture: Fixture) {
       );
     },
     calls,
+    breakDaemon: (down: boolean) =>
+      down
+        ? fs.writeFile(join(state, "daemon-down"), "")
+        : fs.rm(join(state, "daemon-down"), { force: true }),
     writes: async () => (await calls()).filter((line) => !READ_CALL.test(line)),
     state: () => snapshot(state),
   };
@@ -210,6 +215,21 @@ test("a check-mode run says that a VM the role would create is absent and names 
     ),
     result.output,
   );
+});
+
+test("a check-mode run stops and says what Incus reported when it cannot read a VM, and never calls that VM absent", async () => {
+  const node = await host(OLD_SIZES);
+  await node.breakDaemon(true);
+  const result = await node.run({ check: true });
+  assert.notEqual(result.code, 0, result.output);
+  assert.ok(
+    result.output.includes(
+      "kore-prod cannot be read, so the dry run cannot give its size. Incus said: Error: Failed to connect to the Incus daemon.",
+    ),
+    result.output,
+  );
+  assert.doesNotMatch(result.output, /is absent/);
+  assert.deepEqual(await node.writes(), []);
 });
 
 test("a check-mode run calls no Incus command that writes and changes no VM", async () => {
