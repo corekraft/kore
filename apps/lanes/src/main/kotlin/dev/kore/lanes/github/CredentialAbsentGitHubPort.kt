@@ -13,6 +13,8 @@ class CredentialAbsentGitHubPort(private val reference: String, private val vari
 
     override fun closePullRequest(number: Int): GitHubResult<Unit> = refused()
 
+    override fun openPullRequests(): GitHubResult<List<PullRequestView>> = refused()
+
     private fun <T> refused(): GitHubResult<T> =
         GitHubResult.Refused(
             code = "credential-absent",
