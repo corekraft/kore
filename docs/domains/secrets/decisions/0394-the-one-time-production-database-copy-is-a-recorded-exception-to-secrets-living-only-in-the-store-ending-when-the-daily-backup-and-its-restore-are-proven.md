@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: The one-time copies of the production sign-in database and the Undercurrent database, encrypted to the production recipients and held in one private folder on an operator's machine, are a recorded exception to secrets living only in the store, and the exception ends when the daily backup and its restore are proven.
 date: 2026-12-23
 last-verified: 2026-12-23
@@ -7,7 +7,7 @@ last-verified: 2026-12-23
 
 # The one-time production database copy is a recorded exception to secrets living only in the store, ending when the daily backup and its restore are proven
 
-The owner has not said yes to this record yet. Until the owner says yes, the status remains proposed. This record gives no consent for a new run against production.
+The owner said yes on <date>
 
 Source: [Keep the prod database export with its restore proof in the repository, with a test](https://github.com/corekraft/kore/issues/8824)
 
@@ -61,7 +61,3 @@ The ticket [The export leaves out short-lived session rows](https://github.com/c
 - Until the operator deletes the copies, the exception stands.
 - Ticket [The export leaves out short-lived session rows](https://github.com/corekraft/kore/issues/8875) is the way to make this exception smaller.
 - This record adds itself to the list of recorded exceptions in [AGENTS.md](../../../../AGENTS.md) and in the principle.
-
-## Open for the owner
-
-- Yes or no to this record. The status stays proposed.
