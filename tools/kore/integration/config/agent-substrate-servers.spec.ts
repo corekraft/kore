@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { parseAllDocuments } from "yaml";
-import { findRoot } from "../../src/config/index.js";
+import { findRoot, loadRepository } from "../../src/config/index.js";
 
 const run = promisify(execFile);
 const store = "ate-golden-store";
@@ -116,6 +116,19 @@ test("sets ate-controller to refuse in atunnel each name that no rule allows", a
     .flatMap(({ args }) => args ?? [])
     .filter((arg) => arg.startsWith("--dns-egress-policy"));
   expect(flags).toEqual(["--dns-egress-policy=enforce-in-atunnel"]);
+});
+
+test("counts the component ready only when each server that it renders is available, after the certificate signer", async () => {
+  const { catalog } = await loadRepository("local");
+  const component = catalog.components.find(
+    ({ name }) => name === "kore-agent-substrate",
+  )!;
+  const servers = (await rendered())
+    .filter((m) => m.kind === "Deployment")
+    .map((m) => `deployment/${m.metadata.name}`);
+  expect(servers).toHaveLength(2);
+  expect(component.readiness).toEqual(expect.arrayContaining(servers));
+  expect(component.dependencies).toContain("kore-agent-substrate-signer");
 });
 
 test("refuses an empty list of bootstrap owners, and names the value to set", async () => {

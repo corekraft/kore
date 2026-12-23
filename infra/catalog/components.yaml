@@ -821,9 +821,15 @@
         "version": "local",
         "featureFlag": "agent-substrate",
         "ownsCRDs": [],
-        "dependencies": ["kore-agent-substrate-crds"],
+        "dependencies":
+          ["kore-agent-substrate-crds", "kore-agent-substrate-signer"],
         "timeout": "5m",
-        "readiness": ["sandboxconfig/gvisor-default"]
+        "readiness":
+          [
+            "sandboxconfig/gvisor-default",
+            "deployment/ate-api-server",
+            "deployment/ate-controller"
+          ]
       },
       {
         "name": "kore-crossplane-functions",
