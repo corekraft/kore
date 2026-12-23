@@ -86,13 +86,11 @@ class AgentRuntimeConfiguration {
         }
         check(substrate.atespace.isNotBlank()) {
             "The flag $SUBSTRATE is on and agent-runtime.substrate.atespace is not set. " +
-                "The setup of agent substrate writes it in the ConfigMap substrate-setup of the namespace " +
-                "agent-runtime-substrate-setup, key atespace; run kore platform up after that setup."
+                "Set it to the name of an atespace that exists in Substrate."
         }
         check(substrate.template.isNotBlank()) {
             "The flag $SUBSTRATE is on and agent-runtime.substrate.template is not set. " +
-                "Name the sandbox image of agent substrate, so that its ConfigMap substrate-setup holds the key " +
-                "actor-template-name; then run kore platform up."
+                "Set it to the name of an actor template that exists in Substrate."
         }
         val files = listOf("router-credentials" to substrate.routerCredentials, "router-ca" to substrate.routerCa)
         files.forEach { (setting, path) ->
