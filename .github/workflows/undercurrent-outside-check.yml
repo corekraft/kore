@@ -76,7 +76,7 @@ jobs:
           LINE: ${{ steps.probe.outputs.line }}
           LOG_TITLE: "Undercurrent outside check log"
         run: |
-          listed=$(gh issue list --state open --label undercurrent-outside-check-log --json number,title --jq ".[] | select(.title == \"$LOG_TITLE\") | .number") || {
+          listed=$(gh api --paginate "repos/$GH_REPO/issues?labels=undercurrent-outside-check-log&state=open&per_page=100" --jq ".[] | select(.pull_request == null and .title == \"$LOG_TITLE\") | .number") || {
             echo "could not list the open log issues, so the daily line is not written. Check that the token has issues: write, then run this job again." >&2
             exit 1
           }
@@ -117,7 +117,7 @@ jobs:
           if [ "$PROBE_RESULT" != "down" ]; then
             exit 0
           fi
-          open=$(gh issue list --state open --label undercurrent-outside-check-failure --json title --jq '.[].title') || {
+          open=$(gh api --paginate "repos/$GH_REPO/issues?labels=undercurrent-outside-check-failure&state=open&per_page=100" --jq '.[] | select(.pull_request == null) | .title') || {
             echo "could not list the open failure issues, so no failure issue is opened. Check that the token has issues: write, then run this job again." >&2
             exit 1
           }

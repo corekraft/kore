@@ -34,7 +34,7 @@ const curl = (output: string, exit: number): string =>
 const gh = (openTitles: string, listExit = 0): string =>
   `echo "$*" >> "$(dirname "$0")/../gh-calls"
 case "$1 $2" in
-  "issue list") printf '%s\\n' "${openTitles}"; exit ${listExit} ;;
+  "api "*) printf '%s\\n' "${openTitles}"; exit ${listExit} ;;
   *) exit 0 ;;
 esac`;
 
@@ -57,11 +57,10 @@ const logGh = ({
 }: LogGh): string =>
   `echo "$*" >> "$(dirname "$0")/../gh-calls"
 case "$1 $2" in
-  "issue list") printf '%s' '${list}'; exit ${listExit} ;;
   "issue create") echo 'https://github.com/corekraft/kore/issues/99' ;;
   "issue view") echo '${pinned}' ;;
   "issue pin") echo '${pinError}' >&2; exit ${pinExit} ;;
-  "api "*) echo '${todayComment}' ;;
+  "api "*) case "$*" in *labels=*) printf '%s' '${list}'; exit ${listExit} ;; *) echo '${todayComment}' ;; esac ;;
   *) exit 0 ;;
 esac`;
 
@@ -135,7 +134,7 @@ describe("the Undercurrent outside check runs once a day from a hosted runner, w
     );
   });
 
-  it("gives the job issues write only, the rest of the token none", () => {
+  it("gives the job contents read and issues write, the rest of the token none", () => {
     expect(body).toMatch(/^permissions: \{\}$/m);
     expect(permissionsOf(jobText(body, "outside"))).toEqual([
       "contents: read",
@@ -198,13 +197,13 @@ describe("the probe reports the address up only when it answers a success status
 });
 
 describe("the daily line is one line a day, and its log issue is found by label", () => {
-  it("finds the log issue by its label, never by a search index that can lag", () => {
+  it("finds the log issue through the REST label read, never by a search index that can lag", () => {
     const result = logStep({ list: "12" });
 
     expect(ghCallsOf(result)).toMatch(
-      /issue list --state open --label undercurrent-outside-check-log/,
+      /api --paginate repos\/corekraft\/kore\/issues\?labels=undercurrent-outside-check-log/,
     );
-    expect(ghCallsOf(result)).not.toMatch(/--search/);
+    expect(ghCallsOf(result)).not.toMatch(/issue list|--search/);
   });
 
   it("edits the day's line when a run already wrote one, and writes no second line", () => {
@@ -317,9 +316,9 @@ describe("a failure opens one failure issue that names the probe and the run", (
       new RegExp(`issue create --title ${FAILED_TITLE}`),
     );
     expect(ghCallsOf(result)).toMatch(
-      /issue list --state open --label undercurrent-outside-check-failure/,
+      /api --paginate repos\/corekraft\/kore\/issues\?labels=undercurrent-outside-check-failure/,
     );
-    expect(ghCallsOf(result)).not.toMatch(/--search/);
+    expect(ghCallsOf(result)).not.toMatch(/issue list|--search/);
   });
 
   it("names the probe line and the run in the failure issue, so the next reader can act", () => {
