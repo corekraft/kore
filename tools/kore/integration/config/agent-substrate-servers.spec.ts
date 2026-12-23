@@ -1,0 +1,262 @@
+import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { expect, test } from "vitest";
+import { parseAllDocuments } from "yaml";
+import { findRoot } from "../../src/config/index.js";
+
+const run = promisify(execFile);
+const store = "ate-golden-store";
+const actorPool = "actor-id-ca-pool";
+
+interface Env {
+  name: string;
+  value?: string;
+  valueFrom?: { secretKeyRef?: { name: string; key: string } };
+}
+
+interface Container {
+  name: string;
+  image: string;
+  args?: string[];
+  env?: Env[];
+  envFrom?: { secretRef?: { name: string } }[];
+  resources?: unknown;
+}
+
+interface PodSpec {
+  containers: Container[];
+  initContainers?: Container[];
+  volumes?: {
+    name: string;
+    secret?: { secretName: string; items?: { key: string }[] };
+    projected?: {
+      sources: { secret?: { name: string; items?: { key: string }[] } }[];
+    };
+  }[];
+}
+
+interface Manifest {
+  kind: string;
+  metadata: { name: string; namespace?: string };
+  data?: Record<string, string>;
+  spec?: {
+    replicas?: number;
+    template?: { metadata: Record<string, unknown>; spec: PodSpec };
+  };
+}
+
+function documents(source: string): Manifest[] {
+  return parseAllDocuments(source)
+    .map((document) => document.toJS() as Manifest | null)
+    .filter((manifest): manifest is Manifest => manifest !== null);
+}
+
+async function chartPath(): Promise<string> {
+  return join(await findRoot(), "infra/charts/platform-substrate");
+}
+
+async function rendered(values: string[] = []): Promise<Manifest[]> {
+  const { stdout } = await run("helm", [
+    "template",
+    "kore-agent-substrate",
+    await chartPath(),
+    "--namespace",
+    "ate-system",
+    ...values,
+  ]);
+  return documents(stdout);
+}
+
+async function upstream(file: string): Promise<Manifest[]> {
+  return documents(
+    await readFile(
+      join(await chartPath(), "upstream/manifests/ate-install", file),
+      "utf8",
+    ),
+  );
+}
+
+function deployment(manifests: Manifest[], name: string) {
+  return manifests.find(
+    (m) => m.kind === "Deployment" && m.metadata.name === name,
+  )!;
+}
+
+function containersOf(manifest: Manifest): Container[] {
+  const pod = manifest.spec!.template!.spec;
+  return [...(pod.initContainers ?? []), ...pod.containers];
+}
+
+async function data(name: string, values: string[] = []) {
+  return (await rendered(values)).find(
+    (m) => m.kind === "ConfigMap" && m.metadata.name === name,
+  )!.data!;
+}
+
+function ownerFlags(manifests: Manifest[]) {
+  return containersOf(deployment(manifests, "ate-api-server"))
+    .flatMap(({ args }) => args ?? [])
+    .filter((arg) => arg.startsWith("--authz-bootstrap-owners="))
+    .map((arg) => arg.slice(arg.indexOf("=") + 1));
+}
+
+test("starts ate-api-server with each bootstrap owner of the values, and with no other", async () => {
+  expect(ownerFlags(await rendered())).toEqual([
+    "system:serviceaccount:agent-runtime-substrate-setup:substrate-setup",
+  ]);
+  expect(
+    ownerFlags(await rendered(["--set", "apiServer.bootstrapOwners={a,b}"])),
+  ).toEqual(["a", "b"]);
+});
+
+test("refuses an empty list of bootstrap owners, and names the value to set", async () => {
+  await expect(
+    rendered(["--set-json", "apiServer.bootstrapOwners=[]"]),
+  ).rejects.toThrow("apiServer.bootstrapOwners is empty");
+});
+
+test("gives the writer keys of the store only to the object-store plugin, by reference", async () => {
+  const uses = (await rendered())
+    .filter((m) => m.kind === "Deployment")
+    .flatMap((m) =>
+      containersOf(m).flatMap((c) =>
+        (c.env ?? [])
+          .filter((e) => e.valueFrom?.secretKeyRef?.name === store)
+          .map(
+            (e) =>
+              `${m.metadata.name}/${c.name} ${e.name} ${e.valueFrom!.secretKeyRef!.key}`,
+          ),
+      ),
+    );
+  expect(uses).toEqual([
+    "ate-api-server/objectstore-plugin AWS_ACCESS_KEY_ID writer-access-key-id",
+    "ate-api-server/objectstore-plugin AWS_SECRET_ACCESS_KEY writer-secret-access-key",
+  ]);
+});
+
+test("gives only ate-api-server the entry pool of the actor CA, and no part the whole Secret", async () => {
+  const mounts: string[] = [];
+  for (const m of await rendered()) {
+    const pod = m.spec?.template?.spec;
+    if (!pod) continue;
+    for (const volume of pod.volumes ?? []) {
+      const secrets = [
+        ...(volume.secret?.secretName === actorPool ? [volume.secret] : []),
+        ...(volume.projected?.sources ?? []).flatMap(({ secret }) =>
+          secret?.name === actorPool ? [secret] : [],
+        ),
+      ];
+      for (const secret of secrets) {
+        mounts.push(
+          `${m.metadata.name} ${secret.items?.map(({ key }) => key).join()}`,
+        );
+      }
+    }
+    for (const c of containersOf(m)) {
+      expect(JSON.stringify([c.env, c.envFrom])).not.toContain(actorPool);
+    }
+  }
+  expect(mounts).toEqual(["ate-api-server pool"]);
+});
+
+test.each([
+  ["ate-api-server", "ate-api-server.yaml"],
+  ["ate-controller", "ate-controller.yaml"],
+])(
+  "changes in the upstream %s only the images, the memory, the copies, the owners and the store",
+  async (name, file) => {
+    const kept = (manifest: Manifest) => {
+      const copy = structuredClone(manifest);
+      delete copy.spec!.replicas;
+      delete copy.spec!.template!.metadata["annotations"];
+      for (const container of containersOf(copy)) {
+        delete container.resources;
+        container.image = "";
+        container.args = container.args?.filter(
+          (arg) => !arg.startsWith("--authz-bootstrap-owners="),
+        );
+        container.env = container.env?.filter(
+          (e) => !/^(ATE_STORAGE_BACKEND|AWS_.*)$/.test(e.name),
+        );
+      }
+      return copy;
+    };
+    expect(kept(deployment(await rendered(), name))).toEqual(
+      kept(deployment(await upstream(file), name)),
+    );
+  },
+);
+
+test("renders each service account, service and disruption budget of the two servers as upstream wrote them", async () => {
+  const workloadless = (manifests: Manifest[]) =>
+    manifests
+      .filter((m) =>
+        ["ServiceAccount", "Service", "PodDisruptionBudget"].includes(m.kind),
+      )
+      .sort((a, b) =>
+        `${a.kind}/${a.metadata.name}`.localeCompare(
+          `${b.kind}/${b.metadata.name}`,
+        ),
+      );
+  const expected = workloadless([
+    ...(await upstream("ate-api-server.yaml")),
+    ...(await upstream("ate-controller.yaml")),
+  ]);
+  expect(expected.length).toBeGreaterThan(0);
+  expect(workloadless(await rendered())).toEqual(expected);
+});
+
+test("connects to the database with certificates and no password", async () => {
+  const env = await data("ate-api-server-envvars");
+  for (const [key, user] of [
+    [
+      "ATE_API_POSTGRES_READ_WRITE_CONNECTION_STRING",
+      "substrate_readwrite_user",
+    ],
+    ["ATE_API_POSTGRES_OWNER_CONNECTION_STRING", "substrate_owner_user"],
+  ] as const) {
+    const url = new URL(env[key]!);
+    expect([url.username, url.password, url.host]).toEqual([
+      user,
+      "",
+      "postgres.ate-system.svc:5432",
+    ]);
+    expect(url.searchParams.get("sslmode")).toBe("verify-full");
+    expect(url.searchParams.get("sslcert")).toBe(
+      `/run/postgres.podcert.ate.dev/${user}.pem`,
+    );
+  }
+});
+
+test("trusts only the tokens of the cluster issuer that the values name, for the audience of the API", async () => {
+  const config = await data("ate-api-authentication", [
+    "--set",
+    "clusterIssuer=https://issuer.test",
+  ]);
+  expect(parseAllDocuments(config["authentication.yaml"]!)[0]!.toJS()).toEqual({
+    jwtProviders: [
+      {
+        name: "kubernetes",
+        issuer: "https://issuer.test",
+        audiences: ["api.ate-system.svc"],
+      },
+    ],
+  });
+});
+
+test("reads the token and the certificate of the cluster to check the in-cluster issuer", async () => {
+  const config = await data("ate-api-authentication");
+  const [provider] = (
+    parseAllDocuments(config["authentication.yaml"]!)[0]!.toJS() as {
+      jwtProviders: Record<string, string>[];
+    }
+  ).jwtProviders;
+  expect(provider).toMatchObject({
+    issuer: "https://kubernetes.default.svc.cluster.local",
+    certificateAuthorityFile:
+      "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt",
+    discoveryTokenFile: "/var/run/secrets/kubernetes.io/serviceaccount/token",
+  });
+});
