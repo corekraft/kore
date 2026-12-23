@@ -207,7 +207,10 @@ class SubstrateRestartTest {
     fun `a record file that cannot be read counts against the quota, because its actor can still run`() {
         Files.writeString(directory.resolve("bad.json"), "not a record")
 
-        assertThrows(QuotaExceeded::class.java) { started().start(request("single")) }
+        val refused = assertThrows(QuotaExceeded::class.java) { started().start(request("single")) }
+
+        val named = "It counts each record that cannot be read: bad. Restore or delete its record file."
+        assertTrue(named in refused.message.orEmpty(), refused.message)
     }
 
     private fun repeatWithAnotherMarkIsRefused(cutAt: String, first: Boolean) {

@@ -80,12 +80,13 @@ class SandboxService(
         val services = knownServices(request.services)
         val size = sizeOf(request)
         val quota = settings.quotaOf(request.suborg)
+        val unreadable = cluster.unreadable()
         val leftOfThisStart = request.requestKey?.let { keyedIds(request.suborg, it) }.orEmpty()
         val counted = existing.count {
             it.spec.suborg == request.suborg && it.state != SandboxState.GONE &&
                 !(it.state == SandboxState.HELD && it.spec.id in leftOfThisStart)
-        } + cluster.unreadable().size
-        if (counted >= quota) throw QuotaExceeded(request.suborg, quota)
+        } + unreadable.size
+        if (counted >= quota) throw QuotaExceeded(request.suborg, quota, unreadable)
         val spec = SandboxSpec(
             idFor(request),
             request.suborg,
