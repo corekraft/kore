@@ -13,6 +13,8 @@ import dev.kore.agentruntime.sandbox.SandboxActions
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.TerminalsFull
+import java.io.InputStream
+import java.io.OutputStream
 import java.net.URI
 import java.time.Clock
 import java.time.Instant
@@ -39,6 +41,11 @@ private class ActingCluster(
     var sends = true
     var mute = false
     var full = false
+    var goesUnreadable = false
+    private var unreadable = false
+
+    override fun find(id: String) =
+        if (unreadable) throw SandboxActionFailed("no answer in this test") else pods.find(id)
 
     override fun suspend(id: String) {
         record("suspend $id")
@@ -59,7 +66,17 @@ private class ActingCluster(
     override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal {
         record("terminal $id $name")
         if (full) throw TerminalsFull(8)
-        throw SandboxActionFailed("no actor in this test")
+        if (!goesUnreadable) throw SandboxActionFailed("no actor in this test")
+        unreadable = true
+        return object : SandboxTerminal {
+            override val accept = "abc"
+            override val fromSandbox = InputStream.nullInputStream()
+            override val toSandbox = OutputStream.nullOutputStream()
+
+            override fun close() {
+                done += "closed $id"
+            }
+        }
     }
 
     private fun record(call: String) {
@@ -140,6 +157,17 @@ class AgentSandboxActionsTest {
             .andExpect(jsonPath("$.retry").value(true))
             .andExpect(jsonPath("$.message", containsString("after a terminal of the service closes")))
     }
+
+    @Test
+    fun `a terminal is closed again when the agent sandbox cannot be read after it opens`() =
+        withApi(cluster = cluster) {
+            val id = held()
+            cluster.goesUnreadable = true
+
+            terminal(id).andExpect(status().isBadGateway)
+
+            assertEquals(listOf("terminal $id main", "closed $id"), cluster.done)
+        }
 
     @Test
     fun `a bad terminal name, or a request that is no websocket, opens no terminal`() = withApi(cluster = cluster) {
