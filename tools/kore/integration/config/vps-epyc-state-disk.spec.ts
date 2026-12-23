@@ -75,7 +75,9 @@ test("a volume that the pool cannot hold stops the run and names the command tha
   await node.write("pool-full", "");
   const result = await node.run();
   expect(result.code).not.toBe(0);
-  expect(result.output).toMatch("The state disk of kore-nonprod is not attached");
+  expect(result.output).toMatch(
+    "The state disk of kore-nonprod is not attached",
+  );
   expect(result.output).toMatch("not enough space in the pool");
   expect(result.output).toMatch("Run `lvs` on kore-epyc");
   expect(await node.calls()).toEqual([]);
@@ -85,7 +87,9 @@ test.each([["a VM that exists"], ["a host with no VM yet", "no-vm"]])(
   "check mode makes and attaches nothing on %s",
   async (_, missing) => {
     const node = await vmHost();
-    if (missing) await node.write(missing, "");
+    if (missing) {
+      await node.write(missing, "");
+    }
     const result = await node.run(true);
     expect(result.code, result.output).toBe(0);
     expect(await node.calls()).toEqual([]);
