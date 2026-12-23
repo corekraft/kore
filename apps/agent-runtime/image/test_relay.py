@@ -17,7 +17,7 @@ FAKE_HC = """#!/bin/sh
 case "$1" in
   exec) while [ "$1" != -- ]; do shift; done; shift; exec "$@" ;;
   get) [ -f "$HC_STATE/$2" ] ;;
-  run) echo "$*" >> "$HC_STATE/runs"; touch "$HC_STATE/$6" ;;
+  run) [ "$6" != broken ] || { echo "no hc server" >&2; exit 1; }; echo "$*" >> "$HC_STATE/runs"; touch "$HC_STATE/$6" ;;
   attach) stty size; stty -echo; read line; echo "got:$line in $2"; read line; stty size ;;
 esac
 """
@@ -126,11 +126,12 @@ class RelayTest(unittest.TestCase):
         with open(os.path.join(self.state.name, "runs")) as file:
             self.assertEqual(1, len(file.readlines()))
 
+    def test_says_why_no_shell_started(self):
+        with self.assertRaises(Refused) as refused:
+            connect(self.base + "/terminal?name=broken")
+        self.assertIn("no hc server", str(refused.exception))
+
     def test_refuses_a_terminal_name_that_hc_could_read_as_an_option(self):
         with self.assertRaises(Refused) as refused:
             connect(self.base + "/terminal?name=--help")
         self.assertIn("Send a name", str(refused.exception))
-
-
-if __name__ == "__main__":
-    unittest.main()

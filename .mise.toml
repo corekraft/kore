@@ -74,7 +74,7 @@ depends = ["test-agent-runtime-relay"]
 
 [tasks.test-agent-runtime-relay]
 description = "Run the tests of the relay in the image of an agent sandbox, against a stand-in for hc"
-run = "python3 -B -m unittest discover -s apps/agent-runtime/image"
+run = "mise exec python@3.13.5 -- python3 -B -m unittest discover -s apps/agent-runtime/image"
 
 [tasks.test-credential-provider]
 description = "Run the tests of the credential provider in apps/credential-provider under pinned Gradle and Java. It starts no server and needs no Docker or network store"

@@ -66,8 +66,9 @@ class Relay(BaseHTTPRequestHandler):
             return self.refuse(400, "Open a websocket on GET /terminal?name=<terminal>.")
         if not NAME.fullmatch(name):
             return self.refuse(400, "Send a name of 1 to 63 letters, digits, - and _ that starts with no -.")
-        if not self.ensure(name):
-            return self.refuse(503, "hc did not start a shell. Run hc server status in the actor.")
+        failure = self.ensure(name)
+        if failure is not None:
+            return self.refuse(503, "hc did not start a shell: %s. Run hc server status in the actor." % failure)
         self.send_response(101)
         self.send_header("Upgrade", "websocket")
         self.send_header("Connection", "Upgrade")
@@ -79,9 +80,10 @@ class Relay(BaseHTTPRequestHandler):
     def ensure(self, name):
         quiet = {"stdin": subprocess.DEVNULL, "capture_output": True}
         if subprocess.run([self.hc, "get", name], **quiet).returncode == 0:
-            return True
+            return None
         start = [self.hc, "run", "--bg", "--no-parent", "--no-notify", "--name", name, "--", "bash"]
-        return subprocess.run(start, **quiet).returncode == 0
+        ran = subprocess.run(start, **quiet)
+        return None if ran.returncode == 0 else ran.stderr.decode(errors="replace").strip()[-300:]
 
     def attach(self, name, rows, cols):
         terminal, inner = os.openpty()
