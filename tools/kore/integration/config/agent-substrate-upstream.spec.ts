@@ -133,7 +133,7 @@ test.runIf(compare)(
           const copy = await readFile(join(folder, "upstream", path), "utf8");
           expect(
             copy,
-            `${chart}/upstream/${path} differs from the pinned commit. Restore it with: git show ${commit}:${path}`,
+            `${chart}/upstream/${path} differs from the pinned commit. Restore it with: curl -fsSL ${repository!.replace("github.com", "raw.githubusercontent.com")}/${commit}/${path} -o infra/charts/${chart}/upstream/${path}`,
           ).toBe(await git("show", `${commit}:${path}`));
           console.log(`no difference: ${chart} ${path} at ${commit}`);
         }
@@ -179,6 +179,33 @@ test("renders the sandbox configuration as upstream wrote it, with the protectio
       finalizers: ["sandboxconfig.ate.dev/workerpool-protection"],
     },
   });
+});
+
+async function assets(...values: string[]) {
+  const { stdout } = await run("helm", [
+    "template",
+    "platform-substrate",
+    await chartPath("platform-substrate"),
+    ...values.flatMap((value) => ["--set", value]),
+  ]);
+  return stdout.match(/(url|sha256): .*/g)!.map((line) => line.trim());
+}
+
+test("lets an environment serve the gVisor binaries from its own store, with the same checksums", async () => {
+  const upstreamAssets = await assets();
+  const own = await assets("assetBase=s3://mirror/gvisor");
+  expect(upstreamAssets.join()).toContain("url: gs://gvisor/releases/release/");
+  expect(own).toEqual(
+    upstreamAssets.map((line) =>
+      line.replace("gs://gvisor/releases/", "s3://mirror/gvisor/"),
+    ),
+  );
+});
+
+test("refuses a store of gVisor binaries that atelet cannot read", async () => {
+  await expect(assets("assetBase=https://mirror.test/gvisor")).rejects.toThrow(
+    "assetBase is https://mirror.test/gvisor, and atelet reads only gs:// and s3://",
+  );
 });
 
 test("configures only the gVisor class, with no platform or network option", async () => {

@@ -11,10 +11,14 @@ Each change of Kore is in patches/ or in templates/, beside the unchanged copy.
 
 1. patches/sandboxconfig-finalizer.yaml puts the protection finalizer of ate-controller on the
    sandbox configuration. Reason: ate-controller then needs no write of this cluster object.
+2. templates/sandbox-config.yaml puts assetBase from values.yaml in the place of
+   gs://gvisor/releases in each asset URL. The checksums stay. Reason: an environment can serve
+   the gVisor binaries from its own store.
 
 To remove the component: first delete each WorkerPool while ate-controller still runs. Then
-remove the protection finalizer from the sandbox configuration by hand:
+remove the protection finalizer from the sandbox configuration by hand. <context> is the
+kubeContext of the environment, in infra/environments/<environment>/environment.yaml:
 
-    kubectl patch sandboxconfig gvisor-default --type merge -p '{"metadata":{"finalizers":null}}'
+    kubectl --context <context> patch sandboxconfig gvisor-default --type merge -p '{"metadata":{"finalizers":null}}'
 
 Without this step the sandbox configuration and its definition stay in Terminating.
