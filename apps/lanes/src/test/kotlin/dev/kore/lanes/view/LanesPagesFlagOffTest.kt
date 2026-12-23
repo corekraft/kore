@@ -39,4 +39,13 @@ class LanesPagesFlagOffTest {
         assertThat(index.status).isEqualTo(404)
         assertThat(product.status).isEqualTo(404)
     }
+
+    @Test
+    fun `answers 404 to an anonymous call on the index and on a product page while lanes-view is off`() {
+        val index = mvc.perform(get("/lanes")).andReturn().response
+        val product = mvc.perform(get("/lanes/alpha")).andReturn().response
+
+        assertThat(index.status).isEqualTo(404)
+        assertThat(product.status).isEqualTo(404)
+    }
 }

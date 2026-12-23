@@ -76,6 +76,13 @@ class LanesPagesTest {
     }
 
     @Test
+    fun `answers 403 to an anonymous call outside the lanes pages, as before`() {
+        val response = mvc.perform(get("/other")).andReturn().response
+
+        assertThat(response.status).isEqualTo(403)
+    }
+
+    @Test
     fun `redirects a call with no session to sign-in, on the index and on a product page`() {
         val index = mvc.perform(get("/lanes")).andReturn().response
         val product = mvc.perform(get("/lanes/alpha")).andReturn().response
