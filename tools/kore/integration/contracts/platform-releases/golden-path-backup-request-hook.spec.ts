@@ -125,7 +125,7 @@ const podContainers = (doc: Doc): Container[] => [
   ...(doc.spec?.template?.spec?.initContainers ?? []),
 ];
 
-test.skip("Capability request (Platform releases): the backup request hook of the golden-path workload chart, behind backup-request-hook", async () => {
+test("Capability request (Platform releases): the backup request hook of the golden-path workload chart, behind backup-request-hook", async () => {
   const docs = parseDocuments(await render(...hookOn));
 
   const requestRole = docs.filter(
@@ -195,4 +195,81 @@ test("with backup-request-hook off the workload renders byte-identical to the go
   expect(withoutSourceHeaders(docs.join("\n---\n")).trimEnd()).toBe(
     golden.trimEnd(),
   );
+});
+
+const hookRoleVerbs = ["create", "get", "watch", "delete"];
+
+test("refuses a backup image given as a tag alone, because the image needs a digest", async () => {
+  await expect(
+    render(
+      ...workloadValues,
+      ...flagsOn,
+      "--set",
+      "features.backup-request-hook=true",
+      "--set",
+      "migration.backup.image=ghcr.io/corekraft/kore/kore-backup:v0.26.0",
+    ),
+  ).rejects.toThrow("/migration/backup/image");
+});
+
+test("with backup-request-hook on and no backup image, the render names migration.backup.image and the value to set", async () => {
+  await expect(
+    render(
+      ...workloadValues,
+      ...flagsOn,
+      "--set",
+      "features.backup-request-hook=true",
+    ),
+  ).rejects.toThrow("migration.backup.image");
+});
+
+test("the hook's Role gives exactly the four verbs of ADR 0155 on BackupRequest objects, and no other right", async () => {
+  const docs = parseDocuments(await render(...hookOn));
+  const roles = docs.filter(
+    (doc) =>
+      doc.kind === "Role" &&
+      (doc.rules ?? []).some((rule) =>
+        rule.resources?.includes("backuprequests"),
+      ),
+  );
+  expect(roles, "the render holds one Role for BackupRequest").toHaveLength(1);
+  expect(roles[0]?.rules).toEqual([
+    {
+      apiGroups: ["backup.kore.dev"],
+      resources: ["backuprequests"],
+      verbs: hookRoleVerbs,
+    },
+  ]);
+});
+
+test("the hook's RoleBinding binds that Role to the hook's service account only", async () => {
+  const docs = parseDocuments(await render(...hookOn));
+  const role = docs.find(
+    (doc) =>
+      doc.kind === "Role" &&
+      (doc.rules ?? []).some((rule) =>
+        rule.resources?.includes("backuprequests"),
+      ),
+  );
+  const bindings = docs.filter(
+    (doc) =>
+      doc.kind === "RoleBinding" && doc.roleRef?.name === role?.metadata.name,
+  );
+  expect(bindings).toHaveLength(1);
+  expect(bindings[0]?.subjects?.map((subject) => subject.name)).toEqual([
+    "auth-backup",
+  ]);
+});
+
+test("with backup-request-hook off, no Role grants any right on BackupRequest objects", async () => {
+  const docs = parseDocuments(await render(...hookOff));
+  expect(
+    docs.filter(
+      (doc) =>
+        doc.kind === "Role" &&
+        (doc.rules ?? []).some((rule) =>
+          rule.resources?.includes("backuprequests"),
+        ),
+    ),
+  ).toEqual([]);
 });
