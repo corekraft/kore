@@ -18,7 +18,6 @@ import { terminalConfirm } from "../resolver/index.js";
 import { writeBackupWriteCredential } from "../security/index.js";
 import { ledgerCopy } from "./commands-backup-ledger.js";
 import { mutateAction } from "./context.js";
-import { stringFlag, type ParsedArgs } from "./flags.js";
 import type { CommandContext } from "./context.js";
 import { print } from "./output.js";
 
@@ -30,9 +29,9 @@ async function readRunTimeValues(): Promise<Record<string, string>> {
   return runTimeValues(await loadRunTimeFile(runTimeFilePath(homedir())));
 }
 
-function databaseFlag(args: ParsedArgs): string | undefined {
-  const database = stringFlag(args, "database");
-  if (args.flags.has("database") && !database) {
+function databaseFlag({ flags }: CommandContext["parsed"]): string | undefined {
+  const database = flags.get("database");
+  if (typeof database === "boolean" || database === "") {
     throw new Error(
       "--database needs a database name: pass --database <claim name>, or drop --database to write the credential of the shared target",
     );

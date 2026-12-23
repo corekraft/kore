@@ -1,3 +1,10 @@
+import type { BackupDeclaration } from "./backup-types.js";
+export type {
+  BackupDatabaseTarget,
+  BackupDeclaration,
+  BackupFacts,
+  BackupTargetDeclaration,
+} from "./backup-types.js";
 import type { ChartDeliveryValues, SealedSecrets } from "./chart-delivery.js";
 import type { GoldenPathIngressValues } from "./golden-path-ingress.js";
 export type Phase =
@@ -115,42 +122,6 @@ export interface GatewayRef {
 
 export interface GatewayEntry extends GatewayRef {
   issuer: string;
-}
-
-export interface BackupTargetDeclaration {
-  endpoint: string;
-  bucket: string;
-  region: string;
-  pathStyle: boolean;
-  caBundle?: string;
-  credentials: { secret: string };
-  kind: "interim" | "off-host";
-}
-
-export interface BackupFacts {
-  targetKind: BackupTargetDeclaration["kind"];
-  services: Record<
-    string,
-    { hasData: boolean; backedUpDatabases?: readonly string[] | undefined }
-  >;
-}
-
-export interface BackupDatabaseTarget {
-  database: string;
-  bucket: string;
-  credentials: { secret: string };
-  servicePath: {
-    organization: string;
-    suborganization: string;
-    service: string;
-  };
-}
-
-export interface BackupDeclaration {
-  target: BackupTargetDeclaration;
-  databaseTargets?: BackupDatabaseTarget[];
-  retention: { daily: number };
-  schedule: string;
 }
 
 export interface Environment extends SealedSecrets {

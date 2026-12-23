@@ -1,7 +1,6 @@
 import { parseArgs } from "node:util";
 import { ProcessRunner, type Runner } from "../runtime/index.js";
-import { backupConfigFromEnv } from "./backup-config.js";
-import { databaseStoreConfig } from "./backup-database-target.js";
+import { backupConfigFromEnv, databaseStoreConfig } from "./backup-config.js";
 import type {
   WeeklyRestoreDrillInputs,
   WeeklyRestoreDrillVerdict,
@@ -116,25 +115,12 @@ async function backupDatabases(
   const passwordDir = requiredFlag(values["password-dir"], "password-dir");
   const list = parseBatchDatabases(databases);
   const config = backupConfigFromEnv(input.env);
-  const store = s3ObjectStore({
-    target: config.target,
-    credentials: config.credentials,
-  });
   const clock = input.clock ?? (() => new Date());
   const record = freshnessRecorder(input.env);
   return await runBackupBatch(list, async (database) => {
-    const { ownTarget } = database;
-    const databaseStore =
-      ownTarget === undefined
-        ? store
-        : s3ObjectStore(
-            await databaseStoreConfig(
-              config.target,
-              database.cluster,
-              ownTarget,
-              values["credentials-dir"],
-            ),
-          );
+    const store = s3ObjectStore(
+      await databaseStoreConfig(config, database, values["credentials-dir"]),
+    );
     const password = await readPassword(passwordDir, database.cluster);
     return await runBackup(
       {
@@ -146,7 +132,7 @@ async function backupDatabases(
           }),
         encrypt: (recipients, plaintext) =>
           encryptDump(input.runner, recipients, plaintext),
-        store: databaseStore,
+        store,
         record,
       },
       {
@@ -154,7 +140,7 @@ async function backupDatabases(
         namespace: database.namespace,
         cluster: database.cluster,
         database: database.postgresDatabase,
-        servicePath: ownTarget?.servicePath,
+        servicePath: database.ownTarget?.servicePath,
         kind: config.kind,
         canary: database.drillRecipient !== undefined,
         recipients: values.recipient ?? [],
