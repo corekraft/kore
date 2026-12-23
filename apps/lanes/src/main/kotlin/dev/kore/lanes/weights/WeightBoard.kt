@@ -14,8 +14,14 @@ class WeightBoard(
         val last = store.entries().lastOrNull { it.product == product }
         if (last != null && last.weight == weight && last.reason == reason) return
         val before = store.currentWeights()[product] ?: 0L
+        audit.audit(
+            caller = CALLER,
+            subject = "weight/$product",
+            before = before.toString(),
+            after = weight.toString(),
+            reason = reason,
+        )
         store.append(WeightEntry(product, weight, reason))
-        audit.audit(caller = CALLER, before = before.toString(), after = weight.toString(), reason = reason)
     }
 
     fun listWeights(): List<ProductWeight> {

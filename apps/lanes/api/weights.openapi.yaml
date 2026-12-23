@@ -180,6 +180,7 @@ components:
       description: The entry that a change of a weight, a slot or a queue writes.
       required:
         - caller
+        - subject
         - at
         - before
         - after
@@ -188,6 +189,9 @@ components:
         caller:
           type: string
           description: The identity that made the change.
+        subject:
+          type: string
+          description: What changed, such as weight/<product> for a weight. Later changes name a queue or the slots.
         at:
           type: string
           format: date-time

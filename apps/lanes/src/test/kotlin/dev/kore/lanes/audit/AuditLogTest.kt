@@ -13,11 +13,18 @@ class AuditLogTest {
     private val audit = AuditLog(store, Clock.fixed(now, ZoneOffset.UTC))
 
     @Test
-    fun `appends one entry with the caller, the time, the value before, the value after and the reason`() {
-        audit.audit(caller = "set-weight", before = "0", after = "3", reason = "owner sets alpha")
+    fun `appends one entry with the caller, the subject, the time, the value before, the value after and the reason`() {
+        audit.audit(caller = "set-weight", subject = "weight/alpha", before = "0", after = "3", reason = "owner sets alpha")
 
         verify(store).append(
-            AuditEntry(caller = "set-weight", at = now, before = "0", after = "3", reason = "owner sets alpha"),
+            AuditEntry(
+                caller = "set-weight",
+                subject = "weight/alpha",
+                at = now,
+                before = "0",
+                after = "3",
+                reason = "owner sets alpha",
+            ),
         )
     }
 }

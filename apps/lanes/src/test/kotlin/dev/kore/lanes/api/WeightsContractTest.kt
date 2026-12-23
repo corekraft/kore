@@ -101,9 +101,9 @@ class WeightsContractTest {
     @Test
     fun `writes an audit entry with caller, at, before, after and reason`() {
         val entry = component("AuditEntry")
-        assertThat(entry["required"].asList()).containsExactlyInAnyOrder("caller", "at", "before", "after", "reason")
+        assertThat(entry["required"].asList()).containsExactlyInAnyOrder("caller", "subject", "at", "before", "after", "reason")
         assertThat(entry["properties"].asMap().keys)
-            .containsExactlyInAnyOrder("caller", "at", "before", "after", "reason")
+            .containsExactlyInAnyOrder("caller", "subject", "at", "before", "after", "reason")
     }
 
     @Test

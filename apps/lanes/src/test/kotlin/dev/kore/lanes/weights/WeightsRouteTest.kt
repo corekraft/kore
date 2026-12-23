@@ -83,7 +83,8 @@ class WeightsRouteTest {
         put("/weights/audit-alpha", setWeightToken, """{"weight":3,"reason":"audit-change-alpha"}""")
 
         val entries = audits.entries().filter { it.reason == "audit-change-alpha" }
-        assertThat(entries).extracting("caller", "before", "after").containsExactly(Tuple("set-weight", "0", "3"))
+        assertThat(entries).extracting("caller", "subject", "before", "after")
+            .containsExactly(Tuple("set-weight", "weight/audit-alpha", "0", "3"))
     }
 
     @Test

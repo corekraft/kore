@@ -6,6 +6,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 data class AuditEntry(
     val caller: String,
+    val subject: String,
     val at: Instant,
     val before: String,
     val after: String,
@@ -29,7 +30,9 @@ class InMemoryAuditStore : AuditStore {
 }
 
 class AuditLog(private val store: AuditStore, private val clock: Clock) {
-    fun audit(caller: String, before: String, after: String, reason: String) {
-        store.append(AuditEntry(caller = caller, at = clock.instant(), before = before, after = after, reason = reason))
+    fun audit(caller: String, subject: String, before: String, after: String, reason: String) {
+        store.append(
+            AuditEntry(caller = caller, subject = subject, at = clock.instant(), before = before, after = after, reason = reason),
+        )
     }
 }
