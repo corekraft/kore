@@ -57,7 +57,10 @@ class HttpGitHubTransportTest {
 
     private fun serving(answer: (com.sun.net.httpserver.HttpExchange) -> Unit): HttpServer =
         HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
-            createContext("/") { exchange -> exchange.use(answer) }
+            createContext("/") { exchange ->
+                answer(exchange)
+                exchange.close()
+            }
             start()
         }
 
