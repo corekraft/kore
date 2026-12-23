@@ -8,6 +8,7 @@ import com.nimbusds.jose.jwk.RSAKey
 import com.nimbusds.jwt.JWTClaimsSet
 import com.nimbusds.jwt.SignedJWT
 import com.sun.net.httpserver.HttpServer
+import java.net.BindException
 import java.net.InetSocketAddress
 import java.security.KeyPair
 import java.security.KeyPairGenerator
@@ -20,7 +21,16 @@ class RegistrationKeys(advertisedHost: String = "127.0.0.1", port: Int = 0) : Au
     private val pair: KeyPair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
     private val keyId: String = "lanes-" + UUID.randomUUID()
     private val keySetJson: String = JWKSet(RSAKey.Builder(pair.public as RSAPublicKey).keyID(keyId).build()).toString()
-    private val server = HttpServer.create(InetSocketAddress("0.0.0.0", port), 0)
+    private val server =
+        try {
+            HttpServer.create(InetSocketAddress("0.0.0.0", port), 0)
+        } catch (failure: BindException) {
+            throw IllegalStateException(
+                "The key set port $port is already in use. Free the port, or set " +
+                    "${RegistrationTarget.KEY_SET_PORT_VARIABLE} to another number from 1 to 65535, or unset it for a free port.",
+                failure,
+            )
+        }
     val issuer: String = "http://$advertisedHost:${server.address.port}"
     val keySetAddress: String = issuer + KEY_SET_PATH
 

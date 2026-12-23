@@ -115,4 +115,21 @@ class RegistrationContractFakeTest {
     fun `treats a blank base address as no base address`() {
         assertThat(RegistrationTarget.baseAddressOf(mapOf(RegistrationTarget.VARIABLE to "  "))).isNull()
     }
+
+    @Test
+    fun `refuses a base address with no scheme, naming the variable, the value and the form to give`() {
+        assertThatThrownBy { RegistrationTarget.baseAddressOf(mapOf(RegistrationTarget.VARIABLE to "undercurrent.example")) }
+            .hasMessageContaining(RegistrationTarget.VARIABLE)
+            .hasMessageContaining("undercurrent.example")
+            .hasMessageContaining("https://")
+    }
+
+    @Test
+    fun `names the key set port and its variable when the port is already in use`() {
+        java.net.ServerSocket(0).use { taken ->
+            assertThatThrownBy { RegistrationKeys(port = taken.localPort).close() }
+                .hasMessageContaining(RegistrationTarget.KEY_SET_PORT_VARIABLE)
+                .hasMessageContaining(taken.localPort.toString())
+        }
+    }
 }
