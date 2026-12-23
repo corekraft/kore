@@ -258,7 +258,7 @@
           },
         "rpoMinutes": null,
         "rtoMinutes": 60,
-        "reason": "No backup covers the claim. The golden tags are in this database, so after its loss the golden snapshots in the store are orphans, and the store and the database are rebuilt together. A new database makes its roles and schema at its start. The rebuild steps put the access policies, atespaces and actor templates back, and each golden build runs again. A loss ends each signed-in agent sandbox, so its owner signs in again. rtoMinutes 60 is an estimate, not measured; the rebuild test of the full run measures it."
+        "reason": "No backup covers the claim. The golden tags are in this database, so after its loss the golden snapshots in the store are orphans, and the store and the database are rebuilt together. A new database makes its roles and schema at its start. The rebuild steps put the access policies, atespaces and actor templates back, and each golden build runs again. A loss ends each signed-in agent sandbox, so its owner signs in again. rtoMinutes 60 is an estimate, not measured; a live spec will measure it (ticket #8799)."
       },
       {
         "name": "vps-agent-substrate-database",
@@ -274,7 +274,7 @@
           },
         "rpoMinutes": null,
         "rtoMinutes": 60,
-        "reason": "No backup covers the claim. The golden tags are in this database, so after its loss the golden snapshots in the store are orphans, and the store and the database are rebuilt together. A new database makes its roles and schema at its start. The rebuild steps put the access policies, atespaces and actor templates back, and each golden build runs again. A loss ends each signed-in agent sandbox, so its owner signs in again. rtoMinutes 60 is an estimate, not measured; the rebuild test of the full run measures it."
+        "reason": "No backup covers the claim. The golden tags are in this database, so after its loss the golden snapshots in the store are orphans, and the store and the database are rebuilt together. A new database makes its roles and schema at its start. The rebuild steps put the access policies, atespaces and actor templates back, and each golden build runs again. A loss ends each signed-in agent sandbox, so its owner signs in again. rtoMinutes 60 is an estimate, not measured; a live spec will measure it (ticket #8799)."
       }
     ]
 }
