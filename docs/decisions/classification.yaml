@@ -1467,6 +1467,11 @@
       "home": "agent-runtime",
       "why": "Sets how Kore installs Agent Substrate, the sandbox platform that only the agent runtime owns.",
     },
+  "0372":
+    {
+      "home": "host-node",
+      "why": "Sets the memory and vCPU sizes of the kore-epyc VMs, which the host owns.",
+    },
   "0379":
     {
       "home": "agent-runtime",
