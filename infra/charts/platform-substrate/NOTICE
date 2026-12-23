@@ -56,7 +56,14 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    the golden digest Job reach that port. Thus the log of the store cannot name the address of a caller: each request
    comes from 127.0.0.1. The pod holds each TCP buffer to 512 KiB or less, so that a full load
    stays in the memory limit of the forwarder.
-11. templates/agent-runtime-golden-digest.yaml is ours: a Job that records the size and SHA-256
+11. templates/agent-runtime-sandboxes.yaml is ours. It makes the namespace
+   agent-runtime-substrate-setup with the ConfigMap substrate-setup, which holds the access policy
+   and the actor template of agent-runtime. It also makes the WorkerPool agent-runtime in
+   agent-sandbox-workers, with one worker that has room for one sandbox. Reason: agent-runtime
+   takes these from git. The record "agent-runtime gives its agent sandboxes one worker and one
+   actor template that git renders" gives each choice. Before the flag is on in nonprod, a
+   readiness check must cover the pool.
+12. templates/agent-runtime-golden-digest.yaml is ours: a Job that records the size and SHA-256
    of each golden snapshot object, and of the file that the object unpacks to, in the ConfigMap
    golden-snapshot-digests. In verify mode it fails when the store and the record differ. It never
    changes an entry. Reason: the store holds the snapshot that each sandbox starts from. A person
@@ -74,10 +81,42 @@ Before the flag is on in an environment, no other pod there can mount /var/lib/a
 it, because patches/admission.yaml refuses the pod. The node exporter of Prometheus mounts / by
 default. local, vps, nonprod and prod turn it off. managed-example does not.
 
-To remove the component: first delete each WorkerPool while ate-controller still runs. Then
-remove the protection finalizer from the sandbox configuration by hand. <context> is the
-kubeContext of the environment, in infra/environments/<environment>/environment.yaml:
+To remove the component, do these steps in this order. <context> is the kubeContext of the
+environment, in infra/environments/<environment>/environment.yaml.
+
+First delete each WorkerPool while ate-controller still runs. This command returns when they are
+gone:
+
+    kubectl --context <context> delete workerpools.ate.dev --all --all-namespaces
+
+Then remove the protection finalizer from the sandbox configuration by hand:
 
     kubectl --context <context> patch sandboxconfig gvisor-default --type merge -p '{"metadata":{"finalizers":null}}'
 
 Without this step the sandbox configuration and its definition stay in Terminating.
+
+Then turn the flag agent-substrate off. This command changes the value in the checkout from which
+you run kore:
+
+    perl -pi -e 's/"agent-substrate": true/"agent-substrate": false/' infra/environments/<environment>/environment.yaml
+
+This command must then show false:
+
+    grep '"agent-substrate"' infra/environments/<environment>/environment.yaml
+
+If the flag is on in the main branch, also merge a pull request that turns it off there. If you do
+not, a later `kore platform up` from another checkout installs the release again.
+
+Then remove the release:
+
+    kore platform uninstall kore-agent-substrate --environment <environment> --yes
+
+At the end, make sure that the two namespaces of the chart are gone. This command deletes each
+one that is still there:
+
+    kubectl --context <context> delete namespace agent-runtime-substrate-setup agent-sandbox-workers --ignore-not-found
+
+The removal keeps the volumes in ate-system and their data, so a later install finds them. This
+command lists them:
+
+    kubectl --context <context> --namespace ate-system get persistentvolumeclaim
