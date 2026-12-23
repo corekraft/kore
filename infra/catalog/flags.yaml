@@ -1170,6 +1170,11 @@
         "requires": ["app-env-record-filter"]
       },
       {
+        "name": "observability-query-data",
+        "kind": "feature",
+        "applies": ["vps", "nonprod", "prod"]
+      },
+      {
         "name": "applied-revision-header",
         "kind": "feature",
         "applies": ["nonprod", "prod"]

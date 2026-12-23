@@ -16,6 +16,7 @@ const environmentServicesDirectory = (environment: string): string =>
   `infra/environments/${environment}/services`;
 
 const serviceObservabilityComponent = "kore-service-observability";
+const observabilityQueryDataFlag = "observability-query-data";
 
 const dnsLabel = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
 const maxNameLength = 61;
@@ -208,7 +209,7 @@ export async function registrationPaths(
 }
 
 export function registeredServiceHelmArgs(
-  environment: Pick<Environment, "features">,
+  environment: Pick<Environment, "features" | "name">,
   component: string,
   names: readonly string[],
 ): string[] {
@@ -218,5 +219,11 @@ export function registeredServiceHelmArgs(
   ) {
     return [];
   }
-  return ["--set-json", `services=${JSON.stringify(names)}`];
+  return [
+    "--set-json",
+    `services=${JSON.stringify(names)}`,
+    ...(featureEnabled(environment, observabilityQueryDataFlag)
+      ? ["--set-string", `environment=${environment.name}`]
+      : []),
+  ];
 }

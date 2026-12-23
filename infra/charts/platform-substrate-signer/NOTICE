@@ -4,4 +4,5 @@ Copyright 2026 The Agent Substrate Authors. Licensed under the Apache License, V
 http://www.apache.org/licenses/LICENSE-2.0
 
 Changes: the image comes from values.yaml, pinned by digest, the container has a memory limit, and the Namespace object
-and the comments are removed.
+and the comments are removed. The ClusterRole names each signer
+as <domain>/identity, where upstream permits sign and attest for each name of the domain.
