@@ -2,6 +2,8 @@ package dev.kore.lanes.push
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 
 class LaneSubjectSchemaTest {
     private val body = sampleSubject().toJson()
@@ -32,17 +34,27 @@ class LaneSubjectSchemaTest {
         assertThat(problems).contains("\$.requests[0].sign is not one of the values the schema allows.")
     }
 
-    @Test
-    fun `refuses a title that holds an email address`() {
-        val problems = LaneSubjectSchemaCheck.problems(body.replace("Show the age of the full run", "owner@example.com"))
+    @ParameterizedTest
+    @MethodSource("fakeSecretMarkers")
+    fun `refuses a title that holds a token marker, a key marker, a home path or an email address`(marker: String) {
+        val problems = LaneSubjectSchemaCheck.problems(body.replace("Show the age of the full run", "before $marker after"))
 
         assertThat(problems).contains("\$.requests[0].title does not match the pattern of the schema.")
     }
 
-    @Test
-    fun `refuses a title that holds a home path`() {
-        val problems = LaneSubjectSchemaCheck.problems(body.replace("Show the age of the full run", "/home/agent/run"))
+    companion object {
+        @JvmStatic
+        fun fakeSecretMarkers(): List<String> =
+            listOf(
+                join("ghp", "_"),
+                join("github", "_pat_"),
+                join("-----", "BEGIN"),
+                join("/", "home", "/"),
+                join("/", "Users", "/"),
+                join("~", "/"),
+                join("owner", "@", "example.com"),
+            )
 
-        assertThat(problems).contains("\$.requests[0].title does not match the pattern of the schema.")
+        private fun join(vararg parts: String): String = parts.joinToString("")
     }
 }
