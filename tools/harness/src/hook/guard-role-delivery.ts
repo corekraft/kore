@@ -122,6 +122,22 @@ function escapes(
     .find((path) => outside(root, path, dir));
 }
 
+export function segmentFolders(
+  segments: readonly (readonly string[])[],
+  root: string,
+  cwd: string,
+): string[] {
+  let dir = isAbsolute(cwd) ? cwd : root;
+  return segments.map((segment) => {
+    const folder = dir;
+    const { name, args } = commandOf(segment);
+    if (name === "cd" && args[0] !== undefined && args[0] !== "-") {
+      dir = resolve(dir, args[0]);
+    }
+    return folder;
+  });
+}
+
 function leavesWorktree(
   segments: readonly (readonly string[])[],
   root: string,

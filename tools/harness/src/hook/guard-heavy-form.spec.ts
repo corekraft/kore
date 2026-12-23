@@ -1,0 +1,228 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import {
+  expansionRefusal,
+  heavyRunTail,
+  joinWords,
+  wrapperRefusal,
+} from "../heavy/index.js";
+import { withoutDataHeredocs } from "./guard-role-heredoc.js";
+import { splitSegments } from "./guard-shell.js";
+import { heavyRunFindings } from "./guard-heavy-form.js";
+import type { GuardContext, Verdict } from "./guard-verdict.js";
+
+vi.mock("../heavy/index.js", () => ({
+  heavyRunTail: vi.fn(),
+  wrapperRefusal: vi.fn(),
+  expansionRefusal: vi.fn(),
+  joinWords: vi.fn(),
+}));
+vi.mock("./guard-role-heredoc.js", () => ({
+  withoutDataHeredocs: vi.fn(),
+}));
+vi.mock("./guard-shell.js", () => ({
+  splitSegments: vi.fn(),
+}));
+vi.mock("./guard-verdict.js", () => ({
+  block: (rule: string, message: string) => ({
+    action: "block",
+    rule,
+    message,
+  }),
+}));
+
+const ctx = {} as GuardContext;
+const allow: Verdict = { action: "allow" };
+type Judge = (command: string, ctx: GuardContext) => Promise<Verdict>;
+
+function segmentsOf(command: string): string[][] {
+  return command.split(" && ").map((segment) => segment.split(" "));
+}
+
+function setUp(): Mock<Judge> {
+  vi.clearAllMocks();
+  vi.mocked(withoutDataHeredocs).mockImplementation((command) => command);
+  vi.mocked(splitSegments).mockImplementation((command) => segmentsOf(command));
+  vi.mocked(joinWords).mockImplementation((words) => words.join(" "));
+  vi.mocked(heavyRunTail).mockReturnValue(undefined);
+  vi.mocked(wrapperRefusal).mockReturnValue(undefined);
+  vi.mocked(expansionRefusal).mockReturnValue(undefined);
+  const judge = vi.fn<Judge>();
+  judge.mockResolvedValue(allow);
+  return judge;
+}
+
+describe("heavyRunFindings: a heavy run's form and its help", () => {
+  let judge: Mock<Judge>;
+
+  beforeEach(() => {
+    judge = setUp();
+  });
+
+  it("reads the command without its data heredoc bodies", async () => {
+    vi.mocked(withoutDataHeredocs).mockReturnValue("kept");
+
+    await heavyRunFindings("original", ctx, judge);
+
+    expect(withoutDataHeredocs).toHaveBeenCalledWith("original");
+    expect(splitSegments).toHaveBeenCalledWith("kept");
+  });
+
+  it("refuses a heavy run that has no command after its launch, with the form rule", async () => {
+    vi.mocked(heavyRunTail).mockReturnValue(undefined);
+
+    const found = await heavyRunFindings(
+      "harness harness heavy-run",
+      ctx,
+      judge,
+    );
+
+    expect(found).toEqual([
+      expect.objectContaining({ action: "block", rule: "heavy-run-form" }),
+    ]);
+    expect(judge).not.toHaveBeenCalled();
+  });
+
+  it("refuses a heavy run that has a separator and nothing after it, with the form rule", async () => {
+    vi.mocked(heavyRunTail).mockReturnValue([]);
+
+    const found = await heavyRunFindings(
+      "harness harness heavy-run --",
+      ctx,
+      judge,
+    );
+
+    expect(found).toEqual([
+      expect.objectContaining({ action: "block", rule: "heavy-run-form" }),
+    ]);
+  });
+
+  it("allows the help request of a heavy run, which names no command", async () => {
+    for (const help of [
+      "harness harness heavy-run --help",
+      "harness harness heavy-run -h",
+      "harness help harness heavy-run",
+    ]) {
+      expect(await heavyRunFindings(help, ctx, judge)).toEqual([]);
+    }
+  });
+
+  it("allows a line that names no heavy run", async () => {
+    expect(await heavyRunFindings("ls -la", ctx, judge)).toEqual([]);
+    expect(judge).not.toHaveBeenCalled();
+  });
+});
+
+describe("heavyRunFindings: the judge and the wrapper and expansion rules", () => {
+  let judge: Mock<Judge>;
+
+  beforeEach(() => {
+    judge = setUp();
+  });
+
+  it("judges the command after the separator with the judge, and passes the judge's allowance", async () => {
+    vi.mocked(heavyRunTail).mockReturnValue(["cp", "a", "b"]);
+
+    const found = await heavyRunFindings(
+      "harness harness heavy-run -- cp a b",
+      ctx,
+      judge,
+    );
+
+    expect(judge).toHaveBeenCalledWith("cp a b", ctx);
+    expect(found).toEqual([]);
+  });
+
+  it("refuses a wrapper with the heavy-run rule, and keeps the judge's refusal beside it", async () => {
+    vi.mocked(heavyRunTail).mockReturnValue(["bash", "-c", "rm x"]);
+    vi.mocked(wrapperRefusal).mockReturnValue("the wrapper runs a program");
+    const refusal: Verdict = {
+      action: "block",
+      rule: "role-worktree",
+      message: "outside",
+    };
+    judge.mockResolvedValue(refusal);
+
+    const found = await heavyRunFindings(
+      "harness harness heavy-run -- bash -c 'rm x'",
+      ctx,
+      judge,
+    );
+
+    expect(found).toEqual([
+      expect.objectContaining({
+        action: "block",
+        rule: "heavy-run",
+        message: "the wrapper runs a program",
+      }),
+      refusal,
+    ]);
+  });
+
+  it("refuses a shell expansion with the heavy-run rule, reading the expansion from the command after the separator", async () => {
+    vi.mocked(heavyRunTail).mockReturnValue(["cp", "$HOME/a", "b"]);
+    vi.mocked(expansionRefusal).mockReturnValue("the shell expands it");
+
+    const found = await heavyRunFindings(
+      "harness harness heavy-run -- cp $HOME/a b",
+      ctx,
+      judge,
+    );
+
+    expect(expansionRefusal).toHaveBeenCalledWith(["cp", "$HOME/a", "b"]);
+    expect(found).toEqual([
+      expect.objectContaining({ action: "block", rule: "heavy-run" }),
+    ]);
+  });
+
+  it("judges each heavy run of one command on its own", async () => {
+    vi.mocked(heavyRunTail)
+      .mockReturnValueOnce(["cp", "a", "b"])
+      .mockReturnValueOnce(["rm", "c"]);
+
+    await heavyRunFindings(
+      "harness harness heavy-run -- cp a b && harness harness heavy-run -- rm c",
+      ctx,
+      judge,
+    );
+
+    expect(judge.mock.calls.map((call) => call[0])).toEqual(["cp a b", "rm c"]);
+  });
+});
+
+describe("heavyRunFindings: the launch is read at the command position", () => {
+  let judge: Mock<Judge>;
+
+  beforeEach(() => {
+    judge = setUp();
+  });
+
+  it("allows a line that names the launch words after another command", async () => {
+    expect(
+      await heavyRunFindings("echo harness harness heavy-run", ctx, judge),
+    ).toEqual([]);
+  });
+
+  it("refuses a launch that follows an assignment", async () => {
+    expect(
+      await heavyRunFindings(
+        "KORE_NOTE=1 harness harness heavy-run",
+        ctx,
+        judge,
+      ),
+    ).toEqual([
+      expect.objectContaining({ action: "block", rule: "heavy-run-form" }),
+    ]);
+  });
+
+  it("refuses a launch through node", async () => {
+    expect(
+      await heavyRunFindings(
+        "node skills/bin/harness.mjs harness heavy-run",
+        ctx,
+        judge,
+      ),
+    ).toEqual([
+      expect.objectContaining({ action: "block", rule: "heavy-run-form" }),
+    ]);
+  });
+});

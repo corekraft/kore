@@ -19,8 +19,8 @@ function exitCodeOf(
 
 function reasonOf(code: number | null, request: LockRequest): string {
   return code === EXIT_NOT_RUN
-    ? `the wait for the heavy lock ended after ${request.waitSeconds} seconds`
-    : `the heavy lock at ${request.lockPath} could not be taken (flock exit ${String(code)})`;
+    ? `the wait for the heavy lock ended after ${request.waitSeconds} seconds, so run the command again when the holder of the lock finishes`
+    : `the heavy lock at ${request.lockPath} could not be taken (flock exit ${String(code)}), so check that the lock folder exists and is writable, then run the command again`;
 }
 
 export function takeHeavyLock(request: LockRequest): Promise<LockOutcome> {
@@ -52,7 +52,7 @@ export function takeHeavyLock(request: LockRequest): Promise<LockOutcome> {
     child.on("error", (error) =>
       resolve({
         started: false,
-        reason: `flock did not start: ${error.message}`,
+        reason: `flock did not start (${error.message}), so install flock or put it on PATH, then run the command again`,
       }),
     );
     child.on("close", (code, signal) =>

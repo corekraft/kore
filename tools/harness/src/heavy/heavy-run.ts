@@ -30,6 +30,7 @@ export interface LockRequest {
 export interface HeavyRunDeps {
   env: Readonly<Record<string, string | undefined>>;
   root: string;
+  cwd: string;
   lockFolder: string;
   judge(command: string): Promise<Judgement>;
   canonical(path: string): string;
@@ -51,7 +52,7 @@ function namesLockFolder(
   deps: HeavyRunDeps,
   folder: string,
 ): boolean {
-  const full = deps.canonical(resolve(deps.root, word));
+  const full = deps.canonical(resolve(deps.cwd, word));
   return full === folder || full.startsWith(`${folder}/`);
 }
 
@@ -92,7 +93,7 @@ export async function runUnderLock(
     argv,
     lockPath: `${deps.lockFolder}/${HEAVY_LOCK_NAME}`,
     waitSeconds: HEAVY_LOCK_WAIT_SECONDS,
-    cwd: deps.root,
+    cwd: deps.cwd,
     env: { ...deps.env, [HELD_MARK]: "1" },
   });
   if (!outcome.started) {

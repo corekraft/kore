@@ -1,8 +1,10 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -10,8 +12,12 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { canonicalPath, takeHeavyLock } from "../../src/heavy/heavy-lock.js";
-import { EXIT_NOT_RUN, HELD_MARK } from "../../src/heavy/heavy-run-rules.js";
+import {
+  canonicalPath,
+  EXIT_NOT_RUN,
+  HELD_MARK,
+  takeHeavyLock,
+} from "../../src/heavy/index.js";
 
 let dir = "";
 let holder: ChildProcess | undefined;
@@ -72,17 +78,46 @@ describe("takeHeavyLock", () => {
     const outcome = await takeHeavyLock(request(["true"], 1));
     expect(outcome).toEqual({
       started: false,
-      reason: "the wait for the heavy lock ended after 1 seconds",
+      reason:
+        "the wait for the heavy lock ended after 1 seconds, so run the command again when the holder of the lock finishes",
     });
+  });
+
+  it("says what to check when the lock cannot be taken", async () => {
+    const lanes = join(dir, "lanes");
+    mkdirSync(lanes);
+    chmodSync(lanes, 0o500);
+    try {
+      const outcome = await takeHeavyLock(request(["true"], 1));
+      expect(outcome).toEqual({
+        started: false,
+        reason: expect.stringContaining(
+          "check that the lock folder exists and is writable",
+        ),
+      });
+    } finally {
+      chmodSync(lanes, 0o755);
+    }
   });
 
   it("waits for a holder that releases the lock in time, then runs", async () => {
     const lockPath = join(dir, "lanes", "heavy.lock");
     await holdLock(lockPath);
-    const release = setTimeout(releaseHolder, 300);
-    const outcome = await takeHeavyLock(request(["sh", "-c", "exit 0"], 10));
+    let releasedAt = 0;
+    const release = setTimeout(() => {
+      releasedAt = Date.now();
+      releaseHolder();
+    }, 300);
+    const ran = join(dir, "ran");
+    const outcome = await takeHeavyLock(
+      request(["sh", "-c", `date +%s%3N > ${ran}`], 10),
+    );
     clearTimeout(release);
     expect(outcome).toEqual({ started: true, code: 0 });
+    expect(releasedAt).toBeGreaterThan(0);
+    expect(Number(readFileSync(ran, "utf8"))).toBeGreaterThanOrEqual(
+      releasedAt,
+    );
   });
 });
 
