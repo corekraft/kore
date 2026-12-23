@@ -41,6 +41,14 @@ The trust must not depend on a Helm run of Argo CD. The CA lives in the cluster.
 - A values file that later sets `configs.tls.certificates` fails the scan. Changing that needs a new decision record, because it gives the entry a second writer.
 - The live test runs on a throwaway cluster. It proves the Helm behavior for this object. It does not prove the Argo CD sync; that is the live proof on kore-nonprod.
 
+## Way back
+
+Turning the flag off does not remove the entry. Argo CD keeps trusting the registry CA until a person deletes the entry. To delete it, run this command in the cluster context of the environment:
+
+`kubectl --context <context> --namespace argocd patch configmap argocd-tls-certs-cm --type=json --patch '[{"op":"remove","path":"/data/<registry host>"}]'`
+
+Replace `<registry host>` with the host of the registry address, without its port. Run the command only after the flag is off, and only when no repository on Argo CD uses that registry.
+
 ## Acceptance criteria
 
 - The scan test `no environment values file sets configs.tls.certificates, so the Argo CD release writes no registry trust entry` passes.
