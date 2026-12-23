@@ -1,5 +1,7 @@
 package dev.kore.agentruntime.config
 
+import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.ExpirySweeper
 import java.time.Duration
@@ -19,9 +21,10 @@ import org.springframework.scheduling.config.ScheduledTaskHolder
 class SweepScheduleTest {
     private val sweeper = Mockito.mock(ExpirySweeper::class.java)
 
-    private val runner = ApplicationContextRunner()
+    private fun runner(substrate: Boolean = true) = ApplicationContextRunner()
         .withInitializer(ConfigDataApplicationContextInitializer())
         .withBean(ExpirySweeper::class.java, { sweeper })
+        .withBean(FlagSource::class.java, { FlagSource { flag, _ -> substrate && flag == SUBSTRATE } })
         .withUserConfiguration(SweepSchedule::class.java)
 
     @Test
@@ -30,16 +33,40 @@ class SweepScheduleTest {
     ) {
         Mockito.`when`(sweeper.sweep()).thenReturn(listOf(ArchiveNotConfirmed("sandbox-7", "the store is down")))
 
-        runner.run { context ->
+        runner().run { context ->
             val tasks = context.getBean(ScheduledTaskHolder::class.java).scheduledTasks.map { it.task }
             assertEquals(listOf(Duration.ofSeconds(60)), tasks.map { (it as FixedDelayTask).intervalDuration })
         }
-        runner
+        runner()
             .withPropertyValues("agent-runtime.expiry.sweep-seconds=1")
             .run {
                 Mockito.verify(sweeper, Mockito.timeout(10_000).atLeast(3)).sweep()
             }
 
         assertTrue(output.all.contains("archive not confirmed for sandbox-7"))
+    }
+
+    @Test
+    fun `with Substrate off, the sweep asks nothing of the agent sandboxes`() {
+        runner(substrate = false).run { context -> context.getBean(SweepSchedule::class.java).sweep() }
+
+        Mockito.verifyNoInteractions(sweeper)
+    }
+
+    @Test
+    fun `a Substrate flag that changes while the service runs does not stop the sweep`() {
+        var substrate = true
+        val changing = ApplicationContextRunner()
+            .withInitializer(ConfigDataApplicationContextInitializer())
+            .withBean(ExpirySweeper::class.java, { sweeper })
+            .withBean(FlagSource::class.java, { FlagSource { flag, _ -> substrate && flag == SUBSTRATE } })
+            .withUserConfiguration(SweepSchedule::class.java)
+
+        changing.run { context ->
+            substrate = false
+            context.getBean(SweepSchedule::class.java).sweep()
+        }
+
+        Mockito.verify(sweeper, Mockito.atLeast(1)).sweep()
     }
 }
