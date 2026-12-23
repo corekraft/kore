@@ -11,14 +11,16 @@ import org.junit.jupiter.params.provider.ValueSource
 
 class CredentialProviderTest {
     @Test
-    fun `answers the value to a worker that holds the grant`() {
+    fun `answers the value to a worker that holds the grant and keeps it out of the log`() {
         val secret = freshSecret()
-        val provider = providerOver(FakeGrants("alpha" to identity("alpha")), storeHolding(secret), mutableListOf())
+        val lines = mutableListOf<String>()
+        val provider = providerOver(FakeGrants("alpha" to identity("alpha")), storeHolding(secret), lines)
 
         val result = provider.fetch(URI, actorOf("alpha"))
 
         val value = assertInstanceOf(FetchResult.Value::class.java, result)
         assertEquals(secret, String(value.bytes))
+        assertFalse(lines.single().contains(secret))
     }
 
     @Test
@@ -63,11 +65,16 @@ class CredentialProviderTest {
         val store = storeHolding(freshSecret())
         val grants = FakeGrants(
             "alpha" to identity("alpha", endsAt = NOW.minusSeconds(1)),
+            "bravo" to identity("bravo"),
+            "delta" to identity("delta", secretNames = emptySet()),
         )
+        grants.revoke("bravo")
         val provider = providerOver(grants, store, mutableListOf())
 
         assertInstanceOf(FetchResult.Refused::class.java, provider.fetch(URI, actorOf("alpha")))
+        assertInstanceOf(FetchResult.Refused::class.java, provider.fetch(URI, actorOf("bravo")))
         assertInstanceOf(FetchResult.Refused::class.java, provider.fetch(URI, actorOf("charlie")))
+        assertInstanceOf(FetchResult.Refused::class.java, provider.fetch(URI, actorOf("delta")))
 
         assertTrue(store.reads.isEmpty())
     }

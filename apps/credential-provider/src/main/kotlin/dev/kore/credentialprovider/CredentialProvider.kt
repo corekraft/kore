@@ -51,13 +51,13 @@ class CredentialProvider(
         if (identity.revoked) {
             throw Refusal(
                 "worker identity ${identity.workerIdentityId} was revoked",
-                "Ask Identity to issue a new worker identity for sandbox-$sandboxId.",
+                "Start a new sandbox with a new sandbox id, which gets a new worker identity.",
             )
         }
         if (!clock.instant().isBefore(identity.endsAt)) {
             throw Refusal(
                 "worker identity ${identity.workerIdentityId} ended at ${identity.endsAt}",
-                "Ask Identity to issue a new worker identity for sandbox-$sandboxId.",
+                "Start a new sandbox with a new sandbox id, which gets a new worker identity.",
             )
         }
         if (identity.suborg != uri.suborg) {
@@ -69,7 +69,7 @@ class CredentialProvider(
         if (uri.grantName !in identity.secretNames) {
             throw Refusal(
                 "worker identity ${identity.workerIdentityId} holds no grant named ${uri.grantName}",
-                "Ask Identity to grant ${uri.grantName} to sandbox-$sandboxId.",
+                "Start a new sandbox that asks for ${uri.grantName}, which the suborg ${uri.suborg} must approve.",
             )
         }
 
