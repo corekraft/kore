@@ -14,7 +14,7 @@ Today the code maps each kind to a fixed secret name. The kind `model` maps to `
 
 ## The store path
 
-The store path is `secret/data/kore-workers/<suborg>/<grant-name>`, in the field `value`. The provider reads it with the read capability only. [The secret store layout decision](https://github.com/corekraft/kore/issues/8388#issuecomment-7970768156) sets the layout.
+The store path is `secret/data/kore-workers/<suborg>/<grant-name>`, in the field `value`. The credential provider (`apps/credential-provider`) reads it with the read capability only. [The secret store layout decision](https://github.com/corekraft/kore/issues/8388#issuecomment-7970768156) sets the layout.
 
 ## The read
 

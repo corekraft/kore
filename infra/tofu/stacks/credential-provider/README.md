@@ -25,5 +25,7 @@ operator token that applies it is short-lived, and it is never stored in this
 directory.
 
 The stack declares no backend. `tofu validate` runs offline in CI
-(`mise run validate-tofu`). A person runs `tofu plan` and `tofu apply`, never CI
-or an agent. The stack has no apply step in this change.
+(`mise run validate-tofu`). A person runs `tofu plan` and `tofu apply`. Only a
+person holds the recovery shares that make the operator token. Read
+[The kore-suborgs role and its templated policy are OpenTofu's](https://github.com/corekraft/kore/blob/main/docs/decisions/0212-the-kore-suborgs-role-and-its-templated-policy-are-opentofu-s-as-the-fallback-of-0167.md).
+This change holds no apply step.
