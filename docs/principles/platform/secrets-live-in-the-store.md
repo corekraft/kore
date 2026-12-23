@@ -45,6 +45,7 @@ are:
 - [The captured certificate Secret is a recorded exception to secrets living only in the store](../../domains/data-protection/decisions/0303-the-captured-certificate-secret-is-a-recorded-exception-to-secrets-living-only-in-the-store.md)
 - [The ledger copy write credential is a recorded exception to secrets living only in the store](../../domains/data-protection/decisions/0314-the-ledger-copy-write-credential-is-a-recorded-exception-to-secrets-living-only-in-the-store.md)
 - [The spike token file of kore-agent-runner is a recorded exception to secrets living only in the store, ending with the spike](../../domains/secrets/decisions/0324-the-spike-token-file-of-kore-agent-runner-is-a-recorded-exception-to-secrets-living-only-in-the-store-ending-with-the-spike.md)
+- [The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store](../../domains/agent-runtime/decisions/0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md)
 
 _Enforced: `secret-path`, `sops-plaintext`._
 

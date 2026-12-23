@@ -1437,4 +1437,9 @@
       "home": "agent-runtime",
       "why": "Adopts Agent Substrate under the one API of the agent runtime, which only the agent runtime owns.",
     },
+  "0358":
+    {
+      "home": "agent-runtime",
+      "why": "Records the signing keys that Agent Substrate holds in the cluster, which only the agent runtime uses.",
+    },
 }
