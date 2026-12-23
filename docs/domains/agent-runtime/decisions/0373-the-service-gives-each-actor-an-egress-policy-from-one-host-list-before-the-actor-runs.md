@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The service gives each agent sandbox an egress policy from one host list in git, and reads it back before each resume and each command.
+summary: The service gives each agent sandbox an egress policy from one host list in git, and reads it back before each resume, each command and each terminal.
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
@@ -33,8 +33,8 @@ install need.
 2. GitHub and package sources are not on the list.
 3. The service creates the egress policy of an actor after it creates the actor
    and before it resumes it.
-4. Before each resume and each command, the service reads the policy back and
-   compares it with the list.
+4. Before each resume, each command and each terminal, the service reads the
+   policy back and compares it with the list.
 5. The service starts nothing when the policy is absent, empty or different.
 6. The policy passes TLS to each host by its name, on port 443 only. The gateway
    does not decrypt it.
@@ -46,8 +46,8 @@ install need.
 
 - A new host needs a change in git and a new image of the service.
 - The work in a sandbox gets no code from GitHub and installs no package.
-- A policy that a person changed stops the next resume and the next command of
+- A policy that a person changed stops the next resume, command and terminal of
   that sandbox.
-- Each command needs one more call to the Substrate API.
+- Each command and each terminal needs one more call to the Substrate API.
 - The download host of the installer stays on the policy after the install.
 - A check of a running sandbox compares its live policy with the list in git.

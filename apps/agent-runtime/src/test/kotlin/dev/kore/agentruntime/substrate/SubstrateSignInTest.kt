@@ -61,7 +61,7 @@ class SubstrateSignInTest {
         cluster.delete("7")
 
         assertEquals(setOf("get", "create", "resume", "delete"), ate.calls.map { it.substringBefore(' ') }.toSet())
-        assertEquals(setOf("actor"), ate.calls.map { it.split(' ')[1] }.toSet())
+        assertEquals(setOf("actor", "egress-policy"), ate.calls.map { it.split(' ')[1] }.toSet())
         assertEquals(1, ate.calls.count { it.endsWith("--template sandbox-template") })
     }
 
