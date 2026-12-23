@@ -11,15 +11,14 @@ const MARKER = "SECRET-CIPHER-MARKER";
 const CIPHER = Buffer.from(`${MARKER}\u0001\u00ff`, "latin1");
 const PLAIN = Buffer.from([0x1f, 0x8b, 0x08, 0x00]);
 
-function runnerReturning(stdoutBytes: Buffer | undefined): Runner {
-  return {
-    run: vi.fn<Runner["run"]>(async () => ({
-      stdout: "",
-      ...(stdoutBytes === undefined ? {} : { stdoutBytes }),
-      stderr: "",
-      code: 0,
-    })),
-  };
+function runnerReturning(stdoutBytes: Buffer | undefined) {
+  const run = vi.fn<Runner["run"]>(async () => ({
+    stdout: "",
+    ...(stdoutBytes === undefined ? {} : { stdoutBytes }),
+    stderr: "",
+    code: 0,
+  }));
+  return { runner: { run }, run };
 }
 
 function runnerFailingWith(error: unknown): Runner {
@@ -32,12 +31,12 @@ function runnerFailingWith(error: unknown): Runner {
 
 describe("ageDecryptBytes", () => {
   it("pipes the binary ciphertext in and returns the plaintext bytes out", async () => {
-    const runner = runnerReturning(PLAIN);
+    const { runner, run } = runnerReturning(PLAIN);
 
     await expect(ageDecryptBytes(runner, IDENTITY, CIPHER)).resolves.toEqual(
       PLAIN,
     );
-    expect(runner.run).toHaveBeenCalledWith(
+    expect(run).toHaveBeenCalledWith(
       "age",
       ["--decrypt", "--identity", IDENTITY],
       { inputBytes: CIPHER, output: "bytes" },
@@ -46,7 +45,7 @@ describe("ageDecryptBytes", () => {
 
   it("refuses when the runner returns no bytes, rather than an empty dump", async () => {
     await expect(
-      ageDecryptBytes(runnerReturning(undefined), IDENTITY, CIPHER),
+      ageDecryptBytes(runnerReturning(undefined).runner, IDENTITY, CIPHER),
     ).rejects.toThrow(/returned no bytes; nothing was loaded/);
   });
 
