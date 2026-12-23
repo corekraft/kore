@@ -10,6 +10,7 @@ import java.net.Socket
 import java.time.Duration
 import java.io.IOException
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -22,12 +23,15 @@ private class FakeRouter(private val incoming: InputStream) : Socket() {
     val sent = ByteArrayOutputStream()
     @Volatile
     var closed = false
+    var lastTimeout = -1
 
     override fun getInputStream(): InputStream = incoming
 
     override fun getOutputStream() = sent
 
-    override fun setSoTimeout(timeout: Int) = Unit
+    override fun setSoTimeout(timeout: Int) {
+        lastTimeout = timeout
+    }
 
     override fun close() {
         closed = true
@@ -149,31 +153,53 @@ class RouterChannelTest {
     fun `a terminal is the bytes of a websocket to the named actor`() {
         val channel = channel("HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept: abc\r\n\r\nscreen")
 
-        val terminal = channel.terminal("sandbox-7", "build", "a2V5", 40, 90)
+        val terminal = channel.terminal("sandbox-7", "build", "dGhlIHNhbXBsZSBub25jZQ==", 40, 90)
         terminal.toActor.write("typed".toByteArray())
 
         assertEquals("abc", terminal.accept)
         assertEquals("screen", terminal.fromActor.readAllBytes().decodeToString())
         val sent = router.sent.toString()
         assertTrue(sent.startsWith("GET /terminal?name=build&rows=40&cols=90 HTTP/1.1\r\n"), sent)
-        assertTrue("\r\nSec-WebSocket-Key: a2V5\r\n" in sent && sent.endsWith("\r\n\r\ntyped"), sent)
+        assertTrue("\r\nate-target-actor: trial-space/sandbox-7\r\n" in sent, sent)
+        assertTrue("\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n" in sent && sent.endsWith("\r\n\r\ntyped"), sent)
+        assertEquals(0, router.lastTimeout)
+    }
+
+    @Test
+    fun `a terminal name or key that is not a token sends nothing to the router`() {
+        val channel = channel("")
+
+        assertThrows(SandboxActionUnavailable::class.java) { channel.terminal("sandbox-7", "main\r\nX: y", "dGhlIHNhbXBsZSBub25jZQ==", 24, 80) }
+        assertThrows(SandboxActionUnavailable::class.java) { channel.terminal("sandbox-7", "main", "dGhlIHNhbXBsZSBub25jZQ== x", 24, 80) }
+
+        assertEquals("", router.sent.toString())
+        assertFalse(router.closed)
     }
 
     @Test
     fun `a router that refuses the websocket gives its reason, and the call is not sent again`() {
         val channel = channel(answer("403 Forbidden", "agent-runtime may not reach this actor"))
 
-        val failed = assertThrows(SubstrateFailed::class.java) { channel.terminal("sandbox-7", "main", "a2V5", 24, 80) }
+        val failed = assertThrows(SubstrateFailed::class.java) { channel.terminal("sandbox-7", "main", "dGhlIHNhbXBsZSBub25jZQ==", 24, 80) }
 
         assertTrue(router.closed && !failed.retry && !failed.mayHaveRun, failed.message)
         assertTrue("agent-runtime may not reach this actor" in failed.message.orEmpty(), failed.message)
     }
 
     @Test
+    fun `a router that sheds load for a terminal may be sent again`() {
+        val channel = channel(answer("429 Too Many Requests", "busy"))
+
+        val failed = assertThrows(SubstrateFailed::class.java) { channel.terminal("sandbox-7", "main", "dGhlIHNhbXBsZSBub25jZQ==", 24, 80) }
+
+        assertTrue(failed.retry && !failed.mayHaveRun, failed.message)
+    }
+
+    @Test
     fun `a router that fails on its side for a terminal may be sent again`() {
         val channel = channel(answer("502 Bad Gateway", "relay is down"))
 
-        val failed = assertThrows(SubstrateFailed::class.java) { channel.terminal("sandbox-7", "main", "a2V5", 24, 80) }
+        val failed = assertThrows(SubstrateFailed::class.java) { channel.terminal("sandbox-7", "main", "dGhlIHNhbXBsZSBub25jZQ==", 24, 80) }
 
         assertTrue(failed.retry && !failed.mayHaveRun, failed.message)
     }

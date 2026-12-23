@@ -24,6 +24,8 @@ private const val BODY_LIMIT = 65536
 private const val ANSWER_LIMIT = 8 * 1024 * 1024
 private const val DETAIL_LIMIT = 300
 private const val HEADER_LINE_LIMIT = 8192
+private val TERMINAL_NAME = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,62}")
+private val SOCKET_KEY = Regex("[A-Za-z0-9+/]{22}==")
 
 private class Answer(val status: Int, val headers: Map<String, String>, val rest: InputStream)
 
@@ -75,6 +77,17 @@ class RouterChannel(
     }
 
     override fun terminal(actor: String, name: String, key: String, rows: Int, cols: Int): ActorTerminal {
+        if (!TERMINAL_NAME.matches(name)) {
+            throw SandboxActionUnavailable(
+                "blocked: the terminal name is not valid. Send 1 to 63 letters, digits, - and _, " +
+                    "starting with a letter or a digit.",
+            )
+        }
+        if (!SOCKET_KEY.matches(key)) {
+            throw SandboxActionUnavailable(
+                "blocked: the websocket key is not valid. Send the Sec-WebSocket-Key header of the request.",
+            )
+        }
         val headers = listOf(
             "Upgrade: websocket",
             "Connection: Upgrade",
@@ -185,7 +198,7 @@ class RouterChannel(
     private fun refused(actor: String, status: Int, detail: String, command: Boolean = true) = SubstrateFailed(
         "atenet-router answered $status for the actor $actor: ${detail.take(DETAIL_LIMIT)} " +
             "Run kubectl-ate get actor $actor -a ${settings.atespace} and read the log of atenet-router.",
-        retry = command || status >= 500,
+        retry = command || status >= 500 || status == 408 || status == 429,
         mayHaveRun = command,
     )
 }
