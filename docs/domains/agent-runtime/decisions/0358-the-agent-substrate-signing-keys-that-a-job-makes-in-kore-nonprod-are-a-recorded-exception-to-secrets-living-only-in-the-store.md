@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: A Job in kore-nonprod can make the CA and JWT signing keys of Agent Substrate and keep them as Kubernetes Secrets, each mounted only by the parts that need it, until the secrets store serves them or 2027-03-31.
+summary: A Job in kore-nonprod can make the CA and JWT signing keys of Agent Substrate and keep them as Kubernetes Secrets, each mounted only by the parts that the record names, until the secrets store serves them or 2027-03-31.
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
@@ -90,9 +90,7 @@ no agent sandbox runs.
 7. Confirm that each part is ready and that one actor runs.
 
 A rotation replaces the old key, so certificates and tokens of the old key
-fail. The stop of an agent sandbox after a suspected leak is a recorded
-exception to
-[It just works](../../../principles/platform/it-just-works.md).
+fail until each part restarts.
 
 ### When it ends
 
@@ -121,8 +119,10 @@ limits:
 - The cluster ends at most 24 hours after its start. The proof shows that no
   cluster, container or volume of the run stays.
 - The keys die with the cluster.
-- No cluster starts until a named party may delete it. A guard refuses
-  `k3d cluster delete` to an agent. No agent works around the guard.
+- Before the start, the proof names the person or session that may delete the
+  cluster. No cluster starts without one. That party deletes it within 24 hours.
+- A guard refuses `k3d cluster delete` to an agent. No agent works around the
+  guard.
 - The run takes the lease `~/lanes/local.lease` and obeys the load limits.
 
 ## Consequences
@@ -135,3 +135,6 @@ limits:
   the hosts that the egress gateway inspects.
 - A later change that installs a part of the table adds its key to the Job. A
   key or a reader that the table does not name needs a new record.
+- A rotation is not yet free of downtime. The change that turns the flag on
+  solves this or records it as an exception to
+  [It just works](../../../principles/platform/it-just-works.md).
