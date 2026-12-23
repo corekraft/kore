@@ -16,14 +16,17 @@ data class SubjectRefusal(
     val rule: String,
 ) {
     val fix: String
-        get() = fixes[rule] ?: "Change the field so that it meets the layout."
+        get() =
+            fieldFixes[pointer.substringAfterLast('/')]?.get(rule)
+                ?: fixes[rule]
+                ?: "Change the field so that it meets the layout."
 }
 
 private val fixes =
     mapOf(
         "maxBytes" to "Send a body of at most 16 KiB.",
         "maxItems" to "Send at most 50 requests.",
-        "maxLength" to "Shorten the value: 120 characters for a title, 60 for a key, 80 for a link.",
+        "maxLength" to "Shorten the value to its limit.",
         "minLength" to "Send at least one character.",
         "pattern" to "Send a value of the shape that the layout names.",
         "enum" to "Send one of the words that the layout lists.",
@@ -40,7 +43,6 @@ private const val REQUESTS_MAX = 50
 private const val KEY_MAX = 60
 private const val TITLE_MAX = 120
 private const val PRODUCT_MAX = 40
-private const val CURRENCY_LENGTH = 3
 
 private val stationNames = listOf("received", "grilling", "specced", "delivering", "live")
 private val bandWords = setOf("normal", "late", "old", "unknown")
@@ -54,6 +56,49 @@ private val productShape = Regex("[a-z0-9-]{1,40}")
 private val linkShape = Regex("""https://github\.com/corekraft/[^/\s]+/(issues|pull)/[0-9]+""")
 private val currencyShape = Regex("[A-Z]{3}")
 private val tailnetShape = Regex("""\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])(?:\.\d{1,3}){2}\b""")
+
+private val timeFix = "Send a UTC time that ends in Z, such as 2026-12-23T08:00:00Z."
+private val linkFix =
+    "Send a link to an issue or a pull request of https://github.com/corekraft/, " +
+        "such as https://github.com/corekraft/kore/issues/1."
+private val countFix = "Send a whole number of 0 or more."
+private val stationFix = "Send one of ${stationNames.joinToString(", ")}."
+private val bandFix = "Send one of ${bandWords.joinToString(", ")}."
+private val signFix = "Send one of ${signWords.joinToString(", ")}."
+
+private val fieldFixes: Map<String, Map<String, String>> =
+    mapOf(
+        "schemaVersion" to mapOf("enum" to "Send schemaVersion as the whole number 1."),
+        "kind" to mapOf("enum" to "Send kind as the word lane."),
+        "product" to
+            mapOf(
+                "pattern" to
+                    "Send a product of 1 to $PRODUCT_MAX characters: lower-case letters, " +
+                    "digits and hyphens, such as undercurrent."
+            ),
+        "observedAt" to mapOf("minLength" to timeFix, "pattern" to timeFix),
+        "title" to
+            mapOf(
+                "minLength" to "Send a title of at least one character.",
+                "maxLength" to "Shorten the title to $TITLE_MAX characters or fewer.",
+            ),
+        "key" to
+            mapOf(
+                "minLength" to "Send a key of at least one character.",
+                "maxLength" to "Shorten the key to $KEY_MAX characters or fewer.",
+            ),
+        "link" to
+            mapOf(
+                "minLength" to linkFix,
+                "maxLength" to "Shorten the link to $TEXT_MAX characters or fewer.",
+                "pattern" to linkFix,
+            ),
+        "currency" to mapOf("pattern" to "Send three capital letters, such as USD, or null."),
+        "station" to mapOf("enum" to stationFix),
+        "band" to mapOf("enum" to bandFix),
+        "sign" to mapOf("enum" to signFix),
+        "spendCents" to mapOf("type" to countFix, "minimum" to countFix),
+    ) + stationNames.associateWith { mapOf("type" to countFix, "minimum" to countFix) }
 
 private fun hidesText(text: String): Boolean =
     containsRedaction(text) ||
@@ -71,7 +116,7 @@ private class SubjectWalk {
         }
         field(node, "", "kind") { value, pointer -> word(value, pointer, setOf("lane")) }
         field(node, "", "product") { value, pointer ->
-            text(value, pointer, 1, PRODUCT_MAX) { productShape.matches(it) }
+            shape(value, pointer) { productShape.matches(it) }
         }
         field(node, "", "observedAt") { value, pointer ->
             text(value, pointer, 1, TEXT_MAX) { UtcDateTime.isValid(it) }
@@ -117,6 +162,7 @@ private class SubjectWalk {
         }
         field(node, pointer, "link") { value, path ->
             text(value, path, 1, TEXT_MAX) { linkShape.matches(it) }
+            redacted(value, path)
         }
         field(node, pointer, "station") { value, path -> word(value, path, stationNames.toSet()) }
         field(node, pointer, "band") { value, path -> word(value, path, bandWords) }
@@ -125,9 +171,7 @@ private class SubjectWalk {
             if (!value.isNull) count(value, path)
         }
         field(node, pointer, "currency") { value, path ->
-            if (!value.isNull) {
-                text(value, path, CURRENCY_LENGTH, CURRENCY_LENGTH) { currencyShape.matches(it) }
-            }
+            if (!value.isNull) shape(value, path) { currencyShape.matches(it) }
         }
         val spend = node.get("spendCents")
         val currency = node.get("currency")
@@ -187,6 +231,18 @@ private class SubjectWalk {
         } else if (length > max) {
             refuse(pointer, "maxLength")
         } else if (!valid(text)) {
+            refuse(pointer, "pattern")
+        }
+    }
+
+    private fun shape(
+        value: JsonNode,
+        pointer: String,
+        valid: (String) -> Boolean,
+    ) {
+        if (!value.isString) {
+            refuse(pointer, "type")
+        } else if (!valid(value.stringValue())) {
             refuse(pointer, "pattern")
         }
     }

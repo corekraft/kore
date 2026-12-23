@@ -1,6 +1,6 @@
 package dev.kore.bff.cockpit
 
-private val ownerNames = listOf("jun jose", "junners")
+internal val ownerNames = listOf("jun jose", "junners")
 private val tokenShapes =
     listOf(
         Regex("""\bgh[opsur]_[A-Za-z0-9]{8,}"""),
