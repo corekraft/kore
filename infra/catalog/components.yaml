@@ -790,6 +790,32 @@
         "readiness": ["deployment/podcertificate-controller"]
       },
       {
+        "name": "kore-agent-substrate-crds",
+        "phase": "core",
+        "namespace": "ate-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-substrate-crds",
+        "version": "local",
+        "featureFlag": "agent-substrate",
+        "ownsCRDs": ["sandboxconfigs.ate.dev", "workerpools.ate.dev"],
+        "dependencies": [],
+        "timeout": "5m",
+        "readiness": ["crd/workerpools.ate.dev", "crd/sandboxconfigs.ate.dev"]
+      },
+      {
+        "name": "kore-agent-substrate",
+        "phase": "core",
+        "namespace": "ate-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-substrate",
+        "version": "local",
+        "featureFlag": "agent-substrate",
+        "ownsCRDs": [],
+        "dependencies": ["kore-agent-substrate-crds"],
+        "timeout": "5m",
+        "readiness": ["sandboxconfig/gvisor-default"]
+      },
+      {
         "name": "kore-crossplane-functions",
         "phase": "core",
         "namespace": "crossplane-system",

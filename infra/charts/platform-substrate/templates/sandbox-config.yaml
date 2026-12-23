@@ -1,0 +1,5 @@
+{{ .Files.Get "upstream/manifests/ate-install/sandboxconfig-validation.yaml" }}
+{{- $object := fromYaml (.Files.Get "upstream/manifests/ate-install/sandboxconfig-gvisor.yaml") }}
+{{- $patch := fromYaml (.Files.Get "patches/sandboxconfig-finalizer.yaml") }}
+---
+{{ toYaml (mergeOverwrite $object $patch) }}
