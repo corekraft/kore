@@ -251,6 +251,48 @@ class SubstrateSandboxClusterTest {
     }
 
     @Test
+    fun `an installer refusal that a new start cannot change says not to send the start again`() {
+        for ((exit, again) in listOf(1 to true, 2 to false, 3 to false, 127 to false)) {
+            installed = CommandResult("", "the reason\n", exit)
+
+            val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "s-1", started) }
+
+            assertEquals(again, failed.retry, "exit $exit")
+        }
+    }
+
+    private fun startPastTheInstallLimit(): SubstrateFailed {
+        val channel = ActorChannel { _, _ ->
+            throw SubstrateFailed("Raise agent-runtime.substrate.install-timeout-seconds.", mayHaveRun = true)
+        }
+        val settings = AgentRuntimeSettings.Substrate(atespace = "trial-space")
+        val limited = SubstrateSandboxCluster(ate, settings, records, channel)
+        return assertThrows(SubstrateFailed::class.java) { limited.create(spec("7"), "session-1", started) }
+    }
+
+    @Test
+    fun `a start whose install passes its time limit deletes the actor and says to send the start again`() {
+        val failed = startPastTheInstallLimit()
+
+        val message = failed.message.orEmpty()
+        assertTrue("install-timeout-seconds" in message, message)
+        assertTrue("send the start again" in message, message)
+        assertTrue(failed.retry)
+        assertFalse(failed.mayHaveRun)
+        assertTrue(ate.actors.isEmpty())
+    }
+
+    @Test
+    fun `an install past its limit on an actor the start did not make keeps it, and says it may have run`() {
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+
+        val failed = startPastTheInstallLimit()
+
+        assertTrue(failed.mayHaveRun)
+        assertTrue("sandbox-7" in ate.actors)
+    }
+
+    @Test
     fun `an installer that gives no reason points at the image of the actor template`() {
         installed = CommandResult("", "", 127)
 
