@@ -33,3 +33,11 @@ This ADR keeps its words for overlay `features:` flips. A staged app flag change
 
 - [A hold stops a staged flag's advance, and hold all lets an agent turn a feature off and back on up to its start stage](0289-a-hold-stops-a-staged-flag-s-advance-and-hold-all-lets-an-agent-turn-a-feature-off-and-back-on-up-to-its-start-stage.md)
   - The judge keeps its present checks and reads no state file of a staged flag. The service refuses an advance without a confirmed stage record, and its `changes` table keeps the proof.
+
+## Refinement 2026-12-23: a declared app flag turned on in nonprod needs no activation entry
+
+The judge's feature-flagged pattern now passes a pull request that turns on an app flag in `nonprod` with no activation entry, when the app declares that flag and prod leaves it off. The change is made by [the pattern check reads the app's own flags.yaml](https://github.com/corekraft/kore/issues/6005), which names the rule and its tests.
+
+- The flag file must be `infra/environments/nonprod/flags/<app>.json`. The judge reads the declared flags from `apps/<app>/flags.yaml` at the release commit of `nonprod`, and the prod value from the prod overlay or, when prod names none, from the prod default at the release commit of `prod`.
+- A turn-on in any other environment, an undeclared flag, and a flag that prod has on each still refuse. A prod overlay with no features, or a release file that cannot be read, refuses, so the rule fails closed.
+- Why: the app keeps its flags in its own file, and a flag that prod leaves off reaches no production user, so the activation proof of this ADR is owed only when prod turns the flag on.
