@@ -113,6 +113,10 @@ run = "KORE_CHECK_SUBSTRATE_UPSTREAM=1 npm --prefix tools/kore run test:integrat
 description = "Run the refusals of the Agent Substrate admission rules on the pinned k3s API server, in one throwaway container. Needs Docker"
 run = "KORE_CHECK_SUBSTRATE_ADMISSION=1 npm --prefix tools/kore run test:integration -- integration/platform/agent-substrate-admission.docker.spec.ts"
 
+[tasks.test-integration-agent-substrate-database]
+description = "Run the database of Agent Substrate and its certificate reloader as rendered, in Docker: the setup makes the roles, only the two users with their certificates connect, and the start holds with the few rights and the memory limit of the chart"
+run = "KORE_CHECK_SUBSTRATE_DATABASE=1 npm --prefix tools/kore run test:integration -- integration/platform/agent-substrate-database.docker.spec.ts"
+
 [tasks.test-integration-agent-substrate-store]
 description = "Run the store of the golden snapshots and its forwarder as rendered, with no network policy: only S3 answers, a request with no right is refused, and connections have a time limit and a count limit. Needs Docker"
 run = "KORE_CHECK_SUBSTRATE_STORE=1 npm --prefix tools/kore run test:integration -- integration/platform/agent-substrate-store.docker.spec.ts"
