@@ -61,10 +61,30 @@ export function parseBackupWriteDocument(input: string): S3Credentials {
   };
 }
 
+function secretOf(
+  environment: string,
+  declared: NonNullable<Repository["environment"]["backup"]>,
+  database: string | undefined,
+): string {
+  if (database === undefined) {
+    return declared.target.credentials.secret;
+  }
+  const own = declared.databaseTargets?.find(
+    (entry) => entry.database === database,
+  );
+  if (own === undefined) {
+    throw new Error(
+      `backup.databaseTargets in the ${environment} overlay names no ${database}, so nothing was read or applied; declare its bucket and Secret there first, or drop --database to write the credential of the shared target`,
+    );
+  }
+  return own.credentials.secret;
+}
+
 export async function writeBackupWriteCredential(
   repository: Repository,
   runner: Runner,
   readStdin: () => Promise<string> = () => readBackupWriteInput(),
+  database?: string,
 ): Promise<BackupWriteCredentialResult> {
   const { environment } = repository;
   if (!featureEnabled(environment, databaseBackupsFlag)) {
@@ -78,8 +98,8 @@ export async function writeBackupWriteCredential(
       `no backup.target is declared for ${environment.name}; declare it in the ${environment.name} overlay first`,
     );
   }
+  const name = secretOf(environment.name, declared, database);
   const credentials = parseBackupWriteDocument(await readStdin());
-  const name = declared.target.credentials.secret;
   const namespace = backupJobNamespace;
   const target = [
     "--context",

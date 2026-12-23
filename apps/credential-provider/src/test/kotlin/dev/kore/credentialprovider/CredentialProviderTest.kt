@@ -183,6 +183,20 @@ class CredentialProviderTest {
     }
 
     @Test
+    fun `gives the fix of a port failure to the caller`() {
+        val grants = FakeGrants().apply {
+            failure = PortFailure("grants are down", "Set the token variable, then retry.", "Grants refused the token")
+        }
+        val provider = providerOver(grants, FakeStore(), mutableListOf())
+
+        val result = provider.fetch(URI, actorOf("alpha"))
+
+        val unavailable = assertInstanceOf(FetchResult.Unavailable::class.java, result)
+        assertEquals("Set the token variable, then retry.", unavailable.fix)
+        assertTrue(unavailable.reason.contains("Grants refused the token"))
+    }
+
+    @Test
     fun `refuses a URI over 1024 characters and reads no store`() {
         val store = storeHolding(freshSecret())
         val provider = providerOver(FakeGrants("alpha" to identity("alpha")), store, mutableListOf())

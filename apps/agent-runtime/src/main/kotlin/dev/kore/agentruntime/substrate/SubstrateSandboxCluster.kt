@@ -1,7 +1,9 @@
 package dev.kore.agentruntime.substrate
 
 import dev.kore.agentruntime.sandbox.AdmissionRefused
+import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
+import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxActions
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxNotFound
@@ -22,10 +24,20 @@ fun interface AteCommand {
     fun run(arguments: List<String>): AteResult
 }
 
-class SubstrateFailed(message: String, retry: Boolean = true, leftBehind: String? = null) :
-    SandboxActionFailed(message, retry, leftBehind)
+fun interface ActorChannel {
+    fun run(actor: String, command: String): CommandResult
+}
+
+class SubstrateFailed(
+    message: String,
+    retry: Boolean = true,
+    leftBehind: String? = null,
+    mayHaveRun: Boolean = false,
+) : SandboxActionFailed(message, retry, leftBehind, mayHaveRun)
 
 private const val DETAIL_LIMIT = 300
+private const val NO_ROUTE =
+    "blocked: no command route to an agent sandbox is set, so no command runs; ask the owner of agent-runtime"
 private const val NOT_FOUND = "code = NotFound"
 private const val ALREADY_EXISTS = "code = AlreadyExists"
 private const val DEFAULT_SIZE_NAME = "standard"
@@ -35,10 +47,13 @@ private val LASTING = listOf("PermissionDenied", "Unauthenticated", "InvalidArgu
 class SubstrateSandboxCluster(
     private val ate: AteCommand,
     private val settings: AgentRuntimeSettings.Substrate,
+    private val channel: ActorChannel = ActorChannel { _, _ -> throw SandboxActionUnavailable(NO_ROUTE) },
 ) : SandboxCluster, SandboxActions {
     override fun suspend(id: String) = change("suspend", "suspend the actor", id)
 
     override fun resume(id: String) = change("resume", "start the actor", id)
+
+    override fun run(id: String, command: String): CommandResult = channel.run(actorOf(id), command)
 
     private fun change(verb: String, action: String, id: String) {
         val name = actorOf(id)

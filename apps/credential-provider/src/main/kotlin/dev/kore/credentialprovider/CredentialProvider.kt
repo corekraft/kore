@@ -107,8 +107,8 @@ class CredentialProvider(
             call()
         } catch (failure: PortFailure) {
             throw Outage(
-                "$name failed to answer",
-                "Check that $name is up, then retry the fetch.",
+                failure.safeReason?.let { "$name failed to answer: $it" } ?: "$name failed to answer",
+                failure.fix ?: "Check that $name is up, then retry the fetch.",
             )
         }
 
