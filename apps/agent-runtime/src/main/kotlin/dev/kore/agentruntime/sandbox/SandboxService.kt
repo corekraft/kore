@@ -315,7 +315,10 @@ class SandboxService(
             refuseFaulted(id)
             acting(id) { SandboxActionUnavailable(NO_TERMINALS) }
         }
-        val terminal = actions.terminal(id, name, key, rows, cols)
+        return countedAsWork(id, actions.terminal(id, name, key, rows, cols))
+    }
+
+    private fun countedAsWork(id: String, terminal: SandboxTerminal): SandboxTerminal {
         runCatching { touch(id) }.onFailure { terminal.close() }.getOrThrow()
         return terminal
     }
@@ -335,7 +338,7 @@ class SandboxService(
             val record = find(id)
             if (!view(record).signIn) throw NotMarkedForAPerson(id)
             val actions = held(record) { SandboxActionUnavailable(NO_TERMINALS) }
-            persons.open(id) { actions.terminal(id, name, key, rows, cols, person = true) }
+            countedAsWork(id, persons.open(id) { actions.terminal(id, name, key, rows, cols, person = true) })
         }
 
     fun closePersonTerminals() = persons.closeStale(::admitsThePerson)

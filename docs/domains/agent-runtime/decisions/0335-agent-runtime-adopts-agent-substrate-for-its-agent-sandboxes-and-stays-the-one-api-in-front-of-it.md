@@ -227,11 +227,12 @@ All other agent sandboxes keep 2 hours idle and 24 hours alive.
 The rules are in
 [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md#when-a-marked-agent-sandbox-ends).
 
-- A marked agent sandbox ends after 24 hours with no command.
+- A marked agent sandbox ends after 24 hours with no work.
 - It ends 7 days after its start.
 - With no sign-in, it ends 24 hours after its start.
 
-The service does not see a model call yet, so only a command counts as work.
+Work is a command, or the opening of the terminal by the one named person. The
+service does not see a model call yet, so a model call does not count as work.
 This refines the first end rule of that record, which also counts a model call.
 
 A worker identity ends at most 24 hours after the service asks for it. The record
@@ -304,8 +305,9 @@ The limits:
   the line, it does not open the terminal.
 - A person who can write the two values decides who the person is. So limit who
   can write them.
-- An open terminal of the person is not work of the agent sandbox. It does not
-  stop the idle time limit.
+- The opening of the terminal by the person counts as work of the agent sandbox.
+  An open terminal and typing in it do not, so they do not stop the idle time
+  limit.
 
 ## Consequences
 
