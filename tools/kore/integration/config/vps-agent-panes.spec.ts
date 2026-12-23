@@ -291,12 +291,9 @@ test("with kernel-reboot-in-window off, the installed wrapper refuses stop and r
     assert.match(outcome.stderr, /kernel-reboot-in-window was off/);
     assert.match(
       outcome.stderr,
-      /Activate kernel-reboot-in-window with harness flag activate after its recorded proof/,
+      /The flag stays off until the reboot path of Add the kernel reboot playbook with its window \(https:\/\/github\.com\/corekraft\/kore\/issues\/1539\) can stop panes/,
     );
-    assert.match(
-      outcome.stderr,
-      /run the play of kore-epyc in infra\/hosts\/vps\/epyc\.yaml again/,
-    );
+    assert.doesNotMatch(outcome.stderr, /harness flag activate|set kernel-reboot-in-window on/i);
     assert.doesNotMatch(outcome.stderr, /kore-vps/);
     assert.doesNotMatch(outcome.stderr, /No playbook applies/);
     assert.doesNotMatch(outcome.stderr, /mise run/);
