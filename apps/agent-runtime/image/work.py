@@ -46,12 +46,14 @@ class Work:
         self.waits = 0
         self.started = set()
         self.lock = threading.Lock()
+        self.last = folder + ".last"
 
     def path(self, name):
         return os.path.join(self.folder, name)
 
     def start(self, number, ticket, archive):
         with self.lock:
+            self.see_a_start()
             if self.state == "working":
                 ended = os.path.lexists(self.path("done"))
                 if number == self.number:
@@ -62,10 +64,12 @@ class Work:
                 raise Busy("The relay started the work of ticket %d before and holds it no more. It starts no ticket twice: drop this request." % number)
             self.claude.ensure_waiting()
             base = self.place(ticket, archive)
-            self.number = self.state = None
             names = {"ticket": self.path("ticket.md"), "source": self.path("source"), "marker": self.path("done")}
             try:
                 self.claude.say(SENTENCE.format(**names))
+            except claude_input.NotWaiting:
+                self.take_back()
+                raise
             except claude_input.NotStarted as failed:
                 sys.stderr.write("%s\n" % failed)
                 state, said = "notStarted", {"state": "notStarted", "error": str(failed)}
@@ -74,12 +78,14 @@ class Work:
                 self.started.add(number)
             self.number, self.base, self.state, self.said = number, base, state, said
             self.result, self.waiting = None, False
+            remove(self.last)
             return said
 
     def read(self, number):
         with self.lock:
             if number != self.number:
                 return None
+            self.see_a_start()
             if self.state == "notStarted":
                 return self.said
             if self.result is None and os.path.lexists(self.path("done")):
@@ -90,6 +96,23 @@ class Work:
             self.waits += waiting and not self.waiting
             self.waiting = waiting
             return {"state": "waiting", "wait": self.waits} if waiting else {"state": "working"}
+
+    def see_a_start(self):
+        if self.state != "notStarted":
+            return
+        source = self.path("source")
+        if (
+            os.path.lexists(self.path("done"))
+            or git(source, "rev-parse", "HEAD").strip() != self.base
+            or git(source, "status", "--porcelain")
+        ):
+            self.state = "working"
+            self.started.add(self.number)
+
+    def take_back(self):
+        remove(self.folder)
+        if os.path.lexists(self.last):
+            os.rename(self.last, self.folder)
 
     def place(self, ticket, archive):
         staging = self.folder + ".new"
@@ -107,7 +130,9 @@ class Work:
             raise BadSource("The source holds no file below its top folder. Send the archive as GitHub gives it.")
         git(source, "commit", "--quiet", "--message", "base")
         base = git(source, "rev-parse", "HEAD").strip()
-        remove(self.folder)
+        remove(self.last)
+        if os.path.lexists(self.folder):
+            os.rename(self.folder, self.last)
         os.rename(staging, self.folder)
         return base
 

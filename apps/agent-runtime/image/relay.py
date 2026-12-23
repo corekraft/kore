@@ -112,7 +112,7 @@ class Relay(BaseHTTPRequestHandler):
             return self.refuse(400, str(refused))
         except (OSError, subprocess.TimeoutExpired) as failed:
             full = getattr(failed, "errno", None) in FULL_DISK
-            advice = "Free the disk of the sandbox" if full else "Read terminal main, remove that cause"
+            advice = "Free the disk of the sandbox" if full else "Remove the cause that it names, under ~/ticket"
             return self.refuse(500, "The relay cannot start the work: %s. %s, then call again." % (failed, advice))
         self.answer(200, said)
 
@@ -145,7 +145,7 @@ class Relay(BaseHTTPRequestHandler):
         except claude_input.HcFailed as failed:
             return self.refuse(500, "The relay cannot read the state of Claude Code: %s. Run hc server status in the sandbox, open terminal main, then call again." % failed)
         except (OSError, subprocess.TimeoutExpired) as failed:
-            return self.refuse(500, "The relay cannot read the result: %s. Read terminal main, then call again." % failed)
+            return self.refuse(500, "The relay cannot read the result: %s. Repair the git repository in ~/ticket/source, then call again." % failed)
         if found is None:
             return self.refuse(404, "The relay holds no work of ticket %d. Start it with PUT /work/%d." % (number, number))
         self.answer(200, found)

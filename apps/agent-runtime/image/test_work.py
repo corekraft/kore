@@ -148,6 +148,37 @@ class WorkTest(WorkCase):
         self.assertEqual(["new"], self.git("ls-files").split())
         self.assertFalse(os.path.exists(self.path("done")))
 
+    def test_types_nothing_again_when_work_that_looked_not_started_did_start(self):
+        for sign, state in ((self.end, "ended"), (lambda: open(self.path("source", "new"), "w").close(), "working")):
+            with self.subTest(state=state):
+                self.setUp()
+                self.claude.starts = False
+                self.work.start(8519, TICKET, SOURCE)
+                sign()
+                self.claude.starts = True
+                self.assertEqual({"state": state}, self.work.start(8519, TICKET, SOURCE))
+                self.assertEqual(1, len(self.claude.said))
+
+    def test_sees_a_commit_of_the_agent_as_a_start(self):
+        self.claude.starts = False
+        self.work.start(8519, TICKET, SOURCE)
+        self.git("commit", "--allow-empty", "--quiet", "-m", "work")
+        with self.assertRaises(work.Busy):
+            self.work.start(8520, "other", SOURCE)
+
+    def test_keeps_the_last_ticket_when_a_dialog_opens_before_the_sentence(self):
+        self.work.start(8519, TICKET, SOURCE)
+        self.end()
+
+        def opens(sentence):
+            raise claude_input.NotWaiting("A dialog opened.")
+
+        self.claude.say = opens
+        with self.assertRaises(claude_input.NotWaiting):
+            self.work.start(8520, "other", archive({"other": "x"}))
+        self.assertEqual(TICKET, self.read("ticket.md"))
+        self.assertEqual({"state": "ended"}, self.work.start(8519, TICKET, SOURCE))
+
     def test_starts_no_ticket_a_second_time_when_a_late_request_arrives(self):
         self.work.start(8519, TICKET, SOURCE)
         self.end()
@@ -199,7 +230,7 @@ class ReadWorkTest(WorkCase):
     def test_holds_no_work_of_another_number(self):
         self.assertIsNone(self.work.read(8520))
 
-    def test_holds_no_work_when_a_dialog_opens_before_the_sentence(self):
+    def test_keeps_the_result_of_the_last_ticket_when_a_dialog_opens_before_the_sentence(self):
         self.end()
 
         def opens(sentence):
@@ -209,7 +240,7 @@ class ReadWorkTest(WorkCase):
         with self.assertRaises(claude_input.NotWaiting):
             self.work.start(8520, TICKET, SOURCE)
         self.assertIsNone(self.work.read(8520))
-        self.assertIsNone(self.work.read(8519))
+        self.assertEqual({}, self.changes())
 
     def test_numbers_each_new_wait_for_the_owner_and_never_twice(self):
         seen = []
@@ -222,14 +253,22 @@ class ReadWorkTest(WorkCase):
         self.work.start(8520, TICKET, SOURCE)
         self.assertEqual({"state": "waiting", "wait": 3}, self.work.read(8520))
 
-    def test_says_that_the_work_did_not_start_also_when_a_marker_exists(self):
+    def test_says_why_a_ticket_did_not_start_while_nothing_shows_a_start(self):
         self.end()
         self.claude.starts = False
         self.work.start(8520, TICKET, SOURCE)
-        self.end()
         said = self.work.read(8520)
         self.assertEqual("notStarted", said["state"])
         self.assertIn("read terminal main", said["error"])
+
+    def test_gives_the_work_of_a_ticket_that_looked_not_started_and_did_start(self):
+        self.end()
+        self.claude.starts = False
+        self.work.start(8520, TICKET, SOURCE)
+        self.write("README.md", b"new\n")
+        self.assertEqual({"state": "working"}, self.work.read(8520))
+        self.end()
+        self.assertEqual("ended", self.work.read(8520)["state"])
 
     def test_keeps_the_ended_result_when_a_new_source_is_refused(self):
         self.write("README.md", b"new\n")
@@ -378,7 +417,7 @@ class PutWorkTest(unittest.TestCase):
                 status, answer = self.put()
                 self.assertEqual(500, status)
                 self.assertIn(str(cause), answer["error"])
-                self.assertIn("call again", answer["error"])
+                self.assertIn("~/ticket, then call again", answer["error"])
                 self.assertNotIn("disk", answer["error"])
 
     def test_refuses_a_request_that_is_not_work_and_gives_nothing_to_the_work(self):
@@ -419,7 +458,7 @@ class PutWorkTest(unittest.TestCase):
         status, answer = self.get()
         self.assertEqual(500, status)
         self.assertIn("git add exited 128", answer["error"])
-        self.assertIn("call again", answer["error"])
+        self.assertIn("Repair the git repository in ~/ticket/source, then call again", answer["error"])
 
     def test_names_the_hc_failure_and_how_to_fix_it(self):
         self.work.answer = claude_input.HcFailed("hc get main --json failed with exit code 1: no server")
