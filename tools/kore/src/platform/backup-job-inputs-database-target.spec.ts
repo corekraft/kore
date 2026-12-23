@@ -115,7 +115,5 @@ test("a credential Secret with the name of another database's password copy is r
     backupJobInputs(
       repository([{ ...FLAGGER, credentials: { secret: "leads-db-backup" } }]),
     ),
-  ).toThrow(
-    "backup.databaseTargets gives flag-service-db the Secret leads-db-backup, which is the password copy of leads-db",
-  );
+  ).toThrow("backup.databaseTargets[0].credentials.secret ends in -backup");
 });
