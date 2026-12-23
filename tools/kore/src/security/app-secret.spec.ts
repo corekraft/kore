@@ -129,6 +129,6 @@ test("an empty value does not tell a caller to pipe a value into kore app-secret
   }).catch((caught) => caught);
   expect(String(error.message)).not.toContain("kore app-secret");
   expect(String(error.message)).toContain(
-    "docs/domains/secrets/runbooks/enter-an-application-secret.md",
+    "read the runbook Enter an application secret at https://github.com/corekraft/kore/blob/main/docs/domains/secrets/runbooks/enter-an-application-secret.md",
   );
 });
