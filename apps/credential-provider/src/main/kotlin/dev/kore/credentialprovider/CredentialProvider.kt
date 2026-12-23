@@ -29,8 +29,13 @@ class CredentialProvider(
             FetchResult.Refused(refusal.reason, refusal.fix)
         } catch (outage: Outage) {
             FetchResult.Unavailable(outage.reason, outage.fix)
+        } catch (unexpected: UnexpectedPortFault) {
+            val exception = unexpected.fault::class.simpleName
+            writeLine(trail.line("fault port=${unexpected.port} exception=$exception"))
+            throw ProviderFault("${unexpected.port} failed with $exception. Report this fault of the credential provider to Identity.")
+                .apply { stackTrace = unexpected.fault.stackTrace }
         }
-        writeLine(trail.line(result))
+        writeLine(trail.line(outcomeOf(result)))
         return result
     }
 
@@ -111,9 +116,7 @@ class CredentialProvider(
                 failure.fix ?: "Check that $name is up, then retry the fetch.",
             )
         } catch (fault: Exception) {
-            writeLine("credential decision result=fault port=$name exception=${fault::class.simpleName}")
-            throw ProviderFault("$name failed with ${fault::class.simpleName}. Report this fault of the credential provider to Identity.")
-                .apply { stackTrace = fault.stackTrace }
+            throw UnexpectedPortFault(name, fault)
         }
 
     private class DecisionTrail {
@@ -122,15 +125,9 @@ class CredentialProvider(
         var suborg = "none"
         var grantName = "none"
 
-        fun line(result: FetchResult): String {
-            val outcome = when (result) {
-                is FetchResult.Value -> "value"
-                is FetchResult.Refused -> "refused reason=\"${escaped(result.reason)}\" fix=\"${escaped(result.fix)}\""
-                is FetchResult.Unavailable -> "unavailable reason=\"${escaped(result.reason)}\" fix=\"${escaped(result.fix)}\""
-            }
-            return "credential decision sandboxId=$sandboxId workerIdentityId=$workerIdentityId " +
+        fun line(outcome: String): String =
+            "credential decision sandboxId=$sandboxId workerIdentityId=$workerIdentityId " +
                 "suborg=$suborg grant=$grantName result=$outcome"
-        }
     }
 }
 
@@ -153,6 +150,12 @@ private class CredentialUri(val suborg: String, val grantName: String) {
     }
 }
 
+private fun outcomeOf(result: FetchResult): String = when (result) {
+    is FetchResult.Value -> "value"
+    is FetchResult.Refused -> "refused reason=\"${escaped(result.reason)}\" fix=\"${escaped(result.fix)}\""
+    is FetchResult.Unavailable -> "unavailable reason=\"${escaped(result.reason)}\" fix=\"${escaped(result.fix)}\""
+}
+
 private fun escaped(text: String): String =
     text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")
 
@@ -171,3 +174,5 @@ internal class Refusal(val reason: String, val fix: String) : RuntimeException(r
 internal class Outage(val reason: String, val fix: String) : RuntimeException(reason)
 
 class ProviderFault(message: String) : RuntimeException(message)
+
+private class UnexpectedPortFault(val port: String, val fault: Exception) : RuntimeException(port)

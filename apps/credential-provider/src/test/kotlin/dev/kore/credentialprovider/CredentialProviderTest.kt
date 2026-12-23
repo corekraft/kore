@@ -109,7 +109,10 @@ class CredentialProviderTest {
 
         assertFaultOf(thrown, fault, "WorkerGrants", secret)
         val line = lines.single()
-        assertTrue(line.contains("WorkerGrants") && line.contains("IllegalStateException"))
+        assertEquals(
+            "credential decision sandboxId=alpha workerIdentityId=none suborg=acme grant=payments result=fault port=WorkerGrants exception=IllegalStateException",
+            line,
+        )
         assertFalse(line.contains(secret))
     }
 
@@ -125,7 +128,10 @@ class CredentialProviderTest {
 
         assertFaultOf(thrown, fault, "SecretStore", secret)
         val line = lines.single()
-        assertTrue(line.contains("SecretStore") && line.contains("IllegalStateException"))
+        assertEquals(
+            "credential decision sandboxId=alpha workerIdentityId=worker-alpha suborg=acme grant=payments result=fault port=SecretStore exception=IllegalStateException",
+            line,
+        )
         assertFalse(line.contains(secret))
     }
 
