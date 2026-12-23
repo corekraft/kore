@@ -5,17 +5,23 @@ import dev.kore.agentruntime.api.CallerResolver
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.SUBSTRATE
-import dev.kore.agentruntime.sandbox.ArchivePort
+import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
+import dev.kore.agentruntime.sandbox.FakeSandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxRequest
+import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import jakarta.servlet.http.HttpServletRequest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Primary
 
 private val SETTINGS = arrayOf(
     "--server.port=0",
@@ -25,6 +31,12 @@ private val SETTINGS = arrayOf(
     "--agent-runtime.substrate.router-credentials=build.gradle.kts",
     "--agent-runtime.substrate.router-ca=build.gradle.kts",
 )
+
+class FakeCluster {
+    @Bean
+    @Primary
+    fun fakeSandboxCluster(): SandboxCluster = FakeSandboxCluster()
+}
 
 class DemoApplicationTest {
     private fun started() = demo().run("--server.address=127.0.0.1", *SETTINGS)
@@ -52,9 +64,16 @@ class DemoApplicationTest {
     }
 
     @Test
-    fun `the demo confirms no archive, so it ends no agent sandbox`() {
-        started().use {
-            assertTrue(it.getBeansOfType(ArchivePort::class.java).isEmpty())
+    fun `the demo has no archive, so a stop is refused and the agent sandbox stays`() {
+        val app = demo().sources(FakeCluster::class.java)
+
+        app.run("--server.address=127.0.0.1", "--agent-runtime.warm-pool=0", *SETTINGS).use {
+            val service = it.getBean(SandboxService::class.java)
+            val id = service.start(SandboxRequest("factory", "a6", "agent-runtime", "demo", "demo", false)).id
+
+            assertThrows(ArchiveNotConfirmed::class.java) { service.stop(id) }
+
+            assertNotNull(it.getBean(SandboxCluster::class.java).find(id))
         }
     }
 
