@@ -11,8 +11,18 @@ describe("a dump compressed with gzip", () => {
   it("refuses bytes that are not gzip, and does not put those bytes in its error", () => {
     const notGzip = Buffer.from("SECRET ROWS");
 
-    expect(() => gunzipDump(notGzip)).toThrow(/not a gzip stream/);
+    expect(() => gunzipDump(notGzip)).toThrow(
+      /not a gzip stream or is damaged/,
+    );
     expect(() => gunzipDump(notGzip)).not.toThrow(/SECRET ROWS/);
+  });
+
+  it("refuses a truncated gzip stream as damaged, and says to pick another backup", () => {
+    const truncated = gzipDump(PLAIN).subarray(0, 12);
+
+    expect(() => gunzipDump(truncated)).toThrow(
+      /not a gzip stream or is damaged.*pick another backup/,
+    );
   });
 
   it("keeps the zlib error as the cause of that refusal", () => {

@@ -14,8 +14,9 @@ export function gunzipDump(bytes: Buffer): string {
     if (code === undefined || !DATA_ERROR_CODES.has(code)) {
       throw error;
     }
+    const reason = error instanceof Error ? error.message : String(error);
     throw new Error(
-      "the stored bytes are not a gzip stream, so nothing was loaded; check that the backup's manifest names gzip only for a gzip object, and pick another backup if it does not",
+      `the stored bytes are not a gzip stream or is damaged (${reason}), so nothing was loaded; pick another backup. If every backup fails this way, check that the manifest names gzip only for a gzip object`,
       { cause: error },
     );
   }
