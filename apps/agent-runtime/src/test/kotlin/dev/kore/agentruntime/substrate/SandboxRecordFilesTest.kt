@@ -40,8 +40,7 @@ class SandboxRecordFilesTest {
     @Test
     fun `an id that is a path reaches no file outside the directory`() {
         val inner = Files.createDirectory(directory.resolve("records"))
-        SandboxRecordFiles(directory).put(record)
-        val files = SandboxRecordFiles(inner)
+        val files = SandboxRecordFiles(inner).also { SandboxRecordFiles(directory).put(record) }
 
         assertNull(files.get("../7"))
         files.remove("../7")
