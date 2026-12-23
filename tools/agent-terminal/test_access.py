@@ -1,0 +1,185 @@
+import contextlib
+import io
+import os
+import sys
+import tempfile
+import unittest
+import urllib.parse
+from unittest import mock
+
+import access
+from fakes import Authority, Fake
+
+TOKEN = "-".join(("made", "up", "access"))
+CODE = "-".join(("made", "up", "device"))
+DEVICE = "/realms/platform/protocol/openid-connect/auth/device"
+EXCHANGE = "/realms/platform/protocol/openid-connect/token"
+DISCOVERY = "/realms/platform/.well-known/openid-configuration"
+SANDBOX = "/api/v1/agent-sandboxes/sbx-1"
+
+watched = None
+
+
+def watch(event, arguments):
+    if watched is None:
+        return
+    if event == "subprocess.Popen" or event.startswith("os.exec") or event == "os.system":
+        watched.append(event)
+    if event == "open" and isinstance(arguments[1], str) and set(arguments[1]) & set("wax+"):
+        watched.append("write " + str(arguments[0]))
+
+
+sys.addaudithook(watch)
+
+
+class AccessTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.directory = tempfile.TemporaryDirectory()
+        cls.internal = Authority(cls.directory.name, "internal-ca")
+        cls.public = Authority(cls.directory.name, "public-ca")
+        cls.service_context = cls.internal.server_context("agents.test")
+        cls.issuer_context = cls.public.server_context("localhost")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.directory.cleanup()
+
+    def setUp(self):
+        self.service = Fake(self.service_context)
+        self.issuer = Fake(self.issuer_context)
+        self.addCleanup(self.service.close)
+        self.addCleanup(self.issuer.close)
+        trusted = mock.patch.dict(os.environ, {"SSL_CERT_FILE": self.public.ca})
+        trusted.start()
+        self.addCleanup(trusted.stop)
+        device = {
+            "device_code": CODE,
+            "user_code": "WXYZ",
+            "verification_uri": "https://id.test/device",
+            "expires_in": 600,
+            "interval": 5,
+        }
+        base = "https://localhost:%d" % self.issuer.port
+        endpoints = {"device_authorization_endpoint": base + DEVICE, "token_endpoint": base + EXCHANGE}
+        self.issuer.answers[DISCOVERY] = [(200, endpoints)]
+        self.issuer.answers[DEVICE] = [(200, device)]
+        self.issuer.answers[EXCHANGE] = [(200, {"access_token": TOKEN})]
+        self.service.answers[SANDBOX] = [(200, {"id": "sbx-1", "signIn": True})]
+        self.waits = []
+        self.shown = io.StringIO()
+
+    def reach_service(self, name="agents.test", ca=None):
+        url = "https://%s:%d" % (name, self.service.port)
+        return access.service(url, ca or self.internal.ca, "127.0.0.1:%d" % self.service.port)
+
+    def sign_in(self):
+        url = "https://localhost:%d/realms/platform" % self.issuer.port
+        return access.sign_in(access.issuer(url), "agent-terminal", self.shown.write, self.waits.append)
+
+    def test_reaches_the_service_at_the_address_under_the_name_of_its_url(self):
+        view = access.marked(self.reach_service(), "sbx-1", TOKEN)
+
+        self.assertEqual("sbx-1", view["id"])
+        headers = self.service.requests[0][2]
+        self.assertEqual("agents.test:%d" % self.service.port, headers["Host"])
+        self.assertEqual("Bearer " + TOKEN, headers["Authorization"])
+
+    def test_refuses_a_certificate_of_a_different_ca_and_a_wrong_host_name_and_sends_nothing(self):
+        for client, why in (
+            (self.reach_service(ca=self.public.ca), "unable to get local issuer certificate"),
+            (self.reach_service(name="other.test"), "Hostname mismatch"),
+        ):
+            with self.assertRaises(access.Refused) as refused:
+                access.marked(client, "sbx-1", TOKEN)
+            self.assertIn(why, str(refused.exception))
+
+        self.assertEqual([], self.service.requests)
+
+    def test_refuses_an_address_that_is_not_https(self):
+        for make in (lambda: access.service("http://agents.test", self.internal.ca), lambda: access.issuer("http://x")):
+            with self.assertRaises(access.Refused) as refused:
+                make()
+            self.assertIn("Send https://", str(refused.exception))
+
+    def test_does_not_trust_the_ca_file_of_the_service_for_the_issuer(self):
+        os.environ["SSL_CERT_FILE"] = self.internal.ca
+
+        with self.assertRaises(access.Refused) as refused:
+            self.sign_in()
+
+        self.assertIn("certificate verify failed", str(refused.exception))
+        self.assertIn("The CA file is not used for the issuer.", str(refused.exception))
+        self.assertEqual([], self.issuer.requests)
+
+    def test_sends_nothing_to_an_endpoint_that_is_not_on_the_host_of_the_issuer(self):
+        elsewhere = {"device_authorization_endpoint": "https://other.test/d", "token_endpoint": "https://other.test/t"}
+        self.issuer.answers[DISCOVERY] = [(200, elsewhere)]
+
+        with self.assertRaises(access.Refused) as refused:
+            self.sign_in()
+
+        self.assertIn("https://other.test/d, which is not on the issuer", str(refused.exception))
+        self.assertEqual(1, len(self.issuer.requests))
+
+    def test_shows_the_address_and_the_code_then_waits_until_the_person_signed_in(self):
+        self.issuer.answers[EXCHANGE] = [
+            (400, {"error": "authorization_pending"}),
+            (400, {"error": "slow_down"}),
+            (200, {"access_token": TOKEN}),
+        ]
+
+        self.assertEqual(TOKEN, self.sign_in())
+
+        self.assertIn("https://id.test/device", self.shown.getvalue())
+        self.assertIn("WXYZ", self.shown.getvalue())
+        self.assertNotIn(TOKEN, self.shown.getvalue())
+        self.assertNotIn(CODE, self.shown.getvalue())
+        self.assertEqual([5, 5, 10], self.waits)
+        sent = urllib.parse.parse_qs(self.issuer.requests[-1][3])
+        self.assertEqual([CODE], sent["device_code"])
+        self.assertEqual(["agent-terminal"], sent["client_id"])
+
+    def test_says_to_run_the_command_again_when_the_sign_in_is_refused_or_too_late(self):
+        for error in ("access_denied", "expired_token"):
+            self.issuer.answers[EXCHANGE] = [(400, {"error": error})]
+            with self.assertRaises(access.Refused) as refused:
+                self.sign_in()
+            self.assertEqual(
+                "The sign-in did not finish: %s. Run the command again." % error, str(refused.exception)
+            )
+
+    def test_opens_only_a_sandbox_that_has_the_mark_for_sign_in(self):
+        self.service.answers[SANDBOX] = [(200, {"id": "sbx-1", "signIn": False})]
+
+        with self.assertRaises(access.Refused) as refused:
+            access.marked(self.reach_service(), "sbx-1", TOKEN)
+
+        self.assertEqual(
+            "The agent sandbox sbx-1 has no mark for sign-in, so this command does not open it. "
+            "Start an agent sandbox with signIn true and use its id.",
+            str(refused.exception),
+        )
+
+    def test_says_what_the_service_answered_when_it_gives_no_sandbox(self):
+        with self.assertRaises(access.Refused) as refused:
+            access.marked(self.reach_service(), "sbx-9", TOKEN)
+
+        self.assertIn("404 SANDBOX_NOT_FOUND", str(refused.exception))
+
+    def test_writes_no_file_and_starts_no_program_so_it_changes_no_trust_store_and_no_hosts_file(self):
+        global watched
+        output = io.StringIO()
+        watched = []
+        try:
+            with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+                access.marked(self.reach_service(), "sbx-1", self.sign_in())
+        finally:
+            seen, watched = watched, None
+
+        self.assertEqual([], seen)
+        self.assertNotIn(TOKEN, output.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
