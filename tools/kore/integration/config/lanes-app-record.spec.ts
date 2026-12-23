@@ -55,6 +55,16 @@ test("the Lanes record is reachable on the internal gateway and holds no databas
   expect(record.spec.databases).toBeUndefined();
 });
 
+test("the Lanes record waits on lanes-delivery, which stays off in every overlay", async () => {
+  for (const environment of ["local", "vps", "managed-example", "nonprod", "prod"]) {
+    const repository = await loadRepository(environment);
+    expect(
+      repository.environment.features?.["lanes-delivery"],
+      environment,
+    ).not.toBe(true);
+  }
+});
+
 test("the repository accepts the Lanes record in the nonprod overlay", async () => {
   await validateRepository(await loadRepository("nonprod"));
 });
