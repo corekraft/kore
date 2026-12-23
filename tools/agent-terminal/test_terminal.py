@@ -143,6 +143,7 @@ class TerminalTest(unittest.TestCase):
             self.open()
 
         self.assertIn("404 SANDBOX_NOT_FOUND", str(refused.exception))
+        self.assertIn("Check the id and run the command again.", str(refused.exception))
         self.assertEqual(1, len(self.service.requests))
         self.assert_normal_again()
 

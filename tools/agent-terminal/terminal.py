@@ -110,7 +110,7 @@ def connect(client, sandbox, token, size, clock):
     stream.close()
     raise access.Refused(
         "The service answered %d %s and opened no terminal. %s"
-        % (answer.status, view.get("code"), view.get("message", "Run the command again."))
+        % (answer.status, view.get("code"), view.get("message", access.REMEDIES.get(answer.status, access.SERVICE_REMEDY)))
     )
 
 
