@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: kore-nonprod uses the gVisor class of Agent Substrate for one lane on one node and decrypts no egress traffic, the first sign-in there has nine conditions, and three gaps of Substrate v1.1.0 stay as accepted risks.
+summary: kore-nonprod uses the gVisor class of Agent Substrate for one lane on one node, decrypts no egress traffic and keeps golden snapshots in one small store, and three gaps of Substrate v1.1.0 stay as accepted risks.
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
@@ -23,8 +23,9 @@ The Substrate record is
 [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md).
 It keeps the choice between the gVisor class and the microVM class open. The first sign-in of the owner needs one class.
 
-The second pull request above holds the record that permits that sign-in in one
-marked agent sandbox. That record is not on `main` yet. Owner-main decided the points below on 2026-12-23.
+One marked agent sandbox can hold that sign-in. A separate record permits it:
+[docs(agent-runtime): record the one exception for the owner's Claude sign-in inside an agent sandbox](https://github.com/corekraft/kore/pull/8498).
+It is not on `main` yet. Owner-main decided the points below on 2026-12-23.
 
 ## Decision
 
@@ -50,7 +51,9 @@ reaches the other workloads and the Secrets of kore-nonprod.
 ### Conditions of the first sign-in
 
 Each condition holds before the first sign-in. These conditions add to the
-conditions and the output limits of the sign-in exception. All of them must hold.
+conditions and the output limits of
+[docs(agent-runtime): record the one exception for the owner's Claude sign-in inside an agent sandbox](https://github.com/corekraft/kore/pull/8498).
+All of them must hold.
 
 1. The agent sandbox runs as a non-root user. It has no privilege, no host path
    and no added capability. A spec or the rendered list shows each of these. The
@@ -63,10 +66,12 @@ conditions and the output limits of the sign-in exception. All of them must hold
    request checked this.
 4. Service suspend is off for every agent sandbox on kore-nonprod. agent-runtime
    refuses the suspend call.
-5. Of the callers outside Substrate, only agent-runtime can call the Substrate
-   API. A network policy and the caller check of the API make sure of this. A
-   test shows that the API refuses another pod. A cluster administrator can
-   still call the API.
+5. Of the callers outside Substrate, only agent-runtime and the Jobs of Kore for
+   Substrate can call the Substrate API. Each Job has its own identity. The pod
+   of agent-runtime never holds that identity and cannot get it. A network
+   policy and the caller check of the API admit no other caller. A test shows
+   that the API refuses another pod. A cluster administrator can still call the
+   API.
 6. The rules of the golden snapshot below are in place.
 7. Admission refuses a pod that mounts `/var/lib/ate`, a directory above it or
    the directory of the data volume behind it. Only atelet and the worker pods
@@ -78,13 +83,28 @@ conditions and the output limits of the sign-in exception. All of them must hold
    of a Claude host. The gateway refuses a host that is not on the list. An
    `https` rule gives no connection. A test with a made-up value shows that the
    gateway cannot read the traffic.
+10. Git holds the exact version of Claude Code and its checksum. A check
+    compares the download with the checksum before the first run. A difference
+    stops the start. The automatic update of Claude Code is off. No public image holds
+    Claude Code.
+11. Directly before the first sign-in, an identity that is not agent-runtime
+    compares the actor template of the sandbox with git. A difference stops the
+    sign-in.
 
 ### The traffic that leaves an agent sandbox
 
-kore-nonprod decrypts no egress traffic. Substrate v1.1.0 can pass TLS on by host name,
-still encrypted. `api/ateapi/v1/ateapi.proto` has the rule `tls_passthrough`,
-and the chain `egress_passthrough` of `manifests/ate-install/atenet-egress.yaml`
-does not decrypt it.
+kore-nonprod decrypts no egress traffic. The reason: a gateway that decrypts
+could hold the sign-in of the owner in memory or in a log. An allow list by host
+name is enough for the first lane. agent-runtime does the GitHub work outside
+the agent sandbox. So no part needs to add a credential to a request.
+
+This changes the Substrate record for kore-nonprod. That record says that the
+egress gateway adds a credential to a request. On kore-nonprod it adds none.
+
+Substrate v1.1.0 can pass TLS on by host name, still encrypted.
+`api/ateapi/v1/ateapi.proto` has the rule `tls_passthrough`, and the chain
+`egress_passthrough` of `manifests/ate-install/atenet-egress.yaml` does not
+decrypt it.
 
 - Each egress policy holds only `tls_passthrough` rules with exact host names.
 - A patch of Kore removes the chain that decrypts TLS from the egress gateway.
@@ -94,41 +114,80 @@ does not decrypt it.
   `platform.claude.com`, and the model host `api.anthropic.com`.
 - It holds one package source, `downloads.claude.ai`, for the download of Claude
   Code. Each other tool is in the image.
-- `github.com` is not on the list. agent-runtime does the GitHub work.
+- `github.com` is not on the list.
 
 The gateway sees the host name and the port, and no content. So it does not stop
 data that the sandbox sends to an allowed host. Each host on the list is a way
 out, the package source also. For example, hostile text can tell the agent to
 send data to `api.anthropic.com` with a foreign account.
 
+Substrate does not hold this list against agent-runtime. To create an agent
+sandbox, agent-runtime needs the role `editor` on its atespace. That role also
+creates actor templates and writes each egress policy
+(`cmd/ateapi/internal/authz/model.fga`). No role of Substrate v1.1.0 creates an
+agent sandbox without these rights.
+
+So the gateway holds a fixed list of hosts from git, by a patch of Kore. This
+list is the upper limit. The egress policy of an agent sandbox can only make it
+narrower. A test shows that a policy that opens another host is still refused. A
+second test shows that agent-runtime cannot change the gateway, its
+configuration or the network policies. The role `editor` of agent-runtime is on
+one atespace only.
+
+One part of the gap stays until the second lane: agent-runtime can make an actor
+template. Owner-main accepts it. The reason: agent-runtime can already run a
+command in each agent sandbox through the router. So a template gives it little
+more. The fixed list keeps the way out closed.
+
+Before the second lane, a filter in front of the Substrate API passes to
+agent-runtime only the calls for agent sandboxes that it makes. That filter blocks the second lane.
+
 ### The golden snapshot
 
 This record permits a golden snapshot. Substrate makes it from the image before
-any agent sandbox starts. Only the platform part makes it, and only that part can
-write it. It holds no sign-in, no token and no lane data.
+any agent sandbox starts. Only Substrate makes it, and only Substrate can write
+it. It holds no sign-in, no token and no lane data.
 
-The store is the object store that kore-nonprod already has. Kore adds no new
-store. The only object store that
-`infra/environments/nonprod/environment.yaml` names is the off-host S3 target of
-the backups (`backup.target`). The request for the `platform up` names the store
-and the bucket.
+kore-nonprod has no object store. So the Substrate component brings one small
+store, behind the flag of the component. The store leaves with Substrate.
 
-Substrate has its own bucket and its own identity there. Only the platform part
-holds that identity. This record gives no exception for the keys of that
-identity or of the identity of the digest Job. So the keys come from the secrets
-store, or a recorded exception of owner-main names them before the first
-install.
+- It holds golden snapshots only. It holds no actor snapshot, no backup, no
+  archive, no log and no data of another product.
+- It is SeaweedFS 4.58, the version that Kore already pins for the backup target
+  of the VPS. Git pins its digest.
+- It has one replica, a volume of a fixed size and a memory limit. The memory
+  counts in the measured memory budget of the platform.
+- A network policy admits only the Substrate parts that use the store and the
+  digest Job, and only to the port of the S3 API. A test shows that an agent
+  sandbox and another pod get no connection.
+- It has no ingress, no node port and no console.
+- It has no backup. After a loss of the volume, Substrate makes the golden
+  snapshot again under a new template name, and the digest Job records its
+  digest.
+
+The store has two identities and no identity with all rights. The running parts
+of Substrate use the first, which writes. The digest Job uses the second. It can
+only read the golden tags of the one atespace, `atespaces/<atespace>/tags/*`. In
+a path of the store, `*` also matches `/`, so the path names the atespace.
+
+A Job that can only create a Secret makes their keys. This record gives no
+exception to
+[Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md)
+for these keys. A separate record names that exception.
+
+A local test of SeaweedFS 4.58 on 2026-12-23 examined the second identity. It
+reads the golden tags of its atespace. It reads no actor snapshot and writes
+nothing. The test did not run Substrate.
 
 Each start of a marked agent sandbox checks the digest of the golden snapshot.
 Substrate cannot do this, so Kore does it outside the code of Substrate:
 
-- A Job of Kore records the digest of each golden snapshot object when Substrate
+- The digest Job records the digest of each golden snapshot object when Substrate
   makes the snapshot. It records each digest one time and never replaces it. A
   different value refuses the start and warns the owner.
 - The Job writes the digests to a ConfigMap in the namespace of agent-runtime. A
   writer of the bucket cannot write that ConfigMap.
-- The Job reads the objects with a second identity that can only read
-  `atespaces/*/tags/*`.
+- The Job reads the objects with the second identity.
 - Kore computes each digest from the bytes of the object. It never uses the ETag
   of the store.
 - Kore compares the digests again directly before the first sign-in.
@@ -148,17 +207,17 @@ these parts write the store when they make a golden snapshot:
 - ate-api-server copies it for the golden tag
   (`cmd/ateapi/internal/controlapi/workflow.go`, `CopySnapshot`).
 
-No run tested an identity that can only read. The recorded run on the local
-cluster of the ticket below tests it. If Substrate works with it, a change to this
-record uses it. The ticket is
-[feat(agent-runtime): a platform component installs a pinned Agent Substrate with a memory limit for each part, off](https://github.com/corekraft/kore/issues/8479).
+No run tested such an identity with Substrate. A recorded run on the local
+cluster tests it. The ticket of that run is
+[feat(agent-runtime): a platform component installs a pinned Agent Substrate with a memory limit for each part, off](https://github.com/corekraft/kore/issues/8479). If Substrate works with it, a change to this record uses it.
 
 ### Three gaps of Substrate v1.1.0
 
 Owner-main accepts these three risks, and also the gap between the check and the
-read. The reason: each gap is in the code of Substrate, and Kore does not change
-that code. One lane runs on one node, and no agent sandbox holds an identity of
-the store.
+read. The reason: a change of a snapshot needs the write identity of the store or
+root on the node. No agent sandbox has either. One lane runs. The digest check
+finds a change in the bucket. The time between the check and the read stays
+open.
 
 1. Substrate checks no digest of a snapshot at a start.
    `internal/objectstoreplugin/node.go` (`FetchSnapshot`) writes the files that
@@ -182,16 +241,15 @@ Look at the three gaps again before the second lane.
 
 ### When this choice ends
 
-The microVM test stays open. This choice ends at the review before a second
-lane, or before untrusted work.
+The test of the microVM class stays open. This choice ends at the review before a
+second lane, or before untrusted work.
 
 ## Consequences
 
 - This record permits no install, no flag and no `platform up`.
-- On kore-nonprod the egress gateway adds no credential to a request. This
-  changes the record of Agent Substrate for kore-nonprod.
+- The Substrate component gets one more part, the store of the golden snapshots.
 - With the patch, no part needs the Secret `egress-mitm-ca-pool` to start.
 - On kore-nonprod an agent sandbox is not a microVM. The glossary changes with
-  the result of the microVM test.
+  the result of the test of the microVM class.
 - The actor template of agent-runtime sets a user and a group that are not root
   for each container. Without them, the container runs as the user of its image.
