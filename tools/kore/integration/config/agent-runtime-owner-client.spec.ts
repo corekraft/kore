@@ -40,6 +40,21 @@ async function render(set: string[] = []): Promise<string> {
 
 const enabled = ["--set", "features.agent-runtime-owner-client=true"];
 
+const disabled = ["--set", "agentRuntimeOwnerClient.disabled=true"];
+
+const ownedKinds = [
+  "AudienceProtocolMapper",
+  "Client",
+  "ClientDefaultScopes",
+  "ClientOptionalScopes",
+];
+
+function withoutEnabled(resource: Resource): unknown {
+  const forProvider = { ...resource.spec.forProvider };
+  delete forProvider.enabled;
+  return { ...resource, spec: { ...resource.spec, forProvider } };
+}
+
 async function resources(set: string[] = enabled): Promise<Resource[]> {
   const documents = parseAllDocuments(await render(set)).map(
     (document) => document.toJS() as Resource | null,
@@ -65,6 +80,46 @@ async function onlyOf(kind: string): Promise<Resource> {
 
 test("the default render names no kore-terminal object, so with the flag off nothing reaches a cluster", async () => {
   assert.deepEqual(await ownerResources([]), []);
+});
+
+test("with the flag on and no disabled value, the kore-terminal Client is enabled", async () => {
+  assert.equal((await onlyOf("Client")).spec.forProvider.enabled, true);
+});
+
+test("with the flag off and disabled true, the four kore-terminal objects still render and the Client is disabled", async () => {
+  const owned = await ownerResources(disabled);
+  assert.deepEqual(owned.map((resource) => resource.kind).sort(), ownedKinds);
+  const client = owned.find((resource) => resource.kind === "Client");
+  assert.equal(client?.spec.forProvider.enabled, false);
+});
+
+test("with the flag on and disabled true, the kore-terminal Client is disabled", async () => {
+  const owned = await ownerResources([...enabled, ...disabled]);
+  const client = owned.find((resource) => resource.kind === "Client");
+  assert.equal(client?.spec.forProvider.enabled, false);
+});
+
+test("disabled changes only the Client's enabled, so the names, Orphan and Prune=false of the four objects match the enabled render", async () => {
+  const enabledOwned = (await ownerResources()).map(withoutEnabled);
+  assert.deepEqual(
+    (await ownerResources(disabled)).map(withoutEnabled),
+    enabledOwned,
+  );
+  assert.deepEqual(
+    (await ownerResources([...enabled, ...disabled])).map(withoutEnabled),
+    enabledOwned,
+  );
+});
+
+test("the schema refuses a disabled value that is a string, and a misspelled key such as disable, so the render fails", async () => {
+  await assert.rejects(
+    render(["--set-string", "agentRuntimeOwnerClient.disabled=false"]),
+    /at '\/agentRuntimeOwnerClient\/disabled'/,
+  );
+  await assert.rejects(
+    render(["--set", "agentRuntimeOwnerClient.disable=true"]),
+    /additional properties 'disable' not allowed/,
+  );
 });
 
 test("with the flag on the render holds one Client named kore-terminal in the platform realm, with the client id kore-terminal", async () => {
