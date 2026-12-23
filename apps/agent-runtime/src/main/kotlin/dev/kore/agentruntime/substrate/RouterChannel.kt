@@ -22,7 +22,6 @@ private val CLOSE_WAIT = Duration.ofSeconds(1)
 private val GIVEN_UP = Socket()
 private const val BODY_LIMIT = 65536
 private const val ANSWER_LIMIT = 8 * 1024 * 1024
-private const val DETAIL_LIMIT = 300
 private const val HEADER_LINE_LIMIT = 8192
 private const val HEADER_COUNT_LIMIT = 100
 private val TERMINAL_NAME = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,62}")
@@ -102,7 +101,7 @@ class RouterChannel(
                 val answer = ask(socket, "GET /terminal?name=$name&rows=$rows&cols=$cols", actor, headers)
                 val accept = answer.headers["sec-websocket-accept"]
                 if (answer.status != 101 || accept == null) {
-                    throw refused(actor, answer.status, reason(answer), command = false)
+                    throw refused(actor, answer.status, command = false)
                 }
                 socket.soTimeout = 0
                 RoutedTerminal(accept, answer.rest, socket)
@@ -198,11 +197,6 @@ class RouterChannel(
         "The answer of the actor $actor is over $ANSWER_LIMIT bytes. Reduce the output of the command.",
         mayHaveRun = true,
     )
-
-    private fun reason(answer: Answer): String {
-        val length = answer.headers["content-length"]?.toIntOrNull() ?: return ""
-        return answer.rest.readNBytes(minOf(length.coerceAtLeast(0), DETAIL_LIMIT)).decodeToString()
-    }
 
     private fun refused(actor: String, status: Int, detail: String = "", command: Boolean = true) = SubstrateFailed(
         "atenet-router answered $status for the actor $actor. " + (if (detail.isBlank()) "" else "$detail ") +
