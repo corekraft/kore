@@ -333,16 +333,19 @@ class SubstrateRestartTest {
     fun `a repeat with no mark of a marked start cut off before its actor is refused, and no actor is made`() =
         repeatWithAnotherMarkIsRefused(cutAt = "create", first = true)
 
-    private fun aSweepBeforeTheRepeatEndsNothing(cutAt: String) {
+    private fun aSweepBeforeTheRepeatEndsNothing(cutAt: String, leftAs: String? = null) {
         val marked = request(key = "key-a").copy(signIn = true)
         fault = { if (it == cutAt) throw Error("the service stops here") }
         assertThrows(Error::class.java) { started().start(marked) }
         fault = {}
+        leftAs?.let { state -> ate.actors.keys.toList().forEach { ate.actors[it] = state } }
         val service = started()
 
         ExpirySweeper(service, settings, clock).sweep()
 
+        assertEquals(emptyMap<String, String>(), ate.actors)
         assertEquals(emptyList<String>(), service.notices("factory").map { it.message })
+        assertEquals(emptyList<String>(), service.ended("factory").map { it.id })
         assertEquals(SandboxState.HELD, service.startReporting(marked).view.state)
         assertEquals(listOf("ACTOR_STATE_RUNNING"), ate.actors.values.toList())
     }
@@ -354,6 +357,10 @@ class SubstrateRestartTest {
     @Test
     fun `a sweep after a marked start cut off before its resume ends nothing, and the repeat starts it`() =
         aSweepBeforeTheRepeatEndsNothing(cutAt = "resume")
+
+    @Test
+    fun `a sweep after a cut-off marked start whose actor crashed ends nothing, and the repeat starts it`() =
+        aSweepBeforeTheRepeatEndsNothing(cutAt = "resume", leftAs = "ACTOR_STATE_CRASHED")
 
     @Test
     fun `a sweep revokes the worker identity of a marked start cut off before its actor`() {
