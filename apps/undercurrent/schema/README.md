@@ -29,13 +29,14 @@
 - `check.mjs`: the checker. It reads the schema with hand-written code and no validator library. It reads only the keywords that the schema uses, and a schema with any other keyword fails the test.
 - `check.test.mjs`: the test. Run it with `node --test schema/check.test.mjs`.
 - `lane-subject.schema.json`: the layout of the lane subject that Lanes pushes for one product. Its test is `lane-subject.test.mjs`, run it with `node --test schema/lane-subject.test.mjs`. Its fixtures are in `fixtures/lane-subject/`.
+- `agent-registration.schema.json`: the layout of the registration that an agent posts when it spawns: its role, lane, product and work item. The work item names the capability. Its test is `agent-registration.test.mjs`, run it with `node --test schema/agent-registration.test.mjs`. Its fixtures are in `fixtures/agent-registration/`.
 - `check-cli.mjs`: the command line entry of the checker: `node check-cli.mjs <schema-file> <record-file>`. It exits 0 for a record that matches, 1 for a record that does not, and 2 for a wrong call. On a refusal it prints pointers only (for example `$.now`), never the record and never a value. It shows the name of a field that the schema does not list as `<unknown-field>`, because that name is part of the record. The workflow `cockpit-lane-post.yml` calls it.
 - `check-cli.test.mjs`: the test of the entry. Run it with `node --test schema/check-cli.test.mjs`.
 - `check-factory-redaction.mjs`: the check of a factory record that the schema cannot make: `node check-factory-redaction.mjs [--host-rules] <record-file>`. It refuses an owner name and a token-shaped string in `owner[].text` and `totals.terminals[].host`, with each rule of `FactoryRedaction.kt` of the BFF. With `--host-rules`, it also refuses the forms that only the host checks. These forms are other ways to write the owner name and more token shapes. It also refuses a key that names a password, a secret, a token or an API key before `:` or `=`. It refuses a word after `bearer`, and a tailnet address.
 
   The lane sender on the host passes that argument. The factory workflow does not pass it. It names the field and never the text. It exits 0 for a record that passes, 1 for a record that does not, and 2 for a wrong call. On a refusal it prints pointers only.
 - `check-factory-redaction.test.mjs`: the test of that check. Run it with `node --test schema/check-factory-redaction.test.mjs`.
-- `fixtures/`: one document for each case. The test checks each file here. A file in `fixtures/lanes/` named `lane-` or `refused-lane-` is a lane record, checked against `lane-record.schema.json`; every other file is a snapshot, checked against `snapshot.schema.json`. A file in `fixtures/factory/` named `factory-` or `refused-factory-` is a factory record, checked against `factory-record.schema.json`; the test for snapshots does not read that folder. The test refuses each file named `refused-`. It accepts every other file. The folder `fixtures/lane-subject/` holds the lane subject fixtures, which `lane-subject.test.mjs` checks against `lane-subject.schema.json`; the test for snapshots does not read it.
+- `fixtures/`: one document for each case. The test checks each file here. A file in `fixtures/lanes/` named `lane-` or `refused-lane-` is a lane record, checked against `lane-record.schema.json`; every other file is a snapshot, checked against `snapshot.schema.json`. A file in `fixtures/factory/` named `factory-` or `refused-factory-` is a factory record, checked against `factory-record.schema.json`; the test for snapshots does not read that folder. The test refuses each file named `refused-`. It accepts every other file. The folder `fixtures/lane-subject/` holds the lane subject fixtures, which `lane-subject.test.mjs` checks against `lane-subject.schema.json`; the test for snapshots does not read it. The folder `fixtures/agent-registration/` holds the registration fixtures, which `agent-registration.test.mjs` checks against `agent-registration.schema.json`; the test for snapshots does not read it.
 
 ## Fixtures
 
@@ -92,6 +93,20 @@ The top-level object `factory` holds the newest factory record. The cockpit adds
 - `stale` is `true` when `asOf` is older than 30 minutes, and `false` otherwise.
 - The block counts in the 64 KiB of the answer. The cockpit puts it in before the lanes, so it leaves out lanes and never the factory block.
 - The snapshot schema holds a copy of each factory record definition, under a name that starts with `factory`, such as `factoryText` and `factoryTerminal`. A test compares each copy with the definition in `factory-record.schema.json`, so the two cannot differ.
+
+## Lane subject
+
+`lane-subject.schema.json` is the body that Lanes pushes for one product to the registration API of Undercurrent. The BFF check, `LaneSubjectCheck`, has the same rules. It also refuses an owner name, a token shape or a tailnet address in a title, a key or a link. The schema refuses only its listed fragments (`ghp_`, `github_pat_`, `-----BEGIN`, `/home/`, `/Users/`, `~/` and `@`) in `key` and `title`, and none of them in `link`. The BFF check is the stricter one. The route that takes the body is not in this layout yet.
+
+- A document is at most 16 KiB (`x-maxFileBytes`). The checker refuses an unknown field, at the root and in each request. The body must hold every field.
+- `product` is a slug of 1 to 40 characters. `observedAt` is a UTC time that ends in `Z`.
+- `stations` holds the true count of each of the five stations: `received`, `grilling`, `specced`, `delivering` and `live`.
+- `requests` holds at most 50 items. A request's `title` holds at most 120 characters, and its `key` at most 60. Neither holds a path, an email or a token.
+- `link` is an issue or a pull of `https://github.com/corekraft/`, at most 80 characters.
+- `station` takes the five stations. `band` takes `normal`, `late`, `old` or `unknown`. `sign` takes `ok`, `late`, `old` or `?`.
+- `spendCents` is a whole number of 0 or more, or `null`. `currency` is three capital letters, or `null`. The two are `null` together. The schema cannot say that, so `LaneSubjectCheck` refuses a spend that is null beside a currency, and the other way round.
+- The snapshot takes the body as the optional list `laneSubjects`. No field of the snapshot holds a station or a request, so the list is new. The body's `schemaVersion` and `observedAt` have the meaning and pattern of the lane record's fields.
+- The fixtures are in `fixtures/lane-subject/`. The checker accepts `subject-undercurrent.json`. It refuses each `refused-subject-` fixture.
 
 ## Lane record
 

@@ -16,8 +16,10 @@ export const copies: Record<string, string[]> = {
     `${installs}/atelet.yaml`,
     `${installs}/atenet-router.yaml`,
     `${installs}/generated/role.yaml`,
+    `${installs}/postgres/postgres.yaml`,
     `${installs}/sandboxconfig-gvisor.yaml`,
     `${installs}/sandboxconfig-validation.yaml`,
+    "pkg/postgressetup/setup.sql",
   ],
   "platform-substrate-crds": [
     "LICENSE",
@@ -39,7 +41,7 @@ export interface Manifest {
   rules?: Rule[];
   roleRef?: { kind: string; name: string };
   subjects?: { kind: string; name: string; namespace?: string }[];
-  spec?: Record<string, unknown> & { ingress?: { from?: unknown[] }[] };
+  spec?: Record<string, unknown> & { ingress?: { from?: unknown[]; ports?: unknown[] }[] };
 }
 
 export async function chartPath(chart: string): Promise<string> {
@@ -87,3 +89,26 @@ export const rbacKinds = [...roleKinds, "RoleBinding", "ClusterRoleBinding"];
 export const narrowed = ["ClusterRole/ate-controller", "ClusterRole/atelet"];
 
 export const id = ({ kind, metadata }: Manifest) => `${kind}/${metadata.name}`;
+
+interface PodTemplate {
+  spec: {
+    containers: { ports?: { name: string; containerPort: number }[] }[];
+  };
+}
+
+export async function substrateRouterPort(): Promise<number> {
+  const router = (await upstream("platform-substrate")).find(
+    ({ kind, metadata }) =>
+      kind === "Deployment" && metadata.name === "atenet-router",
+  );
+  const template = router?.spec?.["template"] as PodTemplate | undefined;
+  const https = template?.spec.containers
+    .flatMap((container) => container.ports ?? [])
+    .find((port) => port.name === "https");
+  if (!https) {
+    throw new Error(
+      "The Deployment atenet-router has no port named https. Check infra/charts/platform-substrate/upstream/manifests/ate-install/atenet-router.yaml.",
+    );
+  }
+  return https.containerPort;
+}
