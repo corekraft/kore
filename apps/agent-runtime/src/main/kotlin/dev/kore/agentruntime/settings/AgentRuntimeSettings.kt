@@ -22,6 +22,7 @@ class AgentRuntimeSettings(
     val flagger: Flagger = Flagger(),
     val substrate: Substrate = Substrate(),
     val suspendEnabled: Boolean = false,
+    val unmarkedStartEnabled: Boolean = false,
 ) {
     init {
         require(guestExecStdinChunkBytes in 1..65535) {

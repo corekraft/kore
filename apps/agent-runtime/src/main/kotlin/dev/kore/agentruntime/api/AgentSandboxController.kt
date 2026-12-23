@@ -4,10 +4,12 @@ import dev.kore.agentruntime.access.Visibility
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.sandbox.CommandResult
+import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SandboxView
+import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.shape.WorkloadShape
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.HttpStatus
@@ -48,6 +50,10 @@ class NotTheHolder(id: String) :
     )
 
 private const val REQUEST_KEY_HEADER = "Idempotency-Key"
+private const val UNMARKED_OFF =
+    "blocked: this service starts no unmarked agent sandbox, because it cannot yet refuse a late " +
+        "repeat of a command. It takes only a start with signIn true, for the sign-in of the owner, " +
+        "until the setting agent-runtime.unmarked-start-enabled is true."
 private val LABEL_VALUE = Regex("[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?")
 
 @RestController
@@ -56,6 +62,7 @@ class AgentSandboxController(
     private val service: SandboxService,
     private val callers: CallerResolver,
     private val flags: FlagSource,
+    private val settings: AgentRuntimeSettings,
 ) {
     @GetMapping
     fun list(@RequestParam(required = false) suborg: String?, request: HttpServletRequest): SandboxList {
@@ -158,7 +165,10 @@ class AgentSandboxController(
                 body.shape,
                 body.signIn,
             ),
-        ) { if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff() }
+        ) {
+            if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff()
+            if (!body.signIn && !settings.unmarkedStartEnabled) throw SandboxActionUnavailable(UNMARKED_OFF)
+        }
         if (result.replayed && !Visibility.canSee(caller, result.view)) throw RequestKeyHidden()
         return result.view
     }
