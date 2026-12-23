@@ -68,3 +68,12 @@ kubeContext of the environment, in infra/environments/<environment>/environment.
     kubectl --context <context> patch sandboxconfig gvisor-default --type merge -p '{"metadata":{"finalizers":null}}'
 
 Without this step the sandbox configuration and its definition stay in Terminating.
+
+Then turn the flag agent-substrate off and remove the release:
+
+    kore platform uninstall kore-agent-substrate --environment <environment>
+
+At the end, make sure that the two namespaces of the chart are gone. This command deletes each
+one that is still there:
+
+    kubectl --context <context> delete namespace agent-runtime-substrate-setup agent-sandbox-workers --ignore-not-found
