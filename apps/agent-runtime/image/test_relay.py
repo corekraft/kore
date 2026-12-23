@@ -261,6 +261,16 @@ class RelayTest(unittest.TestCase):
             self.assertIn(b"1 connections", answer.read())
         return stream
 
+    def assert_send_fails(self, stream):
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            try:
+                stream.sendall(b"x")
+            except OSError:
+                return
+            time.sleep(0.05)
+        self.fail("the relay still reads from a refused client")
+
     def test_a_refused_client_can_still_send_its_request(self):
         self.limit(CONNECTIONS=1)
         self.serve()
@@ -274,14 +284,14 @@ class RelayTest(unittest.TestCase):
         self.limit(CONNECTIONS=1, REFUSAL_SECONDS=0.5)
         self.serve()
         self.open_terminal()
-        self.assert_dropped_while_it_sends(self.refused_client(), b"x")
+        self.assert_send_fails(self.refused_client())
 
-    def test_refuses_each_client_at_once_when_it_waits_for_no_more_of_them(self):
-        self.limit(CONNECTIONS=1)
+    def test_waits_for_no_more_refused_clients_than_it_serves_connections(self):
+        self.limit(CONNECTIONS=1, REFUSAL_SECONDS=60)
         self.serve()
         self.open_terminal()
         self.refused_client()
-        self.assert_dropped_while_it_sends(self.refused_client(), b"x")
+        self.assert_send_fails(self.refused_client())
 
     def test_refuses_a_connection_above_the_limit_and_takes_the_next_one_after(self):
         self.limit(CONNECTIONS=1)
