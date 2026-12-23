@@ -7,6 +7,7 @@ const OBSERVED_AT = "2026-12-17T10:00:30.000Z";
 const DAY = "2026-12-17";
 const NONPROD_INGEST =
   "https://undercurrent.platform.nonprod.corekraft.ca/api/cockpit/snapshots";
+const OLD_INGEST = "https://ingest.example.test/cockpit/snapshot";
 const INGEST = {
   COCKPIT_TARGET: "nonprod",
   COCKPIT_INGEST_TOKEN: "ingest-token",
@@ -157,6 +158,29 @@ describe("postUptimeOf posts the uptime field with the ingest credential", () =>
       service: "undercurrent",
       uptime: { nonprod: { state: "up", strip: [], worstDay: null } },
     });
+  });
+});
+
+describe("postUptimeOf posts to COCKPIT_INGEST_URL when only that variable is set", () => {
+  it("posts the field to the address of COCKPIT_INGEST_URL and reports the status", async () => {
+    const fetch = fetchReturning(202);
+
+    const outcome = await postUptimeOf(
+      fileSystemWith(GOOD_DAY),
+      LOG_DIR,
+      OBSERVED_AT,
+      {
+        COCKPIT_INGEST_URL: OLD_INGEST,
+        COCKPIT_INGEST_TOKEN: INGEST.COCKPIT_INGEST_TOKEN,
+      },
+      fetch,
+    );
+
+    expect(outcome).toEqual({
+      ok: true,
+      stdout: expect.stringContaining("status 202"),
+    });
+    expect(fetch.mock.calls[0]![0]).toBe(OLD_INGEST);
   });
 });
 

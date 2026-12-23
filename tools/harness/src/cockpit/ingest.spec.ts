@@ -5,6 +5,7 @@ const NONPROD_INGEST =
   "https://undercurrent.platform.nonprod.corekraft.ca/api/cockpit/snapshots";
 const PROD_INGEST =
   "https://undercurrent.platform.corekraft.ca/api/cockpit/snapshots";
+const OLD_INGEST = "https://ingest.example.test/cockpit/snapshot";
 
 describe("the ingest address of the cockpit publishers", () => {
   it("posts to the nonprod ingest address when no target is set", () => {
@@ -35,6 +36,26 @@ describe("the ingest address of the cockpit publishers", () => {
 
   it("refuses an empty target instead of falling back to nonprod", () => {
     expect(ingestUrlOf({ COCKPIT_TARGET: "" }).ok).toBe(false);
+  });
+
+  it("posts to the address of COCKPIT_INGEST_URL when only that variable is set", () => {
+    expect(ingestUrlOf({ COCKPIT_INGEST_URL: OLD_INGEST })).toStrictEqual({
+      ok: true,
+      url: OLD_INGEST,
+    });
+  });
+
+  it("posts to the nonprod ingest address when COCKPIT_INGEST_URL is empty and no target is set", () => {
+    expect(ingestUrlOf({ COCKPIT_INGEST_URL: "" })).toStrictEqual({
+      ok: true,
+      url: NONPROD_INGEST,
+    });
+  });
+
+  it("uses COCKPIT_TARGET and ignores COCKPIT_INGEST_URL when both are set", () => {
+    expect(
+      ingestUrlOf({ COCKPIT_TARGET: "prod", COCKPIT_INGEST_URL: OLD_INGEST }),
+    ).toStrictEqual({ ok: true, url: PROD_INGEST });
   });
 });
 
