@@ -216,6 +216,12 @@ class WatcherTest(unittest.TestCase):
             self.assertIn("not the list of agent sandboxes", failed[0])
             self.assertIn("Check the command of --list.", failed[0])
 
+    def test_a_value_of_the_list_that_is_not_true_or_false_makes_the_answer_no_list(self):
+        for answer in [listing([sandbox("sbx-1", sign_in=None)]), listing(ended=[("sbx-1", "false")])]:
+            failed = self.check(answer)
+
+            self.assertIn("is not true or false", failed[0])
+
     def test_a_run_that_stops_between_two_lost_sandboxes_writes_neither_of_them_twice(self):
         self.check(listing([sandbox("sbx-1"), sandbox("sbx-2")]))
         self.inbox_fails_after = 1

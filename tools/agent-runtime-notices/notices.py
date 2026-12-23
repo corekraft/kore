@@ -43,6 +43,12 @@ def _named(name):
     return name if NAME.fullmatch(name) else "with a name that is not valid"
 
 
+def _flag(value):
+    if not isinstance(value, bool):
+        raise TypeError(f"{value!r} is not true or false")
+    return value
+
+
 def _stamp(moment):
     return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -163,11 +169,11 @@ class Watcher:
         try:
             listed = json.loads(text)
             return {
-                "sandboxes": [{"id": str(one["id"]), "signIn": bool(one["signIn"])} for one in listed["sandboxes"]],
+                "sandboxes": [{"id": str(one["id"]), "signIn": _flag(one["signIn"])} for one in listed["sandboxes"]],
                 "notices": [
                     {key: str(one[key]) for key in ("id", "sandboxId", "message")} for one in listed["notices"]
                 ],
-                "ended": [{"id": str(one["id"]), "signedOut": bool(one["signedOut"])} for one in listed["ended"]],
+                "ended": [{"id": str(one["id"]), "signedOut": _flag(one["signedOut"])} for one in listed["ended"]],
             }
         except (ValueError, KeyError, TypeError, AttributeError) as failure:
             raise ListUnreadable(f"the answer is not the list of agent sandboxes: {failure}") from failure
