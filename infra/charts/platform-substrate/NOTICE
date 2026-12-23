@@ -22,9 +22,10 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    policies in git. ate-controller logs a refused write of its own policy. The policy of Kore
    admits DNS only to kube-dns, where upstream admits port 53 of each address.
 4. templates/network-policies.yaml changes two upstream policies of ate-system:
-   ate-api-server admits the pods of agent-runtime in place of each namespace with the label
+   ate-api-server admits the pods of agent-runtime and of the setup Job (app=substrate-setup in
+   the namespace agent-runtime-substrate-setup) in place of each namespace with the label
    ate.dev/api-access=true, and atenet-router admits the pods of agent-runtime in place of each
-   source. values.yaml names agent-runtime.
+   source. values.yaml names agent-runtime and the setup pods.
 5. patches/admission.yaml is new. It admits in agent-sandbox-workers only the worker pod that
    ate-controller makes: the pinned worker image, the ten capabilities, the host paths
    /var/lib/ate and /dev/net/tun, the pod certificate, and no Secret, ConfigMap or token. In

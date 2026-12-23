@@ -55,9 +55,11 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
    admission rules and the network policies close it. The upstream role could
    change each Deployment, ServiceAccount and NetworkPolicy of the cluster.
 9. Kore makes two network policies of upstream narrower. `ate-api-server` keeps
-   its first upstream source and admits the pods of `agent-runtime` in place of
-   each labelled namespace. `atenet-router` admits only the pods of
-   `agent-runtime`, in place of each source.
+   its first upstream source. In place of each labelled namespace it admits the
+   pods of `agent-runtime` and the pods of the setup Job, which have the label
+   `app=substrate-setup` in the namespace `agent-runtime-substrate-setup`.
+   `atenet-router` admits only the pods of `agent-runtime`, in place of each
+   source.
 10. The golden snapshots are in a store in the cluster: SeaweedFS, with one
     replica. No cloud store and no cost start with it. Its claim has the class
     `kore-standard`, and no backup covers it, because a golden build makes the
@@ -139,21 +141,24 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     4. Run `kore platform up --env <environment>`. It makes an empty database and
        an empty store. The start of the database makes the roles and the schema.
     5. Act as the setup account. Without `--token-file`, `kubectl ate` acts as a
-       shared fallback account, which has no right here. Make the account, then
-       a token for one hour. `<token-file>` is a new file outside git that only
-       you can read. If the namespace or the account is there already, skip its
-       command.
+       shared fallback account, which has no right here. Make the account. If the
+       namespace or the account is there already, skip its command.
 
        `kubectl --context <context> create namespace agent-runtime-substrate-setup`
 
        `kubectl --context <context> --namespace agent-runtime-substrate-setup create serviceaccount substrate-setup`
 
-       `(umask 077 && kubectl --context <context> --namespace agent-runtime-substrate-setup create token substrate-setup --audience api.ate-system.svc --duration 1h > <token-file>)`
+       Write no token to a file, to a command argument or to the screen. Each
+       `kubectl ate` command of steps 6 to 8 reads a new token from a pipe, with
+       `--token-file -`. In these commands, `<token-pipe>` stands for this text,
+       with its pipe sign:
+
+       `kubectl --context <context> --namespace agent-runtime-substrate-setup create token substrate-setup --audience api.ate-system.svc --duration 10m |`
 
     6. Make each atespace and its access policy again:
-       `kubectl ate create atespace <atespace> --context <context> --token-file <token-file>`
+       `<token-pipe> kubectl ate create atespace <atespace> --context <context> --token-file -`
        and
-       `kubectl ate create access-policy -a <atespace> -f <manifest> --context <context> --token-file <token-file>`.
+       `<token-pipe> kubectl ate create access-policy -a <atespace> -f <manifest> --context <context> --token-file -`.
        Git declares no worker pool, atespace, access policy or actor template yet.
        Declare each before the flag is on in an environment.
     7. Make each worker pool again with
@@ -161,13 +166,14 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        of `kubectl --context <context> get pods --all-namespaces -l ate.dev/worker-pool`
        is ready. Then make each actor template again, which starts its golden
        build:
-       `kubectl ate create actor-template -f <manifest> --context <context> --token-file <token-file>`.
+       `<token-pipe> kubectl ate create actor-template -f <manifest> --context <context> --token-file -`.
     8. Check that an agent sandbox starts. Run
-       `kubectl ate create actor <name> --template <atespace>/<template> -a <atespace> --context <context> --token-file <token-file>`
+       `<token-pipe> kubectl ate create actor <name> --template <atespace>/<template> -a <atespace> --context <context> --token-file -`
        and then
-       `kubectl ate resume actor <name> -a <atespace> --context <context> --token-file <token-file>`.
-       After that, suspend and delete that actor.
-    9. Delete `<token-file>`. If step 5 made the namespace, delete it:
+       `<token-pipe> kubectl ate resume actor <name> -a <atespace> --context <context> --token-file -`.
+       After that, suspend and delete that actor. Put `<token-pipe>` in front of
+       each of these commands too, with `--token-file -`.
+    9. If step 5 made the namespace, delete it:
        `kubectl --context <context> delete namespace agent-runtime-substrate-setup`.
        Then take the two values of step 2 out again, and run
        `kore platform up --env <environment>`. The store is then closed, and the
