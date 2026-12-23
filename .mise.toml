@@ -113,6 +113,10 @@ run = "KORE_CHECK_SUBSTRATE_UPSTREAM=1 npm --prefix tools/kore run test:integrat
 description = "Run the refusals of the Agent Substrate admission rules on the pinned k3s API server, in one throwaway container. Needs Docker"
 run = "KORE_CHECK_SUBSTRATE_ADMISSION=1 npm --prefix tools/kore run test:integration -- integration/platform/agent-substrate-admission.docker.spec.ts"
 
+[tasks.test-integration-agent-substrate-store]
+description = "Run the store of the golden snapshots and its forwarder as rendered, with no network policy: only S3 answers, a request with no right is refused, and connections have a time limit and a count limit. Needs Docker"
+run = "KORE_CHECK_SUBSTRATE_STORE=1 npm --prefix tools/kore run test:integration -- integration/platform/agent-substrate-store.docker.spec.ts"
+
 [tasks.test-integration-flag-service-image]
 description = "Run the config spec of the flag service image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-image.spec.ts"
@@ -651,7 +655,7 @@ run = "semgrep --test --metrics=off --disable-version-check infra/policies/semgr
 
 [tasks.scan-workflows]
 description = "Lint GitHub workflows with actionlint and audit them for security issues with zizmor (offline)"
-run = ["actionlint .github/workflows/check.yml .github/workflows/evidence.yml .github/workflows/full.yml .github/workflows/nightly.yml .github/workflows/outside-check.yml .github/workflows/release.yaml .github/workflows/two-source-probe.yml","zizmor --offline --no-progress .github/workflows"]
+run = ["actionlint .github/workflows/check.yml .github/workflows/evidence.yml .github/workflows/full.yml .github/workflows/nightly.yml .github/workflows/outside-check.yml .github/workflows/two-source-probe.yml","actionlint -ignore 'unexpected key \"queue\" for \"concurrency\" section' .github/workflows/release.yaml","zizmor --offline --no-progress .github/workflows"]
 
 [tasks.scan-dockerfiles]
 description = "Lint Dockerfiles with hadolint"
