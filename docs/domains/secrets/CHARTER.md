@@ -21,6 +21,7 @@ owns:
     "tools/kore/src/security/security-support.ts",
     "tools/kore/src/cli/commands-secrets*",
     "tools/kore/src/platform/readiness-openbao*",
+    "tools/kore/src/platform/suborg-openbao*",
     "tools/kore/src/platform/preflight-sops*",
     "tools/kore/src/platform/external-dns-token*",
     "tools/kore/src/config/dynamic-ddl-credential-args*",

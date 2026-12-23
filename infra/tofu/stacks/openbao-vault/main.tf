@@ -28,6 +28,17 @@ resource "vault_mount" "secret" {
   }
 }
 
+resource "vault_mount" "suborgs" {
+  path       = "kore-suborgs"
+  type       = "kv"
+  options    = { version = "2" }
+  depends_on = [ephemeral.vault_generic_secret.target]
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
 resource "vault_auth_backend" "kubernetes" {
   type       = "kubernetes"
   path       = var.kubernetes_auth_mount

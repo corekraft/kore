@@ -10,12 +10,12 @@ export const suborgAuthRole = "kore-suborgs";
 
 export const readerServiceAccount = "suborg-reader";
 
-export const kvMount = "secret";
+export const kvMount = "kore-suborgs";
 
 export const proofSuborgs = ["proof-one", "proof-two"] as const;
 export const newSuborg = "proof-three";
 
-export const suborgNamespace = (name: string): string => `kore-suborg-${name}`;
+export const suborgNamespace = (name: string): string => name;
 
 export const suborgStore = (name: string): string => `suborg-${name}`;
 
@@ -257,7 +257,7 @@ function openbaoGaps(
   }
   if (!facts.kvMountFound) {
     gaps.push(
-      `the ${kvMount}/ KV mount is missing from OpenBao: self-initialization enables only the audit device, and the pinned OpenTofu vault config owns the mount (ADR 0207), so its config lands with #1595`,
+      `the ${kvMount}/ KV mount is missing from OpenBao: self-initialization enables only the audit device, and the pinned OpenTofu vault config owns the mount (the pinned OpenTofu vault config record), so its config lands with #1595`,
     );
   }
   return gaps;

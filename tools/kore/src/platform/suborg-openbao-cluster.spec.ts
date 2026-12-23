@@ -65,19 +65,19 @@ const notFound = (kind: string, name: string): Reply => ({
 describe("exists", () => {
   it("reports an object the cluster holds as present", async () => {
     const { runner } = fakeCluster(
-      kube(() => ({ stdout: "namespace/kore-suborg-proof-one\n" })),
+      kube(() => ({ stdout: "namespace/proof-one\n" })),
     );
     expect(
-      await exists(scopeFor(runner), "namespace", "kore-suborg-proof-one"),
+      await exists(scopeFor(runner), "namespace", "proof-one"),
     ).toBe(true);
   });
 
   it("reports an object the cluster says is not found as absent, not as an error", async () => {
     const { runner } = fakeCluster(
-      kube(() => notFound("namespaces", "kore-suborg-proof-three")),
+      kube(() => notFound("namespaces", "proof-three")),
     );
     expect(
-      await exists(scopeFor(runner), "namespace", "kore-suborg-proof-three"),
+      await exists(scopeFor(runner), "namespace", "proof-three"),
     ).toBe(false);
   });
 
@@ -92,10 +92,10 @@ describe("exists", () => {
     const failure = exists(
       scopeFor(runner),
       "namespace",
-      "kore-suborg-proof-one",
+      "proof-one",
     );
     await expect(failure).rejects.toThrow(
-      /get namespace kore-suborg-proof-one failed/,
+      /get namespace proof-one failed/,
     );
     await expect(failure).rejects.toThrow(/was refused/);
     await expect(failure).rejects.toThrow(/kube context/);

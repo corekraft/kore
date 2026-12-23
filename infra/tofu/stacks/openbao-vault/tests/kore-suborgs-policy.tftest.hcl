@@ -15,7 +15,7 @@ run "policy_gives_each_caller_read_below_its_own_namespace" {
   }
 
   assert {
-    condition     = vault_policy.kore_suborgs.policy == "path \"secret/data/{{identity.entity.aliases.auth_kubernetes_0a1b2c.metadata.service_account_namespace}}/*\" {\n  capabilities = [\"read\"]\n}\n"
+    condition     = vault_policy.kore_suborgs.policy == "path \"kore-suborgs/data/{{identity.entity.aliases.auth_kubernetes_0a1b2c.metadata.service_account_namespace}}/*\" {\n  capabilities = [\"read\"]\n}\n"
     error_message = "The kore-suborgs policy must give one read path, below the namespace of the calling ServiceAccount, and no other capability."
   }
 }
@@ -31,8 +31,8 @@ run "role_binds_the_reader_and_gives_only_the_templated_policy" {
   }
 
   assert {
-    condition     = vault_mount.secret.path == "secret" && vault_mount.secret.options["version"] == "2" && contains(vault_kubernetes_auth_backend_role.kore_suborgs.bound_service_account_names, "suborg-reader") && contains(vault_kubernetes_auth_backend_role.kore_suborgs.bound_service_account_namespaces, "*") && length(vault_kubernetes_auth_backend_role.kore_suborgs.token_policies) == 1
-    error_message = "The secret mount must sit at secret/ as KV version 2, and the kore-suborgs role must bind the suborg-reader ServiceAccount in every namespace with the kore-suborgs policy alone."
+    condition     = vault_mount.suborgs.path == "kore-suborgs" && vault_mount.suborgs.options["version"] == "2" && contains(vault_kubernetes_auth_backend_role.kore_suborgs.bound_service_account_names, "suborg-reader") && contains(vault_kubernetes_auth_backend_role.kore_suborgs.bound_service_account_namespaces, "*") && length(vault_kubernetes_auth_backend_role.kore_suborgs.token_policies) == 1
+    error_message = "The kore-suborgs mount must sit at kore-suborgs/ as KV version 2, and the kore-suborgs role must bind the suborg-reader ServiceAccount in every namespace with the kore-suborgs policy alone."
   }
 
   assert {
