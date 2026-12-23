@@ -36,6 +36,8 @@ Permit one private key of one GitHub App as a Kubernetes Secret.
 - One Secret, `agent-runtime-github-app`, in the namespace `agent-runtime`.
   Its one data key is `private-key.pem`.
 - Only the pod of the agent-runtime service mounts it.
+- The mount is optional. So the service is ready without the Secret. A call
+  that needs the key refuses and names the missing Secret.
 
 ### What the App may do
 
