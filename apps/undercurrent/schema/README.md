@@ -22,6 +22,8 @@
 - `snapshot.schema.json`: the layout of the snapshot.
 - `lane-record.schema.json`: the layout of the lane record that a lane posts to the ingest API. See [Lane record](#lane-record).
 - `factory-record.schema.json`: the layout of the factory record that the factory posts to the ingest API. See [Factory record](#factory-record).
+- `lane-subject.schema.json`: the layout of the lane subject that Lanes pushes for one product. See [Lane subject](#lane-subject).
+- `lane-subject.test.mjs`: the test of that layout and of its copies in the snapshot. Run it with `node --test schema/lane-subject.test.mjs`. Its fixtures are in `fixtures/lane-subject/`, so the test of the snapshots does not read them.
 - `check.mjs`: the checker. It reads the schema with hand-written code and no validator library. It reads only the keywords that the schema uses, and a schema with any other keyword fails the test.
 - `check.test.mjs`: the test. Run it with `node --test schema/check.test.mjs`.
 - `check-cli.mjs`: the command line entry of the checker: `node check-cli.mjs <schema-file> <record-file>`. It exits 0 for a record that matches, 1 for a record that does not, and 2 for a wrong call. On a refusal it prints pointers only (for example `$.now`), never the record and never a value. It shows the name of a field that the schema does not list as `<unknown-field>`, because that name is part of the record. The workflow `cockpit-lane-post.yml` calls it.
@@ -83,6 +85,20 @@ The top-level object `factory` holds the newest factory record. The cockpit adds
 - `stale` is `true` when `asOf` is older than 30 minutes, and `false` otherwise.
 - The block counts in the 64 KiB of the answer. The cockpit puts it in before the lanes, so it leaves out lanes and never the factory block.
 - The definitions of the factory record are copied into the snapshot schema under a name that starts with `factory`, such as `factoryText` and `factoryTerminal`. A test compares each copy with the definition in `factory-record.schema.json`, so the two cannot differ.
+
+## Lane subject
+
+`lane-subject.schema.json` is the body that Lanes pushes for one product to the registration API of Undercurrent. The BFF check, `LaneSubjectCheck`, has the same rules. It also refuses an owner name, a token shape or a tailnet address in a title, a key or a sign. The route that takes the body is not in this layout yet.
+
+- A document is at most 16 KiB (`x-maxFileBytes`). The checker refuses an unknown field, at the root and in each request. The body must hold every field.
+- `product` is a slug of 1 to 40 characters. `observedAt` is a UTC time that ends in `Z`.
+- `stations` holds the true count of each of the five stations: `received`, `grilling`, `specced`, `delivering` and `live`.
+- `requests` holds at most 50 items. A request's `title` holds at most 120 characters, and its `key` at most 60. Neither holds a path, an email or a token.
+- `link` is an issue or a pull of `https://github.com/corekraft/`, at most 80 characters.
+- `station` takes the five stations. `band` takes `normal`, `late`, `old` or `unknown`. `sign` takes `ok`, `late`, `old` or `?`.
+- `spendCents` is a whole number of 0 or more, or `null`. `currency` is three capital letters, or `null`. The two are `null` together. The schema cannot say that, so `LaneSubjectCheck` refuses a spend that is null beside a currency, and the other way round.
+- The snapshot takes the body as the optional list `laneSubjects`. No field of the snapshot holds a station or a request, so the list is new. The body's `schemaVersion` and `observedAt` have the meaning and pattern of the lane record's fields.
+- The fixtures are in `fixtures/lane-subject/`. The checker accepts `subject-undercurrent.json`. It refuses each `refused-subject-` fixture.
 
 ## Lane record
 

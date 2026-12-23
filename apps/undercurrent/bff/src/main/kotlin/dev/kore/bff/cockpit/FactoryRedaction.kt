@@ -9,7 +9,7 @@ private val tokenShapes =
         Regex("""[A-Za-z0-9+/_=-]{32,}"""),
     )
 
-private fun leaksIdentity(value: String): Boolean {
+internal fun leaksIdentity(value: String): Boolean {
     val lower = value.lowercase()
     return ownerNames.any { lower.contains(it) } || tokenShapes.any { it.containsMatchIn(value) }
 }
