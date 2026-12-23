@@ -71,7 +71,7 @@ Without this step the sandbox configuration and its definition stay in Terminati
 
 Then turn the flag agent-substrate off and remove the release:
 
-    kore platform uninstall kore-agent-substrate --environment <environment>
+    kore platform uninstall kore-agent-substrate --environment <environment> --yes
 
 At the end, make sure that the two namespaces of the chart are gone. This command deletes each
 one that is still there:
