@@ -75,6 +75,8 @@ gives.
     `.gitmodules`
   - a result over the limit of files, of one file or of the total size
   - a secret, which includes the forms of a Claude credential.
+- The rule for a file name holds in every folder. Each configuration file of mise
+  counts as `.mise.toml`.
 - A secret hit warns the owner without the value, and the sandbox takes no more
   tickets.
 - A changed `package.json`, lock file, Gradle file or Dockerfile is not refused.
@@ -174,10 +176,12 @@ Look at these again before the second sandbox.
 
 ## Consequences
 
-- Owner-main creates the holding repository and the GitHub App. This record
+- The owner creates the holding repository and the GitHub App. This record
   permits no install and no platform up.
-- The service needs a path to the key of the App. The key lives in the secrets
-  store.
+- The service needs a path to the key of the App. The key belongs in the secrets
+  store. The store is off in kore-nonprod, so the key enters there only after a
+  recorded exception names it, with its place, its readers, its rotation and its
+  end.
 - A network policy must let the service reach the API of GitHub. It must not let
   a marked agent sandbox reach it.
 - A lane needs a reader session for each result. So a result waits for a second
