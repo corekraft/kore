@@ -267,3 +267,26 @@ test("helm refuses a workload whose database connection secret name is empty", a
     /connectionSecretName/,
   );
 });
+
+test("the flag-service workload renders with the metrics export switch off and holds no OTLP variable", async () => {
+  const deployment = singleDocument(await renderedWorkload(), "Deployment");
+
+  assert.doesNotMatch(deployment, /MANAGEMENT_OTLP/);
+});
+
+test("helm refuses a workload with the metrics export switch on and no OTLP endpoint", async () => {
+  await assert.rejects(
+    renderedWorkload("--set", "metrics.export.enabled=true"),
+    /otlpEndpoint/,
+  );
+});
+
+test("the flag-service workload sends its metrics to the OTLP endpoint value with the metrics path", async () => {
+  const deployment = singleDocument(
+    await renderedWorkload("--set", "metrics.export.enabled=true", "--set-string", "platform.otlpEndpoint=http://collector.example.test:4318"),
+    "Deployment",
+  );
+
+  assert.match(deployment, /\{name: MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED, value: "true"\}/);
+  assert.match(deployment, /\{name: MANAGEMENT_OTLP_METRICS_EXPORT_URL, value: "http:\/\/collector\.example\.test:4318\/v1\/metrics"\}/);
+});

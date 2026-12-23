@@ -176,6 +176,12 @@
         "requires": ["suborg-tenancy"]
       },
       {
+        "name": "suborg-identity-rule",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["suborg-tenancy", "suborg-network-policy"]
+      },
+      {
         "name": "suborg-delivery-project",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
@@ -486,6 +492,13 @@
         "gates": ["apps/flagger/**"]
       },
       {
+        "name": "grants-service",
+        "kind": "feature",
+        "applies": ["local", "vps", "nonprod", "prod"],
+        "requires": ["app-delivery", "golden-path-databases"],
+        "gates": ["apps/grants/**"]
+      },
+      {
         "name": "app-delivery-bump-checklist",
         "kind": "feature",
         "applies": ["nonprod", "prod"]
@@ -568,6 +581,35 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "notApplicable": ["local", "managed-example"],
         "reason": "The scheduled backup job is a vps job; local backs up with kore data export (ADR 0155)."
+      },
+      { "name": "drill-setup", "kind": "feature", "applies": ["local", "vps"] },
+      {
+        "name": "backup-request-hook",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "requires": ["database-backups"],
+        "notApplicable": ["local", "managed-example"],
+        "reason": "The backup hook asks the daily backup job for a backup on the vps; local and managed-example have no daily backup job ([Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md))."
+      },
+      {
+        "name": "ledger-offsite-copy",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "kore-api-restore-gate",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "kore-api-attachment",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "kore-login",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "certificate-capture",
@@ -676,6 +718,11 @@
         "applies": ["vps"]
       },
       {
+        "name": "platform-vps-remote-refusal",
+        "kind": "feature",
+        "applies": ["vps"]
+      },
+      {
         "name": "platform-rollout-apply",
         "kind": "feature",
         "applies": ["vps"]
@@ -716,6 +763,13 @@
         "name": "canary-prober",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "agent-sandbox-runtime-classes",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["local", "vps", "managed-example", "prod"],
+        "reason": "only the agent sandbox node of kore-nonprod gets the handler of these RuntimeClass objects; each other environment keeps the key false."
       },
       {
         "name": "signin-test-user-proof",
@@ -982,6 +1036,11 @@
         "kind": "harness",
         "applies": ["local"]
       },
+      {
+        "name": "kore-cockpit-mandates",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
       { "name": "ledger-archive", "kind": "harness", "applies": ["local"] },
       { "name": "gh-reader-wrapper", "kind": "harness", "applies": ["local"] },
       { "name": "github-read-cache", "kind": "harness", "applies": ["local"] },
@@ -1017,6 +1076,11 @@
         "applies": ["local"]
       },
       {
+        "name": "capability-line-blocks",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "proof-run-gate",
         "kind": "harness",
         "applies": ["local"],
@@ -1028,6 +1092,7 @@
         "applies": ["local"]
       },
       { "name": "verdict-carry", "kind": "harness", "applies": ["local"] },
+      { "name": "runtime-proof-checks", "kind": "harness", "applies": ["local"] },
       { "name": "flag-retire-local", "kind": "harness", "applies": ["local"] },
       {
         "name": "nonprod-clears-prod",
@@ -1055,6 +1120,11 @@
         "name": "mirror-legacy-signature",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "release-tag-guard",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
       },
       {
         "name": "sealed-secrets",
@@ -1109,6 +1179,17 @@
       },
       {
         "name": "config-delivery-composer",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "requires": ["render-skips-flag-off"]
+      },
+      {
+        "name": "undercurrent-images",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "local-up-skip-without-identity",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       }

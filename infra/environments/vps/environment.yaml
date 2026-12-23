@@ -54,6 +54,7 @@
     },
   "features":
     {
+      "release-tag-guard": false,
       "render-skips-flag-off": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,
@@ -87,6 +88,7 @@
       "platform-argocd-delivery": true,
       "suborg-tenancy": false,
       "suborg-network-policy": false,
+      "suborg-identity-rule": false,
       "suborg-delivery-project": false,
       "suborg-secret-store": false,
       "suborg-image-policy": false,
@@ -123,6 +125,7 @@
       "kernel-reboot-in-window": false,
       "platform-rollout-apply": false,
       "platform-rollout-shadow": false,
+      "platform-vps-remote-refusal": true,
       "platform-rollout-remove": false,
       "host-published-ports": true,
       "gateway-namespace-marks": true,
@@ -151,6 +154,7 @@
       "app-image-trust": false,
       "shadow-migration": false,
       "flag-service": false,
+      "grants-service": false,
       "app-sizing": false,
       "policy-inventory": false,
       "platform-release-failure-logs": false,
@@ -159,12 +163,21 @@
       "openbao": false,
       "secrets-api": false,
       "database-backups": false,
+      "backup-request-hook": false,
+      "ledger-offsite-copy": false,
+      "kore-api-restore-gate": false,
+      "kore-api-attachment": false,
+      "kore-login": false,
+      "drill-setup": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,
       "postgresql-image-mirror": true,
       "canary-prober": false,
+      "agent-sandbox-runtime-classes": false,
       "judge-host": false,
-      "host-update-shadow": true
+      "host-update-shadow": true,
+      "local-up-skip-without-identity": false,
+      "undercurrent-images": false
     },
   "backup":
     {

@@ -1,0 +1,35 @@
+{
+  "service": "agent-runtime",
+  "flags": [
+    {
+      "name": "agent-runtime.sandbox-api",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod starts one agent sandbox through the API"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "agent-runtime.substrate",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "fix(agent-runtime): the Substrate adapter keeps its records through a restart, https://github.com/corekraft/kore/issues/8400, is done",
+          "fix(agent-runtime): a late suspend or resume is refused, and get and list show the run state, https://github.com/corekraft/kore/issues/8410, is done",
+          "a live run on kore-nonprod starts one agent sandbox on Substrate through the API",
+          "at each switch, on or off, no agent sandbox runs in the adapter that the switch leaves",
+          "the flag is not set on through a Flagger address until a start of the service reads no answer from Flagger as an error and not as off"
+        ],
+        "soakHours": 24
+      }
+    }
+  ]
+}

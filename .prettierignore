@@ -1,2 +1,3 @@
 *.enc.yaml
 tools/kore/src/platform/fixtures/image-policy.suborg-tenancy-only.yaml
+tools/kore/integration/config/fixtures/agent-sandbox-v1.0.15-deployment.yaml

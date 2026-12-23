@@ -28,12 +28,17 @@ class FlagReader(private val jdbi: Jdbi) {
                     .map { rs, _ -> rs.getString(1) to rs.getTimestamp(2).toInstant() }
                     .list().toMap()
             val groupAudience =
-                handle.createQuery("SELECT encode(subject_ref, 'hex'), max(ends_at) FROM audiences WHERE app = :app AND flag = :flag AND kind = 'group' GROUP BY subject_ref")
-                    .bind("app", app).bind("flag", flag)
-                    .map { rs, _ -> rs.getString(1) to rs.getTimestamp(2).toInstant() }
-                    .list().toMap()
+                latestEnds(
+                    handle.createQuery("SELECT encode(subject_ref, 'hex'), ends_at FROM audiences WHERE app = :app AND flag = :flag AND kind = 'group'")
+                        .bind("app", app).bind("flag", flag)
+                        .map { rs, _ -> rs.getString(1) to rs.getTimestamp(2).toInstant() }
+                        .list(),
+                )
             Snapshot(row.source, row.kind, row.stage, audience, groupAudience, row.percentage)
         }
 
     private data class FlagRow(val source: String, val kind: String, val stage: Int, val percentage: Int?)
 }
+
+internal fun latestEnds(rows: List<Pair<String, Instant>>): Map<String, Instant> =
+    rows.groupBy({ it.first }, { it.second }).mapValues { (_, ends) -> ends.maxOf { it } }

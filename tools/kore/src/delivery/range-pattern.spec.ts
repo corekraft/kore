@@ -147,3 +147,19 @@ test("with the identity source off, a source change under no-behaviour-change fa
     "commit 5555555 (refactor: three): no-behaviour-change allows only tests and docs; these changed files are not: src/three.ts",
   ]);
 });
+
+const LISTED_SHA = "1481b27754e9de7a252040be6bf73ee9e263689f";
+const LISTED_SOURCE = "schema/factory.schema.json";
+const LISTED_TEST = "schema/check.test.mjs";
+
+test("refuses a commit with a listed sha and no Identity-test trailer, even when its change adds the listed test file", () => {
+  const lane = commit(
+    LISTED_SHA,
+    "feat: add the factory schema",
+    "no-behaviour-change",
+    { changedPaths: [LISTED_SOURCE, LISTED_TEST] },
+  );
+  expect(rangePattern([lane], true).failures).toEqual([
+    `commit 1481b27 (feat: add the factory schema): no-behaviour-change changed ${LISTED_SOURCE}, which is not a test or a doc, and this commit has no Identity-test trailer; add the trailer Identity-test: <path of a test file this change adds or changes>`,
+  ]);
+});

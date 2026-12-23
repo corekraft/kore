@@ -1,0 +1,9 @@
+owner: Identity. Approved by an Identity steward on the pull request. This list ends when the Grants service is delivered.
+grants:
+  factory:
+    - kind: model
+      target: api.anthropic.com
+    - kind: git
+      target: corekraft/kore
+    - kind: gh
+      target: corekraft/kore

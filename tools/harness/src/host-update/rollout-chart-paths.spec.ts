@@ -22,6 +22,7 @@ describe("rollout chart paths", () => {
       "kore-pvc-ownership-templates",
       "kore-pvc-ownership",
       "kore-local-tls",
+      "kore-agent-sandbox-runtime-classes",
       "kore-platform-config",
     ]);
   });

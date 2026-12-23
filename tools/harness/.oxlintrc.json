@@ -234,6 +234,12 @@
   },
   "overrides": [
     {
+      "files": ["**/triage/plan.ts"],
+      "rules": {
+        "max-params": ["error", { "max": 6 }]
+      }
+    },
+    {
       "files": ["**/*.spec.ts"],
       "rules": {
         "complexity": [
@@ -441,6 +447,7 @@
     },
     {
       "files": [
+        "src/cli/flag-app-command.ts",
         "src/cli/flow-constraint-command.ts",
         "src/cli/orchestrate-tick.ts",
         "src/flow/cost-waiting-ceiling-shares.ts",
@@ -455,6 +462,12 @@
       ],
       "rules": {
         "import/max-dependencies": "off"
+      }
+    },
+    {
+      "files": ["src/cli/judge-send-back-commands-support.ts"],
+      "rules": {
+        "import/max-dependencies": ["error", { "max": 9 }]
       }
     }
   ]

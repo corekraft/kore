@@ -1,0 +1,233 @@
+import { randomUUID } from "node:crypto";
+import { join } from "node:path";
+import type { Clock, FileSystem, Runner } from "../runtime/index.js";
+import type { Terminal, TerminalError, Terminals } from "../terminal/index.js";
+import {
+  cockpitOf,
+  freeTextsOf,
+  holdsPathOrAddress,
+  laneRecordOf,
+  LEAD,
+  pullsOf,
+  writersOf,
+  type LaneParts,
+  type PullNode,
+  type SessionFact,
+} from "./lane-record.js";
+
+export const SCHEMA_DIR = "apps/undercurrent/schema";
+const PULL_FIELDS =
+  "number title url headRefName isCrossRepository commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }";
+const NEWEST = "orderBy: { field: UPDATED_AT, direction: DESC }";
+const QUERY = `query { repository(owner: "corekraft", name: "kore") {
+  open: pullRequests(states: OPEN, first: 100, ${NEWEST}) { nodes { ${PULL_FIELDS} } }
+  merged: pullRequests(states: MERGED, first: 50, ${NEWEST}) { nodes { headRefName } }
+} }`;
+
+export interface LaneReadInput {
+  fs: Pick<
+    FileSystem,
+    "readFile" | "writeFile" | "remove" | "exists" | "mtimeMs"
+  >;
+  runner: Runner;
+  clock: Pick<Clock, "now">;
+  terminals: Pick<Terminals, "list" | "get">;
+  sessionOf(name: string): Promise<SessionFact | undefined>;
+  root: string;
+  lanesDir: string;
+}
+
+export type CheckedLaneRecord =
+  | { ok: true; record: ReturnType<typeof laneRecordOf> }
+  | { ok: false; stderr: string[] };
+
+interface PullAnswer {
+  data: {
+    repository: {
+      open: { nodes: PullNode[] };
+      merged: { nodes: { headRefName: string }[] };
+    };
+  };
+}
+
+const refused = (line: string): CheckedLaneRecord => ({
+  ok: false,
+  stderr: [`${line}\n`],
+});
+
+export function hcFailure(action: string, { error }: TerminalError): string {
+  const { message, hint = "Run `hc ls`" } = error;
+  return `hc could not ${action}: ${message}. ${hint}, then run the command again.`;
+}
+
+async function detailedOf(
+  terminals: readonly Terminal[],
+  get: Terminals["get"],
+  named: ReadonlySet<string>,
+): Promise<Terminal[] | string> {
+  const detailed = [];
+  for (const each of terminals) {
+    if (each.state !== "live" || !named.has(each.name ?? "")) {
+      detailed.push(each);
+      continue;
+    }
+    const full = await get(each.id);
+    if (!("error" in full)) {
+      detailed.push(full);
+    } else if (full.error.kind !== "not-found") {
+      return hcFailure("read a terminal that a `Writer` line names", full);
+    }
+  }
+  return detailed;
+}
+
+async function partsOf(input: LaneReadInput): Promise<LaneParts | string> {
+  const observedAt = input.clock.now();
+  const state = join(input.lanesDir, `${LEAD}.state`);
+  const handoff = join(input.lanesDir, "handoff", `${LEAD}.md`);
+  for (const path of [state, handoff]) {
+    if (!(await input.fs.exists(path))) {
+      return `There is no file ${path}. Pass --lanes-dir with the folder that holds ${LEAD}.state and handoff/${LEAD}.md.`;
+    }
+  }
+  const cockpit = cockpitOf(
+    await input.fs.readFile(handoff),
+    handoff,
+    observedAt,
+  );
+  if (typeof cockpit === "string") {
+    return cockpit;
+  }
+  const query = await input.runner.run("gh", [
+    "api",
+    "graphql",
+    "-f",
+    `query=${QUERY}`,
+  ]);
+  if (query.code !== 0) {
+    return `The GitHub pull query failed: ${query.stderr.trim()}. Run the command again after you fix that cause. If gh says that it is not signed in, run \`gh auth status\`.`;
+  }
+  const { open, merged } = (JSON.parse(query.stdout) as PullAnswer).data
+    .repository;
+  const terminals = await input.terminals.list({ withoutLabels: true });
+  if ("error" in terminals) {
+    return hcFailure("list the terminals", terminals);
+  }
+  const detailed = await detailedOf(
+    terminals,
+    (id) => input.terminals.get(id),
+    cockpit.writers,
+  );
+  if (typeof detailed === "string") {
+    return detailed;
+  }
+  const writers = await writersOf(
+    detailed,
+    (name) => input.sessionOf(name),
+    new Set(merged.nodes.map((each) => each.headRefName)),
+    cockpit.writers,
+  );
+  const heads = new Set([LEAD, ...writers.map((each) => each.name)]);
+  const lastActivity = Math.max(
+    await input.fs.mtimeMs(state),
+    await input.fs.mtimeMs(handoff),
+  );
+  return {
+    observedAt: observedAt.toISOString(),
+    lastActivityAt: new Date(lastActivity).toISOString(),
+    cockpit,
+    pulls: pullsOf(open.nodes, heads, cockpit.waits),
+    writers,
+  };
+}
+
+export type CheckInput = Pick<LaneReadInput, "runner" | "root"> & {
+  fs: Pick<LaneReadInput["fs"], "writeFile" | "remove">;
+};
+
+export async function checkedFile(
+  input: CheckInput,
+  name: string,
+  value: unknown,
+  args: (path: string) => string[],
+) {
+  const path = join(input.root, ".kore/cockpit", `${randomUUID()}-${name}`);
+  await input.fs.writeFile(path, JSON.stringify(value));
+  const result = await input.runner.run("node", args(path));
+  await input.fs.remove(path);
+  return result;
+}
+
+export async function unsafeTextsOf(
+  input: CheckInput,
+  texts: readonly (readonly [string, string])[],
+  name: string,
+) {
+  const check = await checkedFile(
+    input,
+    name,
+    { owner: texts.map(([, text]) => ({ text })) },
+    (path) => [
+      join(input.root, SCHEMA_DIR, "check-factory-redaction.mjs"),
+      "--host-rules",
+      path,
+    ],
+  );
+  const named = new Set(
+    [...check.stderr.matchAll(/^\$\.owner\[(\d+)\]\.text$/gm)].map((match) =>
+      Number(match[1]),
+    ),
+  );
+  if (check.code !== 0 && named.size === 0) {
+    return `check-factory-redaction.mjs exited ${check.code} and named no field, so nothing is posted. Run \`node ${SCHEMA_DIR}/check-factory-redaction.mjs --host-rules <record-file>\` in this checkout to see why.`;
+  }
+  return texts.flatMap(([pointer, text], index) => [
+    ...(holdsPathOrAddress(text) ? [{ pointer, rule: "path or address" }] : []),
+    ...(named.has(index) ? [{ pointer, rule: "owner name or secret" }] : []),
+  ]);
+}
+
+async function redactionRefusal(
+  input: LaneReadInput,
+  parts: LaneParts,
+): Promise<string | undefined> {
+  const unsafe = await unsafeTextsOf(
+    input,
+    freeTextsOf(parts),
+    "lane-redaction.json",
+  );
+  if (typeof unsafe === "string") {
+    return unsafe;
+  }
+  const fields = [...new Set(unsafe.map((each) => each.pointer))];
+  return fields.length === 0
+    ? undefined
+    : `The lane record is not clean. Nothing is posted. Fix the source of each field, a line under \`## Cockpit\`, a pull title or a terminal name:\n${fields.join("\n")}`;
+}
+
+export async function checkedLaneRecordOf(
+  input: LaneReadInput,
+): Promise<CheckedLaneRecord> {
+  const parts = await partsOf(input);
+  if (typeof parts === "string") {
+    return refused(parts);
+  }
+  const unclean = await redactionRefusal(input, parts);
+  if (unclean !== undefined) {
+    return refused(unclean);
+  }
+  const record = laneRecordOf(parts);
+  const schema = await checkedFile(
+    input,
+    "lane-record.json",
+    record,
+    (path) => [
+      join(input.root, SCHEMA_DIR, "check-cli.mjs"),
+      join(input.root, SCHEMA_DIR, "lane-record.schema.json"),
+      path,
+    ],
+  );
+  return schema.code === 0
+    ? { ok: true, record }
+    : { ok: false, stderr: [schema.stderr] };
+}

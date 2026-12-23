@@ -101,6 +101,8 @@ export const suborgTenancyFlag = "suborg-tenancy";
 
 export const suborgNetworkPolicyFlag = "suborg-network-policy";
 
+export const suborgIdentityRuleFlag = "suborg-identity-rule";
+
 export const suborgDeliveryProjectFlag = "suborg-delivery-project";
 
 export const suborgSecretStoreFlag = "suborg-secret-store";
@@ -128,6 +130,8 @@ export const driftListingMappingsFlag = "drift-listing-mappings";
 
 export const k3dSecretsEncryptionFlag = "k3d-secrets-encryption";
 
+export const localUpSkipWithoutIdentityFlag = "local-up-skip-without-identity";
+
 export const platformHostnameOwnershipFlag = "platform-hostname-ownership";
 
 export const registryByNameFlag = "registry-by-name";
@@ -147,6 +151,8 @@ export const keychainSecretReadFlag = "keychain-secret-read";
 export const keycloakWaitFlag = "platform-keycloak-wait";
 
 export const keycloakRealmWaitFlag = "platform-keycloak-realm-wait";
+
+export const flagServiceFlag = "flag-service";
 
 export const apiserverReadyFlag = "platform-apiserver-ready";
 
@@ -207,6 +213,7 @@ export const databaseRoutesFlag = "database-routes";
 export const databaseRoleSplitFlag = "database-role-split";
 
 export const databaseBackupsFlag = "database-backups";
+export const backupRequestHookFlag = "backup-request-hook";
 
 export const openbaoSnapshotsFlag = "openbao-snapshots";
 

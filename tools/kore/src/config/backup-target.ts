@@ -1,6 +1,47 @@
+import {
+  credentialNameErrors,
+  databaseTargetErrors,
+  databaseTargetsSchema,
+} from "./backup-database-targets.js";
 import { schemaErrors, type SchemaNode } from "./schema-subset.js";
 import { isAgeRecipient, PLACEHOLDER_RECIPIENT } from "./sops-recipients.js";
-import type { BackupDeclaration, Environment, Repository } from "./types.js";
+import type { Environment, Repository } from "./types.js";
+
+export interface BackupTargetDeclaration {
+  endpoint: string;
+  bucket: string;
+  region: string;
+  pathStyle: boolean;
+  caBundle?: string;
+  credentials: { secret: string };
+  kind: "interim" | "off-host";
+}
+
+export interface BackupFacts {
+  targetKind: BackupTargetDeclaration["kind"];
+  services: Record<
+    string,
+    { hasData: boolean; backedUpDatabases?: readonly string[] | undefined }
+  >;
+}
+
+export interface BackupDatabaseTarget {
+  database: string;
+  bucket: string;
+  credentials: { secret: string };
+  servicePath: {
+    organization: string;
+    suborganization: string;
+    service: string;
+  };
+}
+
+export interface BackupDeclaration {
+  target: BackupTargetDeclaration;
+  databaseTargets?: BackupDatabaseTarget[];
+  retention: { daily: number };
+  schedule: string;
+}
 
 export const backupFlags = ["database-backups", "openbao-snapshots"];
 
@@ -40,6 +81,7 @@ export const backupSchema: SchemaNode = {
         kind: { enum: ["interim", "off-host"] },
       },
     },
+    databaseTargets: databaseTargetsSchema,
     retention: {
       type: "object",
       required: ["daily"],
@@ -50,18 +92,6 @@ export const backupSchema: SchemaNode = {
 };
 
 const ipv4 = /^\d{1,3}(\.\d{1,3}){3}$/;
-
-const credentialNamePattern = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/;
-
-function credentialsNameErrors(declared: BackupDeclaration): string[] {
-  const secret = declared.target?.credentials?.secret;
-  if (typeof secret !== "string" || credentialNamePattern.test(secret)) {
-    return [];
-  }
-  return [
-    "backup.target.credentials.secret is not a name. Use only the name of the stored credential: lowercase letters, digits and hyphens, at most 63 characters. The credential value never goes in the overlay or in git, and this message does not print it.",
-  ];
-}
 
 function hostOf(endpoint: string): string | undefined {
   try {
@@ -146,22 +176,42 @@ function recipientErrors(
 const jobImageName = "kore-backup";
 const digestPinned = /@sha256:[0-9a-f]{64}$/;
 
+export function jobRecipientErrors(
+  flags: Environment["features"],
+  environmentName: string,
+  sopsRecipients: string[] | undefined,
+): string[] {
+  if (flags?.["database-backups"] !== true) {
+    return [];
+  }
+  const recipients = (sopsRecipients ?? []).filter((entry) => entry !== "");
+  if (recipients.length !== 2) {
+    const notSet =
+      recipients.length < 2
+        ? "the recovery recipient is not set in .sops.yaml. "
+        : "";
+    return [
+      `${notSet}recipients must list two public age recipients for ${environmentName}, the vps recipient and the recovery recipient, and .sops.yaml lists ${recipients.length}: add the owner's recovery public recipient to that creation rule (ADR 0155)`,
+    ];
+  }
+  if (recipients[0] === recipients[1]) {
+    return [
+      `recipients in .sops.yaml for ${environmentName} list the same recipient twice: replace one with the owner's recovery public recipient, since the recovery recipient must differ from the vps one (ADR 0155)`,
+    ];
+  }
+  return [];
+}
+
 function jobInputErrors(repository: Repository): string[] {
   const { environment, sopsRecipients, approved } = repository;
   if (environment.features?.["database-backups"] !== true) {
     return [];
   }
-  const recipients = (sopsRecipients ?? []).filter((entry) => entry !== "");
-  const errors: string[] = [];
-  if (recipients.length !== 2) {
-    errors.push(
-      `recipients must list two public age recipients for ${environment.name}, the vps recipient and the recovery recipient, and .sops.yaml lists ${recipients.length}: add the owner's recovery public recipient to that creation rule (ADR 0155)`,
-    );
-  } else if (recipients[0] === recipients[1]) {
-    errors.push(
-      `recipients in .sops.yaml for ${environment.name} list the same recipient twice: replace one with the owner's recovery public recipient, since the recovery recipient must differ from the vps one (ADR 0155)`,
-    );
-  }
+  const errors = jobRecipientErrors(
+    environment.features,
+    environment.name,
+    sopsRecipients,
+  );
   const image = approved.images.find(
     (entry) => entry.name === jobImageName,
   )?.image;
@@ -181,7 +231,11 @@ export function backupTargetErrors(repository: Repository): string[] {
   }
   return [
     ...schemaErrors(backupSchema, declared, "backup"),
-    ...credentialsNameErrors(declared),
+    ...credentialNameErrors(
+      declared.target?.credentials?.secret,
+      "backup.target.credentials.secret",
+    ),
+    ...databaseTargetErrors(declared),
     ...offHostErrors(declared, environment.platform?.domain),
     ...recipientErrors(environment, repository.sopsRecipients),
     ...jobInputErrors(repository),

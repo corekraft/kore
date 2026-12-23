@@ -1,0 +1,145 @@
+package dev.kore.lanes.admission
+
+import dev.kore.lanes.weights.SlotProduct
+import dev.kore.lanes.weights.choose
+import java.math.BigDecimal
+import java.time.Instant
+
+enum class FullLimit { CPU, MEMORY, SANDBOXES, LARGE_SANDBOXES }
+
+sealed interface Admission {
+    data object Start : Admission
+
+    data class Wait(val reason: FullLimit) : Admission
+}
+
+class ShapeConflict(message: String) : RuntimeException(message)
+
+class ShapeTooLarge(message: String) : RuntimeException(message)
+
+class AdmissionLedger(
+    private val nodeCpuMillis: Int,
+    private val nodeMemoryMiB: Int,
+    private val maxSandboxes: Int = 8,
+    private val maxLargeSandboxes: Int = 4,
+    private val largeMemoryMiB: Int = 5320,
+    private val weights: () -> Map<String, Long> = { emptyMap() },
+) {
+    private data class Shape(
+        val product: String,
+        val cpuMillis: Int,
+        val memoryMiB: Int,
+        val lane: String,
+        val services: List<String>,
+    )
+
+    private val running = LinkedHashMap<String, Shape>()
+    private val waiting = LinkedHashMap<String, Shape>()
+    private val lastGrants = HashMap<String, Instant>()
+    private var grants = 0L
+
+    @Synchronized
+    fun admit(
+        sandboxId: String,
+        product: String,
+        cpuMillis: Int,
+        memoryMiB: Int,
+        lane: String = "",
+        services: List<String> = emptyList(),
+    ): Admission {
+        val shape = Shape(product, cpuMillis, memoryMiB, lane, services.sorted())
+        val held = running[sandboxId] ?: waiting[sandboxId]
+        if (held == null) {
+            refuseIfNeverFits(sandboxId, shape)
+            waiting[sandboxId] = shape
+        } else if (held != shape) {
+            throw ShapeConflict(
+                "Sandbox `$sandboxId` is held with product `${held.product}`, lane `${held.lane}`, " +
+                    "${held.cpuMillis} millicpu, ${held.memoryMiB} MiB and services ${held.services}. " +
+                    "Call release(\"$sandboxId\") first, or use another sandbox id.",
+            )
+        }
+        return answerFor(sandboxId, startWaiters())
+    }
+
+    @Synchronized
+    fun release(sandboxId: String) {
+        running.remove(sandboxId)
+        waiting.remove(sandboxId)
+        startWaiters()
+    }
+
+    @Synchronized
+    fun get(sandboxId: String): Admission? =
+        if (sandboxId in running || sandboxId in waiting) answerFor(sandboxId, startWaiters()) else null
+
+    private fun answerFor(sandboxId: String, blocking: FullLimit?): Admission =
+        if (sandboxId in running) Admission.Start else Admission.Wait(checkNotNull(blocking))
+
+    private fun startWaiters(): FullLimit? {
+        val currentWeights = weights()
+        while (waiting.isNotEmpty()) {
+            val sandboxId = nextWaiter(currentWeights)
+            val shape = waiting.getValue(sandboxId)
+            fullLimitFor(shape)?.let { return it }
+            running[sandboxId] = shape
+            waiting.remove(sandboxId)
+            lastGrants[shape.product] = Instant.ofEpochMilli(++grants)
+        }
+        return null
+    }
+
+    private fun nextWaiter(currentWeights: Map<String, Long>): String {
+        val runningCounts = running.values.groupingBy { it.product }.eachCount()
+        val waitingProducts = waiting.values.mapTo(HashSet()) { it.product }
+        val chosen = choose(
+            (runningCounts.keys + waitingProducts).map { product ->
+                SlotProduct(
+                    slug = product,
+                    weight = BigDecimal.valueOf(currentWeights[product] ?: 0L),
+                    hasEligibleLeaf = product in waitingProducts,
+                    openWorkerClaims = runningCounts[product] ?: 0,
+                    lastGrantAt = lastGrants[product],
+                    stopTheLine = false,
+                )
+            },
+        )
+        return waiting.entries.first { chosen == null || it.value.product == chosen }.key
+    }
+
+    private fun fullLimitFor(shape: Shape): FullLimit? =
+        when {
+            running.values.sumOf { it.cpuMillis.toLong() } + shape.cpuMillis > nodeCpuMillis -> FullLimit.CPU
+            running.values.sumOf { it.memoryMiB.toLong() } + shape.memoryMiB > nodeMemoryMiB -> FullLimit.MEMORY
+            running.size >= maxSandboxes -> FullLimit.SANDBOXES
+            isLarge(shape) && running.values.count(::isLarge) >= maxLargeSandboxes -> FullLimit.LARGE_SANDBOXES
+            else -> null
+        }
+
+    private fun isLarge(shape: Shape): Boolean = shape.memoryMiB >= largeMemoryMiB
+
+    private fun refuseIfNeverFits(sandboxId: String, shape: Shape) {
+        require(shape.cpuMillis > 0 && shape.memoryMiB > 0) {
+            "Sandbox `$sandboxId` asks for ${shape.cpuMillis} millicpu and ${shape.memoryMiB} MiB. " +
+                "Ask for a cpu and a memory above 0."
+        }
+        if (maxSandboxes <= 0) refuseTooLarge(sandboxId, "maxSandboxes is $maxSandboxes. Raise maxSandboxes above 0.")
+        if (isLarge(shape) && maxLargeSandboxes <= 0) {
+            refuseTooLarge(
+                sandboxId,
+                "maxLargeSandboxes is $maxLargeSandboxes. Raise maxLargeSandboxes above 0, " +
+                    "or ask for less than $largeMemoryMiB MiB.",
+            )
+        }
+        if (shape.cpuMillis > nodeCpuMillis || shape.memoryMiB > nodeMemoryMiB) {
+            refuseTooLarge(
+                sandboxId,
+                "It asks for ${shape.cpuMillis} millicpu and ${shape.memoryMiB} MiB on a node of " +
+                    "$nodeCpuMillis millicpu and $nodeMemoryMiB MiB. Ask for a smaller shape.",
+            )
+        }
+    }
+
+    private fun refuseTooLarge(sandboxId: String, cause: String): Nothing =
+        throw ShapeTooLarge("Sandbox `$sandboxId` can never start. $cause")
+}

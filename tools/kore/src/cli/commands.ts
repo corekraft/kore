@@ -31,6 +31,7 @@ import {
   validateCommand,
 } from "./commands-read.js";
 import type { CommandSpec } from "./context.js";
+import { serviceCommand } from "./commands-product.js";
 
 export { usage } from "./usage.js";
 
@@ -97,6 +98,7 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
   ["app-images", { mutations: [], noAction: true, run: appImagesCommand }],
   ["images", { mutations: ["lock", "copy-app"], run: imagesCommand }],
   ["app-secret", { mutations: [], noAction: true, run: appSecretCommand }],
+  ["service", { mutations: [], run: serviceCommand }],
 ]);
 
 export function isMutating(

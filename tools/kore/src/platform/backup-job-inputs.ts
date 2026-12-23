@@ -1,6 +1,11 @@
 import {
   type ApprovedImageManifest,
+  type BackupDatabaseTarget,
   type BackupFacts,
+  canaryClaim,
+  canaryDrillRecipient,
+  databaseBackupsFlag,
+  databaseTargetErrors,
   type Environment,
   isAgeRecipient,
   PLACEHOLDER_RECIPIENT,
@@ -26,6 +31,10 @@ export interface BackedUpDatabase {
   host: string;
   user: string;
   passwordSecret: string;
+  bucket?: string;
+  credentialSecret?: string;
+  servicePath?: BackupDatabaseTarget["servicePath"];
+  drillRecipient?: string | undefined;
 }
 
 export interface BackupJobInputs {
@@ -62,6 +71,7 @@ export function backupJobInputs(sources: BackupJobSources): BackupJobInputs {
     ...recipientRefusals(environment, recipients),
     ...imageRefusals(image),
     ...databaseRefusals(environment, backupFacts),
+    ...databaseTargetErrors(environment.backup),
   ];
   if (
     refusals.length > 0 ||
@@ -74,6 +84,8 @@ export function backupJobInputs(sources: BackupJobSources): BackupJobInputs {
       `the database backup job cannot be handed its inputs: ${refusals.join("; ")} (ADR 0155)`,
     );
   }
+  const databases = backedUpDatabases(sources, backupFacts);
+  refuseUnmatchedTargets(environment, databases);
   return {
     schedule,
     credentialSecret,
@@ -86,7 +98,7 @@ export function backupJobInputs(sources: BackupJobSources): BackupJobInputs {
       pathStyle: target.pathStyle,
       kind: target.kind,
     },
-    databases: backedUpDatabases(sources, backupFacts),
+    databases,
   };
 }
 
@@ -94,6 +106,7 @@ function backedUpDatabases(
   sources: Pick<Repository, "catalog" | "environment">,
   backupFacts: BackupFacts | undefined,
 ): BackedUpDatabase[] {
+  const drillOn = sources.environment.features?.[databaseBackupsFlag] === true;
   const serviceClaims = Object.entries(backupFacts?.services ?? {}).flatMap(
     ([service, record]) =>
       (record.backedUpDatabases ?? []).map((cluster) => ({
@@ -117,7 +130,61 @@ function backedUpDatabases(
     host: `${cluster}-dump.${namespace}.svc`,
     user: dumpUser,
     passwordSecret: `${cluster}-backup`,
+    drillRecipient:
+      drillOn && cluster === canaryClaim.name
+        ? canaryDrillRecipient
+        : undefined,
+    ...ownTarget(sources.environment, cluster),
   }));
+}
+
+function ownTarget(
+  environment: Environment,
+  cluster: string,
+): Pick<BackedUpDatabase, "bucket" | "credentialSecret" | "servicePath"> {
+  const own = environment.backup?.databaseTargets?.find(
+    ({ database }) => database === cluster,
+  );
+  if (own === undefined) {
+    return {};
+  }
+  return {
+    bucket: own.bucket,
+    credentialSecret: own.credentials.secret,
+    servicePath: own.servicePath,
+  };
+}
+
+function refuseUnmatchedTargets(
+  environment: Environment,
+  databases: readonly BackedUpDatabase[],
+): void {
+  const known = databases.map(({ cluster }) => cluster);
+  const unknown = (environment.backup?.databaseTargets ?? [])
+    .map(({ database }) => database)
+    .filter((database) => !known.includes(database));
+  if (unknown.length > 0) {
+    throw new Error(
+      `backup.databaseTargets names ${unknown.join(", ")}, which the ${environment.name} backup job does not back up: use one of ${known.join(", ")}, set backup: true on the database, or remove the entry`,
+    );
+  }
+  for (const { database, credentials } of environment.backup?.databaseTargets ??
+    []) {
+    const copied = databases.find(
+      ({ passwordSecret }) => passwordSecret === credentials.secret,
+    );
+    if (copied !== undefined) {
+      throw new Error(
+        `backup.databaseTargets gives ${database} the Secret ${credentials.secret}, which is the password copy of ${copied.cluster} in the backup namespace: one would overwrite the other, so use another name, for example ${database}-backup-write`,
+      );
+    }
+    const sharing = databases.filter(({ cluster }) => cluster === database);
+    if (sharing.length > 1) {
+      throw new Error(
+        `backup.databaseTargets names ${database}, which ${sharing.length} databases of the ${environment.name} backup job share (${sharing.map(({ namespace }) => namespace).join(", ")}): the path of a backup holds no namespace, so their backups would mix; rename one database, or remove the entry`,
+      );
+    }
+  }
 }
 
 function databaseRefusals(

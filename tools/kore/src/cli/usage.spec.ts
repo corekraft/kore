@@ -48,6 +48,19 @@ test("usage lists the stage-ledger copy under backup, with its environment flag"
   expect(usage).toContain("kore backup ledger-copy --environment <name>");
 });
 
+test("usage says the stage-ledger copy skips while ledger-offsite-copy is off, not database-backups", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) =>
+      candidate.includes("kore backup ledger-copy --environment"),
+    );
+  expect(line).toBeDefined();
+  expect(line).toContain(
+    "while ledger-offsite-copy is off, or while no credential document exists, it prints a skipped result with a message and reads no stdin",
+  );
+  expect(line).not.toContain("database-backups");
+});
+
 test("usage says --service narrows only the wait, and the backup job still dumps every database", () => {
   const line = usage
     .split("\n")
@@ -88,6 +101,19 @@ test("usage describes images verify-release: the file, the trust subjects, the t
   expect(line).toContain("missing attestation");
   expect(line).toContain("exits 1");
   expect(line).toContain("--json");
+});
+
+test("usage says --on-host checks the cluster context, not an applied commit of the host layer", () => {
+  expect(usage).toContain("which checks the cluster context on 127.0.0.1;");
+  expect(usage).not.toContain("SSH host check");
+  expect(usage).not.toContain("the applied commit of the host layer");
+});
+
+test("usage says a vps run without --on-host is refused with no network check, and names no vps-check diff", () => {
+  expect(usage).toContain(
+    "without --on-host, the preflight refuses every vps run with no network check",
+  );
+  expect(usage).not.toContain("vps-check diff");
 });
 
 test("usage shows both app-images entry forms: a Dockerfile image and a Jib image", () => {
@@ -191,7 +217,7 @@ test("usage names platform render's throwaway admin password flag, which reads s
 
 test("usage names the read-only fetch-lock action with its output and commit flags", () => {
   expect(usage).toContain(
-    "kore local fetch-lock --output <platform-charts.lock.json> [--commit <sha>] [--json]",
+    "kore local fetch-lock --output <platform-charts.lock.json> [--commit <sha> | --newest-on-main] [--json]",
   );
 });
 
@@ -200,4 +226,17 @@ test("usage names app-secret, its four flags, and that its value comes on stdin 
     "kore app-secret --environment <name> --service <name> --entry <org>/<service>/<key> --name <file name>",
   );
   expect(usage).toContain("the value comes on stdin, never in argv");
+});
+
+test("usage lists kore platform compose-config-delivery with its environment, commit and output", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) =>
+      candidate.includes("kore platform compose-config-delivery"),
+    );
+  expect(line).toBeDefined();
+  expect(line).toContain(
+    "kore platform compose-config-delivery --environment <name> --commit <sha> --output <directory>",
+  );
+  expect(line).toContain("config-delivery-composer");
 });

@@ -1,0 +1,12 @@
+[Unit]
+Description=Devmapper thin pool of the agent runner spike
+After=systemd-modules-load.service local-fs.target
+Before=k3s.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/kore-agent-runner-spike-devmapper
+
+[Install]
+WantedBy=multi-user.target

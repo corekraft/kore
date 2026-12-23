@@ -78,7 +78,7 @@ describe("the product lead's light steps", () => {
       sectionOf(productLead, "Light pull requests"),
     ).join("\n");
     expect(bullets).toContain(
-      "session spawn --role judge --name <name> --pr <pr> --idea <idea> --brief-file <file> --model claude-sonnet-5-5",
+      "session spawn --role judge --name <name> --pr <pr> --idea <idea> --brief-file <file> --model claude-sonnet-5-6",
     );
   });
 });

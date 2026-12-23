@@ -1,11 +1,15 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { featureEnabled, type Environment } from "../config/index.js";
+import {
+  featureEnabled,
+  renderSkipsFlagOffFlag,
+  type Environment,
+} from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
 
 const chartDirectory = "kore-config-delivery";
 
-const environmentCatalog = [
+export const environmentCatalog = [
   "local",
   "managed-example",
   "nonprod",
@@ -13,11 +17,11 @@ const environmentCatalog = [
   "vps",
 ];
 
-const hexObjectName = /^[0-9a-f]{7,40}$/;
+export const hexObjectName = /^[0-9a-f]{7,40}$/;
 
-const gitFatalExitCode = 128;
+export const gitFatalExitCode = 128;
 
-const unknownCommitOrPath = /invalid object name|does not exist in/;
+export const unknownCommitOrPath = /invalid object name|does not exist in/;
 
 export interface ComposeInput {
   root: string;
@@ -30,7 +34,7 @@ export interface ComposedFile {
   text: string;
 }
 
-function overlayPath(environment: string): string {
+export function overlayPath(environment: string): string {
   return `infra/environments/${environment}/environment.yaml`;
 }
 
@@ -42,7 +46,11 @@ function sortedFeatures(
   );
 }
 
-function parseOverlay(text: string, file: string, commit: string): unknown {
+export function parseOverlay(
+  text: string,
+  file: string,
+  commit: string,
+): unknown {
   try {
     return JSON.parse(text);
   } catch {
@@ -58,6 +66,11 @@ export async function composeConfigDeliveryFeatures(
 ): Promise<ComposedFile | undefined> {
   if (!featureEnabled(input.environment, "config-delivery-composer")) {
     return undefined;
+  }
+  if (!featureEnabled(input.environment, renderSkipsFlagOffFlag)) {
+    throw new Error(
+      `${renderSkipsFlagOffFlag} is off in ${input.environment.name}; turn it on by running "harness flag activate ${renderSkipsFlagOffFlag} --environment ${input.environment.name}" after a live-run or owner-waiver outcome is recorded for it (see "harness outcome record --help"). Activate sets features."${renderSkipsFlagOffFlag}" in infra/environments/${input.environment.name}/environment.yaml. Then rerun.`,
+    );
   }
   if (!hexObjectName.test(input.commit)) {
     throw new Error(
@@ -95,7 +108,7 @@ export async function composeConfigDeliveryFeatures(
   };
 }
 
-function isUnknownCommitOrPath(
+export function isUnknownCommitOrPath(
   error: unknown,
 ): error is CommandError & { result: { stderr: string } } {
   return (

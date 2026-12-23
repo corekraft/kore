@@ -92,7 +92,7 @@ export const sound = (
   over: { needs?: string; gate?: string; permissions?: string } = {},
 ) =>
   [
-    `    needs: ${over.needs ?? "integration"}`,
+    `    needs: ${over.needs ?? "[integration, live]"}`,
     `    if: ${over.gate ?? ISSUE_GATE}`,
     "    runs-on: ubuntu-latest",
     over.permissions ??
@@ -110,7 +110,7 @@ export const issueJob = (
 ) =>
   nightlyJob(
     [
-      `    ${over.needs === null ? "" : `needs: ${over.needs ?? "integration"}`}`,
+      `    ${over.needs === null ? "" : `needs: ${over.needs ?? "[integration, live]"}`}`,
       `    ${over.gate === null ? "" : `if: ${over.gate ?? ISSUE_GATE}`}`,
       "    runs-on: ubuntu-latest",
       "    permissions:",
@@ -138,6 +138,36 @@ jobs:
 ${over.permissions ?? "      contents: read\n      id-token: write\n      packages: write"}
     steps:
       - run: echo sign
+${over.extra ?? ""}`;
+
+export const CALLED_APP_IMAGES =
+  "corekraft/kore/.github/workflows/app-images.yml";
+export const PINNED_SHA = "b0cf702dce033b19dff40c4dfa73359fc1606c2c";
+
+export const imagesCaller = (
+  over: { on?: string; uses?: string; extra?: string } = {},
+) => `name: images
+on:
+${over.on ?? "  push:\n    branches: [main]"}
+permissions: {}
+jobs:
+  read-flag:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - run: echo flag
+  images:
+    needs: read-flag
+    if: needs.read-flag.outputs.enabled == 'true'
+    uses: ${over.uses ?? `${CALLED_APP_IMAGES}@${PINNED_SHA}`}
+    with:
+      images-folder: apps/undercurrent
+      image-namespace: corekraft/undercurrent
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
 ${over.extra ?? ""}`;
 
 export const CI_ID_TOKEN = `on:

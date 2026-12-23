@@ -5,11 +5,13 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.RepeatedTest
 import org.junit.jupiter.api.RepetitionInfo
 import org.junit.jupiter.api.Test
+import org.springframework.test.context.TestPropertySource
 import org.springframework.test.web.servlet.MvcResult
 import java.time.Duration
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
+@TestPropertySource(properties = ["flag-service.environment=local"])
 class TestUserTest : ApiTest() {
     @Test
     fun `refuses a test user whose end time is 61 minutes away with TEST_USER_END_TOO_LONG and stores nothing`() {

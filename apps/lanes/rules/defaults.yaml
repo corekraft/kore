@@ -1,0 +1,8 @@
+{
+  "normalAgeMinutes": {
+    "received": 1440,
+    "grilling": 2880,
+    "specced": 1440,
+    "delivering": 10080
+  }
+}

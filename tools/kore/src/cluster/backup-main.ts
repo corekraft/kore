@@ -1,6 +1,6 @@
 import { parseArgs } from "node:util";
 import { ProcessRunner, type Runner } from "../runtime/index.js";
-import { backupConfigFromEnv } from "./backup-config.js";
+import { backupConfigFromEnv, databaseStoreConfig } from "./backup-config.js";
 import type {
   WeeklyRestoreDrillInputs,
   WeeklyRestoreDrillVerdict,
@@ -37,6 +37,9 @@ export interface BackupProgramInput {
 
 const passwordDirWithoutDatabases =
   "--password-dir is only used with --databases, which names each database's password file; a single database takes --namespace, --cluster and --database";
+
+const credentialsDirWithoutDatabases =
+  "--credentials-dir is only used with --databases, where an entry can name its own bucket; a single database uses the shared target";
 
 const unbuiltModes = new Map<string, { flag: string; ticket: number }>([
   ["openbao-snapshot", { flag: openbaoSnapshotsFlag, ticket: 1659 }],
@@ -81,6 +84,7 @@ function parseBackupArgs(argv: readonly string[]) {
       mode: { type: "string" },
       databases: { type: "string" },
       "password-dir": { type: "string" },
+      "credentials-dir": { type: "string" },
     },
     strict: true,
   }).values;
@@ -102,17 +106,21 @@ async function backupDatabases(
       "--databases cannot be mixed with --namespace, --cluster or --database: the list names every database the run backs up",
     );
   }
+  if (values.canary !== undefined || values["drill-recipient"] !== undefined) {
+    throw new Error(
+      "--canary and --drill-recipient cannot be given with --databases: each entry in the list names its own drillRecipient",
+    );
+  }
   const environment = requiredFlag(values.environment, "environment");
   const passwordDir = requiredFlag(values["password-dir"], "password-dir");
   const list = parseBatchDatabases(databases);
   const config = backupConfigFromEnv(input.env);
-  const store = s3ObjectStore({
-    target: config.target,
-    credentials: config.credentials,
-  });
   const clock = input.clock ?? (() => new Date());
   const record = freshnessRecorder(input.env);
   return await runBackupBatch(list, async (database) => {
+    const store = s3ObjectStore(
+      await databaseStoreConfig(config, database, values["credentials-dir"]),
+    );
     const password = await readPassword(passwordDir, database.cluster);
     return await runBackup(
       {
@@ -132,10 +140,11 @@ async function backupDatabases(
         namespace: database.namespace,
         cluster: database.cluster,
         database: database.postgresDatabase,
+        servicePath: database.ownTarget?.servicePath,
         kind: config.kind,
-        canary: values.canary ?? false,
+        canary: database.drillRecipient !== undefined,
         recipients: values.recipient ?? [],
-        drillRecipient: values["drill-recipient"],
+        drillRecipient: database.drillRecipient,
         now: clock(),
       },
     );
@@ -192,6 +201,9 @@ export async function backupProgram(
   }
   if (values["password-dir"] !== undefined) {
     throw new Error(passwordDirWithoutDatabases);
+  }
+  if (values["credentials-dir"] !== undefined) {
+    throw new Error(credentialsDirWithoutDatabases);
   }
   const job = {
     environment: requiredFlag(values.environment, "environment"),

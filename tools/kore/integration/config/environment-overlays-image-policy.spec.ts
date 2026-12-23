@@ -10,6 +10,12 @@ const currentAppSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@230ed42ce8b417f70d8d05d2c4c294bf8e070ffd";
 const nextAppSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@72647a9e49adff742e94cb42217c07dc15ec9cf8";
+const antepenultimateAppSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@35f131b583f2e56a8e4cadf513b914981a5ff696";
+const penultimateAppSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@17c325a7249ac73e60e6964dd2a2e4fd2eef0147";
+const newestAppSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@b0cf702dce033b19dff40c4dfa73359fc1606c2c";
 
 const appSubjectsByEnvironment = {
   nonprod: [
@@ -17,8 +23,18 @@ const appSubjectsByEnvironment = {
     middleAppSubject,
     currentAppSubject,
     nextAppSubject,
+    antepenultimateAppSubject,
+    penultimateAppSubject,
+    newestAppSubject,
   ],
-  prod: [previousAppSubject, middleAppSubject, currentAppSubject],
+  prod: [
+    previousAppSubject,
+    middleAppSubject,
+    currentAppSubject,
+    antepenultimateAppSubject,
+    penultimateAppSubject,
+    newestAppSubject,
+  ],
 };
 
 function withoutAppSubjects(
@@ -43,7 +59,7 @@ function appSubjectsOf(values: Record<string, unknown> | undefined): unknown {
     : undefined;
 }
 
-test("the nonprod and prod overlays read their own image-policy values, a copy of the vps trust plus their app subjects, nonprod one more than prod", async () => {
+test("the nonprod and prod overlays read their own image-policy values, a copy of the vps trust plus their own app subjects", async () => {
   const vps = await loadRepository("vps");
   for (const name of ["nonprod", "prod"] as const) {
     const repository = await loadRepository(name);

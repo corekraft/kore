@@ -1,0 +1,41 @@
+agent-runtime:
+  sizes:
+    standard:
+      vcpu: 4
+      memory-gib: 4
+    live:
+      vcpu: 4
+      memory-gib: 6
+  shape-limits:
+    vcpu:
+      min: 2
+      max: 7
+    memory-gib:
+      min: 4
+      max: 6
+    time-limit-hours:
+      min: 1
+      max: 24
+    max-names: 20
+  warm-pool: 2
+  service-image-repository: ghcr.io/cloudnative-pg
+  quotas:
+    factory: 8
+  quotas-default: 0
+  expiry:
+    idle-hours: 2
+    alive-hours: 24
+    sweep-seconds: 60
+  links:
+    telemetry-base: https://telemetry.invalid
+    transcript-base: https://transcripts.invalid
+  flagger:
+    base-url: ""
+    key-file: /var/run/secrets/flagger/key
+  kubernetes:
+    base-url: https://kubernetes.default.svc
+    token-file: /var/run/secrets/kubernetes.io/serviceaccount/token
+  pod:
+    namespace: agent-sandboxes
+    runtime-class-name: kata-clh-runtime-rs-writer-4gi
+    image: ""

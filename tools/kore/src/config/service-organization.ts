@@ -6,6 +6,7 @@ import {
   environmentRegistrations,
   registrationPaths,
 } from "./service-registrations.js";
+import { parseRecord } from "./yaml-record.js";
 
 const organizationLabel = /^[a-z0-9]([a-z0-9]|-[a-z0-9])*$/;
 
@@ -42,17 +43,16 @@ async function declaredIn(
 }
 
 async function registrationAt(root: string, file: string): Promise<unknown> {
+  let text: string;
   try {
-    const service: unknown = JSON.parse(
-      await readFile(join(root, file), "utf8"),
-    );
-    return service;
+    text = await readFile(join(root, file), "utf8");
   } catch (error) {
     if (isMissing(error)) {
       return undefined;
     }
     throw error;
   }
+  return parseRecord(file, text);
 }
 
 export async function registrationOrganizationErrors(

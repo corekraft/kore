@@ -3,15 +3,15 @@
   "kind": "ServiceRelease",
   "metadata": { "name": "undercurrent" },
   "spec": {
-    "commit": "2a7b83b006c0e6f1ba83569449c0a759818599c2",
+    "commit": "25ce6d43d005614d6383414c423ccf8432c5b383",
     "components": {
       "frontend": {
-        "digest": "sha256:6a4f35d655079bcd050a80e633fe85950125168c946aaf4c0778fcfe6162f661",
-        "attestation": "ghcr.io/corekraft/undercurrent/frontend@sha256:d480ab742cca312479b82b93d3815387e58b9d731257e1bc2ae0634a556605ef"
+        "digest": "sha256:1113a1b6f865bf73ed035198d50a8529ce871a67dc74a9f7adbe30613829e396",
+        "attestation": "ghcr.io/corekraft/undercurrent/frontend@sha256:cc489e7c4ea8feeeebe38ac52a88f5d6e5a57e2c79a9f37e94e5dfb7d20fa27a"
       },
       "bff": {
-        "digest": "sha256:ce56d3c594fa808091e5b240df063ab79cd9193cc65f8436ecec0efc75f539c9",
-        "attestation": "ghcr.io/corekraft/undercurrent/bff@sha256:ef745a5493ea0fb1231cb1f8ad1ff55a4bdd0cb1b1129c7c2ca4cdfccac4288c"
+        "digest": "sha256:84b792724c8771d1c23f7c342460452ca2b421df2b6167729f7cf1939c337635",
+        "attestation": "ghcr.io/corekraft/undercurrent/bff@sha256:c70e6904052aeeccc6338f19149436b1938e038aa14977af9dd27544df9b8936"
       }
     }
   }

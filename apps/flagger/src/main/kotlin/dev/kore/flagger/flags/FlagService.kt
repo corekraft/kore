@@ -12,7 +12,9 @@ import dev.kore.flagger.evaluation.MAX_PERCENTAGE
 import dev.kore.flagger.evaluation.Subjects
 import dev.kore.flagger.evaluation.percentageOf
 import dev.kore.flagger.holds.APP_HOLD_FLAG
+import dev.kore.flagger.holds.HoldAllRow
 import dev.kore.flagger.holds.HoldGate
+import dev.kore.flagger.holds.HoldCeiling
 import dev.kore.flagger.holds.HoldRule
 import dev.kore.flagger.holds.judgeCeiling
 import dev.kore.flagger.holds.judgeRestoreHold
@@ -20,6 +22,7 @@ import dev.kore.flagger.holds.pausedSeconds
 import dev.kore.flagger.rollout.StageRecord
 import dev.kore.flagger.rollout.StageRecordStore
 import dev.kore.flagger.rollout.StoredStageRecord
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
@@ -35,6 +38,8 @@ import java.util.HexFormat
 
 data class Outcome(val status: HttpStatus, val body: String, val replayed: Boolean = false)
 
+private data class RestoreAllowance(val hold: HoldAllRow, val ceiling: HoldCeiling)
+
 @Service
 class FlagService(
     private val store: FlagStore,
@@ -45,6 +50,7 @@ class FlagService(
     private val subjects: Subjects,
     private val holds: HoldGate,
     private val stageRecords: StageRecordStore,
+    @Value("\${flag-service.environment}") private val environment: String,
 ) {
     fun declare(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
         caller.require(Role.PLATFORM_AGENT)
@@ -106,6 +112,7 @@ class FlagService(
         val rows =
             log.historyOf(app, flag).map { row ->
                 linkedMapOf(
+                    "change_id" to row.changeId,
                     "kind" to row.kind,
                     "at" to row.at.toInstant().toString(),
                     "actor" to row.actor,
@@ -222,6 +229,13 @@ class FlagService(
                 requireNoBooleanAudience(state, "user")
                 requireRevision(state, baseRevision)
                 holds.requireHoldAllClear()
+                if (testUser && environment !in TEST_USER_ENVIRONMENTS) {
+                    throw ApiException(
+                        HttpStatus.UNPROCESSABLE_ENTITY, "TEST_USER_IN_PROD",
+                        "Production takes no test user, and the environment \"$environment\" is not local or kore-nonprod. Send the entry without the field \"is_test_user\".",
+                        detail = mapOf("environment" to environment),
+                    )
+                }
                 val limit = now.plusDays(MAX_AUDIENCE_DAYS)
                 if (!endsAt.isAfter(now) || endsAt.isAfter(limit)) {
                     throw ApiException(
@@ -238,7 +252,7 @@ class FlagService(
                     )
                 }
                 store.replaceAudience(app, flag, subjectRef, endsAt, testUser, caller.actor, now)
-                store.bumpRevision(app, flag)
+                store.setRevision(app, flag, state.revision + 1)
                 val response = json.writeValueAsString(readView(existing(app, flag)) + ("audience_count" to 1))
                 Written(
                     Outcome(HttpStatus.OK, response),
@@ -270,7 +284,7 @@ class FlagService(
             val refs = members.map { GroupMember(subjects.ref(it.user), it.endsAt) }
             refuseRepeatedMember(refs)
             store.replaceGroup(app, flag, group, refs, caller.actor, now)
-            store.bumpRevision(app, flag)
+            store.setRevision(app, flag, state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)) + ("audience_count" to members.size))
             Written(
                 Outcome(HttpStatus.OK, response),
@@ -296,7 +310,7 @@ class FlagService(
             holds.requireHoldAllClear()
             val percentage = percentageOf(body, "percentage", state.maxPercentage)
             store.setPercentage(app, flag, percentage)
-            store.bumpRevision(app, flag)
+            store.setRevision(app, flag, state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)) + ("percentage" to percentage))
             Written(
                 Outcome(HttpStatus.OK, response),
@@ -395,11 +409,10 @@ class FlagService(
                     detail = mapOf("source" to record.source),
                 )
             }
-            requireStageRun(state, now)
             requireStageNotTooLong(state, now)
             val audience = if (state.kind == Evaluator.BOOLEAN_KIND) null else requireAudienceFor(state, now)
             val clockStart = now.plusSeconds(READ_LAG_SECONDS)
-            store.setStage(app, flag, state.stage + 1, clockStart)
+            store.setStage(app, flag, state.stage + 1, clockStart, state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)))
             Written(
                 Outcome(HttpStatus.OK, response),
@@ -431,9 +444,11 @@ class FlagService(
         val baseRevision = revision(body)
         val toStage = body.path("to_stage").takeIf { it.isIntegralNumber }?.asInt()
             ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the whole number \"to_stage\".")
+        val recordId = stageRecordIdOf(body)
         return write(app, key, requestHash, changeIdInAnswer = true) { now ->
             val state = existing(app, flag, forUpdate = true)
             requireRevision(state, baseRevision)
+            val proof = recordId?.let { proofNamingRecord(app, flag, it) }
             if (toStage >= state.stage || toStage < 0) {
                 throw ApiException(
                     HttpStatus.UNPROCESSABLE_ENTITY, "RETURN_NOT_BACK",
@@ -441,13 +456,63 @@ class FlagService(
                     detail = mapOf("stage" to state.stage, "to_stage" to toStage),
                 )
             }
-            store.setStage(app, flag, toStage, null)
+            store.setStage(app, flag, toStage, null, state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)))
             Written(
                 Outcome(HttpStatus.OK, response),
-                ChangeRow(app, flag, "return", now, caller, reason, null, null, state.stage, toStage, state.revision + 1, key, requestHash, 200, response),
+                ChangeRow(app, flag, "return", now, caller, reason, proof, null, state.stage, toStage, state.revision + 1, key, requestHash, 200, response),
             )
         }
+    }
+
+    private fun stageRecordIdOf(body: JsonNode): Long? {
+        if (!body.has("stage_record_id")) return null
+        val node = body.path("stage_record_id")
+        if (!node.isIntegralNumber) {
+            throw ApiException(
+                HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                "The field \"stage_record_id\" must be a whole number. Send the id of a stage record, or leave the field out.",
+            )
+        }
+        return node.asLong()
+    }
+
+    private fun proofNamingRecord(app: String, flag: String, recordId: Long): String {
+        requireStageRecord(app, flag, recordId)
+        return json.writeValueAsString(linkedMapOf("stage_record_id" to recordId))
+    }
+
+    private fun requireStageRecord(app: String, flag: String, recordId: Long) {
+        if (!stageRecords.exists(app, flag, recordId)) {
+            throw ApiException(
+                HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                "The field \"stage_record_id\" names no stage record of the flag $app/$flag. Send the id that POST /api/v1/apps/$app/flags/$flag/stage-records returned, or leave the field out.",
+                detail = mapOf("stage_record_id" to recordId),
+            )
+        }
+    }
+
+    private fun undoProof(app: String, flag: String, undoneChangeId: Long?, recordId: Long?): String? {
+        recordId?.let { requireStageRecord(app, flag, it) }
+        val proof = linkedMapOf<String, Any?>()
+        undoneChangeId?.let { proof["undone_change_id"] = it }
+        recordId?.let { proof["stage_record_id"] = it }
+        return if (proof.isEmpty()) null else json.writeValueAsString(proof)
+    }
+
+    fun returnNotices(caller: Caller, app: String): String {
+        caller.require(Role.PLATFORM_AGENT, Role.LANE_AGENT, Role.OPERATOR, Role.READER)
+        val notices =
+            stageRecords.openNotices(app).map { notice ->
+                linkedMapOf(
+                    "flag" to notice.flag,
+                    "stage" to notice.stage,
+                    "record_id" to notice.recordId,
+                    "opened_at" to notice.openedAt.toInstant().toString(),
+                    "rule" to notice.rule,
+                )
+            }
+        return json.writeValueAsString(linkedMapOf("app" to app, "notices" to notices))
     }
 
     fun retry(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
@@ -462,7 +527,7 @@ class FlagService(
             requireRevision(state, baseRevision)
             requireNoStandingHold(app, flag)
             val record = refutedRecordOf(app, flag, state)
-            store.setStage(app, flag, state.stage, now.plusSeconds(READ_LAG_SECONDS))
+            store.setStage(app, flag, state.stage, now.plusSeconds(READ_LAG_SECONDS), state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)))
             val proof =
                 linkedMapOf(
@@ -491,35 +556,10 @@ class FlagService(
             val state = existing(app, flag, forUpdate = true)
             requireServing(state)
             requireRevision(state, baseRevision)
-            val hold = judgeRestoreHold(holds.holdAllForRestore(), now)
-            requireNoStandingFlagOrAppHold(app, flag)
-            val ceiling = judgeCeiling(holds.ceilingOf(hold.since, app, flag), hold.since)
-            if (toStage <= state.stage) {
-                throw ApiException(
-                    HttpStatus.BAD_REQUEST, "FIELD_INVALID",
-                    "A restore goes to a stage above the current stage ${state.stage}. The call asked for stage $toStage. Send a to_stage above ${state.stage}.",
-                    detail = mapOf("stage" to state.stage, "to_stage" to toStage),
-                )
-            }
-            if (toStage > ceiling.stage) {
-                throw ApiException(
-                    HttpStatus.UNPROCESSABLE_ENTITY, "HOLD_ALL_ABOVE_CEILING",
-                    "Hold all allows a restore up to stage ${ceiling.stage}, the stage the flag had when hold all began at ${hold.since}. The call asked for stage $toStage. Send a to_stage of ${ceiling.stage} or lower.",
-                    detail = mapOf(
-                        "since" to "${hold.since}", "stage" to state.stage, "to_stage" to toStage,
-                        "ceiling" to ceiling.stage, "problem" to "stage",
-                    ),
-                )
-            }
-            if (stageRecords.hasRecord(app, flag, toStage, state.digest, "refuted")) {
-                refuseRestoreRefuted(app, flag, state, toStage)
-            }
-            if (!stageRecords.hasRecord(app, flag, toStage - 1, state.digest, "confirmed")) {
-                refuseRestoreNoRecord(app, flag, state, toStage)
-            }
-            store.setStage(app, flag, toStage, now.plusSeconds(READ_LAG_SECONDS))
+            val allowed = requireRestoreAllowed(app, flag, state, toStage, now, undo = false)
+            store.setStage(app, flag, toStage, now.plusSeconds(READ_LAG_SECONDS), state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)))
-            val proof = linkedMapOf("hold_since" to "${hold.since}", "ceiling" to ceiling.stage, "digest" to ceiling.digest)
+            val proof = linkedMapOf("hold_since" to "${allowed.hold.since}", "ceiling" to allowed.ceiling.stage, "digest" to allowed.ceiling.digest)
             Written(
                 Outcome(HttpStatus.OK, response),
                 ChangeRow(
@@ -530,19 +570,247 @@ class FlagService(
         }
     }
 
-    private fun refuseRestoreRefuted(app: String, flag: String, state: FlagState, toStage: Int): Nothing =
+    private fun requireRestoreAllowed(app: String, flag: String, state: FlagState, toStage: Int, now: OffsetDateTime, undo: Boolean): RestoreAllowance {
+        val hold = judgeRestoreHold(holds.holdAllForRestore(), now)
+        requireNoStandingFlagOrAppHold(app, flag)
+        val ceiling = judgeCeiling(holds.ceilingOf(hold.since, app, flag), hold.since)
+        val call = if (undo) "An undo of a return" else "Restore"
+        if (state.digest != ceiling.digest) {
+            throw ApiException(
+                HttpStatus.CONFLICT, "HOLD_ALL_DIGEST",
+                "The flag $app/$flag has the digest ${state.digest}, but its stage ceiling from hold all that began at ${hold.since} has the digest ${ceiling.digest}. $call refuses the call, because the flag changed under hold all. Tell the platform owner that the flag changed under hold all.",
+                detail = mapOf("since" to "${hold.since}", "digest" to state.digest, "ceiling_digest" to ceiling.digest),
+            )
+        }
+        if (toStage <= state.stage) {
+            throw ApiException(
+                HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                "A restore goes to a stage above the current stage ${state.stage}. The call asked for stage $toStage. Send a to_stage above ${state.stage}.",
+                detail = mapOf("stage" to state.stage, "to_stage" to toStage),
+            )
+        }
+        if (toStage > ceiling.stage) {
+            throw ApiException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "HOLD_ALL_ABOVE_CEILING",
+                if (undo) {
+                    "Hold all allows an undo of a return up to stage ${ceiling.stage}, the stage the flag had when hold all began at ${hold.since}. The undo would go to stage $toStage, which is above it. Hold all refuses the undo. Send an advance with POST /api/v1/apps/$app/flags/$flag/advance after hold all ends, because the advance carries the proof."
+                } else {
+                    "Hold all allows a restore up to stage ${ceiling.stage}, the stage the flag had when hold all began at ${hold.since}. The call asked for stage $toStage. Send a to_stage of ${ceiling.stage} or lower."
+                },
+                detail = mapOf(
+                    "since" to "${hold.since}", "stage" to state.stage, "to_stage" to toStage,
+                    "ceiling" to ceiling.stage, "problem" to "stage",
+                ),
+            )
+        }
+        requirePercentageWithinCeiling(app, flag, state, toStage, ceiling, hold.since, undo)
+        if (stageRecords.hasRecord(app, flag, toStage, state.digest, "refuted")) {
+            refuseRestoreRefuted(app, flag, state, toStage, undo)
+        }
+        if (!stageRecords.hasRecord(app, flag, toStage - 1, state.digest, "confirmed")) {
+            refuseRestoreNoRecord(app, flag, state, toStage, undo)
+        }
+        return RestoreAllowance(hold, ceiling)
+    }
+
+    fun undo(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
+        caller.require(Role.PLATFORM_AGENT, Role.LANE_AGENT, Role.OPERATOR)
+        val key = requireKey(idempotencyKey)
+        val body = parse(rawBody)
+        val reason = reason(body)
+        val baseRevision = revision(body)
+        val changeId = body.path("change_id").takeIf { it.isIntegralNumber }?.asLong()
+            ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the whole number \"change_id\". Send the change_id of the change to undo, which the history lists.")
+        val recordId = stageRecordIdOf(body)
+        return write(app, key, requestHash, changeIdInAnswer = true) { now ->
+            val state = existing(app, flag, forUpdate = true)
+            requireServing(state)
+            requireRevision(state, baseRevision)
+            val latest = log.latestChange(app, flag)
+            if (latest == null || latest.id != changeId) {
+                throw ApiException(
+                    HttpStatus.CONFLICT, "UNDO_NOT_LATEST",
+                    "The change $changeId is not the latest change of the flag $app/$flag. Undo reverts only the latest change. Read the history with GET /api/v1/apps/$app/flags/$flag/history, then send the change_id of the latest change.",
+                    detail = mapOf("change_id" to changeId, "latest_change_id" to latest?.id),
+                )
+            }
+            if (latest.kind == "undo") {
+                throw ApiException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "UNDO_OF_UNDO",
+                    "The latest change of the flag $app/$flag is an undo, and the service refuses an undo of an undo. Read the flag with GET /api/v1/apps/$app/flags/$flag to see its stage.",
+                    detail = mapOf("change_id" to changeId, "kind" to latest.kind),
+                )
+            }
+            if (latest.kind == "return") return@write undoReturn(app, flag, state, changeId, recordId, caller, reason, key, requestHash, now)
+            if (latest.kind == "audience") return@write undoAudience(app, flag, state, changeId, recordId, caller, reason, key, requestHash, now)
+            if (latest.kind == "retry") return@write undoRetry(app, flag, state, changeId, recordId, caller, reason, key, requestHash, now)
+            if (latest.kind != "advance") {
+                throw ApiException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "UNDO_KIND_REFUSED",
+                    "The latest change of the flag $app/$flag has the kind ${latest.kind}. Undo reverts only an advance, an audience change or a retry. Read the history with GET /api/v1/apps/$app/flags/$flag/history to see the change.",
+                    detail = mapOf("change_id" to changeId, "kind" to latest.kind),
+                )
+            }
+            val fromStage = checkNotNull(latest.fromStage) { "The advance row $changeId holds no from_stage. Check the changes table." }
+            if (stageRecords.hasRecord(app, flag, fromStage, state.digest, "refuted")) {
+                throw ApiException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "UNDO_REFUTED",
+                    "The flag $app/$flag has a refuted stage record for stage $fromStage and the digest ${state.digest}. An undo does not go back to a stage that a run refuted. Send a return with POST /api/v1/apps/$app/flags/$flag/return to a stage that no refuted stage record names.",
+                    detail = mapOf("stage" to fromStage, "problem" to "refuted_record"),
+                )
+            }
+            val proof = undoProof(app, flag, changeId, recordId)
+            store.setStage(app, flag, fromStage, null, state.revision + 1)
+            val response = json.writeValueAsString(readView(existing(app, flag)))
+            Written(
+                Outcome(HttpStatus.OK, response),
+                ChangeRow(
+                    app, flag, "undo", now, caller, reason, proof, null,
+                    state.stage, fromStage, state.revision + 1, key, requestHash, 200, response,
+                ),
+            )
+        }
+    }
+
+    private fun undoAudience(
+        app: String,
+        flag: String,
+        state: FlagState,
+        changeId: Long,
+        recordId: Long?,
+        caller: Caller,
+        reason: String,
+        key: String,
+        requestHash: String,
+        now: OffsetDateTime,
+    ): Written {
+        val proof = undoProof(app, flag, null, recordId)
+        if (store.endAudienceRows(app, flag, changeId, now) == 0) {
+            throw ApiException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "UNDO_KIND_REFUSED",
+                "The latest change of the flag $app/$flag is a percentage. A percentage adds no audience row, and the service does not store the old percentage, so it cannot undo it. To lower the share, send the old share with PUT /api/v1/apps/$app/flags/$flag/audience and the field \"percentage\".",
+                detail = mapOf("change_id" to changeId, "kind" to "audience"),
+            )
+        }
+        store.setRevision(app, flag, state.revision + 1)
+        val response = json.writeValueAsString(readView(existing(app, flag)))
+        return Written(
+            Outcome(HttpStatus.OK, response),
+            ChangeRow(
+                app, flag, "undo", now, caller, reason, proof, null,
+                state.stage, state.stage, state.revision + 1, key, requestHash, 200, response,
+            ),
+        )
+    }
+
+    private fun undoRetry(
+        app: String,
+        flag: String,
+        state: FlagState,
+        changeId: Long,
+        recordId: Long?,
+        caller: Caller,
+        reason: String,
+        key: String,
+        requestHash: String,
+        now: OffsetDateTime,
+    ): Written {
+        val proof = undoProof(app, flag, changeId, recordId)
+        store.setStage(app, flag, state.stage, null, state.revision + 1)
+        val response = json.writeValueAsString(readView(existing(app, flag)))
+        return Written(
+            Outcome(HttpStatus.OK, response),
+            ChangeRow(
+                app, flag, "undo", now, caller, reason, proof, null,
+                state.stage, state.stage, state.revision + 1, key, requestHash, 200, response,
+            ),
+        )
+    }
+
+    private fun undoReturn(
+        app: String,
+        flag: String,
+        state: FlagState,
+        changeId: Long,
+        recordId: Long?,
+        caller: Caller,
+        reason: String,
+        key: String,
+        requestHash: String,
+        now: OffsetDateTime,
+    ): Written {
+        caller.require(Role.LANE_AGENT, Role.OPERATOR)
+        if (recordId != null) {
+            throw ApiException(
+                HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                "An undo of a return does not take the field \"stage_record_id\", because that undo raises exposure again and closes no notice. Send the undo without the field, or send an advance with POST /api/v1/apps/$app/flags/$flag/advance, or a retry with POST /api/v1/apps/$app/flags/$flag/retry, which carry the proof.",
+                detail = mapOf("change_id" to changeId, "kind" to "return", "stage_record_id" to recordId),
+            )
+        }
+        if (holds.holdAllForRestore()?.standing != true) {
+            throw ApiException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "UNDO_RAISES_EXPOSURE",
+                "The latest change of the flag $app/$flag is a return. An undo of a return raises exposure, so it works only while hold all stands. Outside hold all, send an advance with POST /api/v1/apps/$app/flags/$flag/advance, or a retry with POST /api/v1/apps/$app/flags/$flag/retry, which carry the proof.",
+                detail = mapOf("change_id" to changeId, "kind" to "return"),
+            )
+        }
+        val latest = checkNotNull(log.latestChange(app, flag)) { "The flag $app/$flag has no latest change, but the undo of the return $changeId needs it. Check the changes table." }
+        val toStage = checkNotNull(latest.fromStage) { "The return row $changeId holds no from_stage. Check the changes table." }
+        val allowed = requireRestoreAllowed(app, flag, state, toStage, now, undo = true)
+        store.setStage(app, flag, toStage, now.plusSeconds(READ_LAG_SECONDS), state.revision + 1)
+        val response = json.writeValueAsString(readView(existing(app, flag)))
+        val proof =
+            json.writeValueAsString(
+                linkedMapOf(
+                    "undone_change_id" to changeId, "hold_since" to "${allowed.hold.since}",
+                    "ceiling" to allowed.ceiling.stage, "digest" to allowed.ceiling.digest,
+                ),
+            )
+        return Written(
+            Outcome(HttpStatus.OK, response),
+            ChangeRow(
+                app, flag, "undo", now, caller, reason, proof, null,
+                state.stage, toStage, state.revision + 1, key, requestHash, 200, response,
+            ),
+        )
+    }
+
+    private fun requirePercentageWithinCeiling(app: String, flag: String, state: FlagState, toStage: Int, ceiling: HoldCeiling, since: OffsetDateTime, undo: Boolean) {
+        val percentage = state.percentage
+        if (toStage < Evaluator.PERCENTAGE_STAGE || percentage == null) return
+        if (ceiling.percentage != null && percentage <= ceiling.percentage) return
+        val ceilingText = ceiling.percentage?.let { "the percentage $it" } ?: "no percentage"
+        val subject = if (undo) "An undo of a return does not raise" else "Restore does not raise"
+        val target = if (undo) "an undo to stage $toStage" else "a restore to stage $toStage"
+        throw ApiException(
+            HttpStatus.UNPROCESSABLE_ENTITY, "HOLD_ALL_ABOVE_CEILING",
+            "The flag $app/$flag has the percentage $percentage. Its stage ceiling from hold all that began at $since holds $ceilingText. $subject the share of users above that ceiling, so $target is refused. Tell the platform owner that the percentage of the flag is above its ceiling under hold all.",
+            detail = mapOf(
+                "since" to "$since", "stage" to state.stage, "to_stage" to toStage, "ceiling" to ceiling.stage,
+                "problem" to "percentage", "percentage" to percentage, "ceiling_percentage" to ceiling.percentage,
+            ),
+        )
+    }
+
+    private fun refuseRestoreRefuted(app: String, flag: String, state: FlagState, toStage: Int, undo: Boolean): Nothing =
         throw ApiException(
             HttpStatus.UNPROCESSABLE_ENTITY, "RESTORE_REFUTED",
-            "The flag $app/$flag has a refuted stage record for stage $toStage and the digest ${state.digest}. A restore does not go to a stage that a run refuted, even when a confirmed record also stands. Send a to_stage that no refuted stage record names.",
+            if (undo) {
+                "The flag $app/$flag has a refuted stage record for stage $toStage and the digest ${state.digest}. An undo of a return does not go to a stage that a run refuted, even when a confirmed record also stands. Send an advance with POST /api/v1/apps/$app/flags/$flag/advance after hold all ends, because the advance carries the proof."
+            } else {
+                "The flag $app/$flag has a refuted stage record for stage $toStage and the digest ${state.digest}. A restore does not go to a stage that a run refuted, even when a confirmed record also stands. Send a to_stage that no refuted stage record names."
+            },
             detail = mapOf("stage" to toStage, "to_stage" to toStage, "problem" to "refuted_record"),
         )
 
-    private fun refuseRestoreNoRecord(app: String, flag: String, state: FlagState, toStage: Int): Nothing =
+    private fun refuseRestoreNoRecord(app: String, flag: String, state: FlagState, toStage: Int, undo: Boolean): Nothing {
+        val call = if (undo) "An undo of a return to stage $toStage" else "A restore to stage $toStage"
         throw ApiException(
             HttpStatus.UNPROCESSABLE_ENTITY, "NO_CONFIRMED_RECORD",
-            "The flag $app/$flag has no confirmed stage record for stage ${toStage - 1} and the digest ${state.digest}. A restore to stage $toStage needs the record that let the flag reach stage $toStage. Post a confirmed stage record for stage ${toStage - 1} with POST /api/v1/apps/$app/flags/$flag/stage-records, then send the call again.",
+            "The flag $app/$flag has no confirmed stage record for stage ${toStage - 1} and the digest ${state.digest}. $call needs the record that let the flag reach stage $toStage. Post a confirmed stage record for stage ${toStage - 1} with POST /api/v1/apps/$app/flags/$flag/stage-records, then send the call again.",
             detail = mapOf("stage" to toStage - 1, "to_stage" to toStage, "problem" to "no_confirmed_record"),
         )
+    }
 
     private fun refutedRecordOf(app: String, flag: String, state: FlagState): StoredStageRecord {
         val record =
@@ -599,7 +867,7 @@ class FlagService(
                     detail = mapOf("app" to app, "flag" to flag),
                 )
             }
-            store.setStage(app, flag, stage, now.plusSeconds(READ_LAG_SECONDS))
+            store.setStage(app, flag, stage, now.plusSeconds(READ_LAG_SECONDS), state.revision + 1)
             val response = json.writeValueAsString(readView(existing(app, flag)))
             Written(
                 Outcome(HttpStatus.OK, response),
@@ -708,29 +976,6 @@ class FlagService(
         }
     }
 
-    private fun requireStageRun(state: FlagState, now: OffsetDateTime) {
-        val startedAt = state.stageClockStartsAt
-        if (startedAt == null) {
-            throw ApiException(
-                HttpStatus.UNPROCESSABLE_ENTITY, "STAGE_TOO_SHORT",
-                "The stage clock of the flag ${state.app}/${state.flag} never started, so the service cannot show that stage ${state.stage} lasted $MIN_STAGE_HOURS hours. Ask the platform owner to start the stage clock of this flag.",
-                detail = mapOf("stage" to state.stage, "clock_starts_at" to null),
-            )
-        }
-        val earliest = startedAt.plusHours(MIN_STAGE_HOURS)
-        if (now.isBefore(earliest)) {
-            throw ApiException(
-                HttpStatus.UNPROCESSABLE_ENTITY, "STAGE_TOO_SHORT",
-                "Stage ${state.stage} of the flag ${state.app}/${state.flag} lasts at least $MIN_STAGE_HOURS hours. Its clock started at ${startedAt.toInstant()}, so it may advance at ${earliest.toInstant()}. Send the call again after that time.",
-                detail = mapOf(
-                    "stage" to state.stage,
-                    "clock_starts_at" to startedAt.toInstant().toString(),
-                    "earliest_advance_at" to earliest.toInstant().toString(),
-                ),
-            )
-        }
-    }
-
     private fun requireStageNotTooLong(state: FlagState, now: OffsetDateTime) {
         val clockStart = state.stageClockStartsAt ?: return
         val paused = pausedSeconds(store.holdPeriods(clockStart, now), clockStart, now)
@@ -754,13 +999,6 @@ class FlagService(
         val app = state.app
         val flag = state.flag
         val path = "PUT /api/v1/apps/$app/flags/$flag/audience"
-        if (state.stage >= MAX_STAGE) {
-            throw ApiException(
-                HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_INCOMPLETE",
-                "The flag is at stage ${state.stage}, the last stage of this service version. Stage ${state.stage + 1} needs a statistical comparison with the control group, which this service does not run yet. Keep the flag at stage ${state.stage}. Read the flag with GET /api/v1/apps/${state.app}/flags/${state.flag} to see its stage.",
-                detail = mapOf("stage" to state.stage, "problem" to "needs_statistical_check"),
-            )
-        }
         return when (state.stage) {
             0 -> store.liveAudienceCount(app, flag, now).also {
                 if (it == 0) {
@@ -801,6 +1039,20 @@ class FlagService(
         }
     }
 
+    fun purgeSubject(caller: Caller, subjectRef: String, rawBody: String?, idempotencyKey: String?): String {
+        caller.require(Role.PLATFORM_AGENT)
+        requireKey(idempotencyKey)
+        reason(parse(rawBody))
+        if (!SUBJECT_REF.matches(subjectRef)) {
+            throw ApiException(
+                HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                "The subject_ref in the path must be 64 lower-case hexadecimal characters. Send the subject_ref that a naming answer returns, not the raw subject.",
+            )
+        }
+        val removed = store.deleteSubject(HexFormat.of().parseHex(subjectRef))
+        return json.writeValueAsString(linkedMapOf("subject_ref" to subjectRef.take(12), "removed" to removed))
+    }
+
     private fun readView(state: FlagState): Map<String, Any?> =
         state.view() + mapOf("clock_starts_at" to state.stageClockStartsAt?.toInstant()?.toString(), "read_lag_seconds" to READ_LAG_SECONDS)
 
@@ -833,7 +1085,8 @@ class FlagService(
         const val READ_LAG_SECONDS = 30L
         const val MAX_AUDIENCE_DAYS = 30L
         const val MAX_TEST_USER_MINUTES = 60L
-        const val MIN_STAGE_HOURS = 24L
+        val TEST_USER_ENVIRONMENTS = setOf("local", "kore-nonprod")
+        private val SUBJECT_REF = Regex("[0-9a-f]{64}")
         const val MAX_STAGE_SECONDS = 604800L
         const val MAX_STAGE = 3
     }

@@ -229,6 +229,12 @@
         "components": ["kore-canary-prober"]
       },
       {
+        "name": "agent-sandbox-runtime-classes",
+        "step": 11,
+        "capability": "shared-configuration",
+        "components": ["kore-agent-sandbox-runtime-classes"]
+      },
+      {
         "name": "service-probes",
         "step": 11,
         "capability": "endpoint",

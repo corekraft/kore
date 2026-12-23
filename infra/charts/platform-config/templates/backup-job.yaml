@@ -11,6 +11,13 @@
 {{- $credentialSecret := required "backupJob.credentialSecret must be handed in by kore while database-backups is on: declare backup.target.credentials.secret in the environment overlay, which names the write-only Secret the job reads from the backup namespace, or turn database-backups off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" $job.credentialSecret }}
 {{- $databases := $job.databases | default list }}
 {{- $passwords := "/var/run/kore-backup/passwords" }}
+{{- $credentials := "/var/run/kore-backup/credentials" }}
+{{- $ownTargets := list }}
+{{- range $database := $databases }}
+{{- if $database.bucket }}
+{{- $ownTargets = append $ownTargets $database }}
+{{- end }}
+{{- end }}
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -49,6 +56,10 @@ spec:
                 - {{ toJson $databases | quote }}
                 - --password-dir
                 - {{ $passwords | quote }}
+                {{- if $ownTargets }}
+                - --credentials-dir
+                - {{ $credentials | quote }}
+                {{- end }}
               env:
                 - {name: KORE_BACKUP_ENDPOINT, value: {{ $job.target.endpoint | quote }}}
                 - {name: KORE_BACKUP_BUCKET, value: {{ $job.target.bucket | quote }}}
@@ -67,6 +78,9 @@ spec:
               {{- if $databases }}
               volumeMounts:
                 - {name: passwords, mountPath: {{ $passwords | quote }}, readOnly: true}
+                {{- if $ownTargets }}
+                - {name: credentials, mountPath: {{ $credentials | quote }}, readOnly: true}
+                {{- end }}
               {{- end }}
           {{- if $databases }}
           volumes:
@@ -80,5 +94,18 @@ spec:
                         - {key: password, path: {{ required "backupJob.databases must name each database's cluster while database-backups is on: the CNPG Cluster, for example leads-db (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" $database.cluster | quote }}}
                       optional: true
                   {{- end }}
+            {{- if $ownTargets }}
+            - name: credentials
+              projected:
+                sources:
+                  {{- range $database := $ownTargets }}
+                  - secret:
+                      name: {{ required (printf "backupJob.databases must name the credentialSecret of %s, which has its own bucket: set backup.databaseTargets credentials.secret in the environment overlay" $database.cluster) $database.credentialSecret | quote }}
+                      items:
+                        - {key: AWS_ACCESS_KEY_ID, path: {{ printf "%s/AWS_ACCESS_KEY_ID" $database.cluster | quote }}}
+                        - {key: AWS_SECRET_ACCESS_KEY, path: {{ printf "%s/AWS_SECRET_ACCESS_KEY" $database.cluster | quote }}}
+                      optional: true
+                  {{- end }}
+            {{- end }}
           {{- end }}
 {{- end }}

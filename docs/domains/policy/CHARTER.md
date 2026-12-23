@@ -1,7 +1,7 @@
 ---
 status: active
-summary: Admission policy holds the application admission gate, which stays closed until bootstrap opens it for the current generation after every component is ready, the Gatekeeper engine that ships every constraint in dryrun, the one procedure that promotes a constraint to deny from recorded zero-violation evidence, and the shared workload defaults. It is dormant: it has no lane until the owner ranks it or its item #2004. It never owns another domain's constraint, its rule or its ADR, and gate-check only closes the gate.
-last-verified: 2026-11-30
+summary: Admission policy holds the application admission gate, which stays closed until bootstrap opens it for the current generation after every component is ready, the Gatekeeper engine that ships every constraint in dryrun, the one procedure that promotes a constraint to deny from recorded zero-violation evidence, the shared workload defaults, and the admission rules that a hosted app or another product asks for by a recorded request. Admission policy owns the constraint and the rule of such a request. The asking domain keeps its decision and its ADR. Without a recorded request, Admission policy never owns another domain's constraint, rule or ADR. The gate-check command only closes the gate.
+last-verified: 2026-12-19
 owns:
   [
     "docs/domains/policy/**",
@@ -12,6 +12,18 @@ owns:
     "infra/policies/gatekeeper/tests/objects/gate-*.yaml",
     "infra/policies/gatekeeper/tests/workloaddefaults.yaml",
     "infra/policies/gatekeeper/tests/objects/wd-*.yaml",
+    "infra/policies/gatekeeper/tests/templates/koreapprule*.yaml",
+    "infra/policies/gatekeeper/tests/apprule*.yaml",
+    "infra/policies/gatekeeper/tests/constraints/apprule-*.yaml",
+    "infra/policies/gatekeeper/tests/objects/ar-*.yaml",
+    "infra/policies/gatekeeper/tests/templates/korebackupwatcherjob*.yaml",
+    "infra/policies/gatekeeper/tests/backupwatcherjob*.yaml",
+    "infra/policies/gatekeeper/tests/constraints/backupwatcherjob-*.yaml",
+    "infra/policies/gatekeeper/tests/objects/bw-*.yaml",
+    "tools/kore/integration/config/backupwatcherjob-overlay.spec.ts",
+    "infra/policies/gatekeeper-backup-watcher/**",
+    "tools/kore/integration/config/backupwatcherjob-install.spec.ts",
+    "tools/kore/integration/contracts/policy/**",
     "infra/charts/admission-gate/**",
     "infra/charts/kore-policy-sync/**",
     "infra/charts/kore-workload-defaults/**",
@@ -48,14 +60,17 @@ and the shared workload defaults that app workloads are checked against.
 
 It does not hold the rules its constraints check. Each domain's constraints are
 that domain's, and this charter says where the line falls
-([Next to other domains](#next-to-other-domains)).
+([Next to other domains](#next-to-other-domains)). Admission policy holds one
+more kind of rule as its own resource. That kind is the admission rule that a
+hosted app asks for through a recorded capability request. The app writes no
+rule.
 
 Read [`AGENTS.md`](../../../AGENTS.md), then the
 [context map](../context-map.md), then this charter, then this domain's
 [glossary](GLOSSARY.md) and [capabilities](CAPABILITIES.md)
 ([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
-The domain is dormant: it has no lane until the owner ranks it or its item
-(#2004). Until then its items wait like any unranked item.
+The domain is dormant: it has no lane until owner-main starts one. Until then
+its items wait like any unranked item.
 
 ## What it offers
 
@@ -102,6 +117,12 @@ The domain is dormant: it has no lane until the owner ranks it or its item
   [A repeatable constraint promotion and rollback procedure](decisions/0072-constraint-promotion-procedure.md#decision).
   No committed constraint is promoted yet, and the opt-in live round trip
   (`test:live:policy`) has not run ([A repeatable constraint promotion and rollback procedure](decisions/0072-constraint-promotion-procedure.md#consequences)).
+- **A hosted app** asks Admission policy for its own admission rule through a
+  recorded capability request. Admission policy proves the rule offline with
+  gator. Admission policy observes the rule first. The rule then moves to
+  enforce one environment at a time, and each move is a git change that Argo CD
+  syncs. Decided by
+  [A hosted app asks Admission policy for its own admission rule](decisions/0305-a-hosted-app-asks-admission-policy-for-its-own-admission-rule.md).
 
 ### Not yet a capability
 
@@ -166,9 +187,10 @@ or it would come as a filed capability request.
   Images'). [Evidence for identity and policy enforcement](decisions/0059-identity-policy-evidence.md)'s OPA part is Identity and access'.
 - **Name serving** owns the hostname constraint (#1642), its
   `kore-hostname-ownership*` charts and its tests. The `kore-policy-sync` chart
-  here replicates only what that constraint reads (HTTPRoutes, Namespaces and
-  Organizations, [Bring organization domains by delegation, with one platform default zone each](../names-certificates/decisions/0042-organization-domains-by-delegation.md#decision)),
-  and it is gated by `platform-hostname-ownership`, which is Name serving's flag.
+  here replicates five kinds. HTTPRoutes, Namespaces and Organizations are what
+  that constraint reads ([Bring organization domains by delegation, with one platform default zone each](../names-certificates/decisions/0042-organization-domains-by-delegation.md#decision)).
+  PodDisruptionBudgets and HorizontalPodAutoscalers are what the workload-defaults
+  constraint reads. The chart is gated by `policy-inventory`.
 - **Mesh and network security** owns the `KoreMeshEnrollment` constraint, and
   **Secrets** owns `KoreSecrets`, with their `mesh-*` and `sec-*` test objects.
 - **Evidence and activation** owns clearances and outcomes, including the
@@ -303,10 +325,11 @@ must build here. Its one open item, #2004, is its own work and needs no request.
   ownership check summarises them) until the domain whose rule each one checks
   settles it. The lanes settle it when that charter is drafted; no owner
   decision is asked.
-- **Does `kore-policy-sync` keep its `platform-hostname-ownership` gate?** #2004
-  asks that the PodDisruptionBudget rule not be gated on that flag, and that one
-  `Config` carry both needs. The flag stays Name serving's; the chart's shape
-  follows #2004.
+- **Does `kore-policy-sync` keep its `policy-inventory` gate?** [Gatekeeper: the workload-defaults constraint audits the PodDisruptionBudget and the autoscaled replica count](https://github.com/corekraft/kore/issues/2004)
+  asks that the PodDisruptionBudget rule not be gated on
+  `platform-hostname-ownership`, and that one `Config` carry both needs.
+  `platform-hostname-ownership` stays Name serving's; the chart's shape follows
+  that issue.
 
 ## Decisions
 

@@ -75,15 +75,25 @@ function helmInputs(run: ReturnType<typeof fakeRunner>["run"]) {
     .map(([, , runOptions]) => runOptions?.input);
 }
 
-test("an offline render gives the throwaway admin password to helm on stdin, for the Grafana chart only", async () => {
+test("an offline throwaway render gives helm stdin values that name the grafana Secret for the admin password, for the Grafana chart only", async () => {
   const { runner, run } = fakeRunner();
 
   await platformRender(repository, runner, undefined, options);
 
   expect(helmInputs(run)).toEqual([
-    `adminPassword: "${password}"\n`,
+    "admin:\n  existingSecret: grafana\n  userKey: admin-user\n  passwordKey: admin-password\n",
     undefined,
   ]);
+});
+
+test("an offline throwaway render sets no plain adminPassword, and the throwaway password reaches no helm input", async () => {
+  const { runner, run } = fakeRunner();
+
+  await platformRender(repository, runner, undefined, options);
+
+  const inputs = JSON.stringify(helmInputs(run));
+  expect(inputs).not.toContain("adminPassword");
+  expect(inputs).not.toContain(password);
 });
 
 test("the password is never in helm's arguments, and Grafana's stdin values are its first values file", async () => {

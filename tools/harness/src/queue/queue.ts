@@ -2,7 +2,7 @@ import type { IdeaRecord } from "../idea/index.js";
 import type { LedgerEvent } from "../ledger/index.js";
 
 export const ESCALATION_THRESHOLD = 2;
-export const ESCALATION_MODEL = "claude-sonnet-5-5";
+export const ESCALATION_MODEL = "claude-sonnet-5-6";
 
 export type QueueItem =
   | { kind: "idea"; idea: string; issue: number; since: string }

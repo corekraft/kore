@@ -20,6 +20,7 @@ const UNUSED_UNTIL_DEPLOYED: Record<string, string> = {
   "kore-backup":
     "nothing deploys the backup image until the scheduled backup job is built (ADR 0155)",
   "canary-prober": "no file hands the digest to the chart yet",
+  keycloak: "no file hands the digest to the Identity chart yet",
 };
 
 test("every platform image in the version catalog is pinned tag@sha256 digest", async () => {
@@ -144,7 +145,8 @@ test("every approved image is used: its digest appears in a chart, values file, 
       (file) =>
         file !== "" &&
         !file.startsWith("infra/plans/") &&
-        !file.startsWith("infra/catalog/"),
+        !file.startsWith("infra/catalog/") &&
+        !file.startsWith("infra/policies/gatekeeper-backup-watcher/"),
     );
   const text = (
     await Promise.all(files.map((file) => readFile(join(root, file), "utf8")))
@@ -167,6 +169,7 @@ const KORE_BUILT_DOCKERFILES = [
   "apps/reference/Dockerfile",
   "images/backstage/Dockerfile",
   "templates/static-frontend/Dockerfile",
+  "images/keycloak/Dockerfile",
 ];
 
 test("every base image a Kore-built Dockerfile pulls is pinned by digest", async () => {

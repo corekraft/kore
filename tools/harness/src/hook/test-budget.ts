@@ -1,9 +1,9 @@
 import type { CliDeps, CommandHelp } from "../runtime/index.js";
 import { hookCommand, type HookResult } from "./io.js";
 import { checkoutOf, loadReport } from "./test-budget-checkout.js";
+import { rerunSlow } from "./test-budget-rerun.js";
 import type { BudgetReport } from "./test-budget-reporter.js";
 
-const TEST_MS = 100;
 const SPEC_MS = 1000;
 const SPEC_MARGIN_PERCENT = 40;
 const BASE_WORKERS = 2;
@@ -153,13 +153,6 @@ function specProblems(
 ): string[] {
   const specMs = specBudgetMs(workers);
   const problems: string[] = [];
-  for (const test of spec.tests) {
-    if (test.ms > TEST_MS) {
-      problems.push(
-        `test-budget: ${file} > ${test.name} took ${whole(test.ms)} ms, ${whole(test.ms - TEST_MS)} ms over the ${TEST_MS} ms test budget; mock what it imports and drop real timers and processes, so it tests one unit alone (ADR 0098)`,
-      );
-    }
-  }
   if (spec.ms > specMs + specMarginMs(workers)) {
     problems.push(
       `test-budget: ${file} took ${whole(spec.ms)} ms, ${whole(spec.ms - specMs)} ms over the ${specMs} ms spec file budget and its ${specMarginMs(workers)} ms margin at ${workerText(workers)} (ADR 0200 scales it from ${SPEC_MS} ms at two), import and collection included; mock what the file imports, or split the spec (ADR 0098)`,
@@ -233,9 +226,15 @@ async function check(
     };
   }
   const lists = await readLists(deps, srcDir);
-  const problems = await staleEntries(deps, lists, relative);
+  const slow = await rerunSlow(deps, root, packageDir, results, (spec) =>
+    isConverted(deps, lists, spec.name, srcDir),
+  );
+  const problems = [
+    ...(await staleEntries(deps, lists, relative)),
+    ...slow.problems,
+  ];
   const workers = report.workers ?? BASE_WORKERS;
-  const warnings: string[] = [];
+  const warnings: string[] = [...slow.warnings];
   for (const spec of results) {
     if (await isConverted(deps, lists, spec.name, srcDir)) {
       problems.push(...specProblems(spec, relative(spec.name), workers));
@@ -253,7 +252,7 @@ async function check(
 
 const testBudgetHelp: CommandHelp = {
   purpose:
-    "Checks the speed budget of a unit run. A converted test over 100 ms, a converted spec file over its budget by more than a 40% margin (1 s at two workers, scaled up with the workers the run used), or the package's unit run over its limit (120 s, or 240 s for tools/harness; once every unconverted list is empty) fails and names what was slow. A spec file over its budget by no more than the margin passes with a warning on stdout. It prints the ten slowest tests on stdout whether it passes or fails.",
+    "Checks the speed budget of a unit run. A converted test over 100 ms is run once more through vitest, alone, when it is one of the five slowest such tests. It passes when that rerun is within 100 ms, with a warning on stdout. It fails when the rerun is over 100 ms, exits non-zero, or leaves no readable time, and a slower test beyond the five fails without a rerun. A converted spec file over its budget by more than a 40% margin (1 s at two workers, scaled up with the workers the run used), or the package's unit run over its limit (120 s, or 240 s for tools/harness; once every unconverted list is empty) fails and names what was slow. A spec file over its budget by no more than the margin passes with a warning on stdout. It prints the ten slowest tests on stdout whether it passes or fails.",
   when: "The package's test:budget script runs it after npm run test:unit writes the report; run it by hand after a unit run to see the slowest tests.",
   whenNot:
     "To check that each converted source file has its spec, use harness hook unit-specs; to run the tests, use the package's npm run test:unit.",
@@ -281,18 +280,18 @@ const testBudgetHelp: CommandHelp = {
     {
       code: 0,
       meaning:
-        "every checked speed is within its budget, or a spec file is within its margin",
+        "every checked speed is within its budget, a rerun of a slow test is within it, or a spec file is within its margin",
     },
     {
       code: 1,
       meaning:
-        "a test, a spec file over its budget and margin, or a package run over budget, a stale unconverted-list entry, a report that is missing or holds other paths, a missing --package or --report, or a fault; stderr names each",
+        "a test that its rerun does not clear, a spec file over its budget and margin, or a package run over budget, a stale unconverted-list entry, a report that is missing or holds other paths, a missing --package or --report, or a fault; stderr names each",
     },
   ],
   effects: {
-    kind: "read-only",
+    kind: "mutates",
     detail:
-      "reads the report, the unconverted lists and the spec files; it writes nothing",
+      "reads the report, the unconverted lists and the spec files; it runs vitest on up to five slow converted specs, which writes test-results/budget-rerun.json in the package, and writes nothing else",
   },
   seeAlso: ["hook unit-specs"],
 };

@@ -1,0 +1,6 @@
+apiVersion: platform.kore.dev/v1alpha1
+kind: Service
+metadata: { name: portal }
+spec:
+  organization: suborg-z
+  hostnames: [grpc.suborg-y.apps.example.com]

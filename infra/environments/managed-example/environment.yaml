@@ -36,7 +36,10 @@
     },
   "features":
     {
+      "release-tag-guard": false,
       "render-skips-flag-off": false,
+      "local-up-skip-without-identity": false,
+      "undercurrent-images": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,
       "platform-up-version-fence": false,
@@ -69,6 +72,7 @@
       "platform-argocd-delivery": false,
       "suborg-tenancy": false,
       "suborg-network-policy": false,
+      "suborg-identity-rule": false,
       "suborg-delivery-project": false,
       "suborg-secret-store": false,
       "suborg-image-policy": false,
@@ -91,6 +95,11 @@
       "external-dns": false,
       "openbao": false,
       "database-backups": false,
+      "backup-request-hook": false,
+      "ledger-offsite-copy": false,
+      "kore-api-restore-gate": false,
+      "kore-api-attachment": false,
+      "kore-login": false,
       "certificate-capture": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,
@@ -132,7 +141,8 @@
       "platform-release-failure-logs": false,
       "workload-defaults-admission": false,
       "pvc-ownership-admission": false,
-      "canary-prober": false
+      "canary-prober": false,
+      "agent-sandbox-runtime-classes": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":

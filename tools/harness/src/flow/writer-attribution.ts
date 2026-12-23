@@ -260,7 +260,14 @@ export function tierDollarsIn(
   dollars: WriterDollars,
   tier: string,
 ): TierDollars | InsufficientPrices | null {
-  const joined = dollars.changes.filter((c) => c.tier === tier);
+  return tiersDollarsIn(dollars, [tier]);
+}
+
+export function tiersDollarsIn(
+  dollars: WriterDollars,
+  tiers: readonly string[],
+): TierDollars | InsufficientPrices | null {
+  const joined = dollars.changes.filter((c) => tiers.includes(c.tier ?? ""));
   if (joined.length === 0) {
     return null;
   }

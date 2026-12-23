@@ -1,7 +1,7 @@
 ---
 name: principles-review
 description: Read-only review of a diff against the AGENTS.md rules, skipping only the mechanical checks hooks already enforce. Use before committing or opening a PR in this repository.
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: medium
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit

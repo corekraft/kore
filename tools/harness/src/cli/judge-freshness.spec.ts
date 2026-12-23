@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { harnessFreshness, JudgeError } from "../judge/index.js";
-import { bundleCommit } from "./build-commit-support.js";
+import { bundleCommit } from "../runtime/index.js";
 import { contextOf, REPO, ROOT } from "./judge-command-support.js";
 import { requireFreshBundle } from "./judge-freshness.js";
 
@@ -8,7 +8,10 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   harnessFreshness: vi.fn(),
 }));
-vi.mock("./build-commit-support.js");
+vi.mock("../runtime/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../runtime/index.js")>()),
+  bundleCommit: vi.fn(),
+}));
 
 describe("requireFreshBundle", () => {
   it("compares the bundle's own commit with main for the named repository", async () => {

@@ -7,6 +7,7 @@ import {
   composeGoldenPathDelivery,
   composeSuborgDelivery,
   fetchMainChartLock,
+  fetchNewestMainChartLock,
   upChartLockDrift,
 } from "../platform/index.js";
 import type { Runner } from "../runtime/index.js";
@@ -55,6 +56,28 @@ export async function fetchChartLock(context: CommandContext): Promise<number> {
     throw new Error(
       "kore local fetch-lock --commit needs the sha of the commit whose lock to fetch; omit --commit for the checkout's HEAD",
     );
+  }
+  if (boolFlag(context.parsed, "newest-on-main")) {
+    if (context.parsed.flags.has("commit")) {
+      throw new Error(
+        "kore local fetch-lock --newest-on-main picks the commit itself, so it takes no --commit; drop --commit, or drop --newest-on-main to fetch that commit's lock",
+      );
+    }
+    const newest = await fetchNewestMainChartLock(context.runner, {
+      root: context.repository.root,
+      output,
+    });
+    print(
+      {
+        status: "fetched",
+        commit: newest.commit,
+        checkout: newest.checkout,
+        passedOver: newest.passedOver,
+        path: newest.path,
+      },
+      context.json,
+    );
+    return 0;
   }
   const lock = await fetchMainChartLock(context.runner, {
     root: context.repository.root,

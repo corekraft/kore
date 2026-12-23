@@ -7,6 +7,10 @@ export { uninstallGatedRelease } from "./gated-uninstall.js";
 export type { UninstallOptions, UninstallResult } from "./gated-uninstall.js";
 export { platformRender } from "./render.js";
 export { fetchCharts } from "./fetch-charts.js";
+export {
+  composeConfigDeliveryFeatures,
+  writeComposedFile,
+} from "./config-delivery-composer.js";
 export { helmRenderer, platformRequests } from "./platform-requests.js";
 export { applyProbePatches } from "./patches.js";
 export { platformStatusReport } from "./crd-ownership-status.js";
@@ -35,13 +39,19 @@ export { recordOrganizationHostValues } from "./golden-path-delivery-derived.js"
 export { composeSuborgDelivery } from "./suborg-delivery.js";
 export { composePlatformDelivery } from "./platform-delivery.js";
 export type { DeliveryLocks } from "./platform-delivery.js";
-export { fetchMainChartLock } from "./chart-lock-fetch.js";
-export type { MainChartLock } from "./chart-lock-fetch.js";
+export {
+  fetchMainChartLock,
+  fetchNewestMainChartLock,
+} from "./chart-lock-fetch.js";
+export type { MainChartLock, NewestMainChartLock } from "./chart-lock-fetch.js";
 export {
   shadowDigestPullRequest,
   writeDigestPullRequestFile,
 } from "./digest-pull-request.js";
 export { platformUp } from "./up.js";
+export { checkVersionFence } from "./version-fence-up.js";
+export { readRunVersion } from "./version-fence-run.js";
+export { writeVersionRecord } from "./version-fence-write.js";
 export { platformPreflight } from "./preflight.js";
 export type { PreflightLocks } from "./preflight.js";
 export { hostAddressProblems } from "./preflight-host-addresses.js";

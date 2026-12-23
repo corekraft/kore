@@ -722,6 +722,23 @@
                 "identity": "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.52.0"
               }
           }
+      },
+      {
+        "image": "ghcr.io/corekraft/kore/keycloak@sha256:d0421e0fcee69315815c93203331b0ae54698e486d009a6d41a0933804979bc8",
+        "name": "keycloak",
+        "component": "kore-platform-keycloak",
+        "evidence":
+          {
+            "method": "registry-digest",
+            "source": "Built, pushed and signed by the release workflow of the v0.75.0 tag (release.yaml, the Push, sign and verify the Keycloak image step). keycloak-image.lock.json on the v0.75.0 release records this digest and the signer of that tag. Nothing deploys it yet: the Identity chart takes the image behind a flag, and no chart or environment sets this digest. The mirror job of the next release tag copies it.",
+            "checked": "2026-12-20",
+            "provenance":
+              {
+                "signed": true,
+                "issuer": "https://token.actions.githubusercontent.com",
+                "identity": "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.75.0"
+              }
+          }
       }
     ]
 }

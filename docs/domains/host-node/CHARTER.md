@@ -51,9 +51,9 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 Decided by accepted ADRs, each with its capability id:
 
 - **The host converged from the repository** (`vps-host-playbook`). One
-  Ansible playbook, `infra/hosts/vps/site.yaml`, is the source of truth for
-  `kore-vps` and the agents VM on it. `mise run vps-check` shows the diff and
-  changes nothing; `mise run vps-apply` converges. `ansible-core` and
+  Ansible playbook, `infra/hosts/vps/site.yaml`, was the source of truth for
+  `kore-vps` and the agents VM on it. The file is removed, and no playbook
+  applies to `kore-vps` now. `ansible-core` and
   `ansible-lint` are pinned in `.mise.toml`, and only `ansible.builtin` modules
   are used
   ([The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#decision)).
@@ -75,7 +75,7 @@ Decided by accepted ADRs, each with its capability id:
   [The vps environment targets the persistent k3s node as a managed cluster](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#context)).
 - **The agents VM** (`agents-vm`). The `incus` role runs `kore-agents`, an
   Incus VM on the private bridge `incusbr0`, capped at 40 GiB. The playbook's
-  second play converges it with the tools agent panes run ([The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md), "later
+  second play converged it with the tools agent panes run, before the playbook was removed ([The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md), "later
   Incus").
 - **The vps overlay as a managed cluster** (`vps-managed-overlay`).
   `infra/environments/vps` targets the node Ansible installed: provider
@@ -97,26 +97,28 @@ Refinements of 2026-11-29). #2594 asks for the decision on
 [Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md)
 and
 [One-node capacity is a declared budget that quotas enforce, and memory favours the cluster](decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md),
-and on the one maintenance window's day and hour, which the owner answered on #2594 as every Sunday at 03:00 UTC. Much of it is built behind
+and on the one maintenance window's day and hour, which the owner answered on #2594 as every Sunday at 03:00 UTC. The kore-vps entry that held that window was removed on 2026-12-22, so no inventory holds a window now. Much of it is built behind
 flags that are off everywhere, and
 [CAPABILITIES.md](CAPABILITIES.md#not-yet-a-capability) lists each with its
 items.
 
 - **Host changes under the cluster's safety patterns.** A no-behaviour-change
-  host change is proven by a check-mode run showing `changed=0`, which the vps
-  preflight of `kore platform up` reads (`preflight-host.ts`). A behaviour
+  host change was proven by a check-mode run showing `changed=0`, which the vps
+  preflight of `kore platform up` read until that host check was removed, because
+  the host `kore-vps` expired. A behaviour
   change reads its flag from the vps overlay ([Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md)).
-- **One maintenance window, and k3s upgrades only inside it.** The window is
-  repository data in the vps inventory. A k3s upgrade moves one minor version
+- **One maintenance window, and k3s upgrades only inside it.** The window was
+  repository data in the kore-vps inventory entry, which the removal of kore-vps
+  took away on 2026-12-22. A k3s upgrade moves one minor version
   through the Ansible pin, after a datastore snapshot, restarting k3s in place
   and never draining, behind `k3s-upgrade-window` ([Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md), #1500). The pin
   and the overlay's `kubernetesVersion` must agree (`k3s-pin.ts`).
-- **Kernel reboots inside the window.** A reboot runs only when one is
-  required, inside the window ([Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md)). [Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md) has unattended-upgrades
-  reboot by itself. The base role as built, #1480's settled point 11 and
-  #1539 have it never reboot, and an Ansible-run playbook reboot in the
-  window instead. #2594 asks to refine [Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md) to the second. #1539 is an
-  integration ticket of Host maintenance with no hand that #2303 splits.
+- **Kernel reboots, when one is required.** No playbook reboots the host now:
+  `reboot.yaml` was removed with the kore-vps target on 2026-12-22, and
+  `unattended-upgrades` never reboots. The decision that set a reboot inside the
+  window is [Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md).
+  Which play applies the reboot is open in [Decide the seven host roles that no playbook applies after the kore-vps removal](https://github.com/corekraft/kore/issues/8175).
+  #1539 is an integration ticket of Host maintenance with no hand that #2303 splits.
 - **Eviction before OOM.** The kubelet's reserves, eviction floor, image
   garbage collection and graceful shutdown are written into the k3s config
   from the overlay, behind `k3s-kubelet-reserves` ([One-node capacity is a declared budget that quotas enforce, and memory favours the cluster](decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md), #1537), from the
@@ -230,10 +232,11 @@ items.
 - **The catalog engine** owns the readiness checks that decide a node and its
   releases are Ready after a restart.
 - **The platform owner** holds `.mise.toml`, which pins the Ansible tools and
-  defines `vps-lint`, `vps-check` and `vps-apply`.
+  its `vps-lint`, `vps-check` and `vps-apply` tasks were removed with `site.yaml`.
 - **Host maintenance with no hand** proves a reboot in the window brings every
   release back to Ready: the cold-boot drill (#1545), the k3s restart drill
-  (#1544) and the kernel reboot playbook (#1539). It files its requests here.
+  (#1544) and the kernel reboot (#1539), whose playbook was removed with kore-vps
+  on 2026-12-22. It files its requests here.
 - **Rebuild the box** rebuilds the platform on a rehearsal k3s (#1672), which
   needs #1506, and follows the host's rebuild steps in
   `infra/hosts/vps/README.md`
@@ -258,8 +261,8 @@ items.
 - **Pinned.** `ansible-core`, `ansible-lint`, the Tailscale package and its apt
   key checksum, and k3s are exact versions
   ([Platform principles](../../principles/platform/README.md), Pin everything; [The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md)).
-- **Look before converging.** `mise run vps-check` shows the diff and changes
-  nothing; only `mise run vps-apply` converges
+- **Look before converging.** A run with `--check --diff` shows the diff and
+  changes nothing; only a run without `--check` converges
   ([The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md)).
 - **The tailnet is the only way in.** The firewall drops other inbound
   traffic, never flushes the tables Tailscale, Incus and k3s own, and removes
@@ -294,8 +297,8 @@ The `owns:` globs above are the claim; the ownership check reads them. The
 context map gives this domain no code line, so they start from the host
 playbook and the files whose headers cite this domain's ADRs.
 
-- `infra/hosts/**`: the vps playbook, its inventory and maintenance window, the
-  port table, and every role: `base`, `tailscale`, `sshd`, `network`,
+- `infra/hosts/**`: the vps roles, the inventory that remains with no window in
+  it, the port table, and every role: `base`, `tailscale`, `sshd`, `network`,
   `neovim`, `incus`, `k3s`, `openbao` and `agents`. The `openbao` role places
   Secrets' seal key, and the Secrets charter leaves it here.
 - `infra/tofu/stacks/tailnet/`: the stack's current files, `main.tf` (the
@@ -315,7 +318,7 @@ playbook and the files whose headers cite this domain's ADRs.
   tenancy's `app-sizing*` and `cross-file-rules*` sit in the same code domain,
   so the ownership check reports `config` as a straddle.
 - `tools/kore/src/platform/`: the platform's own pod requests
-  (`platform-requests*`), the host check-mode preflight (`preflight-host*`)
+  (`platform-requests*`), the vps host layer's refusal (`preflight-host*`)
   and the node capacity status row (`capacity-status*`).
 - `docs/operations/resource-budgets.md`: the operator's page on budgets and
   capacity warnings.
@@ -355,12 +358,13 @@ Filed while drafting this charter:
 
 ## Open questions
 
-- **Two windows in the data.** The owner settled one maintenance window owned
-  by this domain (the [Product Lanes Plan](../../../infra/plans/18-product-lanes.md), Domain map decisions, closing #1501). The k3s
-  window in `infra/hosts/vps/inventory.yaml` is every Sunday at 03:00 UTC,
-  `confirmed: true`, as the owner answered on #2594 (#1500). The kernel reboot
-  ticket #1539 proposed Sunday 04:00 in the owner's time; the inventory's
-  window is the one both the upgrade and the reboot read.
+- **The window has no home now.** The owner settled one maintenance window owned
+  by this domain (the [Product Lanes Plan](../../../infra/plans/18-product-lanes.md), Domain map decisions, closing #1501). Its value was
+  every Sunday at 03:00 UTC, `confirmed: true`, as the owner answered on #2594
+  (#1500). It sat in the kore-vps inventory entry, which the removal of kore-vps
+  took away on 2026-12-22. The kernel reboot ticket #1539 proposed Sunday 04:00 in
+  the owner's time. Where the window is held next is open in
+  [Decide the seven host roles that no playbook applies after the kore-vps removal](https://github.com/corekraft/kore/issues/8175).
 - **Who owns the suborg quota render?** `config/app-sizing*` renders each
   suborg's ResourceQuota and LimitRange from the same sums the budget judges
   ([One-node capacity is a declared budget that quotas enforce, and memory favours the cluster](decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md) and [A suborg is the namespace, quota and trust boundary of its services](../suborgs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md)). This charter leaves it to Suborg tenancy, which

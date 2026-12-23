@@ -1,0 +1,269 @@
+- name: Create the cache folder of the Agent Sandbox manifest
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_agent_sandbox_cache_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  register: spike_agent_sandbox_cache_dir
+  when: agent_runner_spike_agent_sandbox | bool
+
+- name: Download the pinned Agent Sandbox manifest
+  ansible.builtin.get_url:
+    url: "{{ agent_runner_spike_agent_sandbox_url }}"
+    dest: "{{ agent_runner_spike_agent_sandbox_cache_dir }}/sandbox-with-extensions.yaml"
+    checksum: "sha256:{{ agent_runner_spike_agent_sandbox_sha256 }}"
+    owner: root
+    group: root
+    mode: "0644"
+    timeout: 120
+  when:
+    - agent_runner_spike_agent_sandbox | bool
+    - not (ansible_check_mode and spike_agent_sandbox_cache_dir.changed)
+
+- name: Stat the downloaded Agent Sandbox manifest
+  ansible.builtin.stat:
+    path: "{{ agent_runner_spike_agent_sandbox_cache_dir }}/sandbox-with-extensions.yaml"
+  register: spike_agent_sandbox_manifest_stat
+  when: agent_runner_spike_agent_sandbox | bool
+
+- name: Read the downloaded Agent Sandbox manifest
+  ansible.builtin.slurp:
+    src: "{{ agent_runner_spike_agent_sandbox_cache_dir }}/sandbox-with-extensions.yaml"
+  register: spike_agent_sandbox_manifest
+  when:
+    - agent_runner_spike_agent_sandbox | bool
+    - spike_agent_sandbox_manifest_stat.stat.exists
+
+- name: Fail when the controller image line is not in the manifest exactly once
+  ansible.builtin.assert:
+    that: (spike_agent_sandbox_manifest.content | b64decode).count(agent_runner_spike_agent_sandbox_image) == 1
+    fail_msg: "The manifest {{ agent_runner_spike_agent_sandbox_url }} must hold the image {{ agent_runner_spike_agent_sandbox_image }} exactly once, and it does not. The pinned url and the image are out of step. Set agent_runner_spike_agent_sandbox_image to the controller image of that release, and agent_runner_spike_agent_sandbox_image_digest to the digest form of the same image, then run the role again."
+    quiet: true
+  when:
+    - agent_runner_spike_agent_sandbox | bool
+    - spike_agent_sandbox_manifest_stat.stat.exists
+
+- name: Write the copy of the Agent Sandbox manifest with the controller image by digest
+  ansible.builtin.copy:
+    dest: "{{ agent_runner_spike_agent_sandbox_cache_dir }}/sandbox-with-extensions-pinned.yaml"
+    content: "{{ spike_agent_sandbox_manifest.content | b64decode | replace(agent_runner_spike_agent_sandbox_image, agent_runner_spike_agent_sandbox_image_digest) | split('\n---\n') | reject('search', '(?m)^kind: Cluster(Role|RoleBinding)$') | join('\n---\n') }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - agent_runner_spike_agent_sandbox | bool
+    - spike_agent_sandbox_manifest_stat.stat.exists
+
+- name: Stat the copy of the Agent Sandbox manifest
+  ansible.builtin.stat:
+    path: "{{ agent_runner_spike_agent_sandbox_cache_dir }}/sandbox-with-extensions-pinned.yaml"
+  register: spike_agent_sandbox_copy_stat
+  when: agent_runner_spike_agent_sandbox | bool
+
+- name: Show the diff of the Agent Sandbox objects against the cluster
+  ansible.builtin.command:
+    cmd: "k3s kubectl diff -f {{ agent_runner_spike_agent_sandbox_cache_dir }}/sandbox-with-extensions-pinned.yaml"
+  register: spike_agent_sandbox_diff
+  check_mode: false
+  changed_when: spike_agent_sandbox_diff.rc == 1
+  failed_when: spike_agent_sandbox_diff.rc not in [0, 1] and 'not found' not in spike_agent_sandbox_diff.stderr
+  when:
+    - agent_runner_spike_agent_sandbox | bool
+    - spike_agent_sandbox_copy_stat.stat.exists
+
+- name: Apply the Agent Sandbox controller and its CRDs
+  ansible.builtin.command:
+    cmd: "k3s kubectl apply -f {{ agent_runner_spike_agent_sandbox_cache_dir }}/sandbox-with-extensions-pinned.yaml"
+  register: spike_agent_sandbox_apply
+  changed_when: spike_agent_sandbox_apply.stdout_lines | reject('search', 'unchanged$') | list | length > 0
+  when: agent_runner_spike_agent_sandbox | bool
+
+- name: Read which sandbox namespaces exist
+  ansible.builtin.command:
+    cmd: "k3s kubectl get namespace {{ agent_runner_spike_agent_sandbox_namespaces | join(' ') }} --ignore-not-found -o name"
+  register: spike_agent_sandbox_namespaces
+  check_mode: false
+  changed_when: false
+  failed_when: spike_agent_sandbox_namespaces.rc != 0 and not (ansible_check_mode and (spike_agent_sandbox_namespaces.stderr | lower) is search('not found|no such file'))
+  when: agent_runner_spike_agent_sandbox | bool
+
+- name: Fail when a sandbox namespace does not exist
+  ansible.builtin.assert:
+    that: spike_agent_sandbox_namespaces.stdout_lines | length == agent_runner_spike_agent_sandbox_namespaces | length
+    fail_msg: "The sandbox namespaces {{ agent_runner_spike_agent_sandbox_namespaces | join(', ') }} must all exist, because the Role of the Agent Sandbox controller goes into each of them, and only these exist: {{ spike_agent_sandbox_namespaces.stdout_lines | join(', ') }}. Create each missing one with k3s kubectl create namespace <name>, or set agent_runner_spike_access to true for the namespace of the spike, then run the role again."
+    quiet: true
+  when:
+    - agent_runner_spike_agent_sandbox | bool
+    - not ansible_check_mode
+
+- name: Apply the Role and the RoleBinding of the Agent Sandbox controller in each sandbox namespace
+  ansible.builtin.command:
+    cmd: "k3s kubectl apply {{ '--dry-run=server' if ansible_check_mode else '' }} -f -"
+    stdin: |
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: Role
+      metadata:
+        name: agent-sandbox-controller
+        namespace: {{ item }}
+      rules:
+        - apiGroups: [""]
+          resources: [persistentvolumeclaims, pods, services]
+          verbs: [create, delete, get, list, patch, update, watch]
+        - apiGroups: ["", events.k8s.io]
+          resources: [events]
+          verbs: [create, patch, update]
+        - apiGroups: [agents.x-k8s.io]
+          resources: [sandboxes]
+          verbs: [create, delete, get, list, patch, update, watch]
+        - apiGroups: [agents.x-k8s.io]
+          resources: [sandboxes/finalizers, sandboxes/status]
+          verbs: [get, patch, update]
+        - apiGroups: [extensions.agents.x-k8s.io]
+          resources: [sandboxclaims]
+          verbs: [delete, get, list, patch, update, watch]
+        - apiGroups: [extensions.agents.x-k8s.io]
+          resources: [sandboxtemplates]
+          verbs: [get, list, patch, watch]
+        - apiGroups: [extensions.agents.x-k8s.io]
+          resources: [sandboxwarmpools]
+          verbs: [get, list, watch]
+        - apiGroups: [extensions.agents.x-k8s.io]
+          resources: [sandboxclaims/finalizers, sandboxclaims/status, sandboxtemplates/finalizers, sandboxwarmpools/finalizers, sandboxwarmpools/status]
+          verbs: [get, patch, update]
+        - apiGroups: [networking.k8s.io]
+          resources: [networkpolicies]
+          verbs: [create, delete, get, list, patch, update, watch]
+      ---
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata:
+        name: agent-sandbox-controller
+        namespace: {{ item }}
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: Role
+        name: agent-sandbox-controller
+      subjects:
+        - kind: ServiceAccount
+          name: agent-sandbox-controller
+          namespace: agent-sandbox-system
+  loop: "{{ agent_runner_spike_agent_sandbox_namespaces }}"
+  register: spike_agent_sandbox_rights
+  check_mode: false
+  changed_when: spike_agent_sandbox_rights.rc != 0 or (spike_agent_sandbox_rights.stdout_lines | reject('search', 'unchanged') | list | length > 0)
+  failed_when: spike_agent_sandbox_rights.rc != 0 and not (ansible_check_mode and (spike_agent_sandbox_rights.stderr | lower) is search('not found|no such file'))
+  when: agent_runner_spike_agent_sandbox | bool
+
+- name: Apply the Role and the RoleBinding of the Agent Sandbox controller for its lease and its events
+  ansible.builtin.command:
+    cmd: "k3s kubectl apply {{ '--dry-run=server' if ansible_check_mode else '' }} -f -"
+    stdin: |
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: Role
+      metadata:
+        name: agent-sandbox-controller
+        namespace: agent-sandbox-system
+      rules:
+        - apiGroups: [coordination.k8s.io]
+          resources: [leases]
+          verbs: [create, delete, get, list, patch, update, watch]
+        - apiGroups: ["", events.k8s.io]
+          resources: [events]
+          verbs: [create, patch, update]
+      ---
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata:
+        name: agent-sandbox-controller
+        namespace: agent-sandbox-system
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: Role
+        name: agent-sandbox-controller
+      subjects:
+        - kind: ServiceAccount
+          name: agent-sandbox-controller
+          namespace: agent-sandbox-system
+  register: spike_agent_sandbox_own_rights
+  check_mode: false
+  changed_when: spike_agent_sandbox_own_rights.rc != 0 or (spike_agent_sandbox_own_rights.stdout_lines | reject('search', 'unchanged') | list | length > 0)
+  failed_when: spike_agent_sandbox_own_rights.rc != 0 and not (ansible_check_mode and (spike_agent_sandbox_own_rights.stderr | lower) is search('not found|no such file'))
+  when: agent_runner_spike_agent_sandbox | bool
+
+- name: Copy the security patch of the Agent Sandbox controller
+  ansible.builtin.copy:
+    src: agent-sandbox-security-patch.json
+    dest: "{{ agent_runner_spike_agent_sandbox_cache_dir }}/agent-sandbox-security-patch.json"
+    owner: root
+    group: root
+    mode: "0644"
+  when: agent_runner_spike_agent_sandbox | bool
+
+- name: Patch the Deployment of the Agent Sandbox controller with its security context
+  ansible.builtin.command:
+    cmd: "k3s kubectl -n agent-sandbox-system patch deployment/agent-sandbox-controller --type=json --patch-file {{ agent_runner_spike_agent_sandbox_cache_dir }}/agent-sandbox-security-patch.json {{ '--dry-run=server' if ansible_check_mode else '' }}"
+  register: spike_agent_sandbox_security
+  check_mode: false
+  changed_when: spike_agent_sandbox_security.rc != 0 or 'no change' not in spike_agent_sandbox_security.stdout
+  failed_when: spike_agent_sandbox_security.rc != 0 and not (ansible_check_mode and (spike_agent_sandbox_security.stderr | lower) is search('not found|no such file'))
+  when: agent_runner_spike_agent_sandbox | bool
+
+- name: Patch the Deployment of the Agent Sandbox controller to watch only the sandbox namespaces
+  ansible.builtin.command:
+    cmd: >-
+      k3s kubectl -n agent-sandbox-system patch deployment/agent-sandbox-controller --type=strategic
+      {{ '--dry-run=server' if ansible_check_mode else '' }}
+      -p '{"spec":{"template":{"spec":{"containers":[{"name":"agent-sandbox-controller","env":[{"name":"WATCH_NAMESPACE","value":"{{ agent_runner_spike_agent_sandbox_namespaces | join(',') }}"}]}]}}}}'
+  register: spike_agent_sandbox_watch
+  check_mode: false
+  changed_when: spike_agent_sandbox_watch.rc != 0 or 'no change' not in spike_agent_sandbox_watch.stdout
+  failed_when: spike_agent_sandbox_watch.rc != 0 and not (ansible_check_mode and (spike_agent_sandbox_watch.stderr | lower) is search('not found|no such file'))
+  when: agent_runner_spike_agent_sandbox | bool
+
+- name: Wait until the rollout of the Agent Sandbox controller is done
+  ansible.builtin.command:
+    cmd: k3s kubectl -n agent-sandbox-system rollout status deployment/agent-sandbox-controller --timeout=30s
+  register: spike_agent_sandbox_rollout
+  until: spike_agent_sandbox_rollout.rc == 0
+  retries: 12
+  delay: 10
+  changed_when: false
+  when: agent_runner_spike_agent_sandbox | bool
+
+- name: Wait until the Deployment of the Agent Sandbox controller is available
+  ansible.builtin.command:
+    cmd: k3s kubectl -n agent-sandbox-system wait --for=condition=Available deployment/agent-sandbox-controller --timeout=30s
+  register: spike_agent_sandbox_wait
+  until: spike_agent_sandbox_wait.rc == 0
+  retries: 12
+  delay: 10
+  changed_when: false
+  when: agent_runner_spike_agent_sandbox | bool
+
+- name: Delete the cluster-wide ClusterRoles and ClusterRoleBindings of the Agent Sandbox controller
+  ansible.builtin.command:
+    cmd: "k3s kubectl delete {{ '--dry-run=server' if ansible_check_mode else '' }} clusterrole/agent-sandbox-controller clusterrole/agent-sandbox-controller-extensions clusterrolebinding/agent-sandbox-controller clusterrolebinding/agent-sandbox-controller-extensions --ignore-not-found"
+  register: spike_agent_sandbox_cluster_rights
+  check_mode: false
+  changed_when: "'deleted' in spike_agent_sandbox_cluster_rights.stdout"
+  failed_when: spike_agent_sandbox_cluster_rights.rc != 0 and not (ansible_check_mode and (spike_agent_sandbox_cluster_rights.stderr | lower) is search('not found|no such file'))
+  when: agent_runner_spike_agent_sandbox | bool
+
+- name: Show the diff of the Role and the RoleBinding of the Agent Sandbox rights against the cluster
+  ansible.builtin.command:
+    cmd: k3s kubectl diff -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'agent-sandbox-rbac.yaml.j2') }}"
+  register: spike_agent_sandbox_rbac_diff
+  check_mode: false
+  changed_when: spike_agent_sandbox_rbac_diff.rc == 1
+  failed_when: spike_agent_sandbox_rbac_diff.rc not in [0, 1] and 'not found' not in spike_agent_sandbox_rbac_diff.stderr
+  when: agent_runner_spike_agent_sandbox | bool
+
+- name: Apply the Role and the RoleBinding of the Agent Sandbox rights
+  ansible.builtin.command:
+    cmd: k3s kubectl apply -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'agent-sandbox-rbac.yaml.j2') }}"
+  register: spike_agent_sandbox_rbac_apply
+  changed_when: spike_agent_sandbox_rbac_apply.stdout_lines | reject('search', 'unchanged$') | list | length > 0
+  when: agent_runner_spike_agent_sandbox | bool

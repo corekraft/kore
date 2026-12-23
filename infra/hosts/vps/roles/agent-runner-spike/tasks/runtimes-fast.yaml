@@ -1,0 +1,411 @@
+- name: Read the version marker of the installed Kata release
+  ansible.builtin.command:
+    cmd: cat {{ agent_runner_spike_kata_prefix }}/.kore-version
+  register: spike_fast_marker
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  when: spike_runtime.kind == 'kata'
+
+- name: Fail when the pinned Kata release is not installed
+  ansible.builtin.assert:
+    that: (spike_fast_marker.stdout | trim) == agent_runner_spike_kata_marker
+    fail_msg: "{{ agent_runner_spike_kata_prefix }}/.kore-version holds '{{ spike_fast_marker.stdout | trim }}', and the role needs '{{ agent_runner_spike_kata_marker }}'. Set agent_runner_spike_kata to true and run the role to install this Kata release, then run the role again with {{ spike_runtime.flag }}."
+    quiet: true
+  when: spike_runtime.kind == 'kata'
+
+- name: Stat the configuration and the binaries of the Kata release that the runtime needs
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: "{{ spike_runtime.required_files }}"
+  register: spike_fast_files
+  check_mode: false
+  when: spike_runtime.kind == 'kata'
+
+- name: Fail when a file of the Kata release that the runtime needs is absent
+  ansible.builtin.assert:
+    that: item.stat.exists
+    fail_msg: "{{ item.item }} is absent. Remove {{ agent_runner_spike_kata_prefix }} and the cache folder {{ agent_runner_spike_kata_cache_dir }}, then run the role with agent_runner_spike_kata set to true to unpack Kata again, then run the role again with {{ spike_runtime.flag }}."
+    quiet: true
+  loop: "{{ spike_fast_files.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: spike_runtime.kind == 'kata'
+
+- name: Read the configuration of the runtime
+  ansible.builtin.slurp:
+    src: "{{ spike_runtime.classes[0].source }}"
+  register: spike_fast_config
+  check_mode: false
+  when: spike_runtime.kind == 'kata'
+
+- name: Stat the kernel and the image that the configuration names
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: >-
+    {{ spike_fast_config.content | b64decode | regex_findall('(?m)^(?:' ~ (spike_runtime.config_keys | join('|')) ~ ') *= *"([^"]+)"') }}
+  register: spike_fast_named
+  check_mode: false
+  when: spike_runtime.kind == 'kata'
+
+- name: Fail when the configuration does not name its kernel and image
+  ansible.builtin.assert:
+    that: spike_fast_named.results | length == spike_runtime.config_keys | length
+    fail_msg: "{{ spike_runtime.classes[0].source }} must hold one line for each of these keys: {{ spike_runtime.config_keys | join(', ') }}. Remove {{ agent_runner_spike_kata_prefix }} and the cache folder {{ agent_runner_spike_kata_cache_dir }}, then run the role with agent_runner_spike_kata set to true to unpack Kata again, then run the role again with {{ spike_runtime.flag }}."
+    quiet: true
+  when: spike_runtime.kind == 'kata'
+
+- name: Fail when the kernel or the image that the configuration names is absent
+  ansible.builtin.assert:
+    that: item.stat.exists
+    fail_msg: "{{ item.item }}, named in {{ spike_runtime.classes[0].source }}, is absent. Remove {{ agent_runner_spike_kata_prefix }} and the cache folder {{ agent_runner_spike_kata_cache_dir }}, then run the role with agent_runner_spike_kata set to true to unpack Kata again, then run the role again with {{ spike_runtime.flag }}."
+    quiet: true
+  loop: "{{ spike_fast_named.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: spike_runtime.kind == 'kata'
+
+- name: Copy the configuration of the runtime with the longer agent dial window
+  ansible.builtin.include_tasks: kata-config-copy.yaml
+  vars:
+    spike_config_source: "{{ spike_runtime.classes[0].source }}"
+    spike_config_copy: "{{ spike_runtime.classes[0].config }}"
+    spike_config_levers: "{{ spike_runtime.classes[0].handler == 'kata-dragonball' }}"
+  when: spike_runtime.kind == 'kata'
+
+- name: Create the cache folder of the gVisor release
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_gvisor_cache_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  register: spike_fast_cache
+  when: spike_runtime.kind == 'gvisor'
+
+- name: Install zstd to unpack the gVisor release
+  ansible.builtin.apt:
+    name: zstd
+    state: present
+  when: spike_runtime.kind == 'gvisor'
+
+- name: Download the pinned gVisor release
+  ansible.builtin.get_url:
+    url: "{{ agent_runner_spike_gvisor_url }}"
+    dest: "{{ agent_runner_spike_gvisor_cache_dir }}/gvisor-{{ agent_runner_spike_gvisor_release }}.tar.zstd"
+    checksum: "sha512:{{ agent_runner_spike_gvisor_sha512 }}"
+    owner: root
+    group: root
+    mode: "0644"
+    timeout: 300
+  when:
+    - spike_runtime.kind == 'gvisor'
+    - not (ansible_check_mode and spike_fast_cache.changed)
+
+- name: Read the version marker of the installed gVisor release
+  ansible.builtin.command:
+    cmd: cat {{ agent_runner_spike_gvisor_cache_dir }}/.kore-version
+  register: spike_fast_gvisor_marker
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  when: spike_runtime.kind == 'gvisor'
+
+- name: Stat the binaries of gVisor
+  ansible.builtin.stat:
+    path: "{{ agent_runner_spike_gvisor_bin_dir }}/{{ item }}"
+  loop: "{{ agent_runner_spike_gvisor_binaries }}"
+  register: spike_fast_binaries
+  check_mode: false
+  when: spike_runtime.kind == 'gvisor'
+
+- name: Stat the sentry of gVisor in the folder of the sidecar files
+  ansible.builtin.stat:
+    path: "{{ agent_runner_spike_gvisor_sidecar_dir }}/{{ agent_runner_spike_gvisor_sentry }}"
+  register: spike_fast_sentry_installed
+  check_mode: false
+  when: spike_runtime.kind == 'gvisor'
+
+- name: Decide whether the gVisor release is to be unpacked
+  ansible.builtin.set_fact:
+    spike_fast_unpack: "{{ (spike_fast_gvisor_marker.stdout | trim) != agent_runner_spike_gvisor_marker or (spike_fast_binaries.results | rejectattr('stat.exists') | list | length > 0) or not spike_fast_sentry_installed.stat.exists }}"
+  when: spike_runtime.kind == 'gvisor'
+
+- name: Remove the old gVisor files when the marker differs from the pin
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ agent_runner_spike_gvisor_scratch_dir }}"
+    - "{{ agent_runner_spike_gvisor_bin_dir }}/runsc"
+    - "{{ agent_runner_spike_gvisor_bin_dir }}/containerd-shim-runsc-v1"
+    - "{{ agent_runner_spike_gvisor_sidecar_dir }}"
+  when:
+    - spike_runtime.kind == 'gvisor'
+    - (spike_fast_gvisor_marker.stdout | trim) != agent_runner_spike_gvisor_marker
+
+- name: Create the scratch folder of the gVisor unpack
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_gvisor_scratch_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when:
+    - spike_runtime.kind == 'gvisor'
+    - spike_fast_unpack | bool
+
+- name: Unpack the gVisor release into the scratch folder
+  ansible.builtin.command:
+    cmd: tar --zstd -xf {{ agent_runner_spike_gvisor_cache_dir }}/gvisor-{{ agent_runner_spike_gvisor_release }}.tar.zstd -C {{ agent_runner_spike_gvisor_scratch_dir }}
+  when:
+    - spike_runtime.kind == 'gvisor'
+    - spike_fast_unpack | bool
+
+- name: List the binaries of gVisor in the scratch folder
+  ansible.builtin.find:
+    paths: "{{ agent_runner_spike_gvisor_scratch_dir }}"
+    patterns: "{{ agent_runner_spike_gvisor_binaries }}"
+    file_type: file
+    recurse: true
+  register: spike_fast_found
+  check_mode: false
+  when:
+    - spike_runtime.kind == 'gvisor'
+    - spike_fast_unpack | bool
+
+- name: Fail when the gVisor archive lacks a binary
+  ansible.builtin.assert:
+    that: (agent_runner_spike_gvisor_binaries | difference(spike_fast_found.files | map(attribute='path') | map('basename') | list) | length) == 0
+    fail_msg: "The gVisor archive {{ agent_runner_spike_gvisor_release }} lacks one of {{ agent_runner_spike_gvisor_binaries | join(', ') }} in {{ agent_runner_spike_gvisor_scratch_dir }}. Remove {{ agent_runner_spike_gvisor_cache_dir }}, check agent_runner_spike_gvisor_url and agent_runner_spike_gvisor_sha512, then run the role again."
+    quiet: true
+  when:
+    - spike_runtime.kind == 'gvisor'
+    - spike_fast_unpack | bool
+    - not ansible_check_mode
+
+- name: Put the binaries of gVisor into the binary folder
+  ansible.builtin.copy:
+    src: "{{ item.path }}"
+    dest: "{{ agent_runner_spike_gvisor_bin_dir }}/{{ item.path | basename }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ spike_fast_found.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  when:
+    - spike_runtime.kind == 'gvisor'
+    - spike_fast_unpack | bool
+
+- name: Stat the sentry of gVisor in the scratch folder
+  ansible.builtin.stat:
+    path: "{{ agent_runner_spike_gvisor_scratch_dir }}/{{ agent_runner_spike_gvisor_sidecar_dir_name }}/{{ agent_runner_spike_gvisor_sentry }}"
+  register: spike_fast_sentry_unpacked
+  check_mode: false
+  when:
+    - spike_runtime.kind == 'gvisor'
+    - spike_fast_unpack | bool
+
+- name: Fail when the gVisor archive lacks the sentry
+  ansible.builtin.assert:
+    that: spike_fast_sentry_unpacked.stat.exists
+    fail_msg: "The gVisor archive {{ agent_runner_spike_gvisor_release }} holds no {{ agent_runner_spike_gvisor_sidecar_dir_name }}/{{ agent_runner_spike_gvisor_sentry }} in {{ agent_runner_spike_gvisor_scratch_dir }}, and runsc cannot start a pod without it. Remove {{ agent_runner_spike_gvisor_cache_dir }}, check agent_runner_spike_gvisor_url and agent_runner_spike_gvisor_sha512, then run the role again."
+    quiet: true
+  when:
+    - spike_runtime.kind == 'gvisor'
+    - spike_fast_unpack | bool
+    - not ansible_check_mode
+
+- name: Put the folder of the gVisor sidecar files into the binary folder
+  ansible.builtin.copy:
+    src: "{{ agent_runner_spike_gvisor_scratch_dir }}/{{ agent_runner_spike_gvisor_sidecar_dir_name }}/"
+    dest: "{{ agent_runner_spike_gvisor_sidecar_dir }}/"
+    remote_src: true
+    owner: root
+    group: root
+    mode: preserve
+    directory_mode: "0755"
+  when:
+    - spike_runtime.kind == 'gvisor'
+    - spike_fast_unpack | bool
+    - not ansible_check_mode
+
+- name: Write the version marker of the gVisor release
+  ansible.builtin.copy:
+    dest: "{{ agent_runner_spike_gvisor_cache_dir }}/.kore-version"
+    content: "{{ agent_runner_spike_gvisor_marker }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  when: spike_runtime.kind == 'gvisor'
+
+- name: Create the folder of the runsc configuration files
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_containerd_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: spike_runtime.kind == 'gvisor'
+
+- name: Write the runsc configuration file of each gVisor platform
+  ansible.builtin.template:
+    src: runsc.toml.j2
+    dest: "{{ item.config }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ spike_runtime.classes }}"
+  loop_control:
+    label: "{{ item.handler }}"
+  notify: Restart k3s of the agent runner spike
+  when: spike_runtime.kind == 'gvisor'
+
+- name: Create the drop-in folder of the k3s containerd
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_dropin_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write the containerd drop-in of each runtime
+  ansible.builtin.template:
+    src: runtime-dropin.toml.j2
+    dest: "{{ agent_runner_spike_dropin_dir }}/{{ item.dropin }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ spike_runtime.classes }}"
+  loop_control:
+    label: "{{ item.handler }}"
+  notify: Restart k3s of the agent runner spike
+
+- name: Show the diff of each RuntimeClass against the cluster
+  ansible.builtin.command:
+    cmd: k3s kubectl diff -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'runtime-runtimeclass.yaml.j2') }}"
+  register: spike_fast_class_diff
+  check_mode: false
+  changed_when: spike_fast_class_diff.rc == 1
+  failed_when: spike_fast_class_diff.rc not in [0, 1]
+  loop: "{{ spike_runtime.classes }}"
+  loop_control:
+    label: "{{ item.handler }}"
+
+- name: Apply each RuntimeClass
+  ansible.builtin.command:
+    cmd: k3s kubectl apply -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'runtime-runtimeclass.yaml.j2') }}"
+  register: spike_fast_class_apply
+  changed_when: "'unchanged' not in spike_fast_class_apply.stdout"
+  loop: "{{ spike_runtime.classes }}"
+  loop_control:
+    label: "{{ item.handler }}"
+
+- name: Read the cpu overhead of each extra RuntimeClass that exists
+  ansible.builtin.command:
+    cmd: k3s kubectl get runtimeclass {{ item.handler }}-oh --ignore-not-found -o jsonpath={.overhead.podFixed.cpu}
+  register: spike_fast_lever_live
+  check_mode: false
+  changed_when: false
+  loop: "{{ spike_runtime.classes | selectattr('handler', 'in', agent_runner_spike_lever_overhead_classes) | list }}"
+  loop_control:
+    label: "{{ item.handler }}-oh"
+  when:
+    - spike_runtime.kind == 'kata'
+    - agent_runner_spike_lever_overhead_cpu | string | length > 0
+
+- name: Fail when an extra RuntimeClass holds another cpu overhead than the variable
+  ansible.builtin.assert:
+    that: (item.stdout | trim) in ['', agent_runner_spike_lever_overhead_cpu]
+    fail_msg: "The RuntimeClass {{ item.item.handler }}-oh holds the cpu overhead {{ item.stdout | trim }}, and agent_runner_spike_lever_overhead_cpu is {{ agent_runner_spike_lever_overhead_cpu }}. The overhead of a RuntimeClass cannot change. Set agent_runner_spike_lever_overhead_cpu to {{ item.stdout | trim }}, or delete the class with k3s kubectl delete runtimeclass {{ item.item.handler }}-oh, then run the role again."
+    quiet: true
+  loop: "{{ spike_fast_lever_live.results }}"
+  loop_control:
+    label: "{{ item.item.handler }}-oh"
+  when:
+    - spike_runtime.kind == 'kata'
+    - agent_runner_spike_lever_overhead_cpu | string | length > 0
+
+- name: Apply each extra RuntimeClass with the lower cpu overhead
+  ansible.builtin.command:
+    cmd: k3s kubectl apply -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'runtime-runtimeclass.yaml.j2') }}"
+  register: spike_fast_lever_apply
+  changed_when: "'unchanged' not in spike_fast_lever_apply.stdout"
+  loop: "{{ spike_runtime.classes | selectattr('handler', 'in', agent_runner_spike_lever_overhead_classes) | list }}"
+  loop_control:
+    label: "{{ item.handler }}-oh"
+  vars:
+    spike_class_name: "{{ item.handler }}-oh"
+    spike_class_cpu: "{{ agent_runner_spike_lever_overhead_cpu }}"
+  when:
+    - spike_runtime.kind == 'kata'
+    - agent_runner_spike_lever_overhead_cpu | string | length > 0
+    - agent_runner_spike_lever_overhead_memory | string | length == 0
+
+- name: Read the memory and cpu overhead of each extra RuntimeClass that exists
+  ansible.builtin.command:
+    cmd: k3s kubectl get runtimeclass {{ item.handler }}-oh --ignore-not-found -o jsonpath={.overhead.podFixed.memory}/{.overhead.podFixed.cpu}
+  register: spike_fast_lever_live_memory
+  check_mode: false
+  changed_when: false
+  loop: "{{ spike_runtime.classes | selectattr('handler', 'in', agent_runner_spike_lever_overhead_classes) | list }}"
+  loop_control:
+    label: "{{ item.handler }}-oh"
+  when:
+    - spike_runtime.kind == 'kata'
+    - agent_runner_spike_lever_overhead_memory | string | length > 0
+
+- name: Fail when an extra RuntimeClass holds other overhead than the memory lever writes
+  ansible.builtin.assert:
+    that: (item.stdout | trim) in ['', spike_lever_wanted]
+    fail_msg: "The RuntimeClass {{ item.item.handler }}-oh holds the memory and cpu overhead {{ item.stdout | trim }} (memory/cpu), and the role writes {{ spike_lever_wanted }} from agent_runner_spike_lever_overhead_memory, which is {{ agent_runner_spike_lever_overhead_memory }}, and from agent_runner_spike_lever_overhead_cpu or the Kata cpu overhead. The overhead of a RuntimeClass cannot change, and the role never deletes a class. Delete the class with k3s kubectl delete runtimeclass {{ item.item.handler }}-oh, then run the role again."
+    quiet: true
+  loop: "{{ spike_fast_lever_live_memory.results }}"
+  loop_control:
+    label: "{{ item.item.handler }}-oh"
+  vars:
+    spike_lever_wanted: "{{ agent_runner_spike_lever_overhead_memory }}/{{ agent_runner_spike_lever_overhead_cpu | default(agent_runner_spike_kata_overhead_cpu, true) }}"
+  when:
+    - spike_runtime.kind == 'kata'
+    - agent_runner_spike_lever_overhead_memory | string | length > 0
+
+- name: Show the diff of each extra RuntimeClass against the cluster
+  ansible.builtin.command:
+    cmd: k3s kubectl diff -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'runtime-runtimeclass.yaml.j2') }}"
+  register: spike_fast_lever_diff
+  check_mode: false
+  changed_when: spike_fast_lever_diff.rc == 1
+  failed_when: spike_fast_lever_diff.rc not in [0, 1]
+  loop: "{{ spike_runtime.classes | selectattr('handler', 'in', agent_runner_spike_lever_overhead_classes) | list }}"
+  loop_control:
+    label: "{{ item.handler }}-oh"
+  vars:
+    spike_class_name: "{{ item.handler }}-oh"
+    spike_class_cpu: "{{ agent_runner_spike_lever_overhead_cpu | default(agent_runner_spike_kata_overhead_cpu, true) }}"
+    spike_class_memory: "{{ agent_runner_spike_lever_overhead_memory }}"
+  when:
+    - spike_runtime.kind == 'kata'
+    - agent_runner_spike_lever_overhead_memory | string | length > 0
+
+- name: Apply each extra RuntimeClass with the larger memory overhead
+  ansible.builtin.command:
+    cmd: k3s kubectl apply -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'runtime-runtimeclass.yaml.j2') }}"
+  register: spike_fast_lever_apply_memory
+  changed_when: "'unchanged' not in spike_fast_lever_apply_memory.stdout"
+  loop: "{{ spike_runtime.classes | selectattr('handler', 'in', agent_runner_spike_lever_overhead_classes) | list }}"
+  loop_control:
+    label: "{{ item.handler }}-oh"
+  vars:
+    spike_class_name: "{{ item.handler }}-oh"
+    spike_class_cpu: "{{ agent_runner_spike_lever_overhead_cpu | default(agent_runner_spike_kata_overhead_cpu, true) }}"
+    spike_class_memory: "{{ agent_runner_spike_lever_overhead_memory }}"
+  when:
+    - spike_runtime.kind == 'kata'
+    - agent_runner_spike_lever_overhead_memory | string | length > 0

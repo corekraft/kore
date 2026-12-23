@@ -52,6 +52,9 @@ class FlagStore(private val jdbi: Jdbi) {
         )
 
     fun insert(state: FlagState, at: OffsetDateTime) {
+        FlagRules.requireKind(state.kind)
+        FlagRules.requireSource(state.source)
+        FlagRules.requireMaxPercentage(state.maxPercentage)
         jdbi.withHandle<Unit, Exception> { handle ->
             handle.createUpdate(
                 "INSERT INTO flags (app, flag, kind, source, owner, safety_pattern, expires_on, digest, stage, revision, declared_at, stage_clock_starts_at, max_percentage) " +
@@ -66,31 +69,44 @@ class FlagStore(private val jdbi: Jdbi) {
 
     fun setPercentage(app: String, flag: String, percentage: Int) {
         jdbi.withHandle<Unit, Exception> { handle ->
-            handle.createUpdate("UPDATE flags SET percentage = :percentage WHERE app = :app AND flag = :flag")
-                .bind("percentage", percentage).bind("app", app).bind("flag", flag).execute()
+            handle.inTransaction<Unit, Exception> { tx ->
+                val maximum: Int? = tx.createQuery("SELECT max_percentage FROM flags WHERE app = :app AND flag = :flag FOR UPDATE")
+                    .bind("app", app).bind("flag", flag)
+                    .map { rs, _ -> rs.getInt(1) }
+                    .findOne().orElse(null)
+                if (maximum != null) FlagRules.requirePercentage(percentage, maximum)
+                tx.createUpdate("UPDATE flags SET percentage = :percentage WHERE app = :app AND flag = :flag")
+                    .bind("percentage", percentage).bind("app", app).bind("flag", flag).execute()
+            }
         }
     }
 
     companion object {
         private const val COLUMNS =
             "app, flag, kind, source, owner, safety_pattern, expires_on, digest, stage, revision, stage_clock_starts_at, max_percentage, percentage"
+
+        private fun countsForClock(since: OffsetDateTime, endedAt: OffsetDateTime?, clockStart: OffsetDateTime, now: OffsetDateTime): Boolean =
+            since.isBefore(now) && (endedAt == null || endedAt.isAfter(clockStart))
     }
 
-    fun setStage(app: String, flag: String, stage: Int, clockStartsAt: OffsetDateTime?) {
+    fun setStage(app: String, flag: String, stage: Int, clockStartsAt: OffsetDateTime?, revision: Long) {
+        FlagRules.requireStage(stage)
         jdbi.withHandle<Unit, Exception> { handle ->
-            handle.createUpdate("UPDATE flags SET stage = :stage, revision = revision + 1, stage_clock_starts_at = :clock WHERE app = :app AND flag = :flag")
-                .bind("stage", stage).bindByType("clock", clockStartsAt, OffsetDateTime::class.java).bind("app", app).bind("flag", flag).execute()
-        }
-    }
-
-    fun bumpRevision(app: String, flag: String) {
-        jdbi.withHandle<Unit, Exception> { handle ->
-            handle.createUpdate("UPDATE flags SET revision = revision + 1 WHERE app = :app AND flag = :flag")
+            handle.createUpdate("UPDATE flags SET stage = :stage, revision = :revision, stage_clock_starts_at = :clock WHERE app = :app AND flag = :flag")
+                .bind("stage", stage).bind("revision", revision).bindByType("clock", clockStartsAt, OffsetDateTime::class.java)
                 .bind("app", app).bind("flag", flag).execute()
         }
     }
 
+    fun setRevision(app: String, flag: String, revision: Long) {
+        jdbi.withHandle<Unit, Exception> { handle ->
+            handle.createUpdate("UPDATE flags SET revision = :revision WHERE app = :app AND flag = :flag")
+                .bind("revision", revision).bind("app", app).bind("flag", flag).execute()
+        }
+    }
+
     fun replaceAudience(app: String, flag: String, subjectRef: ByteArray, endsAt: OffsetDateTime, testUser: Boolean, addedBy: String, at: OffsetDateTime) {
+        AudienceRules.requireRow("user", null, subjectRef)
         jdbi.withHandle<Unit, Exception> { handle ->
             handle.createUpdate("DELETE FROM audiences WHERE app = :app AND flag = :flag AND kind = 'user'")
                 .bind("app", app).bind("flag", flag).execute()
@@ -105,6 +121,7 @@ class FlagStore(private val jdbi: Jdbi) {
     }
 
     fun replaceGroup(app: String, flag: String, group: String, members: List<GroupMember>, addedBy: String, at: OffsetDateTime) {
+        members.forEach { AudienceRules.requireRow("group", group, it.subjectRef) }
         jdbi.withHandle<Unit, Exception> { handle ->
             handle.createUpdate("DELETE FROM audiences WHERE app = :app AND flag = :flag AND kind = 'group'")
                 .bind("app", app).bind("flag", flag).execute()
@@ -120,29 +137,48 @@ class FlagStore(private val jdbi: Jdbi) {
         }
     }
 
+    fun endAudienceRows(app: String, flag: String, changeId: Long, endsAt: OffsetDateTime): Int =
+        jdbi.withHandle<Int, Exception> { handle ->
+            handle.createUpdate(
+                "UPDATE audiences SET ends_at = LEAST(ends_at, :endsAt) " +
+                    "WHERE app = :app AND flag = :flag AND added_at = (SELECT at FROM changes WHERE id = :changeId)",
+            )
+                .bind("app", app).bind("flag", flag).bind("changeId", changeId).bind("endsAt", endsAt)
+                .execute()
+        }
+
     fun liveAudienceCount(app: String, flag: String, now: OffsetDateTime): Int =
         jdbi.withHandle<Int, Exception> { handle ->
-            handle.createQuery("SELECT count(*) FROM audiences WHERE app = :app AND flag = :flag AND kind = 'user' AND ends_at > :now")
-                .bind("app", app).bind("flag", flag).bind("now", now)
-                .map { rs, _ -> rs.getInt(1) }
-                .one()
+            handle.createQuery("SELECT ends_at FROM audiences WHERE app = :app AND flag = :flag AND kind = 'user'")
+                .bind("app", app).bind("flag", flag)
+                .map { rs, _ -> rs.getObject("ends_at", OffsetDateTime::class.java) }
+                .list()
+                .count { it.isAfter(now) }
         }
 
     fun liveGroupCount(app: String, flag: String, now: OffsetDateTime): Int =
         jdbi.withHandle<Int, Exception> { handle ->
-            handle.createQuery("SELECT count(*) FROM audiences WHERE app = :app AND flag = :flag AND kind = 'group' AND ends_at > :now")
-                .bind("app", app).bind("flag", flag).bind("now", now)
-                .map { rs, _ -> rs.getInt(1) }
-                .one()
+            handle.createQuery("SELECT ends_at FROM audiences WHERE app = :app AND flag = :flag AND kind = 'group'")
+                .bind("app", app).bind("flag", flag)
+                .map { rs, _ -> rs.getObject("ends_at", OffsetDateTime::class.java) }
+                .list()
+                .count { it.isAfter(now) }
+        }
+
+    fun deleteSubject(subjectRef: ByteArray): Int =
+        jdbi.withHandle<Int, Exception> { handle ->
+            handle.createUpdate("DELETE FROM audiences WHERE subject_ref = :ref")
+                .bind("ref", subjectRef)
+                .execute()
         }
 
     fun holdPeriods(clockStart: OffsetDateTime, now: OffsetDateTime): List<Pair<OffsetDateTime, OffsetDateTime?>> =
         jdbi.withHandle<List<Pair<OffsetDateTime, OffsetDateTime?>>, Exception> { handle ->
-            handle.createQuery("SELECT since, ended_at FROM hold_all_periods WHERE since < :now AND (ended_at IS NULL OR ended_at > :clockStart)")
-                .bind("now", now).bind("clockStart", clockStart)
+            handle.createQuery("SELECT since, ended_at FROM hold_all_periods")
                 .map { rs, _ ->
                     rs.getObject("since", OffsetDateTime::class.java) to rs.getObject("ended_at", OffsetDateTime::class.java)
                 }
                 .list()
+                .filter { (since, endedAt) -> countsForClock(since, endedAt, clockStart, now) }
         }
 }

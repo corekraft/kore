@@ -1,0 +1,336 @@
+- name: Refuse the memory reclaim lever while the Dragonball install flag is false
+  ansible.builtin.assert:
+    that: agent_runner_spike_dragonball | bool
+    fail_msg: >-
+      agent_runner_spike_lever_reclaim_memory changes the configuration of kata-dragonball, and
+      agent_runner_spike_dragonball is false, so the lever does not apply. Add -e agent_runner_spike_dragonball=true,
+      or leave agent_runner_spike_lever_reclaim_memory unset.
+    quiet: true
+  when: agent_runner_spike_lever_reclaim_memory | bool
+
+- name: Refuse the pod limit undo while the pod limit flag is true
+  ansible.builtin.assert:
+    that: not (agent_runner_spike_max_pods | bool)
+    fail_msg: >-
+      agent_runner_spike_max_pods and agent_runner_spike_max_pods_remove are both true, and the role cannot set and
+      remove the pod limit in one run. Set agent_runner_spike_max_pods to false to remove the limit, or set
+      agent_runner_spike_max_pods_remove to false to set it.
+    quiet: true
+  when: agent_runner_spike_max_pods_remove | bool
+
+- name: Refuse a pod limit that the pod network of the node cannot hold
+  ansible.builtin.assert:
+    that:
+      - agent_runner_spike_max_pods_count | string is match('^[0-9]+$')
+      - agent_runner_spike_max_pods_count | int >= 1
+      - agent_runner_spike_max_pods_count | int <= 250
+    fail_msg: >-
+      agent_runner_spike_max_pods_count is '{{ agent_runner_spike_max_pods_count }}', and the pod network of the node
+      is one /24 with about 253 pod addresses. Set agent_runner_spike_max_pods_count to a whole number from 1 to 250,
+      then run the role again.
+    quiet: true
+  when: agent_runner_spike_max_pods | bool
+
+- name: Create the snapshot folder of the agent runner canary
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_snapshot_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  when: agent_runner_spike_snapshot | bool
+
+- name: Download the pinned k3s installer for the agent runner spike
+  ansible.builtin.get_url:
+    url: "https://raw.githubusercontent.com/k3s-io/k3s/{{ k3s_version | urlencode }}/install.sh"
+    dest: "/usr/local/lib/k3s-install-{{ k3s_version }}.sh"
+    checksum: "sha256:{{ k3s_installer_sha256 }}"
+    owner: root
+    group: root
+    mode: "0755"
+  when: agent_runner_spike_k3s | bool
+
+- name: Install the standalone k3s server of the agent runner spike
+  ansible.builtin.command:
+    cmd: "/usr/local/lib/k3s-install-{{ k3s_version }}.sh"
+    creates: /usr/local/bin/k3s
+  environment:
+    INSTALL_K3S_VERSION: "{{ k3s_version }}"
+    INSTALL_K3S_SYMLINK: skip
+    INSTALL_K3S_EXEC: "server --disable traefik --disable servicelb --cluster-cidr {{ agent_runner_spike_cluster_cidr }} --service-cidr {{ agent_runner_spike_service_cidr }} --write-kubeconfig-mode 0600"
+  when: agent_runner_spike_k3s | bool
+
+- name: Stat each link of the k3s installer without following it
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    follow: false
+  loop:
+    - /usr/local/bin/kubectl
+    - /usr/local/bin/crictl
+    - /usr/local/bin/ctr
+  register: spike_links
+  when: agent_runner_spike_k3s | bool
+
+- name: Remove each link of the k3s installer that points to k3s
+  ansible.builtin.file:
+    path: "{{ item.item }}"
+    state: absent
+  loop: "{{ spike_links.results | default([]) }}"
+  when:
+    - agent_runner_spike_k3s | bool
+    - item.stat.islnk | default(false)
+    - item.stat.lnk_target | default('') in ['k3s', '/usr/local/bin/k3s']
+
+- name: Refuse the Kata removal while the Kata install flag is true
+  ansible.builtin.assert:
+    that: not (agent_runner_spike_kata | bool)
+    fail_msg: "agent_runner_spike_kata and agent_runner_spike_kata_remove are both true, and the role cannot install and remove Kata in one run. Set agent_runner_spike_kata to false to remove Kata, or set agent_runner_spike_kata_remove to false to install it."
+    quiet: true
+  when: agent_runner_spike_kata_remove | bool
+
+- name: Remove Kata Containers from the spike k3s
+  ansible.builtin.include_tasks: kata-undo.yaml
+  when:
+    - agent_runner_spike_kata_remove | bool
+    - not (agent_runner_spike_kata | bool)
+
+- name: Install Kata Containers on the spike k3s
+  ansible.builtin.include_tasks: kata.yaml
+  when: agent_runner_spike_kata | bool
+
+- name: Refuse the smolvm removal while the smolvm install flag is true
+  ansible.builtin.assert:
+    that: not (agent_runner_spike_smolvm | bool)
+    fail_msg: "agent_runner_spike_smolvm and agent_runner_spike_smolvm_remove are both true, and the role cannot install and remove smolvm in one run. Set agent_runner_spike_smolvm to false to remove smolvm, or set agent_runner_spike_smolvm_remove to false to install it."
+    quiet: true
+  when: agent_runner_spike_smolvm_remove | bool
+
+- name: Remove smolvm from the spike k3s
+  ansible.builtin.include_tasks: smolvm-undo.yaml
+  when:
+    - agent_runner_spike_smolvm_remove | bool
+    - not (agent_runner_spike_smolvm | bool)
+
+- name: Install smolvm on the spike k3s
+  ansible.builtin.include_tasks: smolvm.yaml
+  when: agent_runner_spike_smolvm | bool
+
+- name: Apply the objects of the spike access
+  ansible.builtin.command:
+    cmd: k3s kubectl apply -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'spike-access.yaml.j2') }}"
+  when: agent_runner_spike_access | bool
+
+- name: Delete the generic-device-plugin DaemonSet of the spike cluster
+  ansible.builtin.command:
+    cmd: k3s kubectl -n kube-system delete daemonset generic-device-plugin --ignore-not-found
+  when: agent_runner_spike_access | bool
+
+- name: Create the privileged namespace of the spike behind its admission policy
+  ansible.builtin.include_tasks: kata-privileged.yaml
+  when: agent_runner_spike_kata_privileged | bool
+
+- name: Read the certificate authority of the spike cluster
+  ansible.builtin.slurp:
+    src: /var/lib/rancher/k3s/server/tls/server-ca.crt
+  register: spike_ca
+  when: agent_runner_spike_access | bool
+
+- name: Create the token of the spike session
+  ansible.builtin.command:
+    cmd: "k3s kubectl create token spike --namespace {{ agent_runner_spike_namespace }} --duration {{ agent_runner_spike_token_duration }}"
+  register: spike_token
+  no_log: true
+  when: agent_runner_spike_access | bool
+
+- name: Write the kubeconfig of the spike session
+  ansible.builtin.template:
+    src: spike.kubeconfig.j2
+    dest: "{{ agent_runner_spike_kubeconfig }}"
+    owner: agent
+    group: agent
+    mode: "0600"
+  no_log: true
+  when:
+    - agent_runner_spike_access | bool
+    - not ansible_check_mode
+
+- name: Remove the kubeconfig of the spike session when the access is off
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_kubeconfig }}"
+    state: absent
+  when: agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)
+
+- name: Check that the k3s binary exists before the objects of the spike access are removed
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+  register: spike_k3s_binary
+  when: agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)
+
+- name: Delete the generic-device-plugin DaemonSet when the access is off and k3s exists
+  ansible.builtin.command:
+    cmd: k3s kubectl -n kube-system delete daemonset generic-device-plugin --ignore-not-found
+  when: agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool) and spike_k3s_binary.stat.exists
+
+- name: Remove the objects of the spike access when the access is off and k3s exists
+  ansible.builtin.command:
+    cmd: k3s kubectl delete -f - --ignore-not-found
+    stdin: "{{ lookup('ansible.builtin.template', 'spike-access.yaml.j2') }}"
+  when: agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool) and spike_k3s_binary.stat.exists
+
+- name: Remove the privileged namespace of the spike with its admission policy
+  ansible.builtin.include_tasks: kata-privileged-undo.yaml
+  when:
+    - agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)
+    - not (agent_runner_spike_kata_privileged | bool)
+
+- name: Remove the Cloud Hypervisor runtime from the spike k3s
+  ansible.builtin.include_tasks: runtimes-fast-undo.yaml
+  vars:
+    spike_runtime: "{{ agent_runner_spike_fast_runtimes.clh }}"
+  when: agent_runner_spike_clh_remove | bool
+
+- name: Install the Cloud Hypervisor runtime on the spike k3s
+  ansible.builtin.include_tasks: runtimes-fast.yaml
+  vars:
+    spike_runtime: "{{ agent_runner_spike_fast_runtimes.clh }}"
+  when: agent_runner_spike_clh | bool
+
+- name: Remove the Dragonball runtime from the spike k3s
+  ansible.builtin.include_tasks: runtimes-fast-undo.yaml
+  vars:
+    spike_runtime: "{{ agent_runner_spike_fast_runtimes.dragonball }}"
+  when: agent_runner_spike_dragonball_remove | bool
+
+- name: Install the Dragonball runtime on the spike k3s
+  ansible.builtin.include_tasks: runtimes-fast.yaml
+  vars:
+    spike_runtime: "{{ agent_runner_spike_fast_runtimes.dragonball }}"
+  when: agent_runner_spike_dragonball | bool
+
+- name: Remove the gVisor runtime from the spike k3s
+  ansible.builtin.include_tasks: runtimes-fast-undo.yaml
+  vars:
+    spike_runtime: "{{ agent_runner_spike_fast_runtimes.runsc }}"
+  when: agent_runner_spike_runsc_remove | bool
+
+- name: Install the gVisor runtime on the spike k3s
+  ansible.builtin.include_tasks: runtimes-fast.yaml
+  vars:
+    spike_runtime: "{{ agent_runner_spike_fast_runtimes.runsc }}"
+  when: agent_runner_spike_runsc | bool
+
+- name: Refuse the Agent Sandbox removal while the Agent Sandbox install flag is true
+  ansible.builtin.assert:
+    that: not (agent_runner_spike_agent_sandbox | bool)
+    fail_msg: "agent_runner_spike_agent_sandbox and agent_runner_spike_agent_sandbox_remove are both true, and the role cannot install and remove the Agent Sandbox controller in one run. Set agent_runner_spike_agent_sandbox to false to remove it, or set agent_runner_spike_agent_sandbox_remove to false to install it."
+    quiet: true
+  when: agent_runner_spike_agent_sandbox_remove | bool
+
+- name: Remove the Agent Sandbox controller and its CRDs from the spike k3s
+  ansible.builtin.include_tasks: agent-sandbox-undo.yaml
+  when:
+    - agent_runner_spike_agent_sandbox_remove | bool
+    - not (agent_runner_spike_agent_sandbox | bool)
+
+- name: Install the Agent Sandbox controller and its CRDs on the spike k3s
+  ansible.builtin.include_tasks: agent-sandbox.yaml
+  when: agent_runner_spike_agent_sandbox | bool
+
+- name: Refuse the Firecracker removal while the Firecracker install flag is true
+  ansible.builtin.assert:
+    that: not (agent_runner_spike_firecracker | bool)
+    fail_msg: "agent_runner_spike_firecracker and agent_runner_spike_firecracker_remove are both true, and the role cannot install and remove the Firecracker runtime in one run. Set agent_runner_spike_firecracker to false to remove it, or set agent_runner_spike_firecracker_remove to false to install it."
+    quiet: true
+  when: agent_runner_spike_firecracker_remove | bool
+
+- name: Remove the Firecracker runtime from the spike k3s
+  ansible.builtin.include_tasks: firecracker-undo.yaml
+  when:
+    - agent_runner_spike_firecracker_remove | bool
+    - not (agent_runner_spike_firecracker | bool)
+
+- name: Refuse the devmapper removal while the devmapper install flag is true
+  ansible.builtin.assert:
+    that: not (agent_runner_spike_devmapper | bool)
+    fail_msg: "agent_runner_spike_devmapper and agent_runner_spike_devmapper_remove are both true, and the role cannot install and remove the devmapper pool in one run. Set agent_runner_spike_devmapper to false to remove it, or set agent_runner_spike_devmapper_remove to false to install it."
+    quiet: true
+  when: agent_runner_spike_devmapper_remove | bool
+
+- name: Remove the devmapper pool from the spike k3s
+  ansible.builtin.include_tasks: devmapper-undo.yaml
+  when:
+    - agent_runner_spike_devmapper_remove | bool
+    - not (agent_runner_spike_devmapper | bool)
+
+- name: Create the devmapper pool for the spike k3s
+  ansible.builtin.include_tasks: devmapper.yaml
+  when: agent_runner_spike_devmapper | bool
+
+- name: Install the Firecracker runtime on the spike k3s
+  ansible.builtin.include_tasks: firecracker.yaml
+  when: agent_runner_spike_firecracker | bool
+
+- name: Refuse the agent-writer image removal while its import flag is true
+  ansible.builtin.assert:
+    that: not (agent_runner_spike_writer_image | bool)
+    fail_msg: >-
+      agent_runner_spike_writer_image and agent_runner_spike_writer_image_remove are both true, and the role cannot
+      import and remove the image in one run. Set agent_runner_spike_writer_image to false to remove it, or set
+      agent_runner_spike_writer_image_remove to false to import it.
+    quiet: true
+  when: agent_runner_spike_writer_image_remove | bool
+
+- name: Remove the agent-writer image from the spike k3s
+  ansible.builtin.include_tasks: writer-image-undo.yaml
+  when:
+    - agent_runner_spike_writer_image_remove | bool
+    - not (agent_runner_spike_writer_image | bool)
+
+- name: Import the signed agent-writer image into the spike k3s
+  ansible.builtin.include_tasks: writer-image.yaml
+  when: agent_runner_spike_writer_image | bool
+
+- name: Refuse the uidmap removal while the uidmap install flag is true
+  ansible.builtin.assert:
+    that: not (agent_runner_spike_uidmap | bool)
+    fail_msg: "agent_runner_spike_uidmap and agent_runner_spike_uidmap_remove are both true, and the role cannot install and remove uidmap in one run. Set agent_runner_spike_uidmap to false to remove it, or set agent_runner_spike_uidmap_remove to false to install it."
+    quiet: true
+  when: agent_runner_spike_uidmap_remove | bool
+
+- name: Remove uidmap from the host of the agent runner spike
+  ansible.builtin.apt:
+    name: uidmap
+    state: absent
+    allow_change_held_packages: true
+  when:
+    - agent_runner_spike_uidmap_remove | bool
+    - not (agent_runner_spike_uidmap | bool)
+
+- name: Install the pinned uidmap for a writer under a second unix user
+  ansible.builtin.apt:
+    name: "uidmap={{ agent_runner_spike_uidmap_version }}"
+    state: present
+    install_recommends: false
+    update_cache: true
+    allow_change_held_packages: true
+  when: agent_runner_spike_uidmap | bool
+  register: spike_uidmap_package
+
+- name: Hold uidmap at its pinned version
+  ansible.builtin.dpkg_selections:
+    name: uidmap
+    selection: hold
+  when:
+    - agent_runner_spike_uidmap | bool
+    - not (ansible_check_mode and spike_uidmap_package.changed)
+
+- name: Give the kubelet of the spike k3s room for more pods
+  ansible.builtin.include_tasks: max-pods.yaml
+  when: agent_runner_spike_max_pods | bool
+
+- name: Return the kubelet of the spike k3s to its default pod limit
+  ansible.builtin.include_tasks: max-pods-undo.yaml
+  when:
+    - agent_runner_spike_max_pods_remove | bool
+    - not (agent_runner_spike_max_pods | bool)

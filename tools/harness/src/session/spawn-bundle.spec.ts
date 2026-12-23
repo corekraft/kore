@@ -1,0 +1,132 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { fakeDeps, type FakeDeps } from "./deps-support.js";
+import { FAILED } from "./output.js";
+import { bundleGate } from "./spawn-bundle.js";
+
+const STAMP = "abc1234";
+const ROOT = "/repo";
+const STAMP_OF = () => STAMP;
+const GIT_DIFF = ["diff", "--name-only", STAMP, "HEAD", "--", "tools/harness"];
+const GIT_ANSWER = (stdout: string, code = 0, stderr = "") => ({
+  code,
+  stdout,
+  stderr,
+});
+const GH_ANSWER = (stdout: string) => ({ code: 0, stdout, stderr: "" });
+
+let deps: FakeDeps;
+
+function answer(git: ReturnType<typeof GIT_ANSWER>, gh = GH_ANSWER("0\n")) {
+  deps.runner.run.mockImplementation((command) =>
+    Promise.resolve(command === "git" ? git : gh),
+  );
+}
+
+beforeEach(() => {
+  deps = fakeDeps();
+  deps.root.mockResolvedValue(ROOT);
+});
+
+describe("bundleGate refuses a spawn from a bundle older than the worktree's sources", () => {
+  it("refuses with the fix in the message, and asks origin/main nothing", async () => {
+    answer(GIT_ANSWER("tools/harness/src/a.ts\ntools/harness/src/b.ts\n"));
+
+    await expect(bundleGate(deps, STAMP_OF)).resolves.toEqual({
+      error: `The harness bundle (built at ${STAMP}) is older than the sources under tools/harness in this worktree: 2 files changed since. Update this worktree, run \`mise run harness-build\`, then rerun session spawn.`,
+      code: FAILED,
+    });
+    expect(deps.runner.run).toHaveBeenCalledWith("git", GIT_DIFF, {
+      cwd: ROOT,
+      env: {},
+    });
+    expect(deps.runner.run).not.toHaveBeenCalledWith(
+      "gh",
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(deps.stderr).not.toHaveBeenCalled();
+  });
+
+  it("runs git without an inherited GIT_DIR, so the diff reads this worktree", async () => {
+    deps.env = { PATH: "/usr/bin", GIT_DIR: "/elsewhere/.git" };
+    answer(GIT_ANSWER("tools/harness/src/a.ts\n"));
+
+    await bundleGate(deps, STAMP_OF);
+
+    expect(deps.runner.run).toHaveBeenCalledWith("git", GIT_DIFF, {
+      cwd: ROOT,
+      env: { PATH: "/usr/bin" },
+    });
+  });
+});
+
+describe("bundleGate refuses a spawn it cannot compare with the worktree's sources, and names the cause and the fix", () => {
+  it("refuses when the worktree's checkout cannot be found, and runs no git or gh", async () => {
+    deps.root.mockRejectedValue(new Error("no checkout"));
+
+    await expect(bundleGate(deps, STAMP_OF)).resolves.toEqual({
+      error:
+        "Could not find this worktree's checkout, so the harness bundle cannot be compared with its sources. Update this worktree, then run `mise run harness-build`.",
+      code: FAILED,
+    });
+    expect(deps.runner.run).not.toHaveBeenCalled();
+    expect(deps.stderr).not.toHaveBeenCalled();
+  });
+
+  it("refuses when the bundle carries no commit stamp, and runs no git or gh", async () => {
+    answer(GIT_ANSWER(""));
+
+    await expect(bundleGate(deps, () => undefined)).resolves.toEqual({
+      error:
+        "The harness bundle has no commit stamp, so it cannot be compared with this worktree's sources. Update this worktree, then run `mise run harness-build`.",
+      code: FAILED,
+    });
+    expect(deps.runner.run).not.toHaveBeenCalled();
+    expect(deps.stderr).not.toHaveBeenCalled();
+  });
+
+  it("refuses when git cannot compare the stamp with HEAD, naming git's reason, and asks origin/main nothing", async () => {
+    answer(GIT_ANSWER("", 128, "fatal: bad object abc1234\n"));
+
+    await expect(bundleGate(deps, STAMP_OF)).resolves.toEqual({
+      error: `Could not compare the harness bundle (${STAMP}) with this worktree's sources: fatal: bad object abc1234. Update this worktree, then run \`mise run harness-build\`.`,
+      code: FAILED,
+    });
+    expect(deps.runner.run).not.toHaveBeenCalledWith(
+      "gh",
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(deps.stderr).not.toHaveBeenCalled();
+  });
+});
+
+describe("bundleGate warns and goes on", () => {
+  it("warns with the fix when the bundle is behind origin/main, and spawns", async () => {
+    answer(GIT_ANSWER(""), GH_ANSWER("3\n"));
+
+    await expect(bundleGate(deps, STAMP_OF)).resolves.toBeUndefined();
+    expect(deps.runner.run).toHaveBeenCalledWith(
+      "gh",
+      expect.arrayContaining([
+        "api",
+        `repos/corekraft/kore/compare/${STAMP}...main`,
+      ]),
+      { cwd: ROOT },
+    );
+    expect(deps.stderr).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining(
+        "warning: The harness bundle (built at abc1234) is behind origin/main: 3 files under tools/harness changed since. Update this worktree to origin/main, run `mise run harness-build`",
+      ),
+    );
+  });
+});
+
+describe("bundleGate spawns from a current bundle as before", () => {
+  it("returns no refusal and writes nothing when the bundle matches the sources and origin/main", async () => {
+    answer(GIT_ANSWER(""), GH_ANSWER("0\n"));
+
+    await expect(bundleGate(deps, STAMP_OF)).resolves.toBeUndefined();
+    expect(deps.stderr).not.toHaveBeenCalled();
+  });
+});

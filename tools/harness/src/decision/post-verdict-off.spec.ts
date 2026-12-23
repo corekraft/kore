@@ -162,7 +162,7 @@ describe("postVerdict with decision-two-way-check off: a refusal posts nothing",
     });
 
     await expect(postVerdict(portsFor(), STDIN, OFF)).rejects.toThrow(
-      /model equals the brief's model \(claude-haiku-5-5\)/,
+      /same model family as the brief's model \(claude-haiku-5-5\)/,
     );
 
     expect(postOnce).not.toHaveBeenCalled();

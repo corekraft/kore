@@ -1,0 +1,14 @@
+- name: Restart k3s of the agent runner spike
+  ansible.builtin.service:
+    name: k3s
+    state: restarted
+
+- name: Wait for the API of the spike k3s to be ready
+  ansible.builtin.command:
+    cmd: k3s kubectl get --raw /readyz
+  register: spike_kata_readyz
+  until: spike_kata_readyz.rc == 0
+  retries: 30
+  delay: 5
+  changed_when: false
+  listen: Restart k3s of the agent runner spike

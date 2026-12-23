@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeContext } from "./command-support.js";
-import { flagApp } from "./flag-app-command.js";
+import { flagApp, SUBCOMMANDS } from "./flag-app-command.js";
 
 const SERVICE = "https://flags.example.test";
 const TOKEN = "service-token-secret";
@@ -215,14 +215,16 @@ describe("harness flag app status refuses before any request when its call or it
     expect(found.err()).toContain("Run `harness flag app --help`");
   });
 
-  it("names status, declare and audience as the commands when no operand is given", async () => {
+  it("names every flag app command when no operand is given", async () => {
     const service = vi.fn();
     vi.stubGlobal("fetch", service);
     const found = fakeContext({ options: {} });
     found.deps.env = CONFIGURED;
     expect(await flagApp.run(found.context)).toBe(1);
     expect(service).not.toHaveBeenCalled();
-    expect(found.err()).toContain("`status`, `declare` and `audience`");
+    for (const name of Object.keys(SUBCOMMANDS)) {
+      expect(found.err()).toContain(`\`${name}\``);
+    }
   });
 });
 
@@ -281,5 +283,40 @@ describe("harness flag app routes declare through the command group, and refuses
       expect.objectContaining({ method: "PUT" }),
     );
     expect(JSON.parse(found.out())).toEqual({ subject_ref: "sr_7f3a90c2" });
+  });
+});
+
+describe("harness flag app notices and follow are wired into the command table with their options", () => {
+  it.each([
+    ["notices", {}],
+    ["follow", { "series-file": "series.json" }],
+  ])(
+    "routes the %s operand to its function, which makes one GET to the return-notices route and exits 0 in silence",
+    async (operand, extra) => {
+      const route = `${SERVICE}/api/v1/apps/checkout/return-notices`;
+      const reply = { status: 200, body: { app: "checkout", notices: [] } };
+      const service = stubFlagService({ [`GET ${route}`]: reply });
+      vi.stubGlobal("fetch", service);
+      const options = { app: "checkout", "rollout-ticket": "7", ...extra };
+      const found = statusRun(options, CONFIGURED, operand);
+      Object.assign(found.deps.fs, { readFile: async () => "[]" });
+      expect(await flagApp.run(found.context)).toBe(0);
+      expect(found.err() + found.out()).toBe("");
+      expect(service).toHaveBeenCalledWith(
+        route,
+        expect.objectContaining({ method: "GET" }),
+      );
+    },
+  );
+
+  it("refuses follow with no --app and prints Missing --app", async () => {
+    const found = statusRun({}, CONFIGURED, "follow");
+    expect(await flagApp.run(found.context)).toBe(1);
+    expect(found.err()).toContain("Missing --app.");
+  });
+
+  it("declares the rollout-ticket and series-file options as strings in the command table", () => {
+    expect(flagApp.options?.["rollout-ticket"]).toBe("string");
+    expect(flagApp.options?.["series-file"]).toBe("string");
   });
 });

@@ -1,0 +1,102 @@
+[
+  {
+    "schemaVersion": 1,
+    "observedAt": "2026-12-21T15:00:00Z",
+    "name": "delivery-probe",
+    "goal": "Keep the delivery probe green on prod",
+    "now": "Idle",
+    "lastActivityAt": "2026-12-21T14:00:00Z",
+    "blockers": [],
+    "asks": [],
+    "pulls": [],
+    "writers": [],
+    "bench": [],
+    "asOf": "2026-12-21T15:00:00Z",
+    "silent": true
+  },
+  {
+    "schemaVersion": 1,
+    "observedAt": "2026-12-21T16:50:00Z",
+    "name": "undercurrent",
+    "goal": "The owner sees every lane that runs on one screen",
+    "now": "Building the lane rows",
+    "lastActivityAt": "2026-12-21T16:55:00Z",
+    "blockers": [],
+    "asks": [],
+    "pulls": [
+      {
+        "title": "feat(undercurrent): the screen shows one row per lane",
+        "url": "https://github.com/corekraft/kore/pull/8190",
+        "checks": "failing",
+        "waitingOn": null
+      }
+    ],
+    "writers": [
+      {
+        "name": "uc-screen-lanes",
+        "runtime": "sandbox",
+        "state": "working",
+        "startedAt": "2026-12-21T16:40:00Z",
+        "startMs": 1400,
+        "memoryMb": 512,
+        "outcome": "none"
+      }
+    ],
+    "bench": [],
+    "asOf": "2026-12-21T16:50:00Z",
+    "silent": false
+  },
+  {
+    "schemaVersion": 1,
+    "observedAt": "2026-12-21T16:30:00Z",
+    "name": "agent-runtime",
+    "goal": "Run each writer in a sandbox with a start under two seconds",
+    "now": "Reviewing the devmapper thin pool row of the hill-climb",
+    "lastActivityAt": "2026-12-21T16:30:00Z",
+    "blockers": [
+      { "text": "Waiting for the nonprod node to take the devmapper role", "sinceHours": 3 },
+      { "text": "The second sandbox node has no budget yet", "sinceHours": null }
+    ],
+    "asks": [{ "text": "Approve the spend for the second sandbox node", "to": "owner-main" }],
+    "pulls": [
+      {
+        "title": "feat(host-node): devmapper thin pool for the spike role",
+        "url": "https://github.com/corekraft/kore/pull/8133",
+        "checks": "passing",
+        "waitingOn": "owner-main"
+      },
+      {
+        "title": "docs(agent-runtime): the decision record gets the k3s-in-guest result",
+        "url": "https://github.com/corekraft/kore/pull/8130",
+        "checks": "running",
+        "waitingOn": null
+      }
+    ],
+    "writers": [
+      {
+        "name": "spike-devmapper-pool",
+        "runtime": "sandbox",
+        "state": "done",
+        "startedAt": "2026-12-21T16:10:00Z",
+        "startMs": 1200,
+        "memoryMb": 310,
+        "outcome": "merged"
+      },
+      {
+        "name": "uc-lane-record",
+        "runtime": "host",
+        "state": "working",
+        "startedAt": "2026-12-21T16:25:00Z",
+        "startMs": null,
+        "memoryMb": null,
+        "outcome": "none"
+      }
+    ],
+    "bench": [
+      { "row": "row 1 baseline", "writers": 1, "startMs": 2400, "memoryMb": 420, "outcome": "clean" },
+      { "row": "row 2 devmapper", "writers": 1, "startMs": null, "memoryMb": null, "outcome": "not run" }
+    ],
+    "asOf": "2026-12-21T16:45:00Z",
+    "silent": false
+  }
+]

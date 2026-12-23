@@ -6,7 +6,7 @@ import {
   removeCheckout,
   runCommands,
 } from "./checkout.js";
-import { installDependencies, touchedPackages } from "./dependencies.js";
+import { installDependencies } from "./dependencies.js";
 import { mergeBaseOf, runAtMergeBase } from "./merge-base.js";
 import { testFilesOf, verdictOf } from "./proof.js";
 import { FakeRunner, type FakeResponse } from "./write-support.js";
@@ -23,7 +23,6 @@ vi.mock("./checkout.js", () => ({
 }));
 vi.mock("./dependencies.js", () => ({
   installDependencies: vi.fn(),
-  touchedPackages: vi.fn(),
 }));
 vi.mock("./proof.js", () => ({
   testFilesOf: vi.fn(),
@@ -35,15 +34,12 @@ const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const BASE = "fedcba9876543210fedcba9876543210fedcba98";
 const MERGE_BASE = "1111222233334444555566667777888899990000";
 const DIR = "/repo/.kore/evidence/pr-2195-base-111122223333";
-const PATHS = ["tools/harness/src/a.spec.ts", "tools/harness/src/a.ts"];
 const TEST_ONLY = {
-  paths: PATHS,
   setup: [],
   tests: ["npx vitest run a"],
 };
-const NONE = { paths: PATHS, setup: [], tests: [] };
+const NONE = { setup: [], tests: [] };
 const SETUP_THEN_TEST = {
-  paths: PATHS,
   setup: ["npm ci --prefix tools/harness"],
   tests: ["npx vitest run a"],
 };
@@ -60,6 +56,11 @@ const lockListed = git("ls-tree", {
   stdout: "100644 blob 0a1b2c\ttools/harness/package-lock.json\n",
 });
 
+const bothLocksListed = git("ls-tree", {
+  stdout:
+    "100644 blob 3d4e5f\ttools/harness/package-lock.json\n100644 blob 6a7b8c\ttools/kore/package-lock.json\n",
+});
+
 const gitCalls = (runner: FakeRunner, name: string) =>
   runner.calls.filter(
     (call) => call.command === "git" && call.args[0] === name,
@@ -73,7 +74,6 @@ beforeEach(() => {
     paths.filter((path) => path.endsWith(".spec.ts")),
   );
   vi.mocked(verdictOf).mockReturnValue("proves");
-  vi.mocked(touchedPackages).mockReturnValue([]);
   vi.mocked(installDependencies).mockResolvedValue(undefined);
 });
 
@@ -189,12 +189,25 @@ describe("runAtMergeBase returns each named test's run with the verdict its resu
   });
 });
 
-describe("runAtMergeBase installs the dependencies the PR's paths touch, as the head checkout does", () => {
-  it("names the packages the PR's paths touch and installs them in the merge-base checkout", async () => {
-    vi.mocked(touchedPackages).mockReturnValue(["tools/harness"]);
+describe("runAtMergeBase installs every package the merge base has a lockfile for, so a test there can run", () => {
+  it("installs tools/kore in the merge-base checkout, which a test there can need", async () => {
+    const runner = new FakeRunner([
+      bothLocksListed,
+      git("diff", { stdout: "" }),
+    ]);
+    await runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, TEST_ONLY);
+    expect(installDependencies).toHaveBeenCalledWith(
+      runner,
+      DIR,
+      2195,
+      { label: "merge base", commit: MERGE_BASE },
+      ["tools/kore", "tools/harness"],
+    );
+  });
+
+  it("installs no package the merge base has no lockfile for", async () => {
     const runner = new FakeRunner([lockListed, git("diff", { stdout: "" })]);
     await runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, TEST_ONLY);
-    expect(touchedPackages).toHaveBeenCalledWith(PATHS);
     expect(installDependencies).toHaveBeenCalledWith(
       runner,
       DIR,
@@ -205,7 +218,6 @@ describe("runAtMergeBase installs the dependencies the PR's paths touch, as the 
   });
 
   it("installs after the test files are applied, and before the setup and the tests run", async () => {
-    vi.mocked(touchedPackages).mockReturnValue(["tools/harness"]);
     const runner = new FakeRunner([
       lockListed,
       git("diff", { stdout: "src/a.spec.ts\n" }),

@@ -10,6 +10,7 @@ owns:
     "infra/environments/*/values/mirror/external-secrets.yaml",
     "infra/environments/*/values/mirror/openbao.yaml",
     "infra/environments/vps/secrets/README.md",
+    "infra/tofu/stacks/credential-provider/**",
     "infra/policies/gatekeeper/templates/koresecrets.yaml",
     "infra/policies/gatekeeper/constraints/koresecrets.yaml",
     "infra/policies/gatekeeper/tests/secrets.yaml",
@@ -29,6 +30,7 @@ owns:
     "tools/kore/integration/config/openbao-flag.spec.ts",
     "tools/kore/integration/config/suborg-secret-store-flag.spec.ts",
     "tools/kore/integration/config/vps-openbao-seal.spec.ts",
+    "tools/kore/integration/diagnostics/credential-provider-stack.spec.ts",
     "tools/kore/integration/platform/openbao-render-upstream.spec.ts",
     "tools/kore/integration/platform/secret-materialization.spec.ts",
     "tools/kore/integration/platform/suborg-secret-store-render.spec.ts",
@@ -195,12 +197,14 @@ items.
 
 ## Invariants
 
-- **No plaintext on disk or in git.** Secrets are encrypted at rest. Two
+- **No plaintext on disk or in git.** Secrets are encrypted at rest. Three
   recorded exceptions hold a key in plaintext beside the store: the vps
   OpenBao static seal key, decided by
   [The OpenBao static seal key is a recorded exception to no plaintext on disk](decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md),
   and the k3s on-disk Secrets key, decided by
-  [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md)
+  [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md),
+  and the spike token file of kore-agent-runner, decided by
+  [The spike token file of kore-agent-runner is a recorded exception to secrets living only in the store, ending with the spike](decisions/0324-the-spike-token-file-of-kore-agent-runner-is-a-recorded-exception-to-secrets-living-only-in-the-store-ending-with-the-spike.md)
   ([Secrets live only in the secrets store](../../principles/platform/secrets-live-in-the-store.md);
   [Deliver secrets through External Secrets from encrypted sources](decisions/0009-encrypted-secrets-through-external-secrets.md#decision)).
 - **Plaintext moves only through stdin.** No plaintext passes through a file,
@@ -356,3 +360,4 @@ Each is listed by its title, with its status:
 - [The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md) (`accepted`).
 - [The migration DDL credential is issued on demand by OpenBao's database engine, behind dynamic-ddl-credential](decisions/0218-the-migration-ddl-credential-is-issued-on-demand-by-openbao-s-database-engine-behind-dynamic-ddl-credential.md) (`proposed`). Its three open choices, the root credential's holder, its rotation and the owner of the engine's configuration, are the owner's and are not decided here.
 - [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md) (`accepted`).
+- [The spike token file of kore-agent-runner is a recorded exception to secrets living only in the store, ending with the spike](decisions/0324-the-spike-token-file-of-kore-agent-runner-is-a-recorded-exception-to-secrets-living-only-in-the-store-ending-with-the-spike.md) (`accepted`).

@@ -1,7 +1,7 @@
 ---
 status: active
 summary: The terms of the Undercurrent cockpit, the glanceable view of each registered service: its snapshot, publisher, glance stage, activation cell, uptime state and as-of stamp.
-last-verified: 2026-12-16
+last-verified: 2026-12-18
 owner: platform
 ---
 
@@ -10,11 +10,11 @@ owner: platform
 The cockpit is the main screen of Undercurrent. For each registered service it shows three things: the progress of its ideas, the activation of its features and its uptime. Each is a few words or one coloured mark. The screen has no ticket count. It has no text block ([Undercurrent shows each service as a cockpit of progress, activation and uptime, and a publisher sends it redacted snapshots](../decisions/0281-undercurrent-shows-each-service-as-a-cockpit-of-progress-activation-and-uptime-and-a-publisher-sends-it-redacted-snapshots.md)).
 
 **Cockpit**:
-The Undercurrent screen with one card for each registered service. A card has three parts: ideas in flight, features by environment, and uptime.
+The Undercurrent screen with one card for each product. A card shows the domains the product composes, its ideas in flight, its features by environment and the uptime of its services.
 _Avoid_: Dashboard, monitor, ticket board
 
 **Registered service**:
-A service that has a record in `infra/services/`. It is the only unit the cockpit registers. A feature is a service-prefixed app flag of the service, and an idea joins the service through the name of its flag. A function has no record and is not a unit.
+The [subject](undercurrent/GLOSSARY.md) of kind service: a service that Kore hosts for a repository that registered with Kore. It belongs to one domain and shows on the card of each product that composes that domain. It joins Undercurrent when the repository registers, without a separate step. An idea joins the service through the name of its flag.
 _Avoid_: Registered feature, registered function
 
 **Snapshot**:
@@ -52,7 +52,7 @@ The first part of a card. It shows the plan of the service as a purpose line and
 _Avoid_: Roadmap, progress bar
 
 **Subject key**:
-The opaque key of an idea, a plan or a step. The BFF mints it once, at first sight. It stays when a title, an order or a flag changes.
+The opaque key of a [subject](undercurrent/GLOSSARY.md). The BFF mints it once, at first sight. It stays when a title, an order or a flag changes.
 _Avoid_: Id, slug
 
 **Alias**:

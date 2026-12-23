@@ -1,0 +1,693 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Undercurrent cockpit snapshot",
+  "description": "One redacted snapshot that a publisher sends to Undercurrent for each registered service. Text fields hold at most 80 characters. A document is at most 64 KiB. Unknown fields are refused.",
+  "x-maxFileBytes": 65536,
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "observedAt", "generatedAt", "services", "plans", "changes"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "enum": [1] },
+    "observedAt": { "$ref": "#/$defs/utcDateTime" },
+    "generatedAt": { "$ref": "#/$defs/dateTime" },
+    "services": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/service" }
+    },
+    "plans": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/plan" }
+    },
+    "changes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/change" }
+    },
+    "mandates": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/mandate" }
+    },
+    "products": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/product" }
+    },
+    "lanes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/snapshotLane" }
+    },
+    "factory": { "$ref": "#/$defs/snapshotFactory" },
+    "lanesLeftOut": { "type": "integer", "minimum": 1 }
+  },
+  "$defs": {
+    "laneSlug": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$"
+    },
+    "laneNullableSlug": {
+      "type": ["string", "null"],
+      "pattern": "^[a-z0-9-]{1,40}$"
+    },
+    "laneText": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^(?![\\s\\S]*(ghp_|github_pat_|-----BEGIN|/home/|/Users/|~/))"
+    },
+    "laneUtcDateTime": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 80,
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    },
+    "laneCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "laneNullableCount": {
+      "type": ["integer", "null"],
+      "minimum": 0
+    },
+    "lanePullUrl": {
+      "type": "string",
+      "maxLength": 80,
+      "pattern": "^https://github\\.com/corekraft/kore/pull/[0-9]+$"
+    },
+    "laneBlocker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "sinceHours"],
+      "properties": {
+        "text": { "$ref": "#/$defs/laneText" },
+        "sinceHours": { "$ref": "#/$defs/laneNullableCount" }
+      }
+    },
+    "laneAsk": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "to"],
+      "properties": {
+        "text": { "$ref": "#/$defs/laneText" },
+        "to": { "$ref": "#/$defs/laneSlug" }
+      }
+    },
+    "lanePull": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "url", "checks", "waitingOn"],
+      "properties": {
+        "title": { "$ref": "#/$defs/laneText" },
+        "url": { "$ref": "#/$defs/lanePullUrl" },
+        "checks": {
+          "type": "string",
+          "enum": ["passing", "failing", "running", "none"]
+        },
+        "waitingOn": { "$ref": "#/$defs/laneNullableSlug" }
+      }
+    },
+    "laneWriter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "runtime", "state", "startedAt", "startMs", "memoryMb", "outcome"],
+      "properties": {
+        "name": { "$ref": "#/$defs/laneSlug" },
+        "runtime": {
+          "type": "string",
+          "enum": ["host", "sandbox"]
+        },
+        "state": {
+          "type": "string",
+          "enum": ["working", "done", "failed", "stopped"]
+        },
+        "startedAt": { "$ref": "#/$defs/laneUtcDateTime" },
+        "startMs": { "$ref": "#/$defs/laneNullableCount" },
+        "memoryMb": { "$ref": "#/$defs/laneNullableCount" },
+        "outcome": {
+          "type": "string",
+          "enum": ["none", "merged", "sent-back", "failed"]
+        }
+      }
+    },
+    "laneBenchRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["row", "writers", "startMs", "memoryMb", "outcome"],
+      "properties": {
+        "row": { "$ref": "#/$defs/laneText" },
+        "writers": { "$ref": "#/$defs/laneCount" },
+        "startMs": { "$ref": "#/$defs/laneNullableCount" },
+        "memoryMb": { "$ref": "#/$defs/laneNullableCount" },
+        "outcome": { "$ref": "#/$defs/laneText" }
+      }
+    },
+    "snapshotLane": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "observedAt", "name", "goal", "now", "lastActivityAt", "blockers", "asks", "pulls", "writers", "bench", "asOf", "silent"],
+      "properties": {
+        "schemaVersion": {
+          "type": "integer",
+          "enum": [1]
+        },
+        "observedAt": { "$ref": "#/$defs/laneUtcDateTime" },
+        "name": { "$ref": "#/$defs/laneSlug" },
+        "goal": { "$ref": "#/$defs/laneText" },
+        "now": { "$ref": "#/$defs/laneText" },
+        "lastActivityAt": { "$ref": "#/$defs/laneUtcDateTime" },
+        "blockers": {
+          "type": "array",
+          "maxItems": 5,
+          "items": { "$ref": "#/$defs/laneBlocker" }
+        },
+        "asks": {
+          "type": "array",
+          "maxItems": 5,
+          "items": { "$ref": "#/$defs/laneAsk" }
+        },
+        "pulls": {
+          "type": "array",
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/lanePull" }
+        },
+        "writers": {
+          "type": "array",
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/laneWriter" }
+        },
+        "bench": {
+          "type": "array",
+          "maxItems": 20,
+          "items": { "$ref": "#/$defs/laneBenchRow" }
+        },
+        "asOf": { "$ref": "#/$defs/utcDateTime" },
+        "silent": { "type": "boolean" }
+      }
+    },
+    "factorySlug": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$"
+    },
+    "factoryText": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^(?![\\s\\S]*(ghp_|github_pat_|-----BEGIN|/home/|/Users/|~/|@))"
+    },
+    "factoryNullableText": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^(?![\\s\\S]*(ghp_|github_pat_|-----BEGIN|/home/|/Users/|~/|@))"
+    },
+    "factoryUtcDateTime": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 80,
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    },
+    "factoryNullableUtcDateTime": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "maxLength": 80,
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    },
+    "factoryCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "factoryNullableRunId": {
+      "type": ["string", "null"],
+      "maxLength": 20,
+      "pattern": "^[0-9]+$"
+    },
+    "factoryNullableRunUrl": {
+      "type": ["string", "null"],
+      "maxLength": 80,
+      "pattern": "^https://github\\.com/corekraft/kore/actions/runs/[0-9]+$"
+    },
+    "factoryEnvState": {
+      "type": "string",
+      "enum": ["up", "down", "unknown"]
+    },
+    "factoryOwnerUrl": {
+      "type": ["string", "null"],
+      "maxLength": 80,
+      "pattern": "^https://github\\.com/corekraft/kore/(issues|pull)/[0-9]+$"
+    },
+    "factoryOwnerItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "url"],
+      "properties": {
+        "text": { "$ref": "#/$defs/factoryText" },
+        "url": { "$ref": "#/$defs/factoryOwnerUrl" }
+      }
+    },
+    "factoryTierRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tier", "open"],
+      "properties": {
+        "tier": { "$ref": "#/$defs/factorySlug" },
+        "open": { "$ref": "#/$defs/factoryCount" }
+      }
+    },
+    "factoryTerminal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host", "live", "working"],
+      "properties": {
+        "host": { "$ref": "#/$defs/factorySlug" },
+        "live": { "$ref": "#/$defs/factoryCount" },
+        "working": { "$ref": "#/$defs/factoryCount" }
+      }
+    },
+    "snapshotFactory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "observedAt", "main", "envs", "release", "owner", "totals", "asOf", "stale"],
+      "properties": {
+        "schemaVersion": {
+          "type": "integer",
+          "enum": [1]
+        },
+        "observedAt": { "$ref": "#/$defs/factoryUtcDateTime" },
+        "main": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state", "fullRun", "pushRun", "fullRunUrl", "pushRunUrl", "headSha", "checkedAt"],
+          "properties": {
+            "state": {
+              "type": "string",
+              "enum": ["green", "red", "unknown"]
+            },
+            "fullRun": { "$ref": "#/$defs/factoryNullableRunId" },
+            "pushRun": { "$ref": "#/$defs/factoryNullableRunId" },
+            "fullRunUrl": { "$ref": "#/$defs/factoryNullableRunUrl" },
+            "pushRunUrl": { "$ref": "#/$defs/factoryNullableRunUrl" },
+            "headSha": {
+              "type": ["string", "null"],
+              "pattern": "^[0-9a-f]{8}$"
+            },
+            "checkedAt": { "$ref": "#/$defs/factoryUtcDateTime" },
+            "fullRunCompletedAt": { "$ref": "#/$defs/factoryNullableUtcDateTime" },
+            "pushRunCompletedAt": { "$ref": "#/$defs/factoryNullableUtcDateTime" }
+          }
+        },
+        "envs": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["nonprod", "prod"],
+          "properties": {
+            "nonprod": { "$ref": "#/$defs/factoryEnvState" },
+            "prod": { "$ref": "#/$defs/factoryEnvState" }
+          }
+        },
+        "release": { "$ref": "#/$defs/factoryNullableText" },
+        "owner": {
+          "type": "array",
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/factoryOwnerItem" }
+        },
+        "totals": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["openPulls", "openPullsOver2h", "merged24h", "ticketsByTier", "terminals"],
+          "properties": {
+            "openPulls": { "$ref": "#/$defs/factoryCount" },
+            "openPullsOver2h": { "$ref": "#/$defs/factoryCount" },
+            "merged24h": { "$ref": "#/$defs/factoryCount" },
+            "ticketsByTier": {
+              "type": "array",
+              "maxItems": 20,
+              "items": { "$ref": "#/$defs/factoryTierRow" }
+            },
+            "terminals": {
+              "type": "array",
+              "maxItems": 4,
+              "items": { "$ref": "#/$defs/factoryTerminal" }
+            }
+          }
+        },
+        "asOf": { "$ref": "#/$defs/utcDateTime" },
+        "stale": { "type": "boolean" }
+      }
+    },
+    "mandate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "label", "tickets", "openPulls", "oldestOpenPullHours", "lastMergedAt"],
+      "properties": {
+        "name": { "$ref": "#/$defs/text" },
+        "label": { "$ref": "#/$defs/text" },
+        "tickets": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["closed", "total"],
+          "properties": {
+            "closed": { "$ref": "#/$defs/count" },
+            "total": { "$ref": "#/$defs/count" }
+          }
+        },
+        "openPulls": { "$ref": "#/$defs/count" },
+        "oldestOpenPullHours": { "$ref": "#/$defs/ageOrNone" },
+        "lastMergedAt": { "$ref": "#/$defs/mergedAt" },
+        "release": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["nonprodCommit", "mainHead", "behind"],
+          "properties": {
+            "nonprodCommit": { "$ref": "#/$defs/commit" },
+            "mainHead": { "$ref": "#/$defs/commit" },
+            "behind": { "$ref": "#/$defs/behind" }
+          }
+        }
+      }
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+    },
+    "nullableSlug": {
+      "type": ["string", "null"],
+      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+    },
+    "productName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^[^/]+$"
+    },
+    "product": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["slug", "name", "domains", "lane"],
+      "properties": {
+        "slug": { "$ref": "#/$defs/slug" },
+        "name": { "$ref": "#/$defs/productName" },
+        "domains": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/slug" }
+        },
+        "lane": { "$ref": "#/$defs/productLane" }
+      }
+    },
+    "productLane": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["working", "blocked", "spendTodayUsd", "asOf"],
+      "properties": {
+        "working": { "type": "integer", "minimum": 0 },
+        "blocked": { "type": "integer", "minimum": 0 },
+        "spendTodayUsd": { "type": ["number", "null"], "minimum": 0 },
+        "asOf": { "$ref": "#/$defs/utcDateTime" }
+      }
+    },
+    "count": {
+      "type": ["integer", "string"],
+      "minimum": 0,
+      "pattern": "^unknown$"
+    },
+    "ageOrNone": {
+      "type": ["integer", "string"],
+      "minimum": 0,
+      "pattern": "^(none|unknown)$"
+    },
+    "mergedAt": {
+      "type": "string",
+      "maxLength": 80,
+      "pattern": "^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z|none|unknown)$"
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^([0-9a-f]{40}|unknown)$"
+    },
+    "behind": {
+      "type": ["boolean", "string"],
+      "pattern": "^unknown$"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "nullableText": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "nullableDate": {
+      "type": ["string", "null"],
+      "format": "date"
+    },
+    "dateTime": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 80
+    },
+    "nullableUtcDateTime": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "maxLength": 80,
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    },
+    "nullableDateTime": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "maxLength": 80
+    },
+    "envName": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+    },
+    "utcDateTime": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 80,
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    },
+    "nullableTicketUrl": {
+      "type": ["string", "null"],
+      "maxLength": 80,
+      "pattern": "^https://github\\.com/[^\\s]+/(issues|pull)/[0-9]+$"
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["service", "purpose", "source", "steps"],
+      "properties": {
+        "service": { "$ref": "#/$defs/text" },
+        "purpose": { "$ref": "#/$defs/text" },
+        "source": { "$ref": "#/$defs/planSource" },
+        "steps": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/planStep" }
+        }
+      }
+    },
+    "planSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "version"],
+      "properties": {
+        "file": { "$ref": "#/$defs/text" },
+        "version": { "$ref": "#/$defs/text" }
+      }
+    },
+    "planStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["alias", "title", "state", "blockedCause", "replaces", "subjectKey", "lastChange", "link", "proofLink"],
+      "properties": {
+        "alias": { "$ref": "#/$defs/text" },
+        "title": { "$ref": "#/$defs/text" },
+        "state": {
+          "type": "string",
+          "enum": ["done", "now", "blocked", "next", "later"]
+        },
+        "blockedCause": { "$ref": "#/$defs/nullableText" },
+        "replaces": { "$ref": "#/$defs/nullableAliasList" },
+        "subjectKey": { "$ref": "#/$defs/text" },
+        "lastChange": { "$ref": "#/$defs/nullableUtcDateTime" },
+        "link": { "$ref": "#/$defs/nullableTicketUrl" },
+        "proofLink": { "$ref": "#/$defs/nullableTicketUrl" }
+      }
+    },
+    "change": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["subjectKey", "kind", "before", "after", "observedAt"],
+      "properties": {
+        "subjectKey": { "$ref": "#/$defs/text" },
+        "kind": {
+          "type": "string",
+          "enum": ["created", "changed", "stateChanged", "dropped", "replaced"]
+        },
+        "before": { "$ref": "#/$defs/nullableText" },
+        "after": { "$ref": "#/$defs/nullableText" },
+        "observedAt": { "$ref": "#/$defs/utcDateTime" }
+      }
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "ideas", "features", "uptime"],
+      "properties": {
+        "name": { "$ref": "#/$defs/text" },
+        "domain": { "$ref": "#/$defs/nullableSlug" },
+        "ideas": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/idea" }
+        },
+        "features": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/feature" }
+        },
+        "uptime": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/envName" },
+          "additionalProperties": { "$ref": "#/$defs/uptime" }
+        }
+      }
+    },
+    "idea": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "flag", "stage", "state", "blocked", "moneyAsk", "asOf", "subjectKey", "lastChange", "goal", "aliases", "fileGone", "replaces"],
+      "properties": {
+        "title": { "$ref": "#/$defs/text" },
+        "flag": { "$ref": "#/$defs/nullableText" },
+        "stage": {
+          "type": "string",
+          "enum": ["refine", "approved", "building", "merged", "outcome"]
+        },
+        "state": {
+          "type": "string",
+          "enum": ["queued", "building", "merged-unproven", "worked", "did-not-work", "unclear"]
+        },
+        "blocked": { "$ref": "#/$defs/blocked" },
+        "moneyAsk": { "type": "boolean" },
+        "asOf": { "$ref": "#/$defs/dateTime" },
+        "subjectKey": { "$ref": "#/$defs/text" },
+        "lastChange": { "$ref": "#/$defs/nullableUtcDateTime" },
+        "goal": { "$ref": "#/$defs/text" },
+        "aliases": { "$ref": "#/$defs/aliasList" },
+        "fileGone": { "type": "boolean" },
+        "replaces": { "$ref": "#/$defs/nullableAliasList" }
+      }
+    },
+    "alias": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "name"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["ideafile", "planfile", "flagname", "ticket", "title"]
+        },
+        "name": { "$ref": "#/$defs/text" }
+      }
+    },
+    "aliasList": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/alias" }
+    },
+    "nullableAliasList": {
+      "type": ["array", "null"],
+      "items": { "$ref": "#/$defs/alias" }
+    },
+    "blocked": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["cause", "sinceHours"],
+      "properties": {
+        "cause": { "$ref": "#/$defs/text" },
+        "sinceHours": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "feature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "group", "cells", "asOf", "subjectKey", "lastChange", "aliases"],
+      "properties": {
+        "name": { "$ref": "#/$defs/text" },
+        "group": { "$ref": "#/$defs/nullableText" },
+        "cells": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/envName" },
+          "additionalProperties": { "$ref": "#/$defs/cell" }
+        },
+        "asOf": { "$ref": "#/$defs/dateTime" },
+        "subjectKey": { "$ref": "#/$defs/text" },
+        "lastChange": { "$ref": "#/$defs/nullableUtcDateTime" },
+        "aliases": { "$ref": "#/$defs/aliasList" }
+      }
+    },
+    "cell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cell", "since", "reason"],
+      "properties": {
+        "cell": {
+          "type": "string",
+          "enum": ["blank", "off", "ready", "active", "not-proven"]
+        },
+        "since": { "$ref": "#/$defs/nullableDate" },
+        "reason": {
+          "type": ["string", "null"],
+          "enum": ["test failed", "test unclear", null]
+        }
+      }
+    },
+    "uptime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "lastRecord", "strip", "worstDay", "deploys", "asOf"],
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": ["up", "down", "unknown", "not-measured"]
+        },
+        "lastRecord": { "$ref": "#/$defs/nullableDateTime" },
+        "strip": {
+          "type": "array",
+          "maxItems": 14,
+          "items": { "$ref": "#/$defs/stripDay" }
+        },
+        "worstDay": { "$ref": "#/$defs/worstDay" },
+        "deploys": { "$ref": "#/$defs/deploys" },
+        "asOf": { "$ref": "#/$defs/dateTime" }
+      }
+    },
+    "stripDay": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["date", "upMinutes", "downMinutes"],
+      "properties": {
+        "date": { "$ref": "#/$defs/date" },
+        "upMinutes": { "type": ["integer", "null"], "minimum": 0, "maximum": 1440 },
+        "downMinutes": { "type": ["integer", "null"], "minimum": 0, "maximum": 1440 }
+      }
+    },
+    "worstDay": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["date", "downMinutes"],
+      "properties": {
+        "date": { "$ref": "#/$defs/date" },
+        "downMinutes": { "type": "integer", "minimum": 0, "maximum": 1440 }
+      }
+    },
+    "deploys": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["count", "downNear"],
+      "properties": {
+        "count": { "type": "integer", "minimum": 0 },
+        "downNear": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

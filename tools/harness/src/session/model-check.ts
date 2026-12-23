@@ -69,5 +69,5 @@ export function modelRefusal(
 }
 
 export function unknownModelRefusal(name: string, model: string): string {
-  return `${model} has no display name the harness knows, so ${name}'s model cannot be verified. Nothing was started. Pass a model the harness names, such as claude-haiku-5-5 or claude-sonnet-5-5.`;
+  return `${model} has no display name the harness knows, so ${name}'s model cannot be verified. Nothing was started. Pass a model the harness names, such as claude-haiku-5-5 or claude-sonnet-5-6.`;
 }

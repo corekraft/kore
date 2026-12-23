@@ -622,6 +622,20 @@
         "readiness": ["deployment/canary-log-reader"]
       },
       {
+        "name": "kore-agent-sandbox-runtime-classes",
+        "phase": "configuration",
+        "owner": "argocd",
+        "namespace": "agent-sandboxes",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-runtime-classes",
+        "version": "local",
+        "featureFlag": "agent-sandbox-runtime-classes",
+        "ownsCRDs": [],
+        "dependencies": [],
+        "timeout": "3m",
+        "readiness": ["runtimeclass/kata-clh-runtime-rs-writer-4gi"]
+      },
+      {
         "name": "prometheus",
         "phase": "observability",
         "namespace": "observability",
@@ -1342,7 +1356,7 @@
         "kind": "local-chart",
         "chart": "infra/charts/platform-config",
         "version": "local",
-        "ownsCRDs": [],
+        "ownsCRDs": ["backuprequests.backup.kore.dev"],
         "dependencies":
           [
             "kore-postgresql-api",
@@ -1354,7 +1368,9 @@
             "kore-local-tls"
           ],
         "timeout": "10m",
-        "readiness": ["gateway/kore-gateway"]
+        "readiness": ["gateway/kore-gateway"],
+        "readinessFlags":
+          { "crd/backuprequests.backup.kore.dev": "database-backups" }
       }
     ]
 }

@@ -22,6 +22,7 @@ export {
   serviceRegistrationsDirectory,
   type ServiceRecord,
 } from "./service-registrations.js";
+export { parseRecord } from "./yaml-record.js";
 export { probeTargetHelmArgs } from "./probe-targets.js";
 export { probeAlertHelmArgs } from "./alert-probe-rule.js";
 export { committedEnvironment, isLocalProvider } from "./provider.js";
@@ -115,6 +116,7 @@ export {
 export type {
   ApprovedImage,
   ApprovedImageManifest,
+  BackupDatabaseTarget,
   BackupFacts,
   Catalog,
   Component,
@@ -161,6 +163,7 @@ export {
   keycloakRealmWaitFlag,
   keycloakWaitFlag,
   localImageReuseFlag,
+  localUpSkipWithoutIdentityFlag,
   managedEmptyTargetCheckFlag,
   migrationWaitsForReleaseFlag,
   organizationServiceApisFlag,
@@ -183,6 +186,7 @@ export {
   serviceListenerSetsFlag,
   signinAwaitsPortal,
   suborgDeliveryProjectFlag,
+  platformHostnameOwnershipFlag,
   recordOrganizationHostFlag,
   suborgImagePolicyFlag,
   suborgTenancyFlag,
@@ -250,10 +254,12 @@ export {
   type ServiceDatabases,
 } from "./database-backup.js";
 export { loadUnprotectedDatabases } from "./backup-facts-load.js";
+export { databaseTargetErrors } from "./backup-database-targets.js";
 export {
   platformOwnedClaims,
   type PlatformOwnedClaim,
 } from "./backup-claims.js";
+export { canaryClaim, canaryDrillRecipient } from "./canary-claim.js";
 export { serviceNamespace } from "./service-namespace.js";
 export {
   checkCrossFileRules,
@@ -269,3 +275,9 @@ export {
 } from "./organization-records.js";
 
 export { sessionCookieViolations } from "./template-cookie.js";
+export { namedClients } from "./identity-named-clients.js";
+export {
+  agentClientId,
+  agentClientRequests,
+} from "./identity-agent-clients.js";
+export { koreCliClientRequests } from "./identity-cli-client.js";

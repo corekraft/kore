@@ -1,6 +1,8 @@
 agents_user: agent
 
-agents_weekly_drill_enabled: "{{ agents_loop_host and agents_local_environment.features['database-backups'] | default(false) }}"
+agents_drill_setup_enabled: "{{ agents_loop_host and agents_local_environment.features['drill-setup'] | default(false) }}"
+agents_database_backups_enabled: "{{ agents_local_environment.features['database-backups'] | default(false) }}"
+agents_weekly_drill_enabled: "{{ agents_loop_host and agents_database_backups_enabled }}"
 agents_drill_user: kore-drill
 agents_drill_home: /var/lib/kore-drill
 agents_drill_identity_path: /var/lib/kore-drill/identity.txt
@@ -14,7 +16,7 @@ agents_mise_sha256: "06f901c1f85ba68e2d91f395e0484007caa03cc9306995a5bf6e207efea
 agents_tools:
   node: "26.14.0"
   gh: "2.106.0"
-  claude: "2.1.333"
+  claude: "2.1.357"
   neovim: "0.12.6"
   mkcert: "1.4.4"
   age: "1.3.2"
@@ -73,5 +75,6 @@ agents_loop_host: true
 agents_delivery_enabled: "{{ agents_loop_host and agents_local_environment.features['kore-delivery-parent'] | default(false) }}"
 agents_scorecard_enabled: "{{ agents_loop_host and agents_local_environment.features['kore-scorecard-timer'] | default(false) }}"
 agents_ledger_copy_enabled: "{{ agents_loop_host and agents_local_environment.features['kore-ledger-copy-timer'] | default(false) }}"
+agents_ledger_offsite_copy_enabled: "{{ agents_loop_host and agents_local_environment.features['ledger-offsite-copy'] | default(false) }}"
 agents_cockpit_publish_enabled: "{{ agents_loop_host and agents_local_environment.features['kore-cockpit-publish-timer'] | default(false) }}"
 agents_gh_reader_enabled: "{{ agents_local_environment.features['gh-reader-wrapper'] | default(false) }}"

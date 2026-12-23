@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Undercurrent factory record",
+  "description": "One redacted record that the factory posts to the ingest API of Undercurrent: the state of main, the environments, the release and the wait on the owner. Text fields hold at most 80 characters and hold no path, no token and no email address. A document is at most 16 KiB. Unknown fields are refused.",
+  "x-maxFileBytes": 16384,
+  "x-schemaFile": "schema/factory-record.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "observedAt", "main", "envs", "release", "owner", "totals"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "enum": [1] },
+    "observedAt": { "$ref": "#/$defs/utcDateTime" },
+    "main": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "fullRun", "pushRun", "fullRunUrl", "pushRunUrl", "headSha", "checkedAt"],
+      "properties": {
+        "state": { "type": "string", "enum": ["green", "red", "unknown"] },
+        "fullRun": { "$ref": "#/$defs/nullableRunId" },
+        "pushRun": { "$ref": "#/$defs/nullableRunId" },
+        "fullRunUrl": { "$ref": "#/$defs/nullableRunUrl" },
+        "pushRunUrl": { "$ref": "#/$defs/nullableRunUrl" },
+        "headSha": {
+          "type": ["string", "null"],
+          "pattern": "^[0-9a-f]{8}$"
+        },
+        "checkedAt": { "$ref": "#/$defs/utcDateTime" },
+        "fullRunCompletedAt": { "$ref": "#/$defs/nullableUtcDateTime" },
+        "pushRunCompletedAt": { "$ref": "#/$defs/nullableUtcDateTime" }
+      }
+    },
+    "envs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nonprod", "prod"],
+      "properties": {
+        "nonprod": { "$ref": "#/$defs/envState" },
+        "prod": { "$ref": "#/$defs/envState" }
+      }
+    },
+    "release": { "$ref": "#/$defs/nullableText" },
+    "owner": {
+      "type": "array",
+      "maxItems": 10,
+      "items": { "$ref": "#/$defs/ownerItem" }
+    },
+    "totals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["openPulls", "openPullsOver2h", "merged24h", "ticketsByTier", "terminals"],
+      "properties": {
+        "openPulls": { "$ref": "#/$defs/count" },
+        "openPullsOver2h": { "$ref": "#/$defs/count" },
+        "merged24h": { "$ref": "#/$defs/count" },
+        "ticketsByTier": {
+          "type": "array",
+          "maxItems": 20,
+          "items": { "$ref": "#/$defs/tierRow" }
+        },
+        "terminals": {
+          "type": "array",
+          "maxItems": 4,
+          "items": { "$ref": "#/$defs/terminal" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^(?![\\s\\S]*(ghp_|github_pat_|-----BEGIN|/home/|/Users/|~/|@))"
+    },
+    "nullableText": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^(?![\\s\\S]*(ghp_|github_pat_|-----BEGIN|/home/|/Users/|~/|@))"
+    },
+    "utcDateTime": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 80,
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    },
+    "nullableUtcDateTime": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "maxLength": 80,
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "nullableRunId": {
+      "type": ["string", "null"],
+      "maxLength": 20,
+      "pattern": "^[0-9]+$"
+    },
+    "nullableRunUrl": {
+      "type": ["string", "null"],
+      "maxLength": 80,
+      "pattern": "^https://github\\.com/corekraft/kore/actions/runs/[0-9]+$"
+    },
+    "envState": {
+      "type": "string",
+      "enum": ["up", "down", "unknown"]
+    },
+    "ownerUrl": {
+      "type": ["string", "null"],
+      "maxLength": 80,
+      "pattern": "^https://github\\.com/corekraft/kore/(issues|pull)/[0-9]+$"
+    },
+    "ownerItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "url"],
+      "properties": {
+        "text": { "$ref": "#/$defs/text" },
+        "url": { "$ref": "#/$defs/ownerUrl" }
+      }
+    },
+    "tierRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tier", "open"],
+      "properties": {
+        "tier": { "$ref": "#/$defs/slug" },
+        "open": { "$ref": "#/$defs/count" }
+      }
+    },
+    "terminal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host", "live", "working"],
+      "properties": {
+        "host": { "$ref": "#/$defs/slug" },
+        "live": { "$ref": "#/$defs/count" },
+        "working": { "$ref": "#/$defs/count" }
+      }
+    }
+  }
+}

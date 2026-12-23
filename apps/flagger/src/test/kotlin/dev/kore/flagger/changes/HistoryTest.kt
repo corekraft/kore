@@ -5,10 +5,23 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.springframework.test.web.servlet.MvcResult
+import java.util.UUID
 
 class HistoryTest : ApiTest() {
     private fun history(flag: String, key: String = OPERATOR, app: String = this.app) =
         request("GET", "/api/v1/apps/$app/flags/$flag/history", key)
+
+    private fun undo(
+        flag: String,
+        revision: Long,
+        changeId: Long,
+        key: String = PLATFORM,
+        idempotencyKey: String = "undo-${UUID.randomUUID()}",
+    ): MvcResult = request(
+        "POST", "/api/v1/apps/$app/flags/$flag/undo", key,
+        """{"base_revision":$revision,"change_id":$changeId,"reason":"the signal went red after the advance"}""", idempotencyKey,
+    )
 
     @Test
     fun `history shows a declare, an audience change, a stage record, an advance and a return, in order, and holds no subject`() {
@@ -64,5 +77,64 @@ class HistoryTest : ApiTest() {
         assertEquals(403, history("screen", APP_KEY).status())
         assertEquals("ROLE_REFUSED", history("screen", APP_KEY).code())
         assertEquals(401, request("GET", "/api/v1/apps/$app/flags/screen/history", null).status())
+    }
+
+    @Test
+    fun `history rows carry the change_id that the write answers returned`() {
+        declareFlag("screen")
+        passTheStageMinimum()
+        val audience = nameUser("screen", "user-a", 1)
+        check(audience.status() == 200)
+        val advanced = advance("screen", 2)
+        check(advanced.status() == 200)
+        val returned = returnFlag("screen", 3, 0)
+        check(returned.status() == 200)
+
+        val idByKind = history("screen").json().toList().associate { it.path("kind").stringValue() to it.path("change_id").asLong() }
+
+        assertEquals(
+            listOf(
+                audience.json().path("change_id").asLong(),
+                advanced.json().path("change_id").asLong(),
+                returned.json().path("change_id").asLong(),
+            ),
+            listOf(idByKind["audience"], idByKind["advance"], idByKind["return"]),
+        )
+    }
+
+    @Test
+    fun `the change_id of a row of kind undo is the id of the undo row`() {
+        declareFlag("screen")
+        passTheStageMinimum()
+        check(nameUser("screen", "user-a", 1).status() == 200)
+        val advanced = advance("screen", 2)
+        check(advanced.status() == 200)
+        val undone = undo("screen", 3, advanced.json().path("change_id").asLong())
+        check(undone.status() == 200) { undone.text() }
+
+        val last = history("screen").json().toList().last()
+
+        assertEquals("undo", last.path("kind").stringValue())
+        assertEquals(undone.json().path("change_id").asLong(), last.path("change_id").asLong())
+        assertEquals(advanced.json().path("change_id").asLong(), last.path("proof").path("undone_change_id").asLong())
+    }
+
+    @Test
+    fun `the change_id of each row is a whole number, and the numbers grow in the order of the rows`() {
+        declareFlag("screen")
+        passTheStageMinimum()
+        check(nameUser("screen", "user-a", 1).status() == 200)
+        check(advance("screen", 2).status() == 200)
+        check(returnFlag("screen", 3, 0).status() == 200)
+
+        val rows = history("screen").json().toList()
+        val ids = rows.map { it.path("change_id") }
+
+        assertEquals(5, rows.size, "The flow declares, names a user, advances and returns, with a stage record, so five rows.")
+        assertTrue(ids.all { it.isIntegralNumber }, "Every row needs a whole number change_id. Read the history answer.")
+        assertTrue(
+            ids.map { it.asLong() }.zipWithNext().all { (earlier, later) -> earlier < later },
+            "The change_id of each row must grow in the order of the rows. Read the history answer.",
+        )
     }
 }

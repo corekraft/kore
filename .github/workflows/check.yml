@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -70,6 +74,8 @@ jobs:
         run: mise run lint:comments
       - name: Check YAML collection style
         run: mise run lint:yaml-flow
+      - name: Check YAML scalar style
+        run: mise run lint:yaml-scalars
 
   scan:
     runs-on: ubuntu-latest
@@ -101,6 +107,14 @@ jobs:
       contents: read
     outputs:
       flag_service: ${{ steps.filter.outputs.flag_service }}
+      barrel_rule: ${{ steps.filter.outputs.barrel_rule }}
+      validate_catalogs: ${{ steps.filter.outputs.validate_catalogs }}
+      undercurrent: ${{ steps.filter.outputs.undercurrent }}
+      tools_static: ${{ steps.filter.outputs.tools_static }}
+      hooks_static: ${{ steps.filter.outputs.hooks_static }}
+      policy_static: ${{ steps.filter.outputs.policy_static }}
+      tofu_static: ${{ steps.filter.outputs.tofu_static }}
+      kore_unit: ${{ steps.filter.outputs.kore_unit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -113,15 +127,116 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           if [ "$EVENT_NAME" != pull_request ]; then
-            echo "flag_service=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "flag_service=true"
+              echo "barrel_rule=true"
+              echo "validate_catalogs=true"
+              echo "undercurrent=true"
+              echo "tools_static=true"
+              echo "hooks_static=true"
+              echo "policy_static=true"
+              echo "tofu_static=true"
+              echo "kore_unit=true"
+            } >> "$GITHUB_OUTPUT"
             exit 0
           fi
           changed="$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA")"
+          docs_only=false
+          if [ -n "$changed" ]; then
+            docs_only=true
+            while IFS= read -r path; do
+              case "$path" in
+                docs/*) ;;
+                AGENTS.md|.claude/*|.github/*|skills/*|tools/*|apps/*|infra/*|.codex/*) docs_only=false ;;
+                *.md) ;;
+                *) docs_only=false ;;
+              esac
+            done <<<"$changed"
+          fi
           flag_service=false
-          if grep -qE '^(apps/flagger/|\.github/workflows/check\.yml$)' <<<"$changed"; then
+          if grep -qE '^(apps/flagger/|apps/grants/|apps/lanes/|apps/credential-provider/|apps/agent-runtime/|images/keycloak/session-mapper/|\.github/workflows/check\.yml$)' <<<"$changed"; then
             flag_service=true
           fi
+          if [ "$docs_only" = true ]; then
+            flag_service=false
+          fi
           echo "flag_service=$flag_service" >> "$GITHUB_OUTPUT"
+          undercurrent=false
+          if grep -qE '^(apps/undercurrent/|\.github/workflows/check\.yml$)' <<<"$changed"; then
+            undercurrent=true
+          fi
+          barrel_rule=false
+          if grep -qE '^(tools/(kore|harness)/src/|tools/(kore|harness)/\.oxlintrc\.json$|tools/(kore|harness)/(tests/barrel-rule\.test\.mjs|package(-lock)?\.json)$|tools/kore/tests/incremental-typecheck\.test\.mjs$|\.github/workflows/check\.yml$)' <<<"$changed"; then
+            barrel_rule=true
+          fi
+          if [ "$docs_only" = true ]; then
+            barrel_rule=true
+          fi
+          echo "barrel_rule=$barrel_rule" >> "$GITHUB_OUTPUT"
+          validate_catalogs=false
+          if grep -qE '^(apps/|infra/|tools/kore/src/|\.mise\.toml$|\.github/workflows/check\.yml$)' <<<"$changed"; then
+            validate_catalogs=true
+          fi
+          if [ "$docs_only" = true ]; then
+            validate_catalogs=false
+          fi
+          echo "validate_catalogs=$validate_catalogs" >> "$GITHUB_OUTPUT"
+          if [ "$docs_only" = true ]; then
+            undercurrent=false
+          fi
+          echo "undercurrent=$undercurrent" >> "$GITHUB_OUTPUT"
+          tools_static=false
+          if grep -qE '^(tools/(kore|harness)/|\.mise\.toml$|\.github/workflows/check\.yml$)' <<<"$changed"; then
+            tools_static=true
+          fi
+          if [ "$docs_only" = true ]; then
+            tools_static=true
+          fi
+          echo "tools_static=$tools_static" >> "$GITHUB_OUTPUT"
+          hooks_static=false
+          if grep -qE '^(skills/|\.claude/|\.codex/|\.github/workflows/|tools/harness/src/|\.mise\.toml$)' <<<"$changed"; then
+            hooks_static=true
+          fi
+          echo "hooks_static=$hooks_static" >> "$GITHUB_OUTPUT"
+          policy_static=false
+          if grep -qE '^(infra/policies/|infra/charts/image-policy/|infra/charts/service-observability/|infra/observability/config/|\.mise\.toml$|\.github/workflows/check\.yml$)' <<<"$changed"; then
+            policy_static=true
+          fi
+          echo "policy_static=$policy_static" >> "$GITHUB_OUTPUT"
+          tofu_static=false
+          if grep -qE '^(infra/tofu/|\.github/workflows/check\.yml$)' <<<"$changed"; then
+            tofu_static=true
+          fi
+          echo "tofu_static=$tofu_static" >> "$GITHUB_OUTPUT"
+          kore_unit=false
+          if grep -qE '^(tools/kore/|apps/|infra/|tools/harness/src/|\.mise\.toml$|\.github/workflows/check\.yml$)' <<<"$changed"; then
+            kore_unit=true
+          fi
+          if [ "$docs_only" = true ]; then
+            kore_unit=true
+          fi
+          echo "kore_unit=$kore_unit" >> "$GITHUB_OUTPUT"
+
+  undercurrent:
+    needs: changes
+    if: needs.changes.outputs.undercurrent == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: java@temurin-25.0.2+10.0.LTS
+          cache: true
+      - name: Run the Undercurrent checks under pinned Java (Testcontainers starts PostgreSQL on this runner's Docker)
+        run: mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent
 
   flag-service:
     needs: changes
@@ -141,6 +256,15 @@ jobs:
           install: true
           install_args: gradle java@temurin-25.0.2+10.0.LTS
           cache: true
+      - name: Cache the Gradle dependencies of the flag service
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/jars-*
+          key: ${{ runner.os }}-gradle-${{ hashFiles('apps/flagger/build.gradle.kts', 'apps/flagger/settings.gradle.kts', 'apps/grants/build.gradle.kts', 'apps/grants/settings.gradle.kts', 'images/keycloak/session-mapper/build.gradle.kts', 'images/keycloak/session-mapper/settings.gradle.kts', 'apps/lanes/build.gradle.kts', 'apps/lanes/settings.gradle.kts', 'apps/credential-provider/build.gradle.kts', 'apps/credential-provider/settings.gradle.kts', 'apps/agent-runtime/build.gradle.kts', 'apps/agent-runtime/settings.gradle.kts', '.mise.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
       - name: Run the flag service tests (Testcontainers starts PostgreSQL on this runner's Docker)
         run: mise run test-flagger
       - name: Count the flag service tests from the Gradle results
@@ -162,9 +286,311 @@ jobs:
               END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
           )
           echo "Counted from apps/flagger/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
+      - name: Run the session mapper tests (plain Java and JUnit, no Docker)
+        run: mise run test-session-mapper
+      - name: Count the session mapper tests from the Gradle results
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(images/keycloak/session-mapper/build/test-results/test/*.xml)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No Gradle result file under images/keycloak/session-mapper/build/test-results/test/, so no test is counted. The test step wrote no results: open it for its cause."
+            exit 1
+          fi
+          read -r tests failures errors skipped < <(
+            grep -ho '<testsuite [^>]*' "${files[@]}" | awk '
+              { for (i = 1; i <= NF; i++)
+                  if ($i ~ /^(tests|failures|errors|skipped)="[0-9]+"$/) {
+                    split($i, kv, "\"")
+                    sum[substr(kv[1], 1, length(kv[1]) - 1)] += kv[2]
+                  } }
+              END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
+          )
+          echo "Counted from images/keycloak/session-mapper/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
+      - name: Run the Grants tests (Testcontainers starts PostgreSQL on this runner's Docker)
+        run: mise run test-grants
+      - name: Count the Grants tests from the Gradle results
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(apps/grants/build/test-results/test/*.xml)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No Gradle result file under apps/grants/build/test-results/test/, so no test is counted. The test step wrote no results: open it for its cause."
+            exit 1
+          fi
+          read -r tests failures errors skipped < <(
+            grep -ho '<testsuite [^>]*' "${files[@]}" | awk '
+              { for (i = 1; i <= NF; i++)
+                  if ($i ~ /^(tests|failures|errors|skipped)="[0-9]+"$/) {
+                    split($i, kv, "\"")
+                    sum[substr(kv[1], 1, length(kv[1]) - 1)] += kv[2]
+                  } }
+              END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
+          )
+          echo "Counted from apps/grants/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
+      - name: Run the Lanes tests
+        run: mise run test-lanes
+      - name: Count the Lanes tests from the Gradle results
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(apps/lanes/build/test-results/test/*.xml)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No Gradle result file under apps/lanes/build/test-results/test/, so no test is counted. The test step wrote no results: open it for its cause."
+            exit 1
+          fi
+          read -r tests failures errors skipped < <(
+            grep -ho '<testsuite [^>]*' "${files[@]}" | awk '
+              { for (i = 1; i <= NF; i++)
+                  if ($i ~ /^(tests|failures|errors|skipped)="[0-9]+"$/) {
+                    split($i, kv, "\"")
+                    sum[substr(kv[1], 1, length(kv[1]) - 1)] += kv[2]
+                  } }
+              END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
+          )
+          echo "Counted from apps/lanes/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
+      - name: Run the credential provider tests
+        run: mise run test-credential-provider
+      - name: Run the Agent runtime tests
+        run: mise run test-agent-runtime
+      - name: Count the Agent runtime tests from the Gradle results
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(apps/agent-runtime/build/test-results/test/*.xml)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No Gradle result file under apps/agent-runtime/build/test-results/test/, so no test is counted. The test step wrote no results: open it for its cause."
+            exit 1
+          fi
+          read -r tests failures errors skipped < <(
+            grep -ho '<testsuite [^>]*' "${files[@]}" | awk '
+              { for (i = 1; i <= NF; i++)
+                  if ($i ~ /^(tests|failures|errors|skipped)="[0-9]+"$/) {
+                    split($i, kv, "\"")
+                    sum[substr(kv[1], 1, length(kv[1]) - 1)] += kv[2]
+                  } }
+              END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
+          )
+          echo "Counted from apps/agent-runtime/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
+
+  barrel-rule:
+    needs: changes
+    if: needs.changes.outputs.barrel_rule == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: node npm
+          cache: true
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Install harness dependencies
+        run: npm ci --prefix tools/harness
+      - name: Run the barrel-rule test of the CLI and the harness
+        run: mise run test-barrel-rule
+
+  validate-catalogs:
+    needs: changes
+    if: needs.changes.outputs.validate_catalogs == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: node npm
+          cache: true
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Validate catalogs
+        run: mise run validate
+
+  static-checks:
+    needs: changes
+    if: needs.changes.outputs.tools_static == 'true' || needs.changes.outputs.hooks_static == 'true' || needs.changes.outputs.policy_static == 'true' || needs.changes.outputs.tofu_static == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: node npm opa gator helm promtool opentofu
+          cache: true
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Install harness dependencies
+        run: npm ci --prefix tools/harness
+      - name: Build harness bundle
+        run: mise run harness-build
+      - name: Typecheck
+        if: needs.changes.outputs.tools_static == 'true'
+        run: npm --prefix tools/kore run check
+      - name: Harness typecheck and lint
+        if: needs.changes.outputs.tools_static == 'true'
+        run: mise run harness-check
+      - name: Kore unit specs hook
+        if: needs.changes.outputs.tools_static == 'true'
+        run: .claude/hooks/harness.sh hook unit-specs --package tools/kore
+      - name: Harness unit specs hook
+        if: needs.changes.outputs.tools_static == 'true'
+        run: .claude/hooks/harness.sh hook unit-specs --package tools/harness
+      - name: Skill links
+        if: needs.changes.outputs.hooks_static == 'true'
+        run: .claude/hooks/harness.sh hook skill-links --strict
+      - name: Workflow permissions
+        if: needs.changes.outputs.hooks_static == 'true'
+        run: .claude/hooks/harness.sh hook workflow-permissions --strict
+      - name: Settings deny list
+        if: needs.changes.outputs.hooks_static == 'true'
+        run: .claude/hooks/harness.sh guardrail deny --check
+      - name: Policy tests
+        if: needs.changes.outputs.policy_static == 'true'
+        run: mise run test-opa
+      - name: Gatekeeper policy tests
+        if: needs.changes.outputs.policy_static == 'true'
+        run: mise run test-gatekeeper
+      - name: Test Prometheus rules
+        if: needs.changes.outputs.policy_static == 'true'
+        run: mise run test-promtool
+      - name: Validate OpenTofu stacks
+        if: needs.changes.outputs.tofu_static == 'true'
+        run: mise run validate-tofu
+
+  unit-kore:
+    needs: changes
+    if: needs.changes.outputs.kore_unit == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      KORE_TEST_WORKERS: "4"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: node npm age
+          cache: true
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Install harness dependencies
+        run: npm ci --prefix tools/harness
+      - name: Build harness bundle
+        run: mise run harness-build
+      - name: Kore and reference app unit tests
+        run: mise run test-kore
+
+  knowledge-base:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: node npm
+          cache: true
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Install harness dependencies
+        run: npm ci --prefix tools/harness
+      - name: Build harness bundle
+        run: mise run harness-build
+      - name: Knowledge base
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          delays="${KB_RETRY_DELAYS:-20 40 60}"
+          limited='^capability status could not read its evidence: gh api graphql for the capability items was refused: (gh: )?(API rate limit|HTTP 403: You have exceeded a secondary rate limit|HTTP 429: Too Many Requests)'
+          code=0
+          output=""
+          run_check() {
+            code=0
+            output="$(mise run kb-check -- --strict 2>&1)" || code=$?
+            printf '%s\n' "$output"
+          }
+          only_github_skipped() {
+            total="$(printf '%s\n' "$output" | sed -En 's/^kb-check: ([0-9]+) findings?$/\1/p')"
+            if [ "$total" != 1 ]; then
+              return 1
+            fi
+            if printf '%s\n' "$output" | grep -q '^kb-check: skill audit failed'; then
+              return 1
+            fi
+            printf '%s\n' "$output" | grep -qE "$limited"
+          }
+          run_check
+          for delay in $delays; do
+            if [ "$code" -eq 0 ] || ! only_github_skipped; then
+              break
+            fi
+            echo "GitHub rate limit: GitHub refused the issue read of kb-check. Retry in $delay seconds."
+            sleep "$delay"
+            run_check
+          done
+          if [ "$code" -eq 0 ]; then
+            exit 0
+          fi
+          if only_github_skipped; then
+            echo "::notice::GitHub rate limit: kb-check skipped its capability status part, which reads the GitHub issue state. Every part that reads only the checkout ran and passed. Rerun the job after the limit resets."
+            {
+              echo "### kb-check skipped one part"
+              echo "- capability status: skipped, because GitHub rate-limited the read of the issue state after retries. Every part that reads only the checkout ran and passed. Rerun the job after the limit resets to run it."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          exit "$code"
 
   check:
-    needs: [fast, scan, changes, flag-service]
+    needs:
+      - fast
+      - scan
+      - changes
+      - flag-service
+      - barrel-rule
+      - validate-catalogs
+      - undercurrent
+      - static-checks
+      - unit-kore
+      - knowledge-base
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

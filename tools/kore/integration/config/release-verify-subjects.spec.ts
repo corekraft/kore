@@ -13,6 +13,12 @@ const currentAppSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@230ed42ce8b417f70d8d05d2c4c294bf8e070ffd";
 const nextAppSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@72647a9e49adff742e94cb42217c07dc15ec9cf8";
+const antepenultimateAppSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@35f131b583f2e56a8e4cadf513b914981a5ff696";
+const penultimateAppSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@17c325a7249ac73e60e6964dd2a2e4fd2eef0147";
+const newestAppSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@b0cf702dce033b19dff40c4dfa73359fc1606c2c";
 const releaseSubjects = [
   "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.1.1",
   "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.2.0",
@@ -40,6 +46,9 @@ for (const environment of ["nonprod", "prod"]) {
       middleAppSubject,
       currentAppSubject,
       ...(environment === "nonprod" ? [nextAppSubject] : []),
+      antepenultimateAppSubject,
+      penultimateAppSubject,
+      newestAppSubject,
     ]);
   });
 }

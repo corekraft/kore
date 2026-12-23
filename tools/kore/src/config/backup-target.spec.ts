@@ -1,5 +1,9 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { backupSchema, backupTargetErrors } from "./backup-target.js";
+import {
+  backupSchema,
+  backupTargetErrors,
+  jobRecipientErrors,
+} from "./backup-target.js";
 import {
   fakeEnvironment,
   fakeRepository,
@@ -227,6 +231,22 @@ test("with database-backups on, validate refuses a single recipient by name, sin
 test("with database-backups on, validate refuses two identical recipients by name, since the recovery recipient must differ from the vps one", () => {
   const errors = backupTargetErrors(jobRepository([RECIPIENT, RECIPIENT]));
   expect(errors.join("\n")).toContain("list the same recipient twice");
+});
+
+test("with database-backups on, validate says the recovery recipient is not set when .sops.yaml lists only the vps recipient, or none", () => {
+  const notSet = "the recovery recipient is not set";
+  expect(backupTargetErrors(jobRepository([RECIPIENT])).join("\n")).toContain(
+    notSet,
+  );
+  expect(backupTargetErrors(jobRepository(undefined)).join("\n")).toContain(
+    notSet,
+  );
+});
+
+test("with database-backups off, the job recipient check returns no error for an unset recipient", () => {
+  expect(jobRecipientErrors({ "database-backups": false }, "vps", [])).toEqual(
+    [],
+  );
 });
 
 test("with database-backups on, validate refuses a kore-backup image that is not pinned by digest, by name", () => {

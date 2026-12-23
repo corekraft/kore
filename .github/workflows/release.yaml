@@ -2,6 +2,8 @@ on:
   push:
     branches: [main]
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  schedule:
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -9,7 +11,7 @@ permissions:
 
 jobs:
   integration:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -34,7 +36,7 @@ jobs:
 
   release-please:
     needs: integration
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -68,6 +70,25 @@ jobs:
     steps:
       - name: Run the signing workflow at the new tag
         run: gh workflow run release.yaml --ref "refs/tags/$TAG"
+
+  guard:
+    if: github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: release-tag-guard
+      cancel-in-progress: false
+    permissions:
+      actions: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Start the missing tag run of the newest release tag
+        run: .github/scripts/release-tag-guard.sh
 
   release:
     if: github.ref_type == 'tag'
@@ -272,6 +293,60 @@ jobs:
           name: kore-backup-image.lock.json
           path: kore-backup-image.lock.json
           if-no-files-found: error
+      - name: Install Java and Gradle for the session mapper jar
+        run: mise install java@temurin-25.0.2+10.0.LTS gradle@9.9.1
+      - name: Build the session mapper jar with pinned Gradle and Java
+        run: mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p images/keycloak/session-mapper jar
+      - name: Build the Keycloak image
+        env:
+          KEYCLOAK_IMAGE: ghcr.io/corekraft/kore/keycloak
+          KEYCLOAK_CONTEXT: ${{ runner.temp }}/keycloak-context
+        run: |
+          mkdir -p "$KEYCLOAK_CONTEXT"
+          cp images/keycloak/session-mapper/build/libs/keycloak-session-mapper.jar "$KEYCLOAK_CONTEXT/session-mapper.jar"
+          docker build --file images/keycloak/Dockerfile --tag "$KEYCLOAK_IMAGE:$TAG" "$KEYCLOAK_CONTEXT"
+      - name: Check that the Keycloak image loads the session mapper
+        env:
+          KEYCLOAK_IMAGE: ghcr.io/corekraft/kore/keycloak
+        run: bash images/keycloak/check-provider.sh "$KEYCLOAK_IMAGE:$TAG"
+      - name: Push, sign and verify the Keycloak image
+        env:
+          KEYCLOAK_IMAGE: ghcr.io/corekraft/kore/keycloak
+        run: |
+          docker push "$KEYCLOAK_IMAGE:$TAG"
+          KEYCLOAK_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$KEYCLOAK_IMAGE:$TAG")"
+          KEYCLOAK_DIGEST="${KEYCLOAK_DIGEST##*@}"
+          echo "KEYCLOAK_IMAGE=$KEYCLOAK_IMAGE" >> "$GITHUB_ENV"
+          echo "KEYCLOAK_DIGEST=$KEYCLOAK_DIGEST" >> "$GITHUB_ENV"
+          mise exec -- cosign sign --yes "${KEYCLOAK_IMAGE}@${KEYCLOAK_DIGEST}"
+          mise exec -- cosign verify \
+            --certificate-identity "$IDENTITY" \
+            --certificate-oidc-issuer "$ISSUER" \
+            "${KEYCLOAK_IMAGE}@${KEYCLOAK_DIGEST}"
+      - name: Write the Keycloak image lock
+        run: |
+          : "${KEYCLOAK_IMAGE:?the Keycloak image name is empty}"
+          : "${KEYCLOAK_DIGEST:?the Keycloak digest is empty}"
+          jq -n --arg signer "$IDENTITY" \
+            --arg image "$KEYCLOAK_IMAGE" --arg digest "$KEYCLOAK_DIGEST" \
+            '{version: 1, authorizedSigners: [$signer], entries: {
+              keycloak: {image: $image, digest: $digest, signer: $signer}}}' \
+            > keycloak-image.lock.json
+          cat keycloak-image.lock.json
+      - name: Verify every Keycloak lock entry
+        run: |
+          set -euo pipefail
+          jq -r '.entries[] | "\(.image)@\(.digest)"' keycloak-image.lock.json | while IFS= read -r ref; do
+            mise exec -- cosign verify \
+              --certificate-identity "$IDENTITY" \
+              --certificate-oidc-issuer "$ISSUER" \
+              "$ref" > /dev/null
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: keycloak-image.lock.json
+          path: keycloak-image.lock.json
+          if-no-files-found: error
       - name: Build, push, sign and verify the canary-prober image
         env:
           CANARY_PROBER_IMAGE: ghcr.io/corekraft/kore/canary-prober
@@ -400,12 +475,33 @@ jobs:
           # A repeated name would overwrite a mirrored copy and collapse a lock entry.
           repeated="$(jq -r .name approved.ndjson | sort | uniq -d)"
           [ -z "$repeated" ] || { echo "duplicate mirror name: $repeated" >&2; exit 1; }
-          : > entries.ndjson
-          while IFS= read -r seed; do
+          mkdir entries
+          warm_tuf="$(mktemp -d)"
+          trap 'rm -rf "$warm_tuf"' EXIT
+          TUF_ROOT="$warm_tuf" mise exec -- cosign initialize
+          verify_with_retry() {
+            local name="$1" tuf_root="$2" err_file="$3" first_error
+            shift 3
+            if TUF_ROOT="$tuf_root" mise exec -- cosign verify "$@" > /dev/null 2> "$err_file"; then
+              return 0
+            fi
+            first_error="$(grep -m1 . "$err_file" || true)"
+            echo "$name: cosign verify failed, retrying once in ${COSIGN_VERIFY_RETRY_SECONDS:-10} seconds. First error: $first_error"
+            sleep "${COSIGN_VERIFY_RETRY_SECONDS:-10}"
+            TUF_ROOT="$tuf_root" mise exec -- cosign verify "$@" > /dev/null
+          }
+          mirror_one() {
+            local index="$1" seed="$2"
+            local ref name digest upstream pulled upstream_issuer upstream_identity provenance copied tagged tuf_root verify_err
             ref="$(jq -r .ref <<< "$seed")"
             name="$(jq -r .name <<< "$seed")"
             digest="${ref##*@}"
             upstream="${ref%@*}"
+            job_dir="$(mktemp -d)"
+            trap 'rm -rf "$job_dir"' EXIT
+            tuf_root="$job_dir/tuf"
+            verify_err="$job_dir/verify.err"
+            cp -a "$warm_tuf" "$tuf_root"
             # Pull by the recorded digest; a different digest is a hard failure.
             pulled="$(mise exec -- crane digest "$ref")"
             if [ "$pulled" != "$digest" ]; then
@@ -415,10 +511,10 @@ jobs:
             if [ "$(jq -r .provenance.signed <<< "$seed")" = "true" ]; then
               upstream_issuer="$(jq -r .provenance.issuer <<< "$seed")"
               upstream_identity="$(jq -r .provenance.identity <<< "$seed")"
-              mise exec -- cosign verify \
+              verify_with_retry "$name" "$tuf_root" "$verify_err" \
                 --certificate-identity "$upstream_identity" \
                 --certificate-oidc-issuer "$upstream_issuer" \
-                "$ref" > /dev/null
+                "$ref"
               provenance="$(jq -nc --arg i "$upstream_issuer" --arg d "$upstream_identity" '{result: "verified", issuer: $i, identity: $d}')"
             else
               echo "$name: upstream publishes no signature (unsigned-upstream)"
@@ -428,25 +524,63 @@ jobs:
             # linked to the repository, so seed the link first. The copy itself
             # stays bit-identical.
             CRANE="mise exec -- crane" .github/scripts/link-mirror-package.sh "$MIRROR/$name"
-            mise exec -- crane copy "$ref" "$MIRROR/$name:$TAG"
-            copied="$(mise exec -- crane digest "$MIRROR/$name:$TAG")"
-            if [ "$copied" != "$digest" ]; then
-              echo "$name: mirror digest $copied differs from upstream $digest" >&2
-              exit 1
+            if mise exec -- crane manifest "$MIRROR/$name@$digest" > /dev/null 2>&1; then
+              mise exec -- crane tag "$MIRROR/$name@$digest" "$TAG"
+              tagged="$(mise exec -- crane digest "$MIRROR/$name:$TAG")"
+              if [ "$tagged" != "$digest" ]; then
+                echo "$name: mirror digest $tagged differs from upstream $digest" >&2
+                exit 1
+              fi
+            else
+              mise exec -- crane copy "$ref" "$MIRROR/$name:$TAG"
+              copied="$(mise exec -- crane digest "$MIRROR/$name:$TAG")"
+              if [ "$copied" != "$digest" ]; then
+                echo "$name: mirror digest $copied differs from upstream $digest" >&2
+                exit 1
+              fi
             fi
-            mise exec -- cosign sign --yes "$MIRROR/$name@$digest"
+            echo "$name: before cosign sign $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            TUF_ROOT="$tuf_root" mise exec -- cosign sign --yes "$MIRROR/$name@$digest"
             if [ "$MIRROR_LEGACY_SIGNATURE" = "true" ]; then
-              mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "$MIRROR/$name@$digest"
+              TUF_ROOT="$tuf_root" mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "$MIRROR/$name@$digest"
               mise exec -- crane manifest "$MIRROR/$name:sha256-${digest#sha256:}.sig" > /dev/null
             fi
-            mise exec -- cosign verify \
+            echo "$name: after cosign sign $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "$name: before cosign verify $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            verify_with_retry "$name" "$tuf_root" "$verify_err" \
               --certificate-identity "$IDENTITY" \
               --certificate-oidc-issuer "$ISSUER" \
-              "$MIRROR/$name@$digest" > /dev/null
+              "$MIRROR/$name@$digest"
+            echo "$name: after cosign verify $(date -u +%Y-%m-%dT%H:%M:%SZ)"
             jq -nc --arg name "$name" --arg upstream "$upstream" --arg digest "$digest" \
               --arg mirror "$MIRROR/$name@$digest" --argjson provenance "$provenance" --arg signer "$IDENTITY" \
-              '{key: $name, value: {upstream: $upstream, upstreamDigest: $digest, mirror: $mirror, provenance: $provenance, signer: $signer}}' >> entries.ndjson
-          done < approved.ndjson
+              '{key: $name, value: {upstream: $upstream, upstreamDigest: $digest, mirror: $mirror, provenance: $provenance, signer: $signer}}' > "entries/$index.ndjson"
+          }
+          mapfile -t seeds < approved.ndjson
+          running_pids=()
+          running_names=()
+          failed_code=0
+          reap_oldest() {
+            local code=0
+            wait "${running_pids[0]}" || code=$?
+            if [ "$code" -ne 0 ]; then
+              echo "${running_names[0]}: mirror failed with exit $code. Fix that image, then rerun the release. Images already started still finish." >&2
+              [ "$failed_code" -ne 0 ] || failed_code="$code"
+            fi
+            running_pids=("${running_pids[@]:1}")
+            running_names=("${running_names[@]:1}")
+          }
+          for index in "${!seeds[@]}"; do
+            while [ "${#running_pids[@]}" -ge 8 ]; do reap_oldest; done
+            [ "$failed_code" -eq 0 ] || break
+            mirror_one "$index" "${seeds[$index]}" &
+            running_pids+=("$!")
+            running_names+=("$(jq -r .name <<< "${seeds[$index]}")")
+          done
+          while [ "${#running_pids[@]}" -gt 0 ]; do reap_oldest; done
+          [ "$failed_code" -eq 0 ] || exit "$failed_code"
+          : > entries.ndjson
+          for index in "${!seeds[@]}"; do cat "entries/$index.ndjson" >> entries.ndjson; done
       - name: Write the platform image lock
         run: |
           jq -s --arg signer "$IDENTITY" \
@@ -461,7 +595,7 @@ jobs:
 
   attach-lock:
     needs: mirror
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -490,7 +624,7 @@ jobs:
 
   attach-template-lock:
     needs: release
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -519,7 +653,7 @@ jobs:
 
   attach-backstage-lock:
     needs: release
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -548,7 +682,7 @@ jobs:
 
   attach-kore-backup-lock:
     needs: release
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -575,9 +709,38 @@ jobs:
             gh release upload "$TAG" kore-backup-image.lock.json
           fi
 
+  attach-keycloak-image-lock:
+    needs: release
+    if: github.ref_type == 'tag' && github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: keycloak-image.lock.json
+      - name: Attach the Keycloak lock to the release
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx keycloak-image.lock.json; then
+            gh release download "$TAG" --pattern keycloak-image.lock.json --dir published
+            cmp published/keycloak-image.lock.json keycloak-image.lock.json || {
+              echo "release $TAG already has a different keycloak-image.lock.json; refusing to replace it" >&2
+              exit 1
+            }
+            echo "release $TAG already carries this lock"
+          else
+            gh release upload "$TAG" keycloak-image.lock.json
+          fi
+
   attach-canary-prober-lock:
     needs: release
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -606,7 +769,7 @@ jobs:
 
   attach-kore-uptime-publisher-lock:
     needs: release
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -739,14 +902,17 @@ jobs:
       IDENTITY: https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/heads/main
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: github.event_name != 'schedule'
         with:
           persist-credentials: false
       - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        if: github.event_name != 'schedule'
         with:
           install: true
           install_args: cosign crane helm
           cache: false
       - name: Log in to the registry
+        if: github.event_name != 'schedule'
         env:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
@@ -754,6 +920,7 @@ jobs:
           printf '%s' "$REGISTRY_TOKEN" | mise exec -- crane auth login ghcr.io --username "$ACTOR" --password-stdin
           printf '%s' "$REGISTRY_TOKEN" | mise exec -- helm registry login ghcr.io --username "$ACTOR" --password-stdin
       - name: Package, push and sign each configuration chart
+        if: github.event_name != 'schedule'
         run: |
           set -euo pipefail
           mise exec -- .github/scripts/package-platform-charts.sh packaged > packaged.ndjson
@@ -787,12 +954,14 @@ jobs:
               '{key: $name, value: {chart: $chart, version: $version, digest: $digest, signer: $signer}}' >> entries.ndjson
           done < packaged.ndjson
       - name: Write the platform chart lock
+        if: github.event_name != 'schedule'
         run: |
           jq -s --arg signer "$IDENTITY" \
             '{version: 1, authorizedSigners: [$signer], entries: from_entries}' entries.ndjson \
             > platform-charts.lock.json
           cat platform-charts.lock.json
       - name: Verify every chart lock entry
+        if: github.event_name != 'schedule'
         run: |
           set -euo pipefail
           jq -r '.entries[] | "\(.chart)@\(.digest)"' platform-charts.lock.json | while IFS= read -r ref; do
@@ -802,6 +971,7 @@ jobs:
               "$ref" > /dev/null
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name != 'schedule'
         with:
           name: platform-charts.lock.json-${{ github.sha }}
           path: platform-charts.lock.json
@@ -810,7 +980,7 @@ jobs:
 
   attach-chart-lock:
     needs: charts
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

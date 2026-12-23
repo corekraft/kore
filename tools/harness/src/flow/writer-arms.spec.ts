@@ -7,7 +7,7 @@ import {
   writerArmsIn,
 } from "./writer-arms.js";
 import { MODEL_PRICES } from "./writer-prices.js";
-import { HAIKU, SONNET } from "./writer-cost-support.js";
+import { event, HAIKU, linked, SONNET } from "./writer-cost-support.js";
 import {
   input,
   MINUTE,
@@ -15,6 +15,7 @@ import {
   round,
   SCENARIO,
   SPAN,
+  writer,
 } from "./writer-arms-support.js";
 
 vi.mock("./bootstrap-interval.js", () => ({
@@ -42,6 +43,30 @@ describe("writer arms: the overall comparison", () => {
       sonnet: { tier: SONNET, mergedChanges: 3, allInPerMergedChange: 2.6667 },
       difference: -2.4667,
       interval: { low: -3, high: -1 },
+    });
+  });
+
+  it("counts a Sonnet 5.6 writer's merged change on the Sonnet arm, beside the Sonnet 5.5 writers", () => {
+    const SONNET_6 = "claude-sonnet-5-6";
+    const arms = writerArmsIn(
+      [
+        ...SCENARIO,
+        writer(1 * MINUTE, "s6-writer", SONNET_6, "high", "experiment"),
+        input(50 * MINUTE, "s6-writer", SONNET_6, 1_000_000),
+        linked(55 * MINUTE, 106, "s6-writer"),
+        event(98 * MINUTE, "pr.merged", { number: 106 }),
+      ],
+      SPAN,
+      MODEL_PRICES,
+      expectedBounds,
+    );
+
+    expect(arms.overall).toMatchObject({
+      sonnet: {
+        mergedChanges: 4,
+        tiers: ["claude-sonnet-5-5", "claude-sonnet-5-6"],
+      },
+      haiku: { tiers: ["claude-haiku-5-5"] },
     });
   });
 

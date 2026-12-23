@@ -1,7 +1,7 @@
 ---
 name: judgment
 description: "Decides one step of an idea's delivery that a tool cannot decide, and ends with a plan the tick checks and acts on. Read-only: it never changes a file, the index or a pull request, and it starts no pane."
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: high
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit

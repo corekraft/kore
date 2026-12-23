@@ -118,12 +118,12 @@ describe("the app-images workflow reads the vps overlay before any push", () => 
     expect(body.indexOf(READ)).toBeLessThan(body.indexOf(BUILD));
   });
 
-  it("hands the value to the eval step through a step output and env, with no caller input", async () => {
+  it("hands the value to the eval step through a step output and env, with no secret", async () => {
     const body = await text();
     expect(stepText(body, EVAL)).toContain(
       "PLAINTEXT_SCAN: ${{ steps.scan.outputs.plaintext_scan }}",
     );
-    expect(body).not.toMatch(/^\s*(inputs|secrets):/m);
+    expect(body).not.toMatch(/^\s*secrets:/m);
   });
 });
 

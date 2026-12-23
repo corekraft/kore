@@ -74,6 +74,20 @@ spec:
     - group: constraints.gatekeeper.sh
       kind: KoreListenerSetHostnameOwnership
     {{- end }}
+    {{- if .Values.backupRequests }}
+    - group: apiextensions.k8s.io
+      kind: CustomResourceDefinition
+    {{- end }}
+    {{- if .Values.backupWatcher }}
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRole
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRoleBinding
+    {{- end }}
+    {{- if hasKey .Values.charts "kore-agent-sandbox-runtime-classes" }}
+    - group: node.k8s.io
+      kind: RuntimeClass
+    {{- end }}
   roles:
     - name: operators
       description: Platform operators change and sync the configuration

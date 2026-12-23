@@ -48,6 +48,10 @@
           "type": "string",
           "pattern": "^\\d{1,3}(\\.\\d{1,3}){3}/\\d{1,2}$"
         },
+        "unenrolledCallers": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^\\d{1,3}(\\.\\d{1,3}){3}/\\d{1,2}$" }
+        },
         "cpus": { "type": "integer", "minimum": 2 },
         "memoryMB": { "type": "integer", "minimum": 4096 },
         "kubelet": {
@@ -300,6 +304,58 @@
             "kind": {
               "enum": ["interim", "off-host"],
               "description": "interim stays on the box until an off-host target exists; off-host must lie outside the box and its cluster."
+            }
+          }
+        },
+        "databaseTargets": {
+          "type": "array",
+          "description": "The databases that go to a bucket of their own, each with its own credential and path. Each entry shares the endpoint, region, path style and kind of backup.target. A database with no entry goes to backup.target.",
+          "items": {
+            "type": "object",
+            "required": ["database", "bucket", "credentials", "servicePath"],
+            "additionalProperties": false,
+            "properties": {
+              "database": {
+                "type": "string",
+                "description": "The name of the database claim, for example flag-service-db.",
+                "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+              },
+              "bucket": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$"
+              },
+              "credentials": {
+                "type": "object",
+                "required": ["secret"],
+                "additionalProperties": false,
+                "properties": {
+                  "secret": {
+                    "type": "string",
+                    "description": "The Secret in the backup namespace that holds the key of this bucket only.",
+                    "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+                  }
+                }
+              },
+              "servicePath": {
+                "type": "object",
+                "description": "The start of the object path: <organization>/<suborganization>/svc/<service>/.",
+                "required": ["organization", "suborganization", "service"],
+                "additionalProperties": false,
+                "properties": {
+                  "organization": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$"
+                  },
+                  "suborganization": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$"
+                  },
+                  "service": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$"
+                  }
+                }
+              }
             }
           }
         },

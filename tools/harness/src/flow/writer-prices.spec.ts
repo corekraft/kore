@@ -8,9 +8,17 @@ import {
   promptStepOf,
 } from "./writer-prices.js";
 
+const SONNET_5_RATES = {
+  inputPerMTok: 2,
+  cacheWrite5mPerMTok: 2.5,
+  cacheWrite1hPerMTok: 4,
+  cacheReadPerMTok: 0.1,
+  outputPerMTok: 10,
+};
+
 describe("writer price table", () => {
   it("pins each model's published input, cache and output prices per million tokens, with the date it was read", () => {
-    expect(PRICES_AS_OF).toBe("2026-11-17");
+    expect(PRICES_AS_OF).toBe("2026-12-21");
     expect(MODEL_PRICES).toEqual({
       "claude-fable-5-2": {
         inputPerMTok: 8,
@@ -26,13 +34,8 @@ describe("writer price table", () => {
         cacheReadPerMTok: 0.2,
         outputPerMTok: 20,
       },
-      "claude-sonnet-5-5": {
-        inputPerMTok: 2,
-        cacheWrite5mPerMTok: 2.5,
-        cacheWrite1hPerMTok: 4,
-        cacheReadPerMTok: 0.1,
-        outputPerMTok: 10,
-      },
+      "claude-sonnet-5-5": SONNET_5_RATES,
+      "claude-sonnet-5-6": SONNET_5_RATES,
       "claude-haiku-5-5": {
         inputPerMTok: 0.1,
         cacheWrite5mPerMTok: 0.125,
@@ -73,5 +76,19 @@ describe("writer price table", () => {
 
   it("gives no weight to a model the table does not price, rather than a zero", () => {
     expect(priceWeight("claude-mystery-1")).toBeUndefined();
+  });
+});
+
+describe("writer price table for Sonnet 5.6", () => {
+  it("pins Sonnet 5.6's published prices, which match Sonnet 5.5's", () => {
+    expect(MODEL_PRICES["claude-sonnet-5-6"]).toEqual({
+      inputPerMTok: 2,
+      cacheWrite5mPerMTok: 2.5,
+      cacheWrite1hPerMTok: 4,
+      cacheReadPerMTok: 0.1,
+      outputPerMTok: 10,
+    });
+    expect(MODEL_PRICES["claude-sonnet-5-6"]).not.toHaveProperty("overStep");
+    expect(priceWeight("claude-sonnet-5-6")).toBeCloseTo(20, 10);
   });
 });

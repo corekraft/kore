@@ -1,7 +1,10 @@
 import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import { CommandError, type Runner } from "../runtime/index.js";
-import { fetchMainChartLock } from "./chart-lock-fetch.js";
+import {
+  fetchMainChartLock,
+  fetchNewestMainChartLock,
+} from "./chart-lock-fetch.js";
 
 vi.mock("node:fs/promises");
 
@@ -209,5 +212,83 @@ test("a failed download removes its scratch directory and writes nothing to the 
     "no valid artifacts found",
   );
   expect(rm).toHaveBeenCalledWith(scratch, { force: true, recursive: true });
+  expect(copyFile).not.toHaveBeenCalled();
+});
+
+const lockFile = "platform-charts.lock.json";
+const newer = "9c1e0d7b3a5f4e2d8c6b1a0f9e8d7c6b5a4f3e2d";
+const older = "5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c";
+const checkout = "e7a1c2b3d4f5061728394a5b6c7d8e9f00112233";
+const mainList =
+  "gh api repos/{owner}/{repo}/commits?sha=main&per_page=30 --jq .[].sha";
+const listOf = (commit: string) =>
+  `gh api repos/{owner}/{repo}/actions/artifacts?name=${lockFile}-${commit}`;
+const downloadOf = (id: number, commit: string) =>
+  `gh run download ${id} --name ${lockFile}-${commit} --dir ${scratch}`;
+const artifactOf = (commit: string, id: number, overrides = {}) =>
+  artifact({
+    name: `${lockFile}-${commit}`,
+    workflow_run: { id },
+    ...overrides,
+  });
+
+test("the newest commit of main with a charts-main artifact is downloaded, though the checkout is another commit, and the result names the commit used, the checkout and the commits passed over", async () => {
+  const { runner, run } = scripted({
+    [head]: `${checkout}\n`,
+    [auth]: "",
+    [mainList]: `${newer}\n${older}\n`,
+    [listOf(newer)]: listing(),
+    [listOf(older)]: listing(artifactOf(older, 55)),
+    [downloadOf(55, older)]: "",
+  });
+  expect(await fetchNewestMainChartLock(runner, { root, output })).toEqual({
+    commit: older,
+    checkout,
+    path: output,
+    artifact: `${lockFile}-${older}`,
+    runId: 55,
+    passedOver: 1,
+  });
+  expect(lines(run)).toEqual([
+    head,
+    auth,
+    mainList,
+    listOf(newer),
+    listOf(older),
+    downloadOf(55, older),
+  ]);
+  expect(copyFile).toHaveBeenCalledWith(`${scratch}/${lockFile}`, output);
+});
+
+test("an expired artifact on a newer commit of main is passed over, and the next usable one is downloaded", async () => {
+  const { runner, run } = scripted({
+    [head]: `${checkout}\n`,
+    [auth]: "",
+    [mainList]: `${newer}\n${older}\n`,
+    [listOf(newer)]: listing(artifactOf(newer, 66, { expired: true })),
+    [listOf(older)]: listing(artifactOf(older, 55)),
+    [downloadOf(55, older)]: "",
+  });
+  expect(
+    await fetchNewestMainChartLock(runner, { root, output }),
+  ).toMatchObject({ commit: older, passedOver: 1 });
+  expect(lines(run).some((line) => line.startsWith("gh run download 66"))).toBe(
+    false,
+  );
+});
+
+test("no commit among the newest on main has a usable charts-main artifact: fails naming how many commits were searched and the fix, and downloads nothing", async () => {
+  const { runner } = scripted({
+    [head]: `${checkout}\n`,
+    [auth]: "",
+    [mainList]: `${newer}\n${older}\n`,
+    [listOf(newer)]: listing(),
+    [listOf(older)]: listing(),
+  });
+  await expect(
+    fetchNewestMainChartLock(runner, { root, output }),
+  ).rejects.toThrow(
+    `main chart lock: none of the newest 2 commits of main has a usable charts-main artifact (${lockFile}-<commit>); the charts-main job publishes one on each push to main, so wait for the newest push's charts-main run to finish green, then rerun`,
+  );
   expect(copyFile).not.toHaveBeenCalled();
 });

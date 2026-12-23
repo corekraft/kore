@@ -11,6 +11,10 @@ spring:
 server:
   port: 8080
 management:
+  otlp:
+    metrics:
+      export:
+        enabled: false
   health:
     db:
       enabled: false
@@ -23,6 +27,7 @@ management:
       probes:
         enabled: true
 flag-service:
+  environment: kore-prod
   roles-file: classpath:roles.yaml
   keycloak-tokens:
     enabled: false

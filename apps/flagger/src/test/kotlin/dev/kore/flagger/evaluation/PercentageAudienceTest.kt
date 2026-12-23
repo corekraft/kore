@@ -1,15 +1,19 @@
 package dev.kore.flagger.evaluation
 
 import dev.kore.flagger.api.ApiTest
+import dev.kore.flagger.flags.FlagStore
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
-import org.springframework.dao.DataAccessException
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.web.servlet.MvcResult
 import java.util.UUID
 
 class PercentageAudienceTest : ApiTest() {
+    @Autowired
+    private lateinit var flagStore: FlagStore
+
     private fun declareWithMaximum(flag: String, maximumField: String = ""): MvcResult =
         request(
             "PUT", "/api/v1/apps/$app/flags/$flag", PLATFORM,
@@ -112,12 +116,12 @@ class PercentageAudienceTest : ApiTest() {
     }
 
     @Test
-    fun `the table refuses a stored percentage above the stored maximum`() {
+    fun `the store refuses a percentage above the stored maximum and keeps the stored percentage`() {
         declareWithMaximum("screen", ""","max_percentage":40""")
         jdbc.sql("UPDATE flags SET percentage = 40 WHERE app = :app").param("app", app).update()
 
-        assertThrows(DataAccessException::class.java) {
-            jdbc.sql("UPDATE flags SET percentage = 41 WHERE app = :app").param("app", app).update()
-        }
+        assertThrows(IllegalArgumentException::class.java) { flagStore.setPercentage(app, "screen", 41) }
+
+        assertEquals(40, storedPercentage("screen"))
     }
 }
