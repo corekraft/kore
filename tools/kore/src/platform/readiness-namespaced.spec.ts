@@ -70,14 +70,14 @@ test("a failure keeps its message and gives the command that shows the cause", a
   );
 });
 
-test("a Deployment with no available replica names the brake and the command that shows the pool", async () => {
+test("a Deployment with no available replica gives its cause, and names the brake and the pool for 0 replicas", async () => {
   const { check } = checkFor(
     ENTRY,
     new Error("deployment/pool has no available replicas (scaled to zero)"),
   );
 
   await expect(check!.run("5m")).rejects.toThrow(
-    "If it is at 0 replicas, its worker pool is at 0, and the brake may hold the pool there. Run `kubectl --context k3d-kore-local --namespace workers get workerpools.ate.dev` to see the replicas.",
+    "Run `kubectl --context k3d-kore-local --namespace workers describe deployment/pool` to see the cause. At 0 replicas, its worker pool is at 0, and the brake (a stop of all sandboxes by hand) may hold it there: run `kubectl --context k3d-kore-local --namespace workers get workerpools.ate.dev`, and ask who stopped them before you raise spec.replicas.",
   );
 });
 

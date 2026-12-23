@@ -49,6 +49,6 @@ test("a Deployment in another namespace at 0 replicas is not ready, and the mess
   const { wait } = waitOn([ENTRY], () => "");
 
   await expect(wait()).rejects.toThrow(
-    /^workers:deployment\/pool not ready .*deployment\/pool has no available replicas .*If it is at 0 replicas, its worker pool is at 0, and the brake may hold the pool there\. Run `kubectl --context k3d-kore-local --namespace workers get workerpools\.ate\.dev` to see the replicas\.$/,
+    /^workers:deployment\/pool not ready .*deployment\/pool has no available replicas .*describe deployment\/pool` to see the cause\. At 0 replicas, its worker pool is at 0, and the brake /,
   );
 });
