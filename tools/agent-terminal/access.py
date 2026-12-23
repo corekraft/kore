@@ -30,12 +30,17 @@ SERVICE_REMEDY = "Read the log of agent-runtime, then run the command again."
 
 class Client:
     def __init__(self, url, context, hint, address=None):
-        parts = urllib.parse.urlsplit(url)
+        unusable = "This command cannot use %s. Send https://<host>[:<port>]." % url
+        try:
+            parts = urllib.parse.urlsplit(url)
+            port = parts.port or 443
+        except ValueError:
+            raise Refused(unusable) from None
         if parts.scheme != "https" or not parts.hostname:
-            raise Refused("This command cannot use %s. Send https://<host>[:<port>]." % url)
+            raise Refused(unusable)
         self.url = url
         self.host = parts.hostname
-        self.port = parts.port or 443
+        self.port = port
         self.netloc = parts.netloc
         self.path = parts.path.rstrip("/")
         self.address = address or (self.host, self.port)
@@ -98,7 +103,7 @@ def service(url, ca, address=None):
 
 def host_and_port(address):
     host, _, port = address.rpartition(":")
-    if not host or not port.isdigit():
+    if not host or not port.isdigit() or int(port) > 65535:
         raise Refused("This command cannot use the address %s. Send --address <host>:<port>." % address)
     return host, int(port)
 
