@@ -54,11 +54,7 @@ These can read it:
 - the holder of its command and terminal routes
 - root on the node
 - a cluster administrator
-- each identity that can open the shell.
-
-A person or a service can get such an identity when it can change the router.
-It can also get one when it can create pods or PodCertificateRequests in the
-namespace of agent-runtime.
+- each identity that can open the shell, or can get one that can.
 
 ### Conditions before the first real sign-in
 
@@ -141,6 +137,11 @@ mark keeps the end after 2 hours idle.
    and then it deletes the sandbox and its disk. Condition 6 also applies. The
    lane takes no new ticket in the last 2 hours. A ticket that still runs after
    7 days stops with the sandbox.
+
+   If the archive is not confirmed, the sandbox stays signed out and takes no
+   work until the archive is confirmed. If the sign-out fails, the service tells
+   the owner at once to end the session, and the sandbox is deleted at the 7 day
+   limit also with no archive.
 
 These rules have a cost. Suspend is off, so an idle marked agent sandbox holds
 about 6 GiB of kore-nonprod and a live credential. This is acceptable for one sandbox.
