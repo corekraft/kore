@@ -7,6 +7,5 @@ await createPools({
     "/var/run/secrets/kubernetes.io/serviceaccount/token",
     "utf8",
   ),
-  atespace: process.env.GOLDEN_ATESPACE,
   log: (line) => console.log(line),
 });

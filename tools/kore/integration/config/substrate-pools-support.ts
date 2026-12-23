@@ -11,10 +11,7 @@ export interface Secret {
 
 export type Reply = (secret: Secret) => { status: number; message?: string };
 
-export async function createPools(
-  reply: Reply = () => ({ status: 201 }),
-  atespace = "golden-space",
-) {
+export async function createPools(reply: Reply = () => ({ status: 201 })) {
   const root = await findRoot();
   const script = await import(
     pathToFileURL(join(root, chart, "files/pools.mjs")).href
@@ -28,7 +25,6 @@ export async function createPools(
   const lines: string[] = [];
   const done = script.createPools({
     token: "sa-token",
-    atespace,
     log: (line: string) => lines.push(line),
     fetch: async (
       url: string,

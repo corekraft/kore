@@ -776,7 +776,7 @@
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "notApplicable": ["local", "vps", "managed-example", "nonprod", "prod"],
-        "reason": "this mark stays until a k3s run proves the parts of Agent Substrate and shows that the certificate signer cannot delete a trust bundle of another name; the record that permits their signing keys as a secrets-store exception, The Agent Substrate signing keys that a Job makes in kore-nonprod (https://github.com/corekraft/kore/pull/8542), covers only kore-nonprod and one local proof cluster"
+        "reason": "this mark stays until a k3s run proves the parts of Agent Substrate and shows that the certificate signer cannot delete a trust bundle of another name, and until the two records that permit their keys as secrets-store exceptions are on main; The Agent Substrate signing keys that a Job makes in kore-nonprod (https://github.com/corekraft/kore/pull/8542) covers only kore-nonprod and one local proof cluster, and The object store keys that a Job makes for Agent Substrate in kore-nonprod (https://github.com/corekraft/kore/pull/8591) covers only kore-nonprod"
       },
       {
         "name": "signin-test-user-proof",
@@ -1099,7 +1099,11 @@
         "applies": ["local"]
       },
       { "name": "verdict-carry", "kind": "harness", "applies": ["local"] },
-      { "name": "runtime-proof-checks", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "runtime-proof-checks",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       { "name": "flag-retire-local", "kind": "harness", "applies": ["local"] },
       {
         "name": "nonprod-clears-prod",

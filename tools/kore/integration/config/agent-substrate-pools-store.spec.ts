@@ -24,7 +24,7 @@ test("the store Secret holds one key pair for each identity and a closed and an 
     expect(pair(who).secretKey).toMatch(/^[0-9a-f]{40}$/);
   }
   expect(pair("writer").secretKey).not.toBe(pair("reader").secretKey);
-  const tags = "ate-golden/atespaces/golden-space/tags/*";
+  const tags = "ate-golden/atespaces/agent-runtime/tags/*";
   const reader = {
     name: "golden-digest-reader",
     credentials: [pair("reader")],
@@ -62,14 +62,3 @@ test("an error message of the cluster that repeats an entry of the store Secret 
     expect(error).not.toContain(value);
   }
 });
-
-test.each(["", "*", "team/*"])(
-  "refuses the atespace '%s', which is not one fixed name, and creates no Secret",
-  async (atespace) => {
-    const { sent, error } = await createPools(undefined, atespace);
-    expect(sent).toEqual([]);
-    expect(error).toBe(
-      `the atespace "${atespace}" is not one fixed name; set the value store.atespace of the chart platform-substrate-pools to the atespace of the sandbox template (lower-case letters, digits and hyphens)`,
-    );
-  },
-);

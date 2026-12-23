@@ -126,11 +126,12 @@ const keyPair = () => ({
 });
 
 const goldenBucket = "ate-golden";
+const goldenAtespace = "agent-runtime";
 
-function storeKeys(atespace) {
+function storeKeys() {
   const writer = keyPair();
   const reader = keyPair();
-  const tags = `${goldenBucket}/atespaces/${atespace}/tags/*`;
+  const tags = `${goldenBucket}/atespaces/${goldenAtespace}/tags/*`;
   const identities = (writerActions) =>
     JSON.stringify({
       identities: [
@@ -181,14 +182,9 @@ function redacted(message, values) {
     .reduce((text, value) => text.replaceAll(value, "<redacted>"), message);
 }
 
-export async function createPools({ fetch, token, atespace, log }) {
-  if (!/^[a-z0-9-]+$/.test(atespace ?? "")) {
-    throw new Error(
-      `the atespace "${atespace}" is not one fixed name; set the value store.atespace of the chart platform-substrate-pools to the atespace of the sandbox template (lower-case letters, digits and hyphens)`,
-    );
-  }
+export async function createPools({ fetch, token, log }) {
   for (const [namespace, name, make] of pools) {
-    const made = make(atespace);
+    const made = make();
     const data = Object.fromEntries(
       Object.entries(made).map(([entry, value]) => [
         entry,
