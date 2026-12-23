@@ -53,7 +53,7 @@ async function localSpecFile(spec: Record<string, unknown>): Promise<Fixture> {
   });
 }
 
-test("the Undercurrent Service record claims one database, undercurrent-db, that keeps its data and is backed up", async () => {
+test("the Undercurrent Service record claims one database, undercurrent-db, that keeps its data and declares backup true", async () => {
   const { spec } = await committedRecord();
   expect(spec.databases).toEqual([databaseEntry]);
 });
