@@ -26,7 +26,7 @@ function listsIn(files: readonly string[]): string[] {
 }
 
 describe("the hosts that an agent sandbox may reach", () => {
-  it("stand in one file alone, which the service reads", () => {
+  it("are listed two or more together by no source file but the list", () => {
     const patterns = hosts().flatMap((host) => ["-e", host]);
     const files = execFileSync("git", ["grep", "-l", "-F", ...patterns], {
       cwd: ROOT,
