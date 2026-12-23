@@ -30,9 +30,14 @@ If a worker credential sat below the suborg's own path, a reader of that suborg 
 1. A worker credential lives at `secret/data/kore-workers/<suborg>/<grant-name>`, in the field `value`, in the KV v2 mount `secret/`.
 2. The credential provider has one Kubernetes-auth role and one policy. The policy has one path for each suborg, `secret/data/kore-workers/<suborg>/+`, with the read capability only, and no other path.
 3. OpenTofu declares that policy and that role in the stack `infra/tofu/stacks/credential-provider`. The mount and the Kubernetes auth method stay with the config that the record above names.
-4. The suborg list is an input of the stack. Each suborg is one DNS label. An empty list makes an empty policy, which OpenBao refuses. The list has no default, so a run that leaves it out refuses.
+4. The suborg list is an input of the stack. Each suborg is one DNS label. An empty list makes one deny rule below `kore-workers`, so OpenBao accepts the policy and refuses every read below `kore-workers`. The list has no default, so a run that leaves it out refuses.
 5. The role binds only the ServiceAccount `credential-provider` in the namespace `kore-credential-provider`. No ServiceAccount of a suborg reader gets the role.
-6. One provider role reads every suborg under `kore-workers`. The separation between suborgs depends on the provider's check of the worker record in Grants, not on OpenBao.
+6. One provider role reads every suborg under `kore-workers`. The role reaches one thing: the read of each listed suborg's grant names, each directly below that suborg. The provider's check of the worker record in Grants is the only separation between suborgs and between grants. OpenBao does not separate them.
+7. The stack applies only to the OpenBao that reports the cluster name `kore-nonprod`. The stack holds that name in its own code. At apply, the stack reads the name at `sys/config/state/sanitized` through the client that also does the writes. A run refuses before it writes when the target reports another name, or no name. The name identifies the target; the address does not.
+8. To revoke one suborg, the person removes it from the list and applies. To revoke every suborg, the person sets the list to empty and applies. A token with the policy then gets permission denied on its next read. The policy and the role carry `prevent_destroy`, so a destroy deletes neither.
+9. Only a nonprod server config sets the name `kore-nonprod`. Its wiring is [Wire the OpenBao memory-only seal into the nonprod and prod overlays, behind the openbao flag](https://github.com/corekraft/kore/issues/6645).
+10. The owner of that wiring merges the name before the first start of the nonprod OpenBao. The owner turns on the `openbao` flag before that start. An apply of this stack is too late. An OpenBao that started earlier can keep its old name.
+11. No prod, vps or common values file sets the name. A spec test fails if one does.
 
 ## Why
 
@@ -46,5 +51,12 @@ If a worker credential sat below the suborg's own path, a reader of that suborg 
 - The contract [the worker credential](../contracts/worker-credential.md) names this path.
 - The stack README names this record.
 - Pull request [feat(secrets): the credential provider's OpenTofu stack holds one read-only policy and one Kubernetes-auth role](https://github.com/corekraft/kore/pull/8423) has the live run that proves the stack. Its comment names the head commit of that run.
-- OpenBao refuses an empty policy. On a scratch OpenBao, an apply with an empty suborg list failed. The error said that the policy parameter is empty. The policy stayed as it was. So the stack needs at least one suborg to apply.
+- OpenBao refuses an empty policy. An empty suborg list therefore renders the deny rule of decision 4. On a scratch OpenBao, that apply succeeded. A token with the policy then got permission denied for every suborg, and it got its reads back after the list named one suborg again.
+- On scratch OpenBao targets, the guard refuses three cases:
+  - a wrong name read through the writing client;
+  - a saved plan applied to another target;
+  - an apply with `-refresh=false` to another target.
+  Each refusal writes nothing. A destroy deletes neither resource.
+- The guard does not check the TLS identity of the target. It does not stop an edit of the stack.
+- The guard of decision 7 and the revoke of decision 8 are proven on a scratch OpenBao. The stack refused a target that reported another name, and it wrote no policy. A token that read a suborg got permission denied after a person removed that suborg from the list.
 - This record gives no consent to apply the stack to a cluster, and no flag turns on.
