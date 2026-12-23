@@ -280,8 +280,23 @@ async function renderWithStartupProbe(environment: string): Promise<string> {
   });
 }
 
+async function renderWithStartupProbeOff(environment: string): Promise<string> {
+  const base = await withFlagOff(environment);
+  const features = {
+    ...base.environment.features,
+    [backstageStartupProbeFlag]: false,
+  };
+  return renderWith({
+    ...base,
+    environment: { ...base.environment, features },
+  });
+}
+
 test("with backstage-startup-probe off the Backstage container has no startup probe, so its render stays as it was", async () => {
-  const deployment = document(await render("local"), "Deployment");
+  const deployment = document(
+    await renderWithStartupProbeOff("local"),
+    "Deployment",
+  );
   assert.equal(deployment.includes("startupProbe"), false);
 });
 
@@ -316,7 +331,7 @@ test("a Backstage whose start never answers ready is restarted by the kubelet, a
 });
 
 test("no probe reads the liveness path, which answers 200 even when the start has failed, so it would never restart Backstage", async () => {
-  const off = document(await render("local"), "Deployment");
+  const off = document(await renderWithStartupProbeOff("local"), "Deployment");
   const on = document(await renderWithStartupProbe("local"), "Deployment");
   assert.equal(off.includes("/.backstage/health/v1/liveness"), false);
   assert.equal(on.includes("/.backstage/health/v1/liveness"), false);
