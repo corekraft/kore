@@ -31,6 +31,8 @@ A replay of the commands of the last 7 days on the agent host replaces the audit
 
 This exception covers the rule `process-kill` only.
 
+The pull request declares `no-behaviour-change`, as [The judge precheck treats developer tooling as no behaviour change](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md) decides for a guard rule that starts to enforce.
+
 ## Consequences
 
 - A wrong refusal stops one command and no session. The message names the safe command.
