@@ -9,6 +9,12 @@
 {{- $name := $container.name }}
 {{- if ne $name $workload }}{{- $name = printf "%s-%s" $workload $name }}{{- end }}
 {{- $memory := index $values.memory $name }}
-{{- $_ := set $container "resources" (dict "requests" (dict "memory" $memory) "limits" (dict "memory" $memory)) }}
+{{- $requests := dict "memory" $memory }}
+{{- $limits := dict "memory" $memory }}
+{{- with index $values.cpu $name }}
+{{- $_ := set $requests "cpu" .request }}
+{{- $_ := set $limits "cpu" .limit }}
+{{- end }}
+{{- $_ := set $container "resources" (dict "requests" $requests "limits" $limits) }}
 {{- end }}
 {{- end }}

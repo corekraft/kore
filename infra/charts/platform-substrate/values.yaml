@@ -37,6 +37,13 @@ memory:
   atenet-router-envoy: 512Mi
   atenet-egress-envoy: 512Mi
   atenet-egress-ext-proc: 256Mi
+cpu:
+  atenet-router:
+    request: 100m
+    limit: 500m
+  atenet-router-envoy:
+    request: 100m
+    limit: "1"
 replicas:
   ate-api-server: 1
   ate-controller: 1

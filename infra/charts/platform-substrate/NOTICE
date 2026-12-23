@@ -57,8 +57,8 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    stays in the memory limit of the forwarder.
 
 14. templates/router.yaml renders atenet-router. It changes these fields of the Deployment: the
-   replica count, each image to a pinned one, and each memory request and limit, all from
-   values.yaml. It adds the one caller that the router admits: the ServiceAccount of agent-runtime,
+   replica count, each image to a pinned one, each memory request and limit, and a CPU request and
+   limit for each container, all from values.yaml. It adds the one caller that the router admits: the ServiceAccount of agent-runtime,
    in the namespace caller.namespace. Upstream leaves this list to its setup program, and a router
    with no list serves no call. The flag `agent-substrate` keeps the router off.
 
