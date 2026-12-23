@@ -7,7 +7,11 @@ import {
   databaseBackupsFlag,
   type S3Credentials,
 } from "../cluster/index.js";
-import { featureEnabled, type Repository } from "../config/index.js";
+import {
+  databaseTargetErrors,
+  featureEnabled,
+  type Repository,
+} from "../config/index.js";
 import { withSecretsRedacted } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
 
@@ -75,6 +79,12 @@ function secretOf(
   if (own === undefined) {
     throw new Error(
       `backup.databaseTargets in the ${environment} overlay names no ${database}, so nothing was read or applied; declare its bucket and Secret there first, or drop --database to write the credential of the shared target`,
+    );
+  }
+  const errors = databaseTargetErrors(declared);
+  if (errors.length > 0) {
+    throw new Error(
+      `the ${environment} overlay is refused, so nothing was read or applied: ${errors.join("; ")}`,
     );
   }
   return own.credentials.secret;
