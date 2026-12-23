@@ -61,15 +61,30 @@ Before the flag is on in an environment, no other pod there can mount /var/lib/a
 it, because patches/admission.yaml refuses the pod. The node exporter of Prometheus mounts / by
 default. local, vps, nonprod and prod turn it off. managed-example does not.
 
-To remove the component: first delete each WorkerPool while ate-controller still runs. Then
-remove the protection finalizer from the sandbox configuration by hand. <context> is the
-kubeContext of the environment, in infra/environments/<environment>/environment.yaml:
+To remove the component, do these steps in this order. <context> is the kubeContext of the
+environment, in infra/environments/<environment>/environment.yaml.
+
+First delete each WorkerPool while ate-controller still runs. This command returns when they are
+gone:
+
+    kubectl --context <context> delete workerpools.ate.dev --all --all-namespaces
+
+Then remove the protection finalizer from the sandbox configuration by hand:
 
     kubectl --context <context> patch sandboxconfig gvisor-default --type merge -p '{"metadata":{"finalizers":null}}'
 
 Without this step the sandbox configuration and its definition stay in Terminating.
 
-Then turn the flag agent-substrate off and remove the release:
+Then turn the flag agent-substrate off. This command changes the value in the checkout from which
+you run kore:
+
+    perl -pi -e 's/"agent-substrate": true/"agent-substrate": false/' infra/environments/<environment>/environment.yaml
+
+This command must then show false:
+
+    grep '"agent-substrate"' infra/environments/<environment>/environment.yaml
+
+Then remove the release:
 
     kore platform uninstall kore-agent-substrate --environment <environment> --yes
 
