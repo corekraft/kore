@@ -237,6 +237,11 @@ class SandboxService(
         return actions.run(id, command).also { touch(id) }
     }
 
+    fun openTerminal(id: String, name: String, key: String, rows: Int, cols: Int): ActorTerminal {
+        val actions = locked(sandboxLocks, id) { acting(id) { SandboxActionUnavailable(NO_TERMINALS) } }
+        return actions.terminal(id, name, key, rows, cols).also { touch(id) }
+    }
+
     private fun acting(
         id: String,
         unavailable: () -> SandboxActionUnavailable = { SandboxActionUnavailable() },

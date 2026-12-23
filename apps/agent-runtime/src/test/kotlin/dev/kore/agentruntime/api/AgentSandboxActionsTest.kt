@@ -1,6 +1,7 @@
 package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.access.Caller
+import dev.kore.agentruntime.sandbox.ActorTerminal
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
@@ -11,6 +12,7 @@ import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxActions
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxRequest
+import java.net.URI
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -22,6 +24,7 @@ import org.hamcrest.Matchers.not
 import org.junit.jupiter.api.Test
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.ResultActions
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
@@ -51,11 +54,18 @@ private class ActingCluster(
         return CommandResult("out\n", "err\n", 3)
     }
 
+    override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int): ActorTerminal {
+        record("terminal $id $name")
+        throw SandboxActionFailed("no actor in this test")
+    }
+
     private fun record(call: String) {
         if (broken) throw SandboxActionFailed("Run kubectl-ate get actor.", mayHaveRun = sends && call.startsWith("run"))
         done += call
     }
 }
+
+private const val NOT_THE_HOLDER_OF = "Only the holder of the agent sandbox "
 
 private class Later(var now: Instant = Instant.parse("2026-12-22T08:00:00Z")) : Clock() {
     override fun getZone(): ZoneId = ZoneOffset.UTC
@@ -73,9 +83,50 @@ private fun Api.act(id: String, action: String, body: String? = null): ResultAct
     return mvc.perform(if (body == null) request else request.contentType(MediaType.APPLICATION_JSON).content(body))
 }
 
+private fun Api.terminal(id: String, query: String = ""): ResultActions = mvc.perform(
+    get(URI.create("/api/v1/agent-sandboxes/$id/terminal$query")).header("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ=="),
+)
+
 class AgentSandboxActionsTest {
     private val cluster = ActingCluster()
     private val confirming = ArchivePort { ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b") }
+
+    @Test
+    fun `a caller that sees the agent sandbox and does not hold it opens no terminal`() =
+        withApi(cluster = cluster, caller = Caller("lead-1", "factory", setOf("sbx-1"))) {
+            val id = held()
+
+            terminal(id).andExpect(status().isForbidden).andExpect(jsonPath("$.code").value("NOT_THE_HOLDER"))
+
+            assertEquals(emptyList<String>(), cluster.done)
+        }
+
+    @Test
+    fun `a caller that neither holds nor steers gets 404 for the terminal`() =
+        withApi(cluster = cluster, caller = Caller("session-2", "factory", emptySet())) {
+            terminal(held()).andExpect(status().isNotFound)
+
+            assertEquals(emptyList<String>(), cluster.done)
+        }
+
+    @Test
+    fun `the holder opens the terminal that it names`() = withApi(cluster = cluster) {
+        val id = held()
+
+        terminal(id, "?name=build").andExpect(status().isBadGateway).andExpect(jsonPath("$.retry").value(true))
+
+        assertEquals(listOf("terminal $id build"), cluster.done)
+    }
+
+    @Test
+    fun `a bad terminal name, or a request that is no websocket, opens no terminal`() = withApi(cluster = cluster) {
+        val id = held()
+
+        terminal(id, "?name=a%20HTTP/1.1").andExpect(status().isBadRequest)
+        mvc.perform(get(URI.create("/api/v1/agent-sandboxes/$id/terminal"))).andExpect(status().isBadRequest)
+
+        assertEquals(emptyList<String>(), cluster.done)
+    }
 
     @Test
     fun `the holder suspends and resumes its agent sandbox`() = withApi(cluster = cluster) {
@@ -130,8 +181,8 @@ class AgentSandboxActionsTest {
             act(id, "commands", """{"command": "echo out"}""").refuses(
                 403,
                 "NOT_THE_HOLDER",
-                "Only the holder of the agent sandbox $id runs commands in it. " +
-                    "Ask the holder to run the command, or start an agent sandbox that you hold.",
+                NOT_THE_HOLDER_OF + "$id runs commands and opens terminals in it. " +
+                    "Ask the holder, or start an agent sandbox that you hold.",
             )
 
             assertEquals(emptyList<String>(), cluster.done)
