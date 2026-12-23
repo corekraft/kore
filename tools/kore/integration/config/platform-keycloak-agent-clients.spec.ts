@@ -223,6 +223,19 @@ test("gives a client without the audience no mapper", async () => {
   assert.deepEqual(documentsOf(rendered, "HardcodedClaimProtocolMapper"), []);
 });
 
+test("each mapper of an agent client with the audience orphans on delete and is never pruned by a sync", async () => {
+  const rendered = await renderWith(withAudience);
+  for (const kind of ["AudienceProtocolMapper", "HardcodedClaimProtocolMapper"]) {
+    const [mapper] = documentsOf(rendered, kind);
+    assert.equal(
+      fieldOf(mapper!, "deletionPolicy"),
+      "Orphan",
+      `the ${kind} must orphan on delete`,
+    );
+    assert.match(mapper!, /argocd\.argoproj\.io\/sync-options: Prune=false/);
+  }
+});
+
 test("fails the render for a client with the audience and no suborg, and names the client", async () => {
   await assert.rejects(
     renderWith({
