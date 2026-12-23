@@ -5,7 +5,7 @@ import java.time.Clock
 private const val MAX_URI_LENGTH = 1024
 private val CREDENTIAL_FORM = Regex("ate-secret://kore/([^/]+)/([^/]+)")
 private val ACTOR_FORM = Regex("spiffe://substrate-actor\\.local/actor/([^/]+)/sandbox-([^/]+)")
-private val NAME_FORM = Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
+internal val NAME_FORM = Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
 private val LINE_BREAKS = setOf('\r'.code.toByte(), '\n'.code.toByte())
 
 class CredentialProvider(

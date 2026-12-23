@@ -2,6 +2,7 @@ package dev.kore.credentialprovider
 
 import java.net.URI
 import java.nio.file.Path
+import java.time.Duration
 
 data class ProviderSettings(
     val enabled: Boolean,
@@ -12,6 +13,7 @@ data class ProviderSettings(
     val atespace: String,
     val grantsUrl: URI?,
     val grantsTokenFile: Path?,
+    val openBao: OpenBaoSettings?,
 ) {
     companion object {
         const val ENABLED = "KORE_CREDENTIAL_PROVIDER_ENABLED"
@@ -22,6 +24,14 @@ data class ProviderSettings(
         const val ATESPACE = "KORE_CREDENTIAL_PROVIDER_ATESPACE"
         const val GRANTS_URL = "KORE_CREDENTIAL_PROVIDER_GRANTS_URL"
         const val GRANTS_TOKEN_FILE = "KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_FILE"
+        const val OPENBAO_ADDRESS = "KORE_CREDENTIAL_PROVIDER_OPENBAO_ADDRESS"
+        const val OPENBAO_CA_FILE = "KORE_CREDENTIAL_PROVIDER_OPENBAO_CA_FILE"
+        const val OPENBAO_AUTH_MOUNT = "KORE_CREDENTIAL_PROVIDER_OPENBAO_AUTH_MOUNT"
+        const val OPENBAO_ROLE = "KORE_CREDENTIAL_PROVIDER_OPENBAO_ROLE"
+        const val OPENBAO_TOKEN_FILE = "KORE_CREDENTIAL_PROVIDER_OPENBAO_TOKEN_FILE"
+        const val OPENBAO_KV_MOUNT = "KORE_CREDENTIAL_PROVIDER_OPENBAO_KV_MOUNT"
+        const val OPENBAO_PATH_PREFIX = "KORE_CREDENTIAL_PROVIDER_OPENBAO_PATH_PREFIX"
+        const val OPENBAO_TIMEOUT_SECONDS = "KORE_CREDENTIAL_PROVIDER_OPENBAO_TIMEOUT_SECONDS"
 
         private const val DEFAULT_PORT = 8443
         private const val DEFAULT_CLIENT_SPIFFE_ID = "spiffe://cluster.local/ns/ate-system/sa/atenet-egress"
@@ -32,7 +42,8 @@ data class ProviderSettings(
                 "false" -> false
                 else -> throw IllegalArgumentException("$ENABLED is \"$value\". Set it to true or false.")
             }
-            val settings = ProviderSettings(
+            if (enabled) requireSet(env)
+            return ProviderSettings(
                 enabled = enabled,
                 port = env[PORT]?.let { it.toIntOrNull() ?: throw IllegalArgumentException("$PORT is \"$it\". Set it to a port number.") }
                     ?: DEFAULT_PORT,
@@ -42,17 +53,30 @@ data class ProviderSettings(
                 atespace = env[ATESPACE].orEmpty(),
                 grantsUrl = env[GRANTS_URL]?.let { URI.create(it) },
                 grantsTokenFile = env[GRANTS_TOKEN_FILE]?.let { Path.of(it) },
+                openBao = if (enabled) openBaoOf(env) else null,
             )
-            if (enabled) settings.requireSet(env)
-            return settings
         }
 
-        private fun ProviderSettings.requireSet(env: Map<String, String>) {
-            for (name in listOf(TLS_BUNDLE, CLIENT_CA, ATESPACE, GRANTS_URL)) {
+        private fun requireSet(env: Map<String, String>) {
+            for (name in listOf(TLS_BUNDLE, CLIENT_CA, ATESPACE, GRANTS_URL, OPENBAO_ADDRESS, OPENBAO_TOKEN_FILE)) {
                 require(!env[name].isNullOrBlank()) {
                     "$name is not set, and the credential provider is on. Set $name to its value."
                 }
             }
         }
+
+        private fun openBaoOf(env: Map<String, String>): OpenBaoSettings = OpenBaoSettings(
+            address = URI.create(env.getValue(OPENBAO_ADDRESS)),
+            caFile = env[OPENBAO_CA_FILE]?.let { Path.of(it) },
+            authMount = env[OPENBAO_AUTH_MOUNT] ?: "kubernetes",
+            role = env[OPENBAO_ROLE] ?: "kore-credential-provider",
+            tokenFile = Path.of(env.getValue(OPENBAO_TOKEN_FILE)),
+            kvMount = env[OPENBAO_KV_MOUNT] ?: "secret",
+            pathPrefix = env[OPENBAO_PATH_PREFIX] ?: "kore-workers",
+            timeout = Duration.ofSeconds(
+                env[OPENBAO_TIMEOUT_SECONDS]?.let { it.toLongOrNull() ?: throw IllegalArgumentException("$OPENBAO_TIMEOUT_SECONDS is \"$it\". Set it to a number of seconds.") }
+                    ?: 3L,
+            ),
+        )
     }
 }

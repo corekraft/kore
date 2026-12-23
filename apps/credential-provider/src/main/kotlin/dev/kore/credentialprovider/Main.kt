@@ -9,11 +9,7 @@ fun main() {
         return
     }
     val grants = GrantsWorkerGrants(settings.grantsUrl!!, { settings.grantsTokenFile?.let { Files.readString(it).trim() } })
-    val server = checkNotNull(startIfEnabled(settings, grants, UnconfiguredSecretStore, ::println))
+    val store = OpenBaoSecretStore(settings.openBao!!)
+    val server = checkNotNull(startIfEnabled(settings, grants, store, ::println))
     server.awaitTermination()
-}
-
-internal object UnconfiguredSecretStore : SecretStore {
-    override fun read(suborg: String, grantName: String): ByteArray? =
-        throw IllegalStateException("no secret store is configured yet. A later change adds the OpenBao adapter.")
 }

@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import substrate.credprovider.v1.CredentialProviderGrpc
 import substrate.credprovider.v1.FetchSecretRequest
+import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
 import java.security.PrivateKey
@@ -92,6 +93,8 @@ class CredentialProviderServerTest {
         "KORE_CREDENTIAL_PROVIDER_CLIENT_CA" to pki.caFile.toString(),
         "KORE_CREDENTIAL_PROVIDER_ATESPACE" to ATESPACE,
         "KORE_CREDENTIAL_PROVIDER_GRANTS_URL" to "http://127.0.0.1:9",
+        "KORE_CREDENTIAL_PROVIDER_OPENBAO_ADDRESS" to "http://127.0.0.1:9",
+        "KORE_CREDENTIAL_PROVIDER_OPENBAO_TOKEN_FILE" to Files.createTempFile("token", "").toString(),
     )
 
     private fun <T> withFetch(

@@ -120,12 +120,12 @@ private fun trustManagerOf(text: String): X509ExtendedTrustManager {
     return factory.trustManagers.filterIsInstance<X509ExtendedTrustManager>().first()
 }
 
-private fun pemBlocks(text: String): List<Pair<String, ByteArray>> =
+internal fun pemBlocks(text: String): List<Pair<String, ByteArray>> =
     PEM_BLOCK.findAll(text).map { match ->
         match.groupValues[1] to Base64.getMimeDecoder().decode(match.groupValues[2])
     }.toList()
 
-private fun certificateOf(der: ByteArray): X509Certificate =
+internal fun certificateOf(der: ByteArray): X509Certificate =
     CertificateFactory.getInstance("X.509").generateCertificate(der.inputStream()) as X509Certificate
 
 private fun privateKeyOf(der: ByteArray): PrivateKey {

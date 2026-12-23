@@ -1,0 +1,165 @@
+package dev.kore.credentialprovider
+
+import com.sun.net.httpserver.HttpServer
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.net.InetSocketAddress
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.Path
+import java.time.Duration
+import java.util.concurrent.CopyOnWriteArrayList
+
+class OpenBaoSecretStoreTest {
+    @TempDir
+    lateinit var dir: Path
+
+    private lateinit var stand: OpenBaoStandIn
+
+    @BeforeEach
+    fun start() {
+        stand = OpenBaoStandIn()
+        stand.start()
+    }
+
+    @AfterEach
+    fun stop() {
+        stand.close()
+    }
+
+    private fun store(tokenFile: Path = writeToken(freshSecret())): OpenBaoSecretStore = OpenBaoSecretStore(
+        OpenBaoSettings(
+            address = java.net.URI.create(stand.url),
+            caFile = null,
+            authMount = "kubernetes",
+            role = "kore-credential-provider",
+            tokenFile = tokenFile,
+            kvMount = "secret",
+            pathPrefix = "kore-workers",
+            timeout = Duration.ofSeconds(3),
+        ),
+    )
+
+    private fun writeToken(text: String): Path = Files.writeString(dir.resolve("token-${System.nanoTime()}"), text)
+
+    @Test
+    fun `reads the value below the worker path of the suborg`() {
+        val secret = freshSecret()
+        stand.readBody = """{"data":{"data":{"value":"$secret"}}}"""
+
+        val value = store().read("acme", "payments")
+
+        assertEquals(secret, String(value!!, StandardCharsets.UTF_8))
+        assertEquals(listOf("GET /v1/secret/data/kore-workers/acme/payments"), stand.requests.filter { it.startsWith("GET") })
+    }
+
+    @Test
+    fun `sends no request for a name that is not one DNS label`() {
+        val store = store()
+
+        assertThrows(IllegalArgumentException::class.java) { store.read("Acme", "payments") }
+        assertThrows(IllegalArgumentException::class.java) { store.read("acme", "pay.ments") }
+
+        assertTrue(stand.requests.isEmpty())
+    }
+
+    @Test
+    fun `gives no value for status 404`() {
+        stand.readStatus = 404
+
+        assertNull(store().read("acme", "payments"))
+    }
+
+    @Test
+    fun `gives a store failure for a redirect`() {
+        stand.readStatus = 302
+        stand.readLocation = "http://127.0.0.1:9/elsewhere"
+
+        assertThrows(StoreFailure::class.java) { store().read("acme", "payments") }
+    }
+
+    @Test
+    fun `keeps the value and the token out of each error message`() {
+        val secret = freshSecret()
+        stand.readStatus = 500
+        stand.readBody = """{"errors":["$secret"]}"""
+
+        val failure = assertThrows(StoreFailure::class.java) { store().read("acme", "payments") }
+
+        assertFalse(failure.message.orEmpty().contains(secret))
+        assertFalse(failure.message.orEmpty().contains(stand.token))
+
+        stand.readStatus = 200
+        stand.readBody = """{"data":{"data":{"value":"$secret\nsecond"}}}"""
+
+        val lineBreak = assertThrows(StoreFailure::class.java) { store().read("acme", "payments") }
+
+        assertFalse(lineBreak.message.orEmpty().contains(secret))
+    }
+
+    @Test
+    fun `reads the service account token again for each login`() {
+        val tokenFile = writeToken(freshSecret())
+        val store = store(tokenFile)
+        stand.readBody = """{"data":{"data":{"value":"${freshSecret()}"}}}"""
+        store.read("acme", "payments")
+        val rotated = freshSecret()
+        Files.writeString(tokenFile, rotated)
+
+        store.read("acme", "payments")
+
+        assertEquals(2, stand.logins.size)
+        assertTrue(stand.logins.last().contains(rotated))
+    }
+
+}
+
+private class OpenBaoStandIn : AutoCloseable {
+    private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    val token = "token-${java.util.UUID.randomUUID()}"
+    val requests = CopyOnWriteArrayList<String>()
+    val logins = CopyOnWriteArrayList<String>()
+    @Volatile var readStatus = 200
+    @Volatile var readBody = ""
+    @Volatile var readLocation: String? = null
+
+    val url: String
+        get() = "http://127.0.0.1:${server.address.port}"
+
+    fun start() {
+        server.createContext("/") { exchange ->
+            val path = exchange.requestURI.path
+            requests += "${exchange.requestMethod} $path"
+            val answer: Triple<Int, String, String?> = when {
+                exchange.requestMethod == "POST" && path == "/v1/auth/kubernetes/login" -> {
+                    logins += String(exchange.requestBody.readBytes(), StandardCharsets.UTF_8)
+                    Triple(200, """{"auth":{"client_token":"$token"}}""", null)
+                }
+                exchange.requestMethod == "GET" && path.startsWith("/v1/secret/data/kore-workers/") ->
+                    if (exchange.requestHeaders.getFirst("X-Vault-Token") == token) {
+                        Triple(readStatus, readBody, readLocation)
+                    } else {
+                        Triple(403, "", null)
+                    }
+                else -> Triple(404, "", null)
+            }
+            answer.third?.let { exchange.responseHeaders.add("Location", it) }
+            val bytes = answer.second.toByteArray(StandardCharsets.UTF_8)
+            exchange.sendResponseHeaders(answer.first, if (bytes.isEmpty()) -1 else bytes.size.toLong())
+            if (bytes.isNotEmpty()) exchange.responseBody.use { it.write(bytes) }
+            exchange.close()
+        }
+        server.start()
+    }
+
+    override fun close() {
+        server.stop(0)
+    }
+}

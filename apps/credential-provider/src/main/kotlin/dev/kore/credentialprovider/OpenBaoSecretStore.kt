@@ -1,0 +1,120 @@
+package dev.kore.credentialprovider
+
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.Path
+import java.security.KeyStore
+import java.time.Duration
+import javax.net.ssl.SSLContext
+import javax.net.ssl.TrustManagerFactory
+
+class StoreFailure(message: String) : RuntimeException(message)
+
+data class OpenBaoSettings(
+    val address: URI,
+    val caFile: Path?,
+    val authMount: String,
+    val role: String,
+    val tokenFile: Path,
+    val kvMount: String,
+    val pathPrefix: String,
+    val timeout: Duration,
+)
+
+class OpenBaoSecretStore(
+    private val settings: OpenBaoSettings,
+    private val http: HttpClient = httpClientOf(settings),
+) : SecretStore {
+    private val mapper = ObjectMapper()
+
+    override fun read(suborg: String, grantName: String): ByteArray? {
+        require(NAME_FORM.matches(suborg) && NAME_FORM.matches(grantName)) {
+            "the suborg \"$suborg\" and the grant name \"$grantName\" must each be one DNS label of at most 63 characters. Fix the URI before it reaches the store."
+        }
+        val deadline = System.nanoTime() + settings.timeout.toNanos()
+        val token = login(deadline)
+        return readValue(suborg, grantName, token, deadline)
+    }
+
+    private fun login(deadline: Long): String {
+        val jwt = Files.readString(settings.tokenFile).trim()
+        val body = mapper.createObjectNode().put("role", settings.role).put("jwt", jwt).toString()
+        val request = HttpRequest.newBuilder(settings.address.resolve("/v1/auth/${settings.authMount}/login"))
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(body))
+        val response = send(request, deadline)
+        if (response.statusCode() != 200) {
+            throw StoreFailure("OpenBao answered status ${response.statusCode()} to the login")
+        }
+        val token = parse(response.body()).path("auth").path("client_token").asText()
+        if (token.isEmpty()) throw StoreFailure("OpenBao answered the login with no client token")
+        return token
+    }
+
+    private fun readValue(suborg: String, grantName: String, token: String, deadline: Long): ByteArray? {
+        val path = "/v1/${settings.kvMount}/data/${settings.pathPrefix}/$suborg/$grantName"
+        val request = HttpRequest.newBuilder(settings.address.resolve(path))
+            .header("X-Vault-Token", token)
+            .GET()
+        val response = send(request, deadline)
+        return when (response.statusCode()) {
+            200 -> valueOf(response.body())
+            404 -> null
+            else -> throw StoreFailure("OpenBao answered status ${response.statusCode()} to the read")
+        }
+    }
+
+    private fun valueOf(body: String): ByteArray? {
+        val node = parse(body).path("data").path("data").path("value")
+        if (node.isMissingNode || node.isNull) return null
+        if (!node.isTextual) throw StoreFailure("OpenBao answered a value that is not a string")
+        val value = node.asText()
+        if (value.isEmpty()) return null
+        if (value.any { it.isISOControl() }) {
+            throw StoreFailure("the stored value has a control character. Write the value again without it.")
+        }
+        return value.toByteArray(StandardCharsets.UTF_8)
+    }
+
+    private fun parse(body: String): JsonNode =
+        try {
+            mapper.readTree(body)
+        } catch (malformed: Exception) {
+            throw StoreFailure("OpenBao answered a body that is not JSON")
+        }
+
+    private fun send(request: HttpRequest.Builder, deadline: Long): HttpResponse<String> {
+        val remaining = Duration.ofNanos(deadline - System.nanoTime())
+        if (remaining.isNegative || remaining.isZero) {
+            throw StoreFailure("OpenBao did not answer within the time limit")
+        }
+        return try {
+            http.send(request.timeout(remaining).build(), HttpResponse.BodyHandlers.ofString())
+        } catch (failure: Exception) {
+            throw StoreFailure("the request to OpenBao failed with ${failure::class.simpleName}")
+        }
+    }
+}
+
+private fun httpClientOf(settings: OpenBaoSettings): HttpClient {
+    val builder = HttpClient.newBuilder()
+        .followRedirects(HttpClient.Redirect.NEVER)
+        .connectTimeout(Duration.ofSeconds(2))
+    settings.caFile?.let { builder.sslContext(sslContextOf(it)) }
+    return builder.build()
+}
+
+private fun sslContextOf(caFile: Path): SSLContext {
+    val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null, null) }
+    pemBlocks(Files.readString(caFile)).filter { it.first == "CERTIFICATE" }.forEachIndexed { index, block ->
+        store.setCertificateEntry("openbao-ca-$index", certificateOf(block.second))
+    }
+    val factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(store) }
+    return SSLContext.getInstance("TLS").apply { init(null, factory.trustManagers, null) }
+}
