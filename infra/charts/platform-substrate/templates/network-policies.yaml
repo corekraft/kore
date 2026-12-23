@@ -10,7 +10,11 @@
 {{- $policy := fromYaml $source }}
 {{- if eq $policy.metadata.name "ate-api-server" }}
 {{- $rule := index $policy.spec.ingress 0 }}
-{{- $_ := set $rule "from" (list (index $rule.from 0) $caller $setup) }}
+{{- $from := list (index $rule.from 0) $caller }}
+{{- if include "platform-substrate.setupListed" $ }}
+{{- $from = append $from $setup }}
+{{- end }}
+{{- $_ := set $rule "from" $from }}
 {{- else if eq $policy.metadata.name "atenet-router" }}
 {{- $_ := set (index $policy.spec.ingress 0) "from" (list $caller) }}
 {{- end }}
