@@ -45,6 +45,7 @@ class AppTokenTest {
                 }
             },
             clock = clock,
+            namespaceFile = mounted.resolve("namespace"),
         )
     }
 
@@ -73,6 +74,15 @@ class AppTokenTest {
             refusal(),
         )
         assertEquals(emptyList<Any>(), sent)
+    }
+
+    @Test
+    fun `names the namespace of the running pod for the missing Secret`() {
+        mounted.resolve("namespace").writeText("agent-runtime--nonprod")
+
+        val message = refusal()
+
+        assertTrue("agent-runtime-github-app in namespace agent-runtime--nonprod, data key" in message, message)
     }
 
     @Test
