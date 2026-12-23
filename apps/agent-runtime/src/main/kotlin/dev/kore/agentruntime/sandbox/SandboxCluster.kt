@@ -26,6 +26,8 @@ interface SandboxCluster {
 
     fun unreadable(): List<String> = emptyList()
 
+    fun unrecorded(): List<String> = emptyList()
+
     fun suborgs(): Set<String> = emptySet()
 
     val keepsRecords: Boolean get() = false

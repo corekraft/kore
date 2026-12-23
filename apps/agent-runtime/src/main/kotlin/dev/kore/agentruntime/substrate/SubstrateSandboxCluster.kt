@@ -186,6 +186,13 @@ class SubstrateSandboxCluster(
 
     override fun unreadable(): List<String> = records.unreadable()
 
+    override fun unrecorded(): List<String> {
+        val present = actors()
+        val named = (records.all().map { it.spec.id } + records.unreadable()).map(::actorOf)
+        val left = present - named.toSet()
+        return if (left.isEmpty()) emptyList() else left.intersect(actors()).sorted()
+    }
+
     override fun suborgs(): Set<String> = records.all().map { it.spec.suborg }.toSet()
 
     override fun setState(id: String, state: SandboxState, holder: String?): SandboxRecord =

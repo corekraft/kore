@@ -16,16 +16,17 @@ import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.flags.WARM_POOL_SUBJECT
 import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
+import dev.kore.agentruntime.sandbox.ExpirySweeper
 import dev.kore.agentruntime.sandbox.NoArchiveAdapter
 import dev.kore.agentruntime.sandbox.ResultsPort
-import dev.kore.agentruntime.sandbox.ExpirySweeper
-import dev.kore.agentruntime.sandbox.ServiceHistory
-import dev.kore.agentruntime.sandbox.signInFor
+import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxService
+import dev.kore.agentruntime.sandbox.ServiceHistory
 import dev.kore.agentruntime.sandbox.SignInPort
 import dev.kore.agentruntime.sandbox.WarmPool
+import dev.kore.agentruntime.sandbox.signInFor
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.substrate.AteProcess
 import dev.kore.agentruntime.substrate.HistoryFile
@@ -34,12 +35,40 @@ import dev.kore.agentruntime.substrate.RouterTls
 import dev.kore.agentruntime.substrate.SandboxRecordFiles
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import java.io.File
+import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
 import java.util.UUID
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+
+private fun alarmLeftRecords(records: String) {
+    val directory = records.takeIf { it.isNotBlank() }?.let(Path::of)?.takeIf(Files::isDirectory) ?: return
+    val log = LoggerFactory.getLogger(AgentRuntimeConfiguration::class.java)
+    val left = try {
+        val files = SandboxRecordFiles(directory)
+        files.all().filter { it.spec.signIn }.map { it.spec.id } + files.unreadable()
+    } catch (failed: SandboxActionFailed) {
+        log.error(
+            "ALARM: the flag {} is off, and the service cannot read the records in {}: {}",
+            SUBSTRATE,
+            directory,
+            failed.withoutOutput,
+        )
+        return
+    }
+    if (left.isEmpty()) return
+    log.error(
+        "ALARM: the flag {} is off, so the service ends none of the agent sandboxes of these records in {}: {}. " +
+            "A person can have signed in there. Turn the flag on again, or delete their actors with kubectl-ate " +
+            "and end their sessions in the account settings.",
+        SUBSTRATE,
+        directory,
+        left.joinToString(),
+    )
+}
 
 @Configuration(proxyBeanMethods = false)
 class AgentRuntimeConfiguration {
@@ -65,7 +94,10 @@ class AgentRuntimeConfiguration {
 
     @Bean
     fun sandboxCluster(api: KubernetesApi, settings: AgentRuntimeSettings, flags: FlagSource): SandboxCluster {
-        if (!flags.isOn(SUBSTRATE, CLUSTER_SUBJECT)) return KubernetesSandboxCluster(api, settings)
+        if (!flags.isOn(SUBSTRATE, CLUSTER_SUBJECT)) {
+            alarmLeftRecords(settings.substrate.records)
+            return KubernetesSandboxCluster(api, settings)
+        }
         val substrate = settings.substrate
         check(substrate.kubeconfig.isNotBlank()) {
             "The flag $SUBSTRATE is on and agent-runtime.substrate.kubeconfig is not set. " +

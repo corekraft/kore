@@ -64,6 +64,7 @@ class SandboxService(
     private val waitingMarks = ConcurrentHashMap<String, Boolean>()
     private val signOutFailed = ConcurrentHashMap.newKeySet<String>()
     private val signInUnchecked = ConcurrentHashMap.newKeySet<String>()
+    private val alarmed = ConcurrentHashMap.newKeySet<String>()
     private val catalog = ServiceCatalog(settings.serviceImageRepository)
     private val shapes = ShapeCheck(settings.shapeLimits)
     private val noArchive = archive === NoArchiveAdapter
@@ -508,6 +509,15 @@ class SandboxService(
 
     private fun finishedLater(id: String, failed: RuntimeException) {
         log.warn("The end of the agent sandbox {} is finished later: {}", id, withoutOutput(failed))
+    }
+
+    internal fun alarmUnrecorded() = cluster.unrecorded().filter(alarmed::add).forEach { actor ->
+        log.error(
+            "ALARM: Substrate has the actor {} and no record names it, so the service never ends it. Look at it " +
+                "with kubectl-ate, then delete it. If someone signed in there, end that session in the account " +
+                "settings.",
+            actor,
+        )
     }
 
     internal fun tellUnreadable(suborgs: Collection<String>) {
