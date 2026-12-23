@@ -120,7 +120,7 @@ class AdmissionsController(
                 ErrorBody(
                     code = "shape-conflict",
                     message = "Lanes holds sandbox `$sandboxId` with another shape.",
-                    next = "Send DELETE /admissions/$sandboxId?attempt=N with the held attempt, then send the call with a higher attempt.",
+                    next = "Send DELETE /admissions/$sandboxId?attempt=${conflict.heldAttempt} with the held attempt, then send the call with a higher attempt.",
                 ),
             )
         } catch (stale: StaleAttempt) {

@@ -165,12 +165,12 @@ class AdmissionsControllerTest {
     @Test
     fun `answers 409 shape-conflict and tells the caller to delete the id first`() {
         admitted()
-        given(ledgerAdmit()).willThrow(ShapeConflict("held"))
+        given(ledgerAdmit()).willThrow(ShapeConflict("held", heldAttempt = 3))
 
         val response = controller.admit("s", "Bearer t", body())
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
         assertThat(codeOf(response.body)).isEqualTo("shape-conflict")
-        assertThat((response.body as ErrorBody).next).contains("DELETE /admissions/s", "higher attempt")
+        assertThat((response.body as ErrorBody).next).contains("DELETE /admissions/s?attempt=3", "higher attempt")
     }
 }
