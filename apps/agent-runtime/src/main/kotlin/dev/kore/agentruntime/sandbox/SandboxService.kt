@@ -45,6 +45,7 @@ class SandboxService(
     pool: WarmPool? = null,
     private val admission: AdmissionPort? = null,
     private val identity: WorkerIdentityPort? = null,
+    private val commands: CommandLog = CommandLog(),
 ) {
     private val log = LoggerFactory.getLogger(SandboxService::class.java)
     private val pool = pool ?: WarmPool(cluster, settings, clock, ids, admission)
@@ -274,9 +275,19 @@ class SandboxService(
         return keep(record) { it.copy(run = Run(to, version + 1, request)) }.run
     }
 
-    fun runCommand(id: String, command: String): CommandResult {
+    fun runCommand(id: String, command: String, key: String): CommandResult {
         val actions = locked(sandboxLocks, id) { acting(id) { SandboxActionUnavailable(NO_COMMANDS) } }
-        val result = actions.run(id, command)
+        commands.begin(id, key, command)?.let { return it }
+        val result = try {
+            actions.run(id, command)
+        } catch (failed: SandboxActionFailed) {
+            if (!failed.mayHaveRun) commands.abandon(id, key)
+            throw failed
+        } catch (refused: SandboxActionUnavailable) {
+            commands.abandon(id, key)
+            throw refused
+        }
+        commands.finish(id, key, result)
         try {
             touch(id)
         } catch (failed: RuntimeException) {
@@ -339,6 +350,7 @@ class SandboxService(
         }
         revoke(record.spec)
         cluster.delete(id)
+        commands.forget(id)
         val gone = keep(archiving) {
             it.copy(
                 state = SandboxTransitions.next(it.state, SandboxEvent.ARCHIVE_CONFIRMED),

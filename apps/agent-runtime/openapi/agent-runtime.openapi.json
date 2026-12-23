@@ -242,7 +242,10 @@
     "/api/v1/agent-sandboxes/{id}/commands": {
       "post": {
         "operationId": "runCommandInAgentSandbox",
-        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "Idempotency-Key", "in": "header", "required": true, "schema": { "type": "string" }, "description": "A new key for each new command. A repeat with the same key runs nothing again." }
+        ],
         "requestBody": {
           "required": true,
           "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommandRequest" } } }
@@ -269,7 +272,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more.",
+            "description": "SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more. REQUEST_KEY_CONFLICT: the key belongs to another command. COMMAND_OUTCOME_UNKNOWN: the command of this key was started, and the service has no result of it.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {

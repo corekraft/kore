@@ -13,6 +13,8 @@ import dev.kore.agentruntime.sandbox.ShapeRefused
 import dev.kore.agentruntime.sandbox.UnknownService
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
+import dev.kore.agentruntime.sandbox.CommandKeyReused
+import dev.kore.agentruntime.sandbox.CommandOutcomeUnknown
 import dev.kore.agentruntime.sandbox.RunStateChanged
 import dev.kore.agentruntime.sandbox.SandboxNotHeld
 import dev.kore.agentruntime.sandbox.SignInChanged
@@ -122,6 +124,14 @@ class ApiErrors {
         error,
         mapOf("id" to error.id, "runState" to error.run.state.name, "version" to error.run.version),
     )
+
+    @ExceptionHandler
+    fun commandKeyReused(error: CommandKeyReused): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "REQUEST_KEY_CONFLICT", error, emptyMap())
+
+    @ExceptionHandler
+    fun commandOutcomeUnknown(error: CommandOutcomeUnknown): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "COMMAND_OUTCOME_UNKNOWN", error, emptyMap())
 
     @ExceptionHandler
     fun actionUnavailable(error: SandboxActionUnavailable): ResponseEntity<ApiError> =

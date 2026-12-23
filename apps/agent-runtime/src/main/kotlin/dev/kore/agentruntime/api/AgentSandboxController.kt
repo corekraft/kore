@@ -110,7 +110,7 @@ class AgentSandboxController(
         return SandboxRunState(id, run.state.name, run.version)
     }
 
-    private fun turnOf(requestKey: String?, body: RunStateRequest?): Pair<String, Int> {
+    private fun requireKey(requestKey: String?): String {
         if (requestKey.isNullOrBlank()) {
             throw FieldInvalid(
                 REQUEST_KEY_HEADER,
@@ -118,24 +118,30 @@ class AgentSandboxController(
                     "and the same one to repeat a call.",
             )
         }
+        return requestKey
+    }
+
+    private fun turnOf(requestKey: String?, body: RunStateRequest?): Pair<String, Int> {
+        val key = requireKey(requestKey)
         val version = body?.version ?: throw FieldInvalid(
             "version",
             "The field version is missing. Read runVersion of the agent sandbox and send it as {\"version\": n}.",
         )
-        return requestKey to version
+        return key to version
     }
 
     @PostMapping("/{id}/commands")
     fun run(
         @PathVariable id: String,
         @RequestBody body: CommandRequest,
+        @RequestHeader(REQUEST_KEY_HEADER, required = false) requestKey: String?,
         request: HttpServletRequest,
     ): CommandResult {
         if (get(id, request).holder != callers.resolve(request).id) throw NotTheHolder(id)
         if (body.command.isBlank()) {
             throw FieldInvalid("command", "The field command is empty. Send a shell command, such as uname -a.")
         }
-        return service.runCommand(id, body.command)
+        return service.runCommand(id, body.command, requireKey(requestKey))
     }
 
     @PostMapping
