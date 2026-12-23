@@ -53,7 +53,8 @@ function world(given: World = {}) {
       calls.push({ args: [...args], options });
       const code = git[0] === "merge-base" ? (given.ancestor ?? 0) : 0;
       const stdout = answers[git.join(" ")] ?? "";
-      return Promise.resolve({ stdout, stderr: "", code });
+      const stderr = code === 0 ? "" : "fatal: bad\n";
+      return Promise.resolve({ stdout, stderr, code });
     },
   };
   return { holding: new Holding(runner, "/repo"), calls };
@@ -144,6 +145,14 @@ describe("Holding.check: what stops it", () => {
     await expect(world(given).holding.check(COMMIT)).rejects.toThrow(why);
   });
 
+  it("does not take a git failure as a verdict on the base", async () => {
+    const { holding } = world({ ancestor: 128 });
+
+    await expect(holding.check(COMMIT)).rejects.toThrow(
+      `\`git merge-base --is-ancestor ${BASE} origin/main\` failed: fatal: bad. Fix the cause that git names`,
+    );
+  });
+
   it("stops at a commit with no manifest", async () => {
     const runner: Runner = {
       run: () => Promise.resolve({ stdout: "", stderr: "", code: 0 }),
@@ -161,7 +170,7 @@ describe("Holding.check: what stops it", () => {
     };
 
     await expect(new Holding(runner, "/repo").check(COMMIT)).rejects.toThrow(
-      `\`git fetch --no-tags ${HOLDING_REPOSITORY} ${COMMIT}\` failed: not found. Check that git can read that repository (\`gh auth status\`), then run it again.`,
+      `\`git fetch --no-tags ${HOLDING_REPOSITORY} ${COMMIT}\` failed: not found. Fix the cause that git names (\`gh auth status\` shows the access to a private repository), then run it again.`,
     );
   });
 });

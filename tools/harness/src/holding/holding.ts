@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Runner, RunOptions } from "../runtime/index.js";
+import type { Runner, RunOptions, RunResult } from "../runtime/index.js";
 import {
   COMMIT_ID,
   HoldingError,
@@ -34,6 +34,11 @@ export interface Checked {
 
 type Held = Map<string, { mode: string; type: string; blob: string }>;
 
+const failed = (args: string[], { stderr }: RunResult): HoldingError =>
+  new HoldingError(
+    `\`git ${args.join(" ")}\` failed: ${stderr.trim()}. Fix the cause that git names (\`gh auth status\` shows the access to a private repository), then run it again.`,
+  );
+
 export class Holding {
   constructor(
     private readonly runner: Runner,
@@ -65,16 +70,18 @@ export class Holding {
     return { commit, ticket, base, entries };
   }
 
-  private async git(args: string[], options: RunOptions = {}): Promise<string> {
-    const done = await this.runner.run("git", [...SAFE, ...args], {
+  private run(args: string[], options: RunOptions = {}): Promise<RunResult> {
+    return this.runner.run("git", [...SAFE, ...args], {
       ...options,
       cwd: this.root,
       timeoutMs: GIT_MS,
     });
+  }
+
+  private async git(args: string[], options: RunOptions = {}): Promise<string> {
+    const done = await this.run(args, options);
     if (done.code !== 0) {
-      throw new HoldingError(
-        `\`git ${args.join(" ")}\` failed: ${done.stderr.trim()}. Check that git can read that repository (\`gh auth status\`), then run it again.`,
-      );
+      throw failed(args, done);
     }
     return done.stdout;
   }
@@ -103,13 +110,13 @@ export class Holding {
 
   private async onMain(base: string): Promise<void> {
     await this.git(["fetch", "--no-tags", "origin", "main"]);
-    const found = await this.runner.run(
-      "git",
-      [...SAFE, "merge-base", "--is-ancestor", base, "origin/main"],
-      { cwd: this.root, timeoutMs: GIT_MS },
-    );
-    if (found.code !== 0) {
+    const args = ["merge-base", "--is-ancestor", base, "origin/main"];
+    const done = await this.run(args);
+    if (done.code === 1) {
       throw refusal(`The base ${base} is not on main of corekraft/kore.`);
+    }
+    if (done.code !== 0) {
+      throw failed(args, done);
     }
   }
 
