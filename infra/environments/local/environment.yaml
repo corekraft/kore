@@ -149,6 +149,7 @@
       "retro-launch-prompt-exclusion": false,
       "judge-pattern-none": true,
       "judge-activation": true,
+      "judge-app-flag-refusals": false,
       "judge-release-proof": true,
       "judge-overlay-layers": false,
       "judge-integration-check": false,

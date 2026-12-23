@@ -9,8 +9,8 @@ import { activationOf, type ActivationSource } from "./activation-run.js";
 import type { ChangedFile } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
 import { closedIssues, type PrClosing } from "./none-evidence.js";
-import { flagSources, gateTextsOf, type Api } from "./manifest-source.js";
-import { overlayEditGatesOf } from "./overlay-edit-sources.js";
+import { featureGatesOf } from "./feature-gates.js";
+import { flagSources, type Api } from "./manifest-source.js";
 import { provesAtBase } from "./proof-at-base.js";
 export { declarationOf } from "./declaration-gate.js";
 export { withManifestSides } from "./manifest-source.js";
@@ -57,10 +57,7 @@ export async function hintsOf(
       : { overlays: [], constants: [], unreadable: [] };
   const gates =
     pattern === "feature-flagged"
-      ? {
-          ...(await gateTextsOf(api, repo, view.baseSha, view.headSha, files)),
-          ...(await overlayEditGatesOf(overlays, api, repo, view, files)),
-        }
+      ? await featureGatesOf(overlays, api, repo, view, files)
       : NO_GATES;
   const hints = hintsFor(pattern, files, overlays, constants, gates);
   if (pattern !== NONE) {

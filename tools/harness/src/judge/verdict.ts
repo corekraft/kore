@@ -212,6 +212,9 @@ const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
       ? undefined
       : `no-behaviour-change, but the diff changes behaviour in: ${(h["behaviouralPaths"] as string[]).join(", ")}`,
   "feature-flagged": (h) => {
+    if (h["appFlagRefusal"] !== undefined) {
+      return `feature-flagged, but ${h["appFlagRefusal"] as string}`;
+    }
     if (h["flagPresentAndOff"] === true) {
       return undefined;
     }

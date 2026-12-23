@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CommandContext, Runner } from "../runtime/index.js";
+import { readAppFlags } from "./app-flag-declarations.js";
 import {
   castAudit,
   closingAudit,
@@ -27,6 +28,7 @@ vi.mock("./precheck-checks.js");
 vi.mock("./live-run.js", () => ({
   attachLiveRun: async (...[, , , report]: unknown[]) => report,
 }));
+vi.mock("./app-flag-declarations.js");
 vi.mock("./checks.js");
 vi.mock("./declaration.js");
 vi.mock("./hints.js");
@@ -130,6 +132,29 @@ describe("precheck gives a feature-flagged diff its base overlays and flag const
       false,
       undefined,
     );
+  });
+
+  it("gives the app flag refusals to the hints while the local overlay has judge-app-flag-refusals on", async () => {
+    ready();
+    vi.mocked(flagSources).mockResolvedValue({
+      overlays: [
+        {
+          environment: "local",
+          features: { "judge-app-flag-refusals": true },
+        },
+      ],
+      constants: CONSTANTS,
+    });
+    vi.mocked(gateTextsOf).mockResolvedValue(GATE_TEXTS);
+    vi.mocked(readAppFlags).mockResolvedValue({
+      off: [],
+      refused: [{ flag: "shop.cart", environment: "nonprod", reason: "no" }],
+    });
+    await run();
+    expect(vi.mocked(hintsFor).mock.calls[0]?.[4]).toEqual({
+      ...GATE_TEXTS,
+      appFlagRefusal: "shop.cart in nonprod is refused: no",
+    });
   });
 
   it("reads no flag source for a pattern other than feature-flagged", async () => {

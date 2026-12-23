@@ -826,6 +826,11 @@
       { "name": "judge-pattern-none", "kind": "harness", "applies": ["local"] },
       { "name": "judge-activation", "kind": "harness", "applies": ["local"] },
       {
+        "name": "judge-app-flag-refusals",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "judge-release-proof",
         "kind": "harness",
         "applies": ["local"]

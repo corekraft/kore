@@ -294,5 +294,7 @@ export function hintsFor(
   constants: readonly FlagConstant[] = [],
   gates: FeatureGates = NO_GATE_TEXTS,
 ): Hints {
-  return BUILDERS[pattern](files, overlays, constants, gates);
+  const hints = BUILDERS[pattern](files, overlays, constants, gates);
+  const { appFlagRefusal } = gates;
+  return appFlagRefusal === undefined ? hints : { ...hints, appFlagRefusal };
 }
