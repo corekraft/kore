@@ -155,7 +155,7 @@ the limit. Nothing calls the guard yet.
 - **The limit.** 9000000000 bytes by default, just under the 10 GB that the
   account has free. A higher limit costs money, so the owner decides it.
 - **The reserve.** 500000000 bytes by default. The owner set it on 2026-12-23,
-  because the ticket that adds the guard gives no reserve. It is configurable.
+  because the ticket [feat(undercurrent): list the backup bucket and check the total against a limit](https://github.com/corekraft/kore/issues/5838) gives no reserve. It is configurable.
 - **The listed total.** The 10 GB free tier is shared by every backup bucket of
   the account. So the caller passes the bytes of every backup bucket of the
   account, at least `kore-backups` and `kore-flagger-backups`, and not the bytes
