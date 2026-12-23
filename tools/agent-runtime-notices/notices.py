@@ -68,7 +68,7 @@ class Watcher:
                 f"The entry was not written to the inbox file: {failure}. "
                 "Make the file of --inbox writable, then run this again."
             ) from failure
-        entry = [line, [sender for sender, _ in self.senders]]
+        entry = [line, []]
         written()
         state["unsent"].append(entry)
         self._save(state)
@@ -81,19 +81,19 @@ class Watcher:
         return failed
 
     def _send(self, state, entry):
-        line, waiting = entry
+        line, got = entry
         failed = []
         for sender, send in self.senders:
-            if sender not in waiting:
+            if sender in got:
                 continue
             try:
                 send(line)
             except SendFailed as failure:
                 failed.append(f"{sender}: {failure}. Check that --send names a session that runs.")
             else:
-                waiting.remove(sender)
+                got.append(sender)
                 self._save(state)
-        if not waiting:
+        if all(sender in got for sender, _ in self.senders):
             state["unsent"].remove(entry)
             self._save(state)
         return failed

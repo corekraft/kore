@@ -39,6 +39,7 @@ class WatcherTest(unittest.TestCase):
         self.inbox_fails = False
         self.failing_sends = set()
         self.stops_in_send = set()
+        self.sinks = ["first", "second"]
 
     def read(self):
         if self.answer is None:
@@ -66,7 +67,7 @@ class WatcherTest(unittest.TestCase):
         watcher = notices.Watcher(
             self.read,
             self.append,
-            [self.sender("first"), self.sender("second")],
+            [self.sender(name) for name in self.sinks],
             self.state,
             lambda: self.now,
         )
@@ -140,6 +141,16 @@ class WatcherTest(unittest.TestCase):
 
         self.assertEqual(1, len(self.inbox), self.inbox)
         self.assertEqual(["first", "second"], [name for name, _ in self.sent])
+
+    def test_a_line_that_a_sink_never_got_goes_to_the_sink_that_replaces_it(self):
+        self.failing_sends = {"first"}
+        self.check(listing(told=[("sbx-1", FAILED)]))
+        self.sinks = ["third", "second"]
+        self.check()
+        self.check()
+
+        self.assertEqual(["second", "third"], [name for name, _ in self.sent])
+        self.assertEqual(1, len(self.inbox))
 
     def test_only_its_user_reads_the_file_of_the_last_list(self):
         self.check(listing([sandbox("sbx-1")]))
