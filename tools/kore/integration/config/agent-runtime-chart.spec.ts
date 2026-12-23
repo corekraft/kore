@@ -10,7 +10,11 @@ const serviceNamespace = "agent-runtime";
 
 interface Manifest {
   kind: string;
-  metadata: { name: string; namespace?: string };
+  metadata: {
+    name: string;
+    namespace?: string;
+    labels?: Record<string, string>;
+  };
   automountServiceAccountToken?: boolean;
   rules?: Rule[];
   roleRef?: { kind: string; name: string };
@@ -19,6 +23,8 @@ interface Manifest {
     replicas?: number;
     strategy?: { type: string; rollingUpdate?: unknown };
     template?: { spec: PodSpec };
+    accessModes?: string[];
+    storageClassName?: string;
   };
 }
 
@@ -32,7 +38,12 @@ interface Rule {
 interface PodSpec {
   serviceAccountName: string;
   automountServiceAccountToken: boolean;
-  containers: { env: { name: string; value?: string }[] }[];
+  securityContext?: { fsGroup?: number };
+  containers: {
+    env: { name: string; value?: string }[];
+    volumeMounts: { name: string; mountPath: string }[];
+  }[];
+  volumes: { name: string; persistentVolumeClaim?: { claimName: string } }[];
 }
 
 async function render(): Promise<Manifest[]> {
@@ -89,6 +100,30 @@ test("the Deployment runs 1 replica and sets AGENT_RUNTIME_API_ENABLED to false"
 test("an update stops the old pod before the new pod starts", async () => {
   const deployment = only(await render(), "Deployment");
   expect(deployment.spec?.strategy).toEqual({ type: "Recreate" });
+});
+
+test("the records of the agent sandboxes are on a retained volume that the service can write", async () => {
+  const manifests = await render();
+  const claim = only(manifests, "PersistentVolumeClaim");
+  expect(claim.metadata.labels).toMatchObject({
+    "platform.kore.dev/retention": "Retain",
+  });
+  expect(claim.spec).toMatchObject({
+    accessModes: ["ReadWriteOnce"],
+    storageClassName: "kore-retained",
+  });
+  const pod = only(manifests, "Deployment").spec!.template!.spec;
+  const volume = pod.volumes.find(
+    (entry) => entry.persistentVolumeClaim?.claimName === claim.metadata.name,
+  );
+  const mount = pod.containers[0]!.volumeMounts.find(
+    (entry) => entry.name === volume?.name,
+  );
+  expect(pod.containers[0]!.env).toContainEqual({
+    name: "AGENTRUNTIME_SUBSTRATE_RECORDS",
+    value: mount?.mountPath,
+  });
+  expect(pod.securityContext?.fsGroup).toBe(1000);
 });
 
 test("the ServiceAccount token is mounted into the service pod only", async () => {
