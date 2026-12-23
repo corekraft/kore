@@ -236,7 +236,7 @@ function staleRefusal(
     return undefined;
   }
   return refused(
-    `Nothing is dispatched: the last activity of the lane, ${lastActivityAt}, is ${minutes(staleMs)} old or older, so the row would go silent on the screen. The row is not posted until the lane has new activity.`,
+    `Nothing is dispatched: the last activity of the lane, ${lastActivityAt}, is ${minutes(staleMs)} old or older, so the post is withheld and the screen marks the row silent. If the lane is active, update undercurrent-lead.state or handoff/undercurrent-lead.md, then run the command again.`,
   );
 }
 
