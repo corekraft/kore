@@ -117,6 +117,10 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        `<pools-file>` is there from a run that stopped, keep it and do not write it
        again.
 
+       A get that finds no pool also ends with success. So before you delete the
+       pools here, and before step 3 deletes anything, look that `<pools-file>`
+       lists each worker pool of the cluster.
+
        Then delete the worker pools:
        `kubectl --context <context> delete workerpools.ate.dev --all --all-namespaces`.
        Make sure that
