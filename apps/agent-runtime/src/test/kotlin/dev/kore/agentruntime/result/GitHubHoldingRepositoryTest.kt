@@ -46,6 +46,14 @@ class GitHubHoldingRepositoryTest {
     }
 
     @Test
+    fun `reads the tree of a commit`() {
+        answer(200, """{"tree":{"sha":"t1"}}""")
+
+        assertEquals("t1", repository.treeOf("c1"))
+        assertEquals("GET $git/commits/c1", sent.single().first)
+    }
+
+    @Test
     fun `writes a blob as base64`() {
         answer(201)
 

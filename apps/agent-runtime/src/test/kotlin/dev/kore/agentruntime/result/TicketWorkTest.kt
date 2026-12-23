@@ -69,6 +69,8 @@ class TicketWorkTest {
 
             override fun blob(content: ByteArray): String = "blob".also { written += content }
 
+            override fun treeOf(commit: String): String = "tree of $commit"
+
             override fun tree(entries: List<TreeEntry>): String = "tree"
 
             override fun commit(

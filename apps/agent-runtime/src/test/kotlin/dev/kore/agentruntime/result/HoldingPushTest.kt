@@ -15,8 +15,13 @@ class HoldingPushTest {
 
         override fun head(branch: String): String? = heads[branch]
 
+        private val trees = mutableMapOf<String, String>()
+        private var commits = 0
+
         override fun blob(content: ByteArray): String {
             calls += "blob"
+            val known = blobs.indexOfFirst { it.contentEquals(content) }
+            if (known >= 0) return "blob-$known"
             blobs += content
             return "blob-${blobs.size - 1}"
         }
@@ -24,8 +29,10 @@ class HoldingPushTest {
         override fun tree(entries: List<TreeEntry>): String {
             calls += "tree"
             tree = entries
-            return "tree-1"
+            return "tree-${entries.hashCode()}"
         }
+
+        override fun treeOf(commit: String): String = trees[commit] ?: "tree-of-$commit"
 
         override fun commit(
             message: String,
@@ -35,7 +42,9 @@ class HoldingPushTest {
             calls += "commit $tree"
             this.message = message
             this.parent = parent
-            return "commit-1"
+            val id = "commit-${++commits}"
+            trees[id] = tree
+            return id
         }
 
         override fun createBranch(
@@ -43,6 +52,7 @@ class HoldingPushTest {
             commit: String,
         ) {
             calls += "create $branch $commit"
+            heads[branch] = commit
         }
 
         override fun advanceBranch(
@@ -50,6 +60,7 @@ class HoldingPushTest {
             commit: String,
         ) {
             calls += "advance $branch $commit"
+            heads[branch] = commit
         }
 
         fun contentOf(path: String) = String(blobs[tree.single { it.path == path }.blob.substringAfter('-').toInt()])
@@ -132,6 +143,24 @@ class HoldingPushTest {
 
         assertEquals("earlier", repository.parent)
         assertEquals("advance ticket/8519 commit-1", repository.calls.last())
+    }
+
+    @Test
+    fun `adds no second commit when the same result is pushed again`() {
+        val first = push.push(8519, base, changes)
+
+        assertEquals(first, push.push(8519, base, changes))
+        assertEquals(1, repository.calls.count { it.startsWith("commit ") })
+    }
+
+    @Test
+    fun `adds a commit on the last one for a result that differs`() {
+        push.push(8519, base, changes)
+
+        val second = push.push(8519, base, changes.dropLast(1))
+
+        assertEquals(PushOutcome.Pushed("ticket/8519", "commit-2"), second)
+        assertEquals("commit-1", repository.parent)
     }
 
     @Test
